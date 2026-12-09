@@ -1,0 +1,13 @@
+name: shehnat_api
+description: Client for the Shehnat backend API, shared by every app. Endpoints are listed in backend/README.md.
+publish_to: none
+version: 0.1.0
+resolution: workspace
+
+environment:
+  sdk: ^3.6.0
+
+dependencies:
+  http: ^1.2.0
+  shehnat_core:
+    path: ../shehnat_core

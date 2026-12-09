@@ -45,15 +45,15 @@ Listing status: `pending_review → awaiting_deposit → live → completed` (or
 
 ## Tech
 
-- **Location:** everything is in `Demo/`. The repo root is not a git repo.
-- **Backend** (`Demo/backend/`): Node ≥ 22.13, **zero third-party dependencies** (`node:http`, `node:sqlite`, `node:crypto`, `node:test`). Do not add npm packages.
-- **Frontend** (`Demo/frontend/`): plain ES modules, no build step, served by the backend under a strict CSP (no inline scripts or handlers). 18 screens, 3 visual themes, English only.
+- **Location:** `backend/` (Node API), `apps/` (three Flutter apps: investor, manager, admin), `packages/` (shared Dart code), `prototypes/` (current web app and click-through mocks), `docs/`.
+- **Backend** (`backend/`): Node ≥ 22.13, **zero third-party dependencies** (`node:http`, `node:sqlite`, `node:crypto`, `node:test`). Do not add npm packages.
+- **Frontend** (`prototypes/web-demo/`): plain ES modules, no build step, served by the backend under a strict CSP (no inline scripts or handlers). 18 screens, 3 visual themes, English only.
 - **Backend modules:** `auth`, `applications` (KYC and manager registration, documents), `listings`, `settlement` (pure profit maths), `wallet` (withdrawals, webhook, staff, audit endpoints), `ledger`, `countries`. Supporting files: `server`, `db`, `config`, `perms`, `audit`, `util`, `seed`.
 - **Data:** SQLite at `./data/shehnat.db`, with the schema re-run on every start (idempotent). New columns are also added by `upgrade()` in `db.js`. Delete `data/` to reset.
 
 ## Run it
 
-From `Demo/backend/`:
+From `backend/`:
 
 ```sh
 npm test                                   # 27 tests

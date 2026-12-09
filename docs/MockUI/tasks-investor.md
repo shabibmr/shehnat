@@ -2,7 +2,7 @@
 
 Parallel track. Implement this file on its own. Do not wait for the manager or staff lists.
 
-**Owns:** `MockUI/v4/screens-investor.js`, and one line in `MockUI/v4/logic.js`.
+**Owns:** `prototypes/mockui/v4/screens-investor.js`, and one line in `prototypes/mockui/v4/logic.js`.
 
 **Does not edit:** `store.js`, `screens-manager.js`, `screens-staff.js`, `screens-staff-ops.js`, `screens-public.js`, `ui.js`, `index.html`, `seed.js`, `Demo/`.
 
@@ -14,14 +14,14 @@ Parallel track. Implement this file on its own. Do not wait for the manager or s
 - Field errors start with `Error: `.
 - Investors see every listing figure (ADR 0004).
 - Do not add a mode-bar item. I12 and I13 stay task screens: the mode bar hides, one action bar shows.
-- Check domain changes with `node MockUI/v4/logic.js`. Exit 0 and no `Shehnat self-check` line.
+- Check domain changes with `node prototypes/mockui/v4/logic.js`. Exit 0 and no `Shehnat self-check` line.
 
 ## Tasks
 
 ### I-1. Self-check exits non-zero
 
 - [x] In `logic.js`, next to the existing `console.error` for a failed `selfCheck`, add `if (typeof process !== "undefined" && !report.ok) process.exitCode = 1;`
-- [x] Run `node MockUI/v4/logic.js`. Expected: exit 0 and no error line.
+- [x] Run `node prototypes/mockui/v4/logic.js`. Expected: exit 0 and no error line.
 - [x] Do not add new `selfCheck` cases. The staff track owns the extra shareholder assertion.
 
 ### I-2. Explore label (I4)
@@ -71,6 +71,6 @@ Route: `#/withdrawal/:id`.
 - Her completed profit statement and completed loss statement still show a signed Profit or Loss.
 - As Ben, `#/top-up` shows the verification sentence and no Pay button.
 - A seeded pending withdrawal and a seeded failed withdrawal show the banners above.
-- `node MockUI/v4/logic.js` exits 0.
+- `node prototypes/mockui/v4/logic.js` exits 0.
 
-Leave `MockUI/v4-plan/TASKS.md` rows C3, C4, C6, and C7 for the integration pass. Do not mark another track's rows.
+Leave `prototypes/mockui/v4-plan/TASKS.md` rows C3, C4, C6, and C7 for the integration pass. Do not mark another track's rows.

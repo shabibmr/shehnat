@@ -16,16 +16,16 @@ Before writing code, read these files. They are the source of truth. If this pro
 2. `GLOSSARY.md`: every domain term and business rule. Use its exact words in the UI.
 3. `docs/design-system.md`: the Shehnat design system (tokens, components, motion catalogue, accessibility). **Follow it exactly.**
 4. `docs/adr/0001` to `0005`: accepted decisions. Note ADR 0004 (investors see every Listing figure) and ADR 0005 (one brand theme).
-5. `Demo/frontend/tokens.css`, `Demo/frontend/styleguide.css`, `Demo/frontend/styleguide.js`, `Demo/frontend/brand/*`: reuse the tokens, component CSS, existing icon paths and brand SVGs. Copy them; do not redraw what exists.
-6. `Demo/backend/src/settlement.js`, `listings.js`, `wallet.js`, `config.js`: the real maths, stages, limits and withdrawal rules. Port the logic to the demo's JS.
-7. `MockUI/v4-plan/PLAN.md` and `MockUI/v4/manager-dashboard.prototype.html`: earlier design thinking. Reuse good ideas, ignore anything that conflicts with the design system.
+5. `prototypes/web-demo/tokens.css`, `prototypes/web-demo/styleguide.css`, `prototypes/web-demo/styleguide.js`, `prototypes/web-demo/brand/*`: reuse the tokens, component CSS, existing icon paths and brand SVGs. Copy them; do not redraw what exists.
+6. `backend/src/settlement.js`, `listings.js`, `wallet.js`, `config.js`: the real maths, stages, limits and withdrawal rules. Port the logic to the demo's JS.
+7. `prototypes/mockui/v4-plan/PLAN.md` and `prototypes/mockui/v4/manager-dashboard.prototype.html`: earlier design thinking. Reuse good ideas, ignore anything that conflicts with the design system.
 8. Memory notes: the name is **"Shehnat"** (never "Shehna"). The seed manager is a UAE business shipping from **Jebel Ali**. Everything is **USD**.
 
 Where the backend README says investors can't see the manager's figures, ignore it: ADR 0004 reversed that. **Investors see every Listing figure**, but never uploaded documents and never *which* Shareholder is involved.
 
 ## 1. Output and constraints
 
-- Create everything in `MockUI/demo/`. Entry point: `MockUI/demo/index.html`.
+- Create everything in `prototypes/mockui/demo/`. Entry point: `prototypes/mockui/demo/index.html`.
 - **Zero third-party code.** Plain HTML, CSS, JavaScript. IBM Plex Sans from Google Fonts is the only external resource, with a system-font fallback so the app still works offline.
 - It must work by **double-clicking `index.html`** (`file://`). So use classic `<script defer>` files that attach to one global `Shehnat` namespace, **not** ES modules. No build step.
 - Suggested files: `index.html`, `tokens.css` (copied), `app.css`, `store.js`, `rules.js`, `seed.js`, `icons.js`, `motion.js`, `ui.js`, `investor.js`, `manager.js`, `staff.js`, `main.js`. Keep each file focused.
@@ -230,7 +230,7 @@ Do not stop at "it renders". Verify in a real browser using the Chrome tools, an
 2. Walk all four flows in section 6 across the roles, in two tabs, and confirm the cross-role memory (a change in one role appears in the others after a role switch, and live across tabs).
 3. Check the console is empty of errors, `localStorage` blocked still works (in-memory banner), and reset/import/export round-trip.
 4. Check 320 / 360 / 768 / 1024 / 1440 widths with no horizontal scroll, RTL mode, reduced-motion on and off, keyboard-only navigation of the invest sheet, and contrast of every token pair used.
-5. Record one GIF of each of the four flows (`gif_creator`, meaningful file names, extra frames before and after) and save them to `MockUI/demo/recordings/`.
+5. Record one GIF of each of the four flows (`gif_creator`, meaningful file names, extra frames before and after) and save them to `prototypes/mockui/demo/recordings/`.
 6. Finish with a short report: what was built, file list, which deliberate simplifications exist (for example payment gateway and KYC are simulated), any doc/rule conflicts found, and anything you could not verify. State plainly what is verified and what is not.
 
 ## 14. How to work

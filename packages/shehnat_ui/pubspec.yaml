@@ -1,0 +1,14 @@
+name: shehnat_ui
+description: Shehnat brand theme and shared widgets (docs/design-system.md, ADR 0005), used by every app.
+publish_to: none
+version: 0.1.0
+resolution: workspace
+
+environment:
+  sdk: ^3.6.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  shehnat_core:
+    path: ../shehnat_core

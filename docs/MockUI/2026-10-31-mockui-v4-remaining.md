@@ -4,11 +4,11 @@
 
 **Goal:** Finish the investor screens that already exist, then build the manager (company) screens, the remaining staff screens, and the shareholder path those screens share.
 
-**Architecture:** Keep the throwaway prototype in `MockUI/v4/`. Domain rules stay in `logic.js`. Mutations stay in `store.js` and return `{ ok, error }` or `{ ok, errors }`. Screens stay in the four `screens-*.js` files and only call `ShehnatStore` and `ShehnatLogic`. A shareholder is a boolean on an investor or a manager, not a new role and not a new mode bar.
+**Architecture:** Keep the throwaway prototype in `prototypes/mockui/v4/`. Domain rules stay in `logic.js`. Mutations stay in `store.js` and return `{ ok, error }` or `{ ok, errors }`. Screens stay in the four `screens-*.js` files and only call `ShehnatStore` and `ShehnatLogic`. A shareholder is a boolean on an investor or a manager, not a new role and not a new mode bar.
 
-**Tech Stack:** Classic scripts, no build, no npm packages. Paper-column tokens already linked from `index.html`. Money is integer cents. `node MockUI/v4/logic.js` runs `selfCheck` at load.
+**Tech Stack:** Classic scripts, no build, no npm packages. Paper-column tokens already linked from `index.html`. Money is integer cents. `node prototypes/mockui/v4/logic.js` runs `selfCheck` at load.
 
-**Spec:** `MockUI/v4-plan/PLAN.md` §4–§6 and §8, `MockUI/v4-plan/TASKS.md` milestones C–G, `MockUI/v4-plan/DESIGN-SYSTEM.md` §4–§6. Business rules: `business-req/BUSINESS_REQUIREMENTS.md` §5.4, §6, §11.
+**Spec:** `prototypes/mockui/v4-plan/PLAN.md` §4–§6 and §8, `prototypes/mockui/v4-plan/TASKS.md` milestones C–G, `prototypes/mockui/v4-plan/DESIGN-SYSTEM.md` §4–§6. Business rules: `docs/business-req/BUSINESS_REQUIREMENTS.md` §5.4, §6, §11.
 
 ## Global Constraints
 
@@ -35,34 +35,34 @@
 
 | File | Responsibility |
 |---|---|
-| `MockUI/v4/logic.js` | Pure rules already present. Add only the checks named in Tasks 6, 9, 13. |
-| `MockUI/v4/store.js` | Every new mutation named below. Screens do not write `state` except the existing document-view audit. |
-| `MockUI/v4/screens-investor.js` | I4, I5, I10, I12, I13, I14 gaps. |
-| `MockUI/v4/screens-public.js` | Demo-account label and You line when `user.shareholder` is true. |
-| `MockUI/v4/screens-manager.js` | Replace the desk stub with M1–M12. Keep `#/list/new` and `#/list/edit/:id` as the M5 shell. |
-| `MockUI/v4/screens-staff.js` | S1–S7 and S11–S17. Replace the empty listings and money placeholders. |
-| `MockUI/v4/screens-staff-ops.js` | `[NEW]` S8, S9, S10. Add `<script src="screens-staff-ops.js">` before `start.js` in `index.html`. |
-| `MockUI/v4/ui.js` | Manager Listings item goes to `#/listings` once M4 exists. No fifth nav item. |
+| `prototypes/mockui/v4/logic.js` | Pure rules already present. Add only the checks named in Tasks 6, 9, 13. |
+| `prototypes/mockui/v4/store.js` | Every new mutation named below. Screens do not write `state` except the existing document-view audit. |
+| `prototypes/mockui/v4/screens-investor.js` | I4, I5, I10, I12, I13, I14 gaps. |
+| `prototypes/mockui/v4/screens-public.js` | Demo-account label and You line when `user.shareholder` is true. |
+| `prototypes/mockui/v4/screens-manager.js` | Replace the desk stub with M1–M12. Keep `#/list/new` and `#/list/edit/:id` as the M5 shell. |
+| `prototypes/mockui/v4/screens-staff.js` | S1–S7 and S11–S17. Replace the empty listings and money placeholders. |
+| `prototypes/mockui/v4/screens-staff-ops.js` | `[NEW]` S8, S9, S10. Add `<script src="screens-staff-ops.js">` before `start.js` in `index.html`. |
+| `prototypes/mockui/v4/ui.js` | Manager Listings item goes to `#/listings` once M4 exists. No fifth nav item. |
 
 ## Order
 
 1 investor gaps, 2 manager registration, 3 manager home and listings, 4 listing wizard, 5 listing review, 6 manager listing actions, 7 manager steps, 8 staff home and overdue, 9 staff money and team, 10 operations board, 11 operations money, 12 approvals and settlement, 13 shareholders, 14 users, settings, audit, ledger.
 
-Do not start a task until the previous task's Done when has been walked. Update the matching row in `MockUI/v4-plan/TASKS.md` from ☐ to ☑ when that happens. Leave H and I unchecked.
+Do not start a task until the previous task's Done when has been walked. Update the matching row in `prototypes/mockui/v4-plan/TASKS.md` from ☐ to ☑ when that happens. Leave H and I unchecked.
 
 ---
 
 ### Task 1: Investor gaps
 
 **Files:**
-- Modify: `MockUI/v4/screens-investor.js`
-- Modify: `MockUI/v4/logic.js` (exit code only)
+- Modify: `prototypes/mockui/v4/screens-investor.js`
+- Modify: `prototypes/mockui/v4/logic.js` (exit code only)
 
 **Interfaces:**
 - Consumes: `L.remaining`, `L.fundingTarget`, `L.settlement`, `L.can`, `Store.user`, `Store.topup`, `Store.withdraw`
 - Produces: no new functions. I10 reads `settled.treasuryProfit`, `settled.shareholder`, `settled.reserve`, `settled.holders`.
 
-- [ ] **Step 1:** In `logic.js`, set `process.exitCode = 1` when `selfCheck` fails under Node. Run `node MockUI/v4/logic.js`. Expected: exit 0 and no `Shehnat self-check` line.
+- [ ] **Step 1:** In `logic.js`, set `process.exitCode = 1` when `selfCheck` fails under Node. Run `node prototypes/mockui/v4/logic.js`. Expected: exit 0 and no `Shehnat self-check` line.
 
 - [ ] **Step 2:** I4 `#/shipments`. On a live row, when `remaining > 0` and `remaining / fundingTarget <= 0.1`, append the words `Almost funded` in the row meta. Do not show Overdue.
 
@@ -79,8 +79,8 @@ Do not start a task until the previous task's Done when has been walked. Update 
 ### Task 2: Manager registration (M1, M2)
 
 **Files:**
-- Modify: `MockUI/v4/store.js`
-- Modify: `MockUI/v4/screens-manager.js`
+- Modify: `prototypes/mockui/v4/store.js`
+- Modify: `prototypes/mockui/v4/screens-manager.js`
 
 **Interfaces:**
 - Consumes: `L.blocked`, `L.ageOk`, `L.phoneOk`, `Store.submitApplication` (leave it investor-only)
@@ -101,8 +101,8 @@ Business requires `legalName`, `regCountry`, `regNumber`, `signatory`, and at le
 ### Task 3: Manager home and my listings (M3, M4)
 
 **Files:**
-- Modify: `MockUI/v4/screens-manager.js`
-- Modify: `MockUI/v4/ui.js` nav: Listings href `#/listings`
+- Modify: `prototypes/mockui/v4/screens-manager.js`
+- Modify: `prototypes/mockui/v4/ui.js` nav: Listings href `#/listings`
 
 **Interfaces:**
 - Consumes: `L.exposureUsed`, `L.fundingTarget`, `user.exposureLimit`, `state.settings.exposureDefault`
@@ -117,8 +117,8 @@ Business requires `legalName`, `regCountry`, `regNumber`, `signatory`, and at le
 ### Task 4: New listing wizard (M5, M6, M7)
 
 **Files:**
-- Modify: `MockUI/v4/screens-manager.js`
-- Modify: `MockUI/v4/store.js` `buildListing` so each shipment keeps the steps the form sends, instead of always calling `L.defaultSteps`
+- Modify: `prototypes/mockui/v4/screens-manager.js`
+- Modify: `prototypes/mockui/v4/store.js` `buildListing` so each shipment keeps the steps the form sends, instead of always calling `L.defaultSteps`
 
 **Interfaces:**
 - Consumes: `L.defaultSteps`, `L.listingError`, `L.projection`, `L.CATEGORIES`, `Store.saveListing`, `Store.submitListing`
@@ -139,8 +139,8 @@ Step plan starts from `L.defaultSteps("new")` copied onto every shipment. The ed
 ### Task 5: Listing review (S4, S5)
 
 **Files:**
-- Modify: `MockUI/v4/store.js`
-- Modify: `MockUI/v4/screens-staff.js` (replace `#/queue-listing/:id`)
+- Modify: `prototypes/mockui/v4/store.js`
+- Modify: `prototypes/mockui/v4/screens-staff.js` (replace `#/queue-listing/:id`)
 
 **Interfaces:**
 - Consumes: `L.can`, `L.canDecide`, `L.listingError`, `L.projection`
@@ -163,8 +163,8 @@ Step plan starts from `L.defaultSteps("new")` copied onto every shipment. The ed
 ### Task 6: Manager listing detail, revised terms, deposit (M8, M9, M10)
 
 **Files:**
-- Modify: `MockUI/v4/store.js`
-- Modify: `MockUI/v4/screens-manager.js`
+- Modify: `prototypes/mockui/v4/store.js`
+- Modify: `prototypes/mockui/v4/screens-manager.js`
 
 **Interfaces:**
 - Consumes: `L.can(user, "deposit")`, `L.fourEyes` is not used here
@@ -188,8 +188,8 @@ Step plan starts from `L.defaultSteps("new")` copied onto every shipment. The ed
 ### Task 7: My step and plan change (M11, M12)
 
 **Files:**
-- Modify: `MockUI/v4/store.js`
-- Modify: `MockUI/v4/screens-manager.js`
+- Modify: `prototypes/mockui/v4/store.js`
+- Modify: `prototypes/mockui/v4/screens-manager.js`
 
 **Interfaces:**
 - Produces:
@@ -209,8 +209,8 @@ M13 is already `#/wallet`, `#/top-up`, `#/withdraw`, `#/withdrawal/:id`. Do not 
 ### Task 8: Staff home, overdue, all listings (S1, S6, S7)
 
 **Files:**
-- Modify: `MockUI/v4/screens-staff.js`
-- Modify: `MockUI/v4/ui.js` only if the side rail is still missing at `min-width: 1024px`. The four items stay Queue, Listings, Money, You.
+- Modify: `prototypes/mockui/v4/screens-staff.js`
+- Modify: `prototypes/mockui/v4/ui.js` only if the side rail is still missing at `min-width: 1024px`. The four items stay Queue, Listings, Money, You.
 
 **Interfaces:**
 - Consumes: `L.overdue(listing, state.now, state.settings.overdueDays)`, `L.can(user, "overdue-fill")`
@@ -229,8 +229,8 @@ M13 is already `#/wallet`, `#/top-up`, `#/withdraw`, `#/withdrawal/:id`. Do not 
 ### Task 9: Staff money and team (S11, S12)
 
 **Files:**
-- Modify: `MockUI/v4/store.js`
-- Modify: `MockUI/v4/screens-staff.js` `#/staff-money`
+- Modify: `prototypes/mockui/v4/store.js`
+- Modify: `prototypes/mockui/v4/screens-staff.js` `#/staff-money`
 
 **Interfaces:**
 - Produces:
@@ -255,9 +255,9 @@ M13 is already `#/wallet`, `#/top-up`, `#/withdraw`, `#/withdrawal/:id`. Do not 
 ### Task 10: Operations board (S8, first slice)
 
 **Files:**
-- Create: `MockUI/v4/screens-staff-ops.js`
-- Modify: `MockUI/v4/index.html` script order
-- Modify: `MockUI/v4/store.js`
+- Create: `prototypes/mockui/v4/screens-staff-ops.js`
+- Modify: `prototypes/mockui/v4/index.html` script order
+- Modify: `prototypes/mockui/v4/store.js`
 
 **Interfaces:**
 - Produces: `Store.setStep(listingId, shipmentId, stepId, next, extra) -> { ok, error }`
@@ -275,8 +275,8 @@ Ops or owner only (`L.can` action `steps`), except `verified` and `skipped` whic
 ### Task 11: Operations money (S8, second slice)
 
 **Files:**
-- Modify: `MockUI/v4/store.js`
-- Modify: `MockUI/v4/screens-staff-ops.js`
+- Modify: `prototypes/mockui/v4/store.js`
+- Modify: `prototypes/mockui/v4/screens-staff-ops.js`
 
 **Interfaces:**
 - Produces: `Store.opsMoney(listingId, kind, body) -> { ok, error }`
@@ -293,9 +293,9 @@ Ops or owner only (`L.can` action `steps`), except `verified` and `skipped` whic
 ### Task 12: Approvals and settlement (S9, S10)
 
 **Files:**
-- Modify: `MockUI/v4/store.js`
-- Modify: `MockUI/v4/screens-staff-ops.js`
-- Modify: `MockUI/v4/logic.js` `selfCheck` only if a new pure helper is added
+- Modify: `prototypes/mockui/v4/store.js`
+- Modify: `prototypes/mockui/v4/screens-staff-ops.js`
+- Modify: `prototypes/mockui/v4/logic.js` `selfCheck` only if a new pure helper is added
 
 **Interfaces:**
 - Produces:
@@ -318,11 +318,11 @@ Write-off and resale are proposals created from S8: `Store.proposeResolution(lis
 ### Task 13: Shareholders
 
 **Files:**
-- Modify: `MockUI/v4/store.js`
-- Modify: `MockUI/v4/screens-staff.js`
-- Modify: `MockUI/v4/screens-public.js`
-- Modify: `MockUI/v4/screens-investor.js` I10, if Task 1 did not already pass holders from `state.users`
-- Modify: `MockUI/v4/logic.js` `selfCheck`
+- Modify: `prototypes/mockui/v4/store.js`
+- Modify: `prototypes/mockui/v4/screens-staff.js`
+- Modify: `prototypes/mockui/v4/screens-public.js`
+- Modify: `prototypes/mockui/v4/screens-investor.js` I10, if Task 1 did not already pass holders from `state.users`
+- Modify: `prototypes/mockui/v4/logic.js` `selfCheck`
 
 **Interfaces:**
 - Consumes: `reviewListing` waiver and `buyerShareholderId` from Task 5; `approveSettlement` from Task 12
@@ -332,7 +332,7 @@ Owner only. Target must be an approved investor or manager. Sets `user.sharehold
 
 Settlement pays holders like this. `approveSettlement` calls `L.settlement` with `shareholderSharePct` from settings, `buyerShareholderId`, and `holders` equal to the ids of users with `shareholder === true`. `L.settlement` already returns `holders` and `reserve`. Post each holder amount from `platform:treasury` to that user's wallet, memo `Shareholder share`. Post `reserve` cents from `platform:treasury` to `platform:reserve`, memo `Reserve fund`. Do this inside `approveSettlement`, not in the investor screen. Do not export `splitEqual`.
 
-- [ ] **Step 1:** Extend `selfCheck` with one case: two holders, buyer Layla, odd cent, and the investor capital row unchanged after the split. The capital profit and the shareholder amount are different numbers. Run `node MockUI/v4/logic.js`. Expected: exit 0.
+- [ ] **Step 1:** Extend `selfCheck` with one case: two holders, buyer Layla, odd cent, and the investor capital row unchanged after the split. The capital profit and the shareholder amount are different numbers. Run `node prototypes/mockui/v4/logic.js`. Expected: exit 0.
 
 - [ ] **Step 2:** `setShareholder`. S13 `#/shareholders`, linked from You for the owner only. List approved investors and managers. Toggle. Show each person's shareholder listings and the shareholder amounts already posted.
 
@@ -345,8 +345,8 @@ Settlement pays holders like this. `approveSettlement` calls `L.settlement` with
 ### Task 14: Users, settings, audit, ledger (S14–S17)
 
 **Files:**
-- Modify: `MockUI/v4/store.js`
-- Modify: `MockUI/v4/screens-staff.js`
+- Modify: `prototypes/mockui/v4/store.js`
+- Modify: `prototypes/mockui/v4/screens-staff.js`
 
 **Interfaces:**
 - Produces:

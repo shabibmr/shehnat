@@ -321,8 +321,8 @@ The **treasury** is the platform's own money. It's separate from **platform reve
 
 ## Technical shape
 
-- The backend (`Demo/backend/`) runs on Node.js with **no outside libraries**. It uses Node's built-in web server, SQLite database, encryption and test runner.
-- The web app (`Demo/frontend/`) is plain JavaScript with no build step and covers all three roles. The backend serves it, so one process runs everything. It builds its country lists, limits and currency from the backend's public `/meta` endpoint.
+- The backend (`backend/`) runs on Node.js with **no outside libraries**. It uses Node's built-in web server, SQLite database, encryption and test runner.
+- The web app (`prototypes/web-demo/`) is plain JavaScript with no build step and covers all three roles. The backend serves it, so one process runs everything. It builds its country lists, limits and currency from the backend's public `/meta` endpoint.
 - Automated tests run the whole flow end to end, including every way money moves.
 
 ## Status

@@ -1,0 +1,15 @@
+# Dart pub workspace for the three Shehnat Flutter apps and their shared packages.
+# Run `flutter pub get` here once; every member resolves against one lockfile.
+name: shehnat_workspace
+publish_to: none
+
+environment:
+  sdk: ^3.6.0
+
+workspace:
+  - apps/investor
+  - apps/manager
+  - apps/admin
+  - packages/shehnat_core
+  - packages/shehnat_api
+  - packages/shehnat_ui

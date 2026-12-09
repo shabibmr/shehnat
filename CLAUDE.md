@@ -4,16 +4,20 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-Shehnat: a global profit-sharing container-export investment platform, operated from the UAE, with every amount in US dollars. Investors anywhere fund shipments, managers anywhere (a business or an individual trader) list them, and staff (owner / reviewer / ops / finance) review, run and settle them. Goods can be sourced in any country and sold to a buyer in any other. All code lives in `Demo/`:
+Shehnat: a global profit-sharing container-export investment platform, operated from the UAE, with every amount in US dollars. Investors anywhere fund shipments, managers anywhere (a business or an individual trader) list them, and staff (owner / reviewer / ops / finance) review, run and settle them. Goods can be sourced in any country and sold to a buyer in any other. Repo layout:
 
-- `Demo/backend/` — Node API, **zero third-party dependencies** (built-in `node:http`, `node:sqlite`, `node:crypto`, `node:test`). Requires Node >= 22.13. Do not add npm packages.
-- `Demo/frontend/` — dependency-free web app (plain ES modules, no build step) for all three roles, served by the backend.
+- `backend/` — Node API, **zero third-party dependencies** (built-in `node:http`, `node:sqlite`, `node:crypto`, `node:test`). Requires Node >= 22.13. Do not add npm packages.
+- `apps/investor`, `apps/manager`, `apps/admin` — the three Flutter apps (investor: iOS/Android; manager: iOS/Android/web; admin staff console: web/desktop). One Dart pub workspace defined in the root `pubspec.yaml`. The no-packages rule applies to the backend only.
+- `packages/shehnat_core` (pure Dart: money in cents, USD formatting, form checks), `packages/shehnat_api` (API client), `packages/shehnat_ui` (brand theme and shared widgets). Shared rules go here, not into one app.
+- `prototypes/web-demo/` — the current dependency-free web app (plain ES modules, no build step) for all three roles, served by the backend. Kept running until the Flutter apps replace it.
+- `prototypes/mockui/` — throwaway click-through prototypes (v4 is the reference for the newer rules). Not production code.
+- `docs/` (ADRs, design system, `business-req/`, investor app spec), `scripts/deploy.sh` (deploys `prototypes/mockui/v4`).
 
-`Demo/backend/README.md` holds the full endpoint list, business rules table and the "not done yet" list (licences per market, bank integration, KYC/AML screening, tax, Postgres, object storage, notifications, legal text).
+`backend/README.md` holds the full endpoint list, business rules table and the "not done yet" list (licences per market, bank integration, KYC/AML screening, tax, Postgres, object storage, notifications, legal text).
 
 ## Commands
 
-Run from `Demo/backend/`:
+Run from `backend/`:
 
 ```sh
 npm test                                                   # all tests (node --test test/*.test.js)
@@ -47,7 +51,14 @@ npm start                                                  # serves API + web ap
 
 `test/helpers.js` `boot()` opens an in-memory DB, starts the real HTTP server on a random port, seeds owner + reviewer/ops/finance staff and returns `w.api(method, path, body, token)` plus `w.tokens`. Helpers `newInvestor`, `newCompany`, `liveListing` drive the full flow through the API. Each test file boots once in `before()`, so tests within a file share DB state — use unique emails. Tests should assert `L.verify().ok` after money flows.
 
-## Frontend architecture
+## Flutter apps
+
+- Flutter is the platform for all three apps. Platform folders (`android/`, `ios/`, `web/`, ...) are generated with `flutter create` (see each app's README) and committed then.
+- Run `flutter pub get` once at the repo root (workspace). Screens go under `lib/features/<area>/` in each app.
+- Amounts from the API are cents: format with `usd()` from `shehnat_core`, never with doubles. Requests send dollars (`amount_usd`).
+- Colours come from `ShehnatColors` / `shehnatTheme()` in `shehnat_ui`, mirroring `prototypes/web-demo/tokens.css`. The backend stays the authority for permissions; never rely on hiding a widget.
+
+## Web demo architecture (`prototypes/web-demo/`)
 
 - `index.html` loads `main.js`, which imports `core.js` and the role modules (`auth.js`, `investor.js`, `company.js`, `admin.js`).
 - `core.js` holds shared state `S`, the `META` reference data loaded from `/meta` at boot (`loadMeta`, `cname`, `flag`, `countryOpts`), money formatting (`usd`, `usdx`, `usdk`; amounts arrive in cents), the `api()` fetch client (Bearer token in `localStorage`), router (`go`, `render`), toast/icons and reusable components. Each role module registers screens on the shared `views` object (e.g. `views.adHome = {...}`).
@@ -59,7 +70,7 @@ npm start                                                  # serves API + web ap
 
 ### Issue tracker
 
-Issues are tracked in GitHub Issues (`shabibmr/shehina`) via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+Issues are tracked in GitHub Issues (`shabibmr/shehnat`) via the `gh` CLI. See `docs/agents/issue-tracker.md`.
 
 ### Domain docs
 

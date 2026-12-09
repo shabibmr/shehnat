@@ -2,7 +2,7 @@
 
 Version 0.1 (draft) · 31 Oct 2026
 
-This is the target look and behaviour for the Shehnat web app, for all three roles (investor, manager, staff). The tokens live in [`Demo/frontend/tokens.css`](../Demo/frontend/tokens.css), and the live reference is `Demo/frontend/styleguide.html` (served at `/web/styleguide.html` when the backend runs). The app (`Demo/frontend/styles.css` and the role modules) still uses the three old looks and moves to this system in a separate piece of work.
+This is the target look and behaviour for the Shehnat web app, for all three roles (investor, manager, staff). The tokens live in [`prototypes/web-demo/tokens.css`](../prototypes/web-demo/tokens.css), and the live reference is `prototypes/web-demo/styleguide.html` (served at `/web/styleguide.html` when the backend runs). The app (`prototypes/web-demo/styles.css` and the role modules) still uses the three old looks and moves to this system in a separate piece of work.
 
 ## Decisions at a glance
 
@@ -37,10 +37,10 @@ The decision to replace the three looks with one brand theme is recorded in [ADR
 
 | Asset | File | Use |
 |---|---|---|
-| Full logo | `Demo/frontend/brand/logo-full.png` (copy of `docs/assets/SHEHNAT LOGO.png`) | Sign-in, splash, about page: about 160px and up only |
-| Mark | `Demo/frontend/brand/mark.svg` | Header, favicon, small sizes (16–96px) |
-| App icon | `Demo/frontend/brand/app-icon.svg` | Home-screen icon, reversed out of brand green |
-| Horizontal lockup | `Demo/frontend/brand/lockup.svg` | Reference only. In the app, build it in HTML (mark plus the word "SHEHNAT" set in IBM Plex Sans) |
+| Full logo | `prototypes/web-demo/brand/logo-full.png` (copy of `docs/assets/SHEHNAT LOGO.png`) | Sign-in, splash, about page: about 160px and up only |
+| Mark | `prototypes/web-demo/brand/mark.svg` | Header, favicon, small sizes (16–96px) |
+| App icon | `prototypes/web-demo/brand/app-icon.svg` | Home-screen icon, reversed out of brand green |
+| Horizontal lockup | `prototypes/web-demo/brand/lockup.svg` | Reference only. In the app, build it in HTML (mark plus the word "SHEHNAT" set in IBM Plex Sans) |
 
 - All the SVGs are **drafts** hand-drawn from the logo. A designer should refine the figures, fix the uneven joints in the original artwork, convert the lockup's wordmark to outlines, and supply a 512px PNG app icon and a `maskable` version.
 - Clear space around the mark is at least 25% of its width. Never recolour the mark beyond the two approved versions: green and gold on light, or sand and pale gold on green.
@@ -136,7 +136,7 @@ Design at 360px first, and test at 320, 360, 768, 1024 and 1440px.
 
 ## Components
 
-The reference implementations are in `Demo/frontend/styleguide.css`.
+The reference implementations are in `prototypes/web-demo/styleguide.css`.
 
 | Component | Rules |
 |---|---|

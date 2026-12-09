@@ -2,7 +2,7 @@
 
 Parallel track. A manager is the company role: a business or an individual. There is no separate company screen.
 
-**Owns:** `MockUI/v4/screens-manager.js`. In `MockUI/v4/ui.js`, change only the manager Listings href to `#/listings`. In `MockUI/v4/store.js`, add only the functions in the block below.
+**Owns:** `prototypes/mockui/v4/screens-manager.js`. In `prototypes/mockui/v4/ui.js`, change only the manager Listings href to `#/listings`. In `prototypes/mockui/v4/store.js`, add only the functions in the block below.
 
 **Does not edit:** `screens-investor.js`, `screens-staff.js`, `screens-staff-ops.js`, `screens-public.js`, `logic.js`, `index.html`, `seed.js`, `Demo/`.
 
@@ -111,4 +111,4 @@ The step plan starts from `L.defaultSteps("new")` copied onto every shipment. Th
 
 M-1 through M-5 are checked. Wallet screens were not copied. `saveListing` still refuses a live listing.
 
-Leave `MockUI/v4-plan/TASKS.md` for the integration pass.
+Leave `prototypes/mockui/v4-plan/TASKS.md` for the integration pass.

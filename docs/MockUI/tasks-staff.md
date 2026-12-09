@@ -2,7 +2,7 @@
 
 Parallel track. A shareholder is a flag on an investor or a manager, not a role and not a mode-bar item. Layla Nasser and Omar Al-Said keep the screens of their role.
 
-**Owns:** `MockUI/v4/screens-staff.js`, new `MockUI/v4/screens-staff-ops.js`, the script tag for that file in `MockUI/v4/index.html` (before `start.js`), the shareholder line on You and in the demo-accounts sheet in `MockUI/v4/screens-public.js`, and the staff functions in `MockUI/v4/store.js`. In `MockUI/v4/logic.js`, add only the extra `selfCheck` case in S-8. In `MockUI/v4/ui.js`, add the staff side rail at `min-width: 1024px` only if it is missing. Do not change the manager Listings href.
+**Owns:** `prototypes/mockui/v4/screens-staff.js`, new `prototypes/mockui/v4/screens-staff-ops.js`, the script tag for that file in `prototypes/mockui/v4/index.html` (before `start.js`), the shareholder line on You and in the demo-accounts sheet in `prototypes/mockui/v4/screens-public.js`, and the staff functions in `prototypes/mockui/v4/store.js`. In `prototypes/mockui/v4/logic.js`, add only the extra `selfCheck` case in S-8. In `prototypes/mockui/v4/ui.js`, add the staff side rail at `min-width: 1024px` only if it is missing. Do not change the manager Listings href.
 
 **Does not edit:** `screens-investor.js`, `screens-manager.js`, `seed.js`, `Demo/`. I10 rendering belongs to the investor track. This track posts the amounts I10 already knows how to read.
 
@@ -57,7 +57,7 @@ Every function in this table writes an audit row.
 - Prototype only. Staff mode bar stays Queue, Listings, Money, You. From 1024px those four become a side rail. Do not add a fifth item.
 - No door colour, no celebration screen after settlement.
 - Field errors start with `Error: `.
-- `node MockUI/v4/logic.js` must exit 0 after S-8.
+- `node prototypes/mockui/v4/logic.js` must exit 0 after S-8.
 
 ## Tasks
 
@@ -117,7 +117,7 @@ Work in order inside this file.
 ### S-8. Shareholder self-check
 
 - [x] In `logic.selfCheck`, add one case with two holders, buyer Layla, an odd cent, and an investor capital row that stays unchanged by the split. The capital profit and the shareholder amount are different numbers.
-- [x] Run `node MockUI/v4/logic.js`. Expected: exit 0. Do not remove the investor track's `process.exitCode` line if it is already there. If it is not, leave it for that track.
+- [x] Run `node prototypes/mockui/v4/logic.js`. Expected: exit 0. Do not remove the investor track's `process.exitCode` line if it is already there. If it is not, leave it for that track.
 
 ### S-9. Users, settings, audit, ledger (S14–S17)
 
@@ -132,4 +132,4 @@ Work in order inside this file.
 
 S-1 through S-9 are checked. The mode bar still has four items. I10's markup was not edited.
 
-Leave `MockUI/v4-plan/TASKS.md` for the integration pass. Journey 10 is complete only after this track and the investor I10 render are both merged.
+Leave `prototypes/mockui/v4-plan/TASKS.md` for the integration pass. Journey 10 is complete only after this track and the investor I10 render are both merged.

@@ -1,0 +1,25 @@
+name: shehnat_manager
+description: Manager app: registration, listings and Step plans, deposits, shipment Steps, wallet.
+publish_to: none
+version: 0.1.0+1
+resolution: workspace
+
+environment:
+  sdk: ^3.6.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  shehnat_core:
+    path: ../../packages/shehnat_core
+  shehnat_api:
+    path: ../../packages/shehnat_api
+  shehnat_ui:
+    path: ../../packages/shehnat_ui
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true

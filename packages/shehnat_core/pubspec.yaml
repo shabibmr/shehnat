@@ -1,0 +1,11 @@
+name: shehnat_core
+description: Shehnat rules shared by every app. Pure Dart, no Flutter. Money in cents, USD formatting, countries, form checks.
+publish_to: none
+version: 0.1.0
+resolution: workspace
+
+environment:
+  sdk: ^3.6.0
+
+dev_dependencies:
+  test: ^1.25.0
