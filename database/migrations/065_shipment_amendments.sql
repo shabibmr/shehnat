@@ -4,6 +4,10 @@ INSERT INTO public.system_settings(key,value,value_type,category,is_editable) VA
 CREATE FUNCTION public.shipment_amendments_enabled() RETURNS boolean LANGUAGE sql STABLE SET search_path=pg_catalog,public,pg_temp AS $gate$
  SELECT coalesce((SELECT value='true'::jsonb FROM public.system_settings WHERE key='trade.shipment_amendments_enabled'),false)
 $gate$;
+INSERT INTO public.system_settings(key,value,value_type,category,is_editable) VALUES('finance.shipment_zero_writeoff_enabled','false','boolean','finance',false) ON CONFLICT(key) DO NOTHING;
+CREATE FUNCTION public.shipment_zero_writeoff_enabled() RETURNS boolean LANGUAGE sql STABLE SET search_path=pg_catalog,public,pg_temp AS $gate$
+ SELECT coalesce((SELECT value='true'::jsonb FROM public.system_settings WHERE key='finance.shipment_zero_writeoff_enabled'),false)
+$gate$;
 CREATE TABLE public.shipment_amendment_requests(
  change_id uuid PRIMARY KEY REFERENCES public.shipment_plan_changes(id),
  step_id uuid NOT NULL REFERENCES public.shipment_steps(id),
@@ -43,6 +47,8 @@ CREATE TABLE public.shipment_incident_reports(
  CHECK((incident_kind='delay')=(proposed_outcome IS NULL)),
  CHECK(reviewed_by IS NULL OR reviewed_by<>requested_by)
 );
+ALTER TABLE public.shipment_resolutions ADD COLUMN incident_id uuid UNIQUE REFERENCES public.shipment_incident_reports(id), ADD COLUMN executed_by uuid REFERENCES public.users(id), ADD COLUMN executed_at timestamptz, ADD COLUMN execution_reason text;
+CREATE UNIQUE INDEX uq_executed_shipment_resolution ON public.shipment_resolutions(shipment_id) WHERE status='executed';
 CREATE INDEX ix_incident_shipment ON public.shipment_incident_reports(shipment_id,status);
 CREATE TABLE public.shipment_change_events(
  id uuid PRIMARY KEY DEFAULT uuidv7(), amendment_id uuid REFERENCES public.shipment_amendment_requests(change_id), incident_id uuid REFERENCES public.shipment_incident_reports(id),
@@ -61,12 +67,15 @@ CREATE FUNCTION public.amendment_read_actor(p_actor uuid,p_shipment uuid) RETURN
 BEGIN
  IF NOT public.amendment_reviewer(p_actor,p_shipment) THEN PERFORM public.sale_actor(p_actor,p_shipment); END IF;
 END $read$;
+CREATE FUNCTION public.shipment_written_off(p_shipment uuid) RETURNS boolean LANGUAGE sql STABLE SET search_path=pg_catalog,public,pg_temp AS $written$
+ SELECT EXISTS(SELECT 1 FROM public.shipment_resolutions WHERE shipment_id=p_shipment AND resolution_type='write_off' AND status='executed' AND incident_id IS NOT NULL)
+$written$;
 CREATE FUNCTION public.amendment_context(p_shipment uuid) RETURNS uuid LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $context$
 DECLARE l public.listings%ROWTYPE;
 BEGIN
  SELECT ls.* INTO l FROM public.shipments sh JOIN public.listings ls ON ls.approved_version_id=sh.listing_version_id WHERE sh.id=p_shipment FOR UPDATE OF ls;
  IF NOT FOUND THEN RAISE EXCEPTION 'not_found' USING ERRCODE='P0002'; END IF;
- IF l.status<>'live' OR EXISTS(SELECT 1 FROM public.listing_cancellations WHERE listing_id=l.id AND status IN ('proposed','approved','executed')) OR EXISTS(SELECT 1 FROM public.settlements WHERE listing_id=l.id) THEN RAISE EXCEPTION 'shipment unavailable' USING ERRCODE='40001'; END IF;
+ IF l.status<>'live' OR public.shipment_written_off(p_shipment) OR EXISTS(SELECT 1 FROM public.listing_cancellations WHERE listing_id=l.id AND status IN ('proposed','approved','executed')) OR EXISTS(SELECT 1 FROM public.settlements WHERE listing_id=l.id) THEN RAISE EXCEPTION 'shipment unavailable' USING ERRCODE='40001'; END IF;
  RETURN l.id;
 END $context$;
 CREATE FUNCTION public.amendment_check_cash(p_listing uuid) RETURNS void LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $cash$
@@ -155,10 +164,10 @@ CREATE FUNCTION public.shipment_step_schedule(p_shipment uuid) RETURNS jsonb LAN
  SELECT coalesce(jsonb_agg(jsonb_build_object('stepId',id,'plannedEndAt',planned_end,'startedAt',started_at,'expectedEndAt',deadline,'late',coalesce(status IN ('pending','in_progress') AND now()>deadline,false)) ORDER BY effective_sequence_no),'[]'::jsonb) FROM deadlines
 $schedule$;
 CREATE OR REPLACE VIEW public.shipment_progress AS
- SELECT sh.id AS shipment_id,sh.listing_version_id,coalesce((SELECT max(s.stage_no) FROM public.shipment_stages s
+ SELECT sh.id AS shipment_id,sh.listing_version_id,CASE WHEN public.shipment_written_off(sh.id) THEN 5 ELSE coalesce((SELECT max(s.stage_no) FROM public.shipment_stages s
  WHERE s.stage_no BETWEEN 1 AND 5
  AND NOT EXISTS (SELECT 1 FROM public.shipment_stages required WHERE required.stage_no BETWEEN 1 AND s.stage_no AND NOT EXISTS(SELECT 1 FROM public.shipment_effective_steps st WHERE st.shipment_id=sh.id AND st.effective_stage_id=required.id))
- AND NOT EXISTS (SELECT 1 FROM public.shipment_effective_steps st JOIN public.shipment_stages tag ON tag.id=st.effective_stage_id WHERE st.shipment_id=sh.id AND tag.stage_no BETWEEN 1 AND s.stage_no AND NOT (st.status IN ('verified','skipped') OR (st.status='done' AND NOT st.verification_required)))),0) AS derived_stage FROM public.shipments sh;
+ AND NOT EXISTS (SELECT 1 FROM public.shipment_effective_steps st JOIN public.shipment_stages tag ON tag.id=st.effective_stage_id WHERE st.shipment_id=sh.id AND tag.stage_no BETWEEN 1 AND s.stage_no AND NOT (st.status IN ('verified','skipped') OR (st.status='done' AND NOT st.verification_required)))),0) END AS derived_stage FROM public.shipments sh;
 CREATE FUNCTION public.amendment_snapshot(p_shipment uuid) RETURNS jsonb LANGUAGE sql STABLE SET search_path=pg_catalog,public,pg_temp AS $snapshot$
  SELECT jsonb_build_object('steps',coalesce(jsonb_agg(jsonb_build_object('id',s.id,'sequenceNo',s.effective_sequence_no,'ownerKind',s.effective_owner_kind,'ownerUserId',s.effective_owner_user_id,'name',s.name,'verificationRequired',s.verification_required,'requiredDocuments',coalesce((SELECT jsonb_agg(q.document_type ORDER BY q.document_type) FROM public.shipment_step_requirements q WHERE q.step_id=s.id AND q.required),'[]'::jsonb),'durationDays',s.effective_duration_days,'stageId',s.effective_stage_id,'costCents',s.effective_cost_cents::text) ORDER BY s.effective_sequence_no),'[]'::jsonb)) FROM public.shipment_effective_steps s WHERE s.shipment_id=p_shipment
 $snapshot$;
@@ -379,7 +388,7 @@ BEGIN
  who:=public.shipment_actor(p_actor,l.manager_party_id);
  IF who='manager' AND public.shipment_manager_takeover(sh.id) THEN RAISE EXCEPTION 'operations takeover required' USING ERRCODE='42501'; END IF;
  IF NOT public.shipment_execution_enabled() THEN RAISE EXCEPTION 'shipment execution disabled' USING ERRCODE='55000'; END IF;
- IF l.status<>'live' OR l.approved_version_id IS DISTINCT FROM sh.listing_version_id OR EXISTS(SELECT 1 FROM public.listing_cancellations WHERE listing_id=l.id AND status IN ('proposed','approved','executed')) THEN RAISE EXCEPTION 'listing execution unavailable'; END IF;
+ IF l.status<>'live' OR public.shipment_written_off(sh.id) OR l.approved_version_id IS DISTINCT FROM sh.listing_version_id OR EXISTS(SELECT 1 FROM public.listing_cancellations WHERE listing_id=l.id AND status IN ('proposed','approved','executed')) THEN RAISE EXCEPTION 'listing execution unavailable'; END IF;
  SELECT funding_target_cents INTO target FROM public.listing_versions WHERE id=l.approved_version_id;
  IF public.initial_funded_capital(l.id) IS DISTINCT FROM target THEN RAISE EXCEPTION 'full funding required'; END IF;
  IF p_action='activate' THEN
@@ -478,7 +487,7 @@ BEGIN
  IF TG_OP='INSERT' THEN
  IF NEW.status<>'reported' OR NEW.version<>1 OR NEW.reviewed_by IS NOT NULL THEN RAISE EXCEPTION 'invalid incident'; END IF;
  ELSE
- IF (to_jsonb(NEW)-'status'-'version'-'reviewed_by'-'last_actor_id'-'last_action'-'decision_reason') IS DISTINCT FROM (to_jsonb(OLD)-'status'-'version'-'reviewed_by'-'last_actor_id'-'last_action'-'decision_reason') OR NEW.version<>OLD.version+1 OR NOT ((OLD.status='reported' AND NEW.status IN ('reviewed','rejected','resolved')) OR (OLD.status='reviewed' AND NEW.status='resolved')) OR (NEW.status='resolved' AND NEW.incident_kind<>'delay') THEN RAISE EXCEPTION 'invalid incident transition'; END IF;
+ IF (to_jsonb(NEW)-'status'-'version'-'reviewed_by'-'last_actor_id'-'last_action'-'decision_reason') IS DISTINCT FROM (to_jsonb(OLD)-'status'-'version'-'reviewed_by'-'last_actor_id'-'last_action'-'decision_reason') OR NEW.version<>OLD.version+1 OR NOT ((OLD.status='reported' AND NEW.status IN ('reviewed','rejected','resolved')) OR (OLD.status='reviewed' AND NEW.status='resolved')) OR (NEW.status='resolved' AND NEW.incident_kind<>'delay' AND NOT EXISTS(SELECT 1 FROM public.shipment_resolutions x WHERE x.incident_id=NEW.id AND x.status='executed' AND x.resolution_type='write_off')) THEN RAISE EXCEPTION 'invalid incident transition'; END IF;
  IF OLD.reviewed_by IS NOT NULL AND NEW.reviewed_by IS DISTINCT FROM OLD.reviewed_by THEN RAISE EXCEPTION 'incident review immutable'; END IF;
  END IF;
  RETURN NEW;
@@ -523,6 +532,64 @@ BEGIN
  INSERT INTO public.audit_logs(actor_id,actor_kind,action,entity_type,entity_id) VALUES(p_actor,'user','incident.'||p_action,'shipment_incident',i.id);
  RETURN jsonb_build_object('id',i.id,'status',i.status,'version',i.version,'financialExecutionAuthorized',false,'replayed',false);
 END $decision$;
+CREATE OR REPLACE FUNCTION public.expense_context(p_shipment uuid) RETURNS uuid LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE l public.listings%ROWTYPE; v uuid;
+BEGIN
+ SELECT ls.* INTO l FROM public.shipments sh JOIN public.listing_versions lv ON lv.id=sh.listing_version_id JOIN public.listings ls ON ls.id=lv.listing_id WHERE sh.id=p_shipment FOR UPDATE OF ls;
+ IF NOT FOUND THEN RAISE EXCEPTION 'not_found' USING ERRCODE='P0002'; END IF;
+ SELECT listing_version_id INTO v FROM public.shipments WHERE id=p_shipment;
+ IF l.status<>'live' OR public.shipment_written_off(p_shipment) OR l.approved_version_id IS DISTINCT FROM v OR NOT EXISTS(SELECT 1 FROM public.shipment_execution_runs WHERE shipment_id=p_shipment) OR EXISTS(SELECT 1 FROM public.listing_cancellations WHERE listing_id=l.id AND status IN ('proposed','approved','executed')) THEN RAISE EXCEPTION 'shipment unavailable'; END IF;
+ RETURN l.id;
+END $$;
+CREATE FUNCTION public.zero_writeoff_validate(p_shipment uuid,p_incident uuid,p_actor uuid) RETURNS void LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $validate$
+DECLARE i public.shipment_incident_reports%ROWTYPE; lid uuid;
+BEGIN
+ PERFORM public.treasury_require_permission(p_actor);
+ IF NOT public.shipment_zero_writeoff_enabled() OR NOT public.shipment_amendments_enabled() OR NOT public.shipment_execution_enabled() OR NOT public.internal_funding_enabled() THEN RAISE EXCEPTION 'writeoff execution disabled' USING ERRCODE='55000'; END IF;
+ lid:=public.expense_context(p_shipment);
+ SELECT * INTO i FROM public.shipment_incident_reports WHERE id=p_incident AND shipment_id=p_shipment AND proposed_outcome='write_off' AND status='reviewed' FOR UPDATE;
+ IF NOT FOUND OR i.requested_by=p_actor OR i.reviewed_by IS NULL OR i.requested_by=i.reviewed_by THEN RAISE EXCEPTION 'independently reviewed writeoff required' USING ERRCODE='42501'; END IF;
+ PERFORM public.sale_evidence_check(p_shipment,i.evidence_version_id,'incident_evidence');
+ IF EXISTS(SELECT 1 FROM public.shipment_sale_receipts WHERE shipment_id=p_shipment) OR EXISTS(SELECT 1 FROM public.shipment_receipt_requests q JOIN public.shipment_sales z ON z.id=q.sale_id WHERE z.shipment_id=p_shipment AND q.status IN ('pending','returned')) OR EXISTS(SELECT 1 FROM public.shipment_sales WHERE shipment_id=p_shipment AND status IN ('draft','proposed','returned')) OR EXISTS(SELECT 1 FROM public.shipment_expenses WHERE shipment_id=p_shipment AND status NOT IN ('closed','rejected','cancelled')) OR EXISTS(SELECT 1 FROM public.sale_proceeds_utilizations u JOIN public.shipment_expenses e ON e.id=u.target_expense_id WHERE e.shipment_id=p_shipment AND u.status IN ('proposed','approved')) OR EXISTS(SELECT 1 FROM public.expense_overrun_requests o JOIN public.shipment_expenses e ON e.id=o.expense_id WHERE e.shipment_id=p_shipment AND o.status IN ('proposed','approved')) OR EXISTS(SELECT 1 FROM public.shipment_amendment_requests a JOIN public.shipment_plan_changes p ON p.id=a.change_id WHERE p.shipment_id=p_shipment AND a.status IN ('proposed','reviewed')) OR EXISTS(SELECT 1 FROM public.shipment_incident_reports x WHERE x.shipment_id=p_shipment AND x.id<>i.id AND x.status IN ('reported','reviewed')) THEN RAISE EXCEPTION 'writeoff has unresolved financial or operational commitments' USING ERRCODE='23514'; END IF;
+ PERFORM public.amendment_check_cash(lid);
+END $validate$;
+CREATE FUNCTION public.shipment_resolution_guard() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $guard$
+BEGIN
+ IF TG_OP IN ('UPDATE','DELETE') THEN RAISE EXCEPTION 'shipment resolution history immutable'; END IF;
+ IF NEW.status='proposed' AND NEW.incident_id IS NULL AND NEW.executed_by IS NULL AND NEW.executed_at IS NULL THEN RETURN NEW; END IF;
+ IF NEW.status<>'executed' OR NEW.resolution_type<>'write_off' OR NEW.incident_id IS NULL OR NEW.executed_by IS NULL OR NEW.executed_at IS NULL OR length(btrim(coalesce(NEW.execution_reason,''))) NOT BETWEEN 1 AND 1000 OR NOT EXISTS(SELECT 1 FROM public.shipment_incident_reports i WHERE i.id=NEW.incident_id AND i.requested_by=NEW.requested_by AND i.reason=NEW.reason) THEN RAISE EXCEPTION 'typed zero writeoff required'; END IF;
+ PERFORM public.zero_writeoff_validate(NEW.shipment_id,NEW.incident_id,NEW.executed_by);
+ RETURN NEW;
+END $guard$;
+DROP TRIGGER gate_shipment_resolutions ON public.shipment_resolutions;
+CREATE TRIGGER gate_shipment_resolutions BEFORE INSERT OR UPDATE OR DELETE ON public.shipment_resolutions FOR EACH ROW EXECUTE FUNCTION public.shipment_resolution_guard();
+ALTER TABLE public.shipment_resolutions ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.shipment_resolutions FROM PUBLIC;
+CREATE FUNCTION public.incident_execute_zero_writeoff(p_actor uuid,p_id uuid,p_version integer,p_reason text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $execute$
+DECLARE i public.shipment_incident_reports%ROWTYPE; x public.shipment_resolutions%ROWTYPE; lid uuid;
+BEGIN
+ PERFORM public.treasury_require_permission(p_actor);
+ IF p_version IS NULL OR p_version<1 OR length(btrim(coalesce(p_reason,''))) NOT BETWEEN 1 AND 1000 THEN RAISE EXCEPTION 'invalid writeoff execution' USING ERRCODE='22023'; END IF;
+ SELECT * INTO i FROM public.shipment_incident_reports WHERE id=p_id;
+ IF NOT FOUND THEN RAISE EXCEPTION 'not_found' USING ERRCODE='P0002'; END IF;
+ SELECT l.id INTO lid FROM public.shipments sh JOIN public.listings l ON l.approved_version_id=sh.listing_version_id WHERE sh.id=i.shipment_id FOR UPDATE OF l;
+ IF NOT FOUND THEN RAISE EXCEPTION 'not_found' USING ERRCODE='P0002'; END IF;
+ SELECT * INTO i FROM public.shipment_incident_reports WHERE id=p_id FOR UPDATE;
+ IF p_actor=i.requested_by THEN RAISE EXCEPTION 'independent writeoff required' USING ERRCODE='42501'; END IF;
+ IF i.status='resolved' AND i.version=p_version+1 AND i.last_actor_id=p_actor AND i.last_action='execute_zero_writeoff' AND i.decision_reason=btrim(p_reason) THEN
+ SELECT * INTO STRICT x FROM public.shipment_resolutions WHERE incident_id=i.id AND status='executed';
+ RETURN jsonb_build_object('id',i.id,'resolutionId',x.id,'status',i.status,'version',i.version,'receivedCents','0','replayed',true);
+ END IF;
+ IF i.status<>'reviewed' OR i.version<>p_version OR i.proposed_outcome<>'write_off' THEN RAISE EXCEPTION 'stale or unsupported writeoff request' USING ERRCODE='40001'; END IF;
+ PERFORM public.zero_writeoff_validate(i.shipment_id,i.id,p_actor);
+ INSERT INTO public.shipment_resolutions(shipment_id,resolution_type,reason,requested_by,status,incident_id,executed_by,executed_at,execution_reason) VALUES(i.shipment_id,'write_off',i.reason,i.requested_by,'executed',i.id,p_actor,now(),btrim(p_reason)) RETURNING * INTO x;
+ UPDATE public.shipment_incident_reports SET status='resolved',version=version+1,last_actor_id=p_actor,last_action='execute_zero_writeoff',decision_reason=btrim(p_reason) WHERE id=i.id RETURNING * INTO i;
+ INSERT INTO public.shipment_stage_history(shipment_id,stage_id) SELECT i.shipment_id,id FROM public.shipment_stages WHERE stage_no=5 ON CONFLICT DO NOTHING;
+ INSERT INTO public.shipment_change_events(incident_id,actor_id,action,version,reason) VALUES(i.id,p_actor,'execute_zero_writeoff',i.version,btrim(p_reason));
+ INSERT INTO public.audit_logs(actor_id,actor_kind,action,entity_type,entity_id,details) VALUES(p_actor,'user','incident.zero_writeoff','shipment_incident',i.id,jsonb_build_object('resolutionId',x.id,'receivedCents','0'));
+ INSERT INTO public.outbox_events(event_type,aggregate_type,aggregate_id,dedupe_key,payload) VALUES('shipment.zero_writeoff','shipment',i.shipment_id,'zero-writeoff:'||x.id,jsonb_build_object('resolutionId',x.id,'receivedCents','0'));
+ RETURN jsonb_build_object('id',i.id,'resolutionId',x.id,'status',i.status,'version',i.version,'receivedCents','0','replayed',false);
+END $execute$;
 CREATE FUNCTION public.amendment_read(p_actor uuid,p_shipment uuid,p_offset integer) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $read$
 DECLARE sh public.shipments%ROWTYPE; changes jsonb; incidents jsonb;
 BEGIN
@@ -533,6 +600,10 @@ BEGIN
  SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.created_at DESC,x.id DESC),'[]') INTO incidents FROM (SELECT id,incident_kind,proposed_outcome,reason,evidence_version_id,status,version,created_at,decision_reason FROM public.shipment_incident_reports WHERE shipment_id=p_shipment ORDER BY created_at DESC,id DESC OFFSET p_offset LIMIT 101) x;
  RETURN jsonb_build_object('shipmentId',p_shipment,'planRevision',public.shipment_plan_revision(p_shipment),'effectiveCycleDays',public.shipment_effective_cycle(sh.listing_version_id),'schedule',public.shipment_schedule(sh.listing_version_id),'operationsTakeover',public.shipment_manager_takeover(p_shipment),'stepSchedule',public.shipment_step_schedule(p_shipment),'effectivePlan',public.amendment_snapshot(p_shipment),'items',CASE WHEN jsonb_array_length(changes)>100 THEN changes-100 ELSE changes END,'hasMore',jsonb_array_length(changes)>100,'incidents',CASE WHEN jsonb_array_length(incidents)>100 THEN incidents-100 ELSE incidents END,'incidentsHasMore',jsonb_array_length(incidents)>100,'executionEnabled',public.shipment_amendments_enabled() AND public.shipment_execution_enabled());
 END $read$;
+CREATE OR REPLACE FUNCTION public.sale_collection_projection(p_shipment uuid) RETURNS jsonb LANGUAGE sql STABLE SET search_path=pg_catalog,public,pg_temp AS $$
+ SELECT CASE WHEN public.shipment_written_off(p_shipment) THEN jsonb_build_object('collectionStatus','written_off','receivedCents','0','collectionClosed',true) ELSE coalesce((SELECT jsonb_build_object('expectedSaleCents',sh.expected_sale_cents::text,'invoiceAmountCents',s.amount_cents::text,'receivedCents',r.total::text,'approvedShortfallCents',f.total::text,'outstandingCents',greatest(s.amount_cents-r.total-f.total,0)::text,'collectionStatus',CASE WHEN f.total>0 THEN 'closed_with_shortfall' WHEN r.total=s.amount_cents THEN 'fully_paid' WHEN EXISTS(SELECT 1 FROM public.shipment_sale_shortfalls q WHERE q.sale_id=s.id AND q.status='proposed') THEN 'shortfall_under_review' WHEN r.total>0 THEN 'partially_paid' ELSE 'awaiting_payment' END,'collectionClosed',r.total+f.total=s.amount_cents AND NOT EXISTS(SELECT 1 FROM public.shipment_receipt_requests q WHERE q.sale_id=s.id AND q.status IN ('pending','returned')))
+ FROM public.shipment_sales s JOIN public.shipments sh ON sh.id=s.shipment_id CROSS JOIN LATERAL(SELECT coalesce(sum(amount_cents),0) total FROM public.shipment_sale_receipts WHERE sale_id=s.id) r CROSS JOIN LATERAL(SELECT coalesce(sum(amount_cents),0) total FROM public.shipment_sale_shortfalls WHERE sale_id=s.id AND status='approved') f WHERE s.shipment_id=p_shipment AND s.sale_kind='original' AND s.status='confirmed'),jsonb_build_object('collectionStatus','awaiting_sale','collectionClosed',false)) END
+$;
 CREATE OR REPLACE FUNCTION public.sale_listing_reconciliation(p_actor uuid,p_listing uuid) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE l public.listings%ROWTYPE; cap numeric; receipts numeric; expenses numeric; refunds numeric; actual numeric; expected numeric; items jsonb; blockers text[]:=ARRAY[]::text[];
 BEGIN
@@ -568,6 +639,6 @@ BEGIN
  SELECT jsonb_build_object('listingId',p_listing,'expectedCostCents',v.funding_target_cents::text,'expectedSaleCents',v.expected_sale_cents::text,'originalCycleDays',v.cycle_days,'effectiveCycleDays',public.shipment_effective_cycle(v.id),'schedule',public.shipment_schedule(v.id),'paidExpenseCents',f.paid_expense_cents::text,'receivedSaleCents',f.received_sale_cents::text,'stage',coalesce(lp.derived_stage,0),'shipments',coalesce((SELECT jsonb_agg(jsonb_build_object('number',sh.shipment_number,'name',sh.name,'plannedStartDays',sh.planned_start_days,'collection',public.sale_collection_projection(sh.id),'stage',coalesce(sp.derived_stage,0),'milestones',coalesce((SELECT jsonb_agg(jsonb_build_object('stage',st.stage_no,'recordedAt',h.created_at) ORDER BY st.stage_no) FROM public.shipment_stage_history h JOIN public.shipment_stages st ON st.id=h.stage_id WHERE h.shipment_id=sh.id),'[]'::jsonb)) ORDER BY sh.shipment_number) FROM public.shipments sh LEFT JOIN public.shipment_progress sp ON sp.shipment_id=sh.id WHERE sh.listing_version_id=v.id),'[]'::jsonb)) INTO result FROM public.listing_versions v JOIN public.listing_trade_finance_summary f ON f.listing_version_id=v.id LEFT JOIN public.listing_progress lp ON lp.listing_version_id=v.id WHERE v.id=v_id;
  RETURN result;
 END $$;
-REVOKE ALL ON FUNCTION public.shipment_amendments_enabled(),public.amendment_context(uuid),public.amendment_check_cash(uuid),public.amendment_assignee_valid(uuid,text,uuid),public.amendment_reviewer(uuid,uuid),public.amendment_read_actor(uuid,uuid),public.shipment_plan_revision(uuid),public.shipment_effective_cycle(uuid),public.shipment_schedule(uuid),public.shipment_manager_takeover(uuid),public.shipment_step_schedule(uuid),public.amendment_snapshot(uuid),public.amendment_after(uuid,uuid,text,jsonb),public.amendment_guard(),public.amendment_propose(uuid,uuid,uuid,integer,integer,text,jsonb,text,uuid,text),public.amendment_decide(uuid,uuid,integer,text,text),public.amendment_guard_expense(),public.incident_guard(),public.incident_report(uuid,uuid,text,text,text,uuid,text),public.incident_decide(uuid,uuid,integer,text,text),public.amendment_read(uuid,uuid,integer) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.amendment_propose(uuid,uuid,uuid,integer,integer,text,jsonb,text,uuid,text),public.amendment_decide(uuid,uuid,integer,text,text),public.incident_report(uuid,uuid,text,text,text,uuid,text),public.incident_decide(uuid,uuid,integer,text,text),public.amendment_read(uuid,uuid,integer) TO shehnat_api_trade;
+REVOKE ALL ON FUNCTION public.shipment_zero_writeoff_enabled(),public.shipment_written_off(uuid),public.zero_writeoff_validate(uuid,uuid,uuid),public.shipment_resolution_guard(),public.incident_execute_zero_writeoff(uuid,uuid,integer,text),public.shipment_amendments_enabled(),public.amendment_context(uuid),public.amendment_check_cash(uuid),public.amendment_assignee_valid(uuid,text,uuid),public.amendment_reviewer(uuid,uuid),public.amendment_read_actor(uuid,uuid),public.shipment_plan_revision(uuid),public.shipment_effective_cycle(uuid),public.shipment_schedule(uuid),public.shipment_manager_takeover(uuid),public.shipment_step_schedule(uuid),public.amendment_snapshot(uuid),public.amendment_after(uuid,uuid,text,jsonb),public.amendment_guard(),public.amendment_propose(uuid,uuid,uuid,integer,integer,text,jsonb,text,uuid,text),public.amendment_decide(uuid,uuid,integer,text,text),public.amendment_guard_expense(),public.incident_guard(),public.incident_report(uuid,uuid,text,text,text,uuid,text),public.incident_decide(uuid,uuid,integer,text,text),public.amendment_read(uuid,uuid,integer) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.incident_execute_zero_writeoff(uuid,uuid,integer,text),public.amendment_propose(uuid,uuid,uuid,integer,integer,text,jsonb,text,uuid,text),public.amendment_decide(uuid,uuid,integer,text,text),public.incident_report(uuid,uuid,text,text,text,uuid,text),public.incident_decide(uuid,uuid,integer,text,text),public.amendment_read(uuid,uuid,integer) TO shehnat_api_trade;
 COMMIT;
