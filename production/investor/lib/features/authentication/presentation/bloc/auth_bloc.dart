@@ -38,6 +38,7 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
   final SessionRepository _repository;
   bool _registrationQueued = false;
   bool _logoutPending = false;
+  bool _logoutRequested = false;
   String? _observedIdentity;
   int _identityGeneration = 0;
   int _publishedGeneration = -1;
@@ -45,12 +46,13 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
   bool isCurrentSession(SessionAccount account) {
     final current = state;
     final repository = _repository;
-    return !_logoutPending && current is AuthAuthenticated && identical(current.account, account) &&
+    return !_logoutRequested && !_logoutPending && current is AuthAuthenticated && identical(current.account, account) &&
       _publishedGeneration == _identityGeneration &&
       (repository is! ObservableGoogleSessionRepository || repository.currentIdentity == account.providerUid);
   }
 
   bool _validOutcome(String? uid, int generation, {bool allowIdentityChange = false}) {
+    if (_logoutRequested || _logoutPending) return false;
     final repository = _repository;
     if (repository is! ObservableGoogleSessionRepository) return true;
     final delta = _identityGeneration - generation;
@@ -71,9 +73,15 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
 
   @override
   void add(AuthEvent event) {
+    // Fence existing clients and in-flight sign-in outcomes immediately, not
+    // only when the sequential event handler eventually reaches logout.
+    if (event is AuthSignOutRequested) {
+      if (_logoutRequested) return;
+      _logoutRequested = true;
+    }
     // Suppress repeated clicks while a registration command is queued or running.
     if (event is AuthRegistrationSubmitted) {
-      if (_logoutPending || _registrationQueued || state is! AuthRegistrationRequired) return;
+      if (_logoutRequested || _logoutPending || _registrationQueued || state is! AuthRegistrationRequired) return;
       _registrationQueued = true;
     }
     super.add(event);
@@ -90,9 +98,16 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
 
   Future<void> _handle(AuthEvent event, Emitter<AuthState> emit) async {
     final generation = _identityGeneration;
+    if (event is AuthSignOutRequested) {
+      _logoutRequested = false;
+      emit(const AuthLoading());
+      await _finishLogout(emit);
+      return;
+    }
+    if (_logoutRequested && event is! AuthIdentityChanged && event is! AuthSessionRevoked) return;
     if (_logoutPending && event is! AuthIdentityChanged && event is! AuthSessionRevoked) {
       // A failed explicit sign-out must never be followed by automatic restore.
-      if (event is AuthSignOutRequested || event is AuthRestoreRequested) {
+      if (event is AuthRestoreRequested) {
         emit(const AuthLoading());
         await _finishLogout(emit);
       }
@@ -199,7 +214,7 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
         case AuthEquityPreviewChanged():
           return;
         case AuthSignOutRequested():
-          await _finishLogout(emit);
+          return;
       }
     } on SessionRevoked {
       emit(const AuthSignedOut());
