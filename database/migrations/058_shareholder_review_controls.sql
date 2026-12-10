@@ -151,6 +151,18 @@ END $flags$;
 REVOKE ALL ON FUNCTION public.staff_listing_shareholder_flags(uuid,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.staff_listing_shareholder_flags(uuid,uuid) TO shehnat_api_trade;
 
+-- Scoped queue projection: do not grant the runtime role access to workflow tables.
+CREATE FUNCTION public.staff_listing_shareholder_queue(p_actor uuid) RETURNS SETOF jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $queue$
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.users u JOIN public.user_roles ur ON ur.user_id=u.id AND ur.revoked_at IS NULL JOIN public.roles ro ON ro.id=ur.role_id AND ro.is_active JOIN public.role_permissions rp ON rp.role_id=ro.id JOIN public.permissions pm ON pm.id=rp.permission_id WHERE u.id=p_actor AND u.status='active' AND u.account_type='staff' AND pm.code='listing.review') THEN RAISE EXCEPTION 'forbidden' USING ERRCODE='42501'; END IF;
+ RETURN QUERY SELECT jsonb_build_object('id',l.id,'listing_number',l.listing_number,'status',l.status,'version',l.version,'name',v.name,'funding_target_cents',v.funding_target_cents::text,'expected_sale_cents',v.expected_sale_cents::text,'cycle_days',v.cycle_days,'shareholder',jsonb_build_object('shareholderListing',coalesce(x.buyer_party_id IS NOT NULL,false),'waiverRequested',coalesce(x.waiver_requested,false),'financialExecutionEnabled',false))
+ FROM public.listings l JOIN public.listing_versions v ON v.listing_id=l.id AND v.revision=l.current_revision JOIN public.approval_subjects sub ON sub.listing_version_id=v.id JOIN public.approval_requests r ON r.subject_id=sub.id JOIN public.approval_workflow_steps st ON st.id=r.current_step_id LEFT JOIN public.listing_shareholder_reviews x ON x.listing_version_id=v.id
+ WHERE l.status='in_review' AND r.status='pending' AND public.common_can_review(p_actor,r.current_step_id) AND (r.assigned_to IS NULL OR r.assigned_to=p_actor OR (public.common_is_owner(p_actor) AND st.allow_owner_override)) ORDER BY l.created_at,l.id LIMIT 100;
+END $queue$;
+REVOKE ALL ON FUNCTION public.staff_listing_shareholder_queue(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.staff_listing_shareholder_queue(uuid) TO shehnat_api_trade;
+
 CREATE FUNCTION public.guard_shareholder_review_release() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $guard$
 BEGIN
  IF NEW.status IN ('approved','live') AND NEW.status IS DISTINCT FROM OLD.status AND EXISTS(SELECT 1 FROM public.listing_shareholder_reviews x JOIN public.listing_versions v ON v.id=x.listing_version_id WHERE v.listing_id=NEW.id AND v.revision=NEW.current_revision AND (x.buyer_party_id IS NOT NULL OR x.waiver_requested)) THEN
