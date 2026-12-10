@@ -1,14 +1,16 @@
 import {request,requestBlob} from './client';
 export const uuid=(value:string)=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 const id=(value:string)=>{if(!uuid(value))throw new Error('Invalid record ID');return value};
-export interface OverrunQuote {listingId:string;listingVersionId:string;expenseId:string;expenseVersion:number;amountCents:string;budgetExcessCents:string;proceedsCents:string;shortfallCents:string;availableCapitalCents:string;executionEnabled:boolean}
-export interface OverrunItem {id:string;expense_id:string;version:number;status:string;amount_cents:string;budget_excess_cents:string;proceeds_cents:string;shortfall_cents:string;reason:string;evidence_version_id:string;decision_reason:string|null;contribution_id:string|null;journal_id:string|null}
+export interface OverrunQuote {shipmentId?:string;canPropose?:boolean;listingId:string;listingVersionId:string;expenseId:string;expenseVersion:number;amountCents:string;budgetExcessCents:string;proceedsCents:string;shortfallCents:string;availableCapitalCents:string;executionEnabled:boolean}
+export interface OverrunItem {id:string;expense_id:string;shipment_id:string;can_decide:boolean;version:number;status:string;amount_cents:string;budget_excess_cents:string;proceeds_cents:string;shortfall_cents:string;reason:string;evidence_version_id:string;decision_reason:string|null;contribution_id:string|null;journal_id:string|null}
 export interface OverrunSummary {listingId:string;originalTargetCents:string;initialCapitalCents:string;overrunCapitalCents:string;totalNetCapitalCents:string;reconciliationStatus:string;expectedEscrowCents:string;actualEscrowCents:string;items:OverrunItem[];hasMore:boolean;executionEnabled:boolean}
 export interface ExpenseList {items:{id:string;description:string;status:string;version:number;actual_amount_cents:string|null}[];hasMore:boolean}
 export type OverrunAction='approve'|'reject'|'cancel'|'execute';
 export interface Proposal {expenseVersion:number;reason:string;documentVersionId:string}
 export interface Result {id:string;status:string;version:number;shortfallCents:string;replayed:boolean;contributionId?:string;journalId?:string}
 export const overrun={
+ capabilities:()=>request<{operations:boolean;finance:boolean}>('GET','/api/v1/staff/overrun/capabilities'),
+ discovery:(offset=0)=>request<{items:{listing_id:string;listing_name:string;listing_number:string;shipment_id:string;shipment_name:string}[];hasMore:boolean}>('GET','/api/v1/staff/overrun/discovery?offset='+offset),
  expenses:(shipment:string)=>request<ExpenseList>('GET','/api/v1/shipments/'+id(shipment)+'/expenses'),
  quote:(expense:string)=>request<OverrunQuote>('GET','/api/v1/expenses/'+id(expense)+'/overrun-quote'),
  summary:(listing:string,offset=0)=>request<OverrunSummary>('GET','/api/v1/listings/'+id(listing)+'/overrun-requests?offset='+offset),

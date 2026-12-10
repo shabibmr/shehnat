@@ -1,3 +1,5 @@
+import {useQuery} from '@tanstack/react-query';
+import {overrun} from '../api/overrun';
 import { NavLink, Outlet } from 'react-router';
 import { useAuth, useMe } from '../auth/auth';
 
@@ -14,7 +16,8 @@ const nav: { to: string; label: string; permission?: string }[] = [
 export function Layout() {
   const { signOut } = useAuth();
   const me = useMe();
-  const visible = nav.filter((n) => (n.to === '/rejected-registrations' || n.to === '/shareholders') ? me.canReopenRegistrations === true : !n.permission || me.permissions.includes(n.permission));
+  const cap=useQuery({queryKey:['overrun-capabilities'],queryFn:overrun.capabilities,retry:false});
+  const visible = nav.filter((n) => n.to==='/overrun'?(!cap.error&&(cap.data?.operations===true||cap.data?.finance===true)): (n.to === '/rejected-registrations' || n.to === '/shareholders') ? me.canReopenRegistrations === true : !n.permission || me.permissions.includes(n.permission));
   return (
     <div className="shell">
       <a className="skip-link" href="#main">
