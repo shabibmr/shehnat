@@ -219,7 +219,7 @@ export interface MasterEdit {id?:string;version?:number;name:string;active:boole
 export interface ShareholderCandidate {id:string;display_name:string|null;shareholder_status:string;version:number;eligible:boolean}
 export interface ShareholderReview {buyerPartyId:string|null;buyerName:string|null;buyerEligible:boolean;waiverRequested:boolean;version:number;canSelectBuyer:boolean;canAuthorizeWaiver:boolean;candidates:{id:string;display_name:string|null}[];hasMore:boolean;financialExecutionEnabled:false}
 export const api = {
-  shareholders:(offset:number)=>request<{items:ShareholderCandidate[];hasMore:boolean}>('GET',`/api/v1/staff/shareholders?offset=${offset}`),
+  shareholders:(offset:number)=>request<{items:ShareholderCandidate[];hasMore:boolean}>('GET',`/api/v1/staff/shareholder-candidates?offset=${offset}`),
   setShareholder:(id:string,version:number,active:boolean,reason:string)=>request<unknown>('PATCH',`/api/v1/staff/shareholders/${id}`,{version,active,reason}),
   shareholderReview:(id:string)=>request<ShareholderReview>('GET',`/api/v1/staff/listing-reviews/${id}/shareholder`),
   saveShareholderReview:(id:string,body:{version:number;buyerPartyId?:string;waiverRequested:boolean;reason:string})=>request<unknown>('POST',`/api/v1/staff/listing-reviews/${id}/shareholder`,body),
