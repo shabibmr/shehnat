@@ -250,7 +250,7 @@ class InvestorApi {
     return _client.sendJson(
       'POST',
       '/api/v1/listings/$listingId/contributions',
-      {'amountCents': amountCents,if(review!=null)'review':review},
+      {'amountCents': amountCents, 'review': ?review},
       idempotencyKey: idempotencyKey,
     );
   }
