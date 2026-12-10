@@ -60,7 +60,7 @@ Scope: the staff Admin web app in `production/admin`. Backend, database and poli
 ## 3. Review queue (D8)
 - [x] Pending approvals list, assign to me, unassign, route by subject type. **[DONE]**
 - [x] Subject types shown with product labels ("Deal Broker registration", "Identity KYC"). **[DONE]**
-- [ ] P0 · 15 Dec — Eligible reviewer picker and reassignment UI. Backend eligible-reviewers endpoint and assignment checks ready (#31, migration 047). **[DEV-PARTIAL]**
+- [x] P0 · 15 Dec — Eligible reviewer picker and reassignment UI. Backend eligible-reviewers endpoint and assignment checks ready (#31, migration 047). **[DONE]** Implemented and merged in PR #35 (724dfe9), Admin CI passed; live UAT separate.
 - [ ] P0 · 15 Dec — Verify assignment/unassignment and stale versions in staging; backend regression tests exist. **[UAT]**
 - [ ] P1 · 31 Dec — Show requested date, applicant name and step name. Backend: missing. **[DEV]**
 - [ ] P1 · 31 Dec — Filters by type and assignment; pagination beyond 100 rows. Backend: missing. **[DEV]**
@@ -84,7 +84,7 @@ Scope: the staff Admin web app in `production/admin`. Backend, database and poli
 - [x] Registration detail, documents, decision with exposure limit and trading-verified flag. **[DONE]**
 - [x] Screens say "Deal Broker registration"; route `/deal-broker-registrations/:id`. **[DONE]**
 - [ ] P0 · 15 Dec — Verify assigned reviewer final approval on staging; backend implementation merged (#31, 044). **[UAT]**
-- [ ] P0 · 15 Dec — Prefill default Exposure limit and allow owner-only override in Admin. Backend returns exposure capability/default and enforces override rules (#31, 044); current UI still has manual limit input. Include required override reason. **[DEV-PARTIAL]**
+- [x] P0 · 15 Dec — Prefill default Exposure limit and allow owner-only override in Admin. Backend returns exposure capability/default and enforces override rules (#31, 044); current UI still has manual limit input. Include required override reason. **[DONE]** Implemented and merged in PR #35 (724dfe9), Admin CI passed; live UAT separate.
 - [x] Typed registration detail: trading name, registration country by name, registration number (or individual trader), activities, experience, previous shipments, declaration. **[DONE]**
 - [ ] P0 · 15 Dec — Verify Broker Return/Reject/owner reopen end to end; backend and Admin reopening merged (#26/#29). Broker client remains dependency. **[UAT]**
 - [ ] P0 · 15 Dec — Verify the flow end to end with a synthetic Deal Broker. Backend: ready. **[UAT]**
@@ -169,7 +169,7 @@ Handed off to the backend session in the root [TASKS.md](../../TASKS.md) section
 8. Response schemas on routes so API types can be generated (registration and listing detail are typed by hand from the handlers for now).
 
 ## Counts
-Actual checklist items: 102 (excluding the two status-convention examples). Done 33; open 69 (45 development, including 16 partial; 16 UAT; 4 configuration/deployment; 4 policy). Due 15 Dec: 31 open (13 DEV, 15 UAT, 3 CONFIG). Due 31 Dec: 34 open (29 DEV, 1 UAT, 1 CONFIG, 3 POLICY). Later/release: 4 (3 DEV, 1 POLICY).
+Actual checklist items: 102 (excluding the two status-convention examples). Done 35; open 67 (43 development, including 14 partial; 16 UAT; 4 configuration/deployment; 4 policy). Due 15 Dec: 29 open (11 DEV, 15 UAT, 3 CONFIG). Due 31 Dec: 34 open (29 DEV, 1 UAT, 1 CONFIG, 3 POLICY). Later/release: 4 (3 DEV, 1 POLICY).
 
 ### Task 01 security execution checkpoint (2026-12-10)
 
@@ -215,3 +215,6 @@ Dates are target sequencing, not capacity-validated estimates. Five days to firs
 
 ### Task 03/04 implementation checkpoint
 ManagerReviewPage now displays the backend default exposure and setting version, limits explicit overrides to server-authorized owners, validates amounts and evidence verification, and requires a reason for overrides. ApprovalsPage now retrieves eligible reviewers per request, supports explicit reassignment with optional reason, rejects stale selection versions and refreshes the queue after assignment attempts. Policy regression tests added; Admin CI and live UAT pending. Keep original checklist counts until CI and merge confirm completion. PR #30 tracker conflict persists, no fresh CI reported; do not merge until resolved. No live migrations/deployment.
+
+### Task 05 checkpoint
+PR #35 merged after Admin CI passed (724dfe9); exposure and eligible reviewer UI development complete, live acceptance open. PR #30 preserved on clean replacement PR #36 based on latest main, awaiting fresh CI and Flutter verification. Task 05: owner master-data panels for country restrictions (add/revoke), prohibited goods (add/edit/deactivate), product categories (add/edit/deactivate, parent, sort, immutable code), default exposure (exact cents, versioned PATCH); mandatory reasons, pagination, optimistic version checks and regression tests authored. CI pending. Parent selector currently limited to current page plus existing parent; unsafe JSON numeric exposure displayed as unavailable rather than rounded. No live migrations or deployment.
