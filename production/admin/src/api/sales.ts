@@ -1,4 +1,4 @@
-import {request} from './client';
+import {request,requestBlob} from './client';
 import {uuid} from './overrun';
 const id=(s:string)=>{if(!uuid(s))throw Error('Invalid record ID');return s};
 export type EvidenceKind='sale_invoice'|'sale_receipt'|'sale_shortfall'|'proceeds_evidence';
@@ -10,7 +10,18 @@ export interface SourceReceipt {id:string;shipment_id:string;amount_cents:string
 export interface Proceeds {listingId:string;receivedCents:string;reservedCents:string;consumedCents:string;availableCents:string;expectedEscrowCents:string;actualEscrowCents:string|null;capitalCommittedCents:string;reconciliationStatus:string;items:Reservation[];receipts:SourceReceipt[];hasMore:boolean;receiptsHasMore:boolean;executionEnabled:boolean}
 export interface Reconciliation {listingId:string;capitalCents:string;refundCents:string;receivedCents:string;paidExpenseCents:string;expectedEscrowCents:string;actualEscrowCents:string|null;reconciliationStatus:string;shipments:{shipmentId:string;operationalStage:number;collection:unknown}[];preconditionsSatisfied:boolean;blockers:string[];settlementAuthorized:false}
 export interface Paged<T>{items:T[];hasMore:boolean}
+export type SalesKind='invoice'|'invoice_confirm'|'invoice_return'|'invoice_resubmit'|'receipt'|'receipt_correct'|'receipt_decision'|'shortfall'|'shortfall_decision'|'reservation'|'reservation_decision';
+export type SalesPayload=Record<string,string|number>;
+export interface SalesCommand {id:string;kind:SalesKind;target_id:string;payload:SalesPayload;version:number;outcome:Record<string,unknown>|null}
 export const sales={
+ access:(kind:SalesKind,targetId:string)=>request<{allowed:boolean}>('GET','/api/v1/staff/sales/command-access?kind='+kind+'&targetId='+id(targetId)),
+ prepare:(key:string,kind:SalesKind,targetId:string,payload:SalesPayload)=>request<{id:string}>('POST','/api/v1/staff/sales/commands',{key,kind,targetId,payload}),
+ run:(commandId:string)=>request<Record<string,unknown>>('POST','/api/v1/staff/sales/commands/'+id(commandId)+'/run'),
+ abandon:(commandId:string,version:number,reason:string)=>request<Record<string,unknown>>('POST','/api/v1/staff/sales/commands/'+id(commandId)+'/abandon',{version,reason}),
+ commands:(offset=0)=>request<Paged<SalesCommand>>('GET','/api/v1/staff/sales/commands?offset='+offset),
+ accounts:()=>request<{items:{accountRef:string}[]}>('GET','/api/v1/staff/sale-receiving-accounts'),
+ evidence:(shipment:string,doc:string)=>requestBlob('/api/v1/shipments/'+id(shipment)+'/sale-evidence/'+id(doc)),
+
  shipment:(shipment:string)=>request<{shipmentId:string;operationalStage:number;sale:Sale|null;executionEnabled:boolean}>('GET','/api/v1/shipments/'+id(shipment)+'/sales'),
  receipts:(sale:string,offset=0)=>request<Paged<Receipt>>('GET','/api/v1/sales/'+id(sale)+'/receipts?offset='+offset),
  shortfalls:(sale:string,offset=0)=>request<Paged<Shortfall>>('GET','/api/v1/sales/'+id(sale)+'/shortfalls?offset='+offset),
