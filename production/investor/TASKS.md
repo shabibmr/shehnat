@@ -27,7 +27,8 @@ Target: 15 December 2026. Priorities are proposed; actual acceptance requires st
 - [ ] INV-15 Server-authorized equity and treasury views; approved rules required.
 
 ## Integration status
-- INV-04: Google-verified registration form, BLoC submission, identity-bound backend registration and retry verification implemented; legal consent and KYC remain pending. PR #45 integration acceptance and staging configuration remain separate gates.
+- INV-04: Google-verified registration form and identity-bound submission implemented; consent, regression coverage and staging acceptance pending.
+- PR #45 merged (8d63cd4); all eight CI workflows passed. INV-02 and INV-03 implementation accepted in CI, but keep both tasks open pending Firebase provisioning, live staging deployment and authentication acceptance. INV-04 started on codex/investor-registration.
 - PR #45: synced latest main (716553e); added actual Nginx container routing checks and deployment preflight. Firebase staging environment metadata inaccessible via connector; live deployment and UAT remain blocked until settings verified.
 - INV-03: Staging workflow builds Investor web from exact revision with Firebase configuration and locked dependencies; shared Nginx serves /investor/ with path-based routes, asset 404s and post-deploy checks. Live configuration and deployment remain pending.
 - INV-02: Firebase lockfile committed; token freshness policy, definitive credential revocation and targeted regression tests added. Platform configuration runbook prepared; native builds, live Google sign-in, server-side revocation acceptance and INV-03 hosting remain pending.
