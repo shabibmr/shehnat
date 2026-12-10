@@ -310,3 +310,6 @@ PR #60 merged at 7e503cc9600639842281167c44145b1336d2b477 from 2802c29. Actual n
 
 ### ADM-006 local integration (draft)
 Dedicated branch codex/adm-006-local-integration; 30-task register and plan committed. Isolated PG18 Compose, local-only actual backend, restricted runtime, signed HTTPS test JWTs, synthetic KYC/Broker/listing fixtures and initial real-browser suite authored. PG18 and browser CI pending; full decisions, stale/concurrent UI, evidence recovery and persisted-state acceptance remain open. Existing PG17 CI and closed financial gates retained. No live migration/deploy/financial activation.
+
+### ADM-006 verified checkpoint — e355109 (draft PR #64)
+PG18 PR run 48643855026 job 149500442632 and push run 48643846919 job 149500410441 passed migrations through 064, SQL/race validation and 45/45 backend tests, zero skipped. PG17 backend, Admin and adapter PR checks passed. Both browser jobs reached actual restricted backend startup and signed KYC submission, then failed on malformed Broker fixture SQL; no browser scenarios executed. Correction write blocked; no implementation completion or merge. Detailed evidence and updated 30-task register are in production/admin/docs/ADM-006-ACCEPTANCE.md and ADM-006-TASKS.md. Parent ADM-006 remains UAT pending. No live environment or financial actions.
