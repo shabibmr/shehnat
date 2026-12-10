@@ -1,3 +1,4 @@
+import {registerMasterData} from './master-data.js';
 import {registerInvestorRead} from './investor-read.js';
 import Fastify from 'fastify';
 import swagger from '@fastify/swagger';
@@ -74,6 +75,7 @@ export async function buildApp(config:Config,pool:Pool,verify:Verify=verifier(co
  registerKycRoutes(app,pool,verify);
  registerKycAdmin(app,pool,verify);
  registerManager(app,pool,verify);
+ registerMasterData(app,pool,verify);
  registerListings(app,pool,verify);
  registerListingReview(app,pool,verify);
  registerWallet(app,pool,verify);
