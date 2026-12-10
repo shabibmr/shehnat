@@ -77,7 +77,7 @@ export function registerListingReview(app:FastifyInstance,pool:Pool,verify:Verif
  app.post<{Params:{id:string};Body:{version:number;action:string;reason?:string}}>('/api/v1/staff/listing-reviews/:id/decision',{schema:{security,params,body:schema({version,action:{type:'string',enum:['approve','reject','return']},reason:{type:'string',minLength:1,maxLength:1000}},['version','action'])}},async req=>{
  const a=await actor(req,pool,verify);staff(a,'listing.approve');if(req.body.action!=='approve'&&!req.body.reason?.trim())throw new ApiError(400,'reason_required');
  return tx(pool,async c=>{const x=await review(c,req.params.id,a.id);if(x.version!==req.body.version)throw new ApiError(409,'stale_version');
- try{await c.query('INSERT INTO approval_actions(request_id,workflow_id,step_id,actor_id,action,reason) VALUES($1,$2,$3,$4,$5,$6)',[x.id,x.workflow_id,x.current_step_id,a.id,req.body.action,req.body.reason??null])}catch(e){if((e as {code?:string}).code==='P0001')throw new ApiError(422,'listing_decision_rejected');throw e}
+ try{await c.query('INSERT INTO approval_actions(request_id,workflow_id,step_id,actor_id,action,reason) VALUES($1,$2,$3,$4,$5,$6)',[x.id,x.workflow_id,x.current_step_id,a.id,req.body.action,req.body.reason??null])}catch(e){if((e as {code?:string}).code==='55P03')throw new ApiError(409,'concurrent_listing_update');if((e as {code?:string}).code==='P0001')throw new ApiError(422,'listing_decision_rejected');throw e}
  const r=(await c.query('SELECT status,version FROM approval_requests WHERE id=$1',[x.id])).rows[0];const l=(await c.query('SELECT status,version FROM listings WHERE id=$1',[x.listing_id])).rows[0];return {...r,listingStatus:l.status,listingVersion:l.version};
  });
  });

@@ -98,9 +98,10 @@ This is the consolidated engineering backlog, not a production release certifica
 - [x] Atomic API submission + approval request implemented; existing recovery endpoint retained. Integration verification pending.
 - [x] Atomic submission regression passed (48450467040, 48450467051).
 - [ ] P0 Address legacy orphaned in-review listings if present.
-- [x] Dedicated listing review/approval permissions and assigned-reviewer detail isolation implemented; CI pending.
-- [ ] P0 Verify permissions regressions, secure listing evidence access and buyer/supplier verification.
-- [ ] P0 Revalidate exposure, country restrictions, eligibility and market assessment in final approval under appropriate locks.
+- [x] Dedicated listing review/approval permissions and assigned-reviewer detail isolation verified (48451843010, 48451843057, 48451843121).
+- [ ] P0 Secure listing evidence access and buyer/supplier verification.
+- [x] Final approval exposure, eligibility, country, rule and market revalidation with manager/profile locks and retry on contention implemented in Migration 018; CI pending.
+- [ ] P0 Verify final approval regression, concurrent submissions and restriction mutation serialization.
 - [ ] P1 Support decimal percentages to DB precision; template copy, listing images/certificates, product/buyer/supplier details.
 - [ ] P0 Shareholder buyer/manager identification, deposit waiver proposal/approval and market price checks (policy gated).
 - [ ] P1 Investor listing detail, stage/progress visibility, search/filter/pagination, expected versus actual figures and anonymized contribution transparency.
