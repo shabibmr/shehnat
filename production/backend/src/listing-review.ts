@@ -2,10 +2,12 @@ import type {FastifyInstance} from 'fastify';
 import type {Pool} from 'pg';
 import {actor,customer,permission,staff,ApiError,type Verify} from './auth.js';
 import {tx} from './db.js';
+import {evidenceStore,MAX_BYTES,type EvidenceStore} from './kyc-evidence.js';
+import {createHash} from 'node:crypto';
 const uuid={type:'string',pattern:'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'};
 const params={type:'object',required:['id'],properties:{id:uuid}},security=[{bearerAuth:[]}],version={type:'integer',minimum:1};
 const schema=(properties:Record<string,unknown>,required:string[])=>({type:'object',additionalProperties:false,properties,required});
-export function registerListingReview(app:FastifyInstance,pool:Pool,verify:Verify){
+export function registerListingReview(app:FastifyInstance,pool:Pool,verify:Verify,store:EvidenceStore|undefined=evidenceStore()){
  app.post<{Params:{id:string};Body:{version:number;reason:string}}>('/api/v1/me/listings/:id/withdraw',{schema:{security,params,body:schema({version,reason:{type:'string',minLength:1,maxLength:1000}},['version','reason'])}},async req=>{
  const a=await actor(req,pool,verify);customer(a);permission(a,'listing.create');
  return tx(pool,async c=>{try{return (await c.query('SELECT public.trade_withdraw_listing($1,$2,$3,$4) result',[a.id,req.params.id,req.body.version,req.body.reason])).rows[0].result}catch(e){const code=(e as {code?:string}).code;if(code==='42501')throw new ApiError(403,'forbidden');if(code==='P0002')throw new ApiError(404,'not_found');if(['40001','55P03','40P01'].includes(code??''))throw new ApiError(409,'withdrawal_unavailable');if(code==='22023')throw new ApiError(400,'invalid_request');throw e}});
@@ -23,7 +25,24 @@ export function registerListingReview(app:FastifyInstance,pool:Pool,verify:Verif
  const a=await actor(req,pool,verify);permission(a,'listing.create');customer(a);
  return tx(pool,async c=>{try{return (await c.query('SELECT public.trade_reopen_listing($1,$2,$3) result',[a.id,req.params.id,req.body.version])).rows[0].result}catch(e){const err=e as {code?:string};if(err.code==='42501')throw new ApiError(403,'manager_required');if(err.code==='40001')throw new ApiError(409,'reopen_not_returned');if(err.code==='22023')throw new ApiError(400,'invalid_request');throw e}});
  });
- app.get<{Params:{id:string}}>('/api/v1/staff/listing-reviews/:id',{schema:{security,params}},async req=>{const a=await actor(req,pool,verify);staff(a,'listing.review');return tx(pool,async c=>{try{return (await c.query('SELECT public.trade_read_review($1,$2) result',[a.id,req.params.id])).rows[0].result}catch(e){const code=(e as {code?:string}).code;if(code==='42501')throw new ApiError(403,'assigned_reviewer_required');if(code==='P0002')throw new ApiError(404,'not_found');if(code==='40001')throw new ApiError(409,'stale_review');throw e}})});
+ app.get<{Params:{id:string}}>('/api/v1/staff/listing-reviews/:id',{schema:{security,params}},async(req,reply)=>{const a=await actor(req,pool,verify);staff(a,'listing.review');reply.header('Cache-Control','no-store');return tx(pool,async c=>{try{return (await c.query('SELECT public.trade_read_review($1,$2) result',[a.id,req.params.id])).rows[0].result}catch(e){const code=(e as {code?:string}).code;if(code==='42501')throw new ApiError(403,'assigned_reviewer_required');if(code==='P0002')throw new ApiError(404,'not_found');if(code==='40001')throw new ApiError(409,'stale_review');throw e}})});
+ app.get<{Params:{id:string;documentId:string}}>('/api/v1/staff/listing-reviews/:id/documents/:documentId',{schema:{security,params:{type:'object',required:['id','documentId'],properties:{id:uuid,documentId:uuid}}}},async(req,reply)=>{
+ const a=await actor(req,pool,verify);staff(a,'listing.review');
+ reply.header('Cache-Control','no-store');
+ const data=await tx(pool,async c=>{
+ let v:{storage_key:string;encryption_key_id:string;sha256:string;mime_type:string;size_bytes:string};
+ try{v=(await c.query('SELECT public.trade_listing_evidence_download($1,$2,$3,$4) result',[a.id,req.params.id,req.params.documentId,req.id])).rows[0].result}
+ catch(e){const code=(e as {code?:string}).code;if(code==='42501')throw new ApiError(403,'assigned_reviewer_required');if(code==='P0002')throw new ApiError(404,'not_found');if(code==='40001'||code==='40P01'||code==='55P03')throw new ApiError(409,'stale_review');if(code==='22023')throw new ApiError(400,'invalid_download');throw e}
+ if(!store?.read)throw new ApiError(503,'document_storage_unavailable');
+ let bytes:Buffer;
+ try{bytes=await store.read(v.storage_key,v.encryption_key_id,v.sha256.trim())}catch{throw new ApiError(503,'evidence_unavailable')}
+ if(!Buffer.isBuffer(bytes)||bytes.length<1||bytes.length>MAX_BYTES||String(bytes.length)!==v.size_bytes||createHash('sha256').update(bytes).digest('hex')!==v.sha256.trim())throw new ApiError(503,'evidence_corrupt');
+ const ext:Record<string,string>={'application/pdf':'pdf','image/jpeg':'jpg','image/png':'png'};
+ const extension=ext[v.mime_type];if(!extension)throw new ApiError(503,'evidence_corrupt');
+ return {bytes,mime:v.mime_type,extension};
+ });
+ return reply.header('Content-Disposition','attachment; filename="listing-evidence.'+data.extension+'"').header('X-Content-Type-Options','nosniff').type(data.mime).send(data.bytes);
+ });
  app.post<{Params:{id:string};Body:{version:number;marketPriceCents:string;assessment:string;outcome:string}}>('/api/v1/staff/listing-reviews/:id/assessment',{schema:{security,params,body:schema({version,marketPriceCents:{type:'string',pattern:'^[1-9][0-9]{0,17}$'},assessment:{type:'string',minLength:1,maxLength:2000},outcome:{type:'string',enum:['acceptable','unacceptable','review']}},['version','marketPriceCents','assessment','outcome'])}},async req=>{
  const a=await actor(req,pool,verify);staff(a,'listing.approve');const b=req.body;
  return tx(pool,async c=>{try{return (await c.query('SELECT public.trade_record_market_assessment($1,$2,$3,$4,$5,$6) result',[a.id,req.params.id,b.version,b.marketPriceCents,b.assessment,b.outcome])).rows[0].result}

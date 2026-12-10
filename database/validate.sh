@@ -2,6 +2,7 @@
 set -euo pipefail
 : "${DATABASE_URL:?set a fresh disposable PostgreSQL 17 or 18 DATABASE_URL}"
 cd "$(dirname "$0")"
+bash check-migration-identities.sh
 p(){ psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 "$@"; }
 [[ $(p -Atc 'show server_version_num') -ge 170000 ]]
 [[ $(p -Atc "select count(*) from information_schema.tables where table_schema='public' and table_type='BASE TABLE'") == 0 ]]

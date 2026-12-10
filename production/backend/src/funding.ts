@@ -22,4 +22,9 @@ export function registerFunding(app:FastifyInstance,pool:Pool,verify:Verify){
  const a=await actor(req,pool,verify);staff(a,'listing.review');reply.header('Cache-Control','no-store');
  try{return (await pool.query('SELECT public.staff_funding_reconciliation($1,$2) result',[a.id,req.params.id])).rows[0].result}catch(e){const code=(e as {code?:string}).code;if(code==='42501')throw new ApiError(403,'forbidden');if(code==='P0002')throw new ApiError(404,'not_found');throw e}
  });
+ app.post<{Params:{id:string};Body:{requestId?:string;version:number;action:string;reason:string}}>('/api/v1/staff/listings/:id/cancellation',{schema:{security,params,body:{type:'object',additionalProperties:false,required:['version','action','reason'],properties:{requestId:uuid,version:{type:'integer',minimum:1},action:{type:'string',enum:['propose','approve','reject','execute']},reason:{type:'string',minLength:1,maxLength:1000}}}}},async(req,reply)=>{
+ const a=await actor(req,pool,verify);staff(a,'treasury.manage');const b=req.body;if((b.action==='propose')===Boolean(b.requestId))throw new ApiError(400,'invalid_request');
+ const result=await tx(pool,async c=>{try{return (await c.query('SELECT public.cancellation_command($1,$2,$3,$4,$5,$6) result',[a.id,req.params.id,b.requestId??null,b.version,b.action,b.reason])).rows[0].result}catch(e){const code=(e as {code?:string}).code;if(code==='42501')throw new ApiError(403,'forbidden');if(code==='P0002')throw new ApiError(404,'not_found');if(code==='55000')throw new ApiError(503,'financial_execution_disabled');if(['P0001','40001','23505','40P01','55P03'].includes(code??''))throw new ApiError(409,'cancellation_rejected');if(code==='22023')throw new ApiError(400,'invalid_request');throw e}});
+ return reply.code(b.action==='propose'?201:200).send(result);
+ });
 }
