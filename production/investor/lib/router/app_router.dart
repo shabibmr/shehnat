@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:shehnat_investor/features/access/presentation/bloc/access_state.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_bloc.dart';
@@ -10,17 +11,20 @@ import 'package:shehnat_investor/screens/shell.dart';
 import 'package:shehnat_investor/session/session.dart';
 
 final class InvestorRouter {
-  InvestorRouter(AuthBloc auth) {
+  InvestorRouter(AuthBloc auth,{AccessState Function()? access}) {
     _subscription = auth.stream.listen((_) => _refresh.value++);
     router = createInvestorRouter(
       refresh: _refresh,
       session: () => sessionFromAuth(auth.state),
+      access: access,
     );
   }
 
   final _refresh = ValueNotifier<int>(0);
   late final StreamSubscription<AuthState> _subscription;
   late final GoRouter router;
+
+  void refreshAccess() => _refresh.value++;
 
   void dispose() {
     unawaited(_subscription.cancel());
@@ -32,11 +36,12 @@ final class InvestorRouter {
 GoRouter createInvestorRouter({
   required Listenable refresh,
   required Session Function() session,
+  AccessState Function()? access,
 }) => GoRouter(
     initialLocation: '/welcome',
     refreshListenable: refresh,
     redirect: (context, state) =>
-        redirectFor(session(), state.matchedLocation),
+        redirectFor(session(), state.matchedLocation) ?? accessRedirect(access?.call(),state.matchedLocation),
     routes: [
       GoRoute(
         path: '/welcome',
@@ -161,6 +166,16 @@ String? redirectFor(Session session, String location) {
   if (session.signedIn && auth) return '/home';
   if (location.startsWith('/profile/equity') && !session.equityAccess) {
     return '/profile';
+  }
+  return null;
+}
+
+String? accessRedirect(AccessState? access,String location) {
+  // Keep review and recovery reachable for pending investors; do not allow
+  // financial command screens to bypass verification via a deep link.
+  if(access==null) return null;
+  if(location=='/wallet/add'||location=='/wallet/withdraw') {
+    if(access is! AccessReady||!access.active||access.party.kycStatus!='approved') return '/kyc/status';
   }
   return null;
 }
