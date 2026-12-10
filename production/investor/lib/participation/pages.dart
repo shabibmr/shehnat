@@ -1,6 +1,8 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_bloc/flutter_bloc.dart' show BlocBuilder;
+import 'package:flutter_bloc/flutter_bloc.dart' show BlocBuilder, BlocConsumer;
 import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_bloc.dart';
 import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_event.dart';
 import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_state.dart';
@@ -9,6 +11,11 @@ import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/models/records.dart';
 import 'package:shehnat_investor/money.dart';
+
+import 'package:shehnat_investor/features/participation/presentation/bloc/participation_bloc.dart';
+import 'package:shehnat_investor/features/participation/presentation/bloc/participation_event.dart';
+import 'package:shehnat_investor/features/participation/presentation/bloc/participation_state.dart';
+import 'package:shehnat_investor/session/session.dart';
 
 import 'data.dart';
 import 'submission.dart';
@@ -291,103 +298,85 @@ class ShipmentDetailPage extends ConsumerWidget {
   );
 }
 
-class InvestPage extends ConsumerStatefulWidget {
+// Scope the draft to the authenticated session and listing.
+class InvestPage extends ConsumerWidget {
   const InvestPage({super.key, required this.listingId});
   final String listingId;
+
   @override
-  ConsumerState<InvestPage> createState() => _InvestState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final session = ref.watch(sessionProvider);
+    if (!session.signedIn) return const SizedBox.shrink();
+    final api = ref.watch(investorApiProvider);
+    final store = ref.watch(pendingStoreProvider);
+    return _InvestForm(
+      key: ValueKey((listingId, api, store)),
+      listingId: listingId,
+      api: api,
+      store: store,
+    );
+  }
 }
 
-class _InvestState extends ConsumerState<InvestPage> {
+class _InvestForm extends ConsumerStatefulWidget {
+  const _InvestForm({
+    super.key,
+    required this.listingId,
+    required this.api,
+    required this.store,
+  });
+  final String listingId;
+  final InvestorApi api;
+  final PendingStore store;
+
+  @override
+  ConsumerState<_InvestForm> createState() => _InvestState();
+}
+
+class _InvestState extends ConsumerState<_InvestForm> {
   final _form = GlobalKey<FormState>();
   final _amountController = TextEditingController();
-  String? _reviewAmount;
-  PendingContribution? _pending;
-  ContributionReceipt? _receipt;
-  String? _error;
-  bool _busy = false, _accepted = false;
+  late final ParticipationBloc _bloc;
+
+  @override
+  void initState() {
+    super.initState();
+    _bloc = ParticipationBloc(
+      api: widget.api,
+      store: widget.store,
+      listingId: widget.listingId,
+    );
+  }
+
   @override
   void dispose() {
+    unawaited(_bloc.close());
     _amountController.dispose();
     super.dispose();
   }
 
-  Future<void> _confirm(
-    ParticipationContext data,
-    PendingContribution? existing,
-  ) async {
-    if (_busy ||
-        !_accepted ||
-        !data.eligible ||
-        !data.wallet.financialExecutionEnabled ||
-        data.wallet.currency != 'USD') {
-      return;
-    }
-    final api = ref.read(investorApiProvider),
-        store = ref.read(pendingStoreProvider);
-    final hadPriorPending = existing != null;
-    final pending =
-        existing ??
-        PendingContribution(
-          amountCents: _reviewAmount!,
-          key: newContributionKey(),
-        );
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
-      // Persist BEFORE sending. Any uncertain outcome stays locked to this exact
-      // account/listing/amount/key across retries, navigation and app restarts.
-      await store.write(data.account.id, widget.listingId, pending);
-      if (!mounted) return;
-      setState(() => _pending = pending);
-      final receipt = ContributionReceipt.fromJson(
-        await api.contribute(
-          widget.listingId,
-          pending.amountCents,
-          idempotencyKey: pending.key,
-        ),
-      );
-      if (!mounted) return;
-      setState(() => _receipt = receipt);
-      // A storage cleanup error cannot turn a confirmed server receipt into a
-      // failed contribution. A surviving pending record replays the same key.
-      try {
-        await store.clear(data.account.id, widget.listingId);
-      } catch (_) {
-        /* Retain replay protection. */
-      }
-      if (!mounted) return;
-      ref.invalidate(walletProvider);
-      ref.invalidate(transactionsProvider);
-      ref.invalidate(portfolioProvider);
-      ref.invalidate(holdingProvider(widget.listingId));
-      ref.invalidate(listingProvider(widget.listingId));
-      ref.invalidate(listingsProvider);
-    } catch (e) {
-      final definitiveFirstRejection =
-          !hadPriorPending &&
-          e is ApiException &&
-          ((e.status >= 400 && e.status < 500 && e.status != 408) ||
-              e.code == 'financial_execution_disabled');
-      if (definitiveFirstRejection) {
-        try {
-          await store.clear(data.account.id, widget.listingId);
-          if (mounted) setState(() => _pending = null);
-        } catch (_) {
-          /* Retain the original key if cleanup cannot be saved. */
-        }
-      }
-      if (mounted) setState(() => _error = participationError(e));
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
   @override
-  Widget build(BuildContext c) {
-    if (_receipt case final receipt?) {
+  Widget build(BuildContext context) =>
+      BlocConsumer<ParticipationBloc, ParticipationState>(
+        bloc: _bloc,
+        listenWhen: (previous, current) => current is ParticipationSucceeded,
+        listener: (context, state) {
+          ref.invalidate(walletProvider);
+          ref.invalidate(transactionsProvider);
+          ref.invalidate(portfolioProvider);
+          ref.invalidate(holdingProvider(widget.listingId));
+          ref.invalidate(listingProvider(widget.listingId));
+          ref.invalidate(listingsProvider);
+          ref.invalidate(participationProvider(widget.listingId));
+        },
+        builder: _buildState,
+      );
+
+  Widget _buildState(BuildContext c, ParticipationState state) {
+    final busy = state.busy;
+    final accepted = state.accepted;
+    final error = state.error;
+    if (state case ParticipationSucceeded(:final receipt)) {
       return JourneyPage(
         id: 'SHP-11',
         title: 'Contribution confirmed',
@@ -398,7 +387,7 @@ class _InvestState extends ConsumerState<InvestPage> {
             _gap,
             ShehnatKpiCard(
               label: 'Funds committed',
-              value: _amount(_pending!.amountCents),
+              value: _amount(state.pending!.amountCents),
               currency: 'USD',
               asOf: _today,
               source: 'Confirmed contribution',
@@ -434,18 +423,18 @@ class _InvestState extends ConsumerState<InvestPage> {
       );
     }
     return PopScope(
-      canPop: !_busy,
+      canPop: !busy,
       child: JourneyPage(
         id: 'SHP-11',
         title: 'Participate',
-        refresh: _busy
+        refresh: busy
             ? null
             : () => ref.read(participationProvider(widget.listingId)).add(const ReadRequested()),
         child: _ReadView(
           bloc: ref.watch(participationProvider(widget.listingId)),
           builder: (data) {
-            final pending = _pending ?? data.pending,
-                reviewAmount = pending?.amountCents ?? _reviewAmount;
+            final pending = state.pending ?? data.pending,
+                reviewAmount = pending?.amountCents ?? state.reviewAmount;
             final canReview =
                 data.eligible &&
                 data.wallet.currency == 'USD' &&
@@ -496,7 +485,7 @@ class _InvestState extends ConsumerState<InvestPage> {
                           key: const Key('participation-amount'),
                           label: 'Participation amount (USD)',
                           controller: _amountController,
-                          enabled: canReview && !_busy,
+                          enabled: canReview && !busy,
                           keyboardType: const TextInputType.numberWithOptions(
                             decimal: true,
                           ),
@@ -521,12 +510,7 @@ class _InvestState extends ConsumerState<InvestPage> {
                           onPressed: canReview
                               ? () {
                                   if (_form.currentState!.validate()) {
-                                    setState(() {
-                                      _reviewAmount = centsFromUsd(
-                                        _amountController.text,
-                                      );
-                                      _error = null;
-                                    });
+                                    _bloc.add(AmountReviewed(centsFromUsd(_amountController.text)));
                                   }
                                 }
                               : null,
@@ -567,35 +551,32 @@ class _InvestState extends ConsumerState<InvestPage> {
                     title: const Text(
                       'I have reviewed the terms and understand that capital is at risk.',
                     ),
-                    value: _accepted,
-                    onChanged: _busy
+                    value: accepted,
+                    onChanged: busy
                         ? null
-                        : (v) => setState(() => _accepted = v ?? false),
+                        : (v) => _bloc.add(RiskAcknowledged(v ?? false)),
                   ),
-                  if (_error != null) ...[
-                    ShehnatCallout(lead: 'Not confirmed', message: _error!),
+                  if (error != null) ...[
+                    ShehnatCallout(lead: 'Not confirmed', message: error!),
                     const SizedBox(height: 16),
                   ],
                   ShehnatButton(
                     label: pending == null
                         ? 'Confirm contribution'
                         : 'Retry same contribution',
-                    loading: _busy,
+                    loading: busy,
                     onPressed:
-                        !_busy &&
-                            _accepted &&
+                        !busy &&
+                            accepted &&
                             data.eligible &&
                             data.wallet.financialExecutionEnabled &&
                             data.wallet.currency == 'USD'
-                        ? () => _confirm(data, pending)
+                        ? () => _bloc.add(ContributionConfirmed(data))
                         : null,
                   ),
-                  if (pending == null && !_busy)
+                  if (pending == null && !busy)
                     TextButton(
-                      onPressed: () => setState(() {
-                        _reviewAmount = null;
-                        _accepted = false;
-                      }),
+                      onPressed: () => _bloc.add(const AmountEditRequested()),
                       child: const Text('Edit amount'),
                     ),
                 ],
