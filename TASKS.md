@@ -316,11 +316,11 @@ Baseline main f218481; migration 060. Four confirmed decisions: one original sal
 See [BE-17 specification](docs/production/trade-finance/SHIPMENT_SALES_RECEIPTS.md).
 
 
-## BE-18 — Sale proceeds utilization (development)
+## BE-18 — Sale proceeds utilization (PR #54 merged; release gated)
 Baseline 5fe884f (BE-17 merged). Migration 061; no live deployment.
 - [x] Author scoped receipt-to-expense proposals, independent decisions, receipt/expense limits, audited cancellation and idempotent replay.
 - [x] Author aggregate capital and escrow checks; atomic consumption linked to existing expense payment, preserving budget, funding and payment gates; protected runtime, scoped evidence and reporting.
 - [x] Author synthetic rollback, cross-listing, two-session allocation race and restricted-runtime HTTP tests.
-- [ ] Verify all fresh CI and acceptance on final PR head, then record merge only if successful.
+- [x] Final synchronized head 331fbf1 passed database 48601791130, integration 48601791110 and adapter 48601791103; merged at 580ef8d. No live migration or gate activation.
 - [ ] Separate release dependencies: real bank/evidence acceptance, approved financial rules, overrun/incident/settlement policies; no live migration or gate activation.
 See [BE-18 specification](docs/production/trade-finance/SALE_PROCEEDS_UTILIZATION.md).
