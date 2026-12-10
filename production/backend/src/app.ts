@@ -8,6 +8,7 @@ import type {Config} from './config.js';
 import {actor,identity,permission,customer,staff,verifier,ApiError,type Verify} from './auth.js';
 import {tx} from './db.js';
 import {registerKycRoutes} from './kyc-routes.js';
+import {registerKycAdmin} from './kyc-admin.js';
 const uuid={type:'string',pattern:'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'};
 const str=(max:number)=>({type:'string',minLength:1,maxLength:max});
 const body=(properties:Record<string,unknown>,required:string[])=>({type:'object',additionalProperties:false,properties,required});
@@ -57,6 +58,7 @@ export async function buildApp(config:Config,pool:Pool,verify:Verify=verifier(co
  });
  app.get('/api/v1/staff/settings',{schema:{security}},async req=>{const a=await actor(req,pool,verify);staff(a,'settings.manage');return {items:(await pool.query('SELECT key,value,value_type,category,is_editable,version FROM system_settings ORDER BY key')).rows}});
  registerKycRoutes(app,pool,verify);
+ registerKycAdmin(app,pool,verify);
  // No decisions or monetary endpoints until complete domain adapters are accepted.
  return app;
 }
