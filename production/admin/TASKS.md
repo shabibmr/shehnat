@@ -271,3 +271,27 @@ PR #36 merged (9c2b5e6), backend CI passed; superseded PR #30 closed. Flutter va
 
 ### Task 07 checkpoint
 PR #44 merged (7cbcdba), all four CI workflows passed at 083f7ac. Migration 059; designation, revocation, suspension/restoration, scoped read models, Buyer selection, non-executable waiver authorization, review/queue indicators, audit and version controls verified in CI. Ledger account, balance and journal snapshots unchanged across tested Shareholder lifecycle. Two original checklist items completed; waiver locking/stand-in and final listing-detail indicators remain partial. Staging UAT and policy acceptance open. No live migrations, deployment or funding activation.
+
+### Tasks 62–64 — classification correction (draft)
+Migration 062 adds manager-only classification, permits the same eligible party as Buyer and Deal Broker, preserves owner/finance authorization and explicitly blocks manager-only approval until funding policy is implemented. Scoped review/listing detail flags and Admin indicators updated; synthetic SQL regression authored. Immutable waiver locking, atomic treasury stand-in, approved-state privacy projections, concurrent funding regression and staging UAT remain open. No completion count changed. No live migration or gate changes.
+
+### Tasks 62–64 — atomic funding draft
+Migration 063 authors immutable approved Shareholder terms, explicitly approved rule parameters (basis points; no default or fractional-cent rounding), disabled gate, independent waiver authorization, stand-in through the existing ledger and funding requests, anonymous approved disclosures and rollback-based regression. Scoped approved staff detail is limited to the original reviewer/owner authorization predicate. CI and concurrency/HTTP/UI acceptance are pending; no checklist completion or live changes.
+
+Concurrent disposable restricted-role approval test and gate-aware review/confirmation/read models authored; original source refund path and zero manager deposit for waived Listings integrated. Fresh CI and browser/HTTP acceptance remain open.
+
+### ADM-062–064 review checkpoint
+Migration 063 had malformed duplicated SQL in the rule preview. Corrected the validation and projection without enabling gates. Main tracker reconciliation retained; fresh branch CI, restricted HTTP/UI coverage and policy/UAT remain open. No completion count changed.
+
+### PR #55 integration checkpoint
+Prior head c1c1bc1 passed Admin 48602260877, backend 48602261123, database 48602260958 and adapter 48602261359. Additional gate-preview/privacy assertions authored at b4b2528. Merged BE-18 main (migration 061) and retained both race scripts. Fresh CI, complete HTTP/UI acceptance and staging UAT remain outstanding. ADM-062/063 partial, ADM-064 open. No live changes.
+
+### Tasks 62–64 — PR #55 acceptance hardening
+At synchronized head 0e00e55, database, backend and Admin CI passed after correcting the earlier SQL preview syntax failure. New restricted HTTP and server-rendered Admin component tests, funding privacy and waiver authorization revalidation are authored; fresh CI pending. Staging UAT and financial policy sign-off remain open. No checklist count change.
+
+At 8c20551 all four triggered push workflows passed (DB, backend, adapters, Admin). Additional cross-client acceptance: Investor model, discovery, detail and consent review consume anonymous approved waiver terms. Existing nominal manager-deposit display suppressed when waived. Fresh Investor CI required; staging UAT unchanged.
+
+PR #55 correction: PR-triggered CI at 8c20551 failed existing restricted treasury lifecycle (48603588323, shared-fixture deadlock); restricted shareholder HTTP passed. Admin 48603588340, database 48603588416 and adapter 48603588465 passed. Commit 4285aa9 serializes files sharing a disposable database; explicit multi-session concurrency suites remain enabled. Added UI fail-closed approval guard and regression tests. Preserve incoming Investor disclosure implementation; fresh applicable workflows required. No live changes or main completion increase.
+
+### PR #55 BE-19 synchronization checkpoint
+All five PR workflows passed at 0078e04: backend 48604650379, Admin 48604650688, adapter 48604650510, database 48604650665, Investor 48604650748. Main advanced by 15 commits including BE-19 migration 064. Retained both Shareholder and overrun race suites, both sets of protected runtime relations and both trackers. Fresh combined CI required before merge; staging UAT and financial policy remain outstanding. No live changes.

@@ -31,6 +31,34 @@ String _amount(String cents) => usdFromCents(cents).replaceFirst(r'$', '');
 String get _today => DateTime.now().toUtc().toIso8601String().substring(0, 10);
 const _gap = SizedBox(height: 24);
 
+String _bpsPercent(int bps) =>
+    '${bps ~/ 100}.${(bps % 100).toString().padLeft(2, '0')}%';
+
+class _ShareholderTerms extends StatelessWidget {
+  const _ShareholderTerms(this.terms);
+  final ShareholderDisclosure terms;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      const Text('Shareholder Listing'),
+      if (terms.depositWaived) ...[
+        const Text('Deal Broker deposit waived'),
+        if (terms.standInCents != null)
+          Text('Treasury stand-in · USD ${_amount(terms.standInCents!)}'),
+        if (terms.standInBps != null)
+          Text('Stand-in share of funding target · ${_bpsPercent(terms.standInBps!)}'),
+      ],
+      if (terms.shareholderShareBps != null && terms.reserveShareBps != null)
+        Text('Shareholder / Reserve split of treasury profit · '
+            '${_bpsPercent(terms.shareholderShareBps!)} / '
+            '${_bpsPercent(terms.reserveShareBps!)}'),
+    ],
+  );
+}
+
+
 class JourneyPage extends StatelessWidget {
   const JourneyPage({
     super.key,
@@ -124,6 +152,8 @@ class _ListingTile extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (listing.shareholder.isShareholderListing) const Text('Shareholder Listing'),
+          if (listing.shareholder.depositWaived) const Text('Deposit waived'),
           Text('Funding target · USD ${_amount(listing.fundingTargetCents)}'),
           const SizedBox(height: 8),
           Text(
@@ -340,9 +370,12 @@ class ShipmentDetailPage extends StatelessWidget {
                   'Expected sale proceeds · USD ${_amount(d.listing.expectedSaleCents)}',
                 ),
                 const SizedBox(height: 12),
-                Text(
-                  'Deal Broker deposit · ${d.listing.managerCapitalPct}% of the funding target',
-                ),
+                if (!d.listing.shareholder.depositWaived)
+                  Text(
+                    'Deal Broker deposit · ${d.listing.managerCapitalPct}% of the funding target',
+                  ),
+                if (d.listing.shareholder.isShareholderListing)
+                  _ShareholderTerms(d.listing.shareholder),
               ],
             ),
           ),
@@ -628,6 +661,8 @@ class _InvestState extends State<_InvestForm> {
                           'Investor share · ${data.detail.listing.investorProfitPct}% of net profit allocated across contributions',
                         ),
                         const SizedBox(height: 12),
+                        if (data.detail.listing.shareholder.isShareholderListing)
+                          _ShareholderTerms(data.detail.listing.shareholder),
                         Text(
                           'Financial rules · ${data.detail.ruleCode}, revision ${data.detail.ruleRevision}',
                         ),

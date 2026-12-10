@@ -122,6 +122,58 @@ class PartyDocument {
   final String createdAt;
 }
 
+/// Only anonymous approved terms; no counterparty identity fields.
+class ShareholderDisclosure {
+  const ShareholderDisclosure({
+    this.isShareholderListing = false,
+    this.depositWaived = false,
+    this.standInCents,
+    this.standInBps,
+    this.shareholderShareBps,
+    this.reserveShareBps,
+  });
+
+  factory ShareholderDisclosure.fromJson(Map<String, dynamic> json) {
+    final shareholder = json.containsKey('shareholder_listing')
+        ? reqBool(json, 'shareholder_listing') : false;
+    final waived = json.containsKey('deposit_waived')
+        ? reqBool(json, 'deposit_waived') : false;
+    final amount = json['stand_in_cents'] == null
+        ? null : reqCents(json, 'stand_in_cents');
+    int? readBps(String key) {
+      if (json[key] == null) return null;
+      final value = reqInt(json, key);
+      if (value < 0 || value > 10000) {
+        throw FormatException('invalid basis points', key);
+      }
+      return value;
+    }
+    final stand = readBps('stand_in_bps');
+    final share = readBps('shareholder_share_bps');
+    final reserve = readBps('reserve_share_bps');
+    if ((!shareholder && (waived || share != null || reserve != null)) ||
+        (shareholder && (share == null || reserve == null ||
+            share + reserve != 10000)) ||
+        (waived && (amount == null || BigInt.parse(amount) <= BigInt.zero ||
+            stand == null || stand == 0)) ||
+        (!waived && (amount != null || stand != null))) {
+      throw const FormatException('inconsistent shareholder disclosure');
+    }
+    return ShareholderDisclosure(
+      isShareholderListing: shareholder,
+      depositWaived: waived,
+      standInCents: amount,
+      standInBps: stand,
+      shareholderShareBps: share,
+      reserveShareBps: reserve,
+    );
+  }
+
+  final bool isShareholderListing, depositWaived;
+  final String? standInCents;
+  final int? standInBps, shareholderShareBps, reserveShareBps;
+}
+
 class ListingSummary {
   const ListingSummary({
     required this.id,
@@ -136,6 +188,7 @@ class ListingSummary {
     required this.investorProfitPct,
     required this.cycleDays,
     required this.stage,
+    this.shareholder = const ShareholderDisclosure(),
   });
 
   factory ListingSummary.fromJson(Map<String, dynamic> json) {
@@ -152,6 +205,7 @@ class ListingSummary {
       investorProfitPct: reqDecimal(json, 'investor_profit_pct'),
       cycleDays: reqInt(json, 'cycle_days'),
       stage: reqInt(json, 'stage'),
+      shareholder: ShareholderDisclosure.fromJson(json),
     );
   }
 
@@ -171,6 +225,7 @@ class ListingSummary {
   final String investorProfitPct;
   final int cycleDays;
   final int stage;
+  final ShareholderDisclosure shareholder;
 }
 
 class FundingProgress {

@@ -1,7 +1,7 @@
 # Investor App delivery roadmap
 
 **Delivery target:** 15 December 2026 — Investor App (iOS, Android, web).  
-**Audit date:** 10 December 2026. **Audited main:** `9be47d14086a826a3f032f3ad514ea39d6de01da`.  
+**Audit date:** 10 December 2026. **Audited main:** `f812a0729a65e9af347e34d2ae3e9b4fd77f915d`.  
 **Release acceptance:** Open. Engineering implementation, CI, integration and staging acceptance are independent.
 
 ## Status definitions
@@ -176,3 +176,8 @@ Latest integrated INV-08 evidence: [Investor push](https://github.com/shabibmr/s
 **Release constraints:** preserve Flutter BLoC, SHEHNAT shared design system, exact USD cents, tenant/account ownership, immutable approved terms, durable idempotency, independent approvals, ledger reconciliation and disabled-by-default financial gates. No live migrations, deployments or gate activation as part of this roadmap audit.
 
 **Source precedence:** actual production source, accepted migrations and verified CI/PR history supersede older descriptive docs. `docs/api.md`, `lib/api/endpoints.dart`, `lib/router/screens.dart` and `../../docs/investor-app/participation-audit.md` contain historical descriptions (including earlier auth, read/withdrawal/consent contracts); reconcile these against current routes during relevant feature work. See `docs/FIREBASE_CONFIGURATION.md` for provider configuration. Historical staging status is not a substitute for live evidence.
+
+### Shareholder funding cross-client checkpoint (PR #55 merged)
+INV-09/15: anonymous approved Shareholder/waiver disclosure fields are consumed by typed listing models, discovery, detail and participation review. Waived terms replace the misleading nominal Deal Broker deposit display. Model and widget regressions authored; main integration verified at f812a07; integrated Stream A CI, staging UAT and financial/Sharia sign-off remain open. No completion claimed.
+
+**Stream A integration:** synchronized main at `f812a0729a65e9af347e34d2ae3e9b4fd77f915d`; preserved shareholder waiver disclosure changes and combined both participation fixture extensions. Fresh integrated checks required.
