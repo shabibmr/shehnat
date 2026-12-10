@@ -13,8 +13,8 @@ extension type _LockManager(JSObject _) implements JSObject {
   );
 }
 
-extension type _LockOptions(JSObject _) implements JSObject {
-  external factory _LockOptions({bool ifAvailable, String mode});
+extension type _LockOptions._(JSObject _) implements JSObject {
+  external factory _LockOptions({required bool ifAvailable, required String mode});
 }
 
 /// Web Locks serializes participating tabs and same-origin frames. No local

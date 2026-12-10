@@ -25,8 +25,8 @@ extension type _Navigator(JSObject _) implements JSObject {
 extension type _LockManager(JSObject _) implements JSObject {
   external JSPromise<JSBoolean> request(String name, _Options options, JSFunction callback);
 }
-extension type _Options(JSObject _) implements JSObject {
-  external factory _Options({bool ifAvailable, String mode});
+extension type _Options._(JSObject _) implements JSObject {
+  external factory _Options({required bool ifAvailable, required String mode});
 }
 
 void main() {
