@@ -1,6 +1,6 @@
 # SHEHNAT — Master Development Task Tracker
 
-Last updated: 2026-12-10. Reviewed main commit: `09f931982f9c837595dc5fa27b17d5ffa046ae67`. Original baseline commit: `4c90dcf477c964e311323bea558df5839329938c`.
+Last updated: 2026-12-11. Reviewed main commit: `396bc0a9644b3d939ee6eec6a937cccd42e824de`. Original baseline commit: `4c90dcf477c964e311323bea558df5839329938c`.
 This is the consolidated engineering backlog, not a production release certificate. Update it after every implementation and verified CI run. Preserve Demo/, MockUI/, accepted business requirements and migration history.
 
 ## Status convention
@@ -175,10 +175,10 @@ This is the consolidated engineering backlog, not a production release certifica
 
 ## 9. Cancellation, refunds and withdrawal
 - [ ] P0 Listing withdrawal before live, approved deposit/terms timeouts (14 days per current requirements), pending review closure.
-- [ ] P0 Typed cancellation approval before first goods purchase; validate no irreversible spend/receipt and lock listing.
-- [ ] P0 Refund all unrefunded contributions to source wallet or treasury, exact ledger reversals, atomic cancellation, pre-lock accounts in deterministic order.
+- [x] Implement typed cancellation approval and preflight safeguards (migration 054); release and full acceptance remain open.
+- [x] Implement gated atomic original-source contribution refunds and zero-escrow reconciliation (054, extended by 063). Restricted destinations and existing refunds fail closed; verify all locking and policy edge cases separately.
 - [ ] P0 Cancellation/replay, concurrent investment versus cancellation, failure rollback and full reconciliation tests.
-- [ ] P0 Withdrawal request, verified bank destination snapshot, wallet-to-hold posting, restrictions, finance approval and owner threshold >= USD 10,000.
+- [x] Implement gated withdrawal request, verified destination snapshot, wallet hold, eligibility checks, finance approval and independent owner approval at >= USD 10,000 (055). External payout remains disabled.
 - [ ] P0 External payout provider/verified bank process, idempotent confirmation, hold consumption/release, failed or uncertain payout recovery, audit.
 - [ ] P0 Withdrawal maker-checker, concurrent spend, duplicate payout and compliance hold tests.
 - [ ] P1 Cancellation and withdrawal UI/history, notifications and staff queue.
@@ -186,14 +186,18 @@ This is the consolidated engineering backlog, not a production release certifica
 ## 10. Shipment execution and trade finance
 - [x] Schema for shipment steps, milestones, plan changes, expenses, payments, sales, receipts, proceeds utilization and incident resolutions.
 - [x] Derived stage and finance summary views; current execution gates and proposal guards.
-- [ ] P0 Execute only funded approved shipment plan; schedule relative to full funding.
-- [ ] P0 Manager/operations step assignment, start, completion and verification; required evidence links to step; reviewer-approved skip and reasons.
-- [ ] P0 Enforce forward-only stage history, listing least-advanced shipment stage, verification and shipment completion rules.
+- [x] Implement gated funded approved shipment execution prerequisite (056; PR #47). Verify complete scheduling and staging acceptance separately.
+- [x] Implement role-scoped sequential step execution, clean evidence and independent verification (056; PR #47).
+- [ ] P0 Complete assigned-user changes, reviewer-approved skips, evidence transport and remaining amendment integration (PR #58).
+- [x] Implement stage history and execution verification guards (056); full multi-shipment and completion acceptance remains open.
 - [ ] P0 Live plan change approval, reviewer and finance cost-change checks, revised budgets and audit.
-- [ ] P0 Planned goods/step expenses, unplanned expense proposals and typed approvals, payment proofs and exact ledger-backed expense payments.
-- [ ] P0 Sales invoice records, confirmed buyer, receipts into escrow, payment/receipt references and global journal exclusivity.
-- [ ] P0 Approve sale proceeds utilization for later shipments within same listing; link payment, enforce receipt remaining balance and avoid double use.
-- [ ] P0 Overrun treasury contribution based on approved expense shortfall; pro-rata loss/profit handling.
+- [x] Implement evidence-backed expense proposals, independent finance decisions, budget guard and gated exact escrow payments (057; PR #48; extended by 061/064).
+- [ ] P0 Complete remaining unplanned expense and payment evidence acceptance, including amendment and overrun policy.
+- [x] Implement sale confirmation, receipt verification and gated ledger posting (060; PR #52).
+- [ ] P0 Complete compatible legacy journal exclusivity, verified bank accounts and correction/exception acceptance (PR #67 and follow-up policy).
+- [x] Implement gated same-listing receipt-to-expense allocation, independent approval, limits and atomic consumption (061; PR #54). Further Admin mutation/UAT acceptance remains open.
+- [x] Implement gated treasury overrun contribution, independent authorization and contribution tracking (064; PR #57; 067 PR #63).
+- [ ] P0 Approve and implement final settlement loss/profit treatment.
 - [ ] P0 Incident write-off/resale/insurance/salvage approvals, shareholder resale owner approval and resolution evidence.
 - [ ] P0 End-to-end trade execution tests, insufficient escrow, duplicate receipt/payment, concurrent payment/utilization, wrong shipment evidence and approval tests.
 - [ ] P1 Operations dashboard, schedules, reminders, shipment timelines and document management.
@@ -271,7 +275,7 @@ The Admin web app (`production/admin`, branch `feat/admin-web-scaffold`) and its
 
 ## Current development checkpoint (reviewed 10 December 2026)
 - Backend foundation, onboarding, listing planning/review, wallet reads, internal funding and overdue treasury funding have implemented slices with synthetic CI evidence.
-- Active work: least-privilege database command refactoring. Startup rejects elevated identities, but a fully functional restricted API login has not been provisioned or verified. Financial release gates remain closed; no production authorization implied.
+- Historical checkpoint superseded: restricted staging API login and disposable restricted-runtime tests are recorded above and in the 11 December reconciliation below. Remaining capability audit, worker identity and full acceptance are open. Financial release gates remain closed; no production authorization implied.
 - Cancellation/refunds, withdrawal, shipment execution, settlement posting, production client integration and release acceptance remain open; existing schema or demo assets do not establish feature completion.
 - Scope of review: main tree inventory, Migration 026 and smoke test, validation runner, selected backend mutation paths and privilege documentation, main push CI, Admin branch comparison, selected source and tracker, and branch CI. No independent test execution or review of uncommitted development.
 
@@ -369,3 +373,38 @@ PR #60 merged at 7e503cc9600639842281167c44145b1336d2b477 from 2802c29. Actual n
 
 - [x] PR #63 merged at 879194672736bf4f917b3011d2e34e0bd0018328 from f0c4fa85ef63dc2c04657688cc4163ee8b31ee17, synchronized with beb4343. Four workflows passed: database 48668132374, Admin 48668132330, adapter 48668132238, backend 48668132353 (46/46 tests, zero skipped; job 149586661079). Migration 067 adds scoped capability/discovery, exact quote binding, immutable actor-scoped durable journal, independent review, evidence validation, replay, concurrent decision locking and versioned abandonment. Restricted runtime protections retain investment and shipment amendment guards. Engineering complete at gated scope; staging UAT, actual evidence and financial policy/release approval outstanding. ADM-084 remains open. No live migration, deployment or gate activation.
 - [ ] Staging end-to-end acceptance with authorized staff and actual evidence; retain all disabled financial release gates pending approval.
+
+
+## Backend reconciliation — 2026-12-11 (authoritative current checkpoint)
+Reviewed main `396bc0a9644b3d939ee6eec6a937cccd42e824de`: recursive inventory, selected actual SQL commands (054–057, 066), backend app/config/server and investor read source, PR metadata and exact-head Actions results. This is a targeted static review, not independent execution of the complete backend or an exhaustive security audit. Historical pending entries above remain evidence of earlier checkpoints; do not treat them as the latest status.
+
+### Merged engineering evidence
+- [x] Migrations 040–053, 058–059 exist on main, with registration/listing lifecycle, Deal Broker exposure, master data, staff IAM, consent, approval history, wallet validation, treasury, shareholder and evidence recovery implementation/test files. Full per-task positive/restricted acceptance is not established by inventory alone.
+- [x] BE-15 PR #47, head 1a35e3d: database 48569779556, backend 48569779564, adapter 48569779622 passed; merge bffb51a. Remaining evidence and concurrency acceptance stays open.
+- [x] BE-16 PR #48, head 2beaa21: database 48570789052, backend 48570788850, adapter 48570788738 passed; merge 1c48028. Remaining unplanned/overrun integration acceptance stays open.
+- [x] INV-09 PR #62 merged beb4343; migration 066 reviewed funding wrappers, immutable receipt and legacy replay. Final head 42cbc38 passed database 48658138453, backend 48658138264, adapter 48658138363, Investor 48658138460, native 48658138427. Legal/risk policy and real UAT remain open.
+- [x] ADM-078 PR #63 merged; preserve engineering acceptance and outstanding staging UAT as recorded above.
+- [x] Latest inspected main push 396bc0a: Admin run 48668716362 passed. This docs commit did not provide fresh full backend CI.
+
+### Open draft integration snapshot (exact inspected heads)
+| PR | Head | Actions result | Remaining |
+|---|---|---|---|
+| #58 BE-20 | c657094 | 3 passed: 48633232474, 48633232461, 48633232518 | sync, remaining incident disposition and amendments |
+| #64 ADM-006 | f63f633 | 3 passed; 48671861436 and 48671861446 running | browser/restricted integration acceptance |
+| #65 hardening | 970a40f | 3 passed: 48663571352, 48663571404, 48663571471 | deployment compatibility and combined review |
+| #66 INV-10 | d6b76fa | 48669669087 passed; 48669669311 failed | native failure and actual DB reconciliation |
+| #67 ADM-084 | eb1416f | 4 passed: 48671782019, 48671782028, 48671782143, 48671782231 | remaining mutations/recovery acceptance |
+| #68 INV-11 | 2b4f5ae | 48669541108, 48669541130 passed | shared integration and UAT |
+| #69 INV-12 | 08b480b | 4 passed: 48670979299, 48670979082, 48670979316, 48670979008 | provider remains undecided; migration collision |
+| #70 INV-13 | e13036e | 48671566171, 48671566214 passed; 48671566293, 48671566150 failed; 48671566111 running | correct failures; bank and payout acceptance |
+
+### P0 findings and remaining backend acceptance
+- [ ] Production configuration currently defaults staff MFA to false (production/backend/src/config.ts:7–8); verified DB TLS is opt-in and server binds 0.0.0.0 (server.ts:4–9). Integrate PR #65, validate explicit production defaults, LISTEN_HOST, staging proxy and restricted TLS integration; do not weaken local synthetic tests.
+- [ ] Investor holdings aggregation joins refunds before summing contributions/counting rows (investor-read.ts:14–24); verify refund cardinality and aggregate per contribution to prevent fan-out if multiple refund rows exist. PR #65 candidate; require actual-schema reconciliation regression before acceptance.
+- [ ] Migration numbering coordination: main contains two 052 files and skips reserved 065; PR #58 owns 065, #64 and #69 both introduce 069. Verify applied migration inventory and runner identity, coordinate unique pending names without renaming applied migrations, test fresh and existing-schema upgrades.
+- [ ] Complete BE-20 amendment/incident acceptance and approved resale/insurance/salvage/late recovery policy. Do not invent financial rules.
+- [ ] Complete settlement execution, deterministic approved allocation, reconciliation and immutable posting; schema/reference calculator are not execution acceptance.
+- [ ] Complete external wallet credit/payout provider decisions, verified bank processing, operational recovery, approved financial/Sharia/legal rules, staging/manual UAT and production release controls.
+- [ ] Complete combined restricted-runtime tests, actor binding, migration/worker identity separation, outbox worker, backup/restore, deployment and security acceptance. Preserve all financial release gates disabled pending explicit approval.
+
+No application code changes, live migrations, deployments, Firebase changes or financial gate activation in this reconciliation. Open PRs remain separate workstreams; no merge authorized by this tracker review.
