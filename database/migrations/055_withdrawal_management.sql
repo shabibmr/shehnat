@@ -9,7 +9,7 @@ DECLARE h public.fund_holds%ROWTYPE;
 BEGIN
  IF NEW.status NOT IN ('pending','review','approved','rejected') OR NEW.provider_code IS NOT NULL OR NEW.provider_payout_ref IS NOT NULL THEN RAISE EXCEPTION 'external withdrawal payout disabled'; END IF;
  SELECT * INTO h FROM public.fund_holds WHERE id=NEW.fund_hold_id;
- IF h.party_id IS DISTINCT FROM NEW.party_id OR h.hold_type IS DISTINCT FROM 'withdrawal' OR h.amount_cents IS DISTINCT FROM NEW.amount_cents OR h.status IS DISTINCT FROM CASE WHEN NEW.status='rejected' THEN 'released' ELSE 'held' END THEN RAISE EXCEPTION 'withdrawal hold mismatch'; END IF;
+ IF h.party_id IS DISTINCT FROM NEW.party_id OR h.hold_type IS DISTINCT FROM 'withdrawal' OR h.amount_cents IS DISTINCT FROM NEW.amount_cents OR h.status IS DISTINCT FROM (CASE WHEN NEW.status='rejected' THEN 'released' ELSE 'held' END) THEN RAISE EXCEPTION 'withdrawal hold mismatch'; END IF;
  IF TG_OP='INSERT' THEN
  IF NEW.status<>'pending' OR NEW.finance_approved_by IS NOT NULL OR NEW.owner_approved_by IS NOT NULL THEN RAISE EXCEPTION 'invalid initial withdrawal'; END IF;
  IF NOT EXISTS(SELECT 1 FROM public.party_bank_accounts b WHERE b.id=NEW.bank_account_id AND b.party_id=NEW.party_id AND b.is_active AND b.verification_status='verified') THEN RAISE EXCEPTION 'withdrawal bank account not verified'; END IF;
