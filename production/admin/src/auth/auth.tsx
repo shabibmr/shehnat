@@ -25,12 +25,13 @@ import {
 import { ApiError, setTokenProvider, setUnauthorizedHandler } from '../api/client';
 import { api, type Me } from '../api/endpoints';
 import { clearAllDrafts } from '../lib/draft';
+import { createTokenReader } from './sessionToken';
 
 export const authMode: 'firebase' | 'dev' =
   import.meta.env.DEV && import.meta.env.VITE_AUTH_MODE === 'dev' ? 'dev' : 'firebase';
 
 const DEV_TOKEN_KEY = 'shehnat.admin.devToken';
-const MAX_TOKEN_AGE_S = 600;
+const readFirebaseToken = createTokenReader();
 
 let auth: Auth | null = null;
 function firebaseAuth(): Auth {
@@ -55,10 +56,7 @@ async function currentToken(): Promise<string | null> {
   if (authMode === 'dev') return sessionStorage.getItem(DEV_TOKEN_KEY);
   const user = await currentFirebaseUser();
   if (!user) return null;
-  const first = await user.getIdTokenResult();
-  const issuedAt = Date.parse(first.issuedAtTime) / 1000;
-  if (Date.now() / 1000 - issuedAt <= MAX_TOKEN_AGE_S) return first.token;
-  return user.getIdToken(true);
+  return readFirebaseToken(user);
 }
 setTokenProvider(currentToken);
 
