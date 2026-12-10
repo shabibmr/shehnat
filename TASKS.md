@@ -83,6 +83,7 @@ This is the consolidated engineering backlog, not a production release certifica
 - [x] Synthetic registration-to-KYC-approval regression passed (48442949841).
 - [ ] P0 Complete full address/contact and consent checks, identity verification policy, KYC expiry/renewal, investor registration policy separate from identity KYC if required.
 - [ ] P0 Real scanner integration tests (malware, timeout, malformed files), private object storage or hardened filesystem, KMS/key rotation, encrypted backup, orphan reconciliation.
+- [ ] P0 ClamAV on staging and production backend hosts: install it, keep signatures current (`freshclam` on a schedule) and set `KYC_CLAMSCAN_PATH` with the other `KYC_*` evidence settings. Without it every upload fails closed (`document_storage_unavailable` or `scanner_unavailable`), so KYC and Deal Broker registration cannot be tested. `kyc_upload_evidence` (migration 027) records `scan_status='clean'` on the API's word, so it must only be callable by the backend's runtime role after a successful scan.
 - [ ] P0 Configure approved sanctions/AML screening and trained review process; manual attestations are not regulatory certification.
 - [ ] P0 Confirm proposed 24-hour compliance-check validity; recheck policy and blocked countries at activation.
 - [ ] P0 Test rejected/returned resubmissions, concurrent approvals, cross-party access, stale versions, denied document access logs, suspension and expiry.
