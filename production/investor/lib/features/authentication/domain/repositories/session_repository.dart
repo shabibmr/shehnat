@@ -7,6 +7,7 @@ abstract interface class SessionRepository {
 }
 
 final class SessionAccount {
-  const SessionAccount({required this.accountId});
+  const SessionAccount({required this.accountId, this.credential = ''});
   final String accountId;
+  final String credential;
 }
