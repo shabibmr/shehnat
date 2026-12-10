@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shehnat_investor/api/api_client.dart';
+import 'package:shehnat_investor/features/authentication/domain/repositories/session_repository.dart';
 import 'package:shehnat_investor/participation/submission.dart';
 
 const fixtureListingId = '00000000-0000-4000-8000-000000000001';
@@ -165,4 +166,28 @@ class InvestorFixture {
       );
     }),
   );
+}
+
+class FixtureSessionRepository implements SessionRepository {
+  FixtureSessionRepository({String? initialCredential})
+    : _credential = initialCredential;
+
+  String? _credential;
+
+  @override
+  Future<SessionAccount?> restore() async {
+    final credential = _credential;
+    return credential == null ? null :
+      SessionAccount(accountId: 'account-1', credential: credential);
+  }
+
+  @override
+  Future<SessionAccount> authenticate(String credential) async {
+    if (credential.isEmpty) throw StateError('Missing credential');
+    _credential = credential;
+    return SessionAccount(accountId: 'account-1', credential: credential);
+  }
+
+  @override
+  Future<void> signOut() async { _credential = null; }
 }
