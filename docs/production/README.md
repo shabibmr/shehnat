@@ -35,3 +35,8 @@ Status: initial specifications and SQL drafts, not runtime-validated. Future com
 ## Migration 006
 - [Investment & trade finance](trade-finance/README.md)
 70 physical definitions of 74 logical tables; authored, not runtime-tested.
+
+## Migration 007 — baseline complete
+- [Settlement & profit distribution](settlement/README.md)
+- [Consolidated baseline status and activation checklist](DATABASE_BASELINE_STATUS.md)
+74 physical definitions of 74 logical tables; authored, not runtime-tested or production-ready.

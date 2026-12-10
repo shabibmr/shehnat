@@ -1,0 +1,2 @@
+# Settlement deployment
+Apply 007 after 006. No seed required. Run smoke 006 on disposable PostgreSQL 18 after existing seeds. Settlement is draft-only, no live funds. No execution adapter, financial calculator, typed approval extension or production privilege model yet. See ../DATABASE_BASELINE_STATUS.md for integrated completion checklist. Financial/Sharia sign-off, legal/compliance review and actual runtime/concurrency validation required.

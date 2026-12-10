@@ -1,5 +1,5 @@
 # Schema catalogue — 74 tables
-70 tables have physical definitions (001–006); remaining 4 are logical candidates, not executable migrations.
+All 74 tables have physical definitions (001–007). SQL is authored but not runtime-validated; execution gates and domain adapters remain.
 
 ## IAM (5)
 - `users`

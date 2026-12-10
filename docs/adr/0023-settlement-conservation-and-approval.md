@@ -1,0 +1,2 @@
+# Settlement conservation and atomic approval
+Status: proposed implementation detail, 2026-12-10. Pin immutable calculation version and actual cash inputs. Allocate signed result to contributions, distribute exact escrow balance, approve by finance/owner distinct from proposer, post one journal and completion atomically. Existing shareholder ADR 0001 remains unresolved for Sharia review. Draft-only until activation and validation. See ../production/settlement/POSTING_APPROVAL.md.

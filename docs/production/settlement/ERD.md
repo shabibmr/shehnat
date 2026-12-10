@@ -1,0 +1,15 @@
+# Settlement ERD
+```mermaid
+erDiagram
+ LISTINGS ||--o| SETTLEMENTS : settles
+ LISTING_VERSIONS ||--o{ SETTLEMENTS : pins
+ SETTLEMENTS ||--o{ SETTLEMENT_VERSIONS : proposes
+ FINANCIAL_RULE_VERSIONS ||--o{ SETTLEMENT_VERSIONS : governs
+ SETTLEMENT_VERSIONS ||--o{ SETTLEMENT_ALLOCATIONS : allocates
+ CONTRIBUTIONS ||--o{ SETTLEMENT_ALLOCATIONS : principal
+ SETTLEMENT_VERSIONS ||--o{ SETTLEMENT_DISTRIBUTIONS : distributes
+ SETTLEMENT_ALLOCATIONS o|--o| SETTLEMENT_DISTRIBUTIONS : payout
+ LEDGER_ACCOUNTS ||--o{ SETTLEMENT_DISTRIBUTIONS : destination
+ LEDGER_TRANSACTIONS o|--o| SETTLEMENTS : posts
+```
+Typed approval and evidence references require activation migration.
