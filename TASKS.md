@@ -314,3 +314,13 @@ Baseline main f218481; migration 060. Four confirmed decisions: one original sal
 - [x] Final synchronized head 8cc47bd passed database validation 48598060123, backend integration 48598060185 and adapter tests 48598060197. PR #52 merged at 4543ea7. No live migration or gate activation.
 - [ ] Separate release dependencies: receiving account provisioning, provider canonical bank reference semantics, actual bank verification and storage/scanner UAT. Verified excess disposition and late/post-settlement corrections remain follow-up policy scope; unresolved excess persists and fails closed. No live migrations or financial gate activation. Existing wallet credit gate remains closed.
 See [BE-17 specification](docs/production/trade-finance/SHIPMENT_SALES_RECEIPTS.md).
+
+
+## BE-18 — Sale proceeds utilization (development)
+Baseline 5fe884f (BE-17 merged). Migration 061; no live deployment.
+- [x] Author scoped receipt-to-expense proposals, independent decisions, receipt/expense limits, audited cancellation and idempotent replay.
+- [x] Author aggregate capital and escrow checks; atomic consumption linked to existing expense payment, preserving budget, funding and payment gates; protected runtime, scoped evidence and reporting.
+- [x] Author synthetic rollback, cross-listing, two-session allocation race and restricted-runtime HTTP tests.
+- [ ] Verify all fresh CI and acceptance on final PR head, then record merge only if successful.
+- [ ] Separate release dependencies: real bank/evidence acceptance, approved financial rules, overrun/incident/settlement policies; no live migration or gate activation.
+See [BE-18 specification](docs/production/trade-finance/SALE_PROCEEDS_UTILIZATION.md).
