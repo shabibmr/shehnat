@@ -25,6 +25,7 @@ void main() {
       ProviderScope(
         overrides: [
           tokenStoreProvider.overrideWithValue(MemoryTokenStore()),
+          sessionRepositoryProvider.overrideWithValue(FixtureSessionRepository()),
           apiClientProvider.overrideWithValue(fixture.client()),
           pendingStoreProvider.overrideWithValue(fixture.store),
         ],
