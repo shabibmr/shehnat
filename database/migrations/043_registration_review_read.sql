@@ -24,4 +24,7 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.own_registration_states(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.own_registration_states(uuid) TO shehnat_api_onboarding;
+CREATE FUNCTION public.staff_is_registration_owner(p_actor uuid) RETURNS boolean LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $ SELECT public.common_is_owner(p_actor) $;
+REVOKE ALL ON FUNCTION public.staff_is_registration_owner(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.staff_is_registration_owner(uuid) TO shehnat_api_staff_review;
 COMMIT;
