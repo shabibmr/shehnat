@@ -163,6 +163,8 @@ Investor source audited against main at `8090742` (20 incoming commits during re
 - Main baseline: staging security and investor acceptance tooling, web release CI and route tests; iOS/Android source scaffolds.
 - Remaining: release checklist against exact revision, reviewed migrations/configuration, real Firebase login and cross-module KYC/approval flows, staging feature tests, signed iOS/Android builds and device verification, security/dependency review, financial reconciliation, defects closed and authorized stakeholder UAT sign-off. Record deployment SHA, evidence, tester/date, scope and approvals. Keep internal ledger/external payment distinctions and financial release gates. No release sign-off inferred from this audit.
 
+**INV-18 acceptance checkpoint (11 December 2026):** audited exact independent INV-10–17 PR heads and CI; corrected failures on INV-13/15/16/17 branches and requested fresh CI via commits. See [release acceptance record](docs/RELEASE_ACCEPTANCE.md) for observed workflow evidence, integration sequence and mandatory acceptance criteria. Release remains blocked: no integrated revision, staging/device UAT, financial reconciliation or authorized stakeholder sign-off. No deployment or gate changes.
+
 ## Verified merged CI history
 
 | Feature PR | Validated head | Merge commit | Successful workflows |
