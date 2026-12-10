@@ -25,7 +25,9 @@ void main() {
     const signedIn = Session.signedIn('token');
     const equity = Session.signedIn('token', equityPreview: true);
 
-    expect(redirectFor(restoring, '/home'), isNull);
+    expect(redirectFor(restoring, '/home'), '/welcome');
+    expect(redirectFor(restoring, '/wallet'), '/welcome');
+    expect(redirectFor(restoring, '/welcome'), isNull);
     expect(redirectFor(signedOut, '/home'), '/welcome');
     expect(redirectFor(signedOut, '/login'), isNull);
     expect(redirectFor(signedIn, '/login'), '/home');
