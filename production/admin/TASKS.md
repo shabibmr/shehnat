@@ -224,3 +224,6 @@ PR #36 merged (9c2b5e6), backend CI passed; superseded PR #30 closed. Flutter va
 
 ### Task 07 checkpoint
 PR #44 merged (7cbcdba), all four CI workflows passed at 083f7ac. Migration 059; designation, revocation, suspension/restoration, scoped read models, Buyer selection, non-executable waiver authorization, review/queue indicators, audit and version controls verified in CI. Ledger account, balance and journal snapshots unchanged across tested Shareholder lifecycle. Two original checklist items completed; waiver locking/stand-in and final listing-detail indicators remain partial. Staging UAT and policy acceptance open. No live migrations, deployment or funding activation.
+
+### Tasks 62–64 — classification correction (draft)
+Migration 062 adds manager-only classification, permits the same eligible party as Buyer and Deal Broker, preserves owner/finance authorization and explicitly blocks manager-only approval until funding policy is implemented. Scoped review/listing detail flags and Admin indicators updated; synthetic SQL regression authored. Immutable waiver locking, atomic treasury stand-in, approved-state privacy projections, concurrent funding regression and staging UAT remain open. No completion count changed. No live migration or gate changes.

@@ -314,3 +314,6 @@ Baseline main f218481; migration 060. Four confirmed decisions: one original sal
 - [x] Final synchronized head 8cc47bd passed database validation 48598060123, backend integration 48598060185 and adapter tests 48598060197. PR #52 merged at 4543ea7. No live migration or gate activation.
 - [ ] Separate release dependencies: receiving account provisioning, provider canonical bank reference semantics, actual bank verification and storage/scanner UAT. Verified excess disposition and late/post-settlement corrections remain follow-up policy scope; unresolved excess persists and fails closed. No live migrations or financial gate activation. Existing wallet credit gate remains closed.
 See [BE-17 specification](docs/production/trade-finance/SHIPMENT_SALES_RECEIPTS.md).
+
+## Admin Shareholder classification checkpoint (draft)
+Migration 062 and Admin review/list detail changes prepare Tasks 62–64: classify Shareholder Deal Brokers, permit same-party Buyer and Deal Broker, preserve disabled approval guard and existing permissions. Waiver locking and atomic funding remain blocked in code pending implementation; no production policy approval, deployment, live migration or gate activation. CI pending. See production/admin/TASKS.md.

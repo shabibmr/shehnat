@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router';
 import { api } from '../api/endpoints';
 import { ListingPlanView } from '../components/ListingPlanView';
-import { ErrorNote, Loading, Page } from '../components/ui';
+import { Card, ErrorNote, Loading, Page, Status } from '../components/ui';
 
 export function ListingDetailPage() {
   const { id = '' } = useParams();
@@ -16,7 +16,7 @@ export function ListingDetailPage() {
         </Link>
       }
     >
-      {q.isPending ? <Loading /> : q.error ? <ErrorNote error={q.error} /> : <ListingPlanView detail={q.data} />}
+      {q.isPending ? <Loading /> : q.error ? <ErrorNote error={q.error} /> : <>{q.data.shareholder?.shareholderListing&&<Card title="Shareholder review"><Status value="shareholder_listing"/>{q.data.shareholder.managerShareholder&&<p>Deal Broker: Shareholder</p>}<p>{q.data.shareholder.waiverRequested?'Waiver authorized · execution blocked':'Deposit waiver not requested'}</p></Card>}<ListingPlanView detail={q.data} /></>}
     </Page>
   );
 }

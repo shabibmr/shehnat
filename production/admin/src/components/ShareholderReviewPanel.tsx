@@ -14,7 +14,9 @@ export function ShareholderReviewPanel({id,reviewVersion}:{id:string;reviewVersi
  if(!r)return null;
  const busy=q.isFetching||save.isPending;
  return <Card title="Shareholder review">
- <p>Buyer: {r.buyerPartyId?r.buyerName??r.buyerPartyId:'Not selected'} {r.buyerPartyId&&<Status value="shareholder"/>}</p>
+ {r.shareholderListing&&<p><Status value="shareholder_listing"/></p>}
+  {r.managerShareholder&&<p>Deal Broker: Shareholder</p>}
+  <p>Buyer: {r.buyerPartyId?r.buyerName??r.buyerPartyId:'Not selected'} {r.buyerPartyId&&<Status value="shareholder"/>}</p>
  {r.buyerPartyId&&!r.buyerEligible&&<p role="alert">Selected buyer is no longer eligible. Owner must clear or replace the selection.</p>}
  <p>Deposit waiver: {r.waiverRequested?'Authorization recorded (not executable)':'Not requested'}</p>
  <p className="muted">Financial execution disabled. Shareholder selections block listing approval until policy and funding integration are approved.</p>
