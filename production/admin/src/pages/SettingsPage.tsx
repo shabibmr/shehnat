@@ -1,3 +1,5 @@
+import { useMe } from '../auth/auth';
+import { MasterDataEditor } from '../components/MasterDataEditor';
 import { useQuery } from '@tanstack/react-query';
 import { api, type Setting } from '../api/endpoints';
 import { Card, Empty, ErrorNote, Loading, Page } from '../components/ui';
@@ -9,10 +11,11 @@ function display(v: unknown): string {
   return JSON.stringify(v);
 }
 
-// Read-only for now. The owner edits lists (blocked countries, prohibited
-// goods, categories, default Exposure limit) once the backend adds those
-// endpoints; money rules change only through an approved financial rule version.
+// Owner master-data commands are separately authorized by the server.
+// Other settings remain read-only; financial rules require their own approval workflow.
 export function SettingsPage() {
+  const me = useMe();
+  const owner = me.canReopenRegistrations === true && me.permissions.includes('settings.manage');
   const q = useQuery({ queryKey: ['settings'], queryFn: api.settings });
 
   const groups = new Map<string, Setting[]>();
@@ -24,7 +27,8 @@ export function SettingsPage() {
 
   return (
     <Page title="Settings">
-      <p className="muted">Platform settings, read-only. Editing is not available yet.</p>
+      <p className="muted">Owner-managed lists and exposure settings. Financial rule changes require a separate approval process.</p>
+      {owner && q.isSuccess && <MasterDataEditor setting={q.data.items.find(s=>s.key==='manager.default_exposure_limit')}/> }
       {q.isPending ? (
         <Loading />
       ) : q.error ? (
