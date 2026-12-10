@@ -52,6 +52,10 @@ export async function buildApp(config:Config,pool:Pool,verify:Verify=verifier(co
  });
  app.get('/api/v1/me/documents',{schema:{security}},async req=>{const a=await actor(req,pool,verify);return {items:(await pool.query('SELECT id,document_type,status,created_at FROM documents WHERE owner_party_id=$1 ORDER BY created_at DESC LIMIT 100',[customer(a)])).rows}});
  app.get('/api/v1/staff/approvals',{schema:{security}},async req=>{const a=await actor(req,pool,verify);staff(a,'application.review');try{const items=(await pool.query('SELECT public.staff_approval_queue($1) result',[a.id])).rows[0].result;return {items:items.map(({requested_at,...item}:Record<string,unknown>)=>item)}}catch(e){if((e as {code?:string}).code==='42501')throw new ApiError(403,'forbidden');throw e}});
+ app.get<{Params:{id:string}}>('/api/v1/staff/approvals/:id/reviewers',{schema:{security,params,response:{200:{type:'object',required:['items','hasMore'],properties:{items:{type:'array',items:{type:'object',required:['id','email'],properties:{id:uuid,email:{type:'string'}}}},hasMore:{type:'boolean'}}}}}},async(req,reply)=>{
+ const a=await actor(req,pool,verify);staff(a,'application.review');reply.header('Cache-Control','no-store');
+ try{return (await pool.query('SELECT public.staff_eligible_reviewers($1,$2) result',[a.id,req.params.id])).rows[0].result}catch(e){if((e as {code?:string}).code==='42501')throw new ApiError(403,'forbidden');throw e}
+ });
  app.post<{Params:{id:string};Body:{action:string;assigneeId?:string;reason?:string;version:number}}>('/api/v1/staff/approvals/:id/actions',{schema:{security,params,body:body({action:{type:'string',enum:['assign','unassign']},assigneeId:uuid,reason:str(1000),version:{type:'integer',minimum:1}},['action','version'])}},async req=>{
  const a=await actor(req,pool,verify);staff(a,'application.review');
  if((req.body.action==='assign')!==Boolean(req.body.assigneeId))throw new ApiError(400,'invalid_assignment');
