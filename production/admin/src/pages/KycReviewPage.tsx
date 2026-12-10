@@ -166,7 +166,7 @@ export function KycReviewPage() {
         >
           <label className="field">
             <span className="label">Check</span>
-            <select value={checkType} onChange={(e) => setCheckType(e.target.value as CheckType)}>
+            <select aria-label="Check" value={checkType} onChange={(e) => setCheckType(e.target.value as CheckType)}>
               <option value="identity">Identity</option>
               <option value="address">Address</option>
               <option value="sanctions">Sanctions</option>
@@ -174,7 +174,7 @@ export function KycReviewPage() {
           </label>
           <label className="field">
             <span className="label">Result</span>
-            <select value={result} onChange={(e) => setResult(e.target.value as CheckResult)}>
+            <select aria-label="Result" value={result} onChange={(e) => setResult(e.target.value as CheckResult)}>
               <option value="pass">Pass</option>
               <option value="review">Needs review</option>
               <option value="fail">Fail</option>

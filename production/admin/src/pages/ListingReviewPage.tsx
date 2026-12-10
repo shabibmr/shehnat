@@ -151,7 +151,7 @@ export function ListingReviewPage() {
           </label>
           <label className="field">
             <span className="label">Outcome</span>
-            <select value={outcome} onChange={(e) => setOutcome(e.target.value as AssessmentOutcome)}>
+            <select aria-label="Outcome" value={outcome} onChange={(e) => setOutcome(e.target.value as AssessmentOutcome)}>
               {outcomes.map((o) => (
                 <option key={o.value} value={o.value}>
                   {o.label}

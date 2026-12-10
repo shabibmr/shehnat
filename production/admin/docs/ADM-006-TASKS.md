@@ -20,17 +20,17 @@ Baseline: 7301ca1110354db4c57c36218974ba2972981a84. Status is evidence-based; OP
 | ADM-006-14 | Actual staff sign-in/out and /me | 04,10,13 | Browser uses real HTTP and persisted identity | DONE (actual owner browser login/settings/sign-out passed) |
 | ADM-006-15 | Deny unauthorized roles and accounts | 14 | Customer, suspended and unprivileged routes rejected | DONE (customer/suspended denied and reviewer settings denied) |
 | ADM-006-16 | Reject stale/expired/foreign/malformed tokens | 13,14 | Actual verifier rejects each without bypass | DONE (signed stale/foreign/expired/malformed and MFA negatives passed) |
-| ADM-006-17 | Restricted runtime and protected writes | 09 | Startup guard rejects owner; protected financial writes denied | PARTIAL (startup guard passed; browser-stack protected ledger probe not reached) |
-| ADM-006-18 | Approval queue and assignment race | 11,14 | Real browser assignment/unassignment, stale conflict and persisted state | PARTIAL (browser scenarios authored; concurrency/unassignment pending) |
-| ADM-006-19 | Investor KYC workflow | 11,12,14 | Real review, checks, evidence and decisions | PARTIAL (real KYC submission passed; browser review/decisions pending) |
-| ADM-006-20 | Broker review and exposure validation | 11,12,14 | Individual/company review, exact exposure and decisions | PARTIAL (Broker initialized; review selector failed) |
-| ADM-006-21 | Listing review and assessment | 11,12,14 | Ordinary listing terms, plans, evidence, refusal/approval | PARTIAL (fixture and tests authored; execution pending) |
-| ADM-006-22 | Shareholder and gate rejection | 12,14,17 | Scoped classification/waiver, closed gate, no financial side effect | PARTIAL (PG18 financial regressions passed; browser closed-gate scenarios pending) |
+| ADM-006-17 | Restricted runtime and protected writes | 09 | Startup guard rejects owner; protected financial writes denied | PARTIAL (restricted direct login and protected ledger pre-browser probe passed; post-run verification pending) |
+| ADM-006-18 | Approval queue and assignment race | 11,14 | Real browser assignment/unassignment, stale conflict and persisted state | PARTIAL (unique request assignment passed; new concurrent and unassignment tests pending) |
+| ADM-006-19 | Investor KYC workflow | 11,12,14 | Real review, checks, evidence and decisions | PARTIAL (real browser KYC details/evidence passed; label correction and return pending) |
+| ADM-006-20 | Broker review and exposure validation | 11,12,14 | Individual/company review, exact exposure and decisions | PARTIAL (Broker details/evidence passed; new default exposure approval pending) |
+| ADM-006-21 | Listing review and assessment | 11,12,14 | Ordinary listing terms, plans, evidence, refusal/approval | PARTIAL (ordinary listing browser review passed; assessment/return pending) |
+| ADM-006-22 | Shareholder and gate rejection | 12,14,17 | Scoped classification/waiver, closed gate, no financial side effect | PARTIAL (Shareholder closed-gate view passed; new disabled action assertions pending) |
 | ADM-006-23 | Master data and RBAC | 11,14 | Owner reads/edits, denied reviewer writes, audit | PARTIAL (read scenario authored; edits/audit pending) |
-| ADM-006-24 | Evidence, errors and recovery | 12,14,17 | Denied evidence, stale data, request failures and recovery | PARTIAL (upload succeeded; denied evidence/recovery browser tests pending) |
+| ADM-006-24 | Evidence, errors and recovery | 12,14,17 | Denied evidence, stale data, request failures and recovery | PARTIAL (authorized and denied evidence passed; recovery pending) |
 | ADM-006-25 | Browser framework | 02 | Real Chromium automation, no mocked API; reproducible dependency setup | DONE (real Chromium executed seven tests with locked dependencies) |
-| ADM-006-26 | Browser/API acceptance scenarios | 14,25 | Scenario-level assertions and reports, no required skips | PARTIAL (3 passed, 4 failed; further scenarios required) |
-| ADM-006-27 | Fix actual integration defects | 18–26 | Root cause, regression test and verification for each blocker | PARTIAL (SQL syntax fixed; UUIDv7 collision correction pending CI) |
+| ADM-006-26 | Browser/API acceptance scenarios | 14,25 | Scenario-level assertions and reports, no required skips | PARTIAL (6/7 passed; expanded scenarios pending) |
+| ADM-006-27 | Fix actual integration defects | 18–26 | Root cause, regression test and verification for each blocker | PARTIAL (UUIDv7 collision verified fixed; KYC select labels corrected pending CI) |
 | ADM-006-28 | PG18 and browser CI | 08,26 | New local-only job, existing PG17/financial suites retained | PARTIAL (PG18/PG17 passed; browser scenarios red) |
 | ADM-006-29 | Runbook and acceptance documentation | 05,26 | Commands tested, current auth and npm ci, evidence documented | PARTIAL (runbook and acceptance log authored; repeatable startup/reset evidence pending) |
 | ADM-006-30 | Final validation and merge | 27–29 | All applicable CI passes, acceptance evidence, both trackers reconciled | OPEN (required browser acceptance and merge pending) |
@@ -40,3 +40,5 @@ Initial local harness authored: PG18 Compose, separate restricted login, synthet
 Browser installation failure on initial head: runner OS incompatible; browser job pinned to Ubuntu 24.04. Added actual migration-owner startup rejection, exact SQLSTATE permission-denial assertion, expanded token negative cases and persisted assignment/KYC return assertions. CI pending.
 
 52b58b3 manual SQL correction verified. First real browser execution: three passed, four failed (three UUIDv7 prefix selector collisions and dependent unassigned KYC review). Full request IDs now shown in queue and used for exact browser selection. Fresh combined CI and full acceptance still required.
+
+UUIDv7 fix verified by push browser job 149589345549 (6 passed, 1 failed; KYC exact-label selector timeout). Explicit label fix and additional real browser/API acceptance tests authored; verification pending.

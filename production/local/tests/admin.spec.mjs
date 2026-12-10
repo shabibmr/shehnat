@@ -9,6 +9,17 @@ function dbScalar(sql){
 }
 function requestRow(page,id){return page.getByRole('row').filter({has:page.getByRole('cell',{name:id,exact:true})});}
 function uuid(value){if(!/^[0-9a-f-]{36}$/i.test(value))throw Error('Invalid fixture UUID');return "'"+value+"'::uuid";}
+const auth=subject=>({Authorization:'Bearer '+token(subject)});
+async function getJson(page,subject,path){
+ const r=await page.request.get(path,{headers:auth(subject)});
+ expect(r.status()).toBe(200);
+ return r.json();
+}
+async function command(page,subject,path,data,status=200){
+ const r=await page.request.post(path,{headers:auth(subject),data});
+ expect(r.status()).toBe(status);
+ return r.json();
+}
 async function login(page,subject,overrides={}){
  await page.goto('/approvals');
  await page.getByLabel('Bearer token').fill(token(subject,overrides));
@@ -48,6 +59,18 @@ test('reviewer assigns real KYC request and opens submitted details',async({page
  const row=requestRow(page,records.kyc.id);
  await expect(row).toHaveCount(1);
  await expect(row).toContainText('Unassigned');
+ const request=(await getJson(page,'reviewer-a','/api/v1/staff/approvals')).items.find(r=>r.id===records.kyc.id);
+ const [a,b]=await Promise.all(['reviewer-a','reviewer-b'].map(subject=>getJson(page,subject,'/api/v1/me')));
+ const path='/api/v1/staff/approvals/'+records.kyc.id+'/actions';
+ const outcomes=await Promise.all([['reviewer-a',a],['reviewer-b',b]].map(([subject,me])=>page.request.post(path,{headers:auth(subject),data:{action:'assign',assigneeId:me.id,version:request.version}})));
+ expect(outcomes.filter(r=>r.status()===200)).toHaveLength(1);
+ expect(outcomes.filter(r=>[403,409].includes(r.status()))).toHaveLength(1);
+ const winner=outcomes[0].status()===200?'reviewer-a':'reviewer-b';
+ const assigned=(await getJson(page,winner,'/api/v1/staff/approvals')).items.find(r=>r.id===records.kyc.id);
+ expect(assigned.assigned_to).toBe(winner==='reviewer-a'?a.id:b.id);
+ await command(page,winner,path,{action:'unassign',version:assigned.version});
+ await page.getByRole('button',{name:'Refresh',exact:true}).click();
+ await expect(row).toContainText('Unassigned');
  await row.getByRole('button',{name:/Assign .* to me/i}).click();
  await expect(row).toContainText('You');
  await row.getByRole('link',{name:/Open review/}).click();
@@ -84,7 +107,11 @@ test('ordinary listing and closed shareholder funding state through browser',asy
   await row.getByRole('link',{name:/Open review/}).click();
   await expect(page.getByRole('heading',{name:'Market assessment'})).toBeVisible();
   await expect(page.getByRole('heading',{name:'Shareholder review'})).toBeVisible();
-  if(scenario==='shareholder')await expect(page.getByText('Financial execution disabled; Shareholder approval is blocked.')).toBeVisible();
+  if(scenario==='shareholder'){
+   await expect(page.getByText('Financial execution disabled; Shareholder approval is blocked.')).toBeVisible();
+   await page.getByRole('radio',{name:'Approve',exact:true}).check();
+   await expect(page.getByRole('button',{name:'Confirm: approve'})).toBeDisabled();
+  }
   await page.getByRole('link',{name:'Review queue',exact:true}).click();
  }
 });
@@ -93,8 +120,8 @@ test('reviewer records KYC check and returns application through actual UI',asyn
  await login(page,'reviewer-a');
  await page.goto('/kyc/'+records.kyc.id);
  await expect(page.getByRole('heading',{name:/Identity review:/})).toBeVisible();
- await page.getByLabel('Check',{exact:true}).selectOption('identity');
- await page.getByLabel('Result',{exact:true}).selectOption('pass');
+ await page.getByRole('combobox',{name:'Check',exact:true}).selectOption('identity');
+ await page.getByRole('combobox',{name:'Result',exact:true}).selectOption('pass');
  await page.getByLabel('Notes (required)').fill('Synthetic local identity check');
  await page.getByRole('button',{name:'Record check'}).click();
  await expect(page.getByText('Synthetic local identity check',{exact:true})).toBeVisible();
@@ -103,4 +130,62 @@ test('reviewer records KYC check and returns application through actual UI',asyn
  await page.getByRole('button',{name:'Confirm: return for changes'}).click();
  await expect(page.getByRole('heading',{name:'Review queue'})).toBeVisible();
  expect(dbScalar("SELECT status FROM applications WHERE id="+uuid(records.kyc.applicationId))).toBe('returned');
+});
+
+test('Broker approval requires evidence attestation and preserves exact default exposure',async({page})=>{
+ await login(page,'reviewer-b');
+ await page.goto('/deal-broker-registrations/'+records.brokerReview.id);
+ await expect(page.getByRole('heading',{name:/Deal Broker registration: ADM006 Individual Trader/})).toBeVisible();
+ await page.getByRole('radio',{name:'Approve',exact:true}).check();
+ await expect(page.getByRole('button',{name:'Confirm: approve'})).toBeDisabled();
+ await expect(page.getByLabel('Override platform default')).toHaveCount(0);
+ await page.getByLabel('Trading evidence verified').check();
+ await expect(page.getByRole('button',{name:'Confirm: approve'})).toBeEnabled();
+ await page.getByRole('button',{name:'Confirm: approve'}).click();
+ await expect(page.getByRole('heading',{name:'Review queue'})).toBeVisible();
+ const profile=await getJson(page,'broker','/api/v1/me/manager-profile');
+ expect(profile.role).toBe('active');
+ expect(String(profile.profile.exposure_limit)).toBe('50000000');
+});
+
+test('ordinary listing assessment and return persist; shareholder approval remains disabled',async({page})=>{
+ await login(page,'owner');
+ const id=listings.ordinary;
+ await page.goto('/listing-reviews/'+id);
+ await expect(page.getByRole('heading',{name:'Market assessment'})).toBeVisible();
+ await page.getByLabel('Market price in USD').fill('1300.01');
+ await page.getByRole('combobox',{name:'Outcome',exact:true}).selectOption('acceptable');
+ await page.getByLabel('Assessment (required)').fill('ADM006 reviewed market evidence');
+ await page.getByRole('button',{name:'Record assessment'}).click();
+ await expect(page.getByText('ADM006 reviewed market evidence',{exact:true})).toBeVisible();
+ await page.getByRole('radio',{name:'Return for changes'}).check();
+ await page.getByLabel('Reason (required)').fill('ADM006 synthetic plan correction');
+ await page.getByRole('button',{name:'Confirm: return for changes'}).click();
+ await expect(page.getByRole('heading',{name:'Review queue'})).toBeVisible();
+ expect(dbScalar("SELECT status FROM approval_requests WHERE id="+uuid(id))).toBe('returned');
+ await page.goto('/listing-reviews/'+listings.shareholder);
+ await expect(page.getByText('Financial execution disabled; Shareholder approval is blocked.')).toBeVisible();
+ await page.getByRole('radio',{name:'Approve',exact:true}).check();
+ await expect(page.getByRole('button',{name:'Confirm: approve'})).toBeDisabled();
+});
+
+test('owner default exposure edit is persisted and stale or unauthorized writes rejected',async({page})=>{
+ await login(page,'owner');
+ await page.getByRole('link',{name:'Settings',exact:true}).click();
+ const before=(await getJson(page,'owner','/api/v1/staff/settings')).items.find(s=>s.key==='manager.default_exposure_limit');
+ const card=page.locator('section.card').filter({has:page.getByRole('heading',{name:'Default Deal Broker exposure',exact:true})});
+ await card.getByRole('button',{name:'Edit current version'}).click();
+ await card.getByLabel('New exposure (USD)').fill('500001.001');
+ await card.getByLabel('Audit reason (required)').fill('ADM006 synthetic exposure update');
+ await expect(card.getByRole('button',{name:'Save exposure'})).toBeDisabled();
+ await card.getByLabel('New exposure (USD)').fill('500001.01');
+ await card.getByRole('button',{name:'Save exposure'}).click();
+ await expect(card.getByRole('button',{name:'Save exposure'})).toHaveCount(0);
+ const after=(await getJson(page,'owner','/api/v1/staff/settings')).items.find(s=>s.key==='manager.default_exposure_limit');
+ expect(after.version).toBe(before.version+1);
+ expect(JSON.stringify(after.value)).toContain('50000101');
+ const endpoint='/api/v1/staff/settings/manager-default-exposure';
+ const data={version:before.version,exposureLimitCents:'50000102',reason:'ADM006 stale test'};
+ expect((await page.request.patch(endpoint,{headers:auth('owner'),data})).status()).toBe(409);
+ expect((await page.request.patch(endpoint,{headers:auth('reviewer-a'),data:{...data,version:after.version}})).status()).toBe(403);
 });
