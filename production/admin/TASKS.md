@@ -1,6 +1,6 @@
 # SHEHNAT Admin App — Task Tracker
 
-Last updated: 2026-12-10. Derived from the root [TASKS.md](../../TASKS.md) at `b6d1014`; reviewed against [GLOSSARY.md](../../GLOSSARY.md), the business requirements, the RBAC matrix and the ADRs in a grilling session on 2026-12-10 (decisions below).
+Last updated: 2026-12-10. Audited main baseline `a839cb7c710a58929b0e1edb4012ec3a2d132707`; original tracker derived from root [TASKS.md](../../TASKS.md) at `b6d1014` and reviewed against the [GLOSSARY.md](../../GLOSSARY.md), business requirements, RBAC matrix and ADRs. Decisions and acceptance criteria retained.
 Scope: the staff Admin web app in `production/admin`. Backend, database and policy work appear here only as dependencies; the root TASKS.md remains the master tracker.
 
 ## Status convention
@@ -8,6 +8,51 @@ Scope: the staff Admin web app in `production/admin`. Backend, database and poli
 - [ ] remaining work.
 - **Priority · due:** P0 = needed for that milestone; P1 = complete Admin or later; P2 = nice to have. **15 Dec** = minimal Admin, **31 Dec** = complete Admin.
 - **Backend:** `ready` = the endpoint exists in `production/backend`; `missing` = it must be built first; `policy` = waits on a business, legal or Sharia decision.
+
+
+### Reconciled status dimensions (2026-12-10)
+
+Stable ADM-001–102 identify the original checklist rows (sections 1–13 numbered first, then milestones/stack decision). Each row retains its original priority, scope and checkbox and records four separate dimensions. A workflow pass is historical evidence on a specific PR head, **not** proof that every assertion or acceptance criterion was tested, nor a fresh all-workflow pass on current main. Partial supporting backend code cannot complete an Admin UI task. UAT stays open unless explicit live evidence is available; no staging testing, deployment, migrations or financial gate activation performed by this audit.
+
+### Evidence registry
+
+Evidence codes below refer to verified successful GitHub Actions workflow runs on the merged PR heads. A = Admin build/typecheck/unit tests (plus other listed workflows where relevant); B = backend/database/adapter workflows as applicable; S = security acceptance script workflow; I = Investor plus backend workflows; P = unmerged PR. Run links can be inspected in GitHub; per-task evidence remains limited to the relevant implemented slice.
+
+| Code | PR / head | Verified successful run IDs (applicable workflows) |
+|---|---|---|
+| A8 | #8 / 74775e535 | 48459733657 |
+| A14 | #14 / 13f32be4d | 48547996866, 48547996677, 48547996563 |
+| B15 | #15 / c950b20d7 | 48549021469, 48549021388 |
+| B17 | #17 / d46251522 | 48549730461, 48549730334 |
+| A18 | #18 / 94765f577 | 48550129417, 48550129446, 48550129546 |
+| B20 | #20 / fcaed1125 | 48551346377, 48551346352, 48551346364 |
+| S22 | #22 / c8a78d927 | 48551929916, 48551929926 |
+| A24 | #24 / e207736bd | 48552673066 |
+| B26 | #26 / c8f4992e3 | 48554495444, 48554495447, 48554495468, 48554495383 |
+| B27 | #27 / c1e650e63 | 48555136020, 48555136043, 48555136314, 48555136037 |
+| A29 | #29 / 20596e8ce | 48556449666, 48556449343, 48556449346, 48556449385 |
+| B31 | #31 / 59df67347 | 48557216022, 48557215960, 48557215970 |
+| A35 | #35 / 4ff23b2f0 | 48562254037 |
+| B36 | #36 / 8bde9ae75 | 48562637949, 48562637960 |
+| A37 | #37 / 472c764ee | 48563056737 |
+| S39 | #39 / 7a64156c1 | 48564013326 |
+| B40 | #40 / 803a24c04 | 48564594333, 48564594315, 48564594691 |
+| A41 | #41 / e4d2dd9d6 | 48564832575, 48564832408, 48564832410, 48564832325 |
+| B42 | #42 / 36929da05 | 48566070407, 48566070635, 48566070607 |
+| B43 | #43 / 6477a8002 | 48567110814, 48567110700, 48567110828 |
+| A44 | #44 / 083f7ac58 | 48586803504, 48586803437, 48586803946, 48586803715 |
+| B46 | #46 / 6cb5fc69e | 48568667549, 48568667575, 48568667500 |
+| B47 | #47 / 1a35e3d71 | 48569779622, 48569779556, 48569779564 |
+| B48 | #48 / 2beaa2162 | 48570788850, 48570788738, 48570789052 |
+| I49 | #49 / 502687d14 | 48576995848, 48576995946, 48576995816, 48576995965 |
+| B52 | #52 / 8cc47bd6f | 48598060197, 48598060123, 48598060185 |
+| P54 | #54 / c09d37c43 (open at audit baseline) | 48600468152, 48600467925, 48600467920; **not merged** |
+
+Source inventory: inspected main's Admin router, Layout, review/Shareholder/settings pages, API client contracts, auth, package metadata, gitignore, backend route modules and migration tree through 060. The Admin route set has no dedicated Treasury, withdrawal, shipment execution, expense, sales, staff IAM or audit dashboard; no package lockfile or generated API schema found. Backend routes: `treasury.ts`, `wallet.ts`, `shipment-execution.ts`, `expenses.ts`, `sales.ts`, `listing-review.ts`, `master-data.ts`, `app.ts`. Migration 045 supports expense categories; 047 staff IAM; 049 approval history; 052 treasury and listing evidence (distinct filenames); 053/059 Shareholder; 054 refunds; 055 withdrawals; 056 execution; 057 expenses; 060 sales. Use full filenames and migration runner identity checks rather than assuming numeric prefixes are unique. No claim that a migration is applied merely because it exists.
+
+Outstanding work at audit baseline: PR #54 open and CI successful; PR #7 old draft repository restructuring, not included. Feature branch `feat/shareholder-waiver-funding` observed at `536ba08393d02365015f7200e3de00447e173864`; not in main, branch acceptance not verified in this audit. Main push run 48601300419 (Investor-only workflow) was queued when inspected; it is not a new Admin/backend suite validation. PR #30 superseded by merged #36. Staging last reported through migration 039; not reverified. Keep all financial release gates disabled unless explicitly approved, no live migration/deployment. Required independent authorization, eligibility, immutable terms and plans, exact ledger reconciliation, idempotency, privacy, rollback and concurrency tests remain mandatory.
+
+Audit limitations: source/route and migration inventory plus targeted file inspection and PR/workflow evidence, not exhaustive line-by-line verification of every migration or test, not a local execution or live UAT. For rows without dedicated tests, workflow results are supporting evidence only. The checkpoint notes below are historical and do not override the reconciled per-row statuses.
 
 ## Decisions (2026-12-10)
 | # | Decision |
@@ -28,136 +73,136 @@ Scope: the staff Admin web app in `production/admin`. Backend, database and poli
 | D14 | Admin is **English only** on 15 Dec; Arabic later. |
 
 ## Milestones
-- [ ] P0 · 15 Dec — Minimal Admin delivered and accepted in staging (D11): sections 1–9 P0 items. **[UAT]**
-- [ ] P0 · 31 Dec — Complete Admin delivered and accepted. **[UAT]**
-- [ ] P1 — Revisit the interim React stack decision (D5) once the Flutter apps exist; keep or migrate. **[DEV]**
+- [ ] **ADM-100** — P0 · 15 Dec — Minimal Admin delivered and accepted in staging (D11): sections 1–9 P0 items. **[UAT]** — *Development:* UAT-only row; underlying implementation varies; *CI:* no task-level passing evidence identified; *Main:* underlying code/slice only; acceptance open; *Staging UAT:* not accepted / live evidence outstanding.
+- [ ] **ADM-101** — P0 · 31 Dec — Complete Admin delivered and accepted. **[UAT]** — *Development:* UAT-only row; underlying implementation varies; *CI:* no task-level passing evidence identified; *Main:* underlying code/slice only; acceptance open; *Staging UAT:* not accepted / live evidence outstanding.
+- [ ] **ADM-102** — P1 — Revisit the interim React stack decision (D5) once the Flutter apps exist; keep or migrate. **[DEV]** — *Development:* pending; *CI:* not applicable to pending decision/configuration; *Main:* task not integrated; *Staging UAT:* not applicable as standalone engineering/documentation task; integrated acceptance separate.
 
 ## 1. Foundation and tooling
-- [x] React 19 + Vite + strict TypeScript project, router, React Query, dev API proxy. **[DONE]**
-- [x] Fetch client with bearer token, `{code, requestId}` error mapping and plain-language messages. **[DONE]**
-- [x] BigInt cents formatting and dollar-to-cents input; unit tests passing. **[DONE]**
-- [x] Brand tokens from `docs/design-system`, logical CSS (RTL-ready), reduced-motion fallback, status shown as words. **[DONE]**
-- [x] Type-check, unit tests and production build pass locally. **[DONE]**
-- [ ] P0 · 15 Dec — Run the Admin against a local backend + PostgreSQL 18 with seeded staff; fix integration issues. **[UAT]**
-- [ ] P0 · 15 Dec — Commit a lockfile: the root `.gitignore` excludes `package-lock.json`; change it together with the backend. **[DEV]**
-- [x] CI workflow `production-admin.yml`: install, typecheck, test, build; multiple PR runs passed. Lockfile still missing. **[DONE]**
-- [x] P0 · 15 Dec — Admin scaffold merged in PR #8. **[DONE]**
-- [ ] P1 · 31 Dec — Generate API types (`npm run gen:api`) once routes declare response schemas. Backend: missing. **[DEV]**
-- [ ] P1 · 31 Dec — Component tests for the decision form, queue and error states; end-to-end tests for the main review flows. **[DEV]**
-- [ ] P1 · 31 Dec — Client error reporting with request IDs for support. **[DEV]**
+- [x] **ADM-001** — React 19 + Vite + strict TypeScript project, router, React Query, dev API proxy. **[DONE]** — *Development:* complete at stated scope; *CI:* workflow pass A8; *Main:* merged; *Staging UAT:* not applicable as standalone engineering/documentation task; integrated acceptance separate.
+- [x] **ADM-002** — Fetch client with bearer token, `{code, requestId}` error mapping and plain-language messages. **[DONE]** — *Development:* complete at stated scope; *CI:* workflow pass A8,A24; *Main:* merged; *Staging UAT:* not applicable as standalone engineering/documentation task; integrated acceptance separate.
+- [x] **ADM-003** — BigInt cents formatting and dollar-to-cents input; unit tests passing. **[DONE]** — *Development:* complete at stated scope; *CI:* workflow pass A8; *Main:* merged; *Staging UAT:* not applicable as standalone engineering/documentation task; integrated acceptance separate.
+- [x] **ADM-004** — Brand tokens from `docs/design-system`, logical CSS (RTL-ready), reduced-motion fallback, status shown as words. **[DONE]** — *Development:* complete at stated scope; *CI:* workflow pass A8; no dedicated assertion established; *Main:* merged; *Staging UAT:* not applicable as standalone engineering/documentation task; integrated acceptance separate.
+- [x] **ADM-005** — Type-check, unit tests and production build pass locally. **[DONE]** — *Development:* complete at stated scope; *CI:* workflow pass A8,A44; *Main:* merged; *Staging UAT:* not applicable as standalone engineering/documentation task; integrated acceptance separate.
+- [ ] **ADM-006** — P0 · 15 Dec — Run the Admin against a local backend + PostgreSQL 18 with seeded staff; fix integration issues. **[UAT]** — *Development:* UAT-only row; underlying implementation varies; *CI:* supporting workflow pass A44,B39; not full acceptance; *Main:* underlying code/slice only; acceptance open; *Staging UAT:* not accepted / live evidence outstanding.
+- [ ] **ADM-007** — P0 · 15 Dec — Commit a lockfile: the root `.gitignore` excludes `package-lock.json`; change it together with the backend. **[DEV]** — *Development:* pending; *CI:* no task-level passing evidence identified; *Main:* task not integrated; *Staging UAT:* not applicable as standalone engineering/documentation task; integrated acceptance separate.
+- [x] **ADM-008** — CI workflow `production-admin.yml`: install, typecheck, test, build; multiple PR runs passed. Lockfile still missing. **[DONE]** — *Development:* complete at stated scope; *CI:* workflow pass A8,A44; *Main:* merged; *Staging UAT:* not applicable as standalone engineering/documentation task; integrated acceptance separate.
+- [x] **ADM-009** — P0 · 15 Dec — Admin scaffold merged in PR #8. **[DONE]** — *Development:* complete at stated scope; *CI:* workflow pass A8; no dedicated assertion established; *Main:* merged; *Staging UAT:* not applicable as standalone engineering/documentation task; integrated acceptance separate.
+- [ ] **ADM-010** — P1 · 31 Dec — Generate API types (`npm run gen:api`) once routes declare response schemas. Backend: some routes have response schemas; complete staff response contracts and generated schema remain missing. **[DEV]** — *Development:* pending; *CI:* supporting workflow pass B31; not full acceptance; *Main:* prerequisite only; task not complete; *Staging UAT:* not applicable as standalone engineering/documentation task; integrated acceptance separate.
+- [ ] **ADM-011** — P1 · 31 Dec — Component tests for the decision form, queue and error states; end-to-end tests for the main review flows. **[DEV]** — *Development:* pending; *CI:* supporting workflow pass A44; not full acceptance; *Main:* prerequisite only; task not complete; *Staging UAT:* not applicable as standalone engineering/documentation task; integrated acceptance separate.
+- [ ] **ADM-012** — P1 · 31 Dec — Client error reporting with request IDs for support. **[DEV]** — *Development:* pending; *CI:* no task-level passing evidence identified; *Main:* task not integrated; *Staging UAT:* not applicable as standalone engineering/documentation task; integrated acceptance separate.
 
 ## 2. Sign-in and access (D12)
-- [x] Firebase Google sign-in, session restoration and sign-out supersede the original OIDC/PKCE callback implementation. **[DONE]**
-- [x] Dev-only token sign-in (ignored by production builds). **[DONE]**
-- [x] Staff-only gate using `/api/v1/me` `accountType`. **[DONE]**
-- [x] P0 · 15 Dec — Firebase project `shehnat-staging` with Google sign-in; backend `OIDC_*` and Admin `VITE_FIREBASE_*` configured; deployed at https://staging.algoray.tech (2026-12-10). Backend: config only. **[DONE]**
-- [ ] P0 · 15 Dec — TOTP implementation merged (#14); enable Identity Platform, configure TOTP and enforce staff MFA; verify in UAT. **[CONFIG]**
-- [x] Session expiry mid-review: a 401 shows sign-in on the same page; typed reasons, check notes, market assessment and exposure limit are kept per tab (cleared on submit and sign-out); sign-in returns to the page it started from. **[DONE]**
-- [ ] P0 · 15 Dec — Test the backend's 15-minute token-age rule with Firebase token refresh (UAT A3). The Admin refreshes at the 10-minute threshold. Automated token/session tests passed and merged in PR #18; real Firebase UAT A3 remains open. **[UAT]**
-- [ ] P1 · 31 Dec — Permission-aware navigation (server still enforces). **[DEV-PARTIAL]**
-- [ ] P1 · 31 Dec — Show the signed-in staff member's name and role. Backend: missing. **[DEV]**
+- [x] **ADM-013** — Firebase Google sign-in, session restoration and sign-out supersede the original OIDC/PKCE callback implementation. **[DONE]** — *Development:* complete at stated scope; *CI:* workflow pass A14,A18; *Main:* merged; *Staging UAT:* not accepted / live evidence outstanding.
+- [x] **ADM-014** — Dev-only token sign-in (ignored by production builds). **[DONE]** — *Development:* complete at stated scope; *CI:* workflow pass A8,A14; *Main:* merged; *Staging UAT:* not accepted / live evidence outstanding.
+- [x] **ADM-015** — Staff-only gate using `/api/v1/me` `accountType`. **[DONE]** — *Development:* complete at stated scope; *CI:* workflow pass A8,A14; *Main:* merged; *Staging UAT:* not accepted / live evidence outstanding.
+- [x] **ADM-016** — P0 · 15 Dec — Firebase project `shehnat-staging` with Google sign-in; backend `OIDC_*` and Admin `VITE_FIREBASE_*` configured; deployed at https://staging.algoray.tech (2026-12-10). Backend: config only. **[DONE]** — *Development:* complete at stated scope; *CI:* supporting workflow pass A14; deployment itself not independently retested; *Main:* code merged; reported deployed; *Staging UAT:* operator Google sign-in reported; broader security UAT open.
+- [ ] **ADM-017** — P0 · 15 Dec — TOTP implementation merged (#14); enable Identity Platform, configure TOTP and enforce staff MFA; verify in UAT. **[CONFIG]** — *Development:* TOTP code complete; configuration open; *CI:* supporting workflow pass A14; not full acceptance; *Main:* supporting code merged; *Staging UAT:* configuration and live acceptance pending.
+- [x] **ADM-018** — Session expiry mid-review: a 401 shows sign-in on the same page; typed reasons, check notes, market assessment and exposure limit are kept per tab (cleared on submit and sign-out); sign-in returns to the page it started from. **[DONE]** — *Development:* complete at stated scope; *CI:* workflow pass A18,A24; *Main:* merged; *Staging UAT:* not accepted / live evidence outstanding.
+- [ ] **ADM-019** — P0 · 15 Dec — Test the backend's 15-minute token-age rule with Firebase token refresh (UAT A3). The Admin refreshes at the 10-minute threshold. Automated token/session tests passed and merged in PR #18; real Firebase UAT A3 remains open. **[UAT]** — *Development:* UAT-only row; underlying implementation varies; *CI:* supporting workflow pass A18; not full acceptance; *Main:* underlying code/slice only; acceptance open; *Staging UAT:* not accepted / live evidence outstanding.
+- [ ] **ADM-020** — P1 · 31 Dec — Permission-aware navigation (server still enforces). **[DEV-PARTIAL]** — *Development:* partial; *CI:* workflow pass A8,A44; partial slice only; *Main:* supporting slice merged; task incomplete; *Staging UAT:* not accepted / live evidence outstanding.
+- [ ] **ADM-021** — P1 · 31 Dec — Show the signed-in staff member's name and role. Backend: missing. **[DEV]** — *Development:* pending; *CI:* supporting workflow pass B31; not full acceptance; *Main:* prerequisite only; task not complete; *Staging UAT:* not accepted / live evidence outstanding.
 
 ## 3. Review queue (D8)
-- [x] Pending approvals list, assign to me, unassign, route by subject type. **[DONE]**
-- [x] Subject types shown with product labels ("Deal Broker registration", "Identity KYC"). **[DONE]**
-- [x] P0 · 15 Dec — Eligible reviewer picker and reassignment UI. Backend eligible-reviewers endpoint and assignment checks ready (#31, migration 047). **[DONE]** Implemented and merged in PR #35 (724dfe9), Admin CI passed; live UAT separate.
-- [ ] P0 · 15 Dec — Verify assignment/unassignment and stale versions in staging; backend regression tests exist. **[UAT]**
-- [ ] P1 · 31 Dec — Show requested date, applicant name and step name. Backend: missing. **[DEV]**
-- [ ] P1 · 31 Dec — Filters by type and assignment; pagination beyond 100 rows. Backend: missing. **[DEV]**
+- [x] **ADM-022** — Pending approvals list, assign to me, unassign, route by subject type. **[DONE]** — *Development:* complete at stated scope; *CI:* workflow pass A8,A35; *Main:* merged; *Staging UAT:* not accepted / live evidence outstanding.
+- [x] **ADM-023** — Subject types shown with product labels ("Deal Broker registration", "Identity KYC"). **[DONE]** — *Development:* complete at stated scope; *CI:* workflow pass A8; *Main:* merged; *Staging UAT:* not accepted / live evidence outstanding.
+- [x] **ADM-024** — P0 · 15 Dec — Eligible reviewer picker and reassignment UI. Backend eligible-reviewers endpoint and assignment checks ready (#31, migration 047). **[DONE]** Implemented and merged in PR #35 (724dfe9), Admin CI passed; live UAT separate. — *Development:* complete at stated scope; *CI:* workflow pass A35,B31; *Main:* merged; *Staging UAT:* not accepted / live evidence outstanding.
+- [ ] **ADM-025** — P0 · 15 Dec — Verify assignment/unassignment and stale versions in staging; backend regression tests exist. **[UAT]** — *Development:* UAT-only row; underlying implementation varies; *CI:* supporting workflow pass A35,B31; not full acceptance; *Main:* underlying code/slice only; acceptance open; *Staging UAT:* not accepted / live evidence outstanding.
+- [ ] **ADM-026** — P1 · 31 Dec — Show requested date, applicant name and step name. Backend: approval queue deliberately omits requested_at in app.ts; applicant/step projection and UI still needed. **[DEV]** — *Development:* pending; *CI:* supporting workflow pass B31; not full acceptance; *Main:* prerequisite only; task not complete; *Staging UAT:* not accepted / live evidence outstanding.
+- [ ] **ADM-027** — P1 · 31 Dec — Filters by type and assignment; pagination beyond 100 rows. Backend: missing. **[DEV]** — *Development:* pending; *CI:* supporting workflow pass B31; not full acceptance; *Main:* prerequisite only; task not complete; *Staging UAT:* not accepted / live evidence outstanding.
 
 ## 4. Investor KYC review (D2, D3)
-- [x] Review detail: submitted details, documents, checks. **[DONE]**
-- [x] Secure document open (authenticated blob in a new tab). **[DONE]**
-- [x] Record identity, address and sanctions checks. **[DONE]**
-- [x] Approve, return or reject with reason and explicit confirmation; reject warns that it is final. **[DONE]**
-- [ ] P0 · 15 Dec — Verify Return/resubmit and final Reject end to end in staging. Backend merged (#26); Investor form dependency remains. **[UAT]**
-- [x] P0 · 15 Dec — Owner-only reopening with reason: backend migration 041/043 and Admin rejected registrations screen merged (#26/#29); live verification covered by acceptance. **[DONE]**
-- [ ] P0 · 15 Dec — Verify the full flow with a synthetic applicant (register → submit KYC → review → approve). Backend: ready. **[UAT]**
-- [x] Typed KYC submission: date of birth, nationality and residence by country name, occupation, source of funds, ID type and number, declaration. **[DONE]**
-- [ ] P0 · 15 Dec — Verify stale versions, returned/resubmitted applications and denied document access in staging; automated coverage exists, broader races in open PR #30. **[UAT]**
-- [ ] P0 · 31 Dec — Show the compliance-check validity window (proposed 24 hours). Backend: policy. **[POLICY]**
-- [ ] P0 · 31 Dec — Show approved sanctions/AML screening results; manual checks are attestations only. Backend: missing / policy. **[POLICY]**
-- [ ] P1 · 31 Dec — Inline document preview (PDF/image). **[DEV]**
-- [ ] P1 · 31 Dec — Review history and audit view per registration. Database history command exists (049); verify API and integrate UI. **[DEV-PARTIAL]**
+- [x] **ADM-028** — Review detail: submitted details, documents, checks. **[DONE]** — *Development:* complete at stated scope; *CI:* workflow pass A8,B31; *Main:* merged; *Staging UAT:* not accepted / live evidence outstanding.
+- [x] **ADM-029** — Secure document open (authenticated blob in a new tab). **[DONE]** — *Development:* complete at stated scope; *CI:* workflow pass A8,B17,B31; *Main:* merged; *Staging UAT:* not accepted / live evidence outstanding.
+- [x] **ADM-030** — Record identity, address and sanctions checks. **[DONE]** — *Development:* complete at stated scope; *CI:* workflow pass A8,B31; *Main:* merged; *Staging UAT:* not accepted / live evidence outstanding.
+- [x] **ADM-031** — Approve, return or reject with reason and explicit confirmation; reject warns that it is final. **[DONE]** — *Development:* complete at stated scope; *CI:* workflow pass A8,B26,B31; *Main:* merged; *Staging UAT:* not accepted / live evidence outstanding.
+- [ ] **ADM-032** — P0 · 15 Dec — Verify Return/resubmit and final Reject end to end in staging. Backend merged (#26); Investor onboarding/form merged (#49); integrated returned/resubmitted and final-reject UAT still required. **[UAT]** — *Development:* UAT-only row; underlying implementation varies; *CI:* supporting workflow pass B26,B36,I49; not full acceptance; *Main:* underlying code/slice only; acceptance open; *Staging UAT:* not accepted / live evidence outstanding.
+- [x] **ADM-033** — P0 · 15 Dec — Owner-only reopening with reason: backend migration 041/043 and Admin rejected registrations screen merged (#26/#29); live verification covered by acceptance. **[DONE]** — *Development:* complete at stated scope; *CI:* workflow pass A29,B26; *Main:* merged; *Staging UAT:* not accepted / live evidence outstanding.
+- [ ] **ADM-034** — P0 · 15 Dec — Verify the full flow with a synthetic applicant (register → submit KYC → review → approve). Backend: ready. **[UAT]** — *Development:* UAT-only row; underlying implementation varies; *CI:* supporting workflow pass I49; not full acceptance; *Main:* underlying code/slice only; acceptance open; *Staging UAT:* not accepted / live evidence outstanding.
+- [x] **ADM-035** — Typed KYC submission: date of birth, nationality and residence by country name, occupation, source of funds, ID type and number, declaration. **[DONE]** — *Development:* complete at stated scope; *CI:* workflow pass A8,B31; *Main:* merged; *Staging UAT:* not accepted / live evidence outstanding.
+- [ ] **ADM-036** — P0 · 15 Dec — Verify stale versions, returned/resubmitted applications and denied document access in staging; automated coverage exists, broader concurrency integrated through replacement PR #36; evidence recovery #49. Live testing remains required. **[UAT]** — *Development:* UAT-only row; underlying implementation varies; *CI:* supporting workflow pass B36,I49; not full acceptance; *Main:* underlying code/slice only; acceptance open; *Staging UAT:* not accepted / live evidence outstanding.
+- [ ] **ADM-037** — P0 · 31 Dec — Show the compliance-check validity window (proposed 24 hours). Backend: policy. **[POLICY]** — *Development:* policy blocked; *CI:* supporting workflow pass B31; not full acceptance; *Main:* prerequisite only; task not complete; *Staging UAT:* policy approval pending.
+- [ ] **ADM-038** — P0 · 31 Dec — Show approved sanctions/AML screening results; manual checks are attestations only. Backend: missing / policy. **[POLICY]** — *Development:* policy blocked; *CI:* supporting workflow pass B31; not full acceptance; *Main:* prerequisite only; task not complete; *Staging UAT:* policy approval pending.
+- [ ] **ADM-039** — P1 · 31 Dec — Inline document preview (PDF/image). **[DEV]** — *Development:* pending; *CI:* supporting workflow pass A8; not full acceptance; *Main:* prerequisite only; task not complete; *Staging UAT:* not accepted / live evidence outstanding.
+- [ ] **ADM-040** — P1 · 31 Dec — Review history and audit view per registration. Database history command exists (049); verify API and integrate UI. **[DEV-PARTIAL]** — *Development:* partial; *CI:* workflow pass B31; partial slice only; *Main:* supporting slice merged; task incomplete; *Staging UAT:* not accepted / live evidence outstanding.
 
 ## 5. Deal Broker registration review (D1, D3, D7)
-- [x] Registration detail, documents, decision with exposure limit and trading-verified flag. **[DONE]**
-- [x] Screens say "Deal Broker registration"; route `/deal-broker-registrations/:id`. **[DONE]**
-- [ ] P0 · 15 Dec — Verify assigned reviewer final approval on staging; backend implementation merged (#31, 044). **[UAT]**
-- [x] P0 · 15 Dec — Prefill default Exposure limit and allow owner-only override in Admin. Backend returns exposure capability/default and enforces override rules (#31, 044); current UI still has manual limit input. Include required override reason. **[DONE]** Implemented and merged in PR #35 (724dfe9), Admin CI passed; live UAT separate.
-- [x] Typed registration detail: trading name, registration country by name, registration number (or individual trader), activities, experience, previous shipments, declaration. **[DONE]**
-- [ ] P0 · 15 Dec — Verify Broker Return/Reject/owner reopen end to end; backend and Admin reopening merged (#26/#29). Broker client remains dependency. **[UAT]**
-- [ ] P0 · 15 Dec — Verify the flow end to end with a synthetic Deal Broker. Backend: ready. **[UAT]**
-- [ ] P0 · 31 Dec — Confirm the trading verification evidence policy. Backend: policy. **[POLICY]**
-- [ ] P1 · 31 Dec — Exposure limit changes with history and Deal Broker suspension/reactivation. Default exposure command exists; per-broker lifecycle UI/API still needed. **[DEV-PARTIAL]**
+- [x] **ADM-041** — Registration detail, documents, decision with exposure limit and trading-verified flag. **[DONE]** — *Development:* complete at stated scope; *CI:* workflow pass A8,A35,B31; *Main:* merged; *Staging UAT:* not accepted / live evidence outstanding.
+- [x] **ADM-042** — Screens say "Deal Broker registration"; route `/deal-broker-registrations/:id`. **[DONE]** — *Development:* complete at stated scope; *CI:* workflow pass A8; no dedicated assertion established; *Main:* merged; *Staging UAT:* not accepted / live evidence outstanding.
+- [ ] **ADM-043** — P0 · 15 Dec — Verify assigned reviewer final approval on staging; backend implementation merged (#31, 044). **[UAT]** — *Development:* UAT-only row; underlying implementation varies; *CI:* supporting workflow pass A35,B31; not full acceptance; *Main:* underlying code/slice only; acceptance open; *Staging UAT:* not accepted / live evidence outstanding.
+- [x] **ADM-044** — P0 · 15 Dec — Prefill default Exposure limit and allow owner-only override in Admin. Backend returns exposure capability/default and enforces override rules (#31, 044); Admin prefills default and validates an owner override with reason. Include required override reason. **[DONE]** Implemented and merged in PR #35 (724dfe9), Admin CI passed; live UAT separate. — *Development:* complete at stated scope; *CI:* workflow pass A35,B31; *Main:* merged; *Staging UAT:* not accepted / live evidence outstanding.
+- [x] **ADM-045** — Typed registration detail: trading name, registration country by name, registration number (or individual trader), activities, experience, previous shipments, declaration. **[DONE]** — *Development:* complete at stated scope; *CI:* workflow pass A8,B31; *Main:* merged; *Staging UAT:* not accepted / live evidence outstanding.
+- [ ] **ADM-046** — P0 · 15 Dec — Verify Broker Return/Reject/owner reopen end to end; backend and Admin reopening merged (#26/#29). Broker client remains dependency. **[UAT]** — *Development:* UAT-only row; underlying implementation varies; *CI:* supporting workflow pass A29,B26; not full acceptance; *Main:* underlying code/slice only; acceptance open; *Staging UAT:* not accepted / live evidence outstanding.
+- [ ] **ADM-047** — P0 · 15 Dec — Verify the flow end to end with a synthetic Deal Broker. Backend: ready. **[UAT]** — *Development:* UAT-only row; underlying implementation varies; *CI:* supporting workflow pass B31; not full acceptance; *Main:* underlying code/slice only; acceptance open; *Staging UAT:* not accepted / live evidence outstanding.
+- [ ] **ADM-048** — P0 · 31 Dec — Confirm the trading verification evidence policy. Backend: policy. **[POLICY]** — *Development:* policy blocked; *CI:* not applicable to pending decision/configuration; *Main:* task not integrated; *Staging UAT:* policy approval pending.
+- [ ] **ADM-049** — P1 · 31 Dec — Exposure limit changes with history and Deal Broker suspension/reactivation. Default exposure command exists; per-broker lifecycle UI/API still needed. **[DEV-PARTIAL]** — *Development:* partial; *CI:* workflow pass B31; partial slice only; *Main:* supporting slice merged; task incomplete; *Staging UAT:* not accepted / live evidence outstanding.
 
 ## 6. Listing review (D2, D4)
-- [x] Listings-in-review list with funding target, expected sale and cycle. **[DONE]**
-- [x] Listing detail (generic). **[DONE]**
-- [x] Listing review: market assessments shown; approve, return or reject. **[DONE]**
-- [x] Record a market assessment (market price, outcome, reasoning) on the Listing review screen. Backend: ready. **[DONE]**
-- [x] Typed listing detail: terms, parties, plan totals with a mismatch warning, each Shipment's goods and Step plan with costs and required documents; shown on the Listing review screen too. **[DONE]**
-- [ ] P0 · 15 Dec — Verify final listing rejection and returned revision resubmission end to end. Database/API merged (#27/#31); broker client dependency remains. **[UAT]**
-- [ ] P0 · 15 Dec — Verify approval end to end, including the "effective financial rule + acceptable assessment" refusal and escrow creation. Backend: ready. **[UAT]**
-- [x] P0 · 15 Dec — Secure listing evidence access. Migration 052, authenticated binary endpoint, Admin download controls and database/API regression tests authored; CI pending. **[DONE]** PR #41 merged (2a4f26d), all four CI workflows passed; staging UAT remains separate.
-- [ ] P0 · 31 Dec — Revised terms UI and Broker acceptance/decline; backend supports three financial terms, not arbitrary term edits. Confirm remaining scope. **[DEV-PARTIAL]**
-- [ ] P0 · 31 Dec — Buyer and supplier verification. Backend: missing. **[DEV]**
+- [x] **ADM-050** — Listings-in-review list with funding target, expected sale and cycle. **[DONE]** — *Development:* complete at stated scope; *CI:* workflow pass A8; *Main:* merged; *Staging UAT:* not accepted / live evidence outstanding.
+- [x] **ADM-051** — Listing detail (generic). **[DONE]** — *Development:* complete at stated scope; *CI:* workflow pass A8; *Main:* merged; *Staging UAT:* not accepted / live evidence outstanding.
+- [x] **ADM-052** — Listing review: market assessments shown; approve, return or reject. **[DONE]** — *Development:* complete at stated scope; *CI:* workflow pass A8,B27,B31; *Main:* merged; *Staging UAT:* not accepted / live evidence outstanding.
+- [x] **ADM-053** — Record a market assessment (market price, outcome, reasoning) on the Listing review screen. Backend: ready. **[DONE]** — *Development:* complete at stated scope; *CI:* workflow pass A8,B31; *Main:* merged; *Staging UAT:* not accepted / live evidence outstanding.
+- [x] **ADM-054** — Typed listing detail: terms, parties, plan totals with a mismatch warning, each Shipment's goods and Step plan with costs and required documents; shown on the Listing review screen too. **[DONE]** — *Development:* complete at stated scope; *CI:* workflow pass A8,B31; *Main:* merged; *Staging UAT:* not accepted / live evidence outstanding.
+- [ ] **ADM-055** — P0 · 15 Dec — Verify final listing rejection and returned revision resubmission end to end. Database/API merged (#27/#31); broker client dependency remains. **[UAT]** — *Development:* UAT-only row; underlying implementation varies; *CI:* supporting workflow pass B27,B31; not full acceptance; *Main:* underlying code/slice only; acceptance open; *Staging UAT:* not accepted / live evidence outstanding.
+- [ ] **ADM-056** — P0 · 15 Dec — Verify approval end to end, including the "effective financial rule + acceptable assessment" refusal and escrow creation. Backend: ready. **[UAT]** — *Development:* UAT-only row; underlying implementation varies; *CI:* supporting workflow pass B31; not full acceptance; *Main:* underlying code/slice only; acceptance open; *Staging UAT:* not accepted / live evidence outstanding.
+- [x] **ADM-057** — P0 · 15 Dec — Secure listing evidence access. Migration 052, authenticated binary endpoint, Admin download controls and database/API regression tests authored; CI passed on PR #41. **[DONE]** PR #41 merged (2a4f26d), all four CI workflows passed; staging UAT remains separate. — *Development:* complete at stated scope; *CI:* workflow pass A41; *Main:* merged; *Staging UAT:* not accepted / live evidence outstanding.
+- [ ] **ADM-058** — P0 · 31 Dec — Revised terms UI and Broker acceptance/decline; backend supports three financial terms, not arbitrary term edits. Confirm remaining scope. **[DEV-PARTIAL]** — *Development:* partial; *CI:* workflow pass B31; partial slice only; *Main:* supporting slice merged; task incomplete; *Staging UAT:* not accepted / live evidence outstanding.
+- [ ] **ADM-059** — P0 · 31 Dec — Buyer and supplier verification. Backend: missing. **[DEV]** — *Development:* pending; *CI:* no task-level passing evidence identified; *Main:* task not integrated; *Staging UAT:* not accepted / live evidence outstanding.
 
 ## 7. Shareholders (D6)
-- [x] P0 · 15 Dec — Owner marks an approved Investor or Deal Broker account as a Shareholder (and unmarks). Designation, revocation, suspension and restoration; scoped Admin UI/API and unchanged ledger regression verified in merged PR #44 (migration 059). **[DONE]**
-- [x] P0 · 15 Dec — During Listing review, record that the Buyer is a Shareholder and which one. Owner selection, current revision eligibility, versioning and audit verified in merged PR #44. **[DONE]**
-- [ ] P0 · 15 Dec — Owner or finance sets a Deposit waiver during Listing review; locked on approval; stand-in treasury Contribution when the Listing goes live. Non-executable review authorization merged in PR #44; locking and stand-in execution remain open, policy gated. **[DEV-PARTIAL]**
-- [ ] P0 · 15 Dec — Show "Shareholder Listing" and "deposit waived" clearly on review and listing screens. Review and queue indicators merged in PR #44; actual locked waiver and full listing detail verification remain open. **[DEV-PARTIAL]**
-- [ ] P0 · 15 Dec — Approve and fund a Shareholder Listing end to end in staging. Backend: missing (lift the "shareholder and waiver rules not activated" gate in staging only). **[DEV]**
-- [ ] P0 · release gate — Keep the production gate closed until the Shareholder share (75%), Reserve fund (25%) and stand-in (20%) rules and the Sharia view are signed off. Backend: policy. **[POLICY]**
-- [ ] P1 · 31 Dec — Resale to a Shareholder: owner approval with market-price check. Backend: missing. **[DEV]**
+- [x] **ADM-060** — P0 · 15 Dec — Owner marks an approved Investor or Deal Broker account as a Shareholder (and unmarks). Designation, revocation, suspension and restoration; scoped Admin UI/API and unchanged ledger regression verified in merged PR #44 (migration 059). **[DONE]** — *Development:* complete at stated scope; *CI:* workflow pass A44,B42; *Main:* merged; *Staging UAT:* not accepted / live evidence outstanding.
+- [x] **ADM-061** — P0 · 15 Dec — During Listing review, record that the Buyer is a Shareholder and which one. Owner selection, current revision eligibility, versioning and audit verified in merged PR #44. **[DONE]** (buyer selection only; same-party Buyer/Deal Broker classification must be reconciled under 62–64; not evidence of locked waiver or approved listing classification). — *Development:* complete at stated scope; *CI:* workflow pass A44; *Main:* merged; *Staging UAT:* not accepted / live evidence outstanding.
+- [ ] **ADM-062** — P0 · 15 Dec — Owner or finance sets a Deposit waiver during Listing review; locked on approval; stand-in treasury Contribution when the Listing goes live. Non-executable review authorization merged in PR #44; locking and stand-in execution remain open, policy gated. Migration 059 records non-executable authorization; immutable approved terms/waiver, same-party classification, independent approval, atomic stand-in, funding/cancellation/refund integration and replay/concurrency/reconciliation must still pass. Feature branch excluded from main completion. **[DEV-PARTIAL]** — *Development:* partial; *CI:* workflow pass A44,B42; partial slice only; *Main:* supporting slice merged; task incomplete; *Staging UAT:* not accepted / live evidence outstanding.
+- [ ] **ADM-063** — P0 · 15 Dec — Show "Shareholder Listing" and "deposit waived" clearly on review and listing screens. Review and queue indicators merged in PR #44; actual locked waiver and full listing detail verification remain open. **[DEV-PARTIAL]** — *Development:* partial; *CI:* workflow pass A44; partial slice only; *Main:* supporting slice merged; task incomplete; *Staging UAT:* not accepted / live evidence outstanding.
+- [ ] **ADM-064** — P0 · 15 Dec — Approve and fund a Shareholder Listing end to end in staging. Backend: review authorization exists, actual gated funding and locked waiver not established on main. Enable only in staging after explicit approval, migrations and financial/Sharia acceptance; do not activate now. **[DEV]** — *Development:* pending; *CI:* supporting workflow pass A44,B42; not full acceptance; *Main:* prerequisite only; task not complete; *Staging UAT:* not accepted / live evidence outstanding.
+- [ ] **ADM-065** — P0 · release gate — Keep the production gate closed until the Shareholder share (75%), Reserve fund (25%) and stand-in (20%) rules and the Sharia view are signed off. Backend: policy. **[POLICY]** — *Development:* policy blocked; *CI:* not applicable to pending decision/configuration; *Main:* task not integrated; *Staging UAT:* policy approval pending.
+- [ ] **ADM-066** — P1 · 31 Dec — Resale to a Shareholder: owner approval with market-price check. Backend: missing. **[DEV]** — *Development:* pending; *CI:* no task-level passing evidence identified; *Main:* task not integrated; *Staging UAT:* not accepted / live evidence outstanding.
 
 ## 8. Master data and settings (D9)
-- [x] P0 · 15 Dec — Owner blocked-country editor. Backend read/add/revoke commands and API ready (#31, 045). **[DONE]** PR #37 merged (35a4eaf), Admin CI passed; staging acceptance remains separate.
-- [x] P0 · 15 Dec — Owner prohibited goods editor. Backend API ready (#31, 045). **[DONE]** PR #37 merged (35a4eaf), Admin CI passed; staging acceptance remains separate.
-- [x] P0 · 15 Dec — Owner product category editor. Backend API ready (#31, 045). **[DONE]** PR #37 merged (35a4eaf), Admin CI passed; staging acceptance remains separate.
-- [x] P0 · 15 Dec — Owner default Exposure limit editor. Backend versioned PATCH API ready (#31, 044). **[DONE]** PR #37 merged (35a4eaf), Admin CI passed; staging acceptance remains separate.
-- [x] Read-only settings view grouped by category; nav link shown only with `settings.manage`. Backend: ready. **[DONE]**
-- [ ] P1 · 31 Dec — Money rules (Shareholder share, Reserve fund, stand-in %, deposit timeout) change only by proposing and approving a new financial rule version. Backend: missing / policy. **[DEV]**
-- [ ] P1 · 31 Dec — Expense categories, workflow and Step plan template publication. Backend: missing. **[DEV-PARTIAL]**
+- [x] **ADM-067** — P0 · 15 Dec — Owner blocked-country editor. Backend read/add/revoke commands and API ready (#31, 045). **[DONE]** PR #37 merged (35a4eaf), Admin CI passed; staging acceptance remains separate. — *Development:* complete at stated scope; *CI:* workflow pass A37,B31; *Main:* merged; *Staging UAT:* not accepted / live evidence outstanding.
+- [x] **ADM-068** — P0 · 15 Dec — Owner prohibited goods editor. Backend API ready (#31, 045). **[DONE]** PR #37 merged (35a4eaf), Admin CI passed; staging acceptance remains separate. — *Development:* complete at stated scope; *CI:* workflow pass A37,B31; *Main:* merged; *Staging UAT:* not accepted / live evidence outstanding.
+- [x] **ADM-069** — P0 · 15 Dec — Owner product category editor. Backend API ready (#31, 045). **[DONE]** PR #37 merged (35a4eaf), Admin CI passed; staging acceptance remains separate. — *Development:* complete at stated scope; *CI:* workflow pass A37,B31; *Main:* merged; *Staging UAT:* not accepted / live evidence outstanding.
+- [x] **ADM-070** — P0 · 15 Dec — Owner default Exposure limit editor. Backend versioned PATCH API ready (#31, 044). **[DONE]** PR #37 merged (35a4eaf), Admin CI passed; staging acceptance remains separate. — *Development:* complete at stated scope; *CI:* workflow pass A37,B31; *Main:* merged; *Staging UAT:* not accepted / live evidence outstanding.
+- [x] **ADM-071** — Read-only settings view grouped by category; nav link shown only with `settings.manage`. Backend: ready. **[DONE]** — *Development:* complete at stated scope; *CI:* workflow pass A8,A37; *Main:* merged; *Staging UAT:* not accepted / live evidence outstanding.
+- [ ] **ADM-072** — P1 · 31 Dec — Money rules (Shareholder share, Reserve fund, stand-in %, deposit timeout) change only by proposing and approving a new financial rule version. Backend: missing / policy. **[DEV]** — *Development:* pending; *CI:* no task-level passing evidence identified; *Main:* task not integrated; *Staging UAT:* not accepted / live evidence outstanding.
+- [ ] **ADM-073** — P1 · 31 Dec — Expense categories, workflow and Step plan template publication. Backend: migration 045 and master-data.ts implement expense-category reads/writes; no corresponding Admin editor, workflow or Step plan publication established. **[DEV-PARTIAL]** — *Development:* partial; *CI:* workflow pass B31; partial slice only; *Main:* supporting slice merged; task incomplete; *Staging UAT:* not accepted / live evidence outstanding.
 
 ## 9. Staff accounts (D10)
-- [x] P0 · 15 Dec — Audited staff provisioning CLI bound to Firebase identities (`oidc_issuer`, `oidc_subject`) with owner/reviewer/operations/finance roles, dry-run, role/status changes and audit log. PR #15 merged after CI; real operator provisioning/UAT remains separate. **[DONE]**
-- [ ] P1 · 31 Dec — Owner staff/role management UI. Provision/status database commands exist (047); verify API coverage and complete role grant/revoke integration. **[DEV-PARTIAL]**
+- [x] **ADM-074** — P0 · 15 Dec — Audited staff provisioning CLI bound to Firebase identities (`oidc_issuer`, `oidc_subject`) with owner/reviewer/operations/finance roles, dry-run, role/status changes and audit log. PR #15 merged after CI; real operator provisioning/UAT remains separate. **[DONE]** — *Development:* complete at stated scope; *CI:* workflow pass B15; *Main:* merged; *Staging UAT:* not accepted / live evidence outstanding.
+- [ ] **ADM-075** — P1 · 31 Dec — Owner staff/role management UI. Provision/status database commands exist (047); verify API coverage and complete role grant/revoke integration. **[DEV-PARTIAL]** — *Development:* partial; *CI:* workflow pass B31,B15; partial slice only; *Main:* supporting slice merged; task incomplete; *Staging UAT:* not accepted / live evidence outstanding.
 
 ## 10. Treasury and finance (31 Dec)
-- [ ] P1 · 31 Dec — Overdue funding queue and treasury requests. Backend: ready. **[DEV-PARTIAL]**
-- [ ] P1 · 31 Dec — Treasury decision and execution with maker-checker and replay-safe idempotency. Backend: ready; gated off in production. **[DEV-PARTIAL]**
-- [ ] P1 · 31 Dec — Overrun fill requests (ops) and approvals (finance or owner). Backend: missing. **[DEV]**
-- [ ] P1 · 31 Dec — Treasury and Reserve fund balances, exposure, funding history and reconciliation. Backend: missing. **[DEV-PARTIAL]**
-- [ ] P1 · 31 Dec — Withdrawal approvals (finance; owner at USD 10,000 and above) and Cancelled-listing refunds. Backend: missing. **[DEV]**
-- [ ] P1 · 31 Dec — Settlement review: proposed by ops, approved by a different staff member (finance or owner), or sent back with a reason. Backend: missing / policy. **[DEV]**
+- [ ] **ADM-076** — P1 · 31 Dec — Overdue funding queue and treasury requests. Backend: ready. **[DEV-PARTIAL]** — *Development:* partial; *CI:* workflow pass B40; partial slice only; *Main:* supporting slice merged; task incomplete; *Staging UAT:* not accepted / live evidence outstanding.
+- [ ] **ADM-077** — P1 · 31 Dec — Treasury decision and execution with maker-checker and replay-safe idempotency. Backend: ready; gated off in production. **[DEV-PARTIAL]** — *Development:* partial; *CI:* workflow pass B40; partial slice only; *Main:* supporting slice merged; task incomplete; *Staging UAT:* not accepted / live evidence outstanding.
+- [ ] **ADM-078** — P1 · 31 Dec — Overrun fill requests (ops) and approvals (finance or owner). Backend: migration 057/PR #48 supports unplanned expenses and budget/escrow payment controls; actual treasury overrun contribution requests and independent approval not established. BE-19 dependency. **[DEV]** — *Development:* pending; *CI:* supporting workflow pass B48; not full acceptance; *Main:* prerequisite only; task not complete; *Staging UAT:* not accepted / live evidence outstanding.
+- [ ] **ADM-079** — P1 · 31 Dec — Treasury and Reserve fund balances, exposure, funding history and reconciliation. Backend: existing treasury request list/detail and ledger/capital records are prerequisites; dedicated Treasury/Reserve balances, exposure, history and reconciliation UI/API remain incomplete. **[DEV-PARTIAL]** — *Development:* partial; *CI:* workflow pass B40; partial slice only; *Main:* supporting slice merged; task incomplete; *Staging UAT:* not accepted / live evidence outstanding.
+- [ ] **ADM-080** — P1 · 31 Dec — Withdrawal approvals (finance; owner at USD 10,000 and above) and Cancelled-listing refunds. Backend: cancellation/original-source refunds (054, PR #43) and withdrawal decisions (055, PR #46) are merged with passing backend/database CI. Staff queues, actions, evidence and end-to-end acceptance remain. **[DEV-PARTIAL]** — *Development:* partial; *CI:* workflow pass B43,B46; partial slice only; *Main:* supporting slice merged; task incomplete; *Staging UAT:* not accepted / live evidence outstanding.
+- [ ] **ADM-081** — P1 · 31 Dec — Settlement review: proposed by ops, approved by a different staff member (finance or owner), or sent back with a reason. Backend: missing / policy. **[DEV]** — *Development:* pending; *CI:* no task-level passing evidence identified; *Main:* task not integrated; *Staging UAT:* not accepted / live evidence outstanding.
 
 ## 11. Operations (31 Dec)
-- [ ] P1 · 31 Dec — Step assignment, state changes, verification, required documents and skip approvals. Backend: missing. **[DEV]**
-- [ ] P1 · 31 Dec — Live Step plan changes (reviewer approval; finance for cost changes) and unplanned Step costs. Backend: missing. **[DEV]**
-- [ ] P1 · 31 Dec — Sale proceeds, shortfalls and finance approval to use proceeds for later Shipments. Backend: missing. **[DEV]**
-- [ ] P1 · 31 Dec — Write-off and Resale proposals (ops) and approvals (a different staff member). Backend: missing / policy. **[DEV]**
-- [ ] P1 · 31 Dec — Late and Overdue flags, Timeline view and operations dashboard. Backend: missing. **[DEV]**
+- [ ] **ADM-082** — P1 · 31 Dec — Step assignment, state changes, verification, required documents and skip approvals. Backend: shipment activation/start/complete/verify and evidence/history (056, PR #47) merged with passing backend/database CI; assignment and skip approvals not established; Admin operations screen missing. **[DEV-PARTIAL]** — *Development:* partial; *CI:* workflow pass B47; partial slice only; *Main:* supporting slice merged; task incomplete; *Staging UAT:* not accepted / live evidence outstanding.
+- [ ] **ADM-083** — P1 · 31 Dec — Live Step plan changes (reviewer approval; finance for cost changes) and unplanned Step costs. Backend: planned/unplanned expenses and controlled payments (057, PR #48) merged; live plan amendments and reviewer/finance approval remain open; approved plans must stay immutable, no in-place edits. Admin UI missing. **[DEV-PARTIAL]** — *Development:* partial; *CI:* workflow pass B48; partial slice only; *Main:* supporting slice merged; task incomplete; *Staging UAT:* not accepted / live evidence outstanding.
+- [ ] **ADM-084** — P1 · 31 Dec — Sale proceeds, shortfalls and finance approval to use proceeds for later Shipments. Backend: sales, receipt verification, shortfall closure and overpayment reconciliation (060, PR #52) merged. Proceeds reservations/consumption (061, PR #54) passed branch CI but were open at baseline; not counted as main. Admin UI and cross-shipment approval acceptance remain. **[DEV-PARTIAL]** — *Development:* partial; *CI:* backend slice pass B52; P54 branch pass only; *Main:* supporting slice merged; task incomplete; *Staging UAT:* not accepted / live evidence outstanding.
+- [ ] **ADM-085** — P1 · 31 Dec — Write-off and Resale proposals (ops) and approvals (a different staff member). Backend: missing / policy. **[DEV]** — *Development:* pending; *CI:* no task-level passing evidence identified; *Main:* task not integrated; *Staging UAT:* not accepted / live evidence outstanding.
+- [ ] **ADM-086** — P1 · 31 Dec — Late and Overdue flags, Timeline view and operations dashboard. Backend: shipment execution progress/stage history (056, PR #47) is a foundation; late/overdue flags and operational timeline/dashboard still require implementation and acceptance. **[DEV-PARTIAL]** — *Development:* partial; *CI:* workflow pass B47; partial slice only; *Main:* supporting slice merged; task incomplete; *Staging UAT:* not accepted / live evidence outstanding.
 
 ## 12. IAM and audit (31 Dec)
-- [ ] P1 · 31 Dec — Audit log search and export (owner). Backend: missing. **[DEV-PARTIAL]**
-- [ ] P1 · 31 Dec — Staff notification inbox. Backend: missing. **[DEV]**
+- [ ] **ADM-087** — P1 · 31 Dec — Audit log search and export (owner). Backend: missing. **[DEV-PARTIAL]** — *Development:* partial; *CI:* workflow pass B31; partial slice only; *Main:* supporting slice merged; task incomplete; *Staging UAT:* not accepted / live evidence outstanding.
+- [ ] **ADM-088** — P1 · 31 Dec — Staff notification inbox. Backend: missing. **[DEV]** — *Development:* pending; *CI:* no task-level passing evidence identified; *Main:* task not integrated; *Staging UAT:* not accepted / live evidence outstanding.
 
 ## 13. Staging, quality and acceptance (D13, D14)
-- [ ] P0 · 15 Dec — Staging: Supabase Postgres (dedicated staging project) for the database; Docker backend on the existing demo server; Admin static build on the same origin; TLS; strict CSP allowing Google/Firebase sign-in. Staging is live on PostgreSQL 17 (migrations through 039); do not re-run migrations. *Progress 2026-12-10: Google/Firebase sign-in confirmed by operator; read-only catalog checks passed for restricted login shehnat_api (including inherited privileges), anon/authenticated public relations and public SECURITY DEFINER functions; both funding gates false. Baseline CSP/anti-framing merged in PR #14; full CSP and public-origin verification pending. Real ClamAV probe merged in PR #17, not yet deployed. Data API setting, shared-host Docker risk and actual runtime TLS evidence remain open.* **[CONFIG]**
-- [ ] P0 · 15 Dec — Seed staging with synthetic data only; never real money. **[CONFIG]**
-- [x] Accessibility in code: focus moves to the page heading on navigation; queue and document buttons name their item; amount fields link their error with `aria-invalid` and `aria-describedby`. **[DONE]**
-- [ ] P0 · 15 Dec — Accessibility check on staging: keyboard-only, screen reader and contrast (UAT H1, H2). **[UAT]**
-- [ ] P0 · 15 Dec — Browser check: current Chrome, Edge, Safari and Firefox on desktop. **[UAT]**
-- [x] UAT scenarios for each 15 Dec flow, including a Shareholder Listing: [docs/uat-scenarios.md](docs/uat-scenarios.md). **[DONE]**
-- [ ] P0 · 15 Dec — Run the UAT scenarios on staging and get signed acceptance. **[UAT]**
-- [x] Short reviewer guide (Return vs Reject, assignment, Shareholder recording): [docs/reviewer-guide.md](docs/reviewer-guide.md). **[DONE]**
-- [ ] P1 · 31 Dec — Production deployment, runbook and rollback for the Admin. **[CONFIG]**
-- [ ] P1 — Arabic localization and RTL verification. **[DEV]**
-- [ ] P2 — Saved filters, keyboard shortcuts, bulk actions. **[DEV]**
+- [ ] **ADM-089** — P0 · 15 Dec — Staging: Supabase Postgres (dedicated staging project) for the database; Docker backend on the existing demo server; Admin static build on the same origin; TLS; strict CSP allowing Google/Firebase sign-in. Staging is live on PostgreSQL 17 (migrations through 039); do not re-run migrations. *Progress 2026-12-10: Google/Firebase sign-in confirmed by operator; read-only catalog checks passed for restricted login shehnat_api (including inherited privileges), anon/authenticated public relations and public SECURITY DEFINER functions; both funding gates false. Baseline CSP/anti-framing merged in PR #14; full CSP and public-origin verification pending. Real ClamAV probe merged in PR #17, not yet deployed. Data API setting, shared-host Docker risk and actual runtime TLS evidence remain open.* **[CONFIG]** — *Development:* security/deployment support partial; *CI:* supporting workflow pass A14,B17,B20,S22,S39; not full acceptance; *Main:* supporting code merged; *Staging UAT:* configuration and live acceptance pending.
+- [ ] **ADM-090** — P0 · 15 Dec — Seed staging with synthetic data only; never real money. **[CONFIG]** — *Development:* configuration/deployment work; *CI:* not applicable to pending decision/configuration; *Main:* not applicable to environment action; *Staging UAT:* configuration and live acceptance pending.
+- [x] **ADM-091** — Accessibility in code: focus moves to the page heading on navigation; queue and document buttons name their item; amount fields link their error with `aria-invalid` and `aria-describedby`. **[DONE]** — *Development:* complete at stated scope; *CI:* workflow pass A8,A44; *Main:* merged; *Staging UAT:* not accepted / live evidence outstanding.
+- [ ] **ADM-092** — P0 · 15 Dec — Accessibility check on staging: keyboard-only, screen reader and contrast (UAT H1, H2). **[UAT]** — *Development:* UAT-only row; underlying implementation varies; *CI:* no task-level passing evidence identified; *Main:* underlying code/slice only; acceptance open; *Staging UAT:* not accepted / live evidence outstanding.
+- [ ] **ADM-093** — P0 · 15 Dec — Browser check: current Chrome, Edge, Safari and Firefox on desktop. **[UAT]** — *Development:* UAT-only row; underlying implementation varies; *CI:* no task-level passing evidence identified; *Main:* underlying code/slice only; acceptance open; *Staging UAT:* not accepted / live evidence outstanding.
+- [x] **ADM-094** — UAT scenarios for each 15 Dec flow, including a Shareholder Listing: [docs/uat-scenarios.md](docs/uat-scenarios.md). **[DONE]** — *Development:* complete at stated scope; *CI:* workflow pass A8; no dedicated assertion established; *Main:* merged; *Staging UAT:* not applicable as standalone engineering/documentation task; integrated acceptance separate.
+- [ ] **ADM-095** — P0 · 15 Dec — Run the UAT scenarios on staging and get signed acceptance. **[UAT]** — *Development:* UAT-only row; underlying implementation varies; *CI:* supporting workflow pass S22,S39; not full acceptance; *Main:* underlying code/slice only; acceptance open; *Staging UAT:* not accepted / live evidence outstanding.
+- [x] **ADM-096** — Short reviewer guide (Return vs Reject, assignment, Shareholder recording): [docs/reviewer-guide.md](docs/reviewer-guide.md). **[DONE]** — *Development:* complete at stated scope; *CI:* workflow pass A8; no dedicated assertion established; *Main:* merged; *Staging UAT:* not applicable as standalone engineering/documentation task; integrated acceptance separate.
+- [ ] **ADM-097** — P1 · 31 Dec — Production deployment, runbook and rollback for the Admin. **[CONFIG]** — *Development:* configuration/deployment work; *CI:* not applicable to pending decision/configuration; *Main:* not applicable to environment action; *Staging UAT:* configuration and live acceptance pending.
+- [ ] **ADM-098** — P1 — Arabic localization and RTL verification. **[DEV]** — *Development:* pending; *CI:* no task-level passing evidence identified; *Main:* task not integrated; *Staging UAT:* not accepted / live evidence outstanding.
+- [ ] **ADM-099** — P2 — Saved filters, keyboard shortcuts, bulk actions. **[DEV]** — *Development:* pending; *CI:* no task-level passing evidence identified; *Main:* task not integrated; *Staging UAT:* not applicable as standalone engineering/documentation task; integrated acceptance separate.
 
-## Backend work the 15 Dec Admin depends on
+## Historical backend handoff — superseded where reconciled above
 Handed off to the backend session in the root [TASKS.md](../../TASKS.md) section 12b; the Admin session does not change `production/backend` or `database/`.
 1. Reject final / Return resubmittable for registrations and Listings; owner-only reopen.
 2. Reviewer final approval of Deal Broker registrations; seeded and readable default Exposure limit; owner-only override.
@@ -169,7 +214,9 @@ Handed off to the backend session in the root [TASKS.md](../../TASKS.md) section
 8. Response schemas on routes so API types can be generated (registration and listing detail are typed by hand from the handlers for now).
 
 ## Counts
-Actual checklist items: 102 (excluding the two status-convention examples). Done 42; open 60 (36 development, including 12 partial; 16 UAT; 4 configuration/deployment; 4 policy). Due 15 Dec: 22 open (4 DEV, 15 UAT, 3 CONFIG). Due 31 Dec: 34 open (29 DEV, 1 UAT, 1 CONFIG, 3 POLICY). Later/release: 4 (3 DEV, 1 POLICY).
+Actual checklist items: 102 (excluding the two status-convention examples). Done 42; open 60 (36 development, including 17 partial; 16 UAT; 4 configuration/deployment; 4 policy).
+
+Deadline breakdown (open rows, derived from the original milestones): 15 Dec: 22 (15 UAT, 2 DEV, 3 CONFIG, 2 DEV-PARTIAL); 31 Dec: 34 (1 UAT, 14 DEV, 15 DEV-PARTIAL, 3 POLICY, 1 CONFIG); Later/release: 4 (3 DEV, 1 POLICY).
 
 ### Task 01 security execution checkpoint (2026-12-10)
 
@@ -194,7 +241,7 @@ APR-001–005 merged in PR #26 (504734a), all four CI workflows passed after cor
 
 APR-006–007 merged in PR #27 (c18c04c), all four CI workflows passed. APR-008–009 partial: owner-only rejected registration discovery and reopening screen, participant decision reason contract, Investor KycApplication action predicates, and API regression tests authored. CI pending; full Investor form/status integration and Deal Broker app UI not yet complete. APR-010 concurrency and live UAT pending. No live migration applied.
 
-## Reconciliation and prioritized execution plan — 2026-12-10
+## Historical prioritized execution plan — 2026-12-10
 
 Baseline main `f66edd3e5346640ba5d4a2bcb639d88c9fac9b92`, PR #31 merged (backend build/integration, database validation, adapter unit CI passed). Migrations 041–049 exist in main; actual staging last reported through 039, not reverified. PR #30 open; exclude unmerged work from completion. Earlier checkpoint notes above are historical, not current status. DONE means original item implemented at its stated scope, not live acceptance. UAT includes cross-client acceptance dependencies; CONFIG includes environment operations; DEV-PARTIAL means some supporting implementation exists, not a completed UI. Counts include milestone acceptance and the React decision, not the appended historical subtask IDs, and each row has one primary category to avoid double counting. No milestone scope removed.
 
@@ -232,3 +279,6 @@ Migration 062 adds manager-only classification, permits the same eligible party 
 Migration 063 authors immutable approved Shareholder terms, explicitly approved rule parameters (basis points; no default or fractional-cent rounding), disabled gate, independent waiver authorization, stand-in through the existing ledger and funding requests, anonymous approved disclosures and rollback-based regression. Scoped approved staff detail is limited to the original reviewer/owner authorization predicate. CI and concurrency/HTTP/UI acceptance are pending; no checklist completion or live changes.
 
 Concurrent disposable restricted-role approval test and gate-aware review/confirmation/read models authored; original source refund path and zero manager deposit for waived Listings integrated. Fresh CI and browser/HTTP acceptance remain open.
+
+### ADM-062–064 review checkpoint
+Migration 063 had malformed duplicated SQL in the rule preview. Corrected the validation and projection without enabling gates. Main tracker reconciliation retained; fresh branch CI, restricted HTTP/UI coverage and policy/UAT remain open. No completion count changed.
