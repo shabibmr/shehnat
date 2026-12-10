@@ -48,8 +48,8 @@ BEGIN
  IF p_key IS NULL OR p_key !~ '^[A-Za-z0-9_.:-]{1,100}$' OR jsonb_typeof(p) IS DISTINCT FROM 'object' OR NOT(p ?& keys) OR (p-keys)<>'{}'::jsonb THEN RAISE EXCEPTION 'invalid command' USING ERRCODE='22023'; END IF;
  FOREACH k IN ARRAY keys LOOP
  IF k='version' THEN
- IF jsonb_typeof(p->k)<>'number' OR coalesce(p->>k,'') !~ '^[1-9][0-9]{0,8}$' THEN RAISE EXCEPTION 'invalid version' USING ERRCODE='22023'; END IF;
- ELSIF jsonb_typeof(p->k) IS DISTINCT FROM 'string' OR length(btrim(coalesce(p->>k,''))) NOT BETWEEN 1 AND CASE WHEN k='reason' THEN 1000 ELSE 200 END THEN RAISE EXCEPTION 'invalid field' USING ERRCODE='22023';
+ IF jsonb_typeof(p->k) IS DISTINCT FROM 'number' OR coalesce(p->>k,'') !~ '^[1-9][0-9]{0,8}$' THEN RAISE EXCEPTION 'invalid version' USING ERRCODE='22023'; END IF;
+ ELSIF jsonb_typeof(p->k) IS DISTINCT FROM 'string' OR length(btrim(coalesce(p->>k,''))) NOT BETWEEN 1 AND (CASE WHEN k='reason' THEN 1000 ELSE 200 END) THEN RAISE EXCEPTION 'invalid field' USING ERRCODE='22023';
  END IF;
  END LOOP;
  IF p ? 'amountCents' AND (p->>'amountCents' !~ '^[1-9][0-9]{0,11}$' OR (p->>'amountCents')::numeric>100000000000) THEN RAISE EXCEPTION 'invalid amount' USING ERRCODE='22023'; END IF;
