@@ -15,7 +15,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Validate deployment package
-        run: bash -n production/staging/deploy.sh
+        run: |
+          bash -n production/staging/deploy.sh
+          node --test production/staging/security-acceptance.test.mjs
       - name: Deploy exact revision over verified SSH
         env:
           SSH_HOST: ${{ secrets.STAGING_HOST }}
@@ -58,3 +60,5 @@ jobs:
           git archive "$GITHUB_SHA" production/backend production/admin production/staging | ssh "${ssh_opts[@]}" "$remote" "umask 077; mkdir -p \$HOME/shehnat-staging/releases/$GITHUB_SHA; tar -xf - -C \$HOME/shehnat-staging/releases/$GITHUB_SHA"
           ssh "${ssh_opts[@]}" "$remote" 'umask 077; cat > "$HOME/shehnat-staging/secrets/staging.env.next"; chmod 600 "$HOME/shehnat-staging/secrets/staging.env.next"; mv "$HOME/shehnat-staging/secrets/staging.env.next" "$HOME/shehnat-staging/secrets/staging.env"' < "$tmp/staging.env"
           ssh "${ssh_opts[@]}" "$remote" "STAGING_ENV_FILE=\$HOME/shehnat-staging/secrets/staging.env bash \$HOME/shehnat-staging/releases/$GITHUB_SHA/production/staging/deploy.sh"
+      - name: Verify public staging security
+        run: node production/staging/security-acceptance.mjs
