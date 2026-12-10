@@ -69,7 +69,9 @@ void main() {
     await loading;
     bloc.add(const AuthRestoreRequested());
     bloc.add(const AuthSignOutRequested());
+    final cleaned = bloc.stream.firstWhere((s) => s is AuthSignedOut && repo.logouts == 1);
     repo.pending!.complete(const SessionAccount(accountId: 'customer', credential: 'token', providerUid: 'google-user'));
+    await cleaned;
     await bloc.close();
     expect(states.whereType<AuthAuthenticated>(), isEmpty);
     expect(repo.restores, 0);
