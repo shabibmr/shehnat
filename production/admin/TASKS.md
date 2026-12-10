@@ -24,7 +24,7 @@ Scope: the staff Admin web app in `production/admin`. Backend, database and poli
 | D10 | Staff accounts are created by an **audited script** for 15 Dec; owner UI for staff and roles on 31 Dec. |
 | D11 | 15 Dec keeps the **full scope** above. Schedule risk accepted by the project owner. |
 | D12 | Staff sign-in uses **Auth0** with MFA. |
-| D13 | **Staging** runs on the existing demo server with Docker, Admin and API on the same origin. |
+| D13 | **Staging** database is a managed Supabase Postgres project (`koi_mil_gaya-1`, created 2026-12-10, staging only); the backend runs in Docker on the existing demo server with the Admin on the same origin. Replaces PostgreSQL 18 in Docker. |
 | D14 | Admin is **English only** on 15 Dec; Arabic later. |
 
 ## Milestones
@@ -145,7 +145,7 @@ Scope: the staff Admin web app in `production/admin`. Backend, database and poli
 - [ ] P1 · 31 Dec — Staff notification inbox. Backend: missing.
 
 ## 13. Staging, quality and acceptance (D13, D14)
-- [ ] P0 · 15 Dec — Staging on the existing demo server: Docker backend, PostgreSQL 18, Admin static build on the same origin, TLS, strict CSP allowing Auth0. Backend: missing.
+- [ ] P0 · 15 Dec — Staging: Supabase Postgres (`koi_mil_gaya-1`) for the database; Docker backend on the existing demo server; Admin static build on the same origin; TLS; strict CSP allowing Auth0. Before migrating: confirm PostgreSQL 18 and turn off the Supabase Data API. Backend: missing.
 - [ ] P0 · 15 Dec — Seed staging with synthetic data only; never real money.
 - [x] Accessibility in code: focus moves to the page heading on navigation; queue and document buttons name their item; amount fields link their error with `aria-invalid` and `aria-describedby`.
 - [ ] P0 · 15 Dec — Accessibility check on staging: keyboard-only, screen reader and contrast (UAT H1, H2).
@@ -165,7 +165,7 @@ Handed off to the backend session in the root [TASKS.md](../../TASKS.md) section
 4. Shareholder marking, Shareholder Buyer, Deposit waiver APIs; lift the Shareholder/waiver gate in staging only.
 5. Owner CRUD for blocked countries, prohibited goods, categories, default Exposure limit.
 6. Staff seeding script bound to Auth0; Auth0 configuration.
-7. Staging environment with Docker on the demo server.
+7. Staging: Supabase Postgres database, Docker backend on the demo server.
 8. Response schemas on routes so API types can be generated (registration and listing detail are typed by hand from the handlers for now).
 
 ## Counts
