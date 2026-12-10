@@ -13,6 +13,7 @@ import {registerManager} from './manager.js';
 import {registerListings} from './listings.js';
 import {registerListingReview} from './listing-review.js';
 import {registerWallet} from './wallet.js';
+import {registerFunding} from './funding.js';
 const uuid={type:'string',pattern:'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'};
 const str=(max:number)=>({type:'string',minLength:1,maxLength:max});
 const body=(properties:Record<string,unknown>,required:string[])=>({type:'object',additionalProperties:false,properties,required});
@@ -67,6 +68,7 @@ export async function buildApp(config:Config,pool:Pool,verify:Verify=verifier(co
  registerListings(app,pool,verify);
  registerListingReview(app,pool,verify);
  registerWallet(app,pool,verify);
+ registerFunding(app,pool,verify);
  // No decisions or monetary endpoints until complete domain adapters are accepted.
  return app;
 }
