@@ -107,20 +107,23 @@ void main() {
 
     await _openTab(tester, 'Profile');
     expect(find.byKey(const Key('screen-PROF-01')), findsOneWidget);
+    await reveal(tester, find.text('KYC documents'));
     await tester.tap(find.text('KYC documents'));
     await _settle(tester);
     expect(find.byKey(const Key('screen-REG-04')), findsOneWidget);
     await tester.pageBack();
     await _settle(tester);
+    await reveal(tester, find.text('KYC status'));
     await tester.tap(find.text('KYC status'));
     await _settle(tester);
     expect(find.byKey(const Key('screen-REG-12')), findsOneWidget);
     await tester.pageBack();
     await _settle(tester);
 
+    await reveal(tester, find.byType(Switch));
     await tester.tap(find.byType(Switch));
     await _settle(tester);
-    await tester.scrollUntilVisible(find.text('Equity dashboard'), 200);
+    await reveal(tester, find.text('Equity dashboard'));
     await tester.tap(find.text('Equity dashboard'));
     await _settle(tester);
     expect(find.byKey(const Key('screen-EQ-01')), findsOneWidget);
@@ -132,7 +135,7 @@ void main() {
     await tester.pageBack();
     await _settle(tester);
 
-    await tester.scrollUntilVisible(find.text('Sign out'), 200);
+    await reveal(tester, find.text('Sign out'));
     await tester.tap(find.text('Sign out'));
     await _settle(tester);
     expect(find.byKey(const Key('screen-AUTH-02')), findsOneWidget);
