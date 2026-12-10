@@ -2,9 +2,9 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {Pool} from 'pg';import {buildApp} from '../dist/app.js';import {encryptSnapshot,decryptSnapshot} from '../dist/kyc-evidence.js';
 test('encrypted snapshot roundtrip and tamper rejection',()=>{const env={KYC_ENCRYPTION_KEY_HEX:'ab'.repeat(32),KYC_ENCRYPTION_KEY_ID:'test'};const v=encryptSnapshot({idNumber:'test'},env);assert.deepEqual(decryptSnapshot(v.bytes,v.keyId,v.hash,env),{idNumber:'test'});assert.throws(()=>decryptSnapshot(v.bytes,v.keyId,'bad',env))});
 test('KYC submission to reviewed activation with disposable database and synthetic evidence',{skip:!process.env.DATABASE_URL},async()=>{
- const pool=new Pool({connectionString:process.env.DATABASE_URL});const key='ab'.repeat(32);process.env.KYC_ENCRYPTION_KEY_HEX=key;process.env.KYC_ENCRYPTION_KEY_ID='ci';
+ const pool=new Pool({connectionString:process.env.DATABASE_URL});const runtime=process.env.RESTRICTED_ONBOARDING_DATABASE_URL?new Pool({connectionString:process.env.RESTRICTED_ONBOARDING_DATABASE_URL}):pool;const key='ab'.repeat(32);process.env.KYC_ENCRYPTION_KEY_HEX=key;process.env.KYC_ENCRYPTION_KEY_ID='ci';
  const cfg={databaseUrl:process.env.DATABASE_URL,issuer:'https://kyc-ci.invalid/',audience:'ci',jwksUrl:'https://kyc-ci.invalid/jwks',port:8080,swagger:false};
- const token=crypto.randomUUID(),reviewer=crypto.randomUUID();const app=await buildApp(cfg,pool,async t=>({issuer:cfg.issuer,subject:t,email:t+'@example.invalid',emailVerified:true}));
+ const token=crypto.randomUUID(),reviewer=crypto.randomUUID();const app=await buildApp(cfg,runtime,async t=>({issuer:cfg.issuer,subject:t,email:t+'@example.invalid',emailVerified:true}));
  const call=(method,url,t,payload)=>app.inject({method,url,headers:{authorization:'Bearer '+t},...(payload?{payload}:{})});
  try{
  const reg=await call('POST','/api/v1/auth/register',token,{firstName:'Synthetic',displayName:'Synthetic'});assert.equal(reg.statusCode,201,reg.body);const {partyId,userId}=reg.json();
@@ -22,5 +22,5 @@ test('KYC submission to reviewed activation with disposable database and synthet
  for(const checkType of ['identity','address','sanctions']){const r=await call('POST','/api/v1/staff/kyc/'+id+'/checks',reviewer,{version:ver,checkType,result:'pass',notes:'Synthetic manual test'});assert.equal(r.statusCode,200,r.body);ver=r.json().version}
  const approved=await call('POST','/api/v1/staff/kyc/'+id+'/decision',reviewer,{version:ver,action:'approve'});assert.equal(approved.statusCode,200,approved.body);assert.equal(approved.json().investorActivated,true);
  assert.equal((await pool.query("SELECT status FROM party_roles WHERE party_id=$1 AND role_code='investor'",[partyId])).rows[0].status,'active');
- }finally{await app.close();await pool.end();delete process.env.KYC_ENCRYPTION_KEY_HEX;delete process.env.KYC_ENCRYPTION_KEY_ID;}
+ }finally{await app.close();if(runtime!==pool)await runtime.end();await pool.end();delete process.env.KYC_ENCRYPTION_KEY_HEX;delete process.env.KYC_ENCRYPTION_KEY_ID;}
 });

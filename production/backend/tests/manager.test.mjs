@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {Pool} from 'pg';import {buildApp} from '../dist/app.js';
 test('manager onboarding with preapproved synthetic identity and clean trading evidence',{skip:!process.env.DATABASE_URL},async()=>{
-const pool=new Pool({connectionString:process.env.DATABASE_URL});process.env.KYC_ENCRYPTION_KEY_HEX='ab'.repeat(32);process.env.KYC_ENCRYPTION_KEY_ID='ci';
+const pool=new Pool({connectionString:process.env.DATABASE_URL});const runtime=process.env.RESTRICTED_ONBOARDING_DATABASE_URL?new Pool({connectionString:process.env.RESTRICTED_ONBOARDING_DATABASE_URL}):pool;process.env.KYC_ENCRYPTION_KEY_HEX='ab'.repeat(32);process.env.KYC_ENCRYPTION_KEY_ID='ci';
 const cfg={databaseUrl:process.env.DATABASE_URL,issuer:'https://manager-ci.invalid/',audience:'ci',jwksUrl:'https://manager-ci.invalid/jwks',port:8080,swagger:false},token=crypto.randomUUID(),owner=crypto.randomUUID();
-const app=await buildApp(cfg,pool,async t=>({issuer:cfg.issuer,subject:t,email:t+'@example.invalid',emailVerified:true}));
+const app=await buildApp(cfg,runtime,async t=>({issuer:cfg.issuer,subject:t,email:t+'@example.invalid',emailVerified:true}));
 const call=(method,url,t,payload)=>app.inject({method,url,headers:{authorization:'Bearer '+t},...(payload?{payload}:{})});
 try{
 const reg=await call('POST','/api/v1/auth/register',token,{firstName:'Synthetic',displayName:'Synthetic'});assert.equal(reg.statusCode,201,reg.body);const {partyId,userId}=reg.json();
@@ -20,5 +20,5 @@ assert.equal((await call('GET','/api/v1/staff/manager-applications/'+id,token)).
 const bad=await call('POST','/api/v1/staff/manager-applications/'+id+'/decision',owner,{version:1,action:'approve'});assert.equal(bad.statusCode,422,bad.body);
 const yes=await call('POST','/api/v1/staff/manager-applications/'+id+'/decision',owner,{version:1,action:'approve',tradingVerified:true,exposureLimitCents:'50000000'});assert.equal(yes.statusCode,200,yes.body);assert.equal(yes.json().managerActivated,true);
 const profile=await call('GET','/api/v1/me/manager-profile',token);assert.equal(profile.json().role,'active');assert.equal(profile.json().profile.exposure_limit,'50000000');
-}finally{await app.close();await pool.end();delete process.env.KYC_ENCRYPTION_KEY_HEX;delete process.env.KYC_ENCRYPTION_KEY_ID}
+}finally{await app.close();if(runtime!==pool)await runtime.end();await pool.end();delete process.env.KYC_ENCRYPTION_KEY_HEX;delete process.env.KYC_ENCRYPTION_KEY_ID}
 });
