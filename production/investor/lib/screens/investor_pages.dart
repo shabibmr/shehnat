@@ -1,5 +1,6 @@
 export 'package:shehnat_investor/participation/pages.dart';
 import 'package:flutter/foundation.dart';
+import 'package:shehnat_investor/features/profile/presentation/profile_details.dart';
 import 'package:shehnat_investor/features/access/presentation/bloc/access_bloc.dart';
 import 'package:shehnat_investor/features/access/presentation/bloc/access_event.dart';
 import 'package:shehnat_investor/features/access/presentation/bloc/access_state.dart';
@@ -118,6 +119,7 @@ class ProfilePage extends StatelessWidget {
           access is AccessReady?'Identity verification: ${registrationStatusLabel(access.party.kycStatus)}':
           access is AccessLoading?'Loading verification status':'Verification status unavailable')),
         ScreenButton(label:'Refresh verification',onPressed:()=>context.read<AccessBloc>().add(const AccessRefreshRequested())),
+        const ProfileDetails(),
         const Text('Notifications will list here when the inbox API exists.'),
         const SizedBox(height: 12),
         ScreenButton(
