@@ -58,7 +58,7 @@ final class ApiSessionRepository implements SessionRepository {
           account.partyId!.trim().isEmpty) {
         throw ApiException(403, 'customer_required');
       }
-      return SessionAccount(accountId: account.id);
+      return SessionAccount(accountId: account.id, credential: token);
     } finally {
       client.close();
     }
