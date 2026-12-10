@@ -27,6 +27,7 @@ Target: 15 December 2026. Priorities are proposed; actual acceptance requires st
 - [ ] INV-15 Server-authorized equity and treasury views; approved rules required.
 
 ## Integration status
+- INV-04: Registration duplicate-command guard and validation/identity-switch regression tests added. Current legal documents and server acceptance status are displayed in KYC; persistence must use the existing atomic KYC submission (INV-05). No legal text fabricated. INV-04 remains open until consent submission and acceptance verified.
 - INV-04: Google-verified registration form and identity-bound submission implemented; consent, regression coverage and staging acceptance pending.
 - PR #45 merged (8d63cd4); all eight CI workflows passed. INV-02 and INV-03 implementation accepted in CI, but keep both tasks open pending Firebase provisioning, live staging deployment and authentication acceptance. INV-04 started on codex/investor-registration.
 - PR #45: synced latest main (716553e); added actual Nginx container routing checks and deployment preflight. Firebase staging environment metadata inaccessible via connector; live deployment and UAT remain blocked until settings verified.

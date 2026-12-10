@@ -1,5 +1,6 @@
 export 'package:shehnat_investor/participation/pages.dart';
 import 'package:flutter/foundation.dart';
+import 'package:shehnat_investor/registration/legal_documents_view.dart';
 import 'package:flutter_bloc/flutter_bloc.dart' show BlocProvider, BlocBuilder, ReadContext, WatchContext;
 import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/registration/registration_state.dart';
@@ -55,8 +56,10 @@ class KycPage extends StatelessWidget {
       purpose: screen.purpose,
       children: const [
         Text(
-          'POST /api/v1/me/documents accepts PDF, JPEG or PNG up to 5 MiB. POST /api/v1/me/applications/:id/submit sends the identity fields. Uploads fail closed until the scanner is configured.',
+          'Identity verification and document submission are required. Uploads remain unavailable until the scanner is configured.',
         ),
+        SizedBox(height: 16),
+        LegalDocumentsView(),
       ],
     );
   }

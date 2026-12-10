@@ -31,6 +31,17 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
   }
 
   final SessionRepository _repository;
+  bool _registrationQueued = false;
+
+  @override
+  void add(AuthEvent event) {
+    // Suppress repeated clicks while a registration command is queued or running.
+    if (event is AuthRegistrationSubmitted) {
+      if (_registrationQueued || state is! AuthRegistrationRequired) return;
+      _registrationQueued = true;
+    }
+    super.add(event);
+  }
 
   Future<void> _handle(AuthEvent event, Emitter<AuthState> emit) async {
     if (event is AuthSessionRevoked) {
@@ -65,6 +76,7 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
       return;
     }
     if (event is AuthRegistrationSubmitted) {
+      try {
       final current = state;
       final repository = _repository;
       if (current is! AuthRegistrationRequired || repository is! InvestorRegistrationRepository) return;
@@ -96,6 +108,7 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
         }
       }
       return;
+      } finally { _registrationQueued = false; }
     }
     emit(const AuthLoading());
     try {
