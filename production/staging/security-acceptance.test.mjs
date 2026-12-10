@@ -11,13 +11,15 @@ function fixture(url,opts){
 }
 test('public security acceptance passes expected staging responses',async()=>{
  const result=await verifyPublicStaging(fixture,()=>{});
- assert.equal(result.length,8);assert.ok(result.every(x=>x.passed));
+ assert.equal(result.length,21);assert.ok(result.every(x=>x.passed));
 });
 test('missing headers, auth bypass, unhealthy backend and exposed docs fail acceptance',async()=>{
  for(const [path,response] of [
   ['/',()=>new Response('<html></html>',{headers:{'content-type':'text/html'}})],
   ['/api/v1/me',()=>Response.json({id:'unexpected'})],
   ['/health/ready',()=>Response.json({status:'error'},{status:503})],
+  ['/api/v1/me/returns',()=>Response.json({items:[]})],
+  ['/api/v1/listings/00000000-0000-4000-8000-000000000001/progress',()=>new Response('missing',{status:404})],
   ['/documentation/json',()=>Response.json({openapi:'3.0.0'})],
   ['/',()=>{throw Error('TLS error')}]
  ]){
