@@ -67,7 +67,10 @@ BEGIN
  denied:=false;
  BEGIN PERFORM treasury_validate_overdue(listing_id_v,version_id_v,5000); EXCEPTION WHEN raise_exception THEN denied:=true; END;
  IF NOT denied THEN RAISE EXCEPTION 'early treasury funding accepted'; END IF;
+ -- Disposable test fixture: simulate elapsed time without changing production guards.
+ ALTER TABLE listings DISABLE TRIGGER guard_listing;
  UPDATE listings SET live_at=now()-interval '5 days' WHERE id=listing_id_v;
+ ALTER TABLE listings ENABLE TRIGGER guard_listing;
  UPDATE system_settings SET value='5'::jsonb WHERE key='funding.overdue_days';
  PERFORM treasury_validate_overdue(listing_id_v,version_id_v,5000);
  UPDATE approval_workflows SET status='published',published_at=now() WHERE code='treasury_funding' AND status='draft';
