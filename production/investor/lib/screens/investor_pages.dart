@@ -1,15 +1,13 @@
 export 'package:shehnat_investor/participation/pages.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter_bloc/flutter_bloc.dart' show BlocProvider;
+import 'package:flutter_bloc/flutter_bloc.dart' show BlocProvider, BlocBuilder;
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_bloc.dart';
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_event.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:shehnat_investor/api/api_client.dart';
+import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_state.dart';
 import 'package:shehnat_investor/router/screens.dart';
 import 'package:shehnat_investor/screens/scaffold_page.dart';
-import 'package:shehnat_investor/session/session.dart';
 import 'package:shehnat_investor/widgets/shared.dart';
 
 class AddFundsPage extends StatelessWidget {
@@ -79,20 +77,19 @@ class KycStatusPage extends StatelessWidget {
   }
 }
 
-class ProfilePage extends ConsumerWidget {
+class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) => BlocBuilder<AuthBloc, AuthState>(
+    builder: (context, state) {
     final screen = screenById('PROF-01');
-    final session = ref.watch(sessionProvider);
-    final api = ref.watch(investorApiProvider);
+    final preview = state is AuthAuthenticated && state.equityPreview;
     return ScaffoldPage(
       screenId: screen.id,
       title: screen.title,
       purpose: screen.purpose,
       children: [
-        Text('API ${api.baseUrl}'),
         const SizedBox(height: 12),
         const StatusLine(label: 'KYC status is not loaded'),
         const Text('Notifications will list here when the inbox API exists.'),
@@ -109,12 +106,12 @@ class ProfilePage extends ConsumerWidget {
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Preview equity screens'),
-            value: session.equityPreview,
+            value: preview,
             onChanged: (value) {
-              ref.read(sessionProvider.notifier).setEquityPreview(value);
+              BlocProvider.of<AuthBloc>(context).add(AuthEquityPreviewChanged(value));
             },
           ),
-        if (session.equityAccess)
+        if (preview)
           ScreenButton(
             label: 'Equity dashboard',
             onPressed: () => context.push('/profile/equity'),
@@ -127,7 +124,8 @@ class ProfilePage extends ConsumerWidget {
         ),
       ],
     );
-  }
+    },
+  );
 }
 
 class EquityPage extends StatelessWidget {
