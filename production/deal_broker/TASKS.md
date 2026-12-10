@@ -209,3 +209,5 @@ DBR-001–008: inspect Investor architecture and PR #7, create scaffold, integra
 ## WS-01 foundation implementation checkpoint
 
 Initial code authored: Flutter web shell, shared theme, BLoC access gate, read-only HTTPS transport and session interface, English/Arabic shell, tests and dedicated CI. DBR-001–008 remain unchecked until applicable CI and remaining acceptance are verified. Native scaffold, lockfile, full responsive navigation, real session integration and localization review remain open. See [FOUNDATION.md](FOUNDATION.md).
+
+- CI 48609315166: dependency resolution passed; analyzer failed on conflicting Material localization exports and deprecated Cupertino delegate. Corrected imports and added explicit Cupertino dependency; fresh CI required. No tasks marked accepted.

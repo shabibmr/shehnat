@@ -30,6 +30,15 @@ void main() {
       expect(() => AppConfig.parseOrigin(value), throwsFormatException);
     }
   });
+  test('rejects unsafe API paths before sending credentials', () async {
+    final api = BrokerApiClient('https://example.test', TestSession(),
+      MockClient((request) async => throw StateError('unexpected request')));
+    for (final path in ['https://foreign.test/api/v1/me', '//foreign.test/api/v1/me',
+        '/api/v1/../../private', '/api/v1/%2e%2e/private']) {
+      await expectLater(api.get(path), throwsFormatException);
+    }
+    api.invalidate();
+  });
   test('rejects stale session results', () async {
     final session = TestSession();
     final api = BrokerApiClient('https://example.test', session, MockClient((request) async {
