@@ -2,6 +2,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/participation/data.dart';
 import 'package:shehnat_investor/participation/submission.dart';
+import 'package:shehnat_investor/participation/contribution_lock.dart';
 
 import 'participation_event.dart';
 import 'participation_state.dart';
@@ -26,7 +27,7 @@ final class ParticipationBloc
   final bool Function() _canDispatch;
   bool _closing = false;
   // One command at a time across routes/scopes in the same Dart isolate.
-  // Browser tabs and other processes require a separate shared storage lock.
+  // Browser tabs additionally use an origin-scoped exclusive Web Lock.
   static final _activeCommands = <(String,String)>{};
   static bool _alwaysCurrent() => true;
 
@@ -83,7 +84,17 @@ final class ParticipationBloc
       return;
     }
     try {
-      await _confirmLocked(data,current,emit);
+      final acquired = await withContributionLock(data.account.id, listingId, () async {
+        if (emit.isDone || _closing || !_sessionIsCurrent() || !_canDispatch()) return;
+        await _confirmLocked(data,current,emit);
+      });
+      if (!acquired && !emit.isDone && !_closing && _sessionIsCurrent()) {
+        emit(ParticipationDraft(reviewAmount:current.reviewAmount,review:current.review,pending:current.pending,error:'Another tab is resolving this contribution. Refresh before retrying.'));
+      }
+    } catch (_) {
+      if (!emit.isDone && !_closing && _sessionIsCurrent()) {
+        emit(ParticipationDraft(reviewAmount:current.reviewAmount,review:current.review,pending:current.pending,error:'Unable to safely lock this contribution. Refresh or use a supported secure browser.'));
+      }
     } finally {
       _activeCommands.remove(commandScope);
     }
