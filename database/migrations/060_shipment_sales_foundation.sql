@@ -277,11 +277,12 @@ BEGIN
  PERFORM public.sale_evidence_check(sh,q.evidence_version_id,'sale_receipt');
  PERFORM 1 FROM public.sale_receiving_accounts WHERE account_ref=q.receiving_account_ref AND is_active FOR UPDATE;
  IF NOT FOUND THEN RAISE EXCEPTION 'receiving account not approved' USING ERRCODE='23514'; END IF;
+ IF EXISTS(SELECT 1 FROM public.external_incoming_payment_claims WHERE account_namespace=q.receiving_account_ref AND normalized_reference=q.external_reference) THEN RAISE EXCEPTION 'duplicate external payment' USING ERRCODE='23505'; END IF;
  IF EXISTS(SELECT 1 FROM public.sale_payment_exception_verifications v JOIN public.shipment_receipt_requests e ON e.id=v.request_id WHERE e.id<>q.id AND e.receiving_account_ref=q.receiving_account_ref AND e.external_reference=q.external_reference) THEN RAISE EXCEPTION 'payment already under verified reconciliation' USING ERRCODE='23505'; END IF;
  SELECT coalesce(sum(amount_cents),0) INTO total FROM public.shipment_sale_receipts WHERE sale_id=s.id;
  IF total+q.amount_cents>s.amount_cents THEN RETURN public.sale_record_overpayment(q.id,p_actor,greatest(s.amount_cents-total,0)::bigint,'verification'); END IF;
  IF EXISTS(SELECT 1 FROM public.sale_payment_exceptions WHERE request_id=q.id) THEN RAISE EXCEPTION 'exception requires dedicated reconciliation' USING ERRCODE='23514'; END IF;
- IF EXISTS(SELECT 1 FROM public.sale_external_payment_registry WHERE receiving_account_ref=q.receiving_account_ref AND external_reference=q.external_reference) THEN RAISE EXCEPTION 'duplicate external payment' USING ERRCODE='23505'; END IF;
+ 
  SELECT id INTO esc FROM public.ledger_accounts WHERE listing_id=lid AND kind='escrow';
  SELECT id INTO ext FROM public.ledger_accounts WHERE code='external:clearing' AND kind='external';
  IF esc IS NULL OR ext IS NULL THEN RAISE EXCEPTION 'receipt accounts missing'; END IF;
