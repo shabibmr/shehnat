@@ -1,6 +1,6 @@
 # Shehnat Investor
 
-Flutter Investor App for iOS, Android and web. Uses `production/backend` under `/api/v1`, Riverpod and GoRouter. The Demo application remains a separate implementation.
+Flutter Investor App for iOS, Android and web. Uses `production/backend` under `/api/v1`, Flutter BLoC for authentication, temporary Riverpod feature providers, and GoRouter. The Demo application remains a separate implementation.
 
 ## Participation journey
 
@@ -31,7 +31,7 @@ Browser clients need an approved same-origin reverse proxy or an explicit backen
 
 ## Authentication and remaining scope
 
-The server expects a verified OIDC access token; the provider is not yet selected. The existing debug token entry remains debug-only unless `ALLOW_DEV_TOKEN` is explicitly defined. No password/OTP flow was invented.
+The server expects a verified OIDC access token; the provider is not yet selected. The pasted-token entry is strictly debug-only. AuthBloc validates registered customer sessions through GET /api/v1/me before persistence. Welcome and login render BLoC loading, failure and retry states. The temporary Riverpod session projection keeps existing feature providers compatible until migration completes. Production sign-in and provider token refresh are not implemented. No password/OTP flow was invented.
 
 Remaining release work includes OIDC integration, complete approved financial-term disclosures and version-pinned consent persistence, real PostgreSQL/runtime-grant verification, payment/withdrawal adapters, richer shipment timelines and settlement statements, notifications, localization and deployment. The risk acknowledgement here is a UI condition, not a persisted legal-consent record. Portfolio reads show recorded capital/refunds and never pretend that they are settled profit.
 

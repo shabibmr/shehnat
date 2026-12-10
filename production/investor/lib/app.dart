@@ -1,18 +1,108 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shehnat_investor/router/app_router.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
 
-class ShehnatInvestorApp extends ConsumerWidget {
-  const ShehnatInvestorApp({super.key});
+import 'api/api_client.dart';
+import 'api/api_session_scope.dart';
+import 'config.dart';
+import 'features/authentication/data/repositories/api_session_repository.dart';
+import 'features/authentication/domain/repositories/session_repository.dart';
+import 'features/authentication/presentation/bloc/auth_bloc.dart';
+import 'features/authentication/presentation/bloc/auth_event.dart';
+import 'features/authentication/presentation/bloc/auth_state.dart';
+import 'features/investor_data/presentation/financial_scope.dart';
+import 'participation/data.dart';
+import 'participation/submission.dart';
+import 'router/app_router.dart';
+import 'session/token_store.dart';
+
+class ShehnatInvestorApp extends StatefulWidget {
+  const ShehnatInvestorApp({
+    super.key,
+    this.sessionRepository,
+    this.pendingStore = const SecurePendingStore(),
+    this.createClient,
+  });
+
+  final SessionRepository? sessionRepository;
+  final PendingStore pendingStore;
+  final ApiClient Function(String? token)? createClient;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final router = ref.watch(routerProvider);
-    return MaterialApp.router(
-      title: 'Shehnat',
-      theme: shehnatTheme(),
-      routerConfig: router,
-    );
+  State<ShehnatInvestorApp> createState() => _AppState();
+}
+
+class _AppState extends State<ShehnatInvestorApp> {
+  late final SessionRepository _repository;
+  late final AuthBloc _auth;
+  late final InvestorRouter _router;
+  late final StreamSubscription<AuthState> _subscription;
+  late ApiSessionScope _api;
+  late FinancialScope _financial;
+  String? _token;
+  String? _account;
+
+  @override
+  void initState() {
+    super.initState();
+    _repository = widget.sessionRepository ??
+        ApiSessionRepository(baseUrl: apiBaseUrl, tokenStore: SecureTokenStore());
+    _auth = AuthBloc(_repository);
+    _replaceScope(null, null);
+    // Update dependencies before notifying the router of a session change.
+    _subscription = _auth.stream.listen(_onAuth);
+    _router = InvestorRouter(_auth);
+    _auth.add(const AuthRestoreRequested());
   }
+
+  void _replaceScope(String? token, String? account) {
+    _token = token;
+    _account = account;
+    _api = ApiSessionScope(
+      baseUrl: apiBaseUrl, token: token, createClient: widget.createClient,
+    );
+    _financial = FinancialScope(InvestorReadRepository(_api.api), widget.pendingStore);
+  }
+
+  void _onAuth(AuthState state) {
+    final token = state is AuthAuthenticated ? state.account.credential : null;
+    final account = state is AuthAuthenticated ? state.account.accountId : null;
+    if (token == _token && account == _account) return;
+    final oldApi = _api;
+    final oldFinancial = _financial;
+    setState(() => _replaceScope(token, account));
+    oldApi.close();
+    unawaited(oldFinancial.close());
+  }
+
+  @override
+  void dispose() {
+    unawaited(_subscription.cancel());
+    _router.dispose();
+    _api.close();
+    unawaited(_financial.close());
+    unawaited(_auth.close());
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => MultiRepositoryProvider(
+    providers: [
+      RepositoryProvider<SessionRepository>.value(value: _repository),
+      RepositoryProvider<PendingStore>.value(value: widget.pendingStore),
+      RepositoryProvider<InvestorApi>.value(value: _api.api),
+      RepositoryProvider<FinancialScope>.value(value: _financial),
+      RepositoryProvider<InvestorRouter>.value(value: _router),
+    ],
+    child: BlocProvider<AuthBloc>.value(
+      value: _auth,
+      child: MaterialApp.router(
+        title: 'Shehnat',
+        theme: shehnatTheme(),
+        routerConfig: _router.router,
+      ),
+    ),
+  );
 }

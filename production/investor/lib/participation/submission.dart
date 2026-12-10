@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:math';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shehnat_investor/models/json_read.dart';
 
@@ -80,9 +79,6 @@ class SecurePendingStore implements PendingStore {
   Future<void> clear(String a, String l) => _storage.delete(key: _key(a, l));
 }
 
-final pendingStoreProvider = Provider<PendingStore>(
-  (ref) => const SecurePendingStore(),
-);
 String newContributionKey() {
   final r = Random.secure();
   return 'investor-${List.generate(24, (_) => r.nextInt(256).toRadixString(16).padLeft(2, '0')).join()}';

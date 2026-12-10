@@ -1,0 +1,53 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../domain/repositories/session_repository.dart';
+import 'auth_event.dart';
+import 'auth_state.dart';
+
+/// Handles session events sequentially so restore cannot race with sign-out.
+final class AuthBloc extends Bloc<AuthEvent, AuthState> {
+  AuthBloc(this._repository) : super(const AuthInitial()) {
+    on<AuthEvent>(
+      _handle,
+      transformer: (events, mapper) => events.asyncExpand(mapper),
+    );
+  }
+
+  final SessionRepository _repository;
+
+  Future<void> _handle(AuthEvent event, Emitter<AuthState> emit) async {
+    if (event is AuthEquityPreviewChanged) {
+      final current = state;
+      if (kDebugMode && current is AuthAuthenticated) {
+        emit(AuthAuthenticated(current.account, equityPreview: event.enabled));
+      }
+      return;
+    }
+    emit(const AuthLoading());
+    try {
+      switch (event) {
+        case AuthRestoreRequested():
+          final account = await _repository.restore();
+          emit(account == null
+              ? const AuthSignedOut()
+              : AuthAuthenticated(account));
+        case AuthCredentialSubmitted(:final credential):
+          if (credential.trim().isEmpty) {
+            emit(const AuthFailure('Sign-in credential is missing.'));
+            return;
+          }
+          final account = await _repository.authenticate(credential);
+          emit(AuthAuthenticated(account));
+        case AuthEquityPreviewChanged():
+          return;
+        case AuthSignOutRequested():
+          await _repository.signOut();
+          emit(const AuthSignedOut());
+      }
+    } catch (_) {
+      // Never expose credentials or raw provider exceptions to the UI.
+      emit(const AuthFailure('Unable to complete the session operation.'));
+    }
+  }
+}

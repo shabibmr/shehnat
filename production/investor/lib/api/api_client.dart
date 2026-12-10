@@ -1,20 +1,6 @@
 import 'dart:convert';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
-import 'package:shehnat_investor/config.dart';
-import 'package:shehnat_investor/session/session.dart';
-
-final apiClientProvider = Provider<ApiClient>((ref) {
-  final token = ref.watch(sessionProvider.select((session) => session.token));
-  final client = ApiClient(baseUrl: apiBaseUrl, token: token);
-  ref.onDispose(client.close);
-  return client;
-});
-
-final investorApiProvider = Provider<InvestorApi>((ref) {
-  return InvestorApi(ref.watch(apiClientProvider));
-});
 
 class ApiException implements Exception {
   ApiException(this.status, this.code, {this.requestId});

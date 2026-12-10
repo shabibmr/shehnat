@@ -1,4 +1,3 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/models/json_read.dart';
 import 'package:shehnat_investor/models/records.dart';
@@ -45,27 +44,6 @@ class Holding {
   final int count, stage;
 }
 
-final listingsProvider = FutureProvider.autoDispose<List<ListingSummary>>(
-  (ref) async => ListingSummary.listFromJson(
-    await ref.watch(investorApiProvider).listings(),
-  ),
-);
-final listingProvider = FutureProvider.autoDispose
-    .family<ListingDetail, String>(
-      (ref, id) async => ListingDetail.fromJson(
-        await ref.watch(investorApiProvider).listingDetail(id),
-      ),
-    );
-final walletProvider = FutureProvider.autoDispose<WalletSnapshot>(
-  (ref) async =>
-      WalletSnapshot.fromJson(await ref.watch(investorApiProvider).wallet()),
-);
-final transactionsProvider = FutureProvider.autoDispose<WalletTransactions>(
-  (ref) async => WalletTransactions.fromJson(
-    await ref.watch(investorApiProvider).walletTransactions(),
-  ),
-);
-
 class PortfolioData {
   PortfolioData.fromJson(Map<String, dynamic> json)
     : items = reqItems(json, Holding.fromJson),
@@ -95,15 +73,6 @@ class HoldingData {
   final bool hasMore;
 }
 
-final portfolioProvider = FutureProvider.autoDispose<PortfolioData>(
-  (ref) async =>
-      PortfolioData.fromJson(await ref.watch(investorApiProvider).portfolio()),
-);
-final holdingProvider = FutureProvider.autoDispose.family<HoldingData, String>(
-  (ref, id) async =>
-      HoldingData.fromJson(await ref.watch(investorApiProvider).holding(id)),
-);
-
 class ParticipationContext {
   const ParticipationContext(
     this.detail,
@@ -123,25 +92,6 @@ class ParticipationContext {
       party.kycStatus == 'approved';
 }
 
-final participationProvider = FutureProvider.autoDispose
-    .family<ParticipationContext, String>((ref, id) async {
-      final api = ref.watch(investorApiProvider);
-      final store = ref.watch(pendingStoreProvider);
-      final account = Account.fromJson(await api.me());
-      final values = await Future.wait([
-        api.listingDetail(id),
-        api.wallet(),
-        api.party(),
-      ]);
-      return ParticipationContext(
-        ListingDetail.fromJson(values[0]),
-        WalletSnapshot.fromJson(values[1]),
-        account,
-        Party.fromJson(values[2]),
-        await store.read(account.id, id),
-      );
-    });
-
 String participationError(Object error) {
   if (error is ApiException) {
     return switch (error.code) {
@@ -158,4 +108,44 @@ String participationError(Object error) {
     };
   }
   return 'We could not load or confirm this request. Check your connection and try again.';
+}
+
+// Typed read boundary; no financial mutation is exposed here.
+final class InvestorReadRepository {
+  InvestorReadRepository(this._api);
+  final InvestorApi _api;
+
+  Future<List<ListingSummary>> listings() async =>
+      ListingSummary.listFromJson(await _api.listings());
+
+  Future<ListingDetail> listing(String id) async =>
+      ListingDetail.fromJson(await _api.listingDetail(id));
+
+  Future<WalletSnapshot> wallet() async =>
+      WalletSnapshot.fromJson(await _api.wallet());
+
+  Future<WalletTransactions> transactions() async =>
+      WalletTransactions.fromJson(await _api.walletTransactions());
+
+  Future<PortfolioData> portfolio() async =>
+      PortfolioData.fromJson(await _api.portfolio());
+
+  Future<HoldingData> holding(String id) async =>
+      HoldingData.fromJson(await _api.holding(id));
+
+  Future<ParticipationContext> participation(String id, PendingStore store) async {
+    final account = Account.fromJson(await _api.me());
+    final values = await Future.wait([
+      _api.listingDetail(id),
+      _api.wallet(),
+      _api.party(),
+    ]);
+    return ParticipationContext(
+      ListingDetail.fromJson(values[0]),
+      WalletSnapshot.fromJson(values[1]),
+      account,
+      Party.fromJson(values[2]),
+      await store.read(account.id, id),
+    );
+  }
 }

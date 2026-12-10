@@ -1,10 +1,23 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_bloc/flutter_bloc.dart' show BlocBuilder, BlocConsumer, ReadContext, WatchContext;
+import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_bloc.dart';
+import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_event.dart';
+import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_state.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/models/records.dart';
 import 'package:shehnat_investor/money.dart';
+
+import 'package:shehnat_investor/features/participation/presentation/bloc/participation_bloc.dart';
+import 'package:shehnat_investor/features/participation/presentation/bloc/participation_event.dart';
+import 'package:shehnat_investor/features/participation/presentation/bloc/participation_state.dart';
+import 'package:shehnat_investor/features/authentication/domain/repositories/session_repository.dart';
+import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_bloc.dart';
+import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_state.dart';
+import 'package:shehnat_investor/features/investor_data/presentation/financial_scope.dart';
 
 import 'data.dart';
 import 'submission.dart';
@@ -55,38 +68,43 @@ class JourneyPage extends StatelessWidget {
   );
 }
 
-class _AsyncView<T> extends StatelessWidget {
-  const _AsyncView({
-    required this.value,
-    required this.retry,
-    required this.builder,
-  });
-  final AsyncValue<T> value;
-  final VoidCallback retry;
+class _ReadView<T> extends StatelessWidget {
+  const _ReadView({required this.bloc, required this.builder});
+  final ReadBloc<T> bloc;
   final Widget Function(T) builder;
+
   @override
-  Widget build(BuildContext c) => value.when(
-    loading: () => const Column(
-      children: [
-        LinearProgressIndicator(),
-        SizedBox(height: 16),
-        Text('Loading…'),
-      ],
-    ),
-    error: (e, s) => Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ShehnatCallout(lead: 'Unable to load', message: participationError(e)),
-        const SizedBox(height: 16),
-        ShehnatButton(label: 'Try again', onPressed: retry),
-        if (e is ApiException && e.status == 403)
-          TextButton(
-            onPressed: () => c.push('/kyc/status'),
-            child: const Text('View verification status'),
+  Widget build(BuildContext context) => BlocBuilder<ReadBloc<T>, ReadState<T>>(
+    bloc: bloc,
+    builder: (context, state) => switch (state) {
+      ReadLoading<T>() => const Column(
+        children: [
+          LinearProgressIndicator(),
+          SizedBox(height: 16),
+          Text('Loading…'),
+        ],
+      ),
+      ReadReady<T>(:final value) => builder(value),
+      ReadFailed<T>(:final error) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ShehnatCallout(
+            lead: 'Unable to load',
+            message: participationError(error),
           ),
-      ],
-    ),
-    data: builder,
+          const SizedBox(height: 16),
+          ShehnatButton(
+            label: 'Try again',
+            onPressed: () => bloc.add(const ReadRequested()),
+          ),
+          if (error is ApiException && error.status == 403)
+            TextButton(
+              onPressed: () => context.push('/kyc/status'),
+              child: const Text('View verification status'),
+            ),
+        ],
+      ),
+    },
   );
 }
 
@@ -118,22 +136,21 @@ class _ListingTile extends StatelessWidget {
   );
 }
 
-class HomePage extends ConsumerWidget {
+class HomePage extends StatelessWidget {
   const HomePage({super.key});
   @override
-  Widget build(BuildContext c, WidgetRef ref) => JourneyPage(
+  Widget build(BuildContext c) => JourneyPage(
     id: 'DASH-01',
     title: 'Overview',
     refresh: () {
-      ref.invalidate(walletProvider);
-      ref.invalidate(listingsProvider);
+      c.read<FinancialScope>().wallet.add(const ReadRequested());
+      c.read<FinancialScope>().listings.add(const ReadRequested());
     },
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _AsyncView(
-          value: ref.watch(walletProvider),
-          retry: () => ref.invalidate(walletProvider),
+        _ReadView(
+          bloc: c.watch<FinancialScope>().wallet,
           builder: (w) => ShehnatKpiCard(
             label: 'Available wallet balance',
             value: _amount(w.walletBalanceCents),
@@ -146,9 +163,8 @@ class HomePage extends ConsumerWidget {
         _gap,
         Text('Explore opportunities', style: Theme.of(c).textTheme.titleLarge),
         const SizedBox(height: 16),
-        _AsyncView(
-          value: ref.watch(listingsProvider),
-          retry: () => ref.invalidate(listingsProvider),
+        _ReadView(
+          bloc: c.watch<FinancialScope>().listings,
           builder: (items) => items.isEmpty
               ? const ShehnatEmptyState(
                   title: 'No opportunities available',
@@ -170,16 +186,15 @@ class HomePage extends ConsumerWidget {
   );
 }
 
-class ShipmentsPage extends ConsumerWidget {
+class ShipmentsPage extends StatelessWidget {
   const ShipmentsPage({super.key});
   @override
-  Widget build(BuildContext c, WidgetRef ref) => JourneyPage(
+  Widget build(BuildContext c) => JourneyPage(
     id: 'SHP-01',
     title: 'Opportunities',
-    refresh: () => ref.invalidate(listingsProvider),
-    child: _AsyncView(
-      value: ref.watch(listingsProvider),
-      retry: () => ref.invalidate(listingsProvider),
+    refresh: () => c.read<FinancialScope>().listings.add(const ReadRequested()),
+    child: _ReadView(
+          bloc: c.watch<FinancialScope>().listings,
       builder: (items) => items.isEmpty
           ? const ShehnatEmptyState(
               title: 'No opportunities available',
@@ -190,17 +205,16 @@ class ShipmentsPage extends ConsumerWidget {
   );
 }
 
-class ShipmentDetailPage extends ConsumerWidget {
+class ShipmentDetailPage extends StatelessWidget {
   const ShipmentDetailPage({super.key, required this.listingId});
   final String listingId;
   @override
-  Widget build(BuildContext c, WidgetRef ref) => JourneyPage(
+  Widget build(BuildContext c) => JourneyPage(
     id: 'SHP-03',
     title: 'Opportunity details',
-    refresh: () => ref.invalidate(listingProvider(listingId)),
-    child: _AsyncView(
-      value: ref.watch(listingProvider(listingId)),
-      retry: () => ref.invalidate(listingProvider(listingId)),
+    refresh: () => c.read<FinancialScope>().listing(listingId).add(const ReadRequested()),
+    child: _ReadView(
+          bloc: c.watch<FinancialScope>().listing(listingId),
       builder: (d) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -286,103 +300,94 @@ class ShipmentDetailPage extends ConsumerWidget {
   );
 }
 
-class InvestPage extends ConsumerStatefulWidget {
+// Scope the draft to the authenticated session and listing.
+class InvestPage extends StatelessWidget {
   const InvestPage({super.key, required this.listingId});
   final String listingId;
+
   @override
-  ConsumerState<InvestPage> createState() => _InvestState();
+  Widget build(BuildContext context) {
+    final auth = context.watch<AuthBloc>().state;
+    if (auth is! AuthAuthenticated) return const SizedBox.shrink();
+    final api = context.watch<InvestorApi>();
+    final store = context.read<PendingStore>();
+    final scope = context.watch<FinancialScope>();
+    return _InvestForm(
+      key: ValueKey((listingId, scope)),
+      scope: scope,
+      account: auth.account,
+      listingId: listingId,
+      api: api,
+      store: store,
+    );
+  }
 }
 
-class _InvestState extends ConsumerState<InvestPage> {
+class _InvestForm extends StatefulWidget {
+  const _InvestForm({
+    super.key,
+    required this.listingId,
+    required this.api,
+    required this.store,
+    required this.scope,
+    required this.account,
+  });
+  final String listingId;
+  final InvestorApi api;
+  final PendingStore store;
+  final FinancialScope scope;
+  final SessionAccount account;
+
+  @override
+  State<_InvestForm> createState() => _InvestState();
+}
+
+class _InvestState extends State<_InvestForm> {
   final _form = GlobalKey<FormState>();
   final _amountController = TextEditingController();
-  String? _reviewAmount;
-  PendingContribution? _pending;
-  ContributionReceipt? _receipt;
-  String? _error;
-  bool _busy = false, _accepted = false;
+  late final ParticipationBloc _bloc;
+
+  @override
+  void initState() {
+    super.initState();
+    final auth = context.read<AuthBloc>();
+    _bloc = ParticipationBloc(
+      api: widget.api,
+      store: widget.store,
+      listingId: widget.listingId,
+      sessionIsCurrent: () => mounted &&
+          !widget.scope.isClosed &&
+          auth.state is AuthAuthenticated &&
+          (auth.state as AuthAuthenticated).account.accountId == widget.account.accountId &&
+          (auth.state as AuthAuthenticated).account.credential == widget.account.credential,
+    );
+  }
+
   @override
   void dispose() {
+    unawaited(_bloc.close());
     _amountController.dispose();
     super.dispose();
   }
 
-  Future<void> _confirm(
-    ParticipationContext data,
-    PendingContribution? existing,
-  ) async {
-    if (_busy ||
-        !_accepted ||
-        !data.eligible ||
-        !data.wallet.financialExecutionEnabled ||
-        data.wallet.currency != 'USD') {
-      return;
-    }
-    final api = ref.read(investorApiProvider),
-        store = ref.read(pendingStoreProvider);
-    final hadPriorPending = existing != null;
-    final pending =
-        existing ??
-        PendingContribution(
-          amountCents: _reviewAmount!,
-          key: newContributionKey(),
-        );
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
-      // Persist BEFORE sending. Any uncertain outcome stays locked to this exact
-      // account/listing/amount/key across retries, navigation and app restarts.
-      await store.write(data.account.id, widget.listingId, pending);
-      if (!mounted) return;
-      setState(() => _pending = pending);
-      final receipt = ContributionReceipt.fromJson(
-        await api.contribute(
-          widget.listingId,
-          pending.amountCents,
-          idempotencyKey: pending.key,
-        ),
-      );
-      if (!mounted) return;
-      setState(() => _receipt = receipt);
-      // A storage cleanup error cannot turn a confirmed server receipt into a
-      // failed contribution. A surviving pending record replays the same key.
-      try {
-        await store.clear(data.account.id, widget.listingId);
-      } catch (_) {
-        /* Retain replay protection. */
-      }
-      if (!mounted) return;
-      ref.invalidate(walletProvider);
-      ref.invalidate(transactionsProvider);
-      ref.invalidate(portfolioProvider);
-      ref.invalidate(holdingProvider(widget.listingId));
-      ref.invalidate(listingProvider(widget.listingId));
-      ref.invalidate(listingsProvider);
-    } catch (e) {
-      final definitiveFirstRejection =
-          !hadPriorPending &&
-          e is ApiException &&
-          ((e.status >= 400 && e.status < 500 && e.status != 408) ||
-              e.code == 'financial_execution_disabled');
-      if (definitiveFirstRejection) {
-        try {
-          await store.clear(data.account.id, widget.listingId);
-          if (mounted) setState(() => _pending = null);
-        } catch (_) {
-          /* Retain the original key if cleanup cannot be saved. */
-        }
-      }
-      if (mounted) setState(() => _error = participationError(e));
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
   @override
-  Widget build(BuildContext c) {
-    if (_receipt case final receipt?) {
+  Widget build(BuildContext context) =>
+      BlocConsumer<ParticipationBloc, ParticipationState>(
+        bloc: _bloc,
+        listenWhen: (previous, current) => current is ParticipationSucceeded,
+        listener: (context, state) {
+          if (!widget.scope.isClosed) {
+            widget.scope.refreshAfterContribution(widget.listingId);
+          }
+        },
+        builder: _buildState,
+      );
+
+  Widget _buildState(BuildContext c, ParticipationState state) {
+    final busy = state.busy;
+    final accepted = state.accepted;
+    final error = state.error;
+    if (state case ParticipationSucceeded(:final receipt)) {
       return JourneyPage(
         id: 'SHP-11',
         title: 'Contribution confirmed',
@@ -393,7 +398,7 @@ class _InvestState extends ConsumerState<InvestPage> {
             _gap,
             ShehnatKpiCard(
               label: 'Funds committed',
-              value: _amount(_pending!.amountCents),
+              value: _amount(state.pending!.amountCents),
               currency: 'USD',
               asOf: _today,
               source: 'Confirmed contribution',
@@ -429,19 +434,18 @@ class _InvestState extends ConsumerState<InvestPage> {
       );
     }
     return PopScope(
-      canPop: !_busy,
+      canPop: !busy,
       child: JourneyPage(
         id: 'SHP-11',
         title: 'Participate',
-        refresh: _busy
+        refresh: busy
             ? null
-            : () => ref.invalidate(participationProvider(widget.listingId)),
-        child: _AsyncView(
-          value: ref.watch(participationProvider(widget.listingId)),
-          retry: () => ref.invalidate(participationProvider(widget.listingId)),
+            : () => widget.scope.participation(widget.listingId).add(const ReadRequested()),
+        child: _ReadView(
+          bloc: widget.scope.participation(widget.listingId),
           builder: (data) {
-            final pending = _pending ?? data.pending,
-                reviewAmount = pending?.amountCents ?? _reviewAmount;
+            final pending = state.pending ?? data.pending,
+                reviewAmount = pending?.amountCents ?? state.reviewAmount;
             final canReview =
                 data.eligible &&
                 data.wallet.currency == 'USD' &&
@@ -492,7 +496,7 @@ class _InvestState extends ConsumerState<InvestPage> {
                           key: const Key('participation-amount'),
                           label: 'Participation amount (USD)',
                           controller: _amountController,
-                          enabled: canReview && !_busy,
+                          enabled: canReview && !busy,
                           keyboardType: const TextInputType.numberWithOptions(
                             decimal: true,
                           ),
@@ -517,12 +521,7 @@ class _InvestState extends ConsumerState<InvestPage> {
                           onPressed: canReview
                               ? () {
                                   if (_form.currentState!.validate()) {
-                                    setState(() {
-                                      _reviewAmount = centsFromUsd(
-                                        _amountController.text,
-                                      );
-                                      _error = null;
-                                    });
+                                    _bloc.add(AmountReviewed(centsFromUsd(_amountController.text)));
                                   }
                                 }
                               : null,
@@ -563,35 +562,32 @@ class _InvestState extends ConsumerState<InvestPage> {
                     title: const Text(
                       'I have reviewed the terms and understand that capital is at risk.',
                     ),
-                    value: _accepted,
-                    onChanged: _busy
+                    value: accepted,
+                    onChanged: busy
                         ? null
-                        : (v) => setState(() => _accepted = v ?? false),
+                        : (v) => _bloc.add(RiskAcknowledged(v ?? false)),
                   ),
-                  if (_error != null) ...[
-                    ShehnatCallout(lead: 'Not confirmed', message: _error!),
+                  if (error != null) ...[
+                    ShehnatCallout(lead: 'Not confirmed', message: error),
                     const SizedBox(height: 16),
                   ],
                   ShehnatButton(
                     label: pending == null
                         ? 'Confirm contribution'
                         : 'Retry same contribution',
-                    loading: _busy,
+                    loading: busy,
                     onPressed:
-                        !_busy &&
-                            _accepted &&
+                        !busy &&
+                            accepted &&
                             data.eligible &&
                             data.wallet.financialExecutionEnabled &&
                             data.wallet.currency == 'USD'
-                        ? () => _confirm(data, pending)
+                        ? () => _bloc.add(ContributionConfirmed(data))
                         : null,
                   ),
-                  if (pending == null && !_busy)
+                  if (pending == null && !busy)
                     TextButton(
-                      onPressed: () => setState(() {
-                        _reviewAmount = null;
-                        _accepted = false;
-                      }),
+                      onPressed: () => _bloc.add(const AmountEditRequested()),
                       child: const Text('Edit amount'),
                     ),
                 ],
@@ -604,16 +600,15 @@ class _InvestState extends ConsumerState<InvestPage> {
   }
 }
 
-class PortfolioPage extends ConsumerWidget {
+class PortfolioPage extends StatelessWidget {
   const PortfolioPage({super.key});
   @override
-  Widget build(BuildContext c, WidgetRef ref) => JourneyPage(
+  Widget build(BuildContext c) => JourneyPage(
     id: 'INV-01',
     title: 'Portfolio',
-    refresh: () => ref.invalidate(portfolioProvider),
-    child: _AsyncView(
-      value: ref.watch(portfolioProvider),
-      retry: () => ref.invalidate(portfolioProvider),
+    refresh: () => c.read<FinancialScope>().portfolio.add(const ReadRequested()),
+    child: _ReadView(
+          bloc: c.watch<FinancialScope>().portfolio,
       builder: (json) {
         final items = json.items;
         return items.isEmpty
@@ -662,17 +657,16 @@ class PortfolioPage extends ConsumerWidget {
   );
 }
 
-class InvestmentDetailPage extends ConsumerWidget {
+class InvestmentDetailPage extends StatelessWidget {
   const InvestmentDetailPage({super.key, required this.listingId});
   final String listingId;
   @override
-  Widget build(BuildContext c, WidgetRef ref) => JourneyPage(
+  Widget build(BuildContext c) => JourneyPage(
     id: 'INV-03',
     title: 'Your contribution',
-    refresh: () => ref.invalidate(holdingProvider(listingId)),
-    child: _AsyncView(
-      value: ref.watch(holdingProvider(listingId)),
-      retry: () => ref.invalidate(holdingProvider(listingId)),
+    refresh: () => c.read<FinancialScope>().holding(listingId).add(const ReadRequested()),
+    child: _ReadView(
+          bloc: c.watch<FinancialScope>().holding(listingId),
       builder: (json) {
         final h = json.holding;
         final contributions = json.contributions;
@@ -732,22 +726,21 @@ class InvestmentDetailPage extends ConsumerWidget {
   );
 }
 
-class WalletPage extends ConsumerWidget {
+class WalletPage extends StatelessWidget {
   const WalletPage({super.key});
   @override
-  Widget build(BuildContext c, WidgetRef ref) => JourneyPage(
+  Widget build(BuildContext c) => JourneyPage(
     id: 'WAL-01',
     title: 'Wallet',
     refresh: () {
-      ref.invalidate(walletProvider);
-      ref.invalidate(transactionsProvider);
+      c.read<FinancialScope>().wallet.add(const ReadRequested());
+      c.read<FinancialScope>().transactions.add(const ReadRequested());
     },
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _AsyncView(
-          value: ref.watch(walletProvider),
-          retry: () => ref.invalidate(walletProvider),
+        _ReadView(
+          bloc: c.watch<FinancialScope>().wallet,
           builder: (w) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -789,9 +782,8 @@ class WalletPage extends ConsumerWidget {
         _gap,
         Text('Recent wallet activity', style: Theme.of(c).textTheme.titleLarge),
         const SizedBox(height: 16),
-        _AsyncView(
-          value: ref.watch(transactionsProvider),
-          retry: () => ref.invalidate(transactionsProvider),
+        _ReadView(
+          bloc: c.watch<FinancialScope>().transactions,
           builder: (tx) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

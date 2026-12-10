@@ -1,18 +1,44 @@
-import 'package:shehnat_investor/api/api_client.dart';
-import 'package:shehnat_investor/participation/submission.dart';
 
 import 'participation_fixtures.dart';
 import 'participation_test.dart' show reveal;
 
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shehnat_investor/app.dart';
-import 'package:shehnat_investor/session/session.dart';
-import 'package:shehnat_investor/session/token_store.dart';
+import 'package:shehnat_investor/features/authentication/domain/repositories/session_repository.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('login rejection stays on login with a safe error', (tester) async {
+    await tester.pumpWidget(
+      ShehnatInvestorApp(sessionRepository: RejectingSessionRepository()),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Login'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('dev-token')), 'bad-token');
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('login-auth-error')), findsOneWidget);
+    expect(find.byKey(const Key('screen-DASH-01')), findsNothing);
+    expect(find.text('Rejected'), findsNothing);
+  });
+
+  testWidgets('session restoration failure can be retried', (tester) async {
+    final repo = RetrySessionRepository();
+    await tester.pumpWidget(
+      ShehnatInvestorApp(sessionRepository: repo),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('welcome-auth-error')), findsOneWidget);
+    await tester.tap(find.text('Retry session'));
+    await tester.pumpAndSettle();
+    expect(repo.attempts, 2);
+    expect(find.byKey(const Key('welcome-auth-error')), findsNothing);
+    expect(find.byKey(const Key('screen-AUTH-02')), findsOneWidget);
+  });
+
 
   testWidgets('walks all 17 screens and returns to welcome', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -22,14 +48,8 @@ void main() {
 
     final fixture = InvestorFixture();
     await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          tokenStoreProvider.overrideWithValue(MemoryTokenStore()),
-          apiClientProvider.overrideWithValue(fixture.client()),
-          pendingStoreProvider.overrideWithValue(fixture.store),
-        ],
-        child: const ShehnatInvestorApp(),
-      ),
+      ShehnatInvestorApp(sessionRepository: FixtureSessionRepository(),
+        createClient: (_) => fixture.client(), pendingStore: fixture.store),
     );
     await _finishRestore(tester);
     expect(find.byKey(const Key('screen-AUTH-02')), findsOneWidget);
@@ -136,4 +156,36 @@ Future<void> _openTab(WidgetTester tester, String label) async {
   );
   await tester.tap(target);
   await _settle(tester);
+}
+
+class RejectingSessionRepository implements SessionRepository {
+  @override
+  Future<SessionAccount?> restore() async => null;
+
+  @override
+  Future<SessionAccount> authenticate(String credential) async {
+    throw StateError('Rejected');
+  }
+
+  @override
+  Future<void> signOut() async {}
+}
+
+class RetrySessionRepository implements SessionRepository {
+  int attempts = 0;
+
+  @override
+  Future<SessionAccount?> restore() async {
+    attempts++;
+    if (attempts == 1) throw StateError('Temporary failure');
+    return null;
+  }
+
+  @override
+  Future<SessionAccount> authenticate(String credential) async {
+    throw StateError('Not supported by fixture');
+  }
+
+  @override
+  Future<void> signOut() async {}
 }

@@ -1,13 +1,18 @@
 export 'package:shehnat_investor/participation/pages.dart';
 import 'package:flutter/foundation.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
+import 'package:flutter_bloc/flutter_bloc.dart' show BlocProvider, BlocBuilder, ReadContext, WatchContext;
 import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/registration/registration_state.dart';
+import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_bloc.dart';
+import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_event.dart';
+import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_state.dart';
+import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_bloc.dart';
+import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_event.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:go_router/go_router.dart';
+import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_state.dart';
 import 'package:shehnat_investor/router/screens.dart';
 import 'package:shehnat_investor/screens/scaffold_page.dart';
-import 'package:shehnat_investor/session/session.dart';
 import 'package:shehnat_investor/widgets/shared.dart';
 
 class AddFundsPage extends StatelessWidget {
@@ -57,29 +62,38 @@ class KycPage extends StatelessWidget {
   }
 }
 
-class KycStatusPage extends ConsumerWidget {
+class KycStatusPage extends StatelessWidget {
   const KycStatusPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) => BlocProvider<ReadBloc<RegistrationStates>>(
+    key: ObjectKey(context.watch<InvestorApi>()),
+    create: (_) => ReadBloc<RegistrationStates>(() => loadRegistrationStates(context.read<InvestorApi>()))..add(const ReadRequested()),
+    child: const _KycStatusView(),
+  );
+}
+
+class _KycStatusView extends StatelessWidget {
+  const _KycStatusView();
+  @override
+  Widget build(BuildContext context) {
     final screen = screenById('REG-12');
-    final states = ref.watch(registrationStatesProvider);
+    
     return ScaffoldPage(
       screenId: screen.id,
       title: screen.title,
       purpose: screen.purpose,
       children: [
-        states.when(
-          skipLoadingOnRefresh: false,
-          skipLoadingOnReload: false,
-          loading: () => const CircularProgressIndicator(),
-          error: (_, _) => const Text('Unable to load verification status. Sign in again if your session expired.'),
-          data: (data) => Column(
+        BlocBuilder<ReadBloc<RegistrationStates>, ReadState<RegistrationStates>>(
+          builder: (context, state) => switch (state) {
+          ReadLoading<RegistrationStates>() => const CircularProgressIndicator(),
+          ReadFailed<RegistrationStates>() => const Text('Unable to load verification status. Sign in again if your session expired.'),
+          ReadReady<RegistrationStates>(:final value) => Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              StatusLine(label: 'Identity verification: ${registrationStatusLabel(data.party.kycStatus)}'),
-              if (data.applications.isEmpty) const Text('No identity application has been submitted.'),
-              for (final item in data.applications) ...[
+              StatusLine(label: 'Identity verification: ${registrationStatusLabel(value.party.kycStatus)}'),
+              if (value.applications.isEmpty) const Text('No identity application has been submitted.'),
+              for (final item in value.applications) ...[
                 const SizedBox(height: 12),
                 Text('Application · Revision ${item.currentRevision}'),
                 StatusLine(label: registrationStatusLabel(item.status)),
@@ -89,28 +103,28 @@ class KycStatusPage extends ConsumerWidget {
               ],
             ],
           ),
+          },
         ),
         const SizedBox(height: 12),
-        ScreenButton(label: 'Refresh status', onPressed: () => ref.invalidate(registrationStatesProvider)),
+        ScreenButton(label: 'Refresh status', onPressed: () => context.read<ReadBloc<RegistrationStates>>().add(const ReadRequested())),
       ],
     );
   }
 }
 
-class ProfilePage extends ConsumerWidget {
+class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) => BlocBuilder<AuthBloc, AuthState>(
+    builder: (context, state) {
     final screen = screenById('PROF-01');
-    final session = ref.watch(sessionProvider);
-    final api = ref.watch(investorApiProvider);
+    final preview = state is AuthAuthenticated && state.equityPreview;
     return ScaffoldPage(
       screenId: screen.id,
       title: screen.title,
       purpose: screen.purpose,
       children: [
-        Text('API ${api.baseUrl}'),
         const SizedBox(height: 12),
         const StatusLine(label: 'KYC status is not loaded'),
         const Text('Notifications will list here when the inbox API exists.'),
@@ -127,23 +141,26 @@ class ProfilePage extends ConsumerWidget {
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Preview equity screens'),
-            value: session.equityPreview,
+            value: preview,
             onChanged: (value) {
-              ref.read(sessionProvider.notifier).setEquityPreview(value);
+              BlocProvider.of<AuthBloc>(context).add(AuthEquityPreviewChanged(value));
             },
           ),
-        if (session.equityAccess)
+        if (preview)
           ScreenButton(
             label: 'Equity dashboard',
             onPressed: () => context.push('/profile/equity'),
           ),
         ScreenButton(
           label: 'Sign out',
-          onPressed: () => ref.read(sessionProvider.notifier).signOut(),
+          onPressed: () => BlocProvider.of<AuthBloc>(context).add(
+            const AuthSignOutRequested(),
+          ),
         ),
       ],
     );
-  }
+    },
+  );
 }
 
 class EquityPage extends StatelessWidget {

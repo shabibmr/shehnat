@@ -1,4 +1,3 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/models/records.dart';
 
@@ -8,8 +7,7 @@ class RegistrationStates {
   final List<KycApplication> applications;
 }
 
-final registrationStatesProvider = FutureProvider.autoDispose<RegistrationStates>((ref) async {
-  final api = ref.watch(investorApiProvider);
+Future<RegistrationStates> loadRegistrationStates(InvestorApi api) async {
   final data = await Future.wait([api.party(), api.applications()]);
   return RegistrationStates(
     Party.fromJson(data[0]),
@@ -17,7 +15,7 @@ final registrationStatesProvider = FutureProvider.autoDispose<RegistrationStates
         .where((a) => a.applicationType == 'identity_kyc')
         .toList(growable: false),
   );
-});
+}
 
 String registrationStatusLabel(String status) => switch (status) {
   'not_submitted' => 'Not submitted',

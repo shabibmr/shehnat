@@ -1,0 +1,58 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shehnat_investor/features/authentication/domain/repositories/session_repository.dart';
+import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_bloc.dart';
+import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_event.dart';
+import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_state.dart';
+
+class FakeSessionRepository implements SessionRepository {
+  SessionAccount? account;
+  bool reject = false;
+
+  @override
+  Future<SessionAccount?> restore() async => account;
+
+  @override
+  Future<SessionAccount> authenticate(String credential) async {
+    if (reject) throw StateError('Rejected');
+    return account = const SessionAccount(accountId: 'test-account');
+  }
+
+  @override
+  Future<void> signOut() async { account = null; }
+}
+
+void main() {
+  test('restore without account is signed out', () async {
+    final bloc = AuthBloc(FakeSessionRepository());
+    final expected = expectLater(bloc.stream, emitsInOrder([
+      isA<AuthLoading>(), isA<AuthSignedOut>(),
+    ]));
+    bloc.add(const AuthRestoreRequested());
+    await expected;
+    await bloc.close();
+  });
+
+  test('authentication followed by logout is sequential', () async {
+    final repo = FakeSessionRepository();
+    final bloc = AuthBloc(repo);
+    final expected = expectLater(bloc.stream, emitsInOrder([
+      isA<AuthLoading>(), isA<AuthAuthenticated>(),
+      isA<AuthLoading>(), isA<AuthSignedOut>(),
+    ]));
+    bloc.add(const AuthCredentialSubmitted('test-token'));
+    bloc.add(const AuthSignOutRequested());
+    await expected;
+    expect(repo.account, isNull);
+    await bloc.close();
+  });
+
+  test('rejected credential never authenticates', () async {
+    final bloc = AuthBloc(FakeSessionRepository()..reject = true);
+    final expected = expectLater(bloc.stream, emitsInOrder([
+      isA<AuthLoading>(), isA<AuthFailure>(),
+    ]));
+    bloc.add(const AuthCredentialSubmitted('invalid'));
+    await expected;
+    await bloc.close();
+  });
+}
