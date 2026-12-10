@@ -23,8 +23,8 @@ Scope: the staff Admin web app in `production/admin`. Backend, database and poli
 | D9 | The owner edits **lists** on 15 Dec: blocked countries, prohibited goods, categories, default Exposure limit. Money rules change only through a versioned, approved financial rule (ADR 0015). |
 | D10 | Staff accounts are created by an **audited script** for 15 Dec; owner UI for staff and roles on 31 Dec. |
 | D11 | 15 Dec keeps the **full scope** above. Schedule risk accepted by the project owner. |
-| D12 | Staff sign-in uses **Auth0** with MFA. |
-| D13 | **Staging** database is a managed Supabase Postgres project (`koi_mil_gaya-1`, created 2026-12-10, staging only); the backend runs in Docker on the existing demo server with the Admin on the same origin. Replaces PostgreSQL 18 in Docker. |
+| D12 | Staff sign-in uses **Firebase Authentication** (Google sign-in; changed 2026-12-10, replaces Auth0). The backend verifies Firebase ID tokens (issuer `https://securetoken.google.com/<project>`, audience `<project>`). Staff MFA requires the Identity Platform upgrade (billing). |
+| D13 | **Staging** database is a managed Supabase Postgres project (a dedicated staging project, created 2026-12-10, staging only); the backend runs in Docker on the existing demo server with the Admin on the same origin. Replaces PostgreSQL 18 in Docker. |
 | D14 | Admin is **English only** on 15 Dec; Arabic later. |
 
 ## Milestones
@@ -50,10 +50,10 @@ Scope: the staff Admin web app in `production/admin`. Backend, database and poli
 - [x] OIDC authorization code + PKCE, silent renew, sign-out, `/callback` route.
 - [x] Dev-only token sign-in (ignored by production builds).
 - [x] Staff-only gate using `/api/v1/me` `accountType`.
-- [ ] P0 · 15 Dec — Create the Auth0 tenant, SPA client and API audience; pick the region; configure the backend `OIDC_*` and Admin `VITE_OIDC_*`. Backend: config only.
-- [ ] P0 · 15 Dec — Enforce MFA for staff in Auth0 and verify it in UAT.
+- [x] P0 · 15 Dec — Firebase project `shehnat-staging` with Google sign-in; backend `OIDC_*` and Admin `VITE_FIREBASE_*` configured; deployed at https://staging.algoray.tech (2026-12-10). Backend: config only.
+- [ ] P0 · 15 Dec — Enforce MFA for staff (needs the Firebase Identity Platform upgrade) and verify it in UAT.
 - [x] Session expiry mid-review: a 401 shows sign-in on the same page; typed reasons, check notes, market assessment and exposure limit are kept per tab (cleared on submit and sign-out); sign-in returns to the page it started from.
-- [ ] P0 · 15 Dec — Test the backend's 15-minute token-age rule with Auth0 silent renew (UAT A3).
+- [ ] P0 · 15 Dec — Test the backend's 15-minute token-age rule with Firebase token refresh (UAT A3). The Admin forces a refresh once its ID token is older than 10 minutes.
 - [ ] P1 · 31 Dec — Permission-aware navigation (server still enforces).
 - [ ] P1 · 31 Dec — Show the signed-in staff member's name and role. Backend: missing.
 
@@ -122,7 +122,7 @@ Scope: the staff Admin web app in `production/admin`. Backend, database and poli
 - [ ] P1 · 31 Dec — Expense categories, workflow and Step plan template publication. Backend: missing.
 
 ## 9. Staff accounts (D10)
-- [ ] P0 · 15 Dec — Audited script that creates staff users bound to Auth0 identities and grants roles (owner, reviewer, ops, finance). Backend: missing.
+- [ ] P0 · 15 Dec — Audited script that creates staff users bound to Firebase identities (`oidc_issuer`, `oidc_subject`) and grants roles (owner, reviewer, ops, finance). Backend: missing.
 - [ ] P1 · 31 Dec — Owner UI: create staff, grant and revoke roles, disable and suspend. Backend: missing.
 
 ## 10. Treasury and finance (31 Dec)
@@ -145,7 +145,7 @@ Scope: the staff Admin web app in `production/admin`. Backend, database and poli
 - [ ] P1 · 31 Dec — Staff notification inbox. Backend: missing.
 
 ## 13. Staging, quality and acceptance (D13, D14)
-- [ ] P0 · 15 Dec — Staging: Supabase Postgres (`koi_mil_gaya-1`) for the database; Docker backend on the existing demo server; Admin static build on the same origin; TLS; strict CSP allowing Auth0. Before migrating: confirm PostgreSQL 18 and turn off the Supabase Data API. Backend: missing.
+- [ ] P0 · 15 Dec — Staging: Supabase Postgres (dedicated staging project) for the database; Docker backend on the existing demo server; Admin static build on the same origin; TLS; strict CSP allowing Google/Firebase sign-in. Before migrating: confirm PostgreSQL 18 and turn off the Supabase Data API. Backend: missing. *Progress 2026-12-10: staging live at https://staging.algoray.tech with Google/Firebase sign-in; Data API exposure and shared-host Docker risk not yet reviewed.*
 - [ ] P0 · 15 Dec — Seed staging with synthetic data only; never real money.
 - [x] Accessibility in code: focus moves to the page heading on navigation; queue and document buttons name their item; amount fields link their error with `aria-invalid` and `aria-describedby`.
 - [ ] P0 · 15 Dec — Accessibility check on staging: keyboard-only, screen reader and contrast (UAT H1, H2).
@@ -164,7 +164,7 @@ Handed off to the backend session in the root [TASKS.md](../../TASKS.md) section
 3. Active reviewers list endpoint.
 4. Shareholder marking, Shareholder Buyer, Deposit waiver APIs; lift the Shareholder/waiver gate in staging only.
 5. Owner CRUD for blocked countries, prohibited goods, categories, default Exposure limit.
-6. Staff seeding script bound to Auth0; Auth0 configuration.
+6. Staff seeding script bound to Firebase identities; staff MFA (Identity Platform).
 7. Staging: Supabase Postgres database, Docker backend on the demo server.
 8. Response schemas on routes so API types can be generated (registration and listing detail are typed by hand from the handlers for now).
 

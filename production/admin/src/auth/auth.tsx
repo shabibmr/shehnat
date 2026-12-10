@@ -1,49 +1,58 @@
 // Staff sign-in. Two modes:
-//  - "oidc": authorization code + PKCE via oidc-client-ts. The provider is not
-//    chosen yet; configure it with the VITE_OIDC_* variables.
+//  - "firebase": Google sign-in through Firebase Authentication. The backend
+//    verifies the Firebase ID token (issuer securetoken.google.com/<project>).
 //  - "dev": paste a bearer token by hand. Only honoured by the Vite dev server
 //    (import.meta.env.DEV), so a production build can never enable it.
-// The backend rejects tokens issued more than 15 minutes ago, so OIDC uses
-// silent renew to keep the access token fresh.
+// The backend rejects tokens issued more than 15 minutes ago, while Firebase ID
+// tokens live for an hour and are only refreshed near expiry, so the token
+// provider forces a refresh once the current token is older than 10 minutes.
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { UserManager, WebStorageStateStore } from 'oidc-client-ts';
+import { initializeApp } from 'firebase/app';
+import {
+  GoogleAuthProvider,
+  getAuth,
+  onAuthStateChanged,
+  signInWithPopup,
+  signOut as fbSignOut,
+  type Auth,
+} from 'firebase/auth';
 import { ApiError, setTokenProvider, setUnauthorizedHandler } from '../api/client';
 import { api, type Me } from '../api/endpoints';
 import { clearAllDrafts } from '../lib/draft';
-import { safeReturnTo } from '../lib/returnTo';
 
-export const authMode: 'oidc' | 'dev' =
-  import.meta.env.DEV && import.meta.env.VITE_AUTH_MODE === 'dev' ? 'dev' : 'oidc';
+export const authMode: 'firebase' | 'dev' =
+  import.meta.env.DEV && import.meta.env.VITE_AUTH_MODE === 'dev' ? 'dev' : 'firebase';
 
 const DEV_TOKEN_KEY = 'shehnat.admin.devToken';
+const MAX_TOKEN_AGE_S = 600;
 
-let manager: UserManager | null = null;
-export function userManager(): UserManager {
-  if (manager) return manager;
-  const authority = import.meta.env.VITE_OIDC_AUTHORITY;
-  const clientId = import.meta.env.VITE_OIDC_CLIENT_ID;
-  if (!authority || !clientId) {
-    throw new Error('Sign-in is not configured: set VITE_OIDC_AUTHORITY and VITE_OIDC_CLIENT_ID.');
+let auth: Auth | null = null;
+function firebaseAuth(): Auth {
+  if (auth) return auth;
+  const apiKey = import.meta.env.VITE_FIREBASE_API_KEY;
+  const projectId = import.meta.env.VITE_FIREBASE_PROJECT_ID;
+  if (!apiKey || !projectId) {
+    throw new Error('Sign-in is not configured: set VITE_FIREBASE_API_KEY and VITE_FIREBASE_PROJECT_ID.');
   }
-  const audience = import.meta.env.VITE_OIDC_AUDIENCE;
-  manager = new UserManager({
-    authority,
-    client_id: clientId,
-    redirect_uri: `${window.location.origin}/callback`,
-    post_logout_redirect_uri: `${window.location.origin}/`,
-    response_type: 'code',
-    scope: import.meta.env.VITE_OIDC_SCOPE || 'openid profile email',
-    automaticSilentRenew: true,
-    userStore: new WebStorageStateStore({ store: window.sessionStorage }),
-    extraQueryParams: audience ? { audience } : undefined,
-  });
-  return manager;
+  auth = getAuth(initializeApp({ apiKey, projectId, authDomain: `${projectId}.firebaseapp.com` }));
+  return auth;
+}
+
+// Resolves once Firebase has restored (or not) the previous session.
+async function currentFirebaseUser() {
+  const a = firebaseAuth();
+  await a.authStateReady();
+  return a.currentUser;
 }
 
 async function currentToken(): Promise<string | null> {
   if (authMode === 'dev') return sessionStorage.getItem(DEV_TOKEN_KEY);
-  const user = await userManager().getUser();
-  return user && !user.expired ? user.access_token : null;
+  const user = await currentFirebaseUser();
+  if (!user) return null;
+  const first = await user.getIdTokenResult();
+  const issuedAt = Date.parse(first.issuedAtTime) / 1000;
+  if (Date.now() / 1000 - issuedAt <= MAX_TOKEN_AGE_S) return first.token;
+  return user.getIdToken(true);
 }
 setTokenProvider(currentToken);
 
@@ -106,20 +115,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     void refresh();
-    if (authMode !== 'oidc') return;
-    let um: UserManager;
+    if (authMode !== 'firebase') return;
+    let a: Auth;
     try {
-      um = userManager();
+      a = firebaseAuth();
     } catch {
       return;
     }
-    const onSignedOut = () => setState({ status: 'signedOut', error: 'Your session has ended. Sign in again.' });
-    um.events.addUserSignedOut(onSignedOut);
-    um.events.addSilentRenewError(onSignedOut);
-    return () => {
-      um.events.removeUserSignedOut(onSignedOut);
-      um.events.removeSilentRenewError(onSignedOut);
-    };
+    // Fires when the session ends elsewhere (sign-out in another tab, revoked user).
+    let seenUser = false;
+    return onAuthStateChanged(a, (u) => {
+      if (u) seenUser = true;
+      else if (seenUser) setState({ status: 'signedOut', error: 'Your session has ended. Sign in again.' });
+    });
   }, [refresh]);
 
   const value = useMemo<AuthApi>(
@@ -128,10 +136,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       refresh,
       signIn: async () => {
         try {
-          const here = window.location.pathname + window.location.search;
-          await userManager().signinRedirect({ state: { returnTo: safeReturnTo(here) } });
+          await signInWithPopup(firebaseAuth(), new GoogleAuthProvider());
+          setState({ status: 'loading' });
+          await refresh();
         } catch (e) {
-          setState({ status: 'signedOut', error: (e as Error).message });
+          const code = (e as { code?: string }).code;
+          const msg =
+            code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request'
+              ? undefined
+              : code === 'auth/popup-blocked'
+                ? 'The sign-in window was blocked. Allow pop-ups for this site and try again.'
+                : (e as Error).message;
+          setState({ status: 'signedOut', error: msg });
         }
       },
       signInWithToken: async (token: string) => {
@@ -146,7 +162,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setState({ status: 'signedOut' });
           return;
         }
-        await userManager().signoutRedirect();
+        await fbSignOut(firebaseAuth());
+        setState({ status: 'signedOut' });
       },
     }),
     [state, refresh],

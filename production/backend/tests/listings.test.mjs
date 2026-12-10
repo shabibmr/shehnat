@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';import {Poo
 const shipment={name:'Container 1',startDays:0,goodsCostCents:'100000',saleCents:'150000',items:[{description:'Goods',quantity:'1',unit:'lot'}],steps:Array.from({length:5},(_,i)=>({name:'Stage '+(i+1),ownerKind:'operations',durationDays:1,costCents:'1000',stageNo:i+1,verificationRequired:true,requiredDocuments:[]}))};
 test('exact plan totals and stage coverage',()=>{assert.deepEqual(planTotals({shipments:[shipment,shipment],minimumInvestmentCents:'1000'}),{target:'210000',sale:'300000',cycle:5,gross:'90000'});assert.throws(()=>planTotals({shipments:[{...shipment,steps:shipment.steps.slice(0,4)}],minimumInvestmentCents:'1000'}))});
 test('manager listing draft and submission, investor cannot create or see draft',{skip:!process.env.DATABASE_URL},async()=>{
-const pool=new Pool({connectionString:process.env.DATABASE_URL}),cfg={databaseUrl:process.env.DATABASE_URL,issuer:'https://listing-ci.invalid/',audience:'ci',jwksUrl:'https://listing-ci.invalid/jwks',port:8080,swagger:false};const app=await buildApp(cfg,pool,async t=>({issuer:cfg.issuer,subject:t,email:t+'@example.invalid',emailVerified:true}));
+const pool=new Pool({connectionString:process.env.DATABASE_URL}),cfg={databaseUrl:process.env.DATABASE_URL,issuer:'https://listing-ci.invalid/',audience:'ci',jwksUrl:'https://listing-ci.invalid/jwks',port:8080,swagger:false};const runtime=process.env.RESTRICTED_ONBOARDING_DATABASE_URL?new Pool({connectionString:process.env.RESTRICTED_ONBOARDING_DATABASE_URL}):pool;const app=await buildApp(cfg,runtime,async t=>({issuer:cfg.issuer,subject:t,email:t+'@example.invalid',emailVerified:true}));
 const call=(method,url,t,payload)=>app.inject({method,url,headers:{authorization:'Bearer '+t},...(payload?{payload}:{})});
 try{
  const token=crypto.randomUUID(),other=crypto.randomUUID();
@@ -57,5 +57,5 @@ try{
  const fresh=await call('POST','/api/v1/staff/listing-reviews/'+accepted.json().approvalRequestId+'/decision',staffToken,{version:1,action:'return',reason:'Synthetic return'});assert.equal(fresh.statusCode,200,fresh.body);
  const reopened=await call('POST','/api/v1/me/listings/'+id+'/reopen',token,{version:fresh.json().listingVersion});assert.equal(reopened.statusCode,200,reopened.body);
  const discovered=await call('GET','/api/v1/listings',other);assert.equal(discovered.statusCode,200,discovered.body);assert.ok(!discovered.json().items.some(x=>x.id===id));
- }finally{await app.close();await pool.end()}
+ }finally{await app.close();if(runtime!==pool)await runtime.end();await pool.end()}
 });

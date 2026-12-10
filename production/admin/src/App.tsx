@@ -3,7 +3,6 @@ import { useAuth } from './auth/auth';
 import { Layout } from './components/Layout';
 import { Loading, Page } from './components/ui';
 import { ApprovalsPage } from './pages/ApprovalsPage';
-import { CallbackPage } from './pages/CallbackPage';
 import { KycReviewPage } from './pages/KycReviewPage';
 import { ListingDetailPage } from './pages/ListingDetailPage';
 import { ListingReviewPage } from './pages/ListingReviewPage';
@@ -39,7 +38,6 @@ export function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/callback" element={<CallbackPage />} />
         <Route element={<Protected />}>
           <Route index element={<Navigate to="/approvals" replace />} />
           <Route path="approvals" element={<ApprovalsPage />} />

@@ -4,9 +4,9 @@ import {Pool} from 'pg';
 import {buildApp} from '../dist/app.js';
 
 // Run only against the same disposable, migrated database as the existing
-// integration suite. This exercises the new SQL against actual PostgreSQL.
+// integration suite. CI exercises the SQL with the restricted runtime login when configured.
 test('investor read SQL runs against the migrated PostgreSQL schema',{skip:!process.env.DATABASE_URL},async()=>{
-  const pool=new Pool({connectionString:process.env.DATABASE_URL});
+  const pool=new Pool({connectionString:process.env.RESTRICTED_ONBOARDING_DATABASE_URL ?? process.env.DATABASE_URL});
   const config={databaseUrl:process.env.DATABASE_URL,issuer:'https://investor-read-ci.invalid/',audience:'ci',jwksUrl:'https://investor-read-ci.invalid/jwks',port:8080,swagger:false};
   const app=await buildApp(config,pool,async token=>({issuer:config.issuer,subject:token,email:token+'@example.invalid',emailVerified:true}));
   const token=crypto.randomUUID(),headers={authorization:'Bearer '+token};

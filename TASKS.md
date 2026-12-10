@@ -30,7 +30,7 @@ This is the consolidated engineering backlog, not a production release certifica
 - [x] PostgreSQL 18 validation through migration 027 passed (48460491182); PostgreSQL 17 validation is a separate gate.
 - [x] PostgreSQL 17 compatibility implementation: migration 000 UUIDv7 bootstrap, validation minimum version, CI images and UUID regression smoke authored; existing migrations preserved.
 - [x] PostgreSQL 17 database and backend CI passed (48466685222, 48466685229) at 8b0321087193901c745853c8ca72c24b63943640.
-- [ ] P0 Verify PostgreSQL 17 staged deployment with restricted runtime credentials.
+- [x] P0 Verify PostgreSQL 17 staged deployment with restricted runtime credentials. *Verified on staging 2026-12-10: Supabase PostgreSQL 17.12; backend runs as the restricted `shehnat_api` login and passes its startup privilege guard.*
 - [x] Migrations 016 listing terms offers, 017 listing review permissions and 018 final approval revalidation implemented and verified (see section 6).
 - [ ] P0 Review all forward migrations against an existing deployment, backup/restore and upgrade scenarios; migration version ledger and deployment tooling.
 - [x] Migration 019 financial read and funding-command roles verified (48452484371, 48452484326).
@@ -49,9 +49,23 @@ This is the consolidated engineering backlog, not a production release certifica
 - [ ] P0 Verify Migration 028 positive submission, cross-party trading evidence and restricted-login execution.
 - [x] Migration 029: constrained draft application creation and audit command, backend adapter and SQL regression tests authored; PostgreSQL 18 database, adapter and backend CI passed (48469604573, 48469604513, 48469604511).
 - [ ] P0 Verify Migration 029 restricted-login execution.
-- [x] Migration 030: constrained listing draft creation, manager authorization, audit command, backend adapter and SQL regression coverage authored; CI pending.
-- [ ] P0 Verify Migration 030 CI and restricted-login execution.
-- [ ] P0 Constrain listing plan/submission/recovery, market assessment, reopen and terms offer/response mutations. Direct SQL writes remain in the respective backend routes.
+- [x] Migration 030: constrained listing draft creation, manager authorization, audit command, backend adapter and SQL regression coverage authored; corrected KYC fixture and CI passed (48470569608, 48470569613; adapter 48470115422).
+- [ ] P0 Verify Migration 030 restricted-login execution.
+- [x] Migration 031: constrained listing plan, shipment planning, recomputed totals and evidence ownership; backend adapter and SQL smoke authored; CI passed (48471147685, 48471147729, 48471147641).
+- [ ] P0 Verify Migration 031 cross-party and restricted-login execution.
+- [x] Migration 032: atomic listing submission and approval creation command, backend adapter and regression smoke authored; initial CI failed on unpublished fixture workflow; test-only publication and fail-closed coverage added, corrected CI passed (48471708334, 48471708351).
+- [ ] P0 Verify Migration 032 restricted-login execution.
+- [x] Migration 033: constrained recovery and reopening commands, backend adapters and regression coverage authored; initial CI failed on ambiguous PL/pgSQL role alias; alias corrected; database and backend CI passed (48472831127, 48472831186).
+- [ ] P0 Verify Migration 033 CI, missing-request recovery, positive reopening and restricted-login execution.
+- [x] Migration 034: constrained market assessment command, backend adapter and negative SQL regression coverage authored; initial CI failed due to malformed smoke-test dollar delimiter, corrected; rerun pending.
+- [ ] P0 Verify Migration 034 positive assigned-reviewer assessment, stale version and restricted-login execution.
+- [x] Migration 035: constrained terms offer and response commands, backend adapter and negative SQL regression coverage authored; CI pending.
+- [ ] P0 Verify Migration 035 positive offer, acceptance/decline, cloned revision integrity, concurrency and restricted-login execution.
+- [x] Migration 036: initial NOLOGIN onboarding capability with explicit column/function grants; disposable CI login and IAM endpoint/security tests authored, CI pending. No production login or worker grants.
+- [x] Migration 037: restricted application staff review, queue, document authorization/audit and decision commands; KYC/manager integration fixtures use non-owner API login in CI; initial CI failed due to function schema, corrected; database and backend CI passed (48475828369, 48475828291).
+- [ ] P0 Verify restricted KYC/manager detail, decision, download and cross-party evidence tests.
+- [x] Migration 038: scoped trade runtime grants and actor-checked listing detail/review locks; CI login membership and negative security tests authored; initial CI failed on incorrect listing-plan function signature; corrected grant; database and backend CI passed (48475828369, 48475828291).
+- [ ] P0 Verify positive restricted listing, wallet, treasury and funding gate workflows; reduce broad trusted-service reads where practical.
 - [ ] P0 Provision and test actual non-owner API login and separate migration/worker identities; existing owner-based integration fixtures do not establish restricted runtime readiness. No new runtime grants in migrations 020–026. Include positive treasury proposal/review tests with the restricted login.
 - [ ] P0 Resolve cross-domain journal uniqueness, row locking order and race conditions with administrative restriction updates.
 - [ ] P1 Complete full ISO country data, approved country restrictions, reference and template governance.
@@ -92,7 +106,7 @@ This is the consolidated engineering backlog, not a production release certifica
 - [x] Synthetic registration-to-KYC-approval regression passed (48442949841).
 - [ ] P0 Complete full address/contact and consent checks, identity verification policy, KYC expiry/renewal, investor registration policy separate from identity KYC if required.
 - [ ] P0 Real scanner integration tests (malware, timeout, malformed files), private object storage or hardened filesystem, KMS/key rotation, encrypted backup, orphan reconciliation.
-- [ ] P0 ClamAV on staging and production backend hosts: install it, keep signatures current (`freshclam` on a schedule) and set `KYC_CLAMSCAN_PATH` with the other `KYC_*` evidence settings. Without it every upload fails closed (`document_storage_unavailable` or `scanner_unavailable`), so KYC and Deal Broker registration cannot be tested. `kyc_upload_evidence` (migration 027) records `scan_status='clean'` on the API's word, so it must only be callable by the backend's runtime role after a successful scan.
+- [ ] P0 ClamAV on staging and production backend hosts: install it, keep signatures current (`freshclam` on a schedule) and set `KYC_CLAMSCAN_PATH` with the other `KYC_*` evidence settings. Without it every upload fails closed (`document_storage_unavailable` or `scanner_unavailable`), so KYC and Deal Broker registration cannot be tested. `kyc_upload_evidence` (migration 027) records `scan_status='clean'` on the API's word, so it must only be callable by the backend's runtime role after a successful scan. *Staging done 2026-12-10: ClamAV and the freshclam update daemon run in the staging stack; EICAR detected in the backend's stdin scan mode. Production host still open.*
 - [ ] P0 Configure approved sanctions/AML screening and trained review process; manual attestations are not regulatory certification.
 - [ ] P0 Confirm proposed 24-hour compliance-check validity; recheck policy and blocked countries at activation.
 - [ ] P0 Test rejected/returned resubmissions, concurrent approvals, cross-party access, stale versions, denied document access logs, suspension and expiry.
@@ -211,7 +225,7 @@ This is the consolidated engineering backlog, not a production release certifica
 ## 12a. Admin feature branch progress and integration dependencies
 Reviewed `feat/admin-web-scaffold` at `c9f6194848a449e69cc35d996dd3a9cb67f1dcbe`; not merged into main. Its CI passed (48458630718). Branch-only work is recorded separately; the main client milestone remains open.
 - React 19/Vite/TypeScript scaffold, OIDC PKCE and silent renewal, staff gate, approval queue, KYC/Deal Broker/listing review routes, listing plan and settings views, reviewer guide and UAT scenarios. Source and branch tracker indicate implementation, not staging acceptance.
-- [Admin branch tracker](https://github.com/shabibmr/shehnat/blob/c9f6194848a449e69cc35d996dd3a9cb67f1dcbe/production/admin/TASKS.md) records decisions including Auth0 with MFA, interim React Admin and same-origin Docker staging. Reconcile with main requirements; configuration and UAT remain outstanding.
+- [Admin branch tracker](https://github.com/shabibmr/shehnat/blob/c9f6194848a449e69cc35d996dd3a9cb67f1dcbe/production/admin/TASKS.md) records decisions including Firebase Authentication (Google sign-in; MFA pending), interim React Admin and same-origin Docker staging. Reconcile with main requirements; configuration and UAT remain outstanding.
 - [ ] P0 Review and integrate Admin feature branch, resolve tracker/glossary conflicts, verify local and staging API integration and CI on merged code.
 - [ ] P0 Reconcile branch-recorded workflow decisions with main: final Reject vs resubmittable Return, owner-only registration reopen, assigned-reviewer Deal Broker approval with default exposure and owner override, active reviewer picker.
 - [ ] P0 Reconcile and implement staging shareholder/deposit-waiver scope, owner master-data edits and audited staff provisioning; keep production financial gates closed pending approval. Existing main policy tasks remain open.
@@ -223,9 +237,9 @@ The Admin web app (`production/admin`, branch `feat/admin-web-scaffold`) and its
 - [ ] P0 **Active reviewers list (D8).** Endpoint returning active staff eligible for a request's current step (`common_can_review`), so the Admin can assign to another reviewer or the owner via `POST /staff/approvals/:id/actions`.
 - [ ] P0 **Shareholders in staging (D6).** Owner marks/unmarks an approved Investor or Deal Broker party as a Shareholder (audited); the Listing review records a Shareholder Buyer (`listing_parties.is_shareholder`, `party_id`); owner or finance sets a Deposit waiver (`listing_deposit_waivers`), locked on approval, with the 20% stand-in treasury Contribution at go-live. Put the existing "shareholder and waiver rules not activated" / "shareholder or waiver funding disabled" guards behind a release-gate setting that is false by default and true **only in staging**; production stays closed until the Shareholder share/Reserve fund rules and the Sharia view are signed off.
 - [ ] P0 **Owner master data editing (D9).** Audited, versioned owner endpoints for blocked countries (`country_restrictions`), a prohibited goods list (no table yet), product categories and `manager.default_exposure_limit`. Money rules (Shareholder share, Reserve fund, stand-in %, deposit timeout) are not directly editable; they change only through an approved financial rule version.
-- [ ] P0 **Staff seeding script (D10).** Audited script creating staff users bound to Auth0 identities (`oidc_issuer`, `oidc_subject`) with owner/reviewer/ops/finance roles, usable with the least-privilege runtime.
-- [ ] P0 **Auth0 (D12).** Tenant, API audience and backend `OIDC_*` config; staff MFA; confirm the 15-minute token-age rule works with silent renew.
-- [ ] P0 **Staging (D13, changed 2026-12-10).** Database: Supabase project `koi_mil_gaya-1` (managed Postgres, staging only, synthetic data only). Backend in Docker on the existing demo server, Admin `dist/` on the same origin, TLS. Before running migrations: (1) use PostgreSQL 17 with migration 000 UUIDv7 bootstrap; verify CI and staging compatibility; (2) turn off the Supabase Data API, or at least stop exposing `public`, because Supabase grants its public `anon` key access to new `public` tables and Shehnat has no row-level security; (3) connect through the session pooler (port 5432; the transaction pooler breaks transactions and prepared statements; the direct host is IPv6 only); (4) give the backend its own least-privilege login role and keep the connection string only as a server secret. Free-plan limits (pauses when idle, no point-in-time recovery) are acceptable for staging; Supabase has no UAE region, so production hosting and data residency stay open.
+- [ ] P0 **Staff seeding script (D10).** Audited script creating staff users bound to Firebase identities (`oidc_issuer`, `oidc_subject`; the first owner was bootstrapped by hand with SQL on 2026-12-10) with owner/reviewer/ops/finance roles, usable with the least-privilege runtime.
+- [ ] P0 **Firebase Authentication (D12, changed 2026-12-10).** Project `shehnat-staging`, Google sign-in and backend `OIDC_*` config are done and deployed at https://staging.algoray.tech. Outstanding: staff MFA (needs the Identity Platform upgrade) and UAT of the 15-minute token-age rule (the Admin refreshes tokens older than 10 minutes).
+- [ ] P0 **Staging (D13, changed 2026-12-10).** Database: a dedicated Supabase project (managed Postgres, staging only, synthetic data only). Backend in Docker on the existing demo server, Admin `dist/` on the same origin, TLS. Before running migrations: (1) use PostgreSQL 17 with migration 000 UUIDv7 bootstrap; verify CI and staging compatibility; (2) turn off the Supabase Data API, or at least stop exposing `public`, because Supabase grants its public `anon` key access to new `public` tables and Shehnat has no row-level security; (3) connect through the session pooler (port 5432; the transaction pooler breaks transactions and prepared statements; the direct host is IPv6 only); (4) give the backend its own least-privilege login role and keep the connection string only as a server secret. Free-plan limits (pauses when idle, no point-in-time recovery) are acceptable for staging; Supabase has no UAE region, so production hosting and data residency stay open. *Progress 2026-12-10: deployed at https://staging.algoray.tech (Docker, Apache TLS, Supabase session pooler with the Supabase root CA, `sslmode=verify-full`). Still open: the Data API check, the checks above that were not re-verified, and the shared-host risk (the deploy user can run Docker).*
 - [ ] P1 **Response schemas** for `GET /staff/manager-applications/:id` (and other staff routes) so the Admin can generate types; please announce breaking changes to `/api/v1/staff/*`, which the Admin calls.
 
 ## 13. Deployment, release and operations
@@ -262,7 +276,7 @@ The Admin web app (`production/admin`, branch `feat/admin-web-scaffold`) and its
 - Scope of review: main tree inventory, Migration 026 and smoke test, validation runner, selected backend mutation paths and privilege documentation, main push CI, Admin branch comparison, selected source and tracker, and branch CI. No independent test execution or review of uncommitted development.
 
 ## Immediate next execution order
-1. Verify PostgreSQL 17 compatibility CI; secure Supabase API exposure before staging migrations, provision restricted runtime, configure ClamAV and Auth0, and complete KYC/treasury restricted-login regressions. Then constrain manager submission, draft application and listing mutations.
+1. Verify PostgreSQL 17 compatibility CI; secure Supabase API exposure before staging migrations, provision restricted runtime, configure ClamAV and staff MFA, and complete KYC/treasury restricted-login regressions. Then constrain manager submission, draft application and listing mutations.
 2. Resolve stale treasury approvals (deferred P0), remaining listing terms lifecycle, financial privilege and journal integrity gaps; implement cancellation/refunds.
 3. Complete verified wallet funding, external provider decisions and withdrawal controls.
 4. Implement shipment execution, expense/receipt approvals and overrun funding.
@@ -279,3 +293,12 @@ The Admin web app (`production/admin`, branch `feat/admin-web-scaffold`) and its
 - [Backend source and tests](production/backend/)
 - [GitHub Actions](https://github.com/shabibmr/shehnat/actions)
 
+
+- [x] Restricted listing and wallet integration tests switched to actual CI runtime login; owner retained for fixture setup/assertions only. Backend integration CI passed (48478885425).
+- [x] Restricted treasury lifecycle and financial gate API integration test authored with disposable synthetic fixtures; CI pending.
+- [x] Restricted KYC/manager upload and download integration coverage authored: real encrypted storage, synthetic scanner stub, unauthorized/foreign evidence denial and audit rollback on corrupt evidence. CI pending.
+- [x] Restricted KYC and manager encrypted evidence integration CI passed within run 48479325620 (treasury test failed separately).
+- [x] Migration 039: fix deferred ledger trigger execution context without expanding API grants; smoke coverage authored.
+- [x] Restricted treasury commit/replay and Migration 039 CI passed (48479727513, 48479727415).
+- [x] Supabase staging project shehnat (PostgreSQL 17.12) migrated through 039; scoped API role membership and RLS read policies applied, public grants blocked and funding flags disabled; real login verification pending.
+- [x] Staging Docker/ClamAV/reverse proxy deployment package and manual CI workflow authored; host setup and deployment verification pending.

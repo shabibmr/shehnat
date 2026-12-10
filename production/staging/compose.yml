@@ -1,0 +1,50 @@
+services:
+  backend:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile.staging
+    env_file: ${STAGING_ENV_FILE:?Set STAGING_ENV_FILE}
+    environment:
+      PORT: "8080"
+      ENABLE_SWAGGER: "false"
+      KYC_STORAGE_DIR: /var/lib/shehnat/evidence
+      KYC_CLAMSCAN_PATH: /usr/bin/clamscan
+    volumes:
+      - evidence:/var/lib/shehnat/evidence
+      - signatures:/var/lib/clamav:ro
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:8080/health/ready').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 8s
+      retries: 8
+      start_period: 20s
+  scanner-update:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile.staging
+    user: root
+    entrypoint: ["/usr/bin/freshclam","--daemon","--foreground=true","--checks=12"]
+    volumes:
+      - signatures:/var/lib/clamav
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+  web:
+    build:
+      context: ../admin
+      dockerfile: ../staging/Admin.Dockerfile
+      args:
+        VITE_FIREBASE_API_KEY: ${FIREBASE_API_KEY:?Set FIREBASE_API_KEY}
+        VITE_FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:?Set FIREBASE_PROJECT_ID}
+    ports:
+      - "127.0.0.1:${STAGING_PORT:-18080}:8080"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+volumes:
+  evidence:
+  signatures:

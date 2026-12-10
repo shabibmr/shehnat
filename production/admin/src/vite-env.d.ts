@@ -2,11 +2,9 @@
 
 interface ImportMetaEnv {
   readonly VITE_API_TARGET?: string;
-  readonly VITE_AUTH_MODE?: 'oidc' | 'dev';
-  readonly VITE_OIDC_AUTHORITY?: string;
-  readonly VITE_OIDC_CLIENT_ID?: string;
-  readonly VITE_OIDC_SCOPE?: string;
-  readonly VITE_OIDC_AUDIENCE?: string;
+  readonly VITE_AUTH_MODE?: 'firebase' | 'dev';
+  readonly VITE_FIREBASE_API_KEY?: string;
+  readonly VITE_FIREBASE_PROJECT_ID?: string;
 }
 
 interface ImportMeta {

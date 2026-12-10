@@ -30,7 +30,16 @@ jobs:
           node-version: '24'
       - run: sudo apt-get update && sudo apt-get install -y postgresql-client
       - run: bash database/validate.sh
+      # Disposable CI service only; never reuse this login/password in staging.
+      - name: Provision restricted onboarding test login
+        run: |
+          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE shehnat_ci_onboarding LOGIN INHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD 'ci-onboarding-only';
+          GRANT shehnat_api_onboarding,shehnat_api_staff_review,shehnat_api_trade TO shehnat_ci_onboarding;
+          SQL
       - run: npm install --no-audit --no-fund
         working-directory: production/backend
       - run: npm test
         working-directory: production/backend
+        env:
+          RESTRICTED_ONBOARDING_DATABASE_URL: postgresql://shehnat_ci_onboarding:ci-onboarding-only@localhost:5432/shehnat_ci
