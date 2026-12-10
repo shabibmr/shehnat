@@ -10,6 +10,11 @@ import 'package:shehnat_investor/app.dart';
 import 'package:shehnat_investor/participation/submission.dart';
 
 import 'participation_fixtures.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:shehnat_investor/features/access/presentation/bloc/access_bloc.dart';
+import 'package:shehnat_investor/features/access/presentation/bloc/access_event.dart';
+import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_bloc.dart';
+import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_event.dart';
 
 bool _captureFontsLoaded = false;
 
@@ -213,6 +218,58 @@ void main() {
     await click(tester, 'Review contribution');
     expect(find.text('Review your contribution'), findsNothing);
     expect(f.postedKeys, isEmpty);
+  });
+  testWidgets('wallet command deep links redirect an unverified investor to status',(tester) async {
+    final f=InvestorFixture(verified:false);
+    final router=await start(tester,f);
+    for(final path in ['/wallet/add','/wallet/withdraw']){
+      router.go(path);await tester.pumpAndSettle();
+      expect(router.routeInformationProvider.value.uri.path,'/kyc/status');
+      expect(find.byKey(const Key('screen-REG-12')),findsOneWidget);
+    }
+    expect(f.postedKeys,isEmpty);
+  });
+  testWidgets('profile refresh reflects server status and permission revocation blocks review',(tester) async {
+    final f=InvestorFixture();
+    final router=await start(tester,f);
+    router.go('/profile');await tester.pumpAndSettle();
+    expect(find.text('Identity verification: Approved'),findsOneWidget);
+    f.currentVerification=false;
+    f.investmentPermission=false;
+    await tester.tap(find.text('Refresh verification'));
+    await tester.pumpAndSettle();
+    expect(find.text('Identity verification: Under review'),findsOneWidget);
+    router.go('/shipments/$fixtureListingId/invest');await tester.pumpAndSettle();
+    expect(find.text('Verification required'),findsOneWidget);
+    expect(f.postedKeys,isEmpty);
+  });
+  testWidgets('revoked investment permission disables confirmation even with cached eligible data',(tester) async {
+    final f=InvestorFixture();
+    final router=await start(tester,f);
+    await review(tester,router);
+    final access=BlocProvider.of<AccessBloc>(tester.element(find.text('Review your contribution')));
+    f.investmentPermission=false;
+    access.add(const AccessRefreshRequested());
+    await tester.pumpAndSettle();
+    await click(tester,'Confirm contribution');
+    expect(f.postedKeys,isEmpty);
+    expect(find.text('Contribution confirmed'),findsNothing);
+  });
+  testWidgets('sign out discards the session access scope and next session reloads permissions',(tester) async {
+    final f=InvestorFixture();
+    final router=await start(tester,f);
+    router.go('/profile');await tester.pumpAndSettle();
+    final context=tester.element(find.byKey(const Key('screen-PROF-01')));
+    final old=BlocProvider.of<AccessBloc>(context);
+    final auth=BlocProvider.of<AuthBloc>(context);
+    expect(old.state.canInvest,isTrue);
+    auth.add(const AuthSignOutRequested());await tester.pumpAndSettle();
+    expect(old.isClosed,isTrue);
+    f.investmentPermission=false;
+    auth.add(const AuthCredentialSubmitted('next-fixture'));await tester.pumpAndSettle();
+    router.go('/profile');await tester.pumpAndSettle();
+    final next=BlocProvider.of<AccessBloc>(tester.element(find.byKey(const Key('screen-PROF-01'))));
+    expect(identical(old,next),isFalse);expect(next.state.canInvest,isFalse);
   });
   testWidgets('empty discovery is explicit and has no sample listings', (
     tester,

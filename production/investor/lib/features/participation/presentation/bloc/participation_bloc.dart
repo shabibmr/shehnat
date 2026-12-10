@@ -14,7 +14,8 @@ final class ParticipationBloc
     required this._store,
     required this.listingId,
     bool Function()? sessionIsCurrent,
-  }) : _sessionIsCurrent = sessionIsCurrent ?? _alwaysCurrent, super(const ParticipationDraft()) {
+    bool Function()? canDispatch,
+  }) : _sessionIsCurrent = sessionIsCurrent ?? _alwaysCurrent, _canDispatch=canDispatch ?? _alwaysCurrent, super(const ParticipationDraft()) {
     on<ParticipationEvent>(_handle);
   }
 
@@ -22,6 +23,7 @@ final class ParticipationBloc
   final PendingStore _store;
   final String listingId;
   final bool Function() _sessionIsCurrent;
+  final bool Function() _canDispatch;
   bool _closing = false;
   static bool _alwaysCurrent() => true;
 
@@ -63,7 +65,7 @@ final class ParticipationBloc
     ParticipationState current,
     Emitter<ParticipationState> emit,
   ) async {
-    if (!current.accepted ||
+    if (!_canDispatch() || !current.accepted ||
         !data.eligible ||
         !data.wallet.financialExecutionEnabled ||
         data.wallet.currency != 'USD' ||
@@ -115,6 +117,10 @@ final class ParticipationBloc
       durable = true;
       retained = intent;
       if (emit.isDone || _closing || !_sessionIsCurrent()) return;
+      if (!_canDispatch()) {
+        emit(ParticipationDraft(reviewAmount:amount,pending:intent,error:'Verification or permissions changed. Refresh access before retrying.'));
+        return;
+      }
       dispatched = true;
       final receipt = ContributionReceipt.fromJson(await _api.contribute(
         listingId, intent.amountCents, idempotencyKey: intent.key,

@@ -77,6 +77,8 @@ class InvestorFixture {
     this.reject = false,
   });
   final bool enabled, failFirst, empty, verified, reject;
+  bool? currentVerification;
+  bool investmentPermission=true;
   final store = MemoryPendingStore();
   final postedKeys = <String>[];
   final postedAmounts = <String>[];
@@ -128,16 +130,18 @@ class InvestorFixture {
           'id': 'account-1',
           'accountType': 'customer',
           'partyId': 'party-1',
-          'permissions': ['profile.own', 'investment.create'],
+          'permissions': ['profile.own','application.submit',if(investmentPermission) 'investment.create'],
         };
       } else if (path == '/api/v1/me/party') {
         body = {
           'id': 'party-1',
           'display_name': 'Amina',
           'status': 'active',
-          'kyc_status': verified ? 'approved' : 'pending',
+          'kyc_status': (currentVerification??verified) ? 'approved' : 'pending',
           'version': 1,
         };
+      } else if (path == '/api/v1/me/applications') {
+        body={'items':[]};
       } else if (path == '/api/v1/me/wallet') {
         body = {
           'currency': 'USD',

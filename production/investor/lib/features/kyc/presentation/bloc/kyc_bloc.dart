@@ -94,7 +94,7 @@ final class KycBloc extends Bloc<KycEvent,KycState> {
     } catch(error) {
       if(!isCurrent()||emit.isDone) return;
       final code=error is ApiException?error.code:'';
-      final reload=event is KycSubmit||event is KycCreate||before.requiresReload;
+      final reload=event is KycLoad||event is KycSubmit||event is KycCreate||before.requiresReload;
       emit(KycState(snapshot:before.snapshot,evidence:before.evidence,
         accepted:reload?const {}:before.accepted,requiresReload:reload,
         error:code=='legal_version_changed'?'Legal documents changed. Refresh and accept the current versions.':

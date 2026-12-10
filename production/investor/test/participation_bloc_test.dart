@@ -88,6 +88,31 @@ void main() {
     expect(store.entries.values.single.amountCents, '5000');
   });
 
+  test('permission revoked after intent persistence blocks dispatch and retains key', () async {
+    final fixture=InvestorFixture();
+    final api=InvestorApi(fixture.client());
+    final store=PausingPendingStore();
+    final data=await InvestorReadRepository(api).participation(fixtureListingId,store);
+    var allowed=true;
+    final bloc=ParticipationBloc(api:api,store:store,listingId:fixtureListingId,canDispatch:()=>allowed);
+    addTearDown(bloc.close);
+    final accepted=bloc.stream.firstWhere((s)=>s.accepted);
+    bloc.add(const AmountReviewed('5000'));
+    bloc.add(const RiskAcknowledged(true));
+    await accepted;
+    final denied=bloc.stream.firstWhere((s)=>s.error!=null);
+    bloc.add(ContributionConfirmed(data));
+    await store.started.future;
+    allowed=false;
+    store.resume.complete();
+    final result=await denied;
+    expect(fixture.postedKeys,isEmpty);
+    expect(fixture.writes,0);
+    expect(result.pending!.key,store.entries.values.single.key);
+    expect(result.pending!.amountCents,'5000');
+    expect(result.busy,isFalse);
+  });
+
   test('closed execution gate never dispatches', () async {
     final fixture = InvestorFixture(enabled: false);
     final api = InvestorApi(fixture.client());

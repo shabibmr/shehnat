@@ -27,6 +27,10 @@ Target: 15 December 2026. Priorities are proposed; actual acceptance requires st
 - [ ] INV-15 Server-authorized equity and treasury views; approved rules required.
 
 ## Integration status
+- PR #50: initial access regression CI passed at 29dbd5b. Added actual GoRouter wallet deep-link, profile refresh, cached contribution revocation, session replacement and durable-intent revocation tests; provider cleanup avoids signing out a different identity. Fresh CI required before merge. INV-07 not started.
+- INV-06 initial CI passed at c3f4274. Added concurrent refresh, stale identity, permission revocation, network failure and command deep-link regressions; contribution dispatch rechecks access after durable intent write. Backend investment permission is investment.create; withdrawal is customer/active/approved plus independent withdrawal gate, restrictions and verified bank, with no separate permission code. Add funds remains a non-executing placeholder; no invented funding permission or enabled gate. Fresh CI required.
+- PR #49 merged at 05d4935; all five latest workflows passed (81 Flutter tests expected). INV-04/05 code integration accepted, including migration 058, atomic consent and recovered evidence. Keep delivery checkboxes open until live legal publication, scanner, migration and staging UAT acceptance. Prior PR #49 pending entries below are historical.
+- INV-06 started on codex/investor-kyc-access: session-scoped access BLoC, account/party matching, fail-closed refresh, profile status and participation action checks. Wallet command-route verification guard added; exact wallet command permissions and broader route tests pending.
 - PR #49: 79/81 Flutter tests passed at 3849e8a; both failures were ambiguous scrollable selection in KYC widget tests. Use target-specific ensureVisible without weakening assertions. Final CI and merge pending.
 - PR #49: database and backend integration passed at 34a0e21; corrected nullable KYC snapshot access and added widget regressions for explicit evidence selection, returned/rejected state and unavailable consent. Fresh CI required before merge.
 - PR #49: fixed recovery smoke fixture to use archived status, added pending/rejected scanner exclusions, restricted grant assertions and HTTP authorization tests; refresh rejects withdrawn recovered evidence. Latest integration CI required.
@@ -50,6 +54,6 @@ Target: 15 December 2026. Priorities are proposed; actual acceptance requires st
 - [x] Participation amount/review/receipt UI, integer cents, persisted idempotency and unknown-result recovery.
 - [x] Own portfolio and contribution read views.
 - [x] Wallet balance, holds and recent transaction reads.
-- [x] Backend registration, profile and KYC client methods; corresponding UI remains incomplete.
+- [x] Backend registration, profile and KYC client methods; registration and KYC UI merged through PR #49.
 
 See docs/api.md and ../../docs/investor-app/participation-audit.md. Financial execution stays disabled pending separate authorization. Previous test results are historical; rerun after migration.

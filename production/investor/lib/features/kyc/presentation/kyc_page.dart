@@ -1,4 +1,5 @@
 import 'package:file_selector/file_selector.dart';
+import 'package:shehnat_investor/features/authentication/domain/repositories/session_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_investor/api/api_client.dart';
@@ -22,11 +23,13 @@ class KycPage extends StatelessWidget {
     final api=context.watch<InvestorApi>();
     final bloc=context.read<AuthBloc>();
     final account=auth.account;
+    final repository=context.read<SessionRepository?>();
     return BlocProvider(
       key:ObjectKey(api),
       create:(_) => KycBloc(KycRepository(api),isCurrent:(){
         final state=bloc.state;
-        return state is AuthAuthenticated && identical(state.account,account);
+        return state is AuthAuthenticated && identical(state.account,account) &&
+          (repository is! ObservableGoogleSessionRepository || repository.currentIdentity==account.providerUid);
       })..add(const KycLoad()),
       child:const _KycForm(),
     );

@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/features/access/presentation/bloc/access_bloc.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -351,10 +352,12 @@ class _InvestState extends State<_InvestForm> {
   void initState() {
     super.initState();
     final auth = context.read<AuthBloc>();
+    final access=context.read<AccessBloc>();
     _bloc = ParticipationBloc(
       api: widget.api,
       store: widget.store,
       listingId: widget.listingId,
+      canDispatch:()=>!access.isClosed&&access.state.canInvest,
       sessionIsCurrent: () => mounted &&
           !widget.scope.isClosed &&
           auth.state is AuthAuthenticated &&
@@ -446,8 +449,9 @@ class _InvestState extends State<_InvestForm> {
           builder: (data) {
             final pending = state.pending ?? data.pending,
                 reviewAmount = pending?.amountCents ?? state.reviewAmount;
+            final access = c.watch<AccessBloc>().state;
             final canReview =
-                data.eligible &&
+                access.canInvest && data.eligible &&
                 data.wallet.currency == 'USD' &&
                 data.detail.status == 'live' &&
                 BigInt.parse(data.detail.remainingCents) > BigInt.zero;
@@ -467,7 +471,7 @@ class _InvestState extends State<_InvestForm> {
                   'Remaining funding · USD ${_amount(data.detail.remainingCents)}',
                 ),
                 _gap,
-                if (!data.eligible)
+                if (!access.canInvest || !data.eligible)
                   const ShehnatCallout(
                     lead: 'Verification required',
                     message: 'An active, approved investor account is required to participate.',
@@ -579,10 +583,12 @@ class _InvestState extends State<_InvestForm> {
                     onPressed:
                         !busy &&
                             accepted &&
-                            data.eligible &&
+                            access.canInvest && data.eligible &&
                             data.wallet.financialExecutionEnabled &&
                             data.wallet.currency == 'USD'
-                        ? () => _bloc.add(ContributionConfirmed(data))
+                        ? () {
+                            if(c.read<AccessBloc>().state.canInvest) _bloc.add(ContributionConfirmed(data));
+                          }
                         : null,
                   ),
                   if (pending == null && !busy)
@@ -807,13 +813,13 @@ class WalletPage extends StatelessWidget {
         _gap,
         ShehnatButton(
           label: 'Add funds',
-          onPressed: () => c.push('/wallet/add'),
+          onPressed: c.watch<AccessBloc>().state.canOpenWalletCommands ? () => c.push('/wallet/add') : null,
           variant: ShehnatButtonVariant.secondary,
         ),
         const SizedBox(height: 12),
         ShehnatButton(
           label: 'Withdraw',
-          onPressed: () => c.push('/wallet/withdraw'),
+          onPressed: c.watch<AccessBloc>().state.canOpenWalletCommands ? () => c.push('/wallet/withdraw') : null,
           variant: ShehnatButtonVariant.secondary,
         ),
       ],

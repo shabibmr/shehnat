@@ -1,5 +1,8 @@
 export 'package:shehnat_investor/participation/pages.dart';
 import 'package:flutter/foundation.dart';
+import 'package:shehnat_investor/features/access/presentation/bloc/access_bloc.dart';
+import 'package:shehnat_investor/features/access/presentation/bloc/access_event.dart';
+import 'package:shehnat_investor/features/access/presentation/bloc/access_state.dart';
 export 'package:shehnat_investor/features/kyc/presentation/kyc_page.dart';
 import 'package:flutter_bloc/flutter_bloc.dart' show BlocProvider, BlocBuilder, ReadContext, WatchContext;
 import 'package:shehnat_investor/api/api_client.dart';
@@ -88,7 +91,10 @@ class _KycStatusView extends StatelessWidget {
           },
         ),
         const SizedBox(height: 12),
-        ScreenButton(label: 'Refresh status', onPressed: () => context.read<ReadBloc<RegistrationStates>>().add(const ReadRequested())),
+        ScreenButton(label: 'Refresh status', onPressed: () {
+          context.read<ReadBloc<RegistrationStates>>().add(const ReadRequested());
+          context.read<AccessBloc>().add(const AccessRefreshRequested());
+        }),
       ],
     );
   }
@@ -108,7 +114,10 @@ class ProfilePage extends StatelessWidget {
       purpose: screen.purpose,
       children: [
         const SizedBox(height: 12),
-        const StatusLine(label: 'KYC status is not loaded'),
+        BlocBuilder<AccessBloc,AccessState>(builder:(context,access)=>StatusLine(label:
+          access is AccessReady?'Identity verification: ${registrationStatusLabel(access.party.kycStatus)}':
+          access is AccessLoading?'Loading verification status':'Verification status unavailable')),
+        ScreenButton(label:'Refresh verification',onPressed:()=>context.read<AccessBloc>().add(const AccessRefreshRequested())),
         const Text('Notifications will list here when the inbox API exists.'),
         const SizedBox(height: 12),
         ScreenButton(
