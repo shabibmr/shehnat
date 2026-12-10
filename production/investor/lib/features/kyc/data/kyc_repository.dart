@@ -9,14 +9,24 @@ class KycRepository {
   KycRepository(this.api);
   final InvestorApi api;
   Future<KycSnapshot> load() async {
-    final results = await Future.wait([api.applications(),api.countries(),api.legalDocuments(),api.kycProfile()]);
+    final results = await Future.wait([api.applications(),api.countries(),api.legalDocuments(),api.kycProfile(),api.recoverKycEvidence()]);
     final apps = KycApplication.listFromJson(results[0]).where((a)=>a.applicationType=='identity_kyc').toList();
     // The backend guarantees at most one open identity application. Prefer it
     // over older terminal history; never open a second draft automatically.
     apps.sort((a,b) => _priority(a).compareTo(_priority(b)));
     final countries = (results[1]['items'] as List).map((c) =>
       KycCountry(c['id'] as String,c['name'] as String)).toList(growable:false);
-    return KycSnapshot(apps,countries,LegalDocuments.fromJson(results[2]),results[3]);
+    final recovered = <KycEvidence>[];
+    for(final item in results[4]['items'] as List) {
+      final type=item['documentType'];
+      final id=item['documentVersionId'];
+      final name=item['filename'];
+      if(item['scanStatus']=='clean' && const {'photo_id','proof_of_address'}.contains(type) &&
+          id is String && id.isNotEmpty && name is String && name.isNotEmpty) {
+        recovered.add(KycEvidence(type as String,id,name));
+      }
+    }
+    return KycSnapshot(apps,countries,LegalDocuments.fromJson(results[2]),results[3],recovered:List.unmodifiable(recovered));
   }
   int _priority(KycApplication a) => const {'draft','returned','submitted','under_review','rejected','pending'}.contains(a.status)?0:1;
   Future<KycSnapshot> create() async {

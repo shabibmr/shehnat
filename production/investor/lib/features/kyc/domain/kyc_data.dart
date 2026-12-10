@@ -7,11 +7,12 @@ final class KycCountry {
 }
 
 final class KycSnapshot {
-  const KycSnapshot(this.applications, this.countries, this.legal, this.profile);
+  const KycSnapshot(this.applications, this.countries, this.legal, this.profile, {this.recovered = const []});
   final List<KycApplication> applications;
   final List<KycCountry> countries;
   final LegalDocuments legal;
   final Map<String, dynamic> profile;
+  final List<KycEvidence> recovered;
   KycApplication? get application => applications.isEmpty ? null : applications.first;
 }
 

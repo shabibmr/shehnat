@@ -18,3 +18,8 @@ final class KycSubmit extends KycEvent {
   const KycSubmit(this.draft);
   final KycDraft draft;
 }
+
+final class KycRecover extends KycEvent {
+  const KycRecover(this.versionId);
+  final String versionId;
+}

@@ -123,6 +123,8 @@ class _KycFormState extends State<_KycForm> {
           const SizedBox(height:12),_field('idNumber','Identification number',editable),
           for(final entry in const {'photo_id':'Photo identification','proof_of_address':'Proof of address'}.entries)...[
             if(state.evidence[entry.key]!=null)Text('${entry.value}: ${state.evidence[entry.key]!.filename} — scanned'),
+            for(final item in snapshot!.recovered.where((e)=>e.type==entry.key))
+              ScreenButton(label:'Reuse ${item.filename}',onPressed:editable?()=>context.read<KycBloc>().add(KycRecover(item.versionId)):null),
             ScreenButton(label:'Upload ${entry.value}',onPressed:editable?()=>_pick(entry.key):null),
           ],
           if(snapshot!.legal.ready)...[

@@ -57,6 +57,20 @@ final class KycBloc extends Bloc<KycEvent,KycState> {
             emit(KycState(snapshot:before.snapshot,accepted:before.accepted,
               evidence:Map.unmodifiable({...before.evidence,type:uploaded})));
           }
+        case KycRecover(:final versionId):
+          final snapshot=before.snapshot;
+          if(snapshot==null||snapshot.application?.canSubmit!=true||before.requiresReload||before.confirmed) {
+            emit(before);
+            return;
+          }
+          final matches=snapshot.recovered.where((e)=>e.versionId==versionId).toList();
+          if(matches.length!=1) {
+            emit(before);
+            return;
+          }
+          final selected=matches.single;
+          emit(KycState(snapshot:snapshot,accepted:before.accepted,
+            evidence:Map.unmodifiable({...before.evidence,selected.type:selected})));
         case KycSubmit(:final draft):
           if(before.snapshot==null||before.requiresReload||before.confirmed) {
             if(isCurrent()) emit(before);
