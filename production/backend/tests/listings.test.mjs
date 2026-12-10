@@ -56,6 +56,14 @@ try{
  const duplicate=await call('POST','/api/v1/me/listings/'+id+'/terms-response',token,{version:offer.listing_version,offerId:offer.id,decision:'accept'});assert.equal(duplicate.statusCode,409,duplicate.body);
  const fresh=await call('POST','/api/v1/staff/listing-reviews/'+accepted.json().approvalRequestId+'/decision',staffToken,{version:1,action:'return',reason:'Synthetic return'});assert.equal(fresh.statusCode,200,fresh.body);
  const reopened=await call('POST','/api/v1/me/listings/'+id+'/reopen',token,{version:fresh.json().listingVersion});assert.equal(reopened.statusCode,200,reopened.body);
+ assert.equal(fresh.json().listingStatus,'returned');
+ const oldRevision=await call('POST','/api/v1/me/listings/'+id+'/submit',token,{version:reopened.json().version});assert.equal(oldRevision.statusCode,409,oldRevision.body);
+ const revised=await call('PUT','/api/v1/me/listings/'+id+'/plan',token,{...plan,version:reopened.json().version});assert.equal(revised.statusCode,200,revised.body);
+ const resubmitted=await call('POST','/api/v1/me/listings/'+id+'/submit',token,{version:revised.json().version});assert.equal(resubmitted.statusCode,200,resubmitted.body);
+ const rejected=await call('POST','/api/v1/staff/listing-reviews/'+resubmitted.json().approvalRequestId+'/decision',staffToken,{version:1,action:'reject',reason:'Final rejection'});assert.equal(rejected.statusCode,200,rejected.body);assert.equal(rejected.json().listingStatus,'rejected');
+ const deniedReopen=await call('POST','/api/v1/me/listings/'+id+'/reopen',token,{version:rejected.json().listingVersion});assert.equal(deniedReopen.statusCode,409,deniedReopen.body);assert.equal(deniedReopen.json().code,'reopen_not_returned');
+ assert.equal((await call('PUT','/api/v1/me/listings/'+id+'/plan',token,{...plan,version:rejected.json().listingVersion})).statusCode,409);
+ assert.equal((await call('POST','/api/v1/me/listings/'+id+'/submit',token,{version:rejected.json().listingVersion})).statusCode,409);
  const discovered=await call('GET','/api/v1/listings',other);assert.equal(discovered.statusCode,200,discovered.body);assert.ok(!discovered.json().items.some(x=>x.id===id));
  }finally{await app.close();if(runtime!==pool)await runtime.end();await pool.end()}
 });
