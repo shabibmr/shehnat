@@ -20,7 +20,7 @@ DO $$ BEGIN
 END $$;
 RESET ROLE;
 SET LOCAL ROLE shehnat_funding_commands;
-DO $ BEGIN
+DO $$ BEGIN
  BEGIN
  PERFORM public.fund_listing(uuidv7(),uuidv7(),'investor',1,'denied');
  RAISE EXCEPTION 'raw funding unexpectedly permitted';
