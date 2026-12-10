@@ -140,6 +140,8 @@ class InvestorFixture {
           'kyc_status': (currentVerification??verified) ? 'approved' : 'pending',
           'version': 1,
         };
+      } else if (path == '/api/v1/me/kyc/profile') {
+        body={'version':1,'firstName':'Amina'};
       } else if (path == '/api/v1/me/applications') {
         body={'items':[]};
       } else if (path == '/api/v1/me/wallet') {
