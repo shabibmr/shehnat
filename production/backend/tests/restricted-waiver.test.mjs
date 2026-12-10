@@ -139,7 +139,14 @@ test('restricted ordinary manager deposit: permission, exact amount, replay, gat
   const path='/api/v1/me/listings/'+f.listing_id+'/deposit',headers={'idempotency-key':crypto.randomUUID()};
   assert.equal((await call('POST',path,manager,{amountCents:'20000'},headers)).statusCode,503);
   await setup.query("UPDATE system_settings SET value='true'::jsonb WHERE key='finance.internal_funding_enabled'");
-  await assert.rejects(runtime.query('SELECT public.fund_manager_deposit($1,$2,20000,$3)',[f.listing_id,f.investor_user,crypto.randomUUID()]),e=>e.code==='42501');
+  // Customer IAM role includes both command permissions; the party role and
+  // listing ownership guards still distinguish manager from investor.
+  await assert.rejects(runtime.query('SELECT public.fund_manager_deposit($1,$2,20000,$3)',[f.listing_id,f.other_user,crypto.randomUUID()]),e=>e.code==='42501');
+  const investorWallet=(await setup.query("SELECT a.id FROM ledger_accounts a JOIN parties p ON p.id=a.party_id WHERE p.user_id=$1 AND a.kind='wallet'",[f.investor_user])).rows[0].id;
+  await setup.query("SELECT ledger_post('synthetic_test_credit',$1,$2::jsonb)",['foreign-deposit-test:'+crypto.randomUUID(),JSON.stringify([{account_id:clearing,amount_cents:'-30000'},{account_id:investorWallet,amount_cents:'30000'}])]);
+  const foreign=await call('POST',path,investor,{amountCents:'20000'},{'idempotency-key':crypto.randomUUID()});
+  assert.equal(foreign.statusCode,409,foreign.body);
+  assert.equal((await setup.query('SELECT balance_cents::text b FROM ledger_balances WHERE account_id=$1',[investorWallet])).rows[0].b,'30000');
   assert.equal((await call('POST',path,manager,{amountCents:'19999'},headers)).statusCode,409);
   const deposit=await call('POST',path,manager,{amountCents:'20000'},headers);
   assert.equal(deposit.statusCode,200,deposit.body);assert.equal(deposit.json().replayed,false);
