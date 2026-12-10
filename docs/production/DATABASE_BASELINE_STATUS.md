@@ -21,3 +21,6 @@ All 74 catalogue tables have authored PostgreSQL 18 definitions across seven mig
 Individuals only, one login/party, multiple business capacities; public PostgreSQL schema, UUIDv7; internal signed transfer ledger (not statutory general ledger); provider-independent payment scaffolding. Demo preserved. Draft gates are intentional, not complete business functionality. No seed contains actual capital or approved financial policy.
 ## Entry points
 [Documentation index](README.md), [schema catalogue](database/SCHEMA_CATALOGUE.md), [database execution instructions](../../database/README.md), [settlement rules draft](settlement/FINANCIAL_RULES_DRAFT.md).
+
+## Engineering follow-up (2026-12-10)
+[Validation and hardening](database/VALIDATION_HARDENING.md) · [Financial rules candidate](financial-rules/FINANCIAL_BUSINESS_RULES.md) · [Technical architecture](architecture/TECHNICAL_ARCHITECTURE.md) · [Initial execution adapters](architecture/EXECUTION_ADAPTERS.md). Migrations 008–009 add no tables. CI results must be checked separately; full adapters and policy sign-off remain release gates.

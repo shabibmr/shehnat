@@ -1,0 +1,17 @@
+name: Backend adapter unit tests
+on:
+  push:
+    paths: ['production/backend/**', '.github/workflows/backend-adapters.yml']
+  pull_request:
+    paths: ['production/backend/**', '.github/workflows/backend-adapters.yml']
+permissions:
+  contents: read
+jobs:
+  adapters:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test production/backend/src/transaction.test.mjs

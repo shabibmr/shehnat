@@ -40,3 +40,6 @@ Status: initial specifications and SQL drafts, not runtime-validated. Future com
 - [Settlement & profit distribution](settlement/README.md)
 - [Consolidated baseline status and activation checklist](DATABASE_BASELINE_STATUS.md)
 74 physical definitions of 74 logical tables; authored, not runtime-tested or production-ready.
+
+## Engineering follow-up (2026-12-10)
+[Validation and hardening](database/VALIDATION_HARDENING.md) · [Financial rules candidate](financial-rules/FINANCIAL_BUSINESS_RULES.md) · [Technical architecture](architecture/TECHNICAL_ARCHITECTURE.md) · [Initial execution adapters](architecture/EXECUTION_ADAPTERS.md). Migrations 008–009 add no tables. CI results must be checked separately; full adapters and policy sign-off remain release gates.
