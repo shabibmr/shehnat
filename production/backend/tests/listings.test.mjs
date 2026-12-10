@@ -34,7 +34,17 @@ try{
  const again=await call('POST','/api/v1/me/listings/'+id+'/review-request',token,{version:submitted.json().version});assert.equal(again.json().id,review.json().id);
  const staffToken=crypto.randomUUID();await pool.query("UPDATE users SET oidc_issuer=$1,oidc_subject=$2 WHERE id=$3",[cfg.issuer,staffToken,owner]);await pool.query("INSERT INTO user_roles(user_id,role_id) SELECT $1,id FROM roles WHERE code='owner'",[owner]);
  const rid=review.json().id;
- const assessment=await call('POST','/api/v1/staff/listing-reviews/'+rid+'/assessment',staffToken,{version:1,marketPriceCents:'300000',assessment:'Synthetic assessment',outcome:'acceptable'});assert.equal(assessment.statusCode,200,assessment.body);
+ const reviewerToken=crypto.randomUUID();
+ const reviewer=(await pool.query("INSERT INTO users(email,password_hash,account_type,status,oidc_issuer,oidc_subject) VALUES($1,'test','staff','active',$2,$3) RETURNING id",[reviewerToken+'@example.invalid',cfg.issuer,reviewerToken])).rows[0].id;
+ await pool.query("INSERT INTO user_roles(user_id,role_id) SELECT $1,id FROM roles WHERE code='reviewer'",[reviewer]);
+ assert.equal((await call('GET','/api/v1/staff/listings/'+id,reviewerToken)).statusCode,404);
+ assert.equal((await call('GET','/api/v1/staff/listings/'+id,staffToken)).statusCode,200);
+ assert.equal((await call('GET','/api/v1/staff/listing-reviews/'+rid,reviewerToken)).statusCode,403);
+ const assigned=await call('POST','/api/v1/staff/approvals/'+rid+'/actions',staffToken,{version:1,action:'assign',assigneeId:reviewer});assert.equal(assigned.statusCode,200,assigned.body);
+ assert.equal((await call('GET','/api/v1/staff/listings/'+id,reviewerToken)).statusCode,200);
+ const unassigned=await call('POST','/api/v1/staff/approvals/'+rid+'/actions',staffToken,{version:assigned.json().version,action:'unassign'});assert.equal(unassigned.statusCode,200,unassigned.body);
+ assert.equal((await call('GET','/api/v1/staff/listings/'+id,reviewerToken)).statusCode,404);
+ const assessment=await call('POST','/api/v1/staff/listing-reviews/'+rid+'/assessment',staffToken,{version:unassigned.json().version,marketPriceCents:'300000',assessment:'Synthetic assessment',outcome:'acceptable'});assert.equal(assessment.statusCode,200,assessment.body);
  const blocked=await call('POST','/api/v1/staff/listing-reviews/'+rid+'/decision',staffToken,{version:assessment.json().version,action:'approve'});assert.equal(blocked.statusCode,422,blocked.body);
  const offered=await call('POST','/api/v1/staff/listing-reviews/'+rid+'/terms-offer',staffToken,{version:assessment.json().version,managerCapitalPct:25,investorProfitPct:65,minimumInvestmentCents:'2000',reason:'Synthetic terms adjustment'});assert.equal(offered.statusCode,200,offered.body);
  const offers=await call('GET','/api/v1/me/listings/'+id+'/terms-offers',token);assert.equal(offers.statusCode,200,offers.body);assert.equal(offers.json().items.length,1);const offer=offers.json().items[0];

@@ -93,11 +93,13 @@ This is the consolidated engineering backlog, not a production release certifica
 - [x] Effective approved financial rule and acceptable market assessment required; escrow account created atomically upon final approval.
 - [x] Positive SQL approval/escrow regression passed (48447439742).
 - [x] Revised financial terms offer, append-only manager response, accepted revision copy and fresh approval API implemented; CI pending.
-- [ ] P0 Verify revised terms regression; confirm 14-day offer expiry policy and implement explicit withdrawal/expiry lifecycle, dedicated permissions and broader amendment scope.
+- [x] Revised terms acceptance regression passed (48451585269, 48451585280).
+- [ ] P0 confirm 14-day offer expiry policy and implement explicit withdrawal/expiry lifecycle, dedicated permissions and broader amendment scope.
 - [x] Atomic API submission + approval request implemented; existing recovery endpoint retained. Integration verification pending.
 - [x] Atomic submission regression passed (48450467040, 48450467051).
 - [ ] P0 Address legacy orphaned in-review listings if present.
-- [ ] P0 Dedicated trade permissions, reviewer assignment isolation of staff detail, secure listing evidence access, buyer/supplier verification.
+- [x] Dedicated listing review/approval permissions and assigned-reviewer detail isolation implemented; CI pending.
+- [ ] P0 Verify permissions regressions, secure listing evidence access and buyer/supplier verification.
 - [ ] P0 Revalidate exposure, country restrictions, eligibility and market assessment in final approval under appropriate locks.
 - [ ] P1 Support decimal percentages to DB precision; template copy, listing images/certificates, product/buyer/supplier details.
 - [ ] P0 Shareholder buyer/manager identification, deposit waiver proposal/approval and market price checks (policy gated).
