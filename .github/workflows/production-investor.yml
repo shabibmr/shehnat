@@ -28,6 +28,16 @@ jobs:
           channel: stable
       - run: flutter --version
       - run: flutter pub get
+      - name: Enforce Riverpod-free investor architecture
+        run: |
+          if grep -REn 'flutter_riverpod|package:riverpod/|ProviderScope|ProviderContainer|WidgetRef|ConsumerWidget|ConsumerState|ConsumerStatefulWidget' lib test pubspec.yaml; then
+            echo "Riverpod source references detected"
+            exit 1
+          fi
+          if grep -Eq '^  (flutter_riverpod|riverpod|riverpod_annotation|hooks_riverpod):' pubspec.lock; then
+            echo "Riverpod dependency detected"
+            exit 1
+          fi
       - name: Export resolved dependency lockfile
         uses: actions/upload-artifact@v4
         with:
