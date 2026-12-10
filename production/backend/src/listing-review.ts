@@ -1,14 +1,10 @@
 import type {FastifyInstance} from 'fastify';
-import type {Pool,PoolClient} from 'pg';
+import type {Pool} from 'pg';
 import {actor,customer,permission,staff,ApiError,type Verify} from './auth.js';
 import {tx} from './db.js';
 const uuid={type:'string',pattern:'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'};
 const params={type:'object',required:['id'],properties:{id:uuid}},security=[{bearerAuth:[]}],version={type:'integer',minimum:1};
 const schema=(properties:Record<string,unknown>,required:string[])=>({type:'object',additionalProperties:false,properties,required});
-async function review(c:PoolClient,id:string,uid:string){
- const r=await c.query(`SELECT r.*,v.id listing_version_id,v.revision,l.id listing_id,l.current_revision,l.status listing_status,common_can_review($2,r.current_step_id) eligible,common_is_owner($2) owner,s.allow_owner_override FROM approval_requests r JOIN approval_subjects sub ON sub.id=r.subject_id JOIN listing_versions v ON v.id=sub.listing_version_id JOIN listings l ON l.id=v.listing_id JOIN approval_workflow_steps s ON s.id=r.current_step_id WHERE r.id=$1 AND r.subject_type='listing_review' FOR UPDATE OF r,l`,[id,uid]);if(!r.rowCount)throw new ApiError(404,'not_found');const x=r.rows[0];
- if(!x.eligible||x.status!=='pending'||(x.assigned_to!==uid&&!(x.owner&&x.allow_owner_override)))throw new ApiError(403,'assigned_reviewer_required');if(x.listing_status!=='in_review'||x.revision!==x.current_revision)throw new ApiError(409,'stale_review');return x;
-}
 export function registerListingReview(app:FastifyInstance,pool:Pool,verify:Verify){
  app.post<{Params:{id:string};Body:{version:number}}>('/api/v1/me/listings/:id/review-request',{schema:{security,params,body:schema({version},['version'])}},async req=>{
  const a=await actor(req,pool,verify);permission(a,'listing.create');customer(a);
@@ -18,7 +14,7 @@ export function registerListingReview(app:FastifyInstance,pool:Pool,verify:Verif
  const a=await actor(req,pool,verify);permission(a,'listing.create');customer(a);
  return tx(pool,async c=>{try{return (await c.query('SELECT public.trade_reopen_listing($1,$2,$3) result',[a.id,req.params.id,req.body.version])).rows[0].result}catch(e){const err=e as {code?:string};if(err.code==='42501')throw new ApiError(403,'manager_required');if(err.code==='40001')throw new ApiError(409,'reopen_rejected');if(err.code==='22023')throw new ApiError(400,'invalid_request');throw e}});
  });
- app.get<{Params:{id:string}}>('/api/v1/staff/listing-reviews/:id',{schema:{security,params}},async req=>{const a=await actor(req,pool,verify);staff(a,'listing.review');return tx(pool,async c=>{const x=await review(c,req.params.id,a.id);return {id:x.id,listingId:x.listing_id,revision:x.revision,version:x.version,assessments:(await c.query('SELECT id,market_price_cents,assessment,outcome,assessed_by,created_at FROM listing_market_assessments WHERE listing_version_id=$1 ORDER BY created_at DESC,id DESC',[x.listing_version_id])).rows}})});
+ app.get<{Params:{id:string}}>('/api/v1/staff/listing-reviews/:id',{schema:{security,params}},async req=>{const a=await actor(req,pool,verify);staff(a,'listing.review');return tx(pool,async c=>{try{return (await c.query('SELECT public.trade_read_review($1,$2) result',[a.id,req.params.id])).rows[0].result}catch(e){const code=(e as {code?:string}).code;if(code==='42501')throw new ApiError(403,'assigned_reviewer_required');if(code==='P0002')throw new ApiError(404,'not_found');if(code==='40001')throw new ApiError(409,'stale_review');throw e}})});
  app.post<{Params:{id:string};Body:{version:number;marketPriceCents:string;assessment:string;outcome:string}}>('/api/v1/staff/listing-reviews/:id/assessment',{schema:{security,params,body:schema({version,marketPriceCents:{type:'string',pattern:'^[1-9][0-9]{0,17}$'},assessment:{type:'string',minLength:1,maxLength:2000},outcome:{type:'string',enum:['acceptable','unacceptable','review']}},['version','marketPriceCents','assessment','outcome'])}},async req=>{
  const a=await actor(req,pool,verify);staff(a,'listing.approve');const b=req.body;
  return tx(pool,async c=>{try{return (await c.query('SELECT public.trade_record_market_assessment($1,$2,$3,$4,$5,$6) result',[a.id,req.params.id,b.version,b.marketPriceCents,b.assessment,b.outcome])).rows[0].result}

@@ -62,8 +62,10 @@ This is the consolidated engineering backlog, not a production release certifica
 - [x] Migration 035: constrained terms offer and response commands, backend adapter and negative SQL regression coverage authored; CI pending.
 - [ ] P0 Verify Migration 035 positive offer, acceptance/decline, cloned revision integrity, concurrency and restricted-login execution.
 - [x] Migration 036: initial NOLOGIN onboarding capability with explicit column/function grants; disposable CI login and IAM endpoint/security tests authored, CI pending. No production login or worker grants.
-- [x] Migration 037: restricted application staff review, queue, document authorization/audit and decision commands; KYC/manager integration fixtures use non-owner API login in CI; verification pending.
-- [ ] P0 Verify restricted KYC/manager detail, decision, download and cross-party evidence tests; complete listing/wallet/treasury capabilities and listing staff review.
+- [x] Migration 037: restricted application staff review, queue, document authorization/audit and decision commands; KYC/manager integration fixtures use non-owner API login in CI; initial CI failed due to function schema, corrected; rerun pending.
+- [ ] P0 Verify restricted KYC/manager detail, decision, download and cross-party evidence tests.
+- [x] Migration 038: scoped trade runtime grants and actor-checked listing detail/review locks; CI login membership and negative security tests authored.
+- [ ] P0 Verify positive restricted listing, wallet, treasury and funding gate workflows; reduce broad trusted-service reads where practical.
 - [ ] P0 Provision and test actual non-owner API login and separate migration/worker identities; existing owner-based integration fixtures do not establish restricted runtime readiness. No new runtime grants in migrations 020–026. Include positive treasury proposal/review tests with the restricted login.
 - [ ] P0 Resolve cross-domain journal uniqueness, row locking order and race conditions with administrative restriction updates.
 - [ ] P1 Complete full ISO country data, approved country restrictions, reference and template governance.

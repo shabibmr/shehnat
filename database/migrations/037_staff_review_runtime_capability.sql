@@ -1,5 +1,5 @@
 BEGIN;
-SET LOCAL search_path=pg_catalog,public;
+SET LOCAL search_path=public,pg_catalog;
 DO $$
 BEGIN
  IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='shehnat_api_staff_review') THEN
@@ -7,7 +7,7 @@ BEGIN
  END IF;
  IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname='shehnat_api_staff_review' AND (rolcanlogin OR rolinherit OR rolsuper OR rolcreaterole OR rolcreatedb OR rolreplication OR rolbypassrls)) OR EXISTS(SELECT 1 FROM pg_auth_members m JOIN pg_roles r ON r.oid=m.member WHERE r.rolname='shehnat_api_staff_review') THEN RAISE EXCEPTION 'unsafe staff review capability'; END IF;
 END $$;
-CREATE FUNCTION staff_application_review(p_actor uuid,p_request uuid,p_subject text,p_mode text,p_document uuid DEFAULT NULL,p_trace text DEFAULT NULL)
+CREATE FUNCTION public.staff_application_review(p_actor uuid,p_request uuid,p_subject text,p_mode text,p_document uuid DEFAULT NULL,p_trace text DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE ar public.approval_requests%ROWTYPE; av public.application_versions%ROWTYPE; a public.applications%ROWTYPE; p public.parties%ROWTYPE; s public.approval_workflow_steps%ROWTYPE; dv public.document_versions%ROWTYPE; result jsonb; docs jsonb; checks jsonb;
 BEGIN
@@ -35,7 +35,7 @@ BEGIN
  RETURN result||jsonb_build_object('documents',docs,'checks',checks);
 END $$;
 REVOKE ALL ON FUNCTION staff_application_review(uuid,uuid,text,text,uuid,text) FROM PUBLIC;
-CREATE FUNCTION staff_approval_queue(p_actor uuid)
+CREATE FUNCTION public.staff_approval_queue(p_actor uuid)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE can_listing boolean; result jsonb;
 BEGIN

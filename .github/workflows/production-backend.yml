@@ -35,7 +35,7 @@ jobs:
         run: |
           psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
           CREATE ROLE shehnat_ci_onboarding LOGIN INHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD 'ci-onboarding-only';
-          GRANT shehnat_api_onboarding,shehnat_api_staff_review TO shehnat_ci_onboarding;
+          GRANT shehnat_api_onboarding,shehnat_api_staff_review,shehnat_api_trade TO shehnat_ci_onboarding;
           SQL
       - run: npm install --no-audit --no-fund
         working-directory: production/backend

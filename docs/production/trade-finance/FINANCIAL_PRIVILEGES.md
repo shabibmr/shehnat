@@ -23,3 +23,6 @@ Migration 026 encapsulates overdue treasury proposal and review/assignment in tw
 
 ## Migration 037
 Staff application review is restricted to an explicit NOLOGIN capability. Review locks and evidence lookup/audit occur inside actor-checked commands; encrypted snapshots are decrypted only in the trusted API. Download audit is in the same transaction as storage read, rolling back on failure. CI uses a separate login for KYC/manager API calls and owner connection only for fixture setup/assertions. Listing-specific staff review, settings, wallet and treasury capabilities remain outside this increment. No direct writes or production credentials are granted.
+
+## Migration 038
+Trade capability grants explicit relation/column reads and existing guarded listing/treasury/funding commands to the trusted backend only; listing detail/review locks and view audit are encapsulated. No raw ledger posting or direct table writes. Existing release gates remain unchanged. Some relation reads remain broader than individual actor scope at the SQL privilege layer; the authenticated backend is the trust boundary and further actor-scoped read commands are recommended. No live login or worker grants.
