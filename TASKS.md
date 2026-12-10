@@ -93,7 +93,8 @@ This is the consolidated engineering backlog, not a production release certifica
 - [x] Effective approved financial rule and acceptable market assessment required; escrow account created atomically upon final approval.
 - [x] Positive SQL approval/escrow regression passed (48447439742).
 - [ ] P0 Formal reviewer-proposed revised terms and explicit manager acceptance, expiry/withdrawal; immutable proposal versions.
-- [ ] P0 Atomic submit + approval request or robust recovery of separate request; remove untracked in-review state.
+- [x] Atomic API submission + approval request implemented; existing recovery endpoint retained. Integration verification pending.
+- [ ] P0 Verify atomic submission regression and address any legacy orphaned in-review listings.
 - [ ] P0 Dedicated trade permissions, reviewer assignment isolation of staff detail, secure listing evidence access, buyer/supplier verification.
 - [ ] P0 Revalidate exposure, country restrictions, eligibility and market assessment in final approval under appropriate locks.
 - [ ] P1 Support decimal percentages to DB precision; template copy, listing images/certificates, product/buyer/supplier details.
@@ -122,9 +123,10 @@ This is the consolidated engineering backlog, not a production release certifica
 - [x] Overdue queue, proposal, request queue, assignment/decision, execution endpoints.
 - [x] Exact remaining funding validation, treasury-to-escrow journal, contribution reference, immutable request, audit/outbox and replay handling authored.
 - [x] Migration 015 database validation and closed-gate smoke passed (48447812900); backend adapter unit tests passed (48447812909).
-- [ ] P0 Verify latest treasury backend integration result (48447813005 was in progress at snapshot).
-- [ ] P0 Positive treasury approval/execution regression (including 5-day eligibility, insufficient funds, same maker/checker denied, replay and journal totals).
-- [ ] P0 Concurrent treasury/investor funding and stale approval tests; cancel/replace stale approved requests and release one-open constraint.
+- [x] Treasury backend integration verified (48447813005).
+- [x] Positive treasury approval/execution regression passed (48449267858, 48449267926).
+- [x] Concurrent treasury/investor funding race regression passed (48449469809, 48449469821).
+- [ ] P0 Deferred: cancel/replace stale approved treasury requests and release one-open constraint; production release blocker.
 - [ ] P0 Implement approved waiver stand-in and overrun capital only after policy/expense approvals; treasury overrun uncapped only with approved evidence and financial authorization.
 - [ ] P1 Treasury balance, exposure, funding history, forecast and reconciliation dashboard.
 
@@ -200,7 +202,7 @@ This is the consolidated engineering backlog, not a production release certifica
 | Financial rules reference tests | Previously passed | [48440676760](https://github.com/shabibmr/shehnat/actions/runs/48440676760) |
 
 ## Immediate next execution order
-1. Verify treasury CI, positive execution and competing funding tests; fix failures using forward migrations.
+1. Treasury CI and competing funding tests verified; stale approval cancellation deferred, remains P0.
 2. Close critical listing revised-terms/approval and financial privilege gaps; implement cancellation/refunds.
 3. Complete verified wallet funding, external provider decisions and withdrawal controls.
 4. Implement shipment execution, expense/receipt approvals and overrun funding.

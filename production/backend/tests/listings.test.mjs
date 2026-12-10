@@ -21,10 +21,16 @@ try{
  const plan={version:l.json().version,name:'Synthetic trade',categoryId:cat,originCountryId:origin,destinationCountryId:dest,managerCapitalPct:20,investorProfitPct:60,minimumInvestmentCents:'1000',financialRuleVersionId:rule,buyerName:'Synthetic buyer',buyerCountryId:dest,shipments:[shipment,shipment],documentVersionIds:[]};
  const saved=await call('PUT','/api/v1/me/listings/'+id+'/plan',token,plan);assert.equal(saved.statusCode,200,saved.body);assert.equal(saved.json().totals.target,'210000');
  assert.equal((await call('GET','/api/v1/me/listings/'+id,other)).statusCode,404);
+ const workflow=(await pool.query("SELECT id,status FROM approval_workflows WHERE code='listing_review' AND revision=1")).rows[0];
+ if(workflow.status==='draft'){
+ const unavailable=await call('POST','/api/v1/me/listings/'+id+'/submit',token,{version:saved.json().version});assert.equal(unavailable.statusCode,503,unavailable.body);
+ const unchanged=(await pool.query('SELECT status,version FROM listings WHERE id=$1',[id])).rows[0];assert.equal(unchanged.status,'draft');assert.equal(unchanged.version,saved.json().version);
+ }
+ await pool.query("UPDATE approval_workflows SET status='published',published_at=now() WHERE code='listing_review' AND status='draft'");
  const submitted=await call('POST','/api/v1/me/listings/'+id+'/submit',token,{version:saved.json().version});assert.equal(submitted.statusCode,200,submitted.body);
  const frozen=await call('PUT','/api/v1/me/listings/'+id+'/plan',token,{...plan,version:submitted.json().version});assert.equal(frozen.statusCode,409,frozen.body);
- await pool.query("UPDATE approval_workflows SET status='published',published_at=now() WHERE code='listing_review' AND status='draft'");
- const review=await call('POST','/api/v1/me/listings/'+id+'/review-request',token,{version:submitted.json().version});assert.equal(review.statusCode,200,review.body);
+
+ const review=await call('POST','/api/v1/me/listings/'+id+'/review-request',token,{version:submitted.json().version});assert.equal(review.statusCode,200,review.body);assert.equal(review.json().id,submitted.json().approvalRequestId);assert.equal(submitted.json().approvalPendingIntegration,false);
  const again=await call('POST','/api/v1/me/listings/'+id+'/review-request',token,{version:submitted.json().version});assert.equal(again.json().id,review.json().id);
  const staffToken=crypto.randomUUID();await pool.query("UPDATE users SET oidc_issuer=$1,oidc_subject=$2 WHERE id=$3",[cfg.issuer,staffToken,owner]);await pool.query("INSERT INTO user_roles(user_id,role_id) SELECT $1,id FROM roles WHERE code='owner'",[owner]);
  const rid=review.json().id;
