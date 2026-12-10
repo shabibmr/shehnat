@@ -242,7 +242,7 @@ BEGIN
  IF NOT FOUND THEN RAISE EXCEPTION 'customer access denied' USING ERRCODE='42501'; END IF;
  IF p_type IS NULL OR p_type NOT IN ('identity_kyc','investor_registration','manager_registration','kyc_renewal') THEN RAISE EXCEPTION 'invalid application type' USING ERRCODE='22023'; END IF;
  -- A final rejection must be explicitly reopened, not bypassed by a new draft.
- IF EXISTS(SELECT 1 FROM public.applications a WHERE a.party_id=pid AND a.application_type=p_type AND a.status='rejected' AND NOT EXISTS(SELECT 1 FROM public.applications newer WHERE newer.party_id=pid AND newer.application_type=p_type AND (newer.created_at,newer.id)>(a.created_at,a.id))) THEN RAISE EXCEPTION 'registration_rejected' USING ERRCODE='23505'; END IF;
+ IF EXISTS(SELECT 1 FROM public.applications rejected_app WHERE rejected_app.party_id=pid AND rejected_app.application_type=p_type AND rejected_app.status='rejected' AND NOT EXISTS(SELECT 1 FROM public.applications newer WHERE newer.party_id=pid AND newer.application_type=p_type AND (newer.created_at,newer.id)>(rejected_app.created_at,rejected_app.id))) THEN RAISE EXCEPTION 'registration_rejected' USING ERRCODE='23505'; END IF;
  INSERT INTO public.applications(application_number,party_id,application_type,status) VALUES(left(uuidv7()::text,30),pid,p_type,'draft') ON CONFLICT DO NOTHING RETURNING * INTO a;
  IF NOT FOUND THEN RAISE EXCEPTION 'open_application_exists' USING ERRCODE='23505'; END IF;
  INSERT INTO public.audit_logs(actor_id,actor_kind,action,entity_type,entity_id) VALUES(p_actor,'user','application.create','application',a.id);
