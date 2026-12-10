@@ -216,19 +216,32 @@ class ShipmentsPage extends StatelessWidget {
     final account=auth.account;
     final bloc=c.read<AuthBloc>();
     final session=c.read<SessionRepository?>();
-    return BlocProvider(
-      key:ObjectKey(api),
-      create:(_)=>DiscoveryBloc(DiscoveryRepository(api),isCurrent:(){
+    final scope=c.watch<FinancialScope>();
+    return BlocProvider<DiscoveryBloc>.value(
+      key:ObjectKey(scope),
+      value:scope.discovery(()=>DiscoveryBloc(DiscoveryRepository(api),isCurrent:(){
         final now=bloc.state;
         return now is AuthAuthenticated&&identical(now.account,account)&&
           (session is! ObservableGoogleSessionRepository||session.currentIdentity==account.providerUid);
-      })..add(const DiscoveryRefreshRequested()),
+      })..add(const DiscoveryRefreshRequested())),
       child:const _DiscoveryView(),
     );
   }
 }
-class _DiscoveryView extends StatelessWidget {
+class _DiscoveryView extends StatefulWidget {
   const _DiscoveryView();
+  @override
+  State<_DiscoveryView> createState()=>_DiscoveryViewState();
+}
+class _DiscoveryViewState extends State<_DiscoveryView> {
+  final _search=TextEditingController();
+  @override
+  void initState(){
+    super.initState();
+    _search.text=context.read<DiscoveryBloc>().state.query;
+  }
+  @override
+  void dispose(){_search.dispose();super.dispose();}
   @override
   Widget build(BuildContext c)=>BlocBuilder<DiscoveryBloc,DiscoveryState>(builder:(c,state){
     final bloc=c.read<DiscoveryBloc>();
@@ -255,12 +268,12 @@ class _DiscoveryView extends StatelessWidget {
         if(data!=null)...[
           // Keep the first opportunity visible on compact screens. Filters are expandable.
           ExpansionTile(title:const Text('Search and filters'),children:[
-            TextFormField(key:ValueKey('search:${state.query.isEmpty}'),initialValue:state.query,
+            TextFormField(key:const Key('discovery-search'),controller:_search,
               decoration:const InputDecoration(labelText:'Search opportunities'),onChanged:(v)=>change(query:v)),
             filter('Category',data.categories,state.category,(v)=>change(category:v)),
             filter('Origin country',data.countries,state.origin,(v)=>change(origin:v)),
             filter('Destination country',data.countries,state.destination,(v)=>change(destination:v)),
-            TextButton(onPressed:()=>change(clear:true),child:const Text('Clear filters')),
+            TextButton(onPressed:(){_search.clear();change(clear:true);},child:const Text('Clear filters')),
           ]),
           Text('${state.visible.length} opportunities shown'),
           if(state.visible.isEmpty)ShehnatEmptyState(title:data.listings.isEmpty?'No opportunities available':'No matching opportunities',

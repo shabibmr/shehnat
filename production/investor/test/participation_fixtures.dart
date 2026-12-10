@@ -78,6 +78,10 @@ class InvestorFixture {
   });
   final bool enabled, failFirst, empty, verified, reject;
   bool? currentVerification;
+  bool listingsFailure=false;
+  bool portfolioHasMore=false;
+  bool hideFundedListing=false;
+  int listingReads=0;
   bool investmentPermission=true;
   bool profilePermission=true;
   bool profileConflict=false;
@@ -131,8 +135,10 @@ class InvestorFixture {
           'replayed': postedKeys.length > 1,
         };
       } else if (path == '/api/v1/listings') {
+        listingReads++;
+        if(listingsFailure)return http.Response(jsonEncode({'code':'unavailable'}),503);
         body = {
-          'items': empty ? [] : [listingFixture()],
+          'items': empty || (hideFundedListing&&committed) ? [] : [listingFixture()],
         };
       } else if (path == '/api/v1/listings/$fixtureListingId') {
         body = listingFixture();
@@ -174,7 +180,7 @@ class InvestorFixture {
       } else if (path == '/api/v1/me/portfolio') {
         body = {
           'items': [holdingFixture()],
-          'hasMore': false,
+          'hasMore': portfolioHasMore,
         };
       } else if (path == '/api/v1/me/portfolio/$fixtureListingId') {
         body = holdingFixture();

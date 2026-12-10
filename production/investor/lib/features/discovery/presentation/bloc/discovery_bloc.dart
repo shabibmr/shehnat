@@ -29,7 +29,7 @@ final class DiscoveryBloc extends Bloc<DiscoveryEvent,DiscoveryState> {
       }
     }catch(_){
       if(!emit.isDone&&isCurrent()&&generation==_generation){
-        emit(DiscoveryState(loading:false,failed:true,query:state.query));
+        emit(DiscoveryState(loading:false,failed:true,query:state.query,category:state.category,origin:state.origin,destination:state.destination));
       }
     }
   }
