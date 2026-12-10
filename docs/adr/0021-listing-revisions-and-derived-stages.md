@@ -1,0 +1,2 @@
+# Listing revisions and derived stages
+Status: proposed implementation detail, 2026-12-10. Preserve immutable submitted terms with version-linked shipment plans and internal escrow FK; compute target/cycle and execution stages from plans. Existing accepted ADR 0003 remains authoritative. Live plan change and monotonic progression require approved adapter; migration gates execution. See ../production/trade-management/SHIPMENTS.md.

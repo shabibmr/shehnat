@@ -27,3 +27,7 @@ Status: initial specifications and SQL drafts, not runtime-validated. Future com
 ## Migration 004
 - [Financial engine](financial-engine/README.md)
 46 physical definitions of 74 logical tables; authored, not runtime-tested.
+
+## Migration 005
+- [Trade & shipment management](trade-management/README.md)
+61 physical definitions of 74 logical tables; authored, not runtime-tested.
