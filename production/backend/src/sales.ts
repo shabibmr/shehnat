@@ -41,4 +41,7 @@ export function registerSales(app:FastifyInstance,pool:Pool,verify:Verify,store:
  app.get<{Params:{id:string};Querystring:{offset?:string}}>('/api/v1/sales/:id/shortfalls',{schema:{security,params,querystring:body({offset:{type:'string',pattern:'^(?:0|[1-9][0-9]{0,4}|100000)$'}},[])}},async(req,reply)=>{const a=await actor(req,pool,verify);reply.header('Cache-Control','no-store');return command('SELECT public.sale_shortfall_list($1,$2,$3) result',[a.id,req.params.id,Number(req.query.offset??0)])});
  app.get('/api/v1/staff/sale-receiving-accounts',{schema:{security}},async(req,reply)=>{const a=await actor(req,pool,verify);reply.header('Cache-Control','no-store');return command('SELECT public.sale_receiving_account_list($1) result',[a.id])});
 
+
+ app.get<{Params:{id:string}}>('/api/v1/staff/shipments/:id/reconciliation',{schema:{security,params}},async(req,reply)=>{const a=await actor(req,pool,verify);reply.header('Cache-Control','no-store');return command('SELECT public.sale_shipment_reconciliation($1,$2) result',[a.id,req.params.id])});
+
 }
