@@ -68,6 +68,8 @@ BEGIN
  result:=fund_listing(listing_id_v,manager_user,'manager',20001,'manager-deposit');
  IF (SELECT status FROM listings WHERE id=listing_id_v)<>'live' THEN RAISE EXCEPTION 'activation failed'; END IF;
 
+ replay:=fund_listing(listing_id_v,manager_user,'manager',20001,'manager-deposit');
+ IF replay->>'contributionId' IS DISTINCT FROM result->>'contributionId' OR replay->>'replayed' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'deposit replay failed'; END IF;
  -- Before full funding or activation, a reviewed overlay may update the
  -- effective plan without changing approved funding or creating a run.
  INSERT INTO users(email,password_hash,account_type,status) VALUES('amendment-finance-'||uuidv7()||'@example.invalid','test','staff','active') RETURNING id INTO finance_user;
@@ -98,8 +100,6 @@ BEGIN
  -- Restore default gate to exercise the existing activation-denial test.
  UPDATE system_settings SET value='false'::jsonb WHERE key='trade.shipment_execution_enabled';
 
- replay:=fund_listing(listing_id_v,manager_user,'manager',20001,'manager-deposit');
- IF replay->>'contributionId' IS DISTINCT FROM result->>'contributionId' OR replay->>'replayed' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'deposit replay failed'; END IF;
  denied:=false;
  BEGIN PERFORM fund_listing(listing_id_v,manager_user,'manager',20001,'second-deposit'); EXCEPTION WHEN raise_exception THEN denied:=true; END;
  IF NOT denied THEN RAISE EXCEPTION 'duplicate manager deposit accepted'; END IF;
