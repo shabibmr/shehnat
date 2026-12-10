@@ -26,3 +26,6 @@ Staff application review is restricted to an explicit NOLOGIN capability. Review
 
 ## Migration 038
 Trade capability grants explicit relation/column reads and existing guarded listing/treasury/funding commands to the trusted backend only; listing detail/review locks and view audit are encapsulated. No raw ledger posting or direct table writes. Existing release gates remain unchanged. Some relation reads remain broader than individual actor scope at the SQL privilege layer; the authenticated backend is the trust boundary and further actor-scoped read commands are recommended. No live login or worker grants.
+
+## Migration 039
+Deferred ledger integrity triggers execute at COMMIT, outside the funding command's SECURITY DEFINER context. Both existing trigger functions now use their owner context and fixed search path; their balance checks and account locks remain unchanged. Direct invocation is revoked from PUBLIC and runtime capability roles. No additional table privileges or financial gate changes. Restricted treasury integration must verify commit and idempotent replay.

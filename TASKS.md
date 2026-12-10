@@ -297,4 +297,6 @@ The Admin web app (`production/admin`, branch `feat/admin-web-scaffold`) and its
 - [x] Restricted listing and wallet integration tests switched to actual CI runtime login; owner retained for fixture setup/assertions only. Backend integration CI passed (48478885425).
 - [x] Restricted treasury lifecycle and financial gate API integration test authored with disposable synthetic fixtures; CI pending.
 - [x] Restricted KYC/manager upload and download integration coverage authored: real encrypted storage, synthetic scanner stub, unauthorized/foreign evidence denial and audit rollback on corrupt evidence. CI pending.
-- [ ] P0 Verify restricted treasury CI (fixture corrected and cleanup rollback added) and document integration CI. Actual ClamAV remains a staging gate.
+- [x] Restricted KYC and manager encrypted evidence integration CI passed within run 48479325620 (treasury test failed separately).
+- [x] Migration 039: fix deferred ledger trigger execution context without expanding API grants; smoke coverage authored.
+- [ ] P0 Verify restricted treasury commit/replay and Migration 039 CI. Actual ClamAV remains a staging gate.
