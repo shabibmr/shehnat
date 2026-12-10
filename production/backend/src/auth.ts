@@ -2,7 +2,7 @@ import {createRemoteJWKSet,jwtVerify} from 'jose';
 import type {Pool} from 'pg';
 import type {FastifyRequest} from 'fastify';
 import type {Config} from './config.js';
-export interface Identity {issuer:string;subject:string;email?:string;emailVerified:boolean}
+export interface Identity {issuer:string;subject:string;email?:string;emailVerified:boolean;requireStaffMfa?:boolean;secondFactor?:string}
 export interface Actor {id:string;account_type:string;party_id:string|null;permissions:string[]}
 export class ApiError extends Error {constructor(public statusCode:number,public code:string){super(code)}}
 export type Verify=(token:string)=>Promise<Identity>;
@@ -11,7 +11,8 @@ export function verifier(c:Config):Verify{
  return async token=>{try{
  const {payload:p}=await jwtVerify(token,jwks,{issuer:c.issuer,audience:c.audience,algorithms:['RS256','ES256'],requiredClaims:['sub','iat','exp']});
  if(typeof p.sub!=='string'||!p.sub||p.sub.length>255||typeof p.iat!=='number'||p.iat>Date.now()/1000+30||Date.now()/1000-p.iat>900)throw Error('token age');
- return {issuer:c.issuer,subject:p.sub,email:typeof p.email==='string'?p.email:undefined,emailVerified:p.email_verified===true};
+ const firebase=p.firebase as {sign_in_second_factor?:unknown}|undefined;
+ return {requireStaffMfa:c.requireStaffMfa===true,secondFactor:typeof firebase?.sign_in_second_factor==='string'?firebase.sign_in_second_factor:undefined,issuer:c.issuer,subject:p.sub,email:typeof p.email==='string'?p.email:undefined,emailVerified:p.email_verified===true};
  }catch{throw new ApiError(401,'invalid_token')}};
 }
 export async function identity(req:FastifyRequest,verify:Verify){
@@ -21,7 +22,9 @@ export async function identity(req:FastifyRequest,verify:Verify){
 export async function actor(req:FastifyRequest,pool:Pool,verify:Verify):Promise<Actor>{
  const i=await identity(req,verify);
  const r=await pool.query(`SELECT u.id,u.account_type,p.id party_id,coalesce(array_agg(DISTINCT pm.code) FILTER(WHERE pm.code IS NOT NULL),'{}') permissions FROM users u LEFT JOIN parties p ON p.user_id=u.id LEFT JOIN user_roles ur ON ur.user_id=u.id AND ur.revoked_at IS NULL LEFT JOIN roles ro ON ro.id=ur.role_id AND ro.is_active LEFT JOIN role_permissions rp ON rp.role_id=ro.id LEFT JOIN permissions pm ON pm.id=rp.permission_id WHERE u.oidc_issuer=$1 AND u.oidc_subject=$2 AND u.status='active' GROUP BY u.id,p.id`,[i.issuer,i.subject]);
- if(!r.rowCount)throw new ApiError(403,'account_not_active');return r.rows[0];
+ if(!r.rowCount)throw new ApiError(403,'account_not_active');
+ if(r.rows[0].account_type==='staff'&&i.requireStaffMfa&&i.secondFactor!=='totp')throw new ApiError(403,'staff_mfa_required');
+ return r.rows[0];
 }
 export function permission(a:Actor,p:string){if(!a.permissions.includes(p))throw new ApiError(403,'forbidden')}
 export function customer(a:Actor){if(a.account_type!=='customer'||!a.party_id)throw new ApiError(403,'customer_required');return a.party_id}
