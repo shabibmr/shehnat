@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router';
 import { useClearDrafts, useDraft } from '../lib/draft';
 import { api, type AssessmentOutcome, type DecisionAction } from '../api/endpoints';
+import { ShareholderReviewPanel } from '../components/ShareholderReviewPanel';
 import { ListingPlanView } from '../components/ListingPlanView';
 import { Card, DecisionForm, Empty, ErrorNote, Loading, Page, Status } from '../components/ui';
 import { downloadEvidence } from '../lib/downloadEvidence';
@@ -81,6 +82,7 @@ export function ListingReviewPage() {
         <ListingPlanView detail={detail.data} />
       )}
 
+      <ShareholderReviewPanel key={id} id={id} reviewVersion={r.version} />
       <Card title="Listing evidence">
         <p className="muted">Clean, authorized documents linked to review revision {r.revision}. Downloads are audited.</p>
         {r.documents===undefined ? <Empty>Secure evidence metadata is unavailable.</Empty> : !r.documents.length ? <Empty>No downloadable evidence is linked to this revision.</Empty> : <ul className="list">
