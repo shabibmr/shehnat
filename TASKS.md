@@ -401,10 +401,30 @@ Reviewed main `396bc0a9644b3d939ee6eec6a937cccd42e824de`: recursive inventory, s
 ### P0 findings and remaining backend acceptance
 - [ ] Production configuration currently defaults staff MFA to false (production/backend/src/config.ts:7–8); verified DB TLS is opt-in and server binds 0.0.0.0 (server.ts:4–9). Integrate PR #65, validate explicit production defaults, LISTEN_HOST, staging proxy and restricted TLS integration; do not weaken local synthetic tests.
 - [ ] Investor holdings aggregation joins refunds before summing contributions/counting rows (investor-read.ts:14–24); verify refund cardinality and aggregate per contribution to prevent fan-out if multiple refund rows exist. PR #65 candidate; require actual-schema reconciliation regression before acceptance.
-- [ ] Migration numbering coordination: main contains two 052 files and skips reserved 065; PR #58 owns 065, #64 and #69 both introduce 069. Verify applied migration inventory and runner identity, coordinate unique pending names without renaming applied migrations, test fresh and existing-schema upgrades.
+- [ ] Migration numbering coordination: main contains the explicitly grandfathered 052 pair and skips reserved 065; PR #58 owns 065, #64 and #69 both introduce 069. The historical 052 pair is not a new collision. Verify applied migration inventory and runner identity, coordinate unique pending names without renaming applied migrations, test fresh and existing-schema upgrades.
 - [ ] Complete BE-20 amendment/incident acceptance and approved resale/insurance/salvage/late recovery policy. Do not invent financial rules.
 - [ ] Complete settlement execution, deterministic approved allocation, reconciliation and immutable posting; schema/reference calculator are not execution acceptance.
 - [ ] Complete external wallet credit/payout provider decisions, verified bank processing, operational recovery, approved financial/Sharia/legal rules, staging/manual UAT and production release controls.
 - [ ] Complete combined restricted-runtime tests, actor binding, migration/worker identity separation, outbox worker, backup/restore, deployment and security acceptance. Preserve all financial release gates disabled pending explicit approval.
 
 No application code changes, live migrations, deployments, Firebase changes or financial gate activation in this reconciliation. Open PRs remain separate workstreams; no merge authorized by this tracker review.
+
+
+### Iteration 2 — current integration and acceptance delta (11 December 2026)
+Main unchanged at 396bc0a. PR #71 remains documentation-only. This snapshot supersedes earlier CI rows for changed heads.
+| PR | Exact head (short) | Current observed Actions evidence |
+|---|---|---|
+| #64 | 9ac1b43 | 48672796658, 48672796604, 48672796632, 48672796609 passed; browser 48672796655 running |
+| #65 | ba3d32f | 48673231409, 48673231323, 48673231413 queued |
+| #67 | ba7c294 | backend 48673035642 failed; 48673035958, 48673035844, 48673035908 queued |
+| #70 | 253241a | 48672964513, 48672964531, 48672964454 passed; 48672964561, 48672964489 queued |
+| #72 INV-14 | af341ae | 48672363565, 48672363350, 48672363284, 48672363547 passed; native 48672363200 running |
+| #73 INV-15 | c32232f | 48673010727, 48673010749, 48673010773, 48673010715, 48673010902 queued/running |
+
+- [ ] PR #67 actual failure: job 149603797097, npm test, tests/manager.test.mjs:2 manager onboarding with preapproved synthetic identity and clean trading evidence; expected HTTP 200, got 404 not_found (req-9). Investigate fixture and routing/authorization root cause without relaxing assertions; not established as a production defect.
+- [ ] PR #66 native run 48669669311 had failed previously; latest job query showed Android 149602642772 unfinished and iOS 149602645930 successful. Verify retry conclusion.
+- [ ] Migration reservation coordination (proposal, not authorization): 065 #58, 068 #67, 069 #64, 070 #70, 071 #72, 072 #73; move pending #69 top-up to 073 only after checking all active reservations and applied inventories. Do not rename applied migrations. database/check-migration-identities.sh:8–11 explicitly allows only the historical 052 pair; database/validate.sh:8 requires empty public schema, so upgrade testing remains separate.
+- [ ] Shared-file integration: #58/#67 db.ts and sales.ts; #69/#70 wallet.ts; #58/#72/#73 app.ts; #64 server.ts overlaps production hardening #65. Preserve every capability and verify combined CI before merging.
+- [ ] Settlement execution confirmed absent: migration 007 lines 94–105 explicitly disallows non-draft state; backend app.ts:89–103 registers no settlement adapter. docs/production/settlement/POSTING_APPROVAL.md specifies typed approval subject, input locks/hash, exact allocation, one journal, zero-balance path and compliance hold policy as future work. Separate engineering implementation from financial policy approval. No fabricated settlement results or activation.
+- [ ] Notification inbox (#72) and equity/treasury read views (#73) remain draft-only; do not confuse read projections with settlement posting or outbox delivery.
+- [ ] Complete canonical BE-01–32 task mapping against the original roadmap; current main TASKS.md does not enumerate all 32 IDs. No invented task labels or completion counts.
