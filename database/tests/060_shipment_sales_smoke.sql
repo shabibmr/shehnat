@@ -8,7 +8,7 @@ DECLARE
  listing_id_v uuid; version_id_v uuid; shipment_id_v uuid; workflow_id_v uuid; step_id_v uuid; subject_id_v uuid; request_id_v uuid;
  manager_wallet uuid; investor_wallet uuid; other_wallet uuid; external_id uuid; escrow_id uuid;
  result jsonb; replay jsonb; denied boolean; n int; stage_id_v uuid;
- second_shipment uuid; finance_user uuid; sale_id_v uuid; receipt_request uuid; invoice_doc uuid; receipt_doc uuid; shortfall_doc uuid; shortfall_id uuid; before_balance bigint; before_journals bigint; receipt_journal uuid; expense_journal uuid; payment_request uuid;
+ second_shipment uuid; finance_user uuid; sale_id_v uuid; receipt_request uuid; invoice_doc uuid; receipt_doc uuid; shortfall_doc uuid; shortfall_id uuid; before_balance bigint; before_journals bigint; receipt_journal uuid; expense_journal uuid; payment_request uuid; exception_request uuid;
 BEGIN
  SELECT id INTO origin FROM countries WHERE iso2='IN';
  SELECT id INTO destination FROM countries WHERE iso2='AE';
@@ -192,8 +192,17 @@ BEGIN
  IF NOT denied THEN RAISE EXCEPTION 'BE-17 opened wallet credit gate'; END IF;
  denied:=false; BEGIN PERFORM sale_receipt_submit(manager_user,sale_id_v,1,now(),'synthetic-bank','BANK-REF-1','Synthetic buyer',receipt_doc,'receipt-duplicate'); EXCEPTION WHEN unique_violation THEN denied:=true; END;
  IF NOT denied THEN RAISE EXCEPTION 'duplicate external credit accepted'; END IF;
- denied:=false; BEGIN PERFORM sale_receipt_submit(manager_user,sale_id_v,25001,now(),'synthetic-bank','bank-ref-over','Synthetic buyer',receipt_doc,'receipt-over'); EXCEPTION WHEN check_violation THEN denied:=true; END;
- IF NOT denied THEN RAISE EXCEPTION 'overpayment accepted'; END IF;
+ SELECT count(*) INTO before_journals FROM ledger_transactions;
+ result:=sale_receipt_submit(manager_user,sale_id_v,25001,now(),'synthetic-bank','bank-ref-over','Synthetic buyer',receipt_doc,'receipt-over');
+ exception_request:=(result->>'id')::uuid;
+ IF result->>'status' IS DISTINCT FROM 'reconciliation_required' OR NOT EXISTS(SELECT 1 FROM sale_payment_exceptions WHERE request_id=exception_request AND excess_cents=1) OR (SELECT count(*) FROM ledger_transactions)<>before_journals OR (SELECT balance_cents FROM ledger_balances WHERE account_id=escrow_id)<>before_balance+40000 THEN RAISE EXCEPTION 'overpayment was lost or credited'; END IF;
+ replay:=sale_receipt_submit(manager_user,sale_id_v,25001,now(),'synthetic-bank','bank-ref-over','Synthetic buyer',receipt_doc,'receipt-over');
+ IF replay->>'replayed' IS DISTINCT FROM 'true' OR replay->>'id' IS DISTINCT FROM exception_request::text OR replay->>'status' IS DISTINCT FROM 'reconciliation_required' THEN RAISE EXCEPTION 'exception replay failed'; END IF;
+ denied:=false; BEGIN PERFORM sale_shortfall_propose(staff_id,sale_id_v,4,'Premature closure',shortfall_doc); EXCEPTION WHEN check_violation THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'unresolved exception did not block shortfall'; END IF;
+ -- The report was erroneous, not a verified credit; independent rejection retains history.
+ PERFORM sale_receipt_decide(finance_user,exception_request,1,'reject','Synthetic false bank observation');
+ IF NOT EXISTS(SELECT 1 FROM sale_payment_exceptions WHERE request_id=exception_request) THEN RAISE EXCEPTION 'exception history removed'; END IF;
  -- Stage progression does not depend on receiving cash.
  FOR n IN 2..5 LOOP
  SELECT id INTO step_id_v FROM shipment_steps WHERE shipment_id=shipment_id_v AND sequence_no=n;
