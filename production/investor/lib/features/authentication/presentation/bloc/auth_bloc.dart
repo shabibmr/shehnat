@@ -39,6 +39,13 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
           }
           final account = await _repository.authenticate(credential);
           emit(AuthAuthenticated(account));
+        case AuthGoogleRequested():
+          final repository = _repository;
+          if (repository is! GoogleSessionRepository) {
+            emit(const AuthFailure('Google sign-in is not configured.'));
+            return;
+          }
+          emit(AuthAuthenticated(await repository.signInWithGoogle()));
         case AuthEquityPreviewChanged():
           return;
         case AuthSignOutRequested():

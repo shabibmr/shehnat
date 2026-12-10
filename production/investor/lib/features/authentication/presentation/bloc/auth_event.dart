@@ -20,3 +20,7 @@ final class AuthEquityPreviewChanged extends AuthEvent {
   const AuthEquityPreviewChanged(this.enabled);
   final bool enabled;
 }
+
+final class AuthGoogleRequested extends AuthEvent {
+  const AuthGoogleRequested();
+}

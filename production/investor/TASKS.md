@@ -27,6 +27,7 @@ Target: 15 December 2026. Priorities are proposed; actual acceptance requires st
 - [ ] INV-15 Server-authorized equity and treasury views; approved rules required.
 
 ## Integration status
+- INV-02: Initial Firebase SDK adapter, Google login BLoC event and per-request fresh credentials implemented. Platform provisioning, external sign-out, cancellation, registration handoff, tests and staging verification remain open.
 - INV-01: Completed and merged via PR #38 (4749961). Riverpod exclusion, analyzer, tests, web build and all seven integration workflows passed. Staging UAT remains INV-18.
 - INV-06: Main registration status read and returned/rejected guidance preserved using a page-scoped ReadBloc.
 - INV-02: Firebase Google sign-in must validate customer identity with the backend, refresh ID tokens before the 15-minute server limit, and separate unregistered users from verified sessions.
