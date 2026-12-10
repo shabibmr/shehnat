@@ -47,6 +47,15 @@ test('BE-19 restricted HTTP: overrun scope, exact quote, replay, closed gate and
   assert.equal((await call('POST',path,manager,payload,'denied')).statusCode,403);
   
   const commands='/api/v1/staff/overrun/commands';
+  const stale=await call('POST',commands,ops,{key:'isolated-stale',kind:'proposal',targetId:create.json().id,payload:{...payload,quoteDigest:'0'.repeat(64)}});assert.equal(stale.statusCode,200,stale.body);
+  const sid=stale.json().id;
+  assert.equal((await call('POST',commands+'/'+sid+'/run',ops)).statusCode,409);
+  assert.equal((await call('POST',commands+'/'+sid+'/abandon',finance,{version:1,reason:'Not mine'})).statusCode,404);
+  const abandonPayload={version:1,reason:'Stale quote, obtain fresh approval'};
+  const abandoned=await call('POST',commands+'/'+sid+'/abandon',ops,abandonPayload);assert.equal(abandoned.statusCode,200,abandoned.body);assert.equal(abandoned.json().status,'abandoned');
+  const abandonedReplay=await call('POST',commands+'/'+sid+'/abandon',ops,abandonPayload);assert.equal(abandonedReplay.statusCode,200,abandonedReplay.body);assert.equal(abandonedReplay.json().replayed,true);
+  assert.equal((await call('POST',commands+'/'+sid+'/run',ops)).statusCode,409);
+  assert.equal((await call('POST',commands+'/'+sid+'/abandon',ops,{...abandonPayload,reason:'Changed'})).statusCode,409);
   const prepared=await call('POST',commands,ops,{key:'journal-proposal',kind:'proposal',targetId:create.json().id,payload});assert.equal(prepared.statusCode,200,prepared.body);
   const cid=prepared.json().id;
   assert.equal((await call('POST',commands,ops,{key:'duplicate-pending',kind:'proposal',targetId:create.json().id,payload})).statusCode,409);
@@ -56,6 +65,7 @@ test('BE-19 restricted HTTP: overrun scope, exact quote, replay, closed gate and
   assert.equal((await call('POST',commands,ops,{key:'journal-proposal',kind:'proposal',targetId:create.json().id,payload:{...payload,reason:'changed'}})).statusCode,409);
   const other=await call('GET',commands,finance);assert.equal(other.statusCode,200,other.body);assert.ok(!other.json().items.some(x=>x.id===cid));
   assert.equal((await call('POST',commands+'/'+cid+'/run',ops)).statusCode,200);
+  assert.equal((await call('POST',commands+'/'+cid+'/abandon',ops,{version:1,reason:'Cannot abandon completed'})).statusCode,409);
   const replay=await call('POST',commands+'/'+cid+'/run',ops);assert.equal(replay.statusCode,200,replay.body);assert.equal(replay.json().replayed,true);
   const decisionPayload={version:1,action:'cancel',reason:'Cancel journal fixture'};
   const preparedDecision=await call('POST',commands,finance,{key:'journal-decision',kind:'decision',targetId:replay.json().id,payload:decisionPayload});assert.equal(preparedDecision.statusCode,200,preparedDecision.body);

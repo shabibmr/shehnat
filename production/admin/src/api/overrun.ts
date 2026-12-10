@@ -8,8 +8,9 @@ export interface ExpenseList {items:{id:string;description:string;status:string;
 export type OverrunAction='approve'|'reject'|'cancel'|'execute';
 export interface Proposal {quoteDigest:string;expenseVersion:number;reason:string;documentVersionId:string}
 export interface Result {id:string;status:string;version:number;shortfallCents:string;replayed:boolean;contributionId?:string;journalId?:string}
-export interface RecoveryCommand {id:string;kind:'proposal'|'decision';target_id:string;payload:Record<string,unknown>;created_at:string;outcome:Result|null;completed_at:string|null}
+export interface RecoveryCommand {id:string;kind:'proposal'|'decision';target_id:string;payload:Record<string,unknown>;created_at:string;outcome:(Result|{id:string;status:'abandoned';reason:string;version:number;replayed:boolean})|null;completed_at:string|null;version:number}
 export const overrun={
+ abandon:(commandId:string,version:number,reason:string)=>request<{id:string;status:string;version:number;replayed:boolean}>('POST','/api/v1/staff/overrun/commands/'+id(commandId)+'/abandon',{version,reason}),
  commands:(offset=0)=>request<{items:RecoveryCommand[];hasMore:boolean}>('GET','/api/v1/staff/overrun/commands?offset='+offset),
  prepare:(key:string,kind:'proposal'|'decision',targetId:string,payload:Proposal|{version:number;action:OverrunAction;reason:string})=>request<{id:string;outcome:Result|null}>('POST','/api/v1/staff/overrun/commands',{key,kind,targetId,payload}),
  run:(commandId:string)=>request<Result>('POST','/api/v1/staff/overrun/commands/'+id(commandId)+'/run'),
