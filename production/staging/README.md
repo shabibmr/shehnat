@@ -29,7 +29,7 @@ Staff sign in with Google through Firebase Authentication (project `shehnat-stag
 Create GitHub environment **staging**, restrict deployment to main, enable required reviewers if available. Add environment secrets:
 
 - STAGING_HOST, STAGING_SSH_USER, STAGING_SSH_KEY, STAGING_SSH_KNOWN_HOSTS
-- STAGING_DATABASE_URL (copy session pooler host/port 5432 from Supabase Connect; use existing shehnat_api login and password; percent-encode password; verify TLS with the appropriate trusted CA)
+- STAGING_DATABASE_URL (copy session pooler host/port 5432 from Supabase Connect; use the existing restricted login (shehnat or shehnat_api; the pooler username is <role>.<project-ref>) and its password; percent-encode password; verify TLS with the appropriate trusted CA)
 - OIDC_ISSUER, OIDC_AUDIENCE, OIDC_JWKS_URL (Firebase values above)
 - FIREBASE_API_KEY, FIREBASE_PROJECT_ID (public web config)
 - KYC_ENCRYPTION_KEY_HEX (generate once using openssl rand -hex 32 on trusted host; retain securely and back up; never rotate without a key migration)

@@ -40,7 +40,7 @@ jobs:
           done
           [[ "$SSH_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ && "$SSH_USER" =~ ^[a-z_][a-z0-9_-]*$ ]] || { echo "Invalid STAGING_HOST or STAGING_SSH_USER format"; exit 1; }
           [[ "$KYC_ENCRYPTION_KEY_HEX" =~ ^[[:xdigit:]]{64}$ ]] || { echo "KYC_ENCRYPTION_KEY_HEX must be 64 hex characters"; exit 1; }
-          [[ "$DATABASE_URL" =~ ^postgres(ql)?://shehnat_api([.]|:) ]] || { echo "STAGING_DATABASE_URL must start with postgresql://shehnat_api. or postgresql://shehnat_api: (the restricted login, not postgres)"; exit 1; }
+          [[ "$DATABASE_URL" =~ ^postgres(ql)?://shehnat(_api)?([.]|:) ]] || { echo "STAGING_DATABASE_URL must use the restricted login: postgresql://shehnat.<project-ref>:... or postgresql://shehnat_api.<project-ref>:... (not postgres)"; exit 1; }
           printf '%s\n' "$SSH_KEY" > "$tmp/key"
           printf '%s\n' "$SSH_KNOWN_HOSTS" > "$tmp/known_hosts"
           # Single-quoted Compose dotenv literals. Reject embedded quotes/newlines.
