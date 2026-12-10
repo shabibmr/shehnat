@@ -35,6 +35,21 @@ test('BE-17 restricted HTTP: scoped reads, safe investor projection and concurre
   assert.equal(financeRead.json().reconciliationStatus,'matched');
   assert.equal(financeRead.json().settlementAuthorized,false);
   assert.equal((await call('GET',summary,investor)).statusCode,403);
+  assert.equal(financeRead.json().preconditionsSatisfied,false);
+  assert.ok(financeRead.json().blockers.includes('shipment_or_collection_open'));
+  const perShipment=await call('GET','/api/v1/staff/shipments/'+fixture.shipment_id+'/reconciliation',finance);
+  assert.equal(perShipment.statusCode,200,perShipment.body);
+  assert.equal(perShipment.json().shipment.shipmentId,fixture.shipment_id);
+  assert.equal(perShipment.json().receivedShipmentSaleCents,'40000');
+  const accounts=await call('GET','/api/v1/staff/sale-receiving-accounts',finance);
+  assert.equal(accounts.statusCode,200,accounts.body);assert.ok(accounts.json().items.some(x=>x.accountRef===fixture.account_ref));
+  assert.equal((await call('GET','/api/v1/staff/sale-receiving-accounts',investor)).statusCode,403);
+  const shortfalls=await call('GET','/api/v1/sales/'+fixture.sale_id+'/shortfalls',finance);
+  assert.equal(shortfalls.statusCode,200,shortfalls.body);assert.deepEqual(shortfalls.json().items,[]);
+  const financeReceipts=await call('GET',receipt,finance);
+  assert.equal(financeReceipts.statusCode,200,financeReceipts.body);
+  assert.ok(financeReceipts.json().items.some(x=>x.receiving_account_ref===fixture.account_ref&&x.evidence_version_id===fixture.evidence_id&&x.payer_name==='Synthetic buyer'));
+
   const before=(await owner.query('SELECT balance_cents::text balance FROM ledger_balances WHERE account_id=$1',[fixture.escrow_id])).rows[0].balance;
   const payload={amountCents:'1000',receivedAt:new Date(Date.now()-1000).toISOString(),receivingAccountRef:fixture.account_ref,externalReference:'http-idempotency',payerName:'Synthetic buyer',documentVersionId:fixture.evidence_id};
   const [a,b]=await Promise.all([call('POST',receipt,manager,payload,'http-replay'),call('POST',receipt,manager,payload,'http-replay')]);
