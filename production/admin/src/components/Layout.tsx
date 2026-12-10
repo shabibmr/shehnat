@@ -7,6 +7,7 @@ const nav: { to: string; label: string; permission?: string }[] = [
   { to: '/listings', label: 'Listings in review' },
   { to: '/rejected-registrations', label: 'Rejected registrations' },
   { to: '/shareholders', label: 'Shareholders' },
+  { to: '/overrun', label: 'Overrun funding' },
   { to: '/settings', label: 'Settings', permission: 'settings.manage' },
 ];
 
