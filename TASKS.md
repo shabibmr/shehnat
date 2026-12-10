@@ -1,0 +1,218 @@
+# SHEHNAT — Master Development Task Tracker
+
+Last updated: 2026-12-10. Baseline commit: `4c90dcf477c964e311323bea558df5839329938c`.
+This is the consolidated engineering backlog, not a production release certificate. Update it after every implementation and verified CI run. Preserve Demo/, MockUI/, accepted business requirements and migration history.
+
+## Status convention
+- [x] means the specifically named deliverable is implemented or authored; where it says tested, the corresponding test result was verified.
+- [ ] means remaining work, including validation of authored features. A checked implementation item does not imply security, policy or production acceptance.
+- Priorities: P0 release blocker / immediate dependency; P1 core functionality; P2 enhancement or later operational work. Priorities are proposed, subject to project owner confirmation.
+
+## Delivery scope and milestones
+- [x] Document management-level scope for Investor App and Deal Broker App (iOS, Android, web), Admin App (web).
+- [x] Document internal ledger wallet/escrow, Sharia-compliant operating context and separate financial rules specification.
+- [ ] P0 Confirm mapping of business Deal Broker to manager role and exact responsibilities.
+- [ ] P0 Deliver and obtain acceptance for Investor App, minimal Admin and minimal Deal Broker by 15 December 2026 (target, not achieved).
+- [ ] P0 Deliver and obtain acceptance for complete Deal Broker and Admin by 31 December 2026 (target, not achieved).
+- [ ] Reconfirm delivery scope and dates against actual readiness; no live financial operation merely to meet schedule.
+
+## 1. Requirements, architecture and database
+- [x] Consolidated business requirements, project context, glossary and architecture decisions.
+- [x] PostgreSQL 18 single-schema baseline: UUIDv7 IDs, UTC timestamps, USD integer minor units, versioned rules, append-only histories.
+- [x] Database architecture, standards, schema catalogue, data dictionary, ERDs, constraints/indexes, migration strategy.
+- [x] Functional specs for IAM, party, master data, configuration and onboarding; API/RBAC/validation/state/test specifications.
+- [x] Migrations 001 foundation (10 tables), 002 parties (11), 003 common services (16), 004 financial engine (9), 005 trade management (15), 006 trade finance (9), 007 settlement (4): 74 baseline tables.
+- [x] Migration 008 integrity hardening and competing wallet debit test; validation runner and CI.
+- [x] Migration 009 typed listing/settlement subject and document relationships, draft submission command.
+- [x] Migration 010 OIDC identity binding.
+- [x] Migration 011 shared listing approval, 012 alias correction, 013 wallet provisioning, 014 internal funding, 015 treasury overdue funding.
+- [x] Reference seeds 001–006, including draft approval workflows and shipment template.
+- [x] PostgreSQL validation through migration 015 passed (see CI).
+- [ ] P0 Review all forward migrations against an existing deployment, backup/restore and upgrade scenarios; migration version ledger and deployment tooling.
+- [ ] P0 Establish application, worker, migration owner and financial service roles; revoke direct DML, audit grants and test denied operations.
+- [ ] P0 Resolve cross-domain journal uniqueness, row locking order and race conditions with administrative restriction updates.
+- [ ] P1 Complete full ISO country data, approved country restrictions, reference and template governance.
+- [ ] P1 Capacity/performance tests, index analysis, monitoring and retention.
+
+## 2. Financial rules and technical architecture
+- [x] Draft Financial Business Rules Specification and BigInt reference calculator (cash basis, service fee, signed largest-remainder allocation, conservation).
+- [x] Calculator unit tests and financial-rules CI passed at initial commit.
+- [x] Technical Architecture Specification and modular-monolith ADR: Node 24, strict TypeScript, Fastify, pg, REST/OpenAPI, OIDC, Flutter clients, outbox worker design.
+- [ ] P0 Obtain formal approval of financial rule versions, fee and rounding rules, loss allocation, manager capital rounding, exact remainder, eligibility, currency and legal treatment.
+- [ ] P0 Obtain qualified Sharia and legal/compliance review of shareholder buyer/manager profit allocations, waivers, market price and hidden discount concerns, treasury losses and investment structure.
+- [ ] P0 Finalize shareholder profit diversion and reserve split, dual shareholder cases, zero-escrow settlement, compliance-held payouts and overrun treatment.
+- [ ] P0 Confirm production jurisdiction, licensing, KYC/AML, privacy, data residency and record retention requirements.
+- [ ] P1 Finalize providers, deployment topology, RPO/RTO and operational service levels.
+
+## 3. Backend foundation, IAM and shared services
+- [x] Fastify app, server, environment config, database pool, transaction wrapper, Dockerfile, strict TS config, health APIs, central errors, helmet/rate limit, Swagger.
+- [x] OIDC JWT signature/issuer/audience/expiry/age verification and local issuer+subject binding; active account check, role permissions and actor ownership.
+- [x] Registration, /me, own profile read/display-name update, draft application create/list, document metadata list.
+- [x] Public country/product category reads, staff settings reads.
+- [x] Shared approval workflows/steps/subjects/requests/actions, assignment, maker-checker, audit and document metadata/versioning; onboarding workflow adapters.
+- [x] Common service schema for audit, notifications, comments, legal documents/consents, idempotency, outbox.
+- [x] Initial build/integration CI and Fastify injection tests; compilation fix 56b682c.
+- [ ] P0 Select/configure real OIDC provider; access-token profile, login/refresh/logout/session revocation, staff MFA, staff provisioning, account recovery, issuer binding tests.
+- [ ] P0 Pin dependency lockfile, npm ci, dependency vulnerability checks, reproducible container builds, production secret manager.
+- [ ] P0 Add least-privilege DB grants, TLS, trusted proxy/CORS config and security hardening.
+- [ ] P0 Complete IAM admin APIs (staff, users, roles/permissions, disable/suspend, role revocation) and audit.
+- [ ] P1 Complete contact/address/bank account CRUD, encrypted bank details, bank verification and safe changes.
+- [ ] P1 Complete master data CRUD, expense categories, country restriction management, settings validation/versioning, workflow/template publication UI/API.
+- [ ] P1 Implement legal consent/version acceptance APIs, comments, audit search, notification inbox and read status.
+- [ ] P0 Implement outbox worker, retries/leases/dead letter, email/push integrations and deduplication.
+- [ ] P1 Complete pagination, API response contracts, request IDs, OpenAPI coverage and client generation.
+
+## 4. Investor KYC
+- [x] File upload endpoints: PDF/JPEG/PNG, 5 MiB limit, canonical base64, magic-byte checks, SHA256, random private file IDs, AES-GCM encryption, ClamAV command adapter; fail closed when not configured.
+- [x] Identity KYC submission: age/country/ownership checks, encrypted immutable revision, clean document links, published workflow request, audit/outbox.
+- [x] Admin review detail, secure evidence download, recorded manual identity/address/sanctions checks, reviewer decisions, rejection/return, investor activation and notifications.
+- [x] Synthetic registration-to-KYC-approval regression passed (48442949841).
+- [ ] P0 Complete full address/contact and consent checks, identity verification policy, KYC expiry/renewal, investor registration policy separate from identity KYC if required.
+- [ ] P0 Real scanner integration tests (malware, timeout, malformed files), private object storage or hardened filesystem, KMS/key rotation, encrypted backup, orphan reconciliation.
+- [ ] P0 Configure approved sanctions/AML screening and trained review process; manual attestations are not regulatory certification.
+- [ ] P0 Confirm proposed 24-hour compliance-check validity; recheck policy and blocked countries at activation.
+- [ ] P0 Test rejected/returned resubmissions, concurrent approvals, cross-party access, stale versions, denied document access logs, suspension and expiry.
+- [ ] P1 Historical review/audit view, document version replacement and secure preview, privacy/retention/deletion rules.
+
+## 5. Manager / Deal Broker onboarding
+- [x] Reuse one party/login and approved KYC; manager registration encrypted revision and trading evidence.
+- [x] Manager profile read, submit, admin detail/download, approval/rejection/return and atomic manager role/profile activation.
+- [x] Positive exposure limit stored in integer cents, proposed owner-only final approval.
+- [x] Synthetic manager onboarding integration CI passed (48443352444).
+- [ ] P0 Confirm manager approval authority and trading verification evidence policy.
+- [ ] P1 Manager exposure limit amendments with approvals/history, restrictions, profile amendments/re-onboarding, manager suspension/reactivation.
+- [ ] P0 Validate manager listing exposure under concurrent submissions and final approval.
+
+## 6. Listing and shipment planning
+- [x] Manager-only listing draft CRUD slice (create/list/detail/save plan), versioned listing terms.
+- [x] Multiple shipments, items, configurable steps, owner kinds, duration/cost, stage tags and required evidence types.
+- [x] Server-calculated funding target, expected sale, cycle and gross profit; listing plan totals/derived stage views.
+- [x] Draft submission with manager exposure, role, restrictions, country and plan validation; current revision frozen on submission.
+- [x] Staff review queue/detail, investor live-only summary discovery; synthetic listing API CI passed (48444120637).
+- [x] Listing review subject/workflow, review request, reviewer assignment reuse, market assessment, approve/reject/return and reopen.
+- [x] Effective approved financial rule and acceptable market assessment required; escrow account created atomically upon final approval.
+- [x] Positive SQL approval/escrow regression passed (48447439742).
+- [ ] P0 Formal reviewer-proposed revised terms and explicit manager acceptance, expiry/withdrawal; immutable proposal versions.
+- [ ] P0 Atomic submit + approval request or robust recovery of separate request; remove untracked in-review state.
+- [ ] P0 Dedicated trade permissions, reviewer assignment isolation of staff detail, secure listing evidence access, buyer/supplier verification.
+- [ ] P0 Revalidate exposure, country restrictions, eligibility and market assessment in final approval under appropriate locks.
+- [ ] P1 Support decimal percentages to DB precision; template copy, listing images/certificates, product/buyer/supplier details.
+- [ ] P0 Shareholder buyer/manager identification, deposit waiver proposal/approval and market price checks (policy gated).
+- [ ] P1 Investor listing detail, stage/progress visibility, search/filter/pagination, expected versus actual figures and anonymized contribution transparency.
+
+## 7. Ledger, wallet and internal funding
+- [x] Immutable signed double-entry ledger, protected balances, exact reversals, idempotent ledger posting, ordered locks and reconciliation schema.
+- [x] Existing wallet debit concurrency regression passed.
+- [x] Automatic zero-balance wallet provisioning and backfill on approved investor/manager activation; shared dual-role wallet.
+- [x] Own wallet balance/hold and paginated transaction history APIs; wallet smoke/integration CI passed (48446771620).
+- [x] Dedicated listing escrow and typed contribution schema.
+- [x] Migration 014 internal funding command: exact manager deposit, activation, investor contribution, exact remainder below minimum, oversubscription checks, journal match, audit/outbox, release gate default false.
+- [x] Manager deposit, investor contribution and funding progress APIs with idempotency keys.
+- [x] Sequential synthetic SQL regression: actual listing approval, synthetic credits, incorrect/valid manager deposit, replay, duplicate deposit rejection, investor contribution, overfunding/below-minimum rejection, exact remainder and wallet/escrow reconciliation; passed (48447439742).
+- [ ] P0 Confirm proposed manager ceil-to-cent rounding and prohibition on investing in own listings.
+- [ ] P0 Concurrent investor versus investor and investor versus treasury tests; insufficient balance, rollback, cross-listing idempotency conflict, role/restriction race tests.
+- [ ] P0 Stable replay response and request digest, API-level funding tests, full financial posting privileges and journal reuse protection.
+- [ ] P0 Implement full funding completion timestamp/event, shipment-start scheduling and prevent funding after target.
+- [ ] P0 Verified external wallet credit adapter, signed webhook processing, provider event deduplication, amount/currency matching, fees, reconciliation and chargebacks; provider undecided.
+- [ ] P0 No arbitrary manual wallet credit or fabricated provider confirmation; approved bank/manual funding procedure only if explicitly agreed.
+- [ ] P1 Investor portfolio, contribution details, wallet activity filters and statements.
+
+## 8. Treasury funding
+- [x] Migration 015 typed treasury_funding subject, finance/owner permission, independent approval, one open overdue request per listing, separate gated execution.
+- [x] Overdue queue, proposal, request queue, assignment/decision, execution endpoints.
+- [x] Exact remaining funding validation, treasury-to-escrow journal, contribution reference, immutable request, audit/outbox and replay handling authored.
+- [x] Migration 015 database validation and closed-gate smoke passed (48447812900); backend adapter unit tests passed (48447812909).
+- [ ] P0 Verify latest treasury backend integration result (48447813005 was in progress at snapshot).
+- [ ] P0 Positive treasury approval/execution regression (including 5-day eligibility, insufficient funds, same maker/checker denied, replay and journal totals).
+- [ ] P0 Concurrent treasury/investor funding and stale approval tests; cancel/replace stale approved requests and release one-open constraint.
+- [ ] P0 Implement approved waiver stand-in and overrun capital only after policy/expense approvals; treasury overrun uncapped only with approved evidence and financial authorization.
+- [ ] P1 Treasury balance, exposure, funding history, forecast and reconciliation dashboard.
+
+## 9. Cancellation, refunds and withdrawal
+- [ ] P0 Listing withdrawal before live, approved deposit/terms timeouts (14 days per current requirements), pending review closure.
+- [ ] P0 Typed cancellation approval before first goods purchase; validate no irreversible spend/receipt and lock listing.
+- [ ] P0 Refund all unrefunded contributions to source wallet or treasury, exact ledger reversals, atomic cancellation, pre-lock accounts in deterministic order.
+- [ ] P0 Cancellation/replay, concurrent investment versus cancellation, failure rollback and full reconciliation tests.
+- [ ] P0 Withdrawal request, verified bank destination snapshot, wallet-to-hold posting, restrictions, finance approval and owner threshold >= USD 10,000.
+- [ ] P0 External payout provider/verified bank process, idempotent confirmation, hold consumption/release, failed or uncertain payout recovery, audit.
+- [ ] P0 Withdrawal maker-checker, concurrent spend, duplicate payout and compliance hold tests.
+- [ ] P1 Cancellation and withdrawal UI/history, notifications and staff queue.
+
+## 10. Shipment execution and trade finance
+- [x] Schema for shipment steps, milestones, plan changes, expenses, payments, sales, receipts, proceeds utilization and incident resolutions.
+- [x] Derived stage and finance summary views; current execution gates and proposal guards.
+- [ ] P0 Execute only funded approved shipment plan; schedule relative to full funding.
+- [ ] P0 Manager/operations step assignment, start, completion and verification; required evidence links to step; reviewer-approved skip and reasons.
+- [ ] P0 Enforce forward-only stage history, listing least-advanced shipment stage, verification and shipment completion rules.
+- [ ] P0 Live plan change approval, reviewer and finance cost-change checks, revised budgets and audit.
+- [ ] P0 Planned goods/step expenses, unplanned expense proposals and typed approvals, payment proofs and exact ledger-backed expense payments.
+- [ ] P0 Sales invoice records, confirmed buyer, receipts into escrow, payment/receipt references and global journal exclusivity.
+- [ ] P0 Approve sale proceeds utilization for later shipments within same listing; link payment, enforce receipt remaining balance and avoid double use.
+- [ ] P0 Overrun treasury contribution based on approved expense shortfall; pro-rata loss/profit handling.
+- [ ] P0 Incident write-off/resale/insurance/salvage approvals, shareholder resale owner approval and resolution evidence.
+- [ ] P0 End-to-end trade execution tests, insufficient escrow, duplicate receipt/payment, concurrent payment/utilization, wrong shipment evidence and approval tests.
+- [ ] P1 Operations dashboard, schedules, reminders, shipment timelines and document management.
+
+## 11. Settlement and profit distribution
+- [x] Settlement schema: header, version, allocations and distributions, validation view, immutable revisions and draft-only gates.
+- [x] Draft financial rules and pure reference calculator for normal non-shareholder settlement.
+- [ ] P0 Approve financial rules and exact rounding, fee cap, manager/pool split, loss cases and shareholder/treasury treatment.
+- [ ] P0 Validate all shipments sold or written off, actual receipts collected, expenses paid, escrow and source contributions reconciled.
+- [ ] P0 Ops settlement proposal with immutable snapshot/hash, versioned calculator and deterministic allocation; verify against actual ledger.
+- [ ] P0 Typed settlement approval, independent finance/owner decision, freeze proposed data and validate current revision.
+- [ ] P0 Atomic settlement posting in single journal to wallets, treasury, revenue, reserve and approved shareholder destinations; zero-balance/non-posting handling.
+- [ ] P0 Compliance/suspended party credit and hold policy; correct hold accounting and payout restrictions.
+- [ ] P0 Settlement posting exact-once, reversal/correction policy, listing completion, stage 6, notifications and statements.
+- [ ] P0 Golden vectors, loss, zero profit, rounding ties, shareholder split, reserve and extreme values; concurrent settlement/replay, conservation and rollback tests.
+- [ ] P1 Settlement report, investor returns, manager profitability, treasury profit and accounting exports.
+
+## 12. Client applications and UX
+- [ ] P0 Audit existing Demo/ and MockUI/ assets; preserve demo, decide reusable Flutter architecture and actual production client repository.
+- [ ] P0 Flutter responsive app foundation, navigation, auth, environment config, API client, state management, secure token storage, localization and error/loading handling.
+- [ ] P0 Investor App iOS/Android/web: login, profile/KYC, upload, review status, discovery/detail, wallet, investment, portfolio, shipment progress, returns and notifications.
+- [ ] P0 Minimal Admin web: login/MFA, users/KYC review, assignment/checks/decision, manager registration, listing review, master data.
+- [ ] P0 Minimal Deal Broker App iOS/Android/web: registration/profile, listing creation and shipment planning, submission/status.
+- [ ] P1 Complete Admin: role/config/workflow management, market assessment, finance/treasury/refund/withdrawal/settlement queues, audit, operations dashboard.
+- [ ] P1 Complete Deal Broker: revised terms acceptance, wallet/deposit, shipment operations, expense/evidence/receipt tracking, incident management, settlement views.
+- [ ] P0 Client integration against staging APIs; accessibility, responsive layouts, localization, device/browser matrix, error recovery.
+- [ ] P0 User acceptance scenarios, demo data isolated from real data, app store signing/distribution and web hosting.
+
+## 13. Deployment, release and operations
+- [x] CI workflows: production-database, financial-rules, backend-adapters, production-backend.
+- [x] Dockerfile and env example authored.
+- [ ] P0 Build reproducibly with lockfile and pin deployment artifacts; scan images/dependencies and secrets.
+- [ ] P0 Provision staging and production networks, DB, private storage, OIDC, secret management, TLS, migrations, workers and backups.
+- [ ] P0 Deploy non-superuser runtime and separate posting privileges; test RLS/ownership as applicable.
+- [ ] P0 Monitoring/logging/metrics/tracing, health/readiness, alerts, incident response and audit retention.
+- [ ] P0 Backup restore, disaster recovery, load/concurrency and security penetration testing.
+- [ ] P0 Confirm financial reconciliation, provider contracts, operational policies, legal/Sharia and release acceptance before enabling any financial gate.
+- [ ] P0 Keep internal funding and treasury release gates false in production until explicitly authorized; never seed synthetic production balances.
+- [ ] P0 Final UAT, deployment/runbook, rollback strategy, staff training and signed acceptance.
+- [ ] P1 Post-release support, maintenance, versioning and reporting.
+
+## Verified CI snapshot
+| Check | Status | Evidence |
+|---|---|---|
+| PostgreSQL 18 migrations 001–015, configured seeds/tests and competing debit | Passed | [48447812900](https://github.com/shabibmr/shehnat/actions/runs/48447812900) |
+| Backend adapter tests | Passed | [48447812909](https://github.com/shabibmr/shehnat/actions/runs/48447812909) |
+| Positive internal funding regression + prior backend integration | Passed | [48447439742](https://github.com/shabibmr/shehnat/actions/runs/48447439742), [48447439733](https://github.com/shabibmr/shehnat/actions/runs/48447439733) |
+| Latest treasury backend build/integration | Running at snapshot | [48447813005](https://github.com/shabibmr/shehnat/actions/runs/48447813005) |
+| Financial rules reference tests | Previously passed | [48440676760](https://github.com/shabibmr/shehnat/actions/runs/48440676760) |
+
+## Immediate next execution order
+1. Verify treasury CI, positive execution and competing funding tests; fix failures using forward migrations.
+2. Close critical listing revised-terms/approval and financial privilege gaps; implement cancellation/refunds.
+3. Complete verified wallet funding, external provider decisions and withdrawal controls.
+4. Implement shipment execution, expense/receipt approvals and overrun funding.
+5. Implement settlement and financial reconciliation.
+6. In parallel, integrate usable Investor/Admin/Deal Broker vertical slices against staging; confirm milestones and UAT.
+7. Complete compliance, security and operational release gates.
+
+## Reference
+- [Business requirements](business-req/BUSINESS_REQUIREMENTS.md)
+- [Production documentation](docs/production/README.md)
+- [Database baseline](docs/production/DATABASE_BASELINE_STATUS.md)
+- [Database migrations](database/migrations/)
+- [Database tests](database/tests/)
+- [Backend source and tests](production/backend/)
+- [GitHub Actions](https://github.com/shabibmr/shehnat/actions)
