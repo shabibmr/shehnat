@@ -1,0 +1,51 @@
+name: Production dependency reproducibility
+on:
+  push:
+    paths: ['production/admin/package*.json','production/backend/package*.json','production/backend/Dockerfile*','production/staging/Admin.Dockerfile','.github/workflows/production-dependencies.yml']
+  pull_request:
+    paths: ['production/admin/package*.json','production/backend/package*.json','production/backend/Dockerfile*','production/staging/Admin.Dockerfile','.github/workflows/production-dependencies.yml']
+permissions:
+  contents: read
+jobs:
+  reproducible-install:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        app: [admin, backend]
+    defaults:
+      run:
+        working-directory: production/${{ matrix.app }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify npm-generated v3 lockfile
+        run: |
+          node -e "const p=require('./package.json'),l=require('./package-lock.json'); if(l.lockfileVersion!==3||l.packages[''].name!==p.name) process.exit(1)"
+      - name: Compare two clean installs
+        run: |
+          npm ci --no-audit --no-fund
+          npm ls --all --json > "$RUNNER_TEMP/tree-first.json"
+          rm -rf node_modules
+          npm ci --no-audit --no-fund
+          npm ls --all --json > "$RUNNER_TEMP/tree-second.json"
+          cmp "$RUNNER_TEMP/tree-first.json" "$RUNNER_TEMP/tree-second.json"
+          git diff --exit-code -- package.json package-lock.json
+  container-builds:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build production backend image (no deployment)
+        run: docker build -t shehnat-backend-ci -f production/backend/Dockerfile production/backend
+      - name: Build staging backend image (no deployment)
+        run: docker build -t shehnat-backend-staging-ci -f production/backend/Dockerfile.staging production/backend
+      - name: Build Admin image with synthetic Investor asset and public test values
+        run: |
+          mkdir -p production/admin/investor-web
+          printf '%s\n' '<!doctype html><title>CI-only Investor placeholder</title>' > production/admin/investor-web/index.html
+          docker build -t shehnat-admin-ci -f production/staging/Admin.Dockerfile --build-arg VITE_FIREBASE_API_KEY=ci-placeholder --build-arg VITE_FIREBASE_PROJECT_ID=ci-placeholder production/admin
