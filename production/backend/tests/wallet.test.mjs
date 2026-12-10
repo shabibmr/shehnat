@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {Pool} from 'pg';import {buildApp} from '../dist/app.js';
 test('own wallet balance and history; dual role shares wallet',{skip:!process.env.DATABASE_URL},async()=>{
-const pool=new Pool({connectionString:process.env.DATABASE_URL});const cfg={databaseUrl:process.env.DATABASE_URL,issuer:'https://wallet-ci.invalid/',audience:'ci',jwksUrl:'https://wallet-ci.invalid/jwks',port:8080,swagger:false};const app=await buildApp(cfg,pool,async t=>({issuer:cfg.issuer,subject:t,email:t+'@example.invalid',emailVerified:true}));const token=crypto.randomUUID();
+const pool=new Pool({connectionString:process.env.DATABASE_URL});const cfg={databaseUrl:process.env.DATABASE_URL,issuer:'https://wallet-ci.invalid/',audience:'ci',jwksUrl:'https://wallet-ci.invalid/jwks',port:8080,swagger:false};const runtime=process.env.RESTRICTED_ONBOARDING_DATABASE_URL?new Pool({connectionString:process.env.RESTRICTED_ONBOARDING_DATABASE_URL}):pool;const app=await buildApp(cfg,runtime,async t=>({issuer:cfg.issuer,subject:t,email:t+'@example.invalid',emailVerified:true}));const token=crypto.randomUUID();
 const call=(method,url,payload)=>app.inject({method,url,headers:{authorization:'Bearer '+token},...(payload?{payload}:{})});
 try{
 const r=await call('POST','/api/v1/auth/register',{firstName:'Synthetic',displayName:'Wallet'});assert.equal(r.statusCode,201,r.body);const {partyId}=r.json();
@@ -12,5 +12,5 @@ await pool.query("INSERT INTO party_roles(party_id,role_code,status,approved_by,
 const w=await call('GET','/api/v1/me/wallet');assert.equal(w.statusCode,200,w.body);assert.equal(w.json().walletBalanceCents,'0');assert.equal(w.json().financialExecutionEnabled,false);
 assert.equal((await pool.query("SELECT count(*)::int n FROM ledger_accounts WHERE party_id=$1 AND kind='wallet'",[partyId])).rows[0].n,1);
 const h=await call('GET','/api/v1/me/wallet/transactions');assert.equal(h.statusCode,200,h.body);assert.deepEqual(h.json().items,[]);
-}finally{await app.close();await pool.end()}
+}finally{await app.close();if(runtime!==pool)await runtime.end();await pool.end()}
 });
