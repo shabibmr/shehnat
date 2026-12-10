@@ -8,6 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shehnat_investor/app.dart';
 import 'package:shehnat_investor/participation/submission.dart';
+import 'package:shehnat_investor/features/investor_data/presentation/financial_scope.dart';
+import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_event.dart';
 
 import 'participation_fixtures.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -97,6 +99,21 @@ Future<void> review(WidgetTester tester, GoRouter router) async {
 }
 
 void main() {
+  testWidgets('changed approved terms disable previously acknowledged confirmation', (tester) async {
+    final f=InvestorFixture();
+    final router=await start(tester,f);
+    await review(tester,router);
+    final scope=tester.element(find.byType(Checkbox)).read<FinancialScope>();
+    f.approvedVersion='version-2';
+    scope.participation(fixtureListingId).add(const ReadRequested());
+    await tester.pumpAndSettle();
+    expect(find.text('Approved terms changed'),findsOneWidget);
+    expect(tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,isFalse);
+    await reveal(tester,find.text('Confirm contribution'));
+    await tester.tap(find.text('Confirm contribution'));await tester.pumpAndSettle();
+    expect(f.postedKeys,isEmpty);
+    expect(f.store.entries,isEmpty);
+  });
   test('USD entry remains exact and rejects invalid representations', () {
     expect(centsFromUsd('50.01'), '5001');
     expect(centsFromUsd('0.10'), '10');

@@ -104,12 +104,13 @@ final class ParticipationBloc
       }
       if (existing == null && saved == null) {
         if (data.detail.status != 'live' ||
-            !RegExp(r'^[1-9][0-9]{0,9} ||
+            !RegExp(r'^[1-9][0-9]{0,9}$').hasMatch(amount) ||
             validateContribution(amount, data.wallet.walletBalanceCents,
                 data.detail.remainingCents,
                 data.detail.listing.minimumInvestmentCents) != null) {
           emit(ParticipationDraft(
             reviewAmount: amount,
+            review: intent.review,
             error: 'Review the current funding limits before confirming.',
           ));
           return;
@@ -153,63 +154,6 @@ final class ParticipationBloc
         emit(ParticipationDraft(
           reviewAmount: amount,
           review: intent.review,
-          pending: retained,
-          error: participationError(error),
-          accepted: false,
-        ));
-      }
-    }
-  }
-}
-).hasMatch(amount) ||
-            validateContribution(amount, data.wallet.walletBalanceCents,
-                data.detail.remainingCents,
-                data.detail.listing.minimumInvestmentCents) != null) {
-          emit(ParticipationDraft(
-            reviewAmount: amount,
-            error: 'Review the current funding limits before confirming.',
-          ));
-          return;
-        }
-      }
-      durable = durable || saved != null;
-      retained = durable ? intent : null;
-      await _store.write(data.account.id, listingId, intent);
-      durable = true;
-      retained = intent;
-      if (emit.isDone || _closing || !_sessionIsCurrent()) return;
-      if (!_canDispatch()) {
-        emit(ParticipationDraft(reviewAmount:amount,pending:intent,error:'Verification or permissions changed. Refresh access before retrying.'));
-        return;
-      }
-      dispatched = true;
-      final receipt = ContributionReceipt.fromJson(await _api.contribute(
-        listingId, intent.amountCents, idempotencyKey: intent.key,
-      ));
-      if (receipt.contributionId.trim().isEmpty ||
-          receipt.journalId.trim().isEmpty) {
-        throw const FormatException('Incomplete contribution receipt');
-      }
-      // Cleanup failure cannot invalidate a confirmed server receipt.
-      try {
-        await _store.clear(data.account.id, listingId);
-      } catch (_) {}
-      if (!emit.isDone && !_closing && _sessionIsCurrent()) {
-        emit(ParticipationSucceeded(receipt, intent));
-      }
-    } catch (error) {
-      final definitive = existing == null && savedBeforeDispatch == false && dispatched && error is ApiException &&
-          ((error.status >= 400 && error.status < 500 && error.status != 408) ||
-              error.code == 'financial_execution_disabled');
-      if (definitive) {
-        try {
-          await _store.clear(data.account.id, listingId);
-          retained = null;
-        } catch (_) {}
-      }
-      if (!emit.isDone && !_closing && _sessionIsCurrent()) {
-        emit(ParticipationDraft(
-          reviewAmount: amount,
           pending: retained,
           error: participationError(error),
           accepted: false,

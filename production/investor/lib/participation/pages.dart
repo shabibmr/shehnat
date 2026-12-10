@@ -601,6 +601,8 @@ class _InvestState extends State<_InvestForm> {
                   ),
                   const SizedBox(height: 16),
                 ],
+                if (reviewAmount == null && error != null)
+                  ShehnatCallout(lead:'Not confirmed',message:error),
                 if (reviewAmount == null)
                   Form(
                     key: _form,
