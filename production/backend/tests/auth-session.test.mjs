@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {generateKeyPair,exportJWK,SignJWT} from 'jose';
+import {verifier,actor,staff} from '../dist/auth.js';
+
+test('signed JWT verifier rejects stale, future, expired, foreign and tampered tokens',async()=>{
+ const {publicKey,privateKey}=await generateKeyPair('RS256');
+ const jwk={...await exportJWK(publicKey),kid:'test-key',alg:'RS256',use:'sig'};
+ const server=createServer((_req,res)=>{res.setHeader('Content-Type','application/json');res.end(JSON.stringify({keys:[jwk]}));});
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ try{
+  const issuer='https://securetoken.google.com/test-project',audience='test-project';
+  const verify=verifier({issuer,audience,jwksUrl:'http://127.0.0.1:'+server.address().port+'/jwks',requireStaffMfa:true});
+  const now=Math.floor(Date.now()/1000);
+  const signed=async(overrides={})=>new SignJWT({sub:'synthetic-uid',iss:issuer,aud:audience,iat:now-600,exp:now+3600,email_verified:true,firebase:{sign_in_second_factor:'totp'},...overrides}).setProtectedHeader({alg:'RS256',kid:'test-key'}).sign(privateKey);
+  const valid=await signed();
+  assert.equal((await verify(valid)).secondFactor,'totp');
+  assert.equal((await verify(valid)).requireStaffMfa,true);
+  assert.equal((await verify(await signed({iat:now-899}))).subject,'synthetic-uid');
+  for(const overrides of [{iat:now-901},{iat:now+60},{exp:now-1},{iss:'https://other.invalid'},{aud:'other-project'},{sub:''},{iat:undefined}]){
+   await assert.rejects(verify(await signed(overrides)),e=>e.statusCode===401&&e.code==='invalid_token');
+  }
+  const parts=valid.split('.');parts[2]=(parts[2][0]==='A'?'B':'A')+parts[2].slice(1);
+  await assert.rejects(verify(parts.join('.')),e=>e.statusCode===401);
+  await assert.rejects(verify('invalid'),e=>e.statusCode===401);
+  const req={headers:{authorization:'Bearer '+valid}};
+  await assert.rejects(actor(req,{query:async()=>({rowCount:0,rows:[]})},verify),e=>e.statusCode===403&&e.code==='account_not_active');
+  const customer=await actor(req,{query:async()=>({rowCount:1,rows:[{account_type:'customer',permissions:['application.review']}]})},verify);
+  assert.throws(()=>staff(customer,'application.review'),e=>e.statusCode===403&&e.code==='staff_required');
+ }finally{await new Promise(resolve=>server.close(resolve));}
+});
