@@ -10,6 +10,7 @@ import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_state.dart';
 import 'package:shehnat_investor/features/kyc/presentation/kyc_page.dart';
 import 'participation_fixtures.dart';
+import 'package:shehnat_investor/features/kyc/presentation/bloc/kyc_bloc.dart';
 
 Future<void> mountKyc(WidgetTester tester,{String status='draft',bool legalReady=true}) async {
   final auth=AuthBloc(FixtureSessionRepository(initialCredential:'fixture'));
@@ -49,13 +50,24 @@ void main(){
   await mountKyc(tester);
   final reuse=find.text('Reuse id.pdf');
   await revealKyc(tester,reuse);
+  final bloc=BlocProvider.of<KycBloc>(tester.element(reuse));
+  expect(bloc.state.evidence,isEmpty);
   expect(find.text('Photo identification: id.pdf — scanned'),findsNothing);
   await tester.tap(reuse);
   await tester.pumpAndSettle();
   final selected=find.text('Photo identification: id.pdf — scanned');
-  await tester.drag(find.byType(ListView),const Offset(0,150));
-  await tester.pumpAndSettle();
-  expect(selected,findsOneWidget);
+  expect(bloc.state.evidence['photo_id']?.versionId,'photo');
+  // The selected row precedes the reuse button in a lazy list. Move to
+  // the top, then reveal the exact selected row instead of guessing an offset.
+  final list=find.descendant(of:find.byKey(const Key('screen-REG-04')),matching:find.byType(ListView));
+  for(var i=0;i<20&&selected.hitTestable().evaluate().isEmpty;i++){
+    await tester.drag(list,const Offset(0,100));
+    await tester.pumpAndSettle();
+  }
+  if(selected.hitTestable().evaluate().isEmpty) {
+    await revealKyc(tester,selected);
+  }
+  expect(selected.hitTestable(),findsOneWidget);
  });
  testWidgets('rejected application exposes no editable submission form',(tester) async{
   await mountKyc(tester,status:'rejected');
