@@ -324,3 +324,13 @@ Baseline 5fe884f (BE-17 merged). Migration 061; no live deployment.
 - [x] Final synchronized head 331fbf1 passed database 48601791130, integration 48601791110 and adapter 48601791103; merged at 580ef8d. No live migration or gate activation.
 - [ ] Separate release dependencies: real bank/evidence acceptance, approved financial rules, overrun/incident/settlement policies; no live migration or gate activation.
 See [BE-18 specification](docs/production/trade-finance/SALE_PROCEEDS_UTILIZATION.md).
+
+
+## BE-19 — Treasury overrun funding (development)
+Baseline 8090742, BE-18 merged. Migration 064 avoids concurrent PR #55 migrations 062/063.
+- [x] Author independent typed overrun request, clean evidence, versioned approve/execute/cancel, exact budget and funding gap snapshots, zero-gap authorization.
+- [x] Author gated atomic treasury contribution, immutable initial funding target, BE-18 allocation integration, pro-rata contribution tracking and reconciliation, scoped API and runtime safeguards.
+- [x] Author SQL rollback, independent-session race and restricted-runtime HTTP regression tests.
+- [ ] Verify fresh CI, synchronize latest main and reconcile concurrent shareholder guard changes if merged; merge only after all acceptance criteria.
+- [ ] Separate release dependencies: financial rule approval, staging UAT and live bank/evidence acceptance; no live migrations, deploy or activation.
+See [BE-19 specification](docs/production/trade-finance/TREASURY_OVERRUN_FUNDING.md).
