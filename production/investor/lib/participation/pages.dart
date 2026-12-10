@@ -1,5 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_bloc/flutter_bloc.dart' show BlocBuilder;
+import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_bloc.dart';
+import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_event.dart';
+import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_state.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/api/api_client.dart';
@@ -90,6 +94,26 @@ class _AsyncView<T> extends StatelessWidget {
   );
 }
 
+class _ReadView<T> extends StatelessWidget {
+  const _ReadView({required this.bloc, required this.builder});
+  final ReadBloc<T> bloc;
+  final Widget Function(T) builder;
+
+  @override
+  Widget build(BuildContext context) => BlocBuilder<ReadBloc<T>, ReadState<T>>(
+    bloc: bloc,
+    builder: (context, state) => _AsyncView<T>(
+      value: switch (state) {
+        ReadLoading<T>() => AsyncLoading<T>(),
+        ReadReady<T>(:final value) => AsyncData<T>(value),
+        ReadFailed<T>(:final error) => AsyncError<T>(error, StackTrace.empty),
+      },
+      retry: () => bloc.add(const ReadRequested()),
+      builder: builder,
+    ),
+  );
+}
+
 class _ListingTile extends StatelessWidget {
   const _ListingTile(this.listing);
   final ListingSummary listing;
@@ -125,15 +149,14 @@ class HomePage extends ConsumerWidget {
     id: 'DASH-01',
     title: 'Overview',
     refresh: () {
-      ref.invalidate(walletProvider);
-      ref.invalidate(listingsProvider);
+      ref.read(walletProvider).add(const ReadRequested());
+      ref.read(listingsProvider).add(const ReadRequested());
     },
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _AsyncView(
-          value: ref.watch(walletProvider),
-          retry: () => ref.invalidate(walletProvider),
+        _ReadView(
+          bloc: ref.watch(walletProvider),
           builder: (w) => ShehnatKpiCard(
             label: 'Available wallet balance',
             value: _amount(w.walletBalanceCents),
@@ -146,9 +169,8 @@ class HomePage extends ConsumerWidget {
         _gap,
         Text('Explore opportunities', style: Theme.of(c).textTheme.titleLarge),
         const SizedBox(height: 16),
-        _AsyncView(
-          value: ref.watch(listingsProvider),
-          retry: () => ref.invalidate(listingsProvider),
+        _ReadView(
+          bloc: ref.watch(listingsProvider),
           builder: (items) => items.isEmpty
               ? const ShehnatEmptyState(
                   title: 'No opportunities available',
@@ -176,10 +198,9 @@ class ShipmentsPage extends ConsumerWidget {
   Widget build(BuildContext c, WidgetRef ref) => JourneyPage(
     id: 'SHP-01',
     title: 'Opportunities',
-    refresh: () => ref.invalidate(listingsProvider),
-    child: _AsyncView(
-      value: ref.watch(listingsProvider),
-      retry: () => ref.invalidate(listingsProvider),
+    refresh: () => ref.read(listingsProvider).add(const ReadRequested()),
+    child: _ReadView(
+          bloc: ref.watch(listingsProvider),
       builder: (items) => items.isEmpty
           ? const ShehnatEmptyState(
               title: 'No opportunities available',
@@ -197,10 +218,9 @@ class ShipmentDetailPage extends ConsumerWidget {
   Widget build(BuildContext c, WidgetRef ref) => JourneyPage(
     id: 'SHP-03',
     title: 'Opportunity details',
-    refresh: () => ref.invalidate(listingProvider(listingId)),
-    child: _AsyncView(
-      value: ref.watch(listingProvider(listingId)),
-      retry: () => ref.invalidate(listingProvider(listingId)),
+    refresh: () => ref.read(listingProvider(listingId)).add(const ReadRequested()),
+    child: _ReadView(
+          bloc: ref.watch(listingProvider(listingId)),
       builder: (d) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -354,12 +374,12 @@ class _InvestState extends ConsumerState<InvestPage> {
         /* Retain replay protection. */
       }
       if (!mounted) return;
-      ref.invalidate(walletProvider);
+      ref.read(walletProvider).add(const ReadRequested());
       ref.invalidate(transactionsProvider);
       ref.invalidate(portfolioProvider);
       ref.invalidate(holdingProvider(widget.listingId));
       ref.invalidate(listingProvider(widget.listingId));
-      ref.invalidate(listingsProvider);
+      ref.read(listingsProvider).add(const ReadRequested());
     } catch (e) {
       final definitiveFirstRejection =
           !hadPriorPending &&
@@ -739,15 +759,14 @@ class WalletPage extends ConsumerWidget {
     id: 'WAL-01',
     title: 'Wallet',
     refresh: () {
-      ref.invalidate(walletProvider);
+      ref.read(walletProvider).add(const ReadRequested());
       ref.invalidate(transactionsProvider);
     },
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _AsyncView(
-          value: ref.watch(walletProvider),
-          retry: () => ref.invalidate(walletProvider),
+        _ReadView(
+          bloc: ref.watch(walletProvider),
           builder: (w) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
