@@ -79,6 +79,11 @@ class InvestorFixture {
   final bool enabled, failFirst, empty, verified, reject;
   bool? currentVerification;
   bool investmentPermission=true;
+  bool profilePermission=true;
+  bool profileConflict=false;
+  int profileVersion=1;
+  String profileName='Amina';
+  final profilePatches=<Map<String,dynamic>>[];
   final store = MemoryPendingStore();
   final postedKeys = <String>[];
   final postedAmounts = <String>[];
@@ -90,7 +95,13 @@ class InvestorFixture {
     httpClient: MockClient((r) async {
       final path = r.url.path;
       Object body;
-      if (r.method == 'POST' && path.endsWith('/contributions')) {
+      if(r.method=='PATCH'&&path=='/api/v1/me/party'){
+        profilePatches.add(Map<String,dynamic>.from(jsonDecode(r.body) as Map));
+        if(profileConflict||profilePatches.last['version']!=profileVersion) return http.Response(jsonEncode({'code':'stale_version'}),409);
+        if(!profilePermission)return http.Response(jsonEncode({'code':'forbidden'}),403);
+        profileName=profilePatches.last['displayName'] as String;profileVersion++;
+        body={'id':'party-1','display_name':profileName,'version':profileVersion};
+      }else if (r.method == 'POST' && path.endsWith('/contributions')) {
         final key = r.headers['Idempotency-Key']!;
         final amount = (jsonDecode(r.body) as Map)['amountCents'] as String;
         postedKeys.add(key);
@@ -130,16 +141,21 @@ class InvestorFixture {
           'id': 'account-1',
           'accountType': 'customer',
           'partyId': 'party-1',
-          'permissions': ['profile.own','application.submit',if(investmentPermission) 'investment.create'],
+          'permissions': [if(profilePermission) 'profile.own','application.submit',if(investmentPermission) 'investment.create'],
         };
       } else if (path == '/api/v1/me/party') {
         body = {
           'id': 'party-1',
-          'display_name': 'Amina',
+          'display_name': profileName,
+          'first_name':'Amina',
           'status': 'active',
           'kyc_status': (currentVerification??verified) ? 'approved' : 'pending',
-          'version': 1,
+          'version': profileVersion,
         };
+      } else if (path == '/api/v1/me/kyc/profile') {
+        body={'version':profileVersion,'firstName':'Amina','nationalityId':'in','residenceId':'ae','dateOfBirth':'1990-01-01'};
+      } else if(path=='/api/v1/meta/countries'){
+        body={'items':[{'id':'in','name':'India'},{'id':'ae','name':'United Arab Emirates'}]};
       } else if (path == '/api/v1/me/applications') {
         body={'items':[]};
       } else if (path == '/api/v1/me/wallet') {

@@ -1,0 +1,85 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shehnat_investor/api/api_client.dart';
+import 'package:shehnat_investor/features/authentication/domain/repositories/session_repository.dart';
+import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_bloc.dart';
+import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_state.dart';
+import 'package:shehnat_investor/features/access/presentation/bloc/access_bloc.dart';
+import 'package:shehnat_investor/features/access/presentation/bloc/access_event.dart';
+import 'package:shehnat_investor/screens/scaffold_page.dart';
+import '../data/profile_repository.dart';
+import 'bloc/profile_bloc.dart';
+import 'bloc/profile_event.dart';
+import 'bloc/profile_state.dart';
+
+class ProfileDetails extends StatelessWidget {
+  const ProfileDetails({super.key});
+  @override
+  Widget build(BuildContext context){
+    final auth=context.watch<AuthBloc>().state;
+    if(auth is! AuthAuthenticated)return const SizedBox.shrink();
+    final account=auth.account;
+    final api=context.watch<InvestorApi>();
+    final authBloc=context.read<AuthBloc>();
+    final session=context.read<SessionRepository?>();
+    return BlocProvider(
+      key:ObjectKey(api),
+      create:(_)=>ProfileBloc(ProfileRepository(api,account.accountId),isCurrent:(){
+        final now=authBloc.state;
+        return now is AuthAuthenticated&&identical(now.account,account)&&
+          (session is! ObservableGoogleSessionRepository||session.currentIdentity==account.providerUid);
+      })..add(const ProfileRefreshRequested()),
+      child:const _ProfileForm(),
+    );
+  }
+}
+class _ProfileForm extends StatefulWidget{
+  const _ProfileForm();
+  @override
+  State<_ProfileForm> createState()=>_ProfileFormState();
+}
+class _ProfileFormState extends State<_ProfileForm>{
+  final _name=TextEditingController();
+  ProfileSnapshot? _shown;
+  @override
+  void dispose(){_name.dispose();super.dispose();}
+  Widget _detail(String label,Object? value)=>Padding(
+    padding:const EdgeInsets.symmetric(vertical:6),
+    child:Text('$label: ${value is String&&value.trim().isNotEmpty?value:"Not provided"}'));
+  @override
+  Widget build(BuildContext context)=>BlocConsumer<ProfileBloc,ProfileState>(
+    listener:(context,state){
+      if(state.saved)context.read<AccessBloc>().add(const AccessRefreshRequested());
+    },
+    builder:(context,state){
+      final data=state.snapshot;
+      if(data!=null&&!identical(data,_shown)){_shown=data;_name.text=data.party.displayName;}
+      if(data==null){_shown=null;_name.clear();}
+      final identity=data?.identity;
+      final address=identity?['address'];
+      final mobile=identity?['mobile'];
+      return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        Text('Personal details',style:Theme.of(context).textTheme.titleLarge),
+        if(state.busy)const LinearProgressIndicator(),
+        if(state.message!=null)Text(state.message!,key:const Key('profile-message')),
+        if(data!=null)...[
+          TextField(key:const Key('profile-display-name'),controller:_name,enabled:state.canEdit,maxLength:200,
+            decoration:const InputDecoration(labelText:'Display name')),
+          ScreenButton(label:'Save display name',onPressed:state.canEdit?
+            ()=>context.read<ProfileBloc>().add(ProfileDisplayNameSaved(_name.text)):null),
+          const Text('Verified identity fields are read-only. Use the authorized verification process to request corrections.'),
+          _detail('First name',data.party.firstName),
+          _detail('Last name',data.party.lastName),
+          _detail('Date of birth',identity?['dateOfBirth']),
+          _detail('Nationality',data.countryName(identity?['nationalityId'])),
+          _detail('Country of residence',data.countryName(identity?['residenceId'])),
+          _detail('Mobile',mobile is Map?mobile['value']:null),
+          _detail('Mobile verification',mobile is Map&&mobile['verified']==true?'Verified':'Not verified'),
+          _detail('Address',address is Map?[address['line1'],address['line2'],address['city'],address['region'],address['postalCode']].whereType<String>().where((s)=>s.isNotEmpty).join(', '):null),
+          _detail('Occupation',identity?['occupation']),
+          _detail('Source of funds',identity?['sourceOfFunds']),
+        ],
+        ScreenButton(label:'Refresh personal details',onPressed:state.busy?null:()=>context.read<ProfileBloc>().add(const ProfileRefreshRequested())),
+      ]);
+    });
+}
