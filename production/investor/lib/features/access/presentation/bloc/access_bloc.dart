@@ -10,6 +10,7 @@ final class AccessBloc extends Bloc<AccessEvent,AccessState> {
   final bool Function() isCurrent;
   int _generation=0;
   Future<void> _refresh(AccessRefreshRequested event,Emitter<AccessState> emit) async {
+    if(!isCurrent()) return;
     final generation=++_generation;
     emit(const AccessLoading());
     try {

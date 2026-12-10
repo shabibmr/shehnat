@@ -27,6 +27,7 @@ Target: 15 December 2026. Priorities are proposed; actual acceptance requires st
 - [ ] INV-15 Server-authorized equity and treasury views; approved rules required.
 
 ## Integration status
+- INV-06 initial CI passed at c3f4274. Added concurrent refresh, stale identity, permission revocation, network failure and command deep-link regressions; contribution dispatch rechecks access after durable intent write. Backend investment permission is investment.create; withdrawal is customer/active/approved plus independent withdrawal gate, restrictions and verified bank, with no separate permission code. Add funds remains a non-executing placeholder; no invented funding permission or enabled gate. Fresh CI required.
 - PR #49 merged at 05d4935; all five latest workflows passed (81 Flutter tests expected). INV-04/05 code integration accepted, including migration 058, atomic consent and recovered evidence. Keep delivery checkboxes open until live legal publication, scanner, migration and staging UAT acceptance. Prior PR #49 pending entries below are historical.
 - INV-06 started on codex/investor-kyc-access: session-scoped access BLoC, account/party matching, fail-closed refresh, profile status and participation action checks. Wallet command-route verification guard added; exact wallet command permissions and broader route tests pending.
 - PR #49: 79/81 Flutter tests passed at 3849e8a; both failures were ambiguous scrollable selection in KYC widget tests. Use target-specific ensureVisible without weakening assertions. Final CI and merge pending.

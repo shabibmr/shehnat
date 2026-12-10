@@ -4,6 +4,7 @@ sealed class AccessState {
   const AccessState();
   bool permits(String permission) => false;
   bool get canInvest => false;
+  bool get canOpenWalletCommands => false;
 }
 final class AccessLoading extends AccessState {
   const AccessLoading();
@@ -19,6 +20,8 @@ final class AccessReady extends AccessState {
   bool get active => account.accountType=='customer' && account.partyId==party.id && party.status=='active';
   @override
   bool permits(String permission) => active && permissions.contains(permission);
+  @override
+  bool get canOpenWalletCommands => active && party.kycStatus=='approved';
   @override
   bool get canInvest => permits('investment.create') && party.kycStatus=='approved';
 }

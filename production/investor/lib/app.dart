@@ -86,7 +86,8 @@ class _AppState extends State<ShehnatInvestorApp> {
     _financial = FinancialScope(InvestorReadRepository(_api.api), widget.pendingStore);
     final api=_api;
     _access=AccessBloc(AccessRepository(api.api,account??'').load,
-      isCurrent:()=>identical(_api,api)&&session!=null&&_auth.state is AuthAuthenticated&&identical((_auth.state as AuthAuthenticated).account,session));
+      isCurrent:()=>identical(_api,api)&&session!=null&&_auth.state is AuthAuthenticated&&identical((_auth.state as AuthAuthenticated).account,session)&&
+        (repository is! ObservableGoogleSessionRepository || repository.currentIdentity==session.providerUid));
     if(session!=null) _access.add(const AccessRefreshRequested());
   }
 

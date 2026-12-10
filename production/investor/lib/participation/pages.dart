@@ -352,10 +352,12 @@ class _InvestState extends State<_InvestForm> {
   void initState() {
     super.initState();
     final auth = context.read<AuthBloc>();
+    final access=context.read<AccessBloc>();
     _bloc = ParticipationBloc(
       api: widget.api,
       store: widget.store,
       listingId: widget.listingId,
+      canDispatch:()=>!access.isClosed&&access.state.canInvest,
       sessionIsCurrent: () => mounted &&
           !widget.scope.isClosed &&
           auth.state is AuthAuthenticated &&
@@ -811,13 +813,13 @@ class WalletPage extends StatelessWidget {
         _gap,
         ShehnatButton(
           label: 'Add funds',
-          onPressed: () => c.push('/wallet/add'),
+          onPressed: c.watch<AccessBloc>().state.canOpenWalletCommands ? () => c.push('/wallet/add') : null,
           variant: ShehnatButtonVariant.secondary,
         ),
         const SizedBox(height: 12),
         ShehnatButton(
           label: 'Withdraw',
-          onPressed: () => c.push('/wallet/withdraw'),
+          onPressed: c.watch<AccessBloc>().state.canOpenWalletCommands ? () => c.push('/wallet/withdraw') : null,
           variant: ShehnatButtonVariant.secondary,
         ),
       ],

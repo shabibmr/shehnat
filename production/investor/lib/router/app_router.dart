@@ -175,7 +175,7 @@ String? accessRedirect(AccessState? access,String location) {
   // financial command screens to bypass verification via a deep link.
   if(access==null) return null;
   if(location=='/wallet/add'||location=='/wallet/withdraw') {
-    if(access is! AccessReady||!access.active||access.party.kycStatus!='approved') return '/kyc/status';
+    if(!access.canOpenWalletCommands) return '/kyc/status';
   }
   return null;
 }
