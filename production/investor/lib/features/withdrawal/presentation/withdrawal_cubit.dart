@@ -48,7 +48,7 @@ class WithdrawalCubit extends Cubit<WithdrawalState> {
       if(retry!=null){intent=retry;}
       else {
         if(!data.canRequest||bank==null||input==null||
-            !data.options.banks.any((b)=>b.id==bank.id&&b.version==bank.version))return;
+            !data.options.banks.any((b)=>b.id==bank.id&&b.version==bank.version)){return;}
         intent=WithdrawalIntent(bank.id,bank.version,validatedWithdrawalAmount(input,data),newContributionKey());
       }
     } catch (_) {
@@ -92,11 +92,11 @@ class WithdrawalCubit extends Cubit<WithdrawalState> {
         } catch (_) {}
         if(_valid)emit(WithdrawalState(data:data,receipt:receipt));
       });
-      if(_valid&&state.busy)emit(WithdrawalState(data:data,intent:retained,
-        error:acquired?'Request not dispatched. Refresh access before continuing.':'Another window is resolving a withdrawal. Refresh before continuing.'));
+      if(_valid&&state.busy){emit(WithdrawalState(data:data,intent:retained,
+        error:acquired?'Request not dispatched. Refresh access before continuing.':'Another window is resolving a withdrawal. Refresh before continuing.'));}
     } catch (_) {
-      if(_valid)emit(WithdrawalState(data:data,intent:retained,
-        error:retained==null?'Request was not confirmed. Refresh before trying again.':'Result is unresolved. Retry only this saved request; do not create another.'));
+      if(_valid){emit(WithdrawalState(data:data,intent:retained,
+        error:retained==null?'Request was not confirmed. Refresh before trying again.':'Result is unresolved. Retry only this saved request; do not create another.'));}
     } finally {_active.remove(account);}
   }
 }
