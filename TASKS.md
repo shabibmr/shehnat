@@ -304,10 +304,11 @@ The Admin web app (`production/admin`, branch `feat/admin-web-scaffold`) and its
 - [x] Staging Docker/ClamAV/reverse proxy deployment package and manual CI workflow authored; host setup and deployment verification pending.
 
 
-## BE-17 — Shipment sales and receipts (development branch, 10 December 2026)
-Baseline main f218481. Confirmed one original sale per shipment; manual finance verification; approved partial-payment shortfall; independent operational Stage 5 and collection closure. Migration 060 is authored, not deployed.
-- [x] Author original sale uniqueness, scoped scanned/encrypted evidence commands, manual receipt requests, independent gated receipt posting, partial payment and documented shortfall commands; multi-shipment escrow reconciliation correction.
-- [x] Author API registration and synthetic rollback regression for sales/receipts/shortfalls and second shipment activation.
-- [ ] Complete and verify all BE-17 acceptance criteria including returned sale correction, investor-safe projection, reconciliation and staff history/queue, restricted-runtime HTTP and concurrent receipts, external transaction/journal exclusivity across modules, secure receiving account provisioning and operational UAT.
-- [ ] Verify fresh CI at final PR head, reconcile tracker against merged implementation and merge only after acceptance. No live migrations or financial gate changes.
+## BE-17 — Shipment sales and receipts (PR #52, development)
+Baseline main f218481; migration 060. Four confirmed decisions: one original sale, manual independent verification, approved partial shortfall, operational Stage 5 separate from collection.
+- [x] Author sale creation/return/correction, immutable confirmation, scoped encrypted/scanned evidence, manual receipt verification, independent shortfall and audited reopening, gated atomic ledger posting, shared incoming-payment identity/journal uniqueness.
+- [x] Author multi-shipment activation correction, investor-safe collection projection, staff reconciliation and informational settlement preconditions, scoped payment/shortfall read models.
+- [x] Author and run disposable DB concurrency and restricted-runtime HTTP regressions. At b51804b all three workflows passed (48593695111, 48593695326, 48593695167); logs verify one receipt posting/no overcollection and concurrent idempotent submissions.
+- [ ] Verify fresh CI at final PR head including expanded shared claim and staff projection assertions; reconcile merge status only after verified acceptance.
+- [ ] Separate release dependencies: receiving account provisioning, provider canonical bank reference semantics, actual bank verification and storage/scanner UAT. Persisted payment exception and post-settlement corrections remain follow-up scope; overpayments fail closed. No live migrations or financial gate activation. Existing wallet credit gate remains closed.
 See [BE-17 specification](docs/production/trade-finance/SHIPMENT_SALES_RECEIPTS.md).
