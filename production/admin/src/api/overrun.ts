@@ -8,7 +8,12 @@ export interface ExpenseList {items:{id:string;description:string;status:string;
 export type OverrunAction='approve'|'reject'|'cancel'|'execute';
 export interface Proposal {quoteDigest:string;expenseVersion:number;reason:string;documentVersionId:string}
 export interface Result {id:string;status:string;version:number;shortfallCents:string;replayed:boolean;contributionId?:string;journalId?:string}
+export interface RecoveryCommand {id:string;kind:'proposal'|'decision';target_id:string;payload:Record<string,unknown>;created_at:string;outcome:Result|null;completed_at:string|null}
 export const overrun={
+ commands:(offset=0)=>request<{items:RecoveryCommand[];hasMore:boolean}>('GET','/api/v1/staff/overrun/commands?offset='+offset),
+ prepare:(key:string,kind:'proposal'|'decision',targetId:string,payload:Proposal|{version:number;action:OverrunAction;reason:string})=>request<{id:string;outcome:Result|null}>('POST','/api/v1/staff/overrun/commands',{key,kind,targetId,payload}),
+ run:(commandId:string)=>request<Result>('POST','/api/v1/staff/overrun/commands/'+id(commandId)+'/run'),
+
  capabilities:()=>request<{operations:boolean;finance:boolean}>('GET','/api/v1/staff/overrun/capabilities'),
  discovery:(offset=0)=>request<{items:{listing_id:string;listing_name:string;listing_number:string;shipment_id:string;shipment_name:string}[];hasMore:boolean}>('GET','/api/v1/staff/overrun/discovery?offset='+offset),
  expenses:(shipment:string)=>request<ExpenseList>('GET','/api/v1/shipments/'+id(shipment)+'/expenses'),

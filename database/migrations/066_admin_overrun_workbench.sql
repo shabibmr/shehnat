@@ -71,4 +71,80 @@ END $propose$;
 REVOKE ALL ON FUNCTION public.overrun_propose_bound(uuid,uuid,integer,text,uuid,text,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.overrun_propose_bound(uuid,uuid,integer,text,uuid,text,text) TO shehnat_api_trade;
 REVOKE EXECUTE ON FUNCTION public.overrun_propose(uuid,uuid,integer,text,uuid,text) FROM shehnat_api_trade;
+
+-- Durable, actor-scoped commands. Preparation commits independently of execution.
+CREATE TABLE public.overrun_command_journal (
+ id uuid PRIMARY KEY DEFAULT uuidv7(),
+ actor_id uuid NOT NULL REFERENCES public.users(id),
+ command_key text NOT NULL CHECK(command_key ~ '^[A-Za-z0-9_.:-]{1,100}$'),
+ kind text NOT NULL CHECK(kind IN ('proposal','decision')),
+ target_id uuid NOT NULL,
+ payload jsonb NOT NULL,
+ created_at timestamptz NOT NULL DEFAULT now(),
+ outcome jsonb,
+ completed_at timestamptz,
+ UNIQUE(actor_id,command_key),
+ CHECK((outcome IS NULL)=(completed_at IS NULL))
+);
+ALTER TABLE public.overrun_command_journal ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.overrun_command_journal FROM PUBLIC;
+CREATE FUNCTION public.overrun_command_guard() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+ IF TG_OP='DELETE' THEN RAISE EXCEPTION 'command history immutable'; END IF;
+ IF OLD.outcome IS NOT NULL OR NEW.outcome IS NULL OR NEW.completed_at IS NULL OR (to_jsonb(NEW)-'outcome'-'completed_at') IS DISTINCT FROM (to_jsonb(OLD)-'outcome'-'completed_at') THEN RAISE EXCEPTION 'command intent immutable'; END IF;
+ RETURN NEW;
+END $$;
+CREATE TRIGGER immutable_overrun_command BEFORE UPDATE OR DELETE ON public.overrun_command_journal FOR EACH ROW EXECUTE FUNCTION public.overrun_command_guard();
+CREATE FUNCTION public.overrun_command_prepare(p_actor uuid,p_key text,p_kind text,p_target uuid,p_payload jsonb) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE caps jsonb; j public.overrun_command_journal%ROWTYPE; e public.shipment_expenses%ROWTYPE; o public.expense_overrun_requests%ROWTYPE;
+BEGIN
+ caps:=public.overrun_staff_capabilities(p_actor);
+ IF p_kind='proposal' THEN
+ IF NOT (caps->>'operations')::boolean THEN RAISE EXCEPTION 'forbidden' USING ERRCODE='42501'; END IF;
+ SELECT * INTO e FROM public.shipment_expenses WHERE id=p_target;
+ IF NOT FOUND THEN RAISE EXCEPTION 'not_found' USING ERRCODE='P0002'; END IF;
+ IF jsonb_typeof(p_payload) IS DISTINCT FROM 'object' OR NOT (p_payload ?& ARRAY['expenseVersion','reason','documentVersionId','quoteDigest']) OR (p_payload-ARRAY['expenseVersion','reason','documentVersionId','quoteDigest'])<>'{}'::jsonb OR coalesce(p_payload->>'quoteDigest','') !~ '^[0-9a-f]{64}$' THEN RAISE EXCEPTION 'invalid intent' USING ERRCODE='22023'; END IF;
+ ELSIF p_kind='decision' THEN
+ IF NOT (caps->>'finance')::boolean THEN RAISE EXCEPTION 'forbidden' USING ERRCODE='42501'; END IF;
+ SELECT * INTO o FROM public.expense_overrun_requests WHERE id=p_target;
+ IF NOT FOUND THEN RAISE EXCEPTION 'not_found' USING ERRCODE='P0002'; END IF;
+ SELECT * INTO STRICT e FROM public.shipment_expenses WHERE id=o.expense_id;
+ IF p_actor IN(o.requested_by,e.created_by) THEN RAISE EXCEPTION 'independent finance required' USING ERRCODE='42501'; END IF;
+ IF jsonb_typeof(p_payload) IS DISTINCT FROM 'object' OR NOT (p_payload ?& ARRAY['version','action','reason']) OR (p_payload-ARRAY['version','action','reason'])<>'{}'::jsonb OR coalesce(p_payload->>'action','') NOT IN ('approve','reject','cancel','execute') THEN RAISE EXCEPTION 'invalid intent' USING ERRCODE='22023'; END IF;
+ ELSE RAISE EXCEPTION 'invalid intent' USING ERRCODE='22023';
+ END IF;
+ IF p_key IS NULL OR p_key !~ '^[A-Za-z0-9_.:-]{1,100}$' OR length(btrim(coalesce(p_payload->>'reason',''))) NOT BETWEEN 1 AND 1000 OR coalesce(p_payload->>CASE WHEN p_kind='proposal' THEN 'expenseVersion' ELSE 'version' END,'') !~ '^[1-9][0-9]{0,8}$' THEN RAISE EXCEPTION 'invalid intent' USING ERRCODE='22023'; END IF;
+ IF p_kind='proposal' THEN PERFORM public.sale_evidence_check(e.shipment_id,(p_payload->>'documentVersionId')::uuid,'proceeds_evidence'); END IF;
+ INSERT INTO public.overrun_command_journal(actor_id,command_key,kind,target_id,payload) VALUES(p_actor,p_key,p_kind,p_target,p_payload) ON CONFLICT(actor_id,command_key) DO NOTHING;
+ SELECT * INTO STRICT j FROM public.overrun_command_journal WHERE actor_id=p_actor AND command_key=p_key;
+ IF j.kind IS DISTINCT FROM p_kind OR j.target_id IS DISTINCT FROM p_target OR j.payload IS DISTINCT FROM p_payload THEN RAISE EXCEPTION 'command key conflict' USING ERRCODE='40001'; END IF;
+ RETURN jsonb_build_object('id',j.id,'outcome',j.outcome);
+END $$;
+CREATE FUNCTION public.overrun_command_run(p_actor uuid,p_id uuid) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE j public.overrun_command_journal%ROWTYPE; caps jsonb; result jsonb;
+BEGIN
+ SELECT * INTO j FROM public.overrun_command_journal WHERE id=p_id AND actor_id=p_actor FOR UPDATE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'not_found' USING ERRCODE='P0002'; END IF;
+ caps:=public.overrun_staff_capabilities(p_actor);
+ IF (j.kind='proposal' AND NOT (caps->>'operations')::boolean) OR (j.kind='decision' AND NOT (caps->>'finance')::boolean) THEN RAISE EXCEPTION 'forbidden' USING ERRCODE='42501'; END IF;
+ IF j.outcome IS NOT NULL THEN RETURN j.outcome||jsonb_build_object('replayed',true); END IF;
+ IF j.kind='proposal' THEN
+ result:=public.overrun_propose_bound(p_actor,j.target_id,(j.payload->>'expenseVersion')::integer,j.payload->>'reason',(j.payload->>'documentVersionId')::uuid,j.command_key,j.payload->>'quoteDigest');
+ ELSE
+ result:=public.overrun_decide(p_actor,j.target_id,(j.payload->>'version')::integer,j.payload->>'action',j.payload->>'reason');
+ END IF;
+ UPDATE public.overrun_command_journal SET outcome=result,completed_at=now() WHERE id=j.id;
+ RETURN result;
+END $$;
+CREATE FUNCTION public.overrun_command_list(p_actor uuid,p_offset integer) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE caps jsonb; items jsonb;
+BEGIN
+ caps:=public.overrun_staff_capabilities(p_actor);
+ IF NOT ((caps->>'operations')::boolean OR (caps->>'finance')::boolean) THEN RAISE EXCEPTION 'forbidden' USING ERRCODE='42501'; END IF;
+ IF p_offset IS NULL OR p_offset NOT BETWEEN 0 AND 100000 THEN RAISE EXCEPTION 'invalid offset' USING ERRCODE='22023'; END IF;
+ SELECT coalesce(jsonb_agg(to_jsonb(q) ORDER BY q.created_at DESC,q.id DESC),'[]'::jsonb) INTO items FROM (SELECT id,kind,target_id,payload,created_at,outcome,completed_at FROM public.overrun_command_journal WHERE actor_id=p_actor AND ((kind='proposal' AND (caps->>'operations')::boolean) OR (kind='decision' AND (caps->>'finance')::boolean)) ORDER BY created_at DESC,id DESC OFFSET p_offset LIMIT 101) q;
+ RETURN jsonb_build_object('items',CASE WHEN jsonb_array_length(items)>100 THEN items-100 ELSE items END,'hasMore',jsonb_array_length(items)>100);
+END $$;
+REVOKE ALL ON FUNCTION public.overrun_command_guard(),public.overrun_command_prepare(uuid,text,text,uuid,jsonb),public.overrun_command_run(uuid,uuid),public.overrun_command_list(uuid,integer) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.overrun_command_prepare(uuid,text,text,uuid,jsonb),public.overrun_command_run(uuid,uuid),public.overrun_command_list(uuid,integer) TO shehnat_api_trade;
 COMMIT;

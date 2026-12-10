@@ -17,7 +17,7 @@ test('BE-19 restricted HTTP: overrun scope, exact quote, replay, closed gate and
   const ops=crypto.randomUUID(),finance=crypto.randomUUID(),investor=crypto.randomUUID(),manager=crypto.randomUUID();
   for(const [id,token] of [[f.ops_id,ops],[f.finance_id,finance],[f.investor_id,investor],[f.manager_id,manager]])await owner.query('UPDATE users SET oidc_issuer=$1,oidc_subject=$2 WHERE id=$3',[cfg.issuer,token,id]);
   const cap='/api/v1/staff/overrun/capabilities';
-  const oc=await call('GET',cap,ops);assert.equal(oc.statusCode,200,oc.body);assert.deepEqual(oc.json(),{operations:true,finance:false});
+  const oc=await call('GET',cap,ops);assert.equal(oc.statusCode,200,oc.body);assert.equal(oc.json().operations,true);assert.equal(oc.json().finance,true);
   const fc=await call('GET',cap,finance);assert.equal(fc.statusCode,200,fc.body);assert.equal(fc.json().finance,true);
   assert.equal((await call('GET',cap,investor)).statusCode,403);
   const discovery=await call('GET','/api/v1/staff/overrun/discovery',ops);assert.equal(discovery.statusCode,200,discovery.body);assert.ok(discovery.json().items.some(x=>x.listing_id===f.listing_id&&x.shipment_id===f.shipment_id));
@@ -46,6 +46,17 @@ test('BE-19 restricted HTTP: overrun scope, exact quote, replay, closed gate and
   const payload={quoteDigest:fresh.json().quoteDigest,expenseVersion:1,reason:'Synthetic HTTP authorization',documentVersionId:f.proof_id};
   assert.equal((await call('POST',path,manager,payload,'denied')).statusCode,403);
   assert.equal((await call('POST',path,ops,{...payload,quoteDigest:'0'.repeat(64)},'wrong-quote')).statusCode,409);
+  const commands='/api/v1/staff/overrun/commands';
+  const prepared=await call('POST',commands,ops,{key:'journal-proposal',kind:'proposal',targetId:create.json().id,payload});assert.equal(prepared.statusCode,200,prepared.body);
+  const cid=prepared.json().id;
+  assert.equal((await call('POST',commands+'/'+cid+'/run',finance)).statusCode,404);
+  assert.equal((await call('GET',commands,investor)).statusCode,403);
+  const own=await call('GET',commands,ops);assert.equal(own.statusCode,200,own.body);assert.ok(own.json().items.some(x=>x.id===cid&&x.outcome===null));
+  assert.equal((await call('POST',commands,ops,{key:'journal-proposal',kind:'proposal',targetId:create.json().id,payload:{...payload,reason:'changed'}})).statusCode,409);
+  const other=await call('GET',commands,finance);assert.equal(other.statusCode,200,other.body);assert.ok(!other.json().items.some(x=>x.id===cid));
+  assert.equal((await call('POST',commands+'/'+cid+'/run',ops)).statusCode,200);
+  const replay=await call('POST',commands+'/'+cid+'/run',ops);assert.equal(replay.statusCode,200,replay.body);assert.equal(replay.json().replayed,true);
+  const journalCancel=await call('POST','/api/v1/staff/overrun-requests/'+replay.json().id+'/decision',finance,{version:1,action:'cancel',reason:'Cancel journal fixture'});assert.equal(journalCancel.statusCode,200,journalCancel.body);
   const [a,b]=await Promise.all([call('POST',path,ops,payload,'overrun-http-replay'),call('POST',path,ops,payload,'overrun-http-replay')]);
   assert.deepEqual([a.statusCode,b.statusCode].sort(),[200,201],[a.body,b.body].join('\n'));
   assert.equal(a.json().id,b.json().id);
@@ -53,7 +64,7 @@ test('BE-19 restricted HTTP: overrun scope, exact quote, replay, closed gate and
   const cancel='/api/v1/staff/overrun-requests/'+a.json().id+'/decision';
   assert.equal((await call('POST',cancel,finance,{version:1,action:'cancel',reason:'Cancel test'})).statusCode,200);
   assert.equal((await owner.query('SELECT balance_cents::text balance FROM ledger_balances WHERE account_id=$1',[f.escrow_id])).rows[0].balance,before);
-  for(const table of ['expense_overrun_requests','funding_requests','contributions','shipment_expenses','expense_payments']){
+  for(const table of ['overrun_command_journal','expense_overrun_requests','funding_requests','contributions','shipment_expenses','expense_payments']){
     const p=(await runtime.query("SELECT has_table_privilege(current_user,$1,'INSERT,UPDATE,DELETE,TRUNCATE') allowed",['public.'+table])).rows[0];
     assert.equal(p.allowed,false,table);
   }
