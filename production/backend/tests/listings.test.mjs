@@ -36,8 +36,14 @@ try{
  const rid=review.json().id;
  const assessment=await call('POST','/api/v1/staff/listing-reviews/'+rid+'/assessment',staffToken,{version:1,marketPriceCents:'300000',assessment:'Synthetic assessment',outcome:'acceptable'});assert.equal(assessment.statusCode,200,assessment.body);
  const blocked=await call('POST','/api/v1/staff/listing-reviews/'+rid+'/decision',staffToken,{version:assessment.json().version,action:'approve'});assert.equal(blocked.statusCode,422,blocked.body);
- const rejected=await call('POST','/api/v1/staff/listing-reviews/'+rid+'/decision',staffToken,{version:assessment.json().version,action:'return',reason:'Revise plan'});assert.equal(rejected.statusCode,200,rejected.body);assert.equal(rejected.json().listingStatus,'rejected');
- const reopened=await call('POST','/api/v1/me/listings/'+id+'/reopen',token,{version:rejected.json().listingVersion});assert.equal(reopened.statusCode,200,reopened.body);
+ const offered=await call('POST','/api/v1/staff/listing-reviews/'+rid+'/terms-offer',staffToken,{version:assessment.json().version,managerCapitalPct:25,investorProfitPct:65,minimumInvestmentCents:'2000',reason:'Synthetic terms adjustment'});assert.equal(offered.statusCode,200,offered.body);
+ const offers=await call('GET','/api/v1/me/listings/'+id+'/terms-offers',token);assert.equal(offers.statusCode,200,offers.body);assert.equal(offers.json().items.length,1);const offer=offers.json().items[0];
+ const foreign=await call('GET','/api/v1/me/listings/'+id+'/terms-offers',other);assert.equal(foreign.json().items.length,0);
+ const accepted=await call('POST','/api/v1/me/listings/'+id+'/terms-response',token,{version:offer.listing_version,offerId:offer.id,decision:'accept'});assert.equal(accepted.statusCode,200,accepted.body);assert.notEqual(accepted.json().approvalRequestId,rid);
+ const versions=(await pool.query('SELECT revision,manager_capital_pct,investor_profit_pct,minimum_investment_cents FROM listing_versions WHERE listing_id=$1 ORDER BY revision',[id])).rows;assert.equal(versions.length,2);assert.equal(Number(versions[0].manager_capital_pct),20);assert.equal(Number(versions[1].manager_capital_pct),25);assert.equal(Number(versions[1].investor_profit_pct),65);
+ const duplicate=await call('POST','/api/v1/me/listings/'+id+'/terms-response',token,{version:offer.listing_version,offerId:offer.id,decision:'accept'});assert.equal(duplicate.statusCode,409,duplicate.body);
+ const fresh=await call('POST','/api/v1/staff/listing-reviews/'+accepted.json().approvalRequestId+'/decision',staffToken,{version:1,action:'return',reason:'Synthetic return'});assert.equal(fresh.statusCode,200,fresh.body);
+ const reopened=await call('POST','/api/v1/me/listings/'+id+'/reopen',token,{version:fresh.json().listingVersion});assert.equal(reopened.statusCode,200,reopened.body);
  const discovered=await call('GET','/api/v1/listings',other);assert.equal(discovered.statusCode,200,discovered.body);assert.ok(!discovered.json().items.some(x=>x.id===id));
  }finally{await app.close();await pool.end()}
 });
