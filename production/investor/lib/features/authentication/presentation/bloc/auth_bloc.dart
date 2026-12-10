@@ -48,6 +48,8 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
       final current = state;
       if (current is AuthAuthenticated && identical(current.account, event.account)) {
         emit(const AuthSignedOut());
+        final repository=_repository;
+        if(repository is ObservableGoogleSessionRepository && repository.currentIdentity!=event.account.providerUid) return;
         try { await _repository.signOut(); } catch (_) {
           // Keep protected routes closed even if provider cleanup fails.
         }
@@ -146,7 +148,11 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
       }
     } on SessionRevoked {
       emit(const AuthSignedOut());
-      try { await _repository.signOut(); } catch (_) {}
+      // A provider may have switched while an old credential was checked.
+      // Do not sign out a different provider identity on a stale exception.
+      if(_repository is! ObservableGoogleSessionRepository) {
+        try { await _repository.signOut(); } catch (_) {}
+      }
     } on GoogleSignInCancelled {
       emit(const AuthSignedOut());
     } on RegistrationRequired catch (registration) {
