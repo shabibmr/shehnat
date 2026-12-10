@@ -302,3 +302,15 @@ The Admin web app (`production/admin`, branch `feat/admin-web-scaffold`) and its
 - [x] Restricted treasury commit/replay and Migration 039 CI passed (48479727513, 48479727415).
 - [x] Supabase staging project shehnat (PostgreSQL 17.12) migrated through 039; scoped API role membership and RLS read policies applied, public grants blocked and funding flags disabled; real login verification pending.
 - [x] Staging Docker/ClamAV/reverse proxy deployment package and manual CI workflow authored; host setup and deployment verification pending.
+
+
+## BE-17 — Shipment sales and receipts (PR #52, development)
+Baseline main f218481; migration 060. Four confirmed decisions: one original sale, manual independent verification, approved partial shortfall, operational Stage 5 separate from collection.
+- [x] Author sale creation/return/correction, immutable confirmation, scoped encrypted/scanned evidence, manual receipt verification, independent shortfall and audited reopening, gated atomic ledger posting, shared incoming-payment identity/journal uniqueness.
+- [x] Author multi-shipment activation correction, investor-safe collection projection, staff reconciliation and informational settlement preconditions, scoped payment/shortfall read models.
+- [x] Author and run disposable DB concurrency and restricted-runtime HTTP regressions. At b51804b all three workflows passed (48593695111, 48593695326, 48593695167); logs verify one receipt posting/no overcollection and concurrent idempotent submissions.
+- [x] Verify previous final-head CI at 8e2f73a (48594455530, 48594455285, 48594455282); all three passed.
+- [x] Author persistent overpayment exception and independent verification, scoped finance exception history, closure blocking, duplicate protection and expanded synthetic/HTTP/race regressions.
+- [ ] Verify fresh CI at final PR head including persistent exception assertions; reconcile merge status only after verified acceptance.
+- [ ] Separate release dependencies: receiving account provisioning, provider canonical bank reference semantics, actual bank verification and storage/scanner UAT. Verified excess disposition and late/post-settlement corrections remain follow-up policy scope; unresolved excess persists and fails closed. No live migrations or financial gate activation. Existing wallet credit gate remains closed.
+See [BE-17 specification](docs/production/trade-finance/SHIPMENT_SALES_RECEIPTS.md).
