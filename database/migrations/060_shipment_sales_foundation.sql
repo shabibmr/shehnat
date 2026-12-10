@@ -198,9 +198,139 @@ BEGIN
  SELECT * INTO r FROM public.shipment_sales WHERE shipment_id=p_shipment AND sale_kind='original';
  SELECT coalesce(sum(amount_cents),0) INTO received FROM public.shipment_sale_receipts WHERE sale_id=r.id;
  SELECT coalesce(sum(amount_cents),0) INTO shortfall FROM public.shipment_sale_shortfalls WHERE sale_id=r.id AND status='approved';
- RETURN jsonb_build_object('shipmentId',p_shipment,'operationalStage',(SELECT derived_stage FROM public.shipment_progress WHERE shipment_id=p_shipment),'sale',CASE WHEN r.id IS NULL THEN NULL ELSE jsonb_build_object('id',r.id,'status',r.status,'version',r.version,'invoiceReference',r.invoice_reference,'invoiceAmountCents',r.amount_cents::text,'receivedCents',received::text,'approvedShortfallCents',shortfall::text,'outstandingCents',greatest(r.amount_cents-received-shortfall,0)::text,'collectionStatus',CASE WHEN r.status<>'confirmed' THEN 'awaiting_sale' WHEN shortfall>0 THEN 'closed_with_shortfall' WHEN received=r.amount_cents THEN 'fully_paid' WHEN received>0 THEN 'partially_paid' ELSE 'awaiting_payment' END) END,'executionEnabled',false);
+ RETURN jsonb_build_object('shipmentId',p_shipment,'operationalStage',(SELECT derived_stage FROM public.shipment_progress WHERE shipment_id=p_shipment),'sale',CASE WHEN r.id IS NULL THEN NULL ELSE jsonb_build_object('id',r.id,'status',r.status,'version',r.version,'invoiceReference',r.invoice_reference,'invoiceAmountCents',r.amount_cents::text,'receivedCents',received::text,'approvedShortfallCents',shortfall::text,'outstandingCents',greatest(r.amount_cents-received-shortfall,0)::text,'collectionStatus',CASE WHEN r.status<>'confirmed' THEN 'awaiting_sale' WHEN shortfall>0 THEN 'closed_with_shortfall' WHEN received=r.amount_cents THEN 'fully_paid' WHEN received>0 THEN 'partially_paid' ELSE 'awaiting_payment' END) END,'executionEnabled',public.sale_receipts_enabled() AND public.internal_funding_enabled());
 END $;
 REVOKE ALL ON FUNCTION public.sale_actor(uuid,uuid),public.sale_evidence_check(uuid,uuid,text),public.sale_evidence_upload(uuid,uuid,text,text,text,bigint,text,text,text),public.sale_propose(uuid,uuid,text,date,bigint,uuid),public.sale_confirm(uuid,uuid,integer,text),public.sale_read(uuid,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.sale_evidence_upload(uuid,uuid,text,text,text,bigint,text,text,text),public.sale_propose(uuid,uuid,text,date,bigint,uuid),public.sale_confirm(uuid,uuid,integer,text),public.sale_read(uuid,uuid) TO shehnat_api_trade;
+
+
+-- Operator-managed approved receiving account identifiers; no synthetic account seeded.
+CREATE TABLE public.sale_receiving_accounts(account_ref text PRIMARY KEY CHECK(length(btrim(account_ref)) BETWEEN 1 AND 200),is_active boolean NOT NULL DEFAULT true);
+ALTER TABLE public.sale_receiving_accounts ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.sale_receiving_accounts FROM PUBLIC;
+ALTER TABLE public.shipment_receipt_requests ADD COLUMN request_key text;
+CREATE UNIQUE INDEX uq_sale_receipt_request_key ON public.shipment_receipt_requests(created_by,request_key) WHERE request_key IS NOT NULL;
+CREATE FUNCTION public.sale_receipt_submit(p_actor uuid,p_sale uuid,p_amount bigint,p_received timestamptz,p_account text,p_ref text,p_payer text,p_doc uuid,p_key text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $
+DECLARE sh uuid; s public.shipment_sales%ROWTYPE; q public.shipment_receipt_requests%ROWTYPE; total numeric;
+BEGIN
+ SELECT shipment_id INTO sh FROM public.shipment_sales WHERE id=p_sale;
+ IF NOT FOUND THEN RAISE EXCEPTION 'not_found' USING ERRCODE='P0002'; END IF;
+ PERFORM public.expense_context(sh);
+ PERFORM public.sale_actor(p_actor,sh);
+ SELECT * INTO s FROM public.shipment_sales WHERE id=p_sale FOR UPDATE;
+ IF p_amount IS NULL OR p_amount NOT BETWEEN 1 AND 100000000000 OR p_received IS NULL OR p_received>now() OR length(btrim(coalesce(p_account,''))) NOT BETWEEN 1 AND 200 OR length(btrim(coalesce(p_ref,''))) NOT BETWEEN 1 AND 200 OR length(btrim(coalesce(p_payer,''))) NOT BETWEEN 1 AND 200 OR p_key IS NULL OR p_key !~ '^[A-Za-z0-9_.:-]{1,100} THEN RAISE EXCEPTION 'invalid receipt' USING ERRCODE='22023'; END IF;
+ SELECT * INTO q FROM public.shipment_receipt_requests WHERE created_by=p_actor AND request_key=p_key;
+ IF FOUND THEN
+ IF q.sale_id<>p_sale OR q.amount_cents<>p_amount OR q.received_at<>p_received OR q.receiving_account_ref<>btrim(p_account) OR q.external_reference<>lower(btrim(p_ref)) OR q.payer_name<>btrim(p_payer) OR q.evidence_version_id<>p_doc THEN RAISE EXCEPTION 'receipt replay conflict' USING ERRCODE='40001'; END IF;
+ RETURN jsonb_build_object('id',q.id,'status',q.status,'version',q.version,'replayed',true);
+ END IF;
+ IF s.status<>'confirmed' OR EXISTS(SELECT 1 FROM public.shipment_sale_shortfalls WHERE sale_id=p_sale AND status='approved') THEN RAISE EXCEPTION 'collection unavailable' USING ERRCODE='40001'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.sale_receiving_accounts WHERE account_ref=btrim(p_account) AND is_active) THEN RAISE EXCEPTION 'receiving account not approved' USING ERRCODE='23514'; END IF;
+ PERFORM public.sale_evidence_check(sh,p_doc,'sale_receipt');
+ SELECT coalesce(sum(amount_cents),0) INTO total FROM public.shipment_sale_receipts WHERE sale_id=p_sale;
+ IF total+p_amount>s.amount_cents THEN RAISE EXCEPTION 'overpayment requires reconciliation' USING ERRCODE='23514'; END IF;
+ IF EXISTS(SELECT 1 FROM public.sale_external_payment_registry WHERE receiving_account_ref=btrim(p_account) AND external_reference=lower(btrim(p_ref))) THEN RAISE EXCEPTION 'duplicate external payment' USING ERRCODE='23505'; END IF;
+ INSERT INTO public.shipment_receipt_requests(sale_id,amount_cents,received_at,receiving_account_ref,external_reference,payer_name,evidence_version_id,created_by,request_key) VALUES(p_sale,p_amount,p_received,btrim(p_account),lower(btrim(p_ref)),btrim(p_payer),p_doc,p_actor,p_key) RETURNING * INTO q;
+ UPDATE public.shipment_sale_shortfalls SET status='stale' WHERE sale_id=p_sale AND status='proposed';
+ INSERT INTO public.audit_logs(actor_id,actor_kind,action,entity_type,entity_id) VALUES(p_actor,'user','receipt.submit','shipment_receipt_request',q.id);
+ RETURN jsonb_build_object('id',q.id,'status',q.status,'version',q.version,'replayed',false);
+END $;
+CREATE FUNCTION public.sale_receipt_guard() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $
+BEGIN
+ IF NOT public.sale_receipts_enabled() OR NOT public.internal_funding_enabled() OR NOT EXISTS(
+ SELECT 1 FROM public.shipment_sales s JOIN public.shipments sh ON sh.id=s.shipment_id JOIN public.listings l ON l.approved_version_id=sh.listing_version_id JOIN public.ledger_accounts a ON a.listing_id=l.id AND a.kind='escrow'
+ JOIN public.ledger_transactions t ON t.id=NEW.ledger_transaction_id JOIN public.shipment_receipt_requests q ON q.id::text=t.reference AND q.sale_id=s.id
+ WHERE s.id=NEW.sale_id AND s.shipment_id=NEW.shipment_id AND s.status='confirmed' AND l.status='live' AND q.status='pending' AND q.amount_cents=NEW.amount_cents AND q.received_at=NEW.received_at AND q.external_reference=NEW.receipt_reference AND q.created_by<>NEW.created_by
+ AND t.kind='shipment_sale_receipt' AND t.status='posted' AND t.created_by=NEW.created_by AND t.idempotency_key='sale-receipt:'||q.id
+ AND (SELECT count(*) FROM public.ledger_entries WHERE transaction_id=t.id)=2
+ AND EXISTS(SELECT 1 FROM public.ledger_entries WHERE transaction_id=t.id AND account_id=a.id AND amount_cents=NEW.amount_cents)
+ AND EXISTS(SELECT 1 FROM public.ledger_entries e JOIN public.ledger_accounts ext ON ext.id=e.account_id WHERE e.transaction_id=t.id AND e.account_id=NEW.external_account_id AND ext.code='external:clearing' AND ext.kind='external' AND e.amount_cents=-NEW.amount_cents)
+ ) THEN RAISE EXCEPTION 'invalid receipt journal'; END IF;
+ RETURN NEW;
+END $;
+DROP TRIGGER gate_shipment_sale_receipts ON public.shipment_sale_receipts;
+CREATE TRIGGER gate_shipment_sale_receipts BEFORE INSERT ON public.shipment_sale_receipts FOR EACH ROW EXECUTE FUNCTION public.sale_receipt_guard();
+CREATE FUNCTION public.sale_receipt_decide(p_actor uuid,p_request uuid,p_version integer,p_action text,p_reason text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $
+DECLARE sh uuid; lid uuid; sid uuid; q public.shipment_receipt_requests%ROWTYPE; s public.shipment_sales%ROWTYPE; total numeric; esc uuid; ext uuid; j uuid; rid uuid;
+BEGIN
+ PERFORM public.treasury_require_permission(p_actor);
+ IF p_action IS NULL OR p_action NOT IN ('confirm','reject','return') OR p_version IS NULL OR p_version<1 OR length(btrim(coalesce(p_reason,''))) NOT BETWEEN 1 AND 1000 THEN RAISE EXCEPTION 'invalid decision' USING ERRCODE='22023'; END IF;
+ SELECT s1.shipment_id,s1.id INTO sh,sid FROM public.shipment_receipt_requests q1 JOIN public.shipment_sales s1 ON s1.id=q1.sale_id WHERE q1.id=p_request;
+ IF NOT FOUND THEN RAISE EXCEPTION 'not_found' USING ERRCODE='P0002'; END IF;
+ lid:=public.expense_context(sh);
+ SELECT * INTO s FROM public.shipment_sales WHERE id=sid FOR UPDATE;
+ SELECT * INTO q FROM public.shipment_receipt_requests WHERE id=p_request FOR UPDATE;
+ IF q.created_by=p_actor THEN RAISE EXCEPTION 'independent finance required' USING ERRCODE='42501'; END IF;
+ IF q.status='confirmed' AND p_action='confirm' AND q.decided_by=p_actor AND q.version=p_version+1 AND q.reason=btrim(p_reason) THEN
+ RETURN jsonb_build_object('id',q.id,'status',q.status,'version',q.version,'receiptId',q.posted_receipt_id,'journalId',(SELECT ledger_transaction_id FROM public.shipment_sale_receipts WHERE id=q.posted_receipt_id),'replayed',true);
+ END IF;
+ IF q.status<>'pending' OR q.version<>p_version OR s.status<>'confirmed' THEN RAISE EXCEPTION 'stale receipt' USING ERRCODE='40001'; END IF;
+ IF p_action='confirm' THEN
+ IF NOT public.sale_receipts_enabled() OR NOT public.internal_funding_enabled() THEN RAISE EXCEPTION 'sale receipt disabled' USING ERRCODE='55000'; END IF;
+ IF EXISTS(SELECT 1 FROM public.shipment_sale_shortfalls WHERE sale_id=s.id AND status='approved') OR EXISTS(SELECT 1 FROM public.settlements WHERE listing_id=lid) THEN RAISE EXCEPTION 'collection closed' USING ERRCODE='40001'; END IF;
+ PERFORM public.sale_evidence_check(sh,q.evidence_version_id,'sale_receipt');
+ PERFORM 1 FROM public.sale_receiving_accounts WHERE account_ref=q.receiving_account_ref AND is_active FOR SHARE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'receiving account not approved' USING ERRCODE='23514'; END IF;
+ SELECT coalesce(sum(amount_cents),0) INTO total FROM public.shipment_sale_receipts WHERE sale_id=s.id;
+ IF total+q.amount_cents>s.amount_cents THEN RAISE EXCEPTION 'overpayment requires reconciliation' USING ERRCODE='23514'; END IF;
+ IF EXISTS(SELECT 1 FROM public.sale_external_payment_registry WHERE receiving_account_ref=q.receiving_account_ref AND external_reference=q.external_reference) THEN RAISE EXCEPTION 'duplicate external payment' USING ERRCODE='23505'; END IF;
+ SELECT id INTO esc FROM public.ledger_accounts WHERE listing_id=lid AND kind='escrow';
+ SELECT id INTO ext FROM public.ledger_accounts WHERE code='external:clearing' AND kind='external';
+ IF esc IS NULL OR ext IS NULL THEN RAISE EXCEPTION 'receipt accounts missing'; END IF;
+ j:=public.ledger_post('shipment_sale_receipt','sale-receipt:'||q.id,jsonb_build_array(jsonb_build_object('account_id',ext,'amount_cents',(-q.amount_cents)::text),jsonb_build_object('account_id',esc,'amount_cents',q.amount_cents::text)),q.id::text,NULL,p_actor);
+ INSERT INTO public.shipment_sale_receipts(sale_id,shipment_id,amount_cents,external_account_id,ledger_transaction_id,receipt_reference,received_at,created_by) VALUES(s.id,sh,q.amount_cents,ext,j,q.external_reference,q.received_at,p_actor) RETURNING id INTO rid;
+ INSERT INTO public.sale_external_payment_registry VALUES(q.receiving_account_ref,q.external_reference,rid);
+ UPDATE public.shipment_sale_shortfalls SET status='stale' WHERE sale_id=s.id AND status='proposed';
+ INSERT INTO public.outbox_events(event_type,aggregate_type,aggregate_id,dedupe_key,payload) VALUES('sale.receipt_confirmed','shipment_sale',s.id,'sale-receipt:'||q.id,jsonb_build_object('receiptId',rid,'amountCents',q.amount_cents::text));
+ END IF;
+ UPDATE public.shipment_receipt_requests SET status=CASE p_action WHEN 'confirm' THEN 'confirmed' WHEN 'reject' THEN 'rejected' ELSE 'returned' END,version=version+1,decided_by=p_actor,decided_at=now(),reason=btrim(p_reason),posted_receipt_id=rid WHERE id=q.id RETURNING * INTO q;
+ INSERT INTO public.audit_logs(actor_id,actor_kind,action,entity_type,entity_id,details) VALUES(p_actor,'user','receipt.'||p_action,'shipment_receipt_request',q.id,jsonb_build_object('reason',btrim(p_reason),'journalId',j));
+ RETURN jsonb_build_object('id',q.id,'status',q.status,'version',q.version,'receiptId',rid,'journalId',j,'replayed',false);
+END $;
+CREATE FUNCTION public.sale_shortfall_propose(p_actor uuid,p_sale uuid,p_version integer,p_reason text,p_doc uuid) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $
+DECLARE sh uuid; lid uuid; manager uuid; s public.shipment_sales%ROWTYPE; total numeric; q public.shipment_sale_shortfalls%ROWTYPE;
+BEGIN
+ SELECT shipment_id INTO sh FROM public.shipment_sales WHERE id=p_sale;
+ IF NOT FOUND THEN RAISE EXCEPTION 'not_found' USING ERRCODE='P0002'; END IF;
+ lid:=public.expense_context(sh);
+ SELECT manager_party_id INTO manager FROM public.listings WHERE id=lid;
+ IF public.shipment_actor(p_actor,manager)<>'operations' THEN RAISE EXCEPTION 'operations required' USING ERRCODE='42501'; END IF;
+ SELECT * INTO s FROM public.shipment_sales WHERE id=p_sale FOR UPDATE;
+ IF s.status<>'confirmed' OR s.version IS DISTINCT FROM p_version OR EXISTS(SELECT 1 FROM public.settlements WHERE listing_id=lid) THEN RAISE EXCEPTION 'stale sale' USING ERRCODE='40001'; END IF;
+ IF length(btrim(coalesce(p_reason,''))) NOT BETWEEN 1 AND 1000 THEN RAISE EXCEPTION 'reason required' USING ERRCODE='22023'; END IF;
+ PERFORM public.sale_evidence_check(sh,p_doc,'sale_shortfall');
+ SELECT coalesce(sum(amount_cents),0) INTO total FROM public.shipment_sale_receipts WHERE sale_id=s.id;
+ IF total<=0 OR total>=s.amount_cents OR EXISTS(SELECT 1 FROM public.shipment_receipt_requests WHERE sale_id=s.id AND status IN ('pending','returned')) THEN RAISE EXCEPTION 'shortfall not eligible' USING ERRCODE='23514'; END IF;
+ INSERT INTO public.shipment_sale_shortfalls(sale_id,amount_cents,receipt_snapshot_cents,sale_version,reason,evidence_version_id,requested_by) VALUES(s.id,s.amount_cents-total,total,s.version,btrim(p_reason),p_doc,p_actor) RETURNING * INTO q;
+ INSERT INTO public.audit_logs(actor_id,actor_kind,action,entity_type,entity_id) VALUES(p_actor,'user','shortfall.propose','shipment_sale_shortfall',q.id);
+ RETURN jsonb_build_object('id',q.id,'status',q.status,'amountCents',q.amount_cents::text);
+END $;
+CREATE FUNCTION public.sale_shortfall_decide(p_actor uuid,p_shortfall uuid,p_action text,p_reason text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $
+DECLARE sh uuid; lid uuid; sid uuid; q public.shipment_sale_shortfalls%ROWTYPE; s public.shipment_sales%ROWTYPE; total numeric;
+BEGIN
+ PERFORM public.treasury_require_permission(p_actor);
+ IF p_action IS NULL OR p_action NOT IN ('approve','reject','reopen') OR length(btrim(coalesce(p_reason,''))) NOT BETWEEN 1 AND 1000 THEN RAISE EXCEPTION 'invalid decision' USING ERRCODE='22023'; END IF;
+ SELECT s1.shipment_id,s1.id INTO sh,sid FROM public.shipment_sale_shortfalls q1 JOIN public.shipment_sales s1 ON s1.id=q1.sale_id WHERE q1.id=p_shortfall;
+ IF NOT FOUND THEN RAISE EXCEPTION 'not_found' USING ERRCODE='P0002'; END IF;
+ lid:=public.expense_context(sh);
+ SELECT * INTO s FROM public.shipment_sales WHERE id=sid FOR UPDATE;
+ SELECT * INTO q FROM public.shipment_sale_shortfalls WHERE id=p_shortfall FOR UPDATE;
+ IF q.requested_by=p_actor THEN RAISE EXCEPTION 'independent approval required' USING ERRCODE='42501'; END IF;
+ IF EXISTS(SELECT 1 FROM public.settlements WHERE listing_id=lid) OR s.status<>'confirmed' THEN RAISE EXCEPTION 'collection unavailable' USING ERRCODE='40001'; END IF;
+ IF p_action='reopen' AND q.status='approved' THEN
+ UPDATE public.shipment_sale_shortfalls SET status='reopened' WHERE id=q.id RETURNING * INTO q;
+ ELSIF p_action IN ('approve','reject') AND q.status='proposed' THEN
+ IF p_action='approve' THEN
+ SELECT coalesce(sum(amount_cents),0) INTO total FROM public.shipment_sale_receipts WHERE sale_id=s.id;
+ IF total<>q.receipt_snapshot_cents OR s.amount_cents-total<>q.amount_cents OR s.version<>q.sale_version OR EXISTS(SELECT 1 FROM public.shipment_receipt_requests WHERE sale_id=s.id AND status IN ('pending','returned')) THEN RAISE EXCEPTION 'stale shortfall' USING ERRCODE='40001'; END IF;
+ PERFORM public.sale_evidence_check(sh,q.evidence_version_id,'sale_shortfall');
+ END IF;
+ UPDATE public.shipment_sale_shortfalls SET status=CASE p_action WHEN 'approve' THEN 'approved' ELSE 'rejected' END,decided_by=p_actor,decided_at=now() WHERE id=q.id RETURNING * INTO q;
+ ELSE RAISE EXCEPTION 'invalid shortfall state' USING ERRCODE='40001'; END IF;
+ INSERT INTO public.audit_logs(actor_id,actor_kind,action,entity_type,entity_id,details) VALUES(p_actor,'user','shortfall.'||p_action,'shipment_sale_shortfall',q.id,jsonb_build_object('reason',btrim(p_reason)));
+ RETURN jsonb_build_object('id',q.id,'status',q.status,'amountCents',q.amount_cents::text);
+END $;
+REVOKE ALL ON FUNCTION public.sale_receipt_submit(uuid,uuid,bigint,timestamptz,text,text,text,uuid,text),public.sale_receipt_decide(uuid,uuid,integer,text,text),public.sale_shortfall_propose(uuid,uuid,integer,text,uuid),public.sale_shortfall_decide(uuid,uuid,text,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.sale_receipt_submit(uuid,uuid,bigint,timestamptz,text,text,text,uuid,text),public.sale_receipt_decide(uuid,uuid,integer,text,text),public.sale_shortfall_propose(uuid,uuid,integer,text,uuid),public.sale_shortfall_decide(uuid,uuid,text,text) TO shehnat_api_trade;
 
 COMMIT;
