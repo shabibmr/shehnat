@@ -42,7 +42,7 @@
 
 ## 4. Android (P0)
 
-Current source package/application ID: `com.shehnat.shehnat_investor`. Current release Gradle config uses debug signing; this is a release-acceptance blocker, not an approved distribution configuration.
+Current source package/application ID: `com.shehnat.shehnat_investor`. Release-readiness branch removes the debug signing fallback; approved release key and signed artifact verification remain blocked until configured.
 
 - [ ] Confirm intended package ID; register Android Firebase app; obtain platform-specific public app ID/API key and sender ID; register SHA-1/SHA-256 of the actual approved signing certificate(s).
 - [ ] Provision authorized release/test-distribution signing configuration outside source control. Never commit keystore/passwords. Verify final artifact signer matches Firebase.
@@ -56,7 +56,7 @@ Current source package/application ID: `com.shehnat.shehnat_investor`. Current r
 
 ## 5. iOS (P0)
 
-Current Runner bundle ID: `com.shehnat.shehnatInvestor`; deployment target iOS 15.0. Runner Info.plist currently lacks an OAuth callback URL scheme. Confirm exact intended bundle ID and provider-required callback before signed-device acceptance.
+Current Runner bundle ID: `com.shehnat.shehnatInvestor`; deployment target iOS 15.0. Release-readiness branch supplies local build-setting placeholders for encoded Firebase app ID and reversed Google client ID; actual callback values are not configured. Confirm exact intended bundle ID and provider-required callback before signed-device acceptance.
 
 - [ ] Register iOS Firebase app with exact bundle ID; verify public app options and iOS Google client ID; configure the provider-required callback URL scheme in Runner Info.plist and check redirect handling.
 - [ ] Configure approved Apple development/test-distribution team, signing and provisioning on authorized macOS/Xcode runner. Do not place credentials in Git.
@@ -91,3 +91,5 @@ For every case record: case ID; mapped acceptance IDs; exact release commit; env
 | Staging UAT and release | Authorized stakeholder | Pending |
 
 Engineering closure does not close any manual case. Reference [TASKS.md](../TASKS.md) and [Firebase configuration](FIREBASE_CONFIGURATION.md). No test credentials, live actions, or deployments were performed when authoring this document.
+
+**Native setup follow-up:** use the local templates and offline preflight documented in [Firebase configuration](FIREBASE_CONFIGURATION.md). Credential-free native PR CI at 32b72a9 passed unsigned iOS release compilation and callback resolution, and Android debug/missing-key rejection. Android release compile failed dependency lint on JDK 17; JDK 21 correction awaits fresh CI. No real signed native build or device UAT has been executed; inspect final artifact signing and callback scheme resolution.
