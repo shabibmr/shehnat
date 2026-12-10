@@ -38,15 +38,15 @@ jobs:
           for k in SSH_HOST SSH_USER SSH_KEY SSH_KNOWN_HOSTS DATABASE_URL OIDC_ISSUER OIDC_AUDIENCE OIDC_JWKS_URL FIREBASE_API_KEY FIREBASE_PROJECT_ID KYC_ENCRYPTION_KEY_HEX; do
             [[ -n "${!k}" ]] || { echo "Missing required setting: $k"; exit 1; }
           done
-          [[ "$SSH_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ && "$SSH_USER" =~ ^[a-z_][a-z0-9_-]*$ ]]
-          [[ "$KYC_ENCRYPTION_KEY_HEX" =~ ^[[:xdigit:]]{64}$ ]]
-          [[ "$DATABASE_URL" =~ ^postgres(ql)?://shehnat_api([.]|:) ]]
+          [[ "$SSH_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ && "$SSH_USER" =~ ^[a-z_][a-z0-9_-]*$ ]] || { echo "Invalid STAGING_HOST or STAGING_SSH_USER format"; exit 1; }
+          [[ "$KYC_ENCRYPTION_KEY_HEX" =~ ^[[:xdigit:]]{64}$ ]] || { echo "KYC_ENCRYPTION_KEY_HEX must be 64 hex characters"; exit 1; }
+          [[ "$DATABASE_URL" =~ ^postgres(ql)?://shehnat_api([.]|:) ]] || { echo "STAGING_DATABASE_URL must start with postgresql://shehnat_api. or postgresql://shehnat_api: (the restricted login, not postgres)"; exit 1; }
           printf '%s\n' "$SSH_KEY" > "$tmp/key"
           printf '%s\n' "$SSH_KNOWN_HOSTS" > "$tmp/known_hosts"
           # Single-quoted Compose dotenv literals. Reject embedded quotes/newlines.
           for k in DATABASE_URL OIDC_ISSUER OIDC_AUDIENCE OIDC_JWKS_URL FIREBASE_API_KEY FIREBASE_PROJECT_ID KYC_ENCRYPTION_KEY_HEX; do
             v="${!k}"
-            [[ "$v" != *"'"* && "$v" != *$'\n'* && "$v" != *$'\r'* ]]
+            [[ "$v" != *"'"* && "$v" != *$'\n'* && "$v" != *$'\r'* ]] || { echo "$k contains a quote or line break; re-save it without trailing whitespace"; exit 1; }
             printf "%s='%s'\n" "$k" "$v" >> "$tmp/staging.env"
           done
           printf "KYC_ENCRYPTION_KEY_ID=staging-v1\nSTAGING_PORT=18080\n" >> "$tmp/staging.env"
