@@ -104,7 +104,10 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
       await _finishLogout(emit);
       return;
     }
-    if (_logoutRequested && event is! AuthIdentityChanged && event is! AuthSessionRevoked) return;
+    if (_logoutRequested && event is! AuthIdentityChanged && event is! AuthSessionRevoked) {
+      if (event is AuthRegistrationSubmitted) _registrationQueued = false;
+      return;
+    }
     if (_logoutPending && event is! AuthIdentityChanged && event is! AuthSessionRevoked) {
       // A failed explicit sign-out must never be followed by automatic restore.
       if (event is AuthRestoreRequested) {
