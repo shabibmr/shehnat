@@ -13,7 +13,7 @@ BEGIN
  BEGIN PERFORM trade_create_listing_draft(uid); EXCEPTION WHEN insufficient_privilege THEN denied:=true; END;
  IF NOT denied THEN RAISE EXCEPTION 'unapproved manager accepted'; END IF;
  INSERT INTO users(email,password_hash,account_type,status) VALUES('staff-'||uuidv7()||'@example.invalid','test','staff','active') RETURNING id INTO staffid;
- UPDATE parties SET kyc_status='approved' WHERE id=pid;
+ UPDATE parties SET kyc_status='approved', date_of_birth=(current_date-interval '30 years')::date, nationality_id=(SELECT id FROM countries WHERE iso2='IN'), residence_country_id=(SELECT id FROM countries WHERE iso2='AE'), kyc_verified_at=now() WHERE id=pid;
  INSERT INTO manager_profiles(party_id,trading_name,exposure_limit,approved_at) VALUES(pid,'Synthetic manager',1000000,now());
  INSERT INTO party_roles(party_id,role_code,status,approved_by,approved_at) VALUES(pid,'manager','active',staffid,now());
  d:=trade_create_listing_draft(uid); lid:=(d->>'id')::uuid;
