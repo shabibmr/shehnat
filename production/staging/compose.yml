@@ -7,6 +7,7 @@ services:
     environment:
       PORT: "8080"
       ENABLE_SWAGGER: "false"
+      REQUIRE_VERIFIED_DB_TLS: "true"
       KYC_STORAGE_DIR: /var/lib/shehnat/evidence
       KYC_CLAMSCAN_PATH: /usr/bin/clamscan
     volumes:

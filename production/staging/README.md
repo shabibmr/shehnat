@@ -47,3 +47,6 @@ After enabling Identity Platform and TOTP in Firebase, set the GitHub staging en
 
 ## SEC-010 scanner acceptance
 Deployment runs `node scripts/scanner-smoke.mjs` inside the backend container as the runtime user. This checks real ClamAV clean/standard harmless EICAR rejection, encrypted storage round-trip and unavailable-scanner failure without touching real evidence or the database. A failing probe fails the deployment workflow; it does not automatically roll back containers. Complete authenticated upload UAT separately. Never use live malware.
+
+## SEC-004 verified runtime database TLS
+Staging Compose enables `REQUIRE_VERIFIED_DB_TLS=true`. The backend requires a PostgreSQL URI with exactly `sslmode=verify-full` and no other query options, explicitly enables certificate verification using the bundled Supabase root CA via Node trust configuration, and checks the actual client-to-pooler TLS stream and expected database role before listening. This does not independently verify pooler-to-database transport. The startup log records role and negotiated protocol only. A failed check prevents startup. CI uses disposable local PostgreSQL without staging TLS enforcement; live deployment acceptance is still required.
