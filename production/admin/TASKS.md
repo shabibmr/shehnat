@@ -23,7 +23,7 @@ Scope: the staff Admin web app in `production/admin`. Backend, database and poli
 | D9 | The owner edits **lists** on 15 Dec: blocked countries, prohibited goods, categories, default Exposure limit. Money rules change only through a versioned, approved financial rule (ADR 0015). |
 | D10 | Staff accounts are created by an **audited script** for 15 Dec; owner UI for staff and roles on 31 Dec. |
 | D11 | 15 Dec keeps the **full scope** above. Schedule risk accepted by the project owner. |
-| D12 | Staff sign-in uses **Firebase Authentication** (Google sign-in; changed 2026-12-10, replaces Auth0). The backend verifies Firebase ID tokens (issuer `https://securetoken.google.com/<project>`, audience `<project>`). Staff MFA requires the Identity Platform upgrade (billing). |
+| D12 | Staff sign-in uses **Firebase Authentication** (Google sign-in; changed 2026-12-10, replaces Auth0). The backend verifies Firebase ID tokens (issuer `https://securetoken.google.com/<project>`, audience `<project>`). Staff MFA requires the Identity Platform upgrade (billing). TOTP enrollment/challenge and server-side opt-in enforcement merged in PR #14; live configuration and UAT remain open. |
 | D13 | **Staging** database is a managed Supabase Postgres project (a dedicated staging project, created 2026-12-10, staging only); the backend runs in Docker on the existing demo server with the Admin on the same origin. Replaces PostgreSQL 18 in Docker. |
 | D14 | Admin is **English only** on 15 Dec; Arabic later. |
 
@@ -53,7 +53,7 @@ Scope: the staff Admin web app in `production/admin`. Backend, database and poli
 - [x] P0 · 15 Dec — Firebase project `shehnat-staging` with Google sign-in; backend `OIDC_*` and Admin `VITE_FIREBASE_*` configured; deployed at https://staging.algoray.tech (2026-12-10). Backend: config only.
 - [ ] P0 · 15 Dec — Enforce MFA for staff (needs the Firebase Identity Platform upgrade) and verify it in UAT.
 - [x] Session expiry mid-review: a 401 shows sign-in on the same page; typed reasons, check notes, market assessment and exposure limit are kept per tab (cleared on submit and sign-out); sign-in returns to the page it started from.
-- [ ] P0 · 15 Dec — Test the backend's 15-minute token-age rule with Firebase token refresh (UAT A3). The Admin forces a refresh once its ID token is older than 10 minutes.
+- [ ] P0 · 15 Dec — Test the backend's 15-minute token-age rule with Firebase token refresh (UAT A3). The Admin refreshes at the 10-minute threshold. Automated token/session tests passed and merged in PR #18; real Firebase UAT A3 remains open.
 - [ ] P1 · 31 Dec — Permission-aware navigation (server still enforces).
 - [ ] P1 · 31 Dec — Show the signed-in staff member's name and role. Backend: missing.
 
@@ -122,7 +122,7 @@ Scope: the staff Admin web app in `production/admin`. Backend, database and poli
 - [ ] P1 · 31 Dec — Expense categories, workflow and Step plan template publication. Backend: missing.
 
 ## 9. Staff accounts (D10)
-- [ ] P0 · 15 Dec — Audited script that creates staff users bound to Firebase identities (`oidc_issuer`, `oidc_subject`) and grants roles (owner, reviewer, ops, finance). Backend: missing.
+- [x] P0 · 15 Dec — Audited staff provisioning CLI bound to Firebase identities (`oidc_issuer`, `oidc_subject`) with owner/reviewer/operations/finance roles, dry-run, role/status changes and audit log. PR #15 merged after CI; real operator provisioning/UAT remains separate.
 - [ ] P1 · 31 Dec — Owner UI: create staff, grant and revoke roles, disable and suspend. Backend: missing.
 
 ## 10. Treasury and finance (31 Dec)
@@ -145,7 +145,7 @@ Scope: the staff Admin web app in `production/admin`. Backend, database and poli
 - [ ] P1 · 31 Dec — Staff notification inbox. Backend: missing.
 
 ## 13. Staging, quality and acceptance (D13, D14)
-- [ ] P0 · 15 Dec — Staging: Supabase Postgres (dedicated staging project) for the database; Docker backend on the existing demo server; Admin static build on the same origin; TLS; strict CSP allowing Google/Firebase sign-in. Before migrating: confirm PostgreSQL 18 and turn off the Supabase Data API. Backend: missing. *Progress 2026-12-10: staging live at https://staging.algoray.tech with Google/Firebase sign-in; Data API exposure and shared-host Docker risk not yet reviewed.*
+- [ ] P0 · 15 Dec — Staging: Supabase Postgres (dedicated staging project) for the database; Docker backend on the existing demo server; Admin static build on the same origin; TLS; strict CSP allowing Google/Firebase sign-in. Staging is live on PostgreSQL 17 (migrations through 039); do not re-run migrations. *Progress 2026-12-10: Google/Firebase sign-in confirmed by operator; read-only catalog checks passed for restricted login shehnat_api (including inherited privileges), anon/authenticated public relations and public SECURITY DEFINER functions; both funding gates false. Baseline CSP/anti-framing merged in PR #14; full CSP and public-origin verification pending. Real ClamAV probe merged in PR #17, not yet deployed. Data API setting, shared-host Docker risk and actual runtime TLS evidence remain open.*
 - [ ] P0 · 15 Dec — Seed staging with synthetic data only; never real money.
 - [x] Accessibility in code: focus moves to the page heading on navigation; queue and document buttons name their item; amount fields link their error with `aria-invalid` and `aria-describedby`.
 - [ ] P0 · 15 Dec — Accessibility check on staging: keyboard-only, screen reader and contrast (UAT H1, H2).
@@ -169,4 +169,19 @@ Handed off to the backend session in the root [TASKS.md](../../TASKS.md) section
 8. Response schemas on routes so API types can be generated (registration and listing detail are typed by hand from the handlers for now).
 
 ## Counts
-Done 30 · Open 74: P0 due 15 Dec 35 · P0 due 31 Dec 6 · release gate 1 · P1 30 · P2 1
+Done 31 · Open 73: P0 due 15 Dec 34 · P0 due 31 Dec 6 · release gate 1 · P1 30 · P2 1
+
+### Task 01 security execution checkpoint (2026-12-10)
+
+| ID | Evidence / outstanding acceptance |
+|---|---|
+| SEC-001 / 002 | Read-only staging catalog checks passed for restricted role and public grants. |
+| SEC-003 | Confirm Supabase Data API disabled in console. |
+| SEC-004 | Catalog restrictions passed; runtime TLS and connection identity verification proposed in current PR, CI and deployment pending. |
+| SEC-005 | Identity Platform/TOTP provider setup pending. |
+| SEC-006 / 007 / 008 / 011 | PR #14 merged (605fd33), CI passed; live MFA enablement and security headers UAT pending. |
+| SEC-009 | PR #18 merged (307a3db), CI passed; real session refresh/recovery UAT pending. |
+| SEC-010 | PR #17 merged (25820b5), CI passed; real scanner and authenticated upload UAT pending. |
+| SEC-012 | PR #15 merged (803ddc3), CI passed; operator UID verification and actual synthetic staff provisioning pending. |
+| SEC-013 | Both finance funding gates verified false in staging; no changes. |
+| SEC-014 | Final staging security acceptance pending. |
