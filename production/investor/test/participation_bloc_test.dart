@@ -12,6 +12,49 @@ import 'package:shehnat_investor/participation/submission.dart';
 import 'participation_fixtures.dart';
 
 void main() {
+  test('two route scopes cannot create concurrent durable intents for the same account and listing',() async {
+    final f=InvestorFixture()..contributionResponse=Completer<void>();
+    final api=InvestorApi(f.client());
+    final data=await InvestorReadRepository(api).participation(fixtureListingId,f.store);
+    final first=ParticipationBloc(api:api,store:f.store,listingId:fixtureListingId);
+    final second=ParticipationBloc(api:api,store:f.store,listingId:fixtureListingId);
+    addTearDown(first.close);addTearDown(second.close);
+    for(final bloc in [first,second]){
+      final accepted=bloc.stream.firstWhere((s)=>s.accepted);
+      bloc.add(AmountReviewed('5000',data.detail.review));bloc.add(const RiskAcknowledged(true));await accepted;
+    }
+    first.add(ContributionConfirmed(data));await f.contributionCommitted.future;
+    final saved=f.store.entries.values.single;
+    final rejected=second.stream.firstWhere((s)=>s.error!=null);
+    second.add(ContributionConfirmed(data));await rejected;
+    expect(f.postedKeys,[saved.key]);expect(f.store.entries.values.single.key,saved.key);
+    final success=first.stream.firstWhere((s)=>s is ParticipationSucceeded);
+    f.contributionResponse!.complete();await success;
+    expect(f.store.entries,isEmpty);expect(f.writes,1);
+  });
+  test('late cleanup cannot delete a replacement stored intent',() async {
+    final f=InvestorFixture()..contributionResponse=Completer<void>();
+    final api=InvestorApi(f.client());
+    final data=await InvestorReadRepository(api).participation(fixtureListingId,f.store);
+    final bloc=ParticipationBloc(api:api,store:f.store,listingId:fixtureListingId);
+    addTearDown(bloc.close);
+    final accepted=bloc.stream.firstWhere((s)=>s.accepted);
+    bloc.add(AmountReviewed('5000',data.detail.review));bloc.add(const RiskAcknowledged(true));await accepted;
+    bloc.add(ContributionConfirmed(data));await f.contributionCommitted.future;
+    const replacement=PendingContribution(amountCents:'6000',key:'replacement');
+    await f.store.write(data.account.id,fixtureListingId,replacement);
+    final success=bloc.stream.firstWhere((s)=>s is ParticipationSucceeded);
+    f.contributionResponse!.complete();await success;
+    expect(f.store.entries.values.single.key,'replacement');
+    expect(f.writes,1);
+  });
+  test('canonical cent amount limits reject malformed or excessive representations',(){
+    for(final value in ['0','-1','01','1e3','1.0','10000000000']){
+      expect(validateContribution(value,'99999999999','99999999999','1'),isNotNull);
+    }
+    expect(validateContribution('9999999999','9999999999','9999999999','1000'),isNull);
+    expect(validateContribution('1','1','1','1000'),isNull);
+  });
   test('changed approved revision cannot silently replace reviewed terms',() async {
     final f=InvestorFixture();
     final api=InvestorApi(f.client());

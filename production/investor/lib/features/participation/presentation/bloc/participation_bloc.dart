@@ -25,6 +25,9 @@ final class ParticipationBloc
   final bool Function() _sessionIsCurrent;
   final bool Function() _canDispatch;
   bool _closing = false;
+  // One command at a time across routes/scopes in the same Dart isolate.
+  // Browser tabs and other processes require a separate shared storage lock.
+  static final _activeCommands = <(String,String)>{};
   static bool _alwaysCurrent() => true;
 
   @override
@@ -74,6 +77,26 @@ final class ParticipationBloc
       return;
     }
 
+    final commandScope = (data.account.id, listingId);
+    if (!_activeCommands.add(commandScope)) {
+      emit(ParticipationDraft(reviewAmount:current.reviewAmount,review:current.review,pending:current.pending,error:'Another contribution request is being resolved. Refresh before retrying.'));
+      return;
+    }
+    try {
+      await _confirmLocked(data,current,emit);
+    } finally {
+      _activeCommands.remove(commandScope);
+    }
+  }
+
+  Future<void> _clearIfMatching(String accountId, PendingContribution intent) async {
+    final saved = await _store.read(accountId, listingId);
+    if (saved != null && saved.key == intent.key && saved.amountCents == intent.amountCents && saved.review == intent.review) {
+      await _store.clear(accountId, listingId);
+    }
+  }
+
+  Future<void> _confirmLocked(ParticipationContext data, ParticipationState current, Emitter<ParticipationState> emit) async {
     final amount = current.pending?.amountCents ??
         data.pending?.amountCents ?? current.reviewAmount;
     if (amount == null) return;
@@ -93,6 +116,10 @@ final class ParticipationBloc
       // Re-read durable intent before creating or dispatching a new one.
       final saved = await _store.read(data.account.id, listingId);
       savedBeforeDispatch = saved != null;
+      if (existing != null && saved == null) {
+        emit(const ParticipationDraft(error:'The saved request is no longer present. Refresh before making another contribution.'));
+        return;
+      }
       if (saved != null &&
           (saved.key != intent.key || saved.amountCents != intent.amountCents || saved.review != intent.review)) {
         emit(ParticipationDraft(
@@ -118,7 +145,7 @@ final class ParticipationBloc
       }
       durable = durable || saved != null;
       retained = durable ? intent : null;
-      await _store.write(data.account.id, listingId, intent);
+      if (saved == null) await _store.write(data.account.id, listingId, intent);
       durable = true;
       retained = intent;
       if (emit.isDone || _closing || !_sessionIsCurrent()) return;
@@ -136,7 +163,7 @@ final class ParticipationBloc
       }
       // Cleanup failure cannot invalidate a confirmed server receipt.
       try {
-        await _store.clear(data.account.id, listingId);
+        await _clearIfMatching(data.account.id, intent);
       } catch (_) {}
       if (!emit.isDone && !_closing && _sessionIsCurrent()) {
         emit(ParticipationSucceeded(receipt, intent));
@@ -146,7 +173,7 @@ final class ParticipationBloc
           const {'funding_rejected','insufficient_funds','investment_review_changed','financial_execution_disabled'}.contains(error.code);
       if (definitive) {
         try {
-          await _store.clear(data.account.id, listingId);
+          await _clearIfMatching(data.account.id, intent);
           retained = null;
         } catch (_) {}
       }
