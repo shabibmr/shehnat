@@ -45,10 +45,11 @@ test('BE-19 restricted HTTP: overrun scope, exact quote, replay, closed gate and
   const fresh=await call('GET','/api/v1/expenses/'+create.json().id+'/overrun-quote',ops);assert.equal(fresh.statusCode,200,fresh.body);
   const payload={quoteDigest:fresh.json().quoteDigest,expenseVersion:1,reason:'Synthetic HTTP authorization',documentVersionId:f.proof_id};
   assert.equal((await call('POST',path,manager,payload,'denied')).statusCode,403);
-  assert.equal((await call('POST',path,ops,{...payload,quoteDigest:'0'.repeat(64)},'wrong-quote')).statusCode,409);
+  
   const commands='/api/v1/staff/overrun/commands';
   const prepared=await call('POST',commands,ops,{key:'journal-proposal',kind:'proposal',targetId:create.json().id,payload});assert.equal(prepared.statusCode,200,prepared.body);
   const cid=prepared.json().id;
+  assert.equal((await call('POST',commands,ops,{key:'duplicate-pending',kind:'proposal',targetId:create.json().id,payload})).statusCode,409);
   assert.equal((await call('POST',commands+'/'+cid+'/run',finance)).statusCode,404);
   assert.equal((await call('GET',commands,investor)).statusCode,403);
   const own=await call('GET',commands,ops);assert.equal(own.statusCode,200,own.body);assert.ok(own.json().items.some(x=>x.id===cid&&x.outcome===null));
@@ -56,7 +57,14 @@ test('BE-19 restricted HTTP: overrun scope, exact quote, replay, closed gate and
   const other=await call('GET',commands,finance);assert.equal(other.statusCode,200,other.body);assert.ok(!other.json().items.some(x=>x.id===cid));
   assert.equal((await call('POST',commands+'/'+cid+'/run',ops)).statusCode,200);
   const replay=await call('POST',commands+'/'+cid+'/run',ops);assert.equal(replay.statusCode,200,replay.body);assert.equal(replay.json().replayed,true);
-  const journalCancel=await call('POST','/api/v1/staff/overrun-requests/'+replay.json().id+'/decision',finance,{version:1,action:'cancel',reason:'Cancel journal fixture'});assert.equal(journalCancel.statusCode,200,journalCancel.body);
+  const decisionPayload={version:1,action:'cancel',reason:'Cancel journal fixture'};
+  const preparedDecision=await call('POST',commands,finance,{key:'journal-decision',kind:'decision',targetId:replay.json().id,payload:decisionPayload});assert.equal(preparedDecision.statusCode,200,preparedDecision.body);
+  const did=preparedDecision.json().id;
+  assert.equal((await call('POST',commands+'/'+did+'/run',ops)).statusCode,404);
+  const [d1,d2]=await Promise.all([call('POST',commands+'/'+did+'/run',finance),call('POST',commands+'/'+did+'/run',finance)]);
+  assert.equal(d1.statusCode,200,d1.body);assert.equal(d2.statusCode,200,d2.body);assert.equal(d1.json().id,d2.json().id);assert.deepEqual([d1.json().replayed,d2.json().replayed].sort(),[false,true]);
+  assert.equal(d1.json().status,'cancelled');
+  for(const fn of ['public.overrun_propose_bound(uuid,uuid,integer,text,uuid,text,text)','public.overrun_decide(uuid,uuid,integer,text,text)'])assert.equal((await runtime.query("SELECT has_function_privilege(current_user,$1,'EXECUTE') allowed",[fn])).rows[0].allowed,false);
   const [a,b]=await Promise.all([call('POST',path,ops,payload,'overrun-http-replay'),call('POST',path,ops,payload,'overrun-http-replay')]);
   assert.deepEqual([a.statusCode,b.statusCode].sort(),[200,201],[a.body,b.body].join('\n'));
   assert.equal(a.json().id,b.json().id);

@@ -86,6 +86,7 @@ CREATE TABLE public.overrun_command_journal (
  UNIQUE(actor_id,command_key),
  CHECK((outcome IS NULL)=(completed_at IS NULL))
 );
+CREATE UNIQUE INDEX overrun_one_pending_intent ON public.overrun_command_journal(actor_id,kind,target_id) WHERE outcome IS NULL;
 ALTER TABLE public.overrun_command_journal ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.overrun_command_journal FROM PUBLIC;
 CREATE FUNCTION public.overrun_command_guard() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $$
@@ -145,6 +146,7 @@ BEGIN
  SELECT coalesce(jsonb_agg(to_jsonb(q) ORDER BY q.created_at DESC,q.id DESC),'[]'::jsonb) INTO items FROM (SELECT id,kind,target_id,payload,created_at,outcome,completed_at FROM public.overrun_command_journal WHERE actor_id=p_actor AND ((kind='proposal' AND (caps->>'operations')::boolean) OR (kind='decision' AND (caps->>'finance')::boolean)) ORDER BY created_at DESC,id DESC OFFSET p_offset LIMIT 101) q;
  RETURN jsonb_build_object('items',CASE WHEN jsonb_array_length(items)>100 THEN items-100 ELSE items END,'hasMore',jsonb_array_length(items)>100);
 END $$;
+REVOKE EXECUTE ON FUNCTION public.overrun_propose_bound(uuid,uuid,integer,text,uuid,text,text),public.overrun_decide(uuid,uuid,integer,text,text) FROM shehnat_api_trade;
 REVOKE ALL ON FUNCTION public.overrun_command_guard(),public.overrun_command_prepare(uuid,text,text,uuid,jsonb),public.overrun_command_run(uuid,uuid),public.overrun_command_list(uuid,integer) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.overrun_command_prepare(uuid,text,text,uuid,jsonb),public.overrun_command_run(uuid,uuid),public.overrun_command_list(uuid,integer) TO shehnat_api_trade;
 COMMIT;
