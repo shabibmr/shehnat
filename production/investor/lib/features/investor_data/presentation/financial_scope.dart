@@ -74,6 +74,12 @@ final class FinancialScope {
     );
   }
 
+  void refreshWalletReads() {
+    _ensureOpen();
+    _wallet?.add(const ReadRequested());
+    _transactions?.add(const ReadRequested());
+  }
+
   /// Reload only instantiated views after an authenticated server receipt.
   void refreshAfterContribution(String listingId) {
     _ensureOpen();

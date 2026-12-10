@@ -1,0 +1,115 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_bloc/flutter_bloc.dart' show BlocProvider,BlocBuilder,BlocListener,ReadContext,WatchContext;
+import 'package:go_router/go_router.dart';
+import 'package:shehnat_ui/shehnat_ui.dart';
+import 'package:shehnat_investor/api/api_client.dart';
+import 'package:shehnat_investor/features/access/presentation/bloc/access_bloc.dart';
+import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_bloc.dart';
+import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_state.dart';
+import 'package:shehnat_investor/features/investor_data/presentation/financial_scope.dart';
+import 'package:shehnat_investor/money.dart';
+import 'package:shehnat_investor/screens/scaffold_page.dart';
+import '../data/withdrawal_data.dart';
+import 'withdrawal_cubit.dart';
+
+class WithdrawPage extends StatelessWidget {
+  const WithdrawPage({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final api=context.watch<InvestorApi>();
+    final auth=context.read<AuthBloc>();
+    final access=context.read<AccessBloc>();
+    final session=auth.state;
+    if(session is! AuthAuthenticated)return const ScaffoldPage(screenId:'WAL-05',title:'Withdraw',purpose:'Sign in to continue.');
+    return BlocProvider<WithdrawalCubit>(
+      key:ObjectKey(api),
+      create:(_)=>WithdrawalCubit(api,session.account.accountId,const SecureWithdrawalStore(),
+        current:()=>auth.isCurrentSession(session.account),
+        canDispatch:()=>!access.isClosed&&access.state.canOpenWalletCommands)..load(),
+      child:const _WithdrawalForm(),
+    );
+  }
+}
+
+class _WithdrawalForm extends StatefulWidget {
+  const _WithdrawalForm();
+  @override
+  State<_WithdrawalForm> createState()=>_WithdrawalFormState();
+}
+
+class _WithdrawalFormState extends State<_WithdrawalForm> {
+  final _amount=TextEditingController();
+  VerifiedBank? _bank;
+  @override
+  void dispose(){_amount.dispose();super.dispose();}
+
+  Future<void> _review(WithdrawalCubit cubit,WithdrawalData data,VerifiedBank bank) async {
+    final input=_amount.text;
+    String cents;
+    try{cents=validatedWithdrawalAmount(input,data);}
+    catch(_){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Enter a valid USD amount within your available balance and request limit.')));return;}
+    final approved=await showDialog<bool>(context:context,builder:(context)=>AlertDialog(
+      title:const Text('Review withdrawal request'),
+      content:Text('${usdFromCents(cents)} to ${bank.label}. The server will place an internal hold if accepted. Approval is required and no external payout is executed here.'),
+      actions:[TextButton(onPressed:()=>Navigator.pop(context,false),child:const Text('Back')),
+        FilledButton(onPressed:()=>Navigator.pop(context,true),child:const Text('Confirm request'))],
+    ));
+    if(mounted&&approved==true)await cubit.confirm(bank:bank,input:input);
+  }
+
+  @override
+  Widget build(BuildContext context)=>BlocListener<WithdrawalCubit,WithdrawalState>(
+    listenWhen:(previous,current)=>previous.receipt==null&&current.receipt!=null,
+    listener:(context,state){
+      final scope=context.read<FinancialScope>();
+      if(!scope.isClosed)scope.refreshWalletReads();
+    },
+    child:BlocBuilder<WithdrawalCubit,WithdrawalState>(
+      builder:(context,state){
+        final cubit=context.read<WithdrawalCubit>();
+        final data=state.data;
+        final bank=data?.options.banks.where((b)=>b.id==_bank?.id&&b.version==_bank?.version).firstOrNull;
+        final canRequest=data!=null&&data.canRequest&&context.watch<AccessBloc>().state.canOpenWalletCommands;
+        return ScaffoldPage(screenId:'WAL-05',title:'Withdraw',
+          purpose:'Request an internal withdrawal hold. Approval is not an external payment.',
+          children:[
+            if(state.busy)const LinearProgressIndicator(),
+            if(state.error!=null)ShehnatCallout(message:state.error!),
+            if(state.receipt!=null)...[
+              ShehnatCallout(lead:'Request recorded',message:'Reference: ${state.receipt!.id} · status: ${state.receipt!.status}. No external payout confirmed.'),
+              ScreenButton(label:'Return to wallet',onPressed:()=>context.go('/wallet')),
+            ]else if(state.intent!=null)...[
+              ShehnatCallout(lead:'Saved withdrawal request',message:'${usdFromCents(state.intent!.amountCents)} · bank reference ${state.intent!.bankId}. Resolve this request before creating another.'),
+              ScreenButton(label:'Retry saved request',onPressed:state.busy?null:()=>cubit.confirm()),
+            ]else if(data!=null)...[
+              Text('Available balance · ${usdFromCents(data.wallet.walletBalanceCents)}'),
+              if(!data.options.enabled)const ShehnatCallout(message:'Withdrawal requests are disabled by the server.'),
+              if(data.wallet.withdrawalRestricted)const ShehnatCallout(message:'Your account has a withdrawal restriction.'),
+              if(data.options.banks.isEmpty)const ShehnatCallout(message:'No eligible verified bank account. Bank onboarding and verification are not available in this app yet.'),
+              if(data.options.hasMoreBanks)const Text('Showing the first 100 eligible verified banks.'),
+              DropdownButton<VerifiedBank>(isExpanded:true,value:bank,
+                hint:const Text('Select verified bank'),
+                items:[for(final b in data.options.banks)DropdownMenuItem(value:b,child:Text(b.label))],
+                onChanged:canRequest&&!state.busy?(b)=>setState(()=>_bank=b):null),
+              TextField(controller:_amount,enabled:canRequest&&!state.busy,
+                keyboardType:const TextInputType.numberWithOptions(decimal:true),
+                decoration:const InputDecoration(labelText:'Amount (USD)')),
+              ScreenButton(label:'Review request',onPressed:canRequest&&!state.busy&&bank!=null?()=>_review(cubit,data,bank):null),
+            ],
+            ScreenButton(label:'Refresh withdrawal information',onPressed:state.busy?null:cubit.load),
+            if(data!=null)...[
+              const Text('Withdrawal history'),
+              if(data.history.items.isEmpty)const Text('No recorded withdrawals'),
+              for(final item in data.history.items)
+                ShehnatPanel(title:usdFromCents(item.amountCents),child:Column(
+                  crossAxisAlignment:CrossAxisAlignment.start,
+                  children:[Text('Status: ${item.status} · hold: ${item.holdStatus}'),
+                    Text('${item.bankName??'Bank'} ${item.lastFour??''}'),Text(item.createdAt),SelectableText(item.id)],
+                )),
+              if(data.history.hasMore)const Text('Showing the latest 100 requests only.'),
+            ],
+          ]);
+      },
+    ),
+  );
+}
