@@ -79,12 +79,14 @@ export interface MarketAssessment {
   created_at: string;
 }
 
+export interface ListingEvidence {id:string;mime_type:string;size_bytes:string;purpose:string}
 export interface ListingReview {
   id: string;
   listingId: string;
   revision: number;
   version: number;
   assessments: MarketAssessment[];
+  documents?: ListingEvidence[];
 }
 
 // The decrypted KYC snapshot is the submit request body (kyc-routes.ts).
@@ -262,6 +264,7 @@ export const api = {
   staffListings: () => request<{ items: StaffListing[] }>('GET', '/api/v1/staff/listings'),
   staffListing: (id: string) => request<ListingDetail>('GET', `/api/v1/staff/listings/${id}`),
 
+  listingEvidence: (id:string,documentId:string) => requestBlob(`/api/v1/staff/listing-reviews/${id}/documents/${documentId}`),
   listingReview: (id: string) => request<ListingReview>('GET', `/api/v1/staff/listing-reviews/${id}`),
   listingAssessment: (
     id: string,
