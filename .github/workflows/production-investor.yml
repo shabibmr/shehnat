@@ -45,6 +45,8 @@ jobs:
           path: production/investor/pubspec.lock
           if-no-files-found: error
           retention-days: 7
+      - name: Validate native configuration scaffolding (offline only)
+        run: python3 -m unittest discover -s scripts -p 'test_native_preflight.py'
       - run: flutter analyze
       - run: flutter test
       - run: flutter build web --release --base-href /investor/ --dart-define=API_BASE_URL=https://staging.algoray.tech
