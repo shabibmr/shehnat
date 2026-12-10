@@ -196,6 +196,7 @@ export interface Shipment {
 }
 
 export interface ListingDetail {
+  approvedShareholder?: {shareholder_listing:boolean;deposit_waived:boolean;manager_shareholder:boolean;stand_in_bps:number|null;stand_in_cents:Cents|null;shareholder_share_bps:number;reserve_share_bps:number;stand_in_funded:boolean}|null;
   shareholder?: {shareholderListing:boolean;managerShareholder?:boolean;waiverRequested:boolean;financialExecutionEnabled:false};
   listing: { id: string; listing_number: string; status: string; current_revision: number; created_at: string };
   plan: ListingPlan | null;

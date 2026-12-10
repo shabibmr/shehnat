@@ -227,3 +227,6 @@ PR #44 merged (7cbcdba), all four CI workflows passed at 083f7ac. Migration 059;
 
 ### Tasks 62–64 — classification correction (draft)
 Migration 062 adds manager-only classification, permits the same eligible party as Buyer and Deal Broker, preserves owner/finance authorization and explicitly blocks manager-only approval until funding policy is implemented. Scoped review/listing detail flags and Admin indicators updated; synthetic SQL regression authored. Immutable waiver locking, atomic treasury stand-in, approved-state privacy projections, concurrent funding regression and staging UAT remain open. No completion count changed. No live migration or gate changes.
+
+### Tasks 62–64 — atomic funding draft
+Migration 063 authors immutable approved Shareholder terms, explicitly approved rule parameters (basis points; no default or fractional-cent rounding), disabled gate, independent waiver authorization, stand-in through the existing ledger and funding requests, anonymous approved disclosures and rollback-based regression. Scoped approved staff detail is limited to the original reviewer/owner authorization predicate. CI and concurrency/HTTP/UI acceptance are pending; no checklist completion or live changes.
