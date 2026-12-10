@@ -37,4 +37,8 @@ export function registerSales(app:FastifyInstance,pool:Pool,verify:Verify,store:
  app.post<{Params:{id:string};Body:{version:number;invoiceReference:string;invoiceDate:string;amountCents:string;documentVersionId:string}}>('/api/v1/sales/:id/submit',{schema:{security,params,body:body({version,invoiceReference:str(200),invoiceDate:{type:'string',pattern:'^[0-9]{4}-[0-9]{2}-[0-9]{2}$'},amountCents:amount,documentVersionId:uuid},['version','invoiceReference','invoiceDate','amountCents','documentVersionId'])}},async req=>{const a=await actor(req,pool,verify),b=req.body;return command('SELECT public.sale_resubmit($1,$2,$3,$4,$5,$6,$7) result',[a.id,req.params.id,b.version,b.invoiceReference,b.invoiceDate,b.amountCents,b.documentVersionId])});
  app.get<{Params:{id:string}}>('/api/v1/staff/listings/:id/sales-summary',{schema:{security,params}},async(req,reply)=>{const a=await actor(req,pool,verify);reply.header('Cache-Control','no-store');return command('SELECT public.sale_listing_reconciliation($1,$2) result',[a.id,req.params.id])});
 
+
+ app.get<{Params:{id:string};Querystring:{offset?:string}}>('/api/v1/sales/:id/shortfalls',{schema:{security,params,querystring:body({offset:{type:'string',pattern:'^(?:0|[1-9][0-9]{0,4}|100000)$'}},[])}},async(req,reply)=>{const a=await actor(req,pool,verify);reply.header('Cache-Control','no-store');return command('SELECT public.sale_shortfall_list($1,$2,$3) result',[a.id,req.params.id,Number(req.query.offset??0)])});
+ app.get('/api/v1/staff/sale-receiving-accounts',{schema:{security}},async(req,reply)=>{const a=await actor(req,pool,verify);reply.header('Cache-Control','no-store');return command('SELECT public.sale_receiving_account_list($1) result',[a.id])});
+
 }
