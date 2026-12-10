@@ -23,6 +23,7 @@ class ListingDetail {
       remainingCents,
       ruleCode;
   final int ruleRevision;
+  InvestmentReview get review=>InvestmentReview(approvedVersionId,ruleCode,ruleRevision);
 }
 
 class Holding {
@@ -87,6 +88,7 @@ class ParticipationContext {
   final Party party;
   final PendingContribution? pending;
   bool get eligible =>
+      account.accountType=='customer' && account.partyId==party.id &&
       account.permissions.contains('investment.create') &&
       party.status == 'active' &&
       party.kycStatus == 'approved';
@@ -102,6 +104,9 @@ String participationError(Object error) {
       'wallet_not_provisioned' => 'Your wallet is not available yet. Complete verification or contact support.',
       'financial_execution_disabled' =>
         'Participation is not available yet. No new confirmation was received.',
+      'investment_review_changed' => 'The approved terms changed. Refresh and review the current terms before a new contribution.',
+      'investment_review_required' => 'This older request has no recorded review. No new contribution can be posted; contact support to reconcile it.',
+      'idempotency_conflict' => 'The saved request does not match the recorded contribution. Contact support to reconcile it.',
       'funding_rejected' => 'The contribution could not be accepted. Check your balance, remaining funding and account eligibility.',
       'rate_limited' => 'Too many requests. Wait a moment before trying again.',
       _ => 'We could not confirm the request. Please try again.',

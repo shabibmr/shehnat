@@ -245,11 +245,12 @@ class InvestorApi {
     String listingId,
     String amountCents, {
     required String idempotencyKey,
+    Map<String,dynamic>? review,
   }) {
     return _client.sendJson(
       'POST',
       '/api/v1/listings/$listingId/contributions',
-      {'amountCents': amountCents},
+      {'amountCents': amountCents, 'review': ?review},
       idempotencyKey: idempotencyKey,
     );
   }
