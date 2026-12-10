@@ -220,6 +220,8 @@ This is the consolidated engineering backlog, not a production release certifica
 | Latest backend build and integration | Passed | [48454366544](https://github.com/shabibmr/shehnat/actions/runs/48454366544) |
 | Financial rules reference tests | Previously passed | [48440676760](https://github.com/shabibmr/shehnat/actions/runs/48440676760) |
 
+- [x] Migration 026: treasury proposal, assignment and decision constrained database commands authored; API direct mutations removed. CI verification pending.
+
 ## Current development checkpoint (reviewed 10 December 2026)
 - Backend foundation, onboarding, listing planning/review, wallet reads, internal funding and overdue treasury funding have implemented slices with synthetic CI evidence.
 - Active work: least-privilege database command refactoring. Startup rejects elevated identities, but a fully functional restricted API login has not been provisioned or verified. Financial release gates remain closed; no production authorization implied.
@@ -227,7 +229,7 @@ This is the consolidated engineering backlog, not a production release certifica
 - Scope of review: committed main tree, latest commit diff, selected backend mutation paths, privilege documentation and latest push CI; no independent test execution or review of uncommitted development.
 
 ## Immediate next execution order
-1. Continue constrained database commands: treasury proposal/assignment/decision, then remaining onboarding and listing mutations. Migration 025 verified; restricted runtime provisioning and non-owner endpoint tests remain P0.
+1. Verify Migration 026 treasury commands; continue remaining onboarding and listing mutations. Migration 025 verified; restricted runtime provisioning and non-owner endpoint tests remain P0.
 2. Resolve stale treasury approvals (deferred P0), remaining listing terms lifecycle, financial privilege and journal integrity gaps; implement cancellation/refunds.
 3. Complete verified wallet funding, external provider decisions and withdrawal controls.
 4. Implement shipment execution, expense/receipt approvals and overrun funding.
