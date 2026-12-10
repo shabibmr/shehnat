@@ -16,3 +16,6 @@ PG18 full fresh migration/seed/smoke/race pass; PG17 retained; restricted runtim
 
 ## Exclusions
 No live migrations, deployments, external Firebase configuration or financial gate activation. Actual Firebase MFA/refresh UAT, staging acceptance and financial/Sharia approvals remain separate ADM tasks. No new treasury/operations feature scope.
+
+## Runtime acceptance inventory
+The nine observed financial release switches are finance.cancellation_refunds_enabled, finance.expense_payments_enabled, finance.internal_funding_enabled, finance.sale_proceeds_enabled, finance.sale_receipts_enabled, finance.shareholder_funding_enabled, finance.treasury_funding_enabled, finance.treasury_overrun_enabled and finance.withdrawal_requests_enabled. All must exist and be explicitly false; any further finance.*enabled setting must also be explicitly false. Shared-volume refusal is verified before reset and the healthy supervisor must remain available. Do not modify any switch to make a test pass.

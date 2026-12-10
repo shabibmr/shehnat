@@ -329,3 +329,6 @@ PR #64 at a8ceeea: PG17 and both PG18 validation jobs passed 46/46, no skips/fai
 
 ### ADM-006 successful intermediate browser checkpoint
 00f52a9 push run 48670875361 job 149596253198 passed 10/10 browser scenarios, exact exposure audit, KYC/listing return, actual restricted ledger pre/post checks and clean reset/second startup. Register 17 DONE, 12 PARTIAL, 1 OPEN. Expanded 16-scenario suite and shared-volume guard remain pending; ADM-006 parent open, draft PR #64 unmerged. No live actions.
+
+### ADM-006 shared-volume checkpoint
+PR/push browser startup logs at 8d669d2 and 6bc01f2 verified shared-volume refusal and healthy endpoint. Exact gate assertion then failed because the test used a non-existent overrun key and an incomplete inventory; logs showed nine actual switches all false. 99a76f8 corrects the required inventory and verifies every matching switch explicitly false without altering data. Register 18 DONE, 11 PARTIAL, 1 OPEN. Expanded suite still unverified; no merge or live actions.
