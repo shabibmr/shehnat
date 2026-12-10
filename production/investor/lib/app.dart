@@ -93,7 +93,9 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
     _accessRefreshTimer = null;
     final session = _session;
     if (session == null || !_auth.isCurrentSession(session) ||
-        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return;
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+      return;
+    }
     _accessRefreshTimer = Timer.periodic(_accessRefreshInterval, (_) {
       if (mounted && identical(_session, session) && _auth.isCurrentSession(session) &&
           WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
