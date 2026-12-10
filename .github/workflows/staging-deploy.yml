@@ -17,7 +17,23 @@ jobs:
       - name: Validate deployment package
         run: |
           bash -n production/staging/deploy.sh
-          node --test production/staging/security-acceptance.test.mjs
+          bash -n production/staging/build-investor.sh
+          node --test production/staging/security-acceptance.test.mjs production/staging/investor-acceptance.test.mjs
+          bash production/staging/nginx-routing-test.sh
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.2'
+          channel: stable
+      - name: Build Investor web with staging Firebase configuration
+        working-directory: production/investor
+        env:
+          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          FIREBASE_WEB_APP_ID: ${{ vars.FIREBASE_WEB_APP_ID }}
+          FIREBASE_MESSAGING_SENDER_ID: ${{ vars.FIREBASE_MESSAGING_SENDER_ID }}
+          OIDC_ISSUER: ${{ secrets.OIDC_ISSUER }}
+          OIDC_AUDIENCE: ${{ secrets.OIDC_AUDIENCE }}
+        run: bash ../staging/build-investor.sh
       - name: Deploy exact revision over verified SSH
         env:
           SSH_HOST: ${{ secrets.STAGING_HOST }}
@@ -58,7 +74,10 @@ jobs:
           remote="$SSH_USER@$SSH_HOST"
           ssh "${ssh_opts[@]}" "$remote" 'umask 077; mkdir -p "$HOME/shehnat-staging/releases" "$HOME/shehnat-staging/secrets"'
           git archive "$GITHUB_SHA" production/backend production/admin production/staging | ssh "${ssh_opts[@]}" "$remote" "umask 077; mkdir -p \$HOME/shehnat-staging/releases/$GITHUB_SHA; tar -xf - -C \$HOME/shehnat-staging/releases/$GITHUB_SHA"
+          tar -C production/investor/build/web -cf - . | ssh "${ssh_opts[@]}" "$remote" "umask 077; mkdir -p \$HOME/shehnat-staging/releases/$GITHUB_SHA/production/admin/investor-web; tar -xf - -C \$HOME/shehnat-staging/releases/$GITHUB_SHA/production/admin/investor-web"
           ssh "${ssh_opts[@]}" "$remote" 'umask 077; cat > "$HOME/shehnat-staging/secrets/staging.env.next"; chmod 600 "$HOME/shehnat-staging/secrets/staging.env.next"; mv "$HOME/shehnat-staging/secrets/staging.env.next" "$HOME/shehnat-staging/secrets/staging.env"' < "$tmp/staging.env"
           ssh "${ssh_opts[@]}" "$remote" "STAGING_ENV_FILE=\$HOME/shehnat-staging/secrets/staging.env bash \$HOME/shehnat-staging/releases/$GITHUB_SHA/production/staging/deploy.sh"
       - name: Verify public staging security
-        run: node production/staging/security-acceptance.mjs
+        run: |
+          node production/staging/security-acceptance.mjs
+          node production/staging/investor-acceptance.mjs

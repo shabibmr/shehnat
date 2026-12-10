@@ -27,6 +27,10 @@ Target: 15 December 2026. Priorities are proposed; actual acceptance requires st
 - [ ] INV-15 Server-authorized equity and treasury views; approved rules required.
 
 ## Integration status
+- PR #45: synced latest main (716553e); added actual Nginx container routing checks and deployment preflight. Firebase staging environment metadata inaccessible via connector; live deployment and UAT remain blocked until settings verified.
+- INV-03: Staging workflow builds Investor web from exact revision with Firebase configuration and locked dependencies; shared Nginx serves /investor/ with path-based routes, asset 404s and post-deploy checks. Live configuration and deployment remain pending.
+- INV-02: Firebase lockfile committed; token freshness policy, definitive credential revocation and targeted regression tests added. Platform configuration runbook prepared; native builds, live Google sign-in, server-side revocation acceptance and INV-03 hosting remain pending.
+- INV-02: Initial Firebase SDK adapter, Google login BLoC event and per-request fresh credentials implemented. External provider identity changes, cancellation and explicit backend registration eligibility handoff implemented; platform provisioning, registration form, tests and staging verification remain open.
 - INV-01: Completed and merged via PR #38 (4749961). Riverpod exclusion, analyzer, tests, web build and all seven integration workflows passed. Staging UAT remains INV-18.
 - INV-06: Main registration status read and returned/rejected guidance preserved using a page-scoped ReadBloc.
 - INV-02: Firebase Google sign-in must validate customer identity with the backend, refresh ID tokens before the 15-minute server limit, and separate unregistered users from verified sessions.

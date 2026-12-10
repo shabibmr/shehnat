@@ -57,11 +57,24 @@ class _AppState extends State<ShehnatInvestorApp> {
     _auth.add(const AuthRestoreRequested());
   }
 
-  void _replaceScope(String? token, String? account) {
+  void _replaceScope(String? token, String? account, [SessionAccount? session]) {
     _token = token;
     _account = account;
+    final repository = _repository;
     _api = ApiSessionScope(
       baseUrl: apiBaseUrl, token: token, createClient: widget.createClient,
+      onSessionRejected: session == null ? null : () {
+        if (!_auth.isClosed) _auth.add(AuthSessionRevoked(session));
+      },
+      tokenProvider: repository is GoogleSessionRepository && session != null
+          ? () async {
+              try {
+                return await repository.freshCredential(session);
+              } on SessionRevoked {
+                if (!_auth.isClosed) _auth.add(AuthSessionRevoked(session));
+                rethrow;
+              }
+            } : null,
     );
     _financial = FinancialScope(InvestorReadRepository(_api.api), widget.pendingStore);
   }
@@ -72,7 +85,7 @@ class _AppState extends State<ShehnatInvestorApp> {
     if (token == _token && account == _account) return;
     final oldApi = _api;
     final oldFinancial = _financial;
-    setState(() => _replaceScope(token, account));
+    setState(() => _replaceScope(token, account, state is AuthAuthenticated ? state.account : null));
     oldApi.close();
     unawaited(oldFinancial.close());
   }

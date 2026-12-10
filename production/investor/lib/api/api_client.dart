@@ -14,18 +14,21 @@ class ApiException implements Exception {
 }
 
 class ApiClient {
-  ApiClient({required this.baseUrl, this.token, http.Client? httpClient})
+  ApiClient({required this.baseUrl, this.token, this.tokenProvider, this.onSessionRejected, http.Client? httpClient})
     : _http = httpClient ?? http.Client(),
       _ownsClient = httpClient == null;
 
   final String baseUrl;
   final String? token;
+  final Future<String> Function()? tokenProvider;
+  final void Function()? onSessionRejected;
   final http.Client _http;
   final bool _ownsClient;
 
-  Map<String, String> _headers({String? idempotencyKey}) {
-    final bearer = (token != null && token!.isNotEmpty)
-        ? 'Bearer $token'
+  Future<Map<String, String>> _headers({String? idempotencyKey}) async {
+    final credential = tokenProvider == null ? token : await tokenProvider!();
+    final bearer = (credential != null && credential.isNotEmpty)
+        ? 'Bearer $credential'
         : null;
     return {
       'Accept': 'application/json',
@@ -37,7 +40,7 @@ class ApiClient {
 
   Future<Map<String, dynamic>> getJson(String path) async {
     final response = await _http
-        .get(_uri(path), headers: _headers())
+        .get(_uri(path), headers: await _headers())
         .timeout(const Duration(seconds: 20));
     return _decode(response);
   }
@@ -51,7 +54,7 @@ class ApiClient {
     final response = await _http
         .send(
           http.Request(method, _uri(path))
-            ..headers.addAll(_headers(idempotencyKey: idempotencyKey))
+            ..headers.addAll(await _headers(idempotencyKey: idempotencyKey))
             ..body = jsonEncode(body),
         )
         .timeout(const Duration(seconds: 20));
@@ -86,6 +89,10 @@ class ApiClient {
     }
     final body = decoded is Map ? decoded : const <String, dynamic>{};
     final code = body['code'];
+    if (response.statusCode == 401 ||
+        (response.statusCode == 403 && code == 'account_not_active')) {
+      onSessionRejected?.call();
+    }
     throw ApiException(
       response.statusCode,
       code is String ? code : 'request_failed',

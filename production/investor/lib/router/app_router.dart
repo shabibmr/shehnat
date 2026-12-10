@@ -155,6 +155,7 @@ GoRouter createInvestorRouter({
 String? redirectFor(Session session, String location) {
   final auth =
       location == '/welcome' || location == '/login' || location == '/register';
+  if (session.registrationRequired) return location == '/register' ? null : '/register';
   if (session.restoring) return auth ? null : '/welcome';
   if (!session.signedIn && !auth) return '/welcome';
   if (session.signedIn && auth) return '/home';
