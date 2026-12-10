@@ -13,7 +13,7 @@ function poolFor(responses,queries=[]){return {query:async(sql,args)=>{
 test('own portfolio binds identity, contains no PII, and is not cached',async()=>{
   const queries=[];const rows=[{id,name:'Trade',contributed_cents:'9007199254740993',refunded_cents:'0'}];
   const app=await buildApp(config,poolFor([rows],queries),verify);
-  try{const r=await app.inject({url:'/api/v1/me/portfolio',headers:{authorization:'Bearer a'}});assert.equal(r.statusCode,200);assert.equal(r.headers['cache-control'],'no-store');assert.equal(r.json().items[0].contributed_cents,'9007199254740993');assert.equal(r.json().hasMore,false);assert.deepEqual(queries[0].args,[party]);assert.match(queries[0].sql,/c.party_id=\$1 AND c.source='investor'/);assert.doesNotMatch(queries[0].sql,/email|display_name|buyer_name|SELECT \*/i);}finally{await app.close();}
+  try{const r=await app.inject({url:'/api/v1/me/portfolio',headers:{authorization:'Bearer a'}});assert.equal(r.statusCode,200);assert.equal(r.headers['cache-control'],'no-store');assert.equal(r.json().items[0].contributed_cents,'9007199254740993');assert.equal(r.json().hasMore,false);assert.deepEqual(queries[0].args,[party,0,101]);assert.match(queries[0].sql,/c.party_id=\$1 AND c.source='investor'/);assert.doesNotMatch(queries[0].sql,/email|display_name|buyer_name|SELECT \*/i);}finally{await app.close();}
 });
 test('foreign portfolio detail is 404 and never reads journal references',async()=>{
   const queries=[];const app=await buildApp(config,poolFor([[]],queries),verify);
@@ -21,7 +21,7 @@ test('foreign portfolio detail is 404 and never reads journal references',async(
 });
 test('owned detail reads only the authenticated party contribution references',async()=>{
   const queries=[];const app=await buildApp(config,poolFor([[{id,name:'Trade'}],[{id:'c-1',amount_cents:'5000',ledger_transaction_id:'j-1'}]],queries),verify);
-  try{const r=await app.inject({url:'/api/v1/me/portfolio/'+id,headers:{authorization:'Bearer a'}});assert.equal(r.statusCode,200);assert.deepEqual(queries[1].args,[party,id]);assert.equal(r.json().contributions[0].ledger_transaction_id,'j-1');assert.match(queries[1].sql,/c.party_id=\$1 AND c.listing_id=\$2/);}finally{await app.close();}
+  try{const r=await app.inject({url:'/api/v1/me/portfolio/'+id,headers:{authorization:'Bearer a'}});assert.equal(r.statusCode,200);assert.deepEqual(queries[1].args,[party,id,0,101]);assert.equal(r.json().contributions[0].ledger_transaction_id,'j-1');assert.match(queries[1].sql,/c.party_id=\$1 AND c.listing_id=\$2/);}finally{await app.close();}
 });
 test('listing detail hides drafts and never returns an unavailable listing',async()=>{
   const queries=[];const app=await buildApp(config,poolFor([[]],queries),verify);
@@ -34,4 +34,13 @@ test('authentication and UUID validation happen before investor reads',async()=>
 test('portfolio cap is visible rather than a silently incomplete account total',async()=>{
   const app=await buildApp(config,poolFor([Array.from({length:101},(_,i)=>({id:String(i)}))]),verify);
   try{const r=await app.inject({url:'/api/v1/me/portfolio',headers:{authorization:'Bearer a'}});assert.equal(r.json().items.length,100);assert.equal(r.json().hasMore,true);}finally{await app.close();}
+});
+
+test('discovery filters are bound and page size is capped',async()=>{
+ const queries=[];const app=await buildApp(config,poolFor([[{eligible:1}],[{id,name:'Trade'},{id:'next'}]],queries),verify);
+ try{const r=await app.inject({url:'/api/v1/listings?q=Trade&limit=1&offset=2&categoryId='+id,headers:{authorization:'Bearer a'}});assert.equal(r.statusCode,200,r.body);assert.equal(r.json().items.length,1);assert.equal(r.json().hasMore,true);assert.deepEqual(queries[1].args,['Trade',id,null,null,2,2]);assert.equal(r.headers['cache-control'],'no-store');assert.equal((await app.inject({url:'/api/v1/listings?limit=101',headers:{authorization:'Bearer a'}})).statusCode,400)}finally{await app.close()}
+});
+test('wallet filters remain party scoped',async()=>{
+ const queries=[];const app=await buildApp(config,poolFor([[]],queries),verify);
+ try{const r=await app.inject({url:'/api/v1/me/wallet/transactions?kind=listing_investor_funding&direction=debit',headers:{authorization:'Bearer a'}});assert.equal(r.statusCode,200,r.body);assert.deepEqual(queries[0].args,[party,null,51,'listing_investor_funding','debit'])}finally{await app.close()}
 });
