@@ -29,7 +29,8 @@ This is the consolidated engineering backlog, not a production release certifica
 - [x] Reference seeds 001–006, including draft approval workflows and shipment template.
 - [x] PostgreSQL 18 validation through migration 027 passed (48460491182); PostgreSQL 17 validation is a separate gate.
 - [x] PostgreSQL 17 compatibility implementation: migration 000 UUIDv7 bootstrap, validation minimum version, CI images and UUID regression smoke authored; existing migrations preserved.
-- [ ] P0 Verify PostgreSQL 17 database and backend CI and staged deployment with restricted runtime; do not mark compatibility accepted until verified.
+- [x] PostgreSQL 17 database and backend CI passed (48466685222, 48466685229) at 8b0321087193901c745853c8ca72c24b63943640.
+- [ ] P0 Verify PostgreSQL 17 staged deployment with restricted runtime credentials.
 - [x] Migrations 016 listing terms offers, 017 listing review permissions and 018 final approval revalidation implemented and verified (see section 6).
 - [ ] P0 Review all forward migrations against an existing deployment, backup/restore and upgrade scenarios; migration version ledger and deployment tooling.
 - [x] Migration 019 financial read and funding-command roles verified (48452484371, 48452484326).
