@@ -1,5 +1,6 @@
 import {registerMasterData} from './master-data.js';
 import {registerInvestorRead} from './investor-read.js';
+import {registerNotifications} from './notifications.js';
 import Fastify from 'fastify';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
@@ -100,6 +101,7 @@ export async function buildApp(config:Config,pool:Pool,verify:Verify=verifier(co
  registerOverrun(app,pool,verify);
  registerShipmentExecution(app,pool,verify);
  registerInvestorRead(app,pool,verify);
+ registerNotifications(app,pool,verify);
  registerTreasury(app,pool,verify);
  // No decisions or monetary endpoints until complete domain adapters are accepted.
  return app;
