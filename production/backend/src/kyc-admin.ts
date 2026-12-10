@@ -9,6 +9,10 @@ const security=[{bearerAuth:[]}],params={type:'object',required:['id'],propertie
 const schema=(properties:Record<string,unknown>,required:string[])=>({type:'object',additionalProperties:false,properties,required});
 const version={type:'integer',minimum:1};
 export function registerKycAdmin(app:FastifyInstance,pool:Pool,verify:Verify,store:EvidenceStore|undefined=evidenceStore()){
+ app.get<{Params:{id:string}}>('/api/v1/staff/approvals/:id/history',{schema:{security,params}},async(req,reply)=>{
+ const a=await actor(req,pool,verify);staff(a,'application.review');reply.header('Cache-Control','no-store');
+ try{return (await pool.query('SELECT public.staff_approval_history($1,$2) result',[a.id,req.params.id])).rows[0].result}catch(e){const code=(e as {code?:string}).code;if(code==='42501')throw new ApiError(403,'forbidden');if(code==='P0002')throw new ApiError(404,'not_found');throw e}
+ });
  app.get<{Params:{id:string}}>('/api/v1/staff/kyc/:id',{schema:{security,params}},async(req,reply)=>{
  const a=await actor(req,pool,verify);staff(a,'application.review');reply.header('Cache-Control','no-store');
  return tx(pool,async c=>{const x=await staffApplicationReview(c,a.id,req.params.id,'identity_kyc','detail');const data=decryptSnapshot(x.submitted_data_encrypted,x.encryption_key_id,x.content_hash.trim());

@@ -11,6 +11,13 @@ test('KYC submission to reviewed activation with disposable database and synthet
  const u=(await pool.query("INSERT INTO users(email,password_hash,account_type,status,oidc_issuer,oidc_subject) VALUES($1,'test','staff','active',$2,$3) RETURNING id",[reviewer+'@example.invalid',cfg.issuer,reviewer])).rows[0].id;
  await pool.query("INSERT INTO user_roles(user_id,role_id) SELECT $1,id FROM roles WHERE code='reviewer'",[u]);
  await pool.query("UPDATE approval_workflows SET status='published',published_at=now() WHERE code='identity_kyc' AND status='draft'");
+ const owner=(await pool.query("INSERT INTO users(email,password_hash,account_type,status) VALUES($1,'test','staff','active') RETURNING id",[crypto.randomUUID()+'@example.invalid'])).rows[0].id;
+ await pool.query("INSERT INTO user_roles(user_id,role_id) SELECT $1,id FROM roles WHERE code='owner'",[owner]);
+ const legal=[];for(const code of ['terms_of_service','privacy_notice']){
+ const d=(await pool.query("INSERT INTO legal_documents(code,locale,revision,title,body,content_hash,created_by) VALUES($1,'en',1,$1,'Synthetic CI only',encode(sha256(convert_to('Synthetic CI only','UTF8')),'hex'),$2) RETURNING id",[code,owner])).rows[0].id;
+ await pool.query("UPDATE legal_documents SET status='published',effective_from=now(),published_by=$2 WHERE id=$1",[d,owner]);legal.push(d);
+ }
+ const terms=await call('GET','/api/v1/me/kyc/legal-documents',token);assert.equal(terms.statusCode,200,terms.body);assert.equal(terms.json().ready,true);
  const docs=[],keys=[];for(const documentType of ['photo_id','proof_of_address']){
  const upload=await call('POST','/api/v1/me/documents',token,{documentType,mimeType:'application/pdf',filename:'synthetic.pdf',base64:evidence.bytes.toString('base64')});assert.equal(upload.statusCode,201,upload.body);docs.push(upload.json().documentVersionId);
  keys.push((await pool.query('SELECT storage_key FROM document_versions WHERE id=$1',[docs.at(-1)])).rows[0].storage_key);
@@ -21,9 +28,16 @@ test('KYC submission to reviewed activation with disposable database and synthet
 
  const country=(await pool.query("SELECT id FROM countries WHERE iso2='IN'")).rows[0].id;
  const draft=await call('POST','/api/v1/me/applications',token,{applicationType:'identity_kyc'});assert.equal(draft.statusCode,201,draft.body);
- const payload={version:draft.json().version,dateOfBirth:'1990-01-01',nationalityId:country,residenceId:country,occupation:'Test',sourceOfFunds:'Test',idType:'passport',idNumber:'SYNTHETIC',documentVersionIds:docs,acknowledged:true};
+ const payload={firstName:'Synthetic',lastName:'Investor',mobile:'+919999999999',address:{line1:'Synthetic address',city:'Test city'},legalDocumentIds:legal,version:draft.json().version,dateOfBirth:'1990-01-01',nationalityId:country,residenceId:country,occupation:'Test',sourceOfFunds:'Test',idType:'passport',idNumber:'SYNTHETIC',documentVersionIds:docs,acknowledged:true};
+ const missing=await call('POST','/api/v1/me/applications/'+draft.json().id+'/submit',token,{...payload,legalDocumentIds:[crypto.randomUUID(),legal[1]]});assert.equal(missing.statusCode,409,missing.body);
+ assert.equal((await pool.query('SELECT count(*)::int n FROM user_consents WHERE user_id=$1',[userId])).rows[0].n,0);
  const deniedEvidence=await call('POST','/api/v1/me/applications/'+draft.json().id+'/submit',token,{...payload,documentVersionIds:[foreignId,docs[1]]});assert.equal(deniedEvidence.statusCode,422,deniedEvidence.body);
  const submitted=await call('POST','/api/v1/me/applications/'+draft.json().id+'/submit',token,payload);assert.equal(submitted.statusCode,200,submitted.body);const id=submitted.json().approvalRequestId;
+ const profile=await call('GET','/api/v1/me/kyc/profile',token);assert.equal(profile.statusCode,200,profile.body);assert.equal(profile.json().address.city,'Test city');assert.equal(profile.json().mobile.verified,false);
+ assert.equal((await pool.query('SELECT count(*)::int n FROM user_consents WHERE user_id=$1',[userId])).rows[0].n,2);
+ const status=await call('GET','/api/v1/me/kyc/applications/'+draft.json().id,token);assert.equal(status.statusCode,200,status.body);assert.equal(status.json().status,'submitted');
+ assert.equal((await call('GET','/api/v1/me/kyc/applications/'+draft.json().id,other)).statusCode,404);
+
  assert.equal((await call('GET','/api/v1/staff/kyc/'+id,token)).statusCode,403);
  const download='/api/v1/staff/kyc/'+id+'/documents/';
  assert.equal((await call('GET',download+docs[0],reviewer)).statusCode,403);

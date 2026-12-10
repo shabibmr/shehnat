@@ -64,6 +64,11 @@ try{
  const deniedReopen=await call('POST','/api/v1/me/listings/'+id+'/reopen',token,{version:rejected.json().listingVersion});assert.equal(deniedReopen.statusCode,409,deniedReopen.body);assert.equal(deniedReopen.json().code,'reopen_not_returned');
  assert.equal((await call('PUT','/api/v1/me/listings/'+id+'/plan',token,{...plan,version:rejected.json().listingVersion})).statusCode,409);
  assert.equal((await call('POST','/api/v1/me/listings/'+id+'/submit',token,{version:rejected.json().listingVersion})).statusCode,409);
+ const second=await call('POST','/api/v1/me/listings',token);assert.equal(second.statusCode,201,second.body);
+ const secondId=second.json().id;
+ const hidden=await call('GET','/api/v1/me/listings/'+secondId+'/lifecycle',other);assert.equal(hidden.statusCode,404,hidden.body);
+ const withdrawn=await call('POST','/api/v1/me/listings/'+secondId+'/withdraw',token,{version:second.json().version,reason:'Synthetic withdrawal'});assert.equal(withdrawn.statusCode,200,withdrawn.body);
+ const hist=await call('GET','/api/v1/me/listings/'+secondId+'/lifecycle',token);assert.equal(hist.statusCode,200,hist.body);assert.equal(hist.json().status,'withdrawn');
  const discovered=await call('GET','/api/v1/listings',other);assert.equal(discovered.statusCode,200,discovered.body);assert.ok(!discovered.json().items.some(x=>x.id===id));
  }finally{await app.close();if(runtime!==pool)await runtime.end();await pool.end()}
 });
