@@ -90,7 +90,7 @@ This is the consolidated engineering backlog, not a production release certifica
 - [x] Common service schema for audit, notifications, comments, legal documents/consents, idempotency, outbox.
 - [x] Initial build/integration CI and Fastify injection tests; compilation fix 56b682c.
 - [ ] P0 Select/configure real OIDC provider; access-token profile, login/refresh/logout/session revocation, staff MFA, staff provisioning, account recovery, issuer binding tests.
-- [ ] P0 Pin dependency lockfile, npm ci, dependency vulnerability checks, reproducible container builds, production secret manager.
+- [ ] P0 Pin dependency lockfile, npm ci, dependency vulnerability checks, reproducible container builds, production secret manager. ADM-007 lockfiles/npm ci and repeat-install/image-build CI complete via PR #60; vulnerability checks, deployment artifact/base-image pinning and production secret manager remain open.
 - [ ] P0 Add least-privilege DB grants, TLS, trusted proxy/CORS config and security hardening.
 - [ ] P0 Complete IAM admin APIs (staff, users, roles/permissions, disable/suspend, role revocation) and audit.
 - [ ] P1 Complete contact/address/bank account CRUD, encrypted bank details, bank verification and safe changes.
@@ -245,7 +245,7 @@ The Admin web app (`production/admin`, branch `feat/admin-web-scaffold`) and its
 ## 13. Deployment, release and operations
 - [x] CI workflows: production-database, financial-rules, backend-adapters, production-backend.
 - [x] Dockerfile and env example authored.
-- [ ] P0 Build reproducibly with lockfile and pin deployment artifacts; scan images/dependencies and secrets.
+- [ ] P0 Build reproducibly with lockfile and pin deployment artifacts; scan images/dependencies and secrets. PR #60 validates lockfile installation and disposable container builds; deployment artifact pinning and image/dependency/secret scans remain separate.
 - [ ] P0 Provision staging and production networks, DB, private storage, OIDC, secret management, TLS, migrations, workers and backups.
 - [ ] P0 Deploy non-superuser runtime and separate posting privileges; test RLS/ownership as applicable.
 - [ ] P0 Monitoring/logging/metrics/tracing, health/readiness, alerts, incident response and audit retention.
@@ -332,14 +332,14 @@ Baseline 8090742, BE-18 merged. Migration 064 avoids concurrent PR #55 migration
 - [x] Author gated atomic treasury contribution, immutable initial funding target, BE-18 allocation integration, pro-rata contribution tracking and reconciliation, scoped API and runtime safeguards.
 - [x] Author SQL rollback, independent-session race and restricted-runtime HTTP regression tests.
 - [x] Synchronized head 1140872 passed database 48604766267, integration 48604766313 and adapter 48604766294; actual concurrent execution and restricted-runtime HTTP regressions passed. PR #57 merged at 8250c49. No live migration or gate activation.
-- [x] PR #55 merged after all five CI workflows passed at c1bd637, including combined BE-19 DB/backend validation. Staging UAT remains pending.
+- [x] Revalidate combined shareholder/overrun guards on PR #55 integration: c1bd637 passed database, restricted backend HTTP, adapter, Admin and Investor CI; staging UAT remains pending.
 - [ ] Separate release dependencies: financial rule approval, staging UAT and live bank/evidence acceptance; no live migrations, deploy or activation.
 See [BE-19 specification](docs/production/trade-finance/TREASURY_OVERRUN_FUNDING.md).
 
-## Admin Shareholder classification checkpoint (draft)
+## Historical Admin Shareholder classification checkpoint (draft at time of entry)
 Migration 062 and Admin review/list detail changes prepare Tasks 62–64: classify Shareholder Deal Brokers, permit same-party Buyer and Deal Broker, preserve disabled approval guard and existing permissions. Waiver locking and atomic funding remain blocked in code pending implementation; no production policy approval, deployment, live migration or gate activation. CI pending. See production/admin/TASKS.md.
 
-## Shareholder funding draft checkpoint
+## Historical Shareholder funding draft checkpoint (superseded by merged acceptance below)
 Migration 063 authors gated approved snapshots and atomic treasury stand-in with existing approval, ledger, contribution and refund commands. The new gate defaults false; no approved rule is seeded. Legacy plan waiver guards remain closed. Disposable regression and anonymous projections authored; CI, explicit rule acceptance, restricted-runtime/concurrency and staging UAT remain outstanding. No deployment or live activation.
 
 Restricted-role concurrent approval test and gate-aware Admin/funding summaries authored. Do not count as validated until CI passes; no live UAT or policy activation.
@@ -353,6 +353,17 @@ PR #55: DB/backend/Admin/adapter push CI passed at 8c20551. Cross-client disclos
 PR #55 correction: PR-triggered CI at 8c20551 failed existing restricted treasury lifecycle (48603588323, shared-fixture deadlock); restricted shareholder HTTP passed. Admin 48603588340, database 48603588416 and adapter 48603588465 passed. Commit 4285aa9 serializes files sharing a disposable database; explicit multi-session concurrency suites remain enabled. Added UI fail-closed approval guard and regression tests. Preserve incoming Investor disclosure implementation; fresh applicable workflows required. No live changes or main completion increase.
 
 PR #55: all five PR workflows passed at 0078e04 (backend 48604650379, Admin 48604650688, adapter 48604650510, database 48604650665, Investor 48604650748). Main advanced with BE-19 migration 064, so combined validation is required. No live action.
+
+## PR #55 — Shareholder classification and waiver funding (merged; release gated)
+- [x] ADM-062/063: migrations 062/063, gated immutable approved terms, independent waiver authorization, exact treasury stand-in and original-source refunds, scoped Admin and anonymous Investor disclosure integrated in main f812a07.
+- [x] All five CI workflows on synchronized c1bd637 passed: database 48605579079, backend 48605579211 (44/44 tests, zero skipped), Admin 48605579189, adapter 48605579105, Investor 48605579053. Combined proceeds/overrun/waiver race suites passed. BE-18/19 integrated; restricted-runtime safeguards preserved.
+- [ ] ADM-064 staging end-to-end acceptance; ADM-065 approved financial rule/Sharia release; no live migration, deployment or financial activation. ADM-078/084 Admin UIs still open despite merged backend dependencies.
+
+### ADM-007 dependency reproducibility (development branch)
+Actual npm v3 lockfiles generated by Node 24/npm on disposable read-only GitHub Actions run 48629893299, package-lock-only with lifecycle scripts disabled. Both production manifests have committed lockfiles; root ignore fixed, Admin/backend CI and all three production/staging Dockerfiles use npm ci (backend runtime dependency reinstall with --omit=dev). Added two-clean-install dependency-tree comparison and no-deploy container build checks. Backend test-file isolation unchanged. CI and merge pending; no staging deployment, migrations or gate changes. Base-image digests, vulnerability scanning and production secret manager remain separate release controls.
+
+### ADM-007 merged acceptance (supersedes development checkpoint)
+PR #60 merged at 7e503cc9600639842281167c44145b1336d2b477 from 2802c29. Actual npm-generated Admin and backend v3 lockfiles originate from read-only CI run 48629893299. All five PR workflows passed (Admin 48630229600, backend 48630229604, adapters 48630229619, staging security acceptance scripts 48630229659, dependency reproducibility 48630230122). Two clean npm ci installs produced identical dependency trees for each app and all three images built without deployment. Disposable backend integration/race tests and test-file isolation retained; separate vulnerability scanning, base-image digest/artifact pinning, secret management and staging UAT remain outstanding. No live migrations, deployments or gate activation.
 
 ## BE-20 — Shipment amendments and exceptions (partial implementation)
 Baseline 9be47d1; migration 065. PR #55 merged; synchronized with main f812a07; preserve both test suites.

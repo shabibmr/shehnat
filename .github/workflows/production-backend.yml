@@ -37,7 +37,9 @@ jobs:
           CREATE ROLE shehnat_ci_onboarding LOGIN INHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD 'ci-onboarding-only';
           GRANT shehnat_api_onboarding,shehnat_api_staff_review,shehnat_api_trade TO shehnat_ci_onboarding;
           SQL
-      - run: npm install --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
+        working-directory: production/backend
+      - run: git diff --exit-code -- package.json package-lock.json
         working-directory: production/backend
       - run: npm test
         working-directory: production/backend
