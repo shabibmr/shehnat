@@ -43,6 +43,35 @@ test('restricted Shareholder waiver HTTP: gate, independent approval, atomic pos
   assert.equal((await call('GET',listing+'/funding',outsider)).statusCode,404);
   assert.equal((await setup.query('SELECT count(*)::int n FROM contributions WHERE listing_id=$1',[f.listing_id])).rows[0].n,1);
   assert.equal((await setup.query('SELECT balance_cents=$2::numeric-20000 ok FROM ledger_balances WHERE account_id=$1',[f.treasury_id,f.treasury_before])).rows[0].ok,true);
+  // The same approved waiver disclosure must be bound to the new investor's
+  // consent receipt, with no access to raw posting or direct receipt writes.
+  await setup.query("INSERT INTO user_roles(user_id,role_id) SELECT $1,r.id FROM roles r JOIN role_permissions rp ON rp.role_id=r.id JOIN permissions pm ON pm.id=rp.permission_id WHERE r.is_active AND pm.code='investment.create' ON CONFLICT DO NOTHING",[f.investor_user]);
+  const wallet=(await setup.query("SELECT a.id FROM ledger_accounts a JOIN parties p ON p.id=a.party_id WHERE p.user_id=$1 AND a.kind='wallet'",[f.investor_user])).rows[0].id;
+  const clearing=(await setup.query("SELECT id FROM ledger_accounts WHERE code='external:clearing'")).rows[0].id;
+  await setup.query("SELECT ledger_post('synthetic_test_credit',$1,$2::jsonb)",['review-test:'+crypto.randomUUID(),JSON.stringify([{account_id:clearing,amount_cents:'-30000'},{account_id:wallet,amount_cents:'30000'}])]);
+  const path=listing+'/contributions',review={listingVersionId:d.json().approved_version_id,ruleCode:d.json().financial_rule_code,ruleRevision:d.json().financial_rule_revision,riskAcknowledged:true};
+  const key='review-'+crypto.randomUUID(),headers={'idempotency-key':key};
+  const raw=await runtime.query("SELECT has_function_privilege(current_user,'public.fund_listing(uuid,uuid,text,bigint,text)','EXECUTE') raw,has_table_privilege(current_user,'public.investment_review_receipts','INSERT,UPDATE,DELETE,TRUNCATE') writes");
+  assert.equal(raw.rows[0].raw,false);assert.equal(raw.rows[0].writes,false);
+  const legacy=await call('POST',path,investor,{amountCents:'10000'},headers);
+  assert.equal(legacy.statusCode,400,legacy.body);
+  const staleReview=await call('POST',path,investor,{amountCents:'10000',review:{...review,ruleRevision:review.ruleRevision+1}},headers);
+  assert.equal(staleReview.statusCode,409,staleReview.body);assert.equal(staleReview.json().code,'investment_review_changed');
+  const beforeCount=(await setup.query('SELECT count(*)::int n FROM contributions WHERE listing_id=$1',[f.listing_id])).rows[0].n;
+  assert.equal(beforeCount,1);
+  const requests=await Promise.all([1,2].map(()=>call('POST',path,investor,{amountCents:'10000',review},headers)));
+  for(const response of requests)assert.equal(response.statusCode,200,response.body);
+  const receipts=requests.map(x=>x.json());
+  assert.equal(receipts[0].contributionId,receipts[1].contributionId);assert.equal(receipts[0].journalId,receipts[1].journalId);
+  assert.deepEqual(receipts.map(x=>x.replayed).sort(),[false,true]);
+  const saved=(await setup.query('SELECT review FROM investment_review_receipts WHERE contribution_id=$1',[receipts[0].contributionId])).rows[0].review;
+  assert.deepEqual(saved.accepted,review);assert.equal(saved.depositWaived,true);assert.equal(saved.standInCents,'20000');
+  const mismatch=await call('POST',path,investor,{amountCents:'10000',review:{...review,ruleRevision:review.ruleRevision+1}},headers);
+  assert.equal(mismatch.statusCode,409,mismatch.body);assert.equal(mismatch.json().code,'idempotency_conflict');
+  assert.equal((await call('POST',path,investor,{amountCents:'10000'},headers)).statusCode,409);
+  assert.equal((await setup.query('SELECT count(*)::int n FROM contributions WHERE listing_id=$1',[f.listing_id])).rows[0].n,2);
+  assert.equal((await setup.query('SELECT balance_cents::text b FROM ledger_balances WHERE account_id=$1',[wallet])).rows[0].b,'20000');
+
  }finally{
   try{await setup.query('ROLLBACK');await setup.query("UPDATE system_settings SET value='false'::jsonb WHERE key IN ('finance.shareholder_funding_enabled','finance.internal_funding_enabled','finance.treasury_funding_enabled'); DROP TABLE IF EXISTS restricted_waiver_fixture")}
   finally{setup.release();await app.close();await runtime.end();await owner.end()}
