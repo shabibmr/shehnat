@@ -27,6 +27,7 @@ Target: 15 December 2026. Priorities are proposed; actual acceptance requires st
 - [ ] INV-15 Server-authorized equity and treasury views; approved rules required.
 
 ## Integration status
+- INV-04/05: synchronized main, fixed three CI analyzer findings, committed exact resolved file-selector lockfile; repository tests cover scanner receipt, upload bounds and mismatched submission receipt. Refresh drops cached evidence when application/version changes. Browser-restart evidence recovery requires a server-owned version-list contract or explicit re-upload; never persist raw identity documents locally. CI and staging acceptance pending.
 - INV-05: KYC form, country selection, profile prefill, scanned evidence uploads, exact revision consent and atomic server submission implemented. New file-selector dependency lockfile, CI and live scanner/legal publication acceptance pending. INV-04 consent persistence wired into KYC; keep both tasks open until verified.
 - INV-04: Registration duplicate-command guard and validation/identity-switch regression tests added. Current legal documents and server acceptance status are displayed in KYC; persistence must use the existing atomic KYC submission (INV-05). No legal text fabricated. INV-04 remains open until consent submission and acceptance verified.
 - INV-04: Google-verified registration form and identity-bound submission implemented; consent, regression coverage and staging acceptance pending.

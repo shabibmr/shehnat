@@ -34,7 +34,12 @@ final class KycBloc extends Bloc<KycEvent,KycState> {
       switch(event) {
         case KycLoad():
           final data=await repository.load();
-          if(isCurrent()) emit(KycState(snapshot:data,evidence:before.evidence));
+          if(isCurrent()) {
+            final sameDraft=data.application?.id==before.snapshot?.application?.id &&
+              data.application?.version==before.snapshot?.application?.version &&
+              data.application?.canSubmit==true;
+            emit(KycState(snapshot:data,evidence:sameDraft?before.evidence:const {}));
+          }
         case KycCreate():
           if(before.snapshot==null||before.snapshot!.application!=null||before.requiresReload) {
             if(isCurrent()) emit(before);
