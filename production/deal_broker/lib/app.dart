@@ -11,8 +11,9 @@ import 'features/access/presentation/bloc/access_event.dart';
 import 'features/access/presentation/bloc/access_state.dart';
 
 class DealBrokerApp extends StatefulWidget {
-  const DealBrokerApp({super.key, this.repository = const LockedAccessRepository()});
+  const DealBrokerApp({super.key, this.repository = const LockedAccessRepository(), this.initialLocation = '/access'});
   final AccessRepository repository;
+  final String initialLocation;
   @override
   State<DealBrokerApp> createState() => _DealBrokerAppState();
 }
@@ -29,7 +30,7 @@ class _DealBrokerAppState extends State<DealBrokerApp> {
     super.initState();
     access = AccessBloc(widget.repository);
     router = GoRouter(
-      initialLocation: '/access',
+      initialLocation: widget.initialLocation,
       redirect: (context, state) {
         final approved = !_scopeReplaced && access.state is AccessApproved;
         final locked = state.matchedLocation == '/access';
@@ -142,12 +143,14 @@ class _WorkspacePage extends StatelessWidget {
           padding: const EdgeInsets.all(24),
           child: Text(_label(context, 'Features pending integration', 'الميزات قيد الربط')),
         ));
-        if (!wide) return Column(children: [
+        if (!wide) {
+          return Column(children: [
           Expanded(child: content),
           NavigationBar(selectedIndex: index, onDestinationSelected: select,
             destinations: [for (final s in _sections)
               NavigationDestination(icon: Icon(s.icon), label: _label(context, s.en, s.ar))]),
-        ]);
+          ]);
+        }
         return Row(children: [
           NavigationRail(selectedIndex: index, onDestinationSelected: select,
             labelType: NavigationRailLabelType.all,

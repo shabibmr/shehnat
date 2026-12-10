@@ -31,6 +31,25 @@ class ApprovedAccess implements AccessRepository {
 }
 
 void main() {
+  testWidgets('protected initial link is denied without approval', (tester) async {
+    await tester.pumpWidget(const DealBrokerApp(initialLocation: '/wallet'));
+    await tester.pumpAndSettle();
+    expect(find.text('Deal Broker access unavailable'), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byType(NavigationRail), findsNothing);
+  });
+  testWidgets('repository replacement locks old workspace even after retry', (tester) async {
+    await tester.pumpWidget(const DealBrokerApp(repository: ApprovedAccess()));
+    await tester.pumpAndSettle();
+    expect(find.text('Features pending integration'), findsOneWidget);
+    await tester.pumpWidget(const DealBrokerApp());
+    await tester.pumpAndSettle();
+    expect(find.text('Deal Broker access unavailable'), findsOneWidget);
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(find.text('Deal Broker access unavailable'), findsOneWidget);
+    expect(find.text('Features pending integration'), findsNothing);
+  });
   test('revoked lease cannot return a delayed credential', () async {
     final pending = Completer<String>();
     final lease = SessionLease(() => pending.future);

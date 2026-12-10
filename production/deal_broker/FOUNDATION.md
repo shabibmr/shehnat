@@ -13,3 +13,5 @@ Protected placeholder routes: /overview, /listings, /shipments, /wallet. All rem
 
 ## Session lifecycle contract
 Use one SessionLease per identity generation and one BrokerApiClient per lease. Revoke lease and invalidate client before replacing scope; never reactivate an old lease for A-B-A. Mount DealBrokerApp with a new key for every generation. A repository replacement without remount locks the old shell permanently. A 401 invalidates the transport; authentication must observe rejection and clear the scope. The current contract does not implement Firebase, storage or financial retries. Exact lockfile recovered from CI 48609755900; enforced install and new code remain subject to fresh CI.
+
+Native validation uses unsigned/debug Android APK and unsigned iOS simulator compilation, not deployment or release signing. App initialLocation is a routing input, never an authorization override; protected deep links require approved access. CI 48629637918 verified enforced lockfile resolution; new tests/build jobs pending.
