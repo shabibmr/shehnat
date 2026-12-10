@@ -21,7 +21,7 @@ The API defaults to `http://localhost:8080`. Override it with `--dart-define=API
 
 The server expects an OIDC access token. The provider is not selected yet (`TASKS.md` section 3), so there is no password login.
 
-Debug builds, and release builds started with `--dart-define=ALLOW_DEV_TOKEN=true`, show a field on Login where you can paste a bearer token. The token is stored with `flutter_secure_storage`. Release builds hide that field.
+Debug builds only, show a field on Login where you can paste a bearer token. The token is stored with `flutter_secure_storage`. Release builds cannot use pasted tokens.
 
 `POST /api/v1/auth/register` still needs a verified OIDC email. The register screen does not pretend otherwise.
 
@@ -62,7 +62,7 @@ The screen list in code is `lib/router/screens.dart`.
 - **Money.** The API sends integer cents as strings. Format with `usdFromCents` or `MoneyText`. A JSON number is rejected. Do not parse money as a float.
 - **Models.** `lib/models/records.dart` parses the live account, party, KYC, listing, funding and wallet payloads. Account status and KYC status stay separate fields.
 - **Shared widgets.** `lib/widgets/shared.dart` holds the status line, money text, figure row, listing row, transaction row, and the loading, empty and error body.
-- **State.** Riverpod. `sessionProvider` holds the token and the local equity preview. Read it with `ref.watch` in `build`.
+- **State.** flutter_bloc. SessionBloc handles session events; events and sealed states live in separate files in `lib/session/bloc/`. Use feature-local BLoCs for new modules.
 - **Navigation.** GoRouter. `context.go` switches tabs. `context.push` opens a detail. Auth redirects live in `redirectFor`.
 - **Theme.** `lib/theme/shehnat_theme.dart`, copied from `docs/design-system/assets/Flutter/shehnat_theme.dart`. Widgets take colours from the theme.
 - **Access.** Hiding a route is not authorization. The server checks the investor role, KYC and restrictions.

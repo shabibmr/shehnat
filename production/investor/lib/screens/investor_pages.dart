@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/config.dart';
@@ -256,14 +256,14 @@ class KycStatusPage extends StatelessWidget {
   }
 }
 
-class ProfilePage extends ConsumerWidget {
+class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final screen = screenById('PROF-01');
-    final session = ref.watch(sessionProvider);
-    final api = ref.watch(investorApiProvider);
+    final session = context.watch<SessionBloc>().state;
+    final api = context.read<InvestorApi>();
     return ScaffoldPage(
       screenId: screen.id,
       title: screen.title,
@@ -288,7 +288,7 @@ class ProfilePage extends ConsumerWidget {
             title: const Text('Preview equity screens'),
             value: session.equityPreview,
             onChanged: (value) {
-              ref.read(sessionProvider.notifier).setEquityPreview(value);
+              context.read<SessionBloc>().add(SessionEquityPreviewChanged(value));
             },
           ),
         if (session.equityAccess)
@@ -298,7 +298,7 @@ class ProfilePage extends ConsumerWidget {
           ),
         ScreenButton(
           label: 'Sign out',
-          onPressed: () => ref.read(sessionProvider.notifier).signOut(),
+          onPressed: () => context.read<SessionBloc>().add(const SessionSignOutRequested()),
         ),
       ],
     );

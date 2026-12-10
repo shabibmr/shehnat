@@ -1,20 +1,6 @@
 import 'dart:convert';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
-import 'package:shehnat_investor/config.dart';
-import 'package:shehnat_investor/session/session.dart';
-
-final apiClientProvider = Provider<ApiClient>((ref) {
-  final token = ref.watch(sessionProvider.select((session) => session.token));
-  final client = ApiClient(baseUrl: apiBaseUrl, token: token);
-  ref.onDispose(client.close);
-  return client;
-});
-
-final investorApiProvider = Provider<InvestorApi>((ref) {
-  return InvestorApi(ref.watch(apiClientProvider));
-});
 
 class ApiException implements Exception {
   ApiException(this.status, this.code, {this.requestId});
@@ -28,18 +14,20 @@ class ApiException implements Exception {
 }
 
 class ApiClient {
-  ApiClient({required this.baseUrl, this.token, http.Client? httpClient})
+  ApiClient({required this.baseUrl, this.token, this.tokenProvider, http.Client? httpClient})
     : _http = httpClient ?? http.Client(),
       _ownsClient = httpClient == null;
 
   final String baseUrl;
   final String? token;
+  final String? Function()? tokenProvider;
   final http.Client _http;
   final bool _ownsClient;
 
   Map<String, String> _headers({String? idempotencyKey}) {
-    final bearer = (token != null && token!.isNotEmpty)
-        ? 'Bearer $token'
+    final currentToken = tokenProvider == null ? token : tokenProvider!();
+    final bearer = (currentToken != null && currentToken.isNotEmpty)
+        ? 'Bearer $currentToken'
         : null;
     return {
       'Accept': 'application/json',

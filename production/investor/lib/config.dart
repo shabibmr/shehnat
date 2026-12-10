@@ -6,10 +6,8 @@ const apiBaseUrl = String.fromEnvironment(
   defaultValue: 'http://localhost:8080',
 );
 
-/// Release builds hide the pasted-token field unless this define is set.
-const allowDevToken = bool.fromEnvironment('ALLOW_DEV_TOKEN');
-
-bool get devTokenEnabled => kDebugMode || allowDevToken;
+/// Pasted tokens are debug-only, never enabled in release builds.
+bool get devTokenEnabled => kDebugMode;
 
 /// Placeholder id so detail routes can be opened before discovery is wired.
 const sampleListingId = '00000000-0000-7000-8000-000000000001';

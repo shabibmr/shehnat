@@ -1,20 +1,18 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shehnat_investor/config.dart';
 import 'package:shehnat_investor/router/screens.dart';
 import 'package:shehnat_investor/screens/scaffold_page.dart';
 import 'package:shehnat_investor/session/session.dart';
 
-class WelcomePage extends ConsumerWidget {
+class WelcomePage extends StatelessWidget {
   const WelcomePage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final screen = screenById('AUTH-02');
-    final restoring = ref.watch(
-      sessionProvider.select((session) => session.restoring),
-    );
+    final restoring = context.select((SessionBloc bloc) => bloc.state.restoring);
     return ScaffoldPage(
       screenId: screen.id,
       title: screen.title,
@@ -32,17 +30,15 @@ class WelcomePage extends ConsumerWidget {
   }
 }
 
-class LoginPage extends ConsumerStatefulWidget {
+class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
 
   @override
-  ConsumerState<LoginPage> createState() => _LoginPageState();
+  State<LoginPage> createState() => _LoginPageState();
 }
 
 class _LoginPageState extends ConsumerState<LoginPage> {
   final _token = TextEditingController();
-  var _submitting = false;
-  String? _error;
 
   @override
   void dispose() {
@@ -50,24 +46,13 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     super.dispose();
   }
 
-  Future<void> _submit() async {
-    setState(() {
-      _submitting = true;
-      _error = null;
-    });
-    try {
-      await ref.read(sessionProvider.notifier).signIn(_token.text);
-    } catch (error) {
-      if (mounted) setState(() => _error = 'The token could not be stored.');
-    } finally {
-      if (mounted) setState(() => _submitting = false);
-    }
-  }
+  void _submit() => context.read<SessionBloc>().add(SessionDebugSignInRequested(_token.text));
 
   @override
   Widget build(BuildContext context) {
     final screen = screenById('AUTH-03');
     final text = Theme.of(context).textTheme;
+    final session = context.watch<SessionBloc>().state;
     return ScaffoldPage(
       screenId: screen.id,
       title: screen.title,
@@ -87,12 +72,12 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           const SizedBox(height: 12),
           ScreenButton(
             label: 'Continue',
-            onPressed: _submitting ? null : _submit,
+            onPressed: _submit,
           ),
         ],
-        if (_error != null)
+        if (session is SessionFailure)
           Text(
-            _error!,
+            'Unable to complete sign-in.',
             style: text.bodyMedium?.copyWith(
               color: Theme.of(context).colorScheme.error,
             ),

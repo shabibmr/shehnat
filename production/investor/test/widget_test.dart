@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shehnat_investor/app.dart';
 import 'package:shehnat_investor/session/session.dart';
@@ -15,8 +15,8 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(
-      ProviderScope(
-        overrides: [tokenStoreProvider.overrideWithValue(MemoryTokenStore())],
+      BlocProvider(
+        create: (_) => SessionBloc(MemoryTokenStore()),
         child: const ShehnatInvestorApp(),
       ),
     );

@@ -1,21 +1,16 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shehnat_investor/screens/auth_pages.dart';
 import 'package:shehnat_investor/screens/investor_pages.dart';
 import 'package:shehnat_investor/screens/shell.dart';
 import 'package:shehnat_investor/session/session.dart';
 
-final routerProvider = Provider<GoRouter>((ref) {
-  final refresh = ValueNotifier<int>(0);
-  ref.listen(sessionProvider, (_, _) => refresh.value++);
-  ref.onDispose(refresh.dispose);
-
-  final router = GoRouter(
+GoRouter createRouter(SessionBloc session, ValueNotifier<int> refresh) {
+  return GoRouter(
     initialLocation: '/welcome',
     refreshListenable: refresh,
     redirect: (context, state) {
-      return redirectFor(ref.read(sessionProvider), state.matchedLocation);
+      return redirectFor(session.state, state.matchedLocation);
     },
     routes: [
       GoRoute(
@@ -131,9 +126,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
     ],
   );
-  ref.onDispose(router.dispose);
-  return router;
-});
+}
 
 String? redirectFor(Session session, String location) {
   if (session.restoring) return null;
