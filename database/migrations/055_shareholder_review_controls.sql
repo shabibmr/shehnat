@@ -141,5 +141,5 @@ BEGIN
  RETURN NEW;
 END $guard$;
 REVOKE ALL ON FUNCTION public.guard_shareholder_review_release() FROM PUBLIC;
-CREATE TRIGGER guard_shareholder_review_release BEFORE UPDATE OF status ON public.listings FOR EACH ROW EXECUTE FUNCTION public.guard_shareholder_review_release();
+CREATE TRIGGER a_guard_shareholder_review_release BEFORE UPDATE OF status ON public.listings FOR EACH ROW EXECUTE FUNCTION public.guard_shareholder_review_release();
 COMMIT;
