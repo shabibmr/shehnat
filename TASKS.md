@@ -186,13 +186,14 @@ This is the consolidated engineering backlog, not a production release certifica
 ## 10. Shipment execution and trade finance
 - [x] Schema for shipment steps, milestones, plan changes, expenses, payments, sales, receipts, proceeds utilization and incident resolutions.
 - [x] Derived stage and finance summary views; current execution gates and proposal guards.
-- [ ] P0 Execute only funded approved shipment plan; schedule relative to full funding.
+- [x] P0 BE-15/19 enforce full original funding and preserve approved plan; merged, CI validated, release gated.
+- [ ] P0 Full funding completion event and schedule-relative enforcement remain outstanding.
 - [ ] P0 Manager/operations step assignment, start, completion and verification; required evidence links to step; reviewer-approved skip and reasons.
-- [ ] P0 Enforce forward-only stage history, listing least-advanced shipment stage, verification and shipment completion rules.
+- [x] P0 BE-15 derived stages, independent verification and append-only history merged; staging UAT pending.
 - [ ] P0 Live plan change approval, reviewer and finance cost-change checks, revised budgets and audit.
 - [ ] P0 Planned goods/step expenses, unplanned expense proposals and typed approvals, payment proofs and exact ledger-backed expense payments.
 - [ ] P0 Sales invoice records, confirmed buyer, receipts into escrow, payment/receipt references and global journal exclusivity.
-- [ ] P0 Approve sale proceeds utilization for later shipments within same listing; link payment, enforce receipt remaining balance and avoid double use.
+- [x] P0 BE-18 receipt reservations and atomic consumption in expense payment merged and CI validated; release gated.
 - [ ] P0 Overrun treasury contribution based on approved expense shortfall; pro-rata loss/profit handling.
 - [ ] P0 Incident write-off/resale/insurance/salvage approvals, shareholder resale owner approval and resolution evidence.
 - [ ] P0 End-to-end trade execution tests, insufficient escrow, duplicate receipt/payment, concurrent payment/utilization, wrong shipment evidence and approval tests.
@@ -332,6 +333,16 @@ Baseline 8090742, BE-18 merged. Migration 064 avoids concurrent PR #55 migration
 - [x] Author gated atomic treasury contribution, immutable initial funding target, BE-18 allocation integration, pro-rata contribution tracking and reconciliation, scoped API and runtime safeguards.
 - [x] Author SQL rollback, independent-session race and restricted-runtime HTTP regression tests.
 - [x] Synchronized head 1140872 passed database 48604766267, integration 48604766313 and adapter 48604766294; actual concurrent execution and restricted-runtime HTTP regressions passed. PR #57 merged at 8250c49. No live migration or gate activation.
-- [ ] Revalidate combined shareholder/overrun guards on PR #55 integration; separate staging UAT remains pending.
+- [x] PR #55 synchronized head c1bd637 passed all five CI workflows including database 48605579079 and backend 48605579211 with BE-19 present; PR #55 remains separate and unmerged at verification.
+- [ ] Revalidate combined guards at final PR #55 merge head; staging UAT pending.
 - [ ] Separate release dependencies: financial rule approval, staging UAT and live bank/evidence acceptance; no live migrations, deploy or activation.
 See [BE-19 specification](docs/production/trade-finance/TREASURY_OVERRUN_FUNDING.md).
+
+## BE-20 — Shipment amendments and exceptions (partial implementation)
+Baseline 9be47d1; migration 065. PR #55 uses 062/063 and passed combined BE-19 CI at c1bd637; still separate.
+- [x] Author immutable plan snapshots, effective pending-step duration/owner/swap/stage overlays, independently approved skip with second finance authorization for cost-bearing skip, evidence, versioning, reconciliation and audit history.
+- [x] Author effective execution and investor-safe revised schedule, incident report/review and financial settlement blockers, scoped APIs, SQL and restricted-runtime concurrency regressions.
+- [ ] Verify fresh CI on final synchronized head and combined PR #55 compatibility.
+- [ ] Complete structural add/remove, broader cost amendment and assigned-user/pre-activation handling, late step tracking and approved financial resolution adapters; no unsupported policy invented. Draft until acceptance or explicit scope split.
+- [ ] Staging UAT and release authorization. No live migration or gate activation.
+See [BE-20 specification](docs/production/trade-finance/SHIPMENT_AMENDMENTS.md).
