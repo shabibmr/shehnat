@@ -27,6 +27,7 @@ Target: 15 December 2026. Priorities are proposed; actual acceptance requires st
 - [ ] INV-15 Server-authorized equity and treasury views; approved rules required.
 
 ## Integration status
+- PR #53: both Investor workflows passed at 54f920d; synchronized with main 5fe884f (47 incoming commits, no overlapping changed paths). All main backend and database changes preserved. Fresh CI on the integrated head is required before merge; INV-08 staging acceptance remains pending.
 - INV-08 discovery now shares session-owned FinancialScope lifecycle and refreshes after confirmed contributions. Stable search controller preserves focus; errors retain filter criteria. Widget tests cover exact/partial dashboard totals, search and combined filters, retry, replacement session and confirmed-contribution refresh. Fresh CI required.
 - PR #51 merged at e39a3d8, both Investor CI workflows passed; INV-07 code accepted, staging UAT remains pending.
 - INV-08 dashboard wallet holds and portfolio page summaries, live discovery metadata, session-scoped filter BLoC and repository regressions implemented. Partial portfolio data explicitly labeled; widget tests and fresh CI pending.
