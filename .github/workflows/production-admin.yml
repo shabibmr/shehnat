@@ -17,9 +17,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      # No lockfile is committed yet (root .gitignore excludes package-lock.json);
-      # switch to `npm ci` once it is.
-      - run: npm install --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
+      - run: git diff --exit-code -- package.json package-lock.json
       - run: npm run typecheck
       - run: npm test
       - run: npm run build

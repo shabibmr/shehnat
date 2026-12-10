@@ -1,7 +1,7 @@
 # Investor App delivery roadmap
 
 **Delivery target:** 15 December 2026 — Investor App (iOS, Android, web).  
-**Audit date:** 10 December 2026. **Audited main:** `d173227b1f42b63ff07288e61756e9717e184fa9`.  
+**Audit date:** 10 December 2026. **Audited main:** `02a25b4701f015ee7c919e80a5b0ef55d68fc6d9`.  
 **Release acceptance:** Open. Engineering implementation, CI, integration and staging acceptance are independent.
 
 ## Status definitions
@@ -18,7 +18,7 @@
 | ID | Priority | Feature | Implementation | CI validation | Main integration | Staging UAT |
 |---|---|---|---|---|---|---|
 | INV-01 | P0 | Flutter BLoC architecture | Implemented | Passed #38 | Merged | Pending |
-| INV-02 | P0 | Firebase / Google authentication | Implemented; hardening follow-up | Passed #45; #56 2e13242: backend checks passed, Investor analyze failed; fixes committed, fresh CI pending | Baseline merged; hardening branch | Pending live provider verification |
+| INV-02 | P0 | Firebase / Google authentication | Implemented; hardening follow-up | Passed #45; #56 4230bc3: 3 workflows passed, Investor tests 127/128; regression corrected, fresh CI pending | Baseline merged; hardening branch | Pending live provider verification |
 | INV-03 | P0 | CI and HTTPS staging hosting | Implemented tooling | Passed #45 | Merged | Pending exact deployed revision and deep-link checks |
 | INV-04 | P0 | Individual registration and persisted legal consent | Implemented | Passed #49 | Merged | Pending legal publication and live registration |
 | INV-05 | P0 | KYC form, evidence and submission | Implemented | Passed #49 | Merged | Pending scanner, storage and migrations |
@@ -75,8 +75,8 @@ Investor source audited against main at `8090742` (20 incoming commits during re
 | 02.18 | iOS Google sign-in | Outstanding | Bundle, OAuth callback scheme, client ID/options and signed device test. |
 | 02.19 | Security code review | Implemented | Reviewed backend auth, Firebase repo, BLoC, scope, API, token policy and bootstrap; independent review pending. |
 | 02.20 | Exploratory and failure injection | Partial | Deterministic delayed token/response, old identity, retired scope and recovery tests added; live exploratory testing pending. |
-| 02.21 | Defects and regression | Implemented | Hardening commits through 81b712d; redundant lifecycle imports corrected after analyzer failure; fresh CI required. |
-| 02.22 | Fresh CI and staging UAT | Outstanding | Three PR-triggered workflows passed at cc05e92; at 2e13242 both backend workflows passed, both Investor workflows failed on redundant imports before tests/build. Imports removed; fresh latest-head PR and push CI pending. Synchronize before merge. Record deployment SHA and signed UAT separately. |
+| 02.21 | Defects and regression | Implemented | At 4230bc3 strict analyze passed; both Investor runs 127/128. Legacy sequential logout assertion retained with actual authentication awaited; separate queued-logout no-publication test added at adccc35. Fresh CI required. |
+| 02.22 | Fresh CI and staging UAT | Outstanding | Three PR-triggered workflows passed at cc05e92; at 2e13242 both backend workflows passed, both Investor workflows failed on redundant imports before tests/build. Imports removed; 4230bc3 backend adapter, integration and Admin passed; both Investor runs failed only the obsolete pre-dispatch login expectation (127 passed, 1 failed); corrected while preserving sequential assertion. Fresh integrated CI pending. Synchronize before merge. Record deployment SHA and signed UAT separately. |
 
 **Security findings and fixes:** ApiClient lacked explicit retired-state fencing (including injected transport); stale token acquisition and HTTP responses could outlive a session. Scope replacement compared token/account strings instead of SessionAccount instance. Concurrent requests could acquire credentials redundantly. AuthBloc did not recheck provider identity at every asynchronous sign-in/restore outcome. Root widget fallback could use the debug repository outside debug independently of main. Commit 509f76c introduces before/after transport guards, explicit closed state, single-flight bounded token acquisition, session-instance scope replacement, provider identity publication checks and release-safe default. Local stale/ambiguous financial response throws SessionRevoked rather than a definitive HTTP rejection, preserving durable intent recovery. New session_lifecycle_test.dart and Google BLoC regression cover these paths. Existing API error test awaits the same assertion before client close.
 
@@ -183,3 +183,5 @@ INV-09/15: anonymous approved Shareholder/waiver disclosure fields are consumed 
 **Stream A integration:** synchronized main at `f812a0729a65e9af347e34d2ae3e9b4fd77f915d`; preserved shareholder waiver disclosure changes and combined both participation fixture extensions. Fresh integrated checks required.
 
 **Analyzer follow-up:** foreground refresh head `81b712d` failed strict analysis on missing conditional braces, corrected at `4693558`. Tests and release build were skipped on the failed head. Synchronized the subsequent root/Admin documentation-only main revision `d173227b1f42b63ff07288e61756e9717e184fa9` without overwriting other streams' work. Fresh integrated CI remains required.
+
+**Stream A iteration 6:** verified both 4230bc3 Investor runs failed only `authentication followed by logout is sequential`; analyze passed and app-resume, foreground and same-key financial intent recovery regressions passed. Separated the original completed-login/then-logout contract from pre-dispatch logout; explicitly require no authenticated emission in the latter. Added actual-app open-wallet-route KYC revocation regression with durable recovery intent retained (`0be3744`). Current wallet AddFundsPage/WithdrawPage remain non-executing scaffolds; existing fail-closed redirect during loading is retained rather than weakening the route guard. Stream D must retain only session-owned in-memory form drafts across benign revalidation and recheck current access before command dispatch; actual form preservation cannot yet be verified. No financial policy, storage or gate changes. Synchronized main `02a25b4701f015ee7c919e80a5b0ef55d68fc6d9` including ADM-007 npm lockfiles, npm ci workflows and dependency-validation workflow. Fresh CI required; manual Firebase, multi-tab, native and staging acceptance remain pending.
