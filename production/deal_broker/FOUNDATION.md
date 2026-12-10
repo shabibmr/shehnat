@@ -7,3 +7,6 @@ Authentication team supplies a session-bound SessionRepository, closes/invalidat
 CI resolves dependencies, analyzes, tests and builds web without deployment. Native projects and builds not claimed. Coordinate feature route registration in app.dart with foundation owner.
 
 Localization uses the material_ui Material delegate, Flutter widgets delegate and cupertino_ui Cupertino delegate. Keep imports explicit to prevent SDK migration ambiguity.
+
+## Workspace route contract (provisional)
+Protected placeholder routes: /overview, /listings, /shipments, /wallet. All remain behind the existing access guard. Feature owners replace placeholders in coordination with foundation; do not add unguarded routes. Navigation uses bottom bar below 840 logical pixels and rail above. Native projects adapted from Investor platform scaffolds; signing and Firebase configuration remain explicitly outstanding. CI 48609755900 passed before these changes.

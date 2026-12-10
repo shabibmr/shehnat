@@ -38,7 +38,8 @@ class _DealBrokerAppState extends State<DealBrokerApp> {
       },
       routes: [
         GoRoute(path: '/access', builder: (context, state) => const _AccessPage()),
-        GoRoute(path: '/overview', builder: (context, state) => const _OverviewPage()),
+        for (var i = 0; i < _sections.length; i++)
+          GoRoute(path: _sections[i].path, builder: (context, state) => _WorkspacePage(index: i)),
       ],
     );
     subscription = access.stream.listen((_) => router.refresh());
@@ -102,17 +103,48 @@ class _AccessPage extends StatelessWidget {
   );
 }
 
-class _OverviewPage extends StatelessWidget {
-  const _OverviewPage();
+class _Section {
+  const _Section(this.path, this.en, this.ar, this.icon);
+  final String path, en, ar;
+  final IconData icon;
+}
+const _sections = [
+  _Section('/overview', 'Overview', 'نظرة عامة', Icons.dashboard_outlined),
+  _Section('/listings', 'Listings', 'القوائم', Icons.list_alt),
+  _Section('/shipments', 'Shipments', 'الشحنات', Icons.local_shipping_outlined),
+  _Section('/wallet', 'Wallet', 'المحفظة', Icons.account_balance_wallet_outlined),
+];
+
+class _WorkspacePage extends StatelessWidget {
+  const _WorkspacePage({required this.index});
+  final int index;
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(_label(context, 'Deal Broker', 'وسيط الصفقات'))),
-    body: LayoutBuilder(builder: (context, constraints) => Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 960),
-        child: Padding(padding: const EdgeInsets.all(24),
-          child: Text(_label(context, 'Overview — features pending integration', 'نظرة عامة — الميزات قيد الربط'))),
-      ),
-    )),
-  );
+  Widget build(BuildContext context) {
+    final section = _sections[index];
+    void select(int next) => context.go(_sections[next].path);
+    return Scaffold(
+      appBar: AppBar(title: Text(_label(context, section.en, section.ar))),
+      body: LayoutBuilder(builder: (context, constraints) {
+        final wide = constraints.maxWidth >= 840;
+        final content = Center(child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(_label(context, 'Features pending integration', 'الميزات قيد الربط')),
+        ));
+        if (!wide) return Column(children: [
+          Expanded(child: content),
+          NavigationBar(selectedIndex: index, onDestinationSelected: select,
+            destinations: [for (final s in _sections)
+              NavigationDestination(icon: Icon(s.icon), label: _label(context, s.en, s.ar))]),
+        ]);
+        return Row(children: [
+          NavigationRail(selectedIndex: index, onDestinationSelected: select,
+            labelType: NavigationRailLabelType.all,
+            destinations: [for (final s in _sections)
+              NavigationRailDestination(icon: Icon(s.icon), label: Text(_label(context, s.en, s.ar)))]),
+          const VerticalDivider(width: 1),
+          Expanded(child: content),
+        ]);
+      }),
+    );
+  }
 }
