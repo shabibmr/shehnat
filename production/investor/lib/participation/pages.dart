@@ -345,6 +345,9 @@ class _InvestState extends ConsumerState<_InvestForm> {
       api: widget.api,
       store: widget.store,
       listingId: widget.listingId,
+      sessionIsCurrent: () => mounted &&
+          ref.read(sessionProvider).signedIn &&
+          identical(ref.read(investorApiProvider), widget.api),
     );
   }
 
@@ -557,7 +560,7 @@ class _InvestState extends ConsumerState<_InvestForm> {
                         : (v) => _bloc.add(RiskAcknowledged(v ?? false)),
                   ),
                   if (error != null) ...[
-                    ShehnatCallout(lead: 'Not confirmed', message: error!),
+                    ShehnatCallout(lead: 'Not confirmed', message: error),
                     const SizedBox(height: 16),
                   ],
                   ShehnatButton(
