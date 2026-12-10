@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {generateKeyPair,exportJWK,SignJWT} from 'jose';
-import {verifier,actor,staff} from '../dist/auth.js';
+import {verifier,actor,staff,registrationEligibility} from '../dist/auth.js';
 
 test('signed JWT verifier rejects stale, future, expired, foreign and tampered tokens',async()=>{
  const {publicKey,privateKey}=await generateKeyPair('RS256');
@@ -29,4 +29,14 @@ test('signed JWT verifier rejects stale, future, expired, foreign and tampered t
   const customer=await actor(req,{query:async()=>({rowCount:1,rows:[{account_type:'customer',permissions:['application.review']}]})},verify);
   assert.throws(()=>staff(customer,'application.review'),e=>e.statusCode===403&&e.code==='staff_required');
  }finally{await new Promise(resolve=>server.close(resolve));}
+});
+
+test('registration eligibility is bound to verified identity and denies every existing account',async()=>{
+ const req={headers:{authorization:'Bearer synthetic'}};
+ const verify=async()=>({issuer:'issuer',subject:'uid',email:'test@example.invalid',emailVerified:true});
+ for(const count of [0,1]){
+  const pool={query:async(sql,args)=>{assert.deepEqual(args,['issuer','uid']);assert.ok(!sql.includes("status='active'"));return {rowCount:count,rows:[]}}};
+  assert.deepEqual(await registrationEligibility(req,pool,verify),{eligible:count===0});
+ }
+ await assert.rejects(registrationEligibility(req,{query:async()=>{throw Error('must not query')}},async()=>({...await verify(),emailVerified:false})),e=>e.code==='verified_email_required');
 });

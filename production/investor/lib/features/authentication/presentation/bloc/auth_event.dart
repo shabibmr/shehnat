@@ -1,3 +1,5 @@
+import '../../domain/repositories/session_repository.dart';
+
 sealed class AuthEvent {
   const AuthEvent();
 }
@@ -19,4 +21,19 @@ final class AuthSignOutRequested extends AuthEvent {
 final class AuthEquityPreviewChanged extends AuthEvent {
   const AuthEquityPreviewChanged(this.enabled);
   final bool enabled;
+}
+
+final class AuthGoogleRequested extends AuthEvent {
+  const AuthGoogleRequested();
+}
+
+final class AuthIdentityChanged extends AuthEvent {
+  const AuthIdentityChanged(this.uid);
+  final String? uid;
+}
+
+/// Only invalidates the exact session that produced the definitive failure.
+final class AuthSessionRevoked extends AuthEvent {
+  const AuthSessionRevoked(this.account);
+  final SessionAccount account;
 }

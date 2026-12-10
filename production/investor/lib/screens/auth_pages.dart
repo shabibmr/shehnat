@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shehnat_investor/config.dart';
+import 'package:shehnat_investor/features/authentication/domain/repositories/session_repository.dart';
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_bloc.dart';
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_event.dart';
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_state.dart';
@@ -83,7 +84,9 @@ class _LoginPageState extends State<LoginPage> {
           purpose: screen.purpose,
           children: [
             if (busy) const LinearProgressIndicator(),
-            if (devTokenEnabled) ...[
+            if (context.read<SessionRepository>() is GoogleSessionRepository)
+              ScreenButton(label: 'Continue with Google', onPressed: busy ? null : () => context.read<AuthBloc>().add(const AuthGoogleRequested())),
+            if (devTokenEnabled && context.read<SessionRepository>() is! GoogleSessionRepository) ...[
               const Text('Development sign-in. Use a verified API bearer token.'),
               const SizedBox(height: 12),
               TextField(
@@ -104,7 +107,7 @@ class _LoginPageState extends State<LoginPage> {
                   );
                 },
               ),
-            ] else
+            ] else if (context.read<SessionRepository>() is! GoogleSessionRepository)
               const Text('Production sign-in is not configured yet.'),
             if (state is AuthFailure)
               Text(
@@ -131,8 +134,19 @@ class RegisterPage extends StatelessWidget {
       screenId: screen.id,
       title: screen.title,
       purpose: screen.purpose,
-      children: const [
-        Text('Account registration will be available after identity provider integration.'),
+      children: [
+        BlocBuilder<AuthBloc, AuthState>(builder: (context, state) {
+          if (state is AuthRegistrationRequired) {
+            return const Text('Google identity verified. Complete investor registration before accessing your account. Registration details are not yet available.');
+          }
+          return const Text('Sign in with Google to check registration eligibility.');
+        }),
+        ScreenButton(label: 'Continue with Google', onPressed: context.read<SessionRepository>() is GoogleSessionRepository
+            ? () => context.read<AuthBloc>().add(const AuthGoogleRequested()) : null),
+        ScreenButton(label: 'Cancel registration', onPressed: () {
+          context.read<AuthBloc>().add(const AuthSignOutRequested());
+          context.go('/welcome');
+        }),
       ],
     );
   }

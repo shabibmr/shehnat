@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -12,15 +14,53 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
       _handle,
       transformer: (events, mapper) => events.asyncExpand(mapper),
     );
+    final repository = _repository;
+    if (repository is ObservableGoogleSessionRepository) {
+      _identitySubscription = repository.identityChanges.listen((uid) {
+        if (!isClosed) add(AuthIdentityChanged(uid));
+      });
+    }
+  }
+
+  StreamSubscription<String?>? _identitySubscription;
+
+  @override
+  Future<void> close() async {
+    await _identitySubscription?.cancel();
+    await super.close();
   }
 
   final SessionRepository _repository;
 
   Future<void> _handle(AuthEvent event, Emitter<AuthState> emit) async {
+    if (event is AuthSessionRevoked) {
+      final current = state;
+      if (current is AuthAuthenticated && identical(current.account, event.account)) {
+        emit(const AuthSignedOut());
+        try { await _repository.signOut(); } catch (_) {
+          // Keep protected routes closed even if provider cleanup fails.
+        }
+      }
+      return;
+    }
     if (event is AuthEquityPreviewChanged) {
       final current = state;
       if (kDebugMode && current is AuthAuthenticated) {
         emit(AuthAuthenticated(current.account, equityPreview: event.enabled));
+      }
+      return;
+    }
+    if (event is AuthIdentityChanged) {
+      final repository = _repository;
+      if (repository is! ObservableGoogleSessionRepository) return;
+      final current = state;
+      final expected = switch (current) {
+        AuthAuthenticated(:final account) => account.providerUid,
+        AuthRegistrationRequired(:final providerUid) => providerUid,
+        _ => null,
+      };
+      if (expected != null && repository.currentIdentity != expected) {
+        emit(const AuthSignedOut());
       }
       return;
     }
@@ -39,12 +79,30 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
           }
           final account = await _repository.authenticate(credential);
           emit(AuthAuthenticated(account));
+        case AuthGoogleRequested():
+          final repository = _repository;
+          if (repository is! GoogleSessionRepository) {
+            emit(const AuthFailure('Google sign-in is not configured.'));
+            return;
+          }
+          emit(AuthAuthenticated(await repository.signInWithGoogle()));
+        case AuthSessionRevoked():
+          return;
+        case AuthIdentityChanged():
+          return;
         case AuthEquityPreviewChanged():
           return;
         case AuthSignOutRequested():
           await _repository.signOut();
           emit(const AuthSignedOut());
       }
+    } on SessionRevoked {
+      emit(const AuthSignedOut());
+      try { await _repository.signOut(); } catch (_) {}
+    } on GoogleSignInCancelled {
+      emit(const AuthSignedOut());
+    } on RegistrationRequired catch (registration) {
+      emit(AuthRegistrationRequired(registration.providerUid));
     } catch (_) {
       // Never expose credentials or raw provider exceptions to the UI.
       emit(const AuthFailure('Unable to complete the session operation.'));

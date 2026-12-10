@@ -29,3 +29,12 @@ export async function actor(req:FastifyRequest,pool:Pool,verify:Verify):Promise<
 export function permission(a:Actor,p:string){if(!a.permissions.includes(p))throw new ApiError(403,'forbidden')}
 export function customer(a:Actor){if(a.account_type!=='customer'||!a.party_id)throw new ApiError(403,'customer_required');return a.party_id}
 export function staff(a:Actor,p:string){if(a.account_type!=='staff')throw new ApiError(403,'staff_required');permission(a,p)}
+
+// Only the verified caller's own identity can be inspected. Never accept
+// an issuer or subject from a request body or query parameter.
+export async function registrationEligibility(req:FastifyRequest,pool:Pool,verify:Verify){
+ const i=await identity(req,verify);
+ if(!i.emailVerified||!i.email||i.email.length>254||!i.email.includes('@'))throw new ApiError(403,'verified_email_required');
+ const r=await pool.query('SELECT 1 FROM users WHERE oidc_issuer=$1 AND oidc_subject=$2 LIMIT 1',[i.issuer,i.subject]);
+ return {eligible:!r.rowCount};
+}
