@@ -16,12 +16,13 @@ wait "$a"; ra=$?
 wait "$b"; rb=$?
 set -e
 cat "$tmp/a" "$tmp/b"
-if [[ $ra == 0 && $rb != 0 ]]; then
-  grep -q 'overpayment requires reconciliation' "$tmp/b"
-elif [[ $rb == 0 && $ra != 0 ]]; then
-  grep -q 'overpayment requires reconciliation' "$tmp/a"
+[[ $ra == 0 && $rb == 0 ]]
+if grep -q '"status": "confirmed"' "$tmp/a"; then
+  grep -q '"status": "reconciliation_required"' "$tmp/b"
+elif grep -q '"status": "confirmed"' "$tmp/b"; then
+  grep -q '"status": "reconciliation_required"' "$tmp/a"
 else
-  echo 'Expected exactly one successful receipt confirmation'; exit 1
+  echo 'Expected exactly one confirmed receipt and one persistent exception'; exit 1
 fi
 [[ $(p -c "SELECT coalesce(sum(amount_cents),0) FROM shipment_sale_receipts WHERE sale_id='$sale'") == 40000 ]]
 [[ $(p -c "SELECT count(*) FROM shipment_sale_receipts WHERE sale_id='$sale'") == 1 ]]
@@ -29,4 +30,6 @@ fi
 [[ $(p -c "SELECT count(*) FROM ledger_transactions WHERE idempotency_key IN ('sale-receipt:$a_req','sale-receipt:$b_req')") == 1 ]]
 [[ $(p -c "SELECT count(*) FROM external_incoming_payment_claims WHERE account_namespace='$account'") == 1 ]]
 [[ $(p -c "SELECT count(*) FROM shipment_receipt_requests WHERE sale_id='$sale' AND status='pending'") == 1 ]]
+[[ $(p -c "SELECT count(*) FROM sale_payment_exceptions WHERE sale_id='$sale' AND excess_cents=15000") == 1 ]]
+[[ $(p -c "SELECT count(*) FROM sale_payment_exception_verifications v JOIN sale_payment_exceptions e ON e.request_id=v.request_id WHERE e.sale_id='$sale'") == 1 ]]
 echo 'PASS concurrent receipt verification: one ledger posting and no overcollection'
