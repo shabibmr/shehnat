@@ -335,3 +335,6 @@ PR/push browser startup logs at 8d669d2 and 6bc01f2 verified shared-volume refus
 
 ### ADM-006 verified 15-scenario checkpoint
 PR #64 a8ceeea PR job 149597427183 and push job 149597405551 passed 15/15 including KYC lifecycle, company Broker override, listing decisions and master-data audit; guarded reset and healthy second startup passed. 9ac1b43 PG17/PG18 46/46 passed including scoped KYC projection and listing evidence regression. Register 22 DONE, 7 PARTIAL, 1 OPEN. Expanded Broker lifecycle, transport recovery, independent gate denial and strengthened exact financial snapshots await CI. Migration 069 collision with later PR #69 requires coordination before combined acceptance. Parent ADM-006 and staging UAT remain open. No live actions.
+
+### ADM-006 16-scenario checkpoint
+9ac1b43 PR/push browser jobs 149602986204 and 149602955694 both passed 15/16. Broker correction lifecycle and independent Shareholder 422 denial passed; nine closed gates and shared-volume protection verified. Sole failure is transport alert locator; corrected with exact intercepted request, failed-request and audit/no-store retry assertions. Register 23 DONE, 6 PARTIAL, 1 OPEN; final exact financial snapshots and all CI still required. Migration collision coordination posted on PR #69 (comment 7604225563). No live changes; staging UAT outstanding.

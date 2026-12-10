@@ -91,18 +91,36 @@ test('reviewer assigns real KYC request and opens submitted details',async({page
  expect(dbScalar("SELECT u.oidc_subject FROM approval_requests r JOIN users u ON u.id=r.assigned_to WHERE r.id="+uuid(records.kyc.id))).toBe('reviewer-a');
  // Exercise a single client transport failure, then retry against the actual backend.
  // The recovery request is not intercepted or mocked.
- const evidencePath='/api/v1/staff/kyc/'+records.kyc.id+'/documents/'+records.kyc.docs[0];
- const evidenceButton=page.getByRole('button',{name:'Open Photo id',exact:true});
- await page.route('**'+evidencePath,route=>route.abort('failed'),{times:1});
+ const detail=await getJson(page,'reviewer-a','/api/v1/staff/kyc/'+records.kyc.id);
+ const photo=detail.documents.find(d=>d.document_type==='photo_id');
+ expect(photo).toBeTruthy();
+ expect(records.kyc.docs).toContain(photo.id);
+ const evidencePath='/api/v1/staff/kyc/'+records.kyc.id+'/documents/'+photo.id;
+ const evidenceCard=page.locator('section.card').filter({has:page.getByRole('heading',{name:'Documents',exact:true})});
+ const evidenceButton=evidenceCard.getByRole('button',{name:'Open Photo id',exact:true});
+ const alert=evidenceCard.getByRole('alert');
+ const downloads=()=>dbScalar("SELECT count(*) FROM document_access_logs WHERE document_version_id="+uuid(photo.id)+" AND action='download'");
+ const before=Number(downloads());
+ const match=request=>request.method()==='GET'&&new URL(request.url()).pathname===evidencePath;
+ const routeMatch=url=>url.pathname===evidencePath;
+ let intercepted=0;
+ await page.route(routeMatch,async route=>{expect(match(route.request())).toBe(true);intercepted++;await route.abort('failed');},{times:1});
+ const failed=page.waitForEvent('requestfailed',match);
  await evidenceButton.click();
- await expect(page.getByText('The server could not be reached.',{exact:true})).toBeVisible();
- await page.unroute('**'+evidencePath);
- const download=page.waitForResponse(r=>r.request().method()==='GET'&&r.url().endsWith(evidencePath));
+ const failure=await failed;
+ expect(failure.failure()?.errorText).toBeTruthy();
+ expect(intercepted).toBe(1);
+ await expect(alert).toHaveText(/^Error\s+The server could not be reached\.$/);
+ expect(Number(downloads())).toBe(before);
+ await page.unroute(routeMatch);
+ const download=page.waitForResponse(r=>match(r.request()));
  await evidenceButton.click();
  const recovered=await download;
  expect(recovered.status()).toBe(200);
  expect((await recovered.body()).subarray(0,5).toString()).toBe('%PDF-');
- await expect(page.getByText('The server could not be reached.',{exact:true})).toHaveCount(0);
+ expect(recovered.headers()['cache-control']).toBe('no-store');
+ expect(Number(downloads())).toBe(before+1);
+ await expect(alert).toHaveCount(0);
 
 });
 
