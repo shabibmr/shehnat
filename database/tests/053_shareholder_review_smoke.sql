@@ -75,6 +75,18 @@ BEGIN
  BEGIN PERFORM staff_record_shareholder_review(staffid,rid,1,buyer,false,'stale'); EXCEPTION WHEN serialization_failure THEN denied:=true; END;
  IF NOT denied THEN RAISE EXCEPTION 'stale waiver allowed'; END IF;
  IF NOT EXISTS(SELECT 1 FROM audit_logs WHERE actor_id=staffid AND entity_id=lid AND action='listing.shareholder_review') THEN RAISE EXCEPTION 'missing waiver audit'; END IF;
+ -- Invoke the real trigger on a status transition. Require its specific error,
+ -- not an unrelated listing approval prerequisite. All changes roll back.
+ denied:=false;
+ BEGIN UPDATE listings SET status='approved',approved_version_id=(SELECT id FROM listing_versions WHERE listing_id=lid AND revision=1) WHERE id=lid;
+ EXCEPTION WHEN check_violation THEN IF SQLERRM<>'shareholder_policy_not_activated' THEN RAISE; END IF; denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'shareholder approval guard bypassed'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM listings WHERE id=lid AND status='in_review' AND approved_version_id IS NULL) THEN RAISE EXCEPTION 'guard failed to roll back'; END IF;
+ sh:=owner_set_shareholder(staffid,buyer,3,false,'revoke selected buyer');
+ IF (staff_shareholder_review(staffid,rid)->>'buyerEligible') IS DISTINCT FROM 'false' THEN RAISE EXCEPTION 'revoked buyer remained eligible'; END IF;
+ denied:=false;
+ BEGIN PERFORM staff_record_shareholder_review(staffid,rid,2,buyer,true,'revoked'); EXCEPTION WHEN check_violation THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'revoked buyer authorized'; END IF;
  IF has_function_privilege('shehnat_financial_read','public.owner_set_shareholder(uuid,uuid,integer,boolean,text)','EXECUTE') THEN RAISE EXCEPTION 'unsafe grant'; END IF;
  recovered:=trade_recover_listing_review(uid,lid,3);
  IF recovered->>'id' IS DISTINCT FROM result->>'approvalRequestId' THEN RAISE EXCEPTION 'recovery is not idempotent'; END IF;
