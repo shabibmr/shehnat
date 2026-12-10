@@ -56,6 +56,17 @@ test('BE-18 restricted HTTP: scoped reservations, gate, replay and cancellation'
   assert.equal(cancelled.statusCode,200,cancelled.body);assert.equal(cancelled.json().status,'cancelled');
   const replay=await call('POST',decision,manager,{version:1,action:'cancel',reason:'Withdraw unused request'});
   assert.equal(replay.statusCode,200,replay.body);assert.equal(replay.json().replayed,true);
+  const next=await call('POST',path,manager,payload,'journal-concurrent-fixture');assert.equal(next.statusCode,201,next.body);
+  const ready=await call('POST',commands,finance,{key:'concurrent-cancel',kind:'reservation_decision',targetId:next.json().id,payload:{version:1,action:'cancel',reason:'Independent cancellation'}});assert.equal(ready.statusCode,200,ready.body);
+  const jid=ready.json().id;
+  const [first,second]=await Promise.all([call('POST',commands+'/'+jid+'/run',finance),call('POST',commands+'/'+jid+'/run',finance)]);
+  assert.equal(first.statusCode,200,first.body);assert.equal(second.statusCode,200,second.body);
+  assert.deepEqual([first.json().replayed,second.json().replayed].sort(),[false,true]);assert.equal(first.json().status,'cancelled');assert.equal(second.json().id,first.json().id);
+  const stored=(await owner.query('SELECT outcome,version FROM sales_command_journal WHERE id=$1',[jid])).rows[0];assert.equal(stored.version,2);assert.equal(stored.outcome.status,'cancelled');
+  await assert.rejects(owner.query("UPDATE sales_command_journal SET outcome='{}'::jsonb WHERE id=$1",[jid]));
+  await assert.rejects(owner.query('DELETE FROM sales_command_journal WHERE id=$1',[jid]));
+  assert.equal((await runtime.query("SELECT has_function_privilege(current_user,'public.proceeds_decide_internal(uuid,uuid,integer,text,text)','EXECUTE') allowed")).rows[0].allowed,false);
+  assert.ok((await owner.query("SELECT 1 FROM sales_command_journal WHERE actor_id=$1 AND command_key='proceeds-http-replay' AND outcome IS NOT NULL",[f.manager_id])).rowCount);
   const after=await call('GET',summary,finance);
   assert.equal(after.statusCode,200,after.body);assert.equal(after.json().reservedCents,'25000');assert.equal(after.json().availableCents,'15000');
   assert.equal((await owner.query('SELECT balance_cents::text balance FROM ledger_balances WHERE account_id=$1',[f.escrow_id])).rows[0].balance,before);

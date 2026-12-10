@@ -60,6 +60,28 @@ BEGIN
  IF j.kind IS DISTINCT FROM p_kind OR j.target_id IS DISTINCT FROM p_target OR j.payload IS DISTINCT FROM p THEN RAISE EXCEPTION 'command conflict' USING ERRCODE='40001'; END IF;
  RETURN jsonb_build_object('id',j.id,'outcome',j.outcome);
 END $$;
+ALTER FUNCTION public.sale_propose(uuid,uuid,text,date,bigint,uuid) RENAME TO sale_propose_internal;
+REVOKE ALL ON FUNCTION public.sale_propose_internal(uuid,uuid,text,date,bigint,uuid) FROM PUBLIC,shehnat_api_trade;
+ALTER FUNCTION public.sale_confirm(uuid,uuid,integer,text) RENAME TO sale_confirm_internal;
+REVOKE ALL ON FUNCTION public.sale_confirm_internal(uuid,uuid,integer,text) FROM PUBLIC,shehnat_api_trade;
+ALTER FUNCTION public.sale_return(uuid,uuid,integer,text) RENAME TO sale_return_internal;
+REVOKE ALL ON FUNCTION public.sale_return_internal(uuid,uuid,integer,text) FROM PUBLIC,shehnat_api_trade;
+ALTER FUNCTION public.sale_resubmit(uuid,uuid,integer,text,date,bigint,uuid) RENAME TO sale_resubmit_internal;
+REVOKE ALL ON FUNCTION public.sale_resubmit_internal(uuid,uuid,integer,text,date,bigint,uuid) FROM PUBLIC,shehnat_api_trade;
+ALTER FUNCTION public.sale_receipt_submit(uuid,uuid,bigint,timestamptz,text,text,text,uuid,text) RENAME TO sale_receipt_submit_internal;
+REVOKE ALL ON FUNCTION public.sale_receipt_submit_internal(uuid,uuid,bigint,timestamptz,text,text,text,uuid,text) FROM PUBLIC,shehnat_api_trade;
+ALTER FUNCTION public.sale_receipt_correct(uuid,uuid,integer,uuid) RENAME TO sale_receipt_correct_internal;
+REVOKE ALL ON FUNCTION public.sale_receipt_correct_internal(uuid,uuid,integer,uuid) FROM PUBLIC,shehnat_api_trade;
+ALTER FUNCTION public.sale_receipt_decide(uuid,uuid,integer,text,text) RENAME TO sale_receipt_decide_internal;
+REVOKE ALL ON FUNCTION public.sale_receipt_decide_internal(uuid,uuid,integer,text,text) FROM PUBLIC,shehnat_api_trade;
+ALTER FUNCTION public.sale_shortfall_propose(uuid,uuid,integer,text,uuid) RENAME TO sale_shortfall_propose_internal;
+REVOKE ALL ON FUNCTION public.sale_shortfall_propose_internal(uuid,uuid,integer,text,uuid) FROM PUBLIC,shehnat_api_trade;
+ALTER FUNCTION public.sale_shortfall_decide(uuid,uuid,text,text) RENAME TO sale_shortfall_decide_internal;
+REVOKE ALL ON FUNCTION public.sale_shortfall_decide_internal(uuid,uuid,text,text) FROM PUBLIC,shehnat_api_trade;
+ALTER FUNCTION public.proceeds_propose(uuid,uuid,uuid,bigint,text,uuid,text) RENAME TO proceeds_propose_internal;
+REVOKE ALL ON FUNCTION public.proceeds_propose_internal(uuid,uuid,uuid,bigint,text,uuid,text) FROM PUBLIC,shehnat_api_trade;
+ALTER FUNCTION public.proceeds_decide(uuid,uuid,integer,text,text) RENAME TO proceeds_decide_internal;
+REVOKE ALL ON FUNCTION public.proceeds_decide_internal(uuid,uuid,integer,text,text) FROM PUBLIC,shehnat_api_trade;
 CREATE FUNCTION public.sales_command_run(p_actor uuid,p_id uuid) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE j public.sales_command_journal%ROWTYPE; p jsonb; result jsonb; current_status text;
 BEGIN
@@ -76,17 +98,17 @@ BEGIN
  SELECT status INTO current_status FROM public.shipment_sale_shortfalls WHERE id=j.target_id FOR UPDATE;
  IF current_status IS DISTINCT FROM p->>'expectedStatus' THEN RAISE EXCEPTION 'stale shortfall' USING ERRCODE='40001'; END IF;
  END IF;
- CASE j.kind WHEN 'invoice' THEN result:=public.sale_propose(p_actor,j.target_id,p->>'invoiceReference',(p->>'invoiceDate')::date,(p->>'amountCents')::bigint,(p->>'documentVersionId')::uuid);
- WHEN 'invoice_confirm' THEN result:=public.sale_confirm(p_actor,j.target_id,(p->>'version')::integer,p->>'reason');
- WHEN 'invoice_return' THEN result:=public.sale_return(p_actor,j.target_id,(p->>'version')::integer,p->>'reason');
- WHEN 'invoice_resubmit' THEN result:=public.sale_resubmit(p_actor,j.target_id,(p->>'version')::integer,p->>'invoiceReference',(p->>'invoiceDate')::date,(p->>'amountCents')::bigint,(p->>'documentVersionId')::uuid);
- WHEN 'receipt' THEN result:=public.sale_receipt_submit(p_actor,j.target_id,(p->>'amountCents')::bigint,(p->>'receivedAt')::timestamptz,p->>'receivingAccountRef',p->>'externalReference',p->>'payerName',(p->>'documentVersionId')::uuid,j.command_key);
- WHEN 'receipt_correct' THEN result:=public.sale_receipt_correct(p_actor,j.target_id,(p->>'version')::integer,(p->>'documentVersionId')::uuid);
- WHEN 'receipt_decision' THEN result:=public.sale_receipt_decide(p_actor,j.target_id,(p->>'version')::integer,p->>'action',p->>'reason');
- WHEN 'shortfall' THEN result:=public.sale_shortfall_propose(p_actor,j.target_id,(p->>'version')::integer,p->>'reason',(p->>'documentVersionId')::uuid);
- WHEN 'shortfall_decision' THEN result:=public.sale_shortfall_decide(p_actor,j.target_id,p->>'action',p->>'reason');
- WHEN 'reservation' THEN result:=public.proceeds_propose(p_actor,(p->>'receiptId')::uuid,j.target_id,(p->>'amountCents')::bigint,p->>'reason',(p->>'documentVersionId')::uuid,j.command_key);
- WHEN 'reservation_decision' THEN result:=public.proceeds_decide(p_actor,j.target_id,(p->>'version')::integer,p->>'action',p->>'reason'); END CASE;
+ CASE j.kind WHEN 'invoice' THEN result:=public.sale_propose_internal(p_actor,j.target_id,p->>'invoiceReference',(p->>'invoiceDate')::date,(p->>'amountCents')::bigint,(p->>'documentVersionId')::uuid);
+ WHEN 'invoice_confirm' THEN result:=public.sale_confirm_internal(p_actor,j.target_id,(p->>'version')::integer,p->>'reason');
+ WHEN 'invoice_return' THEN result:=public.sale_return_internal(p_actor,j.target_id,(p->>'version')::integer,p->>'reason');
+ WHEN 'invoice_resubmit' THEN result:=public.sale_resubmit_internal(p_actor,j.target_id,(p->>'version')::integer,p->>'invoiceReference',(p->>'invoiceDate')::date,(p->>'amountCents')::bigint,(p->>'documentVersionId')::uuid);
+ WHEN 'receipt' THEN result:=public.sale_receipt_submit_internal(p_actor,j.target_id,(p->>'amountCents')::bigint,(p->>'receivedAt')::timestamptz,p->>'receivingAccountRef',p->>'externalReference',p->>'payerName',(p->>'documentVersionId')::uuid,j.command_key);
+ WHEN 'receipt_correct' THEN result:=public.sale_receipt_correct_internal(p_actor,j.target_id,(p->>'version')::integer,(p->>'documentVersionId')::uuid);
+ WHEN 'receipt_decision' THEN result:=public.sale_receipt_decide_internal(p_actor,j.target_id,(p->>'version')::integer,p->>'action',p->>'reason');
+ WHEN 'shortfall' THEN result:=public.sale_shortfall_propose_internal(p_actor,j.target_id,(p->>'version')::integer,p->>'reason',(p->>'documentVersionId')::uuid);
+ WHEN 'shortfall_decision' THEN result:=public.sale_shortfall_decide_internal(p_actor,j.target_id,p->>'action',p->>'reason');
+ WHEN 'reservation' THEN result:=public.proceeds_propose_internal(p_actor,(p->>'receiptId')::uuid,j.target_id,(p->>'amountCents')::bigint,p->>'reason',(p->>'documentVersionId')::uuid,j.command_key);
+ WHEN 'reservation_decision' THEN result:=public.proceeds_decide_internal(p_actor,j.target_id,(p->>'version')::integer,p->>'action',p->>'reason'); END CASE;
  UPDATE public.sales_command_journal SET outcome=result,completed_at=now(),version=version+1 WHERE id=j.id;
  RETURN result;
 END $$;
@@ -133,4 +155,76 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.sales_staff_accounts(uuid,uuid),public.sales_reservation_context(uuid,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.sales_staff_accounts(uuid,uuid),public.sales_reservation_context(uuid,uuid) TO shehnat_api_trade;
+-- Legacy callers retain the original domain authorization, with a journal receipt
+-- in the same transaction. Failed legacy commands roll back their intent.
+CREATE FUNCTION public.sales_legacy_apply(p_actor uuid,p_kind text,p_target uuid,p jsonb,p_key text DEFAULT NULL) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE j public.sales_command_journal%ROWTYPE; result jsonb; k text; caps jsonb;
+BEGIN
+ -- Legacy calls are authorized by the original domain functions even for managers.
+ -- Serialize retries before taking listing/expense locks.
+ k:=coalesce(p_key,'legacy:'||encode(sha256(convert_to(jsonb_build_array(p_kind,p_target,p)::text,'UTF8')),'hex'));
+ IF k !~ '^[A-Za-z0-9_.:-]{1,100}$' THEN RAISE EXCEPTION 'invalid key' USING ERRCODE='22023'; END IF;
+ PERFORM pg_advisory_xact_lock(hashtextextended(p_actor::text||':'||k,0));
+ SELECT * INTO j FROM public.sales_command_journal WHERE actor_id=p_actor AND command_key=k FOR UPDATE;
+ IF FOUND THEN
+ IF j.kind IS DISTINCT FROM p_kind OR j.target_id IS DISTINCT FROM p_target OR j.payload IS DISTINCT FROM p THEN RAISE EXCEPTION 'command conflict' USING ERRCODE='40001'; END IF;
+ IF j.outcome->>'status'='abandoned' THEN RAISE EXCEPTION 'command abandoned' USING ERRCODE='40001'; END IF;
+ -- Do not expose a historical result via legacy calls without reauthorization.
+ IF j.outcome IS NOT NULL THEN
+  IF public.sales_command_access(p_actor,p_kind,p_target) THEN RETURN j.outcome||jsonb_build_object('replayed',true); END IF;
+  -- Manager and other legacy scopes are rechecked by their original command.
+ END IF;
+ ELSE
+ INSERT INTO public.sales_command_journal(actor_id,command_key,kind,target_id,payload) VALUES(p_actor,k,p_kind,p_target,p) RETURNING * INTO j;
+ END IF;
+ CASE p_kind
+ WHEN 'invoice' THEN result:=public.sale_propose_internal(p_actor,j.target_id,p->>'invoiceReference',(p->>'invoiceDate')::date,(p->>'amountCents')::bigint,(p->>'documentVersionId')::uuid);
+ WHEN 'invoice_confirm' THEN result:=public.sale_confirm_internal(p_actor,j.target_id,(p->>'version')::integer,p->>'reason');
+ WHEN 'invoice_return' THEN result:=public.sale_return_internal(p_actor,j.target_id,(p->>'version')::integer,p->>'reason');
+ WHEN 'invoice_resubmit' THEN result:=public.sale_resubmit_internal(p_actor,j.target_id,(p->>'version')::integer,p->>'invoiceReference',(p->>'invoiceDate')::date,(p->>'amountCents')::bigint,(p->>'documentVersionId')::uuid);
+ WHEN 'receipt' THEN result:=public.sale_receipt_submit_internal(p_actor,j.target_id,(p->>'amountCents')::bigint,(p->>'receivedAt')::timestamptz,p->>'receivingAccountRef',p->>'externalReference',p->>'payerName',(p->>'documentVersionId')::uuid,k);
+ WHEN 'receipt_correct' THEN result:=public.sale_receipt_correct_internal(p_actor,j.target_id,(p->>'version')::integer,(p->>'documentVersionId')::uuid);
+ WHEN 'receipt_decision' THEN result:=public.sale_receipt_decide_internal(p_actor,j.target_id,(p->>'version')::integer,p->>'action',p->>'reason');
+ WHEN 'shortfall' THEN result:=public.sale_shortfall_propose_internal(p_actor,j.target_id,(p->>'version')::integer,p->>'reason',(p->>'documentVersionId')::uuid);
+ WHEN 'shortfall_decision' THEN result:=public.sale_shortfall_decide_internal(p_actor,j.target_id,p->>'action',p->>'reason');
+ WHEN 'reservation' THEN result:=public.proceeds_propose_internal(p_actor,(p->>'receiptId')::uuid,j.target_id,(p->>'amountCents')::bigint,p->>'reason',(p->>'documentVersionId')::uuid,k);
+ WHEN 'reservation_decision' THEN result:=public.proceeds_decide_internal(p_actor,j.target_id,(p->>'version')::integer,p->>'action',p->>'reason');
+ ELSE RAISE EXCEPTION 'invalid command' USING ERRCODE='22023'; END CASE;
+ IF j.outcome IS NULL THEN UPDATE public.sales_command_journal SET outcome=result,completed_at=now(),version=2 WHERE id=j.id; END IF;
+ RETURN result;
+END $$;
+REVOKE ALL ON FUNCTION public.sales_legacy_apply(uuid,text,uuid,jsonb,text) FROM PUBLIC;
+CREATE FUNCTION public.sale_propose(p_actor uuid,p_shipment uuid,p_invoice text,p_date date,p_amount bigint,p_doc uuid) RETURNS jsonb LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$ SELECT public.sales_legacy_apply(p_actor,'invoice',p_shipment,jsonb_build_object('invoiceReference',p_invoice,'invoiceDate',p_date::text,'amountCents',p_amount::text,'documentVersionId',p_doc)) $$;
+REVOKE ALL ON FUNCTION public.sale_propose(uuid,uuid,text,date,bigint,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.sale_propose(uuid,uuid,text,date,bigint,uuid) TO shehnat_api_trade;
+CREATE FUNCTION public.sale_confirm(p_actor uuid,p_sale uuid,p_version integer,p_reason text) RETURNS jsonb LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$ SELECT public.sales_legacy_apply(p_actor,'invoice_confirm',p_sale,jsonb_build_object('version',p_version,'reason',p_reason)) $$;
+REVOKE ALL ON FUNCTION public.sale_confirm(uuid,uuid,integer,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.sale_confirm(uuid,uuid,integer,text) TO shehnat_api_trade;
+CREATE FUNCTION public.sale_return(p_actor uuid,p_sale uuid,p_version integer,p_reason text) RETURNS jsonb LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$ SELECT public.sales_legacy_apply(p_actor,'invoice_return',p_sale,jsonb_build_object('version',p_version,'reason',p_reason)) $$;
+REVOKE ALL ON FUNCTION public.sale_return(uuid,uuid,integer,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.sale_return(uuid,uuid,integer,text) TO shehnat_api_trade;
+CREATE FUNCTION public.sale_resubmit(p_actor uuid,p_sale uuid,p_version integer,p_invoice text,p_date date,p_amount bigint,p_doc uuid) RETURNS jsonb LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$ SELECT public.sales_legacy_apply(p_actor,'invoice_resubmit',p_sale,jsonb_build_object('version',p_version,'invoiceReference',p_invoice,'invoiceDate',p_date::text,'amountCents',p_amount::text,'documentVersionId',p_doc)) $$;
+REVOKE ALL ON FUNCTION public.sale_resubmit(uuid,uuid,integer,text,date,bigint,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.sale_resubmit(uuid,uuid,integer,text,date,bigint,uuid) TO shehnat_api_trade;
+CREATE FUNCTION public.sale_receipt_submit(p_actor uuid,p_sale uuid,p_amount bigint,p_received timestamptz,p_account text,p_ref text,p_payer text,p_doc uuid,p_key text) RETURNS jsonb LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$ SELECT public.sales_legacy_apply(p_actor,'receipt',p_sale,jsonb_build_object('amountCents',p_amount::text,'receivedAt',p_received::text,'receivingAccountRef',p_account,'externalReference',p_ref,'payerName',p_payer,'documentVersionId',p_doc),p_key) $$;
+REVOKE ALL ON FUNCTION public.sale_receipt_submit(uuid,uuid,bigint,timestamptz,text,text,text,uuid,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.sale_receipt_submit(uuid,uuid,bigint,timestamptz,text,text,text,uuid,text) TO shehnat_api_trade;
+CREATE FUNCTION public.sale_receipt_correct(p_actor uuid,p_request uuid,p_version integer,p_doc uuid) RETURNS jsonb LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$ SELECT public.sales_legacy_apply(p_actor,'receipt_correct',p_request,jsonb_build_object('version',p_version,'documentVersionId',p_doc)) $$;
+REVOKE ALL ON FUNCTION public.sale_receipt_correct(uuid,uuid,integer,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.sale_receipt_correct(uuid,uuid,integer,uuid) TO shehnat_api_trade;
+CREATE FUNCTION public.sale_receipt_decide(p_actor uuid,p_request uuid,p_version integer,p_action text,p_reason text) RETURNS jsonb LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$ SELECT public.sales_legacy_apply(p_actor,'receipt_decision',p_request,jsonb_build_object('version',p_version,'action',p_action,'reason',p_reason)) $$;
+REVOKE ALL ON FUNCTION public.sale_receipt_decide(uuid,uuid,integer,text,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.sale_receipt_decide(uuid,uuid,integer,text,text) TO shehnat_api_trade;
+CREATE FUNCTION public.sale_shortfall_propose(p_actor uuid,p_sale uuid,p_version integer,p_reason text,p_doc uuid) RETURNS jsonb LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$ SELECT public.sales_legacy_apply(p_actor,'shortfall',p_sale,jsonb_build_object('version',p_version,'reason',p_reason,'documentVersionId',p_doc)) $$;
+REVOKE ALL ON FUNCTION public.sale_shortfall_propose(uuid,uuid,integer,text,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.sale_shortfall_propose(uuid,uuid,integer,text,uuid) TO shehnat_api_trade;
+CREATE FUNCTION public.sale_shortfall_decide(p_actor uuid,p_shortfall uuid,p_action text,p_reason text) RETURNS jsonb LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$ SELECT public.sales_legacy_apply(p_actor,'shortfall_decision',p_shortfall,jsonb_build_object('expectedStatus',CASE WHEN p_action='reopen' THEN 'approved' ELSE 'proposed' END,'action',p_action,'reason',p_reason)) $$;
+REVOKE ALL ON FUNCTION public.sale_shortfall_decide(uuid,uuid,text,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.sale_shortfall_decide(uuid,uuid,text,text) TO shehnat_api_trade;
+CREATE FUNCTION public.proceeds_propose(p_actor uuid,p_receipt uuid,p_expense uuid,p_amount bigint,p_reason text,p_doc uuid,p_key text) RETURNS jsonb LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$ SELECT public.sales_legacy_apply(p_actor,'reservation',p_expense,jsonb_build_object('receiptId',p_receipt,'amountCents',p_amount::text,'reason',p_reason,'documentVersionId',p_doc),p_key) $$;
+REVOKE ALL ON FUNCTION public.proceeds_propose(uuid,uuid,uuid,bigint,text,uuid,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.proceeds_propose(uuid,uuid,uuid,bigint,text,uuid,text) TO shehnat_api_trade;
+CREATE FUNCTION public.proceeds_decide(p_actor uuid,p_id uuid,p_version integer,p_action text,p_reason text) RETURNS jsonb LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$ SELECT public.sales_legacy_apply(p_actor,'reservation_decision',p_id,jsonb_build_object('version',p_version,'action',p_action,'reason',p_reason)) $$;
+REVOKE ALL ON FUNCTION public.proceeds_decide(uuid,uuid,integer,text,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.proceeds_decide(uuid,uuid,integer,text,text) TO shehnat_api_trade;
 COMMIT;
