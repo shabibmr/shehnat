@@ -56,6 +56,15 @@ test('BE-18 restricted HTTP: scoped reservations, gate, replay and cancellation'
   assert.equal(cancelled.statusCode,200,cancelled.body);assert.equal(cancelled.json().status,'cancelled');
   const replay=await call('POST',decision,manager,{version:1,action:'cancel',reason:'Withdraw unused request'});
   assert.equal(replay.statusCode,200,replay.body);assert.equal(replay.json().replayed,true);
+  const historical=await call('POST',path,manager,{...payload,reason:'  '+payload.reason+'  ',receiptId:payload.receiptId.toUpperCase()},'proceeds-http-replay');
+  assert.equal(historical.statusCode,200,historical.body);assert.equal(historical.json().status,'proposed');assert.equal(historical.json().version,1);assert.equal(historical.json().replayed,true);
+  assert.equal((await call('POST',path,investor,payload,'proceeds-http-replay')).statusCode,403);
+  const canonical=(await owner.query("SELECT public.sales_canonical_payload($1::jsonb)=public.sales_canonical_payload($2::jsonb) equal",[JSON.stringify({receivedAt:'2026-01-01T04:00:00+04:00',externalReference:' Ref-1 '}),JSON.stringify({receivedAt:'2026-01-01T00:00:00Z',externalReference:'ref-1'})])).rows[0];assert.equal(canonical.equal,true);
+  const originalStatus=(await owner.query('SELECT status FROM users WHERE id=$1',[f.manager_id])).rows[0].status;
+  try{
+   await owner.query("UPDATE users SET status='suspended' WHERE id=$1",[f.manager_id]);
+   const denied=await call('POST',path,manager,payload,'proceeds-http-replay');assert.ok([401,403].includes(denied.statusCode),denied.body);
+  }finally{await owner.query('UPDATE users SET status=$2 WHERE id=$1',[f.manager_id,originalStatus]);}
   const next=await call('POST',path,manager,payload,'journal-concurrent-fixture');assert.equal(next.statusCode,201,next.body);
   const ready=await call('POST',commands,finance,{key:'concurrent-cancel',kind:'reservation_decision',targetId:next.json().id,payload:{version:1,action:'cancel',reason:'Independent cancellation'}});assert.equal(ready.statusCode,200,ready.body);
   const jid=ready.json().id;

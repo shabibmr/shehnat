@@ -41,6 +41,21 @@ BEGIN
  RETURN true;
 EXCEPTION WHEN insufficient_privilege OR no_data_found THEN RETURN false;
 END $$;
+-- Canonicalize only fields normalized by the underlying domain commands.
+CREATE FUNCTION public.sales_canonical_payload(p jsonb) RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path=pg_catalog,public,pg_temp SET TimeZone='UTC' SET DateStyle='ISO, YMD' AS $$
+DECLARE k text;
+BEGIN
+ FOREACH k IN ARRAY ARRAY['reason','invoiceReference','receivingAccountRef','payerName','externalReference'] LOOP
+ IF jsonb_typeof(p->k)='string' THEN p:=jsonb_set(p,ARRAY[k],to_jsonb(CASE WHEN k='externalReference' THEN lower(btrim(p->>k)) ELSE btrim(p->>k) END)); END IF;
+ END LOOP;
+ FOREACH k IN ARRAY ARRAY['documentVersionId','receiptId'] LOOP
+ IF jsonb_typeof(p->k)='string' THEN p:=jsonb_set(p,ARRAY[k],to_jsonb((p->>k)::uuid::text)); END IF;
+ END LOOP;
+ IF jsonb_typeof(p->'receivedAt')='string' THEN p:=jsonb_set(p,ARRAY['receivedAt'],to_jsonb((p->>'receivedAt')::timestamptz)); END IF;
+ IF jsonb_typeof(p->'invoiceDate')='string' THEN p:=jsonb_set(p,ARRAY['invoiceDate'],to_jsonb((p->>'invoiceDate')::date)); END IF;
+ RETURN p;
+END $$;
+REVOKE ALL ON FUNCTION public.sales_canonical_payload(jsonb) FROM PUBLIC;
 CREATE FUNCTION public.sales_command_prepare(p_actor uuid,p_key text,p_kind text,p_target uuid,p jsonb) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE j public.sales_command_journal%ROWTYPE; keys text[]; k text;
 BEGIN
@@ -55,6 +70,8 @@ BEGIN
  END LOOP;
  IF p ? 'amountCents' AND (p->>'amountCents' !~ '^[1-9][0-9]{0,11}$' OR (p->>'amountCents')::numeric>100000000000) THEN RAISE EXCEPTION 'invalid amount' USING ERRCODE='22023'; END IF;
  IF p_kind='shortfall_decision' AND p->>'expectedStatus' NOT IN ('proposed','approved') THEN RAISE EXCEPTION 'invalid status' USING ERRCODE='22023'; END IF;
+ p:=public.sales_canonical_payload(p);
+ PERFORM pg_advisory_xact_lock(hashtextextended(p_actor::text||':'||p_key,0));
  INSERT INTO public.sales_command_journal(actor_id,command_key,kind,target_id,payload) VALUES(p_actor,p_key,p_kind,p_target,p) ON CONFLICT(actor_id,command_key) DO NOTHING;
  SELECT * INTO STRICT j FROM public.sales_command_journal WHERE actor_id=p_actor AND command_key=p_key;
  IF j.kind IS DISTINCT FROM p_kind OR j.target_id IS DISTINCT FROM p_target OR j.payload IS DISTINCT FROM p THEN RAISE EXCEPTION 'command conflict' USING ERRCODE='40001'; END IF;
@@ -155,6 +172,37 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.sales_staff_accounts(uuid,uuid),public.sales_reservation_context(uuid,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.sales_staff_accounts(uuid,uuid),public.sales_reservation_context(uuid,uuid) TO shehnat_api_trade;
+-- Reauthorize legacy commands without executing a mutation or consulting mutable lifecycle state,
+-- except where the original cancellation authority depends on the absence of approval.
+CREATE FUNCTION public.sales_legacy_authorize(p_actor uuid,p_kind text,p_target uuid,p jsonb) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE sh uuid; maker uuid; manager uuid; approved uuid;
+BEGIN
+ CASE
+ WHEN p_kind='invoice' THEN sh:=p_target;
+ WHEN p_kind IN ('invoice_confirm','invoice_return','invoice_resubmit','receipt','shortfall') THEN SELECT shipment_id,created_by INTO sh,maker FROM public.shipment_sales WHERE id=p_target;
+ WHEN p_kind IN ('receipt_correct','receipt_decision') THEN SELECT s.shipment_id,r.created_by INTO sh,maker FROM public.shipment_receipt_requests r JOIN public.shipment_sales s ON s.id=r.sale_id WHERE r.id=p_target;
+ WHEN p_kind='shortfall_decision' THEN SELECT s.shipment_id,r.requested_by INTO sh,maker FROM public.shipment_sale_shortfalls r JOIN public.shipment_sales s ON s.id=r.sale_id WHERE r.id=p_target;
+ WHEN p_kind='reservation' THEN SELECT shipment_id INTO sh FROM public.shipment_expenses WHERE id=p_target;
+ WHEN p_kind='reservation_decision' THEN SELECT e.shipment_id,r.requested_by,r.approved_by INTO sh,maker,approved FROM public.sale_proceeds_utilizations r JOIN public.shipment_expenses e ON e.id=r.target_expense_id WHERE r.id=p_target;
+ ELSE RAISE EXCEPTION 'invalid command' USING ERRCODE='22023';
+ END CASE;
+ IF sh IS NULL THEN RAISE EXCEPTION 'not_found' USING ERRCODE='P0002'; END IF;
+ manager:=public.sale_actor(p_actor,sh);
+ IF p_kind IN ('invoice_confirm','invoice_return','receipt_decision','shortfall_decision','reservation_decision') THEN
+ IF p_kind='reservation_decision' AND p->>'action'='cancel' AND maker=p_actor AND approved IS NULL THEN
+ PERFORM public.shipment_actor(p_actor,manager);
+ ELSE
+ PERFORM public.treasury_require_permission(p_actor);
+ IF maker=p_actor THEN RAISE EXCEPTION 'independent reviewer required' USING ERRCODE='42501'; END IF;
+ END IF;
+ ELSIF p_kind IN ('invoice','invoice_resubmit','reservation') THEN
+ PERFORM public.shipment_actor(p_actor,manager);
+ IF p_kind='invoice_resubmit' AND maker IS DISTINCT FROM p_actor THEN RAISE EXCEPTION 'maker required' USING ERRCODE='42501'; END IF;
+ ELSIF p_kind='receipt_correct' AND maker IS DISTINCT FROM p_actor THEN RAISE EXCEPTION 'maker required' USING ERRCODE='42501';
+ ELSIF p_kind='shortfall' AND public.shipment_actor(p_actor,manager)<>'operations' THEN RAISE EXCEPTION 'operations required' USING ERRCODE='42501';
+ END IF;
+END $$;
+REVOKE ALL ON FUNCTION public.sales_legacy_authorize(uuid,text,uuid,jsonb) FROM PUBLIC;
 -- Legacy callers retain the original domain authorization, with a journal receipt
 -- in the same transaction. Failed legacy commands roll back their intent.
 CREATE FUNCTION public.sales_legacy_apply(p_actor uuid,p_kind text,p_target uuid,p jsonb,p_key text DEFAULT NULL) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
@@ -162,6 +210,8 @@ DECLARE j public.sales_command_journal%ROWTYPE; result jsonb; k text; caps jsonb
 BEGIN
  -- Legacy calls are authorized by the original domain functions even for managers.
  -- Serialize retries before taking listing/expense locks.
+ PERFORM public.sales_legacy_authorize(p_actor,p_kind,p_target,p);
+ p:=public.sales_canonical_payload(p);
  k:=coalesce(p_key,'legacy:'||encode(sha256(convert_to(jsonb_build_array(p_kind,p_target,p)::text,'UTF8')),'hex'));
  IF k !~ '^[A-Za-z0-9_.:-]{1,100}$' THEN RAISE EXCEPTION 'invalid key' USING ERRCODE='22023'; END IF;
  PERFORM pg_advisory_xact_lock(hashtextextended(p_actor::text||':'||k,0));
@@ -171,8 +221,7 @@ BEGIN
  IF j.outcome->>'status'='abandoned' THEN RAISE EXCEPTION 'command abandoned' USING ERRCODE='40001'; END IF;
  -- Do not expose a historical result via legacy calls without reauthorization.
  IF j.outcome IS NOT NULL THEN
-  IF public.sales_command_access(p_actor,p_kind,p_target) THEN RETURN j.outcome||jsonb_build_object('replayed',true); END IF;
-  -- Manager and other legacy scopes are rechecked by their original command.
+  RETURN j.outcome||jsonb_build_object('replayed',true);
  END IF;
  ELSE
  INSERT INTO public.sales_command_journal(actor_id,command_key,kind,target_id,payload) VALUES(p_actor,k,p_kind,p_target,p) RETURNING * INTO j;
