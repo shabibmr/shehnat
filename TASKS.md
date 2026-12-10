@@ -29,8 +29,9 @@ This is the consolidated engineering backlog, not a production release certifica
 - [x] Reference seeds 001–006, including draft approval workflows and shipment template.
 - [x] PostgreSQL validation through migration 015 passed (see CI).
 - [ ] P0 Review all forward migrations against an existing deployment, backup/restore and upgrade scenarios; migration version ledger and deployment tooling.
-- [x] Migration 019 stages separate financial read and funding-command capability roles with denied raw journal/table writes and regression tests; CI pending.
-- [ ] P0 Establish application, worker and migration owner login/ownership model, bind restricted capabilities and verify all APIs under non-owner credentials; audit inherited grants and actor binding.
+- [x] Migration 019 financial read and funding-command roles verified (48452484371, 48452484326).
+- [x] HTTP server startup rejects elevated/owner identities, inherited raw journal and direct financial write privileges; regression authored, CI pending.
+- [ ] P0 Refactor direct IAM/approval writes to constrained commands; provision application, worker and migration owner identities, bind restricted capabilities and verify all APIs under non-owner credentials; audit actor binding.
 - [ ] P0 Resolve cross-domain journal uniqueness, row locking order and race conditions with administrative restriction updates.
 - [ ] P1 Complete full ISO country data, approved country restrictions, reference and template governance.
 - [ ] P1 Capacity/performance tests, index analysis, monitoring and retention.
