@@ -1,0 +1,26 @@
+BEGIN;
+SET LOCAL search_path=public,pg_catalog;
+DO $$
+DECLARE own uuid; u uuid; p uuid; country uuid; x jsonb; denied boolean;
+BEGIN
+ SELECT id INTO country FROM countries WHERE iso2='IN';
+ INSERT INTO users(email,password_hash,account_type,status) VALUES(uuidv7()||'@example.invalid','test','staff','active') RETURNING id INTO own;
+ INSERT INTO user_roles(user_id,role_id) SELECT own,id FROM roles WHERE code='owner';
+ INSERT INTO users(email,password_hash,account_type,status) VALUES(uuidv7()||'@example.invalid','test','customer','active') RETURNING id INTO u;
+ INSERT INTO parties(user_id,party_number,first_name,display_name,date_of_birth,nationality_id,residence_country_id,status,kyc_status,kyc_verified_at) VALUES(u,left(uuidv7()::text,30),'Test','Shareholder','1990-01-01',country,country,'active','approved',now()) RETURNING id INTO p;
+ denied:=false; BEGIN PERFORM owner_shareholder_save(u,p,0,'active','Denied'); EXCEPTION WHEN insufficient_privilege THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'customer shareholder administration'; END IF;
+ x:=owner_shareholder_save(own,p,0,'active','Synthetic approval');
+ IF x->>'version'<>'1' OR x->>'status'<>'active' THEN RAISE EXCEPTION 'activation failed'; END IF;
+ IF EXISTS(SELECT 1 FROM ledger_accounts WHERE party_id=p) THEN RAISE EXCEPTION 'shareholder created financial account'; END IF;
+ denied:=false; BEGIN PERFORM owner_shareholder_save(own,p,0,'suspended','Stale'); EXCEPTION WHEN serialization_failure THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'stale shareholder accepted'; END IF;
+ x:=owner_shareholder_save(own,p,1,'suspended','Synthetic suspension');
+ IF x->>'version'<>'2' OR x->>'status'<>'suspended' THEN RAISE EXCEPTION 'suspension failed'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM audit_logs WHERE actor_id=own AND action='shareholder.suspended' AND details->>'partyId'=p::text) THEN RAISE EXCEPTION 'audit missing'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(owner_shareholder_read(own,0)->'items') e WHERE e->>'party_id'=p::text AND e->>'status'='suspended') THEN RAISE EXCEPTION 'read missing'; END IF;
+ denied:=false; BEGIN PERFORM staff_waiver_assessment(u,uuidv7(),p); EXCEPTION WHEN insufficient_privilege THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'customer waiver access'; END IF;
+ IF internal_funding_enabled() OR treasury_funding_enabled() THEN RAISE EXCEPTION 'financial gates unexpectedly open'; END IF;
+END $$;
+ROLLBACK;
