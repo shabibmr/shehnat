@@ -80,10 +80,10 @@ try{
  const corrupt=await call('GET','/api/v1/staff/listing-reviews/'+resubmitted.json().approvalRequestId+'/documents/'+dv,staffToken);assert.equal(corrupt.statusCode,503,corrupt.body);
  assert.equal(Number((await pool.query("SELECT count(*) FROM document_access_logs WHERE document_version_id=$1 AND action='download'",[dv])).rows[0].count),2);
  const srid=resubmitted.json().approvalRequestId,buyer=b.json().partyId,shpath='/api/v1/staff/shareholders/'+buyer,reviewPath='/api/v1/staff/listing-reviews/'+srid+'/shareholder';
- assert.equal((await call('GET','/api/v1/staff/shareholders',reviewerToken)).statusCode,403);
+ assert.equal((await call('GET','/api/v1/staff/shareholder-candidates',reviewerToken)).statusCode,403);
  assert.equal((await call('PATCH',shpath,reviewerToken,{version:0,active:true,reason:'Denied'})).statusCode,403);
  const designated=await call('PATCH',shpath,staffToken,{version:0,active:true,reason:'Synthetic designation'});assert.equal(designated.statusCode,200,designated.body);
- const candidates=await call('GET','/api/v1/staff/shareholders',staffToken);assert.equal(candidates.statusCode,200,candidates.body);assert.ok(candidates.json().items.some(x=>x.id===buyer&&x.shareholder_status==='active'));
+ const candidates=await call('GET','/api/v1/staff/shareholder-candidates',staffToken);assert.equal(candidates.statusCode,200,candidates.body);assert.ok(candidates.json().items.some(x=>x.id===buyer&&x.shareholder_status==='active'));
  assert.equal((await call('GET',reviewPath,token)).statusCode,403);
  assert.equal((await call('GET',reviewPath,reviewerToken)).statusCode,403);
  assert.equal((await call('POST',reviewPath,reviewerToken,{version:1,buyerPartyId:buyer,waiverRequested:true,reason:'Denied'})).statusCode,403);
