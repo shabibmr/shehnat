@@ -186,14 +186,13 @@ This is the consolidated engineering backlog, not a production release certifica
 ## 10. Shipment execution and trade finance
 - [x] Schema for shipment steps, milestones, plan changes, expenses, payments, sales, receipts, proceeds utilization and incident resolutions.
 - [x] Derived stage and finance summary views; current execution gates and proposal guards.
-- [x] P0 BE-15/19 enforce full original funding and preserve approved plan; merged, CI validated, release gated.
-- [ ] P0 Full funding completion event and schedule-relative enforcement remain outstanding.
+- [ ] P0 Execute only funded approved shipment plan; schedule relative to full funding.
 - [ ] P0 Manager/operations step assignment, start, completion and verification; required evidence links to step; reviewer-approved skip and reasons.
-- [x] P0 BE-15 derived stages, independent verification and append-only history merged; staging UAT pending.
+- [ ] P0 Enforce forward-only stage history, listing least-advanced shipment stage, verification and shipment completion rules.
 - [ ] P0 Live plan change approval, reviewer and finance cost-change checks, revised budgets and audit.
 - [ ] P0 Planned goods/step expenses, unplanned expense proposals and typed approvals, payment proofs and exact ledger-backed expense payments.
 - [ ] P0 Sales invoice records, confirmed buyer, receipts into escrow, payment/receipt references and global journal exclusivity.
-- [x] P0 BE-18 receipt reservations and atomic consumption in expense payment merged and CI validated; release gated.
+- [ ] P0 Approve sale proceeds utilization for later shipments within same listing; link payment, enforce receipt remaining balance and avoid double use.
 - [ ] P0 Overrun treasury contribution based on approved expense shortfall; pro-rata loss/profit handling.
 - [ ] P0 Incident write-off/resale/insurance/salvage approvals, shareholder resale owner approval and resolution evidence.
 - [ ] P0 End-to-end trade execution tests, insufficient escrow, duplicate receipt/payment, concurrent payment/utilization, wrong shipment evidence and approval tests.
@@ -333,13 +332,30 @@ Baseline 8090742, BE-18 merged. Migration 064 avoids concurrent PR #55 migration
 - [x] Author gated atomic treasury contribution, immutable initial funding target, BE-18 allocation integration, pro-rata contribution tracking and reconciliation, scoped API and runtime safeguards.
 - [x] Author SQL rollback, independent-session race and restricted-runtime HTTP regression tests.
 - [x] Synchronized head 1140872 passed database 48604766267, integration 48604766313 and adapter 48604766294; actual concurrent execution and restricted-runtime HTTP regressions passed. PR #57 merged at 8250c49. No live migration or gate activation.
-- [x] PR #55 synchronized head c1bd637 passed all five CI workflows including database 48605579079 and backend 48605579211 with BE-19 present; PR #55 remains separate and unmerged at verification.
-- [ ] Revalidate combined guards at final PR #55 merge head; staging UAT pending.
+- [x] PR #55 merged after all five CI workflows passed at c1bd637, including combined BE-19 DB/backend validation. Staging UAT remains pending.
 - [ ] Separate release dependencies: financial rule approval, staging UAT and live bank/evidence acceptance; no live migrations, deploy or activation.
 See [BE-19 specification](docs/production/trade-finance/TREASURY_OVERRUN_FUNDING.md).
 
+## Admin Shareholder classification checkpoint (draft)
+Migration 062 and Admin review/list detail changes prepare Tasks 62–64: classify Shareholder Deal Brokers, permit same-party Buyer and Deal Broker, preserve disabled approval guard and existing permissions. Waiver locking and atomic funding remain blocked in code pending implementation; no production policy approval, deployment, live migration or gate activation. CI pending. See production/admin/TASKS.md.
+
+## Shareholder funding draft checkpoint
+Migration 063 authors gated approved snapshots and atomic treasury stand-in with existing approval, ledger, contribution and refund commands. The new gate defaults false; no approved rule is seeded. Legacy plan waiver guards remain closed. Disposable regression and anonymous projections authored; CI, explicit rule acceptance, restricted-runtime/concurrency and staging UAT remain outstanding. No deployment or live activation.
+
+Restricted-role concurrent approval test and gate-aware Admin/funding summaries authored. Do not count as validated until CI passes; no live UAT or policy activation.
+
+PR #55 draft: first corrected head c1c1bc1 passed all four workflows; additional projection/privacy assertions and BE-18 main integration require fresh CI. No release or staging action.
+
+PR #55: synchronized with merged BE-18, prior SQL syntax defect corrected; database/backend/Admin checks passed at 0e00e55. Additional restricted HTTP, anonymous projection, Admin component and authorization race hardening pending fresh CI. No live migrations, deployments or financial activation.
+
+PR #55: DB/backend/Admin/adapter push CI passed at 8c20551. Cross-client disclosure follow-up adds typed anonymous Investor model, visible waived terms before participation, and model/widget regressions. Fresh Investor CI pending; no live activation.
+
+PR #55 correction: PR-triggered CI at 8c20551 failed existing restricted treasury lifecycle (48603588323, shared-fixture deadlock); restricted shareholder HTTP passed. Admin 48603588340, database 48603588416 and adapter 48603588465 passed. Commit 4285aa9 serializes files sharing a disposable database; explicit multi-session concurrency suites remain enabled. Added UI fail-closed approval guard and regression tests. Preserve incoming Investor disclosure implementation; fresh applicable workflows required. No live changes or main completion increase.
+
+PR #55: all five PR workflows passed at 0078e04 (backend 48604650379, Admin 48604650688, adapter 48604650510, database 48604650665, Investor 48604650748). Main advanced with BE-19 migration 064, so combined validation is required. No live action.
+
 ## BE-20 — Shipment amendments and exceptions (partial implementation)
-Baseline 9be47d1; migration 065. PR #55 uses 062/063 and passed combined BE-19 CI at c1bd637; still separate.
+Baseline 9be47d1; migration 065. PR #55 merged; synchronized with main f812a07; preserve both test suites.
 - [x] Author immutable plan snapshots, effective pending-step duration/owner/swap/stage overlays, independently approved skip with second finance authorization for cost-bearing skip, evidence, versioning, reconciliation and audit history.
 - [x] Author effective execution and investor-safe revised schedule, incident report/review and financial settlement blockers, scoped APIs, SQL and restricted-runtime concurrency regressions.
 - [x] Initial synchronized code head 58ede665 passed database 48606963063, integration 48606963082 and adapter 48606962874; logs confirm both smoke fixtures, competing approvals and restricted HTTP tests ran successfully.

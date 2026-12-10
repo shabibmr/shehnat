@@ -44,3 +44,13 @@ test('wallet filters remain party scoped',async()=>{
  const queries=[];const app=await buildApp(config,poolFor([[]],queries),verify);
  try{const r=await app.inject({url:'/api/v1/me/wallet/transactions?kind=listing_investor_funding&direction=debit',headers:{authorization:'Bearer a'}});assert.equal(r.statusCode,200,r.body);assert.deepEqual(queries[0].args,[party,null,51,'listing_investor_funding','debit'])}finally{await app.close()}
 });
+
+test('approved shareholder investor projection uses only anonymous disclosure fields',async()=>{
+ const queries=[];const data={id,shareholder_listing:true,deposit_waived:true,stand_in_cents:'20000',stand_in_bps:2000,shareholder_share_bps:7500,reserve_share_bps:2500};
+ const app=await buildApp(config,poolFor([[data]],queries),verify);
+ try{const r=await app.inject({url:'/api/v1/listings/'+id,headers:{authorization:'Bearer a'}});
+ assert.equal(r.statusCode,200,r.body);assert.deepEqual(r.json(),data);
+ assert.deepEqual(queries[0].args,[id,party]);assert.match(queries[0].sql,/approved_shareholder_disclosure/);
+ assert.doesNotMatch(queries[0].sql,/buyer_party_id|waiver_authorized_by|waiver_reason|manager_shareholder|SELECT\s+\*/i);
+ }finally{await app.close()}
+});

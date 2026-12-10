@@ -150,6 +150,25 @@ void main() {
       expect(find.text('950.00'), findsOneWidget);
     },
   );
+  testWidgets('waived listing discloses treasury terms before participation', (tester) async {
+    final f = InvestorFixture(shareholderWaived: true);
+    final router = await start(tester, f);
+    router.go('/shipments');
+    await tester.pumpAndSettle();
+    await reveal(tester, find.text('Shareholder Listing'));
+    expect(find.text('Deposit waived'), findsOneWidget);
+    await click(tester, 'View opportunity');
+    await reveal(tester, find.text('Deal Broker deposit waived'));
+    expect(find.text('Treasury stand-in · USD 200.00'), findsOneWidget);
+    expect(find.textContaining('Deal Broker deposit ·'), findsNothing);
+    await reveal(tester, find.text('Shareholder / Reserve split of treasury profit · 75.00% / 25.00%'));
+    await click(tester, 'Review participation');
+    await tester.enterText(find.byType(TextFormField), '50.00');
+    await click(tester, 'Review contribution');
+    await reveal(tester, find.text('Deal Broker deposit waived'));
+    expect(f.postedKeys, isEmpty);
+  });
+
   testWidgets(
     'execution gate permits review but never dispatches a contribution',
     (tester) async {
