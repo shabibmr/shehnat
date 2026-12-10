@@ -294,5 +294,6 @@ The Admin web app (`production/admin`, branch `feat/admin-web-scaffold`) and its
 - [GitHub Actions](https://github.com/shabibmr/shehnat/actions)
 
 
-- [x] Restricted listing and wallet integration tests switched to actual CI runtime login; owner retained for fixture setup/assertions only. CI verification pending.
-- [ ] P0 Positive restricted treasury lifecycle, financial gate and document download coverage remain outstanding.
+- [x] Restricted listing and wallet integration tests switched to actual CI runtime login; owner retained for fixture setup/assertions only. Backend integration CI passed (48478885425).
+- [x] Restricted treasury lifecycle and financial gate API integration test authored with disposable synthetic fixtures; CI pending.
+- [ ] P0 Verify restricted treasury CI and document download coverage.
