@@ -184,7 +184,7 @@ Audit limitations: source/route and migration inventory plus targeted file inspe
 ## 11. Operations (31 Dec)
 - [ ] **ADM-082** — P1 · 31 Dec — Step assignment, state changes, verification, required documents and skip approvals. Backend: shipment activation/start/complete/verify and evidence/history (056, PR #47) merged with passing backend/database CI; assignment and skip approvals not established; Admin operations screen missing. **[DEV-PARTIAL]** — *Development:* partial; *CI:* workflow pass B47; partial slice only; *Main:* supporting slice merged; task incomplete; *Staging UAT:* not accepted / live evidence outstanding.
 - [ ] **ADM-083** — P1 · 31 Dec — Live Step plan changes (reviewer approval; finance for cost changes) and unplanned Step costs. Backend: planned/unplanned expenses and controlled payments (057, PR #48) merged; live plan amendments and reviewer/finance approval remain open; approved plans must stay immutable, no in-place edits. Admin UI missing. **[DEV-PARTIAL]** — *Development:* partial; *CI:* workflow pass B48; partial slice only; *Main:* supporting slice merged; task incomplete; *Staging UAT:* not accepted / live evidence outstanding.
-- [ ] **ADM-084** — P1 · 31 Dec — Sale proceeds, shortfalls and finance approval to use proceeds for later Shipments. Backend: PR #52 migration 060 sales/receipts/shortfall/overpayment and BE-18 migration 061/PR #54 reservations and atomic consumption merged, with BE-19 and PR #55 combined validation. Admin UI and cross-shipment approval acceptance remain. **[DEV-PARTIAL]** — *Development:* backend ready; Admin UI incomplete; *CI:* B52,B54,B57,A55 backend evidence; *Main:* supporting backend merged; *Staging UAT:* not accepted / live evidence outstanding.
+- [x] **ADM-084** — P1 · 31 Dec — Sale proceeds, shortfalls and finance approval to use proceeds for later Shipments. Backend: ready; PR #67 migration 068 integrates Admin review, evidence and durable journal workflows with legacy compatibility. **[DONE]** — *Development:* complete at gated engineering scope; *CI:* A67 four workflows passed, 46/46 backend tests, zero skipped; *Main:* merged 73b8b31; *Staging UAT:* not accepted / live evidence and release approvals outstanding.
 - [ ] **ADM-085** — P1 · 31 Dec — Write-off and Resale proposals (ops) and approvals (a different staff member). Backend: missing / policy. **[DEV]** — *Development:* pending; *CI:* no task-level passing evidence identified; *Main:* task not integrated; *Staging UAT:* not accepted / live evidence outstanding.
 - [ ] **ADM-086** — P1 · 31 Dec — Late and Overdue flags, Timeline view and operations dashboard. Backend: shipment execution progress/stage history (056, PR #47) is a foundation; late/overdue flags and operational timeline/dashboard still require implementation and acceptance. **[DEV-PARTIAL]** — *Development:* partial; *CI:* workflow pass B47; partial slice only; *Main:* supporting slice merged; task incomplete; *Staging UAT:* not accepted / live evidence outstanding.
 
@@ -217,7 +217,7 @@ Handed off to the backend session in the root [TASKS.md](../../TASKS.md) section
 8. Response schemas on routes so API types can be generated (registration and listing detail are typed by hand from the handlers for now).
 
 ## Counts
-Actual checklist items: 102 (excluding the two status-convention examples). Done 46; open 56 (31 development, including 15 partial; 17 UAT; 4 configuration/deployment; 4 policy).
+Actual checklist items: 102 (excluding the two status-convention examples). Done 47; open 55 (30 development, including 14 partial; 17 UAT; 4 configuration/deployment; 4 policy).
 
 Deadline breakdown: prior historical snapshot superseded by the current checklist counts above; milestone dates remain unchanged.
 
@@ -312,6 +312,10 @@ PR #60 merged at 7e503cc9600639842281167c44145b1336d2b477 from 2802c29. Actual n
 
 PR #63 merged at 879194672736bf4f917b3011d2e34e0bd0018328 from f0c4fa85ef63dc2c04657688cc4163ee8b31ee17, synchronized with beb4343. Four workflows passed: database 48668132374, Admin 48668132330, adapter 48668132238, backend 48668132353 (46/46 tests, zero skipped; job 149586661079). Migration 067 adds scoped capability/discovery, exact quote binding, immutable actor-scoped durable journal, independent review, evidence validation, replay, concurrent decision locking and versioned abandonment. Restricted runtime protections retain investment and shipment amendment guards. Engineering complete at gated scope; staging UAT, actual evidence and financial policy/release approval outstanding. ADM-084 remains open. No live migration, deployment or gate activation.
 
+### A67 — ADM-084 engineering acceptance
+
+PR #67 squash-merged at 73b8b310af26ee3ab8e9b416b29252653ee37bb3 from c2beff7e6e4779a0741f869bf5b3ec4012b69f13, synchronized with 396bc0a. Four PR workflows passed: database 48674405785 (job 149608523951), backend 48674405831 (job 149608524327, 46/46 tests, zero skipped), Admin 48674405771, adapter 48674405819. Migration 068 and Admin workbench provide scoped sales/receipt/shortfall/reservation review, exact-cent source balance checks, evidence context, payment exceptions, immutable durable command outcomes, legacy journal wrappers, authorization on replay, canonical payloads and restricted-runtime concurrency/reconciliation regressions. Earlier backend job 149603797097 at ba7c294 failed manager submission with 404; root cause unconfirmed, not reproduced at c2beff7 after adding draft persistence, identity ownership and cross-customer denial assertions. No claim of a confirmed root-cause fix. Engineering accepted at gated scope; staging end-to-end UAT, actual evidence and financial release/policy approvals remain open. No live migrations, deployment or financial gate activation.
+
 ### ADM-006 local integration (draft)
 Dedicated branch codex/adm-006-local-integration; 30-task register and plan committed. Isolated PG18 Compose, local-only actual backend, restricted runtime, signed HTTPS test JWTs, synthetic KYC/Broker/listing fixtures and initial real-browser suite authored. PG18 and browser CI pending; full decisions, stale/concurrent UI, evidence recovery and persisted-state acceptance remain open. Existing PG17 CI and closed financial gates retained. No live migration/deploy/financial activation.
 
@@ -338,3 +342,6 @@ PR #64 a8ceeea PR job 149597427183 and push job 149597405551 passed 15/15 includ
 
 ### ADM-006 16-scenario checkpoint
 9ac1b43 PR/push browser jobs 149602986204 and 149602955694 both passed 15/16. Broker correction lifecycle and independent Shareholder 422 denial passed; nine closed gates and shared-volume protection verified. Sole failure is transport alert locator; corrected with exact intercepted request, failed-request and audit/no-store retry assertions. Register 23 DONE, 6 PARTIAL, 1 OPEN; final exact financial snapshots and all CI still required. Migration collision coordination posted on PR #69 (comment 7604225563). No live changes; staging UAT outstanding.
+
+
+ADM-006 synchronized with main 2d7e875, retaining merged ADM-084 migration 068 and its gated engineering and staging UAT records. Fresh combined CI required.
