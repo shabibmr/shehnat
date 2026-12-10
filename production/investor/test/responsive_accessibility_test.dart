@@ -13,7 +13,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final semantics = tester.ensureSemantics();
-    addTearDown(semantics.dispose);
+    try {
     for (final size in [const Size(320, 700), const Size(768, 900), const Size(1024, 768), const Size(1440, 900)]) {
       tester.view.physicalSize = size;
       await tester.pumpWidget(MaterialApp(
@@ -38,6 +38,9 @@ void main() {
       expect(find.byType(NavigationBar), size.width < 840 ? findsOneWidget : findsNothing);
       expect(find.text(r'$90071992547409.93'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    }
+    } finally {
+      semantics.dispose();
     }
   });
 
