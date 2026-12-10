@@ -23,6 +23,8 @@ test('BE-18 restricted HTTP: scoped reservations, gate, replay and cancellation'
   assert.equal(read.json().consumedCents,'0');
   assert.equal(read.json().availableCents,'15000');
   assert.equal(read.json().executionEnabled,false);
+  assert.equal(read.json().reconciliationStatus,'matched');
+  assert.equal(read.json().expectedEscrowCents,read.json().actualEscrowCents);
   assert.equal((await call('GET',summary,manager)).statusCode,200);
   assert.equal((await call('GET',summary,investor)).statusCode,403);
   const originalDecision='/api/v1/proceeds-utilizations/'+f.pending_id+'/decision';
