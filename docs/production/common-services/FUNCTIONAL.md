@@ -1,0 +1,9 @@
+# Common services functional specification
+## Approval
+CS-01 Versioned workflow, ordered steps, required role and permission, distinct vote count per step, optional owner override, maker-checker. CS-02 One request per immutable subject revision; assignments and all decisions append actions; rejection/return/cancel require reasons. Resubmit via new application revision. CS-03 Role and assignment validated at decision time; owner override is explicit; cancelled request requires new revision. Engine only records the decision, domain service applies outcome atomically after domain checks. CS-04 Current scope is onboarding; future trade/payment subjects are added with typed FKs and version validation in their migrations.
+## Documents
+CS-05 Private object storage, encrypted immutable version, hash, MIME and size validation, quarantine until scan clean. CS-06 Link exact version to same party's application revision before approval starts; no evidence replacement in active review. CS-07 Authorize every access, issue short-lived signed URL only after audit, no public links. Investor financial transparency never grants access to others' evidence.
+## Governance
+CS-08 Append-only audit, redact secrets/PII, record actors and correlation IDs. CS-09 Versioned legal text and explicit acceptance; publication by owner, no placeholder legal text accepted. CS-10 Comments internal or participant-visible, immutable; redact/retention policy pending.
+## Delivery and reliability
+CS-11 Notifications per recipient and channel with dedupe, retry and leases. In-app read marker; provider adapters deferred. CS-12 Idempotency actor+operation+key and canonical request hash; same key/different payload conflict; result written atomically with operation. CS-13 Transactional outbox, at-least-once publication, consumers dedupe, lease recovery, retry/dead letter. No sensitive content in payloads.

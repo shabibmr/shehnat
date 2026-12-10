@@ -19,3 +19,7 @@ New documents only. Existing demo and requirements preserved. Where prior demo d
 - [Database implementation](../../database/README.md)
 - [ADRs](../adr)
 Status: initial specifications and SQL drafts, not runtime-validated. Future common approval/document/audit modules required before onboarding activation. No real funds.
+
+## Migration 003
+- [Common services and shared approval engine](common-services/README.md)
+37 physical table definitions of 74 logical tables; migration 003 authored, not runtime-tested.
