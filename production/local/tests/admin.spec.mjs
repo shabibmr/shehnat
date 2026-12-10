@@ -1,5 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {readFileSync} from 'node:fs';
+import {setTimeout as delay} from 'node:timers/promises';
 import {execFileSync} from 'node:child_process';
 import {token} from '../identity.mjs';
 const listings=JSON.parse(readFileSync(new URL('../.state/listings.json',import.meta.url)));
@@ -9,6 +10,13 @@ function dbScalar(sql){
 }
 function requestRow(page,id){return page.getByRole('row').filter({has:page.getByRole('cell',{name:id,exact:true})});}
 function uuid(value){if(!/^[0-9a-f-]{36}$/i.test(value))throw Error('Invalid fixture UUID');return "'"+value+"'::uuid";}
+// All browser traffic and API calls share the production 100/minute limiter on loopback.
+// Pace pairs of scenarios rather than changing the production limiter or retrying mutations.
+let scenarioNumber=0;
+test.beforeEach(async({},info)=>{
+ info.setTimeout(120000);
+ if(scenarioNumber++%2===0)await delay(61000);
+});
 const auth=subject=>({Authorization:'Bearer '+token(subject)});
 async function getJson(page,subject,path){
  const r=await page.request.get(path,{headers:auth(subject)});
@@ -128,11 +136,18 @@ test('reviewer records KYC check and returns application through actual UI',asyn
  await page.getByRole('combobox',{name:'Check',exact:true}).selectOption('identity');
  await page.getByRole('combobox',{name:'Result',exact:true}).selectOption('pass');
  await page.getByLabel('Notes (required)').fill('Synthetic local identity check');
+ const checkResponse=page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/kyc/'+records.kyc.id+'/checks'));
  await page.getByRole('button',{name:'Record check'}).click();
+ const recorded=await checkResponse;
+ expect(recorded.status(),await recorded.text()).toBe(200);
  await expect(page.getByText('Synthetic local identity check',{exact:true})).toBeVisible();
+ expect(dbScalar("SELECT count(*) FROM compliance_checks c JOIN approval_subjects s ON s.application_version_id=c.application_version_id JOIN approval_requests r ON r.subject_id=s.id WHERE r.id="+uuid(records.kyc.id)+" AND c.check_type='identity' AND c.result='pass' AND c.notes='Synthetic local identity check'")).toBe('1');
  await page.getByRole('radio',{name:'Return for changes'}).check();
  await page.getByLabel('Reason (required)').fill('Synthetic local return');
+ const decisionResponse=page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/decision'));
  await page.getByRole('button',{name:'Confirm: return for changes'}).click();
+ const decided=await decisionResponse;
+ expect(decided.status(),await decided.text()).toBe(200);
  await expect(page.getByRole('heading',{name:'Review queue'})).toBeVisible();
  expect(dbScalar("SELECT status FROM applications WHERE id="+uuid(records.kyc.applicationId))).toBe('returned');
 });
@@ -161,11 +176,17 @@ test('ordinary listing assessment and return persist; shareholder approval remai
  await page.getByLabel('Market price in USD').fill('1300.01');
  await page.getByRole('combobox',{name:'Outcome',exact:true}).selectOption('acceptable');
  await page.getByLabel('Assessment (required)').fill('ADM006 reviewed market evidence');
+ const assessmentResponse=page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/listing-reviews/'+id+'/assessment'));
  await page.getByRole('button',{name:'Record assessment'}).click();
+ const assessed=await assessmentResponse;
+ expect(assessed.status(),await assessed.text()).toBe(200);
  await expect(page.getByText('ADM006 reviewed market evidence',{exact:true})).toBeVisible();
  await page.getByRole('radio',{name:'Return for changes'}).check();
  await page.getByLabel('Reason (required)').fill('ADM006 synthetic plan correction');
+ const decisionResponse=page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/decision'));
  await page.getByRole('button',{name:'Confirm: return for changes'}).click();
+ const decided=await decisionResponse;
+ expect(decided.status(),await decided.text()).toBe(200);
  await expect(page.getByRole('heading',{name:'Review queue'})).toBeVisible();
  expect(dbScalar("SELECT status FROM approval_requests WHERE id="+uuid(id))).toBe('returned');
  await page.goto('/listing-reviews/'+listings.shareholder);

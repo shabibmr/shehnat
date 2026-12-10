@@ -184,7 +184,7 @@ export function KycReviewPage() {
             <span className="label">Notes (required)</span>
             <input value={notes} maxLength={1000} onChange={(e) => setNotes(e.target.value)} />
           </label>
-          <button type="submit" className="btn btn-secondary" disabled={!notes.trim() || addCheck.isPending}>
+          <button type="submit" className="btn btn-secondary" disabled={!notes.trim() || addCheck.isPending || decide.isPending || q.isFetching}>
             {addCheck.isPending ? 'Saving…' : 'Record check'}
           </button>
         </form>
@@ -197,7 +197,7 @@ export function KycReviewPage() {
       <Card title="Decision">
         <DecisionForm
           draftKey={`kyc:${id}`}
-          pending={decide.isPending}
+          pending={decide.isPending || addCheck.isPending || q.isFetching}
           error={decide.error ?? undefined}
           onSubmit={(action, reason) => decide.mutate({ action, reason })}
         />

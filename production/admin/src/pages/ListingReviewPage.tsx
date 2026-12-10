@@ -163,7 +163,7 @@ export function ListingReviewPage() {
             <span className="label">Assessment (required)</span>
             <input value={notes} maxLength={2000} onChange={(e) => setNotes(e.target.value)} placeholder="Sources and reasoning" />
           </label>
-          <button type="submit" className="btn btn-secondary" disabled={!priceOk || !notes.trim() || assess.isPending}>
+          <button type="submit" className="btn btn-secondary" disabled={!priceOk || !notes.trim() || assess.isPending || decide.isPending || q.isFetching}>
             {assess.isPending ? 'Saving…' : 'Record assessment'}
           </button>
         </form>
@@ -175,7 +175,7 @@ export function ListingReviewPage() {
           draftKey={`listing:${id}`}
           approvalError={approvalError}
           extra={shareholder.data?.waiverRequested?<p role="note">Approval locks the waiver and immediately transfers {usd(shareholder.data.standInCents)} from treasury to escrow. The server rejects the entire approval if any check fails.</p>:undefined}
-          pending={decide.isPending}
+          pending={decide.isPending || assess.isPending || q.isFetching || shareholder.isFetching}
           error={decide.error ?? undefined}
           onSubmit={(action, reason) => decide.mutate({ action, reason })}
         />
