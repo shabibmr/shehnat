@@ -4,6 +4,9 @@ import 'package:shehnat_investor/features/discovery/presentation/bloc/discovery_
 import 'package:shehnat_investor/participation/data.dart';
 import 'package:shehnat_investor/participation/submission.dart';
 
+import 'package:shehnat_investor/features/wallet_statement/presentation/bloc/wallet_statement_bloc.dart';
+import 'package:shehnat_investor/features/wallet_statement/presentation/bloc/wallet_statement_event.dart';
+
 import 'bloc/read_bloc.dart';
 import 'bloc/read_event.dart';
 
@@ -25,6 +28,7 @@ final class FinancialScope {
   ReadBloc<List<ListingSummary>>? _listings;
   ReadBloc<WalletSnapshot>? _wallet;
   ReadBloc<WalletTransactions>? _transactions;
+  WalletStatementBloc? _statement;
   ReadBloc<PortfolioData>? _portfolio;
   final _details = <String, ReadBloc<ListingDetail>>{};
   final _holdings = <String, ReadBloc<HoldingData>>{};
@@ -50,6 +54,12 @@ final class FinancialScope {
   ReadBloc<WalletTransactions> get transactions {
     _ensureOpen();
     return _transactions ??= _start(_repository.transactions);
+  }
+
+  WalletStatementBloc get walletStatement {
+    _ensureOpen();
+    return _statement ??= WalletStatementBloc(_repository.transactions)
+      ..add(const WalletStatementRefreshRequested());
   }
 
   ReadBloc<PortfolioData> get portfolio {
@@ -81,6 +91,7 @@ final class FinancialScope {
     _discovery?.add(const DiscoveryRefreshRequested());
     _wallet?.add(const ReadRequested());
     _transactions?.add(const ReadRequested());
+    _statement?.add(const WalletStatementRefreshRequested());
     _portfolio?.add(const ReadRequested());
     _details[listingId]?.add(const ReadRequested());
     _holdings[listingId]?.add(const ReadRequested());
@@ -95,6 +106,7 @@ final class FinancialScope {
       if (_listings != null) _listings!.close(),
       if (_wallet != null) _wallet!.close(),
       if (_transactions != null) _transactions!.close(),
+      if (_statement != null) _statement!.close(),
       if (_portfolio != null) _portfolio!.close(),
       for (final bloc in _details.values) bloc.close(),
       for (final bloc in _holdings.values) bloc.close(),
@@ -107,6 +119,7 @@ final class FinancialScope {
     _listings = null;
     _wallet = null;
     _transactions = null;
+    _statement = null;
     _portfolio = null;
   }
 }

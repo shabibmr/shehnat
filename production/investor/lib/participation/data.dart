@@ -129,8 +129,11 @@ final class InvestorReadRepository {
   Future<WalletSnapshot> wallet() async =>
       WalletSnapshot.fromJson(await _api.wallet());
 
-  Future<WalletTransactions> transactions() async =>
-      WalletTransactions.fromJson(await _api.walletTransactions());
+  Future<WalletTransactions> transactions({
+    int? limit, String? before, String? kind, String? direction,
+  }) async => WalletTransactions.fromJson(await _api.walletTransactions(
+    limit: limit, before: before, kind: kind, direction: direction,
+  ));
 
   Future<PortfolioData> portfolio() async =>
       PortfolioData.fromJson(await _api.portfolio());
