@@ -12,6 +12,29 @@ import 'package:shehnat_investor/participation/submission.dart';
 import 'participation_fixtures.dart';
 
 void main() {
+  test('retired response after commit preserves durable intent for same-key recovery', () async {
+    final f=InvestorFixture()..contributionResponse=Completer<void>();
+    final client=f.client(),api=InvestorApi(client);
+    final data=await InvestorReadRepository(api).participation(fixtureListingId,f.store);
+    final bloc=ParticipationBloc(api:api,store:f.store,listingId:fixtureListingId);
+    final accepted=bloc.stream.firstWhere((s)=>s.accepted);
+    bloc.add(const AmountReviewed('5000'));bloc.add(const RiskAcknowledged(true));await accepted;
+    final failed=bloc.stream.firstWhere((s)=>s.error!=null);
+    bloc.add(ContributionConfirmed(data));await f.contributionCommitted.future;
+    final key=f.postedKeys.single;
+    client.close();f.contributionResponse!.complete();
+    expect((await failed).pending!.key,key);await bloc.close();
+    expect(f.store.entries.values.single.key,key);
+    f.contributionResponse=null;
+    final nextApi=InvestorApi(f.client());
+    final recovered=await InvestorReadRepository(nextApi).participation(fixtureListingId,f.store);
+    final next=ParticipationBloc(api:nextApi,store:f.store,listingId:fixtureListingId);
+    final risk=next.stream.firstWhere((s)=>s.accepted);
+    next.add(const RiskAcknowledged(true));await risk;
+    final done=next.stream.firstWhere((s)=>s is ParticipationSucceeded);
+    next.add(ContributionConfirmed(recovered));await done;await next.close();
+    expect(f.postedKeys,[key,key]);expect(f.writes,1);expect(f.store.entries,isEmpty);
+  });
   test('review does not post; confirmation persists and returns receipt', () async {
     final fixture = InvestorFixture();
     final api = InvestorApi(fixture.client());
