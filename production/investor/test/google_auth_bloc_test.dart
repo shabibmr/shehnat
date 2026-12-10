@@ -67,4 +67,28 @@ void main() {
     await bloc.close();
     await repo.changes.close();
   });
+  test('definitive credential revocation clears the authenticated session', () async {
+    final repo = FakeGoogleRepository();
+    final bloc = AuthBloc(repo);
+    final authenticated = bloc.stream.firstWhere((s) => s is AuthAuthenticated);
+    bloc.add(const AuthGoogleRequested());
+    final state = await authenticated as AuthAuthenticated;
+    final signedOut = bloc.stream.firstWhere((s) => s is AuthSignedOut);
+    bloc.add(AuthSessionRevoked(state.account));
+    await signedOut;
+    await bloc.close();
+    expect(repo.uid, isNull);
+    await repo.changes.close();
+  });
+  test('delayed revocation for an old account cannot invalidate a new session', () async {
+    final repo = FakeGoogleRepository();
+    final bloc = AuthBloc(repo);
+    final authenticated = bloc.stream.firstWhere((s) => s is AuthAuthenticated);
+    bloc.add(const AuthGoogleRequested());
+    final state = await authenticated;
+    bloc.add(const AuthSessionRevoked(SessionAccount(accountId: 'customer', credential: 'old')));
+    await bloc.close();
+    expect(bloc.state, same(state));
+    await repo.changes.close();
+  });
 }

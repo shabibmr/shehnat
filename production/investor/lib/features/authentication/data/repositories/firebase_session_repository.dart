@@ -4,6 +4,7 @@ import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/models/records.dart';
 
 import '../../domain/repositories/session_repository.dart';
+import '../token_refresh.dart';
 
 /// Firebase retains the provider session. The backend remains the authority
 /// for customer account identity and eligibility.
@@ -75,18 +76,25 @@ final class FirebaseSessionRepository implements ObservableGoogleSessionReposito
 
   Future<String> _tokenFor(String uid, {bool force = false}) async {
     final user = _auth.currentUser;
-    if (user == null || user.uid != uid) throw StateError('Session ended');
-    var result = await user.getIdTokenResult(force);
-    final issued = result.issuedAtTime;
-    if (!force && (issued == null ||
-        DateTime.now().difference(issued) >= const Duration(minutes: 10))) {
-      result = await user.getIdTokenResult(true);
+    if (user == null || user.uid != uid) throw const SessionRevoked();
+    try {
+      return await freshProviderToken(
+        uid: uid,
+        currentIdentity: () => currentIdentity,
+        read: (force) async {
+          final result = await user.getIdTokenResult(force);
+          return ProviderToken(result.token, result.issuedAtTime);
+        },
+        now: DateTime.now,
+        force: force,
+      );
+    } on FirebaseAuthException catch (error) {
+      if (const {'user-disabled', 'user-not-found', 'user-token-expired',
+          'invalid-user-token', 'requires-recent-login'}.contains(error.code)) {
+        throw const SessionRevoked();
+      }
+      rethrow;
     }
-    final token = result.token;
-    if (_auth.currentUser?.uid != uid || token == null || token.isEmpty) {
-      throw StateError('Session ended');
-    }
-    return token;
   }
 
   @override

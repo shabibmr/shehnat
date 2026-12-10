@@ -64,7 +64,14 @@ class _AppState extends State<ShehnatInvestorApp> {
     _api = ApiSessionScope(
       baseUrl: apiBaseUrl, token: token, createClient: widget.createClient,
       tokenProvider: repository is GoogleSessionRepository && session != null
-          ? () => repository.freshCredential(session) : null,
+          ? () async {
+              try {
+                return await repository.freshCredential(session);
+              } on SessionRevoked {
+                if (!_auth.isClosed) _auth.add(AuthSessionRevoked(session));
+                rethrow;
+              }
+            } : null,
     );
     _financial = FinancialScope(InvestorReadRepository(_api.api), widget.pendingStore);
   }

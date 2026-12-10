@@ -33,6 +33,16 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
   final SessionRepository _repository;
 
   Future<void> _handle(AuthEvent event, Emitter<AuthState> emit) async {
+    if (event is AuthSessionRevoked) {
+      final current = state;
+      if (current is AuthAuthenticated && identical(current.account, event.account)) {
+        emit(const AuthSignedOut());
+        try { await _repository.signOut(); } catch (_) {
+          // Keep protected routes closed even if provider cleanup fails.
+        }
+      }
+      return;
+    }
     if (event is AuthEquityPreviewChanged) {
       final current = state;
       if (kDebugMode && current is AuthAuthenticated) {
@@ -76,6 +86,8 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
             return;
           }
           emit(AuthAuthenticated(await repository.signInWithGoogle()));
+        case AuthSessionRevoked():
+          return;
         case AuthIdentityChanged():
           return;
         case AuthEquityPreviewChanged():
@@ -84,6 +96,9 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
           await _repository.signOut();
           emit(const AuthSignedOut());
       }
+    } on SessionRevoked {
+      emit(const AuthSignedOut());
+      try { await _repository.signOut(); } catch (_) {}
     } on GoogleSignInCancelled {
       emit(const AuthSignedOut());
     } on RegistrationRequired catch (registration) {

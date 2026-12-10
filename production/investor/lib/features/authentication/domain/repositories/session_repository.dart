@@ -33,3 +33,8 @@ final class RegistrationRequired implements Exception {
   const RegistrationRequired(this.providerUid);
   final String providerUid;
 }
+
+/// A definitive loss of provider credentials, not a transient network error.
+final class SessionRevoked implements Exception {
+  const SessionRevoked();
+}
