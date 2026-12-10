@@ -92,4 +92,4 @@ For every case record: case ID; mapped acceptance IDs; exact release commit; env
 
 Engineering closure does not close any manual case. Reference [TASKS.md](../TASKS.md) and [Firebase configuration](FIREBASE_CONFIGURATION.md). No test credentials, live actions, or deployments were performed when authoring this document.
 
-**Native setup follow-up:** use the local templates and offline preflight documented in [Firebase configuration](FIREBASE_CONFIGURATION.md). No native build or device UAT has been executed; inspect final artifact signing and callback scheme resolution.
+**Native setup follow-up:** use the local templates and offline preflight documented in [Firebase configuration](FIREBASE_CONFIGURATION.md). Credential-free native PR CI at 32b72a9 passed unsigned iOS release compilation and callback resolution, and Android debug/missing-key rejection. Android release compile failed dependency lint on JDK 17; JDK 21 correction awaits fresh CI. No real signed native build or device UAT has been executed; inspect final artifact signing and callback scheme resolution.
