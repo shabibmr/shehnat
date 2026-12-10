@@ -7,10 +7,16 @@ import '../../domain/repositories/session_repository.dart';
 
 /// Firebase retains the provider session. The backend remains the authority
 /// for customer account identity and eligibility.
-final class FirebaseSessionRepository implements GoogleSessionRepository {
+final class FirebaseSessionRepository implements ObservableGoogleSessionRepository {
   FirebaseSessionRepository(this._auth, this._baseUrl);
   final FirebaseAuth _auth;
   final String _baseUrl;
+
+  @override
+  Stream<String?> get identityChanges => _auth.authStateChanges().map((user) => user?.uid).distinct();
+
+  @override
+  String? get currentIdentity => _auth.currentUser?.uid;
 
   @override
   Future<SessionAccount?> restore() async {
@@ -21,9 +27,18 @@ final class FirebaseSessionRepository implements GoogleSessionRepository {
   @override
   Future<SessionAccount> signInWithGoogle() async {
     final provider = GoogleAuthProvider();
-    final result = kIsWeb
-        ? await _auth.signInWithPopup(provider)
-        : await _auth.signInWithProvider(provider);
+    final UserCredential result;
+    try {
+      result = kIsWeb
+          ? await _auth.signInWithPopup(provider)
+          : await _auth.signInWithProvider(provider);
+    } on FirebaseAuthException catch (error) {
+      if (const {'popup-closed-by-user', 'cancelled-popup-request',
+          'web-context-canceled', 'canceled', 'cancelled'}.contains(error.code)) {
+        throw const GoogleSignInCancelled();
+      }
+      rethrow;
+    }
     final user = result.user;
     if (user == null) throw StateError('No identity returned');
     return _verify(user);
@@ -45,6 +60,14 @@ final class FirebaseSessionRepository implements GoogleSessionRepository {
       }
       return SessionAccount(accountId: account.id, credential: token,
           providerUid: user.uid);
+    } on ApiException catch (error) {
+      if (error.status == 403 && error.code == 'account_not_active') {
+        final eligibility = await client.getJson('/api/v1/auth/registration-eligibility');
+        if (currentIdentity == user.uid && eligibility['eligible'] == true) {
+          throw RegistrationRequired(user.uid);
+        }
+      }
+      rethrow;
     } finally {
       client.close();
     }

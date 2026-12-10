@@ -18,3 +18,18 @@ abstract interface class GoogleSessionRepository implements SessionRepository {
   Future<SessionAccount> signInWithGoogle();
   Future<String> freshCredential(SessionAccount account);
 }
+
+/// Provider lifecycle capability, separate from debug/test repositories.
+abstract interface class ObservableGoogleSessionRepository implements GoogleSessionRepository {
+  Stream<String?> get identityChanges;
+  String? get currentIdentity;
+}
+
+final class GoogleSignInCancelled implements Exception {
+  const GoogleSignInCancelled();
+}
+
+final class RegistrationRequired implements Exception {
+  const RegistrationRequired(this.providerUid);
+  final String providerUid;
+}

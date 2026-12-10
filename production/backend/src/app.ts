@@ -7,7 +7,7 @@ import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
 import type {Pool} from 'pg';
 import type {Config} from './config.js';
-import {actor,identity,permission,customer,staff,verifier,ApiError,type Verify} from './auth.js';
+import {actor,identity,permission,customer,staff,verifier,registrationEligibility,ApiError,type Verify} from './auth.js';
 import {tx} from './db.js';
 import {registerKycRoutes} from './kyc-routes.js';
 import {registerKycAdmin} from './kyc-admin.js';
@@ -39,6 +39,7 @@ export async function buildApp(config:Config,pool:Pool,verify:Verify=verifier(co
  catch(e){if((e as {code?:string}).code==='23505')throw new ApiError(409,'identity_conflict');throw e}
  });return reply.code(201).send(result);
  });
+ app.get('/api/v1/auth/registration-eligibility',{schema:{security}},async(req,reply)=>{reply.header('Cache-Control','no-store');return registrationEligibility(req,pool,verify)});
  app.get('/api/v1/me',{schema:{security}},async req=>{const a=await actor(req,pool,verify);return {id:a.id,accountType:a.account_type,partyId:a.party_id,permissions:a.permissions,canReopenRegistrations:a.account_type==='staff'&&a.permissions.includes('application.approve')?Boolean((await pool.query('SELECT public.staff_is_registration_owner($1) result',[a.id])).rows[0].result):false}});
  app.get('/api/v1/me/party',{schema:{security}},async req=>{const a=await actor(req,pool,verify);permission(a,'profile.own');const p=customer(a);return (await pool.query('SELECT id,first_name,last_name,display_name,preferred_language,status,kyc_status,version FROM parties WHERE id=$1',[p])).rows[0]});
  app.patch<{Body:{displayName:string;version:number}}>('/api/v1/me/party',{schema:{security,body:body({displayName:str(200),version:{type:'integer',minimum:1}},['displayName','version'])}},async req=>{

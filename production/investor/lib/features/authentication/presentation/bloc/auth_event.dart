@@ -24,3 +24,8 @@ final class AuthEquityPreviewChanged extends AuthEvent {
 final class AuthGoogleRequested extends AuthEvent {
   const AuthGoogleRequested();
 }
+
+final class AuthIdentityChanged extends AuthEvent {
+  const AuthIdentityChanged(this.uid);
+  final String? uid;
+}

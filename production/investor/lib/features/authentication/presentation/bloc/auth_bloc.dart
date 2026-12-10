@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -12,6 +14,20 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
       _handle,
       transformer: (events, mapper) => events.asyncExpand(mapper),
     );
+    final repository = _repository;
+    if (repository is ObservableGoogleSessionRepository) {
+      _identitySubscription = repository.identityChanges.listen((uid) {
+        if (!isClosed) add(AuthIdentityChanged(uid));
+      });
+    }
+  }
+
+  StreamSubscription<String?>? _identitySubscription;
+
+  @override
+  Future<void> close() async {
+    await _identitySubscription?.cancel();
+    await super.close();
   }
 
   final SessionRepository _repository;
@@ -21,6 +37,20 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
       final current = state;
       if (kDebugMode && current is AuthAuthenticated) {
         emit(AuthAuthenticated(current.account, equityPreview: event.enabled));
+      }
+      return;
+    }
+    if (event is AuthIdentityChanged) {
+      final repository = _repository;
+      if (repository is! ObservableGoogleSessionRepository) return;
+      final current = state;
+      final expected = switch (current) {
+        AuthAuthenticated(:final account) => account.providerUid,
+        AuthRegistrationRequired(:final providerUid) => providerUid,
+        _ => null,
+      };
+      if (expected != null && (event.uid != expected || repository.currentIdentity != expected)) {
+        emit(const AuthSignedOut());
       }
       return;
     }
@@ -46,12 +76,18 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
             return;
           }
           emit(AuthAuthenticated(await repository.signInWithGoogle()));
+        case AuthIdentityChanged():
+          return;
         case AuthEquityPreviewChanged():
           return;
         case AuthSignOutRequested():
           await _repository.signOut();
           emit(const AuthSignedOut());
       }
+    } on GoogleSignInCancelled {
+      emit(const AuthSignedOut());
+    } on RegistrationRequired catch (registration) {
+      emit(AuthRegistrationRequired(registration.providerUid));
     } catch (_) {
       // Never expose credentials or raw provider exceptions to the UI.
       emit(const AuthFailure('Unable to complete the session operation.'));

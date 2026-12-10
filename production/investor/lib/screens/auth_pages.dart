@@ -134,8 +134,19 @@ class RegisterPage extends StatelessWidget {
       screenId: screen.id,
       title: screen.title,
       purpose: screen.purpose,
-      children: const [
-        Text('Account registration will be available after identity provider integration.'),
+      children: [
+        BlocBuilder<AuthBloc, AuthState>(builder: (context, state) {
+          if (state is AuthRegistrationRequired) {
+            return const Text('Google identity verified. Complete investor registration before accessing your account. Registration details are not yet available.');
+          }
+          return const Text('Sign in with Google to check registration eligibility.');
+        }),
+        ScreenButton(label: 'Continue with Google', onPressed: context.read<SessionRepository>() is GoogleSessionRepository
+            ? () => context.read<AuthBloc>().add(const AuthGoogleRequested()) : null),
+        ScreenButton(label: 'Cancel registration', onPressed: () {
+          context.read<AuthBloc>().add(const AuthSignOutRequested());
+          context.go('/welcome');
+        }),
       ],
     );
   }

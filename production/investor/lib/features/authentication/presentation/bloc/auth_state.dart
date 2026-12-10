@@ -26,3 +26,8 @@ final class AuthFailure extends AuthState {
   const AuthFailure(this.message);
   final String message;
 }
+
+final class AuthRegistrationRequired extends AuthState {
+  const AuthRegistrationRequired(this.providerUid);
+  final String providerUid;
+}
