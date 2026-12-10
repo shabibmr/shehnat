@@ -53,22 +53,14 @@ class SessionController extends Notifier<Session> {
   Session build() {
     final bloc = ref.watch(authBlocProvider);
     final subscription = bloc.stream.listen((value) {
-      state = _project(value);
+      state = sessionFromAuth(value);
     });
     ref.onDispose(() => unawaited(subscription.cancel()));
     if (bloc.state is AuthInitial) {
       bloc.add(const AuthRestoreRequested());
     }
-    return _project(bloc.state);
+    return sessionFromAuth(bloc.state);
   }
-
-  Session _project(AuthState value) => switch (value) {
-    AuthAuthenticated(:final account, :final equityPreview)
-        when account.credential.isNotEmpty =>
-      Session.signedIn(account.credential, equityPreview: equityPreview),
-    AuthInitial() || AuthLoading() => const Session.signedOut(restoring: true),
-    _ => const Session.signedOut(),
-  };
 
   Future<void> signIn(String token) async {
     final bloc = ref.read(authBlocProvider);
@@ -94,3 +86,11 @@ class SessionController extends Notifier<Session> {
     ref.read(authBlocProvider).add(AuthEquityPreviewChanged(value));
   }
 }
+
+Session sessionFromAuth(AuthState value) => switch (value) {
+    AuthAuthenticated(:final account, :final equityPreview)
+        when account.credential.isNotEmpty =>
+      Session.signedIn(account.credential, equityPreview: equityPreview),
+    AuthInitial() || AuthLoading() => const Session.signedOut(restoring: true),
+    _ => const Session.signedOut(),
+  };
