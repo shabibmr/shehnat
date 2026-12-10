@@ -288,3 +288,5 @@ Prior head c1c1bc1 passed Admin 48602260877, backend 48602261123, database 48602
 
 ### Tasks 62–64 — PR #55 acceptance hardening
 At synchronized head 0e00e55, database, backend and Admin CI passed after correcting the earlier SQL preview syntax failure. New restricted HTTP and server-rendered Admin component tests, funding privacy and waiver authorization revalidation are authored; fresh CI pending. Staging UAT and financial policy sign-off remain open. No checklist count change.
+
+At 8c20551 all four triggered push workflows passed (DB, backend, adapters, Admin). Additional cross-client acceptance: Investor model, discovery, detail and consent review consume anonymous approved waiver terms. Existing nominal manager-deposit display suppressed when waived. Fresh Investor CI required; staging UAT unchanged.

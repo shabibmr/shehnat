@@ -336,3 +336,5 @@ Restricted-role concurrent approval test and gate-aware Admin/funding summaries 
 PR #55 draft: first corrected head c1c1bc1 passed all four workflows; additional projection/privacy assertions and BE-18 main integration require fresh CI. No release or staging action.
 
 PR #55: synchronized with merged BE-18, prior SQL syntax defect corrected; database/backend/Admin checks passed at 0e00e55. Additional restricted HTTP, anonymous projection, Admin component and authorization race hardening pending fresh CI. No live migrations, deployments or financial activation.
+
+PR #55: DB/backend/Admin/adapter push CI passed at 8c20551. Cross-client disclosure follow-up adds typed anonymous Investor model, visible waived terms before participation, and model/widget regressions. Fresh Investor CI pending; no live activation.
