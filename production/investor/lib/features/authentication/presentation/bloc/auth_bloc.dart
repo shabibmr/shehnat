@@ -31,6 +31,17 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
   }
 
   final SessionRepository _repository;
+  bool _registrationQueued = false;
+
+  @override
+  void add(AuthEvent event) {
+    // Suppress repeated clicks while a registration command is queued or running.
+    if (event is AuthRegistrationSubmitted) {
+      if (_registrationQueued || state is! AuthRegistrationRequired) return;
+      _registrationQueued = true;
+    }
+    super.add(event);
+  }
 
   Future<void> _handle(AuthEvent event, Emitter<AuthState> emit) async {
     if (event is AuthSessionRevoked) {
@@ -64,6 +75,41 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
       }
       return;
     }
+    if (event is AuthRegistrationSubmitted) {
+      try {
+      final current = state;
+      final repository = _repository;
+      if (current is! AuthRegistrationRequired || repository is! InvestorRegistrationRepository) return;
+      if (repository.currentIdentity != current.providerUid) {
+        emit(const AuthSignedOut());
+        return;
+      }
+      final first = event.firstName.trim();
+      final display = event.displayName.trim();
+      if (first.isEmpty || first.length > 100 || display.isEmpty || display.length > 200) {
+        emit(AuthRegistrationRequired(current.providerUid, error: 'Enter valid names.'));
+        return;
+      }
+      emit(AuthRegistrationRequired(current.providerUid, submitting: true));
+      try {
+        final account = await repository.registerInvestor(providerUid: current.providerUid, firstName: first, displayName: display);
+        if (repository.currentIdentity != current.providerUid || account.providerUid != current.providerUid) {
+          emit(const AuthSignedOut());
+          return;
+        }
+        emit(AuthAuthenticated(account));
+      } on SessionRevoked {
+        emit(const AuthSignedOut());
+      } catch (_) {
+        if (repository.currentIdentity != current.providerUid) {
+          emit(const AuthSignedOut());
+        } else {
+          emit(AuthRegistrationRequired(current.providerUid, error: 'Registration could not be confirmed. Please retry or sign in again.'));
+        }
+      }
+      return;
+      } finally { _registrationQueued = false; }
+    }
     emit(const AuthLoading());
     try {
       switch (event) {
@@ -86,6 +132,8 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
             return;
           }
           emit(AuthAuthenticated(await repository.signInWithGoogle()));
+        case AuthRegistrationSubmitted():
+          return;
         case AuthSessionRevoked():
           return;
         case AuthIdentityChanged():

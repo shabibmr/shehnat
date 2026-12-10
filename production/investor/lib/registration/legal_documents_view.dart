@@ -1,0 +1,58 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shehnat_investor/api/api_client.dart';
+import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_bloc.dart';
+import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_event.dart';
+import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_state.dart';
+import 'legal_documents.dart';
+
+/// Read-only preview; acceptance is persisted exclusively by KYC submission.
+class LegalDocumentsView extends StatelessWidget {
+  const LegalDocumentsView({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final api = context.watch<InvestorApi>();
+    return BlocProvider<ReadBloc<LegalDocuments>>(
+      key: ObjectKey(api),
+      create: (_) => ReadBloc<LegalDocuments>(() async =>
+          LegalDocuments.fromJson(await api.legalDocuments()))..add(const ReadRequested()),
+      child: const _LegalContent(),
+    );
+  }
+}
+
+class _LegalContent extends StatelessWidget {
+  const _LegalContent();
+  @override
+  Widget build(BuildContext context) => BlocBuilder<ReadBloc<LegalDocuments>, ReadState<LegalDocuments>>(
+    builder: (context, state) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Legal documents', style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 8),
+        switch (state) {
+          ReadLoading<LegalDocuments>() => const LinearProgressIndicator(),
+          ReadFailed<LegalDocuments>() => const Text('Unable to load current legal documents.'),
+          ReadReady<LegalDocuments>(:final value) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (!value.ready) const Text('Required legal documents are unavailable. Verification submission must remain blocked.')
+              else ...[
+                for (final doc in value.items)
+                  ExpansionTile(
+                    title: Text(doc.title),
+                    subtitle: Text('Revision ${doc.revision} · ${doc.accepted ? "Accepted" : "Not yet accepted"}'),
+                    children: [Padding(padding: const EdgeInsets.all(12), child: SelectableText(doc.body))],
+                  ),
+                Text(value.accepted ? 'Current versions accepted on the server.' :
+                  'Acceptance is recorded only when your complete identity verification application is submitted.'),
+              ],
+            ],
+          ),
+        },
+        TextButton(onPressed: () => context.read<ReadBloc<LegalDocuments>>().add(const ReadRequested()),
+          child: const Text('Refresh legal documents')),
+      ],
+    ),
+  );
+}

@@ -1,0 +1,106 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:shehnat_investor/api/api_client.dart';
+import '../../data/kyc_repository.dart';
+import 'kyc_event.dart';
+import 'kyc_state.dart';
+
+final class KycBloc extends Bloc<KycEvent,KycState> {
+  KycBloc(this.repository,{required this.isCurrent}) : super(const KycState()) {
+    on<KycEvent>(_handle,transformer:(events,mapper)=>events.asyncExpand(mapper));
+  }
+  final KycRepository repository;
+  final bool Function() isCurrent;
+  bool _queued=false;
+  @override
+  void add(KycEvent event) {
+    if(isClosed||_queued||!isCurrent()) return;
+    if(event is! KycConsentChanged) _queued=true;
+    super.add(event);
+  }
+  Future<void> _handle(KycEvent event,Emitter<KycState> emit) async {
+    final before=state;
+    try {
+      if(!isCurrent()) return;
+      if(event is KycConsentChanged) {
+        if(before.snapshot?.legal.ready!=true||before.requiresReload||before.confirmed) return;
+        if(!before.snapshot!.legal.items.any((d)=>d.id==event.id)) return;
+        final accepted={...before.accepted};
+        if(event.accepted){accepted.add(event.id);}else{accepted.remove(event.id);}
+        emit(KycState(snapshot:before.snapshot,evidence:before.evidence,accepted:Set.unmodifiable(accepted)));
+        return;
+      }
+      emit(KycState(snapshot:before.snapshot,busy:true,evidence:before.evidence,accepted:before.accepted,
+        requiresReload:before.requiresReload,confirmed:before.confirmed));
+      switch(event) {
+        case KycLoad():
+          final data=await repository.load();
+          if(isCurrent()) {
+            final sameDraft=data.application?.id==before.snapshot?.application?.id &&
+              data.application?.version==before.snapshot?.application?.version &&
+              data.application?.canSubmit==true;
+            final allowed=data.recovered.map((e)=>e.versionId).toSet();
+            emit(KycState(snapshot:data,evidence:sameDraft?Map.unmodifiable({
+              for(final entry in before.evidence.entries)
+                if(allowed.contains(entry.value.versionId)) entry.key:entry.value
+            }):const {}));
+          }
+        case KycCreate():
+          if(before.snapshot==null||before.snapshot!.application!=null||before.requiresReload) {
+            if(isCurrent()) emit(before);
+            return;
+          }
+          final data=await repository.create();
+          if(isCurrent()) emit(KycState(snapshot:data));
+        case KycUpload(:final type,:final filename,:final bytes):
+          if(before.snapshot?.application?.canSubmit!=true||before.requiresReload) {
+            if(isCurrent()) emit(before);
+            return;
+          }
+          final uploaded=await repository.upload(type,filename,bytes);
+          if(isCurrent()) {
+            emit(KycState(snapshot:before.snapshot,accepted:before.accepted,
+              evidence:Map.unmodifiable({...before.evidence,type:uploaded})));
+          }
+        case KycRecover(:final versionId):
+          final snapshot=before.snapshot;
+          if(snapshot==null||snapshot.application?.canSubmit!=true||before.requiresReload||before.confirmed) {
+            emit(before);
+            return;
+          }
+          final matches=snapshot.recovered.where((e)=>e.versionId==versionId).toList();
+          if(matches.length!=1) {
+            emit(before);
+            return;
+          }
+          final selected=matches.single;
+          emit(KycState(snapshot:snapshot,accepted:before.accepted,
+            evidence:Map.unmodifiable({...before.evidence,selected.type:selected})));
+        case KycSubmit(:final draft):
+          if(before.snapshot==null||before.requiresReload||before.confirmed) {
+            if(isCurrent()) emit(before);
+            return;
+          }
+          final Map<String,dynamic> body;
+          try { body=draft.payload(before.snapshot!,before.evidence,before.accepted); }
+          on StateError catch(e) {
+            emit(KycState(snapshot:before.snapshot,evidence:before.evidence,accepted:before.accepted,error:e.message.toString()));
+            return;
+          }
+          if(!isCurrent()) return;
+          await repository.submit(before.snapshot!.application!.id,body);
+          if(isCurrent()) emit(KycState(snapshot:before.snapshot,confirmed:true));
+        case KycConsentChanged(): return;
+      }
+    } catch(error) {
+      if(!isCurrent()||emit.isDone) return;
+      final code=error is ApiException?error.code:'';
+      final reload=event is KycSubmit||event is KycCreate||before.requiresReload;
+      emit(KycState(snapshot:before.snapshot,evidence:before.evidence,
+        accepted:reload?const {}:before.accepted,requiresReload:reload,
+        error:code=='legal_version_changed'?'Legal documents changed. Refresh and accept the current versions.':
+        event is KycSubmit?'Submission could not be confirmed. Refresh application status before retrying.':
+        event is KycUpload?'Upload was not confirmed. Check the file and try again.':
+        'Unable to load or create verification. Refresh before retrying.'));
+    } finally { if(event is! KycConsentChanged) _queued=false; }
+  }
+}

@@ -28,6 +28,8 @@ final class AuthFailure extends AuthState {
 }
 
 final class AuthRegistrationRequired extends AuthState {
-  const AuthRegistrationRequired(this.providerUid);
+  const AuthRegistrationRequired(this.providerUid, {this.error, this.submitting = false});
+  final String? error;
+  final bool submitting;
   final String providerUid;
 }

@@ -49,3 +49,8 @@ final class UnconfiguredSessionRepository implements SessionRepository {
   @override
   Future<void> signOut() async {}
 }
+
+/// Registration requires an already verified, eligible provider identity.
+abstract interface class InvestorRegistrationRepository implements ObservableGoogleSessionRepository {
+  Future<SessionAccount> registerInvestor({required String providerUid, required String firstName, required String displayName});
+}

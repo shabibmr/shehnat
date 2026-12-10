@@ -1,5 +1,6 @@
 export 'package:shehnat_investor/participation/pages.dart';
 import 'package:flutter/foundation.dart';
+export 'package:shehnat_investor/features/kyc/presentation/kyc_page.dart';
 import 'package:flutter_bloc/flutter_bloc.dart' show BlocProvider, BlocBuilder, ReadContext, WatchContext;
 import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/registration/registration_state.dart';
@@ -39,25 +40,6 @@ class WithdrawPage extends StatelessWidget {
       screenId: screen.id,
       title: screen.title,
       purpose: screen.purpose,
-    );
-  }
-}
-
-class KycPage extends StatelessWidget {
-  const KycPage({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final screen = screenById('REG-04');
-    return ScaffoldPage(
-      screenId: screen.id,
-      title: screen.title,
-      purpose: screen.purpose,
-      children: const [
-        Text(
-          'POST /api/v1/me/documents accepts PDF, JPEG or PNG up to 5 MiB. POST /api/v1/me/applications/:id/submit sends the identity fields. Uploads fail closed until the scanner is configured.',
-        ),
-      ],
     );
   }
 }

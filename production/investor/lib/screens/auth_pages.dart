@@ -128,26 +128,72 @@ class RegisterPage extends StatelessWidget {
   const RegisterPage({super.key});
 
   @override
+  Widget build(BuildContext context) => BlocBuilder<AuthBloc, AuthState>(
+    builder: (context, state) {
+      final screen = screenById('REG-01');
+      final repository = context.read<SessionRepository>();
+      return ScaffoldPage(
+        screenId: screen.id,
+        title: screen.title,
+        purpose: screen.purpose,
+        children: [
+          if (state is AuthRegistrationRequired && repository is InvestorRegistrationRepository)
+            _RegistrationForm(key: ValueKey(state.providerUid), state: state)
+          else ...[
+            const Text('Sign in with Google to check registration eligibility.'),
+            if (state is AuthFailure) Text(state.message),
+            ScreenButton(label: 'Continue with Google', onPressed: !_busy(state) && repository is GoogleSessionRepository
+                ? () => context.read<AuthBloc>().add(const AuthGoogleRequested()) : null),
+          ],
+          ScreenButton(label: 'Cancel registration', onPressed: _busy(state) || (state is AuthRegistrationRequired && state.submitting) ? null : () {
+            context.read<AuthBloc>().add(const AuthSignOutRequested());
+            context.go('/welcome');
+          }),
+        ],
+      );
+    },
+  );
+}
+
+class _RegistrationForm extends StatefulWidget {
+  const _RegistrationForm({super.key, required this.state});
+  final AuthRegistrationRequired state;
+  @override
+  State<_RegistrationForm> createState() => _RegistrationFormState();
+}
+
+class _RegistrationFormState extends State<_RegistrationForm> {
+  final _form = GlobalKey<FormState>();
+  final _first = TextEditingController();
+  final _display = TextEditingController();
+  @override
+  void dispose() {
+    _first.dispose();
+    _display.dispose();
+    super.dispose();
+  }
+  @override
   Widget build(BuildContext context) {
-    final screen = screenById('REG-01');
-    return ScaffoldPage(
-      screenId: screen.id,
-      title: screen.title,
-      purpose: screen.purpose,
-      children: [
-        BlocBuilder<AuthBloc, AuthState>(builder: (context, state) {
-          if (state is AuthRegistrationRequired) {
-            return const Text('Google identity verified. Complete investor registration before accessing your account. Registration details are not yet available.');
+    final busy = widget.state.submitting;
+    return Form(
+      key: _form,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const Text('Google identity verified. Create your investor profile. Identity verification and legal consent will be required before investment.'),
+        const SizedBox(height: 16),
+        TextFormField(controller: _first, enabled: !busy, maxLength: 100,
+          decoration: const InputDecoration(labelText: 'First name'),
+          validator: (value) => value == null || value.trim().isEmpty ? 'Enter your first name' : null),
+        TextFormField(controller: _display, enabled: !busy, maxLength: 200,
+          decoration: const InputDecoration(labelText: 'Display name'),
+          validator: (value) => value == null || value.trim().isEmpty ? 'Enter your display name' : null),
+        if (busy) const LinearProgressIndicator(),
+        if (widget.state.error != null) Text(widget.state.error!, key: const Key('registration-error')),
+        ScreenButton(label: 'Create investor account', onPressed: busy ? null : () {
+          if (_form.currentState!.validate()) {
+            context.read<AuthBloc>().add(AuthRegistrationSubmitted(firstName: _first.text, displayName: _display.text));
           }
-          return const Text('Sign in with Google to check registration eligibility.');
         }),
-        ScreenButton(label: 'Continue with Google', onPressed: context.read<SessionRepository>() is GoogleSessionRepository
-            ? () => context.read<AuthBloc>().add(const AuthGoogleRequested()) : null),
-        ScreenButton(label: 'Cancel registration', onPressed: () {
-          context.read<AuthBloc>().add(const AuthSignOutRequested());
-          context.go('/welcome');
-        }),
-      ],
+      ]),
     );
   }
 }
