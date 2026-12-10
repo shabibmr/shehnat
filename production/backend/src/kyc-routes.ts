@@ -11,6 +11,10 @@ const params={type:'object',required:['id'],properties:{id:uuid}};
 interface Upload{documentType:string;mimeType:string;filename:string;base64:string}
 interface Submit{firstName:string;lastName:string;mobile:string;address:{line1:string;line2?:string;city:string;region?:string;postalCode?:string};legalDocumentIds:string[];version:number;dateOfBirth:string;nationalityId:string;residenceId:string;occupation:string;sourceOfFunds:string;idType:string;idNumber:string;documentVersionIds:string[];acknowledged:boolean}
 export function registerKycRoutes(app:FastifyInstance,pool:Pool,verify:Verify,store:EvidenceStore|undefined=evidenceStore()){
+ app.get('/api/v1/me/kyc/evidence',{schema:{security}},async(req,reply)=>{
+ const a=await actor(req,pool,verify);permission(a,'application.submit');customer(a);reply.header('Cache-Control','no-store');
+ try{return (await pool.query('SELECT public.kyc_recover_own_evidence($1) result',[a.id])).rows[0].result}catch(e){if((e as {code?:string}).code==='42501')throw new ApiError(403,'forbidden');throw e}
+ });
  app.get('/api/v1/me/kyc/profile',{schema:{security}},async(req,reply)=>{
  const a=await actor(req,pool,verify);permission(a,'profile.own');customer(a);reply.header('Cache-Control','no-store');
  try{return (await pool.query('SELECT public.kyc_read_own_profile($1) result',[a.id])).rows[0].result}catch(e){if((e as {code?:string}).code==='42501')throw new ApiError(403,'forbidden');throw e}

@@ -37,3 +37,9 @@ final class AuthSessionRevoked extends AuthEvent {
   const AuthSessionRevoked(this.account);
   final SessionAccount account;
 }
+
+final class AuthRegistrationSubmitted extends AuthEvent {
+  const AuthRegistrationSubmitted({required this.firstName, required this.displayName});
+  final String firstName;
+  final String displayName;
+}

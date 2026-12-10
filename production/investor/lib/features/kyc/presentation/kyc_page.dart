@@ -1,0 +1,144 @@
+import 'package:file_selector/file_selector.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shehnat_investor/api/api_client.dart';
+import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_bloc.dart';
+import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_state.dart';
+import 'package:shehnat_investor/router/screens.dart';
+import 'package:shehnat_investor/screens/scaffold_page.dart';
+import 'package:shehnat_investor/registration/registration_state.dart';
+import '../data/kyc_repository.dart';
+import '../domain/kyc_data.dart';
+import 'bloc/kyc_bloc.dart';
+import 'bloc/kyc_event.dart';
+import 'bloc/kyc_state.dart';
+
+class KycPage extends StatelessWidget {
+  const KycPage({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final auth=context.watch<AuthBloc>().state;
+    if(auth is! AuthAuthenticated) return const SizedBox.shrink();
+    final api=context.watch<InvestorApi>();
+    final bloc=context.read<AuthBloc>();
+    final account=auth.account;
+    return BlocProvider(
+      key:ObjectKey(api),
+      create:(_) => KycBloc(KycRepository(api),isCurrent:(){
+        final state=bloc.state;
+        return state is AuthAuthenticated && identical(state.account,account);
+      })..add(const KycLoad()),
+      child:const _KycForm(),
+    );
+  }
+}
+
+class _KycForm extends StatefulWidget {
+  const _KycForm();
+  @override
+  State<_KycForm> createState()=>_KycFormState();
+}
+class _KycFormState extends State<_KycForm> {
+  final _fields={for(final key in KycDraft.limits.keys)key:TextEditingController()};
+  String? _nationality,_residence,_idType;
+  bool _initialized=false;
+  @override
+  void dispose(){for(final controller in _fields.values){controller.dispose();}super.dispose();}
+  void _prefill(KycSnapshot snapshot){
+    if(_initialized)return;
+    _initialized=true;
+    final profile=snapshot.profile;
+    final address=profile['address'];
+    final mobile=profile['mobile'];
+    for(final entry in _fields.entries){
+      final key=entry.key;
+      final value=key=='mobile'&&mobile is Map?mobile['value']:
+        address is Map&&address.containsKey(key)?address[key]:profile[key];
+      if(value is String)entry.value.text=value;
+    }
+    final ids=snapshot.countries.map((c)=>c.id).toSet();
+    if(ids.contains(profile['nationalityId']))_nationality=profile['nationalityId'] as String;
+    if(ids.contains(profile['residenceId']))_residence=profile['residenceId'] as String;
+  }
+  Future<void> _pick(String type) async {
+    final bloc=context.read<KycBloc>();
+    try {
+      final file=await openFile(acceptedTypeGroups:const [
+        XTypeGroup(label:'PDF and images',extensions:['pdf','jpg','jpeg','png'],mimeTypes:['application/pdf','image/jpeg','image/png'],uniformTypeIdentifiers:['com.adobe.pdf','public.jpeg','public.png'])
+      ]);
+      if(file==null||!mounted||bloc.isClosed)return;
+      final length=await file.length();
+      if(length<=0||length>5*1024*1024)throw ArgumentError('File size');
+      final bytes=await file.readAsBytes();
+      if(!mounted||bloc.isClosed)return;
+      bloc.add(KycUpload(type,file.name,bytes));
+    }catch(_){
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Select a PDF, JPEG or PNG file up to 5 MiB.')));
+    }
+  }
+  Widget _field(String key,String label,bool enabled)=>Padding(
+    padding:const EdgeInsets.only(bottom:12),
+    child:TextField(controller:_fields[key],enabled:enabled,maxLength:KycDraft.limits[key],
+      decoration:InputDecoration(labelText:label,counterText:'')));
+  @override
+  Widget build(BuildContext context)=>BlocBuilder<KycBloc,KycState>(
+    builder:(context,state){
+      final screen=screenById('REG-04');
+      final snapshot=state.snapshot;
+      if(snapshot!=null)_prefill(snapshot);
+      final app=snapshot?.application;
+      final enabled=!state.busy&&!state.requiresReload&&!state.confirmed;
+      final editable=enabled&&app?.canSubmit==true;
+      final countries=snapshot?.countries??const <KycCountry>[];
+      final ids=countries.map((c)=>c.id).toSet();
+      return ScaffoldPage(screenId:screen.id,title:screen.title,purpose:screen.purpose,children:[
+        if(state.busy)const LinearProgressIndicator(),
+        if(state.error!=null)Text(state.error!,key:const Key('kyc-error')),
+        if(state.confirmed)const Text('Application submitted. Await the review decision.'),
+        if(app!=null)Text('Status: ${state.confirmed?'Submitted':registrationStatusLabel(app.status)}'),
+        if(app?.decisionReason!=null)Text(app!.decisionReason!),
+        if(snapshot!=null&&app==null)
+          ScreenButton(label:'Start identity verification',onPressed:enabled?()=>context.read<KycBloc>().add(const KycCreate()):null),
+        if(app!=null&&!app.canSubmit)Text(registrationActionMessage(app)),
+        if(snapshot!=null&&app?.canSubmit==true&&!state.confirmed)...[
+          _field('firstName','First name',editable),_field('lastName','Last name',editable),
+          _field('dateOfBirth','Date of birth (YYYY-MM-DD)',editable),_field('mobile','Mobile number (+country code)',editable),
+          DropdownButtonFormField<String>(initialValue:ids.contains(_nationality)?_nationality:null,
+            decoration:const InputDecoration(labelText:'Nationality'),
+            items: countries.map((c)=>DropdownMenuItem(value:c.id,child:Text(c.name))).toList(),
+            onChanged:editable?(v)=>setState(()=>_nationality=v):null,isExpanded:true),
+          const SizedBox(height:12),
+          DropdownButtonFormField<String>(initialValue:ids.contains(_residence)?_residence:null,
+            decoration:const InputDecoration(labelText:'Country of residence'),
+            items:countries.map((c)=>DropdownMenuItem(value:c.id,child:Text(c.name))).toList(),
+            onChanged:editable?(v)=>setState(()=>_residence=v):null,isExpanded:true),
+          const SizedBox(height:12),
+          _field('line1','Address line 1',editable),_field('line2','Address line 2 (optional)',editable),
+          _field('city','City',editable),_field('region','Region (optional)',editable),
+          _field('postalCode','Postal code (optional)',editable),
+          _field('occupation','Occupation',editable),_field('sourceOfFunds','Source of funds',editable),
+          DropdownButtonFormField<String>(initialValue:_idType,decoration:const InputDecoration(labelText:'Identity document type'),
+            items:const {'passport':'Passport','national_id':'National ID','drivers_licence':'Driving licence','residence_permit':'Residence permit'}.entries.map((e)=>DropdownMenuItem(value:e.key,child:Text(e.value))).toList(),
+            onChanged:editable?(v)=>setState(()=>_idType=v):null),
+          const SizedBox(height:12),_field('idNumber','Identification number',editable),
+          for(final entry in const {'photo_id':'Photo identification','proof_of_address':'Proof of address'}.entries)...[
+            if(state.evidence[entry.key]!=null)Text('${entry.value}: ${state.evidence[entry.key]!.filename} — scanned'),
+            for(final item in snapshot.recovered.where((e)=>e.type==entry.key))
+              ScreenButton(label:'Reuse ${item.filename}',onPressed:editable?()=>context.read<KycBloc>().add(KycRecover(item.versionId)):null),
+            ScreenButton(label:'Upload ${entry.value}',onPressed:editable?()=>_pick(entry.key):null),
+          ],
+          if(snapshot.legal.ready)...[
+            for(final doc in snapshot.legal.items)...[
+              ExpansionTile(title:Text(doc.title),subtitle:Text('Revision ${doc.revision}'),
+                children:[Padding(padding:const EdgeInsets.all(12),child:SelectableText(doc.body))]),
+              CheckboxListTile(title:Text('I accept ${doc.title}, revision ${doc.revision}'),
+                value:state.accepted.contains(doc.id),onChanged:editable?(v)=>context.read<KycBloc>().add(KycConsentChanged(doc.id,v??false)):null),
+            ],
+          ]else const Text('Required legal documents are unavailable. Submission is blocked.'),
+          ScreenButton(label:'Submit identity verification',onPressed:editable&&snapshot.legal.ready?
+            ()=>context.read<KycBloc>().add(KycSubmit(KycDraft({for(final e in _fields.entries)e.key:e.value.text},_nationality,_residence,_idType))):null),
+        ],
+        ScreenButton(label:'Refresh verification status',onPressed:state.busy?null:()=>context.read<KycBloc>().add(const KycLoad())),
+      ]);
+    });
+}
