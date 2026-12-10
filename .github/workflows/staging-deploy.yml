@@ -1,0 +1,57 @@
+name: Deploy SHEHNAT staging
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: shehnat-staging
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    environment: staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate deployment package
+        run: bash -n production/staging/deploy.sh
+      - name: Deploy exact revision over verified SSH
+        env:
+          SSH_HOST: ${{ secrets.STAGING_HOST }}
+          SSH_USER: ${{ secrets.STAGING_SSH_USER }}
+          SSH_KEY: ${{ secrets.STAGING_SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.STAGING_SSH_KNOWN_HOSTS }}
+          DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+          OIDC_ISSUER: ${{ secrets.OIDC_ISSUER }}
+          OIDC_AUDIENCE: ${{ secrets.OIDC_AUDIENCE }}
+          OIDC_JWKS_URL: ${{ secrets.OIDC_JWKS_URL }}
+          ADMIN_OIDC_CLIENT_ID: ${{ secrets.ADMIN_OIDC_CLIENT_ID }}
+          KYC_ENCRYPTION_KEY_HEX: ${{ secrets.KYC_ENCRYPTION_KEY_HEX }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          for k in SSH_HOST SSH_USER SSH_KEY SSH_KNOWN_HOSTS DATABASE_URL OIDC_ISSUER OIDC_AUDIENCE OIDC_JWKS_URL ADMIN_OIDC_CLIENT_ID KYC_ENCRYPTION_KEY_HEX; do
+            [[ -n "${!k}" ]] || { echo "Missing required setting: $k"; exit 1; }
+          done
+          [[ "$SSH_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ && "$SSH_USER" =~ ^[a-z_][a-z0-9_-]*$ ]]
+          [[ "$KYC_ENCRYPTION_KEY_HEX" =~ ^[[:xdigit:]]{64}$ ]]
+          [[ "$DATABASE_URL" =~ ^postgres(ql)?://shehnat_api([.]|:) ]]
+          printf '%s\n' "$SSH_KEY" > "$tmp/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$tmp/known_hosts"
+          # Single-quoted Compose dotenv literals. Reject embedded quotes/newlines.
+          for k in DATABASE_URL OIDC_ISSUER OIDC_AUDIENCE OIDC_JWKS_URL ADMIN_OIDC_CLIENT_ID KYC_ENCRYPTION_KEY_HEX; do
+            v="${!k}"
+            [[ "$v" != *"'"* && "$v" != *$'\n'* && "$v" != *$'\r'* ]]
+            printf "%s='%s'\n" "$k" "$v" >> "$tmp/staging.env"
+          done
+          printf "KYC_ENCRYPTION_KEY_ID=staging-v1\nSTAGING_PORT=18080\n" >> "$tmp/staging.env"
+          ssh_opts=(-i "$tmp/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$tmp/known_hosts")
+          remote="$SSH_USER@$SSH_HOST"
+          ssh "${ssh_opts[@]}" "$remote" 'umask 077; mkdir -p "$HOME/shehnat-staging/releases" "$HOME/shehnat-staging/secrets"'
+          git archive "$GITHUB_SHA" production/backend production/admin production/staging | ssh "${ssh_opts[@]}" "$remote" "umask 077; mkdir -p \$HOME/shehnat-staging/releases/$GITHUB_SHA; tar -xf - -C \$HOME/shehnat-staging/releases/$GITHUB_SHA"
+          ssh "${ssh_opts[@]}" "$remote" 'umask 077; cat > "$HOME/shehnat-staging/secrets/staging.env.next"; chmod 600 "$HOME/shehnat-staging/secrets/staging.env.next"; mv "$HOME/shehnat-staging/secrets/staging.env.next" "$HOME/shehnat-staging/secrets/staging.env"' < "$tmp/staging.env"
+          ssh "${ssh_opts[@]}" "$remote" "STAGING_ENV_FILE=\$HOME/shehnat-staging/secrets/staging.env bash \$HOME/shehnat-staging/releases/$GITHUB_SHA/production/staging/deploy.sh"
