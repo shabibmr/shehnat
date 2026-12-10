@@ -115,20 +115,20 @@ CREATE TABLE public.shipment_sale_evidence(
 ALTER TABLE public.shipment_sale_evidence ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.shipment_sale_evidence FROM PUBLIC;
 CREATE TRIGGER immutable_sale_evidence BEFORE UPDATE OR DELETE ON public.shipment_sale_evidence FOR EACH ROW EXECUTE FUNCTION public.common_reject_mutation();
-CREATE FUNCTION public.sale_actor(p_actor uuid,p_shipment uuid) RETURNS uuid LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $
+CREATE FUNCTION public.sale_actor(p_actor uuid,p_shipment uuid) RETURNS uuid LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE manager uuid;
 BEGIN
  SELECT l.manager_party_id INTO manager FROM public.shipments s JOIN public.listing_versions v ON v.id=s.listing_version_id JOIN public.listings l ON l.id=v.listing_id WHERE s.id=p_shipment AND l.approved_version_id=v.id;
  IF NOT FOUND THEN RAISE EXCEPTION 'not_found' USING ERRCODE='P0002'; END IF;
  IF public.treasury_staff(p_actor) THEN PERFORM public.treasury_require_permission(p_actor); ELSE PERFORM public.shipment_actor(p_actor,manager); END IF;
  RETURN manager;
-END $;
-CREATE FUNCTION public.sale_evidence_check(p_shipment uuid,p_doc uuid,p_type text) RETURNS void LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $
+END $$;
+CREATE FUNCTION public.sale_evidence_check(p_shipment uuid,p_doc uuid,p_type text) RETURNS void LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $$
 BEGIN
  PERFORM dv.id FROM public.shipment_sale_evidence e JOIN public.document_versions dv ON dv.id=e.document_version_id JOIN public.documents d ON d.id=dv.document_id WHERE e.shipment_id=p_shipment AND e.document_version_id=p_doc AND e.purpose=p_type AND d.document_type=p_type AND d.status='active' AND dv.scan_status='clean' FOR SHARE OF d,dv;
  IF NOT FOUND THEN RAISE EXCEPTION 'clean scoped evidence required' USING ERRCODE='23514'; END IF;
-END $;
-CREATE FUNCTION public.sale_evidence_upload(p_actor uuid,p_shipment uuid,p_type text,p_filename text,p_mime text,p_size bigint,p_hash text,p_storage text,p_key text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $
+END $$;
+CREATE FUNCTION public.sale_evidence_upload(p_actor uuid,p_shipment uuid,p_type text,p_filename text,p_mime text,p_size bigint,p_hash text,p_storage text,p_key text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE manager uuid; did uuid; vid uuid;
 BEGIN
  PERFORM public.expense_context(p_shipment);
@@ -139,10 +139,10 @@ BEGIN
  INSERT INTO public.shipment_sale_evidence VALUES(vid,p_shipment,p_type,p_actor);
  INSERT INTO public.audit_logs(actor_id,actor_kind,action,entity_type,entity_id) VALUES(p_actor,'user','sale.evidence_upload','document_version',vid);
  RETURN jsonb_build_object('documentVersionId',vid,'scanStatus','clean');
-END $;
+END $$;
 -- Keep the existing posted-receipt gate closed in this first implementation slice.
 -- Confirming an invoice is nonmonetary. Every invoice belongs to the approved buyer.
-CREATE FUNCTION public.sale_guard_state() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $
+CREATE FUNCTION public.sale_guard_state() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $$
 BEGIN
  IF TG_OP='DELETE' THEN RAISE EXCEPTION 'sale history immutable'; END IF;
  IF TG_OP='INSERT' THEN
@@ -152,10 +152,10 @@ BEGIN
  END IF;
  IF NEW.status='confirmed' AND (NEW.confirmed_by IS NULL OR NEW.confirmed_by=NEW.created_by OR NEW.confirmed_at IS NULL OR NEW.invoice_date IS NULL OR NEW.evidence_version_id IS NULL OR length(btrim(coalesce(NEW.invoice_reference,''))) NOT BETWEEN 1 AND 200) THEN RAISE EXCEPTION 'independent confirmed sale required'; END IF;
  RETURN NEW;
-END $;
+END $$;
 DROP TRIGGER gate_shipment_sales ON public.shipment_sales;
 CREATE TRIGGER gate_shipment_sales BEFORE INSERT OR UPDATE OR DELETE ON public.shipment_sales FOR EACH ROW EXECUTE FUNCTION public.sale_guard_state();
-CREATE FUNCTION public.sale_propose(p_actor uuid,p_shipment uuid,p_invoice text,p_date date,p_amount bigint,p_doc uuid) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $
+CREATE FUNCTION public.sale_propose(p_actor uuid,p_shipment uuid,p_invoice text,p_date date,p_amount bigint,p_doc uuid) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE manager uuid; buyer public.listing_parties%ROWTYPE; r public.shipment_sales%ROWTYPE;
 BEGIN
  PERFORM public.expense_context(p_shipment);
@@ -174,8 +174,8 @@ BEGIN
  INSERT INTO public.audit_logs(actor_id,actor_kind,action,entity_type,entity_id) VALUES(p_actor,'user','sale.propose','shipment_sale',r.id);
  RETURN jsonb_build_object('id',r.id,'status',r.status,'version',r.version,'replayed',false);
 EXCEPTION WHEN no_data_found OR too_many_rows THEN RAISE EXCEPTION 'exactly one approved buyer required' USING ERRCODE='23514';
-END $;
-CREATE FUNCTION public.sale_confirm(p_actor uuid,p_sale uuid,p_version integer,p_reason text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $
+END $$;
+CREATE FUNCTION public.sale_confirm(p_actor uuid,p_sale uuid,p_version integer,p_reason text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE sh uuid; r public.shipment_sales%ROWTYPE;
 BEGIN
  PERFORM public.treasury_require_permission(p_actor);
@@ -190,8 +190,8 @@ BEGIN
  UPDATE public.shipment_sales SET status='confirmed',confirmed_by=p_actor,confirmed_at=now(),decision_reason=btrim(p_reason),version=version+1 WHERE id=p_sale RETURNING * INTO r;
  INSERT INTO public.audit_logs(actor_id,actor_kind,action,entity_type,entity_id,details) VALUES(p_actor,'user','sale.confirm','shipment_sale',r.id,jsonb_build_object('reason',btrim(p_reason)));
  RETURN jsonb_build_object('id',r.id,'status',r.status,'version',r.version);
-END $;
-CREATE FUNCTION public.sale_read(p_actor uuid,p_shipment uuid) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $
+END $$;
+CREATE FUNCTION public.sale_read(p_actor uuid,p_shipment uuid) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE r public.shipment_sales%ROWTYPE; received numeric; shortfall numeric;
 BEGIN
  PERFORM public.sale_actor(p_actor,p_shipment);
@@ -199,7 +199,7 @@ BEGIN
  SELECT coalesce(sum(amount_cents),0) INTO received FROM public.shipment_sale_receipts WHERE sale_id=r.id;
  SELECT coalesce(sum(amount_cents),0) INTO shortfall FROM public.shipment_sale_shortfalls WHERE sale_id=r.id AND status='approved';
  RETURN jsonb_build_object('shipmentId',p_shipment,'operationalStage',(SELECT derived_stage FROM public.shipment_progress WHERE shipment_id=p_shipment),'sale',CASE WHEN r.id IS NULL THEN NULL ELSE jsonb_build_object('id',r.id,'status',r.status,'version',r.version,'invoiceReference',r.invoice_reference,'invoiceAmountCents',r.amount_cents::text,'receivedCents',received::text,'approvedShortfallCents',shortfall::text,'outstandingCents',greatest(r.amount_cents-received-shortfall,0)::text,'collectionStatus',CASE WHEN r.status<>'confirmed' THEN 'awaiting_sale' WHEN shortfall>0 THEN 'closed_with_shortfall' WHEN received=r.amount_cents THEN 'fully_paid' WHEN received>0 THEN 'partially_paid' ELSE 'awaiting_payment' END) END,'executionEnabled',public.sale_receipts_enabled() AND public.internal_funding_enabled());
-END $;
+END $$;
 REVOKE ALL ON FUNCTION public.sale_actor(uuid,uuid),public.sale_evidence_check(uuid,uuid,text),public.sale_evidence_upload(uuid,uuid,text,text,text,bigint,text,text,text),public.sale_propose(uuid,uuid,text,date,bigint,uuid),public.sale_confirm(uuid,uuid,integer,text),public.sale_read(uuid,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.sale_evidence_upload(uuid,uuid,text,text,text,bigint,text,text,text),public.sale_propose(uuid,uuid,text,date,bigint,uuid),public.sale_confirm(uuid,uuid,integer,text),public.sale_read(uuid,uuid) TO shehnat_api_trade;
 
@@ -210,7 +210,7 @@ ALTER TABLE public.sale_receiving_accounts ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.sale_receiving_accounts FROM PUBLIC;
 ALTER TABLE public.shipment_receipt_requests ADD COLUMN request_key text;
 CREATE UNIQUE INDEX uq_sale_receipt_request_key ON public.shipment_receipt_requests(created_by,request_key) WHERE request_key IS NOT NULL;
-CREATE FUNCTION public.sale_receipt_submit(p_actor uuid,p_sale uuid,p_amount bigint,p_received timestamptz,p_account text,p_ref text,p_payer text,p_doc uuid,p_key text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $
+CREATE FUNCTION public.sale_receipt_submit(p_actor uuid,p_sale uuid,p_amount bigint,p_received timestamptz,p_account text,p_ref text,p_payer text,p_doc uuid,p_key text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE sh uuid; s public.shipment_sales%ROWTYPE; q public.shipment_receipt_requests%ROWTYPE; total numeric;
 BEGIN
  SELECT shipment_id INTO sh FROM public.shipment_sales WHERE id=p_sale;
@@ -234,8 +234,8 @@ BEGIN
  UPDATE public.shipment_sale_shortfalls SET status='stale' WHERE sale_id=p_sale AND status='proposed';
  INSERT INTO public.audit_logs(actor_id,actor_kind,action,entity_type,entity_id) VALUES(p_actor,'user','receipt.submit','shipment_receipt_request',q.id);
  RETURN jsonb_build_object('id',q.id,'status',q.status,'version',q.version,'replayed',false);
-END $;
-CREATE FUNCTION public.sale_receipt_guard() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $
+END $$;
+CREATE FUNCTION public.sale_receipt_guard() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $$
 BEGIN
  IF NOT public.sale_receipts_enabled() OR NOT public.internal_funding_enabled() OR NOT EXISTS(
  SELECT 1 FROM public.shipment_sales s JOIN public.shipments sh ON sh.id=s.shipment_id JOIN public.listings l ON l.approved_version_id=sh.listing_version_id JOIN public.ledger_accounts a ON a.listing_id=l.id AND a.kind='escrow'
@@ -247,10 +247,10 @@ BEGIN
  AND EXISTS(SELECT 1 FROM public.ledger_entries e JOIN public.ledger_accounts ext ON ext.id=e.account_id WHERE e.transaction_id=t.id AND e.account_id=NEW.external_account_id AND ext.code='external:clearing' AND ext.kind='external' AND e.amount_cents=-NEW.amount_cents)
  ) THEN RAISE EXCEPTION 'invalid receipt journal'; END IF;
  RETURN NEW;
-END $;
+END $$;
 DROP TRIGGER gate_shipment_sale_receipts ON public.shipment_sale_receipts;
 CREATE TRIGGER gate_shipment_sale_receipts BEFORE INSERT ON public.shipment_sale_receipts FOR EACH ROW EXECUTE FUNCTION public.sale_receipt_guard();
-CREATE FUNCTION public.sale_receipt_decide(p_actor uuid,p_request uuid,p_version integer,p_action text,p_reason text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $
+CREATE FUNCTION public.sale_receipt_decide(p_actor uuid,p_request uuid,p_version integer,p_action text,p_reason text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE sh uuid; lid uuid; sid uuid; q public.shipment_receipt_requests%ROWTYPE; s public.shipment_sales%ROWTYPE; total numeric; esc uuid; ext uuid; j uuid; rid uuid;
 BEGIN
  PERFORM public.treasury_require_permission(p_actor);
@@ -286,8 +286,8 @@ BEGIN
  UPDATE public.shipment_receipt_requests SET status=CASE p_action WHEN 'confirm' THEN 'confirmed' WHEN 'reject' THEN 'rejected' ELSE 'returned' END,version=version+1,decided_by=p_actor,decided_at=now(),reason=btrim(p_reason),posted_receipt_id=rid WHERE id=q.id RETURNING * INTO q;
  INSERT INTO public.audit_logs(actor_id,actor_kind,action,entity_type,entity_id,details) VALUES(p_actor,'user','receipt.'||p_action,'shipment_receipt_request',q.id,jsonb_build_object('reason',btrim(p_reason),'journalId',j));
  RETURN jsonb_build_object('id',q.id,'status',q.status,'version',q.version,'receiptId',rid,'journalId',j,'replayed',false);
-END $;
-CREATE FUNCTION public.sale_shortfall_propose(p_actor uuid,p_sale uuid,p_version integer,p_reason text,p_doc uuid) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $
+END $$;
+CREATE FUNCTION public.sale_shortfall_propose(p_actor uuid,p_sale uuid,p_version integer,p_reason text,p_doc uuid) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE sh uuid; lid uuid; manager uuid; s public.shipment_sales%ROWTYPE; total numeric; q public.shipment_sale_shortfalls%ROWTYPE;
 BEGIN
  SELECT shipment_id INTO sh FROM public.shipment_sales WHERE id=p_sale;
@@ -304,8 +304,8 @@ BEGIN
  INSERT INTO public.shipment_sale_shortfalls(sale_id,amount_cents,receipt_snapshot_cents,sale_version,reason,evidence_version_id,requested_by) VALUES(s.id,s.amount_cents-total,total,s.version,btrim(p_reason),p_doc,p_actor) RETURNING * INTO q;
  INSERT INTO public.audit_logs(actor_id,actor_kind,action,entity_type,entity_id) VALUES(p_actor,'user','shortfall.propose','shipment_sale_shortfall',q.id);
  RETURN jsonb_build_object('id',q.id,'status',q.status,'amountCents',q.amount_cents::text);
-END $;
-CREATE FUNCTION public.sale_shortfall_decide(p_actor uuid,p_shortfall uuid,p_action text,p_reason text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $
+END $$;
+CREATE FUNCTION public.sale_shortfall_decide(p_actor uuid,p_shortfall uuid,p_action text,p_reason text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE sh uuid; lid uuid; sid uuid; q public.shipment_sale_shortfalls%ROWTYPE; s public.shipment_sales%ROWTYPE; total numeric;
 BEGIN
  PERFORM public.treasury_require_permission(p_actor);
@@ -329,12 +329,12 @@ BEGIN
  ELSE RAISE EXCEPTION 'invalid shortfall state' USING ERRCODE='40001'; END IF;
  INSERT INTO public.audit_logs(actor_id,actor_kind,action,entity_type,entity_id,details) VALUES(p_actor,'user','shortfall.'||p_action,'shipment_sale_shortfall',q.id,jsonb_build_object('reason',btrim(p_reason)));
  RETURN jsonb_build_object('id',q.id,'status',q.status,'amountCents',q.amount_cents::text);
-END $;
+END $$;
 REVOKE ALL ON FUNCTION public.sale_receipt_submit(uuid,uuid,bigint,timestamptz,text,text,text,uuid,text),public.sale_receipt_decide(uuid,uuid,integer,text,text),public.sale_shortfall_propose(uuid,uuid,integer,text,uuid),public.sale_shortfall_decide(uuid,uuid,text,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.sale_receipt_submit(uuid,uuid,bigint,timestamptz,text,text,text,uuid,text),public.sale_receipt_decide(uuid,uuid,integer,text,text),public.sale_shortfall_propose(uuid,uuid,integer,text,uuid),public.sale_shortfall_decide(uuid,uuid,text,text) TO shehnat_api_trade;
 
 
-CREATE FUNCTION public.sale_evidence_read(p_actor uuid,p_shipment uuid,p_doc uuid,p_trace text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $
+CREATE FUNCTION public.sale_evidence_read(p_actor uuid,p_shipment uuid,p_doc uuid,p_trace text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE v public.document_versions%ROWTYPE;
 BEGIN
  PERFORM public.sale_actor(p_actor,p_shipment);
@@ -343,8 +343,8 @@ BEGIN
  IF NOT FOUND THEN RAISE EXCEPTION 'not_found' USING ERRCODE='P0002'; END IF;
  INSERT INTO public.document_access_logs(document_version_id,actor_id,action,request_id) VALUES(v.id,p_actor,'download',p_trace);
  RETURN jsonb_build_object('storageKey',v.storage_key,'keyId',v.encryption_key_id,'sha256',v.sha256,'sizeBytes',v.size_bytes::text,'mimeType',v.mime_type);
-END $;
-CREATE FUNCTION public.sale_receipt_list(p_actor uuid,p_sale uuid,p_offset integer) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $
+END $$;
+CREATE FUNCTION public.sale_receipt_list(p_actor uuid,p_sale uuid,p_offset integer) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE sh uuid; items jsonb; finance boolean;
 BEGIN
  SELECT shipment_id INTO sh FROM public.shipment_sales WHERE id=p_sale;
@@ -355,8 +355,8 @@ BEGIN
  SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.created_at DESC,x.id DESC),'[]'::jsonb) INTO items FROM
  (SELECT q.id,q.status,q.version,q.amount_cents::text,q.received_at,q.created_at,q.posted_receipt_id,CASE WHEN finance OR q.created_by=p_actor THEN q.external_reference END external_reference,CASE WHEN finance OR q.created_by=p_actor THEN q.evidence_version_id END evidence_version_id FROM public.shipment_receipt_requests q WHERE q.sale_id=p_sale AND (finance OR q.created_by=p_actor OR q.status='confirmed') ORDER BY q.created_at DESC,q.id DESC OFFSET p_offset LIMIT 101) x;
  RETURN jsonb_build_object('items',CASE WHEN jsonb_array_length(items)>100 THEN items-100 ELSE items END,'hasMore',jsonb_array_length(items)>100);
-END $;
-CREATE FUNCTION public.sale_receipt_correct(p_actor uuid,p_request uuid,p_version integer,p_doc uuid) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $
+END $$;
+CREATE FUNCTION public.sale_receipt_correct(p_actor uuid,p_request uuid,p_version integer,p_doc uuid) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE sh uuid; q public.shipment_receipt_requests%ROWTYPE;
 BEGIN
  SELECT s.shipment_id INTO sh FROM public.shipment_receipt_requests r JOIN public.shipment_sales s ON s.id=r.sale_id WHERE r.id=p_request;
@@ -370,7 +370,7 @@ BEGIN
  UPDATE public.shipment_sale_shortfalls SET status='stale' WHERE sale_id=q.sale_id AND status='proposed';
  INSERT INTO public.audit_logs(actor_id,actor_kind,action,entity_type,entity_id) VALUES(p_actor,'user','receipt.correct','shipment_receipt_request',q.id);
  RETURN jsonb_build_object('id',q.id,'status',q.status,'version',q.version);
-END $;
+END $$;
 REVOKE ALL ON FUNCTION public.sale_evidence_read(uuid,uuid,uuid,text),public.sale_receipt_list(uuid,uuid,integer),public.sale_receipt_correct(uuid,uuid,integer,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.sale_evidence_read(uuid,uuid,uuid,text),public.sale_receipt_list(uuid,uuid,integer),public.sale_receipt_correct(uuid,uuid,integer,uuid) TO shehnat_api_trade;
 
@@ -378,7 +378,7 @@ GRANT EXECUTE ON FUNCTION public.sale_evidence_read(uuid,uuid,uuid,text),public.
 -- Returned invoice corrections preserve the original sale identity and audit history.
 ALTER TABLE public.shipment_sales DROP CONSTRAINT shipment_sales_status_check;
 ALTER TABLE public.shipment_sales ADD CONSTRAINT shipment_sales_status_check CHECK(status IN ('draft','proposed','returned','confirmed','void'));
-CREATE OR REPLACE FUNCTION public.sale_guard_state() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $
+CREATE OR REPLACE FUNCTION public.sale_guard_state() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $$
 BEGIN
  IF TG_OP='DELETE' THEN RAISE EXCEPTION 'sale history immutable'; END IF;
  IF TG_OP='INSERT' THEN
@@ -389,8 +389,8 @@ BEGIN
  END IF;
  IF NEW.status='confirmed' AND (NEW.confirmed_by IS NULL OR NEW.confirmed_by=NEW.created_by OR NEW.confirmed_at IS NULL OR NEW.invoice_date IS NULL OR NEW.evidence_version_id IS NULL OR length(btrim(coalesce(NEW.invoice_reference,''))) NOT BETWEEN 1 AND 200) THEN RAISE EXCEPTION 'independent confirmed sale required'; END IF;
  RETURN NEW;
-END $;
-CREATE FUNCTION public.sale_return(p_actor uuid,p_sale uuid,p_version integer,p_reason text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $
+END $$;
+CREATE FUNCTION public.sale_return(p_actor uuid,p_sale uuid,p_version integer,p_reason text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE sh uuid; r public.shipment_sales%ROWTYPE;
 BEGIN
  PERFORM public.treasury_require_permission(p_actor);
@@ -404,8 +404,8 @@ BEGIN
  UPDATE public.shipment_sales SET status='returned',decision_reason=btrim(p_reason),version=version+1 WHERE id=p_sale RETURNING * INTO r;
  INSERT INTO public.audit_logs(actor_id,actor_kind,action,entity_type,entity_id,details) VALUES(p_actor,'user','sale.return','shipment_sale',r.id,jsonb_build_object('reason',btrim(p_reason),'version',r.version));
  RETURN jsonb_build_object('id',r.id,'status',r.status,'version',r.version);
-END $;
-CREATE FUNCTION public.sale_resubmit(p_actor uuid,p_sale uuid,p_version integer,p_invoice text,p_date date,p_amount bigint,p_doc uuid) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $
+END $$;
+CREATE FUNCTION public.sale_resubmit(p_actor uuid,p_sale uuid,p_version integer,p_invoice text,p_date date,p_amount bigint,p_doc uuid) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE sh uuid; manager uuid; r public.shipment_sales%ROWTYPE; before jsonb;
 BEGIN
  SELECT shipment_id INTO sh FROM public.shipment_sales WHERE id=p_sale;
@@ -422,12 +422,12 @@ BEGIN
  UPDATE public.shipment_sales SET status='proposed',invoice_reference=btrim(p_invoice),invoice_date=p_date,amount_cents=p_amount,evidence_version_id=p_doc,version=version+1 WHERE id=p_sale RETURNING * INTO r;
  INSERT INTO public.audit_logs(actor_id,actor_kind,action,entity_type,entity_id,details) VALUES(p_actor,'user','sale.resubmit','shipment_sale',r.id,jsonb_build_object('before',before,'version',r.version));
  RETURN jsonb_build_object('id',r.id,'status',r.status,'version',r.version);
-END $;
-CREATE FUNCTION public.sale_collection_projection(p_shipment uuid) RETURNS jsonb LANGUAGE sql STABLE SET search_path=pg_catalog,public,pg_temp AS $
+END $$;
+CREATE FUNCTION public.sale_collection_projection(p_shipment uuid) RETURNS jsonb LANGUAGE sql STABLE SET search_path=pg_catalog,public,pg_temp AS $$
  SELECT coalesce((SELECT jsonb_build_object('expectedSaleCents',sh.expected_sale_cents::text,'invoiceAmountCents',s.amount_cents::text,'receivedCents',r.total::text,'approvedShortfallCents',f.total::text,'outstandingCents',greatest(s.amount_cents-r.total-f.total,0)::text,'collectionStatus',CASE WHEN f.total>0 THEN 'closed_with_shortfall' WHEN r.total=s.amount_cents THEN 'fully_paid' WHEN EXISTS(SELECT 1 FROM public.shipment_sale_shortfalls q WHERE q.sale_id=s.id AND q.status='proposed') THEN 'shortfall_under_review' WHEN r.total>0 THEN 'partially_paid' ELSE 'awaiting_payment' END,'collectionClosed',r.total+f.total=s.amount_cents AND NOT EXISTS(SELECT 1 FROM public.shipment_receipt_requests q WHERE q.sale_id=s.id AND q.status IN ('pending','returned')))
  FROM public.shipment_sales s JOIN public.shipments sh ON sh.id=s.shipment_id CROSS JOIN LATERAL(SELECT coalesce(sum(amount_cents),0) total FROM public.shipment_sale_receipts WHERE sale_id=s.id) r CROSS JOIN LATERAL(SELECT coalesce(sum(amount_cents),0) total FROM public.shipment_sale_shortfalls WHERE sale_id=s.id AND status='approved') f WHERE s.shipment_id=p_shipment AND s.sale_kind='original' AND s.status='confirmed'),jsonb_build_object('collectionStatus','awaiting_sale','collectionClosed',false))
-$;
-CREATE FUNCTION public.sale_listing_reconciliation(p_actor uuid,p_listing uuid) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $
+$$;
+CREATE FUNCTION public.sale_listing_reconciliation(p_actor uuid,p_listing uuid) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE l public.listings%ROWTYPE; cap numeric; receipts numeric; expenses numeric; refunds numeric; actual numeric; expected numeric; items jsonb;
 BEGIN
  SELECT * INTO l FROM public.listings WHERE id=p_listing AND approved_version_id IS NOT NULL FOR SHARE;
@@ -439,9 +439,9 @@ BEGIN
  expected:=cap+receipts-expenses-refunds;
  SELECT coalesce(jsonb_agg(jsonb_build_object('shipmentId',sh.id,'operationalStage',coalesce(sp.derived_stage,0),'collection',public.sale_collection_projection(sh.id)) ORDER BY sh.shipment_number),'[]'::jsonb) INTO items FROM public.shipments sh LEFT JOIN public.shipment_progress sp ON sp.shipment_id=sh.id WHERE sh.listing_version_id=l.approved_version_id;
  RETURN jsonb_build_object('listingId',p_listing,'capitalCents',cap::text,'refundCents',refunds::text,'receivedCents',receipts::text,'paidExpenseCents',expenses::text,'expectedEscrowCents',expected::text,'actualEscrowCents',actual::text,'reconciliationStatus',CASE WHEN l.status='completed' THEN 'post_settlement_not_supported' WHEN actual=expected THEN 'matched' ELSE 'mismatch' END,'shipments',items,'settlementAuthorized',false);
-END $;
+END $$;
 CREATE OR REPLACE FUNCTION public.investor_listing_progress(p_actor uuid,p_listing uuid)
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE v_id uuid; p_id uuid; result jsonb;
 BEGIN
  SELECT p.id INTO p_id FROM public.parties p JOIN public.users u ON u.id=p.user_id WHERE u.id=p_actor AND u.status='active' AND u.account_type='customer';
@@ -452,7 +452,7 @@ BEGIN
  IF v_id IS NULL THEN RAISE EXCEPTION 'not_found' USING ERRCODE='P0002'; END IF;
  SELECT jsonb_build_object('listingId',p_listing,'expectedCostCents',v.funding_target_cents::text,'expectedSaleCents',v.expected_sale_cents::text,'paidExpenseCents',f.paid_expense_cents::text,'receivedSaleCents',f.received_sale_cents::text,'stage',coalesce(lp.derived_stage,0),'shipments',coalesce((SELECT jsonb_agg(jsonb_build_object('number',sh.shipment_number,'name',sh.name,'plannedStartDays',sh.planned_start_days,'collection',public.sale_collection_projection(sh.id),'stage',coalesce(sp.derived_stage,0),'milestones',coalesce((SELECT jsonb_agg(jsonb_build_object('stage',st.stage_no,'recordedAt',h.created_at) ORDER BY st.stage_no) FROM public.shipment_stage_history h JOIN public.shipment_stages st ON st.id=h.stage_id WHERE h.shipment_id=sh.id),'[]'::jsonb)) ORDER BY sh.shipment_number) FROM public.shipments sh LEFT JOIN public.shipment_progress sp ON sp.shipment_id=sh.id WHERE sh.listing_version_id=v.id),'[]'::jsonb)) INTO result FROM public.listing_versions v JOIN public.listing_trade_finance_summary f ON f.listing_version_id=v.id LEFT JOIN public.listing_progress lp ON lp.listing_version_id=v.id WHERE v.id=v_id;
  RETURN result;
-END $;
+END $$;
 
 REVOKE ALL ON FUNCTION public.sale_return(uuid,uuid,integer,text),public.sale_resubmit(uuid,uuid,integer,text,date,bigint,uuid),public.sale_collection_projection(uuid),public.sale_listing_reconciliation(uuid,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.sale_return(uuid,uuid,integer,text),public.sale_resubmit(uuid,uuid,integer,text,date,bigint,uuid),public.sale_listing_reconciliation(uuid,uuid) TO shehnat_api_trade;
