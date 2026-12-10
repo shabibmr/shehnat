@@ -198,7 +198,7 @@ BEGIN
  SELECT * INTO r FROM public.shipment_sales WHERE shipment_id=p_shipment AND sale_kind='original';
  SELECT coalesce(sum(amount_cents),0) INTO received FROM public.shipment_sale_receipts WHERE sale_id=r.id;
  SELECT coalesce(sum(amount_cents),0) INTO shortfall FROM public.shipment_sale_shortfalls WHERE sale_id=r.id AND status='approved';
- RETURN jsonb_build_object('shipmentId',p_shipment,'operationalStage',(SELECT derived_stage FROM public.shipment_progress WHERE shipment_id=p_shipment),'sale',CASE WHEN r.id IS NULL THEN NULL ELSE jsonb_build_object('id',r.id,'status',r.status,'version',r.version,'invoiceReference',r.invoice_reference,'invoiceDate',r.invoice_date,'evidenceVersionId',r.evidence_version_id,'decisionReason',r.decision_reason,'expectedSaleCents',(SELECT expected_sale_cents::text FROM public.shipments WHERE id=p_shipment),'confirmedAt',r.confirmed_at,'invoiceAmountCents',r.amount_cents::text,'receivedCents',received::text,'approvedShortfallCents',shortfall::text,'outstandingCents',greatest(r.amount_cents-received-shortfall,0)::text,'collectionStatus',CASE WHEN r.status<>'confirmed' THEN 'awaiting_sale' WHEN shortfall>0 THEN 'closed_with_shortfall' WHEN received=r.amount_cents THEN 'fully_paid' WHEN received>0 THEN 'partially_paid' ELSE 'awaiting_payment' END) END,'executionEnabled',public.sale_receipts_enabled() AND public.internal_funding_enabled());
+ RETURN jsonb_build_object('shipmentId',p_shipment,'operationalStage',(SELECT derived_stage FROM public.shipment_progress WHERE shipment_id=p_shipment),'collection',public.sale_collection_projection(p_shipment),'sale',CASE WHEN r.id IS NULL THEN NULL ELSE jsonb_build_object('id',r.id,'status',r.status,'version',r.version,'invoiceReference',r.invoice_reference,'invoiceDate',r.invoice_date,'evidenceVersionId',r.evidence_version_id,'decisionReason',r.decision_reason,'expectedSaleCents',(SELECT expected_sale_cents::text FROM public.shipments WHERE id=p_shipment),'confirmedAt',r.confirmed_at,'invoiceAmountCents',r.amount_cents::text,'receivedCents',received::text,'approvedShortfallCents',shortfall::text,'outstandingCents',greatest(r.amount_cents-received-shortfall,0)::text,'collectionStatus',CASE WHEN r.status<>'confirmed' THEN 'awaiting_sale' WHEN shortfall>0 THEN 'closed_with_shortfall' WHEN received=r.amount_cents THEN 'fully_paid' WHEN EXISTS(SELECT 1 FROM public.shipment_sale_shortfalls x WHERE x.sale_id=r.id AND x.status='proposed') THEN 'shortfall_under_review' WHEN received>0 THEN 'partially_paid' ELSE 'awaiting_payment' END) END,'executionEnabled',public.sale_receipts_enabled() AND public.internal_funding_enabled());
 END $$;
 REVOKE ALL ON FUNCTION public.sale_actor(uuid,uuid),public.sale_evidence_check(uuid,uuid,text),public.sale_evidence_upload(uuid,uuid,text,text,text,bigint,text,text,text),public.sale_propose(uuid,uuid,text,date,bigint,uuid),public.sale_confirm(uuid,uuid,integer,text),public.sale_read(uuid,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.sale_evidence_upload(uuid,uuid,text,text,text,bigint,text,text,text),public.sale_propose(uuid,uuid,text,date,bigint,uuid),public.sale_confirm(uuid,uuid,integer,text),public.sale_read(uuid,uuid) TO shehnat_api_trade;
@@ -428,7 +428,7 @@ CREATE FUNCTION public.sale_collection_projection(p_shipment uuid) RETURNS jsonb
  FROM public.shipment_sales s JOIN public.shipments sh ON sh.id=s.shipment_id CROSS JOIN LATERAL(SELECT coalesce(sum(amount_cents),0) total FROM public.shipment_sale_receipts WHERE sale_id=s.id) r CROSS JOIN LATERAL(SELECT coalesce(sum(amount_cents),0) total FROM public.shipment_sale_shortfalls WHERE sale_id=s.id AND status='approved') f WHERE s.shipment_id=p_shipment AND s.sale_kind='original' AND s.status='confirmed'),jsonb_build_object('collectionStatus','awaiting_sale','collectionClosed',false))
 $$;
 CREATE FUNCTION public.sale_listing_reconciliation(p_actor uuid,p_listing uuid) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
-DECLARE l public.listings%ROWTYPE; cap numeric; receipts numeric; expenses numeric; refunds numeric; actual numeric; expected numeric; items jsonb;
+DECLARE l public.listings%ROWTYPE; cap numeric; receipts numeric; expenses numeric; refunds numeric; actual numeric; expected numeric; items jsonb; blockers text[]:=ARRAY[]::text[];
 BEGIN
  SELECT * INTO l FROM public.listings WHERE id=p_listing AND approved_version_id IS NOT NULL FOR SHARE;
  IF NOT FOUND THEN RAISE EXCEPTION 'not_found' USING ERRCODE='P0002'; END IF;
@@ -438,7 +438,13 @@ BEGIN
  SELECT b.balance_cents INTO actual FROM public.ledger_accounts a JOIN public.ledger_balances b ON b.account_id=a.id WHERE a.listing_id=p_listing AND a.kind='escrow';
  expected:=cap+receipts-expenses-refunds;
  SELECT coalesce(jsonb_agg(jsonb_build_object('shipmentId',sh.id,'operationalStage',coalesce(sp.derived_stage,0),'collection',public.sale_collection_projection(sh.id)) ORDER BY sh.shipment_number),'[]'::jsonb) INTO items FROM public.shipments sh LEFT JOIN public.shipment_progress sp ON sp.shipment_id=sh.id WHERE sh.listing_version_id=l.approved_version_id;
- RETURN jsonb_build_object('listingId',p_listing,'capitalCents',cap::text,'refundCents',refunds::text,'receivedCents',receipts::text,'paidExpenseCents',expenses::text,'expectedEscrowCents',expected::text,'actualEscrowCents',actual::text,'reconciliationStatus',CASE WHEN l.status='completed' THEN 'post_settlement_not_supported' WHEN actual=expected THEN 'matched' ELSE 'mismatch' END,'shipments',items,'settlementAuthorized',false);
+ IF l.status<>'live' THEN blockers:=array_append(blockers,'listing_not_live'); END IF;
+ IF actual IS DISTINCT FROM expected THEN blockers:=array_append(blockers,'escrow_mismatch'); END IF;
+ IF EXISTS(SELECT 1 FROM public.shipments sh LEFT JOIN public.shipment_progress sp ON sp.shipment_id=sh.id WHERE sh.listing_version_id=l.approved_version_id AND (coalesce(sp.derived_stage,0)<>5 OR (public.sale_collection_projection(sh.id)->>'collectionClosed') IS DISTINCT FROM 'true')) THEN blockers:=array_append(blockers,'shipment_or_collection_open'); END IF;
+ IF EXISTS(SELECT 1 FROM public.shipment_expenses e JOIN public.shipments sh ON sh.id=e.shipment_id WHERE sh.listing_version_id=l.approved_version_id AND e.status IN ('proposed','approved')) THEN blockers:=array_append(blockers,'unresolved_expense'); END IF;
+ IF EXISTS(SELECT 1 FROM public.listing_cancellations WHERE listing_id=p_listing AND status IN ('proposed','approved','executed')) THEN blockers:=array_append(blockers,'cancellation_pending_or_executed'); END IF;
+ IF EXISTS(SELECT 1 FROM public.settlements WHERE listing_id=p_listing) THEN blockers:=array_append(blockers,'settlement_already_exists'); END IF;
+ RETURN jsonb_build_object('listingId',p_listing,'capitalCents',cap::text,'refundCents',refunds::text,'receivedCents',receipts::text,'paidExpenseCents',expenses::text,'expectedEscrowCents',expected::text,'actualEscrowCents',actual::text,'reconciliationStatus',CASE WHEN l.status='completed' THEN 'post_settlement_not_supported' WHEN actual=expected THEN 'matched' ELSE 'mismatch' END,'shipments',items,'preconditionsSatisfied',cardinality(blockers)=0,'blockers',to_jsonb(blockers),'settlementAuthorized',false);
 END $$;
 CREATE OR REPLACE FUNCTION public.investor_listing_progress(p_actor uuid,p_listing uuid)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
@@ -530,5 +536,18 @@ BEGIN
 END $accounts$;
 REVOKE ALL ON FUNCTION public.sale_receiving_account_list(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.sale_receiving_account_list(uuid) TO shehnat_api_trade;
+
+
+CREATE FUNCTION public.sale_shipment_reconciliation(p_actor uuid,p_shipment uuid) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $recon$
+DECLARE lid uuid; summary jsonb; item jsonb;
+BEGIN
+ SELECT v.listing_id INTO lid FROM public.shipments sh JOIN public.listing_versions v ON v.id=sh.listing_version_id JOIN public.listings l ON l.id=v.listing_id AND l.approved_version_id=v.id WHERE sh.id=p_shipment;
+ IF NOT FOUND THEN RAISE EXCEPTION 'not_found' USING ERRCODE='P0002'; END IF;
+ summary:=public.sale_listing_reconciliation(p_actor,lid);
+ SELECT x INTO item FROM jsonb_array_elements(summary->'shipments') x WHERE x->>'shipmentId'=p_shipment::text;
+ RETURN (summary-'shipments')||jsonb_build_object('shipment',item,'paidShipmentExpenseCents',(SELECT paid_expense_cents::text FROM public.shipment_finance_summary WHERE shipment_id=p_shipment),'receivedShipmentSaleCents',(SELECT received_sale_cents::text FROM public.shipment_finance_summary WHERE shipment_id=p_shipment));
+END $recon$;
+REVOKE ALL ON FUNCTION public.sale_shipment_reconciliation(uuid,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.sale_shipment_reconciliation(uuid,uuid) TO shehnat_api_trade;
 
 COMMIT;
