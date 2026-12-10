@@ -186,13 +186,14 @@ This is the consolidated engineering backlog, not a production release certifica
 ## 10. Shipment execution and trade finance
 - [x] Schema for shipment steps, milestones, plan changes, expenses, payments, sales, receipts, proceeds utilization and incident resolutions.
 - [x] Derived stage and finance summary views; current execution gates and proposal guards.
-- [ ] P0 Execute only funded approved shipment plan; schedule relative to full funding.
+- [x] P0 BE-15/19 enforce full original funding and preserve approved plan; merged, CI validated, release gated.
+- [ ] P0 Full funding completion event and schedule-relative enforcement remain outstanding.
 - [ ] P0 Manager/operations step assignment, start, completion and verification; required evidence links to step; reviewer-approved skip and reasons.
-- [ ] P0 Enforce forward-only stage history, listing least-advanced shipment stage, verification and shipment completion rules.
+- [x] P0 BE-15 derived stages, independent verification and append-only history merged; staging UAT pending.
 - [ ] P0 Live plan change approval, reviewer and finance cost-change checks, revised budgets and audit.
 - [ ] P0 Planned goods/step expenses, unplanned expense proposals and typed approvals, payment proofs and exact ledger-backed expense payments.
 - [ ] P0 Sales invoice records, confirmed buyer, receipts into escrow, payment/receipt references and global journal exclusivity.
-- [ ] P0 Approve sale proceeds utilization for later shipments within same listing; link payment, enforce receipt remaining balance and avoid double use.
+- [x] P0 BE-18 receipt reservations and atomic consumption in expense payment merged and CI validated; release gated.
 - [ ] P0 Overrun treasury contribution based on approved expense shortfall; pro-rata loss/profit handling.
 - [ ] P0 Incident write-off/resale/insurance/salvage approvals, shareholder resale owner approval and resolution evidence.
 - [ ] P0 End-to-end trade execution tests, insufficient escrow, duplicate receipt/payment, concurrent payment/utilization, wrong shipment evidence and approval tests.
@@ -422,3 +423,16 @@ PR workflow 48680144614 browser job 149628526384 (9.4m) and push workflow 486801
 
 ### ADM-006 final engineering closure — merged PR #64
 PR #64 merged into main at ff3f7fec44be728651b0670bd657678b1a059de1 from validated head e54c12445a98e4da6f5e266301b3896a6401d22f (synchronized main a9bc038, zero commits behind). All five final PR workflows succeeded: Admin integration 48683400125, Admin build 48683400146, database validation 48683400059, backend integration 48683400089 and adapter tests 48683400052. PR browser job 149639843898 and push job 149639821580 each passed 16/16 (9.5m), including exact authenticated PDF recovery, no-store and audit, independent Shareholder denial, protected runtime, nine closed financial gates, shared-volume refusal and verified reset/second startup. PG18 PR/push jobs 149639843447 and 149639821244 passed. Migration coordination resolved by PR #69 commit 8c8d136d1735c0a0f69d3710fc1297f020af02bb: unmerged top-up migration reserved 073 with identical SQL blob 2080e3d2dfd8391d2b3f27e815ad52efdbe02568; 069 retained for ADM-006. Read-only accessible staging migration history through 039 plus staging setup and absent top-up-history function supported the rename. Other operator-managed inventories must be reconciled before deployment; #69 combined fresh/upgrade CI and provider acceptance remain outstanding. All 30 local engineering tasks accepted; actual staging UAT, Firebase/MFA, real scanner and live release remain outstanding. Parent UAT checkbox stays open. No live migrations, deployment, Firebase changes or financial activation.
+- [x] PR #55 synchronized head c1bd637 passed all five CI workflows including database 48605579079 and backend 48605579211 with BE-19 present; PR #55 remains separate and unmerged at verification.
+- [ ] Revalidate combined guards at final PR #55 merge head; staging UAT pending.
+- [ ] Separate release dependencies: financial rule approval, staging UAT and live bank/evidence acceptance; no live migrations, deploy or activation.
+See [BE-19 specification](docs/production/trade-finance/TREASURY_OVERRUN_FUNDING.md).
+
+## BE-20 — Shipment amendments and exceptions (partial implementation)
+Baseline 9be47d1; migration 065. PR #55 uses 062/063 and passed combined BE-19 CI at c1bd637; still separate.
+- [x] Author immutable plan snapshots, effective pending-step duration/owner/swap/stage overlays, independently approved skip with second finance authorization for cost-bearing skip, evidence, versioning, reconciliation and audit history.
+- [x] Author effective execution and investor-safe revised schedule, incident report/review and financial settlement blockers, scoped APIs, SQL and restricted-runtime concurrency regressions.
+- [ ] Verify fresh CI on final synchronized head and combined PR #55 compatibility.
+- [ ] Complete structural add/remove, broader cost amendment and assigned-user/pre-activation handling, late step tracking and approved financial resolution adapters; no unsupported policy invented. Draft until acceptance or explicit scope split.
+- [ ] Staging UAT and release authorization. No live migration or gate activation.
+See [BE-20 specification](docs/production/trade-finance/SHIPMENT_AMENDMENTS.md).
