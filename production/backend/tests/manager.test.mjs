@@ -27,13 +27,21 @@ assert.deepEqual((await pool.query("SELECT actor_id FROM document_access_logs WH
 const bad=await call('POST','/api/v1/staff/manager-applications/'+id+'/decision',owner,{version:1,action:'approve'});assert.equal(bad.statusCode,422,bad.body);
 const ownerMe=await call('GET','/api/v1/me',owner);assert.equal(ownerMe.json().canReopenRegistrations,true);
 assert.equal((await call('GET','/api/v1/staff/registrations/rejected',token)).statusCode,403);
-const rejected=await call('POST','/api/v1/staff/manager-applications/'+id+'/decision',owner,{version:1,action:'reject',reason:'Synthetic correction'});assert.equal(rejected.statusCode,200,rejected.body);
+const decisionRace=await Promise.all(Array.from({length:2},()=>call('POST','/api/v1/staff/manager-applications/'+id+'/decision',owner,{version:1,action:'reject',reason:'Synthetic correction'})));
+assert.deepEqual(decisionRace.map(r=>r.statusCode).sort(),[200,409],decisionRace.map(r=>r.body).join(' '));
+assert.equal(Number((await pool.query("SELECT count(*) FROM approval_actions WHERE request_id=$1 AND action='reject'",[id])).rows[0].count),1);
 const own=await call('GET','/api/v1/me/applications',token);const entry=own.json().items.find(x=>x.id===draft.json().id);assert.equal(entry.status,'rejected');assert.equal(entry.decision_reason,'Synthetic correction');
 const unrelated=await call('GET','/api/v1/me/applications',other);assert.ok(!unrelated.json().items.some(x=>x.id===entry.id));
 const queue=await call('GET','/api/v1/staff/registrations/rejected',owner);assert.equal(queue.statusCode,200,queue.body);assert.ok(queue.json().items.some(x=>x.id===entry.id));
 assert.equal((await call('POST','/api/v1/staff/registrations/'+entry.id+'/reopen',token,{version:entry.version,reason:'Denied'})).statusCode,403);
-const reopened=await call('POST','/api/v1/staff/registrations/'+entry.id+'/reopen',owner,{version:entry.version,reason:'Synthetic owner exception'});assert.equal(reopened.statusCode,200,reopened.body);assert.equal(reopened.json().status,'returned');
-const resubmitted=await call('POST','/api/v1/me/manager-applications/'+entry.id+'/submit',token,{version:reopened.json().version,tradingName:'Synthetic trade',registrationCountryId:country,activities:'Export goods',yearsOfExperience:5,previousShipmentCount:10,documentVersionId:dv,acknowledged:true});assert.equal(resubmitted.statusCode,200,resubmitted.body);
+const reopenRace=await Promise.all(Array.from({length:2},()=>call('POST','/api/v1/staff/registrations/'+entry.id+'/reopen',owner,{version:entry.version,reason:'Synthetic owner exception'})));
+assert.deepEqual(reopenRace.map(r=>r.statusCode).sort(),[200,409],reopenRace.map(r=>r.body).join(' '));
+const reopened=reopenRace.find(r=>r.statusCode===200);assert.equal(reopened.json().status,'returned');
+assert.equal(Number((await pool.query("SELECT count(*) FROM audit_logs WHERE entity_id=$1 AND action='registration.reopen'",[entry.id])).rows[0].count),1);
+const submissionRace=await Promise.all(Array.from({length:2},()=>call('POST','/api/v1/me/manager-applications/'+entry.id+'/submit',token,{version:reopened.json().version,tradingName:'Synthetic trade',registrationCountryId:country,activities:'Export goods',yearsOfExperience:5,previousShipmentCount:10,documentVersionId:dv,acknowledged:true})));
+assert.deepEqual(submissionRace.map(r=>r.statusCode).sort(),[200,409],submissionRace.map(r=>r.body).join(' '));
+const resubmitted=submissionRace.find(r=>r.statusCode===200);
+assert.equal(Number((await pool.query('SELECT count(*) FROM application_versions WHERE application_id=$1',[entry.id])).rows[0].count),2);
 const yes=await call('POST','/api/v1/staff/manager-applications/'+resubmitted.json().approvalRequestId+'/decision',owner,{version:1,action:'approve',tradingVerified:true,exposureLimitCents:'50000000'});assert.equal(yes.statusCode,200,yes.body);assert.equal(yes.json().managerActivated,true);
 const profile=await call('GET','/api/v1/me/manager-profile',token);assert.equal(profile.json().role,'active');assert.equal(profile.json().profile.exposure_limit,'50000000');
 }finally{await app.close();if(runtime!==pool)await runtime.end();await pool.end();await evidence.close();delete process.env.KYC_ENCRYPTION_KEY_HEX;delete process.env.KYC_ENCRYPTION_KEY_ID}
