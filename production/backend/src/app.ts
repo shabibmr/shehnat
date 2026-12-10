@@ -20,6 +20,7 @@ import {registerExpenses} from './expenses.js';
 import {registerSales} from './sales.js';
 import {registerProceeds} from './proceeds.js';
 import {registerOverrun} from './overrun.js';
+import {registerAmendments} from './amendments.js';
 import {registerFunding} from './funding.js';
 import {registerTreasury} from './treasury.js';
 const uuid={type:'string',pattern:'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'};
@@ -98,6 +99,7 @@ export async function buildApp(config:Config,pool:Pool,verify:Verify=verifier(co
  registerSales(app,pool,verify);
  registerProceeds(app,pool,verify);
  registerOverrun(app,pool,verify);
+ registerAmendments(app,pool,verify);
  registerShipmentExecution(app,pool,verify);
  registerInvestorRead(app,pool,verify);
  registerTreasury(app,pool,verify);
