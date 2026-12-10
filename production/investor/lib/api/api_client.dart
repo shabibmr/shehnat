@@ -257,6 +257,11 @@ class InvestorApi {
 
   Future<Map<String, dynamic>> wallet() => _client.getJson('/api/v1/me/wallet');
 
+  Future<Map<String,dynamic>> equity() => _client.getJson('/api/v1/me/equity');
+  Future<Map<String,dynamic>> equityStatement({String? before}) =>
+      _client.getJson(before==null?'/api/v1/me/equity/treasury':
+        Uri(path:'/api/v1/me/equity/treasury',queryParameters:{'before':before}).toString());
+
   Future<Map<String, dynamic>> walletTransactions({
     int? limit,
     String? before,

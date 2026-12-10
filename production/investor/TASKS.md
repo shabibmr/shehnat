@@ -151,6 +151,8 @@ Investor source audited against main at `8090742` (20 incoming commits during re
 - Main: debug-only equity preview and placeholder EquityPage/TreasuryProfitPage. Backend shareholder administration (migrations 053/059) is not investor read authorization or a payout rule.
 - Dependency: approved Financial Business Rules Specification, server-granted equity eligibility, capital/treasury statement read models and reviewed permissions/release gates. Replace debug preview with server authorization in release; test non-shareholder/suspended access, exact posted statements and no unapproved distribution computation. Do not activate treasury or equity financial execution.
 
+**INV-15 candidate (11 December 2026):** migration 072 introduces existing-rule server eligibility and own posted shareholder distribution projection, profile and route authorization, exact cents, cursor paging and fail-closed read state. No platform treasury balances, capital percentage, projections or payout. SQL and Flutter model regressions added; financial policy approval, positive settlement reconciliation, restricted HTTP and UAT pending. No financial gate activation.
+
 ### INV-16 — Demo (P1)
 - Main: test fixtures and debug authentication/preview are not a production demo account workflow.
 - Remaining: define isolated demo environment/account/data, explicit demo labeling, prevent all real financial writes and live identity/document leakage, reset/expiry policy and separate session tests. Do not reuse a real investor's identity or wallet.

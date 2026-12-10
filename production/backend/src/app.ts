@@ -1,5 +1,6 @@
 import {registerMasterData} from './master-data.js';
 import {registerInvestorRead} from './investor-read.js';
+import {registerEquity} from './equity.js';
 import Fastify from 'fastify';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
@@ -46,7 +47,7 @@ export async function buildApp(config:Config,pool:Pool,verify:Verify=verifier(co
  });
  app.get('/api/v1/auth/registration-eligibility',{schema:{security}},async(req,reply)=>{reply.header('Cache-Control','no-store');return registrationEligibility(req,pool,verify)});
  app.get('/api/v1/me',{schema:{security}},async req=>{const a=await actor(req,pool,verify);return {id:a.id,accountType:a.account_type,partyId:a.party_id,permissions:a.permissions,canReopenRegistrations:a.account_type==='staff'&&a.permissions.includes('application.approve')?Boolean((await pool.query('SELECT public.staff_is_registration_owner($1) result',[a.id])).rows[0].result):false}});
- app.get('/api/v1/me/party',{schema:{security}},async req=>{const a=await actor(req,pool,verify);permission(a,'profile.own');const p=customer(a);return (await pool.query('SELECT id,first_name,last_name,display_name,preferred_language,status,kyc_status,version FROM parties WHERE id=$1',[p])).rows[0]});
+ app.get('/api/v1/me/party',{schema:{security}},async req=>{const a=await actor(req,pool,verify);permission(a,'profile.own');const p=customer(a);return (await pool.query('SELECT id,first_name,last_name,display_name,preferred_language,status,kyc_status,version,public.investor_equity_eligible($2) AS equity_eligible FROM parties WHERE id=$1',[p,a.id])).rows[0]});
  app.patch<{Body:{displayName:string;version:number}}>('/api/v1/me/party',{schema:{security,body:body({displayName:str(200),version:{type:'integer',minimum:1}},['displayName','version'])}},async req=>{
  const a=await actor(req,pool,verify);permission(a,'profile.own');customer(a);
  return tx(pool,async c=>{try{return (await c.query('SELECT public.iam_update_own_display_name($1,$2,$3) result',[a.id,req.body.version,req.body.displayName])).rows[0].result}catch(e){const code=(e as {code?:string}).code;if(code==='P0001')throw new ApiError(409,'stale_version');if(code==='42501')throw new ApiError(403,'forbidden');if(code==='22023')throw new ApiError(400,'invalid_profile');throw e}});
@@ -100,6 +101,7 @@ export async function buildApp(config:Config,pool:Pool,verify:Verify=verifier(co
  registerOverrun(app,pool,verify);
  registerShipmentExecution(app,pool,verify);
  registerInvestorRead(app,pool,verify);
+ registerEquity(app,pool,verify);
  registerTreasury(app,pool,verify);
  // No decisions or monetary endpoints until complete domain adapters are accepted.
  return app;
