@@ -17,8 +17,9 @@ final class AuthSignedOut extends AuthState {
 }
 
 final class AuthAuthenticated extends AuthState {
-  const AuthAuthenticated(this.account);
+  const AuthAuthenticated(this.account, {this.equityPreview = false});
   final SessionAccount account;
+  final bool equityPreview;
 }
 
 final class AuthFailure extends AuthState {
