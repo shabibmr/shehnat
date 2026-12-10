@@ -1,0 +1,21 @@
+# Production specifications — v0.3
+New documents only. Existing demo and requirements preserved. Where prior demo differs, this is the proposed production baseline; explicit accepted decisions take precedence for the new implementation.
+- [Architecture](architecture/DATABASE_ARCHITECTURE.md)
+- [Standards](architecture/DATABASE_STANDARDS.md)
+- [Schema catalogue](database/SCHEMA_CATALOGUE.md)
+- [Data dictionary](database/DATA_DICTIONARY.md)
+- [ERD](database/ERD.md)
+- [Constraints and indexes](database/CONSTRAINTS_INDEXES.md)
+- [Migration strategy](database/MIGRATION_STRATEGY.md)
+- [IAM](specifications/iam/FUNCTIONAL.md) / [RBAC](specifications/iam/RBAC_MATRIX.md)
+- [Party](specifications/party/FUNCTIONAL.md)
+- [Master data](specifications/master-data/FUNCTIONAL.md)
+- [Configuration](specifications/configuration/FUNCTIONAL.md)
+- [Onboarding](specifications/onboarding/FUNCTIONAL.md)
+- [API](specifications/API.md)
+- [Validation](specifications/DATA_VALIDATION.md)
+- [States](specifications/STATE_TRANSITIONS.md)
+- [Tests](specifications/TEST_SPECIFICATION.md)
+- [Database implementation](../../database/README.md)
+- [ADRs](../adr)
+Status: initial specifications and SQL drafts, not runtime-validated. Future common approval/document/audit modules required before onboarding activation. No real funds.
