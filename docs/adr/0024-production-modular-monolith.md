@@ -1,0 +1,2 @@
+# Production backend modular monolith
+Status: proposed. Choose TypeScript on Node.js 24 LTS, Fastify, PostgreSQL 18 and separate worker; REST/OpenAPI, Flutter clients. Keep demo unchanged. Shared database transactions support financial integrity; defer microservices until justified. OIDC, hosting, storage and external payment vendors remain open. See ../production/architecture/TECHNICAL_ARCHITECTURE.md.
