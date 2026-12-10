@@ -205,7 +205,10 @@ export interface Decision {
   reason?: string;
 }
 
+export interface RejectedRegistration {id:string; application_type:string; status:'rejected'; version:number; current_revision:number; display_name:string|null; decision_reason:string|null}
 export const api = {
+  rejectedRegistrations: () => request<{items:RejectedRegistration[]}>('GET','/api/v1/staff/registrations/rejected'),
+  reopenRegistration: (id:string,version:number,reason:string) => request<{applicationId:string;status:'returned';version:number;revision:number}>('POST',`/api/v1/staff/registrations/${id}/reopen`,{version,reason}),
   me: () => request<Me>('GET', '/api/v1/me'),
 
   approvals: () => request<{ items: ApprovalRequest[] }>('GET', '/api/v1/staff/approvals'),
