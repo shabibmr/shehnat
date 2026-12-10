@@ -38,6 +38,6 @@ test('restricted treasury lifecycle: independent review, gates, execution and re
  assert.equal((await setup.query('SELECT count(*)::int n FROM contributions WHERE funding_request_id=$1',[id])).rows[0].n,1);
  assert.equal((await setup.query('SELECT balance_cents FROM ledger_balances WHERE account_id=$1',[f.escrow_id])).rows[0].balance_cents,'100001');
  }finally{
- try{await setup.query("UPDATE system_settings SET value='false'::jsonb WHERE key IN ('finance.internal_funding_enabled','finance.treasury_funding_enabled')")}finally{setup.release();await app.close();await runtime.end();await owner.end()}
+ try{await setup.query('ROLLBACK');await setup.query("UPDATE system_settings SET value='false'::jsonb WHERE key IN ('finance.internal_funding_enabled','finance.treasury_funding_enabled')")}finally{setup.release();await app.close();await runtime.end();await owner.end()}
  }
 });
