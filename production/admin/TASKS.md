@@ -99,7 +99,7 @@ Scope: the staff Admin web app in `production/admin`. Backend, database and poli
 - [ ] P0 · 15 Dec — Reject is final (Deal Broker lists again from scratch); Return allows edit and resubmit. Backend: missing.
 - [ ] P0 · 15 Dec — Verify approval end to end, including the "effective financial rule + acceptable assessment" refusal and escrow creation. Backend: ready.
 - [ ] P0 · 15 Dec — Secure listing evidence access. Backend: missing.
-- [ ] P0 · 31 Dec — Revised terms: reviewer edits any term, Deal Broker accepts or declines (declined = Returned). Backend: missing.
+- [ ] P0 · 31 Dec — Revised terms: reviewer edits any term, Deal Broker accepts or declines (declined = Returned). Backend: ready (`POST /staff/listing-reviews/:id/terms-offer`, on main since 2026-12-10); kept at 31 Dec by decision.
 - [ ] P0 · 31 Dec — Buyer and supplier verification. Backend: missing.
 
 ## 7. Shareholders (D6)
@@ -155,6 +155,7 @@ Scope: the staff Admin web app in `production/admin`. Backend, database and poli
 - [ ] P2 — Saved filters, keyboard shortcuts, bulk actions.
 
 ## Backend work the 15 Dec Admin depends on
+Handed off to the backend session in the root [TASKS.md](../../TASKS.md) section 12a; the Admin session does not change `production/backend` or `database/`.
 1. Reject final / Return resubmittable for registrations and Listings; owner-only reopen.
 2. Reviewer final approval of Deal Broker registrations; seeded and readable default Exposure limit; owner-only override.
 3. Active reviewers list endpoint.
