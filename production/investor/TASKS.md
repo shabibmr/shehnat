@@ -3,7 +3,7 @@
 Target: 15 December 2026. Priorities are proposed; actual acceptance requires staging UAT.
 
 ## P0 — Foundation and release
-- [ ] INV-01 Migrate Riverpod to flutter_bloc, feature-based clean architecture, separate event/state/bloc files, repository injection, preserve participation replay and regression coverage.
+- [x] INV-01 Migrate Riverpod to flutter_bloc, feature-based clean architecture, separate event/state/bloc files, repository injection, preserve participation replay and regression coverage.
 - [ ] INV-02 Firebase/Google sign-in, backend token verification, refresh, logout, account permissions and session recovery.
 - [ ] INV-03 Investor CI and HTTPS staging deployment at /investor/; deep-link fallback.
 - [ ] INV-04 Individual registration and persisted legal consent.
@@ -27,7 +27,7 @@ Target: 15 December 2026. Priorities are proposed; actual acceptance requires st
 - [ ] INV-15 Server-authorized equity and treasury views; approved rules required.
 
 ## Integration status
-- INV-01: Riverpod-free branch CI passed 48 tests, analyzer and web build; PR #38 integration validation pending.
+- INV-01: Completed and merged via PR #38 (4749961). Riverpod exclusion, analyzer, tests, web build and all seven integration workflows passed. Staging UAT remains INV-18.
 - INV-06: Main registration status read and returned/rejected guidance preserved using a page-scoped ReadBloc.
 - INV-02: Firebase Google sign-in must validate customer identity with the backend, refresh ID tokens before the 15-minute server limit, and separate unregistered users from verified sessions.
 
