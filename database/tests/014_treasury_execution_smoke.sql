@@ -76,7 +76,7 @@ BEGIN
  UPDATE approval_workflows SET status='published',published_at=now() WHERE code='treasury_funding' AND status='draft';
  SELECT id INTO workflow_id_v FROM approval_workflows WHERE code='treasury_funding' AND status='published';
  SELECT id INTO step_id_v FROM approval_workflow_steps WHERE workflow_id=workflow_id_v ORDER BY sequence_no LIMIT 1;
- INSERT INTO funding_requests(listing_id,listing_version_id,request_type,amount_cents,requested_by) VALUES(listing_id_v,version_id_v,'overdue_fill',5000,staff_id) RETURNING id INTO fr_id;
+ INSERT INTO funding_requests(listing_id,listing_version_id,request_type,amount_cents,reason,requested_by) VALUES(listing_id_v,version_id_v,'overdue_fill',5000,'Synthetic overdue funding regression',staff_id) RETURNING id INTO fr_id;
  INSERT INTO approval_subjects(subject_type,funding_request_id) VALUES('treasury_funding',fr_id) RETURNING id INTO subject_id_v;
  INSERT INTO approval_requests(subject_id,subject_type,workflow_id,requested_by,current_step_id) VALUES(subject_id_v,'treasury_funding',workflow_id_v,staff_id,step_id_v) RETURNING id INTO ar_id;
  UPDATE funding_requests SET approval_request_id=ar_id WHERE id=fr_id;
