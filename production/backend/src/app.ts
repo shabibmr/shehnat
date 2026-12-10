@@ -11,6 +11,7 @@ import {registerKycRoutes} from './kyc-routes.js';
 import {registerKycAdmin} from './kyc-admin.js';
 import {registerManager} from './manager.js';
 import {registerListings} from './listings.js';
+import {registerListingReview} from './listing-review.js';
 const uuid={type:'string',pattern:'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'};
 const str=(max:number)=>({type:'string',minLength:1,maxLength:max});
 const body=(properties:Record<string,unknown>,required:string[])=>({type:'object',additionalProperties:false,properties,required});
@@ -63,6 +64,7 @@ export async function buildApp(config:Config,pool:Pool,verify:Verify=verifier(co
  registerKycAdmin(app,pool,verify);
  registerManager(app,pool,verify);
  registerListings(app,pool,verify);
+ registerListingReview(app,pool,verify);
  // No decisions or monetary endpoints until complete domain adapters are accepted.
  return app;
 }

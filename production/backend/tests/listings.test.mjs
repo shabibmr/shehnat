@@ -23,6 +23,15 @@ try{
  assert.equal((await call('GET','/api/v1/me/listings/'+id,other)).statusCode,404);
  const submitted=await call('POST','/api/v1/me/listings/'+id+'/submit',token,{version:saved.json().version});assert.equal(submitted.statusCode,200,submitted.body);
  const frozen=await call('PUT','/api/v1/me/listings/'+id+'/plan',token,{...plan,version:submitted.json().version});assert.equal(frozen.statusCode,409,frozen.body);
+ await pool.query("UPDATE approval_workflows SET status='published',published_at=now() WHERE code='listing_review' AND status='draft'");
+ const review=await call('POST','/api/v1/me/listings/'+id+'/review-request',token,{version:submitted.json().version});assert.equal(review.statusCode,200,review.body);
+ const again=await call('POST','/api/v1/me/listings/'+id+'/review-request',token,{version:submitted.json().version});assert.equal(again.json().id,review.json().id);
+ const staffToken=crypto.randomUUID();await pool.query("UPDATE users SET oidc_issuer=$1,oidc_subject=$2 WHERE id=$3",[cfg.issuer,staffToken,owner]);await pool.query("INSERT INTO user_roles(user_id,role_id) SELECT $1,id FROM roles WHERE code='owner'",[owner]);
+ const rid=review.json().id;
+ const assessment=await call('POST','/api/v1/staff/listing-reviews/'+rid+'/assessment',staffToken,{version:1,marketPriceCents:'300000',assessment:'Synthetic assessment',outcome:'acceptable'});assert.equal(assessment.statusCode,200,assessment.body);
+ const blocked=await call('POST','/api/v1/staff/listing-reviews/'+rid+'/decision',staffToken,{version:assessment.json().version,action:'approve'});assert.equal(blocked.statusCode,422,blocked.body);
+ const rejected=await call('POST','/api/v1/staff/listing-reviews/'+rid+'/decision',staffToken,{version:assessment.json().version,action:'return',reason:'Revise plan'});assert.equal(rejected.statusCode,200,rejected.body);assert.equal(rejected.json().listingStatus,'rejected');
+ const reopened=await call('POST','/api/v1/me/listings/'+id+'/reopen',token,{version:rejected.json().listingVersion});assert.equal(reopened.statusCode,200,reopened.body);
  const discovered=await call('GET','/api/v1/listings',other);assert.equal(discovered.statusCode,200,discovered.body);assert.ok(!discovered.json().items.some(x=>x.id===id));
  }finally{await app.close();await pool.end()}
 });
