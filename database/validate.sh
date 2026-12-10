@@ -14,4 +14,5 @@ bash tests/treasury_race.sh
 bash tests/sale_receipt_race.sh
 bash tests/proceeds_race.sh
 bash tests/overrun_race.sh
+bash tests/shareholder_waiver_race.sh
 echo 'PASS database validation'

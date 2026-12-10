@@ -8,6 +8,7 @@ import { ListingPlanView } from '../components/ListingPlanView';
 import { Card, DecisionForm, Empty, ErrorNote, Loading, Page, Status } from '../components/ui';
 import { downloadEvidence } from '../lib/downloadEvidence';
 import { dateTime, usd, usdToCents, bytes } from '../lib/format';
+import { shareholderApprovalError } from '../lib/reviewPolicy';
 
 const outcomes: { value: AssessmentOutcome; label: string }[] = [
   { value: 'acceptable', label: 'Acceptable' },
@@ -48,12 +49,16 @@ export function ListingReviewPage() {
       setPrice('');
       setNotes('');
     },
-    onSettled: () => qc.invalidateQueries({ queryKey: key }),
+    onSettled: async () => {await Promise.all([qc.invalidateQueries({ queryKey: key }),qc.invalidateQueries({queryKey:['shareholder-review',id]}),qc.invalidateQueries({queryKey:['staff-listing',listingId]})]);},
   });
 
+  const shareholder = useQuery({queryKey:['shareholder-review',id],queryFn:()=>api.shareholderReview(id),retry:false});
+  const approvalError=shareholderApprovalError(shareholder.data,q.data?.version,shareholder.isPending||shareholder.isFetching||Boolean(shareholder.error)||q.isFetching||Boolean(q.error));
   const decide = useMutation({
-    mutationFn: (v: { action: DecisionAction; reason?: string }) =>
-      api.listingDecision(id, { version: q.data!.version, ...v }),
+    mutationFn: (v: { action: DecisionAction; reason?: string }) => {
+      if(v.action==='approve'&&approvalError)throw new Error(approvalError);
+      return api.listingDecision(id, { version: q.data!.version, ...v });
+    },
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ['approvals'] });
       await qc.invalidateQueries({ queryKey: ['staff-listings'] });
@@ -168,6 +173,8 @@ export function ListingReviewPage() {
       <Card title="Decision">
         <DecisionForm
           draftKey={`listing:${id}`}
+          approvalError={approvalError}
+          extra={shareholder.data?.waiverRequested?<p role="note">Approval locks the waiver and immediately transfers {usd(shareholder.data.standInCents)} from treasury to escrow. The server rejects the entire approval if any check fails.</p>:undefined}
           pending={decide.isPending}
           error={decide.error ?? undefined}
           onSubmit={(action, reason) => decide.mutate({ action, reason })}

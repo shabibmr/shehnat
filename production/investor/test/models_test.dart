@@ -90,6 +90,31 @@ void main() {
     expect(funding.remainingCents, '1500000');
   });
 
+  test('shareholder disclosures are anonymous, exact and consistent', () {
+    final fields = <String, dynamic>{
+      'shareholder_listing': true,
+      'deposit_waived': true,
+      'stand_in_cents': '20000',
+      'stand_in_bps': 2000,
+      'shareholder_share_bps': 7500,
+      'reserve_share_bps': 2500,
+      'buyer_party_id': 'private-party',
+      'waiver_authorized_by': 'private-staff',
+    };
+    final terms = ShareholderDisclosure.fromJson(fields);
+    expect(terms.isShareholderListing, isTrue);
+    expect(terms.depositWaived, isTrue);
+    expect(terms.standInCents, '20000');
+    expect(terms.standInBps, 2000);
+    expect(terms.shareholderShareBps, 7500);
+    expect(terms.reserveShareBps, 2500);
+    expect(ShareholderDisclosure.fromJson({}).isShareholderListing, isFalse);
+    expect(() => ShareholderDisclosure.fromJson({...fields, 'stand_in_cents': 20000}), throwsFormatException);
+    expect(() => ShareholderDisclosure.fromJson({...fields, 'reserve_share_bps': 2000}), throwsFormatException);
+    expect(() => ShareholderDisclosure.fromJson({...fields, 'shareholder_listing': false}), throwsFormatException);
+    expect(() => ShareholderDisclosure.fromJson({...fields, 'stand_in_cents': null}), throwsFormatException);
+  });
+
   test('reads the wallet and one transaction line', () {
     final wallet = WalletSnapshot.fromJson({
       'currency': 'USD',
