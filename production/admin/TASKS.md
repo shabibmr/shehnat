@@ -180,8 +180,12 @@ Done 31 · Open 73: P0 due 15 Dec 34 · P0 due 31 Dec 6 · release gate 1 · P1 
 | SEC-004 | Catalog restrictions passed; runtime TLS and connection identity verification merged in PR #20 (b216d8c), all CI passed; actual staging deployment evidence pending. |
 | SEC-005 | Identity Platform/TOTP provider setup pending. |
 | SEC-006 / 007 / 008 / 011 | PR #14 merged (605fd33), CI passed; live MFA enablement and security headers UAT pending. |
-| SEC-009 | PR #18 merged (307a3db), CI passed; real session refresh/recovery UAT pending. Additional staff cache/draft isolation and stale-request handling proposed in current PR, CI pending. |
+| SEC-009 | PR #18 merged (307a3db), CI passed; real session refresh/recovery UAT pending. Additional staff cache/draft isolation and stale-request handling merged in PR #24 (f466c31), Admin CI passed; browser UAT pending. |
 | SEC-010 | PR #17 merged (25820b5), CI passed; real scanner and authenticated upload UAT pending. |
 | SEC-012 | PR #15 merged (803ddc3), CI passed; operator UID verification and actual synthetic staff provisioning pending. |
 | SEC-013 | Both finance funding gates verified false in staging; no changes. |
 | SEC-014 | Automated public security acceptance script, regression tests and manual sign-off runbook merged in PR #22 (eea1471), CI passed; deployment and reviewer sign-off pending. See [staging security acceptance](../staging/SECURITY_ACCEPTANCE.md). |
+
+### Task 02 registration lifecycle checkpoint (2026-12-10)
+
+APR-001–005: migration 041 and owner-only `POST /api/v1/staff/registrations/:id/reopen` authored, with disposable DB smoke tests. Returns can be resubmitted; rejection requires explicit owner reopening, with reason, version checks and audit. Duplicate unresolved applications blocked. Legacy duplicate histories require reconciliation before migration. CI and deployment pending; listing lifecycle and Admin/Investor UI integration remain open. Task 01 live acceptance remains open.
