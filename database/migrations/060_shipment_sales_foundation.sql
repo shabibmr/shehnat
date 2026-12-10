@@ -133,7 +133,7 @@ DECLARE manager uuid; did uuid; vid uuid;
 BEGIN
  PERFORM public.expense_context(p_shipment);
  manager:=public.sale_actor(p_actor,p_shipment);
- IF p_type IS NULL OR p_type NOT IN ('sale_invoice','sale_receipt','sale_shortfall') OR p_filename IS NULL OR length(p_filename) NOT BETWEEN 1 AND 200 OR p_mime IS NULL OR p_mime NOT IN ('application/pdf','image/jpeg','image/png') OR p_size IS NULL OR p_size NOT BETWEEN 1 AND 5242880 OR p_hash IS NULL OR p_hash !~ '^[0-9a-f]{64} OR p_storage IS NULL OR p_storage !~ '^[0-9a-f]{64} OR p_key IS NULL OR length(btrim(p_key)) NOT BETWEEN 1 AND 200 THEN RAISE EXCEPTION 'invalid evidence metadata' USING ERRCODE='22023'; END IF;
+ IF p_type IS NULL OR p_type NOT IN ('sale_invoice','sale_receipt','sale_shortfall') OR p_filename IS NULL OR length(p_filename) NOT BETWEEN 1 AND 200 OR p_mime IS NULL OR p_mime NOT IN ('application/pdf','image/jpeg','image/png') OR p_size IS NULL OR p_size NOT BETWEEN 1 AND 5242880 OR p_hash IS NULL OR p_hash !~ '^[0-9a-f]{64}$' OR p_storage IS NULL OR p_storage !~ '^[0-9a-f]{64}$' OR p_key IS NULL OR length(btrim(p_key)) NOT BETWEEN 1 AND 200 THEN RAISE EXCEPTION 'invalid evidence metadata' USING ERRCODE='22023'; END IF;
  INSERT INTO public.documents(owner_party_id,document_type,created_by) VALUES(manager,p_type,p_actor) RETURNING id INTO did;
  INSERT INTO public.document_versions(document_id,revision,original_filename,mime_type,size_bytes,sha256,storage_key,encryption_key_id,scan_status,uploaded_by) VALUES(did,1,p_filename,p_mime,p_size,p_hash,p_storage,p_key,'clean',p_actor) RETURNING id INTO vid;
  INSERT INTO public.shipment_sale_evidence VALUES(vid,p_shipment,p_type,p_actor);
@@ -218,7 +218,7 @@ BEGIN
  PERFORM public.expense_context(sh);
  PERFORM public.sale_actor(p_actor,sh);
  SELECT * INTO s FROM public.shipment_sales WHERE id=p_sale FOR UPDATE;
- IF p_amount IS NULL OR p_amount NOT BETWEEN 1 AND 100000000000 OR p_received IS NULL OR p_received>now() OR length(btrim(coalesce(p_account,''))) NOT BETWEEN 1 AND 200 OR length(btrim(coalesce(p_ref,''))) NOT BETWEEN 1 AND 200 OR length(btrim(coalesce(p_payer,''))) NOT BETWEEN 1 AND 200 OR p_key IS NULL OR p_key !~ '^[A-Za-z0-9_.:-]{1,100} THEN RAISE EXCEPTION 'invalid receipt' USING ERRCODE='22023'; END IF;
+ IF p_amount IS NULL OR p_amount NOT BETWEEN 1 AND 100000000000 OR p_received IS NULL OR p_received>now() OR length(btrim(coalesce(p_account,''))) NOT BETWEEN 1 AND 200 OR length(btrim(coalesce(p_ref,''))) NOT BETWEEN 1 AND 200 OR length(btrim(coalesce(p_payer,''))) NOT BETWEEN 1 AND 200 OR p_key IS NULL OR p_key !~ '^[A-Za-z0-9_.:-]{1,100}$' THEN RAISE EXCEPTION 'invalid receipt' USING ERRCODE='22023'; END IF;
  SELECT * INTO q FROM public.shipment_receipt_requests WHERE created_by=p_actor AND request_key=p_key;
  IF FOUND THEN
  IF q.sale_id<>p_sale OR q.amount_cents<>p_amount OR q.received_at<>p_received OR q.receiving_account_ref<>btrim(p_account) OR q.external_reference<>lower(btrim(p_ref)) OR q.payer_name<>btrim(p_payer) OR q.evidence_version_id<>p_doc THEN RAISE EXCEPTION 'receipt replay conflict' USING ERRCODE='40001'; END IF;
