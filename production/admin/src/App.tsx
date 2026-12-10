@@ -13,6 +13,7 @@ import { ListingReviewPage } from './pages/ListingReviewPage';
 import { ListingsPage } from './pages/ListingsPage';
 import { LoginPage } from './pages/LoginPage';
 import { ManagerReviewPage } from './pages/ManagerReviewPage';
+import { RejectedRegistrationsPage } from './pages/RejectedRegistrationsPage';
 import { SettingsPage } from './pages/SettingsPage';
 
 // A fresh cache for each mounted authorized session; never share prior staff data.
@@ -55,6 +56,7 @@ export function App() {
           <Route path="listing-reviews/:id" element={<ListingReviewPage />} />
           <Route path="listings" element={<ListingsPage />} />
           <Route path="listings/:id" element={<ListingDetailPage />} />
+          <Route path="rejected-registrations" element={<RejectedRegistrationsPage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="*" element={<NotFound />} />
         </Route>
