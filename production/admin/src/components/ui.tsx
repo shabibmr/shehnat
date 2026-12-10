@@ -120,7 +120,7 @@ export function DecisionForm({
   const [action, setAction] = useState<DecisionAction | null>(null);
   const [reason, setReason] = useDraft(`${draftKey}:reason`);
   const needsReason = action === 'reject' || action === 'return';
-  const reasonOk = !needsReason || reason.trim().length > 0;
+  const reasonOk = reason.trim().length <= 1000 && (!needsReason || reason.trim().length > 0);
 
   return (
     <div className="decision">
@@ -141,6 +141,7 @@ export function DecisionForm({
           ))}
         </div>
       </fieldset>
+      {action === 'return' && <p className="muted">The applicant can correct the submission and submit a new revision.</p>}
       {action === 'reject' && (
         <div className="status status-warning">
           <span className="status-word">Final</span> Rejecting cannot be undone by the applicant. To ask for changes,

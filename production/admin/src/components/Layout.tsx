@@ -5,13 +5,14 @@ import { useAuth, useMe } from '../auth/auth';
 const nav: { to: string; label: string; permission?: string }[] = [
   { to: '/approvals', label: 'Review queue' },
   { to: '/listings', label: 'Listings in review' },
+  { to: '/rejected-registrations', label: 'Rejected registrations' },
   { to: '/settings', label: 'Settings', permission: 'settings.manage' },
 ];
 
 export function Layout() {
   const { signOut } = useAuth();
   const me = useMe();
-  const visible = nav.filter((n) => !n.permission || me.permissions.includes(n.permission));
+  const visible = nav.filter((n) => n.to === '/rejected-registrations' ? me.canReopenRegistrations === true : !n.permission || me.permissions.includes(n.permission));
   return (
     <div className="shell">
       <a className="skip-link" href="#main">
