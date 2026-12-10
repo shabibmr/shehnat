@@ -36,11 +36,11 @@ export function registerKycAdmin(app:FastifyInstance,pool:Pool,verify:Verify,sto
  return reply.header('Cache-Control','no-store').header('Content-Disposition','attachment; filename="kyc-evidence"').header('X-Content-Type-Options','nosniff').type(data.mime).send(data.bytes);
  });
  app.post<{Params:{id:string};Body:{version:number;checkType:string;result:string;notes:string}}>('/api/v1/staff/kyc/:id/checks',{schema:{security,params,body:schema({version,checkType:{type:'string',enum:['identity','address','sanctions']},result:{type:'string',enum:['pass','fail','review']},notes:{type:'string',minLength:1,maxLength:1000}},['version','checkType','result','notes'])}},async req=>{
- const a=await actor(req,pool,verify);staff(a,'application.approve');return tx(pool,async c=>{const x=await review(c,req.params.id,a.id,true);if(x.version!==req.body.version)throw new ApiError(409,'stale_version');
- if(a.id===x.submitted_by||a.id===x.requested_by)throw new ApiError(403,'maker_checker');
- const r=await c.query("INSERT INTO compliance_checks(party_id,application_version_id,check_type,status,result,reviewed_by,reviewed_at,completed_at,notes,expires_at) VALUES($1,$2,$3,'completed',$4,$5,now(),now(),$6,now()+interval '24 hours') RETURNING id",[x.party_id,x.revision_id,req.body.checkType,req.body.result,a.id,req.body.notes]);
- const ver=await c.query('UPDATE approval_requests SET version=version+1 WHERE id=$1 RETURNING version',[x.id]);
- await audit(c,a.id,'kyc.check_recorded',x.application_id);return {checkId:r.rows[0].id,version:ver.rows[0].version};
+ const a=await actor(req,pool,verify);staff(a,'application.approve');const b=req.body;
+ return tx(pool,async c=>{
+ try{return (await c.query('SELECT public.kyc_record_check($1,$2,$3,$4,$5,$6) result',[a.id,req.params.id,b.version,b.checkType,b.result,b.notes])).rows[0].result}
+ catch(e){const code=(e as {code?:string}).code;if(code==='42501')throw new ApiError(403,'assigned_reviewer_required');if(code==='40001')throw new ApiError(409,'stale_version');if(code==='P0002')throw new ApiError(404,'not_found');if(code==='22023')throw new ApiError(400,'invalid_check');throw e}
+
  });
  });
  app.post<{Params:{id:string};Body:{version:number;action:string;reason?:string}}>('/api/v1/staff/kyc/:id/decision',{schema:{security,params,body:schema({version,action:{type:'string',enum:['approve','reject','return']},reason:{type:'string',minLength:1,maxLength:1000}},['version','action'])}},async req=>{

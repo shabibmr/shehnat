@@ -34,7 +34,8 @@ This is the consolidated engineering backlog, not a production release certifica
 - [x] Migration 021 profile and assignment commands verified (48453193808, 48453193807, 48453193795).
 - [x] Migration 022 listing decisions verified (48453364151, 48453364229, 48453364235).
 - [x] Migration 023 identity KYC decisions verified (48453669009, 48453669051, 48453669007).
-- [x] Migration 024 encapsulates manager registration decisions, owner-approved exposure and activation; CI pending.
+- [x] Migration 024 manager registration decisions and activation verified (48454005551, 48454005388, 48454005391).
+- [x] Migration 025 encapsulates identity KYC compliance check recording, version increments and audit; CI pending.
 - [ ] P0 Refactor remaining direct IAM/approval writes to constrained commands; provision application, worker and migration owner identities, bind restricted capabilities and verify all APIs under non-owner credentials; audit actor binding.
 - [ ] P0 Resolve cross-domain journal uniqueness, row locking order and race conditions with administrative restriction updates.
 - [ ] P1 Complete full ISO country data, approved country restrictions, reference and template governance.
