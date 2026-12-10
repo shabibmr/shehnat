@@ -374,4 +374,87 @@ END $;
 REVOKE ALL ON FUNCTION public.sale_evidence_read(uuid,uuid,uuid,text),public.sale_receipt_list(uuid,uuid,integer),public.sale_receipt_correct(uuid,uuid,integer,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.sale_evidence_read(uuid,uuid,uuid,text),public.sale_receipt_list(uuid,uuid,integer),public.sale_receipt_correct(uuid,uuid,integer,uuid) TO shehnat_api_trade;
 
+
+-- Returned invoice corrections preserve the original sale identity and audit history.
+ALTER TABLE public.shipment_sales DROP CONSTRAINT shipment_sales_status_check;
+ALTER TABLE public.shipment_sales ADD CONSTRAINT shipment_sales_status_check CHECK(status IN ('draft','proposed','returned','confirmed','void'));
+CREATE OR REPLACE FUNCTION public.sale_guard_state() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $
+BEGIN
+ IF TG_OP='DELETE' THEN RAISE EXCEPTION 'sale history immutable'; END IF;
+ IF TG_OP='INSERT' THEN
+ IF NEW.status NOT IN ('draft','proposed') OR NEW.confirmed_by IS NOT NULL OR NEW.confirmed_at IS NOT NULL THEN RAISE EXCEPTION 'invalid initial sale'; END IF;
+ ELSE
+ IF OLD.sale_kind<>'original' OR NEW.version<>OLD.version+1 OR NOT ((OLD.status IN ('draft','returned') AND NEW.status='proposed') OR (OLD.status='proposed' AND NEW.status IN ('returned','confirmed'))) OR (to_jsonb(OLD)-'status'-'version'-'confirmed_by'-'confirmed_at'-'decision_reason'-'invoice_reference'-'invoice_date'-'amount_cents'-'evidence_version_id') IS DISTINCT FROM (to_jsonb(NEW)-'status'-'version'-'confirmed_by'-'confirmed_at'-'decision_reason'-'invoice_reference'-'invoice_date'-'amount_cents'-'evidence_version_id') THEN RAISE EXCEPTION 'invalid sale transition'; END IF;
+ IF OLD.status='proposed' AND (NEW.invoice_reference IS DISTINCT FROM OLD.invoice_reference OR NEW.invoice_date IS DISTINCT FROM OLD.invoice_date OR NEW.amount_cents IS DISTINCT FROM OLD.amount_cents OR NEW.evidence_version_id IS DISTINCT FROM OLD.evidence_version_id) THEN RAISE EXCEPTION 'reviewed invoice immutable'; END IF;
+ END IF;
+ IF NEW.status='confirmed' AND (NEW.confirmed_by IS NULL OR NEW.confirmed_by=NEW.created_by OR NEW.confirmed_at IS NULL OR NEW.invoice_date IS NULL OR NEW.evidence_version_id IS NULL OR length(btrim(coalesce(NEW.invoice_reference,''))) NOT BETWEEN 1 AND 200) THEN RAISE EXCEPTION 'independent confirmed sale required'; END IF;
+ RETURN NEW;
+END $;
+CREATE FUNCTION public.sale_return(p_actor uuid,p_sale uuid,p_version integer,p_reason text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $
+DECLARE sh uuid; r public.shipment_sales%ROWTYPE;
+BEGIN
+ PERFORM public.treasury_require_permission(p_actor);
+ SELECT shipment_id INTO sh FROM public.shipment_sales WHERE id=p_sale;
+ IF NOT FOUND THEN RAISE EXCEPTION 'not_found' USING ERRCODE='P0002'; END IF;
+ PERFORM public.expense_context(sh);
+ SELECT * INTO r FROM public.shipment_sales WHERE id=p_sale FOR UPDATE;
+ IF r.created_by=p_actor THEN RAISE EXCEPTION 'independent approval required' USING ERRCODE='42501'; END IF;
+ IF r.status<>'proposed' OR r.version IS DISTINCT FROM p_version OR r.sale_kind<>'original' THEN RAISE EXCEPTION 'stale sale' USING ERRCODE='40001'; END IF;
+ IF length(btrim(coalesce(p_reason,''))) NOT BETWEEN 1 AND 1000 THEN RAISE EXCEPTION 'reason required' USING ERRCODE='22023'; END IF;
+ UPDATE public.shipment_sales SET status='returned',decision_reason=btrim(p_reason),version=version+1 WHERE id=p_sale RETURNING * INTO r;
+ INSERT INTO public.audit_logs(actor_id,actor_kind,action,entity_type,entity_id,details) VALUES(p_actor,'user','sale.return','shipment_sale',r.id,jsonb_build_object('reason',btrim(p_reason),'version',r.version));
+ RETURN jsonb_build_object('id',r.id,'status',r.status,'version',r.version);
+END $;
+CREATE FUNCTION public.sale_resubmit(p_actor uuid,p_sale uuid,p_version integer,p_invoice text,p_date date,p_amount bigint,p_doc uuid) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $
+DECLARE sh uuid; manager uuid; r public.shipment_sales%ROWTYPE; before jsonb;
+BEGIN
+ SELECT shipment_id INTO sh FROM public.shipment_sales WHERE id=p_sale;
+ IF NOT FOUND THEN RAISE EXCEPTION 'not_found' USING ERRCODE='P0002'; END IF;
+ PERFORM public.expense_context(sh);
+ manager:=public.sale_actor(p_actor,sh);
+ PERFORM public.shipment_actor(p_actor,manager);
+ SELECT * INTO r FROM public.shipment_sales WHERE id=p_sale FOR UPDATE;
+ IF r.created_by<>p_actor THEN RAISE EXCEPTION 'sale maker required' USING ERRCODE='42501'; END IF;
+ IF r.status NOT IN ('draft','returned') OR r.version IS DISTINCT FROM p_version OR r.sale_kind<>'original' THEN RAISE EXCEPTION 'stale sale' USING ERRCODE='40001'; END IF;
+ IF length(btrim(coalesce(p_invoice,''))) NOT BETWEEN 1 AND 200 OR p_date IS NULL OR p_date>current_date OR p_amount IS NULL OR p_amount NOT BETWEEN 1 AND 100000000000 THEN RAISE EXCEPTION 'invalid invoice' USING ERRCODE='22023'; END IF;
+ PERFORM public.sale_evidence_check(sh,p_doc,'sale_invoice');
+ before:=jsonb_build_object('invoiceReference',r.invoice_reference,'amountCents',r.amount_cents::text,'invoiceDate',r.invoice_date,'evidenceVersionId',r.evidence_version_id);
+ UPDATE public.shipment_sales SET status='proposed',invoice_reference=btrim(p_invoice),invoice_date=p_date,amount_cents=p_amount,evidence_version_id=p_doc,version=version+1 WHERE id=p_sale RETURNING * INTO r;
+ INSERT INTO public.audit_logs(actor_id,actor_kind,action,entity_type,entity_id,details) VALUES(p_actor,'user','sale.resubmit','shipment_sale',r.id,jsonb_build_object('before',before,'version',r.version));
+ RETURN jsonb_build_object('id',r.id,'status',r.status,'version',r.version);
+END $;
+CREATE FUNCTION public.sale_collection_projection(p_shipment uuid) RETURNS jsonb LANGUAGE sql STABLE SET search_path=pg_catalog,public,pg_temp AS $
+ SELECT coalesce((SELECT jsonb_build_object('expectedSaleCents',sh.expected_sale_cents::text,'invoiceAmountCents',s.amount_cents::text,'receivedCents',r.total::text,'approvedShortfallCents',f.total::text,'outstandingCents',greatest(s.amount_cents-r.total-f.total,0)::text,'collectionStatus',CASE WHEN f.total>0 THEN 'closed_with_shortfall' WHEN r.total=s.amount_cents THEN 'fully_paid' WHEN EXISTS(SELECT 1 FROM public.shipment_sale_shortfalls q WHERE q.sale_id=s.id AND q.status='proposed') THEN 'shortfall_under_review' WHEN r.total>0 THEN 'partially_paid' ELSE 'awaiting_payment' END,'collectionClosed',r.total+f.total=s.amount_cents AND NOT EXISTS(SELECT 1 FROM public.shipment_receipt_requests q WHERE q.sale_id=s.id AND q.status IN ('pending','returned')))
+ FROM public.shipment_sales s JOIN public.shipments sh ON sh.id=s.shipment_id CROSS JOIN LATERAL(SELECT coalesce(sum(amount_cents),0) total FROM public.shipment_sale_receipts WHERE sale_id=s.id) r CROSS JOIN LATERAL(SELECT coalesce(sum(amount_cents),0) total FROM public.shipment_sale_shortfalls WHERE sale_id=s.id AND status='approved') f WHERE s.shipment_id=p_shipment AND s.sale_kind='original' AND s.status='confirmed'),jsonb_build_object('collectionStatus','awaiting_sale','collectionClosed',false))
+$;
+CREATE FUNCTION public.sale_listing_reconciliation(p_actor uuid,p_listing uuid) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $
+DECLARE l public.listings%ROWTYPE; cap numeric; receipts numeric; expenses numeric; refunds numeric; actual numeric; expected numeric; items jsonb;
+BEGIN
+ SELECT * INTO l FROM public.listings WHERE id=p_listing AND approved_version_id IS NOT NULL FOR SHARE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'not_found' USING ERRCODE='P0002'; END IF;
+ IF public.treasury_staff(p_actor) THEN PERFORM public.treasury_require_permission(p_actor); ELSIF public.shipment_actor(p_actor,l.manager_party_id)<>'operations' THEN RAISE EXCEPTION 'staff required' USING ERRCODE='42501'; END IF;
+ SELECT raised_cents,refunded_cents INTO cap,refunds FROM public.listing_capital_summary WHERE listing_id=p_listing;
+ SELECT paid_expense_cents,received_sale_cents INTO expenses,receipts FROM public.listing_trade_finance_summary WHERE listing_version_id=l.approved_version_id;
+ SELECT b.balance_cents INTO actual FROM public.ledger_accounts a JOIN public.ledger_balances b ON b.account_id=a.id WHERE a.listing_id=p_listing AND a.kind='escrow';
+ expected:=cap+receipts-expenses-refunds;
+ SELECT coalesce(jsonb_agg(jsonb_build_object('shipmentId',sh.id,'operationalStage',coalesce(sp.derived_stage,0),'collection',public.sale_collection_projection(sh.id)) ORDER BY sh.shipment_number),'[]'::jsonb) INTO items FROM public.shipments sh LEFT JOIN public.shipment_progress sp ON sp.shipment_id=sh.id WHERE sh.listing_version_id=l.approved_version_id;
+ RETURN jsonb_build_object('listingId',p_listing,'capitalCents',cap::text,'refundCents',refunds::text,'receivedCents',receipts::text,'paidExpenseCents',expenses::text,'expectedEscrowCents',expected::text,'actualEscrowCents',actual::text,'reconciliationStatus',CASE WHEN l.status='completed' THEN 'post_settlement_not_supported' WHEN actual=expected THEN 'matched' ELSE 'mismatch' END,'shipments',items,'settlementAuthorized',false);
+END $;
+CREATE OR REPLACE FUNCTION public.investor_listing_progress(p_actor uuid,p_listing uuid)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $
+DECLARE v_id uuid; p_id uuid; result jsonb;
+BEGIN
+ SELECT p.id INTO p_id FROM public.parties p JOIN public.users u ON u.id=p.user_id WHERE u.id=p_actor AND u.status='active' AND u.account_type='customer';
+ IF NOT FOUND THEN RAISE EXCEPTION 'forbidden' USING ERRCODE='42501'; END IF;
+ SELECT l.approved_version_id INTO v_id FROM public.listings l WHERE l.id=p_listing AND (
+ EXISTS(SELECT 1 FROM public.contributions c WHERE c.listing_id=l.id AND c.party_id=p_id AND c.source='investor')
+ OR (l.status='live' AND EXISTS(SELECT 1 FROM public.parties p JOIN public.party_roles r ON r.party_id=p.id WHERE p.id=p_id AND p.status='active' AND p.kyc_status='approved' AND r.role_code='investor' AND r.status='active' AND NOT EXISTS(SELECT 1 FROM public.party_restrictions x WHERE x.party_id=p.id AND x.restriction_type IN ('investment_block','account_suspension') AND x.effective_from<=now() AND (x.effective_to IS NULL OR x.effective_to>now()) AND x.released_at IS NULL) AND NOT EXISTS(SELECT 1 FROM public.country_restrictions x WHERE x.country_id=p.residence_country_id AND x.restriction_type IN ('investment','all') AND x.effective_from<=now() AND (x.effective_to IS NULL OR x.effective_to>now()) AND x.revoked_at IS NULL))));
+ IF v_id IS NULL THEN RAISE EXCEPTION 'not_found' USING ERRCODE='P0002'; END IF;
+ SELECT jsonb_build_object('listingId',p_listing,'expectedCostCents',v.funding_target_cents::text,'expectedSaleCents',v.expected_sale_cents::text,'paidExpenseCents',f.paid_expense_cents::text,'receivedSaleCents',f.received_sale_cents::text,'stage',coalesce(lp.derived_stage,0),'shipments',coalesce((SELECT jsonb_agg(jsonb_build_object('number',sh.shipment_number,'name',sh.name,'plannedStartDays',sh.planned_start_days,'collection',public.sale_collection_projection(sh.id),'stage',coalesce(sp.derived_stage,0),'milestones',coalesce((SELECT jsonb_agg(jsonb_build_object('stage',st.stage_no,'recordedAt',h.created_at) ORDER BY st.stage_no) FROM public.shipment_stage_history h JOIN public.shipment_stages st ON st.id=h.stage_id WHERE h.shipment_id=sh.id),'[]'::jsonb)) ORDER BY sh.shipment_number) FROM public.shipments sh LEFT JOIN public.shipment_progress sp ON sp.shipment_id=sh.id WHERE sh.listing_version_id=v.id),'[]'::jsonb)) INTO result FROM public.listing_versions v JOIN public.listing_trade_finance_summary f ON f.listing_version_id=v.id LEFT JOIN public.listing_progress lp ON lp.listing_version_id=v.id WHERE v.id=v_id;
+ RETURN result;
+END $;
+
+REVOKE ALL ON FUNCTION public.sale_return(uuid,uuid,integer,text),public.sale_resubmit(uuid,uuid,integer,text,date,bigint,uuid),public.sale_collection_projection(uuid),public.sale_listing_reconciliation(uuid,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.sale_return(uuid,uuid,integer,text),public.sale_resubmit(uuid,uuid,integer,text,date,bigint,uuid),public.sale_listing_reconciliation(uuid,uuid) TO shehnat_api_trade;
+
 COMMIT;
