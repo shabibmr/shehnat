@@ -1,0 +1,86 @@
+name: Admin local PostgreSQL 18 integration
+on:
+  push:
+    paths: ['production/local/**','production/admin/**','production/backend/**','database/**','.github/workflows/production-admin-integration.yml']
+  pull_request:
+    paths: ['production/local/**','production/admin/**','production/backend/**','database/**','.github/workflows/production-admin-integration.yml']
+permissions:
+  contents: read
+jobs:
+  pg18-validation:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: adm006_validation
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgresql://postgres:ci-only@localhost:5432/adm006_validation
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - run: bash database/validate.sh
+      - name: Provision restricted disposable API login
+        run: |
+          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE shehnat_ci_onboarding LOGIN INHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD 'ci-onboarding-only';
+          GRANT shehnat_api_onboarding,shehnat_api_staff_review,shehnat_api_trade TO shehnat_ci_onboarding;
+          SQL
+      - run: npm ci --no-audit --no-fund
+        working-directory: production/backend
+      - run: npm test
+        working-directory: production/backend
+        env:
+          RESTRICTED_ONBOARDING_DATABASE_URL: postgresql://shehnat_ci_onboarding:ci-onboarding-only@localhost:5432/adm006_validation
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Validate shell syntax
+        run: for file in production/local/*.sh; do bash -n "$file"; done
+      - name: Install locked browser runner
+        working-directory: production/local
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Start real local stack and run browser tests
+        run: |
+          bash production/local/start.sh > /tmp/adm006-start.log 2>&1 &
+          supervisor=$!
+          trap 'kill "$supervisor" 2>/dev/null || true; wait "$supervisor" 2>/dev/null || true; tail -n 80 /tmp/adm006-start.log; bash production/local/reset.sh --confirm-disposable-adm006' EXIT
+          for n in $(seq 1 240); do
+            if test -f production/local/.state/ready; then break; fi
+            if ! kill -0 "$supervisor" 2>/dev/null; then echo 'Local stack failed'; exit 1; fi
+            sleep 1
+          done
+          test -f production/local/.state/ready
+          bash production/local/verify-runtime.sh
+          (cd production/local && npm test)
+          bash production/local/verify-runtime.sh
+          git diff --exit-code -- production/local/package-lock.json production/admin/package-lock.json production/backend/package-lock.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: adm006-browser-results
+          path: production/local/test-results/results.json
+          if-no-files-found: warn
+          retention-days: 7

@@ -1,6 +1,7 @@
 import {test,expect} from '@playwright/test';
 import {readFileSync} from 'node:fs';
 import {token} from '../identity.mjs';
+const listings=JSON.parse(readFileSync(new URL('../.state/listings.json',import.meta.url)));
 const records=JSON.parse(readFileSync(new URL('../.state/records.json',import.meta.url)));
 async function login(page,subject,overrides={}){
  await page.goto('/approvals');
@@ -43,4 +44,31 @@ test('reviewer assigns real KYC request and opens submitted details',async({page
  expect(response.status()).toBe(200);expect((await response.body()).subarray(0,5).toString()).toBe('%PDF-');
  const denied=await page.request.get('/api/v1/staff/kyc/'+records.kyc.id+'/documents/'+records.kyc.docs[0],{headers:{Authorization:'Bearer '+token('reviewer-b')}});
  expect(denied.status()).toBe(403);
+});
+
+test('real Broker registration and evidence',async({page})=>{
+ await login(page,'reviewer-b');
+ const row=page.getByRole('row').filter({hasText:records.brokerReview.id.slice(0,8)});
+ await expect(row).toContainText('Unassigned');
+ await row.getByRole('button',{name:/Assign .* to me/i}).click();
+ await expect(row).toContainText('You');
+ await row.getByRole('link',{name:/Open review/}).click();
+ await expect(page.getByRole('heading',{name:/Deal Broker registration: ADM006 Individual Trader/})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Trading evidence'})).toBeVisible();
+ const response=await page.request.get('/api/v1/staff/manager-applications/'+records.brokerReview.id+'/documents/'+records.brokerReview.docs[0],{headers:{Authorization:'Bearer '+token('reviewer-b')}});
+ expect(response.status()).toBe(200);
+});
+test('ordinary listing and closed shareholder funding state through browser',async({page})=>{
+ await login(page,'owner');
+ for(const scenario of ['ordinary','shareholder']){
+  const row=page.getByRole('row').filter({hasText:listings[scenario].slice(0,8)});
+  await expect(row).toContainText('Unassigned');
+  await row.getByRole('button',{name:/Assign .* to me/i}).click();
+  await expect(row).toContainText('You');
+  await row.getByRole('link',{name:/Open review/}).click();
+  await expect(page.getByRole('heading',{name:'Market assessment'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Shareholder review'})).toBeVisible();
+  if(scenario==='shareholder')await expect(page.getByText('Financial execution disabled; Shareholder approval is blocked.')).toBeVisible();
+  await page.getByRole('link',{name:'Review queue',exact:true}).click();
+ }
 });

@@ -37,10 +37,12 @@ node "$LOCAL_DIR/identity.mjs" serve > "$STATE/identity.log" 2>&1 & pids+=("$!")
 (cd production/backend; npm ci --no-audit --no-fund; npm run build)
 (cd production/admin; npm ci --no-audit --no-fund)
 key="$(openssl rand -hex 32)"
-(cd production/backend; exec env -i PATH="$PATH" HOME="$HOME" DATABASE_URL="$runtime_url" OIDC_ISSUER=https://securetoken.google.com/adm-006-local OIDC_AUDIENCE=adm-006-local OIDC_JWKS_URL=https://127.0.0.1:54443/jwks NODE_EXTRA_CA_CERTS="$STATE/tls.crt" PORT=58080 REQUIRE_STAFF_MFA=true ENABLE_SWAGGER=false KYC_STORAGE_DIR="$STATE/evidence" KYC_ENCRYPTION_KEY_HEX="$key" KYC_ENCRYPTION_KEY_ID=adm006-local KYC_CLAMSCAN_PATH="$STATE/scanner" node dist/server.js) > "$STATE/backend.log" 2>&1 & pids+=("$!")
+(cd production/backend; exec env -i PATH="$PATH" HOME="$HOME" DATABASE_URL="$runtime_url" OIDC_ISSUER=https://securetoken.google.com/adm-006-local OIDC_AUDIENCE=adm-006-local OIDC_JWKS_URL=https://127.0.0.1:54443/jwks NODE_EXTRA_CA_CERTS="$STATE/tls.crt" PORT=58080 LISTEN_HOST=127.0.0.1 REQUIRE_STAFF_MFA=true ENABLE_SWAGGER=false KYC_STORAGE_DIR="$STATE/evidence" KYC_ENCRYPTION_KEY_HEX="$key" KYC_ENCRYPTION_KEY_ID=adm006-local KYC_CLAMSCAN_PATH="$STATE/scanner" node dist/server.js) > "$STATE/backend.log" 2>&1 & pids+=("$!")
 wait_url(){ for i in $(seq 1 60); do if curl --fail --silent "$1" >/dev/null; then return 0; fi; sleep 1; done; echo "Health check failed: $1" >&2; return 1; }
 wait_url http://127.0.0.1:58080/health/ready
-node "$LOCAL_DIR/seed.mjs"
+env -i PATH="$PATH" HOME="$HOME" node "$LOCAL_DIR/seed.mjs"
+sql < "$LOCAL_DIR/listings.sql"
+sql -Atc "select json_object_agg(scenario,request_id) from adm006_listing_fixture" > "$STATE/listings.json"
 (cd production/admin; exec env -i PATH="$PATH" HOME="$HOME" VITE_AUTH_MODE=dev VITE_API_TARGET=http://127.0.0.1:58080 node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 55173 --strictPort) > "$STATE/admin.log" 2>&1 & pids+=("$!")
 wait_url http://127.0.0.1:55173/health/ready
 touch "$STATE/ready"
