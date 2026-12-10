@@ -19,7 +19,7 @@ CREATE FUNCTION public.shareholder_eligible(p_party uuid) RETURNS boolean LANGUA
  SELECT EXISTS(SELECT 1 FROM public.parties p JOIN public.users u ON u.id=p.user_id
  WHERE p.id=p_party AND p.status='active' AND p.kyc_status='approved' AND u.status='active' AND u.account_type='customer'
  AND EXISTS(SELECT 1 FROM public.party_roles r WHERE r.party_id=p.id AND r.role_code IN ('investor','manager') AND r.status='active')
- AND NOT EXISTS(SELECT 1 FROM public.party_restrictions x WHERE x.party_id=p.id AND x.restriction_type='account_suspension' AND x.effective_from<=now() AND (x.effective_to IS NULL OR x.effective_to>now()) AND x.released_at IS NULL))
+ AND NOT EXISTS(SELECT 1 FROM public.party_restrictions x WHERE x.party_id=p.id AND x.restriction_type IN ('account_suspension','listing_block','investment_block','wallet_hold') AND x.effective_from<=now() AND (x.effective_to IS NULL OR x.effective_to>now()) AND x.released_at IS NULL))
 $eligible$;
 REVOKE ALL ON FUNCTION public.shareholder_eligible(uuid) FROM PUBLIC;
 
@@ -46,6 +46,24 @@ BEGIN
 END $role$;
 REVOKE ALL ON FUNCTION public.owner_set_shareholder(uuid,uuid,integer,boolean,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.owner_set_shareholder(uuid,uuid,integer,boolean,text) TO shehnat_api_staff_review;
+
+-- Preserve the existing 053 API contract, but use the same eligibility and
+-- lifecycle command for activation. Suspension remains distinct from revocation.
+CREATE OR REPLACE FUNCTION public.owner_shareholder_save(p_actor uuid,p_party uuid,p_version integer,p_status text,p_reason text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $compat$
+DECLARE r public.party_roles%ROWTYPE;
+BEGIN
+ IF NOT public.common_is_owner(p_actor) THEN RAISE EXCEPTION 'owner_required' USING ERRCODE='42501'; END IF;
+ IF p_status IS NULL OR p_status NOT IN ('active','suspended') OR p_version IS NULL OR p_version<0 OR length(btrim(coalesce(p_reason,''))) NOT BETWEEN 1 AND 1000 THEN RAISE EXCEPTION 'invalid shareholder command' USING ERRCODE='22023'; END IF;
+ PERFORM 1 FROM public.parties WHERE id=p_party FOR UPDATE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'not_found' USING ERRCODE='P0002'; END IF;
+ SELECT * INTO r FROM public.party_roles WHERE party_id=p_party AND role_code='shareholder' FOR UPDATE;
+ IF coalesce(r.version,0)<>p_version OR (r.id IS NULL AND p_status<>'active') OR (r.id IS NOT NULL AND (r.status NOT IN ('active','suspended') OR r.status=p_status)) THEN RAISE EXCEPTION 'stale_version' USING ERRCODE='40001'; END IF;
+ IF p_status='active' THEN RETURN public.owner_set_shareholder(p_actor,p_party,p_version,true,p_reason); END IF;
+ UPDATE public.party_roles SET status='suspended',version=version+1,updated_at=now(),reason=btrim(p_reason),suspended_at=now() WHERE id=r.id RETURNING * INTO r;
+ INSERT INTO public.audit_logs(actor_id,actor_kind,action,entity_type,entity_id,details) VALUES(p_actor,'user','shareholder.suspended','party_role',r.id,jsonb_build_object('partyId',p_party,'reason',btrim(p_reason),'version',r.version));
+ RETURN jsonb_build_object('partyId',p_party,'status',r.status,'version',r.version);
+END $compat$;
 
 CREATE FUNCTION public.staff_shareholder_candidates(p_actor uuid,p_offset integer)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $candidates$
