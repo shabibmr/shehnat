@@ -51,6 +51,9 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
   String? _token;
   String? _account;
   SessionAccount? _session;
+  Timer? _accessRefreshTimer;
+  // UI freshness only: backend authorization remains mandatory on every command.
+  static const _accessRefreshInterval = Duration(minutes: 1);
 
   @override
   void initState() {
@@ -69,13 +72,35 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _refreshAccess();
+      _scheduleAccessRefresh();
+    } else {
+      _accessRefreshTimer?.cancel();
+      _accessRefreshTimer = null;
+    }
+  }
+
+  void _refreshAccess() {
     final session = _session;
-    // Revalidate server permissions and KYC after returning to the app. The
-    // access BLoC removes authorization while its refresh is outstanding.
-    if (state == AppLifecycleState.resumed && session != null &&
-        _auth.isCurrentSession(session) && !_access.isClosed) {
+    if (session != null && _auth.isCurrentSession(session) && !_access.isClosed) {
       _access.add(const AccessRefreshRequested());
     }
+  }
+
+  void _scheduleAccessRefresh() {
+    _accessRefreshTimer?.cancel();
+    _accessRefreshTimer = null;
+    final session = _session;
+    if (session == null || !_auth.isCurrentSession(session) ||
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return;
+    _accessRefreshTimer = Timer.periodic(_accessRefreshInterval, (_) {
+      if (mounted && identical(_session, session) && _auth.isCurrentSession(session) &&
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
+          _access.state is! AccessLoading) {
+        _refreshAccess();
+      }
+    });
   }
 
   void _replaceScope(String? token, String? account, [SessionAccount? session]) {
@@ -115,6 +140,7 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
     unawaited(_accessSubscription?.cancel());
     setState(() => _replaceScope(token, account, state is AuthAuthenticated ? state.account : null));
     _listenAccess();
+    _scheduleAccessRefresh();
     unawaited(oldAccess.close());
     oldApi.close();
     unawaited(oldFinancial.close());
@@ -122,6 +148,7 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _accessRefreshTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_subscription.cancel());
     unawaited(_accessSubscription?.cancel());
