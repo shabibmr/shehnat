@@ -1,4 +1,4 @@
-import {createRemoteJWKSet,jwtVerify} from 'jose';
+import {createRemoteJWKSet,jwtVerify,customFetch} from 'jose';
 import type {Pool} from 'pg';
 import type {FastifyRequest} from 'fastify';
 import type {Config} from './config.js';
@@ -6,14 +6,24 @@ export interface Identity {issuer:string;subject:string;email?:string;emailVerif
 export interface Actor {id:string;account_type:string;party_id:string|null;permissions:string[]}
 export class ApiError extends Error {constructor(public statusCode:number,public code:string){super(code)}}
 export type Verify=(token:string)=>Promise<Identity>;
+class KeyServiceUnavailable extends Error {}
 export function verifier(c:Config):Verify{
- const jwks=createRemoteJWKSet(new URL(c.jwksUrl));
+ const jwks=createRemoteJWKSet(new URL(c.jwksUrl),{[customFetch]:async(url,options)=>{
+  try{
+   const response=await fetch(url,options);
+   if(response.status!==200)throw new KeyServiceUnavailable();
+   return response;
+  }catch{throw new KeyServiceUnavailable()}
+ }});
  return async token=>{try{
  const {payload:p}=await jwtVerify(token,jwks,{issuer:c.issuer,audience:c.audience,algorithms:['RS256','ES256'],requiredClaims:['sub','iat','exp']});
  if(typeof p.sub!=='string'||!p.sub||p.sub.length>255||typeof p.iat!=='number'||p.iat>Date.now()/1000+30||Date.now()/1000-p.iat>900)throw Error('token age');
  const firebase=p.firebase as {sign_in_second_factor?:unknown}|undefined;
  return {requireStaffMfa:c.requireStaffMfa===true,secondFactor:typeof firebase?.sign_in_second_factor==='string'?firebase.sign_in_second_factor:undefined,issuer:c.issuer,subject:p.sub,email:typeof p.email==='string'?p.email:undefined,emailVerified:p.email_verified===true};
- }catch{throw new ApiError(401,'invalid_token')}};
+ }catch(error){
+  if(error instanceof KeyServiceUnavailable||(error as {code?:string})?.code==='ERR_JWKS_TIMEOUT')throw new ApiError(503,'authentication_unavailable');
+  throw new ApiError(401,'invalid_token')
+ }};
 }
 export async function identity(req:FastifyRequest,verify:Verify){
  const h=req.headers.authorization;if(!h?.startsWith('Bearer ')||h.length>8192)throw new ApiError(401,'authentication_required');

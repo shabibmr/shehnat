@@ -15,7 +15,7 @@ class ApiException implements Exception {
 }
 
 class ApiClient {
-  ApiClient({required this.baseUrl, this.token, this.tokenProvider, this.onSessionRejected, http.Client? httpClient})
+  ApiClient({required this.baseUrl, this.token, this.tokenProvider, this.onSessionRejected, this.credentialTimeout = const Duration(seconds: 20), http.Client? httpClient})
     : _http = httpClient ?? http.Client(),
       _ownsClient = httpClient == null;
 
@@ -23,6 +23,7 @@ class ApiClient {
   final String? token;
   final Future<String> Function()? tokenProvider;
   final void Function()? onSessionRejected;
+  final Duration credentialTimeout;
   final http.Client _http;
   final bool _ownsClient;
   bool _closed = false;
@@ -48,12 +49,17 @@ class ApiClient {
     _checkCurrent();
     final provider = tokenProvider;
     if (provider == null) return token;
-    final pending = _credentialInFlight ??= Future<String>.sync(provider);
+    final pending = _credentialInFlight ??= Future<String>.sync(provider).timeout(credentialTimeout);
     try {
-      final value = await pending.timeout(const Duration(seconds: 20));
+      final value = await pending;
       _checkCurrent();
       if (value.trim().isEmpty) throw const SessionRevoked();
       return value;
+    } on SessionRevoked {
+      if (!_closed && _sessionIsCurrent?.call() != false && identical(_credentialInFlight,pending)) {
+        onSessionRejected?.call();
+      }
+      rethrow;
     } finally {
       if (identical(_credentialInFlight, pending)) _credentialInFlight = null;
     }

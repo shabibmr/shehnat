@@ -74,26 +74,17 @@ class _AppState extends State<ShehnatInvestorApp> {
     _api = ApiSessionScope(
       baseUrl: apiBaseUrl, token: token, createClient: widget.createClient,
       isCurrent: () => session==null ? _auth.state is! AuthAuthenticated :
-        _auth.state is AuthAuthenticated && identical((_auth.state as AuthAuthenticated).account,session) &&
-        (repository is! ObservableGoogleSessionRepository || repository.currentIdentity==session.providerUid),
+        _auth.isCurrentSession(session),
       onSessionRejected: session == null ? null : () {
         if (!_auth.isClosed) _auth.add(AuthSessionRevoked(session));
       },
       tokenProvider: repository is GoogleSessionRepository && session != null
-          ? () async {
-              try {
-                return await repository.freshCredential(session);
-              } on SessionRevoked {
-                if (!_auth.isClosed) _auth.add(AuthSessionRevoked(session));
-                rethrow;
-              }
-            } : null,
+          ? () => repository.freshCredential(session) : null,
     );
     _financial = FinancialScope(InvestorReadRepository(_api.api), widget.pendingStore);
     final api=_api;
     _access=AccessBloc(AccessRepository(api.api,account??'').load,
-      isCurrent:()=>identical(_api,api)&&session!=null&&_auth.state is AuthAuthenticated&&identical((_auth.state as AuthAuthenticated).account,session)&&
-        (repository is! ObservableGoogleSessionRepository || repository.currentIdentity==session.providerUid));
+      isCurrent:()=>identical(_api,api)&&session!=null&&_auth.isCurrentSession(session));
     if(session!=null) _access.add(const AccessRefreshRequested());
   }
 
