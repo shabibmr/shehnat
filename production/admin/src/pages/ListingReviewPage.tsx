@@ -5,7 +5,8 @@ import { useClearDrafts, useDraft } from '../lib/draft';
 import { api, type AssessmentOutcome, type DecisionAction } from '../api/endpoints';
 import { ListingPlanView } from '../components/ListingPlanView';
 import { Card, DecisionForm, Empty, ErrorNote, Loading, Page, Status } from '../components/ui';
-import { dateTime, usd, usdToCents } from '../lib/format';
+import { downloadEvidence } from '../lib/downloadEvidence';
+import { dateTime, usd, usdToCents, bytes } from '../lib/format';
 
 const outcomes: { value: AssessmentOutcome; label: string }[] = [
   { value: 'acceptable', label: 'Acceptable' },
@@ -27,6 +28,7 @@ export function ListingReviewPage() {
     enabled: Boolean(listingId),
   });
 
+  const download = useMutation({mutationFn:(doc:{id:string;mime_type:string})=>downloadEvidence(()=>api.listingEvidence(id,doc.id),doc.mime_type),onError:()=>qc.invalidateQueries({queryKey:key})});
   const [price, setPrice] = useDraft(`listing:${id}:price`);
   const [outcome, setOutcome] = useState<AssessmentOutcome>('acceptable');
   const [notes, setNotes] = useDraft(`listing:${id}:assessment`);
@@ -78,6 +80,14 @@ export function ListingReviewPage() {
       ) : (
         <ListingPlanView detail={detail.data} />
       )}
+
+      <Card title="Listing evidence">
+        <p className="muted">Clean, authorized documents linked to review revision {r.revision}. Downloads are audited.</p>
+        {r.documents===undefined ? <Empty>Secure evidence metadata is unavailable.</Empty> : !r.documents.length ? <Empty>No downloadable evidence is linked to this revision.</Empty> : <ul className="list">
+          {r.documents.map((doc,index)=><li key={doc.id} className="list-row"><span>Evidence {index+1} · {doc.mime_type} · {bytes(doc.size_bytes)}</span><button type="button" className="btn btn-secondary btn-sm" disabled={q.isFetching||download.isPending||decide.isPending} aria-label={`Download listing evidence ${index+1}`} onClick={()=>download.mutate(doc)}>Download</button></li>)}
+        </ul>}
+        {download.error&&<ErrorNote error={download.error}/>}
+      </Card>
 
       <Card title="Market assessment">
         <p className="muted small">
