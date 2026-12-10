@@ -1,0 +1,34 @@
+import {useState} from 'react';
+import {useQuery} from '@tanstack/react-query';
+import {overrun,uuid} from '../api/overrun';
+import {sales,type Proceeds,type Reconciliation} from '../api/sales';
+import {Card,Page,Loading,ErrorNote,Status} from '../components/ui';
+import {usd} from '../lib/format';
+export function ProceedsAmounts({data}:{data:Proceeds}){
+ return <Card title="Sale proceeds reconciliation"><dl className="details">{[['Received',data.receivedCents],['Reserved',data.reservedCents],['Consumed',data.consumedCents],['Available',data.availableCents],['Capital committed',data.capitalCommittedCents],['Expected escrow',data.expectedEscrowCents],['Actual escrow',data.actualEscrowCents]].map(([label,value])=><div className="details-row" key={label}><dt>{label}</dt><dd>{usd(value)}</dd></div>)}</dl><Status value={data.reconciliationStatus}/><p>{data.executionEnabled?'Proceeds release gates enabled':'Proceeds approval and execution disabled'}</p></Card>
+}
+export function ReconciliationAmounts({data}:{data:Reconciliation}){
+ return <Card title="Listing reconciliation"><dl className="details">{[['Capital',data.capitalCents],['Refunds',data.refundCents],['Receipts',data.receivedCents],['Paid expenses',data.paidExpenseCents],['Expected escrow',data.expectedEscrowCents],['Actual escrow',data.actualEscrowCents]].map(([label,value])=><div className="details-row" key={label}><dt>{label}</dt><dd>{usd(value)}</dd></div>)}</dl><Status value={data.reconciliationStatus}/><p>Settlement is not authorized by this workbench.</p>{data.blockers.map(b=><p key={b}>{b}</p>)}</Card>
+}
+export function SalesProceedsPage(){
+ const cap=useQuery({queryKey:['overrun-capabilities'],queryFn:overrun.capabilities,retry:false});
+ const allowed=!cap.error&&(cap.data?.operations===true||cap.data?.finance===true);
+ const [offset,setOffset]=useState(0),[listing,setListing]=useState(''),[shipment,setShipment]=useState(''),[page,setPage]=useState(0),[receiptPage,setReceiptPage]=useState(0),[shortfallPage,setShortfallPage]=useState(0);
+ const discovery=useQuery({queryKey:['sales-discovery',offset],queryFn:()=>overrun.discovery(offset),enabled:allowed});
+ const sale=useQuery({queryKey:['sales-shipment',shipment],queryFn:()=>sales.shipment(shipment),enabled:allowed&&uuid(shipment)});
+ const saleId=sale.data?.sale?.id??'';
+ const receipts=useQuery({queryKey:['sales-receipts',saleId,receiptPage],queryFn:()=>sales.receipts(saleId,receiptPage),enabled:allowed&&uuid(saleId)});
+ const shortfalls=useQuery({queryKey:['sales-shortfalls',saleId,shortfallPage],queryFn:()=>sales.shortfalls(saleId,shortfallPage),enabled:allowed&&uuid(saleId)});
+ const proceeds=useQuery({queryKey:['sales-proceeds',listing,page],queryFn:()=>sales.proceeds(listing,page),enabled:allowed&&uuid(listing)});
+ const recon=useQuery({queryKey:['sales-recon',listing],queryFn:()=>sales.reconciliation(listing),enabled:allowed&&uuid(listing)});
+ if(cap.isPending)return <Page title="Sales and proceeds"><Loading/></Page>;
+ if(!allowed)return <Page title="Sales and proceeds"><p role="alert">Sales and proceeds access unavailable.</p>{cap.error&&<ErrorNote error={cap.error}/>}</Page>;
+ return <Page title="Sales and proceeds"><Card title="Approved listing and shipment"><label className="field">Shipment<select value={shipment} onChange={e=>{const item=discovery.data?.items.find(x=>x.shipment_id===e.target.value);setShipment(item?.shipment_id??'');setListing(item?.listing_id??'');setPage(0);setReceiptPage(0);setShortfallPage(0)}}><option value="">Select shipment</option>{discovery.data?.items.map(x=><option key={x.shipment_id} value={x.shipment_id}>{x.listing_number} · {x.listing_name} · {x.shipment_name}</option>)}</select></label><button disabled={offset===0||discovery.isFetching} onClick={()=>setOffset(Math.max(0,offset-100))}>Previous shipments</button><button disabled={!discovery.data?.hasMore||discovery.isFetching||offset>=100000} onClick={()=>setOffset(offset+100)}>Next shipments</button></Card>
+ {[discovery,sale,receipts,shortfalls,proceeds,recon].map((q,i)=>q.error?<ErrorNote key={i} error={q.error}/>:q.isFetching?<Loading key={i}/>:null)}
+ {sale.data&&<Card title="Shipment sale">{sale.data.sale?<><Status value={sale.data.sale.status}/><p>Invoice {sale.data.sale.invoiceReference} · {sale.data.sale.invoiceDate}</p><p>Invoice {usd(sale.data.sale.invoiceAmountCents)} · Received {usd(sale.data.sale.receivedCents)} · Approved shortfall {usd(sale.data.sale.approvedShortfallCents)} · Outstanding {usd(sale.data.sale.outstandingCents)}</p><Status value={sale.data.sale.collectionStatus}/></>:<p>No original sale recorded.</p>}<p>{sale.data.executionEnabled?'Receipt posting gates enabled':'Receipt posting disabled'}</p></Card>}
+ {receipts.data&&<Card title="Receipt requests">{receipts.data.items.map(r=><section key={r.id}><Status value={r.status}/><p>{r.id} · {usd(r.amount_cents)}</p>{r.external_reference&&<p>Reference: {r.external_reference}</p>}{r.posted_receipt_id&&<p>Posted receipt: {r.posted_receipt_id}</p>}</section>)}<button disabled={receiptPage===0||receipts.isFetching} onClick={()=>setReceiptPage(Math.max(0,receiptPage-100))}>Previous</button><button disabled={!receipts.data.hasMore||receipts.isFetching||receiptPage>=100000} onClick={()=>setReceiptPage(receiptPage+100)}>Next</button></Card>}
+ {shortfalls.data&&<Card title="Shortfall requests">{shortfalls.data.items.map(r=><section key={r.id}><Status value={r.status}/><p>{usd(r.amount_cents)} · Receipt snapshot {usd(r.receipt_snapshot_cents)}</p><p>{r.reason}</p></section>)}<button disabled={shortfallPage===0||shortfalls.isFetching} onClick={()=>setShortfallPage(Math.max(0,shortfallPage-100))}>Previous</button><button disabled={!shortfalls.data.hasMore||shortfalls.isFetching||shortfallPage>=100000} onClick={()=>setShortfallPage(shortfallPage+100)}>Next</button></Card>}
+ {recon.data&&<ReconciliationAmounts data={recon.data}/>}
+ {proceeds.data&&<><ProceedsAmounts data={proceeds.data}/><Card title="Confirmed source receipts">{proceeds.data.receipts.map(r=><section key={r.id}><p>{r.id} · Shipment {r.shipment_id}</p><p>Received {usd(r.amount_cents)} · Reserved {usd(r.reserved_cents)} · Consumed {usd(r.consumed_cents)} · Available {usd(r.available_cents)}</p></section>)}</Card><Card title="Cross-shipment allocations">{proceeds.data.items.map(r=><section key={r.id}><Status value={r.status}/><p>{usd(r.amount_cents)} · Receipt {r.receipt_id} → Expense {r.target_expense_id}</p><p>{r.reason}</p>{r.expense_payment_id&&<p>Expense payment {r.expense_payment_id}</p>}</section>)}<button disabled={page===0||proceeds.isFetching} onClick={()=>setPage(Math.max(0,page-100))}>Previous</button><button disabled={(!proceeds.data.hasMore&&!proceeds.data.receiptsHasMore)||proceeds.isFetching||page>=100000} onClick={()=>setPage(page+100)}>Next</button></Card></>}
+ </Page>
+}

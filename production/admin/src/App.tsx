@@ -15,6 +15,7 @@ import { LoginPage } from './pages/LoginPage';
 import { ManagerReviewPage } from './pages/ManagerReviewPage';
 import { RejectedRegistrationsPage } from './pages/RejectedRegistrationsPage';
 import { ShareholdersPage } from './pages/ShareholdersPage';
+import { SalesProceedsPage } from './pages/SalesProceedsPage';
 import { OverrunPage } from './pages/OverrunPage';
 import { SettingsPage } from './pages/SettingsPage';
 
@@ -60,6 +61,7 @@ export function App() {
           <Route path="listings/:id" element={<ListingDetailPage />} />
           <Route path="rejected-registrations" element={<RejectedRegistrationsPage />} />
           <Route path="shareholders" element={<ShareholdersPage />} />
+          <Route path="sales-proceeds" element={<SalesProceedsPage />} />
           <Route path="overrun" element={<OverrunPage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="*" element={<NotFound />} />
