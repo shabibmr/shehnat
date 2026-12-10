@@ -26,6 +26,7 @@ jobs:
           OIDC_ISSUER: ${{ secrets.OIDC_ISSUER }}
           OIDC_AUDIENCE: ${{ secrets.OIDC_AUDIENCE }}
           OIDC_JWKS_URL: ${{ secrets.OIDC_JWKS_URL }}
+          REQUIRE_STAFF_MFA: ${{ vars.REQUIRE_STAFF_MFA || 'false' }}
           FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
           FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
           KYC_ENCRYPTION_KEY_HEX: ${{ secrets.KYC_ENCRYPTION_KEY_HEX }}
@@ -41,10 +42,11 @@ jobs:
           [[ "$SSH_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ && "$SSH_USER" =~ ^[a-z_][a-z0-9_-]*$ ]] || { echo "Invalid STAGING_HOST or STAGING_SSH_USER format"; exit 1; }
           [[ "$KYC_ENCRYPTION_KEY_HEX" =~ ^[[:xdigit:]]{64}$ ]] || { echo "KYC_ENCRYPTION_KEY_HEX must be 64 hex characters"; exit 1; }
           [[ "$DATABASE_URL" =~ ^postgres(ql)?://shehnat(_api)?([.]|:) ]] || { echo "STAGING_DATABASE_URL must use the restricted login: postgresql://shehnat.<project-ref>:... or postgresql://shehnat_api.<project-ref>:... (not postgres)"; exit 1; }
+          [[ "$REQUIRE_STAFF_MFA" == true || "$REQUIRE_STAFF_MFA" == false ]] || { echo "Invalid REQUIRE_STAFF_MFA"; exit 1; }
           printf '%s\n' "$SSH_KEY" > "$tmp/key"
           printf '%s\n' "$SSH_KNOWN_HOSTS" > "$tmp/known_hosts"
           # Single-quoted Compose dotenv literals. Reject embedded quotes/newlines.
-          for k in DATABASE_URL OIDC_ISSUER OIDC_AUDIENCE OIDC_JWKS_URL FIREBASE_API_KEY FIREBASE_PROJECT_ID KYC_ENCRYPTION_KEY_HEX; do
+          for k in DATABASE_URL OIDC_ISSUER OIDC_AUDIENCE OIDC_JWKS_URL FIREBASE_API_KEY FIREBASE_PROJECT_ID KYC_ENCRYPTION_KEY_HEX REQUIRE_STAFF_MFA; do
             v="${!k}"
             [[ "$v" != *"'"* && "$v" != *$'\n'* && "$v" != *$'\r'* ]] || { echo "$k contains a quote or line break; re-save it without trailing whitespace"; exit 1; }
             printf "%s='%s'\n" "$k" "$v" >> "$tmp/staging.env"
