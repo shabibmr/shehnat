@@ -2,7 +2,7 @@
 
 Run these in **staging** with synthetic people and companies only, never real money or real identity documents. For each scenario, record pass or fail, the tester, the date and any request ID shown. Status values on screen are always words.
 
-Scenarios marked **(blocked)** need backend work listed in the root `TASKS.md` section 12a.
+Scenarios marked **(blocked)** need backend work listed in the root `TASKS.md` section 12b.
 
 ## A. Sign-in and session
 

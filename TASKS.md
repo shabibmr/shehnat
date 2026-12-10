@@ -1,6 +1,6 @@
 # SHEHNAT — Master Development Task Tracker
 
-Last updated: 2026-12-10. Reviewed main commit: `70a031f64b46a738bb4e3b12faafaf731e8af035`. Original baseline commit: `4c90dcf477c964e311323bea558df5839329938c`.
+Last updated: 2026-12-10. Reviewed main commit: `09f931982f9c837595dc5fa27b17d5ffa046ae67`. Original baseline commit: `4c90dcf477c964e311323bea558df5839329938c`.
 This is the consolidated engineering backlog, not a production release certificate. Update it after every implementation and verified CI run. Preserve Demo/, MockUI/, accepted business requirements and migration history.
 
 ## Status convention
@@ -27,7 +27,7 @@ This is the consolidated engineering backlog, not a production release certifica
 - [x] Migration 010 OIDC identity binding.
 - [x] Migration 011 shared listing approval, 012 alias correction, 013 wallet provisioning, 014 internal funding, 015 treasury overdue funding.
 - [x] Reference seeds 001–006, including draft approval workflows and shipment template.
-- [x] PostgreSQL validation through migration 025 passed (see CI).
+- [x] PostgreSQL validation through migration 026 passed (see CI).
 - [x] Migrations 016 listing terms offers, 017 listing review permissions and 018 final approval revalidation implemented and verified (see section 6).
 - [ ] P0 Review all forward migrations against an existing deployment, backup/restore and upgrade scenarios; migration version ledger and deployment tooling.
 - [x] Migration 019 financial read and funding-command roles verified (48452484371, 48452484326).
@@ -39,8 +39,9 @@ This is the consolidated engineering backlog, not a production release certifica
 - [x] Migration 024 manager registration decisions and activation verified (48454005551, 48454005388, 48454005391).
 - [x] Migration 025 encapsulates identity KYC compliance check recording, version increments and audit; database, adapter and backend integration CI passed (48454366534, 48454366488, 48454366544).
 - [ ] P0 Refactor remaining direct IAM/approval writes to constrained commands; provision application, worker and migration owner identities, bind restricted capabilities and verify all APIs under non-owner credentials; audit actor binding.
-- [ ] P0 Constrain treasury proposal, assignment and decisions; KYC evidence metadata/upload and submission; manager submission; draft application creation; listing draft/plan/submission/recovery, market assessment, reopen and terms offer/response mutations. Direct SQL writes remain in the respective backend routes.
-- [ ] P0 Provision and test actual non-owner API login and separate migration/worker identities; existing owner-based integration fixtures do not establish restricted runtime readiness. No new runtime grants in migrations 020–025.
+- [x] Migration 026: constrained treasury proposal, assignment and decision commands; treasury API uses these commands. Database, adapter and backend integration CI passed (48457300989, 48457300987, 48457301009). Smoke covers PUBLIC ACL, unknown actor, invalid amount and missing request; positive restricted-login workflow remains pending.
+- [ ] P0 Constrain KYC evidence metadata/upload and submission; manager submission; draft application creation; listing draft/plan/submission/recovery, market assessment, reopen and terms offer/response mutations. Direct SQL writes remain in the respective backend routes.
+- [ ] P0 Provision and test actual non-owner API login and separate migration/worker identities; existing owner-based integration fixtures do not establish restricted runtime readiness. No new runtime grants in migrations 020–026. Include positive treasury proposal/review tests with the restricted login.
 - [ ] P0 Resolve cross-domain journal uniqueness, row locking order and race conditions with administrative restriction updates.
 - [ ] P1 Complete full ISO country data, approved country restrictions, reference and template governance.
 - [ ] P1 Capacity/performance tests, index analysis, monitoring and retention.
@@ -195,7 +196,15 @@ This is the consolidated engineering backlog, not a production release certifica
 - [ ] P0 Client integration against staging APIs; accessibility, responsive layouts, localization, device/browser matrix, error recovery.
 - [ ] P0 User acceptance scenarios, demo data isolated from real data, app store signing/distribution and web hosting.
 
-### 12a. Backend work the 15 Dec Admin depends on (handoff, 2026-12-10)
+## 12a. Admin feature branch progress and integration dependencies
+Reviewed `feat/admin-web-scaffold` at `c9f6194848a449e69cc35d996dd3a9cb67f1dcbe`; not merged into main. Its CI passed (48458630718). Branch-only work is recorded separately; the main client milestone remains open.
+- React 19/Vite/TypeScript scaffold, OIDC PKCE and silent renewal, staff gate, approval queue, KYC/Deal Broker/listing review routes, listing plan and settings views, reviewer guide and UAT scenarios. Source and branch tracker indicate implementation, not staging acceptance.
+- [Admin branch tracker](https://github.com/shabibmr/shehnat/blob/c9f6194848a449e69cc35d996dd3a9cb67f1dcbe/production/admin/TASKS.md) records decisions including Auth0 with MFA, interim React Admin and same-origin Docker staging. Reconcile with main requirements; configuration and UAT remain outstanding.
+- [ ] P0 Review and integrate Admin feature branch, resolve tracker/glossary conflicts, verify local and staging API integration and CI on merged code.
+- [ ] P0 Reconcile branch-recorded workflow decisions with main: final Reject vs resubmittable Return, owner-only registration reopen, assigned-reviewer Deal Broker approval with default exposure and owner override, active reviewer picker.
+- [ ] P0 Reconcile and implement staging shareholder/deposit-waiver scope, owner master-data edits and audited staff provisioning; keep production financial gates closed pending approval. Existing main policy tasks remain open.
+
+## 12b. Backend work the 15 Dec Admin depends on (handoff, 2026-12-10)
 The Admin web app (`production/admin`, branch `feat/admin-web-scaffold`) and its decisions D1–D14 are tracked in [production/admin/TASKS.md](production/admin/TASKS.md). The Admin session does not change `production/backend` or `database/`; these items are for the backend session. GLOSSARY.md now defines Deal Broker (legacy code name: manager/company), Returned and a final Rejected.
 - [ ] P0 **Reject final / Return resubmittable (D2, D3).** Today both `reject` and `return` set `applications.status='rejected'` (migrations 023, 024) and allow resubmission. Add a distinct returned state: only returned registrations and Listings can be edited and resubmitted; rejected ones are final. Add an owner-only reopen of a rejected registration with a required reason, audited.
 - [ ] P0 **Reviewer approves Deal Broker registrations (D7).** Approval currently requires the owner, `tradingVerified` and an explicit `exposureLimitCents` (`owner_verification_and_exposure_required`). Let any assigned reviewer with `application.approve` approve; default the Exposure limit to setting `manager.default_exposure_limit` (seed it); accept a different value only from the owner; include `defaultExposureLimitCents` in `GET /staff/manager-applications/:id`.
@@ -227,24 +236,26 @@ The Admin web app (`production/admin`, branch `feat/admin-web-scaffold`) and its
 | Backend adapter tests | Passed | [48447812909](https://github.com/shabibmr/shehnat/actions/runs/48447812909) |
 | Positive internal funding regression + prior backend integration | Passed | [48447439742](https://github.com/shabibmr/shehnat/actions/runs/48447439742), [48447439733](https://github.com/shabibmr/shehnat/actions/runs/48447439733) |
 | Treasury backend build/integration | Passed | [48447813005](https://github.com/shabibmr/shehnat/actions/runs/48447813005) |
-| Latest PostgreSQL 18 validation through 025 | Passed | [48454366534](https://github.com/shabibmr/shehnat/actions/runs/48454366534) |
-| Latest backend adapters | Passed | [48454366488](https://github.com/shabibmr/shehnat/actions/runs/48454366488) |
-| Latest backend build and integration | Passed | [48454366544](https://github.com/shabibmr/shehnat/actions/runs/48454366544) |
+| Latest main PostgreSQL 18 validation through 026 | Passed | [48457300989](https://github.com/shabibmr/shehnat/actions/runs/48457300989) |
+| Latest main backend adapters | Passed | [48457300987](https://github.com/shabibmr/shehnat/actions/runs/48457300987) |
+| Latest main backend build and integration | Passed | [48457301009](https://github.com/shabibmr/shehnat/actions/runs/48457301009) |
+| Admin feature branch build (not main) | Passed | [48458630718](https://github.com/shabibmr/shehnat/actions/runs/48458630718) |
 | Financial rules reference tests | Previously passed | [48440676760](https://github.com/shabibmr/shehnat/actions/runs/48440676760) |
+
 
 ## Current development checkpoint (reviewed 10 December 2026)
 - Backend foundation, onboarding, listing planning/review, wallet reads, internal funding and overdue treasury funding have implemented slices with synthetic CI evidence.
 - Active work: least-privilege database command refactoring. Startup rejects elevated identities, but a fully functional restricted API login has not been provisioned or verified. Financial release gates remain closed; no production authorization implied.
 - Cancellation/refunds, withdrawal, shipment execution, settlement posting, production client integration and release acceptance remain open; existing schema or demo assets do not establish feature completion.
-- Scope of review: committed main tree, latest commit diff, selected backend mutation paths, privilege documentation and latest push CI; no independent test execution or review of uncommitted development.
+- Scope of review: main tree inventory, Migration 026 and smoke test, validation runner, selected backend mutation paths and privilege documentation, main push CI, Admin branch comparison, selected source and tracker, and branch CI. No independent test execution or review of uncommitted development.
 
 ## Immediate next execution order
-1. Continue constrained database commands: treasury proposal/assignment/decision, then remaining onboarding and listing mutations. Migration 025 verified; restricted runtime provisioning and non-owner endpoint tests remain P0.
+1. Migration 026 main CI verified. Continue KYC evidence upload/submission, manager submission, draft application and listing mutations; provision restricted runtime and run non-owner endpoint tests. Include positive treasury proposal/review regression.
 2. Resolve stale treasury approvals (deferred P0), remaining listing terms lifecycle, financial privilege and journal integrity gaps; implement cancellation/refunds.
 3. Complete verified wallet funding, external provider decisions and withdrawal controls.
 4. Implement shipment execution, expense/receipt approvals and overrun funding.
 5. Implement settlement and financial reconciliation.
-6. In parallel, integrate usable Investor/Admin/Deal Broker vertical slices against staging; confirm milestones and UAT.
+6. In parallel, review/merge the Admin branch, reconcile its recorded policy decisions and backend dependencies, and integrate Investor/Admin/Deal Broker vertical slices against staging; confirm milestones and UAT.
 7. Complete compliance, security and operational release gates.
 
 ## Reference

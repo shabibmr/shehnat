@@ -2,7 +2,7 @@
 
 For staff who review Investor KYC, Deal Broker registrations and Listings. The terms used here are defined in [GLOSSARY.md](../../../GLOSSARY.md).
 
-Status on 2026-12-10: items marked **(coming)** need backend work that is not in staging yet (root `TASKS.md` section 12a).
+Status on 2026-12-10: items marked **(coming)** need backend work that is not in staging yet (root `TASKS.md` section 12b).
 
 ## 1. Taking work from the queue
 
