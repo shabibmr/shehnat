@@ -59,7 +59,7 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
         AuthRegistrationRequired(:final providerUid) => providerUid,
         _ => null,
       };
-      if (expected != null && (event.uid != expected || repository.currentIdentity != expected)) {
+      if (expected != null && repository.currentIdentity != expected) {
         emit(const AuthSignedOut());
       }
       return;

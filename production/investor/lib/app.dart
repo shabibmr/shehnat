@@ -63,6 +63,9 @@ class _AppState extends State<ShehnatInvestorApp> {
     final repository = _repository;
     _api = ApiSessionScope(
       baseUrl: apiBaseUrl, token: token, createClient: widget.createClient,
+      onSessionRejected: session == null ? null : () {
+        if (!_auth.isClosed) _auth.add(AuthSessionRevoked(session));
+      },
       tokenProvider: repository is GoogleSessionRepository && session != null
           ? () async {
               try {

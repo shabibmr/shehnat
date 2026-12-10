@@ -38,3 +38,14 @@ final class RegistrationRequired implements Exception {
 final class SessionRevoked implements Exception {
   const SessionRevoked();
 }
+
+/// Release builds with missing provider configuration cannot restore debug credentials.
+final class UnconfiguredSessionRepository implements SessionRepository {
+  const UnconfiguredSessionRepository();
+  @override
+  Future<SessionAccount?> restore() async => null;
+  @override
+  Future<SessionAccount> authenticate(String credential) async => throw StateError('Sign-in unavailable');
+  @override
+  Future<void> signOut() async {}
+}

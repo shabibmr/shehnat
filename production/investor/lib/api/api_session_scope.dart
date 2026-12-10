@@ -4,9 +4,10 @@ import 'api_client.dart';
 final class ApiSessionScope {
   ApiSessionScope({required String baseUrl, required String? token,
       ApiClient Function(String? token)? createClient,
-      Future<String> Function()? tokenProvider})
+      Future<String> Function()? tokenProvider,
+      void Function()? onSessionRejected})
       : client = createClient?.call(token) ??
-            ApiClient(baseUrl: baseUrl, token: token, tokenProvider: tokenProvider);
+            ApiClient(baseUrl: baseUrl, token: token, tokenProvider: tokenProvider, onSessionRejected: onSessionRejected);
 
   final ApiClient client;
   late final InvestorApi api = InvestorApi(client);

@@ -14,13 +14,14 @@ class ApiException implements Exception {
 }
 
 class ApiClient {
-  ApiClient({required this.baseUrl, this.token, this.tokenProvider, http.Client? httpClient})
+  ApiClient({required this.baseUrl, this.token, this.tokenProvider, this.onSessionRejected, http.Client? httpClient})
     : _http = httpClient ?? http.Client(),
       _ownsClient = httpClient == null;
 
   final String baseUrl;
   final String? token;
   final Future<String> Function()? tokenProvider;
+  final void Function()? onSessionRejected;
   final http.Client _http;
   final bool _ownsClient;
 
@@ -88,6 +89,10 @@ class ApiClient {
     }
     final body = decoded is Map ? decoded : const <String, dynamic>{};
     final code = body['code'];
+    if (response.statusCode == 401 ||
+        (response.statusCode == 403 && code == 'account_not_active')) {
+      onSessionRejected?.call();
+    }
     throw ApiException(
       response.statusCode,
       code is String ? code : 'request_failed',
