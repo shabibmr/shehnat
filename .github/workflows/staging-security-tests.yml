@@ -17,3 +17,4 @@ jobs:
       - run: bash -n production/staging/deploy.sh
       - run: bash -n production/staging/build-investor.sh
       - run: node --test production/staging/security-acceptance.test.mjs production/staging/investor-acceptance.test.mjs
+      - run: bash production/staging/nginx-routing-test.sh

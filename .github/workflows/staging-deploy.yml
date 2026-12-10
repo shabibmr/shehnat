@@ -17,7 +17,9 @@ jobs:
       - name: Validate deployment package
         run: |
           bash -n production/staging/deploy.sh
-          node --test production/staging/security-acceptance.test.mjs
+          bash -n production/staging/build-investor.sh
+          node --test production/staging/security-acceptance.test.mjs production/staging/investor-acceptance.test.mjs
+          bash production/staging/nginx-routing-test.sh
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.50.2'
