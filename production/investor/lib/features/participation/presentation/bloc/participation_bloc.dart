@@ -66,10 +66,12 @@ final class ParticipationBloc
 
     var durable = existing != null;
     var dispatched = false;
+    var savedBeforeDispatch = false;
     PendingContribution? retained = existing;
     try {
       // Re-read durable intent before creating or dispatching a new one.
       final saved = await _store.read(data.account.id, listingId);
+      savedBeforeDispatch = saved != null;
       if (saved != null &&
           (saved.key != intent.key || saved.amountCents != intent.amountCents)) {
         emit(ParticipationDraft(
@@ -112,7 +114,7 @@ final class ParticipationBloc
       } catch (_) {}
       if (!emit.isDone) emit(ParticipationSucceeded(receipt, intent));
     } catch (error) {
-      final definitive = existing == null && dispatched && error is ApiException &&
+      final definitive = existing == null && savedBeforeDispatch == false && dispatched && error is ApiException &&
           ((error.status >= 400 && error.status < 500 && error.status != 408) ||
               error.code == 'financial_execution_disabled');
       if (definitive) {
