@@ -33,13 +33,8 @@ export async function buildApp(config:Config,pool:Pool,verify:Verify=verifier(co
  app.post<{Body:{firstName:string;displayName:string}}>('/api/v1/auth/register',{schema:{security,body:body({firstName:str(100),displayName:str(200)},['firstName','displayName'])},config:{rateLimit:{max:10,timeWindow:'1 minute'}}},async(req,reply)=>{
  const i=await identity(req,verify);if(!i.emailVerified||!i.email||i.email.length>254||!i.email.includes('@'))throw new ApiError(403,'verified_email_required');
  const result=await tx(pool,async c=>{
- const existing=await c.query('SELECT id,account_type,status FROM users WHERE oidc_issuer=$1 AND oidc_subject=$2',[i.issuer,i.subject]);
- if(existing.rowCount)throw new ApiError(409,'identity_already_registered');
- const u=await c.query(`INSERT INTO users(email,password_hash,account_type,status,email_verified_at,oidc_issuer,oidc_subject) VALUES($1,'!external-oidc-disabled','customer','active',now(),$2,$3) ON CONFLICT DO NOTHING RETURNING id`,[i.email!.trim().toLowerCase(),i.issuer,i.subject]);if(!u.rowCount)throw new ApiError(409,'identity_conflict');
- const id=u.rows[0].id;
- const p=await c.query(`INSERT INTO parties(user_id,party_number,first_name,display_name,status,kyc_status) VALUES($1,left(uuidv7()::text,30),$2,$3,'active','not_submitted') RETURNING id`,[id,req.body.firstName,req.body.displayName]);
- const roles=await c.query("INSERT INTO user_roles(user_id,role_id) SELECT $1,id FROM roles WHERE code='customer' AND is_active",[id]);if(roles.rowCount!==1)throw Error('customer role missing');
- await c.query("INSERT INTO audit_logs(actor_id,actor_kind,action,entity_type,entity_id) VALUES($1,'user','registration','party',$2)",[id,p.rows[0].id]);return {userId:id,partyId:p.rows[0].id};
+ try{return (await c.query('SELECT public.iam_register_customer($1,$2,$3,$4,$5) result',[i.issuer,i.subject,i.email,req.body.firstName,req.body.displayName])).rows[0].result}
+ catch(e){if((e as {code?:string}).code==='23505')throw new ApiError(409,'identity_conflict');throw e}
  });return reply.code(201).send(result);
  });
  app.get('/api/v1/me',{schema:{security}},async req=>{const a=await actor(req,pool,verify);return {id:a.id,accountType:a.account_type,partyId:a.party_id,permissions:a.permissions}});

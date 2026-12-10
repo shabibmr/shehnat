@@ -3,3 +3,5 @@ Migration 019 stages two NOLOGIN roles: shehnat_financial_read for ledger and co
 
 ## Runtime startup protection
 The HTTP server now refuses to start with an owner, elevated role, raw journal posting privilege or direct financial write privileges, including column grants and reachable memberships. Integration test fixtures continue to use the disposable owner for setup, not the HTTP server entrypoint. This intentionally blocks an owner-based deployment; there is not yet a fully functional restricted API login. Provision separate API and worker identities only after remaining direct IAM/approval writes are replaced by constrained commands and non-owner endpoint tests pass. No worker permissions are granted before a worker implementation exists. Startup checks are defense in depth, not continuous privilege monitoring.
+
+Migration 020 introduces a customer-only registration command, restricted from PUBLIC and financial capability roles. The API verifies OIDC before invoking it. No production runtime grant is assigned yet. Duplicate registration now returns identity_conflict consistently. Other IAM and approval commands remain outstanding.

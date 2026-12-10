@@ -30,7 +30,7 @@ This is the consolidated engineering backlog, not a production release certifica
 - [x] PostgreSQL validation through migration 015 passed (see CI).
 - [ ] P0 Review all forward migrations against an existing deployment, backup/restore and upgrade scenarios; migration version ledger and deployment tooling.
 - [x] Migration 019 financial read and funding-command roles verified (48452484371, 48452484326).
-- [x] HTTP server startup rejects elevated/owner identities, inherited raw journal and direct financial write privileges; regression authored, CI pending.
+- [x] HTTP server startup rejects elevated/owner identities, inherited raw journal and direct financial write privileges; CI passed (48452759535, 48452759616).
 - [ ] P0 Refactor direct IAM/approval writes to constrained commands; provision application, worker and migration owner identities, bind restricted capabilities and verify all APIs under non-owner credentials; audit actor binding.
 - [ ] P0 Resolve cross-domain journal uniqueness, row locking order and race conditions with administrative restriction updates.
 - [ ] P1 Complete full ISO country data, approved country restrictions, reference and template governance.
@@ -225,3 +225,5 @@ This is the consolidated engineering backlog, not a production release certifica
 - [Database tests](database/tests/)
 - [Backend source and tests](production/backend/)
 - [GitHub Actions](https://github.com/shabibmr/shehnat/actions)
+
+- [x] Migration 020 moves customer registration to a narrow atomic IAM command; CI pending. Remaining profile, KYC and approval mutations require further refactoring.
