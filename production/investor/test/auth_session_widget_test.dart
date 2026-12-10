@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState;
+import 'package:shehnat_investor/features/access/presentation/bloc/access_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shehnat_investor/app.dart';
@@ -16,6 +18,34 @@ class AppGoogleRepository extends FakeGoogleRepository {
     SessionAccount(accountId:'account-1',credential:'same-token',providerUid:uid);
 }
 void main(){
+  testWidgets('resuming the actual app revalidates revoked permission and KYC', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final fixture = InvestorFixture();
+    await tester.pumpWidget(ShehnatInvestorApp(
+      sessionRepository: FixtureSessionRepository(initialCredential: 'fixture'),
+      createClient: (_) => fixture.client(),
+      pendingStore: fixture.store,
+    ));
+    await tester.pumpAndSettle();
+    final access = tester.element(find.byType(NavigationBar)).read<AccessBloc>();
+    expect(access.state.canInvest, isTrue);
+    expect(access.state.canOpenWalletCommands, isTrue);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    fixture.investmentPermission = false;
+    fixture.currentVerification = false;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+
+    expect(access.state.canInvest, isFalse);
+    expect(access.state.canOpenWalletCommands, isFalse);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('rapid provider transitions retire actual app scope even when UID and token return',(tester)async{
     tester.view.physicalSize=const Size(390,844);tester.view.devicePixelRatio=1;
     addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
