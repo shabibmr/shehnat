@@ -32,6 +32,6 @@ describe('usdToCents', () => {
 
 describe('humanize', () => {
   it('turns codes into sentence case', () => {
-    expect(humanize('manager_registration')).toBe('Manager registration');
+    expect(humanize('listing_review')).toBe('Listing review');
   });
 });

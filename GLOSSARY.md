@@ -6,7 +6,7 @@ A funded offer to finance one trade made of one or more Shipments. It has a fund
 
 ## Shipment
 
-One container within a Listing, with its own Stage, Step plan, cost of goods and sale price. The Manager declares the number of Shipments when creating the Listing, and it is fixed once the Listing is approved. The Listing's overall Stage is the least advanced Shipment's Stage. Goods are bought only once the Listing is fully funded. Each Shipment has a planned start (days after full funding), so Shipments may run in parallel.
+One container within a Listing, with its own Stage, Step plan, cost of goods and sale price. The Deal Broker declares the number of Shipments when creating the Listing, and it is fixed once the Listing is approved. The Listing's overall Stage is the least advanced Shipment's Stage. Goods are bought only once the Listing is fully funded. Each Shipment has a planned start (days after full funding), so Shipments may run in parallel.
 
 A Shipment that won't be sold to its Buyer (lost, seized, rejected or unpaid) goes through Write-off or Resale, whichever ops proposes and a second staff member approves case by case.
 
@@ -20,37 +20,37 @@ Selling a Shipment's goods to a new Buyer after the original Buyer rejected or f
 
 ## Funding target
 
-The total budget of a Listing's trade in US dollars (USD 1,000 – 10,000,000): the sum of every Shipment's expected cost of goods and every planned Step cost, so it always matches the plan the Manager submits together with the Investor share. The Manager also declares an expected sale price per Shipment, which reviewers check against the market; expected profit is derived from these, never entered. The Manager deposit counts toward it, and Investors (and, if needed, the treasury) fund the rest. It is fixed once the Listing is approved.
+The total budget of a Listing's trade in US dollars (USD 1,000 – 10,000,000): the sum of every Shipment's expected cost of goods and every planned Step cost, so it always matches the plan the Deal Broker submits together with the Investor share. The Deal Broker also declares an expected sale price per Shipment, which reviewers check against the market; expected profit is derived from these, never entered. The Deal Broker deposit counts toward it, and Investors (and, if needed, the treasury) fund the rest. It is fixed once the Listing is approved.
 
 _Avoid_: shipping budget, total budget (as separate terms; they mean the Funding target).
 
 ## Investor share
 
-The % of net profit (profit after the Service fee) that goes to capital, declared by the Manager when creating a Listing, together with the Funding target: a whole number from 40% to 95%. The Manager keeps the rest as the Manager share. For example, at 40% the Manager share is 60%, and the 40% pool is divided pro-rata over every Contribution (Investors, the Manager deposit and any treasury money). Investors see it before they invest, and it is fixed once the Listing is approved.
+The % of net profit (profit after the Service fee) that goes to capital, declared by the Deal Broker when creating a Listing, together with the Funding target: a whole number from 40% to 95%. The Deal Broker keeps the rest as the Deal Broker share. For example, at 40% the Deal Broker share is 60%, and the 40% pool is divided pro-rata over every Contribution (Investors, the Deal Broker deposit and any treasury money). Investors see it before they invest, and it is fixed once the Listing is approved.
 
 _Avoid_: profit share, investors' cut.
 
 ## Contribution
 
-Any capital put into a Listing, from an Investor, the Manager or the Platform. Profit and loss are shared pro-rata across all Contributions.
+Any capital put into a Listing, from an Investor, the Deal Broker or the Platform. Profit and loss are shared pro-rata across all Contributions.
 
 _Avoid_: capital provider contribution, company contribution.
 
-## Manager deposit
+## Deal Broker deposit
 
-The Manager's own Contribution, 20% to 90% of the Listing's funding target. It counts toward the target. After the Listing is approved, the Manager pays it from their Wallet, and the Listing goes live in the same step. There is no bank transfer, finance confirmation or "deposit sent" flag. It can be waived when the Buyer is a Shareholder (see Deposit waiver).
+The Deal Broker's own Contribution, 20% to 90% of the Listing's funding target. It counts toward the target. After the Listing is approved, the Deal Broker pays it from their Wallet, and the Listing goes live in the same step. There is no bank transfer, finance confirmation or "deposit sent" flag. It can be waived when the Buyer is a Shareholder (see Deposit waiver).
 
 ## Deposit waiver
 
-A staff decision that the Manager pays no Manager deposit, allowed only when the Buyer is a Shareholder. Owner or finance set it during the Listing review, and it is locked once the Listing is approved. In place of the deposit, the treasury puts in a stand-in Contribution (20% of the funding target by default, a setting of its own) when the Listing goes live. Investors fund the rest, and any balance still unfunded once the Listing is Overdue is filled from the treasury in the usual way. All or nothing: the Manager pays the full deposit or none. The Manager still receives the Manager share, but earns nothing on capital.
+A staff decision that the Deal Broker pays no Deal Broker deposit, allowed only when the Buyer is a Shareholder. Owner or finance set it during the Listing review, and it is locked once the Listing is approved. In place of the deposit, the treasury puts in a stand-in Contribution (20% of the funding target by default, a setting of its own) when the Listing goes live. Investors fund the rest, and any balance still unfunded once the Listing is Overdue is filled from the treasury in the usual way. All or nothing: the Deal Broker pays the full deposit or none. The Deal Broker still receives the Deal Broker share, but earns nothing on capital.
 
 _Avoid_: manager capital waiver, zero-deposit listing.
 
 _Avoid_: company capital, manager capital.
 
-## Manager share
+## Deal Broker share
 
-The Manager's performance cut of net profit (100 minus the Investor share %), paid only when net profit is above zero. Separate from the profit the Manager earns on their Manager deposit as a Contribution.
+The Deal Broker's performance cut of net profit (100 minus the Investor share %), paid only when net profit is above zero. Separate from the profit the Deal Broker earns on their Deal Broker deposit as a Contribution.
 
 ## Service fee
 
@@ -66,7 +66,7 @@ _Avoid_: reserve, reserves (as a loose name for the treasury).
 
 ## Wallet
 
-A user's balance on Shehnat in US dollars. It is funded through the payment gateway, and only an approved Investor or Manager can top it up. Investors invest from it, Managers pay their Manager deposit from it, and withdrawals leave from it.
+A user's balance on Shehnat in US dollars. It is funded through the payment gateway, and only an approved Investor or Deal Broker can top it up. Investors invest from it, Deal Brokers pay their Deal Broker deposit from it, and withdrawals leave from it.
 
 ## Blocked country
 
@@ -102,63 +102,71 @@ A Listing ended before any Shipment's goods are purchased, by ops or the owner w
 
 ## Rejected
 
-A Listing a reviewer has turned down, with a reason. The Manager can edit and resubmit it, as many times as needed, which returns it to review and clears the reason and assignment. Earlier rejections and their reasons stay in the Listing's history.
+A Listing, or an Investor or Deal Broker registration, that a reviewer has turned down for good, with a reason. It is final and cannot be resubmitted: the Deal Broker lists again from scratch, and a rejected registration can only be reopened by the owner, with a reason. To ask for changes instead, the reviewer Returns it.
+
+_Avoid_: declined.
+
+## Returned
+
+A Listing, or an Investor or Deal Broker registration, that a reviewer has sent back with a reason so it can be fixed. The Deal Broker or applicant edits and resubmits it, as many times as needed, which puts it back in review and clears the reason and assignment. Earlier returns and their reasons stay in its history. Unlike Rejected, it is not a refusal.
+
+_Avoid_: sent back, rejected (when the item can still be resubmitted).
 
 ## Draft
 
-A Listing the Manager is still preparing: private to them, freely editable or deletable, and unseen by staff until submitted for Listing review.
+A Listing the Deal Broker is still preparing: private to them, freely editable or deletable, and unseen by staff until submitted for Listing review.
 
 ## Listing review
 
-A reviewer's check of a submitted Listing, ending in approval, rejection, or Revised terms.
+A reviewer's check of a submitted Listing, ending in approval, Revised terms, Returned or Rejected.
 
 ## Revised terms
 
-Changes a reviewer makes to a Listing under review (any term, including amounts, the Investor share and the Step plan), sent to the Manager to accept before the Listing can be approved. If the Manager declines, the Listing returns to them to edit and resubmit.
+Changes a reviewer makes to a Listing under review (any term, including amounts, the Investor share and the Step plan), sent to the Deal Broker to accept before the Listing can be approved. If the Deal Broker declines, the Listing is Returned to them to edit and resubmit.
 
 _Avoid_: counter-offer, amendment.
 
 ## Withdrawn
 
-A Listing ended before it went Live, with no money moved: by the Manager at any point before Live, or automatically when the Manager leaves Revised terms unanswered or an approved Listing's Manager deposit unpaid for 14 days (a setting). It is final; the Manager lists again from scratch.
+A Listing ended before it went Live, with no money moved: by the Deal Broker at any point before Live, or automatically when the Deal Broker leaves Revised terms unanswered or an approved Listing's Deal Broker deposit unpaid for 14 days (a setting). It is final; the Deal Broker lists again from scratch.
 
 _Avoid_: expired, abandoned.
 
 ## Shariah compliance
 
-A product requirement: Shehnat must be structured so a Shariah board can certify it. The existing vocabulary (Investor, Manager, Manager share, Service fee) is kept as it is. Until a Shariah board certifies it, Shehnat does not call itself halal or Shariah-compliant anywhere in the product; the "Halal Investments" tagline appears only inside the logo artwork.
+A product requirement: Shehnat must be structured so a Shariah board can certify it. The existing vocabulary (Investor, Deal Broker, Deal Broker share, Service fee) is kept as it is. Until a Shariah board certifies it, Shehnat does not call itself halal or Shariah-compliant anywhere in the product; the "Halal Investments" tagline appears only inside the logo artwork.
 
 _Open question_: the Service fee is charged on sale price, which a Shariah board may challenge.
 
 ## Prohibited goods
 
-Goods that may not be listed because they are excluded on Shariah grounds. The list is configurable and shown to Managers when they create a Listing. A reviewer rejects a Listing for such goods, with a reason. The final list comes from the Shariah board.
+Goods that may not be listed because they are excluded on Shariah grounds. The list is configurable and shown to Deal Brokers when they create a Listing. A reviewer rejects a Listing for such goods, with a reason. The final list comes from the Shariah board.
 
-## Manager negligence
+## Deal Broker negligence
 
-Misconduct or failure of duty by a Manager (for example breach of the agreed terms or mishandling the goods) that makes the Manager personally liable for the resulting loss.
+Misconduct or failure of duty by a Deal Broker (for example breach of the agreed terms or mishandling the goods) that makes the Deal Broker personally liable for the resulting loss.
 
 _Open question_: how a finding is made and how the loss is recovered (deferred).
 
-## Manager
+## Deal Broker
 
-A person or business, anywhere, who lists a trade on Shehnat and puts in their own capital. A Manager is either a **Business** or an **Individual trader**. If a Manager is suspended or their country becomes a Blocked country while a Listing is Live, ops takes over their Steps, the Listing runs on (or is Cancelled, if no goods are bought yet), and their payout is held in their Wallet until compliance clears it.
+A person or business, anywhere, who lists a trade on Shehnat and puts in their own capital. A Deal Broker is either a **Business** or an **Individual trader**. If a Deal Broker is suspended or their country becomes a Blocked country while a Listing is Live, ops takes over their Steps, the Listing runs on (or is Cancelled, if no goods are bought yet), and their payout is held in their Wallet until compliance clears it.
 
-_Avoid_: Company (legacy name in the code, API and database; not a separate concept).
+_Avoid_: Manager, Company (both are legacy names still used in the code, API and database for the same concept, not separate roles).
 
 ## Exposure limit
 
-The most a single Manager may have at stake on Shehnat at once: the sum of the Funding targets of their Listings in review, approved or Live. A platform-wide default applies (a setting), and the owner can set a different limit for an individual Manager. It is checked when a Listing is submitted and again when it is approved.
+The most a single Deal Broker may have at stake on Shehnat at once: the sum of the Funding targets of their Listings in review, approved or Live. A platform-wide default applies (a setting), and the owner can set a different limit for an individual Deal Broker. It is checked when a Listing is submitted and again when it is approved.
 
 ## Shareholder
 
-A part-owner of Shehnat (the plan is about 10, each holding 1%), mostly importers. The stake is bought and documented outside the platform. On Shehnat, a Shareholder is an existing approved Investor or Manager account that the owner has marked as a Shareholder. Shehnat does not sell shares or pay dividends. A Shareholder acting as a Manager has the usual Manager benefits and obligations, including paying their own Manager deposit.
+A part-owner of Shehnat (the plan is about 10, each holding 1%), mostly importers. The stake is bought and documented outside the platform. On Shehnat, a Shareholder is an existing approved Investor or Deal Broker account that the owner has marked as a Shareholder. Shehnat does not sell shares or pay dividends. A Shareholder acting as a Deal Broker has the usual Deal Broker benefits and obligations, including paying their own Deal Broker deposit.
 
 _Avoid_: equity investor (clashes with Investor).
 
 ## Buyer
 
-The party who buys a Listing's goods, recorded by country. If the Buyer is a Shareholder, staff record which Shareholder during the Listing review. The Manager does not choose this, and the Shareholder does not confirm it.
+The party who buys a Listing's goods, recorded by country. If the Buyer is a Shareholder, staff record which Shareholder during the Listing review. The Deal Broker does not choose this, and the Shareholder does not confirm it.
 
 ## Treasury
 
@@ -166,7 +174,7 @@ The Platform's own capital. It can put money into a Listing as the stand-in unde
 
 ## Shareholder Listing
 
-A Listing whose Buyer, or whose Manager, is a Shareholder. The profit on every treasury Contribution on it is split at Settlement: the Shareholder share (75% by default, a setting fixed for the Listing when it is approved) is paid to the Shareholder's Wallet, and the rest goes to the Reserve fund. If the Manager and the Buyer are two different Shareholders, they split the Shareholder share equally. If one Shareholder is both, they receive all of it. A loss on treasury Contributions is borne by the treasury alone: the Shareholder takes none of it, and the Reserve fund is not drawn on automatically. Investors are told that a Listing is a Shareholder Listing (and whether the deposit was waived), but not which Shareholder.
+A Listing whose Buyer, or whose Deal Broker, is a Shareholder. The profit on every treasury Contribution on it is split at Settlement: the Shareholder share (75% by default, a setting fixed for the Listing when it is approved) is paid to the Shareholder's Wallet, and the rest goes to the Reserve fund. If the Deal Broker and the Buyer are two different Shareholders, they split the Shareholder share equally. If one Shareholder is both, they receive all of it. A loss on treasury Contributions is borne by the treasury alone: the Shareholder takes none of it, and the Reserve fund is not drawn on automatically. Investors are told that a Listing is a Shareholder Listing (and whether the deposit was waived), but not which Shareholder.
 
 _Avoid_: equity investor listing, related listing.
 
@@ -176,7 +184,7 @@ _Open question_: a Shariah board may treat the Shareholder share as a hidden dis
 
 ## Step plan
 
-The ordered list of Steps a Shipment goes through (for example Ordering, Advances, Purchase, Payments, Transportation, Clearance, Receipts, Invoicing). It starts from a standard template, the Manager adjusts it when submitting the Listing, and the reviewer approves or edits it as part of the Listing review. Every Shipment in a Listing gets its own copy of the approved plan. It is locked once the Listing is live; later changes are proposed by the Manager or ops, approved by a reviewer (and by finance for any cost change), and recorded in the timeline. A Stage already reached never goes backwards. Each Stage from Goods purchased to Goods sold must have at least one Step tagged with it.
+The ordered list of Steps a Shipment goes through (for example Ordering, Advances, Purchase, Payments, Transportation, Clearance, Receipts, Invoicing). It starts from a standard template, the Deal Broker adjusts it when submitting the Listing, and the reviewer approves or edits it as part of the Listing review. Every Shipment in a Listing gets its own copy of the approved plan. It is locked once the Listing is live; later changes are proposed by the Deal Broker or ops, approved by a reviewer (and by finance for any cost change), and recorded in the timeline. A Stage already reached never goes backwards. Each Stage from Goods purchased to Goods sold must have at least one Step tagged with it.
 
 ## Step
 
@@ -184,7 +192,7 @@ One unit of work in a Step plan, with an owner, a planned duration, expected cos
 
 ## Step owner
 
-The Shehnat user responsible for a Step: the Manager or a named staff member. Outside parties are not owners.
+The Shehnat user responsible for a Step: the Deal Broker or a named staff member. Outside parties are not owners.
 
 ## Counterparty
 
@@ -194,7 +202,7 @@ The outside party involved in a Step (freight forwarder, customs broker, supplie
 
 A cost attached to a Step, first as an expected amount set in the Step plan, then as an actual amount. Unplanned Step costs can be added during the shipment and need finance approval. Every Step cost is paid by platform ops from the Listing's escrow, with proof attached, and the total paid may not exceed the capital raised. Paid Step costs are deducted from the sale price, together with the cost of goods, to give net profit. Investors see every Step cost, expected and actual.
 
-_Avoid_: expense (implies the Manager pays and is reimbursed).
+_Avoid_: expense (implies the Deal Broker pays and is reimbursed).
 
 ## Sale proceeds
 
@@ -218,4 +226,4 @@ The fixed milestone sequence (Funding open to Profit paid out) that investors se
 
 ## Timeline
 
-The time-ordered record of a Listing's Step state changes, each with who, when and a note. Everyone with access to the Listing sees the same timeline, including Investors: steps, owners, durations, states, dates, Step costs and sale prices, expected and actual. Investors also see the Listing's figures (expected profit, Manager deposit, Manager share, and the Settlement breakdown with other Investors anonymised). Only uploaded documents are hidden from them. Registration (Investor or Manager) keeps its own separate history of states and attempts, shown as a timeline too.
+The time-ordered record of a Listing's Step state changes, each with who, when and a note. Everyone with access to the Listing sees the same timeline, including Investors: steps, owners, durations, states, dates, Step costs and sale prices, expected and actual. Investors also see the Listing's figures (expected profit, Deal Broker deposit, Deal Broker share, and the Settlement breakdown with other Investors anonymised). Only uploaded documents are hidden from them. Registration (Investor or Deal Broker) keeps its own separate history of states and attempts, shown as a timeline too.

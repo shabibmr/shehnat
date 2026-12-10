@@ -129,6 +129,12 @@ export function DecisionForm({
           ))}
         </div>
       </fieldset>
+      {action === 'reject' && (
+        <div className="status status-warning">
+          <span className="status-word">Final</span> Rejecting cannot be undone by the applicant. To ask for changes,
+          choose Return for changes instead.
+        </div>
+      )}
       {extra}
       <label className="field">
         <span className="label">Reason {needsReason ? '(required)' : '(optional)'}</span>

@@ -135,13 +135,28 @@ export const api = {
     request<unknown>('POST', `/api/v1/staff/listing-reviews/${id}/decision`, body),
 };
 
+// Screen labels for approval subjects. "Deal Broker" is the product term (see
+// GLOSSARY.md); the API and database keep the legacy name "manager".
+const subjectLabels: Record<string, string> = {
+  identity_kyc: 'Identity KYC',
+  investor_registration: 'Investor registration',
+  manager_registration: 'Deal Broker registration',
+  kyc_renewal: 'KYC renewal',
+  listing_review: 'Listing review',
+  treasury_funding: 'Treasury funding',
+};
+
+export function subjectLabel(t: SubjectType): string {
+  return subjectLabels[t] ?? t;
+}
+
 // Where each approval subject is reviewed in this app.
 export function reviewPath(r: Pick<ApprovalRequest, 'id' | 'subject_type'>): string | null {
   switch (r.subject_type) {
     case 'identity_kyc':
       return `/kyc/${r.id}`;
     case 'manager_registration':
-      return `/manager-applications/${r.id}`;
+      return `/deal-broker-registrations/${r.id}`;
     case 'listing_review':
       return `/listing-reviews/${r.id}`;
     default:

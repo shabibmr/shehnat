@@ -13,8 +13,9 @@ interface DocRow {
   size_bytes?: number | string;
 }
 
-// The manager application detail response is not typed yet, so the submitted
-// data is shown generically. Documents are picked out if the response has them.
+// Deal Broker registration review ("manager" in the API). The detail response
+// is not typed yet, so the submitted data is shown generically. Documents are
+// picked out if the response has them.
 export function ManagerReviewPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
@@ -40,14 +41,14 @@ export function ManagerReviewPage() {
     },
   });
 
-  if (q.isPending) return <Page title="Manager application"><Loading /></Page>;
-  if (q.error) return <Page title="Manager application"><ErrorNote error={q.error} /></Page>;
+  if (q.isPending) return <Page title="Deal Broker registration"><Loading /></Page>;
+  if (q.error) return <Page title="Deal Broker registration"><ErrorNote error={q.error} /></Page>;
 
   const { documents, ...rest } = q.data;
   const docs = Array.isArray(documents) ? (documents as DocRow[]) : [];
 
   return (
-    <Page title="Manager application">
+    <Page title="Deal Broker registration">
       <div className="grid-2">
         <Card title="Application">
           <Details data={rest} />

@@ -1,6 +1,6 @@
 # Shehnat Admin (web)
 
-The minimal staff Admin for the production backend: React 19, Vite and strict TypeScript. It covers the 15 December minimal Admin scope, which is reviewing identity KYC, manager applications and listings.
+The minimal staff Admin for the production backend: React 19, Vite and strict TypeScript. It covers the 15 December minimal Admin scope, which is reviewing identity KYC, Deal Broker registrations and listings. "Deal Broker" is the product term; the API and database still call it "manager" (see GLOSSARY.md).
 
 ## Run it
 
@@ -34,7 +34,7 @@ Only accounts with `accountType: "staff"` get in. Each endpoint checks permissio
 |---|---|---|
 | `/approvals` | `GET /staff/approvals`, `POST /staff/approvals/:id/actions` | Queue, assign and unassign |
 | `/kyc/:id` | `/staff/kyc/:id` with checks, decision and documents | Full review |
-| `/manager-applications/:id` | `/staff/manager-applications/:id` with decision and documents | Detail shown generically; decision with exposure limit |
+| `/deal-broker-registrations/:id` | `/staff/manager-applications/:id` with decision and documents | Detail shown generically; decision with exposure limit |
 | `/listing-reviews/:id` | `/staff/listing-reviews/:id` with decision | Assessments and decision; recording an assessment is not built |
 | `/listings`, `/listings/:id` | `/staff/listings` | In-review list; detail shown generically |
 
@@ -53,7 +53,7 @@ Serve `dist/` from the same origin as the API, or behind a reverse proxy that ro
 
 ## Not done yet
 
-- Typed responses for the manager application and listing detail screens. They wait for backend response schemas, then `gen:api`.
+- Typed responses for the Deal Broker registration and listing detail screens. They wait for backend response schemas, then `gen:api`.
 - Recording a market assessment, treasury queues, settings, staff and role management, and audit search.
 - Real OIDC provider configuration and MFA.
 - Component tests and CI.

@@ -43,7 +43,7 @@ export function App() {
           <Route index element={<Navigate to="/approvals" replace />} />
           <Route path="approvals" element={<ApprovalsPage />} />
           <Route path="kyc/:id" element={<KycReviewPage />} />
-          <Route path="manager-applications/:id" element={<ManagerReviewPage />} />
+          <Route path="deal-broker-registrations/:id" element={<ManagerReviewPage />} />
           <Route path="listing-reviews/:id" element={<ListingReviewPage />} />
           <Route path="listings" element={<ListingsPage />} />
           <Route path="listings/:id" element={<ListingDetailPage />} />

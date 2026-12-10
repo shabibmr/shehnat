@@ -1,9 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router';
-import { api, reviewPath, type ApprovalRequest } from '../api/endpoints';
+import { api, reviewPath, subjectLabel, type ApprovalRequest } from '../api/endpoints';
 import { useMe } from '../auth/auth';
 import { Empty, ErrorNote, Loading, Page, Status } from '../components/ui';
-import { humanize } from '../lib/format';
 
 export function ApprovalsPage() {
   const me = useMe();
@@ -58,7 +57,7 @@ export function ApprovalsPage() {
                 const path = reviewPath(r);
                 return (
                   <tr key={r.id}>
-                    <td>{humanize(r.subject_type)}</td>
+                    <td>{subjectLabel(r.subject_type)}</td>
                     <td>
                       <Status value={r.status} />
                     </td>
