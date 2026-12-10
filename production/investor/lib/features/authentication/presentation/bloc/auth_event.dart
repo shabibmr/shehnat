@@ -14,3 +14,9 @@ final class AuthCredentialSubmitted extends AuthEvent {
 final class AuthSignOutRequested extends AuthEvent {
   const AuthSignOutRequested();
 }
+
+/// Local debug preview only; never grants backend permissions.
+final class AuthEquityPreviewChanged extends AuthEvent {
+  const AuthEquityPreviewChanged(this.enabled);
+  final bool enabled;
+}
