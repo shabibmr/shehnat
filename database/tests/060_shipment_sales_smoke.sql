@@ -8,7 +8,7 @@ DECLARE
  listing_id_v uuid; version_id_v uuid; shipment_id_v uuid; workflow_id_v uuid; step_id_v uuid; subject_id_v uuid; request_id_v uuid;
  manager_wallet uuid; investor_wallet uuid; other_wallet uuid; external_id uuid; escrow_id uuid;
  result jsonb; replay jsonb; denied boolean; n int; stage_id_v uuid;
- second_shipment uuid; finance_user uuid; sale_id_v uuid; receipt_request uuid; invoice_doc uuid; receipt_doc uuid; shortfall_doc uuid; shortfall_id uuid; before_balance bigint; before_journals bigint;
+ second_shipment uuid; finance_user uuid; sale_id_v uuid; receipt_request uuid; invoice_doc uuid; receipt_doc uuid; shortfall_doc uuid; shortfall_id uuid; before_balance bigint; before_journals bigint; receipt_journal uuid; expense_journal uuid; payment_request uuid;
 BEGIN
  SELECT id INTO origin FROM countries WHERE iso2='IN';
  SELECT id INTO destination FROM countries WHERE iso2='AE';
@@ -177,6 +177,19 @@ BEGIN
  IF (SELECT balance_cents FROM ledger_balances WHERE account_id=escrow_id)<>before_balance+40000 THEN RAISE EXCEPTION 'receipt not credited exactly'; END IF;
  replay:=sale_receipt_decide(finance_user,receipt_request,1,'confirm','Verified credit');
  IF replay->>'journalId'<>result->>'journalId' OR replay->>'replayed'<>'true' THEN RAISE EXCEPTION 'receipt replay failed'; END IF;
+ receipt_journal:=(result->>'journalId')::uuid;
+ SELECT ledger_transaction_id INTO STRICT expense_journal FROM expense_payments WHERE expense_id=subject_id_v;
+ IF NOT EXISTS(SELECT 1 FROM external_incoming_payment_claims WHERE account_namespace='synthetic-bank' AND normalized_reference='bank-ref-1' AND journal_id=receipt_journal AND source_kind='shipment_receipt') THEN RAISE EXCEPTION 'shared payment claim missing'; END IF;
+ denied:=false;
+ BEGIN INSERT INTO external_incoming_payment_claims VALUES('synthetic-bank','bank-ref-1','wallet_topup',uuidv7(),expense_journal); EXCEPTION WHEN unique_violation THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'cross-module duplicate payment identity accepted'; END IF;
+ denied:=false;
+ BEGIN INSERT INTO external_incoming_payment_claims VALUES('synthetic-bank','other-reference','wallet_topup',uuidv7(),receipt_journal); EXCEPTION WHEN unique_violation THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'cross-module journal reuse accepted'; END IF;
+ INSERT INTO payment_requests(party_id,provider_code,merchant_reference,amount_cents) VALUES(investor_party,'synthetic','ci-payment:'||uuidv7(),40000) RETURNING id INTO payment_request;
+ denied:=false;
+ BEGIN INSERT INTO payment_transactions(payment_request_id,provider_code,provider_transaction_ref,amount_cents,status,ledger_transaction_id,receiving_account_ref,verified_external_reference) VALUES(payment_request,'synthetic','wallet-payment-ref',40000,'credited',receipt_journal,'synthetic-bank','bank-ref-1'); EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'payment credit adapter not enabled' THEN RAISE; END IF; denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'BE-17 opened wallet credit gate'; END IF;
  denied:=false; BEGIN PERFORM sale_receipt_submit(manager_user,sale_id_v,1,now(),'synthetic-bank','BANK-REF-1','Synthetic buyer',receipt_doc,'receipt-duplicate'); EXCEPTION WHEN unique_violation THEN denied:=true; END;
  IF NOT denied THEN RAISE EXCEPTION 'duplicate external credit accepted'; END IF;
  denied:=false; BEGIN PERFORM sale_receipt_submit(manager_user,sale_id_v,25001,now(),'synthetic-bank','bank-ref-over','Synthetic buyer',receipt_doc,'receipt-over'); EXCEPTION WHEN check_violation THEN denied:=true; END;
