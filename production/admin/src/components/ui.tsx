@@ -1,13 +1,22 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { errorMessage } from '../api/client';
 import type { DecisionAction } from '../api/endpoints';
+import { useDraft } from '../lib/draft';
 import { humanize } from '../lib/format';
 
+// Moves focus to the page heading when a page opens, so keyboard and screen
+// reader users land on the new content after navigating.
 export function Page({ title, actions, children }: { title: string; actions?: ReactNode; children: ReactNode }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    heading.current?.focus({ preventScroll: true });
+  }, []);
   return (
     <section className="page">
       <header className="page-header">
-        <h1 className="page-title">{title}</h1>
+        <h1 className="page-title" ref={heading} tabIndex={-1}>
+          {title}
+        </h1>
         {actions && <div className="page-actions">{actions}</div>}
       </header>
       {children}
@@ -99,14 +108,17 @@ export function DecisionForm({
   pending,
   error,
   extra,
+  draftKey,
 }: {
   onSubmit: (action: DecisionAction, reason: string | undefined) => void;
   pending: boolean;
   error?: unknown;
   extra?: ReactNode;
+  /** sessionStorage key for the typed reason; cleared by the page on success. */
+  draftKey: string;
 }) {
   const [action, setAction] = useState<DecisionAction | null>(null);
-  const [reason, setReason] = useState('');
+  const [reason, setReason] = useDraft(`${draftKey}:reason`);
   const needsReason = action === 'reject' || action === 'return';
   const reasonOk = !needsReason || reason.trim().length > 0;
 

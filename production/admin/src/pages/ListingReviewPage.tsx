@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router';
+import { clearDrafts, useDraft } from '../lib/draft';
 import { api, type AssessmentOutcome, type DecisionAction } from '../api/endpoints';
 import { ListingPlanView } from '../components/ListingPlanView';
 import { Card, DecisionForm, Empty, ErrorNote, Loading, Page, Status } from '../components/ui';
@@ -25,9 +26,9 @@ export function ListingReviewPage() {
     enabled: Boolean(listingId),
   });
 
-  const [price, setPrice] = useState('');
+  const [price, setPrice] = useDraft(`listing:${id}:price`);
   const [outcome, setOutcome] = useState<AssessmentOutcome>('acceptable');
-  const [notes, setNotes] = useState('');
+  const [notes, setNotes] = useDraft(`listing:${id}:assessment`);
   const priceCents = price.trim() ? usdToCents(price) : null;
   const priceOk = priceCents !== null && priceCents !== '0';
 
@@ -52,6 +53,7 @@ export function ListingReviewPage() {
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ['approvals'] });
       await qc.invalidateQueries({ queryKey: ['staff-listings'] });
+      clearDrafts(`listing:${id}`);
       navigate('/approvals');
     },
   });
@@ -115,9 +117,16 @@ export function ListingReviewPage() {
         >
           <label className="field">
             <span className="label">Market price in USD</span>
-            <input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="48,000.00" />
+            <input
+              inputMode="decimal"
+              value={price}
+              onChange={(e) => setPrice(e.target.value)}
+              placeholder="48,000.00"
+              aria-invalid={Boolean(price.trim()) && !priceOk}
+              aria-describedby="market-price-hint"
+            />
             {price.trim() && (
-              <span className={priceOk ? 'muted small' : 'error-text small'}>
+              <span id="market-price-hint" className={priceOk ? 'muted small' : 'error-text small'}>
                 {priceOk ? usd(priceCents) : 'Enter an amount above zero with at most 2 decimals.'}
               </span>
             )}
@@ -145,6 +154,7 @@ export function ListingReviewPage() {
 
       <Card title="Decision">
         <DecisionForm
+          draftKey={`listing:${id}`}
           pending={decide.isPending}
           error={decide.error ?? undefined}
           onSubmit={(action, reason) => decide.mutate({ action, reason })}

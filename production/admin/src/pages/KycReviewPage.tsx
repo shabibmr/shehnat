@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router';
+import { clearDrafts, useDraft } from '../lib/draft';
 import { api, type KycSubmission } from '../api/endpoints';
 import { useCountryName } from '../api/reference';
 import { Card, DecisionForm, Details, Empty, ErrorNote, Loading, Page, Status } from '../components/ui';
@@ -45,7 +46,7 @@ export function KycReviewPage() {
 
   const [checkType, setCheckType] = useState<CheckType>('identity');
   const [result, setResult] = useState<CheckResult>('pass');
-  const [notes, setNotes] = useState('');
+  const [notes, setNotes] = useDraft(`kyc:${id}:checkNotes`);
   const [docError, setDocError] = useState<unknown>(null);
 
   const addCheck = useMutation({
@@ -58,6 +59,7 @@ export function KycReviewPage() {
       api.kycDecision(id, { version: q.data!.version, ...v }),
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ['approvals'] });
+      clearDrafts(`kyc:${id}`);
       navigate('/approvals');
     },
   });
@@ -112,6 +114,7 @@ export function KycReviewPage() {
                   <button
                     type="button"
                     className="btn btn-secondary btn-sm"
+                    aria-label={`Open ${humanize(d.document_type)}`}
                     onClick={() => {
                       setDocError(null);
                       openBlob(() => api.kycDocument(id, d.id)).catch(setDocError);
@@ -192,6 +195,7 @@ export function KycReviewPage() {
 
       <Card title="Decision">
         <DecisionForm
+          draftKey={`kyc:${id}`}
           pending={decide.isPending}
           error={decide.error ?? undefined}
           onSubmit={(action, reason) => decide.mutate({ action, reason })}

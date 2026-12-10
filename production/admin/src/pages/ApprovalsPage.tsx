@@ -55,6 +55,7 @@ export function ApprovalsPage() {
               {q.data.items.map((r) => {
                 const mine = r.assigned_to === me.id;
                 const path = reviewPath(r);
+                const label = `${subjectLabel(r.subject_type)} ${r.id.slice(0, 8)}`;
                 return (
                   <tr key={r.id}>
                     <td>{subjectLabel(r.subject_type)}</td>
@@ -65,17 +66,17 @@ export function ApprovalsPage() {
                     <td className="mono">{r.id.slice(0, 8)}</td>
                     <td className="row-actions">
                       {!r.assigned_to && (
-                        <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => assign.mutate(r)}>
+                        <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => assign.mutate(r)} aria-label={`Assign ${label} to me`}>
                           Assign to me
                         </button>
                       )}
                       {mine && (
-                        <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => unassign.mutate(r)}>
+                        <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => unassign.mutate(r)} aria-label={`Unassign ${label}`}>
                           Unassign
                         </button>
                       )}
                       {mine && path && (
-                        <Link className="btn btn-primary btn-sm" to={path}>
+                        <Link className="btn btn-primary btn-sm" to={path} aria-label={`Open review: ${label}`}>
                           Open review
                         </Link>
                       )}

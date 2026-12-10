@@ -18,6 +18,12 @@ export function setTokenProvider(fn: TokenProvider): void {
   tokenProvider = fn;
 }
 
+// Lets the auth layer react when the backend says the session is over.
+let onUnauthorized: () => void = () => {};
+export function setUnauthorizedHandler(fn: () => void): void {
+  onUnauthorized = fn;
+}
+
 async function send(method: string, path: string, body?: unknown): Promise<Response> {
   const token = await tokenProvider();
   const headers: Record<string, string> = {};
@@ -40,6 +46,7 @@ async function send(method: string, path: string, body?: unknown): Promise<Respo
     } catch {
       /* body was not JSON */
     }
+    if (res.status === 401) onUnauthorized();
     throw new ApiError(res.status, code, requestId);
   }
   return res;

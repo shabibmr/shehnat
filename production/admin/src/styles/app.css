@@ -505,3 +505,8 @@ textarea {
     animation-duration: 0.01ms !important;
   }
 }
+
+/* The page heading receives focus on navigation; no ring for that programmatic focus. */
+.page-title:focus {
+  outline: none;
+}

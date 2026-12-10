@@ -100,6 +100,25 @@ export interface KycSubmission {
   [key: string]: unknown;
 }
 
+// Deal Broker registration ("manager application" in the API, manager.ts).
+// `profile` is the decrypted form the Deal Broker submitted.
+export interface DealBrokerRegistration {
+  applicationId: string;
+  version: number;
+  profile: {
+    tradingName?: string;
+    registrationCountryId?: string;
+    registrationNumber?: string;
+    activities?: string;
+    yearsOfExperience?: number;
+    previousShipmentCount?: number;
+    documentVersionId?: string;
+    acknowledged?: boolean;
+    [key: string]: unknown;
+  };
+  documents: { id: string; mime_type: string; document_type: string }[];
+}
+
 export interface Country {
   id: string;
   iso2: string;
@@ -215,9 +234,8 @@ export const api = {
   kycDocument: (id: string, documentId: string) =>
     requestBlob(`/api/v1/staff/kyc/${id}/documents/${documentId}`),
 
-  // Response shape not pinned down yet; rendered generically.
   managerApplication: (id: string) =>
-    request<Record<string, unknown>>('GET', `/api/v1/staff/manager-applications/${id}`),
+    request<DealBrokerRegistration>('GET', `/api/v1/staff/manager-applications/${id}`),
   managerDecision: (id: string, body: Decision & { exposureLimitCents?: Cents; tradingVerified?: boolean }) =>
     request<unknown>('POST', `/api/v1/staff/manager-applications/${id}/decision`, body),
   managerDocument: (id: string, documentId: string) =>

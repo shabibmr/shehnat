@@ -7,8 +7,10 @@
 // silent renew to keep the access token fresh.
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { UserManager, WebStorageStateStore } from 'oidc-client-ts';
-import { ApiError, setTokenProvider } from '../api/client';
+import { ApiError, setTokenProvider, setUnauthorizedHandler } from '../api/client';
 import { api, type Me } from '../api/endpoints';
+import { clearAllDrafts } from '../lib/draft';
+import { safeReturnTo } from '../lib/returnTo';
 
 export const authMode: 'oidc' | 'dev' =
   import.meta.env.DEV && import.meta.env.VITE_AUTH_MODE === 'dev' ? 'dev' : 'oidc';
@@ -93,6 +95,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  // A 401 mid-review shows the sign-in screen in place; the URL and any
+  // drafts are kept, so the reviewer returns to the same page.
+  useEffect(() => {
+    setUnauthorizedHandler(() =>
+      setState((s) => (s.status === 'signedIn' ? { status: 'signedOut', error: 'Your session has ended. Sign in again; what you typed is kept.' } : s)),
+    );
+    return () => setUnauthorizedHandler(() => {});
+  }, []);
+
   useEffect(() => {
     void refresh();
     if (authMode !== 'oidc') return;
@@ -117,7 +128,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       refresh,
       signIn: async () => {
         try {
-          await userManager().signinRedirect();
+          const here = window.location.pathname + window.location.search;
+          await userManager().signinRedirect({ state: { returnTo: safeReturnTo(here) } });
         } catch (e) {
           setState({ status: 'signedOut', error: (e as Error).message });
         }
@@ -128,6 +140,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await refresh();
       },
       signOut: async () => {
+        clearAllDrafts();
         if (authMode === 'dev') {
           sessionStorage.removeItem(DEV_TOKEN_KEY);
           setState({ status: 'signedOut' });

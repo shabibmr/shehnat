@@ -52,7 +52,8 @@ Scope: the staff Admin web app in `production/admin`. Backend, database and poli
 - [x] Staff-only gate using `/api/v1/me` `accountType`.
 - [ ] P0 · 15 Dec — Create the Auth0 tenant, SPA client and API audience; pick the region; configure the backend `OIDC_*` and Admin `VITE_OIDC_*`. Backend: config only.
 - [ ] P0 · 15 Dec — Enforce MFA for staff in Auth0 and verify it in UAT.
-- [ ] P0 · 15 Dec — Test the backend's 15-minute token-age rule with Auth0 silent renew; handle session expiry mid-review without losing typed reasons and notes.
+- [x] Session expiry mid-review: a 401 shows sign-in on the same page; typed reasons, check notes, market assessment and exposure limit are kept per tab (cleared on submit and sign-out); sign-in returns to the page it started from.
+- [ ] P0 · 15 Dec — Test the backend's 15-minute token-age rule with Auth0 silent renew (UAT A3).
 - [ ] P1 · 31 Dec — Permission-aware navigation (server still enforces).
 - [ ] P1 · 31 Dec — Show the signed-in staff member's name and role. Backend: missing.
 
@@ -80,11 +81,11 @@ Scope: the staff Admin web app in `production/admin`. Backend, database and poli
 - [ ] P1 · 31 Dec — Review history and audit view per registration. Backend: missing.
 
 ## 5. Deal Broker registration review (D1, D3, D7)
-- [x] Registration detail (generic), documents, decision with exposure limit and trading-verified flag.
+- [x] Registration detail, documents, decision with exposure limit and trading-verified flag.
 - [x] Screens say "Deal Broker registration"; route `/deal-broker-registrations/:id`.
 - [ ] P0 · 15 Dec — Any assigned reviewer can give final approval (no owner-only step). Backend: missing (change from the proposed owner-only approval).
 - [ ] P0 · 15 Dec — Prefill the platform default Exposure limit on approval; only the owner can edit it. Backend: missing (seed `manager.default_exposure_limit`; let approvers read it; owner-only override).
-- [ ] P0 · 15 Dec — Type the registration detail and show it properly. Backend: ready (shape to be documented).
+- [x] Typed registration detail: trading name, registration country by name, registration number (or individual trader), activities, experience, previous shipments, declaration.
 - [ ] P0 · 15 Dec — Reject final / Return / owner-only reopen, as in section 4. Backend: missing.
 - [ ] P0 · 15 Dec — Verify the flow end to end with a synthetic Deal Broker. Backend: ready.
 - [ ] P0 · 31 Dec — Confirm the trading verification evidence policy. Backend: policy.
@@ -146,10 +147,12 @@ Scope: the staff Admin web app in `production/admin`. Backend, database and poli
 ## 13. Staging, quality and acceptance (D13, D14)
 - [ ] P0 · 15 Dec — Staging on the existing demo server: Docker backend, PostgreSQL 18, Admin static build on the same origin, TLS, strict CSP allowing Auth0. Backend: missing.
 - [ ] P0 · 15 Dec — Seed staging with synthetic data only; never real money.
-- [ ] P0 · 15 Dec — Accessibility pass (keyboard, focus, labels, contrast) on all 15 Dec screens.
+- [x] Accessibility in code: focus moves to the page heading on navigation; queue and document buttons name their item; amount fields link their error with `aria-invalid` and `aria-describedby`.
+- [ ] P0 · 15 Dec — Accessibility check on staging: keyboard-only, screen reader and contrast (UAT H1, H2).
 - [ ] P0 · 15 Dec — Browser check: current Chrome, Edge, Safari and Firefox on desktop.
-- [ ] P0 · 15 Dec — UAT scenarios for each 15 Dec flow, including a Shareholder Listing, and signed acceptance.
-- [ ] P0 · 15 Dec — Short reviewer guide (Return vs Reject, assignment, Shareholder recording).
+- [x] UAT scenarios for each 15 Dec flow, including a Shareholder Listing: [docs/uat-scenarios.md](docs/uat-scenarios.md).
+- [ ] P0 · 15 Dec — Run the UAT scenarios on staging and get signed acceptance.
+- [x] Short reviewer guide (Return vs Reject, assignment, Shareholder recording): [docs/reviewer-guide.md](docs/reviewer-guide.md).
 - [ ] P1 · 31 Dec — Production deployment, runbook and rollback for the Admin.
 - [ ] P1 — Arabic localization and RTL verification.
 - [ ] P2 — Saved filters, keyboard shortcuts, bulk actions.
@@ -163,7 +166,7 @@ Handed off to the backend session in the root [TASKS.md](../../TASKS.md) section
 5. Owner CRUD for blocked countries, prohibited goods, categories, default Exposure limit.
 6. Staff seeding script bound to Auth0; Auth0 configuration.
 7. Staging environment with Docker on the demo server.
-8. Response shapes for registration and listing detail.
+8. Response schemas on routes so API types can be generated (registration and listing detail are typed by hand from the handlers for now).
 
 ## Counts
-Done 24 · Open 75: P0 due 15 Dec 37 · P0 due 31 Dec 6 · release gate 1 · P1 30 · P2 1
+Done 30 · Open 74: P0 due 15 Dec 35 · P0 due 31 Dec 6 · release gate 1 · P1 30 · P2 1
