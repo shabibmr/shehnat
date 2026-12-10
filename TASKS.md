@@ -1,6 +1,6 @@
 # SHEHNAT — Master Development Task Tracker
 
-Last updated: 2026-12-10. Baseline commit: `4c90dcf477c964e311323bea558df5839329938c`.
+Last updated: 2026-12-10. Reviewed main commit: `70a031f64b46a738bb4e3b12faafaf731e8af035`. Original baseline commit: `4c90dcf477c964e311323bea558df5839329938c`.
 This is the consolidated engineering backlog, not a production release certificate. Update it after every implementation and verified CI run. Preserve Demo/, MockUI/, accepted business requirements and migration history.
 
 ## Status convention
@@ -27,9 +27,20 @@ This is the consolidated engineering backlog, not a production release certifica
 - [x] Migration 010 OIDC identity binding.
 - [x] Migration 011 shared listing approval, 012 alias correction, 013 wallet provisioning, 014 internal funding, 015 treasury overdue funding.
 - [x] Reference seeds 001–006, including draft approval workflows and shipment template.
-- [x] PostgreSQL validation through migration 015 passed (see CI).
+- [x] PostgreSQL validation through migration 025 passed (see CI).
+- [x] Migrations 016 listing terms offers, 017 listing review permissions and 018 final approval revalidation implemented and verified (see section 6).
 - [ ] P0 Review all forward migrations against an existing deployment, backup/restore and upgrade scenarios; migration version ledger and deployment tooling.
-- [ ] P0 Establish application, worker, migration owner and financial service roles; revoke direct DML, audit grants and test denied operations.
+- [x] Migration 019 financial read and funding-command roles verified (48452484371, 48452484326).
+- [x] HTTP server startup rejects elevated/owner identities, inherited raw journal and direct financial write privileges; CI passed (48452759535, 48452759616).
+- [x] Migration 020 customer registration command verified (48452994886, 48452994901, 48452994940). Remaining profile, KYC and approval mutations require further refactoring.
+- [x] Migration 021 profile and assignment commands verified (48453193808, 48453193807, 48453193795).
+- [x] Migration 022 listing decisions verified (48453364151, 48453364229, 48453364235).
+- [x] Migration 023 identity KYC decisions verified (48453669009, 48453669051, 48453669007).
+- [x] Migration 024 manager registration decisions and activation verified (48454005551, 48454005388, 48454005391).
+- [x] Migration 025 encapsulates identity KYC compliance check recording, version increments and audit; database, adapter and backend integration CI passed (48454366534, 48454366488, 48454366544).
+- [ ] P0 Refactor remaining direct IAM/approval writes to constrained commands; provision application, worker and migration owner identities, bind restricted capabilities and verify all APIs under non-owner credentials; audit actor binding.
+- [ ] P0 Constrain treasury proposal, assignment and decisions; KYC evidence metadata/upload and submission; manager submission; draft application creation; listing draft/plan/submission/recovery, market assessment, reopen and terms offer/response mutations. Direct SQL writes remain in the respective backend routes.
+- [ ] P0 Provision and test actual non-owner API login and separate migration/worker identities; existing owner-based integration fixtures do not establish restricted runtime readiness. No new runtime grants in migrations 020–025.
 - [ ] P0 Resolve cross-domain journal uniqueness, row locking order and race conditions with administrative restriction updates.
 - [ ] P1 Complete full ISO country data, approved country restrictions, reference and template governance.
 - [ ] P1 Capacity/performance tests, index analysis, monitoring and retention.
@@ -92,10 +103,16 @@ This is the consolidated engineering backlog, not a production release certifica
 - [x] Listing review subject/workflow, review request, reviewer assignment reuse, market assessment, approve/reject/return and reopen.
 - [x] Effective approved financial rule and acceptable market assessment required; escrow account created atomically upon final approval.
 - [x] Positive SQL approval/escrow regression passed (48447439742).
-- [ ] P0 Formal reviewer-proposed revised terms and explicit manager acceptance, expiry/withdrawal; immutable proposal versions.
-- [ ] P0 Atomic submit + approval request or robust recovery of separate request; remove untracked in-review state.
-- [ ] P0 Dedicated trade permissions, reviewer assignment isolation of staff detail, secure listing evidence access, buyer/supplier verification.
-- [ ] P0 Revalidate exposure, country restrictions, eligibility and market assessment in final approval under appropriate locks.
+- [x] Revised financial terms offer, append-only manager response, accepted revision copy and fresh approval API implemented; regression subsequently passed.
+- [x] Revised terms acceptance regression passed (48451585269, 48451585280).
+- [ ] P0 confirm 14-day offer expiry policy and implement explicit withdrawal/expiry lifecycle, dedicated permissions and broader amendment scope.
+- [x] Atomic API submission + approval request implemented; existing recovery endpoint retained. Integration regression subsequently passed.
+- [x] Atomic submission regression passed (48450467040, 48450467051).
+- [ ] P0 Address legacy orphaned in-review listings if present.
+- [x] Dedicated listing review/approval permissions and assigned-reviewer detail isolation verified (48451843010, 48451843057, 48451843121).
+- [ ] P0 Secure listing evidence access and buyer/supplier verification.
+- [x] Final approval exposure, eligibility, country, rule and market revalidation with manager/profile locks and retry on contention verified (48452251509, 48452251609, 48452251464).
+- [ ] P0 Verify final approval regression, concurrent submissions and restriction mutation serialization.
 - [ ] P1 Support decimal percentages to DB precision; template copy, listing images/certificates, product/buyer/supplier details.
 - [ ] P0 Shareholder buyer/manager identification, deposit waiver proposal/approval and market price checks (policy gated).
 - [ ] P1 Investor listing detail, stage/progress visibility, search/filter/pagination, expected versus actual figures and anonymized contribution transparency.
@@ -122,9 +139,10 @@ This is the consolidated engineering backlog, not a production release certifica
 - [x] Overdue queue, proposal, request queue, assignment/decision, execution endpoints.
 - [x] Exact remaining funding validation, treasury-to-escrow journal, contribution reference, immutable request, audit/outbox and replay handling authored.
 - [x] Migration 015 database validation and closed-gate smoke passed (48447812900); backend adapter unit tests passed (48447812909).
-- [ ] P0 Verify latest treasury backend integration result (48447813005 was in progress at snapshot).
-- [ ] P0 Positive treasury approval/execution regression (including 5-day eligibility, insufficient funds, same maker/checker denied, replay and journal totals).
-- [ ] P0 Concurrent treasury/investor funding and stale approval tests; cancel/replace stale approved requests and release one-open constraint.
+- [x] Treasury backend integration verified (48447813005).
+- [x] Positive treasury approval/execution regression passed (48449267858, 48449267926).
+- [x] Concurrent treasury/investor funding race regression passed (48449469809, 48449469821).
+- [ ] P0 Deferred: cancel/replace stale approved treasury requests and release one-open constraint; production release blocker.
 - [ ] P0 Implement approved waiver stand-in and overrun capital only after policy/expense approvals; treasury overrun uncapped only with approved evidence and financial authorization.
 - [ ] P1 Treasury balance, exposure, funding history, forecast and reconciliation dashboard.
 
@@ -196,12 +214,21 @@ This is the consolidated engineering backlog, not a production release certifica
 | PostgreSQL 18 migrations 001–015, configured seeds/tests and competing debit | Passed | [48447812900](https://github.com/shabibmr/shehnat/actions/runs/48447812900) |
 | Backend adapter tests | Passed | [48447812909](https://github.com/shabibmr/shehnat/actions/runs/48447812909) |
 | Positive internal funding regression + prior backend integration | Passed | [48447439742](https://github.com/shabibmr/shehnat/actions/runs/48447439742), [48447439733](https://github.com/shabibmr/shehnat/actions/runs/48447439733) |
-| Latest treasury backend build/integration | Running at snapshot | [48447813005](https://github.com/shabibmr/shehnat/actions/runs/48447813005) |
+| Treasury backend build/integration | Passed | [48447813005](https://github.com/shabibmr/shehnat/actions/runs/48447813005) |
+| Latest PostgreSQL 18 validation through 025 | Passed | [48454366534](https://github.com/shabibmr/shehnat/actions/runs/48454366534) |
+| Latest backend adapters | Passed | [48454366488](https://github.com/shabibmr/shehnat/actions/runs/48454366488) |
+| Latest backend build and integration | Passed | [48454366544](https://github.com/shabibmr/shehnat/actions/runs/48454366544) |
 | Financial rules reference tests | Previously passed | [48440676760](https://github.com/shabibmr/shehnat/actions/runs/48440676760) |
 
+## Current development checkpoint (reviewed 10 December 2026)
+- Backend foundation, onboarding, listing planning/review, wallet reads, internal funding and overdue treasury funding have implemented slices with synthetic CI evidence.
+- Active work: least-privilege database command refactoring. Startup rejects elevated identities, but a fully functional restricted API login has not been provisioned or verified. Financial release gates remain closed; no production authorization implied.
+- Cancellation/refunds, withdrawal, shipment execution, settlement posting, production client integration and release acceptance remain open; existing schema or demo assets do not establish feature completion.
+- Scope of review: committed main tree, latest commit diff, selected backend mutation paths, privilege documentation and latest push CI; no independent test execution or review of uncommitted development.
+
 ## Immediate next execution order
-1. Verify treasury CI, positive execution and competing funding tests; fix failures using forward migrations.
-2. Close critical listing revised-terms/approval and financial privilege gaps; implement cancellation/refunds.
+1. Continue constrained database commands: treasury proposal/assignment/decision, then remaining onboarding and listing mutations. Migration 025 verified; restricted runtime provisioning and non-owner endpoint tests remain P0.
+2. Resolve stale treasury approvals (deferred P0), remaining listing terms lifecycle, financial privilege and journal integrity gaps; implement cancellation/refunds.
 3. Complete verified wallet funding, external provider decisions and withdrawal controls.
 4. Implement shipment execution, expense/receipt approvals and overrun funding.
 5. Implement settlement and financial reconciliation.
@@ -216,3 +243,4 @@ This is the consolidated engineering backlog, not a production release certifica
 - [Database tests](database/tests/)
 - [Backend source and tests](production/backend/)
 - [GitHub Actions](https://github.com/shabibmr/shehnat/actions)
+
