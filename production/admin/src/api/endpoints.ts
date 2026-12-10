@@ -12,6 +12,7 @@ export interface Me {
   accountType: 'staff' | 'customer' | string;
   partyId: string | null;
   permissions: string[];
+  canReopenRegistrations?: boolean;
 }
 
 export type SubjectType =
