@@ -11,7 +11,7 @@ const params={type:'object',required:['id'],properties:{id:uuid}};
 interface Upload{documentType:string;mimeType:string;filename:string;base64:string}
 interface Submit{version:number;dateOfBirth:string;nationalityId:string;residenceId:string;occupation:string;sourceOfFunds:string;idType:string;idNumber:string;documentVersionIds:string[];acknowledged:boolean}
 export function registerKycRoutes(app:FastifyInstance,pool:Pool,verify:Verify,store:EvidenceStore|undefined=evidenceStore()){
- app.post<{Body:Upload}>('/api/v1/me/documents',{bodyLimit:7100000,schema:{security,body:body({documentType:{type:'string',enum:['photo_id','proof_of_address','trading_profile']},mimeType:{type:'string',enum:['application/pdf','image/jpeg','image/png']},filename:str(200),base64:str(6990508)},['documentType','mimeType','filename','base64'])},config:{rateLimit:{max:8,timeWindow:'1 minute'}}},async(req,reply)=>{
+ app.post<{Body:Upload}>('/api/v1/me/documents',{bodyLimit:7100000,schema:{security,body:body({documentType:{type:'string',enum:['photo_id','proof_of_address','trading_profile','listing_evidence']},mimeType:{type:'string',enum:['application/pdf','image/jpeg','image/png']},filename:str(200),base64:str(6990508)},['documentType','mimeType','filename','base64'])},config:{rateLimit:{max:8,timeWindow:'1 minute'}}},async(req,reply)=>{
  const a=await actor(req,pool,verify);permission(a,'application.submit');const p=customer(a);
  if(!store)throw new ApiError(503,'document_storage_unavailable');
  const data=decodeEvidence(req.body.base64,req.body.mimeType);
