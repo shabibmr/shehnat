@@ -18,14 +18,14 @@ Use Flutter Clean Architecture (data/domain/presentation), flutter_bloc with sep
 
 **Foundation baseline:** Flutter web, Android and iOS scaffolds implemented; shared UI and separate BLoC files in place. See verified checkpoint below.
 
-- [ ] DBR-001 — Create production Flutter application
-- [ ] DBR-002 — Clean Architecture and feature modules
-- [ ] DBR-003 — Flutter BLoC with separate bloc/event/state files
-- [ ] DBR-004 — Integrate shared SHEHNAT design system
-- [ ] DBR-005 — Navigation, routing and responsive shell
-- [ ] DBR-006 — API client, error handling and secure session management
-- [ ] DBR-007 — English/Arabic localization and RTL (proposed)
-- [ ] DBR-008 — Environment configuration, reproducible dependencies, builds and CI/CD
+- [x] DBR-001 — Create production Flutter application
+- [x] DBR-002 — Clean Architecture and feature modules
+- [x] DBR-003 — Flutter BLoC with separate bloc/event/state files
+- [x] DBR-004 — Integrate shared SHEHNAT design system
+- [x] DBR-005 — Navigation, routing and responsive shell
+- [x] DBR-006 — API client, error handling and secure session management
+- [x] DBR-007 — English/Arabic localization and RTL (proposed)
+- [x] DBR-008 — Environment configuration, reproducible dependencies, builds and CI/CD
 
 ## 2. Authentication, registration and onboarding
 
@@ -204,7 +204,7 @@ Before marking a feature complete, record implementation commit, PR, applicable 
 
 ## Next execution
 
-Finalize synchronized foundation CI and merge PR #59 only when accepted. Then DBR-009–018 authentication and onboarding.
+Proceed with DBR-009–018 authentication and onboarding and parallel feature workstreams.
 
 ## WS-01 foundation implementation checkpoint
 
@@ -234,3 +234,7 @@ Initial code authored: Flutter web shell, shared theme, BLoC access gate, read-o
 | DBR-008 | Enforced lockfile, three platform builds pass | Release configuration and deployment separately tracked |
 
 Main advanced four commits after this run. Both branches synchronized again without overlapping paths: integration 236a51d6f0e28ef8e94bdaa64dd95341e5ef4a99 and foundation 6585757c9d67a50a337d0794e8575845a7f08c6b. Fresh CI and merge acceptance pending; keep all checkboxes open until then. Firebase, signing, native device/browser UAT and staging acceptance are explicitly outstanding. No deployment, migrations or financial gate activation.
+
+## WS-01 code-level acceptance and integration
+
+CI [48631815413](https://github.com/shabibmr/shehnat/actions/runs/48631815413) passed Web, Android and iOS at cb5a8044c12d9e1c9fbed1bef8cc1e81cd3e42d1. PR #59 merged into feat/deal-broker-app at af29cddc095e58d78b8c0de0f162bec31de19b37. DBR-001–008 checked for foundation engineering scope only; no release or live authentication acceptance claimed. DBR-009–111 remain open. Firebase/provider setup, secure storage integration, revocation propagation, final role eligibility verification, signing, translation review, manual browser/device tests and staging UAT remain separately outstanding. Current main has newer Investor/backend auth changes (including 503 key-service outage handling); no broker/shared UI changes were identified in the comparison. Integrate and test those auth changes before WS-02 acceptance. No deployment, migrations or financial gate activation.
