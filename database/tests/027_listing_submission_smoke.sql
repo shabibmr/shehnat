@@ -32,6 +32,13 @@ BEGIN
  denied:=false;
  BEGIN PERFORM trade_submit_listing_for_review(uid,lid,1); EXCEPTION WHEN serialization_failure THEN denied:=true; END;
  IF NOT denied THEN RAISE EXCEPTION 'stale submission accepted'; END IF;
+ -- Confirm unpublished workflow fails closed without changing listing state.
+ denied:=false;
+ BEGIN PERFORM trade_submit_listing_for_review(uid,lid,2); EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'listing_workflow_unavailable' THEN RAISE; END IF; denied:=true; END;
+ IF NOT denied OR NOT EXISTS(SELECT 1 FROM listings WHERE id=lid AND status='draft' AND version=2) THEN RAISE EXCEPTION 'unpublished workflow did not fail closed'; END IF;
+ -- Publish only in this disposable, rollback-based fixture.
+ UPDATE approval_workflows SET status='published',published_at=now() WHERE code='listing_review' AND subject_type='listing_review' AND revision=1 AND status='draft';
+ IF NOT FOUND THEN RAISE EXCEPTION 'listing workflow fixture missing'; END IF;
  result:=trade_submit_listing_for_review(uid,lid,2);
  IF result->>'status' IS DISTINCT FROM 'in_review' OR result->>'version' IS DISTINCT FROM '3' OR NOT EXISTS(SELECT 1 FROM approval_requests r JOIN approval_subjects s ON s.id=r.subject_id JOIN listing_versions v ON v.id=s.listing_version_id WHERE r.id=(result->>'approvalRequestId')::uuid AND v.listing_id=lid AND r.requested_by=uid AND r.status='pending') THEN RAISE EXCEPTION 'submission mismatch'; END IF;
  IF (SELECT count(*) FROM audit_logs WHERE action='listing.submit' AND entity_id=lid)<>1 OR (SELECT count(*) FROM outbox_events WHERE event_type='listing.submitted' AND aggregate_id=lid)<>1 THEN RAISE EXCEPTION 'submission audit or event mismatch'; END IF;

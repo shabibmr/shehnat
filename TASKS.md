@@ -51,9 +51,9 @@ This is the consolidated engineering backlog, not a production release certifica
 - [ ] P0 Verify Migration 029 restricted-login execution.
 - [x] Migration 030: constrained listing draft creation, manager authorization, audit command, backend adapter and SQL regression coverage authored; corrected KYC fixture and CI passed (48470569608, 48470569613; adapter 48470115422).
 - [ ] P0 Verify Migration 030 restricted-login execution.
-- [x] Migration 031: constrained listing plan, shipment planning, recomputed totals and evidence ownership; backend adapter and SQL smoke authored; CI pending.
-- [ ] P0 Verify Migration 031 CI, cross-party and restricted-login execution.
-- [x] Migration 032: atomic listing submission and approval creation command, backend adapter and regression smoke authored; CI pending.
+- [x] Migration 031: constrained listing plan, shipment planning, recomputed totals and evidence ownership; backend adapter and SQL smoke authored; CI passed (48471147685, 48471147729, 48471147641).
+- [ ] P0 Verify Migration 031 cross-party and restricted-login execution.
+- [x] Migration 032: atomic listing submission and approval creation command, backend adapter and regression smoke authored; initial CI failed on unpublished fixture workflow; test-only publication and fail-closed coverage added, corrected CI pending.
 - [ ] P0 Verify Migration 032 CI and restricted-login execution.
 - [ ] P0 Constrain listing recovery, market assessment, reopen and terms offer/response mutations. Direct SQL writes remain in the respective backend routes.
 - [ ] P0 Provision and test actual non-owner API login and separate migration/worker identities; existing owner-based integration fixtures do not establish restricted runtime readiness. No new runtime grants in migrations 020–026. Include positive treasury proposal/review tests with the restricted login.
