@@ -16,6 +16,12 @@ test('BE-19 restricted HTTP: overrun scope, exact quote, replay, closed gate and
   assert.ok(f,'disposable overrun race fixture required');
   const ops=crypto.randomUUID(),finance=crypto.randomUUID(),investor=crypto.randomUUID(),manager=crypto.randomUUID();
   for(const [id,token] of [[f.ops_id,ops],[f.finance_id,finance],[f.investor_id,investor],[f.manager_id,manager]])await owner.query('UPDATE users SET oidc_issuer=$1,oidc_subject=$2 WHERE id=$3',[cfg.issuer,token,id]);
+  const cap='/api/v1/staff/overrun/capabilities';
+  const oc=await call('GET',cap,ops);assert.equal(oc.statusCode,200,oc.body);assert.deepEqual(oc.json(),{operations:true,finance:false});
+  const fc=await call('GET',cap,finance);assert.equal(fc.statusCode,200,fc.body);assert.equal(fc.json().finance,true);
+  assert.equal((await call('GET',cap,investor)).statusCode,403);
+  const discovery=await call('GET','/api/v1/staff/overrun/discovery',ops);assert.equal(discovery.statusCode,200,discovery.body);assert.ok(discovery.json().items.some(x=>x.listing_id===f.listing_id&&x.shipment_id===f.shipment_id));
+  assert.equal((await call('GET','/api/v1/staff/overrun/discovery',investor)).statusCode,403);
   const summary='/api/v1/listings/'+f.listing_id+'/overrun-requests';
   const read=await call('GET',summary,finance);assert.equal(read.statusCode,200,read.body);
   assert.equal(read.json().originalTargetCents,'100001');
@@ -23,10 +29,11 @@ test('BE-19 restricted HTTP: overrun scope, exact quote, replay, closed gate and
   assert.equal(read.json().overrunCapitalCents,'10999');
   assert.equal(read.json().totalNetCapitalCents,'111000');
   assert.equal(read.json().reconciliationStatus,'matched');
-  assert.equal(read.json().executionEnabled,false);
+  assert.equal(read.json().executionEnabled,false);assert.equal(read.json().items.find(x=>x.id===f.request_id).can_decide,true);assert.equal(read.json().items.find(x=>x.id===f.request_id).shipment_id,f.shipment_id);
+  const opsRead=await call('GET',summary,ops);assert.equal(opsRead.statusCode,200,opsRead.body);assert.equal(opsRead.json().items.find(x=>x.id===f.request_id).can_decide,false);
   assert.equal((await call('GET',summary,investor)).statusCode,403);
   const quote='/api/v1/expenses/'+f.expense_id+'/overrun-quote';
-  const q=await call('GET',quote,finance);assert.equal(q.statusCode,200,q.body);assert.equal(q.json().shortfallCents,'110000');
+  const q=await call('GET',quote,finance);assert.equal(q.statusCode,200,q.body);assert.equal(q.json().shortfallCents,'110000');assert.equal(q.json().shipmentId,f.shipment_id);
   assert.equal((await call('GET',quote,investor)).statusCode,403);
   const decision='/api/v1/staff/overrun-requests/'+f.request_id+'/decision';
   assert.equal((await call('POST',decision,ops,{version:2,action:'execute',reason:'Self execute'})).statusCode,403);
