@@ -457,4 +457,43 @@ END $$;
 REVOKE ALL ON FUNCTION public.sale_return(uuid,uuid,integer,text),public.sale_resubmit(uuid,uuid,integer,text,date,bigint,uuid),public.sale_collection_projection(uuid),public.sale_listing_reconciliation(uuid,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.sale_return(uuid,uuid,integer,text),public.sale_resubmit(uuid,uuid,integer,text,date,bigint,uuid),public.sale_listing_reconciliation(uuid,uuid) TO shehnat_api_trade;
 
+
+-- Common identity namespace for confirmed incoming cash. Future gateway adapters must
+-- use the same canonical account namespace, rather than inventing a parallel reference.
+CREATE TABLE public.external_incoming_payment_claims(
+ account_namespace text NOT NULL CHECK(length(btrim(account_namespace)) BETWEEN 1 AND 200),
+ normalized_reference text NOT NULL CHECK(length(btrim(normalized_reference)) BETWEEN 1 AND 200),
+ source_kind text NOT NULL CHECK(source_kind IN ('shipment_receipt','wallet_topup')),
+ source_id uuid NOT NULL,
+ journal_id uuid NOT NULL UNIQUE REFERENCES public.ledger_transactions(id),
+ PRIMARY KEY(account_namespace,normalized_reference),
+ UNIQUE(source_kind,source_id)
+);
+ALTER TABLE public.external_incoming_payment_claims ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.external_incoming_payment_claims FROM PUBLIC;
+CREATE TRIGGER immutable_incoming_payment_claim BEFORE UPDATE OR DELETE ON public.external_incoming_payment_claims FOR EACH ROW EXECUTE FUNCTION public.common_reject_mutation();
+CREATE FUNCTION public.claim_sale_incoming_payment() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $claims$
+DECLARE j uuid;
+BEGIN
+ SELECT ledger_transaction_id INTO STRICT j FROM public.shipment_sale_receipts WHERE id=NEW.receipt_id;
+ INSERT INTO public.external_incoming_payment_claims VALUES(NEW.receiving_account_ref,lower(btrim(NEW.external_reference)),'shipment_receipt',NEW.receipt_id,j);
+ RETURN NEW;
+END $claims$;
+CREATE TRIGGER claim_sale_incoming_payment AFTER INSERT ON public.sale_external_payment_registry FOR EACH ROW EXECUTE FUNCTION public.claim_sale_incoming_payment();
+-- Wallet credits remain blocked by the existing payment gate. This trigger
+-- also protects the future adapter when it is intentionally implemented.
+CREATE FUNCTION public.claim_wallet_incoming_payment() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $claims$
+BEGIN
+ IF TG_OP='UPDATE' AND OLD.status='credited' THEN
+ IF NEW.provider_code IS DISTINCT FROM OLD.provider_code OR NEW.provider_transaction_ref IS DISTINCT FROM OLD.provider_transaction_ref OR NEW.ledger_transaction_id IS DISTINCT FROM OLD.ledger_transaction_id OR NEW.status IS DISTINCT FROM OLD.status THEN RAISE EXCEPTION 'credited payment identity immutable'; END IF;
+ RETURN NEW;
+ END IF;
+ IF NEW.status='credited' THEN
+ INSERT INTO public.external_incoming_payment_claims VALUES(btrim(NEW.provider_code),lower(btrim(NEW.provider_transaction_ref)),'wallet_topup',NEW.id,NEW.ledger_transaction_id);
+ END IF;
+ RETURN NEW;
+END $claims$;
+CREATE TRIGGER claim_wallet_incoming_payment AFTER INSERT OR UPDATE ON public.payment_transactions FOR EACH ROW EXECUTE FUNCTION public.claim_wallet_incoming_payment();
+REVOKE ALL ON FUNCTION public.claim_sale_incoming_payment(),public.claim_wallet_incoming_payment() FROM PUBLIC;
+
 COMMIT;
