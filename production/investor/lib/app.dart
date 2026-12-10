@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -49,12 +50,13 @@ class _AppState extends State<ShehnatInvestorApp> {
   StreamSubscription<AccessState>? _accessSubscription;
   String? _token;
   String? _account;
+  SessionAccount? _session;
 
   @override
   void initState() {
     super.initState();
     _repository = widget.sessionRepository ??
-        ApiSessionRepository(baseUrl: apiBaseUrl, tokenStore: SecureTokenStore());
+        (kDebugMode ? ApiSessionRepository(baseUrl: apiBaseUrl, tokenStore: SecureTokenStore()) : const UnconfiguredSessionRepository());
     _auth = AuthBloc(_repository);
     _replaceScope(null, null);
     // Update dependencies before notifying the router of a session change.
@@ -67,9 +69,13 @@ class _AppState extends State<ShehnatInvestorApp> {
   void _replaceScope(String? token, String? account, [SessionAccount? session]) {
     _token = token;
     _account = account;
+    _session = session;
     final repository = _repository;
     _api = ApiSessionScope(
       baseUrl: apiBaseUrl, token: token, createClient: widget.createClient,
+      isCurrent: () => session==null ? _auth.state is! AuthAuthenticated :
+        _auth.state is AuthAuthenticated && identical((_auth.state as AuthAuthenticated).account,session) &&
+        (repository is! ObservableGoogleSessionRepository || repository.currentIdentity==session.providerUid),
       onSessionRejected: session == null ? null : () {
         if (!_auth.isClosed) _auth.add(AuthSessionRevoked(session));
       },
@@ -98,7 +104,8 @@ class _AppState extends State<ShehnatInvestorApp> {
   void _onAuth(AuthState state) {
     final token = state is AuthAuthenticated ? state.account.credential : null;
     final account = state is AuthAuthenticated ? state.account.accountId : null;
-    if (token == _token && account == _account) return;
+    final session = state is AuthAuthenticated ? state.account : null;
+    if (token == _token && account == _account && identical(session,_session)) return;
     final oldApi = _api;
     final oldFinancial = _financial;
     final oldAccess = _access;

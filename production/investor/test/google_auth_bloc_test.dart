@@ -11,6 +11,7 @@ class FakeGoogleRepository implements ObservableGoogleSessionRepository {
   final changes = StreamController<String?>.broadcast();
   String? uid = 'google-user';
   Object? failure;
+  Completer<SessionAccount>? pending;
   @override
   String? get currentIdentity => uid;
   @override
@@ -20,6 +21,7 @@ class FakeGoogleRepository implements ObservableGoogleSessionRepository {
   @override
   Future<SessionAccount> signInWithGoogle() async {
     if (failure != null) throw failure!;
+    if (pending != null) return pending!.future;
     return SessionAccount(accountId: 'customer', credential: 'token', providerUid: uid);
   }
   @override
@@ -31,6 +33,24 @@ class FakeGoogleRepository implements ObservableGoogleSessionRepository {
 }
 
 void main() {
+  test('late Google result cannot authenticate a replaced provider identity', () async {
+    final repo = FakeGoogleRepository()..pending = Completer<SessionAccount>();
+    final bloc = AuthBloc(repo);
+    final states = <AuthState>[];
+    final sub = bloc.stream.listen(states.add);
+    final loading = bloc.stream.firstWhere((s) => s is AuthLoading);
+    final done = bloc.stream.firstWhere((s) => s is AuthSignedOut);
+    bloc.add(const AuthGoogleRequested());
+    await loading;
+    repo.uid = 'new-user';
+    repo.changes.add(repo.uid);
+    repo.pending!.complete(const SessionAccount(accountId:'old',credential:'old',providerUid:'google-user'));
+    await done;
+    await bloc.close();
+    await sub.cancel();
+    await repo.changes.close();
+    expect(states.whereType<AuthAuthenticated>(), isEmpty);
+  });
   test('Google cancellation is not an authentication failure', () async {
     final repo = FakeGoogleRepository()..failure = const GoogleSignInCancelled();
     final bloc = AuthBloc(repo);

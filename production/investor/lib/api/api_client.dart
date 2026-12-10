@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:shehnat_investor/features/authentication/domain/repositories/session_repository.dart';
 
 import 'package:http/http.dart' as http;
 
@@ -24,9 +25,43 @@ class ApiClient {
   final void Function()? onSessionRejected;
   final http.Client _http;
   final bool _ownsClient;
+  bool _closed = false;
+  bool Function()? _sessionIsCurrent;
+  Future<String>? _credentialInFlight;
+
+  void bindSessionGuard(bool Function() isCurrent) {
+    if (_closed || _sessionIsCurrent != null) {
+      throw StateError('API scope already bound or closed');
+    }
+    _sessionIsCurrent = isCurrent;
+  }
+
+  void _checkCurrent() {
+    // Local lifecycle failure is not a definitive HTTP rejection. An in-flight
+    // money command may have committed; preserve durable replay intent.
+    if (_closed || _sessionIsCurrent?.call() == false) {
+      throw const SessionRevoked();
+    }
+  }
+
+  Future<String?> _credential() async {
+    _checkCurrent();
+    final provider = tokenProvider;
+    if (provider == null) return token;
+    final pending = _credentialInFlight ??= Future<String>.sync(provider);
+    try {
+      final value = await pending.timeout(const Duration(seconds: 20));
+      _checkCurrent();
+      if (value.trim().isEmpty) throw const SessionRevoked();
+      return value;
+    } finally {
+      if (identical(_credentialInFlight, pending)) _credentialInFlight = null;
+    }
+  }
 
   Future<Map<String, String>> _headers({String? idempotencyKey}) async {
-    final credential = tokenProvider == null ? token : await tokenProvider!();
+    final credential = await _credential();
+    _checkCurrent();
     final bearer = (credential != null && credential.isNotEmpty)
         ? 'Bearer $credential'
         : null;
@@ -39,9 +74,12 @@ class ApiClient {
   }
 
   Future<Map<String, dynamic>> getJson(String path) async {
+    final headers = await _headers();
+    _checkCurrent();
     final response = await _http
-        .get(_uri(path), headers: await _headers())
+        .get(_uri(path), headers: headers)
         .timeout(const Duration(seconds: 20));
+    _checkCurrent();
     return _decode(response);
   }
 
@@ -51,15 +89,18 @@ class ApiClient {
     Map<String, dynamic> body, {
     String? idempotencyKey,
   }) async {
+    final headers = await _headers(idempotencyKey: idempotencyKey);
+    _checkCurrent();
     final response = await _http
         .send(
           http.Request(method, _uri(path))
-            ..headers.addAll(await _headers(idempotencyKey: idempotencyKey))
+            ..headers.addAll(headers)
             ..body = jsonEncode(body),
         )
         .timeout(const Duration(seconds: 20));
     final streamed = await http.Response.fromStream(response)
         .timeout(const Duration(seconds: 20));
+    _checkCurrent();
     return _decode(streamed);
   }
 
@@ -101,6 +142,8 @@ class ApiClient {
   }
 
   void close() {
+    if (_closed) return;
+    _closed = true;
     if (_ownsClient) _http.close();
   }
 }

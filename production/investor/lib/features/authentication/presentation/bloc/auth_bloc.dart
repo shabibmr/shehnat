@@ -43,6 +43,16 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
     super.add(event);
   }
 
+  void _publishAccount(SessionAccount account, Emitter<AuthState> emit) {
+    final repository = _repository;
+    if (repository is ObservableGoogleSessionRepository &&
+        (account.providerUid == null || repository.currentIdentity != account.providerUid)) {
+      emit(const AuthSignedOut());
+      return;
+    }
+    emit(AuthAuthenticated(account));
+  }
+
   Future<void> _handle(AuthEvent event, Emitter<AuthState> emit) async {
     if (event is AuthSessionRevoked) {
       final current = state;
@@ -117,23 +127,25 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
       switch (event) {
         case AuthRestoreRequested():
           final account = await _repository.restore();
-          emit(account == null
-              ? const AuthSignedOut()
-              : AuthAuthenticated(account));
+          if (account == null) {
+            emit(const AuthSignedOut());
+          } else {
+            _publishAccount(account, emit);
+          }
         case AuthCredentialSubmitted(:final credential):
           if (credential.trim().isEmpty) {
             emit(const AuthFailure('Sign-in credential is missing.'));
             return;
           }
           final account = await _repository.authenticate(credential);
-          emit(AuthAuthenticated(account));
+          _publishAccount(account,emit);
         case AuthGoogleRequested():
           final repository = _repository;
           if (repository is! GoogleSessionRepository) {
             emit(const AuthFailure('Google sign-in is not configured.'));
             return;
           }
-          emit(AuthAuthenticated(await repository.signInWithGoogle()));
+          _publishAccount(await repository.signInWithGoogle(),emit);
         case AuthRegistrationSubmitted():
           return;
         case AuthSessionRevoked():
@@ -156,7 +168,12 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
     } on GoogleSignInCancelled {
       emit(const AuthSignedOut());
     } on RegistrationRequired catch (registration) {
-      emit(AuthRegistrationRequired(registration.providerUid));
+      final repository = _repository;
+      if (repository is ObservableGoogleSessionRepository && repository.currentIdentity != registration.providerUid) {
+        emit(const AuthSignedOut());
+      } else {
+        emit(AuthRegistrationRequired(registration.providerUid));
+      }
     } catch (_) {
       // Never expose credentials or raw provider exceptions to the UI.
       emit(const AuthFailure('Unable to complete the session operation.'));
