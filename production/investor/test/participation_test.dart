@@ -31,6 +31,7 @@ Future<ProviderContainer> start(
   final container = ProviderContainer(
     overrides: [
       tokenStoreProvider.overrideWithValue(tokens),
+      sessionRepositoryProvider.overrideWithValue(FixtureSessionRepository(initialCredential: 'fixture')),
       apiClientProvider.overrideWithValue(fixture.client()),
       pendingStoreProvider.overrideWithValue(fixture.store),
     ],
