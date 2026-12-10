@@ -1,6 +1,6 @@
 # SHEHNAT staging deployment
 
-Staging only; synthetic data. Separate from the existing demo site. Supabase migrations 001–039 and staging isolation policies are already applied to project txrbbjsksexhoyqcmjsp. Do not re-run migrations. Both funding flags must remain false. Backend startup rejects overprivileged database connections.
+Staging only; synthetic data. Separate from the existing demo site. Supabase staging project txrbbjsksexhoyqcmjsp previously had migrations through 039. Verify the actual applied migration inventory before deploying current main; apply only reviewed missing migrations in order with a separate privileged migration operator. The restricted runtime must never perform DDL. Do not re-run already applied migrations. Both funding flags must remain false. Backend startup rejects overprivileged database connections.
 
 ## Server setup (once)
 

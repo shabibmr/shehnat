@@ -26,7 +26,20 @@ export async function verifyPublicStaging(fetcher=fetch, report=console.log) {
   ['/api/v1/me',{},'authentication_required'],
   ['/api/v1/me',{Authorization:'Bearer synthetic-invalid-token'},'invalid_token'],
   ['/api/v1/staff/approvals',{},'authentication_required'],
-  ['/api/v1/staff/settings',{},'authentication_required']
+  ['/api/v1/staff/settings',{},'authentication_required'],
+  ['/api/v1/me/kyc/profile',{},'authentication_required'],
+  ['/api/v1/me/kyc/legal-documents',{},'authentication_required'],
+  ['/api/v1/me/listings/00000000-0000-4000-8000-000000000001/lifecycle',{},'authentication_required'],
+  ['/api/v1/listings',{},'authentication_required'],
+  ['/api/v1/listings/00000000-0000-4000-8000-000000000001/progress',{},'authentication_required'],
+  ['/api/v1/me/portfolio',{},'authentication_required'],
+  ['/api/v1/me/returns',{},'authentication_required'],
+  ['/api/v1/me/wallet',{},'authentication_required'],
+  ['/api/v1/me/wallet/transactions?limit=10',{},'authentication_required'],
+  ['/api/v1/staff/approvals/00000000-0000-4000-8000-000000000001/reviewers',{},'authentication_required'],
+  ['/api/v1/staff/approvals/00000000-0000-4000-8000-000000000001/history',{},'authentication_required'],
+  ['/api/v1/staff/master-data/product-categories',{},'authentication_required'],
+  ['/api/v1/staff/listings/00000000-0000-4000-8000-000000000001/funding-reconciliation',{},'authentication_required']
  ])await check(path+' '+code,async()=>{
   const r=await request(path,headers);assert.equal(r.status,401);assert.equal((await r.json()).code,code);
  });
