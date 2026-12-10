@@ -23,11 +23,15 @@ test('restricted treasury lifecycle: independent review, gates, execution and re
  assert.equal((await call('POST','/api/v1/staff/treasury/requests',customer,proposal)).statusCode,403);
  const p=await call('POST','/api/v1/staff/treasury/requests',maker,proposal);assert.equal(p.statusCode,201,p.body);
  const id=p.json().id,route='/api/v1/staff/treasury/requests/'+id;
+ const detail=await call('GET',route,checker);assert.equal(detail.statusCode,200,detail.body);assert.equal(detail.json().amountCents,'5000');assert.equal(detail.json().executionEnabled,false);assert.equal(detail.json().amountStillMatches,true);
+ assert.equal((await call('GET',route,customer)).statusCode,403);
  const queue=await call('GET','/api/v1/staff/treasury/requests',checker);assert.equal(queue.statusCode,200,queue.body);assert.ok(queue.json().items.some(x=>x.id===id));
  assert.equal((await call('POST',route+'/decision',maker,{version:1,action:'approve'})).statusCode,403);
  const assigned=await call('POST',route+'/decision',checker,{version:1,action:'assign',assigneeId:f.checker_id});assert.equal(assigned.statusCode,200,assigned.body);
  assert.equal((await call('POST',route+'/decision',checker,{version:1,action:'approve'})).statusCode,409);
  const approved=await call('POST',route+'/decision',checker,{version:assigned.json().version,action:'approve'});assert.equal(approved.statusCode,200,approved.body);assert.equal(approved.json().status,'approved');
+ const approvedDetail=await call('GET',route,checker);assert.equal(approvedDetail.statusCode,200,approvedDetail.body);assert.equal(approvedDetail.json().approvalStatus,'approved');assert.ok(approvedDetail.json().history.some(x=>x.action==='approve'));
+ assert.equal((await call('POST',route+'/cancel',customer,{version:approved.json().version,reason:'Denied'})).statusCode,403);
  assert.equal((await call('POST',route+'/execute',checker)).statusCode,409);
  assert.equal((await call('POST',route+'/execute',customer)).statusCode,403);
  await setup.query("UPDATE system_settings SET value='true'::jsonb WHERE key IN ('finance.internal_funding_enabled','finance.treasury_funding_enabled')");
