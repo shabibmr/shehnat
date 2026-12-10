@@ -325,6 +325,17 @@ Baseline 5fe884f (BE-17 merged). Migration 061; no live deployment.
 - [ ] Separate release dependencies: real bank/evidence acceptance, approved financial rules, overrun/incident/settlement policies; no live migration or gate activation.
 See [BE-18 specification](docs/production/trade-finance/SALE_PROCEEDS_UTILIZATION.md).
 
+
+## BE-19 — Treasury overrun funding (PR #57 merged; release gated)
+Baseline 8090742, BE-18 merged. Migration 064 avoids concurrent PR #55 migrations 062/063.
+- [x] Author independent typed overrun request, clean evidence, versioned approve/execute/cancel, exact budget and funding gap snapshots, zero-gap authorization.
+- [x] Author gated atomic treasury contribution, immutable initial funding target, BE-18 allocation integration, pro-rata contribution tracking and reconciliation, scoped API and runtime safeguards.
+- [x] Author SQL rollback, independent-session race and restricted-runtime HTTP regression tests.
+- [x] Synchronized head 1140872 passed database 48604766267, integration 48604766313 and adapter 48604766294; actual concurrent execution and restricted-runtime HTTP regressions passed. PR #57 merged at 8250c49. No live migration or gate activation.
+- [ ] Revalidate combined shareholder/overrun guards on PR #55 integration; separate staging UAT remains pending.
+- [ ] Separate release dependencies: financial rule approval, staging UAT and live bank/evidence acceptance; no live migrations, deploy or activation.
+See [BE-19 specification](docs/production/trade-finance/TREASURY_OVERRUN_FUNDING.md).
+
 ## Admin Shareholder classification checkpoint (draft)
 Migration 062 and Admin review/list detail changes prepare Tasks 62–64: classify Shareholder Deal Brokers, permit same-party Buyer and Deal Broker, preserve disabled approval guard and existing permissions. Waiver locking and atomic funding remain blocked in code pending implementation; no production policy approval, deployment, live migration or gate activation. CI pending. See production/admin/TASKS.md.
 
@@ -340,3 +351,5 @@ PR #55: synchronized with merged BE-18, prior SQL syntax defect corrected; datab
 PR #55: DB/backend/Admin/adapter push CI passed at 8c20551. Cross-client disclosure follow-up adds typed anonymous Investor model, visible waived terms before participation, and model/widget regressions. Fresh Investor CI pending; no live activation.
 
 PR #55 correction: PR-triggered CI at 8c20551 failed existing restricted treasury lifecycle (48603588323, shared-fixture deadlock); restricted shareholder HTTP passed. Admin 48603588340, database 48603588416 and adapter 48603588465 passed. Commit 4285aa9 serializes files sharing a disposable database; explicit multi-session concurrency suites remain enabled. Added UI fail-closed approval guard and regression tests. Preserve incoming Investor disclosure implementation; fresh applicable workflows required. No live changes or main completion increase.
+
+PR #55: all five PR workflows passed at 0078e04 (backend 48604650379, Admin 48604650688, adapter 48604650510, database 48604650665, Investor 48604650748). Main advanced with BE-19 migration 064, so combined validation is required. No live action.
