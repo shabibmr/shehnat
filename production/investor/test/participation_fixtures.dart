@@ -93,6 +93,8 @@ class InvestorFixture {
   final postedAmounts = <String>[];
   int writes = 0;
   bool committed = false;
+  Completer<void>? contributionResponse;
+  final contributionCommitted=Completer<void>();
   ApiClient client() => ApiClient(
     baseUrl: 'https://test.invalid',
     token: 'fixture',
@@ -126,6 +128,9 @@ class InvestorFixture {
           writes++;
           committed = true;
         }
+        if (!contributionCommitted.isCompleted) contributionCommitted.complete();
+        final delayed=contributionResponse;
+        if(delayed!=null)await delayed.future;
         if (failFirst && postedKeys.length == 1) {
           throw TimeoutException('Response lost after server commit');
         }

@@ -23,7 +23,10 @@ final class FirebaseSessionRepository implements InvestorRegistrationRepository 
 
   @override
   Stream<String?> get identityChanges => _auth.authStateChanges().map((user) => user?.uid).distinct().map((uid) {
-    if (_observedUid != uid) { _observedUid = uid; _generation++; }
+    if (_observedUid != uid) {
+      _observedUid = uid;
+      _generation++;
+    }
     return uid;
   });
 
@@ -108,7 +111,7 @@ final class FirebaseSessionRepository implements InvestorRegistrationRepository 
       }
       await InvestorApi(client).register(firstName: firstName, displayName: displayName);
       final user = _auth.currentUser;
-      if (user == null || user.uid != providerUid) throw const SessionRevoked();
+      if (user == null || !_current(providerUid,generation)) throw const SessionRevoked();
       return await _verify(user);
     } finally {
       client.close();
@@ -155,7 +158,12 @@ final class FirebaseSessionRepository implements InvestorRegistrationRepository 
     _logoutPending = true;
     // Persist only a cleanup marker, never a credential. If storage fails,
     // remain fail-closed locally and retry cleanup before any new sign-in.
-    await _storage.write(key:_logoutKey,value:'1');
+    try {
+      await _storage.write(key:_logoutKey,value:'1');
+    } catch (_) {
+      // Even when persistence fails, still attempt to clear the provider.
+      // If both operations fail, restart protection cannot be guaranteed.
+    }
     await _auth.signOut();
     if (currentIdentity != null) throw StateError('Provider sign-out incomplete');
     await _storage.delete(key:_logoutKey);

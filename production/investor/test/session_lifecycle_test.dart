@@ -7,6 +7,24 @@ import 'package:shehnat_investor/api/api_session_scope.dart';
 import 'package:shehnat_investor/features/authentication/domain/repositories/session_repository.dart';
 
 void main(){
+  test('timed-out acquisition cannot revoke a later successful request', () async {
+    var calls=0, rejects=0, reads=0;
+    final stale=Completer<String>();
+    final client=ApiClient(baseUrl:'https://test.invalid',
+      credentialTimeout:const Duration(milliseconds:20),
+      tokenProvider:(){calls++;return calls==1?stale.future:Future.value('fresh');},
+      onSessionRejected:()=>rejects++,
+      httpClient:MockClient((r)async{
+        reads++;
+        expect(r.headers['authorization'],'Bearer fresh');
+        return http.Response('{}',200);
+      }));
+    await expectLater(client.getJson('/api/v1/me'),throwsA(isA<TimeoutException>()));
+    await client.getJson('/api/v1/me');
+    stale.completeError(const SessionRevoked());
+    await Future<void>.delayed(Duration.zero);
+    expect(rejects,0);expect(reads,1);expect(calls,2);
+  });
   test('retired scope rejects requests even with injected transport',() async{
     var calls=0;
     final scope=ApiSessionScope(baseUrl:'https://test.invalid',token:'old',

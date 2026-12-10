@@ -40,3 +40,27 @@ test('registration eligibility is bound to verified identity and denies every ex
  }
  await assert.rejects(registrationEligibility(req,{query:async()=>{throw Error('must not query')}},async()=>({...await verify(),emailVerified:false})),e=>e.code==='verified_email_required');
 });
+
+test('unavailable JWKS denies authorization transiently and recovers without bypass',async()=>{
+ const {publicKey,privateKey}=await generateKeyPair('RS256');
+ const jwk={...await exportJWK(publicKey),kid:'outage-key',alg:'RS256',use:'sig'};
+ let unavailable=true,queries=0;
+ const server=createServer((_req,res)=>{
+  if(unavailable){res.statusCode=503;res.end('unavailable');return}
+  res.setHeader('Content-Type','application/json');res.end(JSON.stringify({keys:[jwk]}));
+ });
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ try{
+  const issuer='https://securetoken.google.com/test-project',audience='test-project',now=Math.floor(Date.now()/1000);
+  const verify=verifier({issuer,audience,jwksUrl:'http://127.0.0.1:'+server.address().port+'/jwks'});
+  const valid=await new SignJWT({sub:'test-uid',iss:issuer,aud:audience,iat:now,exp:now+3600}).setProtectedHeader({alg:'RS256',kid:'outage-key'}).sign(privateKey);
+  const req={headers:{authorization:'Bearer '+valid}};
+  const pool={query:async()=>{queries++;return {rowCount:1,rows:[{id:'customer',account_type:'customer',party_id:'p',permissions:[]}]}}};
+  await assert.rejects(actor(req,pool,verify),e=>e.statusCode===503&&e.code==='authentication_unavailable');
+  assert.equal(queries,0);
+  unavailable=false;
+  assert.equal((await actor(req,pool,verify)).id,'customer');
+  assert.equal(queries,1);
+  await assert.rejects(verify('invalid'),e=>e.statusCode===401&&e.code==='invalid_token');
+ }finally{await new Promise(resolve=>server.close(resolve))}
+});

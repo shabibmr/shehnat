@@ -73,7 +73,7 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
   void add(AuthEvent event) {
     // Suppress repeated clicks while a registration command is queued or running.
     if (event is AuthRegistrationSubmitted) {
-      if (_registrationQueued || state is! AuthRegistrationRequired) return;
+      if (_logoutPending || _registrationQueued || state is! AuthRegistrationRequired) return;
       _registrationQueued = true;
     }
     super.add(event);
@@ -155,7 +155,7 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
       } on SessionRevoked {
         emit(const AuthSignedOut());
       } catch (_) {
-        if (repository.currentIdentity != current.providerUid) {
+        if (!_validOutcome(current.providerUid, generation)) {
           emit(const AuthSignedOut());
         } else {
           emit(AuthRegistrationRequired(current.providerUid, error: 'Registration could not be confirmed. Please retry or sign in again.'));
