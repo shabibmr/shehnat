@@ -21,6 +21,17 @@ const other=crypto.randomUUID();const otherReg=await call('POST','/api/v1/auth/r
 const foreign=await call('POST','/api/v1/me/documents',other,{documentType:'trading_profile',mimeType:'application/pdf',filename:'other.pdf',base64:evidence.bytes.toString('base64')});assert.equal(foreign.statusCode,201,foreign.body);
 
 const draft=await call('POST','/api/v1/me/applications',token,{applicationType:'manager_registration'});assert.equal(draft.statusCode,201,draft.body);
+// Verify the committed draft and authenticated identity before submission.
+const draftId=draft.json().id;
+assert.match(draftId,/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
+const persisted=(await pool.query('SELECT id,party_id,application_type,status,version FROM public.applications WHERE id=$1',[draftId])).rows;
+assert.equal(persisted.length,1,'draft response must refer to a committed application');
+assert.deepEqual(persisted[0],{id:draftId,party_id:partyId,application_type:'manager_registration',status:'draft',version:draft.json().version});
+const identityRows=(await pool.query("SELECT u.id user_id,p.id party_id,p.status party_status FROM public.users u JOIN public.parties p ON p.user_id=u.id WHERE u.oidc_issuer=$1 AND u.oidc_subject=$2 AND u.status='active'",[cfg.issuer,token])).rows;
+assert.deepEqual(identityRows,[{user_id:userId,party_id:partyId,party_status:'active'}],'authenticated identity must resolve to exactly the draft owner');
+const foreignSubmission=await call('POST','/api/v1/me/manager-applications/'+draftId+'/submit',other,{version:draft.json().version,tradingName:'Foreign attempt',registrationCountryId:country,activities:'Export goods',yearsOfExperience:5,previousShipmentCount:10,documentVersionId:foreign.json().documentVersionId,acknowledged:true});
+assert.equal(foreignSubmission.statusCode,404,foreignSubmission.body);
+assert.equal((await pool.query('SELECT status FROM public.applications WHERE id=$1',[draftId])).rows[0].status,'draft');
 const sub=await call('POST','/api/v1/me/manager-applications/'+draft.json().id+'/submit',token,{version:draft.json().version,tradingName:'Synthetic trade',registrationCountryId:country,activities:'Export goods',yearsOfExperience:5,previousShipmentCount:10,documentVersionId:dv,acknowledged:true});assert.equal(sub.statusCode,200,sub.body);
 const id=sub.json().approvalRequestId;
 assert.equal((await call('GET','/api/v1/staff/manager-applications/'+id,token)).statusCode,403);
