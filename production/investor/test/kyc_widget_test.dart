@@ -39,7 +39,9 @@ void main(){
  testWidgets('recovered evidence is not selected until explicit user action',(tester) async{
   await mountKyc(tester);
   final reuse=find.text('Reuse id.pdf');
-  await tester.scrollUntilVisible(reuse,300);
+  await tester.ensureVisible(reuse);
+  await tester.pumpAndSettle();
+  expect(reuse.hitTestable(),findsOneWidget);
   expect(find.text('Photo identification: id.pdf — scanned'),findsNothing);
   await tester.tap(reuse);
   await tester.pumpAndSettle();
@@ -58,7 +60,8 @@ void main(){
  });
  testWidgets('unpublished legal documents disable submission',(tester) async{
   await mountKyc(tester,legalReady:false);
-  await tester.scrollUntilVisible(find.text('Submit identity verification'),300);
+  await tester.ensureVisible(find.text('Submit identity verification'));
+  await tester.pumpAndSettle();
   final button=find.ancestor(of:find.text('Submit identity verification'),matching:find.byType(FilledButton));
   expect(tester.widget<FilledButton>(button).onPressed,isNull);
  });

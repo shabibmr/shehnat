@@ -27,6 +27,7 @@ Target: 15 December 2026. Priorities are proposed; actual acceptance requires st
 - [ ] INV-15 Server-authorized equity and treasury views; approved rules required.
 
 ## Integration status
+- PR #49: 79/81 Flutter tests passed at 3849e8a; both failures were ambiguous scrollable selection in KYC widget tests. Use target-specific ensureVisible without weakening assertions. Final CI and merge pending.
 - PR #49: database and backend integration passed at 34a0e21; corrected nullable KYC snapshot access and added widget regressions for explicit evidence selection, returned/rejected state and unavailable consent. Fresh CI required before merge.
 - PR #49: fixed recovery smoke fixture to use archived status, added pending/rejected scanner exclusions, restricted grant assertions and HTTP authorization tests; refresh rejects withdrawn recovered evidence. Latest integration CI required.
 - PR #49: server-owned clean evidence metadata recovery (migration 058), explicit user selection and ownership smoke tests implemented; combined CI pending. No live migration performed.
