@@ -282,3 +282,6 @@ Concurrent disposable restricted-role approval test and gate-aware review/confir
 
 ### ADM-062–064 review checkpoint
 Migration 063 had malformed duplicated SQL in the rule preview. Corrected the validation and projection without enabling gates. Main tracker reconciliation retained; fresh branch CI, restricted HTTP/UI coverage and policy/UAT remain open. No completion count changed.
+
+### PR #55 integration checkpoint
+Prior head c1c1bc1 passed Admin 48602260877, backend 48602261123, database 48602260958 and adapter 48602261359. Additional gate-preview/privacy assertions authored at b4b2528. Merged BE-18 main (migration 061) and retained both race scripts. Fresh CI, complete HTTP/UI acceptance and staging UAT remain outstanding. ADM-062/063 partial, ADM-064 open. No live changes.

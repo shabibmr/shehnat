@@ -12,5 +12,6 @@ for x in tests/*_smoke.sql; do echo "TEST $x"; p -f "$x"; done
 bash tests/concurrency.sh
 bash tests/treasury_race.sh
 bash tests/sale_receipt_race.sh
+bash tests/proceeds_race.sh
 bash tests/shareholder_waiver_race.sh
 echo 'PASS database validation'
