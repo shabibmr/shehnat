@@ -1,15 +1,10 @@
-import 'package:shehnat_investor/api/api_client.dart';
-import 'package:shehnat_investor/participation/submission.dart';
 
 import 'participation_fixtures.dart';
 import 'participation_test.dart' show reveal;
 
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shehnat_investor/app.dart';
-import 'package:shehnat_investor/session/session.dart';
-import 'package:shehnat_investor/session/token_store.dart';
 import 'package:shehnat_investor/features/authentication/domain/repositories/session_repository.dart';
 
 void main() {
@@ -17,12 +12,7 @@ void main() {
 
   testWidgets('login rejection stays on login with a safe error', (tester) async {
     await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          sessionRepositoryProvider.overrideWithValue(RejectingSessionRepository()),
-        ],
-        child: const ShehnatInvestorApp(),
-      ),
+      ShehnatInvestorApp(sessionRepository: RejectingSessionRepository()),
     );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Login'));
@@ -38,10 +28,7 @@ void main() {
   testWidgets('session restoration failure can be retried', (tester) async {
     final repo = RetrySessionRepository();
     await tester.pumpWidget(
-      ProviderScope(
-        overrides: [sessionRepositoryProvider.overrideWithValue(repo)],
-        child: const ShehnatInvestorApp(),
-      ),
+      ShehnatInvestorApp(sessionRepository: repo),
     );
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('welcome-auth-error')), findsOneWidget);
@@ -61,15 +48,8 @@ void main() {
 
     final fixture = InvestorFixture();
     await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          tokenStoreProvider.overrideWithValue(MemoryTokenStore()),
-          sessionRepositoryProvider.overrideWithValue(FixtureSessionRepository()),
-          apiClientProvider.overrideWithValue(fixture.client()),
-          pendingStoreProvider.overrideWithValue(fixture.store),
-        ],
-        child: const ShehnatInvestorApp(),
-      ),
+      ShehnatInvestorApp(sessionRepository: FixtureSessionRepository(),
+        createClient: (_) => fixture.client(), pendingStore: fixture.store),
     );
     await _finishRestore(tester);
     expect(find.byKey(const Key('screen-AUTH-02')), findsOneWidget);

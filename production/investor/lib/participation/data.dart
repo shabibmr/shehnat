@@ -1,8 +1,3 @@
-import 'dart:async';
-
-import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_bloc.dart';
-import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_event.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/models/json_read.dart';
 import 'package:shehnat_investor/models/records.dart';
@@ -49,34 +44,6 @@ class Holding {
   final int count, stage;
 }
 
-// Temporary lifecycle bridge: Riverpod owns and disposes each BLoC until
-// application-wide dependency injection is migrated. ReadBloc owns read state.
-final investorReadRepositoryProvider = Provider<InvestorReadRepository>(
-  (ref) => InvestorReadRepository(ref.watch(investorApiProvider)),
-);
-
-ReadBloc<T> _startRead<T>(Ref ref, Future<T> Function() load) {
-  final bloc = ReadBloc<T>(load)..add(const ReadRequested());
-  ref.onDispose(() => unawaited(bloc.close()));
-  return bloc;
-}
-
-final listingsProvider = Provider.autoDispose<ReadBloc<List<ListingSummary>>>(
-  (ref) => _startRead(ref, ref.watch(investorReadRepositoryProvider).listings),
-);
-final listingProvider = Provider.autoDispose.family<ReadBloc<ListingDetail>, String>(
-  (ref, id) {
-    final repository = ref.watch(investorReadRepositoryProvider);
-    return _startRead(ref, () => repository.listing(id));
-  },
-);
-final walletProvider = Provider.autoDispose<ReadBloc<WalletSnapshot>>(
-  (ref) => _startRead(ref, ref.watch(investorReadRepositoryProvider).wallet),
-);
-final transactionsProvider = Provider.autoDispose<ReadBloc<WalletTransactions>>(
-  (ref) => _startRead(ref, ref.watch(investorReadRepositoryProvider).transactions),
-);
-
 class PortfolioData {
   PortfolioData.fromJson(Map<String, dynamic> json)
     : items = reqItems(json, Holding.fromJson),
@@ -106,16 +73,6 @@ class HoldingData {
   final bool hasMore;
 }
 
-final portfolioProvider = Provider.autoDispose<ReadBloc<PortfolioData>>(
-  (ref) => _startRead(ref, ref.watch(investorReadRepositoryProvider).portfolio),
-);
-final holdingProvider = Provider.autoDispose.family<ReadBloc<HoldingData>, String>(
-  (ref, id) {
-    final repository = ref.watch(investorReadRepositoryProvider);
-    return _startRead(ref, () => repository.holding(id));
-  },
-);
-
 class ParticipationContext {
   const ParticipationContext(
     this.detail,
@@ -134,13 +91,6 @@ class ParticipationContext {
       party.status == 'active' &&
       party.kycStatus == 'approved';
 }
-
-final participationProvider = Provider.autoDispose
-    .family<ReadBloc<ParticipationContext>, String>((ref, id) {
-      final repository = ref.watch(investorReadRepositoryProvider);
-      final store = ref.watch(pendingStoreProvider);
-      return _startRead(ref, () => repository.participation(id, store));
-    });
 
 String participationError(Object error) {
   if (error is ApiException) {

@@ -4,21 +4,16 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/app.dart';
 import 'package:shehnat_investor/participation/submission.dart';
-import 'package:shehnat_investor/router/app_router.dart';
-import 'package:shehnat_investor/session/session.dart';
-import 'package:shehnat_investor/session/token_store.dart';
 
 import 'participation_fixtures.dart';
 
 bool _captureFontsLoaded = false;
 
-Future<ProviderContainer> start(
+Future<GoRouter> start(
   WidgetTester tester,
   InvestorFixture fixture,
 ) async {
@@ -26,17 +21,6 @@ Future<ProviderContainer> start(
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
-  final tokens = MemoryTokenStore();
-  await tokens.write('fixture');
-  final container = ProviderContainer(
-    overrides: [
-      tokenStoreProvider.overrideWithValue(tokens),
-      sessionRepositoryProvider.overrideWithValue(FixtureSessionRepository(initialCredential: 'fixture')),
-      apiClientProvider.overrideWithValue(fixture.client()),
-      pendingStoreProvider.overrideWithValue(fixture.store),
-    ],
-  );
-  addTearDown(container.dispose);
   if (const String.fromEnvironment('CAPTURE_DIR').isNotEmpty &&
       !_captureFontsLoaded) {
     for (final item in [('Inter', 'Inter.ttf'), ('Manrope', 'Manrope.ttf')]) {
@@ -51,16 +35,17 @@ Future<ProviderContainer> start(
     _captureFontsLoaded = true;
   }
   await tester.pumpWidget(
-    UncontrolledProviderScope(
-      container: container,
-      child: const RepaintBoundary(
-        key: ValueKey('participation-capture'),
-        child: ShehnatInvestorApp(),
+    RepaintBoundary(
+      key: const ValueKey('participation-capture'),
+      child: ShehnatInvestorApp(
+        sessionRepository: FixtureSessionRepository(initialCredential: 'fixture'),
+        createClient: (_) => fixture.client(),
+        pendingStore: fixture.store,
       ),
     ),
   );
   await tester.pumpAndSettle();
-  return container;
+  return GoRouter.of(tester.element(find.byType(NavigationBar)));
 }
 
 Future<void> capture(WidgetTester tester, String name) async {
@@ -132,7 +117,7 @@ void main() {
       final f = InvestorFixture();
       final container = await start(tester, f);
       await capture(tester, "overview");
-      container.read(routerProvider).go('/shipments');
+      container.go('/shipments');
       await tester.pumpAndSettle();
       await click(tester, 'View opportunity');
       await capture(tester, 'opportunity');
@@ -155,7 +140,7 @@ void main() {
         find.text('Contribution: contribution-1', findRichText: true),
         findsOneWidget,
       );
-      container.read(routerProvider).go('/wallet');
+      container.go('/wallet');
       await tester.pumpAndSettle();
       expect(find.text('950.00'), findsOneWidget);
     },
@@ -165,7 +150,7 @@ void main() {
     (tester) async {
       final f = InvestorFixture(enabled: false);
       final c = await start(tester, f);
-      await review(tester, c.read(routerProvider));
+      await review(tester, c);
       expect(find.text('Participation is not available yet'), findsOneWidget);
       await reveal(tester, find.text('Confirm contribution'));
       await tester.tap(find.text('Confirm contribution'));
@@ -178,17 +163,17 @@ void main() {
     (tester) async {
       final f = InvestorFixture(failFirst: true);
       final c = await start(tester, f);
-      await review(tester, c.read(routerProvider));
+      await review(tester, c);
       await click(tester, 'Confirm contribution');
       expect(find.text('Unconfirmed submission'), findsOneWidget);
       expect(f.store.entries.length, 1);
       final saved = f.postedKeys.single;
-      c.read(routerProvider).go('/wallet');
+      c.go('/wallet');
       await tester.pumpAndSettle();
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
       final resumed = await start(tester, f);
-      resumed.read(routerProvider).go('/shipments/$fixtureListingId/invest');
+      resumed.go('/shipments/$fixtureListingId/invest');
       await tester.pumpAndSettle();
       expect(find.byType(TextFormField), findsNothing);
       await reveal(tester, find.byType(Checkbox));
@@ -211,7 +196,7 @@ void main() {
   ) async {
     final f = InvestorFixture(reject: true);
     final c = await start(tester, f);
-    await review(tester, c.read(routerProvider));
+    await review(tester, c);
     await click(tester, 'Confirm contribution');
     expect(find.text('Contribution confirmed'), findsNothing);
     expect(find.text('Not confirmed'), findsOneWidget);
@@ -222,7 +207,7 @@ void main() {
   ) async {
     final f = InvestorFixture(verified: false);
     final c = await start(tester, f);
-    c.read(routerProvider).go('/shipments/$fixtureListingId/invest');
+    c.go('/shipments/$fixtureListingId/invest');
     await tester.pumpAndSettle();
     expect(find.text('Verification required'), findsOneWidget);
     await click(tester, 'Review contribution');
@@ -234,7 +219,7 @@ void main() {
   ) async {
     final f = InvestorFixture(empty: true);
     final c = await start(tester, f);
-    c.read(routerProvider).go('/shipments');
+    c.go('/shipments');
     await tester.pumpAndSettle();
     expect(find.text('No opportunities available'), findsOneWidget);
     expect(find.text('Open a sample shipment'), findsNothing);

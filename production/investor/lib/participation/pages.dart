@@ -1,8 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_bloc/flutter_bloc.dart' show BlocBuilder, BlocConsumer;
+import 'package:flutter_bloc/flutter_bloc.dart' show BlocBuilder, BlocConsumer, ReadContext, WatchContext;
 import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_bloc.dart';
 import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_event.dart';
 import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_state.dart';
@@ -15,7 +14,10 @@ import 'package:shehnat_investor/money.dart';
 import 'package:shehnat_investor/features/participation/presentation/bloc/participation_bloc.dart';
 import 'package:shehnat_investor/features/participation/presentation/bloc/participation_event.dart';
 import 'package:shehnat_investor/features/participation/presentation/bloc/participation_state.dart';
-import 'package:shehnat_investor/session/session.dart';
+import 'package:shehnat_investor/features/authentication/domain/repositories/session_repository.dart';
+import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_bloc.dart';
+import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_state.dart';
+import 'package:shehnat_investor/features/investor_data/presentation/financial_scope.dart';
 
 import 'data.dart';
 import 'submission.dart';
@@ -134,21 +136,21 @@ class _ListingTile extends StatelessWidget {
   );
 }
 
-class HomePage extends ConsumerWidget {
+class HomePage extends StatelessWidget {
   const HomePage({super.key});
   @override
-  Widget build(BuildContext c, WidgetRef ref) => JourneyPage(
+  Widget build(BuildContext c) => JourneyPage(
     id: 'DASH-01',
     title: 'Overview',
     refresh: () {
-      ref.read(walletProvider).add(const ReadRequested());
-      ref.read(listingsProvider).add(const ReadRequested());
+      c.read<FinancialScope>().wallet.add(const ReadRequested());
+      c.read<FinancialScope>().listings.add(const ReadRequested());
     },
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _ReadView(
-          bloc: ref.watch(walletProvider),
+          bloc: c.watch<FinancialScope>().wallet,
           builder: (w) => ShehnatKpiCard(
             label: 'Available wallet balance',
             value: _amount(w.walletBalanceCents),
@@ -162,7 +164,7 @@ class HomePage extends ConsumerWidget {
         Text('Explore opportunities', style: Theme.of(c).textTheme.titleLarge),
         const SizedBox(height: 16),
         _ReadView(
-          bloc: ref.watch(listingsProvider),
+          bloc: c.watch<FinancialScope>().listings,
           builder: (items) => items.isEmpty
               ? const ShehnatEmptyState(
                   title: 'No opportunities available',
@@ -184,15 +186,15 @@ class HomePage extends ConsumerWidget {
   );
 }
 
-class ShipmentsPage extends ConsumerWidget {
+class ShipmentsPage extends StatelessWidget {
   const ShipmentsPage({super.key});
   @override
-  Widget build(BuildContext c, WidgetRef ref) => JourneyPage(
+  Widget build(BuildContext c) => JourneyPage(
     id: 'SHP-01',
     title: 'Opportunities',
-    refresh: () => ref.read(listingsProvider).add(const ReadRequested()),
+    refresh: () => c.read<FinancialScope>().listings.add(const ReadRequested()),
     child: _ReadView(
-          bloc: ref.watch(listingsProvider),
+          bloc: c.watch<FinancialScope>().listings,
       builder: (items) => items.isEmpty
           ? const ShehnatEmptyState(
               title: 'No opportunities available',
@@ -203,16 +205,16 @@ class ShipmentsPage extends ConsumerWidget {
   );
 }
 
-class ShipmentDetailPage extends ConsumerWidget {
+class ShipmentDetailPage extends StatelessWidget {
   const ShipmentDetailPage({super.key, required this.listingId});
   final String listingId;
   @override
-  Widget build(BuildContext c, WidgetRef ref) => JourneyPage(
+  Widget build(BuildContext c) => JourneyPage(
     id: 'SHP-03',
     title: 'Opportunity details',
-    refresh: () => ref.read(listingProvider(listingId)).add(const ReadRequested()),
+    refresh: () => c.read<FinancialScope>().listing(listingId).add(const ReadRequested()),
     child: _ReadView(
-          bloc: ref.watch(listingProvider(listingId)),
+          bloc: c.watch<FinancialScope>().listing(listingId),
       builder: (d) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -299,18 +301,21 @@ class ShipmentDetailPage extends ConsumerWidget {
 }
 
 // Scope the draft to the authenticated session and listing.
-class InvestPage extends ConsumerWidget {
+class InvestPage extends StatelessWidget {
   const InvestPage({super.key, required this.listingId});
   final String listingId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final session = ref.watch(sessionProvider);
-    if (!session.signedIn) return const SizedBox.shrink();
-    final api = ref.watch(investorApiProvider);
-    final store = ref.watch(pendingStoreProvider);
+  Widget build(BuildContext context) {
+    final auth = context.watch<AuthBloc>().state;
+    if (auth is! AuthAuthenticated) return const SizedBox.shrink();
+    final api = context.watch<InvestorApi>();
+    final store = context.read<PendingStore>();
+    final scope = context.watch<FinancialScope>();
     return _InvestForm(
-      key: ValueKey((listingId, api, store)),
+      key: ValueKey((listingId, scope)),
+      scope: scope,
+      account: auth.account,
       listingId: listingId,
       api: api,
       store: store,
@@ -318,19 +323,23 @@ class InvestPage extends ConsumerWidget {
   }
 }
 
-class _InvestForm extends ConsumerStatefulWidget {
+class _InvestForm extends StatefulWidget {
   const _InvestForm({
     super.key,
     required this.listingId,
     required this.api,
     required this.store,
+    required this.scope,
+    required this.account,
   });
   final String listingId;
   final InvestorApi api;
   final PendingStore store;
+  final FinancialScope scope;
+  final SessionAccount account;
 
   @override
-  ConsumerState<_InvestForm> createState() => _InvestState();
+  State<_InvestForm> createState() => _InvestState();
 }
 
 class _InvestState extends ConsumerState<_InvestForm> {
@@ -341,13 +350,16 @@ class _InvestState extends ConsumerState<_InvestForm> {
   @override
   void initState() {
     super.initState();
+    final auth = context.read<AuthBloc>();
     _bloc = ParticipationBloc(
       api: widget.api,
       store: widget.store,
       listingId: widget.listingId,
       sessionIsCurrent: () => mounted &&
-          ref.read(sessionProvider).signedIn &&
-          identical(ref.read(investorApiProvider), widget.api),
+          !widget.scope.isClosed &&
+          auth.state is AuthAuthenticated &&
+          (auth.state as AuthAuthenticated).account.accountId == widget.account.accountId &&
+          (auth.state as AuthAuthenticated).account.credential == widget.account.credential,
     );
   }
 
@@ -364,13 +376,9 @@ class _InvestState extends ConsumerState<_InvestForm> {
         bloc: _bloc,
         listenWhen: (previous, current) => current is ParticipationSucceeded,
         listener: (context, state) {
-          ref.invalidate(walletProvider);
-          ref.invalidate(transactionsProvider);
-          ref.invalidate(portfolioProvider);
-          ref.invalidate(holdingProvider(widget.listingId));
-          ref.invalidate(listingProvider(widget.listingId));
-          ref.invalidate(listingsProvider);
-          ref.invalidate(participationProvider(widget.listingId));
+          if (!widget.scope.isClosed) {
+            widget.scope.refreshAfterContribution(widget.listingId);
+          }
         },
         builder: _buildState,
       );
@@ -432,9 +440,9 @@ class _InvestState extends ConsumerState<_InvestForm> {
         title: 'Participate',
         refresh: busy
             ? null
-            : () => ref.read(participationProvider(widget.listingId)).add(const ReadRequested()),
+            : () => widget.scope.participation(widget.listingId).add(const ReadRequested()),
         child: _ReadView(
-          bloc: ref.watch(participationProvider(widget.listingId)),
+          bloc: widget.scope.participation(widget.listingId),
           builder: (data) {
             final pending = state.pending ?? data.pending,
                 reviewAmount = pending?.amountCents ?? state.reviewAmount;
@@ -592,15 +600,15 @@ class _InvestState extends ConsumerState<_InvestForm> {
   }
 }
 
-class PortfolioPage extends ConsumerWidget {
+class PortfolioPage extends StatelessWidget {
   const PortfolioPage({super.key});
   @override
-  Widget build(BuildContext c, WidgetRef ref) => JourneyPage(
+  Widget build(BuildContext c) => JourneyPage(
     id: 'INV-01',
     title: 'Portfolio',
-    refresh: () => ref.read(portfolioProvider).add(const ReadRequested()),
+    refresh: () => c.read<FinancialScope>().portfolio.add(const ReadRequested()),
     child: _ReadView(
-          bloc: ref.watch(portfolioProvider),
+          bloc: c.watch<FinancialScope>().portfolio,
       builder: (json) {
         final items = json.items;
         return items.isEmpty
@@ -649,16 +657,16 @@ class PortfolioPage extends ConsumerWidget {
   );
 }
 
-class InvestmentDetailPage extends ConsumerWidget {
+class InvestmentDetailPage extends StatelessWidget {
   const InvestmentDetailPage({super.key, required this.listingId});
   final String listingId;
   @override
-  Widget build(BuildContext c, WidgetRef ref) => JourneyPage(
+  Widget build(BuildContext c) => JourneyPage(
     id: 'INV-03',
     title: 'Your contribution',
-    refresh: () => ref.read(holdingProvider(listingId)).add(const ReadRequested()),
+    refresh: () => c.read<FinancialScope>().holding(listingId).add(const ReadRequested()),
     child: _ReadView(
-          bloc: ref.watch(holdingProvider(listingId)),
+          bloc: c.watch<FinancialScope>().holding(listingId),
       builder: (json) {
         final h = json.holding;
         final contributions = json.contributions;
@@ -718,21 +726,21 @@ class InvestmentDetailPage extends ConsumerWidget {
   );
 }
 
-class WalletPage extends ConsumerWidget {
+class WalletPage extends StatelessWidget {
   const WalletPage({super.key});
   @override
-  Widget build(BuildContext c, WidgetRef ref) => JourneyPage(
+  Widget build(BuildContext c) => JourneyPage(
     id: 'WAL-01',
     title: 'Wallet',
     refresh: () {
-      ref.read(walletProvider).add(const ReadRequested());
-      ref.read(transactionsProvider).add(const ReadRequested());
+      c.read<FinancialScope>().wallet.add(const ReadRequested());
+      c.read<FinancialScope>().transactions.add(const ReadRequested());
     },
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _ReadView(
-          bloc: ref.watch(walletProvider),
+          bloc: c.watch<FinancialScope>().wallet,
           builder: (w) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -775,7 +783,7 @@ class WalletPage extends ConsumerWidget {
         Text('Recent wallet activity', style: Theme.of(c).textTheme.titleLarge),
         const SizedBox(height: 16),
         _ReadView(
-          bloc: ref.watch(transactionsProvider),
+          bloc: c.watch<FinancialScope>().transactions,
           builder: (tx) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
