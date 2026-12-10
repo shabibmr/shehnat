@@ -36,6 +36,7 @@ BEGIN
  WHEN p_kind='reservation_decision' THEN SELECT e.shipment_id,r.requested_by INTO sh,maker FROM public.sale_proceeds_utilizations r JOIN public.shipment_expenses e ON e.id=r.target_expense_id WHERE r.id=p_target;
  END CASE;
  IF sh IS NULL OR (p_kind IN ('invoice_confirm','invoice_return','receipt_decision','shortfall_decision','reservation_decision') AND maker IS NOT DISTINCT FROM p_actor) THEN RETURN false; END IF;
+ IF p_kind='receipt_correct' AND maker IS DISTINCT FROM p_actor THEN RETURN false; END IF;
  PERFORM public.sale_actor(p_actor,sh);
  RETURN true;
 EXCEPTION WHEN insufficient_privilege OR no_data_found THEN RETURN false;
@@ -114,4 +115,22 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.sales_command_access(uuid,text,uuid),public.sales_command_prepare(uuid,text,text,uuid,jsonb),public.sales_command_run(uuid,uuid),public.sales_command_list(uuid,integer),public.sales_command_abandon(uuid,uuid,integer,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.sales_command_access(uuid,text,uuid),public.sales_command_prepare(uuid,text,text,uuid,jsonb),public.sales_command_run(uuid,uuid),public.sales_command_list(uuid,integer),public.sales_command_abandon(uuid,uuid,integer,text) TO shehnat_api_trade;
+CREATE FUNCTION public.sales_staff_accounts(p_actor uuid,p_sale uuid) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE items jsonb;
+BEGIN
+ IF NOT public.sales_command_access(p_actor,'receipt',p_sale) THEN RAISE EXCEPTION 'forbidden' USING ERRCODE='42501'; END IF;
+ SELECT coalesce(jsonb_agg(jsonb_build_object('accountRef',account_ref) ORDER BY account_ref),'[]'::jsonb) INTO items FROM public.sale_receiving_accounts WHERE is_active;
+ RETURN jsonb_build_object('items',items);
+END $$;
+CREATE FUNCTION public.sales_reservation_context(p_actor uuid,p_target uuid) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE sh uuid; doc uuid;
+BEGIN
+ SELECT e.shipment_id,u.evidence_version_id INTO sh,doc FROM public.sale_proceeds_utilizations u JOIN public.shipment_expenses e ON e.id=u.target_expense_id WHERE u.id=p_target;
+ IF NOT FOUND THEN RAISE EXCEPTION 'not_found' USING ERRCODE='P0002'; END IF;
+ IF NOT ((public.overrun_staff_capabilities(p_actor)->>'operations')::boolean OR (public.overrun_staff_capabilities(p_actor)->>'finance')::boolean) THEN RAISE EXCEPTION 'forbidden' USING ERRCODE='42501'; END IF;
+ PERFORM public.sale_actor(p_actor,sh);
+ RETURN jsonb_build_object('shipmentId',sh,'documentVersionId',doc);
+END $$;
+REVOKE ALL ON FUNCTION public.sales_staff_accounts(uuid,uuid),public.sales_reservation_context(uuid,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.sales_staff_accounts(uuid,uuid),public.sales_reservation_context(uuid,uuid) TO shehnat_api_trade;
 COMMIT;

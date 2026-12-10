@@ -19,7 +19,9 @@ export const sales={
  run:(commandId:string)=>request<Record<string,unknown>>('POST','/api/v1/staff/sales/commands/'+id(commandId)+'/run'),
  abandon:(commandId:string,version:number,reason:string)=>request<Record<string,unknown>>('POST','/api/v1/staff/sales/commands/'+id(commandId)+'/abandon',{version,reason}),
  commands:(offset=0)=>request<Paged<SalesCommand>>('GET','/api/v1/staff/sales/commands?offset='+offset),
- accounts:()=>request<{items:{accountRef:string}[]}>('GET','/api/v1/staff/sale-receiving-accounts'),
+ accounts:(sale:string)=>request<{items:{accountRef:string}[]}>('GET','/api/v1/staff/sales/'+id(sale)+'/receiving-accounts'),
+ exceptions:(sale:string,offset=0)=>request<Paged<{request_id:string;observed_amount_cents:string;remaining_cents:string;excess_cents:string;independently_verified:boolean;reconciliation_status:string;evidence_version_id:string}>>('GET','/api/v1/staff/sales/'+id(sale)+'/payment-exceptions?offset='+offset),
+ reservationContext:(reservation:string)=>request<{shipmentId:string;documentVersionId:string}>('GET','/api/v1/staff/proceeds-utilizations/'+id(reservation)+'/evidence-context'),
  evidence:(shipment:string,doc:string)=>requestBlob('/api/v1/shipments/'+id(shipment)+'/sale-evidence/'+id(doc)),
 
  shipment:(shipment:string)=>request<{shipmentId:string;operationalStage:number;sale:Sale|null;executionEnabled:boolean}>('GET','/api/v1/shipments/'+id(shipment)+'/sales'),
