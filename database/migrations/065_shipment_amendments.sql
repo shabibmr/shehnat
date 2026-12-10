@@ -140,6 +140,20 @@ CREATE FUNCTION public.shipment_schedule(p_version uuid) RETURNS jsonb LANGUAGE 
  SELECT max(c.created_at) funded_at FROM public.contributions c LEFT JOIN public.funding_requests f ON f.id=c.funding_request_id WHERE c.listing_id=l.id AND f.request_type IS DISTINCT FROM 'overrun_fill' AND public.initial_funded_capital(l.id)=v.funding_target_cents AND NOT EXISTS(SELECT 1 FROM public.contribution_refunds r WHERE r.listing_id=l.id)
  ) t ON true WHERE v.id=p_version AND l.approved_version_id=v.id
 $schedule$;
+-- Compliance takeover is limited to live listings with a suspended manager or
+-- an active all-purpose country restriction. No financial release is implied.
+CREATE FUNCTION public.shipment_manager_takeover(p_shipment uuid) RETURNS boolean LANGUAGE sql STABLE SET search_path=pg_catalog,public,pg_temp AS $takeover$
+ SELECT EXISTS(SELECT 1 FROM public.shipments sh JOIN public.listings l ON l.approved_version_id=sh.listing_version_id JOIN public.parties p ON p.id=l.manager_party_id JOIN public.users u ON u.id=p.user_id WHERE sh.id=p_shipment AND l.status='live' AND (u.status='suspended' OR p.status='suspended' OR EXISTS(SELECT 1 FROM public.party_roles r WHERE r.party_id=p.id AND r.role_code='manager' AND r.status='suspended') OR EXISTS(SELECT 1 FROM public.party_restrictions x WHERE x.party_id=p.id AND x.restriction_type='account_suspension' AND x.effective_from<=now() AND (x.effective_to IS NULL OR x.effective_to>now()) AND x.released_at IS NULL) OR EXISTS(SELECT 1 FROM public.country_restrictions x WHERE x.country_id IN (p.residence_country_id,p.nationality_id) AND x.restriction_type='all' AND x.effective_from<=now() AND (x.effective_to IS NULL OR x.effective_to>now()) AND x.revoked_at IS NULL)))
+$takeover$;
+CREATE FUNCTION public.shipment_step_schedule(p_shipment uuid) RETURNS jsonb LANGUAGE sql STABLE SET search_path=pg_catalog,public,pg_temp AS $schedule$
+ WITH forecast AS (
+ SELECT s.id,s.status,s.effective_sequence_no,s.effective_duration_days,s.verification_required,
+ (public.shipment_schedule(sh.listing_version_id)->>'fundedAt')::timestamptz+make_interval(days=>sh.planned_start_days+sum(CASE WHEN s.status='skipped' THEN 0 ELSE s.effective_duration_days END) OVER (ORDER BY s.effective_sequence_no)::integer) planned_end,
+ (SELECT min(h.created_at) FROM public.shipment_execution_history h WHERE h.step_id=s.id AND h.action='start') started_at
+ FROM public.shipment_effective_steps s JOIN public.shipments sh ON sh.id=s.shipment_id WHERE s.shipment_id=p_shipment
+ ), deadlines AS (SELECT *,CASE WHEN status='in_progress' AND started_at IS NOT NULL THEN started_at+make_interval(days=>effective_duration_days) ELSE planned_end END deadline FROM forecast)
+ SELECT coalesce(jsonb_agg(jsonb_build_object('stepId',id,'plannedEndAt',planned_end,'startedAt',started_at,'expectedEndAt',deadline,'late',coalesce(status IN ('pending','in_progress') AND now()>deadline,false)) ORDER BY effective_sequence_no),'[]'::jsonb) FROM deadlines
+$schedule$;
 CREATE OR REPLACE VIEW public.shipment_progress AS
  SELECT sh.id AS shipment_id,sh.listing_version_id,coalesce((SELECT max(s.stage_no) FROM public.shipment_stages s
  WHERE s.stage_no BETWEEN 1 AND 5
@@ -280,7 +294,7 @@ BEGIN
  PERFORM public.sale_evidence_check(p.shipment_id,a.evidence_version_id,'amendment_evidence');
  PERFORM public.amendment_check_cash(lid);
  IF p_action='approve' THEN reviewer:=p_actor; next_status:=CASE WHEN p.changes_cost THEN 'reviewed' ELSE 'applied' END;
- ELSE finance:=p_actor; next_status:='applied'; END IF;
+ ELSE IF NOT public.amendment_reviewer(a.reviewer_id,p.shipment_id) THEN RAISE EXCEPTION 'reviewer no longer authorized' USING ERRCODE='42501'; END IF; finance:=p_actor; next_status:='applied'; END IF;
  ELSE next_status:=CASE p_action WHEN 'cancel' THEN 'cancelled' ELSE 'rejected' END; END IF;
  SELECT derived_stage INTO old_stage FROM public.shipment_progress WHERE shipment_id=p.shipment_id;
  UPDATE public.shipment_amendment_requests SET status=next_status,reviewer_id=reviewer,finance_id=finance,version=version+1,last_actor_id=p_actor,last_action=p_action,decision_reason=btrim(p_reason),applied_revision=CASE WHEN next_status='applied' THEN a.base_revision+1 END,applied_at=CASE WHEN next_status='applied' THEN now() END WHERE change_id=p_id RETURNING * INTO a;
@@ -363,6 +377,7 @@ BEGIN
  IF NOT FOUND THEN RAISE EXCEPTION 'not_found' USING ERRCODE='P0002'; END IF;
  SELECT ls.* INTO l FROM public.listings ls JOIN public.listing_versions v ON v.listing_id=ls.id WHERE v.id=sh.listing_version_id FOR UPDATE OF ls;
  who:=public.shipment_actor(p_actor,l.manager_party_id);
+ IF who='manager' AND public.shipment_manager_takeover(sh.id) THEN RAISE EXCEPTION 'operations takeover required' USING ERRCODE='42501'; END IF;
  IF NOT public.shipment_execution_enabled() THEN RAISE EXCEPTION 'shipment execution disabled' USING ERRCODE='55000'; END IF;
  IF l.status<>'live' OR l.approved_version_id IS DISTINCT FROM sh.listing_version_id OR EXISTS(SELECT 1 FROM public.listing_cancellations WHERE listing_id=l.id AND status IN ('proposed','approved','executed')) THEN RAISE EXCEPTION 'listing execution unavailable'; END IF;
  SELECT funding_target_cents INTO target FROM public.listing_versions WHERE id=l.approved_version_id;
@@ -381,7 +396,7 @@ BEGIN
  IF NOT FOUND OR run.version<>p_version THEN RAISE EXCEPTION 'stale shipment version' USING ERRCODE='40001'; END IF;
  SELECT * INTO st FROM public.shipment_steps WHERE id=p_step AND shipment_id=sh.id FOR UPDATE;
  IF NOT FOUND OR NOT EXISTS(SELECT 1 FROM public.shipment_effective_steps WHERE id=p_step) THEN RAISE EXCEPTION 'not_found' USING ERRCODE='P0002'; END IF;
- IF p_action IN ('start','complete') AND ((SELECT effective_owner_kind FROM public.shipment_effective_steps WHERE id=st.id)<>who OR (EXISTS(SELECT 1 FROM public.shipment_effective_steps WHERE id=st.id AND effective_owner_user_id IS NOT NULL AND effective_owner_user_id<>p_actor))) THEN RAISE EXCEPTION 'step owner required' USING ERRCODE='42501'; END IF;
+ IF p_action IN ('start','complete') AND NOT (who='operations' AND public.shipment_manager_takeover(sh.id) AND EXISTS(SELECT 1 FROM public.shipment_effective_steps WHERE id=st.id AND effective_owner_kind='manager')) AND ((SELECT effective_owner_kind FROM public.shipment_effective_steps WHERE id=st.id)<>who OR (EXISTS(SELECT 1 FROM public.shipment_effective_steps WHERE id=st.id AND effective_owner_user_id IS NOT NULL AND effective_owner_user_id<>p_actor))) THEN RAISE EXCEPTION 'step owner required' USING ERRCODE='42501'; END IF;
  IF p_action='start' AND st.status='pending' THEN
  IF EXISTS(SELECT 1 FROM public.shipment_effective_steps x WHERE x.shipment_id=sh.id AND x.effective_sequence_no<(SELECT effective_sequence_no FROM public.shipment_effective_steps WHERE id=st.id) AND NOT(x.status IN ('verified','skipped') OR (x.status='done' AND NOT x.verification_required))) THEN RAISE EXCEPTION 'prior steps incomplete'; END IF;
  UPDATE public.shipment_steps SET status='in_progress' WHERE id=st.id;
@@ -402,7 +417,7 @@ BEGIN
  SELECT derived_stage INTO stage FROM public.shipment_progress WHERE shipment_id=sh.id;
  INSERT INTO public.shipment_stage_history(shipment_id,stage_id) SELECT sh.id,id FROM public.shipment_stages WHERE stage_no BETWEEN 1 AND stage ON CONFLICT DO NOTHING;
  INSERT INTO public.shipment_execution_history(shipment_id,step_id,actor_id,action,version) VALUES(sh.id,p_step,p_actor,p_action,run.version);
- INSERT INTO public.audit_logs(actor_id,actor_kind,action,entity_type,entity_id,details) VALUES(p_actor,'user','shipment.'||p_action,'shipment',sh.id,jsonb_build_object('stepId',p_step,'version',run.version,'stage',stage));
+ INSERT INTO public.audit_logs(actor_id,actor_kind,action,entity_type,entity_id,details) VALUES(p_actor,'user','shipment.'||p_action,'shipment',sh.id,jsonb_build_object('stepId',p_step,'version',run.version,'stage',stage,'operationsTakeover',who='operations' AND public.shipment_manager_takeover(sh.id)));
  RETURN jsonb_build_object('shipmentId',sh.id,'version',run.version,'derivedStage',stage);
 END $$;
 CREATE OR REPLACE FUNCTION public.shipment_execution_read(p_actor uuid,p_shipment uuid) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
@@ -413,7 +428,7 @@ BEGIN
  SELECT ls.* INTO l FROM public.listings ls JOIN public.listing_versions v ON v.listing_id=ls.id WHERE v.id=sh.listing_version_id;
  PERFORM public.shipment_actor(p_actor,l.manager_party_id);
  IF l.approved_version_id IS DISTINCT FROM sh.listing_version_id THEN RAISE EXCEPTION 'not_found' USING ERRCODE='P0002'; END IF;
- RETURN jsonb_build_object('shipmentId',sh.id,'version',coalesce((SELECT version FROM public.shipment_execution_runs WHERE shipment_id=sh.id),0),'derivedStage',(SELECT derived_stage FROM public.shipment_progress WHERE shipment_id=sh.id),'effectiveCycleDays',public.shipment_effective_cycle(sh.listing_version_id),'schedule',public.shipment_schedule(sh.listing_version_id),'planRevision',public.shipment_plan_revision(sh.id),'steps',coalesce((SELECT jsonb_agg(to_jsonb(s) ORDER BY effective_sequence_no) FROM public.shipment_effective_steps s WHERE shipment_id=sh.id),'[]'::jsonb),'history',coalesce((SELECT jsonb_agg(to_jsonb(h) ORDER BY version) FROM public.shipment_execution_history h WHERE shipment_id=sh.id),'[]'::jsonb));
+ RETURN jsonb_build_object('shipmentId',sh.id,'version',coalesce((SELECT version FROM public.shipment_execution_runs WHERE shipment_id=sh.id),0),'derivedStage',(SELECT derived_stage FROM public.shipment_progress WHERE shipment_id=sh.id),'effectiveCycleDays',public.shipment_effective_cycle(sh.listing_version_id),'schedule',public.shipment_schedule(sh.listing_version_id),'planRevision',public.shipment_plan_revision(sh.id),'operationsTakeover',public.shipment_manager_takeover(sh.id),'stepSchedule',public.shipment_step_schedule(sh.id),'steps',coalesce((SELECT jsonb_agg(to_jsonb(s) ORDER BY effective_sequence_no) FROM public.shipment_effective_steps s WHERE shipment_id=sh.id),'[]'::jsonb),'history',coalesce((SELECT jsonb_agg(to_jsonb(h) ORDER BY version) FROM public.shipment_execution_history h WHERE shipment_id=sh.id),'[]'::jsonb));
 END $$;
 -- A skipped step never incurs a planned-step expense. Existing expense/receipt/
 -- contribution identities and budgets are not modified by any amendment.
@@ -453,7 +468,7 @@ BEGIN
 END $$;
 CREATE FUNCTION public.amendment_guard_expense() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $expense$
 BEGIN
- IF NEW.step_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM public.shipment_effective_steps WHERE id=NEW.step_id AND status<>'skipped') THEN RAISE EXCEPTION 'skipped step expense forbidden' USING ERRCODE='23514'; END IF;
+ IF NEW.step_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM public.shipment_effective_steps WHERE id=NEW.step_id AND status<>'skipped') THEN RAISE EXCEPTION 'skipped or removed step expense forbidden' USING ERRCODE='23514'; END IF;
  RETURN NEW;
 END $expense$;
 CREATE TRIGGER guard_skipped_step_expense BEFORE INSERT OR UPDATE ON public.shipment_expenses FOR EACH ROW EXECUTE FUNCTION public.amendment_guard_expense();
@@ -516,7 +531,7 @@ BEGIN
  IF p_offset IS NULL OR p_offset NOT BETWEEN 0 AND 100000 THEN RAISE EXCEPTION 'invalid offset' USING ERRCODE='22023'; END IF;
  SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.created_at DESC,x.id DESC),'[]') INTO changes FROM (SELECT p.id,p.reason,p.before_snapshot,p.after_snapshot,p.changes_cost,p.created_at,a.kind,a.status,a.version,a.base_revision,a.applied_revision,a.evidence_version_id,a.reviewer_id,a.finance_id,a.decision_reason FROM public.shipment_plan_changes p JOIN public.shipment_amendment_requests a ON a.change_id=p.id WHERE p.shipment_id=p_shipment ORDER BY p.created_at DESC,p.id DESC OFFSET p_offset LIMIT 101) x;
  SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.created_at DESC,x.id DESC),'[]') INTO incidents FROM (SELECT id,incident_kind,proposed_outcome,reason,evidence_version_id,status,version,created_at,decision_reason FROM public.shipment_incident_reports WHERE shipment_id=p_shipment ORDER BY created_at DESC,id DESC OFFSET p_offset LIMIT 101) x;
- RETURN jsonb_build_object('shipmentId',p_shipment,'planRevision',public.shipment_plan_revision(p_shipment),'effectiveCycleDays',public.shipment_effective_cycle(sh.listing_version_id),'schedule',public.shipment_schedule(sh.listing_version_id),'effectivePlan',public.amendment_snapshot(p_shipment),'items',CASE WHEN jsonb_array_length(changes)>100 THEN changes-100 ELSE changes END,'hasMore',jsonb_array_length(changes)>100,'incidents',CASE WHEN jsonb_array_length(incidents)>100 THEN incidents-100 ELSE incidents END,'incidentsHasMore',jsonb_array_length(incidents)>100,'executionEnabled',public.shipment_amendments_enabled() AND public.shipment_execution_enabled());
+ RETURN jsonb_build_object('shipmentId',p_shipment,'planRevision',public.shipment_plan_revision(p_shipment),'effectiveCycleDays',public.shipment_effective_cycle(sh.listing_version_id),'schedule',public.shipment_schedule(sh.listing_version_id),'operationsTakeover',public.shipment_manager_takeover(p_shipment),'stepSchedule',public.shipment_step_schedule(p_shipment),'effectivePlan',public.amendment_snapshot(p_shipment),'items',CASE WHEN jsonb_array_length(changes)>100 THEN changes-100 ELSE changes END,'hasMore',jsonb_array_length(changes)>100,'incidents',CASE WHEN jsonb_array_length(incidents)>100 THEN incidents-100 ELSE incidents END,'incidentsHasMore',jsonb_array_length(incidents)>100,'executionEnabled',public.shipment_amendments_enabled() AND public.shipment_execution_enabled());
 END $read$;
 CREATE OR REPLACE FUNCTION public.sale_listing_reconciliation(p_actor uuid,p_listing uuid) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE l public.listings%ROWTYPE; cap numeric; receipts numeric; expenses numeric; refunds numeric; actual numeric; expected numeric; items jsonb; blockers text[]:=ARRAY[]::text[];
@@ -553,6 +568,6 @@ BEGIN
  SELECT jsonb_build_object('listingId',p_listing,'expectedCostCents',v.funding_target_cents::text,'expectedSaleCents',v.expected_sale_cents::text,'originalCycleDays',v.cycle_days,'effectiveCycleDays',public.shipment_effective_cycle(v.id),'schedule',public.shipment_schedule(v.id),'paidExpenseCents',f.paid_expense_cents::text,'receivedSaleCents',f.received_sale_cents::text,'stage',coalesce(lp.derived_stage,0),'shipments',coalesce((SELECT jsonb_agg(jsonb_build_object('number',sh.shipment_number,'name',sh.name,'plannedStartDays',sh.planned_start_days,'collection',public.sale_collection_projection(sh.id),'stage',coalesce(sp.derived_stage,0),'milestones',coalesce((SELECT jsonb_agg(jsonb_build_object('stage',st.stage_no,'recordedAt',h.created_at) ORDER BY st.stage_no) FROM public.shipment_stage_history h JOIN public.shipment_stages st ON st.id=h.stage_id WHERE h.shipment_id=sh.id),'[]'::jsonb)) ORDER BY sh.shipment_number) FROM public.shipments sh LEFT JOIN public.shipment_progress sp ON sp.shipment_id=sh.id WHERE sh.listing_version_id=v.id),'[]'::jsonb)) INTO result FROM public.listing_versions v JOIN public.listing_trade_finance_summary f ON f.listing_version_id=v.id LEFT JOIN public.listing_progress lp ON lp.listing_version_id=v.id WHERE v.id=v_id;
  RETURN result;
 END $$;
-REVOKE ALL ON FUNCTION public.shipment_amendments_enabled(),public.amendment_context(uuid),public.amendment_check_cash(uuid),public.amendment_assignee_valid(uuid,text,uuid),public.amendment_reviewer(uuid,uuid),public.amendment_read_actor(uuid,uuid),public.shipment_plan_revision(uuid),public.shipment_effective_cycle(uuid),public.shipment_schedule(uuid),public.amendment_snapshot(uuid),public.amendment_after(uuid,uuid,text,jsonb),public.amendment_guard(),public.amendment_propose(uuid,uuid,uuid,integer,integer,text,jsonb,text,uuid,text),public.amendment_decide(uuid,uuid,integer,text,text),public.amendment_guard_expense(),public.incident_guard(),public.incident_report(uuid,uuid,text,text,text,uuid,text),public.incident_decide(uuid,uuid,integer,text,text),public.amendment_read(uuid,uuid,integer) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.shipment_amendments_enabled(),public.amendment_context(uuid),public.amendment_check_cash(uuid),public.amendment_assignee_valid(uuid,text,uuid),public.amendment_reviewer(uuid,uuid),public.amendment_read_actor(uuid,uuid),public.shipment_plan_revision(uuid),public.shipment_effective_cycle(uuid),public.shipment_schedule(uuid),public.shipment_manager_takeover(uuid),public.shipment_step_schedule(uuid),public.amendment_snapshot(uuid),public.amendment_after(uuid,uuid,text,jsonb),public.amendment_guard(),public.amendment_propose(uuid,uuid,uuid,integer,integer,text,jsonb,text,uuid,text),public.amendment_decide(uuid,uuid,integer,text,text),public.amendment_guard_expense(),public.incident_guard(),public.incident_report(uuid,uuid,text,text,text,uuid,text),public.incident_decide(uuid,uuid,integer,text,text),public.amendment_read(uuid,uuid,integer) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.amendment_propose(uuid,uuid,uuid,integer,integer,text,jsonb,text,uuid,text),public.amendment_decide(uuid,uuid,integer,text,text),public.incident_report(uuid,uuid,text,text,text,uuid,text),public.incident_decide(uuid,uuid,integer,text,text),public.amendment_read(uuid,uuid,integer) TO shehnat_api_trade;
 COMMIT;
