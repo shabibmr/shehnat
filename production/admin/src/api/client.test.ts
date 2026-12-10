@@ -44,3 +44,5 @@ describe('authenticated API requests',()=>{
   expect(denied).toHaveBeenCalledWith('account_not_active');
  });
 });
+
+it('sends only a validated idempotency key and preserves authentication',async()=>{const mock=vi.fn(async()=>Response.json({id:'synthetic'}));vi.stubGlobal('fetch',mock);setTokenProvider(async()=> 'synthetic-token');await request('POST','/api/v1/test',{version:1},'stable-key');expect(mock).toHaveBeenCalledWith('/api/v1/test',expect.objectContaining({headers:expect.objectContaining({Authorization:'Bearer synthetic-token','Idempotency-Key':'stable-key'})}));await expect(request('POST','/api/v1/test',{},'bad key')).rejects.toMatchObject({code:'invalid_idempotency_key'});expect(mock).toHaveBeenCalledTimes(1)});

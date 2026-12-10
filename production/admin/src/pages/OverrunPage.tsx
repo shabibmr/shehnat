@@ -22,7 +22,7 @@ function ProposalForm({shipment,quote,owner,onDone}:{shipment:string;quote:Overr
  async function run(fn:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setError(null);try{await fn()}catch(e){setError(e)}finally{lock.current=false;setBusy(false)}}
  async function upload(){if(!file||file.size<1||file.size>5242880||!['application/pdf','image/jpeg','image/png'].includes(file.type))throw new Error('Select a PDF, JPEG or PNG of at most 5 MB');
  const bytes=new Uint8Array(await file.arrayBuffer());let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
- const result=await overrun.upload(shipment,{filename:file.name,mimeType:file.type,base64:btoa(binary)});if(result.scanStatus!=='clean'||!uuid(result.documentVersionId))throw new Error('Evidence not verified');setDoc(result.documentVersionId)}
+ const result=await overrun.upload(shipment,{filename:file.name,mimeType:file.type,base64:btoa(binary)});if(result.scanStatus!=='clean'||!uuid(result.documentVersionId))throw new Error('Evidence not verified');setDoc(result.documentVersionId);setConfirmed(false)}
  async function submit(){if(!isDraftOwner(sessionStorage,owner))throw new Error('Session changed');const pending=intent??{key:crypto.randomUUID(),expense:quote.expenseId,payload:{expenseVersion:quote.expenseVersion,reason:reason.trim(),documentVersionId:doc}};
  sessionStorage.setItem(key,JSON.stringify(pending));setIntent(pending);await overrun.propose(pending.expense,pending.payload,pending.key);
  if(isDraftOwner(sessionStorage,owner))sessionStorage.removeItem(key);setIntent(null);setReason('');setDoc('');setConfirmed(false);onDone()}
@@ -57,7 +57,7 @@ export function OverrunPage(){
  {expenses.isFetching&&uuid(shipment)&&<Loading/>}{expenses.error&&<ErrorNote error={expenses.error}/>}
  {expenses.data&&<Card title="Shipment expenses"><label className="field">Expense<select value={expense} onChange={e=>setExpense(e.target.value)}><option value="">Select expense</option>{expenses.data.items.map(e=><option key={e.id} value={e.id}>{e.description} · {e.status} · {usd(e.actual_amount_cents)}</option>)}</select></label>{expenses.data.hasMore&&<p>Only the first 100 expenses are available from this endpoint.</p>}</Card>}
  {quote.error&&<ErrorNote error={quote.error}/>}
- {quote.data&&!quote.isFetching&&quote.data.listingId===listing&&<ProposalForm key={expense} shipment={shipment} quote={quote.data} owner={me.id} onDone={refresh}/>}
+ {quote.data&&!quote.isFetching&&quote.data.listingId===listing&&<ProposalForm key={shipment+":"+expense+":"+quote.data.expenseVersion} shipment={shipment} quote={quote.data} owner={me.id} onDone={refresh}/>}
  {quote.data&&quote.data.listingId!==listing&&<p role="alert">Selected expense does not belong to this listing.</p>}
  {summary.error&&<ErrorNote error={summary.error}/>}
  {summary.data&&<><Card title="Listing capital and reconciliation"><p>Original target {usd(summary.data.originalTargetCents)}</p><p>Initial capital {usd(summary.data.initialCapitalCents)}</p><p>Overrun capital {usd(summary.data.overrunCapitalCents)}</p><p>Total net capital {usd(summary.data.totalNetCapitalCents)}</p><p>Expected escrow {usd(summary.data.expectedEscrowCents)} · Actual escrow {usd(summary.data.actualEscrowCents)}</p><Status value={summary.data.reconciliationStatus}/><p>{summary.data.executionEnabled?'Release gates enabled':'Financial approval and execution disabled'}</p></Card>
