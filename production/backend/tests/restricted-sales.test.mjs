@@ -50,6 +50,17 @@ test('BE-17 restricted HTTP: scoped reads, safe investor projection and concurre
   assert.equal(financeReceipts.statusCode,200,financeReceipts.body);
   assert.ok(financeReceipts.json().items.some(x=>x.receiving_account_ref===fixture.account_ref&&x.evidence_version_id===fixture.evidence_id&&x.payer_name==='Synthetic buyer'));
 
+
+  const exceptions='/api/v1/staff/sales/'+fixture.sale_id+'/payment-exceptions';
+  const exceptionRead=await call('GET',exceptions,finance);
+  assert.equal(exceptionRead.statusCode,200,exceptionRead.body);
+  assert.equal(exceptionRead.json().items.length,1);
+  assert.equal(exceptionRead.json().items[0].excess_cents,'15000');
+  assert.equal(exceptionRead.json().items[0].independently_verified,true);
+  assert.equal(exceptionRead.json().items[0].reconciliation_status,'open');
+  assert.equal((await call('GET',exceptions,investor)).statusCode,403);
+  assert.equal((await call('POST','/api/v1/staff/receipts/'+fixture.request_id+'/decision',finance,{version:1,action:'reject',reason:'Attempt to discard verified credit'})).statusCode,422);
+  assert.ok(financeRead.json().blockers.includes('payment_reconciliation_open'));
   const before=(await owner.query('SELECT balance_cents::text balance FROM ledger_balances WHERE account_id=$1',[fixture.escrow_id])).rows[0].balance;
   const payload={amountCents:'1000',receivedAt:new Date(Date.now()-1000).toISOString(),receivingAccountRef:fixture.account_ref,externalReference:'http-idempotency',payerName:'Synthetic buyer',documentVersionId:fixture.evidence_id};
   const [a,b]=await Promise.all([call('POST',receipt,manager,payload,'http-replay'),call('POST',receipt,manager,payload,'http-replay')]);
@@ -57,7 +68,7 @@ test('BE-17 restricted HTTP: scoped reads, safe investor projection and concurre
   assert.equal(a.json().id,b.json().id);
   assert.equal((await call('POST',receipt,manager,{...payload,amountCents:'1001'},'http-replay')).statusCode,409);
   assert.equal((await owner.query('SELECT balance_cents::text balance FROM ledger_balances WHERE account_id=$1',[fixture.escrow_id])).rows[0].balance,before);
-  for(const table of ['shipment_sales','shipment_sale_receipts','shipment_receipt_requests','shipment_sale_shortfalls','sale_external_payment_registry','external_incoming_payment_claims']){
+  for(const table of ['shipment_sales','shipment_sale_receipts','shipment_receipt_requests','shipment_sale_shortfalls','sale_external_payment_registry','external_incoming_payment_claims','sale_payment_exceptions','sale_payment_exception_verifications']){
    const p=(await runtime.query("SELECT has_table_privilege(current_user,$1,'INSERT,UPDATE,DELETE,TRUNCATE') allowed",['public.'+table])).rows[0];
    assert.equal(p.allowed,false,table);
   }
