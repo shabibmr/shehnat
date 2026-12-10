@@ -1,0 +1,21 @@
+name: ADM-006 browser lockfile generation (temporary)
+on:
+  push:
+    branches: ['codex/adm-006-local-integration']
+    paths: ['.github/workflows/adm-006-lockfile-generation.yml']
+permissions:
+  contents: read
+jobs:
+  lock:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - working-directory: production/local
+        run: |
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          node --input-type=module -e "import{readFileSync}from'node:fs';const b=readFileSync('package-lock.json');console.log('LOCKDATA '+b.toString('base64'))"
