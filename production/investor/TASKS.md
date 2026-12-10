@@ -155,6 +155,8 @@ Investor source audited against main at `8090742` (20 incoming commits during re
 - Main: test fixtures and debug authentication/preview are not a production demo account workflow.
 - Remaining: define isolated demo environment/account/data, explicit demo labeling, prevent all real financial writes and live identity/document leakage, reset/expiry policy and separate session tests. Do not reuse a real investor's identity or wallet.
 
+**INV-16 candidate (11 December 2026):** standalone web-only Flutter demo package at `production/investor_demo` with no production API, authentication, storage or document capabilities. Explicit demo labels, fictional exact-cent practice, isolated in-memory session, reset/end and proposed 30-minute expiry. Separate CI build, dependency/import checks and regression tests. No changes to production authentication, deployment or financial gates. CI, full screen parity, separately hosted origin/network acceptance and expiry-policy approval remain outstanding.
+
 ### INV-17 — Design and accessibility (P0)
 - Main baseline: shared `production/packages/shehnat_ui`, `shehnatTheme()`, reusable widgets, scrollable constrained layouts, navigation shell, compact 390×844 widget navigation and capture tests.
 - Remaining: responsive phone/tablet/desktop and browser/keyboard coverage, focus and semantics/screen reader, contrast and text scaling, localization extraction/readiness and RTL check, shared token consistency and regression screenshots. Do not equate a 17-screen navigation test with full accessibility or device sign-off.
