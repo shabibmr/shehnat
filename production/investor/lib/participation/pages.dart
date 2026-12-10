@@ -471,9 +471,7 @@ class _InvestState extends State<_InvestForm> {
       canDispatch:()=>!access.isClosed&&access.state.canInvest,
       sessionIsCurrent: () => mounted &&
           !widget.scope.isClosed &&
-          auth.state is AuthAuthenticated &&
-          (auth.state as AuthAuthenticated).account.accountId == widget.account.accountId &&
-          (auth.state as AuthAuthenticated).account.credential == widget.account.credential,
+          auth.isCurrentSession(widget.account),
     );
   }
 
@@ -561,6 +559,8 @@ class _InvestState extends State<_InvestForm> {
             final pending = state.pending ?? data.pending,
                 reviewAmount = pending?.amountCents ?? state.reviewAmount;
             final access = c.watch<AccessBloc>().state;
+            final pinned=pending?.review ?? state.review;
+            final termsChanged=pending==null && pinned!=null && pinned!=data.detail.review;
             final canReview =
                 access.canInvest && data.eligible &&
                 data.wallet.currency == 'USD' &&
@@ -636,7 +636,7 @@ class _InvestState extends State<_InvestForm> {
                           onPressed: canReview
                               ? () {
                                   if (_form.currentState!.validate()) {
-                                    _bloc.add(AmountReviewed(centsFromUsd(_amountController.text)));
+                                    _bloc.add(AmountReviewed(centsFromUsd(_amountController.text),data.detail.review));
                                   }
                                 }
                               : null,
@@ -645,6 +645,8 @@ class _InvestState extends State<_InvestForm> {
                     ),
                   )
                 else ...[
+                  if(termsChanged) const ShehnatCallout(lead:'Approved terms changed',message:'Edit the amount and review the current approved terms again.'),
+                  if(pending!=null) ShehnatCallout(lead:'Saved request',message:pinned==null?'Legacy request: recovery only; no new contribution can be posted.':'Original reviewed revision: ${pinned.listingVersionId}, ${pinned.ruleCode} revision ${pinned.ruleRevision}. Current details below may differ; retry uses only the saved request.'),
                   ShehnatPanel(
                     title: 'Review your contribution',
                     child: Column(
@@ -679,8 +681,8 @@ class _InvestState extends State<_InvestForm> {
                     title: const Text(
                       'I have reviewed the terms and understand that capital is at risk.',
                     ),
-                    value: accepted,
-                    onChanged: busy
+                    value: accepted && !termsChanged,
+                    onChanged: busy || termsChanged
                         ? null
                         : (v) => _bloc.add(RiskAcknowledged(v ?? false)),
                   ),
@@ -695,7 +697,7 @@ class _InvestState extends State<_InvestForm> {
                     loading: busy,
                     onPressed:
                         !busy &&
-                            accepted &&
+                            accepted && !termsChanged &&
                             access.canInvest && data.eligible &&
                             data.wallet.financialExecutionEnabled &&
                             data.wallet.currency == 'USD'

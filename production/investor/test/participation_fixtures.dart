@@ -99,6 +99,8 @@ class InvestorFixture {
   final store = MemoryPendingStore();
   final postedKeys = <String>[];
   final postedAmounts = <String>[];
+  final postedReviews = <Map<String,dynamic>?>[];
+  String approvedVersion='version-1';
   int writes = 0;
   bool committed = false;
   Completer<void>? contributionResponse;
@@ -120,6 +122,8 @@ class InvestorFixture {
         final amount = (jsonDecode(r.body) as Map)['amountCents'] as String;
         postedKeys.add(key);
         postedAmounts.add(amount);
+        final rawReview=(jsonDecode(r.body) as Map)['review'];
+        postedReviews.add(rawReview==null?null:Map<String,dynamic>.from(rawReview as Map));
         // The pending intent must already be durable before the request starts.
         if (!store.entries.values.any(
           (p) => p.key == key && p.amountCents == amount,

@@ -43,12 +43,13 @@ final class ParticipationBloc
       return;
     }
     switch (event) {
-      case AmountReviewed(:final amountCents):
+      case AmountReviewed(:final amountCents,:final review):
         if (current.pending != null) return;
-        emit(ParticipationDraft(reviewAmount: amountCents));
+        emit(ParticipationDraft(reviewAmount: amountCents,review:review));
       case RiskAcknowledged(:final accepted):
         emit(ParticipationDraft(
           reviewAmount: current.reviewAmount,
+          review: current.review,
           pending: current.pending,
           accepted: accepted,
           error: current.error,
@@ -77,8 +78,11 @@ final class ParticipationBloc
         data.pending?.amountCents ?? current.reviewAmount;
     if (amount == null) return;
     final existing = current.pending ?? data.pending;
-    final intent = existing ??
-        PendingContribution(amountCents: amount, key: newContributionKey());
+    if (existing==null && (current.review==null || current.review!=data.detail.review)) {
+      emit(const ParticipationDraft(error:'Approved terms changed. Review the contribution again.'));
+      return;
+    }
+    final intent = existing ?? PendingContribution(amountCents: amount, key: newContributionKey(),review:current.review);
     emit(ParticipationSubmitting(reviewAmount: amount, pending: intent));
 
     var durable = existing != null;
@@ -90,7 +94,7 @@ final class ParticipationBloc
       final saved = await _store.read(data.account.id, listingId);
       savedBeforeDispatch = saved != null;
       if (saved != null &&
-          (saved.key != intent.key || saved.amountCents != intent.amountCents)) {
+          (saved.key != intent.key || saved.amountCents != intent.amountCents || saved.review != intent.review)) {
         emit(ParticipationDraft(
           pending: saved,
           reviewAmount: saved.amountCents,
@@ -100,7 +104,64 @@ final class ParticipationBloc
       }
       if (existing == null && saved == null) {
         if (data.detail.status != 'live' ||
-            !RegExp(r'^[1-9][0-9]*$').hasMatch(amount) ||
+            !RegExp(r'^[1-9][0-9]{0,9} ||
+            validateContribution(amount, data.wallet.walletBalanceCents,
+                data.detail.remainingCents,
+                data.detail.listing.minimumInvestmentCents) != null) {
+          emit(ParticipationDraft(
+            reviewAmount: amount,
+            error: 'Review the current funding limits before confirming.',
+          ));
+          return;
+        }
+      }
+      durable = durable || saved != null;
+      retained = durable ? intent : null;
+      await _store.write(data.account.id, listingId, intent);
+      durable = true;
+      retained = intent;
+      if (emit.isDone || _closing || !_sessionIsCurrent()) return;
+      if (!_canDispatch()) {
+        emit(ParticipationDraft(reviewAmount:amount,pending:intent,error:'Verification or permissions changed. Refresh access before retrying.'));
+        return;
+      }
+      dispatched = true;
+      final receipt = ContributionReceipt.fromJson(await _api.contribute(
+        listingId, intent.amountCents, idempotencyKey: intent.key,review:intent.review?.toJson(),
+      ));
+      if (receipt.contributionId.trim().isEmpty ||
+          receipt.journalId.trim().isEmpty) {
+        throw const FormatException('Incomplete contribution receipt');
+      }
+      // Cleanup failure cannot invalidate a confirmed server receipt.
+      try {
+        await _store.clear(data.account.id, listingId);
+      } catch (_) {}
+      if (!emit.isDone && !_closing && _sessionIsCurrent()) {
+        emit(ParticipationSucceeded(receipt, intent));
+      }
+    } catch (error) {
+      final definitive = existing == null && savedBeforeDispatch == false && dispatched && error is ApiException &&
+          const {'funding_rejected','insufficient_funds','investment_review_changed','financial_execution_disabled'}.contains(error.code);
+      if (definitive) {
+        try {
+          await _store.clear(data.account.id, listingId);
+          retained = null;
+        } catch (_) {}
+      }
+      if (!emit.isDone && !_closing && _sessionIsCurrent()) {
+        emit(ParticipationDraft(
+          reviewAmount: amount,
+          review: intent.review,
+          pending: retained,
+          error: participationError(error),
+          accepted: false,
+        ));
+      }
+    }
+  }
+}
+).hasMatch(amount) ||
             validateContribution(amount, data.wallet.walletBalanceCents,
                 data.detail.remainingCents,
                 data.detail.listing.minimumInvestmentCents) != null) {

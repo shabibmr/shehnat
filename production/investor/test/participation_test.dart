@@ -139,6 +139,7 @@ void main() {
       expect(find.text('Contribution confirmed'), findsOneWidget);
       expect(f.writes, 1);
       expect(f.postedAmounts, ['5000']);
+      expect(f.postedReviews.single,{'listingVersionId':'version-1','ruleCode':'listing_settlement','ruleRevision':1,'riskAcknowledged':true});
       expect(f.store.entries, isEmpty);
       await click(tester, 'View in portfolio');
       expect(
@@ -207,6 +208,7 @@ void main() {
       expect(f.postedKeys, [saved, saved]);
       expect(f.writes, 1);
       expect(f.postedAmounts, ['5000', '5000']);
+      expect(f.postedReviews.first,f.postedReviews.last);
       expect(
         find.text(
           'The existing contribution was recovered. It was not posted again.',

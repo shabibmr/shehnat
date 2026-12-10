@@ -12,13 +12,36 @@ import 'package:shehnat_investor/participation/submission.dart';
 import 'participation_fixtures.dart';
 
 void main() {
+  test('changed approved revision cannot silently replace reviewed terms',() async {
+    final f=InvestorFixture();
+    final api=InvestorApi(f.client());
+    final repo=InvestorReadRepository(api);
+    final data=await repo.participation(fixtureListingId,f.store);
+    final bloc=ParticipationBloc(api:api,store:f.store,listingId:fixtureListingId);
+    addTearDown(bloc.close);
+    final accepted=bloc.stream.firstWhere((s)=>s.accepted);
+    bloc.add(AmountReviewed('5000',data.detail.review));bloc.add(const RiskAcknowledged(true));await accepted;
+    f.approvedVersion='version-2';
+    final changed=await repo.participation(fixtureListingId,f.store);
+    final failed=bloc.stream.firstWhere((s)=>s.error!=null);
+    bloc.add(ContributionConfirmed(changed));await failed;
+    expect(f.postedKeys,isEmpty);expect(f.store.entries,isEmpty);expect(bloc.state.accepted,isFalse);
+  });
+  test('saved review round-trips and legacy intent stays unbound',(){
+    final pending=PendingContribution(amountCents:'5000',key:'original',review:const InvestmentReview('version-1','listing_settlement',1));
+    final recovered=PendingContribution.decode(pending.encode());
+    expect(recovered.review,pending.review);expect(recovered.key,pending.key);
+    final legacy=PendingContribution.decode('{"amountCents":"5000","key":"legacy"}');
+    expect(legacy.review,isNull);expect(legacy.key,'legacy');
+    expect(()=>PendingContribution.decode('{"amountCents":"0","key":"invalid"}'),throwsFormatException);
+  });
   test('retired response after commit preserves durable intent for same-key recovery', () async {
     final f=InvestorFixture()..contributionResponse=Completer<void>();
     final client=f.client(),api=InvestorApi(client);
     final data=await InvestorReadRepository(api).participation(fixtureListingId,f.store);
     final bloc=ParticipationBloc(api:api,store:f.store,listingId:fixtureListingId);
     final accepted=bloc.stream.firstWhere((s)=>s.accepted);
-    bloc.add(const AmountReviewed('5000'));bloc.add(const RiskAcknowledged(true));await accepted;
+    bloc.add(AmountReviewed('5000',data.detail.review));bloc.add(const RiskAcknowledged(true));await accepted;
     final failed=bloc.stream.firstWhere((s)=>s.error!=null);
     bloc.add(ContributionConfirmed(data));await f.contributionCommitted.future;
     final key=f.postedKeys.single;
@@ -44,7 +67,7 @@ void main() {
         listingId: fixtureListingId);
     addTearDown(bloc.close);
     final reviewed = bloc.stream.firstWhere((s) => s.reviewAmount == '5000');
-    bloc.add(const AmountReviewed('5000'));
+    bloc.add(AmountReviewed('5000',data.detail.review));
     await reviewed;
     expect(fixture.postedKeys, isEmpty);
     final accepted = bloc.stream.firstWhere((s) => s.accepted);
@@ -68,7 +91,7 @@ void main() {
         listingId: fixtureListingId);
     addTearDown(bloc.close);
     final accepted = bloc.stream.firstWhere((s) => s.accepted);
-    bloc.add(const AmountReviewed('5000'));
+    bloc.add(AmountReviewed('5000',data.detail.review));
     bloc.add(const RiskAcknowledged(true));
     await accepted;
     final failed = bloc.stream.firstWhere((s) => s.error != null);
@@ -99,7 +122,7 @@ void main() {
       sessionIsCurrent: () => active,
     );
     final accepted = bloc.stream.firstWhere((s) => s.accepted);
-    bloc.add(const AmountReviewed('5000'));
+    bloc.add(AmountReviewed('5000',data.detail.review));
     bloc.add(const RiskAcknowledged(true));
     await accepted;
     bloc.add(ContributionConfirmed(data));
@@ -120,7 +143,7 @@ void main() {
     final bloc=ParticipationBloc(api:api,store:store,listingId:fixtureListingId,canDispatch:()=>allowed);
     addTearDown(bloc.close);
     final accepted=bloc.stream.firstWhere((s)=>s.accepted);
-    bloc.add(const AmountReviewed('5000'));
+    bloc.add(AmountReviewed('5000',data.detail.review));
     bloc.add(const RiskAcknowledged(true));
     await accepted;
     final denied=bloc.stream.firstWhere((s)=>s.error!=null);
@@ -145,7 +168,7 @@ void main() {
       api: api, store: fixture.store, listingId: fixtureListingId,
     );
     final accepted = bloc.stream.firstWhere((s) => s.accepted);
-    bloc.add(const AmountReviewed('5000'));
+    bloc.add(AmountReviewed('5000',data.detail.review));
     bloc.add(const RiskAcknowledged(true));
     await accepted;
     bloc.add(ContributionConfirmed(data));
