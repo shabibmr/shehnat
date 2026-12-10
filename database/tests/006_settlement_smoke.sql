@@ -1,4 +1,4 @@
--- Disposable PostgreSQL 18 after migrations 001–007 and seeds.
+-- Disposable PostgreSQL 18 after migrations 001–016 and seeds.
 BEGIN;
 DO $$
 DECLARE n int; denied boolean; u uuid; p uuid; l uuid; lv uuid; fr uuid; cat uuid; origin uuid; dest uuid; sid uuid; sv uuid; revenue uuid;
@@ -6,7 +6,8 @@ BEGIN
  SELECT count(*) INTO n FROM information_schema.tables WHERE table_schema='public' AND table_name IN ('settlements','settlement_versions','settlement_allocations','settlement_distributions');
  IF n<>4 THEN RAISE EXCEPTION 'expected four settlement tables'; END IF;
  SELECT count(*) INTO n FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE';
- IF n<>74 THEN RAISE EXCEPTION 'expected 74 tables in clean baseline, got %',n; END IF;
+ IF n<>76 THEN RAISE EXCEPTION 'expected 76 tables after migration 016, got %',n; END IF;
+ IF to_regclass('public.listing_terms_offers') IS NULL OR to_regclass('public.listing_terms_responses') IS NULL THEN RAISE EXCEPTION 'listing terms tables missing'; END IF;
  INSERT INTO users(email,password_hash,account_type,status) VALUES('settle-'||uuidv7()||'@example.invalid','test','customer','active') RETURNING id INTO u;
  INSERT INTO parties(user_id,party_number,first_name,display_name,status,kyc_status) VALUES(u,left(uuidv7()::text,30),'Test','Test','active','pending') RETURNING id INTO p;
  SELECT id INTO fr FROM financial_rule_versions WHERE code='listing_settlement' AND revision=1;
