@@ -60,6 +60,7 @@ export interface KycReview {
 }
 
 export interface StaffListing {
+  shareholder?: {shareholderListing:boolean;waiverRequested:boolean;financialExecutionEnabled:false};
   id: string;
   listing_number: string;
   status: string;
@@ -215,7 +216,13 @@ export interface RejectedRegistration {id:string; application_type:string; statu
 export type MasterKind = 'country-restrictions' | 'prohibited-goods' | 'product-categories';
 export interface MasterRow {id:string;version:number;name?:string;code?:string;parent_id?:string|null;is_active?:boolean;sort_order?:number;country_id?:string;restriction_type?:string;reason?:string;revoked_at?:string|null;effective_to?:string|null}
 export interface MasterEdit {id?:string;version?:number;name:string;active:boolean;reason:string}
+export interface ShareholderCandidate {id:string;display_name:string|null;shareholder_status:string;version:number;eligible:boolean}
+export interface ShareholderReview {buyerPartyId:string|null;buyerName:string|null;buyerEligible:boolean;waiverRequested:boolean;version:number;canSelectBuyer:boolean;canAuthorizeWaiver:boolean;candidates:{id:string;display_name:string|null}[];hasMore:boolean;financialExecutionEnabled:false}
 export const api = {
+  shareholders:(offset:number)=>request<{items:ShareholderCandidate[];hasMore:boolean}>('GET',`/api/v1/staff/shareholder-candidates?offset=${offset}`),
+  setShareholder:(id:string,version:number,active:boolean,reason:string)=>request<unknown>('PATCH',`/api/v1/staff/shareholders/${id}`,{version,active,reason}),
+  shareholderReview:(id:string)=>request<ShareholderReview>('GET',`/api/v1/staff/listing-reviews/${id}/shareholder`),
+  saveShareholderReview:(id:string,body:{version:number;buyerPartyId?:string;waiverRequested:boolean;reason:string})=>request<unknown>('POST',`/api/v1/staff/listing-reviews/${id}/shareholder`,body),
   masterData: (kind:MasterKind,offset:number) => request<{items:MasterRow[];hasMore:boolean}>('GET',`/api/v1/staff/master-data/${kind}?offset=${offset}`),
   saveGoods: (body:MasterEdit) => request<MasterRow>('POST','/api/v1/staff/master-data/prohibited-goods',body),
   saveCategory: (body:MasterEdit & {code:string;parentId?:string;sortOrder:number}) => request<MasterRow>('POST','/api/v1/staff/master-data/product-categories/categories',body),

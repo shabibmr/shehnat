@@ -43,6 +43,14 @@ export function registerListingReview(app:FastifyInstance,pool:Pool,verify:Verif
  });
  return reply.header('Content-Disposition','attachment; filename="listing-evidence.'+data.extension+'"').header('X-Content-Type-Options','nosniff').type(data.mime).send(data.bytes);
  });
+ app.get<{Params:{id:string}}>('/api/v1/staff/listing-reviews/:id/shareholder',{schema:{security,params}},async(req,reply)=>{
+ const a=await actor(req,pool,verify);if(a.account_type!=='staff')throw new ApiError(403,'staff_required');reply.header('Cache-Control','no-store');
+ try{return (await pool.query('SELECT public.staff_shareholder_review($1,$2) result',[a.id,req.params.id])).rows[0].result}catch(e){const code=(e as {code?:string}).code;if(code==='42501')throw new ApiError(403,'forbidden');if(code==='40001')throw new ApiError(409,'stale_review');if(code==='P0002')throw new ApiError(404,'not_found');throw e}
+ });
+ app.post<{Params:{id:string};Body:{version:number;buyerPartyId?:string;waiverRequested:boolean;reason:string}}>('/api/v1/staff/listing-reviews/:id/shareholder',{schema:{security,params,body:schema({version,buyerPartyId:uuid,waiverRequested:{type:'boolean'},reason:{type:'string',minLength:1,maxLength:1000}},['version','waiverRequested','reason'])}},async req=>{
+ const a=await actor(req,pool,verify);if(a.account_type!=='staff')throw new ApiError(403,'staff_required');const b=req.body;
+ return tx(pool,async c=>{try{return (await c.query('SELECT public.staff_record_shareholder_review($1,$2,$3,$4,$5,$6) result',[a.id,req.params.id,b.version,b.buyerPartyId??null,b.waiverRequested,b.reason])).rows[0].result}catch(e){const code=(e as {code?:string}).code;if(code==='42501')throw new ApiError(403,'owner_or_finance_required');if(code==='40001'||code==='40P01')throw new ApiError(409,'stale_review');if(code==='P0002')throw new ApiError(404,'not_found');if(code==='22023')throw new ApiError(400,'invalid_shareholder_review');if(code==='23514')throw new ApiError(422,'buyer_not_eligible');throw e}});
+ });
  app.post<{Params:{id:string};Body:{version:number;marketPriceCents:string;assessment:string;outcome:string}}>('/api/v1/staff/listing-reviews/:id/assessment',{schema:{security,params,body:schema({version,marketPriceCents:{type:'string',pattern:'^[1-9][0-9]{0,17}$'},assessment:{type:'string',minLength:1,maxLength:2000},outcome:{type:'string',enum:['acceptable','unacceptable','review']}},['version','marketPriceCents','assessment','outcome'])}},async req=>{
  const a=await actor(req,pool,verify);staff(a,'listing.approve');const b=req.body;
  return tx(pool,async c=>{try{return (await c.query('SELECT public.trade_record_market_assessment($1,$2,$3,$4,$5,$6) result',[a.id,req.params.id,b.version,b.marketPriceCents,b.assessment,b.outcome])).rows[0].result}
