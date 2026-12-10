@@ -38,12 +38,15 @@ export function registerInvestorRead(app: FastifyInstance, pool: Pool, verify: V
       coalesce(pr.derived_stage,0)::int AS stage,
       (s.raised_cents-s.refunded_cents)::text AS raised_cents,
       greatest(v.funding_target_cents-s.raised_cents+s.refunded_cents,0)::text AS remaining_cents,
-      fr.code AS financial_rule_code,fr.revision AS financial_rule_revision
+      fr.code AS financial_rule_code,fr.revision AS financial_rule_revision,
+      coalesce(sd.shareholder_listing,false) AS shareholder_listing,coalesce(sd.deposit_waived,false) AS deposit_waived,
+      sd.stand_in_cents,sd.stand_in_bps,sd.shareholder_share_bps,sd.reserve_share_bps
       FROM listings l JOIN listing_versions v ON v.id=l.approved_version_id
       JOIN countries o ON o.id=v.origin_country_id JOIN countries d ON d.id=v.destination_country_id
       JOIN financial_rule_versions fr ON fr.id=v.financial_rule_version_id
       JOIN listing_capital_summary s ON s.listing_id=l.id
       LEFT JOIN listing_progress pr ON pr.listing_version_id=v.id
+      LEFT JOIN public.approved_shareholder_disclosure sd ON sd.listing_version_id=v.id
       WHERE l.id=$1 AND (
         EXISTS(SELECT 1 FROM contributions c WHERE c.listing_id=l.id AND c.party_id=$2 AND c.source='investor')
         OR (l.status='live' AND EXISTS(SELECT 1 FROM parties p JOIN party_roles r ON r.party_id=p.id

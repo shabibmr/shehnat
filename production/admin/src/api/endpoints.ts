@@ -60,7 +60,7 @@ export interface KycReview {
 }
 
 export interface StaffListing {
-  shareholder?: {shareholderListing:boolean;waiverRequested:boolean;financialExecutionEnabled:false};
+  shareholder?: {shareholderListing:boolean;managerShareholder?:boolean;waiverRequested:boolean;financialExecutionEnabled:boolean};
   id: string;
   listing_number: string;
   status: string;
@@ -196,6 +196,8 @@ export interface Shipment {
 }
 
 export interface ListingDetail {
+  approvedShareholder?: {shareholder_listing:boolean;deposit_waived:boolean;manager_shareholder:boolean;stand_in_bps:number|null;stand_in_cents:Cents|null;shareholder_share_bps:number;reserve_share_bps:number;stand_in_funded:boolean;stand_in_refunded:boolean}|null;
+  shareholder?: {shareholderListing:boolean;managerShareholder?:boolean;waiverRequested:boolean;financialExecutionEnabled:boolean};
   listing: { id: string; listing_number: string; status: string; current_revision: number; created_at: string };
   plan: ListingPlan | null;
   shipments?: Shipment[];
@@ -217,7 +219,7 @@ export type MasterKind = 'country-restrictions' | 'prohibited-goods' | 'product-
 export interface MasterRow {id:string;version:number;name?:string;code?:string;parent_id?:string|null;is_active?:boolean;sort_order?:number;country_id?:string;restriction_type?:string;reason?:string;revoked_at?:string|null;effective_to?:string|null}
 export interface MasterEdit {id?:string;version?:number;name:string;active:boolean;reason:string}
 export interface ShareholderCandidate {id:string;display_name:string|null;shareholder_status:string;version:number;eligible:boolean}
-export interface ShareholderReview {buyerPartyId:string|null;buyerName:string|null;buyerEligible:boolean;waiverRequested:boolean;version:number;canSelectBuyer:boolean;canAuthorizeWaiver:boolean;candidates:{id:string;display_name:string|null}[];hasMore:boolean;financialExecutionEnabled:false}
+export interface ShareholderReview {financialRulesReady?:boolean;standInBps?:number|null;standInCents?:Cents|null;independentApprover?:boolean;shareholderListing?:boolean;managerShareholder?:boolean;buyerPartyId:string|null;buyerName:string|null;buyerEligible:boolean;waiverRequested:boolean;version:number;canSelectBuyer:boolean;canAuthorizeWaiver:boolean;candidates:{id:string;display_name:string|null}[];hasMore:boolean;financialExecutionEnabled:boolean}
 export const api = {
   shareholders:(offset:number)=>request<{items:ShareholderCandidate[];hasMore:boolean}>('GET',`/api/v1/staff/shareholder-candidates?offset=${offset}`),
   setShareholder:(id:string,version:number,active:boolean,reason:string)=>request<unknown>('PATCH',`/api/v1/staff/shareholders/${id}`,{version,active,reason}),
