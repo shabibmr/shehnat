@@ -14,5 +14,5 @@ dc=(docker compose --project-name shehnat-staging --env-file "$STAGING_ENV_FILE"
 "${dc[@]}" up -d --wait --wait-timeout 180
 "${dc[@]}" exec -T backend node -e 'fetch("http://127.0.0.1:8080/health/ready").then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))'
 "${dc[@]}" exec -T backend /usr/bin/clamscan --version
-"${dc[@]}" exec -T backend sh -c 'printf "SHEHNAT synthetic scanner probe" | /usr/bin/clamscan --no-summary -'
+"${dc[@]}" exec -T backend node scripts/scanner-smoke.mjs
 echo 'Staging containers ready; restricted runtime startup guard and real scanner probe passed.'
