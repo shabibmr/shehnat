@@ -33,10 +33,6 @@ export function planTotals(plan:Pick<Plan,'shipments'|'minimumInvestmentCents'>)
  if(target<100000n||target>1000000000n||min<=0n||min>target||cycle<1||cycle>365)throw new ApiError(422,'invalid_plan_totals');
  return {target:target.toString(),sale:sale.toString(),cycle,gross:(sale-target).toString()};
 }
-async function manager(c:PoolClient,p:string,a:string){
- const r=await c.query(`SELECT p.id FROM parties p JOIN users u ON u.id=p.user_id JOIN manager_profiles m ON m.party_id=p.id JOIN party_roles pr ON pr.party_id=p.id AND pr.role_code='manager' AND pr.status='active' WHERE p.id=$1 AND u.id=$2 AND u.status='active' AND p.status='active' AND p.kyc_status='approved' AND NOT EXISTS(SELECT 1 FROM party_restrictions x WHERE x.party_id=p.id AND x.restriction_type IN ('listing_block','account_suspension') AND x.effective_from<=now() AND (x.effective_to IS NULL OR x.effective_to>now()) AND x.released_at IS NULL) FOR UPDATE OF p`,[p,a]);
- if(!r.rowCount)throw new ApiError(403,'manager_required');
-}
 async function detail(c:PoolClient,l:any){
  const v=(await c.query('SELECT * FROM listing_versions WHERE listing_id=$1 AND revision=$2',[l.id,l.current_revision])).rows[0];
  if(!v)return {listing:l,plan:null};
@@ -50,34 +46,8 @@ export function registerListings(app:FastifyInstance,pool:Pool,verify:Verify){
  app.get('/api/v1/me/listings',{schema:{security}},async req=>{const a=await actor(req,pool,verify);return {items:(await pool.query('SELECT l.id,l.listing_number,l.status,l.current_revision,l.version,v.name,v.funding_target_cents FROM listings l LEFT JOIN listing_versions v ON v.listing_id=l.id AND v.revision=l.current_revision WHERE l.manager_party_id=$1 ORDER BY l.created_at DESC LIMIT 100',[customer(a)])).rows}});
  app.get<{Params:{id:string}}>('/api/v1/me/listings/:id',{schema:{security,params}},async req=>{const a=await actor(req,pool,verify);return tx(pool,async c=>{const l=(await c.query('SELECT * FROM listings WHERE id=$1 AND manager_party_id=$2 FOR SHARE',[req.params.id,customer(a)])).rows[0];if(!l)throw new ApiError(404,'not_found');return detail(c,l)})});
  app.put<{Params:{id:string};Body:Plan}>('/api/v1/me/listings/:id/plan',{schema:{security,params,body:planSchema},bodyLimit:1024*1024},async req=>{
- const a=await actor(req,pool,verify);permission(a,'listing.create');const p=customer(a),b=req.body,t=planTotals(b);
- return tx(pool,async c=>{
- await manager(c,p,a.id);const l=(await c.query('SELECT * FROM listings WHERE id=$1 AND manager_party_id=$2 FOR UPDATE',[req.params.id,p])).rows[0];
- if(!l)throw new ApiError(404,'not_found');if(l.status!=='draft'||l.version!==b.version)throw new ApiError(409,'stale_draft');
- if(b.originCountryId===b.destinationCountryId)throw new ApiError(422,'same_country');
- const countries=await c.query('SELECT id FROM countries WHERE id=ANY($1::uuid[]) AND is_active',[[b.originCountryId,b.destinationCountryId,b.buyerCountryId]]);
- if(countries.rowCount!==new Set([b.originCountryId,b.destinationCountryId,b.buyerCountryId]).size)throw new ApiError(422,'invalid_country');
- if(!(await c.query('SELECT id FROM product_categories WHERE id=$1 AND is_active',[b.categoryId])).rowCount)throw new ApiError(422,'invalid_category');
- if(!(await c.query("SELECT id FROM financial_rule_versions WHERE id=$1 AND code='listing_settlement' AND status IN ('draft','approved')",[b.financialRuleVersionId])).rowCount)throw new ApiError(422,'invalid_rule');
- const rev=l.current_revision+1;
- const v=(await c.query(`INSERT INTO listing_versions(listing_id,revision,name,category_id,origin_country_id,destination_country_id,manager_capital_pct,investor_profit_pct,minimum_investment_cents,funding_target_cents,expected_sale_cents,cycle_days,financial_rule_version_id,terms_snapshot,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING id`,[l.id,rev,b.name,b.categoryId,b.originCountryId,b.destinationCountryId,b.managerCapitalPct,b.investorProfitPct,b.minimumInvestmentCents,t.target,t.sale,t.cycle,b.financialRuleVersionId,JSON.stringify({source:'manager_draft',planVersion:1}),a.id])).rows[0].id;
- await c.query('UPDATE listings SET current_revision=$1,version=version+1 WHERE id=$2',[rev,l.id]);
- await c.query("INSERT INTO listing_parties(listing_version_id,role_code,party_id) VALUES($1,'manager',$2)",[v,p]);
- await c.query("INSERT INTO listing_parties(listing_version_id,role_code,counterparty_name,country_id) VALUES($1,'buyer',$2,$3)",[v,b.buyerName,b.buyerCountryId]);
- const stageRows=(await c.query('SELECT id,stage_no FROM shipment_stages WHERE stage_no BETWEEN 1 AND 5')).rows;
- const stages=new Map(stageRows.map(s=>[s.stage_no,s.id]));
- for(const [i,sh] of b.shipments.entries()){
- const sid=(await c.query('INSERT INTO shipments(listing_version_id,shipment_number,name,planned_start_days,expected_goods_cost_cents,expected_sale_cents,container_description) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id',[v,i+1,sh.name,sh.startDays,sh.goodsCostCents,sh.saleCents,sh.containerDescription??null])).rows[0].id;
- for(const item of sh.items)await c.query('INSERT INTO shipment_items(shipment_id,description,quantity,unit) VALUES($1,$2,$3,$4)',[sid,item.description,item.quantity,item.unit]);
- for(const [j,st] of sh.steps.entries()){
- const id=(await c.query('INSERT INTO shipment_steps(shipment_id,sequence_no,name,owner_kind,planned_duration_days,planned_cost_cents,stage_id,verification_required) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id',[sid,j+1,st.name,st.ownerKind,st.durationDays,st.costCents,st.stageNo?stages.get(st.stageNo):null,st.verificationRequired])).rows[0].id;
- for(const type of st.requiredDocuments)await c.query('INSERT INTO shipment_step_requirements(step_id,document_type) VALUES($1,$2)',[id,type]);
- }
- }
- for(const doc of b.documentVersionIds)await c.query("INSERT INTO document_links(document_version_id,listing_version_id,purpose,linked_by) VALUES($1,$2,'listing_evidence',$3)",[doc,v,a.id]);
- await c.query("INSERT INTO audit_logs(actor_id,actor_kind,action,entity_type,entity_id,details) VALUES($1,'user','listing.plan_saved','listing',$2,$3)",[a.id,l.id,JSON.stringify({revision:rev})]);
- return {id:l.id,revision:rev,version:l.version+1,totals:t};
- });
+ const a=await actor(req,pool,verify);permission(a,'listing.create');customer(a);planTotals(req.body);
+ return tx(pool,async c=>{try{return (await c.query('SELECT public.trade_save_listing_plan($1,$2,$3::jsonb) result',[a.id,req.params.id,JSON.stringify(req.body)])).rows[0].result}catch(e){const err=e as {code?:string;message?:string};if(err.code==='42501')throw new ApiError(403,'manager_required');if(err.code==='P0002')throw new ApiError(404,'not_found');if(err.code==='40001')throw new ApiError(409,'stale_draft');if(['22023','22P02','23514','23505','23502'].includes(err.code??''))throw new ApiError(422,['same_country','invalid_country','invalid_category','invalid_rule','invalid_shipment_amount','missing_stage_tags','invalid_plan_totals','invalid_evidence'].includes(err.message??'')?err.message!:'invalid_plan');throw e}});
  });
  app.post<{Params:{id:string};Body:{version:number}}>('/api/v1/me/listings/:id/submit',{schema:{security,params,body:body({version:int(1,2147483647)},['version'])}},async req=>{
  const a=await actor(req,pool,verify);permission(a,'listing.create');customer(a);

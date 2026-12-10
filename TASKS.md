@@ -49,9 +49,11 @@ This is the consolidated engineering backlog, not a production release certifica
 - [ ] P0 Verify Migration 028 positive submission, cross-party trading evidence and restricted-login execution.
 - [x] Migration 029: constrained draft application creation and audit command, backend adapter and SQL regression tests authored; PostgreSQL 18 database, adapter and backend CI passed (48469604573, 48469604513, 48469604511).
 - [ ] P0 Verify Migration 029 restricted-login execution.
-- [x] Migration 030: constrained listing draft creation, manager authorization, audit command, backend adapter and SQL regression coverage authored; CI pending.
-- [ ] P0 Verify Migration 030 CI and restricted-login execution.
-- [ ] P0 Constrain listing plan/submission/recovery, market assessment, reopen and terms offer/response mutations. Direct SQL writes remain in the respective backend routes.
+- [x] Migration 030: constrained listing draft creation, manager authorization, audit command, backend adapter and SQL regression coverage authored; corrected KYC fixture and CI passed (48470569608, 48470569613; adapter 48470115422).
+- [ ] P0 Verify Migration 030 restricted-login execution.
+- [x] Migration 031: constrained listing plan, shipment planning, recomputed totals and evidence ownership; backend adapter and SQL smoke authored; CI pending.
+- [ ] P0 Verify Migration 031 CI, cross-party and restricted-login execution.
+- [ ] P0 Constrain listing submission/recovery, market assessment, reopen and terms offer/response mutations. Direct SQL writes remain in the respective backend routes.
 - [ ] P0 Provision and test actual non-owner API login and separate migration/worker identities; existing owner-based integration fixtures do not establish restricted runtime readiness. No new runtime grants in migrations 020–026. Include positive treasury proposal/review tests with the restricted login.
 - [ ] P0 Resolve cross-domain journal uniqueness, row locking order and race conditions with administrative restriction updates.
 - [ ] P1 Complete full ISO country data, approved country restrictions, reference and template governance.
