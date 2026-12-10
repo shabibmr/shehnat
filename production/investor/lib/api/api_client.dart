@@ -50,7 +50,9 @@ class ApiClient {
   }
 
   Future<Map<String, dynamic>> getJson(String path) async {
-    final response = await _http.get(_uri(path), headers: _headers());
+    final response = await _http
+        .get(_uri(path), headers: _headers())
+        .timeout(const Duration(seconds: 20));
     return _decode(response);
   }
 
@@ -60,12 +62,15 @@ class ApiClient {
     Map<String, dynamic> body, {
     String? idempotencyKey,
   }) async {
-    final response = await _http.send(
-      http.Request(method, _uri(path))
-        ..headers.addAll(_headers(idempotencyKey: idempotencyKey))
-        ..body = jsonEncode(body),
-    );
-    final streamed = await http.Response.fromStream(response);
+    final response = await _http
+        .send(
+          http.Request(method, _uri(path))
+            ..headers.addAll(_headers(idempotencyKey: idempotencyKey))
+            ..body = jsonEncode(body),
+        )
+        .timeout(const Duration(seconds: 20));
+    final streamed = await http.Response.fromStream(response)
+        .timeout(const Duration(seconds: 20));
     return _decode(streamed);
   }
 
@@ -113,6 +118,13 @@ class InvestorApi {
 
   final ApiClient _client;
   String get baseUrl => _client.baseUrl;
+
+  Future<Map<String, dynamic>> listingDetail(String id) =>
+      _client.getJson('/api/v1/listings/$id');
+  Future<Map<String, dynamic>> portfolio() =>
+      _client.getJson('/api/v1/me/portfolio');
+  Future<Map<String, dynamic>> holding(String id) =>
+      _client.getJson('/api/v1/me/portfolio/$id');
 
   Future<Map<String, dynamic>> countries() =>
       _client.getJson('/api/v1/meta/countries');

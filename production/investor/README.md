@@ -1,70 +1,38 @@
 # Shehnat Investor
 
-Flutter app for individual investors, including the two equity-investor screens. Targets iOS, Android and web. It talks to `production/backend` at `/api/v1`. The Demo app is a separate product and is not this client.
+Flutter Investor App for iOS, Android and web. Uses `production/backend` under `/api/v1`, Riverpod and GoRouter. The Demo application remains a separate implementation.
 
-## Run it
+## Participation journey
+
+Implemented screens now load actual API data: Overview, Opportunities, Opportunity details, Participate, Portfolio, Your contribution and Wallet. The original 15 investor + 2 equity route inventory is retained. No sample listings or fabricated balances are used as runtime fallback.
+
+The flow is discovery → approved terms → exact USD amount → review and risk acknowledgement → confirmation → contribution/journal references → refreshed wallet and own portfolio. All money is integer-cent strings. The UI never computes a financial return or uses floating-point amounts.
+
+The contribution amount and idempotency key are saved to secure storage before dispatch, scoped by account and listing. Unknown results keep the same request across navigation/restart. Retrying recovers the existing server result. A definitive first-request rejection permits editing; a rejected retry after an uncertain result retains replay protection. Only a valid server receipt produces a success screen.
+
+The backend controls execution. `financialExecutionEnabled` reads the existing `internal_funding_enabled()` gate, which remains false by default. This work does not enable it. KYC, permissions, balance, minimum/final-remainder and funding capacity are still checked server-side by the atomic funding command.
+
+## Design system
+
+The local package `../packages/shehnat_ui` contains the Shehnat tokens, components, original logo and bundled OFL fonts from the supplied design-system handoff. The app uses its Light theme. This follows the user's newer mobile kit (Manrope/Inter, ivory/emerald/gold), superseding the historical draft web styling while retaining ADR 0005's one-theme launch. Mint is not exposed as an app preference.
+
+## Run and test
 
 ```sh
-cd production/investor
 flutter pub get
-flutter run -d chrome
+flutter analyze
+flutter test
+flutter run -d chrome --dart-define=API_BASE_URL=http://localhost:8080
 ```
 
-The API defaults to `http://localhost:8080`. Override it with `--dart-define=API_BASE_URL=http://10.0.2.2:8080` for an Android emulator.
+Use `http://10.0.2.2:8080` for an Android emulator when running a compatible local development API. Release deployments need a configured HTTPS API origin. The main Android manifest includes Internet permission. iOS/Android release builds were not validated on this Windows host.
 
-| Command | What it does |
-|---|---|
-| `flutter test` | Route guards, money formatting, API client and a walk of all 17 screens |
-| `flutter analyze` | Static analysis |
+Browser clients need an approved same-origin reverse proxy or an explicit backend CORS deployment configuration; the current backend does not configure cross-origin access. Do not disable browser security to work around this.
 
-## Sign-in
+## Authentication and remaining scope
 
-The server expects an OIDC access token. The provider is not selected yet (`TASKS.md` section 3), so there is no password login.
+The server expects a verified OIDC access token; the provider is not yet selected. The existing debug token entry remains debug-only unless `ALLOW_DEV_TOKEN` is explicitly defined. No password/OTP flow was invented.
 
-Debug builds, and release builds started with `--dart-define=ALLOW_DEV_TOKEN=true`, show a field on Login where you can paste a bearer token. The token is stored with `flutter_secure_storage`. Release builds hide that field.
+Remaining release work includes OIDC integration, complete approved financial-term disclosures and version-pinned consent persistence, real PostgreSQL/runtime-grant verification, payment/withdrawal adapters, richer shipment timelines and settlement statements, notifications, localization and deployment. The risk acknowledgement here is a UI condition, not a persisted legal-consent record. Portfolio reads show recorded capital/refunds and never pretend that they are settled profit.
 
-`POST /api/v1/auth/register` still needs a verified OIDC email. The register screen does not pretend otherwise.
-
-## Screens
-
-The long inventory is 71 logical screens in `docs/investor-app/navigation-and-screen-specification.md`. This scaffold is the 15 + 2 route set: fifteen investor screens, plus equity and treasury profit. Splash is the restore state on Welcome, not its own route. Shipment progress and the settlement statement share Investment detail. Notifications sit on Profile until an inbox API exists.
-
-| ID | Route | Screen |
-|---|---|---|
-| AUTH-02 | `/welcome` | Welcome |
-| AUTH-03 | `/login` | Login |
-| REG-01 | `/register` | Register |
-| REG-04 | `/kyc` | KYC documents |
-| REG-12 | `/kyc/status` | KYC status |
-| DASH-01 | `/home` | Home |
-| SHP-01 | `/shipments` | Shipments |
-| SHP-03 | `/shipments/:id` | Shipment detail |
-| SHP-11 | `/shipments/:id/invest` | Invest |
-| INV-01 | `/portfolio` | Portfolio |
-| INV-03 | `/portfolio/:id` | Investment detail |
-| WAL-01 | `/wallet` | Wallet |
-| WAL-02 | `/wallet/add` | Add funds |
-| WAL-05 | `/wallet/withdraw` | Withdraw |
-| PROF-01 | `/profile` | Profile |
-| EQ-01 | `/profile/equity` | Equity |
-| EQ-07 | `/profile/equity/treasury` | Treasury profit |
-
-Equity routes redirect to Profile until the equity preview is on. That switch is local and only in debug builds. The server has no equity flag yet, and the app must not grant equity by itself.
-
-The screen list in code is `lib/router/screens.dart`.
-
-## API
-
-`docs/api.md` lists every endpoint this app uses. Live routes have methods on `InvestorApi`. Proposed routes are named there and are not called.
-
-## Conventions
-
-- **Money.** The API sends integer cents as strings. Format with `usdFromCents`. Do not parse money as a float.
-- **State.** Riverpod. `sessionProvider` holds the token and the local equity preview. Read it with `ref.watch` in `build`.
-- **Navigation.** GoRouter. `context.go` switches tabs. `context.push` opens a detail. Auth redirects live in `redirectFor`.
-- **Theme.** `lib/theme/shehnat_theme.dart`, copied from `docs/design-system/assets/Flutter/shehnat_theme.dart`. Widgets take colours from the theme.
-- **Access.** Hiding a route is not authorization. The server checks the investor role, KYC and restrictions.
-
-## Not in this scaffold
-
-Real OIDC, the KYC form, live listing data, the contribution form, top-up, withdrawal, portfolio, settlement figures, notifications, localization beyond these English strings, and the other 54 logical screens from the navigation spec.
+See `docs/api.md` for endpoint contracts and `../../docs/investor-app/participation-audit.md` for the implementation audit.

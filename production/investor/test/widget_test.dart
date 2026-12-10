@@ -1,3 +1,9 @@
+import 'package:shehnat_investor/api/api_client.dart';
+import 'package:shehnat_investor/participation/submission.dart';
+
+import 'participation_fixtures.dart';
+import 'participation_test.dart' show reveal;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,9 +20,14 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
+    final fixture = InvestorFixture();
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [tokenStoreProvider.overrideWithValue(MemoryTokenStore())],
+        overrides: [
+          tokenStoreProvider.overrideWithValue(MemoryTokenStore()),
+          apiClientProvider.overrideWithValue(fixture.client()),
+          pendingStoreProvider.overrideWithValue(fixture.store),
+        ],
         child: const ShehnatInvestorApp(),
       ),
     );
@@ -39,10 +50,11 @@ void main() {
 
     await _openTab(tester, 'Shipments');
     expect(find.byKey(const Key('screen-SHP-01')), findsOneWidget);
-    await tester.tap(find.text('Open a sample shipment'));
+    await tester.tap(find.text('View opportunity'));
     await _settle(tester);
     expect(find.byKey(const Key('screen-SHP-03')), findsOneWidget);
-    await tester.tap(find.text('Invest'));
+    await reveal(tester, find.text('Review participation'));
+    await tester.tap(find.text('Review participation'));
     await _settle(tester);
     expect(find.byKey(const Key('screen-SHP-11')), findsOneWidget);
     await tester.pageBack();
@@ -52,7 +64,7 @@ void main() {
 
     await _openTab(tester, 'Portfolio');
     expect(find.byKey(const Key('screen-INV-01')), findsOneWidget);
-    await tester.tap(find.text('Open a sample investment'));
+    await tester.tap(find.text('View contribution'));
     await _settle(tester);
     expect(find.byKey(const Key('screen-INV-03')), findsOneWidget);
     await tester.pageBack();
@@ -60,11 +72,13 @@ void main() {
 
     await _openTab(tester, 'Wallet');
     expect(find.byKey(const Key('screen-WAL-01')), findsOneWidget);
+    await reveal(tester, find.text('Add funds'));
     await tester.tap(find.text('Add funds'));
     await _settle(tester);
     expect(find.byKey(const Key('screen-WAL-02')), findsOneWidget);
     await tester.pageBack();
     await _settle(tester);
+    await reveal(tester, find.text('Withdraw'));
     await tester.tap(find.text('Withdraw'));
     await _settle(tester);
     expect(find.byKey(const Key('screen-WAL-05')), findsOneWidget);
@@ -107,12 +121,12 @@ void main() {
 
 Future<void> _finishRestore(WidgetTester tester) async {
   await tester.pump();
-  await tester.pump(const Duration(milliseconds: 50));
+  await tester.pumpAndSettle();
 }
 
 Future<void> _settle(WidgetTester tester) async {
   await tester.pump();
-  await tester.pump(const Duration(milliseconds: 50));
+  await tester.pumpAndSettle();
 }
 
 Future<void> _openTab(WidgetTester tester, String label) async {

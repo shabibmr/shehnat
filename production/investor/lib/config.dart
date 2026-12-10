@@ -10,6 +10,3 @@ const apiBaseUrl = String.fromEnvironment(
 const allowDevToken = bool.fromEnvironment('ALLOW_DEV_TOKEN');
 
 bool get devTokenEnabled => kDebugMode || allowDevToken;
-
-/// Placeholder id so detail routes can be opened before discovery is wired.
-const sampleListingId = '00000000-0000-7000-8000-000000000001';

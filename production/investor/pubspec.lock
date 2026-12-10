@@ -445,6 +445,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.6.1"
+  shehnat_ui:
+    dependency: "direct main"
+    description:
+      path: "../packages/shehnat_ui"
+      relative: true
+    source: path
+    version: "1.0.0"
   sky_engine:
     dependency: transitive
     description: flutter

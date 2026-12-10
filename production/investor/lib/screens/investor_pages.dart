@@ -1,174 +1,13 @@
+export 'package:shehnat_investor/participation/pages.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shehnat_investor/api/api_client.dart';
-import 'package:shehnat_investor/config.dart';
 import 'package:shehnat_investor/router/screens.dart';
 import 'package:shehnat_investor/screens/scaffold_page.dart';
 import 'package:shehnat_investor/session/session.dart';
-
-class HomePage extends StatelessWidget {
-  const HomePage({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final screen = screenById('DASH-01');
-    return ScaffoldPage(
-      screenId: screen.id,
-      title: screen.title,
-      purpose: screen.purpose,
-      children: [
-        ScreenButton(
-          label: 'Open a sample shipment',
-          onPressed: () => context.go('/shipments/$sampleListingId'),
-        ),
-      ],
-    );
-  }
-}
-
-class ShipmentsPage extends StatelessWidget {
-  const ShipmentsPage({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final screen = screenById('SHP-01');
-    return ScaffoldPage(
-      screenId: screen.id,
-      title: screen.title,
-      purpose: screen.purpose,
-      children: [
-        ScreenButton(
-          label: 'Open a sample shipment',
-          onPressed: () => context.push('/shipments/$sampleListingId'),
-        ),
-      ],
-    );
-  }
-}
-
-class ShipmentDetailPage extends StatelessWidget {
-  const ShipmentDetailPage({super.key, required this.listingId});
-
-  final String listingId;
-
-  @override
-  Widget build(BuildContext context) {
-    final screen = screenById('SHP-03');
-    return ScaffoldPage(
-      screenId: screen.id,
-      title: screen.title,
-      purpose: screen.purpose,
-      children: [
-        Text('Listing $listingId'),
-        const SizedBox(height: 12),
-        const Text(
-          'Live calls: GET /api/v1/listings/:id/funding. A full investor detail route is not on the server.',
-        ),
-        const SizedBox(height: 12),
-        ScreenButton(
-          label: 'Invest',
-          onPressed: () => context.push('/shipments/$listingId/invest'),
-        ),
-      ],
-    );
-  }
-}
-
-class InvestPage extends StatelessWidget {
-  const InvestPage({super.key, required this.listingId});
-
-  final String listingId;
-
-  @override
-  Widget build(BuildContext context) {
-    final screen = screenById('SHP-11');
-    return ScaffoldPage(
-      screenId: screen.id,
-      title: screen.title,
-      purpose: screen.purpose,
-      children: [
-        Text('Listing $listingId'),
-        const SizedBox(height: 12),
-        const Text(
-          'POST /api/v1/listings/:id/contributions with amountCents and an Idempotency-Key. The server returns 503 while financial execution is disabled.',
-        ),
-      ],
-    );
-  }
-}
-
-class PortfolioPage extends StatelessWidget {
-  const PortfolioPage({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final screen = screenById('INV-01');
-    return ScaffoldPage(
-      screenId: screen.id,
-      title: screen.title,
-      purpose: screen.purpose,
-      children: [
-        ScreenButton(
-          label: 'Open a sample investment',
-          onPressed: () => context.push('/portfolio/$sampleListingId'),
-        ),
-      ],
-    );
-  }
-}
-
-class InvestmentDetailPage extends StatelessWidget {
-  const InvestmentDetailPage({super.key, required this.listingId});
-
-  final String listingId;
-
-  @override
-  Widget build(BuildContext context) {
-    final screen = screenById('INV-03');
-    return ScaffoldPage(
-      screenId: screen.id,
-      title: screen.title,
-      purpose: screen.purpose,
-      children: [
-        Text('Listing $listingId'),
-        const SizedBox(height: 12),
-        const Text(
-          'Progress and the return statement wait on portfolio and settlement APIs.',
-        ),
-      ],
-    );
-  }
-}
-
-class WalletPage extends StatelessWidget {
-  const WalletPage({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final screen = screenById('WAL-01');
-    return ScaffoldPage(
-      screenId: screen.id,
-      title: screen.title,
-      purpose: screen.purpose,
-      children: [
-        const Text(
-          'Live calls: GET /api/v1/me/wallet and GET /api/v1/me/wallet/transactions. Balances arrive as cent strings.',
-        ),
-        const SizedBox(height: 12),
-        ScreenButton(
-          label: 'Add funds',
-          onPressed: () => context.push('/wallet/add'),
-        ),
-        ScreenButton(
-          label: 'Withdraw',
-          onPressed: () => context.push('/wallet/withdraw'),
-        ),
-      ],
-    );
-  }
-}
+import 'package:shehnat_investor/widgets/shared.dart';
 
 class AddFundsPage extends StatelessWidget {
   const AddFundsPage({super.key});
@@ -228,6 +67,7 @@ class KycStatusPage extends StatelessWidget {
       title: screen.title,
       purpose: screen.purpose,
       children: const [
+        StatusLine(label: 'KYC status is not loaded'),
         Text(
           'GET /api/v1/me/party returns kyc_status. GET /api/v1/me/applications lists the identity application.',
         ),
@@ -251,6 +91,7 @@ class ProfilePage extends ConsumerWidget {
       children: [
         Text('API ${api.baseUrl}'),
         const SizedBox(height: 12),
+        const StatusLine(label: 'KYC status is not loaded'),
         const Text('Notifications will list here when the inbox API exists.'),
         const SizedBox(height: 12),
         ScreenButton(

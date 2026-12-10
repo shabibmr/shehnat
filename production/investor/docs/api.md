@@ -32,7 +32,15 @@ These routes exist on the server today.
 | GET | `/api/v1/me/wallet` | Wallet | `walletBalanceCents`, holds, `withdrawalRestricted` |
 | GET | `/api/v1/me/wallet/transactions` | Wallet | Query `limit`, `before`. `Cache-Control: no-store` |
 
-`GET /api/v1/listings` does not return a single listing. The manager detail route `GET /api/v1/me/listings/:id` is the Deal Broker's own listing, not the investor view.
+### Participation read endpoints
+
+| Method | Path | Contract |
+|---|---|---|
+| GET | `/api/v1/listings/:id` | Approved listing fields, country labels, immutable version/rule references, funding raised/remaining. Eligible investors may view live listings; existing investor contributors may view their approved terms. No uploaded evidence or counterpart identity. |
+| GET | `/api/v1/me/portfolio` | Own investor contributions grouped by listing/version. `items`, `hasMore`; latest 100 positions. Values are cent strings, not account-wide return figures. |
+| GET | `/api/v1/me/portfolio/:id` | Own aggregate, `contributions` (latest 100), own journal references and `hasMore`. Other users' positions return 404. |
+
+All three are authenticated and `Cache-Control: no-store`. The wallet execution capability reflects the existing funding gate; no API enables the gate. The manager detail endpoint remains separate.
 
 ## Proposed
 
@@ -40,9 +48,9 @@ These names are for the client scaffold. The server does not implement them. Do 
 
 | Method | Path | Screen | Why it is missing |
 |---|---|---|---|
-| GET | `/api/v1/listings/:id` | Shipment detail | Investors only get the live summary list. Detail, stages and figures are an open P1 |
-| GET | `/api/v1/me/portfolio` | Portfolio | No holdings read model |
-| GET | `/api/v1/me/portfolio/:listingId` | Investment detail | No progress or settlement statement for one investor |
+
+
+
 | POST | `/api/v1/me/wallet/top-ups` | Add funds | Payment provider is not chosen. No manual credit |
 | POST | `/api/v1/me/withdrawals` | Withdraw | Withdrawal request, bank snapshot and the USD 10,000 owner threshold are open |
 | GET | `/api/v1/me/withdrawals/:id` | Withdraw | No withdrawal status read |
