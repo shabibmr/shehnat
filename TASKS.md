@@ -436,4 +436,13 @@ Baseline 9be47d1; migration 065. PR #55 uses 062/063 and passed combined BE-19 C
 - [ ] Revalidate final head after remaining scope is completed and combined PR #55 integration. Do not merge the partial scope.
 - [ ] Complete structural add/remove, broader cost amendment and assigned-user/pre-activation handling, late step tracking and approved financial resolution adapters; no unsupported policy invented. Draft until acceptance or explicit scope split.
 - [ ] Staging UAT and release authorization. No live migration or gate activation.
+## BE-20 — Shipment amendments and exceptions (PR #58 draft)
+Migration 065. PR #55 merged with five passing workflows at c1bd637. Combined synchronization preserves shareholder/overrun runtime guards and race fixtures, npm lockfiles and authentication updates.
+- [x] Author immutable plan snapshots, effective duration/owner/swap/stage overlays, reviewed skip with finance authorization for cost-bearing skip, evidence, versioning, reconciliation and audit.
+- [x] Author effective execution, investor-safe schedule, incident reporting/review, settlement blockers and initial regressions. Initial synchronized code head 58ede665 passed DB 48606963063, integration 48606963082 and adapter 48606962874.
+- [x] Author structural add/remove, independently approved effective budget changes, assigned-user change, preactivation reconciliation, compliance takeover, late-step forecast, separate gated zero-recovery writeoff, and expanded SQL/HTTP tests.
+- [x] Synchronize with merged PR #55 and subsequent main; retain serial shared fixture execution without weakening explicit concurrency tests. Correct SQL delimiter at f9f6817 after intermediate CI failure.
+- [ ] Verify fresh final-head CI and all expanded acceptance tests; repair failures without weakening guards.
+- [ ] Complete financial incident resolution with resale buyer/country/shareholder/market review, verified insurance/salvage receipts and late recovery disposition. Do not merge partial scope or invent unresolved policy.
+- [ ] Staging UAT and financial release authorization; no live migrations, deployment or gate activation.
 See [BE-20 specification](docs/production/trade-finance/SHIPMENT_AMENDMENTS.md).
