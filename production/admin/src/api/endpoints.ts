@@ -104,6 +104,9 @@ export interface KycSubmission {
 // Deal Broker registration ("manager application" in the API, manager.ts).
 // `profile` is the decrypted form the Deal Broker submitted.
 export interface DealBrokerRegistration {
+  defaultExposureLimitCents?: Cents | null;
+  exposureSettingVersion?: number | null;
+  canOverrideExposureLimit?: boolean;
   applicationId: string;
   version: number;
   profile: {
@@ -213,11 +216,13 @@ export const api = {
   me: () => request<Me>('GET', '/api/v1/me'),
 
   approvals: () => request<{ items: ApprovalRequest[] }>('GET', '/api/v1/staff/approvals'),
-  assign: (id: string, version: number, assigneeId: string) =>
+  eligibleReviewers: (id: string) => request<{items:{id:string;email:string}[];hasMore:boolean}>('GET', `/api/v1/staff/approvals/${id}/reviewers`),
+  assign: (id: string, version: number, assigneeId: string, reason?: string) =>
     request<ApprovalRequest>('POST', `/api/v1/staff/approvals/${id}/actions`, {
       action: 'assign',
       assigneeId,
       version,
+      ...(reason ? {reason} : {}),
     }),
   unassign: (id: string, version: number) =>
     request<ApprovalRequest>('POST', `/api/v1/staff/approvals/${id}/actions`, {
