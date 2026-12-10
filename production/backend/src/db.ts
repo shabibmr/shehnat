@@ -41,7 +41,7 @@ export async function assertRestrictedRuntime(pool:Pool){
  SELECT oid,rolsuper,rolcreaterole,rolcreatedb,rolreplication,rolbypassrls FROM pg_roles
  WHERE pg_has_role(session_user,oid,'MEMBER') OR pg_has_role(current_user,oid,'MEMBER')
  ), protected AS (
- SELECT oid FROM pg_class WHERE relnamespace='public'::regnamespace AND relname IN ('ledger_accounts','ledger_transactions','ledger_entries','contributions','contribution_refunds','fund_holds','payment_requests','payment_transactions','payment_webhook_events','withdrawals','system_settings','shipment_sales','shipment_sale_receipts','shipment_receipt_requests','shipment_sale_shortfalls','shipment_sale_evidence','sale_external_payment_registry','sale_receiving_accounts','external_incoming_payment_claims')
+ SELECT oid FROM pg_class WHERE relnamespace='public'::regnamespace AND relname IN ('ledger_accounts','ledger_transactions','ledger_entries','contributions','contribution_refunds','fund_holds','payment_requests','payment_transactions','payment_webhook_events','withdrawals','system_settings','shipment_sales','shipment_sale_receipts','shipment_receipt_requests','shipment_sale_shortfalls','shipment_sale_evidence','sale_external_payment_registry','sale_receiving_accounts','external_incoming_payment_claims','sale_payment_exceptions','sale_payment_exception_verifications')
  )
  SELECT current_user=session_user AS direct_identity,
  NOT EXISTS(SELECT 1 FROM reachable WHERE rolsuper OR rolcreaterole OR rolcreatedb OR rolreplication OR rolbypassrls) AS safe_attributes,
