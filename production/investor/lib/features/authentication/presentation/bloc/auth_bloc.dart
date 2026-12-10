@@ -101,9 +101,11 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
     if (event is AuthSessionRevoked) {
       final current = state;
       if (current is AuthAuthenticated && identical(current.account, event.account)) {
+        final cleanupCurrent = isCurrentSession(event.account);
         emit(const AuthSignedOut());
-        final repository=_repository;
-        if(repository is ObservableGoogleSessionRepository && repository.currentIdentity!=event.account.providerUid) return;
+        // A delayed rejection must not sign out a new provider generation,
+        // including a replacement session with the same UID.
+        if (!cleanupCurrent) return;
         await _finishLogout(emit);
       }
       return;

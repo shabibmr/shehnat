@@ -44,10 +44,10 @@ test('registration eligibility is bound to verified identity and denies every ex
 test('unavailable JWKS denies authorization transiently and recovers without bypass',async()=>{
  const {publicKey,privateKey}=await generateKeyPair('RS256');
  const jwk={...await exportJWK(publicKey),kid:'outage-key',alg:'RS256',use:'sig'};
- let unavailable=true,queries=0;
+ let unavailable=true, malformed=null,queries=0;
  const server=createServer((_req,res)=>{
   if(unavailable){res.statusCode=503;res.end('unavailable');return}
-  res.setHeader('Content-Type','application/json');res.end(JSON.stringify({keys:[jwk]}));
+  res.setHeader('Content-Type','application/json');res.end(malformed??JSON.stringify({keys:[jwk]}));
  });
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  try{
@@ -59,6 +59,12 @@ test('unavailable JWKS denies authorization transiently and recovers without byp
   await assert.rejects(actor(req,pool,verify),e=>e.statusCode===503&&e.code==='authentication_unavailable');
   assert.equal(queries,0);
   unavailable=false;
+  for(const bad of ['not-json','{"keys":{}}','{"keys":[null]}','{"keys":[{}]}']){
+   malformed=bad;
+   await assert.rejects(actor(req,pool,verify),e=>e.statusCode===503&&e.code==='authentication_unavailable');
+   assert.equal(queries,0);
+  }
+  malformed=null;
   assert.equal((await actor(req,pool,verify)).id,'customer');
   assert.equal(queries,1);
   await assert.rejects(verify('invalid'),e=>e.statusCode===401&&e.code==='invalid_token');

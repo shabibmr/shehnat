@@ -12,6 +12,10 @@ export function verifier(c:Config):Verify{
   try{
    const response=await fetch(url,options);
    if(response.status!==200)throw new KeyServiceUnavailable();
+   // Validate the trusted key service response before JOSE caches it. Do not
+   // classify an attacker-controlled token/header as a key service outage.
+   const document:unknown=await response.clone().json();
+   if(!document||typeof document!=='object'||!('keys' in document)||!Array.isArray(document.keys)||!document.keys.every((key:unknown)=>key!==null&&typeof key==='object'&&!Array.isArray(key)&&'kty' in key&&typeof key.kty==='string'))throw new KeyServiceUnavailable();
    return response;
   }catch{throw new KeyServiceUnavailable()}
  }});
@@ -21,7 +25,7 @@ export function verifier(c:Config):Verify{
  const firebase=p.firebase as {sign_in_second_factor?:unknown}|undefined;
  return {requireStaffMfa:c.requireStaffMfa===true,secondFactor:typeof firebase?.sign_in_second_factor==='string'?firebase.sign_in_second_factor:undefined,issuer:c.issuer,subject:p.sub,email:typeof p.email==='string'?p.email:undefined,emailVerified:p.email_verified===true};
  }catch(error){
-  if(error instanceof KeyServiceUnavailable||(error as {code?:string})?.code==='ERR_JWKS_TIMEOUT')throw new ApiError(503,'authentication_unavailable');
+  if(error instanceof KeyServiceUnavailable||['ERR_JWKS_TIMEOUT','ERR_JWKS_INVALID','ERR_JWK_INVALID'].includes((error as {code?:string})?.code??''))throw new ApiError(503,'authentication_unavailable');
   throw new ApiError(401,'invalid_token')
  }};
 }

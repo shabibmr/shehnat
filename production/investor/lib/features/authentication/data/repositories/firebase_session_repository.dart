@@ -6,6 +6,7 @@ import 'package:shehnat_investor/models/records.dart';
 
 import '../../domain/repositories/session_repository.dart';
 import '../token_refresh.dart';
+import '../logout_recovery.dart';
 
 /// Firebase retains the provider session. The backend remains the authority
 /// for customer account identity and eligibility.
@@ -17,9 +18,15 @@ final class FirebaseSessionRepository implements InvestorRegistrationRepository 
   static const _logoutKey = 'investor.firebase.logout_pending';
   String? _observedUid;
   int _generation = 0;
-  bool _logoutPending = false;
+  late final _logout = LogoutRecovery(
+    readMarker: () async => await _storage.read(key: _logoutKey) != null,
+    writeMarker: () => _storage.write(key: _logoutKey,value:'1'),
+    clearMarker: () => _storage.delete(key: _logoutKey),
+    signOutProvider: _auth.signOut,
+    currentIdentity: () => currentIdentity,
+  );
 
-  bool _current(String uid,int generation) => !_logoutPending && currentIdentity == uid && _generation == generation;
+  bool _current(String uid,int generation) => !_logout.pending && currentIdentity == uid && _generation == generation;
 
   @override
   Stream<String?> get identityChanges => _auth.authStateChanges().map((user) => user?.uid).distinct().map((uid) {
@@ -35,17 +42,14 @@ final class FirebaseSessionRepository implements InvestorRegistrationRepository 
 
   @override
   Future<SessionAccount?> restore() async {
-    if (_logoutPending || await _storage.read(key: _logoutKey) != null) {
-      await signOut();
-      return null;
-    }
+    if (await _logout.recoverIfPending()) return null;
     final user = await _auth.authStateChanges().first;
     return user == null ? null : _verify(user);
   }
 
   @override
   Future<SessionAccount> signInWithGoogle() async {
-    if (_logoutPending || await _storage.read(key: _logoutKey) != null) await signOut();
+    await _logout.recoverIfPending();
     final provider = GoogleAuthProvider();
     final UserCredential result;
     try {
@@ -154,19 +158,5 @@ final class FirebaseSessionRepository implements InvestorRegistrationRepository 
       Future.error(StateError('Use Google sign-in'));
 
   @override
-  Future<void> signOut() async {
-    _logoutPending = true;
-    // Persist only a cleanup marker, never a credential. If storage fails,
-    // remain fail-closed locally and retry cleanup before any new sign-in.
-    try {
-      await _storage.write(key:_logoutKey,value:'1');
-    } catch (_) {
-      // Even when persistence fails, still attempt to clear the provider.
-      // If both operations fail, restart protection cannot be guaranteed.
-    }
-    await _auth.signOut();
-    if (currentIdentity != null) throw StateError('Provider sign-out incomplete');
-    await _storage.delete(key:_logoutKey);
-    _logoutPending = false;
-  }
+  Future<void> signOut() => _logout.signOut();
 }
