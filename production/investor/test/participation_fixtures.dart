@@ -93,6 +93,7 @@ class InvestorFixture {
   int listingReads=0;
   bool investmentPermission=true;
   bool profilePermission=true;
+  bool equityEligible=false;
   bool profileConflict=false;
   int profileVersion=1;
   String profileName='Amina';
@@ -177,6 +178,7 @@ class InvestorFixture {
           'status': 'active',
           'kyc_status': (currentVerification??verified) ? 'approved' : 'pending',
           'version': profileVersion,
+          'equity_eligible': equityEligible,
         };
       } else if (path == '/api/v1/me/kyc/profile') {
         body={'version':profileVersion,'firstName':'Amina','nationalityId':'in','residenceId':'ae','dateOfBirth':'1990-01-01'};
@@ -184,6 +186,12 @@ class InvestorFixture {
         body={'items':[{'id':'in','name':'India'},{'id':'ae','name':'United Arab Emirates'},{'id':'IN','name':'India'},{'id':'AE','name':'United Arab Emirates'}]};
       } else if (path == '/api/v1/me/applications') {
         body={'items':[]};
+      } else if (path == '/api/v1/me/equity') {
+        if (!equityEligible) return http.Response(jsonEncode({'code':'equity_forbidden'}),403);
+        body={'eligible':true,'capitalStatementAvailable':false,'financialExecutionEnabled':false};
+      } else if (path == '/api/v1/me/equity/treasury') {
+        if (!equityEligible) return http.Response(jsonEncode({'code':'equity_forbidden'}),403);
+        body={'currency':'USD','items':[],'nextCursor':null,'financialExecutionEnabled':false,'capitalStatementAvailable':false};
       } else if (path == '/api/v1/me/wallet') {
         body = {
           'currency': 'USD',
