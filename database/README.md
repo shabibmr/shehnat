@@ -6,7 +6,7 @@ psql -v ON_ERROR_STOP=1 -d shehnat -f database/migrations/002_party_management.s
 psql -v ON_ERROR_STOP=1 -d shehnat -f database/seeds/001_reference.sql
 psql -v ON_ERROR_STOP=1 -d shehnat -f database/tests/001_foundation_party_smoke.sql
 ```
-37 physical tables of 74 logical tables. SQL has not been executed in PostgreSQL during authoring. Country seed is a sample, not launch-ready. No default exposure limit, blocked-country policy, credentials or approved financial rules. Do not enable production financial activity. See ../docs/production/README.md.
+46 physical tables of 74 logical tables. SQL has not been executed in PostgreSQL during authoring. Country seed is a sample, not launch-ready. No default exposure limit, blocked-country policy, credentials or approved financial rules. Do not enable production financial activity. See ../docs/production/README.md.
 
 ## Common services (003)
 ```sh
@@ -15,3 +15,11 @@ psql -v ON_ERROR_STOP=1 -d shehnat -f database/seeds/002_common_services.sql
 psql -v ON_ERROR_STOP=1 -d shehnat -f database/tests/002_common_services_smoke.sql
 ```
 Run after 001/002 and reference seed. Draft approval workflows only; see ../docs/production/common-services/README.md.
+
+## Financial engine (004)
+```sh
+psql -v ON_ERROR_STOP=1 -d shehnat -f database/migrations/004_financial_engine.sql
+psql -v ON_ERROR_STOP=1 -d shehnat -f database/seeds/003_financial_engine.sql
+psql -v ON_ERROR_STOP=1 -d shehnat -f database/tests/003_financial_engine_smoke.sql
+```
+No live payment or withdrawal activation. See ../docs/production/financial-engine/README.md.

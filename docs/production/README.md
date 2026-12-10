@@ -23,3 +23,7 @@ Status: initial specifications and SQL drafts, not runtime-validated. Future com
 ## Migration 003
 - [Common services and shared approval engine](common-services/README.md)
 37 physical table definitions of 74 logical tables; migration 003 authored, not runtime-tested.
+
+## Migration 004
+- [Financial engine](financial-engine/README.md)
+46 physical definitions of 74 logical tables; authored, not runtime-tested.
