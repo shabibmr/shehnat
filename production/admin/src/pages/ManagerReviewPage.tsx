@@ -4,7 +4,7 @@ import { useNavigate, useParams } from 'react-router';
 import { api, type DealBrokerRegistration, type DecisionAction } from '../api/endpoints';
 import { useCountryName } from '../api/reference';
 import { Card, DecisionForm, Details, Empty, ErrorNote, Loading, Page } from '../components/ui';
-import { clearDrafts, useDraft } from '../lib/draft';
+import { useClearDrafts, useDraft } from '../lib/draft';
 import { humanize, usd, usdToCents } from '../lib/format';
 import { openBlob } from '../lib/openBlob';
 
@@ -29,6 +29,7 @@ export function ManagerReviewPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const qc = useQueryClient();
+  const clearDrafts = useClearDrafts();
   const countryName = useCountryName();
   const q = useQuery({ queryKey: ['manager-application', id], queryFn: () => api.managerApplication(id) });
 
