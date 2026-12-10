@@ -20,13 +20,25 @@ class ScaffoldPage extends StatelessWidget {
     return Scaffold(
       key: Key('screen-$screenId'),
       appBar: AppBar(title: Text(title)),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Text(purpose, style: text.bodyLarge),
-          const SizedBox(height: 16),
-          ...children,
-        ],
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 720),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(purpose, style: text.bodyLarge),
+                    const SizedBox(height: 16),
+                    ...children,
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
