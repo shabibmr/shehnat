@@ -36,9 +36,8 @@ services:
       context: ../admin
       dockerfile: ../staging/Admin.Dockerfile
       args:
-        VITE_OIDC_AUTHORITY: ${OIDC_ISSUER:?Set OIDC_ISSUER}
-        VITE_OIDC_CLIENT_ID: ${ADMIN_OIDC_CLIENT_ID:?Set ADMIN_OIDC_CLIENT_ID}
-        VITE_OIDC_AUDIENCE: ${OIDC_AUDIENCE:?Set OIDC_AUDIENCE}
+        VITE_FIREBASE_API_KEY: ${FIREBASE_API_KEY:?Set FIREBASE_API_KEY}
+        VITE_FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:?Set FIREBASE_PROJECT_ID}
     ports:
       - "127.0.0.1:${STAGING_PORT:-18080}:8080"
     depends_on:

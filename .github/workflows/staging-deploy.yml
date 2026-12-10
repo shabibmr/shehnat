@@ -26,7 +26,8 @@ jobs:
           OIDC_ISSUER: ${{ secrets.OIDC_ISSUER }}
           OIDC_AUDIENCE: ${{ secrets.OIDC_AUDIENCE }}
           OIDC_JWKS_URL: ${{ secrets.OIDC_JWKS_URL }}
-          ADMIN_OIDC_CLIENT_ID: ${{ secrets.ADMIN_OIDC_CLIENT_ID }}
+          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
           KYC_ENCRYPTION_KEY_HEX: ${{ secrets.KYC_ENCRYPTION_KEY_HEX }}
         shell: bash
         run: |
@@ -34,7 +35,7 @@ jobs:
           umask 077
           tmp="$(mktemp -d)"
           trap 'rm -rf "$tmp"' EXIT
-          for k in SSH_HOST SSH_USER SSH_KEY SSH_KNOWN_HOSTS DATABASE_URL OIDC_ISSUER OIDC_AUDIENCE OIDC_JWKS_URL ADMIN_OIDC_CLIENT_ID KYC_ENCRYPTION_KEY_HEX; do
+          for k in SSH_HOST SSH_USER SSH_KEY SSH_KNOWN_HOSTS DATABASE_URL OIDC_ISSUER OIDC_AUDIENCE OIDC_JWKS_URL FIREBASE_API_KEY FIREBASE_PROJECT_ID KYC_ENCRYPTION_KEY_HEX; do
             [[ -n "${!k}" ]] || { echo "Missing required setting: $k"; exit 1; }
           done
           [[ "$SSH_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ && "$SSH_USER" =~ ^[a-z_][a-z0-9_-]*$ ]]
@@ -43,7 +44,7 @@ jobs:
           printf '%s\n' "$SSH_KEY" > "$tmp/key"
           printf '%s\n' "$SSH_KNOWN_HOSTS" > "$tmp/known_hosts"
           # Single-quoted Compose dotenv literals. Reject embedded quotes/newlines.
-          for k in DATABASE_URL OIDC_ISSUER OIDC_AUDIENCE OIDC_JWKS_URL ADMIN_OIDC_CLIENT_ID KYC_ENCRYPTION_KEY_HEX; do
+          for k in DATABASE_URL OIDC_ISSUER OIDC_AUDIENCE OIDC_JWKS_URL FIREBASE_API_KEY FIREBASE_PROJECT_ID KYC_ENCRYPTION_KEY_HEX; do
             v="${!k}"
             [[ "$v" != *"'"* && "$v" != *$'\n'* && "$v" != *$'\r'* ]]
             printf "%s='%s'\n" "$k" "$v" >> "$tmp/staging.env"

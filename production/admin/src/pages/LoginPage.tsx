@@ -16,9 +16,9 @@ export function LoginPage() {
             <span className="status-word">Error</span> {error}
           </div>
         )}
-        {authMode === 'oidc' ? (
+        {authMode === 'firebase' ? (
           <button type="button" className="btn btn-primary btn-block" onClick={() => void signIn()}>
-            Sign in
+            Sign in with Google
           </button>
         ) : (
           <form
