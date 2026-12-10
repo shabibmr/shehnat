@@ -45,9 +45,11 @@ This is the consolidated engineering backlog, not a production release certifica
 - [x] Migration 026: constrained treasury proposal, assignment and decision commands; treasury API uses these commands. Database, adapter and backend integration CI passed (48457300989, 48457300987, 48457301009). Smoke covers PUBLIC ACL, unknown actor, invalid amount and missing request; positive restricted-login workflow remains pending.
 - [x] Migration 027: constrained KYC evidence metadata/upload and identity submission commands authored; backend routes refactored. PostgreSQL 18 database, adapter and backend CI passed (48460491182, 48460491193, 48460491155); positive/restricted-login regression verification remains pending. Scanner and encrypted snapshot remain trusted API responsibilities.
 - [ ] P0 Verify Migration 027 database and backend CI, including positive submission, cross-party evidence, stale version and restricted-login scenarios.
-- [x] Migration 028: constrained manager submission command and backend adapter authored; negative SQL smoke coverage added. CI, positive submission and restricted-login verification pending.
-- [ ] P0 Verify Migration 028 CI, positive submission, cross-party trading evidence and restricted-login execution.
-- [ ] P0 Constrain draft application creation; listing draft/plan/submission/recovery, market assessment, reopen and terms offer/response mutations. Direct SQL writes remain in the respective backend routes.
+- [x] Migration 028: constrained manager submission command and backend adapter authored; negative SQL smoke coverage added. PostgreSQL 18 database, adapter and backend CI passed (48469366772, 48469366774, 48469366758); positive submission and restricted-login verification pending.
+- [ ] P0 Verify Migration 028 positive submission, cross-party trading evidence and restricted-login execution.
+- [x] Migration 029: constrained draft application creation and audit command, backend adapter and SQL regression tests authored; CI pending.
+- [ ] P0 Verify Migration 029 CI and restricted-login execution.
+- [ ] P0 Constrain listing draft/plan/submission/recovery, market assessment, reopen and terms offer/response mutations. Direct SQL writes remain in the respective backend routes.
 - [ ] P0 Provision and test actual non-owner API login and separate migration/worker identities; existing owner-based integration fixtures do not establish restricted runtime readiness. No new runtime grants in migrations 020–026. Include positive treasury proposal/review tests with the restricted login.
 - [ ] P0 Resolve cross-domain journal uniqueness, row locking order and race conditions with administrative restriction updates.
 - [ ] P1 Complete full ISO country data, approved country restrictions, reference and template governance.
