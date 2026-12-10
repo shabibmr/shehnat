@@ -71,6 +71,14 @@ export async function buildApp(config:Config,pool:Pool,verify:Verify=verifier(co
  const a=await actor(req,pool,verify);staff(a,'application.approve');
  return tx(pool,async c=>{try{return (await c.query('SELECT public.registration_reopen($1,$2,$3,$4) result',[a.id,req.params.id,req.body.version,req.body.reason])).rows[0].result}catch(e){const code=(e as {code?:string}).code;if(code==='42501')throw new ApiError(403,'owner_required');if(code==='P0002')throw new ApiError(404,'not_found');if(code==='22023')throw new ApiError(400,'invalid_reopen');if(code==='40001')throw new ApiError(409,'invalid_application_state');throw e}});
  });
+ app.get<{Querystring:{offset?:string}}>('/api/v1/staff/shareholders',{schema:{security,querystring:body({offset:{type:'string',pattern:'^[0-9]{1,6}$'}},[])}},async(req,reply)=>{
+ const a=await actor(req,pool,verify);staff(a,'application.review');reply.header('Cache-Control','no-store');
+ try{return (await pool.query('SELECT public.staff_shareholder_candidates($1,$2) result',[a.id,Number(req.query.offset??0)])).rows[0].result}catch(e){const code=(e as {code?:string}).code;if(code==='42501')throw new ApiError(403,'owner_required');if(code==='22023')throw new ApiError(400,'invalid_request');throw e}
+ });
+ app.patch<{Params:{id:string};Body:{version:number;active:boolean;reason:string}}>('/api/v1/staff/shareholders/:id',{schema:{security,params,body:body({version:{type:'integer',minimum:0,maximum:2147483647},active:{type:'boolean'},reason:str(1000)},['version','active','reason'])}},async req=>{
+ const a=await actor(req,pool,verify);staff(a,'application.approve');const b=req.body;
+ return tx(pool,async c=>{try{return (await c.query('SELECT public.owner_set_shareholder($1,$2,$3,$4,$5) result',[a.id,req.params.id,b.version,b.active,b.reason])).rows[0].result}catch(e){const code=(e as {code?:string}).code;if(code==='42501')throw new ApiError(403,'owner_required');if(code==='40001')throw new ApiError(409,'stale_version');if(code==='P0002')throw new ApiError(404,'not_found');if(code==='22023')throw new ApiError(400,'invalid_shareholder');if(code==='23514')throw new ApiError(422,'shareholder_not_eligible');throw e}});
+ });
  app.get('/api/v1/staff/settings',{schema:{security}},async req=>{const a=await actor(req,pool,verify);staff(a,'settings.manage');return {items:(await pool.query('SELECT key,value,value_type,category,is_editable,version FROM system_settings ORDER BY key')).rows}});
  registerKycRoutes(app,pool,verify);
  registerKycAdmin(app,pool,verify);
