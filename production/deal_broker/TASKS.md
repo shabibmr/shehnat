@@ -1,10 +1,10 @@
 # SHEHNAT — Deal Broker App development tracker
 
-Last reviewed: 2026-12-10. Baseline main: `9be47d14086a826a3f032f3ad514ea39d6de01da`.
+Last reviewed: 2026-12-11. Baseline main: `02a25b4701f015ee7c919e80a5b0ef55d68fc6d9`.
 
 ## Scope and status
 
-Production Flutter app for iOS, Android and web under `production/deal_broker`. Deal Broker is called manager/company in legacy APIs. All 111 application tasks are initially open: no dedicated production app exists on the reviewed main. Backend availability is not client implementation or release acceptance. Mark a task complete only with code, applicable tests, verified CI and evidence; separately record staging/device UAT and policy blockers. Update this tracker after each work package.
+Production Flutter app for iOS, Android and web under `production/deal_broker`. Deal Broker is called manager/company in legacy APIs. 111 application tasks tracked; foundation implementation exists on the development branch. Acceptance and merge status are recorded separately below. Backend availability is not client implementation or release acceptance. Mark a task complete only with code, applicable tests, verified CI and evidence; separately record staging/device UAT and policy blockers. Update this tracker after each work package.
 
 - 15 December 2026: minimal app — foundation, authentication, onboarding, dashboard, listing/shipment planning, submission and status, staging acceptance. At risk.
 - 31 December 2026: complete app — remaining workflow, financial views, operations, reports and acceptance. Target, not achieved.
@@ -16,7 +16,7 @@ Use Flutter Clean Architecture (data/domain/presentation), flutter_bloc with sep
 
 ## 1. Application foundation
 
-**Backend / dependency baseline:** No production broker app; reuse investor and shehnat_ui; inspect PR #7 without wholesale merge.
+**Foundation baseline:** Flutter web, Android and iOS scaffolds implemented; shared UI and separate BLoC files in place. See verified checkpoint below.
 
 - [ ] DBR-001 — Create production Flutter application
 - [ ] DBR-002 — Clean Architecture and feature modules
@@ -77,7 +77,7 @@ Use Flutter Clean Architecture (data/domain/presentation), flutter_bloc with sep
 
 ## 5. Capital deposit and funding
 
-**Backend / dependency baseline:** Internal funding and overdue treasury commands exist; cancellation migration 054; shareholder waiver PR #55 pending at review; all financial execution remains gated. Verify exact amounts, replay, reconciliation, privacy and race handling.
+**Backend / dependency baseline:** Internal funding and overdue treasury commands exist; cancellation migration 054; shareholder waiver code incorporated from main; release gates remain closed; all financial execution remains gated. Verify exact amounts, replay, reconciliation, privacy and race handling.
 
 - [ ] DBR-042 — Display required capital deposit
 - [ ] DBR-043 — Pay deposit using internal wallet
@@ -204,4 +204,33 @@ Before marking a feature complete, record implementation commit, PR, applicable 
 
 ## Next execution
 
-DBR-001–008: inspect Investor architecture and PR #7, create scaffold, integrate shared design and routing, secure API/session foundation, localization and dedicated CI/tests. Then DBR-009–018 authentication and onboarding. Keep all checks open until actual evidence is recorded.
+Finalize synchronized foundation CI and merge PR #59 only when accepted. Then DBR-009–018 authentication and onboarding.
+
+## WS-01 foundation implementation checkpoint
+
+Initial code authored: Flutter web shell, shared theme, BLoC access gate, read-only HTTPS transport and session interface, English/Arabic shell, tests and dedicated CI. DBR-001–008 remain unchecked until applicable CI and remaining acceptance are verified. Native scaffold, lockfile, full responsive navigation, real session integration and localization review remain open. See [FOUNDATION.md](FOUNDATION.md).
+
+- CI 48609315166: dependency resolution passed; analyzer failed on conflicting Material localization exports and deprecated Cupertino delegate. Corrected imports and added explicit Cupertino dependency; fresh CI required. No tasks marked accepted.
+
+- CI 48609755900 at dcfb25a passed dependency resolution, analysis, tests and release web build. Artifact 16436076014 generated. Native scaffolds adapted from Investor platform files with separate identifiers, unsigned release configuration, and responsive protected shell authored; fresh validation required. No acceptance checkboxes changed.
+
+- Recovered exact generated lockfile from artifact 16436076014 (Git blob 154ba9dd435c265e47cc66cd4696648be410705d, 9394 bytes); CI enforces lockfile. SessionLease permanently revokes one generation and rejects late credentials; API invalidates on 401; app scope replacement locks until keyed remount. Responsive navigation and revocation tests authored. Native compilation, new CI and real provider integration remain open.
+
+- CI 48629637918 at 4ddaf2b: enforced lockfile installation and export passed; analyzer failed solely on curly_braces_in_flow_control_structures in responsive shell. Corrected lint without disabling checks. Added protected initial route and repository-replacement widget regressions and native build jobs. Fresh CI required; Firebase configuration, signing, device/browser UAT remain open.
+
+## WS-01 verified engineering checkpoint — 2026-12-11
+
+[CI 48630458269](https://github.com/shabibmr/shehnat/actions/runs/48630458269) passed all three jobs on commit 2be56664f4a0f2bf6ded407395191ed63d938c0a: Web analysis, regression tests, release web build; Android debug APK; unsigned iOS simulator build. All jobs passed enforced dependency resolution. This is code-level evidence only.
+
+| Task | Verified evidence at 2be5666 | Remaining scope |
+|---|---|---|
+| DBR-001 | Web, Android, iOS compile | Device UAT and signing tracked separately |
+| DBR-002 | Initial domain/data/presentation structure builds | Feature modules owned by later streams |
+| DBR-003 | Separate access BLoC/event/state; tests pass | Feature BLoCs in later streams |
+| DBR-004 | Shared theme integrated; builds pass | Final branding and visual UAT |
+| DBR-005 | Responsive shell and protected initial route tests pass | Feature routing integration |
+| DBR-006 | Read-only API, session lease, stale-response and replacement tests pass | Provider authentication, revocation propagation and financial commands in subsequent streams |
+| DBR-007 | English/Arabic shell and RTL tests pass | Translation review and feature localization |
+| DBR-008 | Enforced lockfile, three platform builds pass | Release configuration and deployment separately tracked |
+
+Main advanced four commits after this run. Both branches synchronized again without overlapping paths: integration 236a51d6f0e28ef8e94bdaa64dd95341e5ef4a99 and foundation 6585757c9d67a50a337d0794e8575845a7f08c6b. Fresh CI and merge acceptance pending; keep all checkboxes open until then. Firebase, signing, native device/browser UAT and staging acceptance are explicitly outstanding. No deployment, migrations or financial gate activation.
