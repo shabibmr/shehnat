@@ -214,10 +214,12 @@ void main() {
       await tester.pumpAndSettle();
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
+      f.approvedVersion='version-2';
       final resumed = await start(tester, f);
       resumed.go('/shipments/$fixtureListingId/invest');
       await tester.pumpAndSettle();
       expect(find.byType(TextFormField), findsNothing);
+      await reveal(tester,find.textContaining('Original reviewed revision: version-1'));
       await reveal(tester, find.byType(Checkbox));
       await tester.tap(find.byType(Checkbox));
       await tester.pumpAndSettle();

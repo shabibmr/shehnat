@@ -66,6 +66,15 @@ test('restricted Shareholder waiver HTTP: gate, independent approval, atomic pos
   assert.deepEqual(receipts.map(x=>x.replayed).sort(),[false,true]);
   const saved=(await setup.query('SELECT review FROM investment_review_receipts WHERE contribution_id=$1',[receipts[0].contributionId])).rows[0].review;
   assert.deepEqual(saved.accepted,pinnedReview);assert.equal(saved.depositWaived,true);assert.equal(saved.standInCents,'20000');
+  // Even the normal database owner cannot mutate a committed receipt through
+  // ordinary DML; the restricted runtime additionally has no DML capability.
+  for(const sql of [
+   "UPDATE investment_review_receipts SET review='{}'::jsonb WHERE contribution_id=$1",
+   "DELETE FROM investment_review_receipts WHERE contribution_id=$1"
+  ]) await assert.rejects(setup.query(sql,[receipts[0].contributionId]),e=>e.code==='P0001'||e.code==='55000');
+  await assert.rejects(setup.query('TRUNCATE investment_review_receipts'),e=>e.code==='P0001'||e.code==='55000');
+  assert.deepEqual((await setup.query('SELECT review FROM investment_review_receipts WHERE contribution_id=$1',[receipts[0].contributionId])).rows[0].review,saved);
+
   const mismatch=await call('POST',path,investor,{amountCents:'10000',review:{...pinnedReview,ruleRevision:pinnedReview.ruleRevision+1}},headers);
   assert.equal(mismatch.statusCode,409,mismatch.body);assert.equal(mismatch.json().code,'idempotency_conflict');
   assert.equal((await call('POST',path,investor,{amountCents:'10000'},headers)).statusCode,409);
@@ -104,6 +113,47 @@ test('restricted Shareholder waiver HTTP: gate, independent approval, atomic pos
 
  }finally{
   try{await setup.query('ROLLBACK');await setup.query("UPDATE system_settings SET value='false'::jsonb WHERE key IN ('finance.shareholder_funding_enabled','finance.internal_funding_enabled','finance.treasury_funding_enabled'); DROP TABLE IF EXISTS restricted_waiver_fixture")}
+  finally{setup.release();await app.close();await runtime.end();await owner.end()}
+ }
+});
+
+test('restricted ordinary manager deposit: permission, exact amount, replay, gate and reconciliation',{skip:!url||!process.env.DATABASE_URL},async()=>{
+ const owner=new Pool({connectionString:process.env.DATABASE_URL}),runtime=new Pool({connectionString:url});
+ const setup=await owner.connect(),cfg={databaseUrl:url,issuer:'https://manager-deposit-ci.invalid/',audience:'ci',jwksUrl:'https://manager-deposit-ci.invalid/jwks',port:8080,swagger:false};
+ const app=await buildApp(cfg,runtime,async t=>({issuer:cfg.issuer,subject:t,email:t+'@example.invalid',emailVerified:true}));
+ const call=(method,url,t,payload,headers={})=>app.inject({method,url,headers:{authorization:'Bearer '+t,...headers},...(payload?{payload}:{})});
+ try{
+  await assertRestrictedRuntime(runtime);
+  await setup.query("SELECT set_config('shehnat.test_funding_fixture_mode','normal_manager',false)");
+  await setup.query(await readFile(new URL('./fixtures/restricted-waiver.sql',import.meta.url),'utf8'));
+  const f=(await setup.query('SELECT * FROM restricted_waiver_fixture')).rows[0];
+  const manager=crypto.randomUUID(),checker=crypto.randomUUID(),investor=crypto.randomUUID();
+  for(const [id,token] of [[f.manager_user,manager],[f.checker_id,checker],[f.investor_user,investor]])await setup.query('UPDATE users SET oidc_issuer=$1,oidc_subject=$2 WHERE id=$3',[cfg.issuer,token,id]);
+  await setup.query("INSERT INTO user_roles(user_id,role_id) SELECT $1,r.id FROM roles r JOIN role_permissions rp ON rp.role_id=r.id JOIN permissions p ON p.id=rp.permission_id WHERE r.is_active AND p.code='listing.create' ON CONFLICT DO NOTHING",[f.manager_user]);
+  await setup.query("INSERT INTO user_roles(user_id,role_id) SELECT $1,r.id FROM roles r JOIN role_permissions rp ON rp.role_id=r.id JOIN permissions p ON p.id=rp.permission_id WHERE r.is_active AND p.code='investment.create' ON CONFLICT DO NOTHING",[f.investor_user]);
+  const approved=await call('POST','/api/v1/staff/listing-reviews/'+f.request_id+'/decision',checker,{version:1,action:'approve'});
+  assert.equal(approved.statusCode,200,approved.body);assert.equal(approved.json().listingStatus,'approved');
+  const wallet=(await setup.query("SELECT id FROM ledger_accounts WHERE party_id=$1 AND kind='wallet'",[f.manager_party])).rows[0].id;
+  const clearing=(await setup.query("SELECT id FROM ledger_accounts WHERE code='external:clearing'")).rows[0].id;
+  await setup.query("SELECT ledger_post('synthetic_test_credit',$1,$2::jsonb)",['manager-test:'+crypto.randomUUID(),JSON.stringify([{account_id:clearing,amount_cents:'-30000'},{account_id:wallet,amount_cents:'30000'}])]);
+  const path='/api/v1/me/listings/'+f.listing_id+'/deposit',headers={'idempotency-key':crypto.randomUUID()};
+  assert.equal((await call('POST',path,manager,{amountCents:'20000'},headers)).statusCode,503);
+  await setup.query("UPDATE system_settings SET value='true'::jsonb WHERE key='finance.internal_funding_enabled'");
+  await assert.rejects(runtime.query('SELECT public.fund_manager_deposit($1,$2,20000,$3)',[f.listing_id,f.investor_user,crypto.randomUUID()]),e=>e.code==='42501');
+  assert.equal((await call('POST',path,manager,{amountCents:'19999'},headers)).statusCode,409);
+  const deposit=await call('POST',path,manager,{amountCents:'20000'},headers);
+  assert.equal(deposit.statusCode,200,deposit.body);assert.equal(deposit.json().replayed,false);
+  const replay=await call('POST',path,manager,{amountCents:'20000'},headers);
+  assert.equal(replay.statusCode,200,replay.body);assert.equal(replay.json().contributionId,deposit.json().contributionId);assert.equal(replay.json().journalId,deposit.json().journalId);assert.equal(replay.json().replayed,true);
+  assert.equal((await call('POST',path,manager,{amountCents:'20000'},{'idempotency-key':crypto.randomUUID()})).statusCode,409);
+  assert.equal((await call('POST',path,manager,{amountCents:'20001'},headers)).statusCode,409);
+  assert.equal((await setup.query('SELECT status FROM listings WHERE id=$1',[f.listing_id])).rows[0].status,'live');
+  assert.equal((await setup.query('SELECT count(*)::int n FROM contributions WHERE listing_id=$1',[f.listing_id])).rows[0].n,1);
+  assert.equal((await setup.query('SELECT balance_cents::text b FROM ledger_balances WHERE account_id=$1',[wallet])).rows[0].b,'10000');
+  assert.equal((await setup.query("SELECT b.balance_cents::text b FROM ledger_accounts a JOIN ledger_balances b ON b.account_id=a.id WHERE a.kind='escrow' AND a.listing_id=$1",[f.listing_id])).rows[0].b,'20000');
+  assert.equal((await setup.query('SELECT count(*)::int n FROM investment_review_receipts WHERE contribution_id=$1',[deposit.json().contributionId])).rows[0].n,0);
+ }finally{
+  try{await setup.query('ROLLBACK');await setup.query("UPDATE system_settings SET value='false'::jsonb WHERE key IN ('finance.shareholder_funding_enabled','finance.internal_funding_enabled','finance.treasury_funding_enabled'); DROP TABLE IF EXISTS restricted_waiver_fixture");await setup.query("RESET shehnat.test_funding_fixture_mode")}
   finally{setup.release();await app.close();await runtime.end();await owner.end()}
  }
 });

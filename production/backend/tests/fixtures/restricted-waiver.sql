@@ -44,8 +44,10 @@ BEGIN
  INSERT INTO approval_requests(subject_id,subject_type,workflow_id,requested_by,current_step_id) VALUES(subject_id_v,'listing_review',workflow_id_v,manager_user,step_id_v) RETURNING id INTO request_id_v;
  INSERT INTO listing_market_assessments(listing_version_id,assessed_by,market_price_cents,assessment,outcome) VALUES(version_id_v,staff_id,130000,'Synthetic test only','acceptable');
 
- PERFORM public.owner_set_shareholder(staff_id,manager_party,0,true,'synthetic same-party shareholder');
- result:=public.staff_record_shareholder_review(staff_id,request_id_v,1,manager_party,true,'synthetic waiver');
+ IF current_setting('shehnat.test_funding_fixture_mode',true) IS DISTINCT FROM 'normal_manager' THEN
+  PERFORM public.owner_set_shareholder(staff_id,manager_party,0,true,'synthetic same-party shareholder');
+  result:=public.staff_record_shareholder_review(staff_id,request_id_v,1,manager_party,true,'synthetic waiver');
+ END IF;
  UPDATE system_settings SET value='false'::jsonb WHERE key IN ('finance.shareholder_funding_enabled','finance.internal_funding_enabled','finance.treasury_funding_enabled');
  SELECT id INTO treasury_id FROM ledger_accounts WHERE kind='treasury';
  SELECT id INTO external_id FROM ledger_accounts WHERE code='external:clearing';
