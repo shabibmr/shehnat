@@ -212,3 +212,6 @@ Baseline main `f66edd3e5346640ba5d4a2bcb639d88c9fac9b92`, PR #31 merged (backend
 - Dec 28–31: cross-role UAT, replay/concurrency/rollback tests, deployment runbook and release sign-off; production financial gates remain closed without required approvals. Arabic, optional enhancements and React migration decision are later items.
 
 Dates are target sequencing, not capacity-validated estimates. Five days to first milestone and shareholder/backend/client dependencies create substantial schedule risk; owner must explicitly approve any scope change. No staging change made by this reconciliation.
+
+### Task 03/04 implementation checkpoint
+ManagerReviewPage now displays the backend default exposure and setting version, limits explicit overrides to server-authorized owners, validates amounts and evidence verification, and requires a reason for overrides. ApprovalsPage now retrieves eligible reviewers per request, supports explicit reassignment with optional reason, rejects stale selection versions and refreshes the queue after assignment attempts. Policy regression tests added; Admin CI and live UAT pending. Keep original checklist counts until CI and merge confirm completion. PR #30 tracker conflict persists, no fresh CI reported; do not merge until resolved. No live migrations/deployment.
