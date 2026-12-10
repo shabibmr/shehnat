@@ -1,7 +1,7 @@
 # Investor App delivery roadmap
 
 **Delivery target:** 15 December 2026 — Investor App (iOS, Android, web).  
-**Audit date:** 10 December 2026. **Audited main:** `cfe7a79998004419d247f69d5955560f9473213b`.  
+**Audit date:** 10 December 2026. **Audited main:** `9be47d14086a826a3f032f3ad514ea39d6de01da`.  
 **Release acceptance:** Open. Engineering implementation, CI, integration and staging acceptance are independent.
 
 ## Status definitions
@@ -18,11 +18,11 @@
 | ID | Priority | Feature | Implementation | CI validation | Main integration | Staging UAT |
 |---|---|---|---|---|---|---|
 | INV-01 | P0 | Flutter BLoC architecture | Implemented | Passed #38 | Merged | Pending |
-| INV-02 | P0 | Firebase / Google authentication | Implemented; hardening follow-up | Passed #45; fresh follow-up CI pending | Baseline merged; hardening branch | Pending live provider verification |
+| INV-02 | P0 | Firebase / Google authentication | Implemented; hardening follow-up | Passed #45; PR #56 cc05e92: 3 PR workflows passed; latest head pending | Baseline merged; hardening branch | Pending live provider verification |
 | INV-03 | P0 | CI and HTTPS staging hosting | Implemented tooling | Passed #45 | Merged | Pending exact deployed revision and deep-link checks |
 | INV-04 | P0 | Individual registration and persisted legal consent | Implemented | Passed #49 | Merged | Pending legal publication and live registration |
 | INV-05 | P0 | KYC form, evidence and submission | Implemented | Passed #49 | Merged | Pending scanner, storage and migrations |
-| INV-06 | P0 | KYC status and access control | Implemented | Passed #50 | Merged | Pending review/revocation journey |
+| INV-06 | P0 | KYC status and access control | Implemented; resume revalidation follow-up | Passed #50; fresh #56 CI pending | Baseline merged; hardening branch | Pending review/revocation journey |
 | INV-07 | P0 | Profile management | Implemented | Passed #51 | Merged | Pending live profile edit/conflict verification |
 | INV-08 | P1 | Dashboard and shipment discovery | Implemented | Passed #53 | Merged | Pending server-backed dashboard/filter journey |
 | INV-09 | P0 | Participation hardening | Partial | Baseline only | Baseline merged | Not ready; funding gate closed |
@@ -51,7 +51,7 @@
 
 ### INV-02 detailed authentication acceptance audit — 10 December 2026
 
-Investor source audited against main at `8090742` (20 incoming commits during review, none in Investor paths). Baseline engineering passed PR #45 and subsequent regression runs. Follow-up branch is not yet merged or validated. Tested = existing automated coverage on previously accepted heads; Implemented = new hardening/test committed, not yet CI-accepted; Partial = incomplete coverage; Outstanding = no qualifying evidence. None implies live UAT.
+Investor source audited against main at `8090742` (20 incoming commits during review, none in Investor paths). Baseline engineering passed PR #45 and subsequent regression runs. Follow-up branch is not merged. Three PR-triggered workflows (backend adapter, backend build/integration, Investor validation) passed at `cc05e92`; subsequent Stream A commits require fresh head-specific CI. Other applicable workflows must be verified before merge. Tested = existing automated coverage on previously accepted heads; Implemented = new hardening/test committed, not yet CI-accepted; Partial = incomplete coverage; Outstanding = no qualifying evidence. None implies live UAT.
 
 | ID | Requirement | Coverage | Evidence and remaining work |
 |---|---|---|---|
@@ -63,8 +63,8 @@ Investor source audited against main at `8090742` (20 incoming commits during re
 | 02.06 | New and existing user login | Tested | Google auth, investor registration and API session tests; live provider pending. |
 | 02.07 | Account switching and isolation | Implemented | New scope checks before/after transport, stale Google result regression; live cross-account verification pending. |
 | 02.08 | Revocation and suspension | Partial | Active actor and session rejection tests; live provider revocation latency and suspension UAT pending. |
-| 02.09 | Active permission changes | Tested | Access and participation BLoC/widget tests, revocation during durable intent; live role changes pending. |
-| 02.10 | Logout and sensitive cache clearance | Implemented; CI pending | Existing logout/scope tests plus retired-client fence; Failed sign-out retry and persistent cleanup marker added; browser back/reload and cross-tab cleanup pending. Retain uncertain money intents. |
+| 02.09 | Active permission changes | Implemented; fresh CI pending | Access and participation BLoC/widget tests, revocation during durable intent; new actual-app resume revalidation regression. Live role changes pending. |
+| 02.10 | Logout and sensitive cache clearance | Implemented; CI pending | Existing logout/scope tests plus retired-client fence; Failed sign-out retry and persistent cleanup marker added; browser back/reload and cross-tab cleanup pending. Immediate queued-logout fence and delayed-login/restore regression added in Stream A; retain uncertain money intents. |
 | 02.11 | Session recovery after restart | Partial | Restore, malformed/transient response tests; real browser/native persistence pending. |
 | 02.12 | Network interruption | Implemented | Bounded credential wait and transient acquisition recovery test; live offline/provider/JWKS exercises pending. |
 | 02.13 | Concurrent token refresh and races | Implemented | Client single-flight acquisition, delayed credential/response tests. Observed A-B-A transitions fenced; provider-wide and cross-tab concurrency remain unverified. |
@@ -75,12 +75,14 @@ Investor source audited against main at `8090742` (20 incoming commits during re
 | 02.18 | iOS Google sign-in | Outstanding | Bundle, OAuth callback scheme, client ID/options and signed device test. |
 | 02.19 | Security code review | Implemented | Reviewed backend auth, Firebase repo, BLoC, scope, API, token policy and bootstrap; independent review pending. |
 | 02.20 | Exploratory and failure injection | Partial | Deterministic delayed token/response, old identity, retired scope and recovery tests added; live exploratory testing pending. |
-| 02.21 | Defects and regression | Implemented | Hardening commit 509f76c; fresh CI required. |
-| 02.22 | Fresh CI and staging UAT | Outstanding | Verify exact PR head; synchronize before merge. Record deployment SHA and signed UAT separately. |
+| 02.21 | Defects and regression | Implemented | Hardening commits through f258261; fresh CI required. |
+| 02.22 | Fresh CI and staging UAT | Outstanding | Three PR-triggered workflows passed at cc05e92; fresh latest-head CI and any other applicable runs pending. Synchronize before merge. Record deployment SHA and signed UAT separately. |
 
 **Security findings and fixes:** ApiClient lacked explicit retired-state fencing (including injected transport); stale token acquisition and HTTP responses could outlive a session. Scope replacement compared token/account strings instead of SessionAccount instance. Concurrent requests could acquire credentials redundantly. AuthBloc did not recheck provider identity at every asynchronous sign-in/restore outcome. Root widget fallback could use the debug repository outside debug independently of main. Commit 509f76c introduces before/after transport guards, explicit closed state, single-flight bounded token acquisition, session-instance scope replacement, provider identity publication checks and release-safe default. Local stale/ambiguous financial response throws SessionRevoked rather than a definitive HTTP rejection, preserving durable intent recovery. New session_lifecycle_test.dart and Google BLoC regression cover these paths. Existing API error test awaits the same assertion before client close.
 
 **Iteration 2:** added observed identity generation fencing, failed-logout retry and durable Firebase cleanup marker, bounded shared token timeout with late callback suppression, transient JWKS fetch outage (503; never authorizes), app scope replacement and same-key financial recovery regressions. 02.07/10/12/13/20/21 now include these committed checks; fresh full CI pending. **Iteration 3:** synchronized main at 9be47d1 (15 incoming commits including migration 064, no overlapping paths); added injectable persistent logout recovery with restart/failure tests, generation-aware stale revocation cleanup, malformed JWKS response rejection and transient recovery tests, and client 503 non-revocation assertion. 02.10/12/13/20/21 coverage expanded; new integrated CI pending. **Remaining risk:** if both marker storage and provider cleanup fail, restart protection cannot be guaranteed; native/web provider stream delivery ordering, invisible same-UID transitions, multiple tabs, remote revocation latency (JWT freshness is not immediate revocation), real provider outage acceptance, live Firebase and release artifact verification. No claim of complete security from mocks; do not delete uncertain contribution intents on logout. Do not weaken financial authorization or release gates.
+
+**Stream A iteration 4:** fixed the synchronous session fence when explicit sign-out is queued behind an asynchronous login or restore; stale publication and earlier queued restore are suppressed, and registration queue state is released if superseded. Added app-resume permission/KYC refresh and actual app regression for revoked approval/permission. Changes through `f258261` committed to PR #56, not yet CI-accepted. Main comparison at that head showed zero incoming commits. Open amendment and shareholder-waiver PRs remain separate; no financial commands or recovery storage modified. Continuous foreground revocation and live provider/OS lifecycle ordering still require verification.
 
 **Manual verification:** confirm Google provider and authorized staging.algoray.tech domain, matching Firebase web public options and backend securetoken issuer/audience/JWKS without exposing secrets. Verify exact deployed revision, actual browser restart/multi-tab/expiry/revocation/offline tests and signed Android/iOS device builds with platform-specific configuration. Record tester, date, evidence and approvals. No deployment, live migration or financial gate activation in this audit.
 
@@ -97,7 +99,7 @@ Investor source audited against main at `8090742` (20 incoming commits during re
 - Remaining: confirm reviewed migrations applied in the target environment, scanner/storage/encryption and legal publication configured; live draft/submit/return/correction/reopen/approval, retry and browser restart with own clean evidence; verify no cross-party or non-clean evidence use.
 
 ### INV-06 — Access (P0)
-- Main: `features/access/`, KYC status page, GoRouter guards, `test/access_bloc_test.dart` and participation widget/BLoC tests. Server account/party/permission checks, fail-closed refresh, stale response protection, wallet command deep-link restriction and contribution dispatch recheck after durable intent.
+- Main: `features/access/`, KYC status page, GoRouter guards, `test/access_bloc_test.dart` and participation widget/BLoC tests. Server account/party/permission checks, fail-closed refresh, stale response protection, wallet command deep-link restriction and contribution dispatch recheck after durable intent. PR #56 additionally refreshes on app resume and includes an app-level permission/KYC revocation regression; fresh CI pending.
 - Remaining: live status/permission changes and session switching, revoked/suspended/returned/rejected users, direct routes and refresh failure. Review ongoing refresh and provider identity guards alongside INV-09. Investment requires investment.create; withdrawal uses active customer/approved KYC, restrictions, verified bank and its independent gate, not an invented permission or the internal funding gate.
 
 ### INV-07 — Profile (P0)
