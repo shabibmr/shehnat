@@ -42,8 +42,10 @@ test('BE-19 restricted HTTP: overrun scope, exact quote, replay, closed gate and
   const create=await call('POST','/api/v1/shipments/'+f.shipment_id+'/expenses',manager,{categoryId:f.category_id,kind:'unplanned',description:'HTTP overrun',amountCents:'1000',documentVersionId:f.expense_doc},'overrun-http-expense');
   assert.equal(create.statusCode,201,create.body);
   const path='/api/v1/staff/expenses/'+create.json().id+'/overrun-requests';
-  const payload={expenseVersion:1,reason:'Synthetic HTTP authorization',documentVersionId:f.proof_id};
+  const fresh=await call('GET','/api/v1/expenses/'+create.json().id+'/overrun-quote',ops);assert.equal(fresh.statusCode,200,fresh.body);
+  const payload={quoteDigest:fresh.json().quoteDigest,expenseVersion:1,reason:'Synthetic HTTP authorization',documentVersionId:f.proof_id};
   assert.equal((await call('POST',path,manager,payload,'denied')).statusCode,403);
+  assert.equal((await call('POST',path,ops,{...payload,quoteDigest:'0'.repeat(64)},'wrong-quote')).statusCode,409);
   const [a,b]=await Promise.all([call('POST',path,ops,payload,'overrun-http-replay'),call('POST',path,ops,payload,'overrun-http-replay')]);
   assert.deepEqual([a.statusCode,b.statusCode].sort(),[200,201],[a.body,b.body].join('\n'));
   assert.equal(a.json().id,b.json().id);

@@ -1,12 +1,12 @@
 import {request,requestBlob} from './client';
 export const uuid=(value:string)=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 const id=(value:string)=>{if(!uuid(value))throw new Error('Invalid record ID');return value};
-export interface OverrunQuote {shipmentId?:string;canPropose?:boolean;listingId:string;listingVersionId:string;expenseId:string;expenseVersion:number;amountCents:string;budgetExcessCents:string;proceedsCents:string;shortfallCents:string;availableCapitalCents:string;executionEnabled:boolean}
+export interface OverrunQuote {quoteDigest?:string;shipmentId?:string;canPropose?:boolean;listingId:string;listingVersionId:string;expenseId:string;expenseVersion:number;amountCents:string;budgetExcessCents:string;proceedsCents:string;shortfallCents:string;availableCapitalCents:string;executionEnabled:boolean}
 export interface OverrunItem {id:string;expense_id:string;shipment_id:string;can_decide:boolean;version:number;status:string;amount_cents:string;budget_excess_cents:string;proceeds_cents:string;shortfall_cents:string;reason:string;evidence_version_id:string;decision_reason:string|null;contribution_id:string|null;journal_id:string|null}
 export interface OverrunSummary {listingId:string;originalTargetCents:string;initialCapitalCents:string;overrunCapitalCents:string;totalNetCapitalCents:string;reconciliationStatus:string;expectedEscrowCents:string;actualEscrowCents:string;items:OverrunItem[];hasMore:boolean;executionEnabled:boolean}
 export interface ExpenseList {items:{id:string;description:string;status:string;version:number;actual_amount_cents:string|null}[];hasMore:boolean}
 export type OverrunAction='approve'|'reject'|'cancel'|'execute';
-export interface Proposal {expenseVersion:number;reason:string;documentVersionId:string}
+export interface Proposal {quoteDigest:string;expenseVersion:number;reason:string;documentVersionId:string}
 export interface Result {id:string;status:string;version:number;shortfallCents:string;replayed:boolean;contributionId?:string;journalId?:string}
 export const overrun={
  capabilities:()=>request<{operations:boolean;finance:boolean}>('GET','/api/v1/staff/overrun/capabilities'),

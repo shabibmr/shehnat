@@ -1,4 +1,9 @@
 BEGIN;
+ALTER TABLE public.expense_overrun_requests ADD COLUMN confirmed_quote text CHECK(confirmed_quote IS NULL OR confirmed_quote ~ '^[0-9a-f]{64}$');
+CREATE FUNCTION public.overrun_quote_digest(p_snapshot jsonb) RETURNS text LANGUAGE sql IMMUTABLE SET search_path=pg_catalog,public,pg_temp AS $$
+ SELECT encode(sha256(convert_to(p_snapshot::text,'UTF8')),'hex')
+$$;
+REVOKE ALL ON FUNCTION public.overrun_quote_digest(jsonb) FROM PUBLIC;
 CREATE FUNCTION public.overrun_staff_capabilities(p_actor uuid) RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
  SELECT jsonb_build_object('operations',EXISTS(SELECT 1 FROM public.users u JOIN public.user_roles ur ON ur.user_id=u.id AND ur.revoked_at IS NULL JOIN public.roles r ON r.id=ur.role_id AND r.is_active WHERE u.id=p_actor AND u.account_type='staff' AND u.status='active' AND r.code IN ('operations','owner')),'finance',public.treasury_staff(p_actor) AND EXISTS(SELECT 1 FROM public.user_roles ur JOIN public.roles r ON r.id=ur.role_id AND r.is_active JOIN public.role_permissions rp ON rp.role_id=r.id JOIN public.permissions pm ON pm.id=rp.permission_id WHERE ur.user_id=p_actor AND ur.revoked_at IS NULL AND pm.code='treasury.manage'))
 $$;
@@ -13,12 +18,13 @@ BEGIN
  RETURN jsonb_build_object('items',CASE WHEN jsonb_array_length(items)>100 THEN items-100 ELSE items END,'hasMore',jsonb_array_length(items)>100);
 END $$;
 CREATE OR REPLACE FUNCTION public.overrun_quote(p_actor uuid,p_expense uuid) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $quote$
-DECLARE manager uuid; sh uuid;
+DECLARE manager uuid; sh uuid; q jsonb;
 BEGIN
  SELECT e.shipment_id,l.manager_party_id INTO sh,manager FROM public.shipment_expenses e JOIN public.shipments s ON s.id=e.shipment_id JOIN public.listing_versions v ON v.id=s.listing_version_id JOIN public.listings l ON l.id=v.listing_id WHERE e.id=p_expense;
  IF NOT FOUND THEN RAISE EXCEPTION 'not_found' USING ERRCODE='P0002'; END IF;
  IF public.treasury_staff(p_actor) THEN PERFORM public.treasury_require_permission(p_actor); ELSE PERFORM public.shipment_actor(p_actor,manager); END IF;
- RETURN public.overrun_snapshot(p_expense)||jsonb_build_object('shipmentId',sh,'canPropose',(public.overrun_staff_capabilities(p_actor)->>'operations')::boolean,'executionEnabled',public.overrun_funding_enabled() AND public.treasury_funding_enabled() AND public.internal_funding_enabled());
+ q:=public.overrun_snapshot(p_expense);
+ RETURN q||jsonb_build_object('quoteDigest',public.overrun_quote_digest(q),'shipmentId',sh,'canPropose',(public.overrun_staff_capabilities(p_actor)->>'operations')::boolean,'executionEnabled',public.overrun_funding_enabled() AND public.treasury_funding_enabled() AND public.internal_funding_enabled());
 END $quote$;
 
 CREATE OR REPLACE FUNCTION public.overrun_read(p_actor uuid,p_listing uuid,p_offset integer) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $read$
@@ -40,4 +46,48 @@ END $read$;
 
 REVOKE ALL ON FUNCTION public.overrun_staff_capabilities(uuid),public.overrun_staff_discovery(uuid,integer) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.overrun_staff_capabilities(uuid),public.overrun_staff_discovery(uuid,integer) TO shehnat_api_trade;
+CREATE FUNCTION public.overrun_propose_bound(p_actor uuid,p_expense uuid,p_version integer,p_reason text,p_doc uuid,p_key text,p_quote text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $propose$
+DECLARE e public.shipment_expenses%ROWTYPE; l public.listings%ROWTYPE; o public.expense_overrun_requests%ROWTYPE; q jsonb; lid uuid;
+BEGIN
+ IF p_quote IS NULL OR p_quote !~ '^[0-9a-f]{64} OR p_version<1 OR length(btrim(coalesce(p_reason,''))) NOT BETWEEN 1 AND 1000 OR p_key IS NULL OR p_key !~ '^[A-Za-z0-9_.:-]{1,100}$' THEN RAISE EXCEPTION 'invalid overrun request' USING ERRCODE='22023'; END IF;
+ SELECT * INTO e FROM public.shipment_expenses WHERE id=p_expense;
+ IF NOT FOUND THEN RAISE EXCEPTION 'not_found' USING ERRCODE='P0002'; END IF;
+ lid:=public.expense_context(e.shipment_id);
+ SELECT * INTO l FROM public.listings WHERE id=lid;
+ IF public.shipment_actor(p_actor,l.manager_party_id)<>'operations' THEN RAISE EXCEPTION 'operations required' USING ERRCODE='42501'; END IF;
+ SELECT * INTO o FROM public.expense_overrun_requests WHERE requested_by=p_actor AND request_key=p_key;
+ IF FOUND THEN
+ IF o.expense_id<>p_expense OR o.expense_version<>p_version OR o.reason<>btrim(p_reason) OR o.evidence_version_id IS DISTINCT FROM p_doc OR o.confirmed_quote IS DISTINCT FROM p_quote THEN RAISE EXCEPTION 'overrun idempotency conflict' USING ERRCODE='40001'; END IF;
+ RETURN jsonb_build_object('id',o.id,'status',o.status,'version',o.version,'shortfallCents',o.shortfall_cents::text,'replayed',true);
+ END IF;
+ q:=public.overrun_snapshot(e.id);
+ IF public.overrun_quote_digest(q) IS DISTINCT FROM p_quote OR (q->>'expenseVersion')::integer<>p_version THEN RAISE EXCEPTION 'stale expense' USING ERRCODE='40001'; END IF;
+ PERFORM public.sale_evidence_check(e.shipment_id,p_doc,'proceeds_evidence');
+ IF (q->>'budgetExcessCents')::bigint=0 AND (q->>'shortfallCents')::bigint=0 THEN RAISE EXCEPTION 'no overrun authorization required' USING ERRCODE='23514'; END IF;
+ INSERT INTO public.expense_overrun_requests(listing_id,listing_version_id,expense_id,expense_version,amount_cents,budget_excess_cents,proceeds_cents,shortfall_cents,evidence_version_id,reason,requested_by,request_key,confirmed_quote) VALUES(lid,l.approved_version_id,e.id,p_version,(q->>'amountCents')::bigint,(q->>'budgetExcessCents')::bigint,(q->>'proceedsCents')::bigint,(q->>'shortfallCents')::bigint,p_doc,btrim(p_reason),p_actor,p_key,p_quote) RETURNING * INTO o;
+ INSERT INTO public.audit_logs(actor_id,actor_kind,action,entity_type,entity_id,details) VALUES(p_actor,'user','overrun.propose','expense_overrun',o.id,q);
+ RETURN jsonb_build_object('id',o.id,'status',o.status,'version',o.version,'shortfallCents',o.shortfall_cents::text,'replayed',false);
+END $propose$;
+ OR p_version IS NULL OR p_version<1 OR length(btrim(coalesce(p_reason,''))) NOT BETWEEN 1 AND 1000 OR p_key IS NULL OR p_key !~ '^[A-Za-z0-9_.:-]{1,100}$' THEN RAISE EXCEPTION 'invalid overrun request' USING ERRCODE='22023'; END IF;
+ SELECT * INTO e FROM public.shipment_expenses WHERE id=p_expense;
+ IF NOT FOUND THEN RAISE EXCEPTION 'not_found' USING ERRCODE='P0002'; END IF;
+ lid:=public.expense_context(e.shipment_id);
+ SELECT * INTO l FROM public.listings WHERE id=lid;
+ IF public.shipment_actor(p_actor,l.manager_party_id)<>'operations' THEN RAISE EXCEPTION 'operations required' USING ERRCODE='42501'; END IF;
+ SELECT * INTO o FROM public.expense_overrun_requests WHERE requested_by=p_actor AND request_key=p_key;
+ IF FOUND THEN
+ IF o.expense_id<>p_expense OR o.expense_version<>p_version OR o.reason<>btrim(p_reason) OR o.evidence_version_id IS DISTINCT FROM p_doc THEN RAISE EXCEPTION 'overrun idempotency conflict' USING ERRCODE='40001'; END IF;
+ RETURN jsonb_build_object('id',o.id,'status',o.status,'version',o.version,'shortfallCents',o.shortfall_cents::text,'replayed',true);
+ END IF;
+ q:=public.overrun_snapshot(e.id);
+ IF (q->>'expenseVersion')::integer<>p_version THEN RAISE EXCEPTION 'stale expense' USING ERRCODE='40001'; END IF;
+ PERFORM public.sale_evidence_check(e.shipment_id,p_doc,'proceeds_evidence');
+ IF (q->>'budgetExcessCents')::bigint=0 AND (q->>'shortfallCents')::bigint=0 THEN RAISE EXCEPTION 'no overrun authorization required' USING ERRCODE='23514'; END IF;
+ INSERT INTO public.expense_overrun_requests(listing_id,listing_version_id,expense_id,expense_version,amount_cents,budget_excess_cents,proceeds_cents,shortfall_cents,evidence_version_id,reason,requested_by,request_key) VALUES(lid,l.approved_version_id,e.id,p_version,(q->>'amountCents')::bigint,(q->>'budgetExcessCents')::bigint,(q->>'proceedsCents')::bigint,(q->>'shortfallCents')::bigint,p_doc,btrim(p_reason),p_actor,p_key) RETURNING * INTO o;
+ INSERT INTO public.audit_logs(actor_id,actor_kind,action,entity_type,entity_id,details) VALUES(p_actor,'user','overrun.propose','expense_overrun',o.id,q);
+ RETURN jsonb_build_object('id',o.id,'status',o.status,'version',o.version,'shortfallCents',o.shortfall_cents::text,'replayed',false);
+END $propose$;
+REVOKE ALL ON FUNCTION public.overrun_propose_bound(uuid,uuid,integer,text,uuid,text,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.overrun_propose_bound(uuid,uuid,integer,text,uuid,text,text) TO shehnat_api_trade;
+REVOKE EXECUTE ON FUNCTION public.overrun_propose(uuid,uuid,integer,text,uuid,text) FROM shehnat_api_trade;
 COMMIT;

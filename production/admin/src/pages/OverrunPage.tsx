@@ -23,7 +23,7 @@ function ProposalForm({shipment,quote,owner,onDone}:{shipment:string;quote:Overr
  async function upload(){if(!file||file.size<1||file.size>5242880||!['application/pdf','image/jpeg','image/png'].includes(file.type))throw new Error('Select a PDF, JPEG or PNG of at most 5 MB');
  const bytes=new Uint8Array(await file.arrayBuffer());let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
  const result=await overrun.upload(shipment,{filename:file.name,mimeType:file.type,base64:btoa(binary)});if(result.scanStatus!=='clean'||!uuid(result.documentVersionId))throw new Error('Evidence not verified');setDoc(result.documentVersionId);setConfirmed(false)}
- async function submit(){if(!isDraftOwner(sessionStorage,owner))throw new Error('Session changed');const pending=intent??{key:crypto.randomUUID(),expense:quote.expenseId,payload:{expenseVersion:quote.expenseVersion,reason:reason.trim(),documentVersionId:doc}};
+ async function submit(){if(!isDraftOwner(sessionStorage,owner))throw new Error('Session changed');const pending=intent??{key:crypto.randomUUID(),expense:quote.expenseId,payload:{quoteDigest:quote.quoteDigest??'',expenseVersion:quote.expenseVersion,reason:reason.trim(),documentVersionId:doc}};
  sessionStorage.setItem(key,JSON.stringify(pending));setIntent(pending);await overrun.propose(pending.expense,pending.payload,pending.key);
  if(isDraftOwner(sessionStorage,owner))sessionStorage.removeItem(key);setIntent(null);setReason('');setDoc('');setConfirmed(false);onDone()}
  return <Card title="Operations request"><QuoteAmounts quote={quote}/><p>{quote.executionEnabled?'Release gates enabled':'Financial approval and execution disabled'}. Proposal does not transfer funds.</p>
@@ -34,7 +34,7 @@ function ProposalForm({shipment,quote,owner,onDone}:{shipment:string;quote:Overr
  <label className="field">Reason<textarea maxLength={1000} disabled={busy||!!intent} value={reason} onChange={e=>{setReason(e.target.value);setConfirmed(false)}}/></label>
  <label><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/> Confirm the exact server quote and evidence</label>
  {error!=null&&<ErrorNote error={error}/>}
- <button className="btn btn-primary" disabled={busy||!confirmed||(!intent&&(!uuid(doc)||!reason.trim()||!([quote.shortfallCents,quote.budgetExcessCents].some(v=>/^[1-9][0-9]*$/.test(v)))))} onClick={()=>void run(submit)}>{intent?'Retry original proposal':'Submit overrun request'}</button></Card>
+ <button className="btn btn-primary" disabled={busy||!confirmed||(!intent&&(!quote.quoteDigest||!uuid(doc)||!reason.trim()||!([quote.shortfallCents,quote.budgetExcessCents].some(v=>/^[1-9][0-9]*$/.test(v)))))} onClick={()=>void run(submit)}>{intent?'Retry original proposal':'Submit overrun request'}</button></Card>
 }
 function Review({item,gate,finance,shipment,owner,onDone}:{item:OverrunItem;gate:boolean;finance:boolean;shipment:string;owner:string;onDone:()=>void}){
  const storageKey=draftKey(owner,'overrun-decision:'+item.id);
