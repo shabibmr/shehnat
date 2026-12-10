@@ -1,7 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shehnat_investor/api/api_client.dart';
 import '../../data/kyc_repository.dart';
-import '../../domain/kyc_data.dart';
 import 'kyc_event.dart';
 import 'kyc_state.dart';
 
@@ -49,8 +48,10 @@ final class KycBloc extends Bloc<KycEvent,KycState> {
             return;
           }
           final uploaded=await repository.upload(type,filename,bytes);
-          if(isCurrent()) emit(KycState(snapshot:before.snapshot,accepted:before.accepted,
-            evidence:Map.unmodifiable({...before.evidence,type:uploaded})));
+          if(isCurrent()) {
+            emit(KycState(snapshot:before.snapshot,accepted:before.accepted,
+              evidence:Map.unmodifiable({...before.evidence,type:uploaded})));
+          }
         case KycSubmit(:final draft):
           if(before.snapshot==null||before.requiresReload||before.confirmed) {
             if(isCurrent()) emit(before);

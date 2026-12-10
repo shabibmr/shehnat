@@ -41,7 +41,9 @@ final class KycDraft {
     final date = DateTime.tryParse(raw);
     if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(raw) || date == null ||
         date.toIso8601String().substring(0,10) != raw ||
-        date.isAfter(DateTime(today.year-18,today.month,today.day))) return 'Enter a valid date of birth; applicants must be at least 18.';
+        date.isAfter(DateTime(today.year-18,today.month,today.day))) {
+      return 'Enter a valid date of birth; applicants must be at least 18.';
+    }
     final ids = snapshot.countries.map((c) => c.id).toSet();
     if (!ids.contains(nationality) || !ids.contains(residence)) return 'Select nationality and residence.';
     if (!const {'passport','national_id','drivers_licence','residence_permit'}.contains(idType)) return 'Select an identity document type.';
