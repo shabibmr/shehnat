@@ -1,5 +1,8 @@
 export 'package:shehnat_investor/participation/pages.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_bloc/flutter_bloc.dart' show BlocProvider;
+import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_bloc.dart';
+import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_event.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -118,7 +121,9 @@ class ProfilePage extends ConsumerWidget {
           ),
         ScreenButton(
           label: 'Sign out',
-          onPressed: () => ref.read(sessionProvider.notifier).signOut(),
+          onPressed: () => BlocProvider.of<AuthBloc>(context).add(
+            const AuthSignOutRequested(),
+          ),
         ),
       ],
     );
