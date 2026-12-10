@@ -17,6 +17,41 @@ class AppGoogleRepository extends FakeGoogleRepository {
     SessionAccount(accountId:'account-1',credential:'same-token',providerUid:uid);
 }
 void main(){
+  testWidgets('foreground permission refresh is bounded and pauses while inactive', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final fixture = InvestorFixture();
+    await tester.pumpWidget(ShehnatInvestorApp(
+      sessionRepository: FixtureSessionRepository(initialCredential: 'fixture'),
+      createClient: (_) => fixture.client(),
+      pendingStore: fixture.store,
+    ));
+    await tester.pumpAndSettle();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    final access = tester.element(find.byType(NavigationBar)).read<AccessBloc>();
+    expect(access.state.canInvest, isTrue);
+
+    fixture.investmentPermission = false;
+    await tester.pump(const Duration(minutes: 1));
+    await tester.pumpAndSettle();
+    expect(access.state.canInvest, isFalse);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    fixture.investmentPermission = true;
+    await tester.pump(const Duration(minutes: 2));
+    expect(access.state.canInvest, isFalse);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(access.state.canInvest, isTrue);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('resuming the actual app revalidates revoked permission and KYC', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
