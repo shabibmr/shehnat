@@ -42,7 +42,7 @@
 
 ## 4. Android (P0)
 
-Current source package/application ID: `com.shehnat.shehnat_investor`. Release-readiness branch removes the debug signing fallback; approved release key and signed artifact verification remain blocked until configured.
+Current source package/application ID: `com.shehnat.shehnat_investor`. Merged PR #61 removes the debug signing fallback; approved release key and signed artifact verification remain blocked until configured.
 
 - [ ] Confirm intended package ID; register Android Firebase app; obtain platform-specific public app ID/API key and sender ID; register SHA-1/SHA-256 of the actual approved signing certificate(s).
 - [ ] Provision authorized release/test-distribution signing configuration outside source control. Never commit keystore/passwords. Verify final artifact signer matches Firebase.
@@ -56,7 +56,7 @@ Current source package/application ID: `com.shehnat.shehnat_investor`. Release-r
 
 ## 5. iOS (P0)
 
-Current Runner bundle ID: `com.shehnat.shehnatInvestor`; deployment target iOS 15.0. Release-readiness branch supplies local build-setting placeholders for encoded Firebase app ID and reversed Google client ID; actual callback values are not configured. Confirm exact intended bundle ID and provider-required callback before signed-device acceptance.
+Current Runner bundle ID: `com.shehnat.shehnatInvestor`; deployment target iOS 15.0. Merged PR #61 supplies local build-setting placeholders for encoded Firebase app ID and reversed Google client ID; actual callback values are not configured. Confirm exact intended bundle ID and provider-required callback before signed-device acceptance.
 
 - [ ] Register iOS Firebase app with exact bundle ID; verify public app options and iOS Google client ID; configure the provider-required callback URL scheme in Runner Info.plist and check redirect handling.
 - [ ] Configure approved Apple development/test-distribution team, signing and provisioning on authorized macOS/Xcode runner. Do not place credentials in Git.
@@ -92,4 +92,7 @@ For every case record: case ID; mapped acceptance IDs; exact release commit; env
 
 Engineering closure does not close any manual case. Reference [TASKS.md](../TASKS.md) and [Firebase configuration](FIREBASE_CONFIGURATION.md). No test credentials, live actions, or deployments were performed when authoring this document.
 
-**Native setup follow-up:** use the local templates and offline preflight documented in [Firebase configuration](FIREBASE_CONFIGURATION.md). Credential-free native PR CI at 32b72a9 passed unsigned iOS release compilation and callback resolution, and Android debug/missing-key rejection. Android release compile failed dependency lint on JDK 17; JDK 21 correction awaits fresh CI. No real signed native build or device UAT has been executed; inspect final artifact signing and callback scheme resolution.
+**Native setup follow-up:** use the local templates and offline preflight documented in [Firebase configuration](FIREBASE_CONFIGURATION.md). Synthetic native engineering checks passed in merged PR #61; no actual approved signed build or device UAT has been executed. Verify real artifact signing and callback resolution before manual acceptance.
+
+
+**Native engineering closure (11 December 2026):** PR [#61](https://github.com/shabibmr/shehnat/pull/61) merged at `3d7416e605e24dfe90921bb1a9e405de031ca778` after all applicable workflows on integrated head `73ff8f117a53e81b6098293036e492185dc21849` succeeded: [Investor PR](https://github.com/shabibmr/shehnat/actions/runs/48638919078), [Investor push](https://github.com/shabibmr/shehnat/actions/runs/48638909468), [native PR retry](https://github.com/shabibmr/shehnat/actions/runs/48638919062). Both Investor runs: seven offline checks, 130 Flutter tests, clean analysis, successful web release. Android [job 149495581198](https://github.com/shabibmr/shehnat/actions/runs/48638919062/job/149495581198): Temurin 21, debug APK, missing-key rejection, normal release lint and 55.1 MB synthetic-key signed release APK. iOS [job 149495580149](https://github.com/shabibmr/shehnat/actions/runs/48638919062/job/149495580149): missing-options rejection, 24.4 MB unsigned release Runner.app, final built Info.plist bundle and both synthetic callback schemes asserted, no empty/unresolved scheme. All four prior corrected-head runs at `c67754a` passed (48638335705, 48638323543, 48638335753, 48638323459); integrated change was TASKS.md only, so no native push run was triggered. First integrated native attempt encountered Maven Central HTTP 429 and cancelled iOS; retry passed without code changes. Main was synchronized at `7301ca1` before merge. This supersedes intermediate pending CI notes. No actual Firebase registration/configuration, approved signing, independent artifact signer verification, physical device tests, browser multi-tab, independent security review or staging UAT accepted. No deployment, live migration, publishing or financial gate activation. Post-merge CI is tracked separately.
