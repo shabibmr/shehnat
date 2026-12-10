@@ -42,3 +42,5 @@ Browser installation failure on initial head: runner OS incompatible; browser jo
 52b58b3 manual SQL correction verified. First real browser execution: three passed, four failed (three UUIDv7 prefix selector collisions and dependent unassigned KYC review). Full request IDs now shown in queue and used for exact browser selection. Fresh combined CI and full acceptance still required.
 
 UUIDv7 fix verified by push browser job 149589345549 (6 passed, 1 failed; KYC exact-label selector timeout). Explicit label fix and additional real browser/API acceptance tests authored; verification pending.
+
+Combined migration 067 PR/push confirmed 6/7 browser tests and protected-ledger pre-probe. Added two-shipment fixture, audit verification and guarded reset/restart checks; keep these acceptance rows partial pending fresh CI.

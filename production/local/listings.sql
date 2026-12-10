@@ -30,10 +30,12 @@ BEGIN
  UPDATE listings SET current_revision=1,version=2 WHERE id=listing_id_v;
  INSERT INTO listing_parties(listing_version_id,role_code,party_id) VALUES(version_id_v,'manager',manager_party);
  INSERT INTO listing_parties(listing_version_id,role_code,counterparty_name,country_id) VALUES(version_id_v,'buyer','Synthetic buyer',destination);
- INSERT INTO shipments(listing_version_id,shipment_number,name,planned_start_days,expected_goods_cost_cents,expected_sale_cents) VALUES(version_id_v,1,'ADM006 shipment',0,100000,130000) RETURNING id INTO shipment_id_v;
- FOR n IN 1..5 LOOP
-   SELECT id INTO stage_id_v FROM shipment_stages WHERE stage_no=n;
-   INSERT INTO shipment_steps(shipment_id,sequence_no,name,owner_kind,planned_duration_days,stage_id) VALUES(shipment_id_v,n,'Test stage '||n,'manager',1,stage_id_v);
+ FOR shipment_no IN 1..2 LOOP
+   INSERT INTO shipments(listing_version_id,shipment_number,name,planned_start_days,expected_goods_cost_cents,expected_sale_cents) VALUES(version_id_v,shipment_no,'ADM006 shipment '||shipment_no,0,50000,65000) RETURNING id INTO shipment_id_v;
+   FOR n IN 1..5 LOOP
+     SELECT id INTO stage_id_v FROM shipment_stages WHERE stage_no=n;
+     INSERT INTO shipment_steps(shipment_id,sequence_no,name,owner_kind,planned_duration_days,stage_id) VALUES(shipment_id_v,n,'Test stage '||n,'manager',1,stage_id_v);
+   END LOOP;
  END LOOP;
  PERFORM trade_submit_draft(listing_id_v,manager_user,2);
  UPDATE approval_workflows SET status='published',published_at=now() WHERE code='listing_review' AND status='draft';

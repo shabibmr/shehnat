@@ -74,9 +74,29 @@ jobs:
             sleep 1
           done
           test -f production/local/.state/ready
+          # Refuse an unconfirmed reset and an inherited remote endpoint without touching the live local stack.
+          if bash production/local/reset.sh; then echo 'Unconfirmed reset accepted'; exit 1; else test "$?" -eq 2; fi
+          if DOCKER_HOST=tcp://example.invalid:2375 bash production/local/reset.sh --confirm-disposable-adm006; then echo 'Remote endpoint accepted'; exit 1; else test "$?" -eq 2; fi
+          if bash production/local/start.sh; then echo 'Duplicate start accepted'; exit 1; else test "$?" -eq 2; fi
+          curl --fail --silent http://127.0.0.1:55173/health/ready
           bash production/local/verify-runtime.sh
           (cd production/local && npm test)
           bash production/local/verify-runtime.sh
+          # Stop only the CI-owned supervisor; rebuild the same disposable Compose project.
+          kill "$supervisor"
+          wait "$supervisor" || test "$?" -eq 130
+          bash production/local/reset.sh --confirm-disposable-adm006
+          test ! -e production/local/.state
+          bash production/local/start.sh > /tmp/adm006-start.log 2>&1 &
+          supervisor=$!
+          for n in $(seq 1 240); do
+            if test -f production/local/.state/ready; then break; fi
+            if ! kill -0 "$supervisor" 2>/dev/null; then echo 'Second local stack failed'; exit 1; fi
+            sleep 1
+          done
+          test -f production/local/.state/ready
+          bash production/local/verify-runtime.sh
+          curl --fail --silent http://127.0.0.1:55173/health/ready
           git diff --exit-code -- production/local/package-lock.json production/admin/package-lock.json production/backend/package-lock.json
       - uses: actions/upload-artifact@v4
         if: always()

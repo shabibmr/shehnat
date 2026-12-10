@@ -107,6 +107,11 @@ test('ordinary listing and closed shareholder funding state through browser',asy
   await row.getByRole('link',{name:/Open review/}).click();
   await expect(page.getByRole('heading',{name:'Market assessment'})).toBeVisible();
   await expect(page.getByRole('heading',{name:'Shareholder review'})).toBeVisible();
+  if(scenario==='ordinary'){
+   await expect(page.getByRole('heading',{name:'Shipment 1: ADM006 shipment 1',exact:true})).toBeVisible();
+   await expect(page.getByRole('heading',{name:'Shipment 2: ADM006 shipment 2',exact:true})).toBeVisible();
+   expect(dbScalar("SELECT count(*) FROM shipments s JOIN approval_subjects a ON a.listing_version_id=s.listing_version_id JOIN approval_requests r ON r.subject_id=a.id WHERE r.id="+uuid(listings.ordinary))).toBe('2');
+  }
   if(scenario==='shareholder'){
    await expect(page.getByText('Financial execution disabled; Shareholder approval is blocked.')).toBeVisible();
    await page.getByRole('radio',{name:'Approve',exact:true}).check();
@@ -183,7 +188,8 @@ test('owner default exposure edit is persisted and stale or unauthorized writes 
  await expect(card.getByRole('button',{name:'Save exposure'})).toHaveCount(0);
  const after=(await getJson(page,'owner','/api/v1/staff/settings')).items.find(s=>s.key==='manager.default_exposure_limit');
  expect(after.version).toBe(before.version+1);
- expect(JSON.stringify(after.value)).toContain('50000101');
+ expect(String(after.value)).toBe('50000101');
+ expect(dbScalar("SELECT count(*) FROM audit_logs a JOIN system_settings s ON s.id=a.entity_id JOIN users u ON u.id=a.actor_id WHERE s.key='manager.default_exposure_limit' AND u.oidc_subject='owner' AND a.action='manager.default_exposure.update' AND a.details->>'reason'='ADM006 synthetic exposure update' AND a.details->>'newCents'='50000101'")).toBe('1');
  const endpoint='/api/v1/staff/settings/manager-default-exposure';
  const data={version:before.version,exposureLimitCents:'50000102',reason:'ADM006 stale test'};
  expect((await page.request.patch(endpoint,{headers:auth('owner'),data})).status()).toBe(409);
