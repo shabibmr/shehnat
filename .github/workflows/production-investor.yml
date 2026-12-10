@@ -50,5 +50,5 @@ jobs:
       - run: flutter analyze
       - run: flutter test
       - name: Browser-origin contribution locking
-        run: flutter test --platform chrome browser_test/contribution_lock_test.dart
+        run: flutter test --platform chrome test/contribution_lock_browser.dart
       - run: flutter build web --release --base-href /investor/ --dart-define=API_BASE_URL=https://staging.algoray.tech
