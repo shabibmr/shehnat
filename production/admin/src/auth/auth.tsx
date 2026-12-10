@@ -10,6 +10,12 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { initializeApp } from 'firebase/app';
 import {
   GoogleAuthProvider,
+  getMultiFactorResolver,
+  multiFactor,
+  TotpMultiFactorGenerator,
+  type MultiFactorError,
+  type MultiFactorResolver,
+  type TotpSecret,
   getAuth,
   onAuthStateChanged,
   signInWithPopup,
@@ -58,7 +64,7 @@ setTokenProvider(currentToken);
 
 type AuthState =
   | { status: 'loading' }
-  | { status: 'signedOut'; error?: string }
+  | { status: 'signedOut'; error?: string; mfaRequired?: boolean }
   | { status: 'signedIn'; me: Me };
 
 interface AuthApi {
@@ -67,12 +73,20 @@ interface AuthApi {
   signInWithToken: (token: string) => Promise<void>;
   signOut: () => Promise<void>;
   refresh: () => Promise<void>;
+  resolver: MultiFactorResolver | null;
+  enrollment: TotpSecret | null;
+  startEnrollment: () => Promise<void>;
+  finishEnrollment: (code: string) => Promise<void>;
+  completeChallenge: (factorUid: string, code: string) => Promise<void>;
+  cancelMfa: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthApi | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AuthState>({ status: 'loading' });
+  const [resolver, setResolver] = useState<MultiFactorResolver | null>(null);
+  const [enrollment, setEnrollment] = useState<TotpSecret | null>(null);
 
   const refresh = useCallback(async () => {
     let token: string | null;
@@ -94,6 +108,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       setState({ status: 'signedIn', me });
     } catch (e) {
+      if (e instanceof ApiError && e.code === 'staff_mfa_required' && authMode === 'firebase') {
+        setState({ status: 'signedOut', mfaRequired: true });
+        return;
+      }
       const msg =
         e instanceof ApiError && e.status === 403
           ? 'This account is not active on Shehnat.'
@@ -134,6 +152,51 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () => ({
       state,
       refresh,
+      resolver,
+      enrollment,
+      startEnrollment: async () => {
+        try {
+          const user = await currentFirebaseUser();
+          if (!user || !user.emailVerified) throw new Error('Verified staff sign-in required.');
+          if (multiFactor(user).enrolledFactors.length) {
+            await fbSignOut(firebaseAuth());
+            setState({ status: 'signedOut', error: 'Sign in again using your enrolled authenticator.' });
+            return;
+          }
+          const session = await multiFactor(user).getSession();
+          setEnrollment(await TotpMultiFactorGenerator.generateSecret(session));
+        } catch {
+          setState({ status: 'signedOut', mfaRequired: true, error: 'Could not start enrollment. Sign in again or contact your administrator.' });
+        }
+      },
+      finishEnrollment: async (code) => {
+        try {
+          const user = await currentFirebaseUser();
+          if (!user || !enrollment) throw new Error('Missing enrollment');
+          await multiFactor(user).enroll(TotpMultiFactorGenerator.assertionForEnrollment(enrollment, code), 'SHEHNAT authenticator');
+          setEnrollment(null);
+          await fbSignOut(firebaseAuth());
+          setState({ status: 'signedOut', error: 'Authenticator enrolled. Sign in again to verify your second factor.' });
+        } catch {
+          setState({ status: 'signedOut', mfaRequired: true, error: 'Enrollment failed. Check your authenticator code or sign in again.' });
+        }
+      },
+      completeChallenge: async (factorUid, code) => {
+        if (!resolver) return;
+        try {
+          await resolver.resolveSignIn(TotpMultiFactorGenerator.assertionForSignIn(factorUid, code));
+          setResolver(null);
+          setState({ status: 'loading' });
+          await refresh();
+        } catch {
+          setState({ status: 'signedOut', error: 'Verification failed. Check the code and try again, or restart sign-in.' });
+        }
+      },
+      cancelMfa: async () => {
+        setResolver(null);
+        setEnrollment(null);
+        try { await fbSignOut(firebaseAuth()); } finally { setState({ status: 'signedOut' }); }
+      },
       signIn: async () => {
         try {
           await signInWithPopup(firebaseAuth(), new GoogleAuthProvider());
@@ -141,6 +204,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           await refresh();
         } catch (e) {
           const code = (e as { code?: string }).code;
+          if (code === 'auth/multi-factor-auth-required') {
+            setResolver(getMultiFactorResolver(firebaseAuth(), e as MultiFactorError));
+            setState({ status: 'signedOut' });
+            return;
+          }
           const msg =
             code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request'
               ? undefined
@@ -157,6 +225,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       signOut: async () => {
         clearAllDrafts();
+        setResolver(null);
+        setEnrollment(null);
         if (authMode === 'dev') {
           sessionStorage.removeItem(DEV_TOKEN_KEY);
           setState({ status: 'signedOut' });
@@ -166,7 +236,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setState({ status: 'signedOut' });
       },
     }),
-    [state, refresh],
+    [state, refresh, resolver, enrollment],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
