@@ -152,6 +152,8 @@ class InvestorApi {
     });
   }
 
+  Future<Map<String, dynamic>> kycProfile() => _client.getJson('/api/v1/me/kyc/profile');
+
   Future<Map<String, dynamic>> legalDocuments() =>
       _client.getJson('/api/v1/me/kyc/legal-documents');
 

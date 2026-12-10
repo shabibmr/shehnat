@@ -1,0 +1,50 @@
+import 'dart:convert';
+import 'dart:typed_data';
+import 'package:shehnat_investor/api/api_client.dart';
+import 'package:shehnat_investor/models/records.dart';
+import 'package:shehnat_investor/registration/legal_documents.dart';
+import '../domain/kyc_data.dart';
+
+class KycRepository {
+  KycRepository(this.api);
+  final InvestorApi api;
+  Future<KycSnapshot> load() async {
+    final results = await Future.wait([api.applications(),api.countries(),api.legalDocuments(),api.kycProfile()]);
+    final apps = KycApplication.listFromJson(results[0]).where((a)=>a.applicationType=='identity_kyc').toList();
+    // The backend guarantees at most one open identity application. Prefer it
+    // over older terminal history; never open a second draft automatically.
+    apps.sort((a,b) => _priority(a).compareTo(_priority(b)));
+    final countries = (results[1]['items'] as List).map((c) =>
+      KycCountry(c['id'] as String,c['name'] as String)).toList(growable:false);
+    return KycSnapshot(apps,countries,LegalDocuments.fromJson(results[2]),results[3]);
+  }
+  int _priority(KycApplication a) => const {'draft','returned','submitted','under_review','rejected','pending'}.contains(a.status)?0:1;
+  Future<KycSnapshot> create() async {
+    try { await api.createApplication('identity_kyc'); }
+    on ApiException catch(e) { if(e.code!='open_application_exists') rethrow; }
+    return load();
+  }
+  Future<KycEvidence> upload(String type,String filename,Uint8List bytes) async {
+    if (!const {'photo_id','proof_of_address'}.contains(type) || bytes.isEmpty ||
+        bytes.length>5*1024*1024 || filename.isEmpty || filename.length>200) {
+      throw ArgumentError('Invalid evidence');
+    }
+    final lower=filename.toLowerCase();
+    final mime=lower.endsWith('.pdf')?'application/pdf':
+      lower.endsWith('.png')?'image/png':
+      lower.endsWith('.jpeg')||lower.endsWith('.jpg')?'image/jpeg':null;
+    if(mime==null) throw ArgumentError('Unsupported file type');
+    final result=await api.uploadDocument({'documentType':type,'filename':filename,
+      'mimeType':mime,'base64':base64Encode(bytes)});
+    final id=result['documentVersionId'];
+    if(result['scanStatus']!='clean'||id is! String||id.isEmpty) throw StateError('Evidence not verified');
+    return KycEvidence(type,id,filename);
+  }
+  Future<void> submit(String id,Map<String,dynamic> body) async {
+    final result=await api.submitKyc(id,body);
+    if(result['applicationId']!=id||result['status']!='submitted'||
+        result['version'] is! int||result['version']!=((body['version'] as int)+1)) {
+      throw StateError('Unconfirmed submission');
+    }
+  }
+}
