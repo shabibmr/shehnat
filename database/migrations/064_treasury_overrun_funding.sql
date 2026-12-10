@@ -96,8 +96,14 @@ BEGIN
  IF public.initial_funded_capital(p_listing) IS DISTINCT FROM target OR refunds<>0 OR actual IS DISTINCT FROM cap-refunds+received-paid-p_pending_payment THEN RAISE EXCEPTION 'expense funding or escrow reconciliation mismatch' USING ERRCODE='23514'; END IF;
 END $cash$;
 
-CREATE OR REPLACE FUNCTION public.guard_treasury_request() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $$
+-- Compose with the installed treasury guard, including the independently developed
+-- shareholder adapter when present. Fail migration if expected structure changed.
+DO $compose$
+DECLARE src text; anchor text:='BEGIN'||chr(10); patch text;
 BEGIN
+ src:=pg_get_functiondef('public.guard_treasury_request()'::regprocedure);
+ IF position(anchor in src)=0 OR position('other treasury flows disabled' in src)=0 OR position('overrun_request_id' in src)>0 THEN RAISE EXCEPTION 'treasury guard changed; reconcile BE-19 migration'; END IF;
+ patch:=$patch$BEGIN
  IF NEW.request_type='overrun_fill' THEN
   IF TG_OP='INSERT' THEN
    IF NEW.status<>'proposed' OR NEW.approval_request_id IS NOT NULL OR NOT EXISTS(SELECT 1 FROM public.expense_overrun_requests o WHERE o.id=NEW.overrun_request_id AND o.status='approved' AND o.listing_id=NEW.listing_id AND o.listing_version_id=NEW.listing_version_id AND o.shortfall_cents=NEW.amount_cents AND o.requested_by=NEW.requested_by) THEN RAISE EXCEPTION 'approved typed overrun required'; END IF;
@@ -107,73 +113,33 @@ BEGIN
   IF NOT public.overrun_funding_enabled() OR NOT public.internal_funding_enabled() OR NOT public.treasury_funding_enabled() THEN RAISE EXCEPTION 'overrun execution disabled' USING ERRCODE='55000'; END IF;
   RETURN NEW;
  END IF;
- IF TG_OP='UPDATE' AND OLD.request_type='overdue_fill' AND OLD.status='approved' AND NEW.status='cancelled' AND (to_jsonb(NEW)-'status') IS NOT DISTINCT FROM (to_jsonb(OLD)-'status') AND NOT EXISTS(SELECT 1 FROM public.contributions WHERE funding_request_id=OLD.id) THEN RETURN NEW; END IF;
- IF TG_OP='INSERT' THEN
- IF NEW.status<>'proposed' OR NEW.approval_request_id IS NOT NULL THEN RAISE EXCEPTION 'invalid initial funding request'; END IF;
- IF NEW.request_type='overdue_fill' THEN
- IF NOT treasury_staff(NEW.requested_by) THEN RAISE EXCEPTION 'finance staff required'; END IF;
- PERFORM treasury_validate_overdue(NEW.listing_id,NEW.listing_version_id,NEW.amount_cents);
- END IF;
- RETURN NEW;
- END IF;
- IF (to_jsonb(NEW)-'status'-'approval_request_id') IS DISTINCT FROM (to_jsonb(OLD)-'status'-'approval_request_id') THEN RAISE EXCEPTION 'funding request immutable'; END IF;
- IF OLD.request_type<>'overdue_fill' THEN RAISE EXCEPTION 'other treasury flows disabled'; END IF;
- IF OLD.approval_request_id IS NOT NULL AND NEW.approval_request_id IS DISTINCT FROM OLD.approval_request_id THEN RAISE EXCEPTION 'approval link immutable'; END IF;
- IF NEW.approval_request_id IS NULL OR NOT EXISTS(SELECT 1 FROM public.approval_requests r JOIN public.approval_subjects s ON s.id=r.subject_id WHERE r.id=NEW.approval_request_id AND s.funding_request_id=NEW.id AND r.subject_type='treasury_funding') THEN RAISE EXCEPTION 'typed approval link required'; END IF;
- IF OLD.status='proposed' AND NEW.status='proposed' AND OLD.approval_request_id IS NULL THEN RETURN NEW; END IF;
- IF OLD.status='proposed' AND NEW.status='approved' AND EXISTS(SELECT 1 FROM public.approval_requests WHERE id=NEW.approval_request_id AND status='approved') THEN RETURN NEW; END IF;
- IF OLD.status='proposed' AND NEW.status='rejected' AND EXISTS(SELECT 1 FROM public.approval_requests WHERE id=NEW.approval_request_id AND status IN ('rejected','returned','cancelled')) THEN RETURN NEW; END IF;
- IF OLD.status='approved' AND NEW.status='executed' AND EXISTS(SELECT 1 FROM public.contributions WHERE funding_request_id=NEW.id AND source='treasury' AND amount_cents=NEW.amount_cents) THEN RETURN NEW; END IF;
- RAISE EXCEPTION 'invalid treasury state transition';
-END $$;
-
+$patch$;
+ EXECUTE replace(src,anchor,patch);
+END $compose$;
 CREATE FUNCTION public.overrun_validate_contribution(p_funding uuid,p_listing uuid,p_version uuid,p_amount bigint,p_actor uuid) RETURNS void LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $validate$
-DECLARE o public.expense_overrun_requests%ROWTYPE;
+DECLARE o public.expense_overrun_requests%ROWTYPE; shareholder_blocked boolean;
 BEGIN
  PERFORM public.treasury_require_permission(p_actor);
+ IF to_regclass('public.listing_shareholder_approvals') IS NOT NULL THEN
+ EXECUTE 'SELECT EXISTS(SELECT 1 FROM public.listing_shareholder_approvals WHERE listing_version_id=$1) AND NOT public.shareholder_funding_enabled()' INTO shareholder_blocked USING p_version;
+ IF shareholder_blocked THEN RAISE EXCEPTION 'shareholder_policy_not_activated' USING ERRCODE='55000'; END IF;
+ END IF;
  IF NOT public.overrun_funding_enabled() OR NOT public.internal_funding_enabled() OR NOT public.treasury_funding_enabled() THEN RAISE EXCEPTION 'overrun execution disabled' USING ERRCODE='55000'; END IF;
  SELECT x.* INTO o FROM public.funding_requests f JOIN public.expense_overrun_requests x ON x.id=f.overrun_request_id WHERE f.id=p_funding AND f.request_type='overrun_fill' AND f.status='approved' AND f.listing_id=p_listing AND f.listing_version_id=p_version AND f.amount_cents=p_amount AND x.listing_id=p_listing AND x.listing_version_id=p_version AND x.shortfall_cents=p_amount AND x.status='approved';
  IF NOT FOUND OR o.requested_by=p_actor OR NOT EXISTS(SELECT 1 FROM public.shipment_expenses e WHERE e.id=o.expense_id AND e.created_by<>p_actor AND e.status='proposed' AND e.version=o.expense_version) THEN RAISE EXCEPTION 'independent approved overrun required' USING ERRCODE='42501'; END IF;
 END $validate$;
-CREATE OR REPLACE FUNCTION guard_internal_contribution() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $$
-DECLARE l public.listings%ROWTYPE; v public.listing_versions%ROWTYPE; w uuid; esc uuid; raised numeric; remaining numeric; due numeric;
+DO $compose$
+DECLARE src text; anchor text:=' IF NOT treasury_funding_enabled() THEN RAISE EXCEPTION ''treasury execution disabled''; END IF;'; tail text:=' SELECT id INTO w FROM public.ledger_accounts WHERE kind=''treasury'';'; patch text;
 BEGIN
- IF NOT public.internal_funding_enabled() THEN RAISE EXCEPTION 'internal funding disabled'; END IF;
- IF NEW.source='treasury' THEN
- IF NOT treasury_funding_enabled() THEN RAISE EXCEPTION 'treasury execution disabled'; END IF;
- IF EXISTS(SELECT 1 FROM public.funding_requests f WHERE f.id=NEW.funding_request_id AND f.request_type='overrun_fill') THEN
+ src:=pg_get_functiondef('public.guard_internal_contribution()'::regprocedure);
+ IF position(anchor in src)=0 OR position(tail in src)=0 OR position('approved treasury request required' in src)=0 OR position('overrun_validate_contribution' in src)>0 THEN RAISE EXCEPTION 'contribution guard changed; reconcile BE-19 migration'; END IF;
+ patch:=anchor||chr(10)||$patch$ IF EXISTS(SELECT 1 FROM public.funding_requests f WHERE f.id=NEW.funding_request_id AND f.request_type='overrun_fill') THEN
   PERFORM public.overrun_validate_contribution(NEW.funding_request_id,NEW.listing_id,NEW.listing_version_id,NEW.amount_cents,NEW.created_by);
- ELSE
- IF NOT EXISTS(SELECT 1 FROM public.funding_requests f JOIN public.approval_requests r ON r.id=f.approval_request_id WHERE f.id=NEW.funding_request_id AND f.listing_id=NEW.listing_id AND f.listing_version_id=NEW.listing_version_id AND f.amount_cents=NEW.amount_cents AND f.status='approved' AND f.request_type='overdue_fill' AND r.status='approved') OR NOT treasury_staff(NEW.created_by) THEN RAISE EXCEPTION 'approved treasury request required'; END IF;
- PERFORM treasury_validate_overdue(NEW.listing_id,NEW.listing_version_id,NEW.amount_cents);
- END IF;
- SELECT id INTO w FROM public.ledger_accounts WHERE kind='treasury';
- SELECT id INTO esc FROM public.ledger_accounts WHERE kind='escrow' AND listing_id=NEW.listing_id;
- IF w IS NULL OR esc IS NULL OR w IS DISTINCT FROM NEW.source_account_id OR NOT EXISTS(SELECT 1 FROM public.ledger_transactions t WHERE t.id=NEW.ledger_transaction_id AND t.status='posted' AND t.kind='listing_treasury_funding' AND t.reference=NEW.funding_request_id::text AND t.created_by=NEW.created_by AND t.reverses_transaction_id IS NULL) OR (SELECT count(*) FROM public.ledger_entries WHERE transaction_id=NEW.ledger_transaction_id)<>2 OR NOT EXISTS(SELECT 1 FROM public.ledger_entries WHERE transaction_id=NEW.ledger_transaction_id AND account_id=w AND amount_cents=-NEW.amount_cents) OR NOT EXISTS(SELECT 1 FROM public.ledger_entries WHERE transaction_id=NEW.ledger_transaction_id AND account_id=esc AND amount_cents=NEW.amount_cents) THEN RAISE EXCEPTION 'treasury journal mismatch'; END IF;
- RETURN NEW;
- END IF;
- IF NEW.source NOT IN ('manager','investor') THEN RAISE EXCEPTION 'invalid funding source'; END IF;
- SELECT * INTO l FROM public.listings WHERE id=NEW.listing_id FOR UPDATE;
- SELECT * INTO v FROM public.listing_versions WHERE id=l.approved_version_id;
- IF v.id IS DISTINCT FROM NEW.listing_version_id THEN RAISE EXCEPTION 'approved version mismatch'; END IF;
- IF NOT EXISTS(SELECT 1 FROM public.financial_rule_versions WHERE id=v.financial_rule_version_id AND status='approved' AND effective_from<=now() AND (effective_to IS NULL OR effective_to>now())) THEN RAISE EXCEPTION 'effective financial rules required'; END IF;
- SELECT id INTO w FROM public.ledger_accounts WHERE kind='wallet' AND party_id=NEW.party_id;
- SELECT id INTO esc FROM public.ledger_accounts WHERE kind='escrow' AND listing_id=l.id;
- IF w IS NULL OR esc IS NULL OR w IS DISTINCT FROM NEW.source_account_id THEN RAISE EXCEPTION 'funding account mismatch'; END IF;
- IF NOT EXISTS(SELECT 1 FROM public.parties p JOIN public.users u ON u.id=p.user_id JOIN public.party_roles pr ON pr.party_id=p.id AND pr.role_code=NEW.source AND pr.status='active' WHERE p.id=NEW.party_id AND u.id=NEW.created_by AND u.status='active' AND p.status='active' AND p.kyc_status='approved' AND NOT EXISTS(SELECT 1 FROM public.party_restrictions x WHERE x.party_id=p.id AND x.restriction_type IN ('wallet_hold','account_suspension','investment_block','listing_block') AND effective_from<=now() AND (effective_to IS NULL OR effective_to>now()) AND released_at IS NULL) AND NOT EXISTS(SELECT 1 FROM public.country_restrictions cr WHERE cr.country_id=p.residence_country_id AND cr.restriction_type IN ('investment','all') AND cr.effective_from<=now() AND (cr.effective_to IS NULL OR cr.effective_to>now()) AND cr.revoked_at IS NULL)) THEN RAISE EXCEPTION 'funding party not eligible'; END IF;
- IF EXISTS(SELECT 1 FROM public.listing_deposit_waivers WHERE listing_version_id=v.id) OR EXISTS(SELECT 1 FROM public.listing_parties WHERE listing_version_id=v.id AND is_shareholder) THEN RAISE EXCEPTION 'shareholder or waiver funding disabled'; END IF;
- SELECT coalesce(sum(amount_cents),0) INTO raised FROM public.contributions WHERE listing_id=l.id;
- remaining:=v.funding_target_cents-raised;
- IF NEW.source='manager' THEN
-   due:=ceil(v.funding_target_cents::numeric*v.manager_capital_pct/100);
-   IF l.status<>'approved' OR l.manager_party_id<>NEW.party_id OR raised<>0 OR NEW.amount_cents<>due THEN RAISE EXCEPTION 'invalid manager deposit'; END IF;
- ELSE
-   IF l.status<>'live' OR l.manager_party_id=NEW.party_id OR NEW.amount_cents>remaining OR (NEW.amount_cents<v.minimum_investment_cents AND NEW.amount_cents<>remaining) THEN RAISE EXCEPTION 'invalid investor contribution'; END IF;
- END IF;
- IF NOT EXISTS(SELECT 1 FROM public.ledger_transactions t WHERE t.id=NEW.ledger_transaction_id AND t.status='posted' AND t.kind='listing_'||NEW.source||'_funding' AND t.reference=l.id::text AND t.created_by=NEW.created_by AND t.reverses_transaction_id IS NULL) OR (SELECT count(*) FROM public.ledger_entries WHERE transaction_id=NEW.ledger_transaction_id)<>2 OR NOT EXISTS(SELECT 1 FROM public.ledger_entries WHERE transaction_id=NEW.ledger_transaction_id AND account_id=w AND amount_cents=-NEW.amount_cents) OR NOT EXISTS(SELECT 1 FROM public.ledger_entries WHERE transaction_id=NEW.ledger_transaction_id AND account_id=esc AND amount_cents=NEW.amount_cents) THEN RAISE EXCEPTION 'contribution journal mismatch'; END IF;
- RETURN NEW;
-END $$;
-
+ ELSE$patch$;
+ src:=replace(src,anchor,patch);
+ src:=replace(src,tail,' END IF;'||chr(10)||tail);
+ EXECUTE src;
+END $compose$;
 CREATE FUNCTION public.overrun_guard() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $guard$
 BEGIN
  IF TG_OP='DELETE' THEN RAISE EXCEPTION 'overrun history immutable'; END IF;
@@ -279,6 +245,7 @@ BEGIN
  RETURN jsonb_build_object('id',u.id,'status',u.status,'version',u.version,'replayed',true);
  END IF;
  SELECT * INTO e FROM public.shipment_expenses WHERE id=p_expense FOR UPDATE;
+ IF EXISTS(SELECT 1 FROM public.expense_overrun_requests o WHERE o.expense_id=e.id AND o.status='executed' AND o.shortfall_cents>0) THEN RAISE EXCEPTION 'funded expense allocation locked' USING ERRCODE='40001'; END IF;
  IF e.status NOT IN ('proposed','approved') OR (e.expense_kind='unplanned' AND NOT public.overrun_funding_enabled()) THEN RAISE EXCEPTION 'expense not eligible for planned proceeds allocation' USING ERRCODE='23514'; END IF;
  IF NOT public.expense_evidence_valid(e.evidence_version_id,manager) THEN RAISE EXCEPTION 'clean expense evidence required' USING ERRCODE='23514'; END IF;
  PERFORM public.sale_evidence_check(e.shipment_id,p_doc,'proceeds_evidence');
@@ -305,8 +272,10 @@ BEGIN
  END IF;
  IF u.version=p_version+1 AND u.last_actor_id=p_actor AND u.last_action=p_action AND u.decision_reason=btrim(p_reason) THEN RETURN jsonb_build_object('id',u.id,'status',u.status,'version',u.version,'replayed',true); END IF;
  IF u.version<>p_version OR NOT ((u.status='proposed' AND p_action IN ('approve','reject','cancel')) OR (u.status='approved' AND p_action='cancel')) THEN RAISE EXCEPTION 'stale proceeds decision' USING ERRCODE='40001'; END IF;
+ IF p_action='cancel' AND u.status='approved' AND EXISTS(SELECT 1 FROM public.expense_overrun_requests o WHERE o.expense_id=e.id AND o.status='executed') THEN RAISE EXCEPTION 'executed overrun proceeds allocation locked' USING ERRCODE='40001'; END IF;
  IF p_action='approve' THEN
  IF NOT public.sale_proceeds_enabled() OR NOT public.internal_funding_enabled() THEN RAISE EXCEPTION 'proceeds execution disabled' USING ERRCODE='55000'; END IF;
+ IF EXISTS(SELECT 1 FROM public.expense_overrun_requests o WHERE o.expense_id=e.id AND o.status='executed' AND o.shortfall_cents>0) THEN RAISE EXCEPTION 'funded expense allocation locked' USING ERRCODE='40001'; END IF;
  IF e.status NOT IN ('proposed','approved') OR (e.expense_kind='unplanned' AND NOT public.overrun_funding_enabled()) OR NOT public.expense_evidence_valid(e.evidence_version_id,manager) THEN RAISE EXCEPTION 'expense unavailable' USING ERRCODE='23514'; END IF;
  PERFORM public.sale_evidence_check(e.shipment_id,u.evidence_version_id,'proceeds_evidence');
  IF e.status='approved' OR NOT public.overrun_funding_enabled() THEN PERFORM public.expense_budget_check(e.shipment_id,e.step_id,e.expense_kind,e.actual_amount_cents,e.id); END IF;
