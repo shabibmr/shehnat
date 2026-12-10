@@ -17,7 +17,7 @@ export async function buildApp(config:Config,pool:Pool,verify:Verify=verifier(co
  await app.register(helmet);await app.register(rateLimit,{max:100,timeWindow:'1 minute'});
  await app.register(swagger,{openapi:{info:{title:'SHEHNAT API',version:'0.1.0'},components:{securitySchemes:{bearerAuth:{type:'http',scheme:'bearer',bearerFormat:'JWT'}}}}});
  if(config.swagger)await app.register(swaggerUi,{routePrefix:'/documentation'});
- app.setErrorHandler((e,req,reply)=>{const status=e instanceof ApiError?e.statusCode:e.validation?400:e.statusCode===429?429:500;if(status===500)req.log.error({code:'internal_error'},'request failed');void reply.code(status).send({code:e instanceof ApiError?e.code:status===400?'invalid_request':status===429?'rate_limited':'internal_error',requestId:req.id})});
+ app.setErrorHandler((e,req,reply)=>{const status=e instanceof ApiError?e.statusCode:(e as {validation?:unknown})?.validation?400:(e as {statusCode?:number})?.statusCode===429?429:500;if(status===500)req.log.error({code:'internal_error'},'request failed');void reply.code(status).send({code:e instanceof ApiError?e.code:status===400?'invalid_request':status===429?'rate_limited':'internal_error',requestId:req.id})});
  app.get('/health/live',async()=>({status:'ok'}));
  app.get('/health/ready',async()=>{await pool.query('SELECT 1');return {status:'ok'}});
  app.get('/api/v1/meta/countries',async()=>({items:(await pool.query('SELECT id,iso2,iso3,name,phone_code FROM countries WHERE is_active ORDER BY name')).rows}));
