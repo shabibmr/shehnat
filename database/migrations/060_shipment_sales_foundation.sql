@@ -198,7 +198,7 @@ BEGIN
  SELECT * INTO r FROM public.shipment_sales WHERE shipment_id=p_shipment AND sale_kind='original';
  SELECT coalesce(sum(amount_cents),0) INTO received FROM public.shipment_sale_receipts WHERE sale_id=r.id;
  SELECT coalesce(sum(amount_cents),0) INTO shortfall FROM public.shipment_sale_shortfalls WHERE sale_id=r.id AND status='approved';
- RETURN jsonb_build_object('shipmentId',p_shipment,'operationalStage',(SELECT derived_stage FROM public.shipment_progress WHERE shipment_id=p_shipment),'sale',CASE WHEN r.id IS NULL THEN NULL ELSE jsonb_build_object('id',r.id,'status',r.status,'version',r.version,'invoiceReference',r.invoice_reference,'invoiceAmountCents',r.amount_cents::text,'receivedCents',received::text,'approvedShortfallCents',shortfall::text,'outstandingCents',greatest(r.amount_cents-received-shortfall,0)::text,'collectionStatus',CASE WHEN r.status<>'confirmed' THEN 'awaiting_sale' WHEN shortfall>0 THEN 'closed_with_shortfall' WHEN received=r.amount_cents THEN 'fully_paid' WHEN received>0 THEN 'partially_paid' ELSE 'awaiting_payment' END) END,'executionEnabled',public.sale_receipts_enabled() AND public.internal_funding_enabled());
+ RETURN jsonb_build_object('shipmentId',p_shipment,'operationalStage',(SELECT derived_stage FROM public.shipment_progress WHERE shipment_id=p_shipment),'sale',CASE WHEN r.id IS NULL THEN NULL ELSE jsonb_build_object('id',r.id,'status',r.status,'version',r.version,'invoiceReference',r.invoice_reference,'invoiceDate',r.invoice_date,'evidenceVersionId',r.evidence_version_id,'decisionReason',r.decision_reason,'expectedSaleCents',(SELECT expected_sale_cents::text FROM public.shipments WHERE id=p_shipment),'confirmedAt',r.confirmed_at,'invoiceAmountCents',r.amount_cents::text,'receivedCents',received::text,'approvedShortfallCents',shortfall::text,'outstandingCents',greatest(r.amount_cents-received-shortfall,0)::text,'collectionStatus',CASE WHEN r.status<>'confirmed' THEN 'awaiting_sale' WHEN shortfall>0 THEN 'closed_with_shortfall' WHEN received=r.amount_cents THEN 'fully_paid' WHEN received>0 THEN 'partially_paid' ELSE 'awaiting_payment' END) END,'executionEnabled',public.sale_receipts_enabled() AND public.internal_funding_enabled());
 END $$;
 REVOKE ALL ON FUNCTION public.sale_actor(uuid,uuid),public.sale_evidence_check(uuid,uuid,text),public.sale_evidence_upload(uuid,uuid,text,text,text,bigint,text,text,text),public.sale_propose(uuid,uuid,text,date,bigint,uuid),public.sale_confirm(uuid,uuid,integer,text),public.sale_read(uuid,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.sale_evidence_upload(uuid,uuid,text,text,text,bigint,text,text,text),public.sale_propose(uuid,uuid,text,date,bigint,uuid),public.sale_confirm(uuid,uuid,integer,text),public.sale_read(uuid,uuid) TO shehnat_api_trade;
@@ -353,7 +353,7 @@ BEGIN
  IF p_offset IS NULL OR p_offset NOT BETWEEN 0 AND 100000 THEN RAISE EXCEPTION 'invalid offset' USING ERRCODE='22023'; END IF;
  finance:=public.treasury_staff(p_actor);
  SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.created_at DESC,x.id DESC),'[]'::jsonb) INTO items FROM
- (SELECT q.id,q.status,q.version,q.amount_cents::text,q.received_at,q.created_at,q.posted_receipt_id,CASE WHEN finance OR q.created_by=p_actor THEN q.external_reference END external_reference,CASE WHEN finance OR q.created_by=p_actor THEN q.evidence_version_id END evidence_version_id FROM public.shipment_receipt_requests q WHERE q.sale_id=p_sale AND (finance OR q.created_by=p_actor OR q.status='confirmed') ORDER BY q.created_at DESC,q.id DESC OFFSET p_offset LIMIT 101) x;
+ (SELECT q.id,q.status,q.version,q.amount_cents::text,q.received_at,q.created_at,q.posted_receipt_id,CASE WHEN finance OR q.created_by=p_actor THEN q.external_reference END external_reference,CASE WHEN finance OR q.created_by=p_actor THEN q.evidence_version_id END evidence_version_id,CASE WHEN finance OR q.created_by=p_actor THEN q.receiving_account_ref END receiving_account_ref,CASE WHEN finance OR q.created_by=p_actor THEN q.payer_name END payer_name,CASE WHEN finance OR q.created_by=p_actor THEN q.reason END decision_reason,q.decided_at FROM public.shipment_receipt_requests q WHERE q.sale_id=p_sale AND (finance OR q.created_by=p_actor OR q.status='confirmed') ORDER BY q.created_at DESC,q.id DESC OFFSET p_offset LIMIT 101) x;
  RETURN jsonb_build_object('items',CASE WHEN jsonb_array_length(items)>100 THEN items-100 ELSE items END,'hasMore',jsonb_array_length(items)>100);
 END $$;
 CREATE FUNCTION public.sale_receipt_correct(p_actor uuid,p_request uuid,p_version integer,p_doc uuid) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
@@ -503,5 +503,32 @@ BEGIN
 END $claims$;
 CREATE TRIGGER claim_wallet_incoming_payment AFTER INSERT OR UPDATE ON public.payment_transactions FOR EACH ROW EXECUTE FUNCTION public.claim_wallet_incoming_payment();
 REVOKE ALL ON FUNCTION public.claim_sale_incoming_payment(),public.claim_wallet_incoming_payment() FROM PUBLIC;
+
+
+CREATE FUNCTION public.sale_shortfall_list(p_actor uuid,p_sale uuid,p_offset integer) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $sf$
+DECLARE sh uuid; items jsonb; finance boolean;
+BEGIN
+ SELECT shipment_id INTO sh FROM public.shipment_sales WHERE id=p_sale;
+ IF NOT FOUND THEN RAISE EXCEPTION 'not_found' USING ERRCODE='P0002'; END IF;
+ PERFORM public.sale_actor(p_actor,sh);
+ IF p_offset IS NULL OR p_offset NOT BETWEEN 0 AND 100000 THEN RAISE EXCEPTION 'invalid offset' USING ERRCODE='22023'; END IF;
+ finance:=public.treasury_staff(p_actor);
+ SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.created_at DESC,x.id DESC),'[]'::jsonb) INTO items FROM
+ (SELECT q.id,q.status,q.amount_cents::text,q.receipt_snapshot_cents::text,q.sale_version,q.created_at,q.decided_at,CASE WHEN finance OR q.requested_by=p_actor THEN q.reason END reason,CASE WHEN finance OR q.requested_by=p_actor THEN q.evidence_version_id END evidence_version_id FROM public.shipment_sale_shortfalls q WHERE q.sale_id=p_sale AND (finance OR q.requested_by=p_actor OR q.status='approved') ORDER BY q.created_at DESC,q.id DESC OFFSET p_offset LIMIT 101) x;
+ RETURN jsonb_build_object('items',CASE WHEN jsonb_array_length(items)>100 THEN items-100 ELSE items END,'hasMore',jsonb_array_length(items)>100);
+END $sf$;
+REVOKE ALL ON FUNCTION public.sale_shortfall_list(uuid,uuid,integer) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.sale_shortfall_list(uuid,uuid,integer) TO shehnat_api_trade;
+-- Only independently approved receiving account identifiers are eligible.
+-- Actual account provisioning remains an audited operator/release procedure.
+CREATE FUNCTION public.sale_receiving_account_list(p_actor uuid) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $accounts$
+DECLARE items jsonb;
+BEGIN
+ PERFORM public.treasury_require_permission(p_actor);
+ SELECT coalesce(jsonb_agg(jsonb_build_object('accountRef',account_ref) ORDER BY account_ref),'[]'::jsonb) INTO items FROM public.sale_receiving_accounts WHERE is_active;
+ RETURN jsonb_build_object('items',items);
+END $accounts$;
+REVOKE ALL ON FUNCTION public.sale_receiving_account_list(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.sale_receiving_account_list(uuid) TO shehnat_api_trade;
 
 COMMIT;
