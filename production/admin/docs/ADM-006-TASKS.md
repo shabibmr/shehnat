@@ -11,7 +11,7 @@ Baseline: 7301ca1110354db4c57c36218974ba2972981a84. Status is evidence-based; OP
 | ADM-006-05 | Start, stop, reset and health scripts | 03,04 | Documented commands work; reset explicit and local-only | PARTIAL (startup/cleanup reached; reset/restart acceptance pending) |
 | ADM-006-06 | Destructive-operation safeguards | 03 | Reject external database/hosts, shared volumes and unapproved reset | PARTIAL (unconfirmed reset, remote endpoint and duplicate startup denied; shared-volume check pending) |
 | ADM-006-07 | Migration identities and ordering | 01 | Full filenames, ordering and identity validation recorded | DONE (both PG18 migration identity/order validations passed) |
-| ADM-006-08 | PG18 complete validation | 03,07 | All migration/seed/smoke/race tests pass, PG17 retained | DONE (PR/push PG18 full suite 45/45; PG17 CI passed) |
+| ADM-006-08 | PG18 complete validation | 03,07 | All migration/seed/smoke/race tests pass, PG17 retained | DONE (migration 069 PG18 PR/push and PG17 each 46/46, no skips) |
 | ADM-006-09 | Separate database identities | 03,07 | Actual direct restricted runtime login; owner rejected | DONE (actual restricted server started; owner refusal startup check passed) |
 | ADM-006-10 | Synthetic staff/customer fixtures | 07,09 | Owner, two reviewers, two finance, ops, suspended, investor, Broker reproducibly seeded | DONE (synthetic Broker and listing bootstrap completed) |
 | ADM-006-11 | Registration, approval, listing and shipment fixtures | 10 | Representative assigned/unassigned, ordinary/shareholder, multi-shipment scenarios | DONE (real assigned/unassigned Broker, ordinary two-shipment and Shareholder fixtures verified) |
@@ -48,3 +48,5 @@ Combined migration 067 PR/push confirmed 6/7 browser tests and protected-ledger 
 61dec2a PR/push browser results 7/10. Added scoped KYC read projection correction, preserved production rate limiter and paced runner, recorded actual command responses. Verification remains pending.
 
 Authored five further browser scenarios covering KYC recovery and lifecycle, company registration/owner override, ordinary listing approval/rejection and master-data audit. Await actual execution before accepting these rows.
+
+At a8ceeea migration 069 PG17/PG18 all passed 46/46 tests. Extended company decisions, transport fault/retry and independent closed-gate financial state tests; browser verification pending.

@@ -89,6 +89,21 @@ test('reviewer assigns real KYC request and opens submitted details',async({page
  const denied=await page.request.get('/api/v1/staff/kyc/'+records.kyc.id+'/documents/'+records.kyc.docs[0],{headers:{Authorization:'Bearer '+token('reviewer-b')}});
  expect(denied.status()).toBe(403);
  expect(dbScalar("SELECT u.oidc_subject FROM approval_requests r JOIN users u ON u.id=r.assigned_to WHERE r.id="+uuid(records.kyc.id))).toBe('reviewer-a');
+ // Exercise a single client transport failure, then retry against the actual backend.
+ // The recovery request is not intercepted or mocked.
+ const evidencePath='/api/v1/staff/kyc/'+records.kyc.id+'/documents/'+records.kyc.docs[0];
+ const evidenceButton=page.getByRole('button',{name:'Open Photo id',exact:true});
+ await page.route('**'+evidencePath,route=>route.abort('failed'),{times:1});
+ await evidenceButton.click();
+ await expect(page.getByText('The server could not be reached.',{exact:true})).toBeVisible();
+ await page.unroute('**'+evidencePath);
+ const download=page.waitForResponse(r=>r.request().method()==='GET'&&r.url().endsWith(evidencePath));
+ await evidenceButton.click();
+ const recovered=await download;
+ expect(recovered.status()).toBe(200);
+ expect((await recovered.body()).subarray(0,5).toString()).toBe('%PDF-');
+ await expect(page.getByText('The server could not be reached.',{exact:true})).toHaveCount(0);
+
 });
 
 test('real Broker registration and evidence',async({page})=>{
@@ -298,7 +313,8 @@ test('resubmitted KYC approval requires all three checks and activates investor'
  expect((await getJson(page,'investor','/api/v1/me/party')).kyc_status).toBe('approved');
  expect(dbScalar("SELECT status FROM applications WHERE id="+uuid(id))).toBe('approved');
 });
-test('registered trading company profile and owner-only exposure override',async({page})=>{
+test('registered trading company return, rejection, reopen and owner-only exposure override',async({page},info)=>{
+ info.setTimeout(240000);
  const subject='foreign-investor';
  const docs=[];
  for(const type of ['photo_id','proof_of_address'])docs.push((await uploadEvidence(page,subject,type)).documentVersionId);
@@ -313,10 +329,43 @@ test('registered trading company profile and owner-only exposure override',async
  expect((await command(page,'reviewer-a',review+'/decision',{version,action:'approve'})).investorActivated).toBe(true);
  const doc=await uploadEvidence(page,subject,'trading_profile');
  const draft=await command(page,subject,'/api/v1/me/applications',{applicationType:'manager_registration'},201);
- const broker=await command(page,subject,'/api/v1/me/manager-applications/'+draft.id+'/submit',{version:draft.version,tradingName:'ADM006 Registered Company',registrationNumber:'ADM006-COMPANY-001',registrationCountryId:payload.nationalityId,activities:'Synthetic export goods',yearsOfExperience:5,previousShipmentCount:10,documentVersionId:doc.documentVersionId,acknowledged:true});
+ const brokerEndpoint='/api/v1/me/manager-applications/'+draft.id+'/submit';
+ const brokerPayload={version:draft.version,tradingName:'ADM006 Registered Company',registrationNumber:'ADM006-COMPANY-001',registrationCountryId:payload.nationalityId,activities:'Synthetic export goods',yearsOfExperience:5,previousShipmentCount:10,documentVersionId:doc.documentVersionId,acknowledged:true};
+ const broker=await command(page,subject,brokerEndpoint,brokerPayload);
  await assignReview(page,'owner',broker.approvalRequestId);
  await login(page,'owner');await openAssigned(page,broker.approvalRequestId);
  await expect(page.getByText('ADM006-COMPANY-001',{exact:true})).toBeVisible();
+ await page.getByRole('radio',{name:'Return for changes',exact:true}).check();
+ await page.getByLabel('Reason (required)').fill('ADM006 synthetic company return');
+ await page.getByRole('button',{name:'Confirm: return for changes'}).click();
+ await expect(page.getByRole('heading',{name:'Review queue'})).toBeVisible();
+ const ownBroker=async()=> (await getJson(page,subject,'/api/v1/me/applications')).items.find(x=>x.id===draft.id);
+ let entry=await ownBroker();
+ expect(entry.status).toBe('returned');
+ // A distinct rate-limit window for the subsequent lifecycle, not a mutation retry.
+ await delay(61000);
+ const revised=await command(page,subject,brokerEndpoint,{...brokerPayload,version:entry.version,activities:'Corrected synthetic export goods'});
+ await assignReview(page,'owner',revised.approvalRequestId);
+ await page.getByRole('button',{name:'Refresh',exact:true}).click();
+ await openAssigned(page,revised.approvalRequestId);
+ await page.getByRole('radio',{name:'Reject',exact:true}).check();
+ await page.getByLabel('Reason (required)').fill('ADM006 synthetic company rejection');
+ await page.getByRole('button',{name:'Confirm: reject'}).click();
+ await expect(page.getByRole('heading',{name:'Review queue'})).toBeVisible();
+ entry=await ownBroker();expect(entry.status).toBe('rejected');
+ await command(page,subject,brokerEndpoint,{...brokerPayload,version:entry.version},409);
+ await page.getByRole('link',{name:'Rejected registrations',exact:true}).click();
+ const rejectedCard=page.locator('section.card').filter({hasText:'ADM006 synthetic company rejection'});
+ await rejectedCard.getByLabel('Reason for exceptional reopening (required)').fill('ADM006 synthetic owner reopening');
+ await rejectedCard.getByRole('button',{name:'Reopen for correction'}).click();
+ await expect(rejectedCard).toHaveCount(0);
+ entry=await ownBroker();expect(entry.status).toBe('returned');
+ const finalBroker=await command(page,subject,brokerEndpoint,{...brokerPayload,version:entry.version,activities:'Final synthetic export goods'});
+ await assignReview(page,'owner',finalBroker.approvalRequestId);
+ await page.getByRole('link',{name:'Review queue',exact:true}).click();
+ await openAssigned(page,finalBroker.approvalRequestId);
+ expect(dbScalar("SELECT count(*) FROM application_versions WHERE application_id="+uuid(draft.id))).toBe('3');
+
  await page.getByRole('radio',{name:'Approve',exact:true}).check();
  await page.getByLabel('Trading evidence verified').check();
  await page.getByLabel('Override platform default').check();
@@ -378,4 +427,22 @@ test('owner master-data creation, edit, revocation and denial are audited',async
  await expect(row.getByRole('cell',{name:'Revoked',exact:true})).toBeVisible();
  await command(page,'reviewer-a','/api/v1/staff/master-data/prohibited-goods',{name:'ADM006 denied',active:true,reason:'Denied synthetic mutation'},403);
  expect(dbScalar("SELECT count(*) FROM audit_logs WHERE action IN ('master.category.save','master.goods.save','master.country.block','master.country.revoke')")).toBe('6');
+});
+
+test('independent Shareholder gate rejection leaves financial state unchanged',async({page})=>{
+ const id=listings.shareholder,endpoint='/api/v1/staff/listing-reviews/'+id;
+ const before=dbScalar("SELECT jsonb_build_object('ledger', (SELECT count(*) FROM ledger_entries), 'contributions',(SELECT count(*) FROM contributions), 'shareholderApprovals',(SELECT count(*) FROM listing_shareholder_approvals), 'request',(SELECT to_jsonb(r) FROM approval_requests r WHERE r.id="+uuid(id)+"))");
+ const owner=await getJson(page,'owner',endpoint);
+ await command(page,'owner','/api/v1/staff/approvals/'+id+'/actions',{version:owner.version,action:'unassign'});
+ const assigned=await assignReview(page,'reviewer-a',id);
+ const independent=await getJson(page,'reviewer-a',endpoint+'/shareholder');
+ expect(independent.independentApprover).toBe(true);
+ expect(independent.financialExecutionEnabled).toBe(false);
+ const state=()=>dbScalar("SELECT jsonb_build_object('ledger', (SELECT count(*) FROM ledger_entries), 'contributions',(SELECT count(*) FROM contributions), 'shareholderApprovals',(SELECT count(*) FROM listing_shareholder_approvals), 'request',(SELECT to_jsonb(r) FROM approval_requests r WHERE r.id="+uuid(id)+"))");
+ const beforeDecision=JSON.parse(state());
+ const denied=await command(page,'reviewer-a',endpoint+'/decision',{version:assigned.version,action:'approve'},422);
+ expect(denied.code).toBe('listing_decision_rejected');
+ expect(JSON.parse(state())).toEqual(beforeDecision);
+ const original=JSON.parse(before);
+ for(const field of ['ledger','contributions','shareholderApprovals'])expect(beforeDecision[field]).toBe(original[field]);
 });
