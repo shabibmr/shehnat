@@ -1,3 +1,4 @@
+import {registerInvestorRead} from './investor-read.js';
 import Fastify from 'fastify';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
@@ -65,6 +66,7 @@ export async function buildApp(config:Config,pool:Pool,verify:Verify=verifier(co
  registerListingReview(app,pool,verify);
  registerWallet(app,pool,verify);
  registerFunding(app,pool,verify);
+ registerInvestorRead(app,pool,verify);
  registerTreasury(app,pool,verify);
  // No decisions or monetary endpoints until complete domain adapters are accepted.
  return app;

@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shehnat_investor/router/app_router.dart';
-import 'package:shehnat_investor/theme/shehnat_theme.dart';
+import 'package:shehnat_ui/shehnat_ui.dart';
 
 class ShehnatInvestorApp extends ConsumerWidget {
   const ShehnatInvestorApp({super.key});
@@ -11,7 +11,7 @@ class ShehnatInvestorApp extends ConsumerWidget {
     final router = ref.watch(routerProvider);
     return MaterialApp.router(
       title: 'Shehnat',
-      theme: shehnatLightTheme(),
+      theme: shehnatTheme(),
       routerConfig: router,
     );
   }

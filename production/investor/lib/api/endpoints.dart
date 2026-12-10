@@ -77,19 +77,14 @@ const investorEndpoints = <ApiEndpoint>[
   ApiEndpoint(
     'GET',
     '/api/v1/listings/:id',
-    EndpointStatus.proposed,
+    EndpointStatus.live,
     'Shipment detail',
   ),
-  ApiEndpoint(
-    'GET',
-    '/api/v1/me/portfolio',
-    EndpointStatus.proposed,
-    'Portfolio',
-  ),
+  ApiEndpoint('GET', '/api/v1/me/portfolio', EndpointStatus.live, 'Portfolio'),
   ApiEndpoint(
     'GET',
     '/api/v1/me/portfolio/:listingId',
-    EndpointStatus.proposed,
+    EndpointStatus.live,
     'Investment detail',
   ),
   ApiEndpoint(

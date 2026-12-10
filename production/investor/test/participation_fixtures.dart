@@ -1,0 +1,168 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:shehnat_investor/api/api_client.dart';
+import 'package:shehnat_investor/participation/submission.dart';
+
+const fixtureListingId = '00000000-0000-4000-8000-000000000001';
+Map<String, dynamic> listingFixture() => {
+  'id': fixtureListingId,
+  'name': 'Agricultural goods',
+  'category_id': 'food',
+  'origin_country_id': 'IN',
+  'destination_country_id': 'AE',
+  'funding_target_cents': '100000',
+  'expected_sale_cents': '120000',
+  'minimum_investment_cents': '1000',
+  'manager_capital_pct': '20.00',
+  'investor_profit_pct': '60.00',
+  'cycle_days': 45,
+  'stage': 0,
+  'status': 'live',
+  'approved_version_id': 'version-1',
+  'origin_name': 'India',
+  'destination_name': 'United Arab Emirates',
+  'raised_cents': '20000',
+  'remaining_cents': '80000',
+  'financial_rule_code': 'listing_settlement',
+  'financial_rule_revision': 1,
+};
+Map<String, dynamic> holdingFixture() => {
+  'id': fixtureListingId,
+  'name': 'Agricultural goods',
+  'status': 'live',
+  'listing_version_id': 'version-1',
+  'stage': 0,
+  'contributed_cents': '5000',
+  'refunded_cents': '0',
+  'contribution_count': 1,
+  'last_contribution_at': '2026-12-10T10:00:00.000Z',
+  'contributions': [
+    {
+      'id': 'contribution-1',
+      'amount_cents': '5000',
+      'created_at': '2026-12-10T10:00:00.000Z',
+      'ledger_transaction_id': 'journal-1',
+      'refunded_cents': '0',
+    },
+  ],
+  'hasMore': false,
+};
+
+class MemoryPendingStore implements PendingStore {
+  final entries = <String, PendingContribution>{};
+  @override
+  Future<PendingContribution?> read(String a, String l) async =>
+      entries['$a:$l'];
+  @override
+  Future<void> write(String a, String l, PendingContribution p) async {
+    entries['$a:$l'] = p;
+  }
+
+  @override
+  Future<void> clear(String a, String l) async {
+    entries.remove('$a:$l');
+  }
+}
+
+class InvestorFixture {
+  InvestorFixture({
+    this.enabled = true,
+    this.failFirst = false,
+    this.empty = false,
+    this.verified = true,
+    this.reject = false,
+  });
+  final bool enabled, failFirst, empty, verified, reject;
+  final store = MemoryPendingStore();
+  final postedKeys = <String>[];
+  final postedAmounts = <String>[];
+  int writes = 0;
+  bool committed = false;
+  ApiClient client() => ApiClient(
+    baseUrl: 'https://test.invalid',
+    token: 'fixture',
+    httpClient: MockClient((r) async {
+      final path = r.url.path;
+      Object body;
+      if (r.method == 'POST' && path.endsWith('/contributions')) {
+        final key = r.headers['Idempotency-Key']!;
+        final amount = (jsonDecode(r.body) as Map)['amountCents'] as String;
+        postedKeys.add(key);
+        postedAmounts.add(amount);
+        // The pending intent must already be durable before the request starts.
+        if (!store.entries.values.any(
+          (p) => p.key == key && p.amountCents == amount,
+        )) {
+          throw StateError('Request sent before pending intent was saved');
+        }
+        if (reject) {
+          return http.Response(
+            jsonEncode({'code': 'funding_rejected', 'requestId': 'r-1'}),
+            409,
+          );
+        }
+        if (!committed) {
+          writes++;
+          committed = true;
+        }
+        if (failFirst && postedKeys.length == 1) {
+          throw TimeoutException('Response lost after server commit');
+        }
+        body = {
+          'contributionId': 'contribution-1',
+          'journalId': 'journal-1',
+          'replayed': postedKeys.length > 1,
+        };
+      } else if (path == '/api/v1/listings') {
+        body = {
+          'items': empty ? [] : [listingFixture()],
+        };
+      } else if (path == '/api/v1/listings/$fixtureListingId') {
+        body = listingFixture();
+      } else if (path == '/api/v1/me') {
+        body = {
+          'id': 'account-1',
+          'accountType': 'customer',
+          'partyId': 'party-1',
+          'permissions': ['profile.own', 'investment.create'],
+        };
+      } else if (path == '/api/v1/me/party') {
+        body = {
+          'id': 'party-1',
+          'display_name': 'Amina',
+          'status': 'active',
+          'kyc_status': verified ? 'approved' : 'pending',
+          'version': 1,
+        };
+      } else if (path == '/api/v1/me/wallet') {
+        body = {
+          'currency': 'USD',
+          'walletBalanceCents': committed ? '95000' : '100000',
+          'withdrawalHoldCents': '0',
+          'complianceHoldCents': '0',
+          'withdrawalRestricted': false,
+          'financialExecutionEnabled': enabled,
+        };
+      } else if (path == '/api/v1/me/wallet/transactions') {
+        body = {'items': [], 'nextCursor': null};
+      } else if (path == '/api/v1/me/portfolio') {
+        body = {
+          'items': [holdingFixture()],
+          'hasMore': false,
+        };
+      } else if (path == '/api/v1/me/portfolio/$fixtureListingId') {
+        body = holdingFixture();
+      } else {
+        return http.Response(jsonEncode({'code': 'not_found'}), 404);
+      }
+      return http.Response(
+        jsonEncode(body),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    }),
+  );
+}

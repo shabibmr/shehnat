@@ -7,6 +7,8 @@ environment:
   sdk: ^3.14.0
 
 dependencies:
+  shehnat_ui:
+    path: ../packages/shehnat_ui
   flutter:
     sdk: flutter
   cupertino_icons: ^1.0.8

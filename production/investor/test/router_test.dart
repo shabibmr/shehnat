@@ -38,7 +38,7 @@ void main() {
     final live = investorEndpoints.where(
       (endpoint) => endpoint.status == EndpointStatus.live,
     );
-    expect(live, hasLength(17));
+    expect(live, hasLength(20));
     expect(
       live.map((endpoint) => '${endpoint.method} ${endpoint.path}'),
       contains('POST /api/v1/listings/:id/contributions'),
@@ -47,7 +47,7 @@ void main() {
       investorEndpoints.where(
         (endpoint) => endpoint.status == EndpointStatus.proposed,
       ),
-      hasLength(11),
+      hasLength(8),
     );
   });
 }
