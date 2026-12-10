@@ -46,3 +46,5 @@ UUIDv7 fix verified by push browser job 149589345549 (6 passed, 1 failed; KYC ex
 Combined migration 067 PR/push confirmed 6/7 browser tests and protected-ledger pre-probe. Added two-shipment fixture, audit verification and guarded reset/restart checks; keep these acceptance rows partial pending fresh CI.
 
 61dec2a PR/push browser results 7/10. Added scoped KYC read projection correction, preserved production rate limiter and paced runner, recorded actual command responses. Verification remains pending.
+
+Authored five further browser scenarios covering KYC recovery and lifecycle, company registration/owner override, ordinary listing approval/rejection and master-data audit. Await actual execution before accepting these rows.

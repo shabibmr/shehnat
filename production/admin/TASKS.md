@@ -320,3 +320,6 @@ PG18 PR run 48643855026 job 149500442632 and push run 48643846919 job 1495004104
 
 ### ADM-006 — manual correction and first browser acceptance checkpoint
 Manual correction 52b58b3 resolved fixture bootstrap. PG18 PR/push and PG17 validation passed. Browser run 48668410578 job 149587615427 executed 7 tests: 3 passed, 4 failed. Full request identity and exact selectors corrected at d0146c9; fresh CI pending. Register: 13 done, 16 partial, 1 open. ADM-006 parent remains open. Preserve ADM-078 acceptance and migration 067 from main; no live actions or gate activation.
+
+### ADM-006 ten-scenario acceptance checkpoint
+PR #64 at 61dec2a: both PG18 jobs passed; real browser jobs 149592785955 and 149592751162 passed 7 of 10, including reviewer concurrency, two shipments and individual Broker approval. Scoped KYC check projection fixed in migration 069; tests paced under the unchanged rate limiter. Register 15 verified, 14 partial, 1 open. Additional decision, company, evidence and master-data scenarios authored; full acceptance and merge remain pending. No staging or financial activation.

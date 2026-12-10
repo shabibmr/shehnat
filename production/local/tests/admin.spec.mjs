@@ -216,3 +216,166 @@ test('owner default exposure edit is persisted and stale or unauthorized writes 
  expect((await page.request.patch(endpoint,{headers:auth('owner'),data})).status()).toBe(409);
  expect((await page.request.patch(endpoint,{headers:auth('reviewer-a'),data:{...data,version:after.version}})).status()).toBe(403);
 });
+
+async function assignReview(page,subject,id){
+ const me=await getJson(page,subject,'/api/v1/me');
+ const entry=(await getJson(page,subject,'/api/v1/staff/approvals')).items.find(x=>x.id===id);
+ expect(entry).toBeTruthy();
+ return command(page,subject,'/api/v1/staff/approvals/'+id+'/actions',{action:'assign',assigneeId:me.id,version:entry.version});
+}
+async function kycPayload(page,subject,docs,version){
+ const legal=(await getJson(page,subject,'/api/v1/me/kyc/legal-documents')).items;
+ const countries=(await getJson(page,subject,'/api/v1/meta/countries')).items;
+ const country=countries.find(x=>x.iso2==='IN').id;
+ return {firstName:'Synthetic',lastName:subject==='investor'?'Investor':'Company',mobile:'+919999999999',address:{line1:'Synthetic corrected address',city:'Test city'},legalDocumentIds:legal.map(x=>x.id),version,dateOfBirth:'1990-01-01',nationalityId:country,residenceId:country,occupation:'Test',sourceOfFunds:'Test',idType:'passport',idNumber:subject==='investor'?'ADM006-SYNTHETIC':'ADM006-COMPANY',documentVersionIds:docs,acknowledged:true};
+}
+async function uploadEvidence(page,subject,documentType){
+ return command(page,subject,'/api/v1/me/documents',{documentType,mimeType:'application/pdf',filename:'synthetic-acceptance.pdf',base64:Buffer.from('%PDF-1.4\nSynthetic ADM006 acceptance evidence\n%%EOF\n').toString('base64')},201);
+}
+async function openAssigned(page,id){
+ const row=requestRow(page,id);
+ await expect(row).toHaveCount(1);
+ await expect(row).toContainText('You');
+ await row.getByRole('link',{name:/Open review/}).click();
+}
+test('returned KYC evidence recovery, rejection, exceptional reopening and resubmission',async({page})=>{
+ const id=records.kyc.applicationId,subject='investor';
+ const own=async()=> (await getJson(page,subject,'/api/v1/me/applications')).items.find(x=>x.id===id);
+ let entry=await own();
+ expect(entry.status).toBe('returned');
+ const recovered=await getJson(page,subject,'/api/v1/me/kyc/evidence');
+ expect(recovered.items.map(x=>x.documentVersionId).sort()).toEqual([...records.kyc.docs].sort());
+ const foreign=await uploadEvidence(page,'foreign-investor','photo_id');
+ const isolated=await getJson(page,'foreign-investor','/api/v1/me/kyc/evidence');
+ expect(isolated.items.map(x=>x.documentVersionId)).toEqual([foreign.documentVersionId]);
+ const payload=await kycPayload(page,subject,records.kyc.docs,entry.version);
+ const endpoint='/api/v1/me/applications/'+id+'/submit';
+ await command(page,subject,endpoint,{...payload,documentVersionIds:[foreign.documentVersionId,records.kyc.docs[1]]},422);
+ const submitted=await command(page,subject,endpoint,payload);
+ expect(submitted.approvalRequestId).not.toBe(records.kyc.id);
+ await assignReview(page,'reviewer-a',submitted.approvalRequestId);
+ await login(page,'reviewer-a');
+ await openAssigned(page,submitted.approvalRequestId);
+ await expect(page.getByRole('heading',{name:/Identity review:/})).toBeVisible();
+ await page.getByRole('radio',{name:'Reject',exact:true}).check();
+ await page.getByLabel('Reason (required)').fill('Synthetic rejection for correction');
+ await page.getByRole('button',{name:'Confirm: reject'}).click();
+ await expect(page.getByRole('heading',{name:'Review queue'})).toBeVisible();
+ entry=await own();expect(entry.status).toBe('rejected');
+ await command(page,subject,endpoint,{...payload,version:entry.version},409);
+ await page.getByRole('button',{name:'Sign out'}).click();
+ await login(page,'owner');
+ await page.getByRole('link',{name:'Rejected registrations',exact:true}).click();
+ const card=page.locator('section.card').filter({hasText:'Synthetic rejection for correction'});
+ await card.getByLabel('Reason for exceptional reopening (required)').fill('ADM006 synthetic owner correction');
+ await card.getByRole('button',{name:'Reopen for correction'}).click();
+ await expect(card).toHaveCount(0);
+ entry=await own();expect(entry.status).toBe('returned');
+ const final=await command(page,subject,endpoint,{...payload,version:entry.version});
+ expect(final.approvalRequestId).not.toBe(submitted.approvalRequestId);
+ expect(dbScalar("SELECT count(*) FROM application_versions WHERE application_id="+uuid(id))).toBe('3');
+});
+test('resubmitted KYC approval requires all three checks and activates investor',async({page})=>{
+ const id=records.kyc.applicationId;
+ const requestId=dbScalar("SELECT r.id FROM approval_requests r JOIN approval_subjects s ON s.id=r.subject_id JOIN application_versions v ON v.id=s.application_version_id JOIN applications a ON a.id=v.application_id WHERE a.id="+uuid(id)+" AND v.revision=a.current_revision AND r.status='pending'");
+ await assignReview(page,'reviewer-a',requestId);
+ await login(page,'reviewer-a');
+ await openAssigned(page,requestId);
+ const review='/api/v1/staff/kyc/'+requestId;
+ const before=await getJson(page,'reviewer-a',review);
+ await command(page,'reviewer-a',review+'/decision',{action:'approve',version:before.version},422);
+ for(const checkType of ['identity','address','sanctions']){
+  await page.getByRole('combobox',{name:'Check',exact:true}).selectOption(checkType);
+  await page.getByRole('combobox',{name:'Result',exact:true}).selectOption('pass');
+  const note='ADM006 approval '+checkType;
+  await page.getByLabel('Notes (required)').fill(note);
+  await page.getByRole('button',{name:'Record check'}).click();
+  await expect(page.getByText(note,{exact:true})).toBeVisible();
+ }
+ await page.getByRole('radio',{name:'Approve',exact:true}).check();
+ await page.getByRole('button',{name:'Confirm: approve'}).click();
+ await expect(page.getByRole('heading',{name:'Review queue'})).toBeVisible();
+ expect((await getJson(page,'investor','/api/v1/me/party')).kyc_status).toBe('approved');
+ expect(dbScalar("SELECT status FROM applications WHERE id="+uuid(id))).toBe('approved');
+});
+test('registered trading company profile and owner-only exposure override',async({page})=>{
+ const subject='foreign-investor';
+ const docs=[];
+ for(const type of ['photo_id','proof_of_address'])docs.push((await uploadEvidence(page,subject,type)).documentVersionId);
+ const kyc=await command(page,subject,'/api/v1/me/applications',{applicationType:'identity_kyc'},201);
+ const payload=await kycPayload(page,subject,docs,kyc.version);
+ const submitted=await command(page,subject,'/api/v1/me/applications/'+kyc.id+'/submit',payload);
+ let version=(await assignReview(page,'reviewer-a',submitted.approvalRequestId)).version;
+ const review='/api/v1/staff/kyc/'+submitted.approvalRequestId;
+ for(const checkType of ['identity','address','sanctions']){
+  version=(await command(page,'reviewer-a',review+'/checks',{version,checkType,result:'pass',notes:'ADM006 synthetic company prerequisite'})).version;
+ }
+ expect((await command(page,'reviewer-a',review+'/decision',{version,action:'approve'})).investorActivated).toBe(true);
+ const doc=await uploadEvidence(page,subject,'trading_profile');
+ const draft=await command(page,subject,'/api/v1/me/applications',{applicationType:'manager_registration'},201);
+ const broker=await command(page,subject,'/api/v1/me/manager-applications/'+draft.id+'/submit',{version:draft.version,tradingName:'ADM006 Registered Company',registrationNumber:'ADM006-COMPANY-001',registrationCountryId:payload.nationalityId,activities:'Synthetic export goods',yearsOfExperience:5,previousShipmentCount:10,documentVersionId:doc.documentVersionId,acknowledged:true});
+ await assignReview(page,'owner',broker.approvalRequestId);
+ await login(page,'owner');await openAssigned(page,broker.approvalRequestId);
+ await expect(page.getByText('ADM006-COMPANY-001',{exact:true})).toBeVisible();
+ await page.getByRole('radio',{name:'Approve',exact:true}).check();
+ await page.getByLabel('Trading evidence verified').check();
+ await page.getByLabel('Override platform default').check();
+ await page.getByLabel('Custom exposure limit (USD)').fill('600000.001');
+ await page.getByLabel('Reason (required)').fill('ADM006 synthetic company exposure');
+ await expect(page.getByRole('button',{name:'Confirm: approve'})).toBeDisabled();
+ await page.getByLabel('Custom exposure limit (USD)').fill('600000.01');
+ await page.getByRole('button',{name:'Confirm: approve'}).click();
+ await expect(page.getByRole('heading',{name:'Review queue'})).toBeVisible();
+ const profile=await getJson(page,subject,'/api/v1/me/manager-profile');
+ expect(profile.role).toBe('active');expect(String(profile.profile.exposure_limit)).toBe('60000001');
+});
+test('ordinary listing approval and rejection preserve closed financial gates',async({page})=>{
+ await login(page,'owner');
+ const before=dbScalar("SELECT count(*) FROM ledger_entries");
+ for(const [scenario,action] of [['approval','approve'],['rejection','reject']]){
+  const id=listings[scenario];
+  const row=requestRow(page,id);
+  await row.getByRole('button',{name:/Assign .* to me/i}).click();
+  await expect(row).toContainText('You');await openAssigned(page,id);
+  await expect(page.getByRole('heading',{name:'Market assessment'})).toBeVisible();
+  await page.getByRole('radio',{name:action==='approve'?'Approve':'Reject',exact:true}).check();
+  if(action==='reject')await page.getByLabel('Reason (required)').fill('ADM006 synthetic listing rejection');
+  const result=page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/listing-reviews/'+id+'/decision'));
+  await page.getByRole('button',{name:'Confirm: '+action}).click();
+  const response=await result;expect(response.status(),await response.text()).toBe(200);
+  await expect(page.getByRole('heading',{name:'Review queue'})).toBeVisible();
+  expect(dbScalar("SELECT l.status FROM listings l JOIN listing_versions v ON v.listing_id=l.id JOIN approval_subjects s ON s.listing_version_id=v.id JOIN approval_requests r ON r.subject_id=s.id WHERE r.id="+uuid(id))).toBe(action==='approve'?'approved':'rejected');
+ }
+ expect(dbScalar("SELECT count(*) FROM ledger_entries")).toBe(before);
+});
+test('owner master-data creation, edit, revocation and denial are audited',async({page})=>{
+ await login(page,'owner');await page.getByRole('link',{name:'Settings',exact:true}).click();
+ const cardFor=name=>page.locator('section.card').filter({has:page.getByRole('heading',{name,exact:true})});
+ for(const [name,item] of [['Product categories','ADM006 Synthetic category'],['Prohibited goods','ADM006 Synthetic goods']]){
+  const card=cardFor(name);
+  await card.getByLabel('Name',{exact:true}).fill(item);
+  if(name==='Product categories')await card.getByLabel('Code (immutable after creation)').fill('adm006_test');
+  await card.getByLabel('Audit reason (required)').fill('ADM006 master create');
+  await card.getByRole('button',{name:'Save',exact:true}).click();
+  const row=card.getByRole('row').filter({hasText:item});
+  await expect(row).toContainText('Active');await row.getByRole('button',{name:'Edit',exact:true}).click();
+  await card.getByLabel('Active',{exact:true}).uncheck();
+  await card.getByLabel('Audit reason (required)').fill('ADM006 master deactivate');
+  await card.getByRole('button',{name:'Save',exact:true}).click();
+  await expect(row).toContainText('Inactive');
+ }
+ const country=cardFor('Country restrictions');
+ const countries=(await getJson(page,'owner','/api/v1/meta/countries')).items;
+ const chosen=countries.find(x=>x.iso2==='AE');
+ await country.getByRole('combobox').nth(0).selectOption(chosen.id);
+ await country.getByRole('combobox').nth(1).selectOption('banking');
+ await country.getByLabel('Audit reason (required)').fill('ADM006 synthetic restriction');
+ await country.getByRole('button',{name:'Save',exact:true}).click();
+ const row=country.getByRole('row').filter({hasText:chosen.name+' · Banking'});
+ await expect(row).toContainText('Not revoked');await row.getByRole('button',{name:'Revoke',exact:true}).click();
+ await country.getByLabel('Audit reason (required)').fill('ADM006 synthetic revocation');
+ await country.getByRole('button',{name:'Confirm revoke'}).click();
+ await expect(row.getByRole('cell',{name:'Revoked',exact:true})).toBeVisible();
+ await command(page,'reviewer-a','/api/v1/staff/master-data/prohibited-goods',{name:'ADM006 denied',active:true,reason:'Denied synthetic mutation'},403);
+ expect(dbScalar("SELECT count(*) FROM audit_logs WHERE action IN ('master.category.save','master.goods.save','master.country.block','master.country.revoke')")).toBe('6');
+});
