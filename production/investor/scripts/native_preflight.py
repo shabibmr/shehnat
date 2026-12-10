@@ -12,7 +12,7 @@ COMMON = ("API_BASE_URL", "FIREBASE_API_KEY", "FIREBASE_PROJECT_ID",
 IOS = ("FIREBASE_IOS_CLIENT_ID", "FIREBASE_IOS_BUNDLE_ID")
 
 
-def validate(platform, options, ios_settings=None):
+def validate(platform, options, ios_settings=None, *, staging_only=True):
     if not isinstance(options, dict):
         return ["Build options must be a JSON object."]
     errors = []
@@ -26,10 +26,11 @@ def validate(platform, options, ios_settings=None):
         return errors
     try:
         url = urlsplit(options["API_BASE_URL"])
-        if (url.scheme != "https" or url.hostname != "staging.algoray.tech"
+        if (url.scheme != "https" or not url.hostname
+                or (staging_only and url.hostname != "staging.algoray.tech")
                 or url.username or url.password or url.port not in (None, 443)
                 or url.path not in ("", "/") or url.query or url.fragment):
-            errors.append("API_BASE_URL: expected the staging HTTPS origin")
+            errors.append("API_BASE_URL: expected an approved HTTPS origin" if not staging_only else "API_BASE_URL: expected the staging HTTPS origin")
     except ValueError:
         errors.append("API_BASE_URL: invalid HTTPS origin")
     sender = options["FIREBASE_MESSAGING_SENDER_ID"]
