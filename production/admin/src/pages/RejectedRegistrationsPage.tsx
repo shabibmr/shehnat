@@ -1,3 +1,4 @@
+import {useMe} from '../auth/auth';
 import {useState} from 'react';
 import {useQuery,useMutation,useQueryClient} from '@tanstack/react-query';
 import {api,subjectLabel,type RejectedRegistration} from '../api/endpoints';
@@ -17,6 +18,8 @@ function ReopenRow({item}:{item:RejectedRegistration}){
  </form></Card>;
 }
 export function RejectedRegistrationsPage(){
- const q=useQuery({queryKey:['rejected-registrations'],queryFn:api.rejectedRegistrations,retry:false});
+ const allowed=useMe().canReopenRegistrations===true;
+ const q=useQuery({queryKey:['rejected-registrations'],queryFn:api.rejectedRegistrations,retry:false,enabled:allowed});
+ if(!allowed)return <Page title="Rejected registrations"><Empty>Owner access required.</Empty></Page>;
  return <Page title="Rejected registrations">{q.isPending?<Loading/>:q.error?<ErrorNote error={q.error}/>:q.data.items.length?q.data.items.map(item=><ReopenRow key={item.id} item={item}/>):<Empty>No rejected registrations.</Empty>}</Page>;
 }
