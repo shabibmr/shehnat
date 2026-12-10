@@ -38,7 +38,11 @@ final class KycBloc extends Bloc<KycEvent,KycState> {
             final sameDraft=data.application?.id==before.snapshot?.application?.id &&
               data.application?.version==before.snapshot?.application?.version &&
               data.application?.canSubmit==true;
-            emit(KycState(snapshot:data,evidence:sameDraft?before.evidence:const {}));
+            final allowed=data.recovered.map((e)=>e.versionId).toSet();
+            emit(KycState(snapshot:data,evidence:sameDraft?Map.unmodifiable({
+              for(final entry in before.evidence.entries)
+                if(allowed.contains(entry.value.versionId)) entry.key:entry.value
+            }):const {}));
           }
         case KycCreate():
           if(before.snapshot==null||before.snapshot!.application!=null||before.requiresReload) {

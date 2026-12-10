@@ -25,6 +25,21 @@ test('KYC submission to reviewed activation with disposable database and synthet
  const other=crypto.randomUUID();const otherReg=await call('POST','/api/v1/auth/register',other,{firstName:'Other',displayName:'Other'});assert.equal(otherReg.statusCode,201,otherReg.body);
  const foreign=await call('POST','/api/v1/me/documents',other,{documentType:'photo_id',mimeType:'application/pdf',filename:'other.pdf',base64:evidence.bytes.toString('base64')});assert.equal(foreign.statusCode,201,foreign.body);
  const foreignId=foreign.json().documentVersionId;
+ const recovery='/api/v1/me/kyc/evidence';
+ const recovered=await call('GET',recovery,token);assert.equal(recovered.statusCode,200,recovered.body);
+ assert.equal(recovered.headers['cache-control'],'no-store');
+ assert.deepEqual(recovered.json().items.map(x=>x.documentVersionId).sort(),[...docs].sort());
+ for(const row of recovered.json().items)assert.deepEqual(Object.keys(row).sort(),['documentType','documentVersionId','filename','scanStatus']);
+ const otherEvidence=await call('GET',recovery+'?actorId='+userId,other);
+ assert.equal(otherEvidence.statusCode,200,otherEvidence.body);
+ assert.deepEqual(otherEvidence.json().items.map(x=>x.documentVersionId),[foreignId]);
+ assert.equal((await app.inject({method:'GET',url:recovery})).statusCode,401);
+ assert.equal((await call('GET',recovery,reviewer)).statusCode,403);
+ const deniedActor=crypto.randomUUID();
+ const deniedReg=await call('POST','/api/v1/auth/register',deniedActor,{firstName:'No',displayName:'Permission'});
+ assert.equal(deniedReg.statusCode,201,deniedReg.body);
+ await pool.query('UPDATE user_roles SET revoked_at=now() WHERE user_id=$1',[deniedReg.json().userId]);
+ assert.equal((await call('GET',recovery,deniedActor)).statusCode,403);
 
  const country=(await pool.query("SELECT id FROM countries WHERE iso2='IN'")).rows[0].id;
  const draft=await call('POST','/api/v1/me/applications',token,{applicationType:'identity_kyc'});assert.equal(draft.statusCode,201,draft.body);

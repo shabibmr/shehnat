@@ -127,7 +127,7 @@ class _KycFormState extends State<_KycForm> {
               ScreenButton(label:'Reuse ${item.filename}',onPressed:editable?()=>context.read<KycBloc>().add(KycRecover(item.versionId)):null),
             ScreenButton(label:'Upload ${entry.value}',onPressed:editable?()=>_pick(entry.key):null),
           ],
-          if(snapshot!.legal.ready)...[
+          if(snapshot.legal.ready)...[
             for(final doc in snapshot.legal.items)...[
               ExpansionTile(title:Text(doc.title),subtitle:Text('Revision ${doc.revision}'),
                 children:[Padding(padding:const EdgeInsets.all(12),child:SelectableText(doc.body))]),

@@ -13,7 +13,8 @@ class FakeKycRepository extends KycRepository {
  FakeKycRepository():super(InvestorApi(ApiClient(baseUrl:'https://example.invalid')));
  int submits=0;
  final pending=Completer<void>();
- @override Future<KycSnapshot> load() async=>fixture.snapshot();
+ KycSnapshot data=fixture.snapshot();
+ @override Future<KycSnapshot> load() async=>data;
  @override Future<KycEvidence> upload(String type,String filename,Uint8List bytes) async=>fixture.evidence[type]!;
  @override Future<void> submit(String id,Map<String,dynamic> body){submits++;return pending.future;}
 }
@@ -30,6 +31,21 @@ Future<void> prepare(KycBloc bloc) async{
  await next(bloc,const KycConsentChanged('privacy',true),(s)=>s.accepted.length==2);
 }
 void main(){
+ test('only server-listed evidence can be recovered and refresh discards withdrawn evidence',() async{
+  final repo=FakeKycRepository();
+  final original=fixture.snapshot();
+  repo.data=KycSnapshot(original.applications,original.countries,original.legal,original.profile,
+    recovered:fixture.evidence.values.toList());
+  final bloc=KycBloc(repo,isCurrent:()=>true);
+  await next(bloc,const KycLoad(),(s)=>s.snapshot!=null&&!s.busy);
+  await next(bloc,const KycRecover('foreign'),(s)=>!s.busy);
+  expect(bloc.state.evidence,isEmpty);
+  await next(bloc,const KycRecover('photo'),(s)=>s.evidence.length==1&&!s.busy);
+  repo.data=original;
+  await next(bloc,const KycLoad(),(s)=>!s.busy&&s.snapshot==original);
+  expect(bloc.state.evidence,isEmpty);
+  await bloc.close();
+ });
  test('duplicate submit is suppressed and ambiguous result requires reload',() async{
   final repo=FakeKycRepository();
   final bloc=KycBloc(repo,isCurrent:()=>true);
