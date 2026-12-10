@@ -1,0 +1,47 @@
+name: ADM-007 Generate npm lockfiles (temporary)
+on:
+  push:
+    branches: ['codex/adm-007-reproducible-dependencies']
+    paths: ['.github/workflows/adm-007-lockfile-generation.yml']
+permissions:
+  contents: read
+jobs:
+  lockfiles:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Generate actual npm lockfiles without lifecycle scripts
+        run: |
+          node --version
+          npm --version
+          for app in admin backend; do
+            (cd "production/$app" && npm install --package-lock-only --ignore-scripts --no-audit --no-fund)
+          done
+      - name: Export lockfiles for connector commit
+        run: |
+          node --input-type=module <<'JS'
+          import { readFileSync } from 'node:fs';
+          import { createHash } from 'node:crypto';
+          for (const app of ['admin','backend']) {
+            const data = readFileSync('production/'+app+'/package-lock.json');
+            const lock = JSON.parse(data);
+            if (lock.lockfileVersion !== 3 || !lock.packages['']) throw new Error('invalid generated lockfile');
+            const base64 = data.toString('base64');
+            const chunks = base64.match(/.{1,2000}/g);
+            console.log('LOCKMETA '+app+' '+chunks.length+' '+data.length+' '+createHash('sha256').update(data).digest('hex'));
+            chunks.forEach((chunk,i)=>console.log('LOCKDATA '+app+' '+i+' '+chunk));
+          }
+          JS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: adm-007-npm-lockfiles
+          path: |
+            production/admin/package-lock.json
+            production/backend/package-lock.json
+          if-no-files-found: error
+          retention-days: 3
