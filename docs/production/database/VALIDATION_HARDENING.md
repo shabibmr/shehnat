@@ -1,0 +1,4 @@
+# Validation and hardening
+Phase 1 adds forward migration 008, a clean-database runner, corrected immutable-snapshot assertion, two-session competing debit test and PostgreSQL 18 GitHub Actions workflow. No new tables. Runtime evidence must come from CI or actual database execution; authoring is not execution. The runner requires a fresh disposable database and deliberately refuses nonempty public schema. CI uses an ephemeral database. Never run the concurrency fixture against production.
+## Remaining verification
+Review all CI failures, add repeatable idempotency races, approval races, reversals, role privilege tests, recovery and deadlock tests. Deferred balance check is defense in depth only; direct journal DML remains prohibited. Runtime owner/grants, full transactional adapter security, and original migration correctness must be verified. No claim of passing runtime validation.
