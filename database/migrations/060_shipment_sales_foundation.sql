@@ -269,14 +269,15 @@ BEGIN
  RETURN jsonb_build_object('id',q.id,'status',q.status,'version',q.version,'receiptId',q.posted_receipt_id,'journalId',(SELECT ledger_transaction_id FROM public.shipment_sale_receipts WHERE id=q.posted_receipt_id),'replayed',true);
  END IF;
  IF (q.status<>'pending' AND NOT (q.status='returned' AND p_action='reject')) OR q.version<>p_version OR s.status<>'confirmed' THEN RAISE EXCEPTION 'stale receipt' USING ERRCODE='40001'; END IF;
- IF EXISTS(SELECT 1 FROM public.sale_payment_exceptions WHERE request_id=q.id AND detection_phase='verification') AND p_action<>'confirm' THEN RAISE EXCEPTION 'verified overpayment requires dedicated reconciliation' USING ERRCODE='23514'; END IF;
+ IF EXISTS(SELECT 1 FROM public.sale_payment_exceptions WHERE request_id=q.id AND EXISTS(SELECT 1 FROM public.sale_payment_exception_verifications v WHERE v.request_id=q.id)) AND p_action<>'confirm' THEN RAISE EXCEPTION 'verified overpayment requires dedicated reconciliation' USING ERRCODE='23514'; END IF;
  IF EXISTS(SELECT 1 FROM public.sale_payment_exceptions WHERE request_id=q.id) AND p_action='return' THEN RAISE EXCEPTION 'overpayment requires reconciliation' USING ERRCODE='23514'; END IF;
  IF p_action='confirm' THEN
  IF NOT public.sale_receipts_enabled() OR NOT public.internal_funding_enabled() THEN RAISE EXCEPTION 'sale receipt disabled' USING ERRCODE='55000'; END IF;
  IF EXISTS(SELECT 1 FROM public.shipment_sale_shortfalls WHERE sale_id=s.id AND status='approved') OR EXISTS(SELECT 1 FROM public.settlements WHERE listing_id=lid) THEN RAISE EXCEPTION 'collection closed' USING ERRCODE='40001'; END IF;
  PERFORM public.sale_evidence_check(sh,q.evidence_version_id,'sale_receipt');
- PERFORM 1 FROM public.sale_receiving_accounts WHERE account_ref=q.receiving_account_ref AND is_active FOR SHARE;
+ PERFORM 1 FROM public.sale_receiving_accounts WHERE account_ref=q.receiving_account_ref AND is_active FOR UPDATE;
  IF NOT FOUND THEN RAISE EXCEPTION 'receiving account not approved' USING ERRCODE='23514'; END IF;
+ IF EXISTS(SELECT 1 FROM public.sale_payment_exception_verifications v JOIN public.shipment_receipt_requests e ON e.id=v.request_id WHERE e.id<>q.id AND e.receiving_account_ref=q.receiving_account_ref AND e.external_reference=q.external_reference) THEN RAISE EXCEPTION 'payment already under verified reconciliation' USING ERRCODE='23505'; END IF;
  SELECT coalesce(sum(amount_cents),0) INTO total FROM public.shipment_sale_receipts WHERE sale_id=s.id;
  IF total+q.amount_cents>s.amount_cents THEN RETURN public.sale_record_overpayment(q.id,p_actor,greatest(s.amount_cents-total,0)::bigint,'verification'); END IF;
  IF EXISTS(SELECT 1 FROM public.sale_payment_exceptions WHERE request_id=q.id) THEN RAISE EXCEPTION 'exception requires dedicated reconciliation' USING ERRCODE='23514'; END IF;
@@ -450,6 +451,7 @@ BEGIN
  IF EXISTS(SELECT 1 FROM public.shipments sh LEFT JOIN public.shipment_progress sp ON sp.shipment_id=sh.id WHERE sh.listing_version_id=l.approved_version_id AND (coalesce(sp.derived_stage,0)<>5 OR (public.sale_collection_projection(sh.id)->>'collectionClosed') IS DISTINCT FROM 'true')) THEN blockers:=array_append(blockers,'shipment_or_collection_open'); END IF;
  IF EXISTS(SELECT 1 FROM public.shipment_expenses e JOIN public.shipments sh ON sh.id=e.shipment_id WHERE sh.listing_version_id=l.approved_version_id AND e.status IN ('proposed','approved')) THEN blockers:=array_append(blockers,'unresolved_expense'); END IF;
  IF EXISTS(SELECT 1 FROM public.listing_cancellations WHERE listing_id=p_listing AND status IN ('proposed','approved','executed')) THEN blockers:=array_append(blockers,'cancellation_pending_or_executed'); END IF;
+ IF EXISTS(SELECT 1 FROM public.sale_payment_exceptions e JOIN public.shipment_receipt_requests q ON q.id=e.request_id JOIN public.shipment_sales z ON z.id=e.sale_id JOIN public.shipments sh ON sh.id=z.shipment_id WHERE sh.listing_version_id=l.approved_version_id AND q.status<>'rejected') THEN blockers:=array_append(blockers,'payment_reconciliation_open'); END IF;
  IF EXISTS(SELECT 1 FROM public.settlements WHERE listing_id=p_listing) THEN blockers:=array_append(blockers,'settlement_already_exists'); END IF;
  RETURN jsonb_build_object('listingId',p_listing,'capitalCents',cap::text,'refundCents',refunds::text,'receivedCents',receipts::text,'paidExpenseCents',expenses::text,'expectedEscrowCents',expected::text,'actualEscrowCents',actual::text,'reconciliationStatus',CASE WHEN l.status='completed' THEN 'post_settlement_not_supported' WHEN actual=expected THEN 'matched' ELSE 'mismatch' END,'shipments',items,'preconditionsSatisfied',cardinality(blockers)=0,'blockers',to_jsonb(blockers),'settlementAuthorized',false);
 END $$;
@@ -574,6 +576,14 @@ CREATE TABLE public.sale_payment_exceptions(
 ALTER TABLE public.sale_payment_exceptions ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.sale_payment_exceptions FROM PUBLIC;
 CREATE TRIGGER immutable_sale_payment_exception BEFORE UPDATE OR DELETE ON public.sale_payment_exceptions FOR EACH ROW EXECUTE FUNCTION public.common_reject_mutation();
+CREATE TABLE public.sale_payment_exception_verifications(
+ request_id uuid PRIMARY KEY REFERENCES public.sale_payment_exceptions(request_id),
+ verified_by uuid NOT NULL REFERENCES public.users(id),
+ verified_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.sale_payment_exception_verifications ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.sale_payment_exception_verifications FROM PUBLIC;
+CREATE TRIGGER immutable_sale_exception_verification BEFORE UPDATE OR DELETE ON public.sale_payment_exception_verifications FOR EACH ROW EXECUTE FUNCTION public.common_reject_mutation();
 CREATE FUNCTION public.sale_record_overpayment(p_request uuid,p_actor uuid,p_remaining bigint,p_phase text) RETURNS jsonb LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $exception$
 DECLARE q public.shipment_receipt_requests%ROWTYPE;
 BEGIN
@@ -583,6 +593,10 @@ BEGIN
  IF FOUND THEN
  INSERT INTO public.audit_logs(actor_id,actor_kind,action,entity_type,entity_id,details) VALUES(p_actor,'user','receipt.overpayment_exception','shipment_receipt_request',q.id,jsonb_build_object('remainingCents',p_remaining::text,'observedCents',q.amount_cents::text,'phase',p_phase));
  INSERT INTO public.outbox_events(event_type,aggregate_type,aggregate_id,dedupe_key,payload) VALUES('sale.receipt_exception','shipment_sale',q.sale_id,'sale-receipt-exception:'||q.id,jsonb_build_object('requestId',q.id,'exceptionType','overpayment'));
+ END IF;
+ IF p_phase='verification' THEN
+ INSERT INTO public.sale_payment_exception_verifications(request_id,verified_by) VALUES(q.id,p_actor) ON CONFLICT(request_id) DO NOTHING;
+ IF FOUND THEN INSERT INTO public.audit_logs(actor_id,actor_kind,action,entity_type,entity_id) VALUES(p_actor,'user','receipt.overpayment_verified','shipment_receipt_request',q.id); END IF;
  END IF;
  RETURN jsonb_build_object('id',q.id,'status','reconciliation_required','version',q.version,'exceptionType','overpayment','replayed',false);
 END $exception$;
@@ -594,7 +608,7 @@ BEGIN
  IF NOT EXISTS(SELECT 1 FROM public.shipment_sales WHERE id=p_sale) THEN RAISE EXCEPTION 'not_found' USING ERRCODE='P0002'; END IF;
  IF p_offset IS NULL OR p_offset NOT BETWEEN 0 AND 100000 THEN RAISE EXCEPTION 'invalid offset' USING ERRCODE='22023'; END IF;
  SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.detected_at DESC,x.request_id DESC),'[]'::jsonb) INTO items FROM
- (SELECT e.request_id,e.observed_amount_cents::text,e.remaining_cents::text,e.excess_cents::text,e.detected_at,e.detection_phase,q.status AS request_status,q.external_reference,q.receiving_account_ref,q.evidence_version_id,q.reason AS decision_reason,CASE WHEN q.status='rejected' THEN 'rejected_observation' ELSE 'open' END reconciliation_status FROM public.sale_payment_exceptions e JOIN public.shipment_receipt_requests q ON q.id=e.request_id WHERE e.sale_id=p_sale ORDER BY e.detected_at DESC,e.request_id DESC OFFSET p_offset LIMIT 101) x;
+ (SELECT e.request_id,e.observed_amount_cents::text,e.remaining_cents::text,e.excess_cents::text,e.detected_at,e.detection_phase,EXISTS(SELECT 1 FROM public.sale_payment_exception_verifications v WHERE v.request_id=e.request_id) independently_verified,q.status AS request_status,q.external_reference,q.receiving_account_ref,q.evidence_version_id,q.reason AS decision_reason,CASE WHEN q.status='rejected' THEN 'rejected_observation' ELSE 'open' END reconciliation_status FROM public.sale_payment_exceptions e JOIN public.shipment_receipt_requests q ON q.id=e.request_id WHERE e.sale_id=p_sale ORDER BY e.detected_at DESC,e.request_id DESC OFFSET p_offset LIMIT 101) x;
  RETURN jsonb_build_object('items',CASE WHEN jsonb_array_length(items)>100 THEN items-100 ELSE items END,'hasMore',jsonb_array_length(items)>100);
 END $exception$;
 REVOKE ALL ON FUNCTION public.sale_payment_exception_list(uuid,uuid,integer) FROM PUBLIC;
