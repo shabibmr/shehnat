@@ -193,6 +193,9 @@ class InvestorFixture {
           'withdrawalRestricted': false,
           'financialExecutionEnabled': enabled,
         };
+      } else if (path == '/api/v1/me/wallet/top-ups') {
+        body = {'currency':'USD','initiationEnabled':false,
+          'unavailableReason':'payment_provider_not_configured','items':[], 'hasMore':false};
       } else if (path == '/api/v1/me/wallet/transactions') {
         body = {'items': [], 'nextCursor': null};
       } else if (path == '/api/v1/me/portfolio') {

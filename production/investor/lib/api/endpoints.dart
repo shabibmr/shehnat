@@ -87,6 +87,7 @@ const investorEndpoints = <ApiEndpoint>[
     EndpointStatus.live,
     'Investment detail',
   ),
+  ApiEndpoint('GET', '/api/v1/me/wallet/top-ups', EndpointStatus.live, 'Add funds history'),
   ApiEndpoint(
     'POST',
     '/api/v1/me/wallet/top-ups',
