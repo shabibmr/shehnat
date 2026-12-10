@@ -1,0 +1,2 @@
+# Trade finance actual cash basis
+Status: proposed implementation detail, 2026-12-10. Keep contribution/refund, obligation/payment and invoice/receipt separate. Actual cash movement links posted journal; proceeds authorization does not create money. Treasury overrun shares capital risk under accepted ADR 0002. Execution gated until typed adapters and validation. See ../production/trade-finance/LEDGER_INTEGRATION.md.

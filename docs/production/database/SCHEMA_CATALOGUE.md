@@ -1,5 +1,5 @@
 # Schema catalogue — 74 tables
-61 tables have physical definitions (001–005); remaining 13 are logical candidates, not executable migrations.
+70 tables have physical definitions (001–006); remaining 4 are logical candidates, not executable migrations.
 
 ## IAM (5)
 - `users`

@@ -6,7 +6,7 @@ psql -v ON_ERROR_STOP=1 -d shehnat -f database/migrations/002_party_management.s
 psql -v ON_ERROR_STOP=1 -d shehnat -f database/seeds/001_reference.sql
 psql -v ON_ERROR_STOP=1 -d shehnat -f database/tests/001_foundation_party_smoke.sql
 ```
-61 physical tables of 74 logical tables. SQL has not been executed in PostgreSQL during authoring. Country seed is a sample, not launch-ready. No default exposure limit, blocked-country policy, credentials or approved financial rules. Do not enable production financial activity. See ../docs/production/README.md.
+70 physical tables of 74 logical tables. SQL has not been executed in PostgreSQL during authoring. Country seed is a sample, not launch-ready. No default exposure limit, blocked-country policy, credentials or approved financial rules. Do not enable production financial activity. See ../docs/production/README.md.
 
 ## Common services (003)
 ```sh
@@ -31,3 +31,10 @@ psql -v ON_ERROR_STOP=1 -d shehnat -f database/seeds/004_trade_management.sql
 psql -v ON_ERROR_STOP=1 -d shehnat -f database/tests/004_trade_management_smoke.sql
 ```
 Draft only; approval and execution gated.
+
+## Trade finance (006)
+```sh
+psql -v ON_ERROR_STOP=1 -d shehnat -f database/migrations/006_trade_finance.sql
+psql -v ON_ERROR_STOP=1 -d shehnat -f database/tests/005_trade_finance_smoke.sql
+```
+No seed required. Financial execution gated.
