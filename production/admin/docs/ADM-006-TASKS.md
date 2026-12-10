@@ -9,7 +9,7 @@ Baseline: 7301ca1110354db4c57c36218974ba2972981a84. Status is evidence-based; OP
 | ADM-006-03 | Isolated PostgreSQL 18 Compose service | 02 | Fresh PG18 starts with healthy service and isolated volumes | DONE (both PG18 browser jobs started Compose DB) |
 | ADM-006-04 | Backend and Admin startup | 02 | Actual server and Vite proxy use npm ci and local URLs | DONE (actual backend and Admin startup reached Playwright) |
 | ADM-006-05 | Start, stop, reset and health scripts | 03,04 | Documented commands work; reset explicit and local-only | DONE (CI job 149596253198 confirmed reset, second startup and health) |
-| ADM-006-06 | Destructive-operation safeguards | 03 | Reject external database/hosts, shared volumes and unapproved reset | PARTIAL (unconfirmed/remote/duplicate rejected; shared-volume guard added, CI pending) |
+| ADM-006-06 | Destructive-operation safeguards | 03 | Reject external database/hosts, shared volumes and unapproved reset | DONE (unconfirmed, remote, duplicate and shared-volume reset rejected; healthy stack retained in CI) |
 | ADM-006-07 | Migration identities and ordering | 01 | Full filenames, ordering and identity validation recorded | DONE (both PG18 migration identity/order validations passed) |
 | ADM-006-08 | PG18 complete validation | 03,07 | All migration/seed/smoke/race tests pass, PG17 retained | DONE (migration 069 PG18 PR/push and PG17 each 46/46, no skips) |
 | ADM-006-09 | Separate database identities | 03,07 | Actual direct restricted runtime login; owner rejected | DONE (actual restricted server started; owner refusal startup check passed) |
@@ -52,3 +52,5 @@ Authored five further browser scenarios covering KYC recovery and lifecycle, com
 At a8ceeea migration 069 PG17/PG18 all passed 46/46 tests. Extended company decisions, transport fault/retry and independent closed-gate financial state tests; browser verification pending.
 
 Verified intermediate push job 149596253198 at 00f52a9: 10/10 browser tests, no failures/skips; guarded reset/restart completed, pre/post/rebuilt runtime checks passed. Two additional tasks now DONE (05,17). Expanded lifecycle and shared-volume guard remain pending. Do not infer expanded acceptance from this checkpoint.
+
+Shared-volume refusal verified in jobs 149600142458, 149600121234, 149600827903. Exact gate assertion had wrong key; corrected inventory to nine observed false switches without modifying settings. Expanded browser execution pending.
