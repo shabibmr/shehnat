@@ -6,7 +6,5 @@ const apiBaseUrl = String.fromEnvironment(
   defaultValue: 'http://localhost:8080',
 );
 
-/// Release builds hide the pasted-token field unless this define is set.
-const allowDevToken = bool.fromEnvironment('ALLOW_DEV_TOKEN');
-
-bool get devTokenEnabled => kDebugMode || allowDevToken;
+/// Pasted credentials are never available in distributed release builds.
+bool get devTokenEnabled => kDebugMode;
