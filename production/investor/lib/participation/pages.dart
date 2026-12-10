@@ -342,7 +342,7 @@ class _InvestForm extends StatefulWidget {
   State<_InvestForm> createState() => _InvestState();
 }
 
-class _InvestState extends ConsumerState<_InvestForm> {
+class _InvestState extends State<_InvestForm> {
   final _form = GlobalKey<FormState>();
   final _amountController = TextEditingController();
   late final ParticipationBloc _bloc;
