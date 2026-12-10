@@ -59,7 +59,9 @@ The screen list in code is `lib/router/screens.dart`.
 
 ## Conventions
 
-- **Money.** The API sends integer cents as strings. Format with `usdFromCents`. Do not parse money as a float.
+- **Money.** The API sends integer cents as strings. Format with `usdFromCents` or `MoneyText`. A JSON number is rejected. Do not parse money as a float.
+- **Models.** `lib/models/records.dart` parses the live account, party, KYC, listing, funding and wallet payloads. Account status and KYC status stay separate fields.
+- **Shared widgets.** `lib/widgets/shared.dart` holds the status line, money text, figure row, listing row, transaction row, and the loading, empty and error body.
 - **State.** Riverpod. `sessionProvider` holds the token and the local equity preview. Read it with `ref.watch` in `build`.
 - **Navigation.** GoRouter. `context.go` switches tabs. `context.push` opens a detail. Auth redirects live in `redirectFor`.
 - **Theme.** `lib/theme/shehnat_theme.dart`, copied from `docs/design-system/assets/Flutter/shehnat_theme.dart`. Widgets take colours from the theme.

@@ -7,6 +7,7 @@ import 'package:shehnat_investor/config.dart';
 import 'package:shehnat_investor/router/screens.dart';
 import 'package:shehnat_investor/screens/scaffold_page.dart';
 import 'package:shehnat_investor/session/session.dart';
+import 'package:shehnat_investor/widgets/shared.dart';
 
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
@@ -19,6 +20,12 @@ class HomePage extends StatelessWidget {
       title: screen.title,
       purpose: screen.purpose,
       children: [
+        const AsyncBody(
+          loading: false,
+          empty: true,
+          emptyMessage: 'Live listings load from the API.',
+          child: SizedBox.shrink(),
+        ),
         ScreenButton(
           label: 'Open a sample shipment',
           onPressed: () => context.go('/shipments/$sampleListingId'),
@@ -39,6 +46,12 @@ class ShipmentsPage extends StatelessWidget {
       title: screen.title,
       purpose: screen.purpose,
       children: [
+        const AsyncBody(
+          loading: false,
+          empty: true,
+          emptyMessage: 'Live shipments load from the API.',
+          child: SizedBox.shrink(),
+        ),
         ScreenButton(
           label: 'Open a sample shipment',
           onPressed: () => context.push('/shipments/$sampleListingId'),
@@ -91,8 +104,12 @@ class InvestPage extends StatelessWidget {
       children: [
         Text('Listing $listingId'),
         const SizedBox(height: 12),
+        const StatusLine(
+          label: 'Financial execution is disabled',
+          tone: StatusTone.warning,
+        ),
         const Text(
-          'POST /api/v1/listings/:id/contributions with amountCents and an Idempotency-Key. The server returns 503 while financial execution is disabled.',
+          'POST /api/v1/listings/:id/contributions with amountCents and an Idempotency-Key.',
         ),
       ],
     );
@@ -153,10 +170,12 @@ class WalletPage extends StatelessWidget {
       title: screen.title,
       purpose: screen.purpose,
       children: [
-        const Text(
-          'Live calls: GET /api/v1/me/wallet and GET /api/v1/me/wallet/transactions. Balances arrive as cent strings.',
+        const AsyncBody(
+          loading: false,
+          empty: true,
+          emptyMessage: 'No wallet statement loaded.',
+          child: SizedBox.shrink(),
         ),
-        const SizedBox(height: 12),
         ScreenButton(
           label: 'Add funds',
           onPressed: () => context.push('/wallet/add'),
@@ -228,6 +247,7 @@ class KycStatusPage extends StatelessWidget {
       title: screen.title,
       purpose: screen.purpose,
       children: const [
+        StatusLine(label: 'KYC status is not loaded'),
         Text(
           'GET /api/v1/me/party returns kyc_status. GET /api/v1/me/applications lists the identity application.',
         ),
@@ -251,6 +271,7 @@ class ProfilePage extends ConsumerWidget {
       children: [
         Text('API ${api.baseUrl}'),
         const SizedBox(height: 12),
+        const StatusLine(label: 'KYC status is not loaded'),
         const Text('Notifications will list here when the inbox API exists.'),
         const SizedBox(height: 12),
         ScreenButton(

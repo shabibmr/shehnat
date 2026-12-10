@@ -1,0 +1,271 @@
+import 'package:shehnat_investor/models/json_read.dart';
+
+/// `GET /api/v1/me`. Account state and KYC state stay on [Party].
+class Account {
+  const Account({
+    required this.id,
+    required this.accountType,
+    required this.partyId,
+    required this.permissions,
+  });
+
+  factory Account.fromJson(Map<String, dynamic> json) {
+    return Account(
+      id: reqString(json, 'id'),
+      accountType: reqString(json, 'accountType'),
+      partyId: optString(json, 'partyId'),
+      permissions: reqStringList(json, 'permissions'),
+    );
+  }
+
+  final String id;
+  final String accountType;
+  final String? partyId;
+  final List<String> permissions;
+}
+
+/// `GET /api/v1/me/party`. `status` and `kycStatus` are separate.
+class Party {
+  const Party({
+    required this.id,
+    required this.firstName,
+    required this.lastName,
+    required this.displayName,
+    required this.preferredLanguage,
+    required this.status,
+    required this.kycStatus,
+    required this.version,
+  });
+
+  factory Party.fromJson(Map<String, dynamic> json) {
+    return Party(
+      id: reqString(json, 'id'),
+      firstName: optString(json, 'first_name'),
+      lastName: optString(json, 'last_name'),
+      displayName: reqString(json, 'display_name'),
+      preferredLanguage: optString(json, 'preferred_language'),
+      status: reqString(json, 'status'),
+      kycStatus: reqString(json, 'kyc_status'),
+      version: reqInt(json, 'version'),
+    );
+  }
+
+  final String id;
+  final String? firstName;
+  final String? lastName;
+  final String displayName;
+  final String? preferredLanguage;
+  final String status;
+  final String kycStatus;
+  final int version;
+}
+
+class KycApplication {
+  const KycApplication({
+    required this.id,
+    required this.applicationType,
+    required this.status,
+    required this.currentRevision,
+    required this.version,
+  });
+
+  factory KycApplication.fromJson(Map<String, dynamic> json) {
+    return KycApplication(
+      id: reqString(json, 'id'),
+      applicationType: reqString(json, 'application_type'),
+      status: reqString(json, 'status'),
+      currentRevision: reqInt(json, 'current_revision'),
+      version: reqInt(json, 'version'),
+    );
+  }
+
+  static List<KycApplication> listFromJson(Map<String, dynamic> json) {
+    return reqItems(json, KycApplication.fromJson);
+  }
+
+  final String id;
+  final String applicationType;
+  final String status;
+  final int currentRevision;
+  final int version;
+}
+
+class PartyDocument {
+  const PartyDocument({
+    required this.id,
+    required this.documentType,
+    required this.status,
+    required this.createdAt,
+  });
+
+  factory PartyDocument.fromJson(Map<String, dynamic> json) {
+    return PartyDocument(
+      id: reqString(json, 'id'),
+      documentType: reqString(json, 'document_type'),
+      status: reqString(json, 'status'),
+      createdAt: reqString(json, 'created_at'),
+    );
+  }
+
+  static List<PartyDocument> listFromJson(Map<String, dynamic> json) {
+    return reqItems(json, PartyDocument.fromJson);
+  }
+
+  final String id;
+  final String documentType;
+  final String status;
+  final String createdAt;
+}
+
+class ListingSummary {
+  const ListingSummary({
+    required this.id,
+    required this.name,
+    required this.categoryId,
+    required this.originCountryId,
+    required this.destinationCountryId,
+    required this.fundingTargetCents,
+    required this.expectedSaleCents,
+    required this.minimumInvestmentCents,
+    required this.managerCapitalPct,
+    required this.investorProfitPct,
+    required this.cycleDays,
+    required this.stage,
+  });
+
+  factory ListingSummary.fromJson(Map<String, dynamic> json) {
+    return ListingSummary(
+      id: reqString(json, 'id'),
+      name: reqString(json, 'name'),
+      categoryId: reqString(json, 'category_id'),
+      originCountryId: reqString(json, 'origin_country_id'),
+      destinationCountryId: reqString(json, 'destination_country_id'),
+      fundingTargetCents: reqCents(json, 'funding_target_cents'),
+      expectedSaleCents: reqCents(json, 'expected_sale_cents'),
+      minimumInvestmentCents: reqCents(json, 'minimum_investment_cents'),
+      managerCapitalPct: reqDecimal(json, 'manager_capital_pct'),
+      investorProfitPct: reqDecimal(json, 'investor_profit_pct'),
+      cycleDays: reqInt(json, 'cycle_days'),
+      stage: reqInt(json, 'stage'),
+    );
+  }
+
+  static List<ListingSummary> listFromJson(Map<String, dynamic> json) {
+    return reqItems(json, ListingSummary.fromJson);
+  }
+
+  final String id;
+  final String name;
+  final String categoryId;
+  final String originCountryId;
+  final String destinationCountryId;
+  final String fundingTargetCents;
+  final String expectedSaleCents;
+  final String minimumInvestmentCents;
+  final String managerCapitalPct;
+  final String investorProfitPct;
+  final int cycleDays;
+  final int stage;
+}
+
+class FundingProgress {
+  const FundingProgress({
+    required this.id,
+    required this.status,
+    required this.targetCents,
+    required this.raisedCents,
+    required this.remainingCents,
+    required this.managerDepositCents,
+  });
+
+  factory FundingProgress.fromJson(Map<String, dynamic> json) {
+    return FundingProgress(
+      id: reqString(json, 'id'),
+      status: reqString(json, 'status'),
+      targetCents: reqCents(json, 'target_cents'),
+      raisedCents: reqCents(json, 'raised_cents'),
+      remainingCents: reqCents(json, 'remaining_cents'),
+      managerDepositCents: reqCents(json, 'manager_deposit_cents'),
+    );
+  }
+
+  final String id;
+  final String status;
+  final String targetCents;
+  final String raisedCents;
+  final String remainingCents;
+  final String managerDepositCents;
+}
+
+class WalletSnapshot {
+  const WalletSnapshot({
+    required this.currency,
+    required this.walletBalanceCents,
+    required this.withdrawalHoldCents,
+    required this.complianceHoldCents,
+    required this.withdrawalRestricted,
+    required this.financialExecutionEnabled,
+  });
+
+  factory WalletSnapshot.fromJson(Map<String, dynamic> json) {
+    return WalletSnapshot(
+      currency: reqString(json, 'currency'),
+      walletBalanceCents: reqCents(json, 'walletBalanceCents'),
+      withdrawalHoldCents: reqCents(json, 'withdrawalHoldCents'),
+      complianceHoldCents: reqCents(json, 'complianceHoldCents'),
+      withdrawalRestricted: reqBool(json, 'withdrawalRestricted'),
+      financialExecutionEnabled: reqBool(json, 'financialExecutionEnabled'),
+    );
+  }
+
+  final String currency;
+  final String walletBalanceCents;
+  final String withdrawalHoldCents;
+  final String complianceHoldCents;
+  final bool withdrawalRestricted;
+  final bool financialExecutionEnabled;
+}
+
+class WalletTransaction {
+  const WalletTransaction({
+    required this.id,
+    required this.kind,
+    required this.postedAt,
+    required this.amountCents,
+    required this.accountKind,
+  });
+
+  factory WalletTransaction.fromJson(Map<String, dynamic> json) {
+    return WalletTransaction(
+      id: reqString(json, 'id'),
+      kind: reqString(json, 'kind'),
+      postedAt: reqString(json, 'posted_at'),
+      amountCents: reqCents(json, 'amount_cents'),
+      accountKind: reqString(json, 'account_kind'),
+    );
+  }
+
+  final String id;
+  final String kind;
+  final String postedAt;
+  final String amountCents;
+  final String accountKind;
+}
+
+class WalletTransactions {
+  const WalletTransactions({required this.items, required this.nextCursor});
+
+  factory WalletTransactions.fromJson(Map<String, dynamic> json) {
+    final cursor = json.containsKey('nextCursor') ? json['nextCursor'] : null;
+    if (cursor != null && cursor is! String) {
+      throw FormatException('expected string', 'nextCursor');
+    }
+    return WalletTransactions(
+      items: reqItems(json, WalletTransaction.fromJson),
+      nextCursor: cursor as String?,
+    );
+  }
+
+  final List<WalletTransaction> items;
+  final String? nextCursor;
+}
