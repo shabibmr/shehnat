@@ -482,14 +482,22 @@ END $claims$;
 CREATE TRIGGER claim_sale_incoming_payment AFTER INSERT ON public.sale_external_payment_registry FOR EACH ROW EXECUTE FUNCTION public.claim_sale_incoming_payment();
 -- Wallet credits remain blocked by the existing payment gate. This trigger
 -- also protects the future adapter when it is intentionally implemented.
+-- Future wallet provider adapters must supply the verified common bank identity.
+-- Provider-local transaction IDs alone are not comparable with a bank reference.
+ALTER TABLE public.payment_transactions
+ ADD COLUMN receiving_account_ref text REFERENCES public.sale_receiving_accounts(account_ref),
+ ADD COLUMN verified_external_reference text;
 CREATE FUNCTION public.claim_wallet_incoming_payment() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $claims$
 BEGIN
  IF TG_OP='UPDATE' AND OLD.status='credited' THEN
- IF NEW.provider_code IS DISTINCT FROM OLD.provider_code OR NEW.provider_transaction_ref IS DISTINCT FROM OLD.provider_transaction_ref OR NEW.ledger_transaction_id IS DISTINCT FROM OLD.ledger_transaction_id OR NEW.status IS DISTINCT FROM OLD.status THEN RAISE EXCEPTION 'credited payment identity immutable'; END IF;
+ IF NEW.provider_code IS DISTINCT FROM OLD.provider_code OR NEW.provider_transaction_ref IS DISTINCT FROM OLD.provider_transaction_ref OR NEW.receiving_account_ref IS DISTINCT FROM OLD.receiving_account_ref OR NEW.verified_external_reference IS DISTINCT FROM OLD.verified_external_reference OR NEW.ledger_transaction_id IS DISTINCT FROM OLD.ledger_transaction_id OR NEW.status IS DISTINCT FROM OLD.status THEN RAISE EXCEPTION 'credited payment identity immutable'; END IF;
  RETURN NEW;
  END IF;
  IF NEW.status='credited' THEN
- INSERT INTO public.external_incoming_payment_claims VALUES(btrim(NEW.provider_code),lower(btrim(NEW.provider_transaction_ref)),'wallet_topup',NEW.id,NEW.ledger_transaction_id);
+ IF NEW.receiving_account_ref IS NULL OR length(btrim(coalesce(NEW.verified_external_reference,''))) NOT BETWEEN 1 AND 200 OR NOT EXISTS(SELECT 1 FROM public.sale_receiving_accounts WHERE account_ref=NEW.receiving_account_ref AND is_active) THEN
+ RAISE EXCEPTION 'verified common incoming payment identity required' USING ERRCODE='23514';
+ END IF;
+ INSERT INTO public.external_incoming_payment_claims VALUES(NEW.receiving_account_ref,lower(btrim(NEW.verified_external_reference)),'wallet_topup',NEW.id,NEW.ledger_transaction_id);
  END IF;
  RETURN NEW;
 END $claims$;
