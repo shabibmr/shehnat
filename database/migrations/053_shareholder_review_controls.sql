@@ -96,6 +96,29 @@ GRANT EXECUTE ON FUNCTION public.staff_record_shareholder_review(uuid,uuid,integ
 
 -- Review records are non-executable until approved rules and settlement/funding adapters exist.
 -- Never allow them to silently fall through to ordinary approval/funding.
+CREATE FUNCTION public.staff_shareholder_review(p_actor uuid,p_request uuid)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $read$
+DECLARE ar public.approval_requests%ROWTYPE; lv public.listing_versions%ROWTYPE; l public.listings%ROWTYPE; x public.listing_shareholder_reviews%ROWTYPE; items jsonb; owner_actor boolean; finance_actor boolean;
+BEGIN
+ owner_actor:=public.common_is_owner(p_actor);
+ SELECT EXISTS(SELECT 1 FROM public.users u JOIN public.user_roles ur ON ur.user_id=u.id AND ur.revoked_at IS NULL JOIN public.roles r ON r.id=ur.role_id AND r.is_active WHERE u.id=p_actor AND u.status='active' AND u.account_type='staff' AND r.code='finance') INTO finance_actor;
+ IF NOT(owner_actor OR finance_actor) THEN PERFORM public.trade_read_review(p_actor,p_request); END IF;
+ SELECT * INTO ar FROM public.approval_requests WHERE id=p_request AND subject_type='listing_review' FOR SHARE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'not_found' USING ERRCODE='P0002'; END IF;
+ SELECT v.* INTO STRICT lv FROM public.approval_subjects sub JOIN public.listing_versions v ON v.id=sub.listing_version_id WHERE sub.id=ar.subject_id;
+ SELECT * INTO STRICT l FROM public.listings WHERE id=lv.listing_id FOR SHARE;
+ IF ar.status<>'pending' OR l.status<>'in_review' OR l.current_revision<>lv.revision THEN RAISE EXCEPTION 'stale_review' USING ERRCODE='40001'; END IF;
+ SELECT * INTO x FROM public.listing_shareholder_reviews WHERE listing_version_id=lv.id;
+ items:='[]'::jsonb;
+ IF owner_actor THEN
+ SELECT coalesce(jsonb_agg(to_jsonb(q) ORDER BY q.display_name,q.id),'[]'::jsonb) INTO items FROM
+ (SELECT p.id,p.display_name FROM public.parties p JOIN public.party_roles r ON r.party_id=p.id AND r.role_code='shareholder' AND r.status='active' WHERE p.id<>l.manager_party_id AND public.shareholder_eligible(p.id) ORDER BY p.display_name,p.id LIMIT 101) q;
+ END IF;
+ RETURN jsonb_build_object('buyerPartyId',x.buyer_party_id,'buyerName',(SELECT display_name FROM public.parties WHERE id=x.buyer_party_id),'waiverRequested',coalesce(x.waiver_requested,false),'version',ar.version,'canSelectBuyer',owner_actor,'canAuthorizeWaiver',owner_actor OR finance_actor,'candidates',CASE WHEN jsonb_array_length(items)>100 THEN items-100 ELSE items END,'hasMore',jsonb_array_length(items)>100,'financialExecutionEnabled',false);
+END $read$;
+REVOKE ALL ON FUNCTION public.staff_shareholder_review(uuid,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.staff_shareholder_review(uuid,uuid) TO shehnat_api_trade;
+
 CREATE FUNCTION public.guard_shareholder_review_release() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $guard$
 BEGIN
  IF NEW.status IN ('approved','live') AND NEW.status IS DISTINCT FROM OLD.status AND EXISTS(SELECT 1 FROM public.listing_shareholder_reviews x JOIN public.listing_versions v ON v.id=x.listing_version_id WHERE v.listing_id=NEW.id AND v.revision=NEW.current_revision AND (x.buyer_party_id IS NOT NULL OR x.waiver_requested)) THEN
