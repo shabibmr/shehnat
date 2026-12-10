@@ -64,5 +64,5 @@ BEGIN
  denied:=false;
  BEGIN PERFORM trade_reopen_listing(uid,lid,(SELECT version FROM listings WHERE id=lid)); EXCEPTION WHEN serialization_failure THEN denied:=true; END;
  IF NOT denied OR NOT EXISTS(SELECT 1 FROM listings WHERE id=lid AND status='rejected') THEN RAISE EXCEPTION 'final listing reopened'; END IF;
-END $;
+END $$;
 ROLLBACK;
