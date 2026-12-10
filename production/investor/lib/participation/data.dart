@@ -73,10 +73,8 @@ final listingProvider = Provider.autoDispose.family<ReadBloc<ListingDetail>, Str
 final walletProvider = Provider.autoDispose<ReadBloc<WalletSnapshot>>(
   (ref) => _startRead(ref, ref.watch(investorReadRepositoryProvider).wallet),
 );
-final transactionsProvider = FutureProvider.autoDispose<WalletTransactions>(
-  (ref) async => WalletTransactions.fromJson(
-    await ref.watch(investorApiProvider).walletTransactions(),
-  ),
+final transactionsProvider = Provider.autoDispose<ReadBloc<WalletTransactions>>(
+  (ref) => _startRead(ref, ref.watch(investorReadRepositoryProvider).transactions),
 );
 
 class PortfolioData {
@@ -108,13 +106,14 @@ class HoldingData {
   final bool hasMore;
 }
 
-final portfolioProvider = FutureProvider.autoDispose<PortfolioData>(
-  (ref) async =>
-      PortfolioData.fromJson(await ref.watch(investorApiProvider).portfolio()),
+final portfolioProvider = Provider.autoDispose<ReadBloc<PortfolioData>>(
+  (ref) => _startRead(ref, ref.watch(investorReadRepositoryProvider).portfolio),
 );
-final holdingProvider = FutureProvider.autoDispose.family<HoldingData, String>(
-  (ref, id) async =>
-      HoldingData.fromJson(await ref.watch(investorApiProvider).holding(id)),
+final holdingProvider = Provider.autoDispose.family<ReadBloc<HoldingData>, String>(
+  (ref, id) {
+    final repository = ref.watch(investorReadRepositoryProvider);
+    return _startRead(ref, () => repository.holding(id));
+  },
 );
 
 class ParticipationContext {
@@ -136,23 +135,11 @@ class ParticipationContext {
       party.kycStatus == 'approved';
 }
 
-final participationProvider = FutureProvider.autoDispose
-    .family<ParticipationContext, String>((ref, id) async {
-      final api = ref.watch(investorApiProvider);
+final participationProvider = Provider.autoDispose
+    .family<ReadBloc<ParticipationContext>, String>((ref, id) {
+      final repository = ref.watch(investorReadRepositoryProvider);
       final store = ref.watch(pendingStoreProvider);
-      final account = Account.fromJson(await api.me());
-      final values = await Future.wait([
-        api.listingDetail(id),
-        api.wallet(),
-        api.party(),
-      ]);
-      return ParticipationContext(
-        ListingDetail.fromJson(values[0]),
-        WalletSnapshot.fromJson(values[1]),
-        account,
-        Party.fromJson(values[2]),
-        await store.read(account.id, id),
-      );
+      return _startRead(ref, () => repository.participation(id, store));
     });
 
 String participationError(Object error) {
@@ -173,7 +160,7 @@ String participationError(Object error) {
   return 'We could not load or confirm this request. Check your connection and try again.';
 }
 
- // Typed read boundary; no financial mutation is exposed here.
+// Typed read boundary; no financial mutation is exposed here.
 final class InvestorReadRepository {
   InvestorReadRepository(this._api);
   final InvestorApi _api;
@@ -186,4 +173,29 @@ final class InvestorReadRepository {
 
   Future<WalletSnapshot> wallet() async =>
       WalletSnapshot.fromJson(await _api.wallet());
+
+  Future<WalletTransactions> transactions() async =>
+      WalletTransactions.fromJson(await _api.walletTransactions());
+
+  Future<PortfolioData> portfolio() async =>
+      PortfolioData.fromJson(await _api.portfolio());
+
+  Future<HoldingData> holding(String id) async =>
+      HoldingData.fromJson(await _api.holding(id));
+
+  Future<ParticipationContext> participation(String id, PendingStore store) async {
+    final account = Account.fromJson(await _api.me());
+    final values = await Future.wait([
+      _api.listingDetail(id),
+      _api.wallet(),
+      _api.party(),
+    ]);
+    return ParticipationContext(
+      ListingDetail.fromJson(values[0]),
+      WalletSnapshot.fromJson(values[1]),
+      account,
+      Party.fromJson(values[2]),
+      await store.read(account.id, id),
+    );
+  }
 }
