@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../domain/repositories/session_repository.dart';
@@ -16,6 +17,13 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
   final SessionRepository _repository;
 
   Future<void> _handle(AuthEvent event, Emitter<AuthState> emit) async {
+    if (event is AuthEquityPreviewChanged) {
+      final current = state;
+      if (kDebugMode && current is AuthAuthenticated) {
+        emit(AuthAuthenticated(current.account, equityPreview: event.enabled));
+      }
+      return;
+    }
     emit(const AuthLoading());
     try {
       switch (event) {
@@ -31,6 +39,8 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
           }
           final account = await _repository.authenticate(credential);
           emit(AuthAuthenticated(account));
+        case AuthEquityPreviewChanged():
+          return;
         case AuthSignOutRequested():
           await _repository.signOut();
           emit(const AuthSignedOut());
