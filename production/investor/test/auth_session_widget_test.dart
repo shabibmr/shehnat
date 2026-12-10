@@ -9,6 +9,8 @@ import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_event.dart';
 import 'package:shehnat_investor/features/investor_data/presentation/financial_scope.dart';
 import 'google_auth_bloc_test.dart' show FakeGoogleRepository;
+import 'package:shehnat_investor/router/app_router.dart';
+import 'package:shehnat_investor/participation/submission.dart';
 import 'participation_fixtures.dart';
 
 class AppGoogleRepository extends FakeGoogleRepository {
@@ -17,6 +19,46 @@ class AppGoogleRepository extends FakeGoogleRepository {
     SessionAccount(accountId:'account-1',credential:'same-token',providerUid:uid);
 }
 void main(){
+  testWidgets('foreground KYC revocation closes an open wallet command route without deleting recovery intent', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final fixture = InvestorFixture();
+    const pending = PendingContribution(amountCents: '5000', key: 'unconfirmed-contribution');
+    await fixture.store.write('account-1', fixtureListingId, pending);
+    await tester.pumpWidget(ShehnatInvestorApp(
+      sessionRepository: FixtureSessionRepository(initialCredential: 'fixture'),
+      createClient: (_) => fixture.client(),
+      pendingStore: fixture.store,
+    ));
+    await tester.pumpAndSettle();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    final context = tester.element(find.byType(NavigationBar));
+    final access = context.read<AccessBloc>();
+    final router = context.read<InvestorRouter>().router;
+    expect(access.state.canOpenWalletCommands, isTrue);
+    router.go('/wallet/withdraw');
+    await tester.pumpAndSettle();
+    expect(router.routeInformationProvider.value.uri.path, '/wallet/withdraw');
+
+    fixture.currentVerification = false;
+    await tester.pump(const Duration(minutes: 1));
+    await tester.pumpAndSettle();
+    expect(access.state.canOpenWalletCommands, isFalse);
+    expect(router.routeInformationProvider.value.uri.path, '/kyc/status');
+    expect(await fixture.store.read('account-1', fixtureListingId), same(pending));
+    expect(fixture.writes, 0);
+
+    router.go('/wallet/add');
+    await tester.pumpAndSettle();
+    expect(router.routeInformationProvider.value.uri.path, '/kyc/status');
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('foreground permission refresh is bounded and pauses while inactive', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
