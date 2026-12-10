@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router';
-import { clearDrafts, useDraft } from '../lib/draft';
+import { useClearDrafts, useDraft } from '../lib/draft';
 import { api, type AssessmentOutcome, type DecisionAction } from '../api/endpoints';
 import { ListingPlanView } from '../components/ListingPlanView';
 import { Card, DecisionForm, Empty, ErrorNote, Loading, Page, Status } from '../components/ui';
@@ -17,6 +17,7 @@ export function ListingReviewPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const qc = useQueryClient();
+  const clearDrafts = useClearDrafts();
   const key = ['listing-review', id];
   const q = useQuery({ queryKey: key, queryFn: () => api.listingReview(id) });
   const listingId = q.data?.listingId;
