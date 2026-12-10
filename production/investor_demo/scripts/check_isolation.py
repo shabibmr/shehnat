@@ -1,13 +1,13 @@
-"""Fail CI if the demo gains any non-Flutter runtime dependency or imports."""
+"""Fail CI if the demo gains any unapproved runtime dependency or imports."""
 from pathlib import Path
 import re
 
 root = Path(__file__).resolve().parents[1]
 pubspec = (root / "pubspec.yaml").read_text()
 runtime = pubspec.split("\ndependencies:\n", 1)[1].split("\ndev_dependencies:", 1)[0]
-if runtime.strip() != "flutter:\n    sdk: flutter":
+if runtime.strip() != "flutter:\n    sdk: flutter\n  material_ui: ^1.1.0":
     raise SystemExit("Unexpected demo runtime dependency")
-allowed = {"dart:async", "package:flutter/material.dart", "demo_session.dart"}
+allowed = {"dart:async", "package:material_ui/material_ui.dart", "demo_session.dart"}
 for path in (root / "lib").rglob("*.dart"):
     source = path.read_text()
     for statement in re.findall(r"(?m)^\s*(?:import|export|part)\s+[^;]+;", source):
