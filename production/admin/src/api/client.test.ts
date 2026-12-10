@@ -1,5 +1,5 @@
 import {afterEach,describe,expect,it,vi} from 'vitest';
-import {request,setTokenProvider,setUnauthorizedHandler} from './client';
+import {request,setTokenProvider,setUnauthorizedHandler,invalidateApiSession} from './client';
 afterEach(()=>{vi.unstubAllGlobals();setTokenProvider(async()=>null);setUnauthorizedHandler(()=>{});});
 describe('authenticated API requests',()=>{
  it('reports 401 without replaying a mutation',async()=>{
@@ -24,5 +24,23 @@ describe('authenticated API requests',()=>{
   vi.stubGlobal('fetch',vi.fn(async()=>new Response(JSON.stringify({code:'forbidden'}),{status:403})));
   await expect(request('GET','/api/v1/staff/test')).rejects.toMatchObject({status:403,code:'forbidden'});
   expect(unauthorized).not.toHaveBeenCalled();
+ });
+ it('rejects an old session response after switching accounts',async()=>{
+  let finish!:(r:Response)=>void;
+  const fetchMock=vi.fn(()=>new Promise<Response>(resolve=>{finish=resolve}));
+  vi.stubGlobal('fetch',fetchMock);
+  const unauthorized=vi.fn();setUnauthorizedHandler(unauthorized);
+  const pending=request('GET','/api/v1/me');
+  await Promise.resolve();
+  invalidateApiSession();
+  finish(Response.json({code:'invalid_token'},{status:401}));
+  await expect(pending).rejects.toMatchObject({code:'session_changed'});
+  expect(unauthorized).not.toHaveBeenCalled();
+ });
+ it('treats inactive account as a session-wide denial',async()=>{
+  const denied=vi.fn();setUnauthorizedHandler(denied);
+  vi.stubGlobal('fetch',vi.fn(async()=>Response.json({code:'account_not_active'},{status:403})));
+  await expect(request('GET','/api/v1/me')).rejects.toMatchObject({status:403});
+  expect(denied).toHaveBeenCalledWith('account_not_active');
  });
 });
