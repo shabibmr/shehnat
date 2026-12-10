@@ -432,7 +432,8 @@ See [BE-19 specification](docs/production/trade-finance/TREASURY_OVERRUN_FUNDING
 Baseline 9be47d1; migration 065. PR #55 uses 062/063 and passed combined BE-19 CI at c1bd637; still separate.
 - [x] Author immutable plan snapshots, effective pending-step duration/owner/swap/stage overlays, independently approved skip with second finance authorization for cost-bearing skip, evidence, versioning, reconciliation and audit history.
 - [x] Author effective execution and investor-safe revised schedule, incident report/review and financial settlement blockers, scoped APIs, SQL and restricted-runtime concurrency regressions.
-- [ ] Verify fresh CI on final synchronized head and combined PR #55 compatibility.
+- [x] Initial synchronized code head 58ede665 passed database 48606963063, integration 48606963082 and adapter 48606962874; logs confirm both smoke fixtures, competing approvals and restricted HTTP tests ran successfully.
+- [ ] Revalidate final head after remaining scope is completed and combined PR #55 integration. Do not merge the partial scope.
 - [ ] Complete structural add/remove, broader cost amendment and assigned-user/pre-activation handling, late step tracking and approved financial resolution adapters; no unsupported policy invented. Draft until acceptance or explicit scope split.
 - [ ] Staging UAT and release authorization. No live migration or gate activation.
 See [BE-20 specification](docs/production/trade-finance/SHIPMENT_AMENDMENTS.md).
