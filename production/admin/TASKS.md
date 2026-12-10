@@ -323,3 +323,6 @@ Manual correction 52b58b3 resolved fixture bootstrap. PG18 PR/push and PG17 vali
 
 ### ADM-006 ten-scenario acceptance checkpoint
 PR #64 at 61dec2a: both PG18 jobs passed; real browser jobs 149592785955 and 149592751162 passed 7 of 10, including reviewer concurrency, two shipments and individual Broker approval. Scoped KYC check projection fixed in migration 069; tests paced under the unchanged rate limiter. Register 15 verified, 14 partial, 1 open. Additional decision, company, evidence and master-data scenarios authored; full acceptance and merge remain pending. No staging or financial activation.
+
+### ADM-006 migration 069 and remaining acceptance checkpoint
+PR #64 at a8ceeea: PG17 and both PG18 validation jobs passed 46/46, no skips/failures; browser runs pending. Extended Broker correction lifecycle, authenticated PDF transport recovery, independent closed Shareholder gate reconciliation, guarded Compose ownership and exact closed-gate checks. Register 15 done, 14 partial, 1 open until actual browser and reset verification. No live environment or financial activation.

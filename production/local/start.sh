@@ -3,6 +3,7 @@ set -euo pipefail
 source "$(dirname "$0")/common.sh"
 [[ ! -e "$STATE" && ! -L "$STATE" ]] || { echo 'Existing state: stop then explicit reset required' >&2; exit 2; }
 [[ "$(node -p 'process.versions.node.split(".")[0]')" == 24 ]] || { echo 'Node 24 required' >&2; exit 2; }
+assert_disposable_project
 umask 077
 mkdir "$STATE"
 mkdir "$STATE/evidence"
