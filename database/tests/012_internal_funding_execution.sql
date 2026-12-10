@@ -51,7 +51,7 @@ BEGIN
  END;
  IF NOT denied OR (SELECT status FROM listings WHERE id=listing_id_v)<>'in_review' OR (SELECT status FROM approval_requests WHERE id=request_id_v)<>'pending' OR EXISTS(SELECT 1 FROM ledger_accounts WHERE listing_id=listing_id_v) THEN RAISE EXCEPTION 'failed exposure validation did not roll back'; END IF;
  UPDATE manager_profiles SET exposure_limit=1000000 WHERE party_id=manager_party;
-  INSERT INTO approval_actions(request_id,workflow_id,step_id,actor_id,action) VALUES(request_id_v,workflow_id_v,step_id_v,staff_id,'approve');
+  PERFORM listing_decide_review(staff_id,request_id_v,1,'approve',NULL);
  IF (SELECT status FROM listings WHERE id=listing_id_v)<>'approved' THEN RAISE EXCEPTION 'listing approval failed'; END IF;
  SELECT id INTO escrow_id FROM ledger_accounts WHERE listing_id=listing_id_v AND kind='escrow';
  SELECT id INTO manager_wallet FROM ledger_accounts WHERE party_id=manager_party AND kind='wallet';

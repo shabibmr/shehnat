@@ -45,6 +45,8 @@ try{
  const unassigned=await call('POST','/api/v1/staff/approvals/'+rid+'/actions',staffToken,{version:assigned.json().version,action:'unassign'});assert.equal(unassigned.statusCode,200,unassigned.body);
  assert.equal((await call('GET','/api/v1/staff/listings/'+id,reviewerToken)).statusCode,404);
  const assessment=await call('POST','/api/v1/staff/listing-reviews/'+rid+'/assessment',staffToken,{version:unassigned.json().version,marketPriceCents:'300000',assessment:'Synthetic assessment',outcome:'acceptable'});assert.equal(assessment.statusCode,200,assessment.body);
+ const unauthorizedDecision=await call('POST','/api/v1/staff/listing-reviews/'+rid+'/decision',reviewerToken,{version:assessment.json().version,action:'return',reason:'Not assigned'});assert.equal(unauthorizedDecision.statusCode,403,unauthorizedDecision.body);
+ const staleDecision=await call('POST','/api/v1/staff/listing-reviews/'+rid+'/decision',staffToken,{version:1,action:'return',reason:'Stale request'});assert.equal(staleDecision.statusCode,409,staleDecision.body);
  const blocked=await call('POST','/api/v1/staff/listing-reviews/'+rid+'/decision',staffToken,{version:assessment.json().version,action:'approve'});assert.equal(blocked.statusCode,422,blocked.body);
  const offered=await call('POST','/api/v1/staff/listing-reviews/'+rid+'/terms-offer',staffToken,{version:assessment.json().version,managerCapitalPct:25,investorProfitPct:65,minimumInvestmentCents:'2000',reason:'Synthetic terms adjustment'});assert.equal(offered.statusCode,200,offered.body);
  const offers=await call('GET','/api/v1/me/listings/'+id+'/terms-offers',token);assert.equal(offers.statusCode,200,offers.body);assert.equal(offers.json().items.length,1);const offer=offers.json().items[0];

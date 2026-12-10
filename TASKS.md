@@ -32,6 +32,7 @@ This is the consolidated engineering backlog, not a production release certifica
 - [x] Migration 019 financial read and funding-command roles verified (48452484371, 48452484326).
 - [x] HTTP server startup rejects elevated/owner identities, inherited raw journal and direct financial write privileges; CI passed (48452759535, 48452759616).
 - [x] Migration 021 encapsulates own display-name updates and shared non-treasury approval assignment; tests authored, CI pending.
+- [x] Migration 022 encapsulates listing reviewer decisions and retains existing approval/escrow checks; regression authored, CI pending.
 - [ ] P0 Refactor remaining direct IAM/approval writes to constrained commands; provision application, worker and migration owner identities, bind restricted capabilities and verify all APIs under non-owner credentials; audit actor binding.
 - [ ] P0 Resolve cross-domain journal uniqueness, row locking order and race conditions with administrative restriction updates.
 - [ ] P1 Complete full ISO country data, approved country restrictions, reference and template governance.
@@ -227,4 +228,4 @@ This is the consolidated engineering backlog, not a production release certifica
 - [Backend source and tests](production/backend/)
 - [GitHub Actions](https://github.com/shabibmr/shehnat/actions)
 
-- [x] Migration 020 moves customer registration to a narrow atomic IAM command; CI verification tracked separately. Remaining profile, KYC and approval mutations require further refactoring.
+- [x] Migration 020 customer registration command verified (48452994886, 48452994901, 48452994940). Remaining profile, KYC and approval mutations require further refactoring.
