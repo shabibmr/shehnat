@@ -7,9 +7,9 @@ $gate$;
 CREATE TABLE public.shipment_amendment_requests(
  change_id uuid PRIMARY KEY REFERENCES public.shipment_plan_changes(id),
  step_id uuid NOT NULL REFERENCES public.shipment_steps(id),
- kind text NOT NULL CHECK(kind IN ('duration','owner','reorder','stage','skip')),
+ kind text NOT NULL CHECK(kind IN ('duration','owner','reorder','stage','skip','assigned_user','cost','add','remove')),
  base_revision integer NOT NULL CHECK(base_revision>=0),
- execution_version integer NOT NULL CHECK(execution_version>0),
+ execution_version integer NOT NULL CHECK(execution_version>=0),
  evidence_version_id uuid NOT NULL REFERENCES public.document_versions(id),
  request_key text NOT NULL,
  requested_by uuid NOT NULL REFERENCES public.users(id),
@@ -24,6 +24,7 @@ CREATE TABLE public.shipment_amendment_requests(
  CHECK(finance_id IS NULL OR (finance_id<>requested_by AND finance_id<>reviewer_id)),
  CHECK((status='applied')=(applied_revision IS NOT NULL AND applied_at IS NOT NULL))
 );
+ALTER TABLE public.shipment_steps ADD COLUMN amendment_origin_id uuid UNIQUE REFERENCES public.shipment_amendment_requests(change_id);
 CREATE INDEX ix_amendment_step ON public.shipment_amendment_requests(step_id,status);
 CREATE TABLE public.shipment_incident_reports(
  id uuid PRIMARY KEY DEFAULT uuidv7(),
@@ -60,12 +61,33 @@ CREATE FUNCTION public.amendment_read_actor(p_actor uuid,p_shipment uuid) RETURN
 BEGIN
  IF NOT public.amendment_reviewer(p_actor,p_shipment) THEN PERFORM public.sale_actor(p_actor,p_shipment); END IF;
 END $read$;
+CREATE FUNCTION public.amendment_context(p_shipment uuid) RETURNS uuid LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $context$
+DECLARE l public.listings%ROWTYPE;
+BEGIN
+ SELECT ls.* INTO l FROM public.shipments sh JOIN public.listings ls ON ls.approved_version_id=sh.listing_version_id WHERE sh.id=p_shipment FOR UPDATE OF ls;
+ IF NOT FOUND THEN RAISE EXCEPTION 'not_found' USING ERRCODE='P0002'; END IF;
+ IF l.status<>'live' OR EXISTS(SELECT 1 FROM public.listing_cancellations WHERE listing_id=l.id AND status IN ('proposed','approved','executed')) OR EXISTS(SELECT 1 FROM public.settlements WHERE listing_id=l.id) THEN RAISE EXCEPTION 'shipment unavailable' USING ERRCODE='40001'; END IF;
+ RETURN l.id;
+END $context$;
+CREATE FUNCTION public.amendment_check_cash(p_listing uuid) RETURNS void LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $cash$
+DECLARE target numeric; initial numeric; actual numeric; net numeric; v uuid;
+BEGIN
+ SELECT l.approved_version_id,lv.funding_target_cents INTO v,target FROM public.listings l JOIN public.listing_versions lv ON lv.id=l.approved_version_id WHERE l.id=p_listing FOR UPDATE OF l;
+ initial:=public.initial_funded_capital(p_listing);
+ IF initial=target THEN PERFORM public.proceeds_check_cash(p_listing,0); PERFORM public.proceeds_check_capital(p_listing,NULL); RETURN; END IF;
+ SELECT raised_cents-refunded_cents INTO net FROM public.listing_capital_summary WHERE listing_id=p_listing;
+ SELECT b.balance_cents INTO actual FROM public.ledger_accounts a JOIN public.ledger_balances b ON b.account_id=a.id WHERE a.listing_id=p_listing AND a.kind='escrow';
+ IF initial<0 OR initial>target OR net IS DISTINCT FROM initial OR actual IS DISTINCT FROM net OR EXISTS(SELECT 1 FROM public.contribution_refunds WHERE listing_id=p_listing) OR EXISTS(SELECT 1 FROM public.shipment_execution_runs r JOIN public.shipments sh ON sh.id=r.shipment_id WHERE sh.listing_version_id=v) OR EXISTS(SELECT 1 FROM public.shipment_expenses e JOIN public.shipments sh ON sh.id=e.shipment_id WHERE sh.listing_version_id=v) OR EXISTS(SELECT 1 FROM public.shipment_sale_receipts r JOIN public.shipments sh ON sh.id=r.shipment_id WHERE sh.listing_version_id=v) THEN RAISE EXCEPTION 'preactivation capital reconciliation mismatch' USING ERRCODE='23514'; END IF;
+END $cash$;
+CREATE FUNCTION public.amendment_assignee_valid(p_shipment uuid,p_kind text,p_actor uuid) RETURNS boolean LANGUAGE sql STABLE SET search_path=pg_catalog,public,pg_temp AS $assignee$
+ SELECT p_actor IS NULL OR (CASE WHEN p_kind='operations' THEN EXISTS(SELECT 1 FROM public.users u JOIN public.user_roles ur ON ur.user_id=u.id JOIN public.roles r ON r.id=ur.role_id WHERE u.id=p_actor AND u.status='active' AND u.account_type='staff' AND ur.revoked_at IS NULL AND r.is_active AND r.code IN ('operations','owner')) WHEN p_kind='manager' THEN EXISTS(SELECT 1 FROM public.shipments sh JOIN public.listings l ON l.approved_version_id=sh.listing_version_id JOIN public.parties p ON p.id=l.manager_party_id JOIN public.users u ON u.id=p.user_id JOIN public.party_roles pr ON pr.party_id=p.id AND pr.role_code='manager' AND pr.status='active' WHERE sh.id=p_shipment AND u.id=p_actor AND u.status='active' AND u.account_type='customer' AND p.status='active' AND p.kyc_status='approved' AND NOT EXISTS(SELECT 1 FROM public.party_restrictions x WHERE x.party_id=p.id AND x.restriction_type IN ('listing_block','account_suspension') AND x.effective_from<=now() AND (x.effective_to IS NULL OR x.effective_to>now()) AND x.released_at IS NULL)) ELSE false END)
+$assignee$;
 ALTER TABLE public.shipment_sale_evidence DROP CONSTRAINT shipment_sale_evidence_purpose_check;
 ALTER TABLE public.shipment_sale_evidence ADD CONSTRAINT shipment_sale_evidence_purpose_check CHECK(purpose IN ('sale_invoice','sale_receipt','sale_shortfall','proceeds_evidence','amendment_evidence','incident_evidence'));
 CREATE OR REPLACE FUNCTION public.sale_evidence_upload(p_actor uuid,p_shipment uuid,p_type text,p_filename text,p_mime text,p_size bigint,p_hash text,p_storage text,p_key text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE manager uuid; did uuid; vid uuid;
 BEGIN
- PERFORM public.expense_context(p_shipment);
+ IF p_type IN ('amendment_evidence','incident_evidence') THEN PERFORM public.amendment_context(p_shipment); ELSE PERFORM public.expense_context(p_shipment); END IF;
  manager:=public.sale_actor(p_actor,p_shipment);
  IF p_type IS NULL OR p_type NOT IN ('sale_invoice','sale_receipt','sale_shortfall','proceeds_evidence','amendment_evidence','incident_evidence') OR p_filename IS NULL OR length(p_filename) NOT BETWEEN 1 AND 200 OR p_mime IS NULL OR p_mime NOT IN ('application/pdf','image/jpeg','image/png') OR p_size IS NULL OR p_size NOT BETWEEN 1 AND 5242880 OR p_hash IS NULL OR p_hash !~ '^[0-9a-f]{64}$' OR p_storage IS NULL OR p_storage !~ '^[0-9a-f]{64}$' OR p_key IS NULL OR length(btrim(p_key)) NOT BETWEEN 1 AND 200 THEN RAISE EXCEPTION 'invalid evidence metadata' USING ERRCODE='22023'; END IF;
  INSERT INTO public.documents(owner_party_id,document_type,created_by) VALUES(manager,p_type,p_actor) RETURNING id INTO did;
@@ -93,11 +115,19 @@ CREATE VIEW public.shipment_effective_steps AS
  coalesce(x.item->>'ownerKind',s.owner_kind) effective_owner_kind,
  coalesce((x.item->>'sequenceNo')::integer,s.sequence_no) effective_sequence_no,
  CASE WHEN x.item IS NOT NULL THEN (x.item->>'stageId')::uuid ELSE s.stage_id END effective_stage_id,
- CASE WHEN s.status='skipped' THEN 0 ELSE s.planned_cost_cents END effective_cost_cents
+ CASE WHEN s.status='skipped' THEN 0 ELSE coalesce((x.item->>'costCents')::bigint,s.planned_cost_cents) END effective_cost_cents,
+ CASE WHEN x.item IS NOT NULL THEN (x.item->>'ownerUserId')::uuid ELSE s.owner_user_id END effective_owner_user_id
  FROM public.shipment_steps s LEFT JOIN LATERAL(
- SELECT j.item FROM public.shipment_amendment_requests a JOIN public.shipment_plan_changes p ON p.id=a.change_id CROSS JOIN LATERAL jsonb_array_elements(p.after_snapshot->'steps') j(item)
- WHERE p.shipment_id=s.shipment_id AND a.status='applied' AND j.item->>'id'=s.id::text ORDER BY a.applied_revision DESC LIMIT 1
- ) x ON true;
+ SELECT p.after_snapshot FROM public.shipment_amendment_requests a JOIN public.shipment_plan_changes p ON p.id=a.change_id
+ WHERE p.shipment_id=s.shipment_id AND a.status='applied' ORDER BY a.applied_revision DESC LIMIT 1
+ ) latest ON true LEFT JOIN LATERAL(SELECT j.item FROM jsonb_array_elements(latest.after_snapshot->'steps') j(item) WHERE j.item->>'id'=s.id::text) x ON true
+ WHERE latest.after_snapshot IS NULL OR x.item IS NOT NULL;
+-- Original plan totals never include step identities introduced by a live amendment.
+CREATE OR REPLACE VIEW public.listing_plan_totals AS
+ SELECT v.id AS listing_version_id,
+ coalesce((SELECT sum(sh.expected_goods_cost_cents) FROM public.shipments sh WHERE sh.listing_version_id=v.id),0)+coalesce((SELECT sum(st.planned_cost_cents) FROM public.shipment_steps st JOIN public.shipments sh ON sh.id=st.shipment_id WHERE sh.listing_version_id=v.id AND st.amendment_origin_id IS NULL),0) AS calculated_target_cents,
+ coalesce((SELECT sum(sh.expected_sale_cents) FROM public.shipments sh WHERE sh.listing_version_id=v.id),0) AS calculated_sale_cents,
+ coalesce((SELECT max(sh.planned_start_days::bigint+coalesce((SELECT sum(st.planned_duration_days) FROM public.shipment_steps st WHERE st.shipment_id=sh.id AND st.amendment_origin_id IS NULL),0)) FROM public.shipments sh WHERE sh.listing_version_id=v.id),0) AS calculated_cycle_days FROM public.listing_versions v;
 REVOKE ALL ON public.shipment_effective_steps FROM PUBLIC;
 CREATE FUNCTION public.shipment_effective_cycle(p_version uuid) RETURNS integer LANGUAGE sql STABLE SET search_path=pg_catalog,public,pg_temp AS $cycle$
  SELECT coalesce(max(sh.planned_start_days+coalesce((SELECT sum(CASE WHEN s.status='skipped' THEN 0 ELSE s.effective_duration_days END) FROM public.shipment_effective_steps s WHERE s.shipment_id=sh.id),0)),0)::integer FROM public.shipments sh WHERE sh.listing_version_id=p_version
@@ -116,10 +146,10 @@ CREATE OR REPLACE VIEW public.shipment_progress AS
  AND NOT EXISTS (SELECT 1 FROM public.shipment_stages required WHERE required.stage_no BETWEEN 1 AND s.stage_no AND NOT EXISTS(SELECT 1 FROM public.shipment_effective_steps st WHERE st.shipment_id=sh.id AND st.effective_stage_id=required.id))
  AND NOT EXISTS (SELECT 1 FROM public.shipment_effective_steps st JOIN public.shipment_stages tag ON tag.id=st.effective_stage_id WHERE st.shipment_id=sh.id AND tag.stage_no BETWEEN 1 AND s.stage_no AND NOT (st.status IN ('verified','skipped') OR (st.status='done' AND NOT st.verification_required)))),0) AS derived_stage FROM public.shipments sh;
 CREATE FUNCTION public.amendment_snapshot(p_shipment uuid) RETURNS jsonb LANGUAGE sql STABLE SET search_path=pg_catalog,public,pg_temp AS $snapshot$
- SELECT jsonb_build_object('steps',coalesce(jsonb_agg(jsonb_build_object('id',s.id,'sequenceNo',s.effective_sequence_no,'ownerKind',s.effective_owner_kind,'durationDays',s.effective_duration_days,'stageId',s.effective_stage_id,'costCents',s.effective_cost_cents::text) ORDER BY s.effective_sequence_no),'[]'::jsonb)) FROM public.shipment_effective_steps s WHERE s.shipment_id=p_shipment
+ SELECT jsonb_build_object('steps',coalesce(jsonb_agg(jsonb_build_object('id',s.id,'sequenceNo',s.effective_sequence_no,'ownerKind',s.effective_owner_kind,'ownerUserId',s.effective_owner_user_id,'name',s.name,'verificationRequired',s.verification_required,'requiredDocuments',coalesce((SELECT jsonb_agg(q.document_type ORDER BY q.document_type) FROM public.shipment_step_requirements q WHERE q.step_id=s.id AND q.required),'[]'::jsonb),'durationDays',s.effective_duration_days,'stageId',s.effective_stage_id,'costCents',s.effective_cost_cents::text) ORDER BY s.effective_sequence_no),'[]'::jsonb)) FROM public.shipment_effective_steps s WHERE s.shipment_id=p_shipment
 $snapshot$;
 CREATE FUNCTION public.amendment_after(p_shipment uuid,p_step uuid,p_kind text,p_value jsonb) RETURNS jsonb LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $after$
-DECLARE st public.shipment_effective_steps%ROWTYPE; other public.shipment_effective_steps%ROWTYPE; old jsonb; item jsonb; items jsonb:='[]'; new_item jsonb; duration integer; stage uuid; stage_num integer; owner text; destination integer;
+DECLARE st public.shipment_effective_steps%ROWTYPE; other public.shipment_effective_steps%ROWTYPE; old jsonb; item jsonb; items jsonb:='[]'; new_item jsonb; duration integer; stage uuid; stage_num integer; owner text; destination integer; assigned uuid; cost bigint; new_id uuid; docs jsonb; add_name text; verify_required boolean;
 BEGIN
  SELECT * INTO st FROM public.shipment_effective_steps WHERE id=p_step AND shipment_id=p_shipment;
  IF NOT FOUND THEN RAISE EXCEPTION 'not_found' USING ERRCODE='P0002'; END IF;
@@ -130,7 +160,23 @@ BEGIN
  IF duration>365 OR duration=st.effective_duration_days THEN RAISE EXCEPTION 'invalid or unchanged duration' USING ERRCODE='22023'; END IF;
  ELSIF p_kind='owner' THEN
  owner:=p_value#>>'{}';
- IF jsonb_typeof(p_value)<>'string' OR owner NOT IN ('manager','operations') OR owner=st.effective_owner_kind OR st.owner_user_id IS NOT NULL THEN RAISE EXCEPTION 'invalid owner or assigned user' USING ERRCODE='22023'; END IF;
+ IF jsonb_typeof(p_value)<>'string' OR owner NOT IN ('manager','operations') OR owner=st.effective_owner_kind OR st.effective_owner_user_id IS NOT NULL THEN RAISE EXCEPTION 'invalid owner or assigned user' USING ERRCODE='22023'; END IF;
+ ELSIF p_kind='assigned_user' THEN
+ IF p_value IS DISTINCT FROM 'null'::jsonb AND (jsonb_typeof(p_value)<>'string' OR (p_value#>>'{}') !~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$') THEN RAISE EXCEPTION 'invalid assignee' USING ERRCODE='22023'; END IF;
+ assigned:=(p_value#>>'{}')::uuid;
+ IF assigned IS NOT DISTINCT FROM st.effective_owner_user_id OR NOT public.amendment_assignee_valid(p_shipment,st.effective_owner_kind,assigned) THEN RAISE EXCEPTION 'invalid or unchanged assignee' USING ERRCODE='23514'; END IF;
+ ELSIF p_kind='cost' THEN
+ IF jsonb_typeof(p_value)<>'string' OR (p_value#>>'{}') !~ '^(0|[1-9][0-9]{0,9})$' THEN RAISE EXCEPTION 'invalid cost cents' USING ERRCODE='22023'; END IF;
+ cost:=(p_value#>>'{}')::bigint;
+ IF cost>1000000000 OR cost=st.effective_cost_cents THEN RAISE EXCEPTION 'invalid or unchanged cost' USING ERRCODE='23514'; END IF;
+ ELSIF p_kind='add' THEN
+ IF jsonb_typeof(p_value)<>'object' OR NOT (p_value ?& ARRAY['id','name','ownerKind','durationDays','stage','costCents','verificationRequired','requiredDocuments']) OR p_value-ARRAY['id','name','ownerKind','durationDays','stage','costCents','verificationRequired','requiredDocuments']<>'{}'::jsonb OR jsonb_typeof(p_value->'name')<>'string' OR length(btrim(p_value->>'name')) NOT BETWEEN 1 AND 200 OR jsonb_typeof(p_value->'durationDays')<>'number' OR p_value->>'durationDays' !~ '^[0-9]{1,3}$' OR jsonb_typeof(p_value->'stage')<>'number' OR p_value->>'stage' !~ '^[1-5]$' OR jsonb_typeof(p_value->'costCents')<>'string' OR p_value->>'costCents' !~ '^(0|[1-9][0-9]{0,9})$' OR jsonb_typeof(p_value->'verificationRequired')<>'boolean' OR jsonb_typeof(p_value->'requiredDocuments')<>'array' OR p_value->>'ownerKind' NOT IN ('manager','operations') THEN RAISE EXCEPTION 'invalid added step' USING ERRCODE='22023'; END IF;
+ new_id:=(p_value->>'id')::uuid; duration:=(p_value->>'durationDays')::integer; cost:=(p_value->>'costCents')::bigint; add_name:=btrim(p_value->>'name'); owner:=p_value->>'ownerKind'; verify_required:=(p_value->>'verificationRequired')::boolean; docs:=p_value->'requiredDocuments';
+ IF duration>365 OR cost>1000000000 OR new_id IS NULL OR EXISTS(SELECT 1 FROM public.shipment_steps WHERE id=new_id) OR (SELECT count(*) FROM public.shipment_effective_steps WHERE shipment_id=p_shipment)>=100 OR jsonb_array_length(docs)>20 OR EXISTS(SELECT 1 FROM jsonb_array_elements(docs) d WHERE jsonb_typeof(d)<>'string' OR length(btrim(d#>>'{}')) NOT BETWEEN 1 AND 100) OR (SELECT count(DISTINCT d) FROM jsonb_array_elements(docs) d)<>jsonb_array_length(docs) THEN RAISE EXCEPTION 'added step bounds or identity invalid' USING ERRCODE='23514'; END IF;
+ SELECT id INTO stage FROM public.shipment_stages WHERE stage_no=(p_value->>'stage')::integer;
+ IF EXISTS(SELECT 1 FROM public.shipment_effective_steps x WHERE x.shipment_id=p_shipment AND x.effective_sequence_no>st.effective_sequence_no AND (x.status<>'pending' OR EXISTS(SELECT 1 FROM public.shipment_expenses e WHERE e.step_id=x.id))) THEN RAISE EXCEPTION 'cannot move committed step' USING ERRCODE='40001'; END IF;
+ ELSIF p_kind='remove' THEN
+ IF p_value IS DISTINCT FROM 'null'::jsonb OR EXISTS(SELECT 1 FROM public.shipment_effective_steps x WHERE x.shipment_id=p_shipment AND x.effective_sequence_no>st.effective_sequence_no AND (x.status<>'pending' OR EXISTS(SELECT 1 FROM public.shipment_expenses e WHERE e.step_id=x.id))) THEN RAISE EXCEPTION 'cannot remove or move committed step' USING ERRCODE='40001'; END IF;
  ELSIF p_kind='stage' THEN
  IF jsonb_typeof(p_value)<>'number' OR p_value::text !~ '^[1-5]$' THEN RAISE EXCEPTION 'invalid stage tag' USING ERRCODE='22023'; END IF;
  stage_num:=p_value::text::integer;
@@ -148,18 +194,25 @@ BEGIN
  old:=public.amendment_snapshot(p_shipment);
  FOR item IN SELECT value FROM jsonb_array_elements(old->'steps') LOOP
  new_item:=item;
+ IF p_kind='remove' AND item->>'id'=st.id::text THEN CONTINUE; END IF;
+ IF p_kind IN ('add','remove') AND (item->>'sequenceNo')::integer>st.effective_sequence_no THEN new_item:=jsonb_set(item,'{sequenceNo}',to_jsonb((item->>'sequenceNo')::integer+CASE WHEN p_kind='add' THEN 1 ELSE -1 END)); END IF;
  IF item->>'id'=st.id::text THEN
  CASE p_kind
  WHEN 'duration' THEN new_item:=jsonb_set(item,'{durationDays}',to_jsonb(duration));
  WHEN 'owner' THEN new_item:=jsonb_set(item,'{ownerKind}',to_jsonb(owner));
  WHEN 'stage' THEN new_item:=jsonb_set(item,'{stageId}',to_jsonb(stage));
  WHEN 'reorder' THEN new_item:=jsonb_set(item,'{sequenceNo}',to_jsonb(destination));
+ WHEN 'assigned_user' THEN new_item:=jsonb_set(item,'{ownerUserId}',coalesce(to_jsonb(assigned),'null'::jsonb));
+ WHEN 'cost' THEN new_item:=jsonb_set(item,'{costCents}',to_jsonb(cost::text));
+ WHEN 'add' THEN NULL;
+ WHEN 'remove' THEN NULL;
  WHEN 'skip' THEN new_item:=jsonb_set(jsonb_set(item,'{durationDays}','0'),'{costCents}','"0"');
  END CASE;
  ELSIF p_kind='reorder' AND item->>'id'=other.id::text THEN new_item:=jsonb_set(item,'{sequenceNo}',to_jsonb(st.effective_sequence_no));
  END IF;
  items:=items||jsonb_build_array(new_item);
  END LOOP;
+ IF p_kind='add' THEN items:=items||jsonb_build_array(jsonb_build_object('id',new_id,'sequenceNo',st.effective_sequence_no+1,'name',add_name,'ownerKind',owner,'ownerUserId',NULL,'durationDays',duration,'stageId',stage,'costCents',cost::text,'verificationRequired',verify_required,'requiredDocuments',(SELECT coalesce(jsonb_agg(d ORDER BY d),'[]'::jsonb) FROM jsonb_array_elements(docs) d))); END IF;
  IF EXISTS(SELECT 1 FROM public.shipment_stages z WHERE z.stage_no BETWEEN 1 AND 5 AND NOT EXISTS(SELECT 1 FROM jsonb_array_elements(items) t WHERE t->>'stageId'=z.id::text)) THEN RAISE EXCEPTION 'all five stage tags required' USING ERRCODE='23514'; END IF;
  RETURN jsonb_build_object('steps',(SELECT jsonb_agg(t ORDER BY (t->>'sequenceNo')::integer) FROM jsonb_array_elements(items) t));
 END $after$;
@@ -180,8 +233,8 @@ CREATE TRIGGER guard_amendment BEFORE INSERT OR UPDATE OR DELETE ON public.shipm
 CREATE FUNCTION public.amendment_propose(p_actor uuid,p_shipment uuid,p_step uuid,p_revision integer,p_run integer,p_kind text,p_value jsonb,p_reason text,p_doc uuid,p_key text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $propose$
 DECLARE lid uuid; manager uuid; cid uuid; before_plan jsonb; after_plan jsonb; a public.shipment_amendment_requests%ROWTYPE; cost_change boolean;
 BEGIN
- IF p_revision IS NULL OR p_revision<0 OR p_run IS NULL OR p_run<1 OR p_kind IS NULL OR p_value IS NULL OR length(btrim(coalesce(p_reason,''))) NOT BETWEEN 1 AND 1000 OR p_key IS NULL OR p_key !~ '^[A-Za-z0-9_.:-]{1,100}$' THEN RAISE EXCEPTION 'invalid amendment' USING ERRCODE='22023'; END IF;
- lid:=public.expense_context(p_shipment);
+ IF p_revision IS NULL OR p_revision<0 OR p_run IS NULL OR p_run<0 OR p_kind IS NULL OR p_value IS NULL OR length(btrim(coalesce(p_reason,''))) NOT BETWEEN 1 AND 1000 OR p_key IS NULL OR p_key !~ '^[A-Za-z0-9_.:-]{1,100}$' THEN RAISE EXCEPTION 'invalid amendment' USING ERRCODE='22023'; END IF;
+ lid:=public.amendment_context(p_shipment);
  SELECT manager_party_id INTO manager FROM public.listings WHERE id=lid;
  PERFORM public.shipment_actor(p_actor,manager);
  SELECT * INTO a FROM public.shipment_amendment_requests WHERE requested_by=p_actor AND request_key=p_key;
@@ -189,12 +242,12 @@ BEGIN
  IF a.step_id<>p_step OR a.base_revision<>p_revision OR a.execution_version<>p_run OR a.kind<>p_kind OR a.proposed_value IS DISTINCT FROM p_value OR a.evidence_version_id IS DISTINCT FROM p_doc OR NOT EXISTS(SELECT 1 FROM public.shipment_plan_changes WHERE id=a.change_id AND shipment_id=p_shipment AND reason=btrim(p_reason)) THEN RAISE EXCEPTION 'amendment idempotency conflict' USING ERRCODE='40001'; END IF;
  RETURN jsonb_build_object('id',a.change_id,'status',a.status,'version',a.version,'replayed',true);
  END IF;
- IF public.shipment_plan_revision(p_shipment)<>p_revision OR NOT EXISTS(SELECT 1 FROM public.shipment_execution_runs WHERE shipment_id=p_shipment AND version=p_run) THEN RAISE EXCEPTION 'stale plan or execution revision' USING ERRCODE='40001'; END IF;
+ IF public.shipment_plan_revision(p_shipment)<>p_revision OR coalesce((SELECT version FROM public.shipment_execution_runs WHERE shipment_id=p_shipment),0)<>p_run OR (p_kind='skip' AND p_run=0) THEN RAISE EXCEPTION 'stale plan or execution revision' USING ERRCODE='40001'; END IF;
  IF EXISTS(SELECT 1 FROM public.settlements WHERE listing_id=lid) THEN RAISE EXCEPTION 'settlement exists' USING ERRCODE='40001'; END IF;
  PERFORM public.sale_evidence_check(p_shipment,p_doc,'amendment_evidence');
  before_plan:=public.amendment_snapshot(p_shipment);
  after_plan:=public.amendment_after(p_shipment,p_step,p_kind,p_value);
- SELECT p_kind='skip' AND planned_cost_cents>0 INTO cost_change FROM public.shipment_steps WHERE id=p_step;
+ SELECT coalesce((SELECT sum((x->>'costCents')::bigint) FROM jsonb_array_elements(before_plan->'steps') x),0) IS DISTINCT FROM coalesce((SELECT sum((x->>'costCents')::bigint) FROM jsonb_array_elements(after_plan->'steps') x),0) INTO cost_change;
  INSERT INTO public.shipment_plan_changes(shipment_id,requested_by,reason,before_snapshot,after_snapshot,changes_cost) VALUES(p_shipment,p_actor,btrim(p_reason),before_plan,after_plan,cost_change) RETURNING id INTO cid;
  INSERT INTO public.shipment_amendment_requests(change_id,step_id,kind,base_revision,execution_version,evidence_version_id,request_key,requested_by,proposed_value) VALUES(cid,p_step,p_kind,p_revision,p_run,p_doc,p_key,p_actor,p_value) RETURNING * INTO a;
  INSERT INTO public.shipment_change_events(amendment_id,actor_id,action,version,reason) VALUES(cid,p_actor,'propose',1,btrim(p_reason));
@@ -202,12 +255,12 @@ BEGIN
  RETURN jsonb_build_object('id',cid,'status',a.status,'version',a.version,'financeRequired',cost_change,'replayed',false);
 END $propose$;
 CREATE FUNCTION public.amendment_decide(p_actor uuid,p_id uuid,p_version integer,p_action text,p_reason text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $decision$
-DECLARE a public.shipment_amendment_requests%ROWTYPE; p public.shipment_plan_changes%ROWTYPE; lid uuid; v uuid; old_stage integer; new_stage integer; cycle integer; next_status text; finance uuid; reviewer uuid; run_version integer;
+DECLARE a public.shipment_amendment_requests%ROWTYPE; p public.shipment_plan_changes%ROWTYPE; lid uuid; v uuid; old_stage integer; new_stage integer; cycle integer; next_status text; finance uuid; reviewer uuid; run_version integer; added jsonb; new_step uuid; doc text;
 BEGIN
  IF p_action IS NULL OR p_action NOT IN ('approve','finance_approve','reject','cancel') OR p_version IS NULL OR p_version<1 OR length(btrim(coalesce(p_reason,''))) NOT BETWEEN 1 AND 1000 THEN RAISE EXCEPTION 'invalid decision' USING ERRCODE='22023'; END IF;
  SELECT * INTO p FROM public.shipment_plan_changes WHERE id=p_id;
  IF NOT FOUND THEN RAISE EXCEPTION 'not_found' USING ERRCODE='P0002'; END IF;
- lid:=public.expense_context(p.shipment_id);
+ lid:=public.amendment_context(p.shipment_id);
  SELECT approved_version_id INTO v FROM public.listings WHERE id=lid;
  SELECT * INTO a FROM public.shipment_amendment_requests WHERE change_id=p_id FOR UPDATE;
  IF NOT FOUND THEN RAISE EXCEPTION 'not_found' USING ERRCODE='P0002'; END IF;
@@ -223,23 +276,28 @@ BEGIN
  reviewer:=a.reviewer_id; finance:=a.finance_id;
  IF p_action IN ('approve','finance_approve') THEN
  IF NOT public.shipment_amendments_enabled() OR NOT public.shipment_execution_enabled() THEN RAISE EXCEPTION 'amendment execution disabled' USING ERRCODE='55000'; END IF;
- IF EXISTS(SELECT 1 FROM public.settlements WHERE listing_id=lid) OR public.shipment_plan_revision(p.shipment_id)<>a.base_revision OR NOT EXISTS(SELECT 1 FROM public.shipment_execution_runs WHERE shipment_id=p.shipment_id AND version=a.execution_version) OR public.amendment_snapshot(p.shipment_id) IS DISTINCT FROM p.before_snapshot OR public.amendment_after(p.shipment_id,a.step_id,a.kind,a.proposed_value) IS DISTINCT FROM p.after_snapshot THEN RAISE EXCEPTION 'amendment snapshot changed' USING ERRCODE='40001'; END IF;
+ IF EXISTS(SELECT 1 FROM public.settlements WHERE listing_id=lid) OR public.shipment_plan_revision(p.shipment_id)<>a.base_revision OR coalesce((SELECT version FROM public.shipment_execution_runs WHERE shipment_id=p.shipment_id),0)<>a.execution_version OR (a.kind='skip' AND a.execution_version=0) OR public.amendment_snapshot(p.shipment_id) IS DISTINCT FROM p.before_snapshot OR public.amendment_after(p.shipment_id,a.step_id,a.kind,a.proposed_value) IS DISTINCT FROM p.after_snapshot THEN RAISE EXCEPTION 'amendment snapshot changed' USING ERRCODE='40001'; END IF;
  PERFORM public.sale_evidence_check(p.shipment_id,a.evidence_version_id,'amendment_evidence');
- PERFORM public.proceeds_check_cash(lid,0);
- PERFORM public.proceeds_check_capital(lid,NULL);
+ PERFORM public.amendment_check_cash(lid);
  IF p_action='approve' THEN reviewer:=p_actor; next_status:=CASE WHEN p.changes_cost THEN 'reviewed' ELSE 'applied' END;
  ELSE finance:=p_actor; next_status:='applied'; END IF;
  ELSE next_status:=CASE p_action WHEN 'cancel' THEN 'cancelled' ELSE 'rejected' END; END IF;
  SELECT derived_stage INTO old_stage FROM public.shipment_progress WHERE shipment_id=p.shipment_id;
  UPDATE public.shipment_amendment_requests SET status=next_status,reviewer_id=reviewer,finance_id=finance,version=version+1,last_actor_id=p_actor,last_action=p_action,decision_reason=btrim(p_reason),applied_revision=CASE WHEN next_status='applied' THEN a.base_revision+1 END,applied_at=CASE WHEN next_status='applied' THEN now() END WHERE change_id=p_id RETURNING * INTO a;
  IF next_status='applied' THEN
+ IF a.kind='add' THEN
+ SELECT x INTO STRICT added FROM jsonb_array_elements(p.after_snapshot->'steps') x WHERE x->>'id'=a.proposed_value->>'id';
+ new_step:=(added->>'id')::uuid;
+ INSERT INTO public.shipment_steps(id,shipment_id,sequence_no,name,owner_kind,owner_user_id,planned_duration_days,planned_cost_cents,stage_id,verification_required,amendment_origin_id) VALUES(new_step,p.shipment_id,(SELECT coalesce(max(sequence_no),0)+1 FROM public.shipment_steps WHERE shipment_id=p.shipment_id),added->>'name',added->>'ownerKind',(added->>'ownerUserId')::uuid,(added->>'durationDays')::integer,(added->>'costCents')::bigint,(added->>'stageId')::uuid,(added->>'verificationRequired')::boolean,a.change_id);
+ FOR doc IN SELECT jsonb_array_elements_text(added->'requiredDocuments') LOOP INSERT INTO public.shipment_step_requirements(step_id,document_type,required) VALUES(new_step,doc,true); END LOOP;
+ END IF;
  IF a.kind='skip' THEN UPDATE public.shipment_steps SET status='skipped',skip_reason=p.reason WHERE id=a.step_id AND status='pending'; IF NOT FOUND THEN RAISE EXCEPTION 'step changed' USING ERRCODE='40001'; END IF; END IF;
  cycle:=public.shipment_effective_cycle(v);
  IF cycle NOT BETWEEN 1 AND 365 THEN RAISE EXCEPTION 'effective cycle outside approved plan bounds' USING ERRCODE='23514'; END IF;
  SELECT derived_stage INTO new_stage FROM public.shipment_progress WHERE shipment_id=p.shipment_id;
  IF new_stage<old_stage OR (a.kind<>'skip' AND new_stage<>old_stage) OR EXISTS(SELECT 1 FROM public.shipment_stage_history h JOIN public.shipment_stages z ON z.id=h.stage_id WHERE h.shipment_id=p.shipment_id AND z.stage_no>new_stage AND z.stage_no<=5) THEN RAISE EXCEPTION 'amendment changes achieved stage improperly' USING ERRCODE='23514'; END IF;
  UPDATE public.shipment_execution_runs SET version=version+1 WHERE shipment_id=p.shipment_id RETURNING version INTO run_version;
- INSERT INTO public.shipment_execution_history(shipment_id,step_id,actor_id,action,version) VALUES(p.shipment_id,a.step_id,p_actor,'amendment.'||a.kind,run_version);
+ IF run_version IS NOT NULL THEN INSERT INTO public.shipment_execution_history(shipment_id,step_id,actor_id,action,version) VALUES(p.shipment_id,a.step_id,p_actor,'amendment.'||a.kind,run_version); END IF;
  INSERT INTO public.shipment_stage_history(shipment_id,stage_id) SELECT p.shipment_id,id FROM public.shipment_stages WHERE stage_no BETWEEN 1 AND new_stage ON CONFLICT DO NOTHING;
  END IF;
  INSERT INTO public.shipment_change_events(amendment_id,actor_id,action,version,reason) VALUES(a.change_id,p_actor,p_action,a.version,btrim(p_reason));
@@ -247,6 +305,42 @@ BEGIN
  INSERT INTO public.outbox_events(event_type,aggregate_type,aggregate_id,dedupe_key,payload) VALUES('shipment.amendment_'||a.status,'shipment',p.shipment_id,'amendment:'||a.change_id||':'||a.version,jsonb_build_object('changeId',a.change_id,'status',a.status,'effectiveCycleDays',cycle));
  RETURN jsonb_build_object('id',a.change_id,'status',a.status,'version',a.version,'planRevision',a.applied_revision,'effectiveCycleDays',cycle,'replayed',false);
 END $decision$;
+CREATE OR REPLACE FUNCTION trade_guard_version_children() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE vid uuid; sid uuid; l listings%ROWTYPE; rev integer;
+BEGIN
+ IF TG_TABLE_NAME IN ('listing_parties','listing_deposit_waivers','listing_market_assessments','shipments') THEN
+   IF TG_OP='DELETE' THEN vid:=OLD.listing_version_id; ELSE vid:=NEW.listing_version_id; END IF;
+   IF TG_OP='UPDATE' AND OLD.listing_version_id<>NEW.listing_version_id THEN RAISE EXCEPTION 'cannot move version child'; END IF;
+ ELSIF TG_TABLE_NAME IN ('shipment_items','shipment_steps') THEN
+   IF TG_OP='DELETE' THEN sid:=OLD.shipment_id; ELSE sid:=NEW.shipment_id; END IF;
+   IF TG_OP='UPDATE' AND OLD.shipment_id<>NEW.shipment_id THEN RAISE EXCEPTION 'cannot move shipment child'; END IF;
+   SELECT listing_version_id INTO vid FROM shipments WHERE id=sid;
+ ELSE
+   IF TG_OP='DELETE' THEN SELECT sh.listing_version_id INTO vid FROM shipment_steps st JOIN shipments sh ON sh.id=st.shipment_id WHERE st.id=OLD.step_id;
+   ELSE SELECT sh.listing_version_id INTO vid FROM shipment_steps st JOIN shipments sh ON sh.id=st.shipment_id WHERE st.id=NEW.step_id; END IF;
+   IF TG_OP='UPDATE' AND OLD.step_id<>NEW.step_id THEN RAISE EXCEPTION 'cannot move requirement'; END IF;
+ END IF;
+ SELECT ls.* INTO l FROM listing_versions v JOIN listings ls ON ls.id=v.listing_id WHERE v.id=vid FOR UPDATE OF ls;
+ SELECT revision INTO rev FROM listing_versions WHERE id=vid;
+ IF TG_TABLE_NAME='shipment_steps' AND TG_OP='INSERT' THEN
+ IF NEW.amendment_origin_id IS NOT NULL THEN
+ IF l.status<>'live' OR l.approved_version_id<>vid OR NOT public.shipment_amendments_enabled() OR NOT EXISTS(SELECT 1 FROM public.shipment_amendment_requests a JOIN public.shipment_plan_changes p ON p.id=a.change_id CROSS JOIN LATERAL jsonb_array_elements(p.after_snapshot->'steps') j WHERE a.change_id=NEW.amendment_origin_id AND a.kind='add' AND a.status='applied' AND p.shipment_id=NEW.shipment_id AND a.proposed_value->>'id'=NEW.id::text AND j->>'id'=NEW.id::text AND j->>'name'=NEW.name AND j->>'ownerKind'=NEW.owner_kind AND (j->>'ownerUserId')::uuid IS NOT DISTINCT FROM NEW.owner_user_id AND (j->>'durationDays')::integer=NEW.planned_duration_days AND (j->>'costCents')::bigint=NEW.planned_cost_cents AND (j->>'stageId')::uuid IS NOT DISTINCT FROM NEW.stage_id AND (j->>'verificationRequired')::boolean=NEW.verification_required AND NEW.status='pending' AND NEW.template_item_id IS NULL) THEN RAISE EXCEPTION 'added step not authorized'; END IF;
+ RETURN NEW;
+ END IF;
+ END IF;
+ IF TG_TABLE_NAME='shipment_step_requirements' AND TG_OP='INSERT' AND l.status='live' AND l.approved_version_id=vid THEN
+ IF public.shipment_amendments_enabled() AND EXISTS(SELECT 1 FROM public.shipment_steps st JOIN public.shipment_amendment_requests a ON a.change_id=st.amendment_origin_id JOIN public.shipment_plan_changes p ON p.id=a.change_id CROSS JOIN LATERAL jsonb_array_elements(p.after_snapshot->'steps') j WHERE st.id=NEW.step_id AND a.kind='add' AND a.status='applied' AND st.status='pending' AND j->>'id'=st.id::text AND j->'requiredDocuments' ? NEW.document_type AND NEW.required) THEN RETURN NEW; END IF;
+ END IF;
+ -- Once submitted, a revision and its children are frozen. Reviewer assessments are appended separately.
+ IF TG_TABLE_NAME='shipment_steps' AND TG_OP='UPDATE' AND l.status='live' AND l.approved_version_id=vid AND (to_jsonb(NEW)-'status'-'completed_by'-'completed_at'-'verified_by'-'verified_at'-'skip_reason') IS NOT DISTINCT FROM (to_jsonb(OLD)-'status'-'completed_by'-'completed_at'-'verified_by'-'verified_at'-'skip_reason') THEN RETURN NEW; END IF;
+ IF TG_TABLE_NAME='listing_market_assessments' THEN
+   IF TG_OP<>'INSERT' OR l.status NOT IN ('draft','in_review') OR rev<>l.current_revision THEN RAISE EXCEPTION 'assessment not on current review'; END IF;
+ ELSE
+   IF l.status IS DISTINCT FROM 'draft' OR rev<>l.current_revision THEN RAISE EXCEPTION 'revision plan frozen; create new revision'; END IF;
+ END IF;
+ IF TG_OP='DELETE' THEN RETURN OLD; END IF;
+ RETURN NEW;
+END $$;
 CREATE OR REPLACE FUNCTION trade_guard_step_state() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE n integer;
 BEGIN
@@ -286,10 +380,10 @@ BEGIN
  SELECT * INTO run FROM public.shipment_execution_runs WHERE shipment_id=sh.id FOR UPDATE;
  IF NOT FOUND OR run.version<>p_version THEN RAISE EXCEPTION 'stale shipment version' USING ERRCODE='40001'; END IF;
  SELECT * INTO st FROM public.shipment_steps WHERE id=p_step AND shipment_id=sh.id FOR UPDATE;
- IF NOT FOUND THEN RAISE EXCEPTION 'not_found' USING ERRCODE='P0002'; END IF;
- IF p_action IN ('start','complete') AND ((SELECT effective_owner_kind FROM public.shipment_effective_steps WHERE id=st.id)<>who OR (st.owner_user_id IS NOT NULL AND st.owner_user_id<>p_actor)) THEN RAISE EXCEPTION 'step owner required' USING ERRCODE='42501'; END IF;
+ IF NOT FOUND OR NOT EXISTS(SELECT 1 FROM public.shipment_effective_steps WHERE id=p_step) THEN RAISE EXCEPTION 'not_found' USING ERRCODE='P0002'; END IF;
+ IF p_action IN ('start','complete') AND ((SELECT effective_owner_kind FROM public.shipment_effective_steps WHERE id=st.id)<>who OR (EXISTS(SELECT 1 FROM public.shipment_effective_steps WHERE id=st.id AND effective_owner_user_id IS NOT NULL AND effective_owner_user_id<>p_actor))) THEN RAISE EXCEPTION 'step owner required' USING ERRCODE='42501'; END IF;
  IF p_action='start' AND st.status='pending' THEN
- IF EXISTS(SELECT 1 FROM public.shipment_effective_steps x WHERE x.shipment_id=sh.id AND x.effective_sequence_no<(SELECT effective_sequence_no FROM public.shipment_effective_steps WHERE id=st.id) AND NOT(x.status='verified' OR (x.status='done' AND NOT x.verification_required))) THEN RAISE EXCEPTION 'prior steps incomplete'; END IF;
+ IF EXISTS(SELECT 1 FROM public.shipment_effective_steps x WHERE x.shipment_id=sh.id AND x.effective_sequence_no<(SELECT effective_sequence_no FROM public.shipment_effective_steps WHERE id=st.id) AND NOT(x.status IN ('verified','skipped') OR (x.status='done' AND NOT x.verification_required))) THEN RAISE EXCEPTION 'prior steps incomplete'; END IF;
  UPDATE public.shipment_steps SET status='in_progress' WHERE id=st.id;
  ELSIF p_action='complete' AND st.status='in_progress' THEN
  FOR doc IN SELECT * FROM jsonb_to_recordset(p_evidence) AS x("documentType" text,"documentVersionId" uuid) LOOP
@@ -323,9 +417,43 @@ BEGIN
 END $$;
 -- A skipped step never incurs a planned-step expense. Existing expense/receipt/
 -- contribution identities and budgets are not modified by any amendment.
+CREATE OR REPLACE FUNCTION public.overrun_budget_excess(p_expense uuid) RETURNS bigint LANGUAGE plpgsql STABLE SET search_path=pg_catalog,public,pg_temp AS $budget$
+DECLARE e public.shipment_expenses%ROWTYPE; budget bigint; committed numeric;
+BEGIN
+ SELECT * INTO STRICT e FROM public.shipment_expenses WHERE id=p_expense;
+ IF e.expense_kind='unplanned' THEN RETURN e.actual_amount_cents; END IF;
+ IF e.expense_kind='goods' THEN SELECT expected_goods_cost_cents INTO budget FROM public.shipments WHERE id=e.shipment_id;
+ ELSE SELECT effective_cost_cents INTO budget FROM public.shipment_effective_steps WHERE id=e.step_id AND shipment_id=e.shipment_id; END IF;
+ IF budget IS NULL THEN RAISE EXCEPTION 'invalid expense budget'; END IF;
+ SELECT coalesce(sum(x.actual_amount_cents-coalesce(o.budget_excess_cents,0)),0) INTO committed FROM public.shipment_expenses x LEFT JOIN public.expense_overrun_requests o ON o.expense_id=x.id AND o.status='executed' WHERE x.shipment_id=e.shipment_id AND x.expense_kind=e.expense_kind AND x.step_id IS NOT DISTINCT FROM e.step_id AND x.status IN ('approved','closed') AND x.id<>e.id;
+ IF committed>budget THEN RAISE EXCEPTION 'existing expense budget mismatch'; END IF;
+ RETURN greatest(committed+e.actual_amount_cents-budget,0)::bigint;
+END $budget$;
+CREATE OR REPLACE FUNCTION public.expense_propose(p_actor uuid,p_shipment uuid,p_step uuid,p_category uuid,p_kind text,p_description text,p_amount bigint,p_document uuid,p_key text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE lid uuid; manager uuid; r public.shipment_expenses%ROWTYPE; budget bigint;
+BEGIN
+ IF p_kind IS NULL OR p_kind NOT IN ('goods','step','unplanned') OR (p_kind='step')<>(p_step IS NOT NULL) OR p_amount IS NULL OR p_amount NOT BETWEEN 1 AND 1000000000 OR length(btrim(coalesce(p_description,''))) NOT BETWEEN 1 AND 1000 OR p_key IS NULL OR p_key !~ '^[A-Za-z0-9_.:-]{1,100}$' THEN RAISE EXCEPTION 'invalid expense' USING ERRCODE='22023'; END IF;
+ lid:=public.expense_context(p_shipment);
+ SELECT manager_party_id INTO manager FROM public.listings WHERE id=lid;
+ PERFORM public.shipment_actor(p_actor,manager);
+ SELECT * INTO r FROM public.shipment_expenses WHERE created_by=p_actor AND request_key=p_key;
+ IF FOUND THEN
+ IF r.shipment_id<>p_shipment OR r.step_id IS DISTINCT FROM p_step OR r.category_id IS DISTINCT FROM p_category OR r.expense_kind<>p_kind OR r.description<>btrim(p_description) OR r.actual_amount_cents<>p_amount OR r.evidence_version_id IS DISTINCT FROM p_document THEN RAISE EXCEPTION 'idempotency conflict' USING ERRCODE='40001'; END IF;
+ RETURN jsonb_build_object('id',r.id,'status',r.status,'version',r.version,'replayed',true);
+ END IF;
+ IF NOT public.expense_evidence_valid(p_document,manager) THEN RAISE EXCEPTION 'clean expense evidence required'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.expense_categories WHERE id=p_category AND is_active) THEN RAISE EXCEPTION 'invalid category' USING ERRCODE='22023'; END IF;
+ IF p_kind='goods' THEN SELECT expected_goods_cost_cents INTO budget FROM public.shipments WHERE id=p_shipment;
+ ELSIF p_kind='step' THEN SELECT effective_cost_cents INTO budget FROM public.shipment_effective_steps WHERE id=p_step AND shipment_id=p_shipment;
+ ELSE budget:=0; END IF;
+ IF budget IS NULL THEN RAISE EXCEPTION 'invalid step' USING ERRCODE='22023'; END IF;
+ INSERT INTO public.shipment_expenses(shipment_id,step_id,category_id,expense_kind,description,planned_amount_cents,actual_amount_cents,status,created_by,evidence_version_id,request_key) VALUES(p_shipment,p_step,p_category,p_kind,btrim(p_description),budget,p_amount,'proposed',p_actor,p_document,p_key) RETURNING * INTO r;
+ INSERT INTO public.audit_logs(actor_id,actor_kind,action,entity_type,entity_id) VALUES(p_actor,'user','expense.propose','shipment_expense',r.id);
+ RETURN jsonb_build_object('id',r.id,'status',r.status,'version',r.version,'replayed',false);
+END $$;
 CREATE FUNCTION public.amendment_guard_expense() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $expense$
 BEGIN
- IF NEW.step_id IS NOT NULL AND EXISTS(SELECT 1 FROM public.shipment_steps WHERE id=NEW.step_id AND status='skipped') THEN RAISE EXCEPTION 'skipped step expense forbidden' USING ERRCODE='23514'; END IF;
+ IF NEW.step_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM public.shipment_effective_steps WHERE id=NEW.step_id AND status<>'skipped') THEN RAISE EXCEPTION 'skipped step expense forbidden' USING ERRCODE='23514'; END IF;
  RETURN NEW;
 END $expense$;
 CREATE TRIGGER guard_skipped_step_expense BEFORE INSERT OR UPDATE ON public.shipment_expenses FOR EACH ROW EXECUTE FUNCTION public.amendment_guard_expense();
@@ -425,6 +553,6 @@ BEGIN
  SELECT jsonb_build_object('listingId',p_listing,'expectedCostCents',v.funding_target_cents::text,'expectedSaleCents',v.expected_sale_cents::text,'originalCycleDays',v.cycle_days,'effectiveCycleDays',public.shipment_effective_cycle(v.id),'schedule',public.shipment_schedule(v.id),'paidExpenseCents',f.paid_expense_cents::text,'receivedSaleCents',f.received_sale_cents::text,'stage',coalesce(lp.derived_stage,0),'shipments',coalesce((SELECT jsonb_agg(jsonb_build_object('number',sh.shipment_number,'name',sh.name,'plannedStartDays',sh.planned_start_days,'collection',public.sale_collection_projection(sh.id),'stage',coalesce(sp.derived_stage,0),'milestones',coalesce((SELECT jsonb_agg(jsonb_build_object('stage',st.stage_no,'recordedAt',h.created_at) ORDER BY st.stage_no) FROM public.shipment_stage_history h JOIN public.shipment_stages st ON st.id=h.stage_id WHERE h.shipment_id=sh.id),'[]'::jsonb)) ORDER BY sh.shipment_number) FROM public.shipments sh LEFT JOIN public.shipment_progress sp ON sp.shipment_id=sh.id WHERE sh.listing_version_id=v.id),'[]'::jsonb)) INTO result FROM public.listing_versions v JOIN public.listing_trade_finance_summary f ON f.listing_version_id=v.id LEFT JOIN public.listing_progress lp ON lp.listing_version_id=v.id WHERE v.id=v_id;
  RETURN result;
 END $$;
-REVOKE ALL ON FUNCTION public.shipment_amendments_enabled(),public.amendment_reviewer(uuid,uuid),public.amendment_read_actor(uuid,uuid),public.shipment_plan_revision(uuid),public.shipment_effective_cycle(uuid),public.shipment_schedule(uuid),public.amendment_snapshot(uuid),public.amendment_after(uuid,uuid,text,jsonb),public.amendment_guard(),public.amendment_propose(uuid,uuid,uuid,integer,integer,text,jsonb,text,uuid,text),public.amendment_decide(uuid,uuid,integer,text,text),public.amendment_guard_expense(),public.incident_guard(),public.incident_report(uuid,uuid,text,text,text,uuid,text),public.incident_decide(uuid,uuid,integer,text,text),public.amendment_read(uuid,uuid,integer) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.shipment_amendments_enabled(),public.amendment_context(uuid),public.amendment_check_cash(uuid),public.amendment_assignee_valid(uuid,text,uuid),public.amendment_reviewer(uuid,uuid),public.amendment_read_actor(uuid,uuid),public.shipment_plan_revision(uuid),public.shipment_effective_cycle(uuid),public.shipment_schedule(uuid),public.amendment_snapshot(uuid),public.amendment_after(uuid,uuid,text,jsonb),public.amendment_guard(),public.amendment_propose(uuid,uuid,uuid,integer,integer,text,jsonb,text,uuid,text),public.amendment_decide(uuid,uuid,integer,text,text),public.amendment_guard_expense(),public.incident_guard(),public.incident_report(uuid,uuid,text,text,text,uuid,text),public.incident_decide(uuid,uuid,integer,text,text),public.amendment_read(uuid,uuid,integer) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.amendment_propose(uuid,uuid,uuid,integer,integer,text,jsonb,text,uuid,text),public.amendment_decide(uuid,uuid,integer,text,text),public.incident_report(uuid,uuid,text,text,text,uuid,text),public.incident_decide(uuid,uuid,integer,text,text),public.amendment_read(uuid,uuid,integer) TO shehnat_api_trade;
 COMMIT;
