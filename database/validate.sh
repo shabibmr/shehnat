@@ -9,4 +9,5 @@ for x in migrations/*.sql; do echo "APPLY $x"; p -f "$x"; done
 for x in seeds/*.sql; do echo "SEED $x"; p -f "$x"; done
 for x in tests/*_smoke.sql; do echo "TEST $x"; p -f "$x"; done
 bash tests/concurrency.sh
+bash tests/treasury_race.sh
 echo 'PASS database validation'
