@@ -1,0 +1,214 @@
+import 'dart:convert';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
+import 'package:shehnat_investor/config.dart';
+import 'package:shehnat_investor/session/session.dart';
+
+final apiClientProvider = Provider<ApiClient>((ref) {
+  final token = ref.watch(sessionProvider.select((session) => session.token));
+  final client = ApiClient(baseUrl: apiBaseUrl, token: token);
+  ref.onDispose(client.close);
+  return client;
+});
+
+final investorApiProvider = Provider<InvestorApi>((ref) {
+  return InvestorApi(ref.watch(apiClientProvider));
+});
+
+class ApiException implements Exception {
+  ApiException(this.status, this.code, {this.requestId});
+
+  final int status;
+  final String code;
+  final String? requestId;
+
+  @override
+  String toString() => 'ApiException($status, $code)';
+}
+
+class ApiClient {
+  ApiClient({required this.baseUrl, this.token, http.Client? httpClient})
+    : _http = httpClient ?? http.Client(),
+      _ownsClient = httpClient == null;
+
+  final String baseUrl;
+  final String? token;
+  final http.Client _http;
+  final bool _ownsClient;
+
+  Map<String, String> _headers({String? idempotencyKey}) {
+    final bearer = (token != null && token!.isNotEmpty)
+        ? 'Bearer $token'
+        : null;
+    return {
+      'Accept': 'application/json',
+      'Content-Type': 'application/json',
+      'Authorization': ?bearer,
+      'Idempotency-Key': ?idempotencyKey,
+    };
+  }
+
+  Future<Map<String, dynamic>> getJson(String path) async {
+    final response = await _http.get(_uri(path), headers: _headers());
+    return _decode(response);
+  }
+
+  Future<Map<String, dynamic>> sendJson(
+    String method,
+    String path,
+    Map<String, dynamic> body, {
+    String? idempotencyKey,
+  }) async {
+    final response = await _http.send(
+      http.Request(method, _uri(path))
+        ..headers.addAll(_headers(idempotencyKey: idempotencyKey))
+        ..body = jsonEncode(body),
+    );
+    final streamed = await http.Response.fromStream(response);
+    return _decode(streamed);
+  }
+
+  Uri _uri(String path) {
+    final root = baseUrl.endsWith('/')
+        ? baseUrl.substring(0, baseUrl.length - 1)
+        : baseUrl;
+    return Uri.parse('$root$path');
+  }
+
+  Map<String, dynamic> _decode(http.Response response) {
+    final text = response.body;
+    Object? decoded;
+    if (text.isNotEmpty) {
+      try {
+        decoded = jsonDecode(text);
+      } on FormatException {
+        decoded = null;
+      }
+    }
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      if (decoded is Map<String, dynamic>) return decoded;
+      if (decoded is Map) {
+        return decoded.map((key, value) => MapEntry(key.toString(), value));
+      }
+      throw ApiException(response.statusCode, 'invalid_response');
+    }
+    final body = decoded is Map ? decoded : const <String, dynamic>{};
+    final code = body['code'];
+    throw ApiException(
+      response.statusCode,
+      code is String ? code : 'request_failed',
+      requestId: body['requestId']?.toString(),
+    );
+  }
+
+  void close() {
+    if (_ownsClient) _http.close();
+  }
+}
+
+/// Calls that exist on the server today. Proposed routes stay in [investorEndpoints].
+class InvestorApi {
+  InvestorApi(this._client);
+
+  final ApiClient _client;
+  String get baseUrl => _client.baseUrl;
+
+  Future<Map<String, dynamic>> countries() =>
+      _client.getJson('/api/v1/meta/countries');
+
+  Future<Map<String, dynamic>> categories() =>
+      _client.getJson('/api/v1/meta/categories');
+
+  Future<Map<String, dynamic>> listingOptions() =>
+      _client.getJson('/api/v1/meta/listing-options');
+
+  Future<Map<String, dynamic>> register({
+    required String firstName,
+    required String displayName,
+  }) {
+    return _client.sendJson('POST', '/api/v1/auth/register', {
+      'firstName': firstName,
+      'displayName': displayName,
+    });
+  }
+
+  Future<Map<String, dynamic>> me() => _client.getJson('/api/v1/me');
+
+  Future<Map<String, dynamic>> party() => _client.getJson('/api/v1/me/party');
+
+  Future<Map<String, dynamic>> updateDisplayName({
+    required String displayName,
+    required int version,
+  }) {
+    return _client.sendJson('PATCH', '/api/v1/me/party', {
+      'displayName': displayName,
+      'version': version,
+    });
+  }
+
+  Future<Map<String, dynamic>> applications() =>
+      _client.getJson('/api/v1/me/applications');
+
+  Future<Map<String, dynamic>> createApplication(String applicationType) {
+    return _client.sendJson('POST', '/api/v1/me/applications', {
+      'applicationType': applicationType,
+    });
+  }
+
+  Future<Map<String, dynamic>> submitKyc(
+    String applicationId,
+    Map<String, dynamic> body,
+  ) {
+    return _client.sendJson(
+      'POST',
+      '/api/v1/me/applications/$applicationId/submit',
+      body,
+    );
+  }
+
+  Future<Map<String, dynamic>> documents() =>
+      _client.getJson('/api/v1/me/documents');
+
+  Future<Map<String, dynamic>> uploadDocument(Map<String, dynamic> body) {
+    return _client.sendJson('POST', '/api/v1/me/documents', body);
+  }
+
+  Future<Map<String, dynamic>> listings() =>
+      _client.getJson('/api/v1/listings');
+
+  Future<Map<String, dynamic>> funding(String listingId) =>
+      _client.getJson('/api/v1/listings/$listingId/funding');
+
+  Future<Map<String, dynamic>> contribute(
+    String listingId,
+    String amountCents, {
+    required String idempotencyKey,
+  }) {
+    return _client.sendJson(
+      'POST',
+      '/api/v1/listings/$listingId/contributions',
+      {'amountCents': amountCents},
+      idempotencyKey: idempotencyKey,
+    );
+  }
+
+  Future<Map<String, dynamic>> wallet() => _client.getJson('/api/v1/me/wallet');
+
+  Future<Map<String, dynamic>> walletTransactions({
+    int? limit,
+    String? before,
+  }) {
+    final query = <String, String>{
+      'limit': ?limit?.toString(),
+      'before': ?before,
+    };
+    final path = query.isEmpty
+        ? '/api/v1/me/wallet/transactions'
+        : Uri(
+            path: '/api/v1/me/wallet/transactions',
+            queryParameters: query,
+          ).toString();
+    return _client.getJson(path);
+  }
+}
