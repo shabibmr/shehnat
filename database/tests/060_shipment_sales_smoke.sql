@@ -159,7 +159,13 @@ BEGIN
  IF NOT denied THEN RAISE EXCEPTION 'second sale accepted'; END IF;
  denied:=false; BEGIN PERFORM sale_confirm(manager_user,sale_id_v,1,'denied'); EXCEPTION WHEN insufficient_privilege THEN denied:=true; END;
  IF NOT denied THEN RAISE EXCEPTION 'sale self approval accepted'; END IF;
- PERFORM sale_confirm(finance_user,sale_id_v,1,'Verified synthetic invoice');
+ PERFORM sale_return(finance_user,sale_id_v,1,'Correct invoice evidence');
+ denied:=false; BEGIN PERFORM sale_resubmit(investor_user,sale_id_v,2,'invoice-1',current_date,65000,invoice_doc); EXCEPTION WHEN insufficient_privilege THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'unauthorized invoice correction accepted'; END IF;
+ PERFORM sale_resubmit(manager_user,sale_id_v,2,'invoice-corrected',current_date,65000,invoice_doc);
+ PERFORM sale_confirm(finance_user,sale_id_v,3,'Verified synthetic invoice');
+ denied:=false; BEGIN PERFORM sale_resubmit(manager_user,sale_id_v,4,'changed-confirmed',current_date,65000,invoice_doc); EXCEPTION WHEN serialization_failure THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'confirmed invoice mutated'; END IF;
  IF (SELECT balance_cents FROM ledger_balances WHERE account_id=escrow_id)<>before_balance THEN RAISE EXCEPTION 'invoice affected ledger'; END IF;
  result:=sale_receipt_submit(manager_user,sale_id_v,40000,now(),'synthetic-bank','bank-ref-1','Synthetic buyer',receipt_doc,'receipt-1');
  receipt_request:=(result->>'id')::uuid;
@@ -184,7 +190,7 @@ BEGIN
  result:=sale_read(manager_user,shipment_id_v);
  IF result->>'operationalStage'<>'5' OR result->'sale'->>'collectionStatus'<>'partially_paid' THEN RAISE EXCEPTION 'operational collection status coupled'; END IF;
  SELECT count(*) INTO before_journals FROM ledger_transactions;
- result:=sale_shortfall_propose(staff_id,sale_id_v,2,'Synthetic agreed shortfall',shortfall_doc);
+ result:=sale_shortfall_propose(staff_id,sale_id_v,4,'Synthetic agreed shortfall',shortfall_doc);
  shortfall_id:=(result->>'id')::uuid;
  IF result->>'amountCents'<>'25000' THEN RAISE EXCEPTION 'shortfall amount mismatch'; END IF;
  denied:=false; BEGIN PERFORM sale_shortfall_decide(staff_id,shortfall_id,'approve','Self approval'); EXCEPTION WHEN insufficient_privilege THEN denied:=true; END;
@@ -198,5 +204,11 @@ BEGIN
  result:=sale_read(manager_user,shipment_id_v);
  IF result->'sale'->>'collectionStatus'<>'fully_paid' OR (SELECT balance_cents FROM ledger_balances WHERE account_id=escrow_id)<>before_balance+65000 THEN RAISE EXCEPTION 'full collection reconciliation failed'; END IF;
 
+ result:=investor_listing_progress(investor_user,listing_id_v);
+ IF result->'shipments'->0->'collection'->>'collectionStatus' IS DISTINCT FROM 'fully_paid' OR result->'shipments'->0->'collection'->>'receivedCents' IS DISTINCT FROM '65000' OR result::text LIKE '%bank-ref-%' OR result::text LIKE '%evidenceVersionId%' THEN RAISE EXCEPTION 'investor collection projection failed'; END IF;
+ result:=sale_listing_reconciliation(finance_user,listing_id_v);
+ IF result->>'reconciliationStatus' IS DISTINCT FROM 'matched' OR result->>'expectedEscrowCents' IS DISTINCT FROM (before_balance+65000)::text OR result->>'settlementAuthorized' IS DISTINCT FROM 'false' THEN RAISE EXCEPTION 'listing reconciliation failed'; END IF;
+ denied:=false; BEGIN PERFORM sale_listing_reconciliation(investor_user,listing_id_v); EXCEPTION WHEN insufficient_privilege THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'investor accessed staff reconciliation'; END IF;
 END $$;
 ROLLBACK;
