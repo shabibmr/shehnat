@@ -1,0 +1,148 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:shehnat_investor/screens/auth_pages.dart';
+import 'package:shehnat_investor/screens/investor_pages.dart';
+import 'package:shehnat_investor/screens/shell.dart';
+import 'package:shehnat_investor/session/session.dart';
+
+final routerProvider = Provider<GoRouter>((ref) {
+  final refresh = ValueNotifier<int>(0);
+  ref.listen(sessionProvider, (_, _) => refresh.value++);
+  ref.onDispose(refresh.dispose);
+
+  final router = GoRouter(
+    initialLocation: '/welcome',
+    refreshListenable: refresh,
+    redirect: (context, state) {
+      return redirectFor(ref.read(sessionProvider), state.matchedLocation);
+    },
+    routes: [
+      GoRoute(
+        path: '/welcome',
+        builder: (context, state) => const WelcomePage(),
+      ),
+      GoRoute(path: '/login', builder: (context, state) => const LoginPage()),
+      GoRoute(
+        path: '/register',
+        builder: (context, state) => const RegisterPage(),
+      ),
+      GoRoute(
+        path: '/kyc',
+        builder: (context, state) => const KycPage(),
+        routes: [
+          GoRoute(
+            path: 'status',
+            builder: (context, state) => const KycStatusPage(),
+          ),
+        ],
+      ),
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) {
+          return AppShell(navigationShell: navigationShell);
+        },
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/home',
+                builder: (context, state) => const HomePage(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/shipments',
+                builder: (context, state) => const ShipmentsPage(),
+                routes: [
+                  GoRoute(
+                    path: ':id',
+                    builder: (context, state) => ShipmentDetailPage(
+                      listingId: state.pathParameters['id']!,
+                    ),
+                    routes: [
+                      GoRoute(
+                        path: 'invest',
+                        builder: (context, state) =>
+                            InvestPage(listingId: state.pathParameters['id']!),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/portfolio',
+                builder: (context, state) => const PortfolioPage(),
+                routes: [
+                  GoRoute(
+                    path: ':id',
+                    builder: (context, state) => InvestmentDetailPage(
+                      listingId: state.pathParameters['id']!,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/wallet',
+                builder: (context, state) => const WalletPage(),
+                routes: [
+                  GoRoute(
+                    path: 'add',
+                    builder: (context, state) => const AddFundsPage(),
+                  ),
+                  GoRoute(
+                    path: 'withdraw',
+                    builder: (context, state) => const WithdrawPage(),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/profile',
+                builder: (context, state) => const ProfilePage(),
+                routes: [
+                  GoRoute(
+                    path: 'equity',
+                    builder: (context, state) => const EquityPage(),
+                    routes: [
+                      GoRoute(
+                        path: 'treasury',
+                        builder: (context, state) => const TreasuryProfitPage(),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
+      ),
+    ],
+  );
+  ref.onDispose(router.dispose);
+  return router;
+});
+
+String? redirectFor(Session session, String location) {
+  if (session.restoring) return null;
+  final auth =
+      location == '/welcome' || location == '/login' || location == '/register';
+  if (!session.signedIn && !auth) return '/welcome';
+  if (session.signedIn && auth) return '/home';
+  if (location.startsWith('/profile/equity') && !session.equityAccess) {
+    return '/profile';
+  }
+  return null;
+}

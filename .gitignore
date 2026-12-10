@@ -16,3 +16,12 @@ yarn-debug.log*
 # OS generated files
 .DS_Store
 Thumbs.db
+
+# Flutter / Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+build/
+coverage/

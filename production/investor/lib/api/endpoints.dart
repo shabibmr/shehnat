@@ -1,0 +1,138 @@
+enum EndpointStatus { live, proposed }
+
+class ApiEndpoint {
+  const ApiEndpoint(this.method, this.path, this.status, this.usedBy);
+
+  final String method;
+  final String path;
+  final EndpointStatus status;
+  final String usedBy;
+}
+
+/// Investor-app routes on `production/backend`. `proposed` paths are names
+/// for this client only. The server does not implement them yet.
+const investorEndpoints = <ApiEndpoint>[
+  ApiEndpoint(
+    'GET',
+    '/api/v1/meta/countries',
+    EndpointStatus.live,
+    'Register, KYC',
+  ),
+  ApiEndpoint(
+    'GET',
+    '/api/v1/meta/categories',
+    EndpointStatus.live,
+    'Shipments',
+  ),
+  ApiEndpoint(
+    'GET',
+    '/api/v1/meta/listing-options',
+    EndpointStatus.live,
+    'Shipment detail',
+  ),
+  ApiEndpoint('POST', '/api/v1/auth/register', EndpointStatus.live, 'Register'),
+  ApiEndpoint('GET', '/api/v1/me', EndpointStatus.live, 'Session'),
+  ApiEndpoint('GET', '/api/v1/me/party', EndpointStatus.live, 'Profile, KYC'),
+  ApiEndpoint('PATCH', '/api/v1/me/party', EndpointStatus.live, 'Profile'),
+  ApiEndpoint(
+    'GET',
+    '/api/v1/me/applications',
+    EndpointStatus.live,
+    'KYC status',
+  ),
+  ApiEndpoint('POST', '/api/v1/me/applications', EndpointStatus.live, 'KYC'),
+  ApiEndpoint(
+    'POST',
+    '/api/v1/me/applications/:id/submit',
+    EndpointStatus.live,
+    'KYC',
+  ),
+  ApiEndpoint('GET', '/api/v1/me/documents', EndpointStatus.live, 'KYC'),
+  ApiEndpoint('POST', '/api/v1/me/documents', EndpointStatus.live, 'KYC'),
+  ApiEndpoint(
+    'GET',
+    '/api/v1/listings',
+    EndpointStatus.live,
+    'Home, Shipments',
+  ),
+  ApiEndpoint(
+    'GET',
+    '/api/v1/listings/:id/funding',
+    EndpointStatus.live,
+    'Shipment detail, Invest',
+  ),
+  ApiEndpoint(
+    'POST',
+    '/api/v1/listings/:id/contributions',
+    EndpointStatus.live,
+    'Invest',
+  ),
+  ApiEndpoint('GET', '/api/v1/me/wallet', EndpointStatus.live, 'Wallet'),
+  ApiEndpoint(
+    'GET',
+    '/api/v1/me/wallet/transactions',
+    EndpointStatus.live,
+    'Wallet',
+  ),
+  ApiEndpoint(
+    'GET',
+    '/api/v1/listings/:id',
+    EndpointStatus.proposed,
+    'Shipment detail',
+  ),
+  ApiEndpoint(
+    'GET',
+    '/api/v1/me/portfolio',
+    EndpointStatus.proposed,
+    'Portfolio',
+  ),
+  ApiEndpoint(
+    'GET',
+    '/api/v1/me/portfolio/:listingId',
+    EndpointStatus.proposed,
+    'Investment detail',
+  ),
+  ApiEndpoint(
+    'POST',
+    '/api/v1/me/wallet/top-ups',
+    EndpointStatus.proposed,
+    'Add funds',
+  ),
+  ApiEndpoint(
+    'POST',
+    '/api/v1/me/withdrawals',
+    EndpointStatus.proposed,
+    'Withdraw',
+  ),
+  ApiEndpoint(
+    'GET',
+    '/api/v1/me/withdrawals/:id',
+    EndpointStatus.proposed,
+    'Withdraw',
+  ),
+  ApiEndpoint(
+    'GET',
+    '/api/v1/me/notifications',
+    EndpointStatus.proposed,
+    'Profile',
+  ),
+  ApiEndpoint(
+    'GET',
+    '/api/v1/me/bank-accounts',
+    EndpointStatus.proposed,
+    'Withdraw',
+  ),
+  ApiEndpoint(
+    'POST',
+    '/api/v1/me/consents',
+    EndpointStatus.proposed,
+    'Register',
+  ),
+  ApiEndpoint('GET', '/api/v1/me/equity', EndpointStatus.proposed, 'Equity'),
+  ApiEndpoint(
+    'GET',
+    '/api/v1/me/equity/treasury',
+    EndpointStatus.proposed,
+    'Treasury profit',
+  ),
+];
