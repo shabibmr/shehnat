@@ -136,9 +136,9 @@ final routerProvider = Provider<GoRouter>((ref) {
 });
 
 String? redirectFor(Session session, String location) {
-  if (session.restoring) return null;
   final auth =
       location == '/welcome' || location == '/login' || location == '/register';
+  if (session.restoring) return auth ? null : '/welcome';
   if (!session.signedIn && !auth) return '/welcome';
   if (session.signedIn && auth) return '/home';
   if (location.startsWith('/profile/equity') && !session.equityAccess) {
