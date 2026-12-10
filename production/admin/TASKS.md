@@ -230,3 +230,5 @@ Migration 062 adds manager-only classification, permits the same eligible party 
 
 ### Tasks 62–64 — atomic funding draft
 Migration 063 authors immutable approved Shareholder terms, explicitly approved rule parameters (basis points; no default or fractional-cent rounding), disabled gate, independent waiver authorization, stand-in through the existing ledger and funding requests, anonymous approved disclosures and rollback-based regression. Scoped approved staff detail is limited to the original reviewer/owner authorization predicate. CI and concurrency/HTTP/UI acceptance are pending; no checklist completion or live changes.
+
+Concurrent disposable restricted-role approval test and gate-aware review/confirmation/read models authored; original source refund path and zero manager deposit for waived Listings integrated. Fresh CI and browser/HTTP acceptance remain open.

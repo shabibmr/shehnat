@@ -33,7 +33,7 @@ export function ListingsPage() {
                   <td className="mono">
                     <Link to={`/listings/${l.id}`}>{l.listing_number}</Link>
                   </td>
-                  <td>{l.name}{l.shareholder?.shareholderListing&&<div><Status value="shareholder_listing"/></div>}{l.shareholder?.waiverRequested&&<div className="muted small">Waiver authorized · execution blocked</div>}</td>
+                  <td>{l.name}{l.shareholder?.shareholderListing&&<div><Status value="shareholder_listing"/></div>}{l.shareholder?.waiverRequested&&<div className="muted small">{l.shareholder.financialExecutionEnabled?'Waiver authorized · not funded':'Waiver authorized · execution blocked'}</div>}</td>
                   <td><Status value={l.status} /></td>
                   <td className="num">{usd(l.funding_target_cents)}</td>
                   <td className="num">{usd(l.expected_sale_cents)}</td>

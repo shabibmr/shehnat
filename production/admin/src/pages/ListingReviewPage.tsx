@@ -62,6 +62,7 @@ export function ListingReviewPage() {
     },
   });
 
+  const shareholder = useQuery({queryKey:['shareholder-review',id],queryFn:()=>api.shareholderReview(id),retry:false});
   if (q.isPending) return <Page title="Listing review"><Loading /></Page>;
   if (q.error) return <Page title="Listing review"><ErrorNote error={q.error} /></Page>;
   const r = q.data;
@@ -168,6 +169,8 @@ export function ListingReviewPage() {
       <Card title="Decision">
         <DecisionForm
           draftKey={`listing:${id}`}
+          approvalError={shareholder.isPending||shareholder.isFetching||shareholder.error||shareholder.data?.version!==r.version?'Reload and verify the current Shareholder review before approval.':shareholder.data?.shareholderListing&&(!shareholder.data.financialExecutionEnabled||!shareholder.data.financialRulesReady)?'Shareholder release gates or approved rule terms are unavailable.':shareholder.data?.waiverRequested&&shareholder.data.independentApprover===false?'The waiver authorizer cannot approve this Listing.':undefined}
+          extra={shareholder.data?.waiverRequested?<p role="note">Approval locks the waiver and immediately transfers {usd(shareholder.data.standInCents)} from treasury to escrow. The server rejects the entire approval if any check fails.</p>:undefined}
           pending={decide.isPending}
           error={decide.error ?? undefined}
           onSubmit={(action, reason) => decide.mutate({ action, reason })}

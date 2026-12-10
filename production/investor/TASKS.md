@@ -1,67 +1,139 @@
-# Investor app delivery backlog
+# Investor App delivery roadmap
 
-Target: 15 December 2026. Priorities are proposed; actual acceptance requires staging UAT.
+**Delivery target:** 15 December 2026 — Investor App (iOS, Android, web).  
+**Audit date:** 10 December 2026. **Audited main:** `cfe7a79998004419d247f69d5955560f9473213b`.  
+**Release acceptance:** Open. Engineering implementation, CI, integration and staging acceptance are independent.
 
-## P0 — Foundation and release
-- [x] INV-01 Migrate Riverpod to flutter_bloc, feature-based clean architecture, separate event/state/bloc files, repository injection, preserve participation replay and regression coverage.
-- [ ] INV-02 Firebase/Google sign-in, backend token verification, refresh, logout, account permissions and session recovery.
-- [ ] INV-03 Investor CI and HTTPS staging deployment at /investor/; deep-link fallback.
-- [ ] INV-04 Individual registration and persisted legal consent.
-- [ ] INV-05 KYC form, document upload, scanner and submission.
-- [ ] INV-06 KYC review status, returned/rejected handling and server-driven access.
-- [ ] INV-07 Profile read/edit and verification status.
-- [ ] INV-09 Participation hardening: approved disclosures, pinned consent, PostgreSQL and concurrent/replay tests; keep execution gate closed.
-- [ ] INV-17 Responsive UI, accessibility, localization readiness and shared design tokens.
-- [ ] INV-18 Staging integration, device builds, UAT and release acceptance.
+## Status definitions
 
-## P1 — Functional completion
-- [ ] INV-08 Dashboard summaries, discovery filters and search.
-- [ ] INV-10 Portfolio progress, settlement statements and pagination.
-- [ ] INV-11 Wallet statement pagination and filters.
-- [ ] INV-12 Add funds workflow; approved payment mechanism required.
-- [ ] INV-13 Bank accounts and withdrawal approval/history.
-- [ ] INV-14 Notification inbox and delivery.
-- [ ] INV-16 Isolated demo account flow; no real financial writes.
+- **Implemented:** scoped engineering feature exists in main; remaining live acceptance or separately tracked enhancements are not silently waived.
+- **Partial:** baseline code or acceptance tooling exists, but required functionality or verification is incomplete.
+- **Not implemented / Gated:** no production Investor App implementation of the requested workflow; existing backend capabilities or debug placeholders are not completion.
+- **CI passed:** final merged feature-head workflow results verified in GitHub. **Baseline only:** existing regression suite passed, but not all acceptance requirements for that task are implemented/tested. **Not applicable yet:** feature-specific acceptance cannot be established.
+- **Merged:** completed scoped feature integrated into main. **Baseline merged:** some supporting code is in main; full feature integration is outstanding.
+- **UAT pending:** not signed off. **Not ready:** incomplete functionality/dependencies prevent full staging acceptance. No live staging UAT is asserted from CI or the presence of a deployment workflow.
 
-## P2 — Gated
-- [ ] INV-15 Server-authorized equity and treasury views; approved rules required.
+## Current delivery status (18 tasks)
 
-## Integration status
-- PR #53 merged at ae40543 after all five fresh workflows passed on 9c518bb (Investor push/PR, backend adapter, backend integration and database validation). Main synchronization verified with zero behind; all 47 incoming commits preserved. INV-08 engineering and CI accepted; staging UAT remains open under release acceptance. Previous INV-08 pending-CI entries are historical. No live migrations or financial execution gates changed.
-- PR #53: both Investor workflows passed at 54f920d; synchronized with main 5fe884f (47 incoming commits, no overlapping changed paths). All main backend and database changes preserved. Fresh CI on the integrated head is required before merge; INV-08 staging acceptance remains pending.
-- INV-08 discovery now shares session-owned FinancialScope lifecycle and refreshes after confirmed contributions. Stable search controller preserves focus; errors retain filter criteria. Widget tests cover exact/partial dashboard totals, search and combined filters, retry, replacement session and confirmed-contribution refresh. Fresh CI required.
-- PR #51 merged at e39a3d8, both Investor CI workflows passed; INV-07 code accepted, staging UAT remains pending.
-- INV-08 dashboard wallet holds and portfolio page summaries, live discovery metadata, session-scoped filter BLoC and repository regressions implemented. Partial portfolio data explicitly labeled; widget tests and fresh CI pending.
-- PR #51 synchronized main including migration 059. Verified migration 048 profile returns the same party.version used by migration 021 update command. Country names resolved through metadata; widget tests added for exact edits, stale version, denied permission and session replacement. Analyzer brace fixes committed; fresh CI required.
-- PR #50 merged at 0420a9f; both latest Investor workflows passed, including widget/deep-link and durable-intent revocation tests. INV-06 code integration accepted; staging acceptance remains open. Earlier PR #50 pending entries are historical.
-- INV-07 started on codex/investor-profile: profile reads, versioned display-name-only update, fail-closed conflict handling, session-bound BLoC and read-only identity details. Dedicated regression and CI acceptance pending.
-- PR #50: initial access regression CI passed at 29dbd5b. Added actual GoRouter wallet deep-link, profile refresh, cached contribution revocation, session replacement and durable-intent revocation tests; provider cleanup avoids signing out a different identity. Fresh CI required before merge. INV-07 not started.
-- INV-06 initial CI passed at c3f4274. Added concurrent refresh, stale identity, permission revocation, network failure and command deep-link regressions; contribution dispatch rechecks access after durable intent write. Backend investment permission is investment.create; withdrawal is customer/active/approved plus independent withdrawal gate, restrictions and verified bank, with no separate permission code. Add funds remains a non-executing placeholder; no invented funding permission or enabled gate. Fresh CI required.
-- PR #49 merged at 05d4935; all five latest workflows passed (81 Flutter tests expected). INV-04/05 code integration accepted, including migration 058, atomic consent and recovered evidence. Keep delivery checkboxes open until live legal publication, scanner, migration and staging UAT acceptance. Prior PR #49 pending entries below are historical.
-- INV-06 started on codex/investor-kyc-access: session-scoped access BLoC, account/party matching, fail-closed refresh, profile status and participation action checks. Wallet command-route verification guard added; exact wallet command permissions and broader route tests pending.
-- PR #49: 79/81 Flutter tests passed at 3849e8a; both failures were ambiguous scrollable selection in KYC widget tests. Use target-specific ensureVisible without weakening assertions. Final CI and merge pending.
-- PR #49: database and backend integration passed at 34a0e21; corrected nullable KYC snapshot access and added widget regressions for explicit evidence selection, returned/rejected state and unavailable consent. Fresh CI required before merge.
-- PR #49: fixed recovery smoke fixture to use archived status, added pending/rejected scanner exclusions, restricted grant assertions and HTTP authorization tests; refresh rejects withdrawn recovered evidence. Latest integration CI required.
-- PR #49: server-owned clean evidence metadata recovery (migration 058), explicit user selection and ownership smoke tests implemented; combined CI pending. No live migration performed.
-- INV-04/05: synchronized main, fixed three CI analyzer findings, committed exact resolved file-selector lockfile; repository tests cover scanner receipt, upload bounds and mismatched submission receipt. Refresh drops cached evidence when application/version changes. Browser-restart evidence recovery requires a server-owned version-list contract or explicit re-upload; never persist raw identity documents locally. CI and staging acceptance pending.
-- INV-05: KYC form, country selection, profile prefill, scanned evidence uploads, exact revision consent and atomic server submission implemented. New file-selector dependency lockfile, CI and live scanner/legal publication acceptance pending. INV-04 consent persistence wired into KYC; keep both tasks open until verified.
-- INV-04: Registration duplicate-command guard and validation/identity-switch regression tests added. Current legal documents and server acceptance status are displayed in KYC; persistence must use the existing atomic KYC submission (INV-05). No legal text fabricated. INV-04 remains open until consent submission and acceptance verified.
-- INV-04: Google-verified registration form and identity-bound submission implemented; consent, regression coverage and staging acceptance pending.
-- PR #45 merged (8d63cd4); all eight CI workflows passed. INV-02 and INV-03 implementation accepted in CI, but keep both tasks open pending Firebase provisioning, live staging deployment and authentication acceptance. INV-04 started on codex/investor-registration.
-- PR #45: synced latest main (716553e); added actual Nginx container routing checks and deployment preflight. Firebase staging environment metadata inaccessible via connector; live deployment and UAT remain blocked until settings verified.
-- INV-03: Staging workflow builds Investor web from exact revision with Firebase configuration and locked dependencies; shared Nginx serves /investor/ with path-based routes, asset 404s and post-deploy checks. Live configuration and deployment remain pending.
-- INV-02: Firebase lockfile committed; token freshness policy, definitive credential revocation and targeted regression tests added. Platform configuration runbook prepared; native builds, live Google sign-in, server-side revocation acceptance and INV-03 hosting remain pending.
-- INV-02: Initial Firebase SDK adapter, Google login BLoC event and per-request fresh credentials implemented. External provider identity changes, cancellation and explicit backend registration eligibility handoff implemented; platform provisioning, registration form, tests and staging verification remain open.
-- INV-01: Completed and merged via PR #38 (4749961). Riverpod exclusion, analyzer, tests, web build and all seven integration workflows passed. Staging UAT remains INV-18.
-- INV-06: Main registration status read and returned/rejected guidance preserved using a page-scoped ReadBloc.
-- INV-02: Firebase Google sign-in must validate customer identity with the backend, refresh ID tokens before the 15-minute server limit, and separate unregistered users from verified sessions.
+| ID | Priority | Feature | Implementation | CI validation | Main integration | Staging UAT |
+|---|---|---|---|---|---|---|
+| INV-01 | P0 | Flutter BLoC architecture | Implemented | Passed #38 | Merged | Pending |
+| INV-02 | P0 | Firebase / Google authentication | Implemented | Passed #45 | Merged | Pending live provider verification |
+| INV-03 | P0 | CI and HTTPS staging hosting | Implemented tooling | Passed #45 | Merged | Pending exact deployed revision and deep-link checks |
+| INV-04 | P0 | Individual registration and persisted legal consent | Implemented | Passed #49 | Merged | Pending legal publication and live registration |
+| INV-05 | P0 | KYC form, evidence and submission | Implemented | Passed #49 | Merged | Pending scanner, storage and migrations |
+| INV-06 | P0 | KYC status and access control | Implemented | Passed #50 | Merged | Pending review/revocation journey |
+| INV-07 | P0 | Profile management | Implemented | Passed #51 | Merged | Pending live profile edit/conflict verification |
+| INV-08 | P1 | Dashboard and shipment discovery | Implemented | Passed #53 | Merged | Pending server-backed dashboard/filter journey |
+| INV-09 | P0 | Participation hardening | Partial | Baseline only | Baseline merged | Not ready; funding gate closed |
+| INV-10 | P1 | Portfolio progress, settlements and pagination | Partial | Baseline only | Baseline merged | Not ready |
+| INV-11 | P1 | Wallet statement pagination and filters | Partial | Baseline only | Baseline merged | Not ready |
+| INV-12 | P1 | Add funds | Not implemented; payment decision required | Not applicable yet | Placeholder only | Blocked |
+| INV-13 | P1 | Bank accounts and withdrawals | Not implemented in app; backend withdrawal foundation exists | Not applicable yet | Placeholder only | Blocked |
+| INV-14 | P1 | Notifications inbox and delivery | Not implemented | Not applicable yet | Placeholder only | Not ready |
+| INV-15 | P2 | Server-authorized equity and treasury | Gated; debug preview only | Not applicable yet | Preview only | Blocked by rules and authorization |
+| INV-16 | P1 | Isolated demo account | Not implemented in production app | Not applicable yet | Not integrated | Not ready |
+| INV-17 | P0 | Responsive UI, accessibility, localization and design tokens | Partial | Baseline only | Shared UI baseline merged | Not ready for full sign-off |
+| INV-18 | P0 | Staging integration, device builds and release acceptance | Partial (acceptance tooling) | Baseline only | Tooling merged | Not ready; UAT/sign-off outstanding |
 
-## Implemented baseline (not release acceptance)
-- [x] Shared shehnat_ui theme and GoRouter routes.
-- [x] Live listing discovery and approved listing detail.
-- [x] Participation amount/review/receipt UI, integer cents, persisted idempotency and unknown-result recovery.
-- [x] Own portfolio and contribution read views.
-- [x] Wallet balance, holds and recent transaction reads.
-- [x] Backend registration, profile and KYC client methods; registration and KYC UI merged through PR #49.
+**Engineering summary:** 8 implemented (INV-01–08, including deployment tooling), 5 partial (INV-09–11, 17–18), 5 not implemented/gated (INV-12–16). Zero of 18 has evidenced final staging UAT sign-off in this audit. Do not interpret this as zero working features or a failed live deployment.
 
-See docs/api.md and ../../docs/investor-app/participation-audit.md. Financial execution stays disabled pending separate authorization. Previous test results are historical; rerun after migration.
+## Evidence and remaining acceptance by task
+
+### INV-01 — Architecture (P0)
+- Main: `lib/app.dart`, feature-scoped repositories and separate BLoC/event/state files; session-owned FinancialScope; shared `shehnat_ui`; GoRouter. `pubspec.yaml` uses flutter_bloc, no Riverpod dependency. Investor workflow checks source and lockfile for Riverpod.
+- Accepted engineering: architecture migration, participation replay and regression preservation.
+- Remaining: regression on the exact release revision and device/staging navigation. Maintain flutter_bloc for all state management and dependency injection; no Riverpod.
+
+### INV-02 — Authentication (P0)
+- Main: `features/authentication/`, Firebase bootstrap/session repository, token freshness, account verification, registration-required state, identity changes, logout, session rejection and recovery. Auth and Google auth regression tests.
+- Remaining: verify actual staging Firebase project/configuration and authorized domain, Google provider, backend issuer/audience/JWKS; real registered/unregistered login, token freshness before the server's 15-minute limit, logout and revoked/changed identity; verify iOS/Android configuration and builds. Debug credentials must not become production sign-in.
+
+### INV-03 — Staging (P0)
+- Main: `.github/workflows/production-investor.yml`, `staging-deploy.yml`, `production/staging/build-investor.sh`, Nginx routing and staging acceptance scripts. CI analyzes/tests/builds web under /investor/.
+- Remaining: independently confirm the deployed revision at https://staging.algoray.tech/investor/, HTTPS, asset paths, direct deep links/reload, same-origin API and real authentication. Verify environment secrets/variables and protected deployment procedure. Earlier environment metadata was not readable via connector. A passing security acceptance test or web build is not a deployed release.
+
+### INV-04 — Registration and consent (P0)
+- Main: `features/authentication/`, `screens/auth_pages.dart`, `registration/`, registration and legal document tests; verified Google identity registration with duplicate-command guard. Migration 048 and KYC submit bind current published terms/privacy revisions to the atomic submission. No standalone consent write required for this agreed flow.
+- Remaining: publish approved legal revisions, verify registration and exact persisted consent through live staging, including unavailable/changed legal versions, account switching and repeat submission. No fabricated legal text.
+
+### INV-05 — KYC (P0)
+- Main: `features/kyc/`, repository/BLoC/widget tests, migration 048 profile/consent and 058 own clean-evidence recovery. Country/profile form, validated identity fields, PDF/JPEG/PNG up to 5 MiB, clean scanner receipt, explicit evidence selection, atomic consent and application submit. Returned applications editable, rejected require owner reopen. No raw identity documents retained locally.
+- Remaining: confirm reviewed migrations applied in the target environment, scanner/storage/encryption and legal publication configured; live draft/submit/return/correction/reopen/approval, retry and browser restart with own clean evidence; verify no cross-party or non-clean evidence use.
+
+### INV-06 — Access (P0)
+- Main: `features/access/`, KYC status page, GoRouter guards, `test/access_bloc_test.dart` and participation widget/BLoC tests. Server account/party/permission checks, fail-closed refresh, stale response protection, wallet command deep-link restriction and contribution dispatch recheck after durable intent.
+- Remaining: live status/permission changes and session switching, revoked/suspended/returned/rejected users, direct routes and refresh failure. Review ongoing refresh and provider identity guards alongside INV-09. Investment requires investment.create; withdrawal uses active customer/approved KYC, restrictions, verified bank and its independent gate, not an invented permission or the internal funding gate.
+
+### INV-07 — Profile (P0)
+- Main: `features/profile/`, `profile_bloc_test.dart`, `profile_widget_test.dart`. GET me/party/KYC profile/country metadata; only displayName and version in PATCH party; read-only verified identity details, country-name lookup, optimistic conflict reload, session guard.
+- Remaining: live read/update, server version conflict, permission denial, verified field immutability and identity replacement. Corrections to verified identity must use authorized KYC procedures.
+
+### INV-08 — Dashboard and discovery (P1)
+- Main: `features/discovery/`, `participation/pages.dart`, `financial_scope.dart`, discovery repository/BLoC/widget tests. Exact integer-cent wallet balance/holds and portfolio page contribution/refund sums, explicit partial-page disclosure, approved listings, search and category/origin/destination filters, loading/retry/empty states, focus retention, session-owned scope and confirmed-contribution refresh.
+- Remaining: live data and filter/refresh UAT; verify permission errors and empty states. Account-wide portfolio totals beyond the loaded page belong to a separately validated summary/pagination contract (INV-10). Never describe contributions/refunds as guaranteed or realized returns.
+
+### INV-09 — Participation hardening (P0; next engineering task)
+- Main baseline: `features/participation/`, `participation/submission.dart`, `participation/pages.dart`, backend `funding.ts`, migrations 014/051 and funding SQL tests. Exact integer-cent input and balance/remaining/minimum checks, explicit review, UI risk acknowledgment, approved listing/rule references, secure account/listing-scoped amount/key persistence, duplicate-command/replay recovery, confirmed contribution/journal receipt, server gate and post-receipt refresh. Existing tests include revocation during persistence and lost response.
+- Gap: actual contribution request accepts amountCents and Idempotency-Key only; durable intent stores amount/key, not pinned listing/rule/disclosure consent. KYC legal consent is not investment-specific consent. Complete approved disclosures and fee/risk terms; bind exact revisions to server-validated consent and idempotent atomic command without inventing unresolved financial rules. Preserve ambiguous-intent recovery and distinguish rejection from confirmed/replayed results.
+- Acceptance: exact amount edge cases, stale versions, changed terms, mismatched replay payload, concurrent same/different key and capacity races, session/permission changes, restricted-runtime HTTP and real PostgreSQL integration regressions, ledger reconciliation and disabled-by-default gate. No gate activation.
+
+### INV-10 — Portfolio (P1)
+- Main baseline: own portfolio and contribution read screens show stage, recorded contributions/refunds and journal references; partial-page warning. Backend `investor-read.ts` already supports limit/offset for portfolio and holdings, GET /listings/:id/progress and GET /me/returns; migration 050 and investor-read regression tests provide a foundation.
+- Gap: app does not consume progress/posted-returns endpoints or request further portfolio/contribution pages. Implement typed models, authoritative stage/step timeline, posted settlement/return statements, paginated load/refresh/deduplication, ownership/error/empty states. Reconcile amounts with ledger; no client-derived projected payout presented as actual return. Test multi-page and cross-account isolation.
+
+### INV-11 — Wallet statements (P1)
+- Main baseline: `WalletPage` displays available balance, separate holds/restrictions and recent transactions; client accepts limit/before and parses nextCursor. Backend `wallet.ts` supports limit/before, kind and credit/debit direction filters.
+- Gap: wire load-more and supported filters to UI and a dedicated session-scoped BLoC; stable pagination/deduplication, reset on filter change, refresh, loading/error/empty states, signed amounts and ownership tests. Do not change ledger entries from the read screen.
+
+### INV-12 — Add funds (P1)
+- Main: `AddFundsPage` is a non-executing scaffold; approved-KYC route guard is not a top-up implementation.
+- Dependency: approved payment mechanism, external provider/operating model, financial rules, independent authorization and reconciliation. Implement only approved funding contract, verified receipt/ledger credit, idempotency, cancellation/failure recovery, ownership and financial gates. No manual balance credit or fabricated payment receipt.
+
+### INV-13 — Bank accounts and withdrawals (P1)
+- Main: `WithdrawPage` is a non-executing scaffold. Backend `wallet.ts` implements POST /me/withdrawals, GET /me/withdrawals and staff decisions; migration 055 and withdrawal smoke tests cover the backend foundation.
+- Gap: inspect the actual bank account management and verification contracts (do not rely on proposed endpoint catalog); implement permitted owned verified bank selection/management, exact amount validation, restrictions, independently authorized withdrawal request/history and failure/replay handling. Use server-approved finance/owner threshold and approval rules; do not duplicate or invent policy in UI. Confirm payout mechanism, cancellation/reconciliation as applicable and independent withdrawal gate. No implication that a requested withdrawal is a paid external transfer.
+
+### INV-14 — Notifications (P1)
+- Main: ProfilePage displays an inbox placeholder; proposed /me/notifications is not an implemented client workflow.
+- Remaining: approved event types and recipient policy, authenticated inbox/history/read state, paging, notification preferences and delivery integration; session-safe deep links, deduplication, failure/retry and no sensitive data leakage. Verify backend contract before client implementation.
+
+### INV-15 — Equity and treasury (P2, gated)
+- Main: debug-only equity preview and placeholder EquityPage/TreasuryProfitPage. Backend shareholder administration (migrations 053/059) is not investor read authorization or a payout rule.
+- Dependency: approved Financial Business Rules Specification, server-granted equity eligibility, capital/treasury statement read models and reviewed permissions/release gates. Replace debug preview with server authorization in release; test non-shareholder/suspended access, exact posted statements and no unapproved distribution computation. Do not activate treasury or equity financial execution.
+
+### INV-16 — Demo (P1)
+- Main: test fixtures and debug authentication/preview are not a production demo account workflow.
+- Remaining: define isolated demo environment/account/data, explicit demo labeling, prevent all real financial writes and live identity/document leakage, reset/expiry policy and separate session tests. Do not reuse a real investor's identity or wallet.
+
+### INV-17 — Design and accessibility (P0)
+- Main baseline: shared `production/packages/shehnat_ui`, `shehnatTheme()`, reusable widgets, scrollable constrained layouts, navigation shell, compact 390×844 widget navigation and capture tests.
+- Remaining: responsive phone/tablet/desktop and browser/keyboard coverage, focus and semantics/screen reader, contrast and text scaling, localization extraction/readiness and RTL check, shared token consistency and regression screenshots. Do not equate a 17-screen navigation test with full accessibility or device sign-off.
+
+### INV-18 — Release acceptance (P0)
+- Main baseline: staging security and investor acceptance tooling, web release CI and route tests; iOS/Android source scaffolds.
+- Remaining: release checklist against exact revision, reviewed migrations/configuration, real Firebase login and cross-module KYC/approval flows, staging feature tests, signed iOS/Android builds and device verification, security/dependency review, financial reconciliation, defects closed and authorized stakeholder UAT sign-off. Record deployment SHA, evidence, tester/date, scope and approvals. Keep internal ledger/external payment distinctions and financial release gates. No release sign-off inferred from this audit.
+
+## Verified merged CI history
+
+| Feature PR | Validated head | Merge commit | Successful workflows |
+|---|---|---|---|
+| [#38](https://github.com/shabibmr/shehnat/pull/38) INV-01 | 0f18b39 | 4749961 | 7/7 |
+| [#45](https://github.com/shabibmr/shehnat/pull/45) INV-02/03 | 5678413 | 8d63cd4 | 8/8 |
+| [#49](https://github.com/shabibmr/shehnat/pull/49) INV-04/05 | 502687d | 05d4935 | 5/5 |
+| [#50](https://github.com/shabibmr/shehnat/pull/50) INV-06 | c9689bc | 0420a9f | 2/2 |
+| [#51](https://github.com/shabibmr/shehnat/pull/51) INV-07 | e3c0b19 | e39a3d8 | 2/2 |
+| [#53](https://github.com/shabibmr/shehnat/pull/53) INV-08 | 9c518bb | ae40543 | 5/5 |
+
+Latest integrated INV-08 evidence: [Investor push](https://github.com/shabibmr/shehnat/actions/runs/48599661337), [Investor PR](https://github.com/shabibmr/shehnat/actions/runs/48599680916), [backend adapters](https://github.com/shabibmr/shehnat/actions/runs/48599661626), [backend integration](https://github.com/shabibmr/shehnat/actions/runs/48599661622), [database](https://github.com/shabibmr/shehnat/actions/runs/48599661885). All passed; 47 incoming main commits preserved before merge. Roadmap audit uses these recorded head-specific checks, not a new test execution on the documentation-only revision. Superseded failure/pending entries remain available in Git/PR history.
+
+## Delivery sequence and dependencies
+
+1. INV-09 complete participation security/disclosures and consent (P0); resolve approved financial-rule decisions before execution.
+2. INV-10 and INV-11 consume existing backend read/pagination contracts; INV-14 inbox once approved backend contract exists.
+3. INV-12/13 depend on payment/bank/withdrawal rules and independent release gates; INV-15 on approved shareholder/treasury rules and eligibility. INV-16 must be explicitly isolated.
+4. INV-02–08 staging verification, INV-17 responsive/accessibility, and INV-18 device/UAT acceptance can be progressed alongside remaining engineering. Do not claim target-date readiness until outstanding scope and approval are resolved.
+
+**Release constraints:** preserve Flutter BLoC, SHEHNAT shared design system, exact USD cents, tenant/account ownership, immutable approved terms, durable idempotency, independent approvals, ledger reconciliation and disabled-by-default financial gates. No live migrations, deployments or gate activation as part of this roadmap audit.
+
+**Source precedence:** actual production source, accepted migrations and verified CI/PR history supersede older descriptive docs. `docs/api.md`, `lib/api/endpoints.dart`, `lib/router/screens.dart` and `../../docs/investor-app/participation-audit.md` contain historical descriptions (including earlier auth, read/withdrawal/consent contracts); reconcile these against current routes during relevant feature work. See `docs/FIREBASE_CONFIGURATION.md` for provider configuration. Historical staging status is not a substitute for live evidence.

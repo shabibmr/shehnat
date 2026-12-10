@@ -287,7 +287,8 @@ CREATE VIEW public.approved_shareholder_disclosure AS
  SELECT s.listing_version_id,true AS shareholder_listing,s.waiver_authorized_by IS NOT NULL AS deposit_waived,
  s.manager_shareholder,s.stand_in_bps,s.stand_in_cents::text AS stand_in_cents,
  s.shareholder_share_bps,(10000-s.shareholder_share_bps) AS reserve_share_bps,
- EXISTS(SELECT 1 FROM public.funding_requests f JOIN public.contributions c ON c.funding_request_id=f.id WHERE f.listing_version_id=s.listing_version_id AND f.request_type='waiver_stand_in' AND f.status='executed' AND c.amount_cents=s.stand_in_cents) AS stand_in_funded
+ EXISTS(SELECT 1 FROM public.funding_requests f JOIN public.contributions c ON c.funding_request_id=f.id WHERE f.listing_version_id=s.listing_version_id AND f.request_type='waiver_stand_in' AND f.status='executed' AND c.amount_cents=s.stand_in_cents) AS stand_in_funded,
+ EXISTS(SELECT 1 FROM public.funding_requests f JOIN public.contributions c ON c.funding_request_id=f.id JOIN public.contribution_refunds cr ON cr.contribution_id=c.id WHERE f.listing_version_id=s.listing_version_id AND f.request_type='waiver_stand_in') AS stand_in_refunded
  FROM public.listing_shareholder_approvals s;
 REVOKE ALL ON public.approved_shareholder_disclosure FROM PUBLIC;
 GRANT SELECT ON public.approved_shareholder_disclosure TO shehnat_api_trade;
@@ -306,4 +307,64 @@ BEGIN
  IF p_staff THEN INSERT INTO public.audit_logs(actor_id,actor_kind,action,entity_type,entity_id) VALUES(p_actor,'user','listing.review_view','listing',l.id); END IF;
  RETURN l;
 END $$;
+CREATE OR REPLACE FUNCTION public.staff_shareholder_review(p_actor uuid,p_request uuid)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $read$
+DECLARE ar public.approval_requests%ROWTYPE; lv public.listing_versions%ROWTYPE; l public.listings%ROWTYPE; x public.listing_shareholder_reviews%ROWTYPE; items jsonb; owner_actor boolean; finance_actor boolean; rule_params jsonb; amount numeric; bps integer; rules_ready boolean:=false;
+BEGIN
+ owner_actor:=public.common_is_owner(p_actor);
+ SELECT EXISTS(SELECT 1 FROM public.users u JOIN public.user_roles ur ON ur.user_id=u.id AND ur.revoked_at IS NULL JOIN public.roles r ON r.id=ur.role_id AND r.is_active WHERE u.id=p_actor AND u.status='active' AND u.account_type='staff' AND r.code='finance') INTO finance_actor;
+ IF NOT(owner_actor OR finance_actor) THEN PERFORM public.trade_read_review(p_actor,p_request); END IF;
+ SELECT * INTO ar FROM public.approval_requests WHERE id=p_request AND subject_type='listing_review' FOR SHARE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'not_found' USING ERRCODE='P0002'; END IF;
+ SELECT v.* INTO STRICT lv FROM public.approval_subjects sub JOIN public.listing_versions v ON v.id=sub.listing_version_id WHERE sub.id=ar.subject_id;
+ SELECT * INTO STRICT l FROM public.listings WHERE id=lv.listing_id FOR SHARE;
+ IF ar.status<>'pending' OR l.status<>'in_review' OR l.current_revision<>lv.revision THEN RAISE EXCEPTION 'stale_review' USING ERRCODE='40001'; END IF;
+ SELECT * INTO x FROM public.listing_shareholder_reviews WHERE listing_version_id=lv.id;
+ SELECT parameters INTO rule_params FROM public.financial_rule_versions WHERE id=lv.financial_rule_version_id AND status='approved' AND effective_from<=now() AND (effective_to IS NULL OR effective_to>now());
+ IF jsonb_typeof(rule_params->'shareholderShareBps')='number' AND coalesce(rule_params->>'shareholderShareBps','') ~ '^(0|[1-9][0-9]{0,4})
+ IF owner_actor THEN
+ SELECT coalesce(jsonb_agg(to_jsonb(q) ORDER BY q.display_name,q.id),'[]'::jsonb) INTO items FROM
+ (SELECT p.id,p.display_name FROM public.parties p JOIN public.party_roles r ON r.party_id=p.id AND r.role_code='shareholder' AND r.status='active' WHERE public.shareholder_eligible(p.id) ORDER BY p.display_name,p.id LIMIT 101) q;
+ END IF;
+ RETURN jsonb_build_object('managerShareholder',EXISTS(SELECT 1 FROM public.party_roles mr WHERE mr.party_id=l.manager_party_id AND mr.role_code='shareholder' AND mr.status='active'),'shareholderListing',(x.buyer_party_id IS NOT NULL OR EXISTS(SELECT 1 FROM public.party_roles mr WHERE mr.party_id=l.manager_party_id AND mr.role_code='shareholder' AND mr.status='active')),'buyerPartyId',x.buyer_party_id,'buyerName',(SELECT display_name FROM public.parties WHERE id=x.buyer_party_id),'buyerEligible',coalesce(public.shareholder_eligible(x.buyer_party_id) AND EXISTS(SELECT 1 FROM public.party_roles WHERE party_id=x.buyer_party_id AND role_code='shareholder' AND status='active'),false),'waiverRequested',coalesce(x.waiver_requested,false),'version',ar.version,'canSelectBuyer',owner_actor,'canAuthorizeWaiver',owner_actor OR finance_actor,'candidates',CASE WHEN jsonb_array_length(items)>100 THEN items-100 ELSE items END,'hasMore',jsonb_array_length(items)>100,'financialExecutionEnabled',public.shareholder_funding_enabled() AND (NOT coalesce(x.waiver_requested,false) OR (public.internal_funding_enabled() AND public.treasury_funding_enabled())),'financialRulesReady',rules_ready,'standInBps',bps,'standInCents',amount::bigint::text,'independentApprover',x.waiver_authorized_by IS DISTINCT FROM p_actor);
+END $read$; THEN rules_ready:=(rule_params->>'shareholderShareBps')::integer<=10000; END IF;
+ IF x.waiver_requested THEN
+   IF jsonb_typeof(rule_params->'waiverStandInBps')='number' AND coalesce(rule_params->>'waiverStandInBps','') ~ '^[1-9][0-9]{0,4}
+ IF owner_actor THEN
+ SELECT coalesce(jsonb_agg(to_jsonb(q) ORDER BY q.display_name,q.id),'[]'::jsonb) INTO items FROM
+ (SELECT p.id,p.display_name FROM public.parties p JOIN public.party_roles r ON r.party_id=p.id AND r.role_code='shareholder' AND r.status='active' WHERE public.shareholder_eligible(p.id) ORDER BY p.display_name,p.id LIMIT 101) q;
+ END IF;
+ RETURN jsonb_build_object('managerShareholder',EXISTS(SELECT 1 FROM public.party_roles mr WHERE mr.party_id=l.manager_party_id AND mr.role_code='shareholder' AND mr.status='active'),'shareholderListing',(x.buyer_party_id IS NOT NULL OR EXISTS(SELECT 1 FROM public.party_roles mr WHERE mr.party_id=l.manager_party_id AND mr.role_code='shareholder' AND mr.status='active')),'buyerPartyId',x.buyer_party_id,'buyerName',(SELECT display_name FROM public.parties WHERE id=x.buyer_party_id),'buyerEligible',coalesce(public.shareholder_eligible(x.buyer_party_id) AND EXISTS(SELECT 1 FROM public.party_roles WHERE party_id=x.buyer_party_id AND role_code='shareholder' AND status='active'),false),'waiverRequested',coalesce(x.waiver_requested,false),'version',ar.version,'canSelectBuyer',owner_actor,'canAuthorizeWaiver',owner_actor OR finance_actor,'candidates',CASE WHEN jsonb_array_length(items)>100 THEN items-100 ELSE items END,'hasMore',jsonb_array_length(items)>100,'financialExecutionEnabled',false);
+END $read$; THEN
+     bps:=(rule_params->>'waiverStandInBps')::integer; amount:=lv.funding_target_cents::numeric*bps/10000;
+     rules_ready:=rules_ready AND bps<=10000 AND amount=trunc(amount) AND amount>0;
+     IF bps>10000 OR amount<>trunc(amount) OR amount<=0 THEN bps:=NULL;amount:=NULL; END IF;
+   ELSE rules_ready:=false; END IF;
+ END IF;
+ items:='[]'::jsonb;
+ IF owner_actor THEN
+ SELECT coalesce(jsonb_agg(to_jsonb(q) ORDER BY q.display_name,q.id),'[]'::jsonb) INTO items FROM
+ (SELECT p.id,p.display_name FROM public.parties p JOIN public.party_roles r ON r.party_id=p.id AND r.role_code='shareholder' AND r.status='active' WHERE public.shareholder_eligible(p.id) ORDER BY p.display_name,p.id LIMIT 101) q;
+ END IF;
+ RETURN jsonb_build_object('managerShareholder',EXISTS(SELECT 1 FROM public.party_roles mr WHERE mr.party_id=l.manager_party_id AND mr.role_code='shareholder' AND mr.status='active'),'shareholderListing',(x.buyer_party_id IS NOT NULL OR EXISTS(SELECT 1 FROM public.party_roles mr WHERE mr.party_id=l.manager_party_id AND mr.role_code='shareholder' AND mr.status='active')),'buyerPartyId',x.buyer_party_id,'buyerName',(SELECT display_name FROM public.parties WHERE id=x.buyer_party_id),'buyerEligible',coalesce(public.shareholder_eligible(x.buyer_party_id) AND EXISTS(SELECT 1 FROM public.party_roles WHERE party_id=x.buyer_party_id AND role_code='shareholder' AND status='active'),false),'waiverRequested',coalesce(x.waiver_requested,false),'version',ar.version,'canSelectBuyer',owner_actor,'canAuthorizeWaiver',owner_actor OR finance_actor,'candidates',CASE WHEN jsonb_array_length(items)>100 THEN items-100 ELSE items END,'hasMore',jsonb_array_length(items)>100,'financialExecutionEnabled',false);
+END $read$;
+CREATE OR REPLACE FUNCTION public.staff_listing_shareholder_flags(p_actor uuid,p_listing uuid)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $flags$
+DECLARE result jsonb;
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.users u JOIN public.user_roles ur ON ur.user_id=u.id AND ur.revoked_at IS NULL JOIN public.roles ro ON ro.id=ur.role_id AND ro.is_active JOIN public.role_permissions rp ON rp.role_id=ro.id JOIN public.permissions pm ON pm.id=rp.permission_id WHERE u.id=p_actor AND u.status='active' AND u.account_type='staff' AND pm.code='listing.review') THEN RAISE EXCEPTION 'forbidden' USING ERRCODE='42501'; END IF;
+ SELECT jsonb_build_object('shareholderListing',(x.buyer_party_id IS NOT NULL OR EXISTS(SELECT 1 FROM public.party_roles mr WHERE mr.party_id=l.manager_party_id AND mr.role_code='shareholder' AND mr.status='active')),'managerShareholder',EXISTS(SELECT 1 FROM public.party_roles mr WHERE mr.party_id=l.manager_party_id AND mr.role_code='shareholder' AND mr.status='active'),'waiverRequested',coalesce(x.waiver_requested,false),'financialExecutionEnabled',public.shareholder_funding_enabled() AND (NOT coalesce(x.waiver_requested,false) OR (public.internal_funding_enabled() AND public.treasury_funding_enabled()))) INTO result
+ FROM public.listings l JOIN public.listing_versions v ON v.listing_id=l.id AND v.revision=l.current_revision JOIN public.approval_subjects sub ON sub.listing_version_id=v.id JOIN public.approval_requests r ON r.subject_id=sub.id JOIN public.approval_workflow_steps st ON st.id=r.current_step_id LEFT JOIN public.listing_shareholder_reviews x ON x.listing_version_id=v.id
+ WHERE l.id=p_listing AND l.status='in_review' AND r.status='pending' AND public.common_can_review(p_actor,r.current_step_id) AND (r.assigned_to IS NULL OR r.assigned_to=p_actor OR (public.common_is_owner(p_actor) AND st.allow_owner_override));
+ IF NOT FOUND THEN RAISE EXCEPTION 'not_found' USING ERRCODE='P0002'; END IF;
+ RETURN result;
+END $flags$;
+CREATE OR REPLACE FUNCTION public.staff_listing_shareholder_queue(p_actor uuid) RETURNS SETOF jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $queue$
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.users u JOIN public.user_roles ur ON ur.user_id=u.id AND ur.revoked_at IS NULL JOIN public.roles ro ON ro.id=ur.role_id AND ro.is_active JOIN public.role_permissions rp ON rp.role_id=ro.id JOIN public.permissions pm ON pm.id=rp.permission_id WHERE u.id=p_actor AND u.status='active' AND u.account_type='staff' AND pm.code='listing.review') THEN RAISE EXCEPTION 'forbidden' USING ERRCODE='42501'; END IF;
+ RETURN QUERY SELECT jsonb_build_object('id',l.id,'listing_number',l.listing_number,'status',l.status,'version',l.version,'name',v.name,'funding_target_cents',v.funding_target_cents::text,'expected_sale_cents',v.expected_sale_cents::text,'cycle_days',v.cycle_days,'shareholder',jsonb_build_object('shareholderListing',(x.buyer_party_id IS NOT NULL OR EXISTS(SELECT 1 FROM public.party_roles mr WHERE mr.party_id=l.manager_party_id AND mr.role_code='shareholder' AND mr.status='active')),'managerShareholder',EXISTS(SELECT 1 FROM public.party_roles mr WHERE mr.party_id=l.manager_party_id AND mr.role_code='shareholder' AND mr.status='active'),'waiverRequested',coalesce(x.waiver_requested,false),'financialExecutionEnabled',public.shareholder_funding_enabled() AND (NOT coalesce(x.waiver_requested,false) OR (public.internal_funding_enabled() AND public.treasury_funding_enabled()))))
+ FROM public.listings l JOIN public.listing_versions v ON v.listing_id=l.id AND v.revision=l.current_revision JOIN public.approval_subjects sub ON sub.listing_version_id=v.id JOIN public.approval_requests r ON r.subject_id=sub.id JOIN public.approval_workflow_steps st ON st.id=r.current_step_id LEFT JOIN public.listing_shareholder_reviews x ON x.listing_version_id=v.id
+ WHERE l.status='in_review' AND r.status='pending' AND public.common_can_review(p_actor,r.current_step_id) AND (r.assigned_to IS NULL OR r.assigned_to=p_actor OR (public.common_is_owner(p_actor) AND st.allow_owner_override)) ORDER BY l.created_at,l.id LIMIT 100;
+END $queue$;
 COMMIT;

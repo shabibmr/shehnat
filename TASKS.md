@@ -320,3 +320,5 @@ Migration 062 and Admin review/list detail changes prepare Tasks 62–64: classi
 
 ## Shareholder funding draft checkpoint
 Migration 063 authors gated approved snapshots and atomic treasury stand-in with existing approval, ledger, contribution and refund commands. The new gate defaults false; no approved rule is seeded. Legacy plan waiver guards remain closed. Disposable regression and anonymous projections authored; CI, explicit rule acceptance, restricted-runtime/concurrency and staging UAT remain outstanding. No deployment or live activation.
+
+Restricted-role concurrent approval test and gate-aware Admin/funding summaries authored. Do not count as validated until CI passes; no live UAT or policy activation.

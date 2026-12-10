@@ -73,7 +73,7 @@ export function registerListingReview(app:FastifyInstance,pool:Pool,verify:Verif
  const a=await actor(req,pool,verify);staff(a,'listing.approve');if(req.body.action!=='approve'&&!req.body.reason?.trim())throw new ApiError(400,'reason_required');
  return tx(pool,async c=>{
  try{return (await c.query('SELECT public.listing_decide_review($1,$2,$3,$4,$5) result',[a.id,req.params.id,req.body.version,req.body.action,req.body.reason??null])).rows[0].result}
- catch(e){const code=(e as {code?:string}).code;if(code==='55P03'||code==='40001')throw new ApiError(409,'concurrent_listing_update');if(code==='42501')throw new ApiError(403,'assigned_reviewer_required');if(code==='P0002')throw new ApiError(404,'not_found');if(code==='22023')throw new ApiError(400,'invalid_decision');if(code==='P0001'||code==='23514')throw new ApiError(422,'listing_decision_rejected');throw e}
+ catch(e){const code=(e as {code?:string}).code;if(code==='55P03'||code==='40001'||code==='40P01')throw new ApiError(409,'concurrent_listing_update');if(code==='42501')throw new ApiError(403,'assigned_reviewer_required');if(code==='P0002')throw new ApiError(404,'not_found');if(code==='22023')throw new ApiError(400,'invalid_decision');if(code==='P0001'||code==='23514')throw new ApiError(422,'listing_decision_rejected');throw e}
 
  });
  });
