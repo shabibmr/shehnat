@@ -99,7 +99,7 @@ Scope: the staff Admin web app in `production/admin`. Backend, database and poli
 - [x] Typed listing detail: terms, parties, plan totals with a mismatch warning, each Shipment's goods and Step plan with costs and required documents; shown on the Listing review screen too. **[DONE]**
 - [ ] P0 · 15 Dec — Verify final listing rejection and returned revision resubmission end to end. Database/API merged (#27/#31); broker client dependency remains. **[UAT]**
 - [ ] P0 · 15 Dec — Verify approval end to end, including the "effective financial rule + acceptable assessment" refusal and escrow creation. Backend: ready. **[UAT]**
-- [ ] P0 · 15 Dec — Secure listing evidence access. Backend: missing. **[DEV]**
+- [ ] P0 · 15 Dec — Secure listing evidence access. Migration 052, authenticated binary endpoint, Admin download controls and database/API regression tests authored; CI pending. **[DEV-PARTIAL]**
 - [ ] P0 · 31 Dec — Revised terms UI and Broker acceptance/decline; backend supports three financial terms, not arbitrary term edits. Confirm remaining scope. **[DEV-PARTIAL]**
 - [ ] P0 · 31 Dec — Buyer and supplier verification. Backend: missing. **[DEV]**
 
@@ -113,10 +113,10 @@ Scope: the staff Admin web app in `production/admin`. Backend, database and poli
 - [ ] P1 · 31 Dec — Resale to a Shareholder: owner approval with market-price check. Backend: missing. **[DEV]**
 
 ## 8. Master data and settings (D9)
-- [ ] P0 · 15 Dec — Owner blocked-country editor. Backend read/add/revoke commands and API ready (#31, 045). **[DEV-PARTIAL]**
-- [ ] P0 · 15 Dec — Owner prohibited goods editor. Backend API ready (#31, 045). **[DEV-PARTIAL]**
-- [ ] P0 · 15 Dec — Owner product category editor. Backend API ready (#31, 045). **[DEV-PARTIAL]**
-- [ ] P0 · 15 Dec — Owner default Exposure limit editor. Backend versioned PATCH API ready (#31, 044). **[DEV-PARTIAL]**
+- [x] P0 · 15 Dec — Owner blocked-country editor. Backend read/add/revoke commands and API ready (#31, 045). **[DONE]** PR #37 merged (35a4eaf), Admin CI passed; staging acceptance remains separate.
+- [x] P0 · 15 Dec — Owner prohibited goods editor. Backend API ready (#31, 045). **[DONE]** PR #37 merged (35a4eaf), Admin CI passed; staging acceptance remains separate.
+- [x] P0 · 15 Dec — Owner product category editor. Backend API ready (#31, 045). **[DONE]** PR #37 merged (35a4eaf), Admin CI passed; staging acceptance remains separate.
+- [x] P0 · 15 Dec — Owner default Exposure limit editor. Backend versioned PATCH API ready (#31, 044). **[DONE]** PR #37 merged (35a4eaf), Admin CI passed; staging acceptance remains separate.
 - [x] Read-only settings view grouped by category; nav link shown only with `settings.manage`. Backend: ready. **[DONE]**
 - [ ] P1 · 31 Dec — Money rules (Shareholder share, Reserve fund, stand-in %, deposit timeout) change only by proposing and approving a new financial rule version. Backend: missing / policy. **[DEV]**
 - [ ] P1 · 31 Dec — Expense categories, workflow and Step plan template publication. Backend: missing. **[DEV-PARTIAL]**
@@ -169,7 +169,7 @@ Handed off to the backend session in the root [TASKS.md](../../TASKS.md) section
 8. Response schemas on routes so API types can be generated (registration and listing detail are typed by hand from the handlers for now).
 
 ## Counts
-Actual checklist items: 102 (excluding the two status-convention examples). Done 35; open 67 (43 development, including 14 partial; 16 UAT; 4 configuration/deployment; 4 policy). Due 15 Dec: 29 open (11 DEV, 15 UAT, 3 CONFIG). Due 31 Dec: 34 open (29 DEV, 1 UAT, 1 CONFIG, 3 POLICY). Later/release: 4 (3 DEV, 1 POLICY).
+Actual checklist items: 102 (excluding the two status-convention examples). Done 39; open 63 (39 development, including 11 partial; 16 UAT; 4 configuration/deployment; 4 policy). Due 15 Dec: 25 open (7 DEV, 15 UAT, 3 CONFIG). Due 31 Dec: 34 open (29 DEV, 1 UAT, 1 CONFIG, 3 POLICY). Later/release: 4 (3 DEV, 1 POLICY).
 
 ### Task 01 security execution checkpoint (2026-12-10)
 
@@ -218,3 +218,6 @@ ManagerReviewPage now displays the backend default exposure and setting version,
 
 ### Task 05 checkpoint
 PR #35 merged after Admin CI passed (724dfe9); exposure and eligible reviewer UI development complete, live acceptance open. PR #30 preserved on clean replacement PR #36 based on latest main, awaiting fresh CI and Flutter verification. Task 05: owner master-data panels for country restrictions (add/revoke), prohibited goods (add/edit/deactivate), product categories (add/edit/deactivate, parent, sort, immutable code), default exposure (exact cents, versioned PATCH); mandatory reasons, pagination, optimistic version checks and regression tests authored. CI pending. Parent selector currently limited to current page plus existing parent; unsafe JSON numeric exposure displayed as unavailable rather than rounded. No live migrations or deployment.
+
+### Task 06 checkpoint
+PR #36 merged (9c2b5e6), backend CI passed; superseded PR #30 closed. Flutter validation remains separate. PR #37 merged (35a4eaf), four master-data items reconciled. Task 06 migration 052 limits metadata and download to authorized current review and clean, active, owned linked evidence; binary API validates decrypted size/hash, transactional audit and no-store/attachment/nosniff headers; Admin attachment download controls and disposable DB/API regression tests authored. CI pending; do not count as completed until verified and merged. Pending-scan test covers unlinked evidence (linking non-clean files is prohibited by existing guards); live scanner UAT pending. No live migrations or deployments.

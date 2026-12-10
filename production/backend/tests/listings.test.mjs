@@ -1,8 +1,9 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {Pool} from 'pg';import {buildApp} from '../dist/app.js';import {planTotals} from '../dist/listings.js';
+import test from 'node:test';import assert from 'node:assert/strict';import {Pool} from 'pg';import {buildApp} from '../dist/app.js';import {syntheticEvidence} from './fixtures/evidence.mjs';
+import {planTotals} from '../dist/listings.js';
 const shipment={name:'Container 1',startDays:0,goodsCostCents:'100000',saleCents:'150000',items:[{description:'Goods',quantity:'1',unit:'lot'}],steps:Array.from({length:5},(_,i)=>({name:'Stage '+(i+1),ownerKind:'operations',durationDays:1,costCents:'1000',stageNo:i+1,verificationRequired:true,requiredDocuments:[]}))};
 test('exact plan totals and stage coverage',()=>{assert.deepEqual(planTotals({shipments:[shipment,shipment],minimumInvestmentCents:'1000'}),{target:'210000',sale:'300000',cycle:5,gross:'90000'});assert.throws(()=>planTotals({shipments:[{...shipment,steps:shipment.steps.slice(0,4)}],minimumInvestmentCents:'1000'}))});
 test('manager listing draft and submission, investor cannot create or see draft',{skip:!process.env.DATABASE_URL},async()=>{
-const pool=new Pool({connectionString:process.env.DATABASE_URL}),cfg={databaseUrl:process.env.DATABASE_URL,issuer:'https://listing-ci.invalid/',audience:'ci',jwksUrl:'https://listing-ci.invalid/jwks',port:8080,swagger:false};const runtime=process.env.RESTRICTED_ONBOARDING_DATABASE_URL?new Pool({connectionString:process.env.RESTRICTED_ONBOARDING_DATABASE_URL}):pool;const app=await buildApp(cfg,runtime,async t=>({issuer:cfg.issuer,subject:t,email:t+'@example.invalid',emailVerified:true}));
+const pool=new Pool({connectionString:process.env.DATABASE_URL}),cfg={databaseUrl:process.env.DATABASE_URL,issuer:'https://listing-ci.invalid/',audience:'ci',jwksUrl:'https://listing-ci.invalid/jwks',port:8080,swagger:false};const runtime=process.env.RESTRICTED_ONBOARDING_DATABASE_URL?new Pool({connectionString:process.env.RESTRICTED_ONBOARDING_DATABASE_URL}):pool;process.env.KYC_ENCRYPTION_KEY_HEX='ab'.repeat(32);process.env.KYC_ENCRYPTION_KEY_ID='ci';const evidence=await syntheticEvidence();const app=await buildApp(cfg,runtime,async t=>({issuer:cfg.issuer,subject:t,email:t+'@example.invalid',emailVerified:true}));
 const call=(method,url,t,payload)=>app.inject({method,url,headers:{authorization:'Bearer '+t},...(payload?{payload}:{})});
 try{
  const token=crypto.randomUUID(),other=crypto.randomUUID();
@@ -18,7 +19,10 @@ try{
  const l=await call('POST','/api/v1/me/listings',token);assert.equal(l.statusCode,201,l.body);const id=l.json().id;
  const cat=(await pool.query("SELECT id FROM product_categories WHERE code='food'")).rows[0].id;
  const rule=(await pool.query("SELECT id FROM financial_rule_versions WHERE code='listing_settlement' AND revision=1")).rows[0].id;
- const plan={version:l.json().version,name:'Synthetic trade',categoryId:cat,originCountryId:origin,destinationCountryId:dest,managerCapitalPct:20,investorProfitPct:60,minimumInvestmentCents:'1000',financialRuleVersionId:rule,buyerName:'Synthetic buyer',buyerCountryId:dest,shipments:[shipment,shipment],documentVersionIds:[]};
+ const upload=await call('POST','/api/v1/me/documents',token,{documentType:'listing_evidence',mimeType:'application/pdf',filename:'evidence.pdf',base64:evidence.bytes.toString('base64')});assert.equal(upload.statusCode,201,upload.body);const dv=upload.json().documentVersionId;
+ const foreignDoc=await call('POST','/api/v1/me/documents',other,{documentType:'listing_evidence',mimeType:'application/pdf',filename:'foreign.pdf',base64:evidence.bytes.toString('base64')});assert.equal(foreignDoc.statusCode,201,foreignDoc.body);
+ const unlinkedDoc=await call('POST','/api/v1/me/documents',token,{documentType:'listing_evidence',mimeType:'application/pdf',filename:'unlinked.pdf',base64:evidence.bytes.toString('base64')});assert.equal(unlinkedDoc.statusCode,201,unlinkedDoc.body);
+ const plan={version:l.json().version,name:'Synthetic trade',categoryId:cat,originCountryId:origin,destinationCountryId:dest,managerCapitalPct:20,investorProfitPct:60,minimumInvestmentCents:'1000',financialRuleVersionId:rule,buyerName:'Synthetic buyer',buyerCountryId:dest,shipments:[shipment,shipment],documentVersionIds:[dv]};
  const saved=await call('PUT','/api/v1/me/listings/'+id+'/plan',token,plan);assert.equal(saved.statusCode,200,saved.body);assert.equal(saved.json().totals.target,'210000');
  assert.equal((await call('GET','/api/v1/me/listings/'+id,other)).statusCode,404);
  const workflow=(await pool.query("SELECT id,status FROM approval_workflows WHERE code='listing_review' AND revision=1")).rows[0];
@@ -40,10 +44,20 @@ try{
  assert.equal((await call('GET','/api/v1/staff/listings/'+id,reviewerToken)).statusCode,404);
  assert.equal((await call('GET','/api/v1/staff/listings/'+id,staffToken)).statusCode,200);
  assert.equal((await call('GET','/api/v1/staff/listing-reviews/'+rid,reviewerToken)).statusCode,403);
+ const download='/api/v1/staff/listing-reviews/'+rid+'/documents/';
+ assert.equal((await call('GET',download+dv,token)).statusCode,403);
+ assert.equal((await call('GET',download+dv,reviewerToken)).statusCode,403);
+ assert.equal((await call('GET',download+foreignDoc.json().documentVersionId,staffToken)).statusCode,404);
+ assert.equal((await call('GET',download+unlinkedDoc.json().documentVersionId,staffToken)).statusCode,404);
+ const metadata=await call('GET','/api/v1/staff/listing-reviews/'+rid,staffToken);assert.equal(metadata.statusCode,200,metadata.body);assert.deepEqual(metadata.json().documents.map(x=>x.id),[dv]);assert.equal(metadata.json().documents[0].storage_key,undefined);
+ const ownerDownload=await call('GET',download+dv,staffToken);assert.equal(ownerDownload.statusCode,200,ownerDownload.body);assert.deepEqual(ownerDownload.rawPayload,evidence.bytes);assert.equal(ownerDownload.headers['cache-control'],'no-store');assert.equal(ownerDownload.headers['x-content-type-options'],'nosniff');assert.match(ownerDownload.headers['content-disposition'],/^attachment/);
  const assigned=await call('POST','/api/v1/staff/approvals/'+rid+'/actions',staffToken,{version:1,action:'assign',assigneeId:reviewer});assert.equal(assigned.statusCode,200,assigned.body);
  assert.equal((await call('GET','/api/v1/staff/listings/'+id,reviewerToken)).statusCode,200);
+ const reviewerDownload=await call('GET',download+dv,reviewerToken);assert.equal(reviewerDownload.statusCode,200,reviewerDownload.body);
  const unassigned=await call('POST','/api/v1/staff/approvals/'+rid+'/actions',staffToken,{version:assigned.json().version,action:'unassign'});assert.equal(unassigned.statusCode,200,unassigned.body);
  assert.equal((await call('GET','/api/v1/staff/listings/'+id,reviewerToken)).statusCode,404);
+ assert.equal((await call('GET',download+dv,reviewerToken)).statusCode,403);
+ assert.equal(Number((await pool.query("SELECT count(*) FROM document_access_logs WHERE document_version_id=$1 AND action='download'",[dv])).rows[0].count),2);
  const assessment=await call('POST','/api/v1/staff/listing-reviews/'+rid+'/assessment',staffToken,{version:unassigned.json().version,marketPriceCents:'300000',assessment:'Synthetic assessment',outcome:'acceptable'});assert.equal(assessment.statusCode,200,assessment.body);
  const unauthorizedDecision=await call('POST','/api/v1/staff/listing-reviews/'+rid+'/decision',reviewerToken,{version:assessment.json().version,action:'return',reason:'Not assigned'});assert.equal(unauthorizedDecision.statusCode,403,unauthorizedDecision.body);
  const staleDecision=await call('POST','/api/v1/staff/listing-reviews/'+rid+'/decision',staffToken,{version:1,action:'return',reason:'Stale request'});assert.equal(staleDecision.statusCode,409,staleDecision.body);
@@ -52,6 +66,7 @@ try{
  const offers=await call('GET','/api/v1/me/listings/'+id+'/terms-offers',token);assert.equal(offers.statusCode,200,offers.body);assert.equal(offers.json().items.length,1);const offer=offers.json().items[0];
  const foreign=await call('GET','/api/v1/me/listings/'+id+'/terms-offers',other);assert.equal(foreign.json().items.length,0);
  const accepted=await call('POST','/api/v1/me/listings/'+id+'/terms-response',token,{version:offer.listing_version,offerId:offer.id,decision:'accept'});assert.equal(accepted.statusCode,200,accepted.body);assert.notEqual(accepted.json().approvalRequestId,rid);
+ assert.equal((await call('GET',download+dv,staffToken)).statusCode,403);
  const versions=(await pool.query('SELECT revision,manager_capital_pct,investor_profit_pct,minimum_investment_cents FROM listing_versions WHERE listing_id=$1 ORDER BY revision',[id])).rows;assert.equal(versions.length,2);assert.equal(Number(versions[0].manager_capital_pct),20);assert.equal(Number(versions[1].manager_capital_pct),25);assert.equal(Number(versions[1].investor_profit_pct),65);
  const duplicate=await call('POST','/api/v1/me/listings/'+id+'/terms-response',token,{version:offer.listing_version,offerId:offer.id,decision:'accept'});assert.equal(duplicate.statusCode,409,duplicate.body);
  const fresh=await call('POST','/api/v1/staff/listing-reviews/'+accepted.json().approvalRequestId+'/decision',staffToken,{version:1,action:'return',reason:'Synthetic return'});assert.equal(fresh.statusCode,200,fresh.body);
@@ -60,6 +75,10 @@ try{
  const oldRevision=await call('POST','/api/v1/me/listings/'+id+'/submit',token,{version:reopened.json().version});assert.equal(oldRevision.statusCode,409,oldRevision.body);
  const revised=await call('PUT','/api/v1/me/listings/'+id+'/plan',token,{...plan,version:reopened.json().version});assert.equal(revised.statusCode,200,revised.body);
  const resubmitted=await call('POST','/api/v1/me/listings/'+id+'/submit',token,{version:revised.json().version});assert.equal(resubmitted.statusCode,200,resubmitted.body);
+ const storage=(await pool.query('SELECT storage_key FROM document_versions WHERE id=$1',[dv])).rows[0].storage_key;
+ await evidence.corrupt(storage);
+ const corrupt=await call('GET','/api/v1/staff/listing-reviews/'+resubmitted.json().approvalRequestId+'/documents/'+dv,staffToken);assert.equal(corrupt.statusCode,503,corrupt.body);
+ assert.equal(Number((await pool.query("SELECT count(*) FROM document_access_logs WHERE document_version_id=$1 AND action='download'",[dv])).rows[0].count),2);
  const rejected=await call('POST','/api/v1/staff/listing-reviews/'+resubmitted.json().approvalRequestId+'/decision',staffToken,{version:1,action:'reject',reason:'Final rejection'});assert.equal(rejected.statusCode,200,rejected.body);assert.equal(rejected.json().listingStatus,'rejected');
  const deniedReopen=await call('POST','/api/v1/me/listings/'+id+'/reopen',token,{version:rejected.json().listingVersion});assert.equal(deniedReopen.statusCode,409,deniedReopen.body);assert.equal(deniedReopen.json().code,'reopen_not_returned');
  assert.equal((await call('PUT','/api/v1/me/listings/'+id+'/plan',token,{...plan,version:rejected.json().listingVersion})).statusCode,409);
@@ -70,5 +89,5 @@ try{
  const withdrawn=await call('POST','/api/v1/me/listings/'+secondId+'/withdraw',token,{version:second.json().version,reason:'Synthetic withdrawal'});assert.equal(withdrawn.statusCode,200,withdrawn.body);
  const hist=await call('GET','/api/v1/me/listings/'+secondId+'/lifecycle',token);assert.equal(hist.statusCode,200,hist.body);assert.equal(hist.json().status,'withdrawn');
  const discovered=await call('GET','/api/v1/listings',other);assert.equal(discovered.statusCode,200,discovered.body);assert.ok(!discovered.json().items.some(x=>x.id===id));
- }finally{await app.close();if(runtime!==pool)await runtime.end();await pool.end()}
+ }finally{await app.close();if(runtime!==pool)await runtime.end();await pool.end();await evidence.close();delete process.env.KYC_ENCRYPTION_KEY_HEX;delete process.env.KYC_ENCRYPTION_KEY_ID}
 });
