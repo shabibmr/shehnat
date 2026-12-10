@@ -35,17 +35,27 @@ Future<void> mountKyc(WidgetTester tester,{String status='draft',bool legalReady
   ],child:BlocProvider<AuthBloc>.value(value:auth,child:const MaterialApp(home:KycPage()))));
   await tester.pumpAndSettle();
 }
+Future<void> revealKyc(WidgetTester tester,Finder target) async {
+  final list=find.descendant(of:find.byKey(const Key('screen-REG-04')),matching:find.byType(ListView));
+  expect(list,findsOneWidget);
+  for(var i=0;i<30&&target.hitTestable().evaluate().isEmpty;i++){
+    await tester.drag(list,const Offset(0,-250));
+    await tester.pumpAndSettle();
+  }
+  expect(target.hitTestable(),findsOneWidget);
+}
 void main(){
  testWidgets('recovered evidence is not selected until explicit user action',(tester) async{
   await mountKyc(tester);
   final reuse=find.text('Reuse id.pdf');
-  await tester.ensureVisible(reuse);
-  await tester.pumpAndSettle();
-  expect(reuse.hitTestable(),findsOneWidget);
+  await revealKyc(tester,reuse);
   expect(find.text('Photo identification: id.pdf — scanned'),findsNothing);
   await tester.tap(reuse);
   await tester.pumpAndSettle();
-  expect(find.text('Photo identification: id.pdf — scanned'),findsOneWidget);
+  final selected=find.text('Photo identification: id.pdf — scanned');
+  await tester.drag(find.byType(ListView),const Offset(0,150));
+  await tester.pumpAndSettle();
+  expect(selected,findsOneWidget);
  });
  testWidgets('rejected application exposes no editable submission form',(tester) async{
   await mountKyc(tester,status:'rejected');
@@ -60,8 +70,7 @@ void main(){
  });
  testWidgets('unpublished legal documents disable submission',(tester) async{
   await mountKyc(tester,legalReady:false);
-  await tester.ensureVisible(find.text('Submit identity verification'));
-  await tester.pumpAndSettle();
+  await revealKyc(tester,find.text('Submit identity verification'));
   final button=find.ancestor(of:find.text('Submit identity verification'),matching:find.byType(FilledButton));
   expect(tester.widget<FilledButton>(button).onPressed,isNull);
  });
