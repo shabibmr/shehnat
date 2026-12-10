@@ -14,7 +14,9 @@ test('investor read SQL runs against the migrated PostgreSQL schema',{skip:!proc
     const account=await app.inject({method:'POST',url:'/api/v1/auth/register',headers,payload:{firstName:'Synthetic',displayName:'Investor read smoke'}});
     assert.equal(account.statusCode,201,account.body);
     const list=await app.inject({url:'/api/v1/me/portfolio',headers});assert.equal(list.statusCode,200,list.body);assert.deepEqual(list.json(),{items:[],hasMore:false});
+    const returns=await app.inject({url:'/api/v1/me/returns?limit=5&offset=0',headers});assert.equal(returns.statusCode,200,returns.body);assert.deepEqual(returns.json(),{items:[],hasMore:false});
     const unavailable=crypto.randomUUID();
+    assert.equal((await app.inject({url:'/api/v1/listings/'+unavailable+'/progress',headers})).statusCode,404);
     assert.equal((await app.inject({url:'/api/v1/me/portfolio/'+unavailable,headers})).statusCode,404);
     assert.equal((await app.inject({url:'/api/v1/listings/'+unavailable,headers})).statusCode,404);
   }finally{await app.close();await pool.end();}

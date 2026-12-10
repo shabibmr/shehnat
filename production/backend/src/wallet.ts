@@ -15,10 +15,10 @@ export function registerWallet(app:FastifyInstance,pool:Pool,verify:Verify){
  return {currency:'USD',walletBalanceCents:by.get('wallet'),withdrawalHoldCents:by.get('withdrawal_hold')??'0',complianceHoldCents:by.get('compliance_hold')??'0',withdrawalRestricted:restricted,financialExecutionEnabled:fundingEnabled===true};
  });
  });
- app.get<{Querystring:{limit?:number;before?:string}}>('/api/v1/me/wallet/transactions',{schema:{security,querystring:{type:'object',additionalProperties:false,properties:{limit:{type:'integer',minimum:1,maximum:100},before:{type:'string',pattern:'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'}}}}},async(req,reply)=>{
+ app.get<{Querystring:{limit?:string;before?:string;kind?:string;direction?:string}}>('/api/v1/me/wallet/transactions',{schema:{security,querystring:{type:'object',additionalProperties:false,properties:{kind:{type:'string',minLength:1,maxLength:100},direction:{type:'string',enum:['credit','debit']},limit:{type:'string',pattern:'^(?:[1-9]|[1-9][0-9]|100)$'},before:{type:'string',pattern:'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'}}}}},async(req,reply)=>{
  const a=await actor(req,pool,verify);const p=customer(a);reply.header('Cache-Control','no-store');
- const limit=req.query.limit??50;
- const r=await pool.query("SELECT t.id,t.kind,t.posted_at,e.amount_cents::text AS amount_cents,la.kind AS account_kind FROM ledger_entries e JOIN ledger_accounts la ON la.id=e.account_id JOIN ledger_transactions t ON t.id=e.transaction_id WHERE la.party_id=$1 AND la.kind='wallet' AND t.status='posted' AND ($2::uuid IS NULL OR t.id<$2::uuid) ORDER BY t.id DESC LIMIT $3",[p,req.query.before??null,limit+1]);
+ const limit=Number(req.query.limit??50);
+ const r=await pool.query("SELECT t.id,t.kind,t.posted_at,e.amount_cents::text AS amount_cents,la.kind AS account_kind FROM ledger_entries e JOIN ledger_accounts la ON la.id=e.account_id JOIN ledger_transactions t ON t.id=e.transaction_id WHERE la.party_id=$1 AND la.kind='wallet' AND t.status='posted' AND ($2::uuid IS NULL OR t.id<$2::uuid) AND ($4::text IS NULL OR t.kind=$4) AND ($5::text IS NULL OR ($5='credit' AND e.amount_cents>0) OR ($5='debit' AND e.amount_cents<0)) ORDER BY t.id DESC LIMIT $3",[p,req.query.before??null,limit+1,req.query.kind??null,req.query.direction??null]);
  return {items:r.rows.slice(0,limit),nextCursor:r.rows.length>limit?r.rows[limit-1].id:null};
  });
 }

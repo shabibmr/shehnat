@@ -1,3 +1,7 @@
+import { useState } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { ApiError } from './api/client';
+import { DraftOwnerContext } from './lib/draft';
 import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router';
 import { useAuth } from './auth/auth';
 import { Layout } from './components/Layout';
@@ -9,8 +13,14 @@ import { ListingReviewPage } from './pages/ListingReviewPage';
 import { ListingsPage } from './pages/ListingsPage';
 import { LoginPage } from './pages/LoginPage';
 import { ManagerReviewPage } from './pages/ManagerReviewPage';
+import { RejectedRegistrationsPage } from './pages/RejectedRegistrationsPage';
 import { SettingsPage } from './pages/SettingsPage';
 
+// A fresh cache for each mounted authorized session; never share prior staff data.
+function StaffSession({owner}:{owner:string}){
+ const [client]=useState(()=>new QueryClient({defaultOptions:{queries:{staleTime:15000,refetchOnWindowFocus:true,retry:(count,e)=>!(e instanceof ApiError&&e.status<500)&&count<2},mutations:{retry:false}}}));
+ return <DraftOwnerContext.Provider value={owner}><QueryClientProvider client={client}><Layout /></QueryClientProvider></DraftOwnerContext.Provider>;
+}
 function Protected() {
   const { state } = useAuth();
   if (state.status === 'loading') {
@@ -21,7 +31,7 @@ function Protected() {
     );
   }
   if (state.status === 'signedOut') return <LoginPage />;
-  return <Layout />;
+  return <StaffSession key={state.me.id} owner={state.me.id} />;
 }
 
 function NotFound() {
@@ -46,6 +56,7 @@ export function App() {
           <Route path="listing-reviews/:id" element={<ListingReviewPage />} />
           <Route path="listings" element={<ListingsPage />} />
           <Route path="listings/:id" element={<ListingDetailPage />} />
+          <Route path="rejected-registrations" element={<RejectedRegistrationsPage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="*" element={<NotFound />} />
         </Route>

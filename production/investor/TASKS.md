@@ -26,6 +26,11 @@ Target: 15 December 2026. Priorities are proposed; actual acceptance requires st
 ## P2 — Gated
 - [ ] INV-15 Server-authorized equity and treasury views; approved rules required.
 
+## Integration status
+- INV-01: Riverpod-free branch CI passed 48 tests, analyzer and web build; PR #38 integration validation pending.
+- INV-06: Main registration status read and returned/rejected guidance preserved using a page-scoped ReadBloc.
+- INV-02: Firebase Google sign-in must validate customer identity with the backend, refresh ID tokens before the 15-minute server limit, and separate unregistered users from verified sessions.
+
 ## Implemented baseline (not release acceptance)
 - [x] Shared shehnat_ui theme and GoRouter routes.
 - [x] Live listing discovery and approved listing detail.

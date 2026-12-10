@@ -1,6 +1,11 @@
 export 'package:shehnat_investor/participation/pages.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter_bloc/flutter_bloc.dart' show BlocProvider, BlocBuilder;
+import 'package:flutter_bloc/flutter_bloc.dart' show BlocProvider, BlocBuilder, ReadContext, WatchContext;
+import 'package:shehnat_investor/api/api_client.dart';
+import 'package:shehnat_investor/registration/registration_state.dart';
+import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_bloc.dart';
+import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_event.dart';
+import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_state.dart';
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_bloc.dart';
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_event.dart';
 import 'package:material_ui/material_ui.dart';
@@ -61,17 +66,47 @@ class KycStatusPage extends StatelessWidget {
   const KycStatusPage({super.key});
 
   @override
+  Widget build(BuildContext context) => BlocProvider<ReadBloc<RegistrationStates>>(
+    key: ObjectKey(context.watch<InvestorApi>()),
+    create: (_) => ReadBloc<RegistrationStates>(() => loadRegistrationStates(context.read<InvestorApi>()))..add(const ReadRequested()),
+    child: const _KycStatusView(),
+  );
+}
+
+class _KycStatusView extends StatelessWidget {
+  const _KycStatusView();
+  @override
   Widget build(BuildContext context) {
     final screen = screenById('REG-12');
+    
     return ScaffoldPage(
       screenId: screen.id,
       title: screen.title,
       purpose: screen.purpose,
-      children: const [
-        StatusLine(label: 'KYC status is not loaded'),
-        Text(
-          'GET /api/v1/me/party returns kyc_status. GET /api/v1/me/applications lists the identity application.',
+      children: [
+        BlocBuilder<ReadBloc<RegistrationStates>, ReadState<RegistrationStates>>(
+          builder: (context, state) => switch (state) {
+          ReadLoading<RegistrationStates>() => const CircularProgressIndicator(),
+          ReadFailed<RegistrationStates>() => const Text('Unable to load verification status. Sign in again if your session expired.'),
+          ReadReady<RegistrationStates>(:final value) => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              StatusLine(label: 'Identity verification: ${registrationStatusLabel(value.party.kycStatus)}'),
+              if (value.applications.isEmpty) const Text('No identity application has been submitted.'),
+              for (final item in value.applications) ...[
+                const SizedBox(height: 12),
+                Text('Application · Revision ${item.currentRevision}'),
+                StatusLine(label: registrationStatusLabel(item.status)),
+                if ((item.status == 'returned' || item.status == 'rejected') && item.decisionReason != null)
+                  Text(item.decisionReason!),
+                Text(registrationActionMessage(item)),
+              ],
+            ],
+          ),
+          },
         ),
+        const SizedBox(height: 12),
+        ScreenButton(label: 'Refresh status', onPressed: () => context.read<ReadBloc<RegistrationStates>>().add(const ReadRequested())),
       ],
     );
   }

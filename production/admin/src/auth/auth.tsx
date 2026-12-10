@@ -6,7 +6,7 @@
 // The backend rejects tokens issued more than 15 minutes ago, while Firebase ID
 // tokens live for an hour and are only refreshed near expiry, so the token
 // provider forces a refresh once the current token is older than 10 minutes.
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, useRef, type ReactNode } from 'react';
 import { initializeApp } from 'firebase/app';
 import {
   GoogleAuthProvider,
@@ -22,15 +22,17 @@ import {
   signOut as fbSignOut,
   type Auth,
 } from 'firebase/auth';
-import { ApiError, setTokenProvider, setUnauthorizedHandler } from '../api/client';
+import { ApiError, setTokenProvider, setUnauthorizedHandler, invalidateApiSession } from '../api/client';
 import { api, type Me } from '../api/endpoints';
 import { clearAllDrafts } from '../lib/draft';
+import { bindDraftOwner } from '../lib/draftStorage';
+import { createTokenReader } from './sessionToken';
 
 export const authMode: 'firebase' | 'dev' =
   import.meta.env.DEV && import.meta.env.VITE_AUTH_MODE === 'dev' ? 'dev' : 'firebase';
 
 const DEV_TOKEN_KEY = 'shehnat.admin.devToken';
-const MAX_TOKEN_AGE_S = 600;
+const readFirebaseToken = createTokenReader();
 
 let auth: Auth | null = null;
 function firebaseAuth(): Auth {
@@ -55,10 +57,9 @@ async function currentToken(): Promise<string | null> {
   if (authMode === 'dev') return sessionStorage.getItem(DEV_TOKEN_KEY);
   const user = await currentFirebaseUser();
   if (!user) return null;
-  const first = await user.getIdTokenResult();
-  const issuedAt = Date.parse(first.issuedAtTime) / 1000;
-  if (Date.now() / 1000 - issuedAt <= MAX_TOKEN_AGE_S) return first.token;
-  return user.getIdToken(true);
+  const token = await readFirebaseToken(user);
+  if (firebaseAuth().currentUser?.uid !== user.uid) throw new Error('Session changed');
+  return token;
 }
 setTokenProvider(currentToken);
 
@@ -88,26 +89,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [resolver, setResolver] = useState<MultiFactorResolver | null>(null);
   const [enrollment, setEnrollment] = useState<TotpSecret | null>(null);
 
+  const generation = useRef(0);
   const refresh = useCallback(async () => {
+    const attempt = ++generation.current;
+    const stillCurrent = () => generation.current === attempt;
     let token: string | null;
     try {
       token = await currentToken();
     } catch (e) {
-      setState({ status: 'signedOut', error: (e as Error).message });
+      if (stillCurrent()) setState({ status: 'signedOut', error: 'Sign-in could not be verified.' });
       return;
     }
+    if (!stillCurrent()) return;
     if (!token) {
       setState({ status: 'signedOut' });
       return;
     }
     try {
       const me = await api.me();
+      if (!stillCurrent()) return;
       if (me.accountType !== 'staff') {
+        clearAllDrafts();
         setState({ status: 'signedOut', error: 'This account is not a staff account.' });
         return;
       }
+      bindDraftOwner(sessionStorage, me.id);
       setState({ status: 'signedIn', me });
     } catch (e) {
+      if (!stillCurrent()) return;
       if (e instanceof ApiError && e.code === 'staff_mfa_required' && authMode === 'firebase') {
         setState({ status: 'signedOut', mfaRequired: true });
         return;
@@ -125,9 +134,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // A 401 mid-review shows the sign-in screen in place; the URL and any
   // drafts are kept, so the reviewer returns to the same page.
   useEffect(() => {
-    setUnauthorizedHandler(() =>
-      setState((s) => (s.status === 'signedIn' ? { status: 'signedOut', error: 'Your session has ended. Sign in again; what you typed is kept.' } : s)),
-    );
+    setUnauthorizedHandler((code) => {
+      setState((s) => s.status !== 'signedIn' ? s : { status: 'signedOut', ...(code === 'staff_mfa_required' && authMode === 'firebase' ? {mfaRequired:true} : {error:'Your session has ended. Sign in again.'}) });
+    });
     return () => setUnauthorizedHandler(() => {});
   }, []);
 
@@ -141,10 +150,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
     // Fires when the session ends elsewhere (sign-out in another tab, revoked user).
-    let seenUser = false;
+    let previous: string | null | undefined;
     return onAuthStateChanged(a, (u) => {
-      if (u) seenUser = true;
-      else if (seenUser) setState({ status: 'signedOut', error: 'Your session has ended. Sign in again.' });
+      const next = u?.uid ?? null;
+      if (previous !== undefined && previous !== next) {
+        generation.current++;
+        invalidateApiSession();
+        setResolver(null);
+        setEnrollment(null);
+        clearAllDrafts();
+        setState({ status: 'signedOut' });
+        if (next) void refresh();
+      }
+      previous = next;
     });
   }, [refresh]);
 
@@ -219,11 +237,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       },
       signInWithToken: async (token: string) => {
+        invalidateApiSession();
         sessionStorage.setItem(DEV_TOKEN_KEY, token.trim());
         setState({ status: 'loading' });
         await refresh();
       },
       signOut: async () => {
+        generation.current++;
+        invalidateApiSession();
+        setState({ status: 'signedOut' });
         clearAllDrafts();
         setResolver(null);
         setEnrollment(null);

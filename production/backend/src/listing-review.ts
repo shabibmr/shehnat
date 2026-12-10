@@ -6,13 +6,22 @@ const uuid={type:'string',pattern:'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}
 const params={type:'object',required:['id'],properties:{id:uuid}},security=[{bearerAuth:[]}],version={type:'integer',minimum:1};
 const schema=(properties:Record<string,unknown>,required:string[])=>({type:'object',additionalProperties:false,properties,required});
 export function registerListingReview(app:FastifyInstance,pool:Pool,verify:Verify){
+ app.post<{Params:{id:string};Body:{version:number;reason:string}}>('/api/v1/me/listings/:id/withdraw',{schema:{security,params,body:schema({version,reason:{type:'string',minLength:1,maxLength:1000}},['version','reason'])}},async req=>{
+ const a=await actor(req,pool,verify);customer(a);permission(a,'listing.create');
+ return tx(pool,async c=>{try{return (await c.query('SELECT public.trade_withdraw_listing($1,$2,$3,$4) result',[a.id,req.params.id,req.body.version,req.body.reason])).rows[0].result}catch(e){const code=(e as {code?:string}).code;if(code==='42501')throw new ApiError(403,'forbidden');if(code==='P0002')throw new ApiError(404,'not_found');if(['40001','55P03','40P01'].includes(code??''))throw new ApiError(409,'withdrawal_unavailable');if(code==='22023')throw new ApiError(400,'invalid_request');throw e}});
+ });
+ app.get<{Params:{id:string};Querystring:{offset?:string}}>('/api/v1/me/listings/:id/lifecycle',{schema:{security,params,querystring:schema({offset:{type:'string',pattern:'^[0-9]{1,6}$'}},[])}},async(req,reply)=>{
+ const a=await actor(req,pool,verify);customer(a);reply.header('Cache-Control','no-store');
+ try{return (await pool.query('SELECT public.trade_own_lifecycle($1,$2,$3) result',[a.id,req.params.id,Number(req.query.offset??0)])).rows[0].result}catch(e){const code=(e as {code?:string}).code;if(code==='P0002')throw new ApiError(404,'not_found');if(code==='22023')throw new ApiError(400,'invalid_request');throw e}
+ });
+
  app.post<{Params:{id:string};Body:{version:number}}>('/api/v1/me/listings/:id/review-request',{schema:{security,params,body:schema({version},['version'])}},async req=>{
  const a=await actor(req,pool,verify);permission(a,'listing.create');customer(a);
  return tx(pool,async c=>{try{return (await c.query('SELECT public.trade_recover_listing_review($1,$2,$3) result',[a.id,req.params.id,req.body.version])).rows[0].result}catch(e){const err=e as {code?:string;message?:string};if(err.code==='42501')throw new ApiError(403,'manager_required');if(err.code==='P0002')throw new ApiError(404,'not_found');if(err.code==='40001')throw new ApiError(409,'stale_listing');if(err.code==='22023')throw new ApiError(400,'invalid_request');if(err.code==='P0001'&&err.message==='listing_workflow_unavailable')throw new ApiError(503,'listing_workflow_unavailable');throw e}});
  });
  app.post<{Params:{id:string};Body:{version:number}}>('/api/v1/me/listings/:id/reopen',{schema:{security,params,body:schema({version},['version'])}},async req=>{
  const a=await actor(req,pool,verify);permission(a,'listing.create');customer(a);
- return tx(pool,async c=>{try{return (await c.query('SELECT public.trade_reopen_listing($1,$2,$3) result',[a.id,req.params.id,req.body.version])).rows[0].result}catch(e){const err=e as {code?:string};if(err.code==='42501')throw new ApiError(403,'manager_required');if(err.code==='40001')throw new ApiError(409,'reopen_rejected');if(err.code==='22023')throw new ApiError(400,'invalid_request');throw e}});
+ return tx(pool,async c=>{try{return (await c.query('SELECT public.trade_reopen_listing($1,$2,$3) result',[a.id,req.params.id,req.body.version])).rows[0].result}catch(e){const err=e as {code?:string};if(err.code==='42501')throw new ApiError(403,'manager_required');if(err.code==='40001')throw new ApiError(409,'reopen_not_returned');if(err.code==='22023')throw new ApiError(400,'invalid_request');throw e}});
  });
  app.get<{Params:{id:string}}>('/api/v1/staff/listing-reviews/:id',{schema:{security,params}},async req=>{const a=await actor(req,pool,verify);staff(a,'listing.review');return tx(pool,async c=>{try{return (await c.query('SELECT public.trade_read_review($1,$2) result',[a.id,req.params.id])).rows[0].result}catch(e){const code=(e as {code?:string}).code;if(code==='42501')throw new ApiError(403,'assigned_reviewer_required');if(code==='P0002')throw new ApiError(404,'not_found');if(code==='40001')throw new ApiError(409,'stale_review');throw e}})});
  app.post<{Params:{id:string};Body:{version:number;marketPriceCents:string;assessment:string;outcome:string}}>('/api/v1/staff/listing-reviews/:id/assessment',{schema:{security,params,body:schema({version,marketPriceCents:{type:'string',pattern:'^[1-9][0-9]{0,17}$'},assessment:{type:'string',minLength:1,maxLength:2000},outcome:{type:'string',enum:['acceptable','unacceptable','review']}},['version','marketPriceCents','assessment','outcome'])}},async req=>{
@@ -37,7 +46,7 @@ export function registerListingReview(app:FastifyInstance,pool:Pool,verify:Verif
  const a=await actor(req,pool,verify);staff(a,'listing.approve');if(req.body.action!=='approve'&&!req.body.reason?.trim())throw new ApiError(400,'reason_required');
  return tx(pool,async c=>{
  try{return (await c.query('SELECT public.listing_decide_review($1,$2,$3,$4,$5) result',[a.id,req.params.id,req.body.version,req.body.action,req.body.reason??null])).rows[0].result}
- catch(e){const code=(e as {code?:string}).code;if(code==='55P03'||code==='40001')throw new ApiError(409,'concurrent_listing_update');if(code==='42501')throw new ApiError(403,'assigned_reviewer_required');if(code==='P0002')throw new ApiError(404,'not_found');if(code==='22023')throw new ApiError(400,'invalid_decision');if(code==='P0001')throw new ApiError(422,'listing_decision_rejected');throw e}
+ catch(e){const code=(e as {code?:string}).code;if(code==='55P03'||code==='40001')throw new ApiError(409,'concurrent_listing_update');if(code==='42501')throw new ApiError(403,'assigned_reviewer_required');if(code==='P0002')throw new ApiError(404,'not_found');if(code==='22023')throw new ApiError(400,'invalid_decision');if(code==='P0001'||code==='23514')throw new ApiError(422,'listing_decision_rejected');throw e}
 
  });
  });

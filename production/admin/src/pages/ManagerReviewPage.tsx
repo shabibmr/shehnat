@@ -4,8 +4,9 @@ import { useNavigate, useParams } from 'react-router';
 import { api, type DealBrokerRegistration, type DecisionAction } from '../api/endpoints';
 import { useCountryName } from '../api/reference';
 import { Card, DecisionForm, Details, Empty, ErrorNote, Loading, Page } from '../components/ui';
-import { clearDrafts, useDraft } from '../lib/draft';
+import { useClearDrafts, useDraft } from '../lib/draft';
 import { humanize, usd, usdToCents } from '../lib/format';
+import { exposureDecision } from '../lib/reviewPolicy';
 import { openBlob } from '../lib/openBlob';
 
 const shown = new Set([
@@ -29,22 +30,33 @@ export function ManagerReviewPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const qc = useQueryClient();
+  const clearDrafts = useClearDrafts();
   const countryName = useCountryName();
   const q = useQuery({ queryKey: ['manager-application', id], queryFn: () => api.managerApplication(id) });
 
   const [limit, setLimit] = useDraft(`dealbroker:${id}:limit`);
+  const [override, setOverride] = useState(false);
   const [tradingVerified, setTradingVerified] = useState(false);
   const [docError, setDocError] = useState<unknown>(null);
   const limitCents = limit.trim() ? usdToCents(limit) : undefined;
 
+  const canOverride = q.data?.canOverrideExposureLimit === true;
+  const useOverride = canOverride && override;
+  const defaultCents = q.data?.defaultExposureLimitCents;
+  const validation = exposureDecision(defaultCents, canOverride, useOverride, limit, tradingVerified, 'validation-placeholder');
+  const approvalError = validation.error;
+
   const decide = useMutation({
-    mutationFn: (v: { action: DecisionAction; reason?: string }) =>
-      api.managerDecision(id, {
+    mutationFn: (v: { action: DecisionAction; reason?: string }) => {
+      const checked = exposureDecision(defaultCents, canOverride, useOverride, limit, tradingVerified, v.reason ?? '');
+      if (v.action === 'approve' && checked.error) throw new Error(checked.error);
+      return api.managerDecision(id, {
         version: q.data!.version,
         ...v,
-        ...(v.action === 'approve' && limitCents ? { exposureLimitCents: limitCents } : {}),
+        ...(v.action === 'approve' && checked.exposureLimitCents ? { exposureLimitCents: checked.exposureLimitCents } : {}),
         ...(v.action === 'approve' ? { tradingVerified } : {}),
-      }),
+      });
+    },
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ['approvals'] });
       clearDrafts(`dealbroker:${id}`);
@@ -117,27 +129,27 @@ export function ManagerReviewPage() {
       <Card title="Decision">
         <DecisionForm
           draftKey={`dealbroker:${id}`}
-          pending={decide.isPending}
+          pending={decide.isPending || q.isFetching}
+          approvalError={approvalError}
+          approvalReasonRequired={useOverride}
           error={decide.error ?? undefined}
           onSubmit={(action, reason) => decide.mutate({ action, reason })}
           extra={
             <div className="grid-2">
-              <label className="field">
-                <span className="label">Exposure limit in USD (on approval)</span>
-                <input
-                  inputMode="decimal"
-                  value={limit}
-                  onChange={(e) => setLimit(e.target.value)}
-                  placeholder="250,000.00"
-                  aria-invalid={Boolean(limit.trim()) && !limitCents}
-                  aria-describedby="exposure-limit-hint"
-                />
-                {limit.trim() && (
-                  <span id="exposure-limit-hint" className={limitCents ? 'muted small' : 'error-text small'}>
-                    {limitCents ? usd(limitCents) : 'Enter an amount with at most 2 decimals.'}
-                  </span>
-                )}
-              </label>
+              <div className="field">
+                <span className="label">Platform default exposure (USD)</span>
+                <strong>{usd(defaultCents)}</strong>
+                <span className="muted small">Setting version: {q.data.exposureSettingVersion ?? 'Unavailable'}</span>
+                {canOverride ? <label className="checkbox">
+                  <input type="checkbox" checked={useOverride} disabled={decide.isPending} onChange={e => {setOverride(e.target.checked);setLimit('');}} />
+                  Override platform default
+                </label> : <span className="muted small">Only the owner can override this limit.</span>}
+                {useOverride && <label className="field">
+                  <span className="label">Custom exposure limit (USD)</span>
+                  <input inputMode="decimal" value={limit} disabled={decide.isPending} onChange={e=>setLimit(e.target.value)} aria-invalid={Boolean(limit.trim()) && !limitCents} aria-describedby="exposure-limit-hint" />
+                  <span id="exposure-limit-hint" className="muted small">{limitCents ? usd(limitCents) : 'Enter a positive amount with at most two decimals.'} A reason is required below.</span>
+                </label>}
+              </div>
               <label className="checkbox">
                 <input type="checkbox" checked={tradingVerified} onChange={(e) => setTradingVerified(e.target.checked)} />
                 Trading evidence verified

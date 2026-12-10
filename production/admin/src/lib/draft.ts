@@ -1,39 +1,28 @@
-// Keeps what a reviewer has typed (reasons, notes, amounts) in sessionStorage,
-// so an expired session or a sign-in redirect does not lose it. Drafts are per
-// tab, keyed by screen + record, and cleared once the action succeeds.
-import { useCallback, useEffect, useState } from 'react';
+// Drafts are per verified staff identity and tab, not just per record.
+import { useCallback, useEffect, useState, useContext, createContext } from 'react';
+import { clearStoredDrafts, draftKey, forgetDraftOwner, isDraftOwner } from './draftStorage';
 
-const PREFIX = 'shehnat.admin.draft.';
-
-export function useDraft(key: string, initial = ''): [string, (v: string) => void, () => void] {
-  const storageKey = PREFIX + key;
-  const [value, setValue] = useState<string>(() => sessionStorage.getItem(storageKey) ?? initial);
-
-  useEffect(() => {
-    if (value === initial) sessionStorage.removeItem(storageKey);
-    else sessionStorage.setItem(storageKey, value);
-  }, [storageKey, value, initial]);
-
-  const clear = useCallback(() => {
-    sessionStorage.removeItem(storageKey);
-    setValue(initial);
-  }, [storageKey, initial]);
-
-  return [value, setValue, clear];
+export const DraftOwnerContext=createContext<string|null>(null);
+export function useDraft(key:string,initial=''):[string,(v:string)=>void,()=>void]{
+ const owner=useContext(DraftOwnerContext);
+ if(!owner)throw new Error('Drafts require verified staff');
+ const storageKey=draftKey(owner,key);
+ const [value,setValue]=useState<string>(()=>isDraftOwner(sessionStorage,owner)?sessionStorage.getItem(storageKey)??initial:initial);
+ useEffect(()=>{
+  if(!isDraftOwner(sessionStorage,owner))return;
+  if(value===initial)sessionStorage.removeItem(storageKey);
+  else sessionStorage.setItem(storageKey,value);
+ },[owner,storageKey,value,initial]);
+ const clear=useCallback(()=>{
+  if(isDraftOwner(sessionStorage,owner))sessionStorage.removeItem(storageKey);
+  setValue(initial);
+ },[owner,storageKey,initial]);
+ return [value,setValue,clear];
 }
-
-// Clears drafts whose key starts with `keyPrefix` (e.g. every field of one review).
-export function clearDrafts(keyPrefix: string): void {
-  for (let i = sessionStorage.length - 1; i >= 0; i--) {
-    const k = sessionStorage.key(i);
-    if (k?.startsWith(PREFIX + keyPrefix)) sessionStorage.removeItem(k);
-  }
+export function useClearDrafts(){
+ const owner=useContext(DraftOwnerContext);
+ return useCallback((prefix:string)=>{
+  if(owner&&isDraftOwner(sessionStorage,owner))clearStoredDrafts(sessionStorage,owner+':'+prefix);
+ },[owner]);
 }
-
-// Called on sign-out so drafts never outlive the reviewer's session on a shared machine.
-export function clearAllDrafts(): void {
-  for (let i = sessionStorage.length - 1; i >= 0; i--) {
-    const k = sessionStorage.key(i);
-    if (k?.startsWith(PREFIX)) sessionStorage.removeItem(k);
-  }
-}
+export function clearAllDrafts(){forgetDraftOwner(sessionStorage);}

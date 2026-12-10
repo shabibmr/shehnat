@@ -67,6 +67,7 @@ class KycApplication {
     required this.status,
     required this.currentRevision,
     required this.version,
+    this.decisionReason,
   });
 
   factory KycApplication.fromJson(Map<String, dynamic> json) {
@@ -76,6 +77,7 @@ class KycApplication {
       status: reqString(json, 'status'),
       currentRevision: reqInt(json, 'current_revision'),
       version: reqInt(json, 'version'),
+      decisionReason: json['decision_reason'] as String?,
     );
   }
 
@@ -88,6 +90,9 @@ class KycApplication {
   final String status;
   final int currentRevision;
   final int version;
+  final String? decisionReason;
+  bool get canSubmit => status == 'draft' || status == 'returned';
+  bool get requiresOwnerReopen => status == 'rejected';
 }
 
 class PartyDocument {

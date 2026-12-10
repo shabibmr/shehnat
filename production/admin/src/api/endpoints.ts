@@ -12,6 +12,7 @@ export interface Me {
   accountType: 'staff' | 'customer' | string;
   partyId: string | null;
   permissions: string[];
+  canReopenRegistrations?: boolean;
 }
 
 export type SubjectType =
@@ -103,6 +104,9 @@ export interface KycSubmission {
 // Deal Broker registration ("manager application" in the API, manager.ts).
 // `profile` is the decrypted form the Deal Broker submitted.
 export interface DealBrokerRegistration {
+  defaultExposureLimitCents?: Cents | null;
+  exposureSettingVersion?: number | null;
+  canOverrideExposureLimit?: boolean;
   applicationId: string;
   version: number;
   profile: {
@@ -205,15 +209,29 @@ export interface Decision {
   reason?: string;
 }
 
+export interface RejectedRegistration {id:string; application_type:string; status:'rejected'; version:number; current_revision:number; display_name:string|null; decision_reason:string|null}
+export type MasterKind = 'country-restrictions' | 'prohibited-goods' | 'product-categories';
+export interface MasterRow {id:string;version:number;name?:string;code?:string;parent_id?:string|null;is_active?:boolean;sort_order?:number;country_id?:string;restriction_type?:string;reason?:string;revoked_at?:string|null;effective_to?:string|null}
+export interface MasterEdit {id?:string;version?:number;name:string;active:boolean;reason:string}
 export const api = {
+  masterData: (kind:MasterKind,offset:number) => request<{items:MasterRow[];hasMore:boolean}>('GET',`/api/v1/staff/master-data/${kind}?offset=${offset}`),
+  saveGoods: (body:MasterEdit) => request<MasterRow>('POST','/api/v1/staff/master-data/prohibited-goods',body),
+  saveCategory: (body:MasterEdit & {code:string;parentId?:string;sortOrder:number}) => request<MasterRow>('POST','/api/v1/staff/master-data/product-categories/categories',body),
+  blockCountry: (body:{countryId:string;restrictionType:string;reason:string}) => request<MasterRow>('POST','/api/v1/staff/master-data/country-restrictions',body),
+  revokeCountry: (id:string,version:number,reason:string) => request<MasterRow>('POST',`/api/v1/staff/master-data/country-restrictions/${id}/revoke`,{version,reason}),
+  saveDefaultExposure: (version:number,exposureLimitCents:string,reason:string) => request<{version:number;defaultExposureLimitCents:string}>('PATCH','/api/v1/staff/settings/manager-default-exposure',{version,exposureLimitCents,reason}),
+  rejectedRegistrations: () => request<{items:RejectedRegistration[]}>('GET','/api/v1/staff/registrations/rejected'),
+  reopenRegistration: (id:string,version:number,reason:string) => request<{applicationId:string;status:'returned';version:number;revision:number}>('POST',`/api/v1/staff/registrations/${id}/reopen`,{version,reason}),
   me: () => request<Me>('GET', '/api/v1/me'),
 
   approvals: () => request<{ items: ApprovalRequest[] }>('GET', '/api/v1/staff/approvals'),
-  assign: (id: string, version: number, assigneeId: string) =>
+  eligibleReviewers: (id: string) => request<{items:{id:string;email:string}[];hasMore:boolean}>('GET', `/api/v1/staff/approvals/${id}/reviewers`),
+  assign: (id: string, version: number, assigneeId: string, reason?: string) =>
     request<ApprovalRequest>('POST', `/api/v1/staff/approvals/${id}/actions`, {
       action: 'assign',
       assigneeId,
       version,
+      ...(reason ? {reason} : {}),
     }),
   unassign: (id: string, version: number) =>
     request<ApprovalRequest>('POST', `/api/v1/staff/approvals/${id}/actions`, {

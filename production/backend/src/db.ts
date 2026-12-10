@@ -1,5 +1,36 @@
 import {Pool,type PoolClient} from 'pg';
-export const makePool=(connectionString:string)=>new Pool({connectionString,max:10,connectionTimeoutMillis:5000,statement_timeout:15000});
+// Validate staging policy without logging the connection URI or credentials.
+export function assertVerifiedDatabaseUrl(connectionString:string,env=process.env){
+ let url:URL;
+ try{url=new URL(connectionString)}catch{throw Error('Invalid database URL')}
+ const modes=url.searchParams.getAll('sslmode');
+ if(!['postgres:','postgresql:'].includes(url.protocol)||modes.length!==1||modes[0]!=='verify-full')throw Error('Database TLS requires sslmode=verify-full');
+ // Reject URL options that can override certificate policy or connection identity.
+ const allowed=new Set(['sslmode']);
+ for(const key of url.searchParams.keys())if(!allowed.has(key))throw Error('Unsupported staging database URL option');
+ if(env.NODE_TLS_REJECT_UNAUTHORIZED==='0')throw Error('Database TLS certificate validation cannot be disabled');
+}
+export const makePool=(connectionString:string,requireTls=false)=> {
+ if(requireTls)assertVerifiedDatabaseUrl(connectionString);
+ // Explicit TLS configuration avoids pg connection-string sslmode interpretation
+ // differences; remove the validated sslmode before pg parses the URL.
+ let uri=connectionString;
+ if(requireTls){const url=new URL(uri);url.searchParams.delete('sslmode');uri=url.toString()}
+ return new Pool({connectionString:uri,max:10,connectionTimeoutMillis:5000,statement_timeout:15000,...(requireTls?{ssl:{rejectUnauthorized:true}}:{})});
+};
+export async function assertVerifiedRuntimeConnection(pool:Pool){
+ const client=await pool.connect();
+ try{
+  // The TLS stream measures the actual client-to-pooler connection, whereas
+  // pg_stat_ssl would measure the pooler-to-database connection.
+  const stream=(client as unknown as {connection?:{stream?:{encrypted?:boolean;authorized?:boolean;getProtocol?:()=>string|null}}}).connection?.stream;
+  if(stream?.encrypted!==true||stream.authorized!==true||!['TLSv1.2','TLSv1.3'].includes(stream.getProtocol?.()??''))throw Error('Verified database TLS connection required');
+  const r=await client.query('SELECT current_user AS role, current_user=session_user AS direct');
+  const row=r.rows[0];
+  if(!row||row.direct!==true||!['shehnat','shehnat_api'].includes(row.role))throw Error('Unexpected staging database runtime role');
+  return {role:row.role as string,tls:stream.getProtocol!()};
+ }finally{client.release()}
+}
 export async function tx<T>(pool:Pool,work:(c:PoolClient)=>Promise<T>):Promise<T>{
  const c=await pool.connect();try{await c.query('BEGIN ISOLATION LEVEL READ COMMITTED');const result=await work(c);await c.query('COMMIT');return result}catch(e){try{await c.query('ROLLBACK')}catch{}throw e}finally{c.release()}
 }
