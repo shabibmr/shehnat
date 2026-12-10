@@ -264,7 +264,7 @@ BEGIN
  IF q.status='confirmed' AND p_action='confirm' AND q.decided_by=p_actor AND q.version=p_version+1 AND q.reason=btrim(p_reason) THEN
  RETURN jsonb_build_object('id',q.id,'status',q.status,'version',q.version,'receiptId',q.posted_receipt_id,'journalId',(SELECT ledger_transaction_id FROM public.shipment_sale_receipts WHERE id=q.posted_receipt_id),'replayed',true);
  END IF;
- IF q.status<>'pending' OR q.version<>p_version OR s.status<>'confirmed' THEN RAISE EXCEPTION 'stale receipt' USING ERRCODE='40001'; END IF;
+ IF (q.status<>'pending' AND NOT (q.status='returned' AND p_action='reject')) OR q.version<>p_version OR s.status<>'confirmed' THEN RAISE EXCEPTION 'stale receipt' USING ERRCODE='40001'; END IF;
  IF p_action='confirm' THEN
  IF NOT public.sale_receipts_enabled() OR NOT public.internal_funding_enabled() THEN RAISE EXCEPTION 'sale receipt disabled' USING ERRCODE='55000'; END IF;
  IF EXISTS(SELECT 1 FROM public.shipment_sale_shortfalls WHERE sale_id=s.id AND status='approved') OR EXISTS(SELECT 1 FROM public.settlements WHERE listing_id=lid) THEN RAISE EXCEPTION 'collection closed' USING ERRCODE='40001'; END IF;
@@ -332,5 +332,46 @@ BEGIN
 END $;
 REVOKE ALL ON FUNCTION public.sale_receipt_submit(uuid,uuid,bigint,timestamptz,text,text,text,uuid,text),public.sale_receipt_decide(uuid,uuid,integer,text,text),public.sale_shortfall_propose(uuid,uuid,integer,text,uuid),public.sale_shortfall_decide(uuid,uuid,text,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.sale_receipt_submit(uuid,uuid,bigint,timestamptz,text,text,text,uuid,text),public.sale_receipt_decide(uuid,uuid,integer,text,text),public.sale_shortfall_propose(uuid,uuid,integer,text,uuid),public.sale_shortfall_decide(uuid,uuid,text,text) TO shehnat_api_trade;
+
+
+CREATE FUNCTION public.sale_evidence_read(p_actor uuid,p_shipment uuid,p_doc uuid,p_trace text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $
+DECLARE v public.document_versions%ROWTYPE;
+BEGIN
+ PERFORM public.sale_actor(p_actor,p_shipment);
+ IF length(btrim(coalesce(p_trace,''))) NOT BETWEEN 1 AND 200 THEN RAISE EXCEPTION 'invalid trace' USING ERRCODE='22023'; END IF;
+ SELECT dv.* INTO v FROM public.shipment_sale_evidence e JOIN public.document_versions dv ON dv.id=e.document_version_id JOIN public.documents d ON d.id=dv.document_id WHERE e.shipment_id=p_shipment AND e.document_version_id=p_doc AND d.status='active' AND dv.scan_status='clean' AND (e.purpose='sale_invoice' OR public.treasury_staff(p_actor) OR e.uploaded_by=p_actor) FOR SHARE OF dv,d;
+ IF NOT FOUND THEN RAISE EXCEPTION 'not_found' USING ERRCODE='P0002'; END IF;
+ INSERT INTO public.document_access_logs(document_version_id,actor_id,action,request_id) VALUES(v.id,p_actor,'download',p_trace);
+ RETURN jsonb_build_object('storageKey',v.storage_key,'keyId',v.encryption_key_id,'sha256',v.sha256,'sizeBytes',v.size_bytes::text,'mimeType',v.mime_type);
+END $;
+CREATE FUNCTION public.sale_receipt_list(p_actor uuid,p_sale uuid,p_offset integer) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $
+DECLARE sh uuid; items jsonb; finance boolean;
+BEGIN
+ SELECT shipment_id INTO sh FROM public.shipment_sales WHERE id=p_sale;
+ IF NOT FOUND THEN RAISE EXCEPTION 'not_found' USING ERRCODE='P0002'; END IF;
+ PERFORM public.sale_actor(p_actor,sh);
+ IF p_offset IS NULL OR p_offset NOT BETWEEN 0 AND 100000 THEN RAISE EXCEPTION 'invalid offset' USING ERRCODE='22023'; END IF;
+ finance:=public.treasury_staff(p_actor);
+ SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.created_at DESC,x.id DESC),'[]'::jsonb) INTO items FROM
+ (SELECT q.id,q.status,q.version,q.amount_cents::text,q.received_at,q.created_at,q.posted_receipt_id,CASE WHEN finance OR q.created_by=p_actor THEN q.external_reference END external_reference,CASE WHEN finance OR q.created_by=p_actor THEN q.evidence_version_id END evidence_version_id FROM public.shipment_receipt_requests q WHERE q.sale_id=p_sale AND (finance OR q.created_by=p_actor OR q.status='confirmed') ORDER BY q.created_at DESC,q.id DESC OFFSET p_offset LIMIT 101) x;
+ RETURN jsonb_build_object('items',CASE WHEN jsonb_array_length(items)>100 THEN items-100 ELSE items END,'hasMore',jsonb_array_length(items)>100);
+END $;
+CREATE FUNCTION public.sale_receipt_correct(p_actor uuid,p_request uuid,p_version integer,p_doc uuid) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $
+DECLARE sh uuid; q public.shipment_receipt_requests%ROWTYPE;
+BEGIN
+ SELECT s.shipment_id INTO sh FROM public.shipment_receipt_requests r JOIN public.shipment_sales s ON s.id=r.sale_id WHERE r.id=p_request;
+ IF NOT FOUND THEN RAISE EXCEPTION 'not_found' USING ERRCODE='P0002'; END IF;
+ PERFORM public.expense_context(sh); PERFORM public.sale_actor(p_actor,sh);
+ SELECT * INTO q FROM public.shipment_receipt_requests WHERE id=p_request FOR UPDATE;
+ IF q.created_by<>p_actor THEN RAISE EXCEPTION 'forbidden' USING ERRCODE='42501'; END IF;
+ IF q.status<>'returned' OR q.version IS DISTINCT FROM p_version OR EXISTS(SELECT 1 FROM public.shipment_sale_shortfalls WHERE sale_id=q.sale_id AND status='approved') THEN RAISE EXCEPTION 'stale receipt' USING ERRCODE='40001'; END IF;
+ PERFORM public.sale_evidence_check(sh,p_doc,'sale_receipt');
+ UPDATE public.shipment_receipt_requests SET status='pending',evidence_version_id=p_doc,version=version+1,decided_by=NULL,decided_at=NULL,reason=NULL WHERE id=q.id RETURNING * INTO q;
+ UPDATE public.shipment_sale_shortfalls SET status='stale' WHERE sale_id=q.sale_id AND status='proposed';
+ INSERT INTO public.audit_logs(actor_id,actor_kind,action,entity_type,entity_id) VALUES(p_actor,'user','receipt.correct','shipment_receipt_request',q.id);
+ RETURN jsonb_build_object('id',q.id,'status',q.status,'version',q.version);
+END $;
+REVOKE ALL ON FUNCTION public.sale_evidence_read(uuid,uuid,uuid,text),public.sale_receipt_list(uuid,uuid,integer),public.sale_receipt_correct(uuid,uuid,integer,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.sale_evidence_read(uuid,uuid,uuid,text),public.sale_receipt_list(uuid,uuid,integer),public.sale_receipt_correct(uuid,uuid,integer,uuid) TO shehnat_api_trade;
 
 COMMIT;
