@@ -55,11 +55,12 @@ This is the consolidated engineering backlog, not a production release certifica
 - [ ] P0 Verify Migration 031 cross-party and restricted-login execution.
 - [x] Migration 032: atomic listing submission and approval creation command, backend adapter and regression smoke authored; initial CI failed on unpublished fixture workflow; test-only publication and fail-closed coverage added, corrected CI passed (48471708334, 48471708351).
 - [ ] P0 Verify Migration 032 restricted-login execution.
-- [x] Migration 033: constrained recovery and reopening commands, backend adapters and regression coverage authored; initial CI failed on ambiguous PL/pgSQL role alias; alias corrected, CI rerun pending.
+- [x] Migration 033: constrained recovery and reopening commands, backend adapters and regression coverage authored; initial CI failed on ambiguous PL/pgSQL role alias; alias corrected; database and backend CI passed (48472831127, 48472831186).
 - [ ] P0 Verify Migration 033 CI, missing-request recovery, positive reopening and restricted-login execution.
-- [x] Migration 034: constrained market assessment command, backend adapter and negative SQL regression coverage authored; CI pending.
+- [x] Migration 034: constrained market assessment command, backend adapter and negative SQL regression coverage authored; initial CI failed due to malformed smoke-test dollar delimiter, corrected; rerun pending.
 - [ ] P0 Verify Migration 034 positive assigned-reviewer assessment, stale version and restricted-login execution.
-- [ ] P0 Constrain terms offer/response mutations. Direct SQL writes remain in the respective backend routes.
+- [x] Migration 035: constrained terms offer and response commands, backend adapter and negative SQL regression coverage authored; CI pending.
+- [ ] P0 Verify Migration 035 positive offer, acceptance/decline, cloned revision integrity, concurrency and restricted-login execution.
 - [ ] P0 Provision and test actual non-owner API login and separate migration/worker identities; existing owner-based integration fixtures do not establish restricted runtime readiness. No new runtime grants in migrations 020–026. Include positive treasury proposal/review tests with the restricted login.
 - [ ] P0 Resolve cross-domain journal uniqueness, row locking order and race conditions with administrative restriction updates.
 - [ ] P1 Complete full ISO country data, approved country restrictions, reference and template governance.

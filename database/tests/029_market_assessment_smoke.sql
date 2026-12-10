@@ -64,5 +64,5 @@ BEGIN
  BEGIN PERFORM trade_record_market_assessment(staffid,(result->>'approvalRequestId')::uuid,1,0,'Synthetic','acceptable'); EXCEPTION WHEN invalid_parameter_value THEN denied:=true; END;
  IF NOT denied THEN RAISE EXCEPTION 'zero market price accepted'; END IF;
  IF has_function_privilege('shehnat_financial_read','public.trade_record_market_assessment(uuid,uuid,integer,bigint,text,text)','EXECUTE') OR has_function_privilege('shehnat_funding_commands','public.trade_record_market_assessment(uuid,uuid,integer,bigint,text,text)','EXECUTE') THEN RAISE EXCEPTION 'unexpected financial role grant'; END IF;
-END $;
+END $$;
 ROLLBACK;
