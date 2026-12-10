@@ -198,5 +198,5 @@ BEGIN
  result:=sale_read(manager_user,shipment_id_v);
  IF result->'sale'->>'collectionStatus'<>'fully_paid' OR (SELECT balance_cents FROM ledger_balances WHERE account_id=escrow_id)<>before_balance+65000 THEN RAISE EXCEPTION 'full collection reconciliation failed'; END IF;
 
-END $;
+END $$;
 ROLLBACK;
