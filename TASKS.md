@@ -428,3 +428,47 @@ Main unchanged at 396bc0a. PR #71 remains documentation-only. This snapshot supe
 - [ ] Settlement execution confirmed absent: migration 007 lines 94–105 explicitly disallows non-draft state; backend app.ts:89–103 registers no settlement adapter. docs/production/settlement/POSTING_APPROVAL.md specifies typed approval subject, input locks/hash, exact allocation, one journal, zero-balance path and compliance hold policy as future work. Separate engineering implementation from financial policy approval. No fabricated settlement results or activation.
 - [ ] Notification inbox (#72) and equity/treasury read views (#73) remain draft-only; do not confuse read projections with settlement posting or outbox delivery.
 - [ ] Complete canonical BE-01–32 task mapping against the original roadmap; current main TASKS.md does not enumerate all 32 IDs. No invented task labels or completion counts.
+
+
+### Iteration 3 — recovered original BE roadmap (11 December 2026)
+Original titles BE-01–29 recovered from prior project discussion on 10 December 2026 12:42 UTC; BE-30–32 source truncated/unavailable. Status is source-level unless exact CI is referenced in preceding sections; no blanket acceptance. Original BE-19 differs from later implementation numbering, preserve both.
+
+| ID | Original title | Status | Evidence / remaining |
+|---|---|---|---|
+| BE-01 | Staging security and authentication | Partial | config.ts/server.ts; #65 pending, MFA/UAT |
+| BE-02 | IAM and user administration | Implemented slice | 047; staff-iam tests; actual provisioning acceptance |
+| BE-03 | Approval engine completion | Implemented slice | 037/043/049; approval-lifecycle tests; complete cross-domain acceptance |
+| BE-04 | Investor registration and KYC | Implemented slice | 027/041/048/058; restricted-onboarding and evidence tests; #64 UAT |
+| BE-05 | Deal Broker registration | Implemented slice | 028/041/044; manager test; #67 regression |
+| BE-06 | Master data and configuration | Implemented slice | 045/master-data.ts; master-data tests |
+| BE-07 | Listing lifecycle completion | Implemented slice | 030–035/042/046/052/059; listings tests; policy acceptance |
+| BE-08 | Investor read API completion | Partial | 040/050/investor-read.ts; #65/#66/#73 |
+| BE-09 | Wallet and investment validation | Merged gated slice | 051/066; #62 five passing workflows recorded above |
+| BE-10 | Staging integration and regression testing | Open | ADM-006 #64; actual staging UAT |
+| BE-11 | Treasury funding completion | Merged gated slice | 015/026/039/052; restricted-treasury tests; stale requests acceptance |
+| BE-12 | Shareholder management and deposit waivers | Merged gated slice | 053/059/062/063; #55 five passed above; policy/UAT |
+| BE-13 | Listing cancellation and refunds | Implemented gated slice | 054/063; exact refund and source reconciliation; edge cases open |
+| BE-14 | Withdrawal and approval engine | Implemented gated slice | 055; #70 reviewed destination and UI pending; payout absent |
+| BE-15 | Shipment execution and step management | Merged gated slice | 056 #47 three passed above; remaining evidence/concurrency |
+| BE-16 | Expense management and approvals | Merged gated slice | 057 #48 three passed above; 061/064 extensions |
+| BE-17 | Sales invoices and receipt management | Merged gated slice | 060 #52 three passed above; #67 command acceptance |
+| BE-18 | Escrow and proceeds utilization | Merged gated slice | 061 #54 three passed above; #67 workbench |
+| BE-19 | Live shipment plan amendments | Draft / numbering changed | Original scope #58; later BE-19 treasury overrun #57 merged 064 |
+| BE-20 | Incident, loss and write-off management | Draft | #58 065 includes amendment overlays and zero-recovery write-off; resale/insurance pending |
+| BE-21 | Settlement calculation and approval | Open | 007 draft guard; reference calculator only |
+| BE-22 | Profit distribution and ledger posting | Open | 007 draft guard; no posting adapter |
+| BE-23 | Notifications and background workers | Partial | 003 outbox schema; #72 inbox only; worker missing |
+| BE-24 | Dashboards and reporting APIs | Partial | investor-read.ts; #66/#67/#73; no full reporting acceptance |
+| BE-25 | External payment integration adapters | Open | #69 readiness only; #70 hold only; provider undecided |
+| BE-26 | Database backup, restore and migration management | Open | validate.sh fresh only; upgrade/restore acceptance missing |
+| BE-27 | Dependency security and reproducible builds | Partial | #60 five passed above; vulnerability scans/pinning pending |
+| BE-28 | Monitoring, logging and alerting | Partial | app.ts health endpoints; operations acceptance absent |
+| BE-29 | Performance, concurrency and security testing | Partial | DB explicit race scripts and restricted tests; combined/load/penetration pending |
+| BE-30 | Original title not recovered | Unverified | Do not invent scope |
+| BE-31 | Original title not recovered | Unverified | Do not invent scope |
+| BE-32 | Original title not recovered | Unverified | Do not invent scope |
+
+Fresh exact-head CI delta: #58 c657094 3 passed; #64 68b0e58 five pending (48673586114, 48673586101, 48673586125, 48673586237, 48673586104); #65 e27d711 adapter 48673850638 passed, backend 48673850640 and staging 48673850660 queued; #66 native 48669669311 running, Investor 48669669087 passed; #67 ba7c294 three passed 48673035958/48673035844/48673035908, backend 48673035642 failed; #68 two passed; #69 five passed including native 48670979062; #70 253241a three backend/database/adapter passed, Investor 48672964561 failed, native 48672964489 queued; #72 af341ae all five passed including native 48672363200; #73 c32232f three backend/database/adapter passed, Investor 48673010902 failed, native 48673010727 queued; new #74 isolated demo 239e76b two pending 48673473769/48673473755. Main unchanged. No new merge acceptance.
+- PR #67 manager failure stack precisely tests/manager.test.mjs:24:305, initial submission POST, not evidence download. manager.ts:28 maps P0002 to 404; migration 028 historical command selects actor-owned application FOR UPDATE and raises P0002 when missing. Inspect effective replacement in 041, actual draft response ID and actor ownership; no proven root cause yet. Preserve existing authorization. #70 job 149603567147 failed flutter test; #73 job 149603718373 failed flutter test (expected hit-testable Switch, found zero); no backend failure inferred from these UI failures.
+- Settlement specification ST-01–09 requires all obligations resolved, exact snapshot/hash, independent approval, one atomic journal, compliance hold and stage 6 only after posting. FINANCIAL_RULES_DRAFT.md explicitly leaves fee rounding, excess losses, corrections, unpaid obligations, shareholder Sharia and compliance hold treatment unresolved. Do not invent approved rules. Migration 007:94–105 draft-only guard is intentional; not a defect to bypass.
+- Preserve proposed top-up 073 reservation only after all PRs (including #74) and applied inventory verified; no renames or cross-branch mutations in this review.
