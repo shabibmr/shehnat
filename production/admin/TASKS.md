@@ -104,10 +104,10 @@ Scope: the staff Admin web app in `production/admin`. Backend, database and poli
 - [ ] P0 · 31 Dec — Buyer and supplier verification. Backend: missing. **[DEV]**
 
 ## 7. Shareholders (D6)
-- [ ] P0 · 15 Dec — Owner marks an approved Investor or Deal Broker account as a Shareholder (and unmarks). Backend and Admin UI authored in migration 053 branch; CI pending. **[DEV-PARTIAL]** Shareholder review controls authored; execution remains blocked.
-- [ ] P0 · 15 Dec — During Listing review, record that the Buyer is a Shareholder and which one. Backend and Admin UI authored in migration 053 branch; CI pending. **[DEV-PARTIAL]** Shareholder review controls authored; execution remains blocked.
-- [ ] P0 · 15 Dec — Owner or finance sets a Deposit waiver during Listing review; locked on approval; stand-in treasury Contribution when the Listing goes live. Backend: missing. **[DEV]**
-- [ ] P0 · 15 Dec — Show "Shareholder Listing" and "deposit waived" clearly on review and listing screens. **[DEV-PARTIAL]** Shareholder review controls authored; execution remains blocked.
+- [x] P0 · 15 Dec — Owner marks an approved Investor or Deal Broker account as a Shareholder (and unmarks). Designation, revocation, suspension and restoration; scoped Admin UI/API and unchanged ledger regression verified in merged PR #44 (migration 059). **[DONE]**
+- [x] P0 · 15 Dec — During Listing review, record that the Buyer is a Shareholder and which one. Owner selection, current revision eligibility, versioning and audit verified in merged PR #44. **[DONE]**
+- [ ] P0 · 15 Dec — Owner or finance sets a Deposit waiver during Listing review; locked on approval; stand-in treasury Contribution when the Listing goes live. Non-executable review authorization merged in PR #44; locking and stand-in execution remain open, policy gated. **[DEV-PARTIAL]**
+- [ ] P0 · 15 Dec — Show "Shareholder Listing" and "deposit waived" clearly on review and listing screens. Review and queue indicators merged in PR #44; actual locked waiver and full listing detail verification remain open. **[DEV-PARTIAL]**
 - [ ] P0 · 15 Dec — Approve and fund a Shareholder Listing end to end in staging. Backend: missing (lift the "shareholder and waiver rules not activated" gate in staging only). **[DEV]**
 - [ ] P0 · release gate — Keep the production gate closed until the Shareholder share (75%), Reserve fund (25%) and stand-in (20%) rules and the Sharia view are signed off. Backend: policy. **[POLICY]**
 - [ ] P1 · 31 Dec — Resale to a Shareholder: owner approval with market-price check. Backend: missing. **[DEV]**
@@ -169,7 +169,7 @@ Handed off to the backend session in the root [TASKS.md](../../TASKS.md) section
 8. Response schemas on routes so API types can be generated (registration and listing detail are typed by hand from the handlers for now).
 
 ## Counts
-Actual checklist items: 102 (excluding the two status-convention examples). Done 40; open 62 (38 development, including 13 partial; 16 UAT; 4 configuration/deployment; 4 policy). Due 15 Dec: 24 open (6 DEV, 15 UAT, 3 CONFIG). Due 31 Dec: 34 open (29 DEV, 1 UAT, 1 CONFIG, 3 POLICY). Later/release: 4 (3 DEV, 1 POLICY).
+Actual checklist items: 102 (excluding the two status-convention examples). Done 42; open 60 (36 development, including 12 partial; 16 UAT; 4 configuration/deployment; 4 policy). Due 15 Dec: 22 open (4 DEV, 15 UAT, 3 CONFIG). Due 31 Dec: 34 open (29 DEV, 1 UAT, 1 CONFIG, 3 POLICY). Later/release: 4 (3 DEV, 1 POLICY).
 
 ### Task 01 security execution checkpoint (2026-12-10)
 
@@ -223,4 +223,4 @@ PR #35 merged after Admin CI passed (724dfe9); exposure and eligible reviewer UI
 PR #36 merged (9c2b5e6), backend CI passed; superseded PR #30 closed. Flutter validation remains separate. PR #37 merged (35a4eaf), four master-data items reconciled. Task 06 migration 052 limits metadata and download to authorized current review and clean, active, owned linked evidence; binary API validates decrypted size/hash, transactional audit and no-store/attachment/nosniff headers; Admin attachment download controls and disposable DB/API regression tests authored. CI pending; do not count as completed until verified and merged. Pending-scan test covers unlinked evidence (linking non-clean files is prohibited by existing guards); live scanner UAT pending. No live migrations or deployments.
 
 ### Task 07 checkpoint
-Shareholder designation/revocation, scoped read models, owner Buyer selection, non-executable waiver authorization, review and overview indicators, revoked Buyer warning, audit and version controls authored on feat/shareholder-review-controls. API and rollback SQL tests include direct release guard error, authorization and revocation. CI pending. Keep all three checklist items open until verification/merge; end-to-end funding, waiver locking and policy acceptance remain open. Duplicate 052 filenames retained; database README documents full filename/checksum deployment preflight. No live migrations, deployment or funding activation.
+PR #44 merged (7cbcdba), all four CI workflows passed at 083f7ac. Migration 059; designation, revocation, suspension/restoration, scoped read models, Buyer selection, non-executable waiver authorization, review/queue indicators, audit and version controls verified in CI. Ledger account, balance and journal snapshots unchanged across tested Shareholder lifecycle. Two original checklist items completed; waiver locking/stand-in and final listing-detail indicators remain partial. Staging UAT and policy acceptance open. No live migrations, deployment or funding activation.
