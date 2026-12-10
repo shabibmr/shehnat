@@ -136,6 +136,8 @@ class InvestorFixture {
         };
       } else if (path == '/api/v1/listings/$fixtureListingId') {
         body = listingFixture();
+      } else if (path == '/api/v1/meta/categories') {
+        body={'items':[{'id':'food','name':'Food'}]};
       } else if (path == '/api/v1/me') {
         body = {
           'id': 'account-1',
@@ -155,7 +157,7 @@ class InvestorFixture {
       } else if (path == '/api/v1/me/kyc/profile') {
         body={'version':profileVersion,'firstName':'Amina','nationalityId':'in','residenceId':'ae','dateOfBirth':'1990-01-01'};
       } else if(path=='/api/v1/meta/countries'){
-        body={'items':[{'id':'in','name':'India'},{'id':'ae','name':'United Arab Emirates'}]};
+        body={'items':[{'id':'in','name':'India'},{'id':'ae','name':'United Arab Emirates'},{'id':'IN','name':'India'},{'id':'AE','name':'United Arab Emirates'}]};
       } else if (path == '/api/v1/me/applications') {
         body={'items':[]};
       } else if (path == '/api/v1/me/wallet') {

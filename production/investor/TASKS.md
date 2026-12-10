@@ -27,6 +27,8 @@ Target: 15 December 2026. Priorities are proposed; actual acceptance requires st
 - [ ] INV-15 Server-authorized equity and treasury views; approved rules required.
 
 ## Integration status
+- PR #51 merged at e39a3d8, both Investor CI workflows passed; INV-07 code accepted, staging UAT remains pending.
+- INV-08 dashboard wallet holds and portfolio page summaries, live discovery metadata, session-scoped filter BLoC and repository regressions implemented. Partial portfolio data explicitly labeled; widget tests and fresh CI pending.
 - PR #51 synchronized main including migration 059. Verified migration 048 profile returns the same party.version used by migration 021 update command. Country names resolved through metadata; widget tests added for exact edits, stale version, denied permission and session replacement. Analyzer brace fixes committed; fresh CI required.
 - PR #50 merged at 0420a9f; both latest Investor workflows passed, including widget/deep-link and durable-intent revocation tests. INV-06 code integration accepted; staging acceptance remains open. Earlier PR #50 pending entries are historical.
 - INV-07 started on codex/investor-profile: profile reads, versioned display-name-only update, fail-closed conflict handling, session-bound BLoC and read-only identity details. Dedicated regression and CI acceptance pending.
