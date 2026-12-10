@@ -10,3 +10,6 @@ Localization uses the material_ui Material delegate, Flutter widgets delegate an
 
 ## Workspace route contract (provisional)
 Protected placeholder routes: /overview, /listings, /shipments, /wallet. All remain behind the existing access guard. Feature owners replace placeholders in coordination with foundation; do not add unguarded routes. Navigation uses bottom bar below 840 logical pixels and rail above. Native projects adapted from Investor platform scaffolds; signing and Firebase configuration remain explicitly outstanding. CI 48609755900 passed before these changes.
+
+## Session lifecycle contract
+Use one SessionLease per identity generation and one BrokerApiClient per lease. Revoke lease and invalidate client before replacing scope; never reactivate an old lease for A-B-A. Mount DealBrokerApp with a new key for every generation. A repository replacement without remount locks the old shell permanently. A 401 invalidates the transport; authentication must observe rejection and clear the scope. The current contract does not implement Firebase, storage or financial retries. Exact lockfile recovered from CI 48609755900; enforced install and new code remain subject to fresh CI.

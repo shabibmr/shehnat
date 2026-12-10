@@ -213,3 +213,5 @@ Initial code authored: Flutter web shell, shared theme, BLoC access gate, read-o
 - CI 48609315166: dependency resolution passed; analyzer failed on conflicting Material localization exports and deprecated Cupertino delegate. Corrected imports and added explicit Cupertino dependency; fresh CI required. No tasks marked accepted.
 
 - CI 48609755900 at dcfb25a passed dependency resolution, analysis, tests and release web build. Artifact 16436076014 generated. Native scaffolds adapted from Investor platform files with separate identifiers, unsigned release configuration, and responsive protected shell authored; fresh validation required. No acceptance checkboxes changed.
+
+- Recovered exact generated lockfile from artifact 16436076014 (Git blob 154ba9dd435c265e47cc66cd4696648be410705d, 9394 bytes); CI enforces lockfile. SessionLease permanently revokes one generation and rejects late credentials; API invalidates on 401; app scope replacement locks until keyed remount. Responsive navigation and revocation tests authored. Native compilation, new CI and real provider integration remain open.

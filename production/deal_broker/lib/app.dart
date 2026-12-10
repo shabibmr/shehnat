@@ -22,6 +22,7 @@ class _DealBrokerAppState extends State<DealBrokerApp> {
   late final GoRouter router;
   late final StreamSubscription<AccessState> subscription;
   Locale locale = const Locale('en');
+  bool _scopeReplaced = false;
 
   @override
   void initState() {
@@ -30,7 +31,7 @@ class _DealBrokerAppState extends State<DealBrokerApp> {
     router = GoRouter(
       initialLocation: '/access',
       redirect: (context, state) {
-        final approved = access.state is AccessApproved;
+        final approved = !_scopeReplaced && access.state is AccessApproved;
         final locked = state.matchedLocation == '/access';
         if (!approved && !locked) return '/access';
         if (approved && locked) return '/overview';
@@ -44,6 +45,17 @@ class _DealBrokerAppState extends State<DealBrokerApp> {
     );
     subscription = access.stream.listen((_) => router.refresh());
     access.add(const AccessRequested());
+  }
+
+  @override
+  void didUpdateWidget(covariant DealBrokerApp oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Repository replacement must use a new app key; otherwise lock old scope.
+    if (!identical(oldWidget.repository, widget.repository)) {
+      _scopeReplaced = true;
+      access.add(const AccessInvalidated());
+      router.refresh();
+    }
   }
 
   @override

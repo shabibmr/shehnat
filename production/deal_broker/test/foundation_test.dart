@@ -24,7 +24,39 @@ class DeferredAccess implements AccessRepository {
   Future<BrokerAccess> currentAccess() => result.future;
 }
 
+class ApprovedAccess implements AccessRepository {
+  const ApprovedAccess();
+  @override
+  Future<BrokerAccess> currentAccess() async => BrokerAccess.approved;
+}
+
 void main() {
+  test('revoked lease cannot return a delayed credential', () async {
+    final pending = Completer<String>();
+    final lease = SessionLease(() => pending.future);
+    final credential = lease.credential();
+    lease.revoke();
+    pending.complete('synthetic');
+    await expectLater(credential, throwsStateError);
+    expect(lease.isCurrent, isFalse);
+    await expectLater(lease.credential(), throwsStateError);
+  });
+  testWidgets('approved workspace adapts to width and navigates', (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(const DealBrokerApp(repository: ApprovedAccess()));
+    await tester.pumpAndSettle();
+    expect(find.byType(NavigationBar), findsOneWidget);
+    await tester.tap(find.text('Listings'));
+    await tester.pumpAndSettle();
+    expect(find.text('Listings'), findsWidgets);
+    tester.view.physicalSize = const Size(1200, 800);
+    await tester.pumpAndSettle();
+    expect(find.byType(NavigationRail), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
+  });
   test('rejects non HTTPS and origins with credentials', () {
     for (final value in ['http://example.test', 'https://user@example.test', 'https://example.test/path']) {
       expect(() => AppConfig.parseOrigin(value), throwsFormatException);

@@ -47,9 +47,11 @@ class BrokerApiClient {
       ..followRedirects = false
       ..headers.addAll({'Accept': 'application/json', 'Authorization': 'Bearer $token'});
     final streamed = await transport.send(request).timeout(const Duration(seconds: 20));
+    _check();
     final response = await http.Response.fromStream(streamed).timeout(const Duration(seconds: 20));
     _check();
     if (response.statusCode < 200 || response.statusCode >= 300) {
+      if (response.statusCode == 401) invalidate();
       throw ApiFailure(response.statusCode, 'request_failed');
     }
     final Object? value;
