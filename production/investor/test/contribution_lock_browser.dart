@@ -33,7 +33,7 @@ void main() {
   test('exclusive contribution lock excludes another same-origin context through cleanup', () async {
     final frame = _document.createElement('iframe');
     _document.body.appendChild(frame);
-    addTearDown(frame.remove);
+    addTearDown(() => frame.remove());
     final entered=Completer<void>(), finish=Completer<void>();
     final first=withContributionLock('account','listing',() async {
       entered.complete();
