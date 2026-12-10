@@ -28,4 +28,3 @@ export function registerFunding(app:FastifyInstance,pool:Pool,verify:Verify){
  return reply.code(b.action==='propose'?201:200).send(result);
  });
 }
-}
