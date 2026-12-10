@@ -114,10 +114,24 @@ BEGIN
  SELECT coalesce(jsonb_agg(to_jsonb(q) ORDER BY q.display_name,q.id),'[]'::jsonb) INTO items FROM
  (SELECT p.id,p.display_name FROM public.parties p JOIN public.party_roles r ON r.party_id=p.id AND r.role_code='shareholder' AND r.status='active' WHERE p.id<>l.manager_party_id AND public.shareholder_eligible(p.id) ORDER BY p.display_name,p.id LIMIT 101) q;
  END IF;
- RETURN jsonb_build_object('buyerPartyId',x.buyer_party_id,'buyerName',(SELECT display_name FROM public.parties WHERE id=x.buyer_party_id),'waiverRequested',coalesce(x.waiver_requested,false),'version',ar.version,'canSelectBuyer',owner_actor,'canAuthorizeWaiver',owner_actor OR finance_actor,'candidates',CASE WHEN jsonb_array_length(items)>100 THEN items-100 ELSE items END,'hasMore',jsonb_array_length(items)>100,'financialExecutionEnabled',false);
+ RETURN jsonb_build_object('buyerPartyId',x.buyer_party_id,'buyerName',(SELECT display_name FROM public.parties WHERE id=x.buyer_party_id),'buyerEligible',coalesce(public.shareholder_eligible(x.buyer_party_id) AND EXISTS(SELECT 1 FROM public.party_roles WHERE party_id=x.buyer_party_id AND role_code='shareholder' AND status='active'),false),'waiverRequested',coalesce(x.waiver_requested,false),'version',ar.version,'canSelectBuyer',owner_actor,'canAuthorizeWaiver',owner_actor OR finance_actor,'candidates',CASE WHEN jsonb_array_length(items)>100 THEN items-100 ELSE items END,'hasMore',jsonb_array_length(items)>100,'financialExecutionEnabled',false);
 END $read$;
 REVOKE ALL ON FUNCTION public.staff_shareholder_review(uuid,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.staff_shareholder_review(uuid,uuid) TO shehnat_api_trade;
+
+CREATE FUNCTION public.staff_listing_shareholder_flags(p_actor uuid,p_listing uuid)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $flags$
+DECLARE result jsonb;
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.users u JOIN public.user_roles ur ON ur.user_id=u.id AND ur.revoked_at IS NULL JOIN public.roles ro ON ro.id=ur.role_id AND ro.is_active JOIN public.role_permissions rp ON rp.role_id=ro.id JOIN public.permissions pm ON pm.id=rp.permission_id WHERE u.id=p_actor AND u.status='active' AND u.account_type='staff' AND pm.code='listing.review') THEN RAISE EXCEPTION 'forbidden' USING ERRCODE='42501'; END IF;
+ SELECT jsonb_build_object('shareholderListing',coalesce(x.buyer_party_id IS NOT NULL,false),'waiverRequested',coalesce(x.waiver_requested,false),'financialExecutionEnabled',false) INTO result
+ FROM public.listings l JOIN public.listing_versions v ON v.listing_id=l.id AND v.revision=l.current_revision JOIN public.approval_subjects sub ON sub.listing_version_id=v.id JOIN public.approval_requests r ON r.subject_id=sub.id JOIN public.approval_workflow_steps st ON st.id=r.current_step_id LEFT JOIN public.listing_shareholder_reviews x ON x.listing_version_id=v.id
+ WHERE l.id=p_listing AND l.status='in_review' AND r.status='pending' AND public.common_can_review(p_actor,r.current_step_id) AND (r.assigned_to IS NULL OR r.assigned_to=p_actor OR (public.common_is_owner(p_actor) AND st.allow_owner_override));
+ IF NOT FOUND THEN RAISE EXCEPTION 'not_found' USING ERRCODE='P0002'; END IF;
+ RETURN result;
+END $flags$;
+REVOKE ALL ON FUNCTION public.staff_listing_shareholder_flags(uuid,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.staff_listing_shareholder_flags(uuid,uuid) TO shehnat_api_trade;
 
 CREATE FUNCTION public.guard_shareholder_review_release() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $guard$
 BEGIN
