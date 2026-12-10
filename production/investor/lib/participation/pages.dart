@@ -59,41 +59,6 @@ class JourneyPage extends StatelessWidget {
   );
 }
 
-class _AsyncView<T> extends StatelessWidget {
-  const _AsyncView({
-    required this.value,
-    required this.retry,
-    required this.builder,
-  });
-  final AsyncValue<T> value;
-  final VoidCallback retry;
-  final Widget Function(T) builder;
-  @override
-  Widget build(BuildContext c) => value.when(
-    loading: () => const Column(
-      children: [
-        LinearProgressIndicator(),
-        SizedBox(height: 16),
-        Text('Loading…'),
-      ],
-    ),
-    error: (e, s) => Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ShehnatCallout(lead: 'Unable to load', message: participationError(e)),
-        const SizedBox(height: 16),
-        ShehnatButton(label: 'Try again', onPressed: retry),
-        if (e is ApiException && e.status == 403)
-          TextButton(
-            onPressed: () => c.push('/kyc/status'),
-            child: const Text('View verification status'),
-          ),
-      ],
-    ),
-    data: builder,
-  );
-}
-
 class _ReadView<T> extends StatelessWidget {
   const _ReadView({required this.bloc, required this.builder});
   final ReadBloc<T> bloc;
@@ -102,15 +67,35 @@ class _ReadView<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) => BlocBuilder<ReadBloc<T>, ReadState<T>>(
     bloc: bloc,
-    builder: (context, state) => _AsyncView<T>(
-      value: switch (state) {
-        ReadLoading<T>() => AsyncLoading<T>(),
-        ReadReady<T>(:final value) => AsyncData<T>(value),
-        ReadFailed<T>(:final error) => AsyncError<T>(error, StackTrace.empty),
-      },
-      retry: () => bloc.add(const ReadRequested()),
-      builder: builder,
-    ),
+    builder: (context, state) => switch (state) {
+      ReadLoading<T>() => const Column(
+        children: [
+          LinearProgressIndicator(),
+          SizedBox(height: 16),
+          Text('Loading…'),
+        ],
+      ),
+      ReadReady<T>(:final value) => builder(value),
+      ReadFailed<T>(:final error) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ShehnatCallout(
+            lead: 'Unable to load',
+            message: participationError(error),
+          ),
+          const SizedBox(height: 16),
+          ShehnatButton(
+            label: 'Try again',
+            onPressed: () => bloc.add(const ReadRequested()),
+          ),
+          if (error is ApiException && error.status == 403)
+            TextButton(
+              onPressed: () => context.push('/kyc/status'),
+              child: const Text('View verification status'),
+            ),
+        ],
+      ),
+    },
   );
 }
 
@@ -374,12 +359,12 @@ class _InvestState extends ConsumerState<InvestPage> {
         /* Retain replay protection. */
       }
       if (!mounted) return;
-      ref.read(walletProvider).add(const ReadRequested());
+      ref.invalidate(walletProvider);
       ref.invalidate(transactionsProvider);
       ref.invalidate(portfolioProvider);
       ref.invalidate(holdingProvider(widget.listingId));
       ref.invalidate(listingProvider(widget.listingId));
-      ref.read(listingsProvider).add(const ReadRequested());
+      ref.invalidate(listingsProvider);
     } catch (e) {
       final definitiveFirstRejection =
           !hadPriorPending &&
@@ -455,10 +440,9 @@ class _InvestState extends ConsumerState<InvestPage> {
         title: 'Participate',
         refresh: _busy
             ? null
-            : () => ref.invalidate(participationProvider(widget.listingId)),
-        child: _AsyncView(
-          value: ref.watch(participationProvider(widget.listingId)),
-          retry: () => ref.invalidate(participationProvider(widget.listingId)),
+            : () => ref.read(participationProvider(widget.listingId)).add(const ReadRequested()),
+        child: _ReadView(
+          bloc: ref.watch(participationProvider(widget.listingId)),
           builder: (data) {
             final pending = _pending ?? data.pending,
                 reviewAmount = pending?.amountCents ?? _reviewAmount;
@@ -630,10 +614,9 @@ class PortfolioPage extends ConsumerWidget {
   Widget build(BuildContext c, WidgetRef ref) => JourneyPage(
     id: 'INV-01',
     title: 'Portfolio',
-    refresh: () => ref.invalidate(portfolioProvider),
-    child: _AsyncView(
-      value: ref.watch(portfolioProvider),
-      retry: () => ref.invalidate(portfolioProvider),
+    refresh: () => ref.read(portfolioProvider).add(const ReadRequested()),
+    child: _ReadView(
+          bloc: ref.watch(portfolioProvider),
       builder: (json) {
         final items = json.items;
         return items.isEmpty
@@ -689,10 +672,9 @@ class InvestmentDetailPage extends ConsumerWidget {
   Widget build(BuildContext c, WidgetRef ref) => JourneyPage(
     id: 'INV-03',
     title: 'Your contribution',
-    refresh: () => ref.invalidate(holdingProvider(listingId)),
-    child: _AsyncView(
-      value: ref.watch(holdingProvider(listingId)),
-      retry: () => ref.invalidate(holdingProvider(listingId)),
+    refresh: () => ref.read(holdingProvider(listingId)).add(const ReadRequested()),
+    child: _ReadView(
+          bloc: ref.watch(holdingProvider(listingId)),
       builder: (json) {
         final h = json.holding;
         final contributions = json.contributions;
@@ -760,7 +742,7 @@ class WalletPage extends ConsumerWidget {
     title: 'Wallet',
     refresh: () {
       ref.read(walletProvider).add(const ReadRequested());
-      ref.invalidate(transactionsProvider);
+      ref.read(transactionsProvider).add(const ReadRequested());
     },
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -808,9 +790,8 @@ class WalletPage extends ConsumerWidget {
         _gap,
         Text('Recent wallet activity', style: Theme.of(c).textTheme.titleLarge),
         const SizedBox(height: 16),
-        _AsyncView(
-          value: ref.watch(transactionsProvider),
-          retry: () => ref.invalidate(transactionsProvider),
+        _ReadView(
+          bloc: ref.watch(transactionsProvider),
           builder: (tx) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
