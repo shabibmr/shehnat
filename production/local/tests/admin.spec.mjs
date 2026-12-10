@@ -380,7 +380,7 @@ test('registered trading company return, rejection, reopen and owner-only exposu
 });
 test('ordinary listing approval and rejection preserve closed financial gates',async({page})=>{
  await login(page,'owner');
- const before=dbScalar("SELECT count(*) FROM ledger_entries");
+ const before=financialSnapshot();
  for(const [scenario,action] of [['approval','approve'],['rejection','reject']]){
   const id=listings[scenario];
   const row=requestRow(page,id);
@@ -395,7 +395,7 @@ test('ordinary listing approval and rejection preserve closed financial gates',a
   await expect(page.getByRole('heading',{name:'Review queue'})).toBeVisible();
   expect(dbScalar("SELECT l.status FROM listings l JOIN listing_versions v ON v.listing_id=l.id JOIN approval_subjects s ON s.listing_version_id=v.id JOIN approval_requests r ON r.subject_id=s.id WHERE r.id="+uuid(id))).toBe(action==='approve'?'approved':'rejected');
  }
- expect(dbScalar("SELECT count(*) FROM ledger_entries")).toBe(before);
+ expect(financialSnapshot()).toEqual(before);
 });
 test('owner master-data creation, edit, revocation and denial are audited',async({page})=>{
  await login(page,'owner');await page.getByRole('link',{name:'Settings',exact:true}).click();
@@ -429,20 +429,26 @@ test('owner master-data creation, edit, revocation and denial are audited',async
  expect(dbScalar("SELECT count(*) FROM audit_logs WHERE action IN ('master.category.save','master.goods.save','master.country.block','master.country.revoke')")).toBe('6');
 });
 
+// Exact persisted synthetic financial state, not merely row counts.
+// Read-only assertions in the disposable database; no gate or ledger mutation.
+function financialSnapshot(){
+ const tables=['ledger_transactions','ledger_entries','ledger_accounts','contributions','listing_shareholder_approvals'];
+ return Object.fromEntries(tables.map(table=>[table,JSON.parse(dbScalar("SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),'[]'::jsonb) FROM "+table+" t"))]));
+}
 test('independent Shareholder gate rejection leaves financial state unchanged',async({page})=>{
  const id=listings.shareholder,endpoint='/api/v1/staff/listing-reviews/'+id;
- const before=dbScalar("SELECT jsonb_build_object('ledger', (SELECT count(*) FROM ledger_entries), 'contributions',(SELECT count(*) FROM contributions), 'shareholderApprovals',(SELECT count(*) FROM listing_shareholder_approvals), 'request',(SELECT to_jsonb(r) FROM approval_requests r WHERE r.id="+uuid(id)+"))");
+ const before=financialSnapshot();
  const owner=await getJson(page,'owner',endpoint);
  await command(page,'owner','/api/v1/staff/approvals/'+id+'/actions',{version:owner.version,action:'unassign'});
  const assigned=await assignReview(page,'reviewer-a',id);
  const independent=await getJson(page,'reviewer-a',endpoint+'/shareholder');
  expect(independent.independentApprover).toBe(true);
  expect(independent.financialExecutionEnabled).toBe(false);
- const state=()=>dbScalar("SELECT jsonb_build_object('ledger', (SELECT count(*) FROM ledger_entries), 'contributions',(SELECT count(*) FROM contributions), 'shareholderApprovals',(SELECT count(*) FROM listing_shareholder_approvals), 'request',(SELECT to_jsonb(r) FROM approval_requests r WHERE r.id="+uuid(id)+"))");
- const beforeDecision=JSON.parse(state());
+ const state=()=>JSON.parse(dbScalar("SELECT jsonb_build_object('financial', (SELECT to_jsonb(r) FROM approval_requests r WHERE r.id="+uuid(id)+"), 'actions',(SELECT coalesce(jsonb_agg(to_jsonb(a) ORDER BY to_jsonb(a)::text),'[]'::jsonb) FROM approval_actions a WHERE a.request_id="+uuid(id)+"), 'listing',(SELECT to_jsonb(l) FROM listings l JOIN adm006_listing_fixture f ON f.listing_id=l.id WHERE f.request_id="+uuid(id)+"))"));
+ const beforeDecision=state();
+ expect(financialSnapshot()).toEqual(before);
  const denied=await command(page,'reviewer-a',endpoint+'/decision',{version:assigned.version,action:'approve'},422);
  expect(denied.code).toBe('listing_decision_rejected');
- expect(JSON.parse(state())).toEqual(beforeDecision);
- const original=JSON.parse(before);
- for(const field of ['ledger','contributions','shareholderApprovals'])expect(beforeDecision[field]).toBe(original[field]);
+ expect(state()).toEqual(beforeDecision);
+ expect(financialSnapshot()).toEqual(before);
 });

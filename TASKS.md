@@ -390,3 +390,6 @@ PR #64 at a8ceeea: PG17 and both PG18 validation jobs passed 46/46, no skips/fai
 
 ### ADM-006 shared-volume checkpoint
 PR/push browser startup logs at 8d669d2 and 6bc01f2 verified shared-volume refusal and healthy endpoint. Exact gate assertion then failed because the test used a non-existent overrun key and an incomplete inventory; logs showed nine actual switches all false. 99a76f8 corrects the required inventory and verifies every matching switch explicitly false without altering data. Register 18 DONE, 11 PARTIAL, 1 OPEN. Expanded suite still unverified; no merge or live actions.
+
+### ADM-006 verified 15-scenario checkpoint
+PR #64 a8ceeea PR job 149597427183 and push job 149597405551 passed 15/15 including KYC lifecycle, company Broker override, listing decisions and master-data audit; guarded reset and healthy second startup passed. 9ac1b43 PG17/PG18 46/46 passed including scoped KYC projection and listing evidence regression. Register 22 DONE, 7 PARTIAL, 1 OPEN. Expanded Broker lifecycle, transport recovery, independent gate denial and strengthened exact financial snapshots await CI. Migration 069 collision with later PR #69 requires coordination before combined acceptance. Parent ADM-006 and staging UAT remain open. No live actions.
