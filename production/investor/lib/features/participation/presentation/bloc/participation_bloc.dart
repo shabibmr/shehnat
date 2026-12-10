@@ -10,11 +10,11 @@ import 'participation_state.dart';
 final class ParticipationBloc
     extends Bloc<ParticipationEvent, ParticipationState> {
   ParticipationBloc({
-    required InvestorApi api,
-    required PendingStore store,
+    required this._api,
+    required this._store,
     required this.listingId,
     bool Function()? sessionIsCurrent,
-  }) : _api = api, _store = store, _sessionIsCurrent = sessionIsCurrent ?? _alwaysCurrent, super(const ParticipationDraft()) {
+  }) : _sessionIsCurrent = sessionIsCurrent ?? _alwaysCurrent, super(const ParticipationDraft()) {
     on<ParticipationEvent>(_handle);
   }
 
@@ -37,7 +37,9 @@ final class ParticipationBloc
   ) async {
     final current = state;
     if (_closing || !_sessionIsCurrent() || current.busy ||
-        current is ParticipationSucceeded) return;
+        current is ParticipationSucceeded) {
+      return;
+    }
     switch (event) {
       case AmountReviewed(:final amountCents):
         if (current.pending != null) return;
@@ -65,7 +67,9 @@ final class ParticipationBloc
         !data.eligible ||
         !data.wallet.financialExecutionEnabled ||
         data.wallet.currency != 'USD' ||
-        data.detail.listing.id != listingId) return;
+        data.detail.listing.id != listingId) {
+      return;
+    }
 
     final amount = current.pending?.amountCents ??
         data.pending?.amountCents ?? current.reviewAmount;
