@@ -53,8 +53,11 @@ BEGIN
  IF share_bps>10000 THEN RAISE EXCEPTION 'invalid shareholder share' USING ERRCODE='23514'; END IF;
  IF coalesce(x.waiver_requested,false) THEN
    IF NOT public.internal_funding_enabled() OR NOT public.treasury_funding_enabled() THEN RAISE EXCEPTION 'treasury execution disabled'; END IF;
-   IF x.waiver_authorized_by IS NULL OR x.waiver_authorized_by=p_actor OR x.buyer_party_id IS NULL OR NOT public.treasury_staff(x.waiver_authorized_by) THEN RAISE EXCEPTION 'independent active waiver authorization required' USING ERRCODE='42501'; END IF;
+   IF x.waiver_authorized_by IS NULL OR x.waiver_authorized_by=p_actor OR x.buyer_party_id IS NULL THEN RAISE EXCEPTION 'independent active waiver authorization required' USING ERRCODE='42501'; END IF;
    PERFORM 1 FROM public.users WHERE id=x.waiver_authorized_by FOR SHARE NOWAIT;
+   PERFORM 1 FROM public.user_roles WHERE user_id=x.waiver_authorized_by ORDER BY id FOR SHARE NOWAIT;
+   PERFORM 1 FROM public.roles ro JOIN public.user_roles ur ON ur.role_id=ro.id WHERE ur.user_id=x.waiver_authorized_by ORDER BY ro.id FOR SHARE OF ro NOWAIT;
+   IF NOT public.treasury_staff(x.waiver_authorized_by) THEN RAISE EXCEPTION 'independent active waiver authorization required' USING ERRCODE='42501'; END IF;
    IF jsonb_typeof(fr.parameters->'waiverStandInBps') IS DISTINCT FROM 'number' OR coalesce(fr.parameters->>'waiverStandInBps','') !~ '^[1-9][0-9]{0,4}$' THEN RAISE EXCEPTION 'stand-in rule parameters unavailable' USING ERRCODE='23514'; END IF;
    stand_bps:=(fr.parameters->>'waiverStandInBps')::integer;
    stand_amount:=v.funding_target_cents::numeric*stand_bps/10000;

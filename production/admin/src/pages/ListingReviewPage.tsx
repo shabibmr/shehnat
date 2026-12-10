@@ -48,7 +48,7 @@ export function ListingReviewPage() {
       setPrice('');
       setNotes('');
     },
-    onSettled: () => qc.invalidateQueries({ queryKey: key }),
+    onSettled: async () => {await Promise.all([qc.invalidateQueries({ queryKey: key }),qc.invalidateQueries({queryKey:['shareholder-review',id]}),qc.invalidateQueries({queryKey:['staff-listing',listingId]})]);},
   });
 
   const decide = useMutation({
@@ -169,7 +169,7 @@ export function ListingReviewPage() {
       <Card title="Decision">
         <DecisionForm
           draftKey={`listing:${id}`}
-          approvalError={shareholder.isPending||shareholder.isFetching||shareholder.error||shareholder.data?.version!==r.version?'Reload and verify the current Shareholder review before approval.':shareholder.data?.shareholderListing&&(!shareholder.data.financialExecutionEnabled||!shareholder.data.financialRulesReady)?'Shareholder release gates or approved rule terms are unavailable.':shareholder.data?.waiverRequested&&shareholder.data.independentApprover===false?'The waiver authorizer cannot approve this Listing.':undefined}
+          approvalError={shareholder.isPending||shareholder.isFetching||shareholder.error||shareholder.data?.version!==r.version?'Reload and verify the current Shareholder review before approval.':shareholder.data?.shareholderListing&&(!shareholder.data.financialExecutionEnabled||!shareholder.data.financialRulesReady)?'Shareholder release gates or approved rule terms are unavailable.':shareholder.data?.buyerPartyId&&!shareholder.data.buyerEligible?'Selected Shareholder Buyer is no longer eligible.':shareholder.data?.waiverRequested&&shareholder.data.independentApprover!==true?'The waiver authorizer cannot approve this Listing.':undefined}
           extra={shareholder.data?.waiverRequested?<p role="note">Approval locks the waiver and immediately transfers {usd(shareholder.data.standInCents)} from treasury to escrow. The server rejects the entire approval if any check fails.</p>:undefined}
           pending={decide.isPending}
           error={decide.error ?? undefined}

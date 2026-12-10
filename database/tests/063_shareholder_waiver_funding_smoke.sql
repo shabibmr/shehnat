@@ -60,6 +60,10 @@ BEGIN
  denied:=false;
  BEGIN PERFORM public.listing_decide_review(staff_id,request_id_v,2,'approve',NULL); EXCEPTION WHEN insufficient_privilege THEN denied:=true; END;
  IF NOT denied THEN RAISE EXCEPTION 'waiver maker approved own authorization'; END IF;
+ UPDATE users SET status='suspended' WHERE id=staff_id;
+ denied:=false; BEGIN PERFORM public.listing_decide_review(checker_id,request_id_v,2,'approve',NULL); EXCEPTION WHEN insufficient_privilege THEN denied:=true; END;
+ IF NOT denied OR EXISTS(SELECT 1 FROM public.listing_shareholder_approvals WHERE listing_version_id=version_id_v) THEN RAISE EXCEPTION 'suspended waiver authorizer accepted'; END IF;
+ UPDATE users SET status='active' WHERE id=staff_id;
  SELECT id INTO treasury_id FROM ledger_accounts WHERE kind='treasury';
  SELECT id INTO external_id FROM ledger_accounts WHERE code='external:clearing';
  SELECT balance_cents INTO before_balance FROM ledger_balances WHERE account_id=treasury_id;
@@ -85,6 +89,8 @@ BEGIN
  IF NOT denied THEN RAISE EXCEPTION 'approved waiver mutable'; END IF;
  SELECT id INTO investor_wallet FROM ledger_accounts WHERE party_id=investor_party AND kind='wallet';
  PERFORM ledger_post('synthetic_test_credit','test:'||uuidv7(),jsonb_build_array(jsonb_build_object('account_id',external_id,'amount_cents','-80000'),jsonb_build_object('account_id',investor_wallet,'amount_cents','80000')));
+ denied:=false; BEGIN PERFORM fund_listing(listing_id_v,manager_user,'manager',20000,'duplicate-waived-deposit'); EXCEPTION WHEN raise_exception THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'waived manager deposit accepted'; END IF;
  PERFORM fund_listing(listing_id_v,investor_user,'investor',80000,'synthetic-waiver-remaining');
  IF (SELECT balance_cents FROM ledger_balances WHERE account_id=escrow_id) IS DISTINCT FROM 100000::numeric THEN RAISE EXCEPTION 'investor funding reconciliation failed'; END IF;
  result:=cancellation_command(staff_id,listing_id_v,NULL,(SELECT version FROM listings WHERE id=listing_id_v),'propose','Synthetic cancellation');

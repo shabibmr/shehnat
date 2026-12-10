@@ -285,3 +285,6 @@ Migration 063 had malformed duplicated SQL in the rule preview. Corrected the va
 
 ### PR #55 integration checkpoint
 Prior head c1c1bc1 passed Admin 48602260877, backend 48602261123, database 48602260958 and adapter 48602261359. Additional gate-preview/privacy assertions authored at b4b2528. Merged BE-18 main (migration 061) and retained both race scripts. Fresh CI, complete HTTP/UI acceptance and staging UAT remain outstanding. ADM-062/063 partial, ADM-064 open. No live changes.
+
+### Tasks 62–64 — PR #55 acceptance hardening
+At synchronized head 0e00e55, database, backend and Admin CI passed after correcting the earlier SQL preview syntax failure. New restricted HTTP and server-rendered Admin component tests, funding privacy and waiver authorization revalidation are authored; fresh CI pending. Staging UAT and financial policy sign-off remain open. No checklist count change.
