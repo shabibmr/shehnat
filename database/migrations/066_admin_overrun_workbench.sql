@@ -49,7 +49,7 @@ GRANT EXECUTE ON FUNCTION public.overrun_staff_capabilities(uuid),public.overrun
 CREATE FUNCTION public.overrun_propose_bound(p_actor uuid,p_expense uuid,p_version integer,p_reason text,p_doc uuid,p_key text,p_quote text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $propose$
 DECLARE e public.shipment_expenses%ROWTYPE; l public.listings%ROWTYPE; o public.expense_overrun_requests%ROWTYPE; q jsonb; lid uuid;
 BEGIN
- IF p_quote IS NULL OR p_quote !~ '^[0-9a-f]{64} OR p_version<1 OR length(btrim(coalesce(p_reason,''))) NOT BETWEEN 1 AND 1000 OR p_key IS NULL OR p_key !~ '^[A-Za-z0-9_.:-]{1,100}$' THEN RAISE EXCEPTION 'invalid overrun request' USING ERRCODE='22023'; END IF;
+ IF p_quote IS NULL OR p_quote !~ '^[0-9a-f]{64}$' OR p_version IS NULL OR p_version<1 OR length(btrim(coalesce(p_reason,''))) NOT BETWEEN 1 AND 1000 OR p_key IS NULL OR p_key !~ '^[A-Za-z0-9_.:-]{1,100}$' THEN RAISE EXCEPTION 'invalid overrun request' USING ERRCODE='22023'; END IF;
  SELECT * INTO e FROM public.shipment_expenses WHERE id=p_expense;
  IF NOT FOUND THEN RAISE EXCEPTION 'not_found' USING ERRCODE='P0002'; END IF;
  lid:=public.expense_context(e.shipment_id);
@@ -65,25 +65,6 @@ BEGIN
  PERFORM public.sale_evidence_check(e.shipment_id,p_doc,'proceeds_evidence');
  IF (q->>'budgetExcessCents')::bigint=0 AND (q->>'shortfallCents')::bigint=0 THEN RAISE EXCEPTION 'no overrun authorization required' USING ERRCODE='23514'; END IF;
  INSERT INTO public.expense_overrun_requests(listing_id,listing_version_id,expense_id,expense_version,amount_cents,budget_excess_cents,proceeds_cents,shortfall_cents,evidence_version_id,reason,requested_by,request_key,confirmed_quote) VALUES(lid,l.approved_version_id,e.id,p_version,(q->>'amountCents')::bigint,(q->>'budgetExcessCents')::bigint,(q->>'proceedsCents')::bigint,(q->>'shortfallCents')::bigint,p_doc,btrim(p_reason),p_actor,p_key,p_quote) RETURNING * INTO o;
- INSERT INTO public.audit_logs(actor_id,actor_kind,action,entity_type,entity_id,details) VALUES(p_actor,'user','overrun.propose','expense_overrun',o.id,q);
- RETURN jsonb_build_object('id',o.id,'status',o.status,'version',o.version,'shortfallCents',o.shortfall_cents::text,'replayed',false);
-END $propose$;
- OR p_version IS NULL OR p_version<1 OR length(btrim(coalesce(p_reason,''))) NOT BETWEEN 1 AND 1000 OR p_key IS NULL OR p_key !~ '^[A-Za-z0-9_.:-]{1,100}$' THEN RAISE EXCEPTION 'invalid overrun request' USING ERRCODE='22023'; END IF;
- SELECT * INTO e FROM public.shipment_expenses WHERE id=p_expense;
- IF NOT FOUND THEN RAISE EXCEPTION 'not_found' USING ERRCODE='P0002'; END IF;
- lid:=public.expense_context(e.shipment_id);
- SELECT * INTO l FROM public.listings WHERE id=lid;
- IF public.shipment_actor(p_actor,l.manager_party_id)<>'operations' THEN RAISE EXCEPTION 'operations required' USING ERRCODE='42501'; END IF;
- SELECT * INTO o FROM public.expense_overrun_requests WHERE requested_by=p_actor AND request_key=p_key;
- IF FOUND THEN
- IF o.expense_id<>p_expense OR o.expense_version<>p_version OR o.reason<>btrim(p_reason) OR o.evidence_version_id IS DISTINCT FROM p_doc THEN RAISE EXCEPTION 'overrun idempotency conflict' USING ERRCODE='40001'; END IF;
- RETURN jsonb_build_object('id',o.id,'status',o.status,'version',o.version,'shortfallCents',o.shortfall_cents::text,'replayed',true);
- END IF;
- q:=public.overrun_snapshot(e.id);
- IF (q->>'expenseVersion')::integer<>p_version THEN RAISE EXCEPTION 'stale expense' USING ERRCODE='40001'; END IF;
- PERFORM public.sale_evidence_check(e.shipment_id,p_doc,'proceeds_evidence');
- IF (q->>'budgetExcessCents')::bigint=0 AND (q->>'shortfallCents')::bigint=0 THEN RAISE EXCEPTION 'no overrun authorization required' USING ERRCODE='23514'; END IF;
- INSERT INTO public.expense_overrun_requests(listing_id,listing_version_id,expense_id,expense_version,amount_cents,budget_excess_cents,proceeds_cents,shortfall_cents,evidence_version_id,reason,requested_by,request_key) VALUES(lid,l.approved_version_id,e.id,p_version,(q->>'amountCents')::bigint,(q->>'budgetExcessCents')::bigint,(q->>'proceedsCents')::bigint,(q->>'shortfallCents')::bigint,p_doc,btrim(p_reason),p_actor,p_key) RETURNING * INTO o;
  INSERT INTO public.audit_logs(actor_id,actor_kind,action,entity_type,entity_id,details) VALUES(p_actor,'user','overrun.propose','expense_overrun',o.id,q);
  RETURN jsonb_build_object('id',o.id,'status',o.status,'version',o.version,'shortfallCents',o.shortfall_cents::text,'replayed',false);
 END $propose$;
