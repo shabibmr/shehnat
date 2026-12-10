@@ -145,7 +145,7 @@ Scope: the staff Admin web app in `production/admin`. Backend, database and poli
 - [ ] P1 · 31 Dec — Staff notification inbox. Backend: missing.
 
 ## 13. Staging, quality and acceptance (D13, D14)
-- [ ] P0 · 15 Dec — Staging: Supabase Postgres (dedicated staging project) for the database; Docker backend on the existing demo server; Admin static build on the same origin; TLS; strict CSP allowing Google/Firebase sign-in. Before migrating: confirm PostgreSQL 18 and turn off the Supabase Data API. Backend: missing.
+- [ ] P0 · 15 Dec — Staging: Supabase Postgres (dedicated staging project) for the database; Docker backend on the existing demo server; Admin static build on the same origin; TLS; strict CSP allowing Google/Firebase sign-in. Before migrating: confirm PostgreSQL 18 and turn off the Supabase Data API. Backend: missing. *Progress 2026-12-10: staging live at https://staging.algoray.tech with Google/Firebase sign-in; Data API exposure and shared-host Docker risk not yet reviewed.*
 - [ ] P0 · 15 Dec — Seed staging with synthetic data only; never real money.
 - [x] Accessibility in code: focus moves to the page heading on navigation; queue and document buttons name their item; amount fields link their error with `aria-invalid` and `aria-describedby`.
 - [ ] P0 · 15 Dec — Accessibility check on staging: keyboard-only, screen reader and contrast (UAT H1, H2).
