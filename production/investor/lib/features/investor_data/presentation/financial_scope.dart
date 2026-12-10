@@ -1,4 +1,6 @@
 import 'package:shehnat_investor/models/records.dart';
+import 'package:shehnat_investor/features/discovery/presentation/bloc/discovery_bloc.dart';
+import 'package:shehnat_investor/features/discovery/presentation/bloc/discovery_event.dart';
 import 'package:shehnat_investor/participation/data.dart';
 import 'package:shehnat_investor/participation/submission.dart';
 
@@ -15,6 +17,11 @@ final class FinancialScope {
   bool _closed = false;
   bool get isClosed => _closed;
 
+  DiscoveryBloc? _discovery;
+  DiscoveryBloc discovery(DiscoveryBloc Function() create) {
+    _ensureOpen();
+    return _discovery??=create();
+  }
   ReadBloc<List<ListingSummary>>? _listings;
   ReadBloc<WalletSnapshot>? _wallet;
   ReadBloc<WalletTransactions>? _transactions;
@@ -71,6 +78,7 @@ final class FinancialScope {
   void refreshAfterContribution(String listingId) {
     _ensureOpen();
     _listings?.add(const ReadRequested());
+    _discovery?.add(const DiscoveryRefreshRequested());
     _wallet?.add(const ReadRequested());
     _transactions?.add(const ReadRequested());
     _portfolio?.add(const ReadRequested());
@@ -83,6 +91,7 @@ final class FinancialScope {
     if (_closed) return;
     _closed = true;
     await Future.wait<void>([
+      if (_discovery != null) _discovery!.close(),
       if (_listings != null) _listings!.close(),
       if (_wallet != null) _wallet!.close(),
       if (_transactions != null) _transactions!.close(),
@@ -94,6 +103,7 @@ final class FinancialScope {
     _details.clear();
     _holdings.clear();
     _participations.clear();
+    _discovery = null;
     _listings = null;
     _wallet = null;
     _transactions = null;

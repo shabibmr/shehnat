@@ -1,8 +1,12 @@
 import 'package:shehnat_investor/features/access/presentation/bloc/access_bloc.dart';
 import 'dart:async';
+import 'package:shehnat_investor/features/discovery/data/discovery_repository.dart';
+import 'package:shehnat_investor/features/discovery/presentation/bloc/discovery_bloc.dart';
+import 'package:shehnat_investor/features/discovery/presentation/bloc/discovery_event.dart';
+import 'package:shehnat_investor/features/discovery/presentation/bloc/discovery_state.dart';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_bloc/flutter_bloc.dart' show BlocBuilder, BlocConsumer, ReadContext, WatchContext;
+import 'package:flutter_bloc/flutter_bloc.dart' show BlocBuilder, BlocConsumer, BlocProvider, ReadContext, WatchContext;
 import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_bloc.dart';
 import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_event.dart';
 import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_state.dart';
@@ -146,13 +150,14 @@ class HomePage extends StatelessWidget {
     refresh: () {
       c.read<FinancialScope>().wallet.add(const ReadRequested());
       c.read<FinancialScope>().listings.add(const ReadRequested());
+      c.read<FinancialScope>().portfolio.add(const ReadRequested());
     },
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _ReadView(
           bloc: c.watch<FinancialScope>().wallet,
-          builder: (w) => ShehnatKpiCard(
+          builder: (w) => Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[ShehnatKpiCard(
             label: 'Available wallet balance',
             value: _amount(w.walletBalanceCents),
             currency: w.currency,
@@ -160,7 +165,21 @@ class HomePage extends StatelessWidget {
             source: 'Internal wallet ledger',
             signature: true,
           ),
+          Text('Withdrawal holds · USD ${_amount(w.withdrawalHoldCents)}'),
+          Text('Compliance holds · USD ${_amount(w.complianceHoldCents)}'),
+          ]),
         ),
+        _gap,
+        _ReadView(bloc:c.watch<FinancialScope>().portfolio,builder:(p){
+          final gross=p.items.fold(BigInt.zero,(sum,h)=>sum+BigInt.parse(h.contributedCents));
+          final refunds=p.items.fold(BigInt.zero,(sum,h)=>sum+BigInt.parse(h.refundedCents));
+          return ShehnatPanel(title:p.hasMore?'Portfolio · loaded page':'Portfolio summary',child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Text('Recorded contributions · USD ${_amount(gross.toString())}'),
+            Text('Recorded refunds · USD ${_amount(refunds.toString())}'),
+            Text('Holdings shown: ${p.items.length}'),
+            if(p.hasMore)const Text('Partial summary — more holdings are available.'),
+          ]));
+        }),
         _gap,
         Text('Explore opportunities', style: Theme.of(c).textTheme.titleLarge),
         const SizedBox(height: 16),
@@ -190,20 +209,79 @@ class HomePage extends StatelessWidget {
 class ShipmentsPage extends StatelessWidget {
   const ShipmentsPage({super.key});
   @override
-  Widget build(BuildContext c) => JourneyPage(
-    id: 'SHP-01',
-    title: 'Opportunities',
-    refresh: () => c.read<FinancialScope>().listings.add(const ReadRequested()),
-    child: _ReadView(
-          bloc: c.watch<FinancialScope>().listings,
-      builder: (items) => items.isEmpty
-          ? const ShehnatEmptyState(
-              title: 'No opportunities available',
-              body: 'Check back for approved listings.',
-            )
-          : Column(children: [for (final item in items) _ListingTile(item)]),
-    ),
-  );
+  Widget build(BuildContext c){
+    final auth=c.watch<AuthBloc>().state;
+    if(auth is! AuthAuthenticated)return const SizedBox.shrink();
+    final api=c.watch<InvestorApi>();
+    final account=auth.account;
+    final bloc=c.read<AuthBloc>();
+    final session=c.read<SessionRepository?>();
+    final scope=c.watch<FinancialScope>();
+    return BlocProvider<DiscoveryBloc>.value(
+      key:ObjectKey(scope),
+      value:scope.discovery(()=>DiscoveryBloc(DiscoveryRepository(api),isCurrent:(){
+        final now=bloc.state;
+        return now is AuthAuthenticated&&identical(now.account,account)&&
+          (session is! ObservableGoogleSessionRepository||session.currentIdentity==account.providerUid);
+      })..add(const DiscoveryRefreshRequested())),
+      child:const _DiscoveryView(),
+    );
+  }
+}
+class _DiscoveryView extends StatefulWidget {
+  const _DiscoveryView();
+  @override
+  State<_DiscoveryView> createState()=>_DiscoveryViewState();
+}
+class _DiscoveryViewState extends State<_DiscoveryView> {
+  final _search=TextEditingController();
+  @override
+  void initState(){
+    super.initState();
+    _search.text=context.read<DiscoveryBloc>().state.query;
+  }
+  @override
+  void dispose(){_search.dispose();super.dispose();}
+  @override
+  Widget build(BuildContext c)=>BlocBuilder<DiscoveryBloc,DiscoveryState>(builder:(c,state){
+    final bloc=c.read<DiscoveryBloc>();
+    final data=state.data;
+    void change({String? query,String? category,String? origin,String? destination,bool clear=false}){
+      bloc.add(DiscoveryFiltersChanged(query:clear?'':query??state.query,
+        category:clear?null:category==''?null:category??state.category,
+        origin:clear?null:origin==''?null:origin??state.origin,
+        destination:clear?null:destination==''?null:destination??state.destination));
+    }
+    Widget filter(String label,Map<String,String> options,String? value,ValueChanged<String?> onChange)=>DropdownButtonFormField<String>(
+      key:ValueKey('$label:$value'),initialValue:options.containsKey(value)?value:'',
+      isExpanded:true,decoration:InputDecoration(labelText:label),
+      items:[const DropdownMenuItem(value:'',child:Text('All')),
+        for(final entry in options.entries)DropdownMenuItem(value:entry.key,child:Text(entry.value))],onChanged:onChange);
+    return JourneyPage(id:'SHP-01',title:'Opportunities',
+      refresh:()=>bloc.add(const DiscoveryRefreshRequested()),
+      child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        if(state.loading)const LinearProgressIndicator(),
+        if(state.failed)...[
+          const ShehnatCallout(lead:'Unable to load',message:'Refresh to retry shipment discovery.'),
+          ShehnatButton(label:'Try again',onPressed:()=>bloc.add(const DiscoveryRefreshRequested())),
+        ],
+        if(data!=null)...[
+          // Keep the first opportunity visible on compact screens. Filters are expandable.
+          ExpansionTile(title:const Text('Search and filters'),children:[
+            TextFormField(key:const Key('discovery-search'),controller:_search,
+              decoration:const InputDecoration(labelText:'Search opportunities'),onChanged:(v)=>change(query:v)),
+            filter('Category',data.categories,state.category,(v)=>change(category:v)),
+            filter('Origin country',data.countries,state.origin,(v)=>change(origin:v)),
+            filter('Destination country',data.countries,state.destination,(v)=>change(destination:v)),
+            TextButton(onPressed:(){_search.clear();change(clear:true);},child:const Text('Clear filters')),
+          ]),
+          Text('${state.visible.length} opportunities shown'),
+          if(state.visible.isEmpty)ShehnatEmptyState(title:data.listings.isEmpty?'No opportunities available':'No matching opportunities',
+            body:'Check back or change your filters.'),
+          for(final item in state.visible)_ListingTile(item),
+        ],
+      ]));
+  });
 }
 
 class ShipmentDetailPage extends StatelessWidget {
