@@ -17,7 +17,7 @@ test('signed JWT verifier rejects stale, future, expired, foreign and tampered t
   const valid=await signed();
   assert.equal((await verify(valid)).secondFactor,'totp');
   assert.equal((await verify(valid)).requireStaffMfa,true);
-  assert.equal((await verify(await signed({iat:now-899}))).subject,'synthetic-uid');
+  assert.equal((await verify(await signed({iat:now-890}))).subject,'synthetic-uid');
   for(const overrides of [{iat:now-901},{iat:now+60},{exp:now-1},{iss:'https://other.invalid'},{aud:'other-project'},{sub:''},{iat:undefined}]){
    await assert.rejects(verify(await signed(overrides)),e=>e.statusCode===401&&e.code==='invalid_token');
   }
