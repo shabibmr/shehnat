@@ -99,7 +99,7 @@ Scope: the staff Admin web app in `production/admin`. Backend, database and poli
 - [x] Typed listing detail: terms, parties, plan totals with a mismatch warning, each Shipment's goods and Step plan with costs and required documents; shown on the Listing review screen too. **[DONE]**
 - [ ] P0 · 15 Dec — Verify final listing rejection and returned revision resubmission end to end. Database/API merged (#27/#31); broker client dependency remains. **[UAT]**
 - [ ] P0 · 15 Dec — Verify approval end to end, including the "effective financial rule + acceptable assessment" refusal and escrow creation. Backend: ready. **[UAT]**
-- [ ] P0 · 15 Dec — Secure listing evidence access. Migration 052, authenticated binary endpoint, Admin download controls and database/API regression tests authored; CI pending. **[DEV-PARTIAL]**
+- [x] P0 · 15 Dec — Secure listing evidence access. Migration 052, authenticated binary endpoint, Admin download controls and database/API regression tests authored; CI pending. **[DONE]** PR #41 merged (2a4f26d), all four CI workflows passed; staging UAT remains separate.
 - [ ] P0 · 31 Dec — Revised terms UI and Broker acceptance/decline; backend supports three financial terms, not arbitrary term edits. Confirm remaining scope. **[DEV-PARTIAL]**
 - [ ] P0 · 31 Dec — Buyer and supplier verification. Backend: missing. **[DEV]**
 
@@ -169,7 +169,7 @@ Handed off to the backend session in the root [TASKS.md](../../TASKS.md) section
 8. Response schemas on routes so API types can be generated (registration and listing detail are typed by hand from the handlers for now).
 
 ## Counts
-Actual checklist items: 102 (excluding the two status-convention examples). Done 39; open 63 (39 development, including 11 partial; 16 UAT; 4 configuration/deployment; 4 policy). Due 15 Dec: 25 open (7 DEV, 15 UAT, 3 CONFIG). Due 31 Dec: 34 open (29 DEV, 1 UAT, 1 CONFIG, 3 POLICY). Later/release: 4 (3 DEV, 1 POLICY).
+Actual checklist items: 102 (excluding the two status-convention examples). Done 40; open 62 (38 development, including 10 partial; 16 UAT; 4 configuration/deployment; 4 policy). Due 15 Dec: 24 open (6 DEV, 15 UAT, 3 CONFIG). Due 31 Dec: 34 open (29 DEV, 1 UAT, 1 CONFIG, 3 POLICY). Later/release: 4 (3 DEV, 1 POLICY).
 
 ### Task 01 security execution checkpoint (2026-12-10)
 
