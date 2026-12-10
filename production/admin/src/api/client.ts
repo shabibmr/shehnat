@@ -19,13 +19,17 @@ export function setTokenProvider(fn: TokenProvider): void {
 }
 
 // Lets the auth layer react when the backend says the session is over.
-let onUnauthorized: () => void = () => {};
-export function setUnauthorizedHandler(fn: () => void): void {
+let onUnauthorized: (code: string) => void = () => {};
+let sessionEpoch = 0;
+export function invalidateApiSession(): void { sessionEpoch++; }
+export function setUnauthorizedHandler(fn: (code: string) => void): void {
   onUnauthorized = fn;
 }
 
 async function send(method: string, path: string, body?: unknown): Promise<Response> {
+  const epoch = sessionEpoch;
   const token = await tokenProvider();
+  if (epoch !== sessionEpoch) throw new ApiError(401, 'session_changed');
   const headers: Record<string, string> = {};
   if (token) headers.Authorization = `Bearer ${token}`;
   if (body !== undefined) headers['Content-Type'] = 'application/json';
@@ -36,6 +40,7 @@ async function send(method: string, path: string, body?: unknown): Promise<Respo
     cache: 'no-store',
     credentials: 'omit',
   });
+  if (epoch !== sessionEpoch) throw new ApiError(401, 'session_changed');
   if (!res.ok) {
     let code = `http_${res.status}`;
     let requestId: string | undefined;
@@ -46,7 +51,8 @@ async function send(method: string, path: string, body?: unknown): Promise<Respo
     } catch {
       /* body was not JSON */
     }
-    if (res.status === 401) onUnauthorized();
+    if (epoch !== sessionEpoch) throw new ApiError(401, 'session_changed');
+    if (res.status === 401 || (res.status === 403 && ['account_not_active','staff_mfa_required','staff_required'].includes(code))) onUnauthorized(code);
     throw new ApiError(res.status, code, requestId);
   }
   return res;
