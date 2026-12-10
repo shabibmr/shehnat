@@ -11,6 +11,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends clamav clamav-f
 COPY --from=build --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/dist ./dist
 COPY --chown=node:node package.json ./
+COPY --chown=node:node scripts/scanner-smoke.mjs ./scripts/scanner-smoke.mjs
 # Supabase Root 2021 CA (public). Added to Node's trust store so sslmode=verify-full works; verification stays on.
 COPY --chown=node:node certs/supabase-root-2021-ca.crt /app/certs/supabase-root-2021-ca.crt
 ENV NODE_ENV=production NODE_EXTRA_CA_CERTS=/app/certs/supabase-root-2021-ca.crt
