@@ -43,6 +43,42 @@ class FakeGoogleRepository implements ObservableGoogleSessionRepository {
 }
 
 void main() {
+  test('logout immediately fences an authenticated session before the event handler runs', () async {
+    final repo = FakeGoogleRepository();
+    final bloc = AuthBloc(repo);
+    final authenticated = bloc.stream.firstWhere((s) => s is AuthAuthenticated);
+    bloc.add(const AuthGoogleRequested());
+    final state = await authenticated as AuthAuthenticated;
+    expect(bloc.isCurrentSession(state.account), isTrue);
+    final signedOut = bloc.stream.firstWhere((s) => s is AuthSignedOut);
+    bloc.add(const AuthSignOutRequested());
+    expect(bloc.isCurrentSession(state.account), isFalse);
+    await signedOut;
+    await bloc.close();
+    expect(repo.logouts, 1);
+    await repo.changes.close();
+  });
+
+  test('queued logout suppresses delayed login publication and earlier queued restore', () async {
+    final repo = FakeGoogleRepository()..pending = Completer<SessionAccount>();
+    final bloc = AuthBloc(repo);
+    final states = <AuthState>[];
+    final subscription = bloc.stream.listen(states.add);
+    final loading = bloc.stream.firstWhere((s) => s is AuthLoading);
+    bloc.add(const AuthGoogleRequested());
+    await loading;
+    bloc.add(const AuthRestoreRequested());
+    bloc.add(const AuthSignOutRequested());
+    repo.pending!.complete(const SessionAccount(accountId: 'customer', credential: 'token', providerUid: 'google-user'));
+    await bloc.close();
+    expect(states.whereType<AuthAuthenticated>(), isEmpty);
+    expect(repo.restores, 0);
+    expect(repo.logouts, 1);
+    expect(bloc.state, isA<AuthSignedOut>());
+    await subscription.cancel();
+    await repo.changes.close();
+  });
+
   test('failed logout blocks restore until provider cleanup succeeds', () async {
     final repo=FakeGoogleRepository()..failLogout=true;
     final bloc=AuthBloc(repo);
