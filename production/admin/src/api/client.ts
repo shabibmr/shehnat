@@ -67,6 +67,7 @@ const messages: Record<string, string> = {
   authentication_required: 'Your session has ended. Sign in again.',
   invalid_token: 'Your session has ended. Sign in again.',
   account_not_active: 'This account is not active on Shehnat.',
+  staff_mfa_required: 'Sign in again and verify your staff authenticator.',
   staff_required: 'This page is for staff accounts only.',
   forbidden: 'You do not have permission to do this.',
   assigned_reviewer_required: 'Assign this review to yourself before acting on it.',
