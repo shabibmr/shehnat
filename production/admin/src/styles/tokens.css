@@ -1,0 +1,45 @@
+/* Shehnat brand tokens, copied from docs/design-system/tokens.json (v1).
+   Keep in sync with that file; it is the source of truth.
+   Light theme only: dark-mode values are not defined by the brand. */
+:root {
+  /* Colour */
+  --emerald: #06503a;
+  --gold: #bd9e41;
+  --deep-emerald: #043b2b;
+  --ivory: #f7f8f5;
+  --white: #ffffff;
+  --charcoal: #202923;
+  --muted: #66736b;
+  --sage: #e7ede8;
+  --border: #dce3dd;
+  --success: #287a52;
+  --warning: #a66b16;
+  --danger: #b33a36;
+  --on-emerald: var(--white);
+  --on-deep-emerald: var(--white);
+  --on-gold: var(--charcoal);
+  --focus-ring: var(--emerald);
+
+  /* Type */
+  --font-display: "Manrope", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-arabic: "IBM Plex Sans Arabic", "Noto Sans Arabic", system-ui, sans-serif;
+
+  /* Spacing: 8px grid */
+  --space-1: 8px;
+  --space-2: 16px;
+  --space-3: 24px;
+  --space-4: 32px;
+  --space-5: 40px;
+  --space-6: 48px;
+  --touch-target-min: 44px;
+
+  /* Shape */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+
+  /* Motion: 150-250ms per the brand guidance */
+  --motion-fast: 150ms;
+  --motion-base: 200ms;
+}

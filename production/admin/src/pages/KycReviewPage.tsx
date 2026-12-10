@@ -1,0 +1,153 @@
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate, useParams } from 'react-router';
+import { api } from '../api/endpoints';
+import { Card, DecisionForm, Details, Empty, ErrorNote, Loading, Page, Status } from '../components/ui';
+import { bytes, dateTime, humanize } from '../lib/format';
+import { openBlob } from '../lib/openBlob';
+
+type CheckType = 'identity' | 'address' | 'sanctions';
+type CheckResult = 'pass' | 'fail' | 'review';
+
+export function KycReviewPage() {
+  const { id = '' } = useParams();
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const key = ['kyc', id];
+  const q = useQuery({ queryKey: key, queryFn: () => api.kycReview(id) });
+
+  const [checkType, setCheckType] = useState<CheckType>('identity');
+  const [result, setResult] = useState<CheckResult>('pass');
+  const [notes, setNotes] = useState('');
+  const [docError, setDocError] = useState<unknown>(null);
+
+  const addCheck = useMutation({
+    mutationFn: () => api.kycCheck(id, { version: q.data!.version, checkType, result, notes: notes.trim() }),
+    onSuccess: () => setNotes(''),
+    onSettled: () => qc.invalidateQueries({ queryKey: key }),
+  });
+  const decide = useMutation({
+    mutationFn: (v: { action: 'approve' | 'reject' | 'return'; reason?: string }) =>
+      api.kycDecision(id, { version: q.data!.version, ...v }),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ['approvals'] });
+      navigate('/approvals');
+    },
+  });
+
+  if (q.isPending) return <Page title="Identity review"><Loading /></Page>;
+  if (q.error) return <Page title="Identity review"><ErrorNote error={q.error} /></Page>;
+  const k = q.data;
+
+  return (
+    <Page title={`Identity review: ${k.displayName ?? 'Unnamed applicant'}`}>
+      <p className="muted">
+        Application revision {k.revision}. Every view and document download is recorded in the audit log.
+      </p>
+      <div className="grid-2">
+        <Card title="Submitted details">
+          <Details data={k.submission} />
+        </Card>
+        <Card title="Documents">
+          {docError !== null && <ErrorNote error={docError} />}
+          {!k.documents.length ? (
+            <Empty>No clean documents are linked to this revision.</Empty>
+          ) : (
+            <ul className="list">
+              {k.documents.map((d) => (
+                <li key={d.id} className="list-row">
+                  <span>
+                    {humanize(d.document_type)}
+                    <span className="muted"> · {d.mime_type} · {bytes(d.size_bytes)}</span>
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => {
+                      setDocError(null);
+                      openBlob(() => api.kycDocument(id, d.id)).catch(setDocError);
+                    }}
+                  >
+                    Open
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </div>
+
+      <Card title="Compliance checks">
+        {!k.checks.length ? (
+          <Empty>No checks recorded yet.</Empty>
+        ) : (
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th scope="col">Check</th>
+                  <th scope="col">Result</th>
+                  <th scope="col">Notes</th>
+                  <th scope="col">Recorded</th>
+                </tr>
+              </thead>
+              <tbody>
+                {k.checks.map((c, i) => (
+                  <tr key={c.id ?? i}>
+                    <td>{humanize(c.check_type)}</td>
+                    <td><Status value={c.result} /></td>
+                    <td>{c.notes ?? '—'}</td>
+                    <td>{dateTime(c.created_at)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <form
+          className="inline-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (notes.trim()) addCheck.mutate();
+          }}
+        >
+          <label className="field">
+            <span className="label">Check</span>
+            <select value={checkType} onChange={(e) => setCheckType(e.target.value as CheckType)}>
+              <option value="identity">Identity</option>
+              <option value="address">Address</option>
+              <option value="sanctions">Sanctions</option>
+            </select>
+          </label>
+          <label className="field">
+            <span className="label">Result</span>
+            <select value={result} onChange={(e) => setResult(e.target.value as CheckResult)}>
+              <option value="pass">Pass</option>
+              <option value="review">Needs review</option>
+              <option value="fail">Fail</option>
+            </select>
+          </label>
+          <label className="field field-grow">
+            <span className="label">Notes (required)</span>
+            <input value={notes} maxLength={1000} onChange={(e) => setNotes(e.target.value)} />
+          </label>
+          <button type="submit" className="btn btn-secondary" disabled={!notes.trim() || addCheck.isPending}>
+            {addCheck.isPending ? 'Saving…' : 'Record check'}
+          </button>
+        </form>
+        {addCheck.error && <ErrorNote error={addCheck.error} />}
+        <p className="muted small">
+          Manual checks are recorded attestations. They are not a substitute for an approved sanctions or AML screening service.
+        </p>
+      </Card>
+
+      <Card title="Decision">
+        <DecisionForm
+          pending={decide.isPending}
+          error={decide.error ?? undefined}
+          onSubmit={(action, reason) => decide.mutate({ action, reason })}
+        />
+      </Card>
+    </Page>
+  );
+}
