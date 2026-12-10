@@ -1,4 +1,8 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
+import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_bloc.dart';
+import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_state.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shehnat_investor/screens/auth_pages.dart';
@@ -6,17 +10,44 @@ import 'package:shehnat_investor/screens/investor_pages.dart';
 import 'package:shehnat_investor/screens/shell.dart';
 import 'package:shehnat_investor/session/session.dart';
 
+// Compatibility provider; the router itself no longer depends on Riverpod.
 final routerProvider = Provider<GoRouter>((ref) {
-  final refresh = ValueNotifier<int>(0);
-  ref.listen(sessionProvider, (_, _) => refresh.value++);
-  ref.onDispose(refresh.dispose);
+  final auth = ref.watch(authBlocProvider);
+  // Keep the existing session projection alive until financial DI migration.
+  ref.watch(sessionProvider.notifier);
+  final owner = InvestorRouter(auth);
+  ref.onDispose(owner.dispose);
+  return owner.router;
+});
 
-  final router = GoRouter(
+final class InvestorRouter {
+  InvestorRouter(AuthBloc auth) {
+    _subscription = auth.stream.listen((_) => _refresh.value++);
+    router = createInvestorRouter(
+      refresh: _refresh,
+      session: () => sessionFromAuth(auth.state),
+    );
+  }
+
+  final _refresh = ValueNotifier<int>(0);
+  late final StreamSubscription<AuthState> _subscription;
+  late final GoRouter router;
+
+  void dispose() {
+    unawaited(_subscription.cancel());
+    router.dispose();
+    _refresh.dispose();
+  }
+}
+
+GoRouter createInvestorRouter({
+  required Listenable refresh,
+  required Session Function() session,
+}) => GoRouter(
     initialLocation: '/welcome',
     refreshListenable: refresh,
-    redirect: (context, state) {
-      return redirectFor(ref.read(sessionProvider), state.matchedLocation);
-    },
+    redirect: (context, state) =>
+        redirectFor(session(), state.matchedLocation),
     routes: [
       GoRoute(
         path: '/welcome',
@@ -131,9 +162,6 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
     ],
   );
-  ref.onDispose(router.dispose);
-  return router;
-});
 
 String? redirectFor(Session session, String location) {
   final auth =
