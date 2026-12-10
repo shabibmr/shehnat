@@ -13,20 +13,31 @@ final class ParticipationBloc
     required InvestorApi api,
     required PendingStore store,
     required this.listingId,
-  }) : _api = api, _store = store, super(const ParticipationDraft()) {
+    bool Function()? sessionIsCurrent,
+  }) : _api = api, _store = store, _sessionIsCurrent = sessionIsCurrent ?? _alwaysCurrent, super(const ParticipationDraft()) {
     on<ParticipationEvent>(_handle);
   }
 
   final InvestorApi _api;
   final PendingStore _store;
   final String listingId;
+  final bool Function() _sessionIsCurrent;
+  bool _closing = false;
+  static bool _alwaysCurrent() => true;
+
+  @override
+  Future<void> close() {
+    _closing = true;
+    return super.close();
+  }
 
   Future<void> _handle(
     ParticipationEvent event,
     Emitter<ParticipationState> emit,
   ) async {
     final current = state;
-    if (current.busy || current is ParticipationSucceeded) return;
+    if (_closing || !_sessionIsCurrent() || current.busy ||
+        current is ParticipationSucceeded) return;
     switch (event) {
       case AmountReviewed(:final amountCents):
         if (current.pending != null) return;
@@ -99,7 +110,7 @@ final class ParticipationBloc
       await _store.write(data.account.id, listingId, intent);
       durable = true;
       retained = intent;
-      if (emit.isDone) return;
+      if (emit.isDone || _closing || !_sessionIsCurrent()) return;
       dispatched = true;
       final receipt = ContributionReceipt.fromJson(await _api.contribute(
         listingId, intent.amountCents, idempotencyKey: intent.key,
@@ -112,7 +123,9 @@ final class ParticipationBloc
       try {
         await _store.clear(data.account.id, listingId);
       } catch (_) {}
-      if (!emit.isDone) emit(ParticipationSucceeded(receipt, intent));
+      if (!emit.isDone && !_closing && _sessionIsCurrent()) {
+        emit(ParticipationSucceeded(receipt, intent));
+      }
     } catch (error) {
       final definitive = existing == null && savedBeforeDispatch == false && dispatched && error is ApiException &&
           ((error.status >= 400 && error.status < 500 && error.status != 408) ||
@@ -123,7 +136,7 @@ final class ParticipationBloc
           retained = null;
         } catch (_) {}
       }
-      if (!emit.isDone) {
+      if (!emit.isDone && !_closing && _sessionIsCurrent()) {
         emit(ParticipationDraft(
           reviewAmount: amount,
           pending: retained,
