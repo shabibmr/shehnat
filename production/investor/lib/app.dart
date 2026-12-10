@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState, WidgetsBinding, WidgetsBindingObserver;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -39,7 +40,7 @@ class ShehnatInvestorApp extends StatefulWidget {
   State<ShehnatInvestorApp> createState() => _AppState();
 }
 
-class _AppState extends State<ShehnatInvestorApp> {
+class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
   late final SessionRepository _repository;
   late final AuthBloc _auth;
   late final InvestorRouter _router;
@@ -63,7 +64,19 @@ class _AppState extends State<ShehnatInvestorApp> {
     _subscription = _auth.stream.listen(_onAuth);
     _router = InvestorRouter(_auth,access:()=>_access.state);
     _listenAccess();
+    WidgetsBinding.instance.addObserver(this);
     _auth.add(const AuthRestoreRequested());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final session = _session;
+    // Revalidate server permissions and KYC after returning to the app. The
+    // access BLoC removes authorization while its refresh is outstanding.
+    if (state == AppLifecycleState.resumed && session != null &&
+        _auth.isCurrentSession(session) && !_access.isClosed) {
+      _access.add(const AccessRefreshRequested());
+    }
   }
 
   void _replaceScope(String? token, String? account, [SessionAccount? session]) {
@@ -110,6 +123,7 @@ class _AppState extends State<ShehnatInvestorApp> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     unawaited(_subscription.cancel());
     unawaited(_accessSubscription?.cancel());
     unawaited(_access.close());
