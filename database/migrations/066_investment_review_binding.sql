@@ -9,13 +9,18 @@ CREATE TABLE public.investment_review_receipts (
 );
 CREATE TRIGGER immutable_investment_review BEFORE UPDATE OR DELETE ON public.investment_review_receipts
  FOR EACH ROW EXECUTE FUNCTION public.common_reject_mutation();
+CREATE TRIGGER immutable_investment_review_truncate BEFORE TRUNCATE ON public.investment_review_receipts FOR EACH STATEMENT EXECUTE FUNCTION public.common_reject_mutation();
 REVOKE ALL ON public.investment_review_receipts FROM PUBLIC,shehnat_api_trade,shehnat_funding_commands;
 -- Only the owner/internal commands retain access to the old general-purpose primitive.
 REVOKE EXECUTE ON FUNCTION public.fund_listing(uuid,uuid,text,bigint,text) FROM PUBLIC,shehnat_api_trade,shehnat_funding_commands;
 CREATE FUNCTION public.fund_manager_deposit(p_listing uuid,p_actor uuid,p_amount bigint,p_key text)
- RETURNS jsonb LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
- SELECT public.fund_listing(p_listing,p_actor,'manager',p_amount,p_key)
- $$;
+ RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+ IF NOT public.internal_funding_enabled() THEN RAISE EXCEPTION 'internal funding disabled' USING ERRCODE='55000'; END IF;
+ IF p_amount IS NULL OR p_amount NOT BETWEEN 1 AND 9999999999 OR p_key IS NULL OR p_key !~ '^[A-Za-z0-9_.:-]{1,100}$' THEN RAISE EXCEPTION 'invalid funding command' USING ERRCODE='22023'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.users u JOIN public.user_roles ur ON ur.user_id=u.id AND ur.revoked_at IS NULL JOIN public.roles ro ON ro.id=ur.role_id AND ro.is_active JOIN public.role_permissions rp ON rp.role_id=ro.id JOIN public.permissions pm ON pm.id=rp.permission_id WHERE u.id=p_actor AND u.status='active' AND u.account_type='customer' AND pm.code='listing.create') THEN RAISE EXCEPTION 'forbidden' USING ERRCODE='42501'; END IF;
+ RETURN public.fund_listing(p_listing,p_actor,'manager',p_amount,p_key);
+END $$;
 CREATE FUNCTION public.fund_investor_reviewed(p_listing uuid,p_actor uuid,p_amount bigint,p_key text,p_review jsonb)
  RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE party uuid; l public.listings%ROWTYPE; v public.listing_versions%ROWTYPE; fr public.financial_rule_versions%ROWTYPE;

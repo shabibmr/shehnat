@@ -55,7 +55,7 @@ test('restricted Shareholder waiver HTTP: gate, independent approval, atomic pos
   assert.equal(raw.rows[0].raw,false);assert.equal(raw.rows[0].writes,false);
   const legacy=await call('POST',path,investor,{amountCents:'10000'},headers);
   assert.equal(legacy.statusCode,400,legacy.body);
-  const staleReview=await call('POST',path,investor,{amountCents:'10000',review:{...pinnedReview,ruleRevision:review.ruleRevision+1}},headers);
+  const staleReview=await call('POST',path,investor,{amountCents:'10000',review:{...pinnedReview,ruleRevision:pinnedReview.ruleRevision+1}},headers);
   assert.equal(staleReview.statusCode,409,staleReview.body);assert.equal(staleReview.json().code,'investment_review_changed');
   const beforeCount=(await setup.query('SELECT count(*)::int n FROM contributions WHERE listing_id=$1',[f.listing_id])).rows[0].n;
   assert.equal(beforeCount,1);
@@ -66,11 +66,41 @@ test('restricted Shareholder waiver HTTP: gate, independent approval, atomic pos
   assert.deepEqual(receipts.map(x=>x.replayed).sort(),[false,true]);
   const saved=(await setup.query('SELECT review FROM investment_review_receipts WHERE contribution_id=$1',[receipts[0].contributionId])).rows[0].review;
   assert.deepEqual(saved.accepted,pinnedReview);assert.equal(saved.depositWaived,true);assert.equal(saved.standInCents,'20000');
-  const mismatch=await call('POST',path,investor,{amountCents:'10000',review:{...pinnedReview,ruleRevision:review.ruleRevision+1}},headers);
+  const mismatch=await call('POST',path,investor,{amountCents:'10000',review:{...pinnedReview,ruleRevision:pinnedReview.ruleRevision+1}},headers);
   assert.equal(mismatch.statusCode,409,mismatch.body);assert.equal(mismatch.json().code,'idempotency_conflict');
   assert.equal((await call('POST',path,investor,{amountCents:'10000'},headers)).statusCode,409);
   assert.equal((await setup.query('SELECT count(*)::int n FROM contributions WHERE listing_id=$1',[f.listing_id])).rows[0].n,2);
   assert.equal((await setup.query('SELECT balance_cents::text b FROM ledger_balances WHERE account_id=$1',[wallet])).rows[0].b,'20000');
+  // Both competing amounts fit the original capacity and wallet separately;
+  // only one fits the remaining capacity after the first commits.
+  await setup.query("SELECT ledger_post('synthetic_test_credit',$1,$2::jsonb)",['capacity-test:'+crypto.randomUUID(),JSON.stringify([{account_id:clearing,amount_cents:'-120000'},{account_id:wallet,amount_cents:'120000'}])]);
+  for(const invalid of ['0','-1','01','1.5','1e3','10000000000']){
+   const response=await call('POST',path,investor,{amountCents:invalid,review:pinnedReview},{'idempotency-key':crypto.randomUUID()});
+   assert.equal(response.statusCode,400,response.body);
+  }
+  const competing=await Promise.all([1,2].map(()=>call('POST',path,investor,{amountCents:'60000',review:pinnedReview},{'idempotency-key':crypto.randomUUID()})));
+  assert.deepEqual(competing.map(r=>r.statusCode).sort(),[200,409],competing.map(r=>r.body).join('; '));
+  const counted=await setup.query("SELECT count(*)::int n,sum(amount_cents)::text amount FROM contributions WHERE listing_id=$1",[f.listing_id]);
+  assert.equal(counted.rows[0].n,3);assert.equal(counted.rows[0].amount,'90000');
+  assert.equal((await setup.query('SELECT balance_cents::text b FROM ledger_balances WHERE account_id=$1',[wallet])).rows[0].b,'80000');
+  const esc=(await setup.query("SELECT b.balance_cents::text b FROM ledger_accounts a JOIN ledger_balances b ON b.account_id=a.id WHERE a.listing_id=$1 AND a.kind='escrow'",[f.listing_id])).rows[0].b;
+  assert.equal(esc,'90000');
+  const reconciled=await setup.query("SELECT count(*)::int n FROM contributions c JOIN ledger_entries e ON e.transaction_id=c.ledger_transaction_id JOIN ledger_accounts a ON a.id=e.account_id WHERE c.listing_id=$1 AND a.listing_id=c.listing_id AND a.kind='escrow' AND e.amount_cents=c.amount_cents",[f.listing_id]);
+  assert.equal(reconciled.rows[0].n,3);
+  // Seed an owner-only historical contribution, as if posted before migration
+  // 066. Runtime may recover this exact receipt but cannot create a new one.
+  const legacyKey='legacy-'+crypto.randomUUID();
+  const old=(await setup.query("SELECT public.fund_listing($1,$2,'investor',10000,$3) result",[f.listing_id,f.investor_user,legacyKey])).rows[0].result;
+  const recovered=await call('POST',path,investor,{amountCents:'10000'},{'idempotency-key':legacyKey});
+  assert.equal(recovered.statusCode,200,recovered.body);
+  assert.equal(recovered.json().contributionId,old.contributionId);assert.equal(recovered.json().journalId,old.journalId);assert.equal(recovered.json().replayed,true);
+  assert.equal((await call('POST',path,investor,{amountCents:'10000',review:pinnedReview},{'idempotency-key':legacyKey})).statusCode,409);
+  assert.equal((await setup.query('SELECT count(*)::int n FROM investment_review_receipts WHERE contribution_id=$1',[old.contributionId])).rows[0].n,0);
+  await setup.query("UPDATE system_settings SET value='false'::jsonb WHERE key='finance.internal_funding_enabled'");
+  assert.equal((await call('POST',path,investor,{amountCents:'10000',review:pinnedReview},headers)).statusCode,503);
+  assert.equal((await call('POST',path,investor,{amountCents:'10000'},{'idempotency-key':legacyKey})).statusCode,503);
+  assert.equal((await setup.query('SELECT count(*)::int n FROM contributions WHERE listing_id=$1',[f.listing_id])).rows[0].n,4);
+
 
  }finally{
   try{await setup.query('ROLLBACK');await setup.query("UPDATE system_settings SET value='false'::jsonb WHERE key IN ('finance.shareholder_funding_enabled','finance.internal_funding_enabled','finance.treasury_funding_enabled'); DROP TABLE IF EXISTS restricted_waiver_fixture")}
