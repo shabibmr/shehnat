@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router';
-import { clearDrafts, useDraft } from '../lib/draft';
+import { useClearDrafts, useDraft } from '../lib/draft';
 import { api, type KycSubmission } from '../api/endpoints';
 import { useCountryName } from '../api/reference';
 import { Card, DecisionForm, Details, Empty, ErrorNote, Loading, Page, Status } from '../components/ui';
@@ -40,6 +40,7 @@ export function KycReviewPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const qc = useQueryClient();
+  const clearDrafts = useClearDrafts();
   const key = ['kyc', id];
   const q = useQuery({ queryKey: key, queryFn: () => api.kycReview(id) });
   const countryName = useCountryName();
