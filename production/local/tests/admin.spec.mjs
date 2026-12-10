@@ -7,6 +7,7 @@ const records=JSON.parse(readFileSync(new URL('../.state/records.json',import.me
 function dbScalar(sql){
  return execFileSync('psql',['postgresql://adm006_owner:adm006-disposable-owner@127.0.0.1:55418/adm006_browser','-X','-At','-v','ON_ERROR_STOP=1','-c',sql],{encoding:'utf8'}).trim();
 }
+function requestRow(page,id){return page.getByRole('row').filter({has:page.getByRole('cell',{name:id,exact:true})});}
 function uuid(value){if(!/^[0-9a-f-]{36}$/i.test(value))throw Error('Invalid fixture UUID');return "'"+value+"'::uuid";}
 async function login(page,subject,overrides={}){
  await page.goto('/approvals');
@@ -44,7 +45,8 @@ test('actual signed stale token rejected and reviewer denied settings',async({pa
 });
 test('reviewer assigns real KYC request and opens submitted details',async({page})=>{
  await login(page,'reviewer-a');
- const row=page.getByRole('row').filter({hasText:records.kyc.id.slice(0,8)});
+ const row=requestRow(page,records.kyc.id);
+ await expect(row).toHaveCount(1);
  await expect(row).toContainText('Unassigned');
  await row.getByRole('button',{name:/Assign .* to me/i}).click();
  await expect(row).toContainText('You');
@@ -60,7 +62,7 @@ test('reviewer assigns real KYC request and opens submitted details',async({page
 
 test('real Broker registration and evidence',async({page})=>{
  await login(page,'reviewer-b');
- const row=page.getByRole('row').filter({hasText:records.brokerReview.id.slice(0,8)});
+ const row=requestRow(page,records.brokerReview.id);
  await expect(row).toContainText('Unassigned');
  await row.getByRole('button',{name:/Assign .* to me/i}).click();
  await expect(row).toContainText('You');
@@ -74,7 +76,8 @@ test('real Broker registration and evidence',async({page})=>{
 test('ordinary listing and closed shareholder funding state through browser',async({page})=>{
  await login(page,'owner');
  for(const scenario of ['ordinary','shareholder']){
-  const row=page.getByRole('row').filter({hasText:listings[scenario].slice(0,8)});
+  const row=requestRow(page,listings[scenario]);
+  await expect(row).toHaveCount(1);
   await expect(row).toContainText('Unassigned');
   await row.getByRole('button',{name:/Assign .* to me/i}).click();
   await expect(row).toContainText('You');
