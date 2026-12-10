@@ -58,6 +58,10 @@ export async function buildApp(config:Config,pool:Pool,verify:Verify=verifier(co
  return tx(pool,async c=>{try{return (await c.query('SELECT public.approval_assign_request($1,$2,$3,$4,$5,$6) result',[a.id,req.params.id,req.body.version,req.body.action,req.body.assigneeId??null,req.body.reason??null])).rows[0].result}catch(e){const code=(e as {code?:string}).code;if(code==='P0002')throw new ApiError(404,'not_found');if(code==='42501')throw new ApiError(403,'forbidden');if(code==='22023')throw new ApiError(400,'invalid_assignment');if(code==='P0001')throw new ApiError(409,'assignment_rejected');throw e}});
 
  });
+ app.post<{Params:{id:string};Body:{version:number;reason:string}}>('/api/v1/staff/registrations/:id/reopen',{schema:{security,params,body:body({version:{type:'integer',minimum:1},reason:str(1000)},['version','reason'])}},async req=>{
+ const a=await actor(req,pool,verify);staff(a,'application.approve');
+ return tx(pool,async c=>{try{return (await c.query('SELECT public.registration_reopen($1,$2,$3,$4) result',[a.id,req.params.id,req.body.version,req.body.reason])).rows[0].result}catch(e){const code=(e as {code?:string}).code;if(code==='42501')throw new ApiError(403,'owner_required');if(code==='P0002')throw new ApiError(404,'not_found');if(code==='22023')throw new ApiError(400,'invalid_reopen');if(code==='40001')throw new ApiError(409,'invalid_application_state');throw e}});
+ });
  app.get('/api/v1/staff/settings',{schema:{security}},async req=>{const a=await actor(req,pool,verify);staff(a,'settings.manage');return {items:(await pool.query('SELECT key,value,value_type,category,is_editable,version FROM system_settings ORDER BY key')).rows}});
  registerKycRoutes(app,pool,verify);
  registerKycAdmin(app,pool,verify);
