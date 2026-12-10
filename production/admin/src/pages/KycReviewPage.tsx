@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router';
-import { api } from '../api/endpoints';
+import { api, type KycSubmission } from '../api/endpoints';
+import { useCountryName } from '../api/reference';
 import { Card, DecisionForm, Details, Empty, ErrorNote, Loading, Page, Status } from '../components/ui';
 import { bytes, dateTime, humanize } from '../lib/format';
 import { openBlob } from '../lib/openBlob';
@@ -9,12 +10,38 @@ import { openBlob } from '../lib/openBlob';
 type CheckType = 'identity' | 'address' | 'sanctions';
 type CheckResult = 'pass' | 'fail' | 'review';
 
+const idTypes: Record<string, string> = {
+  passport: 'Passport',
+  national_id: 'National ID card',
+  drivers_licence: "Driver's licence",
+  residence_permit: 'Residence permit',
+};
+
+// Fields shown above, plus ones that are not useful to a reviewer.
+const knownFields = new Set([
+  'version',
+  'dateOfBirth',
+  'nationalityId',
+  'residenceId',
+  'occupation',
+  'sourceOfFunds',
+  'idType',
+  'idNumber',
+  'documentVersionIds',
+  'acknowledged',
+]);
+
+function extraFields(s: KycSubmission): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(s).filter(([k]) => !knownFields.has(k)));
+}
+
 export function KycReviewPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const key = ['kyc', id];
   const q = useQuery({ queryKey: key, queryFn: () => api.kycReview(id) });
+  const countryName = useCountryName();
 
   const [checkType, setCheckType] = useState<CheckType>('identity');
   const [result, setResult] = useState<CheckResult>('pass');
@@ -46,7 +73,29 @@ export function KycReviewPage() {
       </p>
       <div className="grid-2">
         <Card title="Submitted details">
-          <Details data={k.submission} />
+          <dl className="details">
+            {[
+              ['Date of birth', k.submission.dateOfBirth ?? '—'],
+              ['Nationality', countryName(k.submission.nationalityId)],
+              ['Country of residence', countryName(k.submission.residenceId)],
+              ['Occupation', k.submission.occupation ?? '—'],
+              ['Source of funds', k.submission.sourceOfFunds ?? '—'],
+              ['ID type', idTypes[k.submission.idType ?? ''] ?? humanize(k.submission.idType)],
+              ['ID number', k.submission.idNumber ?? '—'],
+              ['Declaration accepted', k.submission.acknowledged ? 'Yes' : 'No'],
+            ].map(([label, value]) => (
+              <div key={label} className="details-row">
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+          {Object.keys(extraFields(k.submission)).length > 0 && (
+            <>
+              <p className="label">Other submitted fields</p>
+              <Details data={extraFields(k.submission)} />
+            </>
+          )}
         </Card>
         <Card title="Documents">
           {docError !== null && <ErrorNote error={docError} />}

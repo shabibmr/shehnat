@@ -40,7 +40,7 @@ Scope: the staff Admin web app in `production/admin`. Backend, database and poli
 - [x] Type-check, unit tests and production build pass locally.
 - [ ] P0 · 15 Dec — Run the Admin against a local backend + PostgreSQL 18 with seeded staff; fix integration issues.
 - [ ] P0 · 15 Dec — Commit a lockfile: the root `.gitignore` excludes `package-lock.json`; change it together with the backend.
-- [ ] P0 · 15 Dec — CI workflow: `npm ci`, typecheck, test, build on changes to `production/admin/**`.
+- [x] CI workflow `production-admin.yml`: install, typecheck, test, build on changes to `production/admin/**` (uses `npm install` until a lockfile is committed; not yet run on GitHub).
 - [ ] P0 · 15 Dec — Merge `feat/admin-web-scaffold` after review.
 - [ ] P1 · 31 Dec — Generate API types (`npm run gen:api`) once routes declare response schemas. Backend: missing.
 - [ ] P1 · 31 Dec — Component tests for the decision form, queue and error states; end-to-end tests for the main review flows.
@@ -72,7 +72,7 @@ Scope: the staff Admin web app in `production/admin`. Backend, database and poli
 - [ ] P0 · 15 Dec — Reject is final and Return allows resubmission, end to end. Backend: missing (current reject semantics to be changed to match GLOSSARY.md).
 - [ ] P0 · 15 Dec — Owner-only reopen of a rejected registration, with a reason. Backend: missing.
 - [ ] P0 · 15 Dec — Verify the full flow with a synthetic applicant (register → submit KYC → review → approve). Backend: ready.
-- [ ] P0 · 15 Dec — Type and lay out the decrypted submission fields instead of a generic list.
+- [x] Typed KYC submission: date of birth, nationality and residence by country name, occupation, source of funds, ID type and number, declaration.
 - [ ] P0 · 15 Dec — Test stale versions, returned and resubmitted applications, and denied document access.
 - [ ] P0 · 31 Dec — Show the compliance-check validity window (proposed 24 hours). Backend: policy.
 - [ ] P0 · 31 Dec — Show approved sanctions/AML screening results; manual checks are attestations only. Backend: missing / policy.
@@ -94,8 +94,8 @@ Scope: the staff Admin web app in `production/admin`. Backend, database and poli
 - [x] Listings-in-review list with funding target, expected sale and cycle.
 - [x] Listing detail (generic).
 - [x] Listing review: market assessments shown; approve, return or reject.
-- [ ] P0 · 15 Dec — Record a market assessment. Backend: ready (`POST /staff/listing-reviews/:id/assessment`). Without it no Listing can be approved from the Admin.
-- [ ] P0 · 15 Dec — Proper listing detail: terms, Shipments, items, Step plan, Step costs, required documents, totals. Backend: ready (shape to be typed).
+- [x] Record a market assessment (market price, outcome, reasoning) on the Listing review screen. Backend: ready.
+- [x] Typed listing detail: terms, parties, plan totals with a mismatch warning, each Shipment's goods and Step plan with costs and required documents; shown on the Listing review screen too.
 - [ ] P0 · 15 Dec — Reject is final (Deal Broker lists again from scratch); Return allows edit and resubmit. Backend: missing.
 - [ ] P0 · 15 Dec — Verify approval end to end, including the "effective financial rule + acceptable assessment" refusal and escrow creation. Backend: ready.
 - [ ] P0 · 15 Dec — Secure listing evidence access. Backend: missing.
@@ -116,7 +116,7 @@ Scope: the staff Admin web app in `production/admin`. Backend, database and poli
 - [ ] P0 · 15 Dec — Owner edits the prohibited goods list. Backend: missing.
 - [ ] P0 · 15 Dec — Owner edits product categories. Backend: missing.
 - [ ] P0 · 15 Dec — Owner edits the default Exposure limit. Backend: missing.
-- [ ] P0 · 15 Dec — Read-only view of all settings, including money rules. Backend: ready (`GET /staff/settings`, owner).
+- [x] Read-only settings view grouped by category; nav link shown only with `settings.manage`. Backend: ready.
 - [ ] P1 · 31 Dec — Money rules (Shareholder share, Reserve fund, stand-in %, deposit timeout) change only by proposing and approving a new financial rule version. Backend: missing / policy.
 - [ ] P1 · 31 Dec — Expense categories, workflow and Step plan template publication. Backend: missing.
 
@@ -165,4 +165,4 @@ Scope: the staff Admin web app in `production/admin`. Backend, database and poli
 8. Response shapes for registration and listing detail.
 
 ## Counts
-Done 19 · Open 80: P0 due 15 Dec 42 · P0 due 31 Dec 6 · release gate 1 · P1 30 · P2 1
+Done 24 · Open 75: P0 due 15 Dec 37 · P0 due 31 Dec 6 · release gate 1 · P1 30 · P2 1

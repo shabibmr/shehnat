@@ -10,6 +10,7 @@ import { ListingReviewPage } from './pages/ListingReviewPage';
 import { ListingsPage } from './pages/ListingsPage';
 import { LoginPage } from './pages/LoginPage';
 import { ManagerReviewPage } from './pages/ManagerReviewPage';
+import { SettingsPage } from './pages/SettingsPage';
 
 function Protected() {
   const { state } = useAuth();
@@ -47,6 +48,7 @@ export function App() {
           <Route path="listing-reviews/:id" element={<ListingReviewPage />} />
           <Route path="listings" element={<ListingsPage />} />
           <Route path="listings/:id" element={<ListingDetailPage />} />
+          <Route path="settings" element={<SettingsPage />} />
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>

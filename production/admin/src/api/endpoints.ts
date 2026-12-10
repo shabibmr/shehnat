@@ -53,7 +53,7 @@ export interface KycReview {
   revision: number;
   version: number;
   displayName: string | null;
-  submission: Record<string, unknown>;
+  submission: KycSubmission;
   documents: KycDocument[];
   checks: KycCheck[];
 }
@@ -86,6 +86,98 @@ export interface ListingReview {
   assessments: MarketAssessment[];
 }
 
+// The decrypted KYC snapshot is the submit request body (kyc-routes.ts).
+export interface KycSubmission {
+  dateOfBirth?: string;
+  nationalityId?: string;
+  residenceId?: string;
+  occupation?: string;
+  sourceOfFunds?: string;
+  idType?: 'passport' | 'national_id' | 'drivers_licence' | 'residence_permit' | string;
+  idNumber?: string;
+  documentVersionIds?: string[];
+  acknowledged?: boolean;
+  [key: string]: unknown;
+}
+
+export interface Country {
+  id: string;
+  iso2: string;
+  iso3: string;
+  name: string;
+  phone_code: string | null;
+}
+
+export interface Category {
+  id: string;
+  code: string;
+  name: string;
+  parent_id: string | null;
+}
+
+export interface Setting {
+  key: string;
+  value: unknown;
+  value_type: string;
+  category: string;
+  is_editable: boolean;
+  version: number;
+}
+
+export type AssessmentOutcome = 'acceptable' | 'unacceptable' | 'review';
+
+// Staff listing detail (listings.ts `detail`). numeric(…) columns arrive as strings.
+export interface ListingPlan {
+  id: string;
+  revision: number;
+  name: string;
+  category_id: string;
+  origin_country_id: string;
+  destination_country_id: string;
+  manager_capital_pct: string; // Deal Broker deposit %
+  investor_profit_pct: string; // Investor share %
+  minimum_investment_cents: Cents;
+  funding_target_cents: Cents;
+  expected_sale_cents: Cents;
+  cycle_days: number;
+  product_certificate: string | null;
+  created_at: string;
+}
+
+export interface ShipmentStep {
+  id: string;
+  sequence_no: number;
+  name: string;
+  owner_kind: 'manager' | 'operations' | string;
+  planned_duration_days: number;
+  planned_cost_cents: Cents;
+  stage_no: number | null;
+  verification_required: boolean;
+  status: string;
+  requirements: { document_type: string; required: boolean }[];
+}
+
+export interface Shipment {
+  id: string;
+  shipment_number: number;
+  name: string;
+  planned_start_days: number;
+  expected_goods_cost_cents: Cents;
+  expected_sale_cents: Cents;
+  container_description: string | null;
+  items: { id: string; description: string; quantity: string; unit: string }[];
+  steps: ShipmentStep[];
+}
+
+export interface ListingDetail {
+  listing: { id: string; listing_number: string; status: string; current_revision: number; created_at: string };
+  plan: ListingPlan | null;
+  shipments?: Shipment[];
+  parties?: { role_code: 'manager' | 'buyer' | 'supplier' | string; counterparty_name: string | null; country_id: string | null }[];
+  evidence?: { document_version_id: string; purpose: string }[];
+  totals?: { calculated_target_cents: Cents; calculated_sale_cents: Cents; calculated_cycle_days: number | string };
+}
+
 export type DecisionAction = 'approve' | 'reject' | 'return';
 
 export interface Decision {
@@ -110,6 +202,10 @@ export const api = {
       version,
     }),
 
+  countries: () => request<{ items: Country[] }>('GET', '/api/v1/meta/countries'),
+  categories: () => request<{ items: Category[] }>('GET', '/api/v1/meta/categories'),
+  settings: () => request<{ items: Setting[] }>('GET', '/api/v1/staff/settings'),
+
   kycReview: (id: string) => request<KycReview>('GET', `/api/v1/staff/kyc/${id}`),
   kycCheck: (
     id: string,
@@ -128,9 +224,13 @@ export const api = {
     requestBlob(`/api/v1/staff/manager-applications/${id}/documents/${documentId}`),
 
   staffListings: () => request<{ items: StaffListing[] }>('GET', '/api/v1/staff/listings'),
-  staffListing: (id: string) => request<Record<string, unknown>>('GET', `/api/v1/staff/listings/${id}`),
+  staffListing: (id: string) => request<ListingDetail>('GET', `/api/v1/staff/listings/${id}`),
 
   listingReview: (id: string) => request<ListingReview>('GET', `/api/v1/staff/listing-reviews/${id}`),
+  listingAssessment: (
+    id: string,
+    body: { version: number; marketPriceCents: Cents; assessment: string; outcome: AssessmentOutcome },
+  ) => request<unknown>('POST', `/api/v1/staff/listing-reviews/${id}/assessment`, body),
   listingDecision: (id: string, body: Decision) =>
     request<unknown>('POST', `/api/v1/staff/listing-reviews/${id}/decision`, body),
 };

@@ -1,14 +1,50 @@
+import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate, useParams } from 'react-router';
-import { api, type DecisionAction } from '../api/endpoints';
+import { useNavigate, useParams } from 'react-router';
+import { api, type AssessmentOutcome, type DecisionAction } from '../api/endpoints';
+import { ListingPlanView } from '../components/ListingPlanView';
 import { Card, DecisionForm, Empty, ErrorNote, Loading, Page, Status } from '../components/ui';
-import { dateTime, usd } from '../lib/format';
+import { dateTime, usd, usdToCents } from '../lib/format';
+
+const outcomes: { value: AssessmentOutcome; label: string }[] = [
+  { value: 'acceptable', label: 'Acceptable' },
+  { value: 'review', label: 'Needs more review' },
+  { value: 'unacceptable', label: 'Unacceptable' },
+];
 
 export function ListingReviewPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: ['listing-review', id], queryFn: () => api.listingReview(id) });
+  const key = ['listing-review', id];
+  const q = useQuery({ queryKey: key, queryFn: () => api.listingReview(id) });
+  const listingId = q.data?.listingId;
+  const detail = useQuery({
+    queryKey: ['staff-listing', listingId],
+    queryFn: () => api.staffListing(listingId!),
+    enabled: Boolean(listingId),
+  });
+
+  const [price, setPrice] = useState('');
+  const [outcome, setOutcome] = useState<AssessmentOutcome>('acceptable');
+  const [notes, setNotes] = useState('');
+  const priceCents = price.trim() ? usdToCents(price) : null;
+  const priceOk = priceCents !== null && priceCents !== '0';
+
+  const assess = useMutation({
+    mutationFn: () =>
+      api.listingAssessment(id, {
+        version: q.data!.version,
+        marketPriceCents: priceCents!,
+        assessment: notes.trim(),
+        outcome,
+      }),
+    onSuccess: () => {
+      setPrice('');
+      setNotes('');
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: key }),
+  });
 
   const decide = useMutation({
     mutationFn: (v: { action: DecisionAction; reason?: string }) =>
@@ -23,23 +59,29 @@ export function ListingReviewPage() {
   if (q.isPending) return <Page title="Listing review"><Loading /></Page>;
   if (q.error) return <Page title="Listing review"><ErrorNote error={q.error} /></Page>;
   const r = q.data;
+  const expectedSale = detail.data?.plan?.expected_sale_cents;
 
   return (
-    <Page
-      title="Listing review"
-      actions={
-        <Link className="btn btn-secondary" to={`/listings/${r.listingId}`}>
-          View listing
-        </Link>
-      }
-    >
+    <Page title={detail.data?.plan ? `Listing review: ${detail.data.plan.name}` : 'Listing review'}>
       <p className="muted">
-        Revision {r.revision}. Final approval needs an effective financial rule and an acceptable market assessment, and
-        creates the listing's escrow account.
+        Revision {r.revision}. Approval needs an effective financial rule and an acceptable market assessment, and creates
+        the listing's escrow account.
       </p>
-      <Card title="Market assessments">
+
+      {detail.isPending ? (
+        <Loading label="Loading the listing" />
+      ) : detail.error ? (
+        <ErrorNote error={detail.error} />
+      ) : (
+        <ListingPlanView detail={detail.data} />
+      )}
+
+      <Card title="Market assessment">
+        <p className="muted small">
+          Check the expected sale price against the market. Expected sale: {usd(expectedSale)}.
+        </p>
         {!r.assessments.length ? (
-          <Empty>No market assessment recorded yet. Approval will be refused until one is accepted.</Empty>
+          <Empty>No market assessment recorded yet. Approval will be refused until one is acceptable.</Empty>
         ) : (
           <div className="table-wrap">
             <table className="table">
@@ -64,8 +106,43 @@ export function ListingReviewPage() {
             </table>
           </div>
         )}
-        <p className="muted small">Recording an assessment from Admin is not built yet.</p>
+        <form
+          className="inline-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (priceOk && notes.trim()) assess.mutate();
+          }}
+        >
+          <label className="field">
+            <span className="label">Market price in USD</span>
+            <input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="48,000.00" />
+            {price.trim() && (
+              <span className={priceOk ? 'muted small' : 'error-text small'}>
+                {priceOk ? usd(priceCents) : 'Enter an amount above zero with at most 2 decimals.'}
+              </span>
+            )}
+          </label>
+          <label className="field">
+            <span className="label">Outcome</span>
+            <select value={outcome} onChange={(e) => setOutcome(e.target.value as AssessmentOutcome)}>
+              {outcomes.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field field-grow">
+            <span className="label">Assessment (required)</span>
+            <input value={notes} maxLength={2000} onChange={(e) => setNotes(e.target.value)} placeholder="Sources and reasoning" />
+          </label>
+          <button type="submit" className="btn btn-secondary" disabled={!priceOk || !notes.trim() || assess.isPending}>
+            {assess.isPending ? 'Saving…' : 'Record assessment'}
+          </button>
+        </form>
+        {assess.error && <ErrorNote error={assess.error} />}
       </Card>
+
       <Card title="Decision">
         <DecisionForm
           pending={decide.isPending}
