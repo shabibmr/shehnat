@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
-: "${DATABASE_URL:?set a fresh disposable PostgreSQL 18 DATABASE_URL}"
+: "${DATABASE_URL:?set a fresh disposable PostgreSQL 17 or 18 DATABASE_URL}"
 cd "$(dirname "$0")"
 p(){ psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 "$@"; }
-[[ $(p -Atc 'show server_version_num') -ge 180000 ]]
+[[ $(p -Atc 'show server_version_num') -ge 170000 ]]
 [[ $(p -Atc "select count(*) from information_schema.tables where table_schema='public' and table_type='BASE TABLE'") == 0 ]]
 for x in migrations/*.sql; do echo "APPLY $x"; p -f "$x"; done
 for x in seeds/*.sql; do echo "SEED $x"; p -f "$x"; done

@@ -18,7 +18,7 @@ This is the consolidated engineering backlog, not a production release certifica
 
 ## 1. Requirements, architecture and database
 - [x] Consolidated business requirements, project context, glossary and architecture decisions.
-- [x] PostgreSQL 18 single-schema baseline: UUIDv7 IDs, UTC timestamps, USD integer minor units, versioned rules, append-only histories.
+- [x] Original PostgreSQL 18 single-schema design baseline: UUIDv7 IDs, UTC timestamps, USD integer minor units, versioned rules, append-only histories.
 - [x] Database architecture, standards, schema catalogue, data dictionary, ERDs, constraints/indexes, migration strategy.
 - [x] Functional specs for IAM, party, master data, configuration and onboarding; API/RBAC/validation/state/test specifications.
 - [x] Migrations 001 foundation (10 tables), 002 parties (11), 003 common services (16), 004 financial engine (9), 005 trade management (15), 006 trade finance (9), 007 settlement (4): 74 baseline tables.
@@ -27,7 +27,9 @@ This is the consolidated engineering backlog, not a production release certifica
 - [x] Migration 010 OIDC identity binding.
 - [x] Migration 011 shared listing approval, 012 alias correction, 013 wallet provisioning, 014 internal funding, 015 treasury overdue funding.
 - [x] Reference seeds 001–006, including draft approval workflows and shipment template.
-- [x] PostgreSQL validation through migration 026 passed (see CI).
+- [x] PostgreSQL 18 validation through migration 027 passed (48460491182); PostgreSQL 17 validation is a separate gate.
+- [x] PostgreSQL 17 compatibility implementation: migration 000 UUIDv7 bootstrap, validation minimum version, CI images and UUID regression smoke authored; existing migrations preserved.
+- [ ] P0 Verify PostgreSQL 17 database and backend CI and staged deployment with restricted runtime; do not mark compatibility accepted until verified.
 - [x] Migrations 016 listing terms offers, 017 listing review permissions and 018 final approval revalidation implemented and verified (see section 6).
 - [ ] P0 Review all forward migrations against an existing deployment, backup/restore and upgrade scenarios; migration version ledger and deployment tooling.
 - [x] Migration 019 financial read and funding-command roles verified (48452484371, 48452484326).
@@ -40,7 +42,7 @@ This is the consolidated engineering backlog, not a production release certifica
 - [x] Migration 025 encapsulates identity KYC compliance check recording, version increments and audit; database, adapter and backend integration CI passed (48454366534, 48454366488, 48454366544).
 - [ ] P0 Refactor remaining direct IAM/approval writes to constrained commands; provision application, worker and migration owner identities, bind restricted capabilities and verify all APIs under non-owner credentials; audit actor binding.
 - [x] Migration 026: constrained treasury proposal, assignment and decision commands; treasury API uses these commands. Database, adapter and backend integration CI passed (48457300989, 48457300987, 48457301009). Smoke covers PUBLIC ACL, unknown actor, invalid amount and missing request; positive restricted-login workflow remains pending.
-- [x] Migration 027: constrained KYC evidence metadata/upload and identity submission commands authored; backend routes refactored. CI and positive/restricted-login regression verification pending. Scanner and encrypted snapshot remain trusted API responsibilities.
+- [x] Migration 027: constrained KYC evidence metadata/upload and identity submission commands authored; backend routes refactored. PostgreSQL 18 database, adapter and backend CI passed (48460491182, 48460491193, 48460491155); positive/restricted-login regression verification remains pending. Scanner and encrypted snapshot remain trusted API responsibilities.
 - [ ] P0 Verify Migration 027 database and backend CI, including positive submission, cross-party evidence, stale version and restricted-login scenarios.
 - [ ] P0 Constrain manager submission; draft application creation; listing draft/plan/submission/recovery, market assessment, reopen and terms offer/response mutations. Direct SQL writes remain in the respective backend routes.
 - [ ] P0 Provision and test actual non-owner API login and separate migration/worker identities; existing owner-based integration fixtures do not establish restricted runtime readiness. No new runtime grants in migrations 020–026. Include positive treasury proposal/review tests with the restricted login.
@@ -216,7 +218,7 @@ The Admin web app (`production/admin`, branch `feat/admin-web-scaffold`) and its
 - [ ] P0 **Owner master data editing (D9).** Audited, versioned owner endpoints for blocked countries (`country_restrictions`), a prohibited goods list (no table yet), product categories and `manager.default_exposure_limit`. Money rules (Shareholder share, Reserve fund, stand-in %, deposit timeout) are not directly editable; they change only through an approved financial rule version.
 - [ ] P0 **Staff seeding script (D10).** Audited script creating staff users bound to Auth0 identities (`oidc_issuer`, `oidc_subject`) with owner/reviewer/ops/finance roles, usable with the least-privilege runtime.
 - [ ] P0 **Auth0 (D12).** Tenant, API audience and backend `OIDC_*` config; staff MFA; confirm the 15-minute token-age rule works with silent renew.
-- [ ] P0 **Staging (D13, changed 2026-12-10).** Database: Supabase project `koi_mil_gaya-1` (managed Postgres, staging only, synthetic data only). Backend in Docker on the existing demo server, Admin `dist/` on the same origin, TLS. Before running migrations: (1) confirm the project runs PostgreSQL 18 (`uuidv7()`; `database/validate.sh` refuses older); (2) turn off the Supabase Data API, or at least stop exposing `public`, because Supabase grants its public `anon` key access to new `public` tables and Shehnat has no row-level security; (3) connect through the session pooler (port 5432; the transaction pooler breaks transactions and prepared statements; the direct host is IPv6 only); (4) give the backend its own least-privilege login role and keep the connection string only as a server secret. Free-plan limits (pauses when idle, no point-in-time recovery) are acceptable for staging; Supabase has no UAE region, so production hosting and data residency stay open.
+- [ ] P0 **Staging (D13, changed 2026-12-10).** Database: Supabase project `koi_mil_gaya-1` (managed Postgres, staging only, synthetic data only). Backend in Docker on the existing demo server, Admin `dist/` on the same origin, TLS. Before running migrations: (1) use PostgreSQL 17 with migration 000 UUIDv7 bootstrap; verify CI and staging compatibility; (2) turn off the Supabase Data API, or at least stop exposing `public`, because Supabase grants its public `anon` key access to new `public` tables and Shehnat has no row-level security; (3) connect through the session pooler (port 5432; the transaction pooler breaks transactions and prepared statements; the direct host is IPv6 only); (4) give the backend its own least-privilege login role and keep the connection string only as a server secret. Free-plan limits (pauses when idle, no point-in-time recovery) are acceptable for staging; Supabase has no UAE region, so production hosting and data residency stay open.
 - [ ] P1 **Response schemas** for `GET /staff/manager-applications/:id` (and other staff routes) so the Admin can generate types; please announce breaking changes to `/api/v1/staff/*`, which the Admin calls.
 
 ## 13. Deployment, release and operations
@@ -253,7 +255,7 @@ The Admin web app (`production/admin`, branch `feat/admin-web-scaffold`) and its
 - Scope of review: main tree inventory, Migration 026 and smoke test, validation runner, selected backend mutation paths and privilege documentation, main push CI, Admin branch comparison, selected source and tracker, and branch CI. No independent test execution or review of uncommitted development.
 
 ## Immediate next execution order
-1. Migration 026 main CI verified. Continue KYC evidence upload/submission, manager submission, draft application and listing mutations; provision restricted runtime and run non-owner endpoint tests. Include positive treasury proposal/review regression.
+1. Verify PostgreSQL 17 compatibility CI; secure Supabase API exposure before staging migrations, provision restricted runtime, configure ClamAV and Auth0, and complete KYC/treasury restricted-login regressions. Then constrain manager submission, draft application and listing mutations.
 2. Resolve stale treasury approvals (deferred P0), remaining listing terms lifecycle, financial privilege and journal integrity gaps; implement cancellation/refunds.
 3. Complete verified wallet funding, external provider decisions and withdrawal controls.
 4. Implement shipment execution, expense/receipt approvals and overrun funding.

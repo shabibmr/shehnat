@@ -1,6 +1,9 @@
 # Production database (draft)
-PostgreSQL 18 only. Use a fresh disposable database and migration owner:
+PostgreSQL 17 is the deployment baseline; PostgreSQL 18 native UUIDv7 remains compatible. Use a fresh disposable database and migration owner. Run migration 000 before 001 on PostgreSQL 17. It supplies an RFC 9562 UUIDv7 generator with millisecond timestamps and random trailing bits, without extensions. It does not rewrite existing IDs. Run `bash database/validate.sh` for the full suite. Do not downgrade a PostgreSQL 18 database in place; use a separately reviewed export/import plan.
+
+Before deploying to Supabase, disable Data API exposure for the application schema and review default privileges, schema ownership and restricted runtime grants. Do not run the destructive/disposable validation suite against a shared staging or production database.
 ```sh
+psql -v ON_ERROR_STOP=1 -d shehnat -f database/migrations/000_uuidv7_compat.sql
 psql -v ON_ERROR_STOP=1 -d shehnat -f database/migrations/001_foundation.sql
 psql -v ON_ERROR_STOP=1 -d shehnat -f database/migrations/002_party_management.sql
 psql -v ON_ERROR_STOP=1 -d shehnat -f database/seeds/001_reference.sql
