@@ -1,6 +1,6 @@
 # SHEHNAT — Master Development Task Tracker
 
-Last updated: 2026-12-11. Reviewed main commit: `396bc0a9644b3d939ee6eec6a937cccd42e824de`. Original baseline commit: `4c90dcf477c964e311323bea558df5839329938c`.
+Last updated: 2026-12-11. Reviewed main commit: `73b8b310af26ee3ab8e9b416b29252653ee37bb3`. Original baseline commit: `4c90dcf477c964e311323bea558df5839329938c`.
 This is the consolidated engineering backlog, not a production release certificate. Update it after every implementation and verified CI run. Preserve Demo/, MockUI/, accepted business requirements and migration history.
 
 ## Status convention
@@ -431,7 +431,7 @@ Main unchanged at 396bc0a. PR #71 remains documentation-only. This snapshot supe
 
 
 ### Iteration 3 — recovered original BE roadmap (11 December 2026)
-Original titles BE-01–29 recovered from prior project discussion on 10 December 2026 12:42 UTC; BE-30–32 source truncated/unavailable. Status is source-level unless exact CI is referenced in preceding sections; no blanket acceptance. Original BE-19 differs from later implementation numbering, preserve both.
+Original titles BE-01–29 recovered from prior project discussion on 10 December 2026 12:42 UTC; BE-30–32 subsequently recovered from 10 December 2026 14:06 UTC roadmap discussion (iteration 4). Status is source-level unless exact CI is referenced in preceding sections; no blanket acceptance. Original BE-19 differs from later implementation numbering, preserve both.
 
 | ID | Original title | Status | Evidence / remaining |
 |---|---|---|---|
@@ -464,11 +464,39 @@ Original titles BE-01–29 recovered from prior project discussion on 10 Decembe
 | BE-27 | Dependency security and reproducible builds | Partial | #60 five passed above; vulnerability scans/pinning pending |
 | BE-28 | Monitoring, logging and alerting | Partial | app.ts health endpoints; operations acceptance absent |
 | BE-29 | Performance, concurrency and security testing | Partial | DB explicit race scripts and restricted tests; combined/load/penetration pending |
-| BE-30 | Original title not recovered | Unverified | Do not invent scope |
-| BE-31 | Original title not recovered | Unverified | Do not invent scope |
-| BE-32 | Original title not recovered | Unverified | Do not invent scope |
+| BE-30 | Financial reconciliation and release validation | Open | Combined ledger conservation, reconciliation, financial rule and gate acceptance |
+| BE-31 | Production infrastructure and deployment | Open | Production secrets, network, verified TLS, restricted roles, backup/restore and approved deployment |
+| BE-32 | Final UAT and release acceptance | Open | Actual authorized staging UAT, signed acceptance and release prerequisites |
 
 Fresh exact-head CI delta: #58 c657094 3 passed; #64 68b0e58 five pending (48673586114, 48673586101, 48673586125, 48673586237, 48673586104); #65 e27d711 adapter 48673850638 passed, backend 48673850640 and staging 48673850660 queued; #66 native 48669669311 running, Investor 48669669087 passed; #67 ba7c294 three passed 48673035958/48673035844/48673035908, backend 48673035642 failed; #68 two passed; #69 five passed including native 48670979062; #70 253241a three backend/database/adapter passed, Investor 48672964561 failed, native 48672964489 queued; #72 af341ae all five passed including native 48672363200; #73 c32232f three backend/database/adapter passed, Investor 48673010902 failed, native 48673010727 queued; new #74 isolated demo 239e76b two pending 48673473769/48673473755. Main unchanged. No new merge acceptance.
 - PR #67 manager failure stack precisely tests/manager.test.mjs:24:305, initial submission POST, not evidence download. manager.ts:28 maps P0002 to 404; migration 028 historical command selects actor-owned application FOR UPDATE and raises P0002 when missing. Inspect effective replacement in 041, actual draft response ID and actor ownership; no proven root cause yet. Preserve existing authorization. #70 job 149603567147 failed flutter test; #73 job 149603718373 failed flutter test (expected hit-testable Switch, found zero); no backend failure inferred from these UI failures.
 - Settlement specification ST-01–09 requires all obligations resolved, exact snapshot/hash, independent approval, one atomic journal, compliance hold and stage 6 only after posting. FINANCIAL_RULES_DRAFT.md explicitly leaves fee rounding, excess losses, corrections, unpaid obligations, shareholder Sharia and compliance hold treatment unresolved. Do not invent approved rules. Migration 007:94–105 draft-only guard is intentional; not a defect to bypass.
 - Preserve proposed top-up 073 reservation only after all PRs (including #74) and applied inventory verified; no renames or cross-branch mutations in this review.
+
+
+### Iteration 4 — full original roadmap recovered; ADM-084 merged
+Main inspected 73b8b310af26ee3ab8e9b416b29252653ee37bb3. Original BE-30–32 recovered from previous roadmap discussion (2026-12-10 14:06 UTC). All 32 titles known; original BE-19 numbering distinction remains. Earlier pending snapshots are historical.
+- [x] ADM-084 PR #67 merged at 73b8b31 from c2beff7e6e4779a0741f869bf5b3ec4012b69f13. Final PR workflows passed: Admin 48674405771, backend 48674405831, adapter 48674405819, database 48674405785. Migration 068 and durable sales/proceeds command journal integrated; staging UAT and financial release remain open.
+- [ ] Prior manager submission 404 superseded by passing final CI: final commit adds persisted draft identity and ownership assertions and foreign submission denial before legitimate submission. Effective migration 041:132–137 resolves authenticated actor and locks only owned application; missing application produces P0002. No production registration command change in final fix; intermittent original root cause not proven. Repeat isolated and combined tests without weakening authorization.
+- [ ] Main push at 73b8b31: adapter 48675121060 passed; database 48675121093, backend 48675121024, Admin 48675121159 queued at inspection.
+| PR | Inspected head | Current CI evidence |
+|---|---|---|
+| #58 | c657094 | 3 passed (previous exact IDs) |
+| #64 | 68b0e58 | 48673586237/48673586104/48673586101/48673586125 passed; 48673586114 running |
+| #65 | e27d711 | 48673850638/48673850660/48673850640 passed |
+| #66 | d6b76fa | 48669669311/48669669087 passed |
+| #68 | 2b4f5ae | 48669541108/48669541130 passed |
+| #69 | 08b480b | all five passed (previous IDs) |
+| #70 | 75128d6 | 48674355191/48674355190/48674355229/48674355266 passed; 48674355186 queued |
+| #71 | 0b79b1f | no PR-triggered workflows returned; docs only |
+| #72 | af341ae | all five passed (previous IDs) |
+| #73 | 9b87992 | 48674336184/48674336075/48674336072/48674336047 passed; 48674335955 running |
+| #74 | e37cd67 | 48674443357 passed; 48674443425 running |
+| #75 | 465c72f | 48674517117 queued; 48674517137 running |
+| #76 | 8be056f | 48674678130 running |
+
+- [ ] Migration coordination: 068 now merged. #64/#69 still collide at 069; 070 #70, 071 #72, 072 #73 confirmed, #75/#76 add no migrations in inspected file lists. Proposed 073 top-up remains unassigned in code; confirm deployed inventory before change. 065 remains reserved by #58. Preserve historical 052 pair.
+- [ ] Runtime review: db.ts:39–55 checks reachable roles, ownership, raw posting and protected table writes including sales_command_journal. Verify explicit denied execution of renamed internal sales/proceeds functions and ownership of SECURITY DEFINER routines, including indirect memberships; current startup guard only explicitly checks two raw posting functions. No demonstrated runtime bypass from inspection alone.
+- [ ] Evidence recovery: migration 058:6–12 scopes to active customer, application.submit and own active clean evidence metadata, caps at 100 ordered by ID. No proof of actual encrypted blob availability in that query. Test missing/corrupt blobs, deterministic ordering and >100 evidence versions; verify storage/scanner UAT separately.
+- [ ] Funding replay: migration 066:28–43 checks gate, actor, listing, advisory key and prior review equality before delegating to underlying command; immutable receipts and revoked raw funding grants exist. Verify combined restricted-runtime and lock ordering after #58 and #67. Gate-closed replay intentionally fails closed; no policy override.
+- [ ] Financial reconciliation: BE-30 remains open; run combined cancellation, expense, receipt, proceeds, treasury and investment race suites, exact journal/escrow reconciliation, upgrade and settlement acceptance. BE-31/32 remain open. No live operations.
