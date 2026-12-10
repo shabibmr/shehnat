@@ -45,7 +45,8 @@ jobs:
         env:
           RESTRICTED_ONBOARDING_DATABASE_URL: postgresql://shehnat_ci_onboarding:ci-onboarding-only@localhost:5432/adm006_validation
   browser:
-    runs-on: ubuntu-latest
+    # Playwright 1.56.1 supports Ubuntu 24.04, not the moving 26.04 runner.
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -66,7 +67,7 @@ jobs:
         run: |
           bash production/local/start.sh > /tmp/adm006-start.log 2>&1 &
           supervisor=$!
-          trap 'kill "$supervisor" 2>/dev/null || true; wait "$supervisor" 2>/dev/null || true; tail -n 80 /tmp/adm006-start.log; bash production/local/reset.sh --confirm-disposable-adm006' EXIT
+          trap 'kill "$supervisor" 2>/dev/null || true; wait "$supervisor" 2>/dev/null || true; tail -n 80 /tmp/adm006-start.log; for log in production/local/.state/{backend,identity,admin}.log; do if test -f "$log"; then tail -n 30 "$log"; fi; done; bash production/local/reset.sh --confirm-disposable-adm006' EXIT
           for n in $(seq 1 240); do
             if test -f production/local/.state/ready; then break; fi
             if ! kill -0 "$supervisor" 2>/dev/null; then echo 'Local stack failed'; exit 1; fi

@@ -36,3 +36,5 @@ Baseline: 7301ca1110354db4c57c36218974ba2972981a84. Status is evidence-based; OP
 | ADM-006-30 | Final validation and merge | 27–29 | All applicable CI passes, acceptance evidence, both trackers reconciled | OPEN |
 
 Initial local harness authored: PG18 Compose, separate restricted login, synthetic staff/KYC/Broker/listing fixtures, signed HTTPS JWT service and six browser scenarios. PG18 and browser CI pending. Remaining scenarios, actual decisions, persistence, full negative tokens, multi-shipment and recovery coverage must be completed. No staging acceptance. No parent completion.
+
+Browser installation failure on initial head: runner OS incompatible; browser job pinned to Ubuntu 24.04. Added actual migration-owner startup rejection, exact SQLSTATE permission-denial assertion, expanded token negative cases and persisted assignment/KYC return assertions. CI pending.
