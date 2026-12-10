@@ -45,11 +45,18 @@ BEGIN
 
  PERFORM public.owner_set_shareholder(staff_id,manager_party,0,true,'synthetic same-party shareholder');
  result:=public.staff_record_shareholder_review(staff_id,request_id_v,1,manager_party,true,'synthetic waiver');
+ result:=public.staff_shareholder_review(staff_id,request_id_v);
+ IF result->>'financialExecutionEnabled' IS DISTINCT FROM 'false' OR result->>'financialRulesReady' IS DISTINCT FROM 'true' OR result->>'standInCents' IS DISTINCT FROM '20000' OR result->>'standInBps' IS DISTINCT FROM '2000' OR result->>'managerShareholder' IS DISTINCT FROM 'true' OR result->>'buyerPartyId' IS DISTINCT FROM manager_party::text OR result->>'independentApprover' IS DISTINCT FROM 'false' THEN RAISE EXCEPTION 'disabled gate or exact rule preview mismatch'; END IF;
+ denied:=false;
+ BEGIN PERFORM public.staff_shareholder_review(investor_user,request_id_v); EXCEPTION WHEN insufficient_privilege THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'investor accessed private shareholder review'; END IF;
  denied:=false;
  BEGIN PERFORM public.listing_decide_review(checker_id,request_id_v,2,'approve',NULL); EXCEPTION WHEN check_violation THEN IF SQLERRM<>'shareholder_policy_not_activated' THEN RAISE; END IF; denied:=true; END;
  IF NOT denied OR EXISTS(SELECT 1 FROM public.listing_shareholder_approvals WHERE listing_version_id=version_id_v) THEN RAISE EXCEPTION 'default gate bypassed'; END IF;
  -- Enable only inside this disposable rollback fixture.
  UPDATE public.system_settings SET value='true'::jsonb WHERE key IN('finance.shareholder_funding_enabled','finance.internal_funding_enabled','finance.treasury_funding_enabled');
+ result:=public.staff_shareholder_review(checker_id,request_id_v);
+ IF result->>'financialExecutionEnabled' IS DISTINCT FROM 'true' OR result->>'financialRulesReady' IS DISTINCT FROM 'true' OR result->>'independentApprover' IS DISTINCT FROM 'true' OR result->>'standInCents' IS DISTINCT FROM '20000' THEN RAISE EXCEPTION 'enabled rule preview mismatch'; END IF;
  denied:=false;
  BEGIN PERFORM public.listing_decide_review(staff_id,request_id_v,2,'approve',NULL); EXCEPTION WHEN insufficient_privilege THEN denied:=true; END;
  IF NOT denied THEN RAISE EXCEPTION 'waiver maker approved own authorization'; END IF;
@@ -68,6 +75,10 @@ BEGIN
  SELECT id INTO escrow_id FROM ledger_accounts WHERE listing_id=listing_id_v AND kind='escrow';
  IF (SELECT balance_cents FROM ledger_balances WHERE account_id=escrow_id) IS DISTINCT FROM 20000::numeric OR (SELECT count(*) FROM contributions WHERE listing_id=listing_id_v AND source='treasury' AND amount_cents=20000)<>1 THEN RAISE EXCEPTION 'stand-in escrow mismatch'; END IF;
  IF NOT EXISTS(SELECT 1 FROM approved_shareholder_disclosure WHERE listing_version_id=version_id_v AND deposit_waived AND stand_in_funded AND stand_in_cents='20000' AND shareholder_share_bps=7500) THEN RAISE EXCEPTION 'approved disclosure mismatch'; END IF;
+ SELECT to_jsonb(d) INTO result FROM public.approved_shareholder_disclosure d WHERE d.listing_version_id=version_id_v;
+ IF result ?| ARRAY['buyer_party_id','approved_by','waiver_authorized_by','waiver_reason','approval_request_id'] OR result::text LIKE '%'||manager_party::text||'%' OR result::text LIKE '%'||staff_id::text||'%' OR result::text LIKE '%'||checker_id::text||'%' THEN RAISE EXCEPTION 'approved disclosure leaks private identities'; END IF;
+ IF has_table_privilege('shehnat_api_trade','public.listing_shareholder_approvals','SELECT') OR has_table_privilege('shehnat_api_trade','public.listing_shareholder_approvals','UPDATE') OR has_function_privilege('shehnat_api_trade','public.shareholder_execute_stand_in(uuid,uuid)','EXECUTE') THEN RAISE EXCEPTION 'unsafe direct shareholder privileges'; END IF;
+ IF NOT has_table_privilege('shehnat_api_trade','public.approved_shareholder_disclosure','SELECT') THEN RAISE EXCEPTION 'restricted disclosure grant missing'; END IF;
  denied:=false; BEGIN PERFORM public.listing_decide_review(checker_id,request_id_v,2,'approve',NULL); EXCEPTION WHEN serialization_failure THEN denied:=true; END;
  IF NOT denied OR (SELECT count(*) FROM contributions WHERE listing_id=listing_id_v)<>1 THEN RAISE EXCEPTION 'duplicate approval accepted'; END IF;
  denied:=false; BEGIN UPDATE listing_shareholder_approvals SET stand_in_cents=1 WHERE listing_version_id=version_id_v; EXCEPTION WHEN raise_exception THEN denied:=true; END;
