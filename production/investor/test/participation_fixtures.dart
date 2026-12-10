@@ -75,8 +75,16 @@ class InvestorFixture {
     this.empty = false,
     this.verified = true,
     this.reject = false,
+    this.shareholderWaived = false,
   });
-  final bool enabled, failFirst, empty, verified, reject;
+  final bool enabled, failFirst, empty, verified, reject, shareholderWaived;
+  Map<String,dynamic> disclosedListing() => {
+    ...listingFixture(),
+    if (shareholderWaived) ...{
+      'shareholder_listing':true,'deposit_waived':true,'stand_in_cents':'20000',
+      'stand_in_bps':2000,'shareholder_share_bps':7500,'reserve_share_bps':2500,
+    },
+  };
   bool? currentVerification;
   bool listingsFailure=false;
   bool portfolioHasMore=false;
@@ -138,10 +146,10 @@ class InvestorFixture {
         listingReads++;
         if(listingsFailure)return http.Response(jsonEncode({'code':'unavailable'}),503);
         body = {
-          'items': empty || (hideFundedListing&&committed) ? [] : [listingFixture()],
+          'items': empty || (hideFundedListing&&committed) ? [] : [disclosedListing()],
         };
       } else if (path == '/api/v1/listings/$fixtureListingId') {
-        body = listingFixture();
+        body = disclosedListing();
       } else if (path == '/api/v1/meta/categories') {
         body={'items':[{'id':'food','name':'Food'}]};
       } else if (path == '/api/v1/me') {
