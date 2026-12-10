@@ -1,0 +1,7 @@
+# Foundation integration contract
+
+Feature teams own their feature directories (domain/data/presentation, separate bloc/event/state). Foundation owns app/router/config/core and dependency changes. No functional broker feature routes are published until their authorization is wired. Default application is deliberately locked; no fake users, no dev token UI, no financial mutations.
+
+Authentication team supplies a session-bound SessionRepository, closes/invalidate old clients before publishing replacement scopes, and replaces the default locked access repository. Validate /api/v1/me/manager-profile role semantics with backend fixtures and account/eligibility checks; the preliminary adapter is not release authorization. Router guard is UI-only. Server checks remain authoritative. Do not reuse investor-specific role decisions. Extend API transport only with verified backend contracts, explicit idempotency for financial actions and generation fences. Current transport is read-only. API origin requires HTTPS. Native platform project generation/signing, dependency lock, full navigation, Firebase and staging acceptance remain open. English/Arabic shell translations are illustrative; feature localization requires review.
+
+CI resolves dependencies, analyzes, tests and builds web without deployment. Native projects and builds not claimed. Coordinate feature route registration in app.dart with foundation owner.

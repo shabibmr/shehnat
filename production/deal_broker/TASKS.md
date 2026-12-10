@@ -205,3 +205,7 @@ Before marking a feature complete, record implementation commit, PR, applicable 
 ## Next execution
 
 DBR-001–008: inspect Investor architecture and PR #7, create scaffold, integrate shared design and routing, secure API/session foundation, localization and dedicated CI/tests. Then DBR-009–018 authentication and onboarding. Keep all checks open until actual evidence is recorded.
+
+## WS-01 foundation implementation checkpoint
+
+Initial code authored: Flutter web shell, shared theme, BLoC access gate, read-only HTTPS transport and session interface, English/Arabic shell, tests and dedicated CI. DBR-001–008 remain unchecked until applicable CI and remaining acceptance are verified. Native scaffold, lockfile, full responsive navigation, real session integration and localization review remain open. See [FOUNDATION.md](FOUNDATION.md).

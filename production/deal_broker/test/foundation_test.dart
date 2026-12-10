@@ -1,0 +1,61 @@
+import 'dart:async';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:shehnat_deal_broker/app.dart';
+import 'package:shehnat_deal_broker/core/config.dart';
+import 'package:shehnat_deal_broker/core/data/api_client.dart';
+import 'package:shehnat_deal_broker/core/domain/session_repository.dart';
+import 'package:shehnat_deal_broker/features/access/domain/access_repository.dart';
+import 'package:shehnat_deal_broker/features/access/presentation/bloc/access_bloc.dart';
+import 'package:shehnat_deal_broker/features/access/presentation/bloc/access_event.dart';
+import 'package:shehnat_deal_broker/features/access/presentation/bloc/access_state.dart';
+
+class TestSession implements SessionRepository {
+  @override
+  bool isCurrent = true;
+  @override
+  Future<String> credential() async => 'synthetic';
+}
+class DeferredAccess implements AccessRepository {
+  final result = Completer<BrokerAccess>();
+  @override
+  Future<BrokerAccess> currentAccess() => result.future;
+}
+
+void main() {
+  test('rejects non HTTPS and origins with credentials', () {
+    for (final value in ['http://example.test', 'https://user@example.test', 'https://example.test/path']) {
+      expect(() => AppConfig.parseOrigin(value), throwsFormatException);
+    }
+  });
+  test('rejects stale session results', () async {
+    final session = TestSession();
+    final api = BrokerApiClient('https://example.test', session, MockClient((request) async {
+      session.isCurrent = false;
+      return http.Response('{}', 200);
+    }));
+    await expectLater(api.get('/api/v1/me'), throwsA(isA<ApiFailure>()));
+    api.invalidate();
+  });
+  test('late approval cannot undo invalidation', () async {
+    final repository = DeferredAccess();
+    final bloc = AccessBloc(repository);
+    bloc.add(const AccessRequested());
+    await bloc.stream.firstWhere((state) => state is AccessLoading);
+    bloc.add(const AccessInvalidated());
+    await bloc.stream.firstWhere((state) => state is AccessLocked);
+    repository.result.complete(BrokerAccess.approved);
+    await bloc.close();
+    expect(bloc.state, isA<AccessLocked>());
+  });
+  testWidgets('default application remains locked and supports RTL', (tester) async {
+    await tester.pumpWidget(const DealBrokerApp());
+    await tester.pumpAndSettle();
+    expect(find.text('Deal Broker access unavailable'), findsOneWidget);
+    await tester.tap(find.text('العربية'));
+    await tester.pumpAndSettle();
+    expect(Directionality.of(tester.element(find.text('الوصول إلى وسيط الصفقات غير متاح'))), TextDirection.rtl);
+  });
+}

@@ -1,0 +1,117 @@
+import 'dart:async';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:go_router/go_router.dart';
+import 'package:shehnat_ui/shehnat_ui.dart';
+import 'features/access/domain/access_repository.dart';
+import 'features/access/presentation/bloc/access_bloc.dart';
+import 'features/access/presentation/bloc/access_event.dart';
+import 'features/access/presentation/bloc/access_state.dart';
+
+class DealBrokerApp extends StatefulWidget {
+  const DealBrokerApp({super.key, this.repository = const LockedAccessRepository()});
+  final AccessRepository repository;
+  @override
+  State<DealBrokerApp> createState() => _DealBrokerAppState();
+}
+
+class _DealBrokerAppState extends State<DealBrokerApp> {
+  late final AccessBloc access;
+  late final GoRouter router;
+  late final StreamSubscription<AccessState> subscription;
+  Locale locale = const Locale('en');
+
+  @override
+  void initState() {
+    super.initState();
+    access = AccessBloc(widget.repository);
+    router = GoRouter(
+      initialLocation: '/access',
+      redirect: (context, state) {
+        final approved = access.state is AccessApproved;
+        final locked = state.matchedLocation == '/access';
+        if (!approved && !locked) return '/access';
+        if (approved && locked) return '/overview';
+        return null;
+      },
+      routes: [
+        GoRoute(path: '/access', builder: (context, state) => const _AccessPage()),
+        GoRoute(path: '/overview', builder: (context, state) => const _OverviewPage()),
+      ],
+    );
+    subscription = access.stream.listen((_) => router.refresh());
+    access.add(const AccessRequested());
+  }
+
+  @override
+  void dispose() {
+    unawaited(subscription.cancel());
+    router.dispose();
+    unawaited(access.close());
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => BlocProvider.value(
+    value: access,
+    child: MaterialApp.router(
+      title: 'SHEHNAT',
+      theme: shehnatTheme(arabic: locale.languageCode == 'ar'),
+      locale: locale,
+      supportedLocales: const [Locale('en'), Locale('ar')],
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      routerConfig: router,
+      builder: (context, child) => Column(children: [
+        Expanded(child: child ?? const SizedBox.shrink()),
+        Material(
+          child: TextButton(
+            onPressed: () => setState(() => locale = Locale(locale.languageCode == 'en' ? 'ar' : 'en')),
+            child: Text(locale.languageCode == 'en' ? 'العربية' : 'English'),
+          ),
+        ),
+      ]),
+    ),
+  );
+}
+
+String _label(BuildContext context, String en, String ar) =>
+    Localizations.localeOf(context).languageCode == 'ar' ? ar : en;
+
+class _AccessPage extends StatelessWidget {
+  const _AccessPage();
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('SHEHNAT')),
+    body: Center(child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Text(_label(context, 'Deal Broker access unavailable', 'الوصول إلى وسيط الصفقات غير متاح')),
+        Text(_label(context, 'Authentication and approval integration required.', 'يلزم ربط تسجيل الدخول والموافقة.')),
+        BlocBuilder<AccessBloc, AccessState>(builder: (context, state) =>
+          state is AccessLoading ? const CircularProgressIndicator() :
+          FilledButton(onPressed: () => context.read<AccessBloc>().add(const AccessRequested()),
+            child: Text(_label(context, 'Retry', 'إعادة المحاولة')))),
+      ]),
+    )),
+  );
+}
+
+class _OverviewPage extends StatelessWidget {
+  const _OverviewPage();
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(_label(context, 'Deal Broker', 'وسيط الصفقات'))),
+    body: LayoutBuilder(builder: (context, constraints) => Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 960),
+        child: Padding(padding: const EdgeInsets.all(24),
+          child: Text(_label(context, 'Overview — features pending integration', 'نظرة عامة — الميزات قيد الربط'))),
+      ),
+    )),
+  );
+}
