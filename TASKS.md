@@ -33,7 +33,8 @@ This is the consolidated engineering backlog, not a production release certifica
 - [x] HTTP server startup rejects elevated/owner identities, inherited raw journal and direct financial write privileges; CI passed (48452759535, 48452759616).
 - [x] Migration 021 profile and assignment commands verified (48453193808, 48453193807, 48453193795).
 - [x] Migration 022 listing decisions verified (48453364151, 48453364229, 48453364235).
-- [x] Migration 023 encapsulates identity KYC reviewer decisions and atomic investor activation; CI pending.
+- [x] Migration 023 identity KYC decisions verified (48453669009, 48453669051, 48453669007).
+- [x] Migration 024 encapsulates manager registration decisions, owner-approved exposure and activation; CI pending.
 - [ ] P0 Refactor remaining direct IAM/approval writes to constrained commands; provision application, worker and migration owner identities, bind restricted capabilities and verify all APIs under non-owner credentials; audit actor binding.
 - [ ] P0 Resolve cross-domain journal uniqueness, row locking order and race conditions with administrative restriction updates.
 - [ ] P1 Complete full ISO country data, approved country restrictions, reference and template governance.
