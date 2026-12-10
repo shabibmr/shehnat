@@ -1,0 +1,283 @@
+// Typed wrappers for the staff endpoints the minimal Admin uses.
+// Types are hand-written from production/backend/src for now. Once the backend
+// is running with ENABLE_SWAGGER=true, `npm run gen:api` writes the OpenAPI
+// types to src/api/schema.d.ts; switch these over to it when the backend adds
+// response schemas.
+import { request, requestBlob } from './client';
+
+export type Cents = string; // PostgreSQL bigint arrives as a string
+
+export interface Me {
+  id: string;
+  accountType: 'staff' | 'customer' | string;
+  partyId: string | null;
+  permissions: string[];
+}
+
+export type SubjectType =
+  | 'identity_kyc'
+  | 'investor_registration'
+  | 'manager_registration'
+  | 'kyc_renewal'
+  | 'listing_review'
+  | 'treasury_funding'
+  | string;
+
+export interface ApprovalRequest {
+  id: string;
+  subject_type: SubjectType;
+  status: string;
+  current_step_id: string;
+  assigned_to: string | null;
+  version: number;
+}
+
+export interface KycDocument {
+  id: string;
+  document_type: string;
+  mime_type: string;
+  size_bytes: number | string;
+}
+
+export interface KycCheck {
+  id?: string;
+  check_type?: string;
+  result?: string;
+  notes?: string;
+  created_at?: string;
+  [key: string]: unknown;
+}
+
+export interface KycReview {
+  applicationId: string;
+  revision: number;
+  version: number;
+  displayName: string | null;
+  submission: KycSubmission;
+  documents: KycDocument[];
+  checks: KycCheck[];
+}
+
+export interface StaffListing {
+  id: string;
+  listing_number: string;
+  status: string;
+  version: number;
+  name: string;
+  funding_target_cents: Cents;
+  expected_sale_cents: Cents;
+  cycle_days: number;
+}
+
+export interface MarketAssessment {
+  id: string;
+  market_price_cents: Cents | null;
+  assessment: string | null;
+  outcome: string;
+  assessed_by: string;
+  created_at: string;
+}
+
+export interface ListingReview {
+  id: string;
+  listingId: string;
+  revision: number;
+  version: number;
+  assessments: MarketAssessment[];
+}
+
+// The decrypted KYC snapshot is the submit request body (kyc-routes.ts).
+export interface KycSubmission {
+  dateOfBirth?: string;
+  nationalityId?: string;
+  residenceId?: string;
+  occupation?: string;
+  sourceOfFunds?: string;
+  idType?: 'passport' | 'national_id' | 'drivers_licence' | 'residence_permit' | string;
+  idNumber?: string;
+  documentVersionIds?: string[];
+  acknowledged?: boolean;
+  [key: string]: unknown;
+}
+
+// Deal Broker registration ("manager application" in the API, manager.ts).
+// `profile` is the decrypted form the Deal Broker submitted.
+export interface DealBrokerRegistration {
+  applicationId: string;
+  version: number;
+  profile: {
+    tradingName?: string;
+    registrationCountryId?: string;
+    registrationNumber?: string;
+    activities?: string;
+    yearsOfExperience?: number;
+    previousShipmentCount?: number;
+    documentVersionId?: string;
+    acknowledged?: boolean;
+    [key: string]: unknown;
+  };
+  documents: { id: string; mime_type: string; document_type: string }[];
+}
+
+export interface Country {
+  id: string;
+  iso2: string;
+  iso3: string;
+  name: string;
+  phone_code: string | null;
+}
+
+export interface Category {
+  id: string;
+  code: string;
+  name: string;
+  parent_id: string | null;
+}
+
+export interface Setting {
+  key: string;
+  value: unknown;
+  value_type: string;
+  category: string;
+  is_editable: boolean;
+  version: number;
+}
+
+export type AssessmentOutcome = 'acceptable' | 'unacceptable' | 'review';
+
+// Staff listing detail (listings.ts `detail`). numeric(…) columns arrive as strings.
+export interface ListingPlan {
+  id: string;
+  revision: number;
+  name: string;
+  category_id: string;
+  origin_country_id: string;
+  destination_country_id: string;
+  manager_capital_pct: string; // Deal Broker deposit %
+  investor_profit_pct: string; // Investor share %
+  minimum_investment_cents: Cents;
+  funding_target_cents: Cents;
+  expected_sale_cents: Cents;
+  cycle_days: number;
+  product_certificate: string | null;
+  created_at: string;
+}
+
+export interface ShipmentStep {
+  id: string;
+  sequence_no: number;
+  name: string;
+  owner_kind: 'manager' | 'operations' | string;
+  planned_duration_days: number;
+  planned_cost_cents: Cents;
+  stage_no: number | null;
+  verification_required: boolean;
+  status: string;
+  requirements: { document_type: string; required: boolean }[];
+}
+
+export interface Shipment {
+  id: string;
+  shipment_number: number;
+  name: string;
+  planned_start_days: number;
+  expected_goods_cost_cents: Cents;
+  expected_sale_cents: Cents;
+  container_description: string | null;
+  items: { id: string; description: string; quantity: string; unit: string }[];
+  steps: ShipmentStep[];
+}
+
+export interface ListingDetail {
+  listing: { id: string; listing_number: string; status: string; current_revision: number; created_at: string };
+  plan: ListingPlan | null;
+  shipments?: Shipment[];
+  parties?: { role_code: 'manager' | 'buyer' | 'supplier' | string; counterparty_name: string | null; country_id: string | null }[];
+  evidence?: { document_version_id: string; purpose: string }[];
+  totals?: { calculated_target_cents: Cents; calculated_sale_cents: Cents; calculated_cycle_days: number | string };
+}
+
+export type DecisionAction = 'approve' | 'reject' | 'return';
+
+export interface Decision {
+  version: number;
+  action: DecisionAction;
+  reason?: string;
+}
+
+export const api = {
+  me: () => request<Me>('GET', '/api/v1/me'),
+
+  approvals: () => request<{ items: ApprovalRequest[] }>('GET', '/api/v1/staff/approvals'),
+  assign: (id: string, version: number, assigneeId: string) =>
+    request<ApprovalRequest>('POST', `/api/v1/staff/approvals/${id}/actions`, {
+      action: 'assign',
+      assigneeId,
+      version,
+    }),
+  unassign: (id: string, version: number) =>
+    request<ApprovalRequest>('POST', `/api/v1/staff/approvals/${id}/actions`, {
+      action: 'unassign',
+      version,
+    }),
+
+  countries: () => request<{ items: Country[] }>('GET', '/api/v1/meta/countries'),
+  categories: () => request<{ items: Category[] }>('GET', '/api/v1/meta/categories'),
+  settings: () => request<{ items: Setting[] }>('GET', '/api/v1/staff/settings'),
+
+  kycReview: (id: string) => request<KycReview>('GET', `/api/v1/staff/kyc/${id}`),
+  kycCheck: (
+    id: string,
+    body: { version: number; checkType: 'identity' | 'address' | 'sanctions'; result: 'pass' | 'fail' | 'review'; notes: string },
+  ) => request<{ checkId: string; version: number }>('POST', `/api/v1/staff/kyc/${id}/checks`, body),
+  kycDecision: (id: string, body: Decision) => request<unknown>('POST', `/api/v1/staff/kyc/${id}/decision`, body),
+  kycDocument: (id: string, documentId: string) =>
+    requestBlob(`/api/v1/staff/kyc/${id}/documents/${documentId}`),
+
+  managerApplication: (id: string) =>
+    request<DealBrokerRegistration>('GET', `/api/v1/staff/manager-applications/${id}`),
+  managerDecision: (id: string, body: Decision & { exposureLimitCents?: Cents; tradingVerified?: boolean }) =>
+    request<unknown>('POST', `/api/v1/staff/manager-applications/${id}/decision`, body),
+  managerDocument: (id: string, documentId: string) =>
+    requestBlob(`/api/v1/staff/manager-applications/${id}/documents/${documentId}`),
+
+  staffListings: () => request<{ items: StaffListing[] }>('GET', '/api/v1/staff/listings'),
+  staffListing: (id: string) => request<ListingDetail>('GET', `/api/v1/staff/listings/${id}`),
+
+  listingReview: (id: string) => request<ListingReview>('GET', `/api/v1/staff/listing-reviews/${id}`),
+  listingAssessment: (
+    id: string,
+    body: { version: number; marketPriceCents: Cents; assessment: string; outcome: AssessmentOutcome },
+  ) => request<unknown>('POST', `/api/v1/staff/listing-reviews/${id}/assessment`, body),
+  listingDecision: (id: string, body: Decision) =>
+    request<unknown>('POST', `/api/v1/staff/listing-reviews/${id}/decision`, body),
+};
+
+// Screen labels for approval subjects. "Deal Broker" is the product term (see
+// GLOSSARY.md); the API and database keep the legacy name "manager".
+const subjectLabels: Record<string, string> = {
+  identity_kyc: 'Identity KYC',
+  investor_registration: 'Investor registration',
+  manager_registration: 'Deal Broker registration',
+  kyc_renewal: 'KYC renewal',
+  listing_review: 'Listing review',
+  treasury_funding: 'Treasury funding',
+};
+
+export function subjectLabel(t: SubjectType): string {
+  return subjectLabels[t] ?? t;
+}
+
+// Where each approval subject is reviewed in this app.
+export function reviewPath(r: Pick<ApprovalRequest, 'id' | 'subject_type'>): string | null {
+  switch (r.subject_type) {
+    case 'identity_kyc':
+      return `/kyc/${r.id}`;
+    case 'manager_registration':
+      return `/deal-broker-registrations/${r.id}`;
+    case 'listing_review':
+      return `/listing-reviews/${r.id}`;
+    default:
+      return null; // not handled in the minimal Admin yet
+  }
+}

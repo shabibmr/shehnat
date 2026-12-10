@@ -1,0 +1,25 @@
+name: Production admin build
+on:
+  push:
+    paths: ['production/admin/**', '.github/workflows/production-admin.yml']
+  pull_request:
+    paths: ['production/admin/**', '.github/workflows/production-admin.yml']
+permissions:
+  contents: read
+jobs:
+  admin:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: production/admin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      # No lockfile is committed yet (root .gitignore excludes package-lock.json);
+      # switch to `npm ci` once it is.
+      - run: npm install --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build

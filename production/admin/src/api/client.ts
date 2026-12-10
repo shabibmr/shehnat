@@ -1,0 +1,89 @@
+// Thin fetch client for the production backend (/api/v1). The backend returns
+// errors as { code, requestId }; ApiError carries both so screens can show them.
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    public code: string,
+    public requestId?: string,
+  ) {
+    super(code);
+  }
+}
+
+type TokenProvider = () => Promise<string | null>;
+let tokenProvider: TokenProvider = async () => null;
+
+export function setTokenProvider(fn: TokenProvider): void {
+  tokenProvider = fn;
+}
+
+// Lets the auth layer react when the backend says the session is over.
+let onUnauthorized: () => void = () => {};
+export function setUnauthorizedHandler(fn: () => void): void {
+  onUnauthorized = fn;
+}
+
+async function send(method: string, path: string, body?: unknown): Promise<Response> {
+  const token = await tokenProvider();
+  const headers: Record<string, string> = {};
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  const res = await fetch(path, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+    cache: 'no-store',
+    credentials: 'omit',
+  });
+  if (!res.ok) {
+    let code = `http_${res.status}`;
+    let requestId: string | undefined;
+    try {
+      const j = (await res.json()) as { code?: string; requestId?: string };
+      if (j.code) code = j.code;
+      requestId = j.requestId;
+    } catch {
+      /* body was not JSON */
+    }
+    if (res.status === 401) onUnauthorized();
+    throw new ApiError(res.status, code, requestId);
+  }
+  return res;
+}
+
+export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const res = await send(method, path, body);
+  if (res.status === 204) return undefined as T;
+  return (await res.json()) as T;
+}
+
+export async function requestBlob(path: string): Promise<Blob> {
+  return (await send('GET', path)).blob();
+}
+
+// Plain-language messages for codes the backend is known to return.
+const messages: Record<string, string> = {
+  authentication_required: 'Your session has ended. Sign in again.',
+  invalid_token: 'Your session has ended. Sign in again.',
+  account_not_active: 'This account is not active on Shehnat.',
+  staff_required: 'This page is for staff accounts only.',
+  forbidden: 'You do not have permission to do this.',
+  assigned_reviewer_required: 'Assign this review to yourself before acting on it.',
+  stale_version: 'Someone else changed this record. Reload and try again.',
+  stale_review: 'This review is out of date. Reload and try again.',
+  assignment_rejected: 'This assignment is not allowed by the approval workflow.',
+  invalid_assignment: 'The assignment request was incomplete.',
+  not_found: 'This record was not found, or it is no longer waiting for review.',
+  invalid_request: 'Some of the information sent was not accepted.',
+  rate_limited: 'Too many requests. Wait a minute and try again.',
+  internal_error: 'Something went wrong on the server.',
+};
+
+export function errorMessage(e: unknown): string {
+  if (e instanceof ApiError) {
+    const base = messages[e.code] ?? `The request failed (${e.code}).`;
+    return e.requestId ? `${base} Reference: ${e.requestId}` : base;
+  }
+  return 'The server could not be reached.';
+}
