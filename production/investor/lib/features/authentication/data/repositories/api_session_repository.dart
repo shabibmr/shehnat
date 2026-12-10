@@ -10,9 +10,9 @@ import '../../domain/repositories/session_repository.dart';
 final class ApiSessionRepository implements SessionRepository {
   ApiSessionRepository({
     required this.baseUrl,
-    required TokenStore tokenStore,
-    http.Client? httpClient,
-  }) : _tokenStore = tokenStore, _httpClient = httpClient;
+    required this._tokenStore,
+    this._httpClient,
+  });
 
   final String baseUrl;
   final TokenStore _tokenStore;
