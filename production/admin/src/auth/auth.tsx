@@ -22,7 +22,7 @@ import {
   signOut as fbSignOut,
   type Auth,
 } from 'firebase/auth';
-import { ApiError, setTokenProvider, setUnauthorizedHandler } from '../api/client';
+import { ApiError, setTokenProvider, setUnauthorizedHandler, invalidateApiSession } from '../api/client';
 import { api, type Me } from '../api/endpoints';
 import { clearAllDrafts } from '../lib/draft';
 import { bindDraftOwner } from '../lib/draftStorage';
@@ -134,9 +134,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // A 401 mid-review shows the sign-in screen in place; the URL and any
   // drafts are kept, so the reviewer returns to the same page.
   useEffect(() => {
-    setUnauthorizedHandler(() =>
-      setState((s) => (s.status === 'signedIn' ? { status: 'signedOut', error: 'Your session has ended. Sign in again; what you typed is kept.' } : s)),
-    );
+    setUnauthorizedHandler((code) => {
+      setState((s) => s.status !== 'signedIn' ? s : { status: 'signedOut', ...(code === 'staff_mfa_required' && authMode === 'firebase' ? {mfaRequired:true} : {error:'Your session has ended. Sign in again.'}) });
+    });
     return () => setUnauthorizedHandler(() => {});
   }, []);
 
@@ -155,6 +155,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const next = u?.uid ?? null;
       if (previous !== undefined && previous !== next) {
         generation.current++;
+        invalidateApiSession();
+        setResolver(null);
+        setEnrollment(null);
         clearAllDrafts();
         setState({ status: 'signedOut' });
         if (next) void refresh();
@@ -234,12 +237,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       },
       signInWithToken: async (token: string) => {
+        invalidateApiSession();
         sessionStorage.setItem(DEV_TOKEN_KEY, token.trim());
         setState({ status: 'loading' });
         await refresh();
       },
       signOut: async () => {
         generation.current++;
+        invalidateApiSession();
         setState({ status: 'signedOut' });
         clearAllDrafts();
         setResolver(null);
