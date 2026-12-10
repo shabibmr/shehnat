@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shehnat_investor/config.dart';
 import 'package:shehnat_investor/features/authentication/data/repositories/api_session_repository.dart';
@@ -64,8 +63,9 @@ class SessionController extends Notifier<Session> {
   }
 
   Session _project(AuthState value) => switch (value) {
-    AuthAuthenticated(:final account) when account.credential.isNotEmpty =>
-      Session.signedIn(account.credential),
+    AuthAuthenticated(:final account, :final equityPreview)
+        when account.credential.isNotEmpty =>
+      Session.signedIn(account.credential, equityPreview: equityPreview),
     AuthInitial() || AuthLoading() => const Session.signedOut(restoring: true),
     _ => const Session.signedOut(),
   };
@@ -91,7 +91,6 @@ class SessionController extends Notifier<Session> {
   }
 
   void setEquityPreview(bool value) {
-    if (!kDebugMode || !state.signedIn) return;
-    state = Session.signedIn(state.token, equityPreview: value);
+    ref.read(authBlocProvider).add(AuthEquityPreviewChanged(value));
   }
 }
