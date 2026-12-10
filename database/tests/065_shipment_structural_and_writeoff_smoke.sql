@@ -87,7 +87,7 @@ BEGIN
  IF result->>'status' IS DISTINCT FROM 'reviewed' OR EXISTS(SELECT 1 FROM shipment_steps WHERE id=added) THEN RAISE EXCEPTION 'premature step insertion'; END IF;
  PERFORM amendment_decide(finance_user,cid,2,'finance_approve','Approve added cost budget only');
  IF NOT EXISTS(SELECT 1 FROM shipment_effective_steps WHERE id=added AND effective_sequence_no=5 AND effective_cost_cents=1000 AND amendment_origin_id=cid) OR NOT EXISTS(SELECT 1 FROM shipment_step_requirements WHERE step_id=added AND document_type='inspection_report' AND required) OR EXISTS(SELECT 1 FROM shipment_execution_runs WHERE shipment_id=shipment_id_v) OR (SELECT calculated_target_cents FROM listing_plan_totals WHERE listing_version_id=version_id_v)<>100001 OR (SELECT calculated_cycle_days FROM listing_plan_totals WHERE listing_version_id=version_id_v)<>5 OR (SELECT count(*) FROM ledger_transactions)<>prior_journals THEN RAISE EXCEPTION 'structural addition changed original plan or cash'; END IF;
- result:=amendment_propose(manager_user,shipment_id_v,step5,1,0,'cost','2000','Revise remaining step cost',proof,'cost-change');
+ result:=amendment_propose(manager_user,shipment_id_v,step5,1,0,'cost','"2000"','Revise remaining step cost',proof,'cost-change');
  cid:=(result->>'id')::uuid;
  PERFORM amendment_decide(staff_id,cid,1,'approve','Review cost');
  PERFORM amendment_decide(finance_user,cid,2,'finance_approve','Approve effective cost only');
