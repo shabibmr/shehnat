@@ -100,7 +100,7 @@ class _KycFormState extends State<_KycForm> {
         if(snapshot!=null&&app==null)
           ScreenButton(label:'Start identity verification',onPressed:enabled?()=>context.read<KycBloc>().add(const KycCreate()):null),
         if(app!=null&&!app.canSubmit)Text(registrationActionMessage(app)),
-        if(app?.canSubmit==true&&!state.confirmed)...[
+        if(snapshot!=null&&app?.canSubmit==true&&!state.confirmed)...[
           _field('firstName','First name',editable),_field('lastName','Last name',editable),
           _field('dateOfBirth','Date of birth (YYYY-MM-DD)',editable),_field('mobile','Mobile number (+country code)',editable),
           DropdownButtonFormField<String>(initialValue:ids.contains(_nationality)?_nationality:null,
@@ -123,7 +123,7 @@ class _KycFormState extends State<_KycForm> {
           const SizedBox(height:12),_field('idNumber','Identification number',editable),
           for(final entry in const {'photo_id':'Photo identification','proof_of_address':'Proof of address'}.entries)...[
             if(state.evidence[entry.key]!=null)Text('${entry.value}: ${state.evidence[entry.key]!.filename} — scanned'),
-            for(final item in snapshot!.recovered.where((e)=>e.type==entry.key))
+            for(final item in snapshot.recovered.where((e)=>e.type==entry.key))
               ScreenButton(label:'Reuse ${item.filename}',onPressed:editable?()=>context.read<KycBloc>().add(KycRecover(item.versionId)):null),
             ScreenButton(label:'Upload ${entry.value}',onPressed:editable?()=>_pick(entry.key):null),
           ],

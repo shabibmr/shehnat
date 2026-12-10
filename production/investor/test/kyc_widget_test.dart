@@ -1,0 +1,65 @@
+import 'dart:convert';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:shehnat_investor/api/api_client.dart';
+import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_bloc.dart';
+import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_event.dart';
+import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_state.dart';
+import 'package:shehnat_investor/features/kyc/presentation/kyc_page.dart';
+import 'participation_fixtures.dart';
+
+Future<void> mountKyc(WidgetTester tester,{String status='draft',bool legalReady=true}) async {
+  final auth=AuthBloc(FixtureSessionRepository(initialCredential:'fixture'));
+  final authenticated=auth.stream.firstWhere((s)=>s is AuthAuthenticated);
+  auth.add(const AuthRestoreRequested());
+  await authenticated;
+  final client=ApiClient(baseUrl:'https://test.invalid',token:'fixture',httpClient:MockClient((r) async {
+    final Object body=switch(r.url.path){
+      '/api/v1/me/applications'=>{'items':[{'id':'app','application_type':'identity_kyc','status':status,'current_revision':1,'version':2,'decision_reason':status=='returned'?'Correct address':null}]},
+      '/api/v1/me/kyc/profile'=>{'firstName':'Amina'},
+      '/api/v1/me/kyc/legal-documents'=>{'ready':legalReady,'items':[
+        for(final code in ['terms_of_service','privacy_notice'])
+          {'id':code,'code':code,'title':code,'body':'Synthetic legal text','revision':1,'locale':'en','accepted':false}
+      ]},
+      '/api/v1/me/kyc/evidence'=>{'items':[{'documentType':'photo_id','documentVersionId':'photo','filename':'id.pdf','scanStatus':'clean'}]},
+      _=>{'items':[{'id':'ae','name':'United Arab Emirates'}]}
+    };
+    return http.Response(jsonEncode(body),200);
+  }));
+  addTearDown(() async {await auth.close();client.close();});
+  await tester.pumpWidget(MultiRepositoryProvider(providers:[
+    RepositoryProvider<InvestorApi>.value(value:InvestorApi(client)),
+  ],child:BlocProvider<AuthBloc>.value(value:auth,child:const MaterialApp(home:KycPage()))));
+  await tester.pumpAndSettle();
+}
+void main(){
+ testWidgets('recovered evidence is not selected until explicit user action',(tester) async{
+  await mountKyc(tester);
+  final reuse=find.text('Reuse id.pdf');
+  await tester.scrollUntilVisible(reuse,300);
+  expect(find.text('Photo identification: id.pdf — scanned'),findsNothing);
+  await tester.tap(reuse);
+  await tester.pumpAndSettle();
+  expect(find.text('Photo identification: id.pdf — scanned'),findsOneWidget);
+ });
+ testWidgets('rejected application exposes no editable submission form',(tester) async{
+  await mountKyc(tester,status:'rejected');
+  expect(find.text('Status: Rejected'),findsOneWidget);
+  expect(find.byType(TextField),findsNothing);
+  expect(find.text('Submit identity verification'),findsNothing);
+ });
+ testWidgets('returned application exposes correction reason and form',(tester) async{
+  await mountKyc(tester,status:'returned');
+  expect(find.text('Correct address'),findsOneWidget);
+  expect(find.byType(TextField),findsWidgets);
+ });
+ testWidgets('unpublished legal documents disable submission',(tester) async{
+  await mountKyc(tester,legalReady:false);
+  await tester.scrollUntilVisible(find.text('Submit identity verification'),300);
+  final button=find.ancestor(of:find.text('Submit identity verification'),matching:find.byType(FilledButton));
+  expect(tester.widget<FilledButton>(button).onPressed,isNull);
+ });
+}
