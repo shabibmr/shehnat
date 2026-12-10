@@ -15,6 +15,7 @@ import {registerManager} from './manager.js';
 import {registerListings} from './listings.js';
 import {registerListingReview} from './listing-review.js';
 import {registerWallet} from './wallet.js';
+import {registerShipmentExecution} from './shipment-execution.js';
 import {registerFunding} from './funding.js';
 import {registerTreasury} from './treasury.js';
 const uuid={type:'string',pattern:'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'};
@@ -80,6 +81,7 @@ export async function buildApp(config:Config,pool:Pool,verify:Verify=verifier(co
  registerListingReview(app,pool,verify);
  registerWallet(app,pool,verify);
  registerFunding(app,pool,verify);
+ registerShipmentExecution(app,pool,verify);
  registerInvestorRead(app,pool,verify);
  registerTreasury(app,pool,verify);
  // No decisions or monetary endpoints until complete domain adapters are accepted.
