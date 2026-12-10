@@ -1,7 +1,7 @@
 # Investor App delivery roadmap
 
 **Delivery target:** 15 December 2026 — Investor App (iOS, Android, web).  
-**Audit date:** 10 December 2026. **Audited main:** `f812a0729a65e9af347e34d2ae3e9b4fd77f915d`.  
+**Audit date:** 10 December 2026. **Audited main:** `d173227b1f42b63ff07288e61756e9717e184fa9`.  
 **Release acceptance:** Open. Engineering implementation, CI, integration and staging acceptance are independent.
 
 ## Status definitions
@@ -181,3 +181,5 @@ Latest integrated INV-08 evidence: [Investor push](https://github.com/shabibmr/s
 INV-09/15: anonymous approved Shareholder/waiver disclosure fields are consumed by typed listing models, discovery, detail and participation review. Waived terms replace the misleading nominal Deal Broker deposit display. Model and widget regressions authored; main integration verified at f812a07; integrated Stream A CI, staging UAT and financial/Sharia sign-off remain open. No completion claimed.
 
 **Stream A integration:** synchronized main at `f812a0729a65e9af347e34d2ae3e9b4fd77f915d`; preserved shareholder waiver disclosure changes and combined both participation fixture extensions. Fresh integrated checks required.
+
+**Analyzer follow-up:** foreground refresh head `81b712d` failed strict analysis on missing conditional braces, corrected at `4693558`. Tests and release build were skipped on the failed head. Synchronized the subsequent root/Admin documentation-only main revision `d173227b1f42b63ff07288e61756e9717e184fa9` without overwriting other streams' work. Fresh integrated CI remains required.
