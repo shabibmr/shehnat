@@ -302,3 +302,12 @@ The Admin web app (`production/admin`, branch `feat/admin-web-scaffold`) and its
 - [x] Restricted treasury commit/replay and Migration 039 CI passed (48479727513, 48479727415).
 - [x] Supabase staging project shehnat (PostgreSQL 17.12) migrated through 039; scoped API role membership and RLS read policies applied, public grants blocked and funding flags disabled; real login verification pending.
 - [x] Staging Docker/ClamAV/reverse proxy deployment package and manual CI workflow authored; host setup and deployment verification pending.
+
+
+## BE-17 — Shipment sales and receipts (development branch, 10 December 2026)
+Baseline main f218481. Confirmed one original sale per shipment; manual finance verification; approved partial-payment shortfall; independent operational Stage 5 and collection closure. Migration 060 is authored, not deployed.
+- [x] Author original sale uniqueness, scoped scanned/encrypted evidence commands, manual receipt requests, independent gated receipt posting, partial payment and documented shortfall commands; multi-shipment escrow reconciliation correction.
+- [x] Author API registration and synthetic rollback regression for sales/receipts/shortfalls and second shipment activation.
+- [ ] Complete and verify all BE-17 acceptance criteria including returned sale correction, investor-safe projection, reconciliation and staff history/queue, restricted-runtime HTTP and concurrent receipts, external transaction/journal exclusivity across modules, secure receiving account provisioning and operational UAT.
+- [ ] Verify fresh CI at final PR head, reconcile tracker against merged implementation and merge only after acceptance. No live migrations or financial gate changes.
+See [BE-17 specification](docs/production/trade-finance/SHIPMENT_SALES_RECEIPTS.md).
