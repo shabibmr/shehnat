@@ -404,3 +404,6 @@ PR #64 a8ceeea PR job 149597427183 and push job 149597405551 passed 15/15 includ
 
 
 ADM-006 synchronized with main 2d7e875, retaining merged ADM-084 migration 068 and its gated engineering and staging UAT records. Fresh combined CI required.
+
+### ADM-006 exact reconciliation checkpoint
+68b0e58 PR browser job 149605695125 passed 14/16. Independent Shareholder HTTP 422 full-state snapshot passed. Ordinary approval legitimately created a single empty escrow account (migration 063); exact delta assertion corrected to require that account only and unchanged all other rows. Transport alert correction retained. Register 24 DONE, 5 PARTIAL, 1 OPEN. Main 2d7e875 synchronized with ADM-084 migration 068. Latest combined CI required before merge; staging UAT and closed gates preserved.

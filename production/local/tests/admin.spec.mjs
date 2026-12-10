@@ -398,9 +398,11 @@ test('registered trading company return, rejection, reopen and owner-only exposu
 });
 test('ordinary listing approval and rejection preserve closed financial gates',async({page})=>{
  await login(page,'owner');
- const before=financialSnapshot();
  for(const [scenario,action] of [['approval','approve'],['rejection','reject']]){
   const id=listings[scenario];
+  const before=financialSnapshot();
+  const listingId=dbScalar('SELECT listing_id FROM adm006_listing_fixture WHERE request_id='+uuid(id));
+  expect(before.ledger_accounts.filter(a=>a.listing_id===listingId&&a.kind==='escrow')).toEqual([]);
   const row=requestRow(page,id);
   await row.getByRole('button',{name:/Assign .* to me/i}).click();
   await expect(row).toContainText('You');await openAssigned(page,id);
@@ -412,8 +414,26 @@ test('ordinary listing approval and rejection preserve closed financial gates',a
   const response=await result;expect(response.status(),await response.text()).toBe(200);
   await expect(page.getByRole('heading',{name:'Review queue'})).toBeVisible();
   expect(dbScalar("SELECT l.status FROM listings l JOIN listing_versions v ON v.listing_id=l.id JOIN approval_subjects s ON s.listing_version_id=v.id JOIN approval_requests r ON r.subject_id=s.id WHERE r.id="+uuid(id))).toBe(action==='approve'?'approved':'rejected');
+  const after=financialSnapshot();
+  if(action==='reject'){
+   expect(after).toEqual(before);
+  }else{
+   // Ordinary approval provisions one empty escrow account, not a financial posting.
+   // Assert the exact sanctioned delta; preserve every previously existing row.
+   const existingIds=new Set(before.ledger_accounts.map(a=>a.id));
+   const created=after.ledger_accounts.filter(a=>!existingIds.has(a.id));
+   expect(created).toHaveLength(1);
+   expect(created[0]).toEqual({
+    id:expect.stringMatching(/^[0-9a-f-]{36}$/i),
+    code:'escrow:'+listingId,kind:'escrow',listing_id:listingId,
+    party_id:null,currency_code:'USD',allow_negative:false,
+    created_at:expect.any(String)
+   });
+   expect(Number.isFinite(Date.parse(created[0].created_at))).toBe(true);
+   expect(after.ledger_entries.filter(e=>e.account_id===created[0].id)).toEqual([]);
+   expect({...after,ledger_accounts:after.ledger_accounts.filter(a=>existingIds.has(a.id))}).toEqual(before);
+  }
  }
- expect(financialSnapshot()).toEqual(before);
 });
 test('owner master-data creation, edit, revocation and denial are audited',async({page})=>{
  await login(page,'owner');await page.getByRole('link',{name:'Settings',exact:true}).click();
