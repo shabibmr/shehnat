@@ -8,7 +8,7 @@ import '../token_refresh.dart';
 
 /// Firebase retains the provider session. The backend remains the authority
 /// for customer account identity and eligibility.
-final class FirebaseSessionRepository implements ObservableGoogleSessionRepository {
+final class FirebaseSessionRepository implements InvestorRegistrationRepository {
   FirebaseSessionRepository(this._auth, this._baseUrl);
   final FirebaseAuth _auth;
   final String _baseUrl;
@@ -69,6 +69,29 @@ final class FirebaseSessionRepository implements ObservableGoogleSessionReposito
         }
       }
       rethrow;
+    } finally {
+      client.close();
+    }
+  }
+
+  @override
+  Future<SessionAccount> registerInvestor({required String providerUid, required String firstName, required String displayName}) async {
+    final token = await _tokenFor(providerUid, force: true);
+    final client = ApiClient(baseUrl: _baseUrl, token: token);
+    try {
+      final eligibility = await client.getJson('/api/v1/auth/registration-eligibility');
+      if (currentIdentity != providerUid) throw const SessionRevoked();
+      if (eligibility['eligible'] != true) {
+        // A previous submission may have succeeded despite a lost response.
+        // Never register again; only accept a freshly verified customer.
+        final user = _auth.currentUser;
+        if (user == null || user.uid != providerUid) throw const SessionRevoked();
+        return await _verify(user);
+      }
+      await InvestorApi(client).register(firstName: firstName, displayName: displayName);
+      final user = _auth.currentUser;
+      if (user == null || user.uid != providerUid) throw const SessionRevoked();
+      return await _verify(user);
     } finally {
       client.close();
     }
