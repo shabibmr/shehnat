@@ -27,6 +27,7 @@ Target: 15 December 2026. Priorities are proposed; actual acceptance requires st
 - [ ] INV-15 Server-authorized equity and treasury views; approved rules required.
 
 ## Integration status
+- PR #51 synchronized main including migration 059. Verified migration 048 profile returns the same party.version used by migration 021 update command. Country names resolved through metadata; widget tests added for exact edits, stale version, denied permission and session replacement. Analyzer brace fixes committed; fresh CI required.
 - PR #50 merged at 0420a9f; both latest Investor workflows passed, including widget/deep-link and durable-intent revocation tests. INV-06 code integration accepted; staging acceptance remains open. Earlier PR #50 pending entries are historical.
 - INV-07 started on codex/investor-profile: profile reads, versioned display-name-only update, fail-closed conflict handling, session-bound BLoC and read-only identity details. Dedicated regression and CI acceptance pending.
 - PR #50: initial access regression CI passed at 29dbd5b. Added actual GoRouter wallet deep-link, profile refresh, cached contribution revocation, session replacement and durable-intent revocation tests; provider cleanup avoids signing out a different identity. Fresh CI required before merge. INV-07 not started.

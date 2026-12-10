@@ -27,8 +27,10 @@ class Fixture {
       body={'id':account,'accountType':'customer','partyId':'p','permissions':ifPermitted()};
     }else if(r.url.path=='/api/v1/me/party'){
       body={'id':'p','display_name':name,'first_name':'Amina','status':'active','kyc_status':'approved','version':version};
+    }else if(r.url.path=='/api/v1/meta/countries'){
+      body={'items':[{'id':'in','name':'India'},{'id':'ae','name':'United Arab Emirates'}]};
     }else{
-      body={'version':version,'firstName':'Amina','dateOfBirth':'1990-01-01'};
+      body={'version':version,'firstName':'Amina','dateOfBirth':'1990-01-01','nationalityId':'in','residenceId':'ae'};
     }
     return http.Response(jsonEncode(body),200);
   }))),'a');
@@ -45,6 +47,9 @@ void main(){
     expect(saved.party.displayName,'New name');
     expect(saved.party.firstName,'Amina');
     expect(saved.identity['dateOfBirth'],'1990-01-01');
+    expect(saved.countryName(saved.identity['nationalityId']),'India');
+    expect(saved.countryName(saved.identity['residenceId']),'United Arab Emirates');
+    expect(saved.countryName('unknown'),'Country name unavailable');
   });
   test('invalid name and revoked permission never submit',() async{
     final f=Fixture(),repo=f.repository();

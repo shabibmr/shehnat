@@ -71,6 +71,8 @@ class _ProfileFormState extends State<_ProfileForm>{
           _detail('First name',data.party.firstName),
           _detail('Last name',data.party.lastName),
           _detail('Date of birth',identity?['dateOfBirth']),
+          _detail('Nationality',data.countryName(identity?['nationalityId'])),
+          _detail('Country of residence',data.countryName(identity?['residenceId'])),
           _detail('Mobile',mobile is Map?mobile['value']:null),
           _detail('Mobile verification',mobile is Map&&mobile['verified']==true?'Verified':'Not verified'),
           _detail('Address',address is Map?[address['line1'],address['line2'],address['city'],address['region'],address['postalCode']].whereType<String>().where((s)=>s.isNotEmpty).join(', '):null),
