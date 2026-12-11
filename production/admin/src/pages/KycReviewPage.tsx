@@ -166,7 +166,7 @@ export function KycReviewPage() {
         >
           <label className="field">
             <span className="label">Check</span>
-            <select value={checkType} onChange={(e) => setCheckType(e.target.value as CheckType)}>
+            <select aria-label="Check" value={checkType} onChange={(e) => setCheckType(e.target.value as CheckType)}>
               <option value="identity">Identity</option>
               <option value="address">Address</option>
               <option value="sanctions">Sanctions</option>
@@ -174,7 +174,7 @@ export function KycReviewPage() {
           </label>
           <label className="field">
             <span className="label">Result</span>
-            <select value={result} onChange={(e) => setResult(e.target.value as CheckResult)}>
+            <select aria-label="Result" value={result} onChange={(e) => setResult(e.target.value as CheckResult)}>
               <option value="pass">Pass</option>
               <option value="review">Needs review</option>
               <option value="fail">Fail</option>
@@ -184,7 +184,7 @@ export function KycReviewPage() {
             <span className="label">Notes (required)</span>
             <input value={notes} maxLength={1000} onChange={(e) => setNotes(e.target.value)} />
           </label>
-          <button type="submit" className="btn btn-secondary" disabled={!notes.trim() || addCheck.isPending}>
+          <button type="submit" className="btn btn-secondary" disabled={!notes.trim() || addCheck.isPending || decide.isPending || q.isFetching}>
             {addCheck.isPending ? 'Saving…' : 'Record check'}
           </button>
         </form>
@@ -197,7 +197,7 @@ export function KycReviewPage() {
       <Card title="Decision">
         <DecisionForm
           draftKey={`kyc:${id}`}
-          pending={decide.isPending}
+          pending={decide.isPending || addCheck.isPending || q.isFetching}
           error={decide.error ?? undefined}
           onSubmit={(action, reason) => decide.mutate({ action, reason })}
         />

@@ -56,6 +56,7 @@ export async function buildApp(config:Config,pool:Pool,verify:Verify=verifier(co
  app.post<{Body:{applicationType:string}}>('/api/v1/me/applications',{schema:{security,body:body({applicationType:{type:'string',enum:['identity_kyc','investor_registration','manager_registration','kyc_renewal']}},['applicationType'])}},async(req,reply)=>{
  const a=await actor(req,pool,verify);permission(a,'application.submit');customer(a);
  const result=await tx(pool,async c=>{try{const r=await c.query('SELECT public.iam_create_draft_application($1,$2) result',[a.id,req.body.applicationType]);return r.rows[0].result}catch(e){const code=(e as {code?:string}).code;if(code==='23505')throw new ApiError(409,'open_application_exists');if(code==='42501')throw new ApiError(403,'forbidden');if(code==='22023')throw new ApiError(400,'invalid_request');throw e}});
+ // A successful response must never precede the transaction commit.
  return reply.code(201).send(result);
  });
  app.get('/api/v1/me/documents',{schema:{security}},async req=>{const a=await actor(req,pool,verify);return {items:(await pool.query('SELECT id,document_type,status,created_at FROM documents WHERE owner_party_id=$1 ORDER BY created_at DESC LIMIT 100',[customer(a)])).rows}});

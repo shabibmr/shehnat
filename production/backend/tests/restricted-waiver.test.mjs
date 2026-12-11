@@ -159,8 +159,41 @@ test('restricted ordinary manager deposit: permission, exact amount, replay, gat
   assert.equal((await setup.query('SELECT balance_cents::text b FROM ledger_balances WHERE account_id=$1',[wallet])).rows[0].b,'10000');
   assert.equal((await setup.query("SELECT b.balance_cents::text b FROM ledger_accounts a JOIN ledger_balances b ON b.account_id=a.id WHERE a.kind='escrow' AND a.listing_id=$1",[f.listing_id])).rows[0].b,'20000');
   assert.equal((await setup.query('SELECT count(*)::int n FROM investment_review_receipts WHERE contribution_id=$1',[deposit.json().contributionId])).rows[0].n,0);
+  // Exercise the actual restricted read endpoints and posted refund commands
+  // against the disposable CI database, not direct refund inserts.
+  const listing='/api/v1/listings/'+f.listing_id;
+  const terms=await call('GET',listing,investor);assert.equal(terms.statusCode,200,terms.body);
+  const t=terms.json(),review={listingVersionId:t.approved_version_id,ruleCode:t.financial_rule_code,ruleRevision:t.financial_rule_revision,riskAcknowledged:true};
+  const ids=[];
+  for(let i=0;i<2;i++){
+   const funded=await call('POST',listing+'/contributions',investor,{amountCents:'10000',review},{'idempotency-key':crypto.randomUUID()});
+   assert.equal(funded.statusCode,200,funded.body);ids.push(funded.json().contributionId);
+  }
+  assert.notEqual(ids[0],ids[1]);
+  const portfolio='/api/v1/me/portfolio',detail=portfolio+'/'+f.listing_id;
+  const checkPortfolio=async refunded=>{
+   const response=await call('GET',portfolio,investor);assert.equal(response.statusCode,200,response.body);assert.equal(response.headers['cache-control'],'no-store');
+   const items=response.json().items.filter(x=>x.id===f.listing_id);assert.equal(items.length,1);
+   assert.equal(items[0].contributed_cents,'20000');assert.equal(items[0].refunded_cents,refunded?'20000':'0');assert.equal(items[0].contribution_count,2);
+   const d=await call('GET',detail,investor);assert.equal(d.statusCode,200,d.body);assert.equal(d.headers['cache-control'],'no-store');
+   assert.equal(d.json().contributed_cents,'20000');assert.equal(d.json().refunded_cents,refunded?'20000':'0');assert.equal(d.json().contribution_count,2);
+   assert.deepEqual(d.json().contributions.map(x=>x.id).sort(),ids.slice().sort());
+   for(const c of d.json().contributions){assert.equal(c.amount_cents,'10000');assert.equal(c.refunded_cents,refunded?'10000':'0')}
+   assert.equal((await call('GET',detail,manager)).statusCode,404);
+  };
+  await checkPortfolio(false);
+  const version=(await setup.query('SELECT version FROM listings WHERE id=$1',[f.listing_id])).rows[0].version;
+  const cancellation=async(actor,request,v,action)=>(await setup.query('SELECT public.cancellation_command($1,$2,$3,$4,$5,$6) result',[actor,f.listing_id,request,v,action,'synthetic refund read reconciliation'])).rows[0].result;
+  const proposed=await cancellation(f.maker_id,null,version,'propose');
+  const accepted=await cancellation(f.checker_id,proposed.id,proposed.version,'approve');
+  await setup.query("UPDATE system_settings SET value='true'::jsonb WHERE key='finance.cancellation_refunds_enabled'");
+  const executed=await cancellation(f.checker_id,accepted.id,accepted.version,'execute');assert.equal(executed.status,'executed');
+  await checkPortfolio(true);
+  assert.equal((await setup.query('SELECT balance_cents::text b FROM ledger_balances WHERE account_id=$1',[investorWallet])).rows[0].b,'30000');
+  assert.equal((await setup.query("SELECT b.balance_cents::text b FROM ledger_balances b JOIN ledger_accounts a ON a.id=b.account_id WHERE a.kind='escrow' AND a.listing_id=$1",[f.listing_id])).rows[0].b,'0');
+  assert.equal((await setup.query('SELECT count(*)::int n FROM contribution_refunds WHERE contribution_id=ANY($1::uuid[])',[ids])).rows[0].n,2);
  }finally{
-  try{await setup.query('ROLLBACK');await setup.query("UPDATE system_settings SET value='false'::jsonb WHERE key IN ('finance.shareholder_funding_enabled','finance.internal_funding_enabled','finance.treasury_funding_enabled'); DROP TABLE IF EXISTS restricted_waiver_fixture");await setup.query("RESET shehnat.test_funding_fixture_mode")}
+  try{await setup.query('ROLLBACK');await setup.query("UPDATE system_settings SET value='false'::jsonb WHERE key IN ('finance.shareholder_funding_enabled','finance.internal_funding_enabled','finance.treasury_funding_enabled','finance.cancellation_refunds_enabled'); DROP TABLE IF EXISTS restricted_waiver_fixture");await setup.query("RESET shehnat.test_funding_fixture_mode")}
   finally{setup.release();await app.close();await runtime.end();await owner.end()}
  }
 });
