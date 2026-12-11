@@ -63,12 +63,22 @@ while IFS= read -r -d '' manifest; do
   ) || { FAIL=$((FAIL + 1)); TOTAL=$((TOTAL + 1)); log "FAIL  $package_name / flutter pub get"; continue; }
   PASS=$((PASS + 1)); TOTAL=$((TOTAL + 1)); log "PASS  $package_name / flutter pub get"
 
-  run_check "$package_name / Dart format" bash -c \
-    'cd "$1" && dart format --output=none --set-exit-if-changed .' _ "$package_dir"
+  # Format authored Dart sources, not generated platform/build output.
+  run_check "$package_name / Dart format" bash -c '
+    cd "$1" || exit 1
+    paths=(lib)
+    [[ -d test ]] && paths+=(test)
+    dart format --output=none --set-exit-if-changed "${paths[@]}"
+  ' _ "$package_dir"
   run_check "$package_name / Flutter analyze" bash -c \
     'cd "$1" && flutter analyze' _ "$package_dir"
-  run_check "$package_name / Unit and widget tests" bash -c \
-    'cd "$1" && flutter test --reporter expanded --coverage' _ "$package_dir"
+
+  if [ -d "$package_dir/test" ]; then
+    run_check "$package_name / Unit and widget tests" bash -c \
+      'cd "$1" && flutter test --reporter expanded --coverage' _ "$package_dir"
+  else
+    skip_check "$package_name / Unit and widget tests (no test/ directory; add tests when the package has testable behavior)"
+  fi
 done < <(
   find "$ROOT/production" \
     \( -name .git -o -name build -o -name .dart_tool -o -name node_modules \
@@ -89,7 +99,14 @@ if command -v node >/dev/null 2>&1 && command -v npm >/dev/null 2>&1; then
     else
       skip_check "$package_name / npm ci (no package-lock.json; dependencies not installed by this script)"
     fi
-    run_check "$package_name / npm test" bash -c 'cd "$1" && npm test' _ "$package_dir"
+
+    # ADM-006 browser tests require the isolated stack and generated synthetic
+    # fixtures from production/local/start.sh; never start/reset that stack here.
+    if [ "$package_name" = "production/local" ] && [ ! -f "$package_dir/.state/ready" ]; then
+      skip_check "$package_name / npm test (local ADM-006 stack not ready; follow production/local/README.md, start.sh, then run npm test separately)"
+    else
+      run_check "$package_name / npm test" bash -c 'cd "$1" && npm test' _ "$package_dir"
+    fi
   done < <(
     find "$ROOT/production" \
       \( -name .git -o -name node_modules -o -name build -o -name .dart_tool \) -prune -o \
