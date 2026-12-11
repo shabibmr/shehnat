@@ -43,3 +43,8 @@ Coordinate approval queue response contracts with API tooling; retain assignment
 - Main synchronized within this commit. No backend schema, migration or financial changes; unit/build/browser CI not executed locally.
 
 - [Shared design-system acceptance](../../docs/DESIGN-SYSTEM-ACCEPTANCE.md) applies; authoritative visual reference and rendered acceptance remain unverified. No canonical completion or release acceptance claimed.
+
+## Second implementation slice — 2026-12-11
+
+- ADM-026/027: authored migration 075 for the existing authorized queue scope, request date, step and current applicant/Deal Broker display names, server type/assignment filters and bounded stable timestamp/UUID cursor. Treasury subjects without an applicant project null. Existing queue and assignment commands unchanged. Synthetic 101-row regression authored; no database execution verified. Cursor is a live queue, not a snapshot.
+- Remaining: actual restricted-runtime SQL acceptance, HTTP query/response contracts and exact regenerated declarations (coordinate PR #79), replace bounded client filters with server pages, browser authorization and design acceptance. No live migration applied. Both tasks remain unchecked.
