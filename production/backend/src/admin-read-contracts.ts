@@ -118,3 +118,33 @@ export const adminListingResponses={
  decision:read(object({status:string,version:integer,listingStatus:string,listingVersion:integer})),
  binary:binaryResponse,
 };
+
+// Treasury and withdrawal projections: 006/015/026/052/055/064.
+// Preserve nullable left-join values, historical snapshots and replay receipts.
+// Treasury balance is signed text; all original monetary values stay strings.
+const signedCents={type:'string',pattern:'^-?[0-9]+$'};
+const nullableSignedCents={...signedCents,nullable:true};
+const nullableBoolean={type:'boolean',nullable:true};
+const statusReceipt=object({id:string,status:string,version:integer});
+export const adminTreasuryResponses={
+ overdue:read(items(object({id:string,name:string,live_at:string,remaining_cents:cents}))),
+ propose:{201:object({id:string,approvalRequestId:string,status:{type:'string',enum:['proposed']}}),...errors},
+ requests:read(items(object({id:string,listing_id:string,listing_version_id:string,
+  request_type:string,amount_cents:cents,reason:string,requested_by:string,status:string,
+  approval_request_id:nullableString,created_at:string,overrun_request_id:nullableString,
+  approval_version:nullableInteger,current_step_id:nullableString,assigned_to:nullableString}))),
+ review:read(object({status:string,version:integer,assigned_to:nullableString})),
+ execute:read(object({contributionId:string,journalId:string,replayed:boolean})),
+ detail:read(object({id:string,listingId:string,status:string,approvalStatus:nullableString,
+  version:nullableInteger,amountCents:cents,remainingCents:{...cents,nullable:true},
+  treasuryBalanceCents:nullableSignedCents,amountStillMatches:nullableBoolean,
+  hasSufficientBalance:boolean,executionEnabled:boolean,contributionId:nullableString,journalId:nullableString,
+  history:array(object({id:string,actor_id:string,action:string,assignee_id:nullableString,reason:nullableString,created_at:string})),
+  hasMore:boolean,canCancel:boolean})),
+ cancel:read(statusReceipt),
+ withdrawalList:read(object({items:array(object({id:string,party_id:string,amount_cents:cents,status:string,
+  version:integer,bank_name_snapshot:nullableString,bank_last_four_snapshot:nullableString,created_at:string,
+  finance_approved_by:nullableString,owner_approved_by:nullableString,hold_status:string})),hasMore:boolean,externalPayoutEnabled:boolean})),
+ withdrawalDecision:read(statusReceipt),
+ expenseDecision:read(object({id:string,status:string,version:integer,journalId:nullableString,replayed:boolean})),
+};
