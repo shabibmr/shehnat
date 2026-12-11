@@ -45,3 +45,9 @@ Complete response schemas before regenerating types; coordinate shared staff rou
 - ADM-012: server-issued UUID request correlation (`X-Request-ID`) and bounded support references with no raw messages, body or credentials, preserving `role="alert"` accessible text compatibility with ADM-006 browser tests. Remaining: passing CI; support delivery is manual (copyable reference), no telemetry service introduced.
 
 All tasks remain unchecked until PR #79 verification passes. No production deployment, financial gate changes or live data used.
+
+
+### ADM-010 coverage follow-up
+- Audited the checked-in declarations at `bf058068`: 70 staff method/path operations; 42 have a declared success content schema and 28 lack one. The 45 initial contracts also include three non-staff session/metadata operations. Listing detail is one of the 28, not an extra operation.
+- Added an offline live-route inventory regression test to the backend and contract workflow; newly uncontracted staff operations and loss of previously contracted success responses fail CI. Existing gaps remain explicitly listed; this is not full contract acceptance.
+- Replaced the duplicate master row, shareholder candidate and shareholder review interfaces with generated aliases. No runtime authorization, response schema, financial logic, or migration changed. Fresh CI required. Complete each remaining producer contract and regenerate declarations from the actual backend before closing ADM-010.
