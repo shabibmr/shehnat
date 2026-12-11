@@ -3,13 +3,18 @@ import {overrun} from '../api/overrun';
 import { NavLink, Outlet } from 'react-router';
 import { useAuth, useMe } from '../auth/auth';
 
+import {staffIdentity} from '../api/staffIdentity';
+import {humanize} from '../lib/format';
+import '../styles/staff-identity.css';
 import { visibleAdminNavigation } from '../lib/adminNavigation';
 
 export function Layout() {
   const { signOut } = useAuth();
   const me = useMe();
   const cap=useQuery({queryKey:['overrun-capabilities'],queryFn:overrun.capabilities,retry:false});
+  const identity=useQuery({queryKey:['staff-identity',me.id],queryFn:()=>staffIdentity(me.id),retry:false,staleTime:0});
   const visible = visibleAdminNavigation(me, cap.error ? undefined : cap.data);
+  if(identity.isSuccess&&identity.data.roles.includes('owner'))visible.push({to:'/staff-directory',label:'Staff directory'});
   return (
     <div className="shell">
       <a className="skip-link" href="#main">
@@ -31,9 +36,13 @@ export function Layout() {
           </ul>
         </nav>
         <div className="sidebar-footer">
-          <p className="sidebar-user" title={me.id}>
-            Staff · {me.permissions.length} permissions
-          </p>
+          <div className="sidebar-user staff-identity" aria-live="polite">
+            {identity.isPending?'Loading staff identity…':identity.error?'Staff identity unavailable':<>
+              <strong>{identity.data.displayName??identity.data.email}</strong>
+              <span>{identity.data.roles.length?identity.data.roles.map(humanize).join(' · '):'No active roles'}</span>
+              {identity.data.displayName===null&&<span>Display name not configured</span>}
+            </>}
+          </div>
           <button type="button" className="btn btn-ghost-inverse" onClick={() => void signOut()}>
             Sign out
           </button>

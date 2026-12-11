@@ -50,3 +50,8 @@ Staff identity projection before permission-aware navigation and owner role mana
 
 - ADM-021/075: migration 074 authors explicit optional staff display name, self identity with active roles, paginated owner directory, and operator-only audited name and role updates with version checks. No fabricated names; no direct API grant for management writes, respecting migration 047. Role updates exclude owner targets, owner grants, self changes and revocation of the final active role (conservative candidate restriction, review required). Added synthetic denial, audit, stale version and grant/revoke regression. No execution evidence yet.
 - Remaining: agree on safe owner UI command boundary for previously operator-only management, HTTP contract and real generated declarations, staff identity UI, actual role revocation/browser and restricted runtime acceptance. No Firebase changes or live migration; tasks unchecked.
+
+## Third implementation slice — 2026-12-11
+
+- ADM-021: added authenticated actor-bound `/staff/identity` route, concrete schema, no-store, client response validation and sidebar real staff name/email fallback plus active roles. Explicit unavailable/missing-name states; no inferred role. ADM-075: added owner-scoped paginated read-only directory API and UI. Management writes remain operator-only; no authority expansion. Authored HTTP/decoder tests; execution pending.
+- Regenerate exact API declarations from actual generator output; no fabricated declaration and no weakened drift enforcement. Coordinate app.ts, App.tsx and Layout.tsx integration with other branches and PR #79. Actual permission revocation, owner management command boundary, browser and staging acceptance pending. Tasks remain unchecked.
