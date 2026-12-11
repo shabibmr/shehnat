@@ -1,0 +1,2 @@
+# Iteration 8
+Added requester-only metadata discovery with state filter and bounded keyset pagination, plus a bounded operator processor for existing atomic export commands. No result bytes are returned from discovery or processor, permissions are checked by the existing DB functions. No automatic scheduling or worker grant. Existing per-requester and global lifetime quotas and 1000-row export limit unchanged; retention, provider/storage policy, production worker identity and canonical contracts remain pending. SQL and mocked processor tests authored, not executed.
