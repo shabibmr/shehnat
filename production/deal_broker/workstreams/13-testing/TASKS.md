@@ -39,3 +39,9 @@ Own the feature module or test scope for this workstream under the Deal Broker a
 ## Completion evidence
 
 For each ID record PR/commit, CI runs, applicable unit/widget/API tests, negative authorization and error/retry cases; record unresolved backend, policy, signing and staging/device UAT separately. Preserve server-authoritative amounts and permissions, integer minor units, private evidence and idempotency where relevant. No production financial activation, live migration or deployment without authorization. Update only this checklist for assigned IDs; integration owner reconciles the canonical tracker upon accepted merge.
+
+## Implementation checkpoint
+
+DBR-100/101/103/106 partial: additional executable Flutter regression tests for revoked identity, 401 invalidation, redirect behavior, malformed responses, responsive layouts, RTL and basic semantics. DBR-102/104/105: integration and financial negative-case acceptance matrix authored; not executable end-to-end tests and not verified. DBR-107–111: release prerequisites, stop conditions and local build verification script authored; staging, signing, UAT and release remain pending. Existing CI retained. No other workstream merged, no deployment, no financial gate change. Acceptance boxes unchanged.
+
+See [acceptance matrix](ACCEPTANCE_MATRIX.md). Full integrated compilation and test runs required after branch integration. No test execution claimed.
