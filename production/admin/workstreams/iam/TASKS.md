@@ -37,3 +37,11 @@ Staff identity projection before permission-aware navigation and owner role mana
 - Update this scoped tracker and the corresponding canonical Admin tracker entries without replacing or reformatting unrelated tasks. Coordinate canonical tracker updates during PR integration.
 - Commit, push and open a pull request when implementation is ready; do not merge without required review/CI.
 - Staging UAT and business, financial and Sharia approvals remain separate. No deployment, live migration, financial activation or gate changes without explicit authorization.
+
+## Candidate implementation — 2026-12-11
+
+- ADM-020: Implemented candidate navigation filtering matching server application.review, listing.review, application.approve and settings.manage checks, preserving owner flag and explicit financial capabilities. Auth state changes recompute the links; regression cases authored. Direct URL access and all requests remain server-authorized; route/permission-revocation browser tests and acceptance still required.
+- ADM-021 and ADM-075: still pending; /me lacks staff name/role and migration 047 has no complete staff-management HTTP surface. Do not infer identity or role from permission counts. API contract generation required before schema changes.
+- Synchronized main within this commit; no backend schema, migration or financial changes. Unit/build/browser CI not executed locally.
+
+- [Shared design-system acceptance](../../docs/DESIGN-SYSTEM-ACCEPTANCE.md) applies; authoritative visual reference and rendered acceptance remain unverified. No canonical completion or release acceptance claimed.

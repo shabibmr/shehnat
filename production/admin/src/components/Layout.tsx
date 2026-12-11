@@ -3,22 +3,13 @@ import {overrun} from '../api/overrun';
 import { NavLink, Outlet } from 'react-router';
 import { useAuth, useMe } from '../auth/auth';
 
-// `permission` only hides links; the server still enforces every request.
-const nav: { to: string; label: string; permission?: string }[] = [
-  { to: '/approvals', label: 'Review queue' },
-  { to: '/listings', label: 'Listings in review' },
-  { to: '/rejected-registrations', label: 'Rejected registrations' },
-  { to: '/shareholders', label: 'Shareholders' },
-  { to: '/overrun', label: 'Overrun funding' },
-  { to: '/sales-proceeds', label: 'Sales and proceeds' },
-  { to: '/settings', label: 'Settings', permission: 'settings.manage' },
-];
+import { visibleAdminNavigation } from '../lib/adminNavigation';
 
 export function Layout() {
   const { signOut } = useAuth();
   const me = useMe();
   const cap=useQuery({queryKey:['overrun-capabilities'],queryFn:overrun.capabilities,retry:false});
-  const visible = nav.filter((n) => (n.to==='/overrun'||n.to==='/sales-proceeds')?(!cap.error&&(cap.data?.operations===true||cap.data?.finance===true)): (n.to === '/rejected-registrations' || n.to === '/shareholders') ? me.canReopenRegistrations === true : !n.permission || me.permissions.includes(n.permission));
+  const visible = visibleAdminNavigation(me, cap.error ? undefined : cap.data);
   return (
     <div className="shell">
       <a className="skip-link" href="#main">
