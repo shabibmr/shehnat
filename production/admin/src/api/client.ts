@@ -47,11 +47,11 @@ async function send(method: string, path: string, body?: unknown, idempotencyKey
   if (epoch !== sessionEpoch) throw new ApiError(401, 'session_changed');
   if (!res.ok) {
     let code = `http_${res.status}`;
-    let requestId: string | undefined;
+    let requestId = safeRequestId(res.headers.get('X-Request-ID'));
     try {
       const j = (await res.json()) as { code?: string; requestId?: string };
-      if (j.code) code = j.code;
-      requestId = j.requestId;
+      if (typeof j.code === 'string' && /^[a-z][a-z0-9_]{0,79}$/.test(j.code)) code = j.code;
+      requestId = requestId ?? safeRequestId(j.requestId);
     } catch {
       /* body was not JSON */
     }
@@ -70,6 +70,18 @@ export async function request<T>(method: string, path: string, body?: unknown, i
 
 export async function requestBlob(path: string): Promise<Blob> {
   return (await send('GET', path)).blob();
+}
+
+// Support references must be bounded identifiers, never arbitrary server text.
+export function safeRequestId(value: unknown): string | undefined {
+  return typeof value === 'string' && /^[A-Za-z0-9_.:-]{1,100}$/.test(value) ? value : undefined;
+}
+
+export function supportReport(error: unknown): string {
+  if (!(error instanceof ApiError)) return 'SHEHNAT Admin — connection or client error (no server reference).';
+  const id = safeRequestId(error.requestId);
+  const status = Number.isInteger(error.status) && error.status >= 100 && error.status <= 599 ? error.status : 'unknown';
+  return `SHEHNAT Admin — HTTP ${status}${id ? `; request ID: ${id}` : '; no server reference'}`;
 }
 
 // Plain-language messages for codes the backend is known to return.
@@ -93,8 +105,9 @@ const messages: Record<string, string> = {
 
 export function errorMessage(e: unknown): string {
   if (e instanceof ApiError) {
-    const base = messages[e.code] ?? `The request failed (${e.code}).`;
-    return e.requestId ? `${base} Reference: ${e.requestId}` : base;
+    const base = Object.hasOwn(messages, e.code) ? messages[e.code]! : 'The request failed.';
+    const id = safeRequestId(e.requestId);
+    return id ? `${base} Reference: ${id}` : base;
   }
   return 'The server could not be reached.';
 }
