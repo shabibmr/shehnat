@@ -1,19 +1,24 @@
 import {request} from './client';
+import type {paths} from './schema';
+type QueueOperation=paths['/api/v1/staff/approval-queue']['get'];
+type QueueResponse=QueueOperation['responses'][200]['content']['application/json'];
+type QueueQuery=NonNullable<QueueOperation['parameters']['query']>;
+export type QueueSubjectType=NonNullable<QueueQuery['type']>;
 import type {AssignmentFilter} from '../lib/reviewQueueFilter';
-export const queueSubjectTypes=['identity_kyc','investor_registration','manager_registration','kyc_renewal','listing_review','treasury_funding'];
-export interface QueueCursor{requestedAt:string;id:string}
+export const queueSubjectTypes:QueueSubjectType[]=['identity_kyc','investor_registration','manager_registration','kyc_renewal','listing_review','treasury_funding'];
+export type QueueCursor=NonNullable<QueueResponse['nextCursor']>;
 const record=(v:unknown):v is Record<string,unknown>=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const uuid=(v:unknown):v is string=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const timestamp=(v:unknown):v is string=>typeof v==='string'&&Number.isFinite(Date.parse(v));
 function invalid():never{throw new Error('Invalid review queue response');}
-function row(v:unknown){
+function row(v:unknown):QueueResponse['items'][number]{
  if(!record(v)||!uuid(v.id)||typeof v.subject_type!=='string'||typeof v.status!=='string'||!uuid(v.current_step_id)||
   !(v.assigned_to===null||uuid(v.assigned_to))||typeof v.version!=='number'||!Number.isSafeInteger(v.version)||v.version<1||
   !timestamp(v.requested_at)||typeof v.step_name!=='string'||!(v.applicant_name===null||typeof v.applicant_name==='string'))return invalid();
  return {id:v.id,subject_type:v.subject_type,status:v.status,current_step_id:v.current_step_id,assigned_to:v.assigned_to,
    version:v.version,requested_at:v.requested_at,step_name:v.step_name,applicant_name:v.applicant_name};
 }
-export function decodeApprovalQueuePage(v:unknown){
+export function decodeApprovalQueuePage(v:unknown):QueueResponse{
  if(!record(v)||!Array.isArray(v.items)||v.items.length>100||typeof v.hasMore!=='boolean')return invalid();
  const items=v.items.map(row);
  const c=v.nextCursor;
