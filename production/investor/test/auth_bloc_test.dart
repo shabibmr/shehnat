@@ -39,11 +39,28 @@ void main() {
       isA<AuthLoading>(), isA<AuthAuthenticated>(),
       isA<AuthLoading>(), isA<AuthSignedOut>(),
     ]));
+    final authenticated = bloc.stream.firstWhere((state) => state is AuthAuthenticated);
     bloc.add(const AuthCredentialSubmitted('test-token'));
+    await authenticated;
     bloc.add(const AuthSignOutRequested());
     await expected;
     expect(repo.account, isNull);
     await bloc.close();
+  });
+
+  test('logout queued before credential processing never publishes authentication', () async {
+    final repo = FakeSessionRepository();
+    final bloc = AuthBloc(repo);
+    final expected = expectLater(bloc.stream, emitsInOrder([
+      isA<AuthLoading>(), isA<AuthSignedOut>(), emitsDone,
+    ]));
+    final signedOut = bloc.stream.firstWhere((state) => state is AuthSignedOut);
+    bloc.add(const AuthCredentialSubmitted('test-token'));
+    bloc.add(const AuthSignOutRequested());
+    await signedOut;
+    await bloc.close();
+    await expected;
+    expect(repo.account, isNull);
   });
 
   test('rejected credential never authenticates', () async {

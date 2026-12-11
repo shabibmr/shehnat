@@ -23,8 +23,9 @@ final class AuthAuthenticated extends AuthState {
 }
 
 final class AuthFailure extends AuthState {
-  const AuthFailure(this.message);
+  const AuthFailure(this.message, {this.logoutPending = false});
   final String message;
+  final bool logoutPending;
 }
 
 final class AuthRegistrationRequired extends AuthState {
