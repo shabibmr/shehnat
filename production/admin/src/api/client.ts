@@ -110,6 +110,10 @@ const messages: Record<string, string> = {
   invalid_assignment: 'The assignment request was incomplete.',
   not_found: 'This record was not found, or it is no longer waiting for review.',
   invalid_request: 'Some of the information sent was not accepted.',
+  session_changed: 'Your staff session changed. Reload and try again.',
+  staff_management_blocked: 'This staff change is blocked. Resolve pending assignments or role requirements first.',
+  broker_lifecycle_blocked: 'This Deal Broker change is blocked by current commitments or eligibility requirements.',
+  audit_export_too_large: 'The audit interval contains more than 1,000 events. Narrow the date range or filters and try again.',
   rate_limited: 'Too many requests. Wait a minute and try again.',
   internal_error: 'Something went wrong on the server.',
 };
