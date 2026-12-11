@@ -8,6 +8,7 @@ import 'package:shehnat_deal_broker/core/config.dart';
 import 'package:shehnat_deal_broker/core/data/api_client.dart';
 import 'package:shehnat_deal_broker/core/domain/session_repository.dart';
 import 'package:shehnat_deal_broker/features/access/domain/access_repository.dart';
+import 'package:shehnat_deal_broker/features/access/data/broker_access_repository.dart';
 import 'package:shehnat_deal_broker/features/access/presentation/bloc/access_bloc.dart';
 import 'package:shehnat_deal_broker/features/access/presentation/bloc/access_event.dart';
 import 'package:shehnat_deal_broker/features/access/presentation/bloc/access_state.dart';
@@ -31,6 +32,45 @@ class ApprovedAccess implements AccessRepository {
 }
 
 void main() {
+  test('manager access requires a verified customer identity', () async {
+    for (final response in [
+      '{"accountType":"staff","id":"a","partyId":"p"}',
+      '{"accountType":"customer","id":"a","partyId":null}',
+      '{"accountType":"customer","id":"","partyId":"p"}',
+    ]) {
+      final api = BrokerApiClient('https://example.test', TestSession(),
+        MockClient((request) async {
+          expect(request.url.path, '/api/v1/me');
+          return http.Response(response, 200);
+        }));
+      expect(await BrokerAccessRepository(api).currentAccess(),
+        BrokerAccess.locked);
+      api.invalidate();
+    }
+  });
+
+  test('verified customer still requires an active manager profile', () async {
+    for (final profile in [
+      '{"role":"active","profile":null}',
+      '{"role":"suspended","profile":{}}',
+      '{"role":"active","profile":{}}',
+    ]) {
+      final paths = <String>[];
+      final api = BrokerApiClient('https://example.test', TestSession(),
+        MockClient((request) async {
+          paths.add(request.url.path);
+          return http.Response(request.url.path == '/api/v1/me'
+            ? '{"accountType":"customer","id":"a","partyId":"p"}'
+            : profile, 200);
+        }));
+      expect(await BrokerAccessRepository(api).currentAccess(),
+        profile == '{"role":"active","profile":{}}'
+          ? BrokerAccess.approved : BrokerAccess.locked);
+      expect(paths, ['/api/v1/me', '/api/v1/me/manager-profile']);
+      api.invalidate();
+    }
+  });
+
   testWidgets('protected initial link is denied without approval', (tester) async {
     await tester.pumpWidget(const DealBrokerApp(initialLocation: '/wallet'));
     await tester.pumpAndSettle();
