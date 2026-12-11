@@ -35,3 +35,11 @@ Coordinate approval queue response contracts with API tooling; retain assignment
 - Update this scoped tracker and the corresponding canonical Admin tracker entries without replacing or reformatting unrelated tasks. Coordinate canonical tracker updates during PR integration.
 - Commit, push and open a pull request when implementation is ready; do not merge without required review/CI.
 - Staging UAT and business, financial and Sharia approvals remain separate. No deployment, live migration, financial activation or gate changes without explicit authorization.
+
+## Candidate implementation — 2026-12-11
+
+- ADM-027: Candidate labelled type/assignment filters, clear action, loaded/matched counts and explicit 100-row server-limit disclosure. Retains server ordering, assigned reviewer and version checks; closes assignment picker on filter changes. Pure filter regression cases authored. This is deliberately a partial slice: actual server filtering and pagination beyond 100 are not implemented.
+- ADM-026 remains pending: current contract omits requested_at and applicant/step name. No fabricated names or dates; migration/API/contract generation still required.
+- Main synchronized within this commit. No backend schema, migration or financial changes; unit/build/browser CI not executed locally.
+
+- [Shared design-system acceptance](../../docs/DESIGN-SYSTEM-ACCEPTANCE.md) applies; authoritative visual reference and rendered acceptance remain unverified. No canonical completion or release acceptance claimed.

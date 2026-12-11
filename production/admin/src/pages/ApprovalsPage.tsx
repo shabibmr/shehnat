@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { filterReviewQueue, reviewQueueTypes, type AssignmentFilter } from '../lib/reviewQueueFilter';
+import '../styles/review-queue.css';
 import { validReviewerSelection } from '../lib/reviewPolicy';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router';
@@ -11,6 +13,10 @@ export function ApprovalsPage() {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['approvals'], queryFn: api.approvals });
 
+  const [typeFilter, setTypeFilter] = useState('');
+  const [assignmentFilter, setAssignmentFilter] = useState<AssignmentFilter>('all');
+  const rows = q.data?.items ?? [];
+  const visibleRows = filterReviewQueue(rows, me.id, typeFilter, assignmentFilter);
   const [selection, setSelection] = useState<{id:string;version:number}|null>(null);
   const [reviewer,setReviewer] = useState('');
   const [reason,setReason] = useState('');
@@ -39,6 +45,27 @@ export function ApprovalsPage() {
       }
     >
       <p className="muted">Pending approvals you are eligible to review, oldest first. Assign one to yourself to open it.</p>
+      <section className="card review-queue-filters" aria-label="Review queue filters">
+        <label className="field"><span className="label">Request type</span>
+          <select value={typeFilter} onChange={e => { setTypeFilter(e.target.value); closePicker(); }}>
+            <option value="">All types</option>
+            {reviewQueueTypes(rows, typeFilter).map(type => <option key={type} value={type}>{subjectLabel(type)}</option>)}
+          </select>
+        </label>
+        <label className="field"><span className="label">Assignment</span>
+          <select value={assignmentFilter} onChange={e => {
+            const value = e.target.value;
+            if (value === 'all' || value === 'mine' || value === 'unassigned' || value === 'other') {
+              setAssignmentFilter(value); closePicker();
+            }
+          }}>
+            <option value="all">All assignments</option><option value="mine">Assigned to me</option>
+            <option value="unassigned">Unassigned</option><option value="other">Other reviewer</option>
+          </select>
+        </label>
+        <button type="button" className="btn btn-secondary" onClick={() => { setTypeFilter(''); setAssignmentFilter('all'); closePicker(); }}>Clear filters</button>
+        {q.data && !q.error && <p className="muted review-queue-count" role="status">Showing {visibleRows.length} of {rows.length} loaded requests. Filters apply to the loaded queue only.{rows.length >= 100 ? ' The server returns at most 100 requests; more may exist.' : ''}</p>}
+      </section>
       {assign.error && <ErrorNote error={assign.error} />}
       {selection && <section className="card" aria-label="Assign reviewer">
         <h2 className="section-title">Assign eligible reviewer</h2>
@@ -57,6 +84,8 @@ export function ApprovalsPage() {
         <ErrorNote error={q.error} />
       ) : !q.data.items.length ? (
         <Empty>Nothing is waiting for review.</Empty>
+      ) : !visibleRows.length ? (
+        <Empty>No loaded requests match these filters.</Empty>
       ) : (
         <div className="table-wrap">
           <table className="table">
@@ -72,7 +101,7 @@ export function ApprovalsPage() {
               </tr>
             </thead>
             <tbody>
-              {q.data.items.map((r) => {
+              {visibleRows.map((r) => {
                 const mine = r.assigned_to === me.id;
                 const path = reviewPath(r);
                 const label = `${subjectLabel(r.subject_type)} ${r.id}`;
@@ -83,7 +112,7 @@ export function ApprovalsPage() {
                       <Status value={r.status} />
                     </td>
                     <td>{mine ? 'You' : r.assigned_to ? 'Another reviewer' : 'Unassigned'}</td>
-                    <td className="mono" style={{overflowWrap:'anywhere'}}>{r.id}</td>
+                    <td><bdi className="mono review-queue-id" dir="ltr">{r.id}</bdi></td>
                     <td className="row-actions">
                       {!r.assigned_to && (
                         <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => assign.mutate({request:r,assigneeId:me.id})} aria-label={`Assign ${label} to me`}>
