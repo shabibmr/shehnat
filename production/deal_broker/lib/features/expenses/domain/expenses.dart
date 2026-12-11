@@ -126,11 +126,45 @@ final class OverrunSummary {
   OverrunSummary.fromJson(ExpenseJson j):listingId=expenseId(j['listingId']),
     originalTarget=expenseCents(j['originalTargetCents']),initialCapital=expenseCents(j['initialCapitalCents']),
     overrunCapital=expenseCents(j['overrunCapitalCents']),totalCapital=expenseCents(j['totalNetCapitalCents']),
-    expectedEscrow=expenseCents(j['expectedEscrowCents'],signed:true),actualEscrow=expenseCents(j['actualEscrowCents'],signed:true),
+    expectedEscrow=j['expectedEscrowCents']==null?null:expenseCents(j['expectedEscrowCents'],signed:true),actualEscrow=j['actualEscrowCents']==null?null:expenseCents(j['actualEscrowCents'],signed:true),
     reconciliation=j['reconciliationStatus'] as String,hasMore=j['hasMore'] as bool,
     items=List.unmodifiable((j['items'] as List).map((e)=>OverrunRecord.fromJson(Map<String,dynamic>.from(e as Map))));
   final String listingId,reconciliation;
-  final BigInt originalTarget,initialCapital,overrunCapital,totalCapital,expectedEscrow,actualEscrow;
+  final BigInt originalTarget,initialCapital,overrunCapital,totalCapital;
+  final BigInt? expectedEscrow,actualEscrow;
   final bool hasMore;
   final List<OverrunRecord> items;
+}
+
+final class ExpensePlan{
+ ExpensePlan.fromDetail(String listingId,String shipmentId,ExpenseJson d):
+   listingId=expenseId(listingId),shipmentId=expenseId(shipmentId),
+   approvedVersionId=expenseId((d['listing'] as Map)['approved_version_id']),
+   listingStatus=(d['listing'] as Map)['status'] as String{
+   final l=d['listing'] as Map,p=d['plan'];
+   if(l['id']!=listingId||p is! Map||p['id']!=approvedVersionId)throw StateError('Approved plan required');
+   final sh=(d['shipments'] as List).whereType<Map>().singleWhere((s)=>s['id']==shipmentId);
+   goods=expenseCents(sh['expected_goods_cost_cents']);
+   steps=Map.unmodifiable({for(final s in (sh['steps'] as List).whereType<Map>())expenseId(s['id']):expenseCents(s['planned_cost_cents'])});
+   names=Map.unmodifiable({for(final s in (sh['steps'] as List).whereType<Map>())expenseId(s['id']):s['name'] as String});
+ }
+ final String listingId,shipmentId,approvedVersionId,listingStatus;
+ late final BigInt goods;
+ late final Map<String,BigInt> steps;
+ late final Map<String,String> names;
+ BigInt get total=>steps.values.fold(goods,(a,b)=>a+b);
+}
+bool sameExpenseIntent(ExpenseIntent a,ExpenseIntent b)=>a.actorId==b.actorId&&a.shipmentId==b.shipmentId&&a.key==b.key&&
+ a.draft.kind==b.draft.kind&&a.draft.categoryId==b.draft.categoryId&&a.draft.stepId==b.draft.stepId&&a.draft.description.trim()==b.draft.description.trim()&&
+ a.draft.amountCents==b.draft.amountCents&&a.draft.evidence.versionId==b.draft.evidence.versionId;
+ExpenseJson encodeExpenseIntent(ExpenseIntent i)=>{'actorId':i.actorId,'shipmentId':i.shipmentId,'key':i.key,'draft':i.draft.toJson()};
+ExpenseIntent decodeExpenseIntent(ExpenseJson j){
+ final d=j['draft'] as Map;
+ return ExpenseIntent(actorId:j['actorId'] as String,shipmentId:j['shipmentId'] as String,key:j['key'] as String,
+  draft:ExpenseDraft(kind:d['kind'] as String,categoryId:d['categoryId'] as String,description:d['description'] as String,amountCents:d['amountCents'] as String,stepId:d['stepId'] as String?,
+   evidence:ExpenseEvidence(versionId:d['documentVersionId'] as String,documentType:'expense_evidence',scanStatus:'clean')));
+}
+final class SavedExpenseReceipt{
+ const SavedExpenseReceipt(this.intent,this.receipt);
+ final ExpenseIntent intent;final ExpenseReceipt receipt;
 }

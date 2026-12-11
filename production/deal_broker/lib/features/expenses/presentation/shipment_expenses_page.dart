@@ -1,123 +1,99 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
 import '../domain/expenses.dart';
 import '../data/expense_repository.dart';
-
-/// Category and evidence selectors must be supplied by authorized server-backed
-/// integrations. Current API lacks customer expense categories and expense upload.
+import 'bloc/expense_bloc.dart';
+import 'bloc/expense_event.dart';
+import 'bloc/expense_state.dart';
 typedef ExpenseDraftPicker=Future<ExpenseDraft?> Function();
-
-class ShipmentExpensesPage extends StatefulWidget {
-  const ShipmentExpensesPage({super.key,required this.repository,required this.listingId,
-    required this.shipmentId,required this.plannedBudget,this.pickDraft});
-  final ExpenseRepository repository;
-  final String listingId,shipmentId;
-  /// Immutable approved goods + step budget supplied by listing detail, not a
-  /// sum of the repeated expense-record planned amounts.
-  final BigInt plannedBudget;
-  final ExpenseDraftPicker? pickDraft;
-  @override State<ShipmentExpensesPage> createState()=>_ShipmentExpensesPageState();
+class ShipmentExpensesPage extends StatelessWidget{
+ const ShipmentExpensesPage({super.key,required this.repository,required this.listingId,required this.shipmentId,required this.plannedBudget,this.pickDraft});
+ final ExpenseRepository repository;final String listingId,shipmentId;
+ final BigInt plannedBudget; // compatibility only; authoritative budget loaded again.
+ final ExpenseDraftPicker? pickDraft;
+ @override Widget build(BuildContext context)=>BlocProvider(key:ValueKey((repository,listingId,shipmentId)),
+   create:(_)=>ExpenseBloc(repository,listingId,shipmentId)..add(const ExpenseLoad()),child:_ExpenseBody(pickDraft:pickDraft));
 }
-class _ShipmentExpensesPageState extends State<ShipmentExpensesPage>{
-  late Future<(ExpenseSnapshot,OverrunSummary,ExpenseIntent?)> data;
-  int generation=0;bool busy=false,uncertain=false;
-  Future<(ExpenseSnapshot,OverrunSummary,ExpenseIntent?)> load()async{
-    final repo=widget.repository,listing=widget.listingId,shipment=widget.shipmentId;
-    return (await repo.load(shipment),await repo.overruns(listing),await repo.pending(shipment));
-  }
-  @override void initState(){super.initState();data=load();}
-  @override void didUpdateWidget(covariant ShipmentExpensesPage old){
-    super.didUpdateWidget(old);
-    if(!identical(old.repository,widget.repository)||old.listingId!=widget.listingId||old.shipmentId!=widget.shipmentId){
-      generation++;busy=false;uncertain=false;data=load();
-    }
-  }
-  Future<void> propose(ExpenseIntent? pending)async{
-    if(busy||(uncertain&&pending==null))return;
-    final g=generation,repo=widget.repository,shipment=widget.shipmentId;
-    setState(()=>busy=true);
-    try{
-      final draft=pending?.draft??await widget.pickDraft?.call();
-      if(draft==null||!mounted||g!=generation)return;
-      final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(
-        title:Text(pending==null?'Submit expense proposal?':'Retry original proposal?'),
-        content:Text('${draft.description}\nUSD ${expenseMoney(expenseCents(draft.amountCents))}\nNo payment is authorized by this submission.'),
-        actions:[
-          ShehnatButton(label:'Cancel',variant:ShehnatButtonVariant.secondary,onPressed:()=>Navigator.pop(c,false)),
-          ShehnatButton(label:'Confirm',onPressed:()=>Navigator.pop(c,true)),
-        ]));
-      if(ok!=true||!mounted||g!=generation)return;
-      if(pending==null){await repo.submit(shipment,draft);}else{await repo.retry(shipment);}
-      if(mounted&&g==generation)setState((){uncertain=false;data=load();});
-    }catch(_){
-      if(mounted&&g==generation)setState((){uncertain=true;data=load();});
-    }finally{
-      if(mounted&&g==generation)setState(()=>busy=false);
-    }
-  }
-  Future<void> showQuote(ExpenseRecord e)async{
-    final g=generation;
-    try{
-      final q=await widget.repository.quote(widget.listingId,e);
-      if(!mounted||g!=generation)return;
-      await showDialog<void>(context:context,builder:(c)=>AlertDialog(
-        title:const Text('Server overrun assessment'),
-        content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
-          Text('Budget excess: USD ${expenseMoney(q.excess)}'),
-          Text('Proceeds allocation: USD ${expenseMoney(q.proceeds)}'),
-          Text('Capital shortfall: USD ${expenseMoney(q.shortfall)}'),
-          const ShehnatCallout(message:'Operations and Treasury must authorize any overrun.'),
-        ]),actions:[ShehnatButton(label:'Close',onPressed:()=>Navigator.pop(c))]));
-    }catch(_){
-      if(mounted&&g==generation)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Quote unavailable. Refresh the expense.')));
-    }
-  }
-  @override Widget build(BuildContext context)=>FutureBuilder<(ExpenseSnapshot,OverrunSummary,ExpenseIntent?)>(
-    key:ValueKey((widget.repository,widget.listingId,widget.shipmentId)),future:data,builder:(c,s){
-      if(s.connectionState!=ConnectionState.done)return const Center(child:CircularProgressIndicator());
-      if(s.hasError||!s.hasData)return Center(child:ShehnatEmptyState(title:'Expense data unavailable',
-        action:ShehnatButton(label:'Refresh',onPressed:()=>setState(()=>data=load()))));
-      final (expenses,overruns,pending)=s.data!;
-      return ListView(padding:const EdgeInsets.all(ShehnatSpace.space2),children:[
-        const ShehnatDocHeader(title:'Shipment expenses',subtitle:'Proposals, payments and budget tracking'),
-        const SizedBox(height:ShehnatSpace.space2),
-        ShehnatPanel(title:'Shipment cost summary',child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          for(final e in {'Approved planned budget':widget.plannedBudget,'Confirmed paid expenses':expenses.totalPaid,
-            'Budget less paid expenses':widget.plannedBudget-expenses.totalPaid}.entries)
-            ShehnatMoneyRow(label:e.key,amount:expenseMoney(e.value),currency:'USD',asOf:'Latest refresh',source:'Approved plan / server expense summary'),
-          const ShehnatCallout(message:'Budget less paid is not available escrow or uncommitted capital. Pending commitments are excluded.'),
-          if(!expenses.executionEnabled)const ShehnatCallout(message:'Expense payment execution is disabled.'),
-        ])),
-        const SizedBox(height:ShehnatSpace.space2),
-        if(uncertain||pending!=null)const ShehnatCallout(message:'Prior proposal requires reconciliation. Do not create another command.'),
-        ShehnatButton(label:pending==null?'New expense proposal':'Retry original proposal',loading:busy,
-          onPressed:!busy&&(pending!=null||(!uncertain&&widget.pickDraft!=null))?()=>propose(pending):null),
-        if(widget.pickDraft==null&&pending==null)const ShehnatCallout(message:'New proposals require authorized expense category and scanned evidence selection.'),
-        ShehnatButton(label:'Refresh',variant:ShehnatButtonVariant.secondary,onPressed:busy?null:()=>setState(()=>data=load())),
-        if(expenses.hasMore)const Text('Showing latest 100 expense records; paid total is server-wide for this shipment.'),
-        for(final e in expenses.items)Padding(padding:const EdgeInsets.only(top:ShehnatSpace.space2),
-          child:ShehnatPanel(title:e.description,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-            Text('${e.kind} · ${e.status}'),
-            Text('Budget for expense category/step: USD ${expenseMoney(e.planned)}'),
-            if(e.actual!=null)Text('Proposed amount: USD ${expenseMoney(e.actual!)}'),
-            if(e.paymentConfirmed)Text('Paid: USD ${expenseMoney(e.paid!)}'),
-            if(e.status=='proposed')ShehnatButton(label:'View overrun assessment',variant:ShehnatButtonVariant.secondary,
-              onPressed:busy?null:()=>showQuote(e)),
-          ]))),
-        const SizedBox(height:ShehnatSpace.space2),
-        ShehnatPanel(title:'Listing-level Treasury funding',child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          for(final e in {'Initial capital':overruns.initialCapital,'Overrun capital':overruns.overrunCapital,
-            'Net capital':overruns.totalCapital,'Actual escrow':overruns.actualEscrow,'Expected escrow':overruns.expectedEscrow}.entries)
-            ShehnatMoneyRow(label:e.key,amount:expenseMoney(e.value),currency:'USD',asOf:'Latest refresh',source:'Server reconciliation'),
-          Text('Reconciliation: ${overruns.reconciliation}'),
-          for(final r in overruns.items)Padding(padding:const EdgeInsets.only(top:ShehnatSpace.space1),
-            child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-              Text('${r.status} · USD ${expenseMoney(r.shortfall)} shortfall'),
-              Text(r.reason),if(r.decisionReason!=null)Text(r.decisionReason!),
-              if(r.contributionRecorded)const Text('Treasury contribution recorded'),
-            ])),
-          if(overruns.hasMore)const Text('Showing latest 100 overrun requests.'),
-        ])),
-      ]);
-    });
+class _ExpenseBody extends StatefulWidget{
+ const _ExpenseBody({this.pickDraft});final ExpenseDraftPicker? pickDraft;
+ @override State<_ExpenseBody> createState()=>_ExpenseBodyState();
+}
+class _ExpenseBodyState extends State<_ExpenseBody>{
+ bool confirming=false;
+ String tr(String en,String ar)=>Localizations.localeOf(context).languageCode=='ar'?ar:en;
+ Future<void> propose(ExpenseState s)async{
+   if(confirming)return;
+   final bloc=context.read<ExpenseBloc>();setState(()=>confirming=true);
+   try{
+     final pending=s.pending,d=pending?.draft??await widget.pickDraft?.call();
+     if(d==null||!mounted||bloc.isClosed||!bloc.repo.isCurrent)return;
+     final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(
+       title:Text(pending==null?tr('Submit proposal?','إرسال الاقتراح؟'):tr('Retry original proposal?','إعادة محاولة الاقتراح الأصلي؟')),
+       content:Text('${d.description}\n${d.kind}\nUSD ${expenseMoney(expenseCents(d.amountCents))}\n${d.evidence.versionId}\n'+tr('No payment is authorized.','لا يتم تفويض أي دفع.')),
+       actions:[ShehnatButton(label:tr('Cancel','إلغاء'),variant:ShehnatButtonVariant.secondary,onPressed:()=>Navigator.pop(c,false)),
+         ShehnatButton(label:tr('Confirm','تأكيد'),onPressed:()=>Navigator.pop(c,true))]));
+     if(ok==true&&mounted&&!bloc.isClosed&&bloc.repo.isCurrent&&identical(bloc.state,s))bloc.add(pending==null?ExpenseSubmit(s.plan!,d):ExpenseRetry(pending));
+   }finally{if(mounted)setState(()=>confirming=false);}
+ }
+ Future<void> quote(ExpenseRecord e)async{
+   final bloc=context.read<ExpenseBloc>();
+   try{
+     final q=await bloc.repo.quote(bloc.listingId,e);
+     if(!mounted||bloc.isClosed||!bloc.repo.isCurrent)return;
+     await showDialog<void>(context:context,builder:(c)=>AlertDialog(title:Text(tr('Server overrun assessment','تقييم التجاوز من الخادم')),
+       content:Column(mainAxisSize:MainAxisSize.min,children:[
+         Text('${tr('Budget excess','تجاوز الميزانية')}: USD ${expenseMoney(q.excess)}'),
+         Text('${tr('Proceeds allocation','تخصيص العائدات')}: USD ${expenseMoney(q.proceeds)}'),
+         Text('${tr('Capital shortfall','عجز رأس المال')}: USD ${expenseMoney(q.shortfall)}'),
+         ShehnatCallout(message:tr('Operations and Treasury authorization required.','يلزم تفويض العمليات والخزينة.')),
+       ]),actions:[ShehnatButton(label:tr('Close','إغلاق'),onPressed:()=>Navigator.pop(c))]));
+   }catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('Quote unavailable','التقييم غير متاح'))));}
+ }
+ @override Widget build(BuildContext context)=>BlocBuilder<ExpenseBloc,ExpenseState>(builder:(c,s){
+   final bloc=c.read<ExpenseBloc>(),p=s.plan,e=s.expenses,o=s.overruns;
+   if(p==null||e==null||o==null)return Center(child:s.busy?const CircularProgressIndicator():ShehnatEmptyState(title:tr('Expenses unavailable','المصروفات غير متاحة'),
+     action:ShehnatButton(label:tr('Refresh','تحديث'),onPressed:()=>bloc.add(const ExpenseLoad()))));
+   final enabled=s.canWrite&&s.storageReady&&!s.busy&&!confirming&&bloc.repo.isCurrent;
+   final visibleActual=e.items.where((r)=>r.status!='rejected').fold(BigInt.zero,(n,r)=>n+(r.actual??BigInt.zero));
+   return ListView(padding:const EdgeInsets.all(ShehnatSpace.space2),children:[
+     ShehnatDocHeader(title:tr('Shipment expenses','مصروفات الشحنة')),
+     if(s.busy)const LinearProgressIndicator(),
+     ShehnatPanel(title:tr('Approved budget and payments','الميزانية المعتمدة والمدفوعات'),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+       for(final x in {tr('Goods budget','ميزانية البضاعة'):p.goods,tr('Total planned','إجمالي المخطط'):p.total,tr('Confirmed paid','المدفوع المؤكد'):e.totalPaid,tr('Budget less paid','الميزانية ناقص المدفوع'):p.total-e.totalPaid,tr('Loaded non-rejected proposals','الاقتراحات المحملة غير المرفوضة'):visibleActual}.entries)
+         ShehnatMoneyRow(label:x.key,amount:expenseMoney(x.value),currency:'USD',asOf:'Latest refresh',source:'Approved plan / expense summary'),
+       for(final x in p.steps.entries)Text('${p.names[x.key]}: USD ${expenseMoney(x.value)}'),
+       ShehnatCallout(message:tr('Budget less paid is not free escrow. Per-step commitments and full variance are not exposed.','الميزانية ناقص المدفوع ليست رصيد ضمان متاحاً. الالتزامات حسب الخطوة غير متاحة.')),
+       if(!e.executionEnabled)ShehnatCallout(message:tr('Payment execution disabled.','تنفيذ الدفع معطل.')),
+     ])),
+     if(!s.storageReady)ShehnatCallout(message:tr('Secure proposal storage unavailable; submission disabled.','تخزين الاقتراح الآمن غير متاح؛ الإرسال معطل.')),
+     if(s.uncertain||s.pending!=null)ShehnatCallout(message:tr('Prior command requires reconciliation. Do not create another proposal.','يتطلب الأمر السابق تسوية. لا تنشئ اقتراحاً آخر.')),
+     ShehnatButton(label:s.pending==null?tr('New expense proposal','اقتراح مصروف جديد'):tr('Retry original proposal','إعادة محاولة الاقتراح الأصلي'),
+       onPressed:enabled&&(s.pending!=null||(!s.uncertain&&p.listingStatus=='live'&&widget.pickDraft!=null))?()=>propose(s):null),
+     if(widget.pickDraft==null&&s.pending==null)ShehnatCallout(message:tr('Authorized category and evidence integration required.','يلزم ربط الفئة والمستندات المصرح بها.')),
+     ShehnatButton(label:tr('Refresh','تحديث'),variant:ShehnatButtonVariant.secondary,onPressed:s.busy||confirming?null:()=>bloc.add(const ExpenseLoad())),
+     if(e.hasMore)ShehnatCallout(message:tr('Latest 100 expenses only; paid total is server-wide.','آخر ١٠٠ مصروف فقط؛ إجمالي المدفوع من الخادم.')),
+     for(final x in e.items)ShehnatPanel(title:x.description,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+       Text('${x.kind} · ${x.status}'),
+       Text('${tr('Budget bucket USD','بند الميزانية بالدولار')}: ${expenseMoney(x.planned)}'),
+       if(x.actual!=null)Text('${tr('Proposed USD','المقترح بالدولار')}: ${expenseMoney(x.actual!)}'),
+       if(x.paymentConfirmed)...[Text('${tr('Paid USD','المدفوع بالدولار')}: ${expenseMoney(x.paid!)}'),SelectableText(x.journalId!)],
+       if(x.status=='proposed')ShehnatButton(label:tr('Overrun assessment','تقييم التجاوز'),variant:ShehnatButtonVariant.secondary,onPressed:s.busy?null:()=>quote(x)),
+     ])),
+     if(s.receipts.isNotEmpty)ShehnatPanel(title:tr('Saved proposal receipts','إيصالات الاقتراح المحفوظة'),child:Column(children:[
+       for(final saved in s.receipts)Text('${saved.intent.draft.description} · ${saved.receipt.id} · ${saved.receipt.status}'),
+       ShehnatCallout(message:tr('Historical submission receipts, not current payment status.','إيصالات إرسال سابقة وليست حالة دفع حالية.')),
+     ])),
+     ShehnatPanel(title:tr('Treasury overrun funding','تمويل تجاوز الخزينة'),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+       for(final x in {tr('Initial capital','رأس المال الأولي'):o.initialCapital,tr('Overrun capital','رأس مال التجاوز'):o.overrunCapital,tr('Net capital','صافي رأس المال'):o.totalCapital,tr('Actual escrow','الضمان الفعلي'):o.actualEscrow,tr('Expected escrow','الضمان المتوقع'):o.expectedEscrow}.entries)
+         if(x.value!=null)ShehnatMoneyRow(label:x.key,amount:expenseMoney(x.value!),currency:'USD',asOf:'Latest refresh',source:'Server reconciliation')else Text('${x.key}: ${tr('Unavailable','غير متاح')}'),
+       Text('${tr('Reconciliation','التسوية')}: ${o.reconciliation}'),
+       for(final row in s.rows)ShehnatPanel(title:row.status,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+         Text('USD ${expenseMoney(row.shortfall)}'),Text(row.reason),if(row.decisionReason!=null)Text(row.decisionReason!),
+         if(row.contributionRecorded)...[SelectableText(row.contributionId!),SelectableText(row.journalId!)],
+       ])),
+       if(s.hasMore)ShehnatButton(label:tr('Load more overruns','تحميل المزيد من التجاوزات'),variant:ShehnatButtonVariant.secondary,onPressed:s.busy?null:()=>bloc.add(const ExpenseMore())),
+     ])),
+   ]);
+ });
 }
