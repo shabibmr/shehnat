@@ -47,3 +47,8 @@ Coordinate event contracts across streams; enforce owner-only audit export and s
 
 - ADM-088: inspected PR #72 at af341ae7 and authored migration 086 using the existing notification table and read_at semantics, with staff-only recipient scoping, delivered in-app metadata, exact unread count, UUID cursor, idempotent read markers and account lock against suspension. No raw payload, template, duplicate index or delivery dispatch. Added synthetic 51-row, foreign access and replay regression. No execution evidence yet.
 - Remaining: HTTP contracts, exact generated types, shared inbox UI, event production acceptance, and integrated migration 071/086 compatibility. ADM-087 export remains pending. No live migrations or release acceptance; both tasks unchecked.
+
+## Third implementation slice — 2026-12-11
+
+- ADM-087: registered owner-scoped audit search HTTP route with concrete schemas, no-store and exact cursor. Added metadata search UI with action/entity/date filters and bounded fresh-authorized JSON page export; no raw details, unbounded bulk export or CSV. Full export policy and authorization/browser acceptance remain outstanding.
+- ADM-088: staff-only notification GET/read command routes, commit-before-response, paginated inbox and read markers, defensive decoders and tests. Generic metadata only until approved event templates/production integration; no notification dispatch. Coordinate migration 071 with PR #72 and route integration with PR #79. Exact generated declarations still required; do not fabricate or weaken drift enforcement. Unit/HTTP/browser/SQL execution not verified. No live changes; tasks remain unchecked.
