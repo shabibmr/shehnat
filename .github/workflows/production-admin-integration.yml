@@ -37,6 +37,10 @@ jobs:
         uses: ./.github/actions/local-postgres-stop
   browser:
     # Needs Docker Desktop running on the self-hosted runner.
+    # One shared port 55173 and Docker volume on this Mac. Extra runs wait.
+    concurrency:
+      group: shehnat-adm006-browser
+      queue: max
     runs-on: [self-hosted, macOS, ARM64, shehnat]
     timeout-minutes: 20
     steps:
