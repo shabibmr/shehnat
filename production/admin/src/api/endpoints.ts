@@ -8,6 +8,13 @@ type ReadPath = '/api/v1/me' | '/api/v1/staff/approvals' |
   '/api/v1/staff/approvals/{id}/reviewers' | '/api/v1/meta/countries' |
   '/api/v1/meta/categories' | '/api/v1/staff/registrations/rejected';
 type ReadResponse<P extends ReadPath> = paths[P]['get']['responses'][200]['content']['application/json'];
+type PostPath = '/api/v1/staff/approvals/{id}/actions' | '/api/v1/staff/registrations/{id}/reopen' |
+  '/api/v1/staff/kyc/{id}/checks' | '/api/v1/staff/kyc/{id}/decision' |
+  '/api/v1/staff/manager-applications/{id}/decision';
+type PostResponse<P extends PostPath> = paths[P]['post']['responses'][200]['content']['application/json'];
+type PostBody<P extends PostPath> = paths[P]['post']['requestBody']['content']['application/json'];
+type ExposureOperation = paths['/api/v1/staff/settings/manager-default-exposure']['patch'];
+type ExposureResponse = ExposureOperation['responses'][200]['content']['application/json'];
 
 export type Cents = string; // PostgreSQL bigint arrives as a string
 
@@ -210,22 +217,22 @@ export const api = {
   saveCategory: (body:MasterEdit & {code:string;parentId?:string;sortOrder:number}) => request<MasterRow>('POST','/api/v1/staff/master-data/product-categories/categories',body),
   blockCountry: (body:{countryId:string;restrictionType:string;reason:string}) => request<MasterRow>('POST','/api/v1/staff/master-data/country-restrictions',body),
   revokeCountry: (id:string,version:number,reason:string) => request<MasterRow>('POST',`/api/v1/staff/master-data/country-restrictions/${id}/revoke`,{version,reason}),
-  saveDefaultExposure: (version:number,exposureLimitCents:string,reason:string) => request<{version:number;defaultExposureLimitCents:string}>('PATCH','/api/v1/staff/settings/manager-default-exposure',{version,exposureLimitCents,reason}),
+  saveDefaultExposure: (version:number,exposureLimitCents:string,reason:string) => request<ExposureResponse>('PATCH','/api/v1/staff/settings/manager-default-exposure',{version,exposureLimitCents,reason}),
   rejectedRegistrations: () => request<ReadResponse<'/api/v1/staff/registrations/rejected'>>('GET','/api/v1/staff/registrations/rejected'),
-  reopenRegistration: (id:string,version:number,reason:string) => request<{applicationId:string;status:'returned';version:number;revision:number}>('POST',`/api/v1/staff/registrations/${id}/reopen`,{version,reason}),
+  reopenRegistration: (id:string,version:number,reason:string) => request<PostResponse<'/api/v1/staff/registrations/{id}/reopen'>>('POST',`/api/v1/staff/registrations/${id}/reopen`,{version,reason}),
   me: () => request<Me>('GET', '/api/v1/me'),
 
   approvals: () => request<ReadResponse<'/api/v1/staff/approvals'>>('GET', '/api/v1/staff/approvals'),
   eligibleReviewers: (id: string) => request<ReadResponse<'/api/v1/staff/approvals/{id}/reviewers'>>('GET', `/api/v1/staff/approvals/${id}/reviewers`),
   assign: (id: string, version: number, assigneeId: string, reason?: string) =>
-    request<ApprovalRequest>('POST', `/api/v1/staff/approvals/${id}/actions`, {
+    request<PostResponse<'/api/v1/staff/approvals/{id}/actions'>>('POST', `/api/v1/staff/approvals/${id}/actions`, {
       action: 'assign',
       assigneeId,
       version,
       ...(reason ? {reason} : {}),
     }),
   unassign: (id: string, version: number) =>
-    request<ApprovalRequest>('POST', `/api/v1/staff/approvals/${id}/actions`, {
+    request<PostResponse<'/api/v1/staff/approvals/{id}/actions'>>('POST', `/api/v1/staff/approvals/${id}/actions`, {
       action: 'unassign',
       version,
     }),
@@ -237,16 +244,16 @@ export const api = {
   kycReview: (id: string) => request<KycReview>('GET', `/api/v1/staff/kyc/${id}`),
   kycCheck: (
     id: string,
-    body: { version: number; checkType: 'identity' | 'address' | 'sanctions'; result: 'pass' | 'fail' | 'review'; notes: string },
-  ) => request<{ checkId: string; version: number }>('POST', `/api/v1/staff/kyc/${id}/checks`, body),
-  kycDecision: (id: string, body: Decision) => request<unknown>('POST', `/api/v1/staff/kyc/${id}/decision`, body),
+    body: PostBody<'/api/v1/staff/kyc/{id}/checks'>,
+  ) => request<PostResponse<'/api/v1/staff/kyc/{id}/checks'>>('POST', `/api/v1/staff/kyc/${id}/checks`, body),
+  kycDecision: (id: string, body: PostBody<'/api/v1/staff/kyc/{id}/decision'>) => request<PostResponse<'/api/v1/staff/kyc/{id}/decision'>>('POST', `/api/v1/staff/kyc/${id}/decision`, body),
   kycDocument: (id: string, documentId: string) =>
     requestBlob(`/api/v1/staff/kyc/${id}/documents/${documentId}`),
 
   managerApplication: (id: string) =>
     request<DealBrokerRegistration>('GET', `/api/v1/staff/manager-applications/${id}`),
-  managerDecision: (id: string, body: Decision & { exposureLimitCents?: Cents; tradingVerified?: boolean }) =>
-    request<unknown>('POST', `/api/v1/staff/manager-applications/${id}/decision`, body),
+  managerDecision: (id: string, body: PostBody<'/api/v1/staff/manager-applications/{id}/decision'>) =>
+    request<PostResponse<'/api/v1/staff/manager-applications/{id}/decision'>>('POST', `/api/v1/staff/manager-applications/${id}/decision`, body),
   managerDocument: (id: string, documentId: string) =>
     requestBlob(`/api/v1/staff/manager-applications/${id}/documents/${documentId}`),
 
