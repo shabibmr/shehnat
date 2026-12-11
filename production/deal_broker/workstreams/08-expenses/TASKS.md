@@ -28,3 +28,9 @@ Own the feature module or test scope for this workstream under the Deal Broker a
 ## Completion evidence
 
 For each ID record PR/commit, CI runs, applicable unit/widget/API tests, negative authorization and error/retry cases; record unresolved backend, policy, signing and staging/device UAT separately. Preserve server-authoritative amounts and permissions, integer minor units, private evidence and idempotency where relevant. No production financial activation, live migration or deployment without authorization. Update only this checklist for assigned IDs; integration owner reconciles the canonical tracker upon accepted merge.
+
+## Implementation checkpoint
+
+Initial code authored for DBR-061–069: typed planned/unplanned expense proposals, strict amount/step/evidence validation, durable actor-scoped intent contract and same-key retry, approval versus posted payment display, server paid total and approved budget comparison, read-only overrun quote/request and Treasury contribution/reconciliation display, shared SHEHNAT financial components, domain regression tests. No ledger, approval, overrun proposal or payment command exposed to the broker.
+
+Remaining: broker-authorized active expense category read and clean expense_evidence upload (current API lacks these), actual draft form/picker, concrete durable command store, approved budget retrieval and complete shipment financial statement, per-step commitment variance and pagination, BLoC/router integration, localization, compile/CI and staging. Overrun proposal remains Operations-only; no broker override. Acceptance boxes unchanged; no PR/merge.

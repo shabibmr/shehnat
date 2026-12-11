@@ -1,0 +1,136 @@
+typedef ExpenseJson = Map<String,dynamic>;
+
+String expenseId(Object? value) {
+  if(value is! String || !RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$').hasMatch(value)) {
+    throw const FormatException('Invalid identifier');
+  }
+  return value;
+}
+BigInt expenseCents(Object? value,{bool signed=false}) {
+  if(value is! String || !(signed?RegExp(r'^-?(0|[1-9][0-9]{0,19})$'):RegExp(r'^(0|[1-9][0-9]{0,19})$')).hasMatch(value)) {
+    throw const FormatException('Invalid minor units');
+  }
+  return BigInt.parse(value);
+}
+String expenseMoney(BigInt value) {
+  final n=value.abs(),h=BigInt.from(100);
+  return '${value.isNegative?'-':''}${n~/h}.${(n%h).toString().padLeft(2,'0')}';
+}
+String expenseText(String value,int max) {
+  final text=value.trim();
+  if(text.isEmpty||text.length>max)throw const FormatException('Invalid expense text');
+  return text;
+}
+
+final class ExpenseRecord {
+  ExpenseRecord.fromJson(ExpenseJson j):id=expenseId(j['id']),kind=j['expense_kind'] as String,
+    description=j['description'] as String,status=j['status'] as String,version=j['version'] as int,
+    planned=expenseCents(j['planned_amount_cents']),
+    actual=j['actual_amount_cents']==null?null:expenseCents(j['actual_amount_cents']),
+    paid=j['paid_cents']==null?null:expenseCents(j['paid_cents']),
+    journalId=j['ledger_transaction_id']==null?null:expenseId(j['ledger_transaction_id']) {
+    if(version<1||(paid==null)!=(journalId==null)||
+       (paid!=null&&(actual==null||paid!=actual||status!='closed'))) {
+      throw const FormatException('Inconsistent expense record');
+    }
+  }
+  final String id,kind,description,status;
+  final int version;
+  final BigInt planned;
+  final BigInt? actual,paid;
+  final String? journalId;
+  bool get paymentConfirmed=>status=='closed'&&paid!=null&&journalId!=null;
+  /// The planned amount on each row is the bucket budget, not a line allocation.
+  /// Never sum these repeated amounts across expense proposals.
+  BigInt? get individualBudgetDifference=>actual==null?null:actual!-planned;
+}
+final class ExpenseSnapshot {
+  ExpenseSnapshot.fromJson(ExpenseJson j):items=List.unmodifiable((j['items'] as List).map((e)=>
+    ExpenseRecord.fromJson(Map<String,dynamic>.from(e as Map)))),
+    hasMore=j['hasMore'] as bool,executionEnabled=j['executionEnabled'] as bool,
+    totalPaid=expenseCents(j['paidCents']);
+  final List<ExpenseRecord> items;
+  final bool hasMore,executionEnabled;
+  final BigInt totalPaid;
+}
+final class ExpenseCategory {
+  ExpenseCategory({required this.id,required this.name}){expenseId(id);expenseText(name,100);}
+  final String id,name;
+}
+final class ExpenseEvidence {
+  ExpenseEvidence({required this.versionId,required this.documentType,required this.scanStatus}){
+    expenseId(versionId);
+    if(documentType!='expense_evidence'||scanStatus!='clean')throw StateError('Clean expense evidence required');
+  }
+  final String versionId,documentType,scanStatus;
+}
+final class ExpenseDraft {
+  ExpenseDraft({required this.kind,required this.categoryId,required this.description,
+    required this.amountCents,required this.evidence,this.stepId}){
+    if(!const {'goods','step','unplanned'}.contains(kind)||(kind=='step')!=(stepId!=null)) {
+      throw const FormatException('Invalid expense kind or step');
+    }
+    expenseId(categoryId);if(stepId!=null)expenseId(stepId);
+    expenseText(description,1000);
+    final amount=expenseCents(amountCents);
+    if(amount<BigInt.one||amount>BigInt.from(1000000000))throw const FormatException('Expense outside permitted range');
+  }
+  final String kind,categoryId,description,amountCents;
+  final String? stepId;
+  final ExpenseEvidence evidence;
+  ExpenseJson toJson()=>{'kind':kind,'categoryId':categoryId,'description':description.trim(),
+    'amountCents':amountCents,'documentVersionId':evidence.versionId,if(stepId!=null)'stepId':stepId};
+}
+final class ExpenseIntent {
+  ExpenseIntent({required this.actorId,required this.shipmentId,required this.key,required this.draft}){
+    expenseId(actorId);expenseId(shipmentId);
+    if(!RegExp(r'^[A-Za-z0-9_.:-]{1,100}$').hasMatch(key))throw const FormatException('Invalid command key');
+  }
+  final String actorId,shipmentId,key;
+  final ExpenseDraft draft;
+}
+final class ExpenseReceipt {
+  ExpenseReceipt.fromJson(ExpenseJson j):id=expenseId(j['id']),status=j['status'] as String,
+    version=j['version'] as int,replayed=j['replayed'] as bool {
+    if(version<1||!const {'proposed','approved','rejected','closed'}.contains(status))throw const FormatException('Invalid proposal response');
+  }
+  final String id,status;
+  final int version;
+  final bool replayed;
+}
+
+final class OverrunQuote {
+  OverrunQuote.fromJson(ExpenseJson j):expenseIdValue=expenseId(j['expenseId']),
+    listingId=expenseId(j['listingId']),expenseVersion=j['expenseVersion'] as int,
+    amount=expenseCents(j['amountCents']),excess=expenseCents(j['budgetExcessCents']),
+    proceeds=expenseCents(j['proceedsCents']),shortfall=expenseCents(j['shortfallCents']),
+    availableCapital=expenseCents(j['availableCapitalCents']){
+    if(expenseVersion<1||excess>amount||proceeds>amount)throw const FormatException('Invalid quote');
+  }
+  final String expenseIdValue,listingId;
+  final int expenseVersion;
+  final BigInt amount,excess,proceeds,shortfall,availableCapital;
+}
+final class OverrunRecord {
+  OverrunRecord.fromJson(ExpenseJson j):id=expenseId(j['id']),expense=expenseId(j['expense_id']),
+    status=j['status'] as String,reason=j['reason'] as String,decisionReason=j['decision_reason'] as String?,
+    amount=expenseCents(j['amount_cents']),excess=expenseCents(j['budget_excess_cents']),
+    shortfall=expenseCents(j['shortfall_cents']),contributionId=j['contribution_id']==null?null:expenseId(j['contribution_id']),
+    journalId=j['journal_id']==null?null:expenseId(j['journal_id']);
+  final String id,expense,status,reason;
+  final String? decisionReason,contributionId,journalId;
+  final BigInt amount,excess,shortfall;
+  bool get contributionRecorded=>contributionId!=null&&journalId!=null;
+}
+final class OverrunSummary {
+  OverrunSummary.fromJson(ExpenseJson j):listingId=expenseId(j['listingId']),
+    originalTarget=expenseCents(j['originalTargetCents']),initialCapital=expenseCents(j['initialCapitalCents']),
+    overrunCapital=expenseCents(j['overrunCapitalCents']),totalCapital=expenseCents(j['totalNetCapitalCents']),
+    expectedEscrow=expenseCents(j['expectedEscrowCents'],signed:true),actualEscrow=expenseCents(j['actualEscrowCents'],signed:true),
+    reconciliation=j['reconciliationStatus'] as String,hasMore=j['hasMore'] as bool,
+    items=List.unmodifiable((j['items'] as List).map((e)=>OverrunRecord.fromJson(Map<String,dynamic>.from(e as Map))));
+  final String listingId,reconciliation;
+  final BigInt originalTarget,initialCapital,overrunCapital,totalCapital,expectedEscrow,actualEscrow;
+  final bool hasMore;
+  final List<OverrunRecord> items;
+}
