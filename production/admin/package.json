@@ -12,7 +12,8 @@
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
-    "gen:api": "openapi-typescript http://localhost:8080/documentation/json -o src/api/schema.d.ts"
+    "gen:api": "npm --prefix ../backend run build && node scripts/generate-api.mjs",
+    "gen:api:check": "node scripts/generate-api.mjs --check"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.90.0",
