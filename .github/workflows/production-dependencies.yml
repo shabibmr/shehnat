@@ -6,6 +6,9 @@ on:
     paths: ['production/admin/package*.json','production/backend/package*.json','production/backend/Dockerfile*','production/staging/Admin.Dockerfile','.github/workflows/production-dependencies.yml']
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   reproducible-install:
     runs-on: [self-hosted, macOS, ARM64, shehnat]

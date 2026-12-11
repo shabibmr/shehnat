@@ -6,6 +6,9 @@ on:
     paths: ['production/staging/**', 'production/backend/**','production/admin/staging-nginx.conf','.github/workflows/staging-security-tests.yml','.github/workflows/staging-deploy.yml']
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   test:
     runs-on: [self-hosted, macOS, ARM64, shehnat]

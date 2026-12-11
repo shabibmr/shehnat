@@ -6,6 +6,9 @@ on:
     paths: ['production/investor/android/**','production/investor/ios/**','production/investor/scripts/**','production/investor/config/**','production/investor/pubspec.*','production/investor/lib/**','production/packages/shehnat_ui/**','.github/workflows/investor-native-smoke.yml']
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   android:
     runs-on: [self-hosted, macOS, ARM64, shehnat]

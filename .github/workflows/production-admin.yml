@@ -6,6 +6,9 @@ on:
     paths: ['production/admin/**', '.github/workflows/production-admin.yml']
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   admin:
     runs-on: [self-hosted, macOS, ARM64, shehnat]

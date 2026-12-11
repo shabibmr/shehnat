@@ -6,6 +6,9 @@ on:
     paths: ['production/admin/**','production/backend/**','.github/workflows/production-admin-api-contracts.yml']
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   contracts:
     runs-on: [self-hosted, macOS, ARM64, shehnat]

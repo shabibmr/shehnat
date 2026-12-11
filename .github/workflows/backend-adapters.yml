@@ -6,6 +6,9 @@ on:
     paths: ['production/backend/**', '.github/workflows/backend-adapters.yml']
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   adapters:
     runs-on: [self-hosted, macOS, ARM64, shehnat]

@@ -6,6 +6,9 @@ on:
     paths: ['production/backend/**','database/**','.github/workflows/production-backend.yml']
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   backend:
     runs-on: [self-hosted, macOS, ARM64, shehnat]

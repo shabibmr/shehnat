@@ -6,6 +6,9 @@ on:
     paths: ['production/local/**','production/admin/**','production/backend/**','database/**','.github/workflows/production-admin-integration.yml']
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   pg18-validation:
     runs-on: [self-hosted, macOS, ARM64, shehnat]
