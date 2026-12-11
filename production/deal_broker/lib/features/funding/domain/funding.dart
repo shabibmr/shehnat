@@ -89,7 +89,7 @@ final class FundingSnapshot {
     return difference.isNegative ? BigInt.zero : difference;
   }
   bool canDeposit(DateTime now) => progress.status == 'approved' && !progress.waived &&
-      progress.deposit > BigInt.zero && progress.deposit <= BigInt.from(9999999999) &&
+      progress.raised == BigInt.zero && progress.deposit > BigInt.zero && progress.deposit <= BigInt.from(9999999999) &&
       deadline != null && deadline!.isAfter(now.toUtc()) && wallet != null &&
       wallet!.enabled && !wallet!.restricted && wallet!.balance >= progress.deposit;
 }
@@ -117,4 +117,15 @@ final class DepositReceipt {
         replayed = json['replayed'] as bool;
   final String contributionId, journalId;
   final bool replayed;
+}
+
+bool sameDepositIntent(DepositIntent a,DepositIntent b)=>a.actorId==b.actorId&&a.listingId==b.listingId&&
+  a.approvedVersionId==b.approvedVersionId&&a.version==b.version&&a.amountCents==b.amountCents&&a.key==b.key;
+FundingJson encodeDeposit(DepositIntent i)=>{'actorId':i.actorId,'listingId':i.listingId,'approvedVersionId':i.approvedVersionId,
+  'version':i.version,'amountCents':i.amountCents,'key':i.key};
+DepositIntent decodeDeposit(FundingJson j)=>DepositIntent(actorId:j['actorId'] as String,listingId:j['listingId'] as String,
+  approvedVersionId:j['approvedVersionId'] as String,version:j['version'] as int,amountCents:j['amountCents'] as String,key:j['key'] as String);
+final class ConfirmedDeposit{
+ const ConfirmedDeposit(this.intent,this.receipt);
+ final DepositIntent intent;final DepositReceipt receipt;
 }

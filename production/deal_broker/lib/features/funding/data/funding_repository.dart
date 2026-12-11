@@ -11,6 +11,7 @@ abstract interface class DepositIntentStore {
   Future<DepositIntent?> pending(String actorId, String listingId);
   Future<DepositIntent> reserve(DepositIntent intent);
   Future<void> confirm(DepositIntent intent, DepositReceipt receipt);
+  Future<ConfirmedDeposit?> confirmed(String actorId,String listingId);
 }
 
 final class FundingRepository {
@@ -22,7 +23,19 @@ final class FundingRepository {
   final DepositIntentStore store;
   final String Function() newKey;
 
+  bool get isCurrent=>api.session.isCurrent;
+  Future<void> requireActor()async{
+    final a=await api.get('/api/v1/me');
+    if(!isCurrent||a['id']!=fundingId(actorId)||a['accountType']!='customer')throw StateError('Actor changed');
+  }
+  Future<void> requireWriter()async{
+    await requireActor();
+    final a=await api.get('/api/v1/me'),p=await api.get('/api/v1/me/party'),m=await api.get('/api/v1/me/manager-profile');
+    if(!isCurrent||a['id']!=actorId||a['partyId'] is! String||a['partyId']!=p['id']||p['status']!='active'||p['kyc_status']!='approved'||
+      m['role']!='active'||m['profile'] is! Map||a['permissions'] is! List||!(a['permissions'] as List).contains('listing.create'))throw StateError('Manager permission required');
+  }
   Future<FundingSnapshot> load(String id) async {
+    await requireActor();
     fundingId(id);
     final detail = await api.get('/api/v1/me/listings/$id');
     final lifecycle = await api.get('/api/v1/me/listings/$id/lifecycle');
@@ -33,13 +46,24 @@ final class FundingRepository {
     } on ApiFailure catch (e) {
       if (e.status != 409) rethrow; // Unprovisioned wallet: read only.
     }
-    return FundingSnapshot(progress, wallet, lifecycle, detail, loadedAt: DateTime.now());
+    final latest=await api.get('/api/v1/me/listings/$id');
+    final first=detail['listing'] as Map,last=latest['listing'] as Map;
+    if(first['id']!=id||last['id']!=id||progress.id!=id||first['version']!=last['version']||first['status']!=last['status']||
+      first['approved_version_id']!=last['approved_version_id'])throw StateError('Listing changed during refresh');
+    return FundingSnapshot(progress, wallet, lifecycle, latest, loadedAt: DateTime.now());
   }
 
-  Future<DepositIntent?> pending(String listingId) => store.pending(fundingId(actorId), fundingId(listingId));
+  Future<DepositIntent?> pending(String listingId)async{
+    await requireActor();return store.pending(fundingId(actorId),fundingId(listingId));
+  }
+  Future<ConfirmedDeposit?> confirmed(String listingId)async{
+    await requireActor();return store.confirmed(fundingId(actorId),fundingId(listingId));
+  }
 
   Future<DepositReceipt> pay(FundingSnapshot reviewed) async {
+    await requireWriter();
     final id = reviewed.progress.id;
+    if(await confirmed(id)!=null)throw StateError('Deposit already recorded');
     if (await pending(id) != null) throw StateError('Existing deposit requires reconciliation');
     final fresh = await load(id);
     if (!fresh.canDeposit(DateTime.now()) || fresh.version != reviewed.version ||
@@ -60,15 +84,17 @@ final class FundingRepository {
 
   /// Explicit retry of exactly the saved command, never a new payment.
   /// The server performs idempotent replay or rejects if no longer eligible.
-  Future<DepositReceipt> retryPending(String listingId) async {
-    final intent = await pending(listingId);
-    if (intent == null || intent.actorId != actorId || intent.listingId != listingId) {
+  Future<DepositReceipt> retryPending(DepositIntent reviewed) async {
+    await requireWriter();
+    final intent = await pending(reviewed.listingId);
+    if (intent == null || intent.actorId != actorId || !sameDepositIntent(intent,reviewed)) {
       throw StateError('No matching pending deposit');
     }
     return _send(intent);
   }
 
   Future<DepositReceipt> _send(DepositIntent intent) async {
+    await requireWriter();
     final result = await post('/api/v1/me/listings/${intent.listingId}/deposit',
       {'amountCents': intent.amountCents}, idempotencyKey: intent.key);
     final receipt = DepositReceipt.fromJson(result);

@@ -1,123 +1,86 @@
+import 'dart:async';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
 import '../domain/funding.dart';
 import '../data/funding_repository.dart';
-
-class ListingFundingPage extends StatefulWidget {
-  const ListingFundingPage({super.key, required this.repository, required this.listingId});
-  final FundingRepository repository;
-  final String listingId;
-  @override
-  State<ListingFundingPage> createState() => _ListingFundingPageState();
+import 'bloc/funding_bloc.dart';
+import 'bloc/funding_event.dart';
+import 'bloc/funding_state.dart';
+class ListingFundingPage extends StatelessWidget{
+ const ListingFundingPage({super.key,required this.repository,required this.listingId});
+ final FundingRepository repository;final String listingId;
+ @override Widget build(BuildContext context)=>BlocProvider(key:ValueKey((repository,listingId)),
+   create:(_)=>FundingBloc(repository,listingId)..add(const FundingLoad()),child:const _FundingBody());
 }
-
-class _ListingFundingPageState extends State<ListingFundingPage> {
-  late Future<(FundingSnapshot, DepositIntent?)> _data;
-  bool _busy = false, _uncertain = false;
-  int _generation = 0;
-  Future<(FundingSnapshot, DepositIntent?)> _load() async {
-    final repo = widget.repository, id = widget.listingId;
-    final snapshot = await repo.load(id);
-    return (snapshot, await repo.pending(id));
-  }
-  @override
-  void initState() { super.initState(); _data = _load(); }
-  @override
-  void didUpdateWidget(covariant ListingFundingPage oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (!identical(widget.repository, oldWidget.repository) || widget.listingId != oldWidget.listingId) {
-      _generation++; _busy = false; _uncertain = false; _data = _load();
-    }
-  }
-  Future<void> _pay(FundingSnapshot snapshot, DepositIntent? pending) async {
-    if (_busy) return;
-    final generation = _generation, repo = widget.repository, id = widget.listingId;
-    setState(() => _busy = true);
-    try {
-      final amount = pending == null ? snapshot.progress.deposit : fundingCents(pending.amountCents);
-      final confirmed = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
-        title: Text(pending == null ? 'Confirm wallet deposit' : 'Retry existing deposit'),
-        content: Text('USD ${fundingMoney(amount)}. ${pending == null
-          ? 'This will request the exact required deposit from your internal wallet.'
-          : 'The original payment key and amount will be reused. No new payment is created.'}'),
-        actions: [
-          ShehnatButton(label: 'Cancel', variant: ShehnatButtonVariant.secondary, onPressed: () => Navigator.pop(c, false)),
-          ShehnatButton(label: 'Confirm', onPressed: () => Navigator.pop(c, true)),
-        ],
-      ));
-      if (confirmed != true || !mounted || generation != _generation) return;
-      if (pending == null) {
-        await repo.pay(snapshot);
-      } else {
-        await repo.retryPending(id);
-      }
-      if (mounted && generation == _generation) {
-        setState(() { _uncertain = false; _data = _load(); });
-      }
-    } catch (_) {
-      if (mounted && generation == _generation) {
-        setState(() { _uncertain = true; _data = _load(); });
-      }
-    } finally {
-      if (mounted && generation == _generation) setState(() => _busy = false);
-    }
-  }
-  @override
-  Widget build(BuildContext context) => FutureBuilder<(FundingSnapshot, DepositIntent?)>(
-    key: ValueKey((widget.repository, widget.listingId)), future: _data,
-    builder: (context, result) {
-      if (result.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
-      if (result.hasError || !result.hasData) return Center(child: ShehnatEmptyState(
-        title: 'Funding unavailable',
-        action: ShehnatButton(label: 'Refresh', onPressed: _busy ? null : () => setState(() => _data = _load())),
-      ));
-      final (snapshot, pending) = result.data!;
-      final f = snapshot.progress, asOf = snapshot.loadedAt.toUtc().toIso8601String();
-      return ListView(padding: const EdgeInsets.all(ShehnatSpace.space2), children: [
-        ShehnatDocHeader(title: 'Capital and funding', subtitle: f.status.replaceAll('_',' ')),
-        const SizedBox(height: ShehnatSpace.space2),
-        ShehnatKpiCard(label: 'Funding raised', value: fundingMoney(f.raised), currency: 'USD',
-          asOf: asOf, source: 'Server funding summary'),
-        const SizedBox(height: ShehnatSpace.space2),
-        ShehnatPanel(title: 'Funding progress', child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          LinearProgressIndicator(value: f.progress),
-          for (final e in {'Funding target': f.target, 'Remaining': f.remaining, 'Required manager deposit': f.deposit}.entries)
-            ShehnatMoneyRow(label: e.key, amount: fundingMoney(e.value), currency: 'USD', asOf: asOf, source: 'Server funding summary'),
-          if (f.fullyRaised) const ShehnatCallout(message: 'Funding target reached. Shipment activation still requires server authorization.'),
-          if (snapshot.deadline != null) Text('Deposit deadline (UTC): ${snapshot.deadline!.toIso8601String()}'),
-          if (snapshot.overdue(DateTime.now())) const ShehnatCallout(message: 'Deposit deadline has passed. Refresh for the current listing status.'),
-        ])),
-        const SizedBox(height: ShehnatSpace.space2),
-        if (f.waived) ShehnatPanel(title: 'Approved shareholder waiver', child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Manager deposit waived by approved terms. No broker payment or override.'),
-            if (f.standIn != null) ShehnatMoneyRow(label: 'Treasury stand-in amount', amount: fundingMoney(f.standIn!),
-              currency: 'USD', asOf: asOf, source: 'Approved disclosure'),
-            const ShehnatCallout(message: 'Stand-in amount is not confirmation of treasury payment.'),
-          ],
-        )) else ShehnatPanel(title: 'Internal wallet deposit', child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start, children: [
-            if (snapshot.wallet != null)
-              ShehnatMoneyRow(label: 'Wallet balance', amount: fundingMoney(snapshot.wallet!.balance),
-                currency: 'USD', asOf: asOf, source: 'Server wallet'),
-            if (snapshot.shortfall != null && snapshot.shortfall! > BigInt.zero)
-              Text('Wallet shortfall: USD ${fundingMoney(snapshot.shortfall!)}'),
-            if (snapshot.wallet?.enabled != true || snapshot.wallet?.restricted != false)
-              const ShehnatCallout(message: 'Financial execution is unavailable or restricted.'),
-            if (_uncertain || pending != null)
-              const ShehnatCallout(message: 'Previous deposit outcome requires confirmation. Do not start another payment.'),
-            ShehnatButton(label: pending == null ? 'Pay required deposit' : 'Retry original deposit',
-              loading: _busy,
-              onPressed: !_busy && (pending != null ? snapshot.wallet?.enabled == true && snapshot.wallet?.restricted == false
-                : !_uncertain && snapshot.canDeposit(DateTime.now())) ? () => _pay(snapshot, pending) : null),
-          ],
-        )),
-        const SizedBox(height: ShehnatSpace.space2),
-        if (const {'cancelled','withdrawn'}.contains(f.status))
-          const ShehnatCallout(message: 'Listing closed. Detailed refund and treasury reconciliation status is not available through this broker endpoint.'),
-        ShehnatButton(label: 'Refresh', variant: ShehnatButtonVariant.secondary,
-          onPressed: _busy ? null : () => setState(() => _data = _load())),
-      ]);
-    },
-  );
+class _FundingBody extends StatefulWidget{
+ const _FundingBody();
+ @override State<_FundingBody> createState()=>_FundingBodyState();
+}
+class _FundingBodyState extends State<_FundingBody>{
+ Timer? clock;bool confirming=false;
+ String tr(String en,String ar)=>Localizations.localeOf(context).languageCode=='ar'?ar:en;
+ @override void initState(){super.initState();clock=Timer.periodic(const Duration(seconds:1),(_){if(mounted)setState((){});});}
+ @override void dispose(){clock?.cancel();super.dispose();}
+ Future<void> confirm(FundingState state)async{
+   if(confirming)return;
+   final bloc=context.read<FundingBloc>(),s=state.snapshot!,pending=state.pending;
+   setState(()=>confirming=true);
+   try{
+     final amount=pending==null?s.progress.deposit:fundingCents(pending.amountCents);
+     final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(
+       title:Text(pending==null?tr('Confirm wallet deposit','تأكيد إيداع المحفظة'):tr('Retry original deposit','إعادة محاولة الإيداع الأصلي')),
+       content:Text('${s.progress.id}\nUSD ${fundingMoney(amount)}\n'+(pending==null?
+         tr('Exact required deposit from your wallet.','الإيداع المطلوب من محفظتك.'):
+         tr('Same saved amount and payment key. Server will reconcile or reject.','نفس المبلغ ومفتاح الدفع المحفوظين. يتحقق الخادم أو يرفض.'))),
+       actions:[ShehnatButton(label:tr('Cancel','إلغاء'),variant:ShehnatButtonVariant.secondary,onPressed:()=>Navigator.pop(c,false)),
+         ShehnatButton(label:tr('Confirm','تأكيد'),onPressed:()=>Navigator.pop(c,true))]));
+     if(ok==true&&mounted&&!bloc.isClosed&&bloc.repo.isCurrent&&identical(bloc.state,state)){
+       if(pending==null){if(s.canDeposit(DateTime.now()))bloc.add(FundingPay(s));}
+       else{bloc.add(FundingRetry(pending));}
+     }
+   }finally{if(mounted)setState(()=>confirming=false);}
+ }
+ @override Widget build(BuildContext context)=>BlocBuilder<FundingBloc,FundingState>(builder:(c,state){
+   final bloc=c.read<FundingBloc>(),s=state.snapshot;
+   if(s==null)return Center(child:state.busy?const CircularProgressIndicator():ShehnatEmptyState(title:tr('Funding unavailable','التمويل غير متاح'),
+     body:tr('Payment storage or server state unavailable. No payment can be initiated.','تخزين الدفع أو حالة الخادم غير متاحة. لا يمكن بدء الدفع.'),
+     action:ShehnatButton(label:tr('Refresh','تحديث'),onPressed:()=>bloc.add(const FundingLoad()))));
+   final f=s.progress,asOf=s.loadedAt.toUtc().toIso8601String(),now=DateTime.now();
+   final enabled=state.canWrite&&!state.busy&&!confirming&&bloc.repo.isCurrent;
+   final pending=state.pending,receipt=state.confirmed;
+   return ListView(padding:const EdgeInsets.all(ShehnatSpace.space2),children:[
+     ShehnatDocHeader(title:tr('Capital and funding','رأس المال والتمويل'),subtitle:f.status),
+     if(state.busy)const LinearProgressIndicator(),
+     ShehnatKpiCard(label:tr('Net funding raised','صافي التمويل'),value:fundingMoney(f.raised),currency:'USD',asOf:asOf,source:'Server funding summary'),
+     ShehnatPanel(title:tr('Funding progress','تقدم التمويل'),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+       LinearProgressIndicator(value:f.progress,semanticsLabel:tr('Funding progress','تقدم التمويل')),
+       for(final e in {tr('Target','الهدف'):f.target,tr('Remaining','المتبقي'):f.remaining,tr('Required manager deposit','إيداع المدير المطلوب'):f.deposit}.entries)
+         ShehnatMoneyRow(label:e.key,amount:fundingMoney(e.value),currency:'USD',asOf:asOf,source:'Server'),
+       Text(f.status=='live'?tr('Published — live','منشورة — نشطة'):tr('Server listing status: ','حالة الصفقة: ')+f.status),
+       if(f.fullyRaised)ShehnatCallout(message:tr('Target reached. Shipment release and activation still require separate authorization.','تم بلوغ الهدف. بدء الشحن يتطلب موافقة منفصلة.')),
+       if(s.deadline!=null)Text('${tr('Deposit deadline UTC','موعد الإيداع UTC')}: ${s.deadline!.toIso8601String()}'),
+       if(s.overdue(now))ShehnatCallout(message:tr('Deadline reached. Refresh server status.','انتهى الموعد. حدّث حالة الخادم.')),
+     ])),
+     if(f.waived)ShehnatPanel(title:tr('Approved shareholder waiver','إعفاء المساهم المعتمد'),child:Column(children:[
+       ShehnatCallout(message:tr('No manager payment or waiver override.','لا يوجد دفع من المدير أو تجاوز للإعفاء.')),
+       if(f.standIn!=null)ShehnatMoneyRow(label:tr('Approved Treasury stand-in','بديل الخزينة المعتمد'),amount:fundingMoney(f.standIn!),currency:'USD',asOf:asOf,source:'Approved disclosure'),
+       ShehnatCallout(message:tr('Actual Treasury payment and refund breakdown are unavailable.','تفاصيل دفع الخزينة والاسترداد غير متاحة.')),
+     ]))else ShehnatPanel(title:tr('Wallet deposit','إيداع المحفظة'),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+       if(s.wallet!=null)ShehnatMoneyRow(label:tr('Wallet balance','رصيد المحفظة'),amount:fundingMoney(s.wallet!.balance),currency:'USD',asOf:asOf,source:'Server wallet'),
+       if(s.shortfall!=null&&s.shortfall!>BigInt.zero)Text('${tr('Shortfall USD','العجز بالدولار')}: ${fundingMoney(s.shortfall!)}'),
+       if(s.wallet?.enabled!=true||s.wallet?.restricted!=false)ShehnatCallout(message:tr('Financial execution unavailable or restricted.','التنفيذ المالي غير متاح أو مقيد.')),
+       if(state.uncertain||pending!=null)ShehnatCallout(message:tr('Previous payment requires reconciliation. Do not start another.','الدفع السابق يتطلب تسوية. لا تبدأ دفعاً جديداً.')),
+       if(receipt!=null)ShehnatPanel(title:tr('Saved deposit receipt','إيصال الإيداع المحفوظ'),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+         Text('USD ${fundingMoney(fundingCents(receipt.intent.amountCents))}'),
+         SelectableText(receipt.receipt.contributionId),SelectableText(receipt.receipt.journalId),
+         ShehnatCallout(message:tr('Receipt confirms a historical payment, not current refund or escrow status.','الإيصال يؤكد دفعاً سابقاً وليس حالة الاسترداد أو الضمان الحالية.')),
+       ])),
+       ShehnatButton(label:pending==null?tr('Pay required deposit','دفع الإيداع المطلوب'):tr('Retry original deposit','إعادة محاولة الإيداع الأصلي'),
+         loading:state.busy,onPressed:enabled&&receipt==null&&(pending!=null?s.wallet?.enabled==true&&s.wallet?.restricted==false:!state.uncertain&&s.canDeposit(now))?()=>confirm(state):null),
+     ])),
+     if(const {'cancelled','withdrawn'}.contains(f.status))ShehnatCallout(message:tr('Listing closed. Refund status requires an authoritative read model.','الصفقة مغلقة. حالة الاسترداد تتطلب بيانات الخادم.')),
+     ShehnatButton(label:tr('Refresh','تحديث'),variant:ShehnatButtonVariant.secondary,onPressed:state.busy||confirming?null:()=>bloc.add(const FundingLoad())),
+   ]);
+ });
 }
