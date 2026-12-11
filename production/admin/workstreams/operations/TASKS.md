@@ -1,0 +1,34 @@
+# SHEHNAT Admin — Shipment operations
+
+Branch: `feat/admin-operations`
+
+Baseline: `a9bc03831500dc07baa6d7bdf0da7b188ef413cb` (main)
+
+Created: 2026-12-11. Assigned tasks: 4. Completed in this workstream: 0 at creation.
+
+Canonical tracker: [Admin TASKS.md](../../TASKS.md). This file is a scoped execution checklist, not a replacement for the canonical tracker. Original task IDs, priorities, status and scope are retained below. All tasks are pending; no implementation or UAT is claimed by this setup commit.
+
+## Assigned tasks
+
+- [ ] **ADM-082** — P1 · 31 Dec — Step assignment, state changes, verification, required documents and skip approvals. Backend: shipment activation/start/complete/verify and evidence/history (056, PR #47) merged with passing backend/database CI; assignment and skip approvals not established; Admin operations screen missing. **[DEV-PARTIAL]** — *Development:* partial; *CI:* workflow pass B47; partial slice only; *Main:* supporting slice merged; task incomplete; *Staging UAT:* not accepted / live evidence outstanding.
+
+- [ ] **ADM-083** — P1 · 31 Dec — Live Step plan changes (reviewer approval; finance for cost changes) and unplanned Step costs. Backend: planned/unplanned expenses and controlled payments (057, PR #48) merged; live plan amendments and reviewer/finance approval remain open; approved plans must stay immutable, no in-place edits. Admin UI missing. **[DEV-PARTIAL]** — *Development:* partial; *CI:* workflow pass B48; partial slice only; *Main:* supporting slice merged; task incomplete; *Staging UAT:* not accepted / live evidence outstanding.
+
+- [ ] **ADM-085** — P1 · 31 Dec — Write-off and Resale proposals (ops) and approvals (a different staff member). Backend: missing / policy. **[DEV]** — *Development:* pending; *CI:* no task-level passing evidence identified; *Main:* task not integrated; *Staging UAT:* not accepted / live evidence outstanding.
+
+- [ ] **ADM-086** — P1 · 31 Dec — Late and Overdue flags, Timeline view and operations dashboard. Backend: shipment execution progress/stage history (056, PR #47) is a foundation; late/overdue flags and operational timeline/dashboard still require implementation and acceptance. **[DEV-PARTIAL]** — *Development:* partial; *CI:* workflow pass B47; partial slice only; *Main:* supporting slice merged; task incomplete; *Staging UAT:* not accepted / live evidence outstanding.
+
+## Implementation sequence and coordination
+
+Establish Step lifecycle before amendments and downstream operational views. Coordinate resale with Listings (ADM-066) and settlement handoff with Treasury (ADM-081). Preserve approved plans and policy gates.
+
+## Common delivery requirements
+
+- Review current code and synchronize with main before implementation; preserve existing functionality and migration history.
+- Coordinate unique migration numbering and shared backend/API changes with other streams before committing; do not overwrite other streams' work.
+- Implement frontend, backend and database changes only as needed for assigned scope. Keep server authorization and restricted runtime safeguards intact.
+- Add focused regression tests, including denied access, invalid input, stale versions, replay and concurrent operations where applicable.
+- Run applicable lint/typecheck, unit, build, database and backend integration checks; record exact CI evidence and any remaining blockers.
+- Update this scoped tracker and the corresponding canonical Admin tracker entries without replacing or reformatting unrelated tasks. Coordinate canonical tracker updates during PR integration.
+- Commit, push and open a pull request when implementation is ready; do not merge without required review/CI.
+- Staging UAT and business, financial and Sharia approvals remain separate. No deployment, live migration, financial activation or gate changes without explicit authorization.
