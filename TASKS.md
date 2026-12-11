@@ -97,7 +97,7 @@ This is the consolidated engineering backlog, not a production release certifica
 - [ ] P1 Complete master data CRUD, expense categories, country restriction management, settings validation/versioning, workflow/template publication UI/API.
 - [ ] P1 Implement legal consent/version acceptance APIs, comments, audit search, notification inbox and read status.
 - [ ] P0 Implement outbox worker, retries/leases/dead letter, email/push integrations and deduplication.
-- [ ] P1 Complete pagination, API response contracts, request IDs, OpenAPI coverage and client generation. ADM-010 initial read contracts and offline declaration generation authored on `feat/admin-api-contracts`; not merged or accepted. Full staff coverage, generated types adoption, fresh CI, ADM-011 and ADM-012 remain outstanding.
+- [ ] P1 Complete pagination, API response contracts, request IDs, OpenAPI coverage and client generation. ADM-010 initial read contracts and offline declaration generation on `feat/admin-api-contracts`: five PR workflows passed at `f2fee65` (contract run 48679586261); exact generated artifact checked in, mandatory drift check and six read wrapper adoptions authored; not merged or accepted. Full staff coverage, remaining generated types adoption, fresh CI, ADM-011 and ADM-012 remain outstanding.
 
 ## 4. Investor KYC
 - [x] File upload endpoints: PDF/JPEG/PNG, 5 MiB limit, canonical base64, magic-byte checks, SHA256, random private file IDs, AES-GCM encryption, ClamAV command adapter; fail closed when not configured.

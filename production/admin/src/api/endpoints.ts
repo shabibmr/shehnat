@@ -1,19 +1,17 @@
-// Typed wrappers for the staff endpoints the minimal Admin uses.
-// Types are hand-written from production/backend/src for now. Once the backend
-// is running with ENABLE_SWAGGER=true, `npm run gen:api` writes the OpenAPI
-// types to src/api/schema.d.ts; switch these over to it when the backend adds
-// response schemas.
+// Typed wrappers for the staff endpoints. Prefer generated response types
+// where the backend contract is complete; remaining hand-written contracts
+// are tracked in ADM-010.
 import { request, requestBlob } from './client';
+import type { paths } from './schema';
+
+type ReadPath = '/api/v1/me' | '/api/v1/staff/approvals' |
+  '/api/v1/staff/approvals/{id}/reviewers' | '/api/v1/meta/countries' |
+  '/api/v1/meta/categories' | '/api/v1/staff/registrations/rejected';
+type ReadResponse<P extends ReadPath> = paths[P]['get']['responses'][200]['content']['application/json'];
 
 export type Cents = string; // PostgreSQL bigint arrives as a string
 
-export interface Me {
-  id: string;
-  accountType: 'staff' | 'customer' | string;
-  partyId: string | null;
-  permissions: string[];
-  canReopenRegistrations?: boolean;
-}
+export type Me = ReadResponse<'/api/v1/me'>;
 
 export type SubjectType =
   | 'identity_kyc'
@@ -24,14 +22,7 @@ export type SubjectType =
   | 'treasury_funding'
   | string;
 
-export interface ApprovalRequest {
-  id: string;
-  subject_type: SubjectType;
-  status: string;
-  current_step_id: string;
-  assigned_to: string | null;
-  version: number;
-}
+export type ApprovalRequest = ReadResponse<'/api/v1/staff/approvals'>['items'][number];
 
 export interface KycDocument {
   id: string;
@@ -126,20 +117,9 @@ export interface DealBrokerRegistration {
   documents: { id: string; mime_type: string; document_type: string }[];
 }
 
-export interface Country {
-  id: string;
-  iso2: string;
-  iso3: string;
-  name: string;
-  phone_code: string | null;
-}
+export type Country = ReadResponse<'/api/v1/meta/countries'>['items'][number];
 
-export interface Category {
-  id: string;
-  code: string;
-  name: string;
-  parent_id: string | null;
-}
+export type Category = ReadResponse<'/api/v1/meta/categories'>['items'][number];
 
 export interface Setting {
   key: string;
@@ -214,7 +194,7 @@ export interface Decision {
   reason?: string;
 }
 
-export interface RejectedRegistration {id:string; application_type:string; status:'rejected'; version:number; current_revision:number; display_name:string|null; decision_reason:string|null}
+export type RejectedRegistration = ReadResponse<'/api/v1/staff/registrations/rejected'>['items'][number];
 export type MasterKind = 'country-restrictions' | 'prohibited-goods' | 'product-categories';
 export interface MasterRow {id:string;version:number;name?:string;code?:string;parent_id?:string|null;is_active?:boolean;sort_order?:number;country_id?:string;restriction_type?:string;reason?:string;revoked_at?:string|null;effective_to?:string|null}
 export interface MasterEdit {id?:string;version?:number;name:string;active:boolean;reason:string}
@@ -231,12 +211,12 @@ export const api = {
   blockCountry: (body:{countryId:string;restrictionType:string;reason:string}) => request<MasterRow>('POST','/api/v1/staff/master-data/country-restrictions',body),
   revokeCountry: (id:string,version:number,reason:string) => request<MasterRow>('POST',`/api/v1/staff/master-data/country-restrictions/${id}/revoke`,{version,reason}),
   saveDefaultExposure: (version:number,exposureLimitCents:string,reason:string) => request<{version:number;defaultExposureLimitCents:string}>('PATCH','/api/v1/staff/settings/manager-default-exposure',{version,exposureLimitCents,reason}),
-  rejectedRegistrations: () => request<{items:RejectedRegistration[]}>('GET','/api/v1/staff/registrations/rejected'),
+  rejectedRegistrations: () => request<ReadResponse<'/api/v1/staff/registrations/rejected'>>('GET','/api/v1/staff/registrations/rejected'),
   reopenRegistration: (id:string,version:number,reason:string) => request<{applicationId:string;status:'returned';version:number;revision:number}>('POST',`/api/v1/staff/registrations/${id}/reopen`,{version,reason}),
   me: () => request<Me>('GET', '/api/v1/me'),
 
-  approvals: () => request<{ items: ApprovalRequest[] }>('GET', '/api/v1/staff/approvals'),
-  eligibleReviewers: (id: string) => request<{items:{id:string;email:string}[];hasMore:boolean}>('GET', `/api/v1/staff/approvals/${id}/reviewers`),
+  approvals: () => request<ReadResponse<'/api/v1/staff/approvals'>>('GET', '/api/v1/staff/approvals'),
+  eligibleReviewers: (id: string) => request<ReadResponse<'/api/v1/staff/approvals/{id}/reviewers'>>('GET', `/api/v1/staff/approvals/${id}/reviewers`),
   assign: (id: string, version: number, assigneeId: string, reason?: string) =>
     request<ApprovalRequest>('POST', `/api/v1/staff/approvals/${id}/actions`, {
       action: 'assign',
@@ -250,8 +230,8 @@ export const api = {
       version,
     }),
 
-  countries: () => request<{ items: Country[] }>('GET', '/api/v1/meta/countries'),
-  categories: () => request<{ items: Category[] }>('GET', '/api/v1/meta/categories'),
+  countries: () => request<ReadResponse<'/api/v1/meta/countries'>>('GET', '/api/v1/meta/countries'),
+  categories: () => request<ReadResponse<'/api/v1/meta/categories'>>('GET', '/api/v1/meta/categories'),
   settings: () => request<{ items: Setting[] }>('GET', '/api/v1/staff/settings'),
 
   kycReview: (id: string) => request<KycReview>('GET', `/api/v1/staff/kyc/${id}`),

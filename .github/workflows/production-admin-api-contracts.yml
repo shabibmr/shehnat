@@ -22,11 +22,10 @@ jobs:
         working-directory: production/admin
       - run: npm run gen:api:check
         working-directory: production/admin
-      - name: Verify checked-in declarations when present
+      - name: Verify mandatory checked-in declarations
         run: |
-          if git ls-files --error-unmatch production/admin/src/api/schema.d.ts >/dev/null 2>&1; then
-            git diff --exit-code -- production/admin/src/api/schema.d.ts
-          fi
+          git ls-files --error-unmatch production/admin/src/api/schema.d.ts
+          git diff --exit-code -- production/admin/src/api/schema.d.ts
       - run: npm run typecheck
         working-directory: production/admin
       - run: node --test tests/admin-read-contracts.test.mjs
