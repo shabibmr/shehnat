@@ -1,3 +1,4 @@
+import {dispatchFinancialNotice} from './financial-notice-worker.js';
 import {setTimeout as sleep} from 'node:timers/promises';
 import type {Pool} from 'pg';
 import {assertWorkerRuntime,deliverRegistrationInApp} from './worker-runtime.js';
@@ -15,7 +16,7 @@ export async function dispatchLocalEvent(pool:Pick<Pool,'query'>):Promise<WorkSt
 export async function runLocalWorker(pool:Pick<Pool,'query'>,signal:AbortSignal,report:(status:string)=>void){
  if(signal.aborted)return;
  await assertWorkerRuntime(pool);
- const {rows:[checks]}=await pool.query(`SELECT has_function_privilege(current_user,'public.outbox_claim_local_dispatch(integer)','EXECUTE') AND has_function_privilege(current_user,'public.outbox_dispatch_local(uuid,uuid)','EXECUTE') AND NOT has_function_privilege(current_user,'public.outbox_claim(integer,integer)','EXECUTE') AS safe`);
+ const {rows:[checks]}=await pool.query(`SELECT has_function_privilege(current_user,'public.outbox_claim_local_dispatch(integer)','EXECUTE') AND has_function_privilege(current_user,'public.outbox_dispatch_local(uuid,uuid)','EXECUTE') AND has_function_privilege(current_user,'public.outbox_claim_financial_notice(integer)','EXECUTE') AND has_function_privilege(current_user,'public.outbox_dispatch_financial_notice(uuid,uuid)','EXECUTE') AND NOT has_function_privilege(current_user,'public.outbox_claim(integer,integer)','EXECUTE') AS safe`);
  if(checks?.safe!==true)throw Error('unsafe local dispatch grants');
  while(!signal.aborted){
   let delay=0;
@@ -25,7 +26,9 @@ export async function runLocalWorker(pool:Pick<Pool,'query'>,signal:AbortSignal,
    const registration=await reconcileRegistrationEvent(pool);report('registration_'+registration);
    if(signal.aborted)break;
    const local=await dispatchLocalEvent(pool);report('local_'+local);
-   if(!delivered&&registration==='idle'&&local==='idle')delay=1000;
+   if(signal.aborted)break;
+   const financial=await dispatchFinancialNotice(pool);report('financial_'+financial);
+   if(!delivered&&registration==='idle'&&local==='idle'&&financial==='idle')delay=1000;
   }catch{report('worker_error');delay=2000}
   if(delay&&!signal.aborted){try{await sleep(delay,undefined,{signal})}catch(e){if(!signal.aborted)throw e}}
  }
