@@ -1,0 +1,31 @@
+# SHEHNAT Deal Broker — 06-funding: Capital deposit and funding
+
+Status: 0/8 accepted at branch creation. Base: a925bd20eb8a1facbf4803882fff325f503047d1 (feat/deal-broker-app). This is a parallel work package, not a second master backlog. [Canonical tracker](../../TASKS.md).
+
+## Assigned tasks (implementation order)
+
+- [ ] DBR-042 — Display required capital deposit
+- [ ] DBR-043 — Pay deposit using internal wallet
+- [ ] DBR-044 — Shareholder deposit waiver status
+- [ ] DBR-045 — Listing activation and publication
+- [ ] DBR-046 — Funding progress dashboard
+- [ ] DBR-047 — Funding completion and overdue status
+- [ ] DBR-048 — Treasury funding visibility
+- [ ] DBR-049 — Listing cancellation and refund status
+
+## Dependencies and ownership
+
+Depends on approved listing and wallet contracts; waiver staging due 15 Dec; financial gates remain closed.
+
+Own the feature module or test scope for `funding` under the Deal Broker app. Coordinate shared app/router/config/API changes through the integration branch; do not overwrite other workstreams. Begin independent work against stable contracts and synthetic fixtures; do not bypass dependencies for actual integration or acceptance. Base predates current main: synchronize with main via the integration branch and reverify CI before merging; do not merge directly into main.
+
+## Applicable legacy requirements (cross-reference only)
+
+- **DB-028 — Deposit payment** → DBR-042–043. (P1; 31 Dec). Exact server amount, balance/shortfall, confirmation, durable idempotency and uncertain-result recovery; gated.
+- **DB-029 — Shareholder deposit waiver** → DBR-044. (P0; 15 Dec staging / 31 Dec complete). Staff-approved locked waiver, treasury stand-in status; no broker override; staging only until authorized.
+- **DB-030 — Funding progress** → DBR-045–048. (P1; 31 Dec). Target, contributions, overdue, funding completion and planned start; no premature purchase.
+- **DB-047 — Cancellation and refund status** → DBR-049. (P1; 31 Dec). Staff cancellation before goods purchased, refund status, holds and reconciliation; no broker cancellation after live.
+
+## Completion evidence
+
+For each ID record PR/commit, CI runs, applicable unit/widget/API tests, negative authorization and error/retry cases; record unresolved backend, policy, signing and staging/device UAT separately. Preserve server-authoritative amounts and permissions, integer minor units, private evidence and idempotency where relevant. No production financial activation, live migration or deployment without authorization. Update only this checklist for assigned IDs; integration owner reconciles the canonical tracker upon accepted merge.
