@@ -52,7 +52,8 @@ class _ListingsBodyState extends State<_ListingsBody> {
           action: ShehnatButton(label: 'Refresh', onPressed: () => bloc.add(const ListingsRequested())),
         ));
       }
-      final snapshot = (state as ListingsReady).snapshot;
+      final ready=state as ListingsReady;
+      final snapshot=ready.snapshot;
       final selected = snapshot.statusCounts.containsKey(status) ? status : null;
       final items = snapshot.filter(query: query, status: selected);
       return ListView(padding: const EdgeInsets.all(ShehnatSpace.space2), children: [
@@ -81,7 +82,12 @@ class _ListingsBodyState extends State<_ListingsBody> {
               onSelected: (_) => setState(() => status = value)),
         ]),
         const SizedBox(height: ShehnatSpace.space2),
-        if (widget.canCreate) ShehnatButton(label: 'Create listing draft',
+        if (ready.recoveryRequired) ...[
+          const ShehnatCallout(message:'A previous creation could have succeeded. Inspect candidate drafts; no candidate is automatically attributed to that request.'),
+          for(final candidate in ready.recoveryCandidates) ShehnatButton(label:'Inspect ${candidate.reference}',variant:ShehnatButtonVariant.secondary,onPressed:()=>widget.onOpen(candidate)),
+          ShehnatButton(label:'I reviewed existing drafts',variant:ShehnatButtonVariant.secondary,onPressed:()=>bloc.add(const ListingRecoveryAcknowledged())),
+        ],
+        if (widget.canCreate && ready.canCreate && !ready.recoveryRequired) ShehnatButton(label: 'Create listing draft',
           onPressed: () => bloc.add(const ListingDraftRequested())),
         ShehnatButton(label: 'Refresh', variant: ShehnatButtonVariant.secondary,
           onPressed: () => bloc.add(const ListingsRequested())),

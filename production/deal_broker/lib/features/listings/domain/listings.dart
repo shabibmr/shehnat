@@ -60,7 +60,7 @@ final class ListingBasics {
   ListingJson toPlanFields(List<ListingOption> countries, List<ListingOption> categories) {
     final countryIds = countries.map((c) => c.id).toSet();
     if (!countryIds.containsAll([originCountryId, destinationCountryId, buyerCountryId]) ||
-        originCountryId == destinationCountryId ||
+        originCountryId.toLowerCase() == destinationCountryId.toLowerCase() ||
         !categories.any((c) => c.id == categoryId)) {
       throw const FormatException('Select current category and distinct shipment countries');
     }
@@ -100,12 +100,31 @@ final class ListingsSnapshot {
 
 final class ListingDetail {
   ListingDetail.fromJson(ListingJson json)
-      : listing = OwnedListing.fromJson(Map<String, dynamic>.from(json['listing'] as Map)),
+      : listing = OwnedListing.fromJson({ ...Map<String,dynamic>.from(json['listing'] as Map),
+          if(json['plan'] is Map)'name':json['plan']['name'],
+          if(json['plan'] is Map)'funding_target_cents':json['plan']['funding_target_cents'],
+        }),
         plan = json['plan'] == null ? null : Map<String, dynamic>.from(json['plan'] as Map),
         parties = List.unmodifiable((json['parties'] as List? ?? const []).map(
           (p) => Map<String, dynamic>.unmodifiable(Map<String, dynamic>.from(p as Map)))),
-        totals = json['totals'] == null ? null : Map<String, dynamic>.from(json['totals'] as Map);
+        totals = json['totals'] == null ? null : Map<String, dynamic>.from(json['totals'] as Map),
+        shipments = List.unmodifiable((json['shipments'] as List? ?? const []).map((v)=>Map<String,dynamic>.unmodifiable(v as Map))),
+        evidence = List.unmodifiable((json['evidence'] as List? ?? const []).map((v)=>Map<String,dynamic>.unmodifiable(v as Map)));
+
   final OwnedListing listing;
   final ListingJson? plan, totals;
-  final List<ListingJson> parties;
+  final List<ListingJson> parties,shipments,evidence;
 }
+
+/// Candidate recovery records are never automatically attributed to a lost request.
+List<OwnedListing> draftCandidates(ListingsSnapshot before,ListingsSnapshot after){
+  final previous=before.listings.map((l)=>l.id).toSet();
+  return after.listings.where((l)=>l.canEdit&&!previous.contains(l.id)).toList(growable:false);
+}
+final class ListingEditorSnapshot{
+  const ListingEditorSnapshot(this.detail,this.countries,this.categories,this.canWrite);
+  final ListingDetail detail;
+  final List<ListingOption> countries,categories;
+  final bool canWrite;
+}
+final class ListingConflict implements Exception{const ListingConflict();}

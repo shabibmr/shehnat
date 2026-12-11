@@ -7,9 +7,11 @@ final class ListingsLoading extends ListingsState {
   const ListingsLoading();
 }
 final class ListingsReady extends ListingsState {
-  const ListingsReady(this.snapshot, {this.created});
+  const ListingsReady(this.snapshot, {this.created,this.canCreate=false,this.recoveryCandidates=const [],this.recoveryRequired=false});
   final ListingsSnapshot snapshot;
   final OwnedListing? created;
+  final bool canCreate,recoveryRequired;
+  final List<OwnedListing> recoveryCandidates;
 }
 final class ListingsCreating extends ListingsState {
   const ListingsCreating();

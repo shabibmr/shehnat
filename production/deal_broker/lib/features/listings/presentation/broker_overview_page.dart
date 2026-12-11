@@ -46,16 +46,25 @@ class _BrokerOverviewPageState extends State<BrokerOverviewPage> {
           crossAxisAlignment: CrossAxisAlignment.start, children: [
             if (manager is Map && manager['trading_name'] is String) Text(manager['trading_name'] as String),
             Text('Role: ${profile['role'] ?? 'Unavailable'}'),
+            if(manager is Map&&manager['exposure_limit']!=null) Text('Approved exposure limit (server value): ${manager['exposure_limit']}'),
             const SizedBox(height: ShehnatSpace.space1),
             const ShehnatCallout(message: 'Available and used exposure require a server-authoritative balance. They are not calculated from listing totals.'),
           ],
         )),
+        const SizedBox(height: ShehnatSpace.space2),
+        ShehnatKpiCard(label:'Loaded listings',value:listings.listings.length.toString(),currency:'',asOf:listings.loadedAt.toUtc().toIso8601String(),source:listings.mayBeTruncated?'Latest 100 only':'Owned listings'),
         const SizedBox(height: ShehnatSpace.space2),
         ShehnatPanel(title: 'Listings', child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(listings.mayBeTruncated ? 'Latest 100 listings' : '${listings.listings.length} listings'),
           for (final e in listings.statusCounts.entries) Text('${e.key.replaceAll('_', ' ')}: ${e.value}'),
           const SizedBox(height: ShehnatSpace.space2),
           ShehnatButton(label: 'My listings', onPressed: widget.onListings),
+        ])),
+        const SizedBox(height: ShehnatSpace.space2),
+        ShehnatPanel(title:'Actions to review',child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          for(final l in listings.listings.where((v)=>const {'draft','returned','approved'}.contains(v.status)))Text('${l.reference} · ${l.status}'),
+          const ShehnatCallout(message:'Listing status is an indicator only. Confirm current deadlines and actionable permissions on the detail workflow.'),
+          ShehnatButton(label:'Review listings',variant:ShehnatButtonVariant.secondary,onPressed:widget.onListings),
         ])),
         const SizedBox(height: ShehnatSpace.space2),
         ShehnatPanel(title: 'Registration applications', child: Column(
