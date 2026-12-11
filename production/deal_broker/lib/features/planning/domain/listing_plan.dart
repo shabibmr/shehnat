@@ -96,7 +96,7 @@ final class PlanTotals {
   BigInt get gross => sale-target;
   factory PlanTotals.fromServer(PlanJson json) {
     final totals = PlanTotals(planCents(json['target'],positive:true),
-      planCents(json['sale'],positive:true),planInt(json['cycle'],1,365));
+      aggregateSales(json['sale']),planInt(json['cycle'],1,365));
     if (json['gross'] != totals.gross.toString()) throw const FormatException('Inconsistent server totals');
     return totals;
   }
@@ -168,3 +168,58 @@ final class SavedPlan {
   final int version,revision;
   final PlanTotals totals;
 }
+
+BigInt aggregateSales(Object? v){
+  if(v is! String||!RegExp(r'^[1-9][0-9]{0,13}$').hasMatch(v))throw const FormatException('Invalid aggregate sales');
+  final n=BigInt.parse(v);
+  if(n>BigInt.from(20)*BigInt.parse('999999999999'))throw const FormatException('Aggregate exceeds shipment limit');
+  return n;
+}
+bool sameTotals(PlanTotals a,PlanTotals b)=>a.target==b.target&&a.sale==b.sale&&a.cycle==b.cycle;
+int storedInt(Object? v){if(v is int)return v;if(v is String)return int.parse(v);throw const FormatException('Invalid integer');}
+String storedPercent(Object? v){
+  final s=v.toString();
+  if(!RegExp(r'^[0-9]+(?:[.]0+)?$').hasMatch(s))throw const FormatException('Unsupported fractional terms');
+  return s.split('.').first;
+}
+/// Reconstruct only the supported write schema. Reject unsupported evidence
+/// requirements rather than silently changing their semantics.
+PlanJson hydratePlan(String id,PlanJson detail,PlanJson basics){
+  final l=detail['listing'] as Map;
+  if(l['id']!=id||l['status']!='draft')throw StateError('Draft unavailable');
+  final version=planInt(l['version'],1,2147483647),p=detail['plan'];
+  final result=<String,dynamic>{'version':version,...basics};
+  if(p==null)return {...result,'managerCapitalPct':'','investorProfitPct':'','minimumInvestmentCents':'',
+    'financialRuleVersionId':null,'shipments':<PlanJson>[],'documentVersionIds':<String>[]};
+  final shipments=<PlanJson>[];
+  for(final sh in (detail['shipments'] as List).cast<Map>()){
+    final steps=<PlanJson>[];
+    for(final st in (sh['steps'] as List).cast<Map>()){
+      final req=(st['requirements'] as List).cast<Map>();
+      if(req.any((r)=>r['required']!=true))throw StateError('Unsupported optional evidence requirement');
+      steps.add({'name':st['name'],'ownerKind':st['owner_kind'],'durationDays':st['planned_duration_days'].toString(),
+        'costCents':st['planned_cost_cents'],'stageNo':st['stage_no'],'verificationRequired':st['verification_required'],
+        'requiredDocuments':req.map((r)=>r['document_type'] as String).join(', ')});
+    }
+    shipments.add({'name':sh['name'],'startDays':sh['planned_start_days'].toString(),'goodsCostCents':sh['expected_goods_cost_cents'],
+      'saleCents':sh['expected_sale_cents'],'containerDescription':sh['container_description']??'',
+      'items':(sh['items'] as List).cast<Map>().map((i)=><String,dynamic>{'description':i['description'],'quantity':i['quantity'].toString(),'unit':i['unit']}).toList(),
+      'steps':steps});
+  }
+  return {...result,'managerCapitalPct':storedPercent(p['manager_capital_pct']),'investorProfitPct':storedPercent(p['investor_profit_pct']),
+    'minimumInvestmentCents':p['minimum_investment_cents'],'financialRuleVersionId':p['financial_rule_version_id'],
+    'shipments':shipments,'documentVersionIds':(detail['evidence'] as List).cast<Map>().map((e)=>planId(e['document_version_id'])).toList()};
+}
+ListingPlan parseEditor(PlanJson j)=>ListingPlan(version:j['version'] as int,name:j['name'] as String,
+  categoryId:planId(j['categoryId']),originCountryId:planId(j['originCountryId']),destinationCountryId:planId(j['destinationCountryId']),
+  managerCapitalPct:storedInt(j['managerCapitalPct']),investorProfitPct:storedInt(j['investorProfitPct']),
+  minimumInvestmentCents:j['minimumInvestmentCents'] as String,financialRuleVersionId:planId(j['financialRuleVersionId']),
+  buyerName:j['buyerName'] as String,buyerCountryId:planId(j['buyerCountryId']),
+  documentVersionIds:List<String>.from(j['documentVersionIds'] as List),
+  shipments:(j['shipments'] as List).cast<Map>().map((s)=>PlannedShipment(name:s['name'] as String,
+    startDays:storedInt(s['startDays']),goodsCostCents:s['goodsCostCents'] as String,saleCents:s['saleCents'] as String,
+    containerDescription:(s['containerDescription'] as String).trim().isEmpty?null:s['containerDescription'] as String,
+    items:(s['items'] as List).cast<Map>().map((i)=>PlannedItem(description:i['description'] as String,quantity:i['quantity'] as String,unit:i['unit'] as String)).toList(),
+    steps:(s['steps'] as List).cast<Map>().map((t)=>PlannedStep(name:t['name'] as String,ownerKind:t['ownerKind'] as String,
+      durationDays:storedInt(t['durationDays']),costCents:t['costCents'] as String,stageNo:t['stageNo'] as int?,
+      verificationRequired:t['verificationRequired'] as bool,requiredDocuments:(t['requiredDocuments'] as String).split(',').map((s)=>s.trim()).where((s)=>s.isNotEmpty).toList())).toList())).toList());

@@ -13,13 +13,14 @@ class PlanReviewPage extends StatefulWidget {
   State<PlanReviewPage> createState()=>_PlanReviewPageState();
 }
 class _PlanReviewPageState extends State<PlanReviewPage> {
+  late Future<PlanJson> revision=widget.repository.review(widget.saved);
   bool reviewed=false,busy=false,attempted=false;
   String? error;
   @override
   void didUpdateWidget(covariant PlanReviewPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if(!identical(oldWidget.repository,widget.repository)||!identical(oldWidget.saved,widget.saved)){
-      reviewed=false; attempted=false; busy=false; error=null;
+      reviewed=false; attempted=false; busy=false; error=null; revision=widget.repository.review(widget.saved);
     }
   }
   Future<void> submit() async {
@@ -40,7 +41,11 @@ class _PlanReviewPageState extends State<PlanReviewPage> {
   @override
   Widget build(BuildContext context){
     final saved=widget.saved,t=saved.totals;
-    return ListView(padding:const EdgeInsets.all(ShehnatSpace.space2),children:[
+    return FutureBuilder<PlanJson>(future:revision,builder:(c,s){
+      if(s.connectionState!=ConnectionState.done)return const Center(child:CircularProgressIndicator());
+      if(s.hasError||!s.hasData)return const ShehnatEmptyState(title:'Saved revision unavailable');
+      final d=s.data!,p=d['plan'] as Map;
+      return ListView(padding:const EdgeInsets.all(ShehnatSpace.space2),children:[
       ShehnatDocHeader(title:'Review listing plan',subtitle:'Saved revision ${saved.revision}'),
       const SizedBox(height:ShehnatSpace.space2),
       ShehnatPanel(title:'Server-calculated projections',child:Column(
@@ -53,11 +58,23 @@ class _PlanReviewPageState extends State<PlanReviewPage> {
       )),
       const SizedBox(height:ShehnatSpace.space2),
       const ShehnatCallout(message:'Projected gross profit is not an investor return or guarantee. Eligibility, exposure and final terms are determined by the server and approval workflow.'),
+      ShehnatPanel(title:'Saved terms and counterparties',child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Text(p['name'] as String),
+        Text('Manager capital: ${p['manager_capital_pct']}% · Investor share: ${p['investor_profit_pct']}%'),
+        Text('Minimum investment: USD ${usdMinorUnits(planCents(p['minimum_investment_cents']))}'),
+        for(final party in (d['parties'] as List).whereType<Map>())if(party['counterparty_name']!=null)Text('${party['role_code']}: ${party['counterparty_name']}'),
+      ])),
+      for(final sh in (d['shipments'] as List).whereType<Map>())ShehnatPanel(title:sh['name'] as String,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Text('Start: ${sh['planned_start_days']} days · Goods USD ${usdMinorUnits(planCents(sh['expected_goods_cost_cents']))} · Sales USD ${usdMinorUnits(planCents(sh['expected_sale_cents']))}'),
+        for(final item in (sh['items'] as List).whereType<Map>())Text('${item['description']} · ${item['quantity']} ${item['unit']}'),
+        for(final step in (sh['steps'] as List).whereType<Map>())Text('${step['sequence_no']}. ${step['name']} · ${step['owner_kind']} · ${step['planned_duration_days']} days · USD ${usdMinorUnits(planCents(step['planned_cost_cents']))} · stage ${step['stage_no']??'-'}'),
+      ])),
+      ShehnatPanel(title:'Evidence versions',child:Column(children:[for(final e in (d['evidence'] as List).whereType<Map>())Text(e['document_version_id'] as String)])),
       CheckboxListTile(value:reviewed,onChanged:busy||attempted?null:(v)=>setState(()=>reviewed=v??false),
         title:const Text('I have reviewed this saved revision.')),
       if(error!=null)ShehnatCallout(message:error!),
       ShehnatButton(label:'Submit for review',loading:busy,
         onPressed:reviewed&&!busy&&!attempted?submit:null),
-    ]);
+    ]);});
   }
 }
