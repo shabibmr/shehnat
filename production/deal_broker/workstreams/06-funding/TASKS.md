@@ -29,3 +29,9 @@ Own the feature module or test scope for `funding` under the Deal Broker app. Co
 ## Completion evidence
 
 For each ID record PR/commit, CI runs, applicable unit/widget/API tests, negative authorization and error/retry cases; record unresolved backend, policy, signing and staging/device UAT separately. Preserve server-authoritative amounts and permissions, integer minor units, private evidence and idempotency where relevant. No production financial activation, live migration or deployment without authorization. Update only this checklist for assigned IDs; integration owner reconciles the canonical tracker upon accepted merge.
+
+## Implementation checkpoint
+
+Initial code authored for DBR-042–049: exact server funding and wallet models, deadline/waiver/financial-gate validation, confirmation UI, versioned deposit review, actor-scoped durable intent interface and same-key retry, server receipt parsing, raised/remaining progress and status display using shared SHEHNAT components. No manual publication, treasury posting, cancellation or refund command exposed. Tests authored; acceptance boxes unchanged.
+
+Remaining: concrete encrypted durable intent store and atomic reservation/reconciliation tests (no production fallback), auth/Group 11 wallet integration, BLoC/router and localization, waiver staging verification, listing activation and overdue/funding completion read models, broker-safe treasury and refund detail APIs, full CI/staging. Existing financial execution gates remain unchanged. No PR or merge.
