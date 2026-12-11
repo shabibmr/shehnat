@@ -11,9 +11,10 @@ import 'features/access/presentation/bloc/access_event.dart';
 import 'features/access/presentation/bloc/access_state.dart';
 
 class DealBrokerApp extends StatefulWidget {
-  const DealBrokerApp({super.key, this.repository = const LockedAccessRepository(), this.initialLocation = '/access'});
+  const DealBrokerApp({super.key, this.repository = const LockedAccessRepository(), this.initialLocation = '/access', this.onSignOut});
   final AccessRepository repository;
   final String initialLocation;
+  final VoidCallback? onSignOut;
   @override
   State<DealBrokerApp> createState() => _DealBrokerAppState();
 }
@@ -41,7 +42,7 @@ class _DealBrokerAppState extends State<DealBrokerApp> {
       routes: [
         GoRoute(path: '/access', builder: (context, state) => const _AccessPage()),
         for (var i = 0; i < _sections.length; i++)
-          GoRoute(path: _sections[i].path, builder: (context, state) => _WorkspacePage(index: i)),
+          GoRoute(path: _sections[i].path, builder: (context, state) => _WorkspacePage(index: i,onSignOut:widget.onSignOut)),
       ],
     );
     subscription = access.stream.listen((_) => router.refresh());
@@ -129,14 +130,15 @@ const _sections = [
 ];
 
 class _WorkspacePage extends StatelessWidget {
-  const _WorkspacePage({required this.index});
+  const _WorkspacePage({required this.index,this.onSignOut});
   final int index;
+  final VoidCallback? onSignOut;
   @override
   Widget build(BuildContext context) {
     final section = _sections[index];
     void select(int next) => context.go(_sections[next].path);
     return Scaffold(
-      appBar: AppBar(title: Text(_label(context, section.en, section.ar))),
+      appBar: AppBar(title: Text(_label(context, section.en, section.ar)),actions:[if(onSignOut!=null) TextButton(onPressed:onSignOut,child:Text(_label(context,'Sign out','تسجيل الخروج')))]),
       body: LayoutBuilder(builder: (context, constraints) {
         final wide = constraints.maxWidth >= 840;
         final content = Center(child: Padding(

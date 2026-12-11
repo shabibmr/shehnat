@@ -29,3 +29,7 @@ For each ID record PR/commit, CI runs, applicable unit/widget/API tests, negativ
 
 - DBR-009/010/018: partial code authored: Firebase provider bootstrap and sign-in, generation-scoped token lease, customer/registration eligibility, role and KYC gating, registration request, logout and typed HTTP writes. Transport regression tests authored.
 - Still open: app screen/router wiring, durable logout recovery, server restriction and token revocation tests, native provider configuration, lockfile regeneration, compile/CI and staging. Do not mark accepted. No PR/merge requested.
+
+## Corrective checkpoint
+
+AUTH-01 API client reconstructed; AUTH-03 unified account policy; AUTH-04/05/06 startup and bilingual shared-design sign-in/registration; AUTH-07 onboarding handoff placeholder (Group 02 integration pending); AUTH-08 generation-keyed workspace; AUTH-09/10/12 denial lock, resume refresh, secure logout marker and serialized actions; AUTH-11 iOS callback configuration template; AUTH-13/14 regression tests and bilingual UI. AUTH-02 lockfile regeneration and AUTH-15 compile/test pending Flutter SDK; actual Firebase config/native device verification pending. No acceptance checkboxes changed. No deployment or merge.
