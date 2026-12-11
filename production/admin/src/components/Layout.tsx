@@ -1,12 +1,20 @@
 import {useQuery} from '@tanstack/react-query';
 import {overrun} from '../api/overrun';
-import { NavLink, Outlet } from 'react-router';
+import { Navigate, NavLink, Outlet, useOutletContext } from 'react-router';
 import { useAuth, useMe } from '../auth/auth';
 
 import {staffIdentity} from '../api/staffIdentity';
 import {humanize} from '../lib/format';
 import '../styles/staff-identity.css';
 import { visibleAdminNavigation } from '../lib/adminNavigation';
+import { Loading } from './ui';
+
+type LandingContext = { pending: boolean; firstRoute: string | undefined };
+export function AdminLanding() {
+  const {pending, firstRoute} = useOutletContext<LandingContext>();
+  if (pending) return <Loading label="Checking available workspaces" />;
+  return firstRoute ? <Navigate to={firstRoute} replace /> : <p role="status">No Admin workspace is available for this account.</p>;
+}
 
 export function Layout() {
   const { signOut } = useAuth();
@@ -52,7 +60,7 @@ export function Layout() {
         </div>
       </aside>
       <main id="main" className="main">
-        <Outlet />
+        <Outlet context={{pending: identity.isPending || cap.isPending, firstRoute: visible[0]?.to} satisfies LandingContext} />
       </main>
     </div>
   );
