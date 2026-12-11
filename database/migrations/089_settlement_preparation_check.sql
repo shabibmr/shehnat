@@ -6,6 +6,7 @@ DECLARE l public.listings%ROWTYPE; v public.listing_versions%ROWTYPE; r public.f
 BEGIN
  caps:=public.overrun_staff_capabilities(p_actor);
  IF NOT (coalesce((caps->>'operations')::boolean,false) OR coalesce((caps->>'finance')::boolean,false)) THEN RAISE EXCEPTION 'forbidden' USING ERRCODE='42501'; END IF;
+ IF current_setting('transaction_isolation') NOT IN ('repeatable read','serializable') THEN RAISE EXCEPTION 'consistent preparation snapshot required' USING ERRCODE='25001'; END IF;
  SELECT * INTO l FROM public.listings WHERE id=p_listing AND approved_version_id IS NOT NULL FOR SHARE;
  IF NOT FOUND THEN RAISE EXCEPTION 'not_found' USING ERRCODE='P0002'; END IF;
  SELECT * INTO STRICT v FROM public.listing_versions WHERE id=l.approved_version_id;
