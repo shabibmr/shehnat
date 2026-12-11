@@ -1,0 +1,93 @@
+typedef ReviewJson = Map<String, dynamic>;
+
+String reviewId(Object? v) {
+  if(v is! String || !RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$').hasMatch(v)) {
+    throw const FormatException('Invalid identifier');
+  }
+  return v;
+}
+int reviewVersion(Object? v) {
+  if(v is! int || v<1) throw const FormatException('Invalid version');
+  return v;
+}
+DateTime reviewDate(Object? v) {
+  if(v is! String || !RegExp(r'(Z|[+-][0-9]{2}:[0-9]{2})$').hasMatch(v)) {
+    throw const FormatException('Missing timestamp offset');
+  }
+  return DateTime.parse(v).toUtc();
+}
+String reviewCents(Object? v) {
+  if(v is! String || !RegExp(r'^(0|[1-9][0-9]{0,17})$').hasMatch(v)) {
+    throw const FormatException('Invalid minor units');
+  }
+  return v;
+}
+String reviewMoney(String v) {
+  final n=BigInt.parse(reviewCents(v)), h=BigInt.from(100);
+  return '${n~/h}.${(n%h).toString().padLeft(2,'0')}';
+}
+String reviewPercent(Object? v,int min,int max) {
+  if(v is! String||!RegExp(r'^[0-9]{1,3}(\.[0-9]{1,4})?$').hasMatch(v)) {
+    throw const FormatException('Invalid percentage');
+  }
+  final parts=v.split('.');
+  final scaled=int.parse(parts[0])*10000+(parts.length==2?int.parse(parts[1].padRight(4,'0')):0);
+  if(scaled<min*10000||scaled>max*10000)throw const FormatException('Percentage out of range');
+  return v;
+}
+
+final class LifecycleEntry {
+  LifecycleEntry.fromJson(ReviewJson j): id=reviewId(j['id']),
+    previous=j['previous_status'] as String?, next=j['new_status'] as String,
+    createdAt=reviewDate(j['created_at']);
+  final String id,next;
+  final String? previous;
+  final DateTime createdAt;
+}
+final class ListingLifecycle {
+  ListingLifecycle.fromJson(ReviewJson j): id=reviewId(j['id']), status=j['status'] as String,
+    version=reviewVersion(j['version']), revision=j['revision'] as int,
+    deadline=j['depositDeadline']==null?null:reviewDate(j['depositDeadline']),
+    hasMore=j['hasMore'] as bool,
+    items=List.unmodifiable((j['items'] as List).map((e)=>LifecycleEntry.fromJson(Map<String,dynamic>.from(e as Map)))) {
+    if(revision<0)throw const FormatException('Invalid revision');
+  }
+  final String id,status;
+  final int version,revision;
+  final DateTime? deadline;
+  final bool hasMore;
+  final List<LifecycleEntry> items;
+  bool get returned=>status=='returned';
+  bool get mayWithdraw=>const {'draft','in_review','returned','awaiting_terms','approved'}.contains(status);
+}
+final class RevisedOffer {
+  RevisedOffer.fromJson(ReviewJson j): id=reviewId(j['id']),
+    revision=reviewVersion(j['revision']), listingVersion=reviewVersion(j['listing_version']),
+    listingStatus=j['listing_status'] as String,
+    capital=reviewPercent(j['manager_capital_pct'],20,90),
+    profit=reviewPercent(j['investor_profit_pct'],40,95),
+    minimum=reviewCents(j['minimum_investment_cents']),
+    reason=j['reason'] as String, expires=reviewDate(j['expires_at']),
+    decision=j['decision'] as String?;
+  final String id,listingStatus,capital,profit,minimum,reason;
+  final String? decision;
+  final int revision,listingVersion;
+  final DateTime expires;
+  bool actionable(ListingLifecycle l,DateTime now)=>l.returned&&listingStatus=='returned'&&
+    l.revision==revision&&l.version==listingVersion&&decision==null&&expires.isAfter(now.toUtc());
+}
+final class ReviewSnapshot {
+  ReviewSnapshot(this.lifecycle,List<RevisedOffer> offers,ReviewJson detail):
+    offers=List.unmodifiable(offers),detail=Map.unmodifiable(detail) {
+    final listing=detail['listing'];
+    if(listing is! Map||listing['id']!=lifecycle.id||listing['version']!=lifecycle.version||
+        listing['current_revision']!=lifecycle.revision||listing['status']!=lifecycle.status||
+        offers.any((o)=>o.listingVersion!=lifecycle.version||o.listingStatus!=lifecycle.status)) {
+      throw StateError('Listing changed during refresh');
+    }
+  }
+  final ListingLifecycle lifecycle;
+  final List<RevisedOffer> offers;
+  final ReviewJson detail;
+  bool hasPendingOffer(DateTime now)=>offers.any((o)=>o.actionable(lifecycle,now));
+}

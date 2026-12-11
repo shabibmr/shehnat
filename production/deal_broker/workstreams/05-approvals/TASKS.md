@@ -28,3 +28,9 @@ Own the feature module or test scope for `approvals` under the Deal Broker app. 
 ## Completion evidence
 
 For each ID record PR/commit, CI runs, applicable unit/widget/API tests, negative authorization and error/retry cases; record unresolved backend, policy, signing and staging/device UAT separately. Preserve server-authoritative amounts and permissions, integer minor units, private evidence and idempotency where relevant. No production financial activation, live migration or deployment without authorization. Update only this checklist for assigned IDs; integration owner reconciles the canonical tracker upon accepted merge.
+
+## Implementation checkpoint
+
+Partial code authored for DBR-034–041: owned lifecycle/status history, offer reasons and exact financial terms, version/expiry/decision guards, accept/decline and confirmed response, returned reopen, withdrawal with reason, approved revision display and shared-design review page. Regression tests authored. No acceptance boxes changed.
+
+Remaining: reviewer comments and complete immutable revision history backend read contracts, side-by-side terms diff, history pagination UI, expiry refresh timer, BLoC and router/session integration, complete locked detail view, withdrawal contribution eligibility read model, localization and CI/staging verification. Server retains authorization. No PR or merge.
