@@ -6,11 +6,16 @@ import type { paths } from './schema';
 
 type ReadPath = '/api/v1/me' | '/api/v1/staff/approvals' |
   '/api/v1/staff/approvals/{id}/reviewers' | '/api/v1/meta/countries' |
-  '/api/v1/meta/categories' | '/api/v1/staff/registrations/rejected';
+  '/api/v1/meta/categories' | '/api/v1/staff/registrations/rejected' |
+  '/api/v1/staff/master-data/{kind}' | '/api/v1/staff/shareholder-candidates' |
+  '/api/v1/staff/listing-reviews/{id}/shareholder';
 type ReadResponse<P extends ReadPath> = paths[P]['get']['responses'][200]['content']['application/json'];
 type PostPath = '/api/v1/staff/approvals/{id}/actions' | '/api/v1/staff/registrations/{id}/reopen' |
   '/api/v1/staff/kyc/{id}/checks' | '/api/v1/staff/kyc/{id}/decision' |
-  '/api/v1/staff/manager-applications/{id}/decision';
+  '/api/v1/staff/manager-applications/{id}/decision' |
+  '/api/v1/staff/listing-reviews/{id}/shareholder' | '/api/v1/staff/master-data/{kind}/categories' |
+  '/api/v1/staff/master-data/prohibited-goods' | '/api/v1/staff/master-data/country-restrictions' |
+  '/api/v1/staff/master-data/country-restrictions/{id}/revoke';
 type PostResponse<P extends PostPath> = paths[P]['post']['responses'][200]['content']['application/json'];
 type PostBody<P extends PostPath> = paths[P]['post']['requestBody']['content']['application/json'];
 type ExposureOperation = paths['/api/v1/staff/settings/manager-default-exposure']['patch'];
@@ -208,15 +213,15 @@ export interface MasterEdit {id?:string;version?:number;name:string;active:boole
 export interface ShareholderCandidate {id:string;display_name:string|null;shareholder_status:string;version:number;eligible:boolean}
 export interface ShareholderReview {financialRulesReady?:boolean;standInBps?:number|null;standInCents?:Cents|null;independentApprover?:boolean;shareholderListing?:boolean;managerShareholder?:boolean;buyerPartyId:string|null;buyerName:string|null;buyerEligible:boolean;waiverRequested:boolean;version:number;canSelectBuyer:boolean;canAuthorizeWaiver:boolean;candidates:{id:string;display_name:string|null}[];hasMore:boolean;financialExecutionEnabled:boolean}
 export const api = {
-  shareholders:(offset:number)=>request<{items:ShareholderCandidate[];hasMore:boolean}>('GET',`/api/v1/staff/shareholder-candidates?offset=${offset}`),
-  setShareholder:(id:string,version:number,active:boolean,reason:string)=>request<unknown>('PATCH',`/api/v1/staff/shareholders/${id}`,{version,active,reason}),
-  shareholderReview:(id:string)=>request<ShareholderReview>('GET',`/api/v1/staff/listing-reviews/${id}/shareholder`),
-  saveShareholderReview:(id:string,body:{version:number;buyerPartyId?:string;waiverRequested:boolean;reason:string})=>request<unknown>('POST',`/api/v1/staff/listing-reviews/${id}/shareholder`,body),
-  masterData: (kind:MasterKind,offset:number) => request<{items:MasterRow[];hasMore:boolean}>('GET',`/api/v1/staff/master-data/${kind}?offset=${offset}`),
-  saveGoods: (body:MasterEdit) => request<MasterRow>('POST','/api/v1/staff/master-data/prohibited-goods',body),
-  saveCategory: (body:MasterEdit & {code:string;parentId?:string;sortOrder:number}) => request<MasterRow>('POST','/api/v1/staff/master-data/product-categories/categories',body),
-  blockCountry: (body:{countryId:string;restrictionType:string;reason:string}) => request<MasterRow>('POST','/api/v1/staff/master-data/country-restrictions',body),
-  revokeCountry: (id:string,version:number,reason:string) => request<MasterRow>('POST',`/api/v1/staff/master-data/country-restrictions/${id}/revoke`,{version,reason}),
+  shareholders:(offset:number)=>request<ReadResponse<'/api/v1/staff/shareholder-candidates'>>('GET',`/api/v1/staff/shareholder-candidates?offset=${offset}`),
+  setShareholder:(id:string,version:number,active:boolean,reason:string)=>request<paths['/api/v1/staff/shareholders/{id}']['patch']['responses'][200]['content']['application/json']>('PATCH',`/api/v1/staff/shareholders/${id}`,{version,active,reason}),
+  shareholderReview:(id:string)=>request<ReadResponse<'/api/v1/staff/listing-reviews/{id}/shareholder'>>('GET',`/api/v1/staff/listing-reviews/${id}/shareholder`),
+  saveShareholderReview:(id:string,body:PostBody<'/api/v1/staff/listing-reviews/{id}/shareholder'>)=>request<PostResponse<'/api/v1/staff/listing-reviews/{id}/shareholder'>>('POST',`/api/v1/staff/listing-reviews/${id}/shareholder`,body),
+  masterData: (kind:MasterKind,offset:number) => request<ReadResponse<'/api/v1/staff/master-data/{kind}'>>('GET',`/api/v1/staff/master-data/${kind}?offset=${offset}`),
+  saveGoods: (body:PostBody<'/api/v1/staff/master-data/prohibited-goods'>):Promise<MasterRow> => request<PostResponse<'/api/v1/staff/master-data/prohibited-goods'>>('POST','/api/v1/staff/master-data/prohibited-goods',body),
+  saveCategory: (body:PostBody<'/api/v1/staff/master-data/{kind}/categories'>):Promise<MasterRow> => request<PostResponse<'/api/v1/staff/master-data/{kind}/categories'>>('POST','/api/v1/staff/master-data/product-categories/categories',body),
+  blockCountry: (body:PostBody<'/api/v1/staff/master-data/country-restrictions'>):Promise<MasterRow> => request<PostResponse<'/api/v1/staff/master-data/country-restrictions'>>('POST','/api/v1/staff/master-data/country-restrictions',body),
+  revokeCountry: (id:string,version:number,reason:string):Promise<MasterRow> => request<PostResponse<'/api/v1/staff/master-data/country-restrictions/{id}/revoke'>>('POST',`/api/v1/staff/master-data/country-restrictions/${id}/revoke`,{version,reason}),
   saveDefaultExposure: (version:number,exposureLimitCents:string,reason:string) => request<ExposureResponse>('PATCH','/api/v1/staff/settings/manager-default-exposure',{version,exposureLimitCents,reason}),
   rejectedRegistrations: () => request<ReadResponse<'/api/v1/staff/registrations/rejected'>>('GET','/api/v1/staff/registrations/rejected'),
   reopenRegistration: (id:string,version:number,reason:string) => request<PostResponse<'/api/v1/staff/registrations/{id}/reopen'>>('POST',`/api/v1/staff/registrations/${id}/reopen`,{version,reason}),
