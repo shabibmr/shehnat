@@ -33,17 +33,19 @@ export async function readSettlementSnapshot(pool:Pick<Pool,'connect'>,listingId
   EXISTS(SELECT 1 FROM public.sale_proceeds_utilizations u JOIN public.shipment_sale_receipts r ON r.id=u.receipt_id JOIN public.shipments s ON s.id=r.shipment_id WHERE s.listing_version_id=$2 AND u.status IN ('proposed','approved')) proceeds,
   EXISTS(SELECT 1 FROM public.shipment_receipt_requests q JOIN public.shipment_sales z ON z.id=q.sale_id JOIN public.shipments s ON s.id=z.shipment_id WHERE s.listing_version_id=$2 AND q.status IN ('pending','returned')) receipt_requests,
   EXISTS(SELECT 1 FROM public.shipment_sale_shortfalls q JOIN public.shipment_sales z ON z.id=q.sale_id JOIN public.shipments s ON s.id=z.shipment_id WHERE s.listing_version_id=$2 AND q.status IN ('proposed','approved')) shortfall_policy_review,
-  EXISTS(SELECT 1 FROM public.shipment_resolutions q JOIN public.shipments s ON s.id=q.shipment_id WHERE s.listing_version_id=$2 AND q.status IN ('proposed','approved')) pending_resolution`,[listingId,listing.approved_version_id]);
+  EXISTS(SELECT 1 FROM public.shipment_resolutions q JOIN public.shipments s ON s.id=q.shipment_id WHERE s.listing_version_id=$2 AND q.status IN ('proposed','approved')) pending_resolution,
+  EXISTS(SELECT 1 FROM public.sale_payment_exceptions e JOIN public.shipment_receipt_requests q ON q.id=e.request_id JOIN public.shipment_sales z ON z.id=e.sale_id JOIN public.shipments s ON s.id=z.shipment_id WHERE s.listing_version_id=$2 AND q.status<>'rejected') payment_exception,
+  EXISTS(SELECT 1 FROM public.settlements WHERE listing_id=$1) existing_settlement`,[listingId,listing.approved_version_id]);
   if([shipments,contributions,receipts,payments].some(rows=>rows.length>5000))throw Error('snapshot exceeds bounded diagnostic capacity');
   const blockers:string[]=[];
   if(listing.status!=='live')blockers.push('listing_not_live');
   if(listing.rule_status!=='approved'||listing.rule_effective!==true)blockers.push('rule_not_approved');
   if(listing.shareholder_listing)blockers.push('shareholder_policy_unresolved');
-  if(!shipments.length||shipments.some(s=>s.unresolved_sale||s.unresolved_expense||s.derived_stage<5||(s.has_confirmed_sale===s.has_executed_writeoff)))blockers.push('shipment_resolution_incomplete');
-  if(!contributions.length||contributions.some(r=>r.refunded||r.listing_version_id!==listing.approved_version_id))blockers.push('contribution_review_required');
+  if(!shipments.length||shipments.some(s=>s.unresolved_sale!==false||s.unresolved_expense!==false||s.derived_stage!==5||!((s.has_confirmed_sale===true&&s.has_executed_writeoff===false)||(s.has_confirmed_sale===false&&s.has_executed_writeoff===true))))blockers.push('shipment_resolution_incomplete');
+  if(!contributions.length||contributions.some(r=>r.refunded!==false||r.listing_version_id!==listing.approved_version_id))blockers.push('contribution_review_required');
   const movements=[...contributions,...receipts,...payments];
   if(movements.some(r=>r.journal_valid!==true)||new Set(movements.map(r=>r.ledger_transaction_id)).size!==movements.length)blockers.push('source_journal_mismatch');
-  if(Object.values(pending).some(Boolean))blockers.push('outstanding_obligations');
+  if(!pending||["funding","cancellation","overrun","proceeds","receipt_requests","shortfall_policy_review","pending_resolution","payment_exception","existing_settlement"].some(key=>pending[key]!==false))blockers.push('outstanding_obligations');
   const total=(rows:{amount_cents:string}[])=>rows.reduce((n,r)=>n+BigInt(r.amount_cents),0n);
   const expected=total(contributions)+total(receipts)-total(payments);
   if(listing.escrow_cents!==expected.toString())blockers.push('escrow_mismatch');

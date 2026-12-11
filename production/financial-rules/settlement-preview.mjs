@@ -13,6 +13,7 @@ export function previewSettlement(input){
  const contributions=ordered(input.contributions,r=>{cents(r.amountCents);return {source:r.source,amountCents:r.amountCents,ledgerTransactionId:uuid(r.ledgerTransactionId)}});
  const receiptOrPayment=r=>{const shipmentId=uuid(r.shipmentId);if(!shipments.some(s=>s.id===shipmentId)||r.reconciled!==true)throw Error('unreconciled movement');cents(r.amountCents);if(cents(r.amountCents)===0n)throw Error('zero movement');return {shipmentId,amountCents:r.amountCents,ledgerTransactionId:uuid(r.ledgerTransactionId),reconciled:true}};
  const receipts=ordered(input.receipts,receiptOrPayment),payments=ordered(input.payments,receiptOrPayment);
+ if(shipments.some(s=>s.disposition==='sold'&&!receipts.some(r=>r.shipmentId===s.id)))throw Error('sold shipment has no confirmed receipt');
  const transactions=[...contributions,...receipts,...payments].map(r=>r.ledgerTransactionId);
  if(new Set(transactions).size!==transactions.length)throw Error('reused ledger transaction');
  const escrow=cents(input.escrowCents);
