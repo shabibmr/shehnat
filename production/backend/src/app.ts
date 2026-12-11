@@ -1,3 +1,4 @@
+import {registerManagementReporting} from './management-reporting.js';
 import {adminReviewResponses} from './admin-read-contracts.js';
 import {adminReadResponses,adminDomainResponses} from './admin-read-contracts.js';
 import {registerMasterData} from './master-data.js';
@@ -105,6 +106,7 @@ export async function buildApp(config:Config,pool:Pool,verify:Verify=verifier(co
  registerShipmentExecution(app,pool,verify);
  registerInvestorRead(app,pool,verify);
  registerTreasury(app,pool,verify);
+ registerManagementReporting(app,pool,verify);
  // No decisions or monetary endpoints until complete domain adapters are accepted.
  return app;
 }
