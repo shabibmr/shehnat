@@ -42,3 +42,8 @@ Coordinate event contracts across streams; enforce owner-only audit export and s
 - ADM-088: pending; coordinate PR #72 investor notification migration 071 before designing staff read markers. No duplicate shared notification tables or migration 086 created.
 - Main and open PR migration filenames checked with no 085/086 collision; applied environment inventory not verified. No live application of migration. SQL and integration CI pending.
 - [Shared design-system acceptance](../../docs/DESIGN-SYSTEM-ACCEPTANCE.md) applies to forthcoming UI. No visual or release acceptance claimed.
+
+## Second implementation slice — 2026-12-11
+
+- ADM-088: inspected PR #72 at af341ae7 and authored migration 086 using the existing notification table and read_at semantics, with staff-only recipient scoping, delivered in-app metadata, exact unread count, UUID cursor, idempotent read markers and account lock against suspension. No raw payload, template, duplicate index or delivery dispatch. Added synthetic 51-row, foreign access and replay regression. No execution evidence yet.
+- Remaining: HTTP contracts, exact generated types, shared inbox UI, event production acceptance, and integrated migration 071/086 compatibility. ADM-087 export remains pending. No live migrations or release acceptance; both tasks unchecked.
