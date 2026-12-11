@@ -1,0 +1,4 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {captureDiagnostic} from '../dist/settlement-diagnostic-operator.js';
+const id='00000000-0000-7000-8000-000000000001',result={id,revision:1,evidenceHash:'a'.repeat(64),executionEnabled:false,eligibleForApproval:false};
+test('returns diagnostic receipt only after successful commit',async()=>{const calls=[];const p={async connect(){return {async query(sql){calls.push(sql);return {rows:[{result}]}},release(){}}}};assert.deepEqual(await captureDiagnostic(p,id,id,0),result);assert.equal(calls.at(-1),'COMMIT')});
+test('commit failure never returns receipt',async()=>{const calls=[];const p={async connect(){return {async query(sql){calls.push(sql);if(sql==='COMMIT')throw Error('commit failed');return {rows:[{result}]}},release(){}}}};await assert.rejects(captureDiagnostic(p,id,id,0),/commit failed/);assert.equal(calls.at(-1),'ROLLBACK')});
