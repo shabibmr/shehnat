@@ -24,6 +24,8 @@ export async function reconcileUnified(pool:Pick<Pool,'connect'>,limit=100,maxLi
  const c=await pool.connect();let broken=false;
  try{
   await c.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+  await c.query("SET LOCAL statement_timeout = '15s'");
+  await c.query("SET LOCAL idle_in_transaction_session_timeout = '30s'");
   const {rows:[meta]}=await c.query<{as_of:string;snapshot_id:string}>("SELECT transaction_timestamp()::text as_of,pg_current_snapshot()::text snapshot_id");
   if(!meta)throw Error('missing snapshot metadata');
   const ledger=await reconcileFinancialSnapshotOnClient(c,null,limit);
