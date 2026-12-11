@@ -1,3 +1,4 @@
+import {dispatchDomainNotice} from './domain-notice-worker.js';
 import {dispatchFinancialNotice} from './financial-notice-worker.js';
 import {setTimeout as sleep} from 'node:timers/promises';
 import type {Pool} from 'pg';
@@ -16,7 +17,7 @@ export async function dispatchLocalEvent(pool:Pick<Pool,'query'>):Promise<WorkSt
 export async function runLocalWorker(pool:Pick<Pool,'query'>,signal:AbortSignal,report:(status:string)=>void){
  if(signal.aborted)return;
  await assertWorkerRuntime(pool);
- const {rows:[checks]}=await pool.query(`SELECT has_function_privilege(current_user,'public.outbox_claim_local_dispatch(integer)','EXECUTE') AND has_function_privilege(current_user,'public.outbox_dispatch_local(uuid,uuid)','EXECUTE') AND has_function_privilege(current_user,'public.outbox_claim_financial_notice(integer)','EXECUTE') AND has_function_privilege(current_user,'public.outbox_dispatch_financial_notice(uuid,uuid)','EXECUTE') AND NOT has_function_privilege(current_user,'public.outbox_claim(integer,integer)','EXECUTE') AS safe`);
+ const {rows:[checks]}=await pool.query(`SELECT has_function_privilege(current_user,'public.outbox_claim_local_dispatch(integer)','EXECUTE') AND has_function_privilege(current_user,'public.outbox_dispatch_local(uuid,uuid)','EXECUTE') AND has_function_privilege(current_user,'public.outbox_claim_financial_notice(integer)','EXECUTE') AND has_function_privilege(current_user,'public.outbox_dispatch_financial_notice(uuid,uuid)','EXECUTE') AND has_function_privilege(current_user,'public.outbox_claim_domain_notice(integer)','EXECUTE') AND has_function_privilege(current_user,'public.outbox_dispatch_domain_notice(uuid,uuid)','EXECUTE') AND NOT has_function_privilege(current_user,'public.outbox_claim(integer,integer)','EXECUTE') AS safe`);
  if(checks?.safe!==true)throw Error('unsafe local dispatch grants');
  while(!signal.aborted){
   let delay=0;
@@ -28,7 +29,9 @@ export async function runLocalWorker(pool:Pick<Pool,'query'>,signal:AbortSignal,
    const local=await dispatchLocalEvent(pool);report('local_'+local);
    if(signal.aborted)break;
    const financial=await dispatchFinancialNotice(pool);report('financial_'+financial);
-   if(!delivered&&registration==='idle'&&local==='idle'&&financial==='idle')delay=1000;
+   if(signal.aborted)break;
+   const domain=await dispatchDomainNotice(pool);report('domain_'+domain);
+   if(!delivered&&registration==='idle'&&local==='idle'&&financial==='idle'&&domain==='idle')delay=1000;
   }catch{report('worker_error');delay=2000}
   if(delay&&!signal.aborted){try{await sleep(delay,undefined,{signal})}catch(e){if(!signal.aborted)throw e}}
  }
