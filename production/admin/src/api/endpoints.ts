@@ -8,14 +8,16 @@ type ReadPath = '/api/v1/me' | '/api/v1/staff/approvals' |
   '/api/v1/staff/approvals/{id}/reviewers' | '/api/v1/meta/countries' |
   '/api/v1/meta/categories' | '/api/v1/staff/registrations/rejected' |
   '/api/v1/staff/master-data/{kind}' | '/api/v1/staff/shareholder-candidates' |
-  '/api/v1/staff/listing-reviews/{id}/shareholder';
+  '/api/v1/staff/listing-reviews/{id}/shareholder' | '/api/v1/staff/kyc/{id}' |
+  '/api/v1/staff/manager-applications/{id}' | '/api/v1/staff/listings' | '/api/v1/staff/listing-reviews/{id}';
 type ReadResponse<P extends ReadPath> = paths[P]['get']['responses'][200]['content']['application/json'];
 type PostPath = '/api/v1/staff/approvals/{id}/actions' | '/api/v1/staff/registrations/{id}/reopen' |
   '/api/v1/staff/kyc/{id}/checks' | '/api/v1/staff/kyc/{id}/decision' |
   '/api/v1/staff/manager-applications/{id}/decision' |
   '/api/v1/staff/listing-reviews/{id}/shareholder' | '/api/v1/staff/master-data/{kind}/categories' |
   '/api/v1/staff/master-data/prohibited-goods' | '/api/v1/staff/master-data/country-restrictions' |
-  '/api/v1/staff/master-data/country-restrictions/{id}/revoke';
+  '/api/v1/staff/master-data/country-restrictions/{id}/revoke' |
+  '/api/v1/staff/listing-reviews/{id}/assessment' | '/api/v1/staff/listing-reviews/{id}/decision';
 type PostResponse<P extends PostPath> = paths[P]['post']['responses'][200]['content']['application/json'];
 type PostBody<P extends PostPath> = paths[P]['post']['requestBody']['content']['application/json'];
 type ExposureOperation = paths['/api/v1/staff/settings/manager-default-exposure']['patch'];
@@ -36,98 +38,17 @@ export type SubjectType =
 
 export type ApprovalRequest = ReadResponse<'/api/v1/staff/approvals'>['items'][number];
 
-export interface KycDocument {
-  id: string;
-  document_type: string;
-  mime_type: string;
-  size_bytes: number | string;
-}
-
-export interface KycCheck {
-  id?: string;
-  check_type?: string;
-  result?: string;
-  notes?: string;
-  created_at?: string;
-  [key: string]: unknown;
-}
-
-export interface KycReview {
-  applicationId: string;
-  revision: number;
-  version: number;
-  displayName: string | null;
-  submission: KycSubmission;
-  documents: KycDocument[];
-  checks: KycCheck[];
-}
-
-export interface StaffListing {
-  shareholder?: {shareholderListing:boolean;managerShareholder?:boolean;waiverRequested:boolean;financialExecutionEnabled:boolean};
-  id: string;
-  listing_number: string;
-  status: string;
-  version: number;
-  name: string;
-  funding_target_cents: Cents;
-  expected_sale_cents: Cents;
-  cycle_days: number;
-}
-
-export interface MarketAssessment {
-  id: string;
-  market_price_cents: Cents | null;
-  assessment: string | null;
-  outcome: string;
-  assessed_by: string;
-  created_at: string;
-}
-
-export interface ListingEvidence {id:string;mime_type:string;size_bytes:string;purpose:string}
-export interface ListingReview {
-  id: string;
-  listingId: string;
-  revision: number;
-  version: number;
-  assessments: MarketAssessment[];
-  documents?: ListingEvidence[];
-}
-
-// The decrypted KYC snapshot is the submit request body (kyc-routes.ts).
-export interface KycSubmission {
-  dateOfBirth?: string;
-  nationalityId?: string;
-  residenceId?: string;
-  occupation?: string;
-  sourceOfFunds?: string;
-  idType?: 'passport' | 'national_id' | 'drivers_licence' | 'residence_permit' | string;
-  idNumber?: string;
-  documentVersionIds?: string[];
-  acknowledged?: boolean;
-  [key: string]: unknown;
-}
-
-// Deal Broker registration ("manager application" in the API, manager.ts).
-// `profile` is the decrypted form the Deal Broker submitted.
-export interface DealBrokerRegistration {
-  defaultExposureLimitCents?: Cents | null;
-  exposureSettingVersion?: number | null;
-  canOverrideExposureLimit?: boolean;
-  applicationId: string;
-  version: number;
-  profile: {
-    tradingName?: string;
-    registrationCountryId?: string;
-    registrationNumber?: string;
-    activities?: string;
-    yearsOfExperience?: number;
-    previousShipmentCount?: number;
-    documentVersionId?: string;
-    acknowledged?: boolean;
-    [key: string]: unknown;
-  };
-  documents: { id: string; mime_type: string; document_type: string }[];
-}
+export type KycReview = ReadResponse<'/api/v1/staff/kyc/{id}'>;
+export type KycDocument = KycReview['documents'][number];
+export type KycCheck = KycReview['checks'][number];
+// Submitted snapshots are historical extensible data. Consumers must narrow
+// individual fields at runtime rather than assuming the current form schema.
+export type KycSubmission = KycReview['submission'];
+export type DealBrokerRegistration = ReadResponse<'/api/v1/staff/manager-applications/{id}'>;
+export type StaffListing = ReadResponse<'/api/v1/staff/listings'>['items'][number];
+export type ListingReview = ReadResponse<'/api/v1/staff/listing-reviews/{id}'>;
+export type ListingEvidence = ListingReview['documents'][number];
+export type MarketAssessment = ListingReview['assessments'][number];
 
 export type Country = ReadResponse<'/api/v1/meta/countries'>['items'][number];
 
@@ -262,17 +183,17 @@ export const api = {
   managerDocument: (id: string, documentId: string) =>
     requestBlob(`/api/v1/staff/manager-applications/${id}/documents/${documentId}`),
 
-  staffListings: () => request<{ items: StaffListing[] }>('GET', '/api/v1/staff/listings'),
+  staffListings: () => request<ReadResponse<'/api/v1/staff/listings'>>('GET', '/api/v1/staff/listings'),
   staffListing: (id: string) => request<ListingDetail>('GET', `/api/v1/staff/listings/${id}`),
 
   listingEvidence: (id:string,documentId:string) => requestBlob(`/api/v1/staff/listing-reviews/${id}/documents/${documentId}`),
   listingReview: (id: string) => request<ListingReview>('GET', `/api/v1/staff/listing-reviews/${id}`),
   listingAssessment: (
     id: string,
-    body: { version: number; marketPriceCents: Cents; assessment: string; outcome: AssessmentOutcome },
-  ) => request<unknown>('POST', `/api/v1/staff/listing-reviews/${id}/assessment`, body),
-  listingDecision: (id: string, body: Decision) =>
-    request<unknown>('POST', `/api/v1/staff/listing-reviews/${id}/decision`, body),
+    body: PostBody<'/api/v1/staff/listing-reviews/{id}/assessment'>,
+  ) => request<PostResponse<'/api/v1/staff/listing-reviews/{id}/assessment'>>('POST', `/api/v1/staff/listing-reviews/${id}/assessment`, body),
+  listingDecision: (id: string, body: PostBody<'/api/v1/staff/listing-reviews/{id}/decision'>) =>
+    request<PostResponse<'/api/v1/staff/listing-reviews/{id}/decision'>>('POST', `/api/v1/staff/listing-reviews/${id}/decision`, body),
 };
 
 // Screen labels for approval subjects. "Deal Broker" is the product term (see
