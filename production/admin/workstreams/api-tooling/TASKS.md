@@ -10,7 +10,7 @@ Canonical tracker: [Admin TASKS.md](../../TASKS.md). This file is a scoped execu
 
 ## Assigned tasks
 
-- [ ] **ADM-010** — P1 · 31 Dec — Generate API types (`npm run gen:api`) once routes declare response schemas. Backend: PR #78 (`feat/admin-api-contracts`) landed the offline generator (`scripts/generate-api.mjs`), `src/api/schema.d.ts`, drift CI (`production-admin-api-contracts.yml`), and 45 initial staff/domain contracts on `main`; 28 remaining staff operation contracts and full listing detail remain tracked under ADM-010. **[DEV]** — *Development:* partial (PR #78 merged on main); *CI:* PR #78 contract checks passed; *Main:* initial 45 contracts merged; remaining contracts open; *Staging UAT:* not applicable as standalone engineering/documentation task; integrated acceptance separate.
+- [ ] **ADM-010** — P1 · 31 Dec — Generate API types (`npm run gen:api`) once routes declare response schemas. Backend: PR #78 (`feat/admin-api-contracts`) landed the offline generator (`scripts/generate-api.mjs`), `src/api/schema.d.ts`, drift CI (`production-admin-api-contracts.yml`), and 45 initial success response contracts on `main` (42 staff + 3 common session/metadata); 28 of the 70 staff operations remain uncontracted, including full listing detail. Nine shared non-staff operations used by the Admin overrun/sales clients are tracked separately below. **[DEV]** — *Development:* partial (PR #78 merged on main); *CI:* PR #78 contract checks passed; *Main:* 42 staff + 3 common contracts merged; 28 staff gaps and 9 shared Admin-consumed gaps open; *Staging UAT:* not applicable as standalone engineering/documentation task; integrated acceptance separate.
 
 - [ ] **ADM-011** — P1 · 31 Dec — Component tests for the decision form, queue and error states; end-to-end tests for the main review flows. **[DEV]** — *Development:* pending; *CI:* supporting workflow pass A44; not full acceptance; *Main:* prerequisite only; task not complete; *Staging UAT:* not applicable as standalone engineering/documentation task; integrated acceptance separate.
 
@@ -40,7 +40,7 @@ Complete response schemas before regenerating types; coordinate shared staff rou
 
 ## Implementation update — 2026-12-11
 
-- ADM-010: superseded local `export-openapi.mjs` draft after PR #78 merged offline `generate-api.mjs`, checked-in `src/api/schema.d.ts`, drift check CI, and 45 initial contracts into `main`. Remaining 28 staff operation contracts and full listing detail stay tracked for follow-up.
+- ADM-010: superseded local `export-openapi.mjs` draft after PR #78 merged offline `generate-api.mjs`, checked-in `src/api/schema.d.ts`, drift check CI, and 45 initial contracts into `main` (42 staff + 3 common). The remaining 28 staff operation contracts include full listing detail; nine shared Admin-consumed operations are separate.
 - ADM-011: added decision/error and review-queue component tests plus synthetic-browser approve/return/reject and failure flows, with Vitest/Playwright separation (`vite.config.ts`) and `ubuntu-24.04` runner pin in `production-admin.yml`. Remaining: passing CI and additional broker/listing/live integration coverage.
 - ADM-012: server-issued UUID request correlation (`X-Request-ID`) and bounded support references with no raw messages, body or credentials, preserving `role="alert"` accessible text compatibility with ADM-006 browser tests. Remaining: passing CI; support delivery is manual (copyable reference), no telemetry service introduced.
 
@@ -51,3 +51,19 @@ All tasks remain unchecked until PR #79 verification passes. No production deplo
 - Audited the checked-in declarations at `bf058068`: 70 staff method/path operations; 42 have a declared success content schema and 28 lack one. The 45 initial contracts also include three non-staff session/metadata operations. Listing detail is one of the 28, not an extra operation.
 - Added an offline live-route inventory regression test to the backend and contract workflow; newly uncontracted staff operations and loss of previously contracted success responses fail CI. Existing gaps remain explicitly listed; this is not full contract acceptance.
 - Replaced the duplicate master row, shareholder candidate and shareholder review interfaces with generated aliases. No runtime authorization, response schema, financial logic, or migration changed. Fresh CI required. Complete each remaining producer contract and regenerate declarations from the actual backend before closing ADM-010.
+
+### ADM-010 operation-count reconciliation — 2026-12-11
+
+Count an operation once per HTTP method + normalized OpenAPI path. Do not count response statuses, reusable schema definitions or duplicated client wrappers as operations.
+
+| Scope | Operations | Contracted | Outstanding |
+|---|---:|---:|---:|
+| Staff-prefixed API (65 unique paths: 34 GET, 34 POST, 2 PATCH) | 70 | 42 | 28 |
+| Common session / metadata (me, countries, categories) | 3 | 3 | 0 |
+| Original ADM-010 counted scope | 73 | 45 | 28 |
+| Shared non-staff APIs used by Admin overrun/sales clients | 9 | 0 | 9 |
+| Expanded audited Admin scope | 82 | 45 | 37 |
+
+The original 45/73 and staff-only 42/70 counts describe the same initial contract delivery with different denominators. Listing detail is one of the 28. The nine shared routes are not duplicates or extra staff operations; track them explicitly for full Admin client contract adoption and coordinate producer changes with other clients. Do not count unrelated Investor/Deal Broker APIs in this Admin inventory.
+
+Exact baseline CI: API contract workflow 48803234806, job 150046577844, at `0a419fac4b295b10558a544f4f3b7ac175af4e6c`: 13/13 tests passed, staff inventory 42/70 (28 outstanding). The strengthened inventory test now reports all three disjoint scopes, detects deleted audited operations, new uncontracted routes and stale gap entries. Fresh CI required. No producer schemas or generated declarations changed in this reconciliation. Canonical tracker changes remain reserved for final integration per the coordination rule above.
