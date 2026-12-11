@@ -1,3 +1,4 @@
+import {adminListingResponses} from './admin-read-contracts.js';
 import {adminReviewResponses} from './admin-read-contracts.js';
 import {adminDomainResponses} from './admin-read-contracts.js';
 import type {FastifyInstance} from 'fastify';
@@ -21,7 +22,7 @@ export function registerKycAdmin(app:FastifyInstance,pool:Pool,verify:Verify,sto
  return {applicationId:x.application_id,revision:x.revision,version:x.version,displayName:x.display_name,submission:data,documents:x.documents,checks:x.checks};
  });
  });
- app.get<{Params:{id:string;documentId:string}}>('/api/v1/staff/kyc/:id/documents/:documentId',{schema:{security,params:{type:'object',required:['id','documentId'],properties:{id:uuid,documentId:uuid}}}},async(req,reply)=>{
+ app.get<{Params:{id:string;documentId:string}}>('/api/v1/staff/kyc/:id/documents/:documentId',{schema:{security,response:adminListingResponses.binary,params:{type:'object',required:['id','documentId'],properties:{id:uuid,documentId:uuid}}}},async(req,reply)=>{
  const a=await actor(req,pool,verify);staff(a,'application.review');if(!store?.read)throw new ApiError(503,'document_storage_unavailable');
  const data=await tx(pool,async c=>{const v=await staffApplicationReview(c,a.id,req.params.id,'identity_kyc','download',req.params.documentId,req.id);
  const bytes=await store.read!(v.storage_key,v.encryption_key_id,v.sha256.trim());

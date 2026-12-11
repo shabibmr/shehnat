@@ -90,7 +90,31 @@ export const adminReviewResponses={
  reviewSave:read(object({buyerPartyId:nullableString,waiverRequested:boolean,version:integer,financialExecutionEnabled:boolean})),
  kycDetail:read(object({applicationId:string,revision:integer,version:integer,displayName:nullableString,
   submission:snapshot,documents:array(object({...documentFields,size_bytes:cents})),
-  checks:array(object({check_type:string,result:nullableString,status:string,reviewed_by:nullableString,reviewed_at:nullableString,expires_at:nullableString}))})),
+  checks:array(object({id:string,notes:nullableString,created_at:nullableString,check_type:string,result:nullableString,status:string,reviewed_by:nullableString,reviewed_at:nullableString,expires_at:nullableString},['check_type','result','status','reviewed_by','reviewed_at','expires_at']))})),
  managerDetail:read(object({applicationId:string,version:integer,profile:snapshot,documents:array(object(documentFields)),
   defaultExposureLimitCents:{...cents,nullable:true},exposureSettingVersion:nullableInteger,canOverrideExposureLimit:boolean})),
+};
+
+// Listing review projections: 022/034/035/052/063. SQL JSON numeric
+// percentages in terms offers are numbers; bigint cents are explicitly text.
+const shareholderFlags=object({shareholderListing:boolean,managerShareholder:boolean,waiverRequested:boolean,financialExecutionEnabled:boolean});
+const binarySchema={type:'string',format:'binary'};
+const binaryResponse={200:{content:{
+ 'application/pdf':{schema:binarySchema},
+ 'image/jpeg':{schema:binarySchema},
+ 'image/png':{schema:binarySchema},
+}},...errors};
+export const adminListingResponses={
+ queue:read(items(object({id:string,listing_number:string,status:string,version:integer,name:string,
+  funding_target_cents:cents,expected_sale_cents:cents,cycle_days:integer,shareholder:shareholderFlags}))),
+ detail:read(object({id:string,listingId:string,revision:integer,version:integer,
+  assessments:array(object({id:string,market_price_cents:{...cents,nullable:true},assessment:nullableString,
+   outcome:string,assessed_by:string,created_at:string})),
+  documents:array(object({id:string,mime_type:string,size_bytes:cents,purpose:string}))})),
+ assessment:read(object({id:string,version:integer})),
+ termsOffer:read(object({id:string,approval_request_id:string,listing_version_id:string,proposed_by:string,
+  manager_capital_pct:{type:'number'},investor_profit_pct:{type:'number'},minimum_investment_cents:cents,
+  reason:string,created_at:string,expires_at:string})),
+ decision:read(object({status:string,version:integer,listingStatus:string,listingVersion:integer})),
+ binary:binaryResponse,
 };

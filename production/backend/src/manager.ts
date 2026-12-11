@@ -1,3 +1,4 @@
+import {adminListingResponses} from './admin-read-contracts.js';
 import {adminReviewResponses} from './admin-read-contracts.js';
 import {adminDomainResponses} from './admin-read-contracts.js';
 import type {FastifyInstance} from 'fastify';
@@ -35,7 +36,7 @@ export function registerManager(app:FastifyInstance,pool:Pool,verify:Verify){
  const a=await actor(req,pool,verify);staff(a,'application.review');reply.header('Cache-Control','no-store');
  return tx(pool,async c=>{const x=await staffApplicationReview(c,a.id,req.params.id,'manager_registration','detail');const profile=decryptSnapshot(x.submitted_data_encrypted,x.encryption_key_id,x.content_hash.trim());const exposure=(await c.query('SELECT public.staff_manager_exposure($1,$2) result',[a.id,req.params.id])).rows[0].result;return {applicationId:x.application_id,version:x.version,profile,documents:x.documents,...exposure};});
  });
- app.get<{Params:{id:string;documentId:string}}>('/api/v1/staff/manager-applications/:id/documents/:documentId',{schema:{security,params:{type:'object',required:['id','documentId'],properties:{id:uuid,documentId:uuid}}}},async(req,reply)=>{
+ app.get<{Params:{id:string;documentId:string}}>('/api/v1/staff/manager-applications/:id/documents/:documentId',{schema:{security,response:adminListingResponses.binary,params:{type:'object',required:['id','documentId'],properties:{id:uuid,documentId:uuid}}}},async(req,reply)=>{
  const a=await actor(req,pool,verify);staff(a,'application.review');if(!store?.read)throw new ApiError(503,'document_storage_unavailable');
  const data=await tx(pool,async c=>{const v=await staffApplicationReview(c,a.id,req.params.id,'manager_registration','download',req.params.documentId,req.id);const bytes=await store.read!(v.storage_key,v.encryption_key_id,v.sha256.trim());return {bytes,mime:v.mime_type};});
  return reply.header('Cache-Control','no-store').header('Content-Disposition','attachment; filename="trading-evidence"').type(data.mime).send(data.bytes);

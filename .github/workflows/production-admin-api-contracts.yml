@@ -33,5 +33,5 @@ jobs:
           git diff --exit-code -- production/admin/src/api/schema.d.ts
       - run: npm run typecheck
         working-directory: production/admin
-      - run: node --test tests/admin-read-contracts.test.mjs tests/admin-domain-contracts.test.mjs tests/admin-master-contracts.test.mjs tests/admin-review-contracts.test.mjs
+      - run: node --test tests/admin-read-contracts.test.mjs tests/admin-domain-contracts.test.mjs tests/admin-master-contracts.test.mjs tests/admin-review-contracts.test.mjs tests/admin-listing-contracts.test.mjs
         working-directory: production/backend
