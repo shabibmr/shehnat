@@ -1,0 +1,30 @@
+# SHEHNAT Deal Broker — 05-approvals: Listing review and revised terms
+
+Status: 0/8 accepted at branch creation. Base: a925bd20eb8a1facbf4803882fff325f503047d1 (feat/deal-broker-app). This is a parallel work package, not a second master backlog. [Canonical tracker](../../TASKS.md).
+
+## Assigned tasks (implementation order)
+
+- [ ] DBR-034 — Listing review status and progress
+- [ ] DBR-035 — Review comments and reasons
+- [ ] DBR-036 — Returned listing correction and resubmission
+- [ ] DBR-037 — Revised financial terms review
+- [ ] DBR-038 — Accept or decline revised terms
+- [ ] DBR-039 — Listing revision and approval history
+- [ ] DBR-040 — Withdrawal and offer expiry handling
+- [ ] DBR-041 — Approved terms and locked listing view
+
+## Dependencies and ownership
+
+Depends on submission and Admin lifecycle contracts; returned vs final rejected and immutable revision.
+
+Own the feature module or test scope for `approvals` under the Deal Broker app. Coordinate shared app/router/config/API changes through the integration branch; do not overwrite other workstreams. Begin independent work against stable contracts and synthetic fixtures; do not bypass dependencies for actual integration or acceptance. Base predates current main: synchronize with main via the integration branch and reverify CI before merging; do not merge directly into main.
+
+## Applicable legacy requirements (cross-reference only)
+
+- **DB-024 — Listing review and details** → DBR-034–036,039,041. (P0; 15 Dec). History, return reason, editable returned draft, final rejection, approval and frozen revision.
+- **DB-026 — Revised terms** → DBR-037–038,040. (P1; 31 Dec). Immutable offer and diff, accept/decline with version and recovery; acceptance requires fresh approval, decline returns listing; expiry.
+- **DB-027 — Withdrawal before live** → DBR-040. (P1; 31 Dec). Authorized withdrawal, reason/deadline and final state; no money movement; distinguish staff cancellation.
+
+## Completion evidence
+
+For each ID record PR/commit, CI runs, applicable unit/widget/API tests, negative authorization and error/retry cases; record unresolved backend, policy, signing and staging/device UAT separately. Preserve server-authoritative amounts and permissions, integer minor units, private evidence and idempotency where relevant. No production financial activation, live migration or deployment without authorization. Update only this checklist for assigned IDs; integration owner reconciles the canonical tracker upon accepted merge.
