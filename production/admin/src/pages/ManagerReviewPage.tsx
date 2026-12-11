@@ -1,3 +1,4 @@
+import {snapshotText,snapshotNumber} from '../lib/snapshot';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router';
@@ -70,19 +71,19 @@ export function ManagerReviewPage() {
   const extra = extraFields(profile);
 
   return (
-    <Page title={`Deal Broker registration: ${profile.tradingName ?? 'Unnamed'}`}>
+    <Page title={`Deal Broker registration: ${snapshotText(profile.tradingName) ?? 'Unnamed'}`}>
       <p className="muted">Every view and document download is recorded in the audit log.</p>
       <div className="grid-2">
         <Card title="Submitted details">
           <dl className="details">
             {[
-              ['Trading name', profile.tradingName ?? '—'],
-              ['Registration country', countryName(profile.registrationCountryId)],
-              ['Registration number', profile.registrationNumber || 'Not given (individual trader)'],
-              ['Trading activities', profile.activities ?? '—'],
-              ['Years of experience', profile.yearsOfExperience ?? '—'],
-              ['Previous shipments', profile.previousShipmentCount ?? '—'],
-              ['Declaration accepted', profile.acknowledged ? 'Yes' : 'No'],
+              ['Trading name', snapshotText(profile.tradingName) ?? '—'],
+              ['Registration country', countryName(snapshotText(profile.registrationCountryId))],
+              ['Registration number', snapshotText(profile.registrationNumber) || 'Not given (individual trader)'],
+              ['Trading activities', snapshotText(profile.activities) ?? '—'],
+              ['Years of experience', snapshotNumber(profile.yearsOfExperience) ?? '—'],
+              ['Previous shipments', snapshotNumber(profile.previousShipmentCount) ?? '—'],
+              ['Declaration accepted', profile.acknowledged === true ? 'Yes' : 'No'],
             ].map(([label, value]) => (
               <div key={String(label)} className="details-row">
                 <dt>{label}</dt>
