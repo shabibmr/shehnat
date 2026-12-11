@@ -27,3 +27,9 @@ Own the feature module or test scope for `listings` under the Deal Broker app. C
 ## Completion evidence
 
 For each ID record PR/commit, CI runs, applicable unit/widget/API tests, negative authorization and error/retry cases; record unresolved backend, policy, signing and staging/device UAT separately. Preserve server-authoritative amounts and permissions, integer minor units, private evidence and idempotency where relevant. No production financial activation, live migration or deployment without authorization. Update only this checklist for assigned IDs; integration owner reconciles the canonical tracker upon accepted merge.
+
+## Implementation checkpoint
+
+Initial code authored for DBR-019–024: overview and owned listing screens using shared SHEHNAT components, exact minor-unit formatting, status/search filtering, versioned draft creation/save repository and BLoC, live country/category reads, listing basics and buyer validation. No automatic draft replay. Tests authored. No acceptance checkboxes changed.
+
+Remaining: detail/editor UI and unsaved-change protection, Group 04 full-plan and router/session wiring, supplier write contract, backend owned-list pagination, authoritative exposure-used/remaining and action summaries, draft deletion contract (no delete route; withdrawal is not deletion), restriction read models, localization and visual review. No unsupported write routes or invented exposure values. Compile/CI/staging pending; no PR or merge.
