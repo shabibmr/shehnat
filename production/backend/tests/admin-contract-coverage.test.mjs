@@ -15,6 +15,8 @@ const staffContractedBaseline = new Set([
   "GET /api/v1/staff/listing-reviews/{id}/documents/{documentId}",
   "GET /api/v1/staff/listing-reviews/{id}/shareholder",
   "GET /api/v1/staff/listings",
+  "GET /api/v1/staff/listings/{id}",
+  "GET /api/v1/staff/listings/{id}/funding-reconciliation",
   "GET /api/v1/staff/listings/{id}/sales-summary",
   "GET /api/v1/staff/listings/{id}/waiver-assessment",
   "GET /api/v1/staff/manager-applications/{id}",
@@ -30,6 +32,7 @@ const staffContractedBaseline = new Set([
   "GET /api/v1/staff/sales/commands",
   "GET /api/v1/staff/sales/{id}/payment-exceptions",
   "GET /api/v1/staff/sales/{id}/receiving-accounts",
+  "GET /api/v1/staff/settings",
   "GET /api/v1/staff/shareholder-candidates",
   "GET /api/v1/staff/shareholders",
   "GET /api/v1/staff/shipments/{id}/reconciliation",
@@ -48,6 +51,7 @@ const staffContractedBaseline = new Set([
   "POST /api/v1/staff/listing-reviews/{id}/decision",
   "POST /api/v1/staff/listing-reviews/{id}/shareholder",
   "POST /api/v1/staff/listing-reviews/{id}/terms-offer",
+  "POST /api/v1/staff/listings/{id}/cancellation",
   "POST /api/v1/staff/manager-applications/{id}/decision",
   "POST /api/v1/staff/master-data/country-restrictions",
   "POST /api/v1/staff/master-data/country-restrictions/{id}/revoke",
@@ -73,12 +77,7 @@ const staffContractedBaseline = new Set([
   "POST /api/v1/staff/treasury/requests/{id}/execute",
   "POST /api/v1/staff/withdrawals/{id}/decision"
 ]);
-const staffOutstanding = new Set([
-  "GET /api/v1/staff/listings/{id}",
-  "GET /api/v1/staff/listings/{id}/funding-reconciliation",
-  "GET /api/v1/staff/settings",
-  "POST /api/v1/staff/listings/{id}/cancellation"
-]);
+const staffOutstanding = new Set();
 const commonAdmin = new Set([
   "GET /api/v1/me",
   "GET /api/v1/meta/categories",
@@ -97,10 +96,7 @@ const sharedAdmin = new Set([
   "GET /api/v1/shipments/{id}/sales",
   "POST /api/v1/shipments/{id}/sale-evidence"
 ]);
-const sharedOutstanding = new Set([
-  "GET /api/v1/listings/{id}/proceeds-utilizations",
-  "GET /api/v1/shipments/{id}/expenses"
-]);
+const sharedOutstanding = new Set();
 const methods = new Set(['get','put','post','delete','options','head','patch','trace']);
 const config={databaseUrl:'',issuer:'https://id.example.invalid/',audience:'offline',
   jwksUrl:'https://id.example.invalid/jwks',port:8080,swagger:false};
@@ -185,4 +181,39 @@ test('overrun and sales contracts preserve exact cents, recovery variants and ev
       const r=await app.inject('/evidence/'+i);assert.equal(r.statusCode,200);assert.equal(r.headers['content-type'],mime);assert.deepEqual(r.rawPayload,bytes);
     }
   }finally{await app.close()}
+});
+
+
+test('listing and funding contracts preserve original snapshots, nullable values and JSON settings',async()=>{
+  const {default:Fastify}=await import('fastify');
+  const {adminRemainingResponses:s}=await import('../dist/admin-read-contracts.js');
+  const app=Fastify();
+  const id='01900000-0000-7000-8000-000000000001',date='2026-01-01T00:00:00Z';
+  const listing={id,listing_number:'TEST',status:'in_review',current_revision:1,created_at:date,version:2};
+  const plan={id,listing_id:id,revision:1,name:'Synthetic',category_id:id,origin_country_id:id,destination_country_id:id,
+    manager_capital_pct:'20.0000',investor_profit_pct:'40.0000',minimum_investment_cents:'1000',funding_target_cents:'100000',
+    expected_sale_cents:'9007199254740993',cycle_days:5,product_certificate:null,financial_rule_version_id:id,
+    terms_snapshot:{historical:{amount:'9007199254740993',approved:false}},created_by:id,created_at:date};
+  const detail={listing,plan,shipments:[{id,shipment_number:1,name:'Synthetic',planned_start_days:0,
+    expected_goods_cost_cents:'100000',expected_sale_cents:'9007199254740993',container_description:null,
+    items:[{id,description:'Goods',quantity:'1.000000',unit:'box'}],steps:[{id,sequence_no:1,name:'Step',owner_kind:'manager',
+      planned_duration_days:5,planned_cost_cents:'0',stage_no:null,verification_required:false,status:'pending',requirements:[]}]}],
+    parties:[{role_code:'buyer',counterparty_name:null,country_id:null}],evidence:[],
+    totals:{calculated_target_cents:'100000',calculated_sale_cents:'9007199254740993',calculated_cycle_days:'5'},
+    shareholder:{shareholderListing:false,managerShareholder:false,waiverRequested:false,financialExecutionEnabled:false}};
+  const settings={items:[['string','value'],['number',5],['boolean',false],['object',{historical:'9007199254740993'}],['array',[1,'value']]].map(([value_type,value],i)=>({key:'setting'+i,value,value_type,category:'test',is_editable:false,version:1}))};
+  const fixtures=[
+    [s.listingDetail,200,detail],[s.listingDetail,200,{listing,plan:null,approvedShareholder:null}],
+    [s.fundingReconciliation,200,{listingId:id,status:'draft',contributionCount:0,netContributedCents:'0',escrowBalanceCents:null,unmatchedContributionCount:0,fundingOnlyBalanceMatches:null}],
+    [s.cancellation,201,{id,status:'proposed',version:1,replayed:false}],
+    [s.cancellation,200,{id,status:'executed',version:2,replayed:true}],
+    [s.settings,200,settings],
+    [s.expenses,200,{items:[{id,expense_kind:'goods',description:'Synthetic',status:'proposed',version:1,planned_amount_cents:null,
+      actual_amount_cents:'9007199254740993',paid_cents:null,ledger_transaction_id:null,created_at:date}],hasMore:false,executionEnabled:false,paidCents:'0'}],
+    [s.proceeds,200,{listingId:id,receivedCents:'9007199254740993',reservedCents:'0',consumedCents:'0',availableCents:'9007199254740993',
+      expectedEscrowCents:'9007199254740993',actualEscrowCents:null,capitalCommittedCents:'0',reconciliationStatus:'mismatch',
+      items:[],hasMore:false,receipts:[],receiptsHasMore:false,executionEnabled:false}],
+  ];
+  fixtures.forEach(([schema,status,value],i)=>app.get('/fixture/'+i,{schema:{response:schema}},async(req,reply)=>reply.code(status).send(value)));
+  try{for(const [i,[,status,value]] of fixtures.entries()){const r=await app.inject('/fixture/'+i);assert.equal(r.statusCode,status,r.body);assert.deepEqual(r.json(),value)}}finally{await app.close()}
 });
