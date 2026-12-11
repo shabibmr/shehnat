@@ -50,3 +50,27 @@ export const adminDomainResponses={
  managerExposure:read(object({defaultExposureLimitCents:cents,version:integer})),
  managerDecision:read(decision({managerActivated:boolean,exposureLimitCents:{...cents,nullable:true}})),
 };
+
+// Effective master data and shareholder SQL projections (001,002,045,053,059).
+const paged=(row:Record<string,unknown>)=>object({items:array(row),hasMore:boolean});
+const categoryFields={id:string,code:string,name:string,description:nullableString,
+ parent_id:nullableString,sort_order:integer,is_active:boolean,version:integer};
+const restrictionFields={id:string,country_id:string,restriction_type:string,reason:string,
+ effective_from:string,effective_to:nullableString,created_by:nullableString,revoked_at:nullableString,
+ revoked_by:nullableString,created_at:string,version:integer};
+const goodsFields={id:string,name:string,reason:string,is_active:boolean,version:integer,
+ created_at:string,updated_at:string};
+// Four table projections share id/version; other fields remain kind-specific.
+const masterRow=object({...categoryFields,...restrictionFields,...goodsFields},['id','version']);
+export const adminMasterResponses={
+ masterList:read(paged(masterRow)),
+ categorySave:read(object(categoryFields)),
+ countryBlock:read(object(restrictionFields)),
+ goodsSave:read(object(goodsFields)),
+ shareholders:read(paged(object({party_id:string,display_name:nullableString,status:string,
+  version:integer,approved_at:nullableString,reason:nullableString}))),
+ shareholderSave:read(object({partyId:string,status:string,version:integer})),
+ waiverAssessment:read(object({listingId:string,listingVersionId:string,listingStatus:string,
+  buyerPartyId:string,eligibleShareholderBuyer:boolean,draftEligible:boolean,managerDepositPct:string,
+  executionEnabled:boolean,approvalRequired:boolean,financialRulesAndShariaReviewRequired:boolean})),
+};
