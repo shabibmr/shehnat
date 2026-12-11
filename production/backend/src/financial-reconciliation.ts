@@ -35,3 +35,18 @@ export async function reconcileEscrowPage(c:Pick<PoolClient,'query'>,afterListin
   const rows=listings.rows.slice(0,limit);
   return {listings:rows,nextListingId:listings.rows.length>limit?rows.at(-1)!.listing_id:null};
 }
+
+export async function reconcileJournalPage(c:Pick<PoolClient,'query'>,after:string|null,limit:number){
+ if(!Number.isInteger(limit)||limit<1||limit>200)throw Error('invalid limit');
+  const result=await c.query<LedgerException>(`SELECT t.id transaction_id,t.status,count(e.id)::text entry_count,coalesce(sum(e.amount_cents),0)::text net_cents
+ FROM public.ledger_transactions t LEFT JOIN public.ledger_entries e ON e.transaction_id=t.id WHERE ($1::uuid IS NULL OR t.id>$1::uuid) GROUP BY t.id,t.status
+ HAVING t.status<>'posted' OR count(e.id)<2 OR coalesce(sum(e.amount_cents),0)<>0 ORDER BY t.id LIMIT $2`,[after,limit+1]);
+ return {exceptions:result.rows.slice(0,limit),truncated:result.rows.length>limit};
+}
+export async function reconcileNegativeAccountPage(c:Pick<PoolClient,'query'>,after:string|null,limit:number){
+ if(!Number.isInteger(limit)||limit<1||limit>200)throw Error('invalid limit');
+  const result=await c.query<{account_id:string;kind:string;balance_cents:string}>(`SELECT a.id account_id,a.kind,coalesce(sum(e.amount_cents) FILTER(WHERE t.status='posted'),0)::text balance_cents
+ FROM public.ledger_accounts a LEFT JOIN public.ledger_entries e ON e.account_id=a.id LEFT JOIN public.ledger_transactions t ON t.id=e.transaction_id
+ WHERE NOT a.allow_negative AND ($1::uuid IS NULL OR a.id>$1::uuid) GROUP BY a.id,a.kind HAVING coalesce(sum(e.amount_cents) FILTER(WHERE t.status='posted'),0)<0 ORDER BY a.id LIMIT $2`,[after,limit+1]);
+ return {exceptions:result.rows.slice(0,limit),truncated:result.rows.length>limit};
+}

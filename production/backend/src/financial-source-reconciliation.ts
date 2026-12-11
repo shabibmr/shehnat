@@ -1,6 +1,6 @@
 import type {Pool,PoolClient} from 'pg';
 /** Internal operator diagnostics, no API exposure. All money uses database exact numeric. */
-export async function reconcileFinancialSourcesOnClient(c:Pick<PoolClient,'query'>,limit:number){
+export async function reconcileFinancialSourcesOnClient(c:Pick<PoolClient,'query'>,limit:number,after?:{domain:string;entity_id:string;reason:string}){
  if(!Number.isInteger(limit)||limit<1||limit>200)throw Error('invalid limit');
 
   const {rows}=await c.query<{domain:string;entity_id:string;reason:string}>(`WITH movements AS (
@@ -21,7 +21,7 @@ export async function reconcileFinancialSourcesOnClient(c:Pick<PoolClient,'query
  UNION ALL SELECT 'proceeds',r.id,'receipt_overallocated' FROM public.shipment_sale_receipts r WHERE r.amount_cents<(SELECT coalesce(sum(u.amount_cents),0) FROM public.sale_proceeds_utilizations u WHERE u.receipt_id=r.id AND u.status IN ('approved','consumed'))
  UNION ALL SELECT 'proceeds',u.id,'consumed_payment_mismatch' FROM public.sale_proceeds_utilizations u LEFT JOIN public.expense_payments p ON p.id=u.expense_payment_id WHERE u.status='consumed' AND (p.id IS NULL OR p.expense_id<>u.target_expense_id OR p.amount_cents<u.amount_cents)
  UNION ALL SELECT 'overrun',o.id,'executed_contribution_mismatch' FROM public.expense_overrun_requests o WHERE o.status='executed' AND ((o.shortfall_cents>0 AND NOT EXISTS(SELECT 1 FROM public.funding_requests f JOIN public.contributions c ON c.funding_request_id=f.id WHERE f.overrun_request_id=o.id AND f.status='executed' AND c.source='treasury' AND c.listing_id=o.listing_id AND c.amount_cents=o.shortfall_cents)) OR (o.shortfall_cents=0 AND EXISTS(SELECT 1 FROM public.funding_requests f JOIN public.contributions c ON c.funding_request_id=f.id WHERE f.overrun_request_id=o.id)))
- ) SELECT domain,entity_id,reason FROM errors ORDER BY domain,entity_id,reason LIMIT $1`,[limit+1]);
+ ) SELECT DISTINCT domain COLLATE "C" domain,entity_id,reason COLLATE "C" reason FROM errors ${after?'WHERE (domain COLLATE "C",entity_id,reason COLLATE "C")>($2::text COLLATE "C",$3::uuid,$4::text COLLATE "C")':''} ORDER BY domain,entity_id,reason LIMIT $1`,after?[limit+1,after.domain,after.entity_id,after.reason]:[limit+1]);
   return {exceptions:rows.slice(0,limit),truncated:rows.length>limit,coverage:'partial' as const,limitations:['consumed_withdrawals_and_external_payouts','approved_reservation_cross_expense_totals','journal_kind_and_reference_validation','settlement_distribution_reconciliation']};
 }
 export async function reconcileFinancialSources(pool:Pick<Pool,'connect'>,limit=100){

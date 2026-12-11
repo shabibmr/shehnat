@@ -1,6 +1,6 @@
 import type {Pool,PoolClient} from 'pg';
 /** Read-only operator diagnostics; deliberately not exposed to runtime API. */
-export async function reconcileFinancialLifecycleOnClient(c:Pick<PoolClient,'query'>,limit:number){
+export async function reconcileFinancialLifecycleOnClient(c:Pick<PoolClient,'query'>,limit:number,after?:{domain:string;entity_id:string;reason:string}){
  if(!Number.isInteger(limit)||limit<1||limit>200)throw Error('invalid limit');
 
   const {rows}=await c.query<{domain:string;entity_id:string;reason:string}>(`WITH errors AS (
@@ -12,7 +12,7 @@ export async function reconcileFinancialLifecycleOnClient(c:Pick<PoolClient,'que
  UNION ALL SELECT 'hold',h.id,'consumed_journal_mismatch' FROM public.fund_holds h LEFT JOIN public.ledger_transactions t ON t.id=h.resolution_transaction_id WHERE h.status='consumed' AND (h.hold_type<>'withdrawal' OR t.status IS DISTINCT FROM 'posted' OR (SELECT count(*) FROM public.ledger_entries e WHERE e.transaction_id=t.id)<>2 OR NOT EXISTS(SELECT 1 FROM public.ledger_entries e WHERE e.transaction_id=t.id AND e.account_id=h.hold_account_id AND e.amount_cents=-h.amount_cents) OR NOT EXISTS(SELECT 1 FROM public.ledger_entries e JOIN public.ledger_accounts a ON a.id=e.account_id WHERE e.transaction_id=t.id AND a.kind='external' AND e.amount_cents=h.amount_cents))
  UNION ALL SELECT 'proceeds',e.id,'expense_overallocated' FROM public.shipment_expenses e WHERE (SELECT coalesce(sum(u.amount_cents),0) FROM public.sale_proceeds_utilizations u WHERE u.target_expense_id=e.id AND u.status IN ('approved','consumed'))>coalesce(e.actual_amount_cents,0)
  UNION ALL SELECT 'refund',r.id,'refund_source_mismatch' FROM public.contribution_refunds r JOIN public.contributions c ON c.id=r.contribution_id JOIN public.ledger_transactions t ON t.id=r.ledger_transaction_id WHERE r.amount_cents<>c.amount_cents OR r.listing_id<>c.listing_id OR t.kind<>'listing_contribution_refund' OR t.reverses_transaction_id IS DISTINCT FROM c.ledger_transaction_id
- ) SELECT domain,entity_id,reason FROM errors ORDER BY domain,entity_id,reason LIMIT $1`,[limit+1]);
+ ) SELECT DISTINCT domain COLLATE "C" domain,entity_id,reason COLLATE "C" reason FROM errors ${after?'WHERE (domain COLLATE "C",entity_id,reason COLLATE "C")>($2::text COLLATE "C",$3::uuid,$4::text COLLATE "C")':''} ORDER BY domain,entity_id,reason LIMIT $1`,after?[limit+1,after.domain,after.entity_id,after.reason]:[limit+1]);
   return {exceptions:rows.slice(0,limit),truncated:rows.length>limit,coverage:'partial' as const,limitations:['external_provider_finality','settlement_posting','combined_snapshot','durable_report_persistence']};
 }
 export async function reconcileFinancialLifecycle(pool:Pick<Pool,'connect'>,limit=100){
