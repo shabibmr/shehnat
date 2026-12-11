@@ -24,3 +24,8 @@ Own the feature module or test scope for `access/auth` under the Deal Broker app
 ## Completion evidence
 
 For each ID record PR/commit, CI runs, applicable unit/widget/API tests, negative authorization and error/retry cases; record unresolved backend, policy, signing and staging/device UAT separately. Preserve server-authoritative amounts and permissions, integer minor units, private evidence and idempotency where relevant. No production financial activation, live migration or deployment without authorization. Update only this checklist for assigned IDs; integration owner reconciles the canonical tracker upon accepted merge.
+
+## Implementation checkpoint
+
+- DBR-009/010/018: partial code authored: Firebase provider bootstrap and sign-in, generation-scoped token lease, customer/registration eligibility, role and KYC gating, registration request, logout and typed HTTP writes. Transport regression tests authored.
+- Still open: app screen/router wiring, durable logout recovery, server restriction and token revocation tests, native provider configuration, lockfile regeneration, compile/CI and staging. Do not mark accepted. No PR/merge requested.
