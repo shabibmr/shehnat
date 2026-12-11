@@ -63,13 +63,24 @@ async function send(method: string, path: string, body?: unknown, idempotencyKey
 }
 
 export async function request<T>(method: string, path: string, body?: unknown, idempotencyKey?: string): Promise<T> {
+  const epoch = sessionEpoch;
   const res = await send(method, path, body, idempotencyKey);
-  if (res.status === 204) return undefined as T;
-  return (await res.json()) as T;
+  if (res.status === 204) {
+    if (epoch !== sessionEpoch) throw new ApiError(401, 'session_changed');
+    return undefined as T;
+  }
+  const data: unknown = await res.json();
+  // A response body may finish after sign-out or a different staff sign-in.
+  if (epoch !== sessionEpoch) throw new ApiError(401, 'session_changed');
+  return data as T;
 }
 
 export async function requestBlob(path: string): Promise<Blob> {
-  return (await send('GET', path)).blob();
+  const epoch = sessionEpoch;
+  const res = await send('GET', path);
+  const blob = await res.blob();
+  if (epoch !== sessionEpoch) throw new ApiError(401, 'session_changed');
+  return blob;
 }
 
 // Plain-language messages for codes the backend is known to return.
