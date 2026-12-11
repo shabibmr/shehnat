@@ -25,7 +25,7 @@ BEGIN
  INSERT INTO parties(user_id,party_number,first_name,display_name,date_of_birth,nationality_id,residence_country_id,status,kyc_status,kyc_verified_at) VALUES(other_user,left(uuidv7()::text,30),'Test','Other','1990-01-01',origin,origin,'active','approved',now()) RETURNING id INTO other_party;
  INSERT INTO party_roles(party_id,role_code,status,approved_by,approved_at) VALUES(manager_party,'manager','active',staff_id,now()),(investor_party,'investor','active',staff_id,now()),(other_party,'investor','active',staff_id,now());
  INSERT INTO manager_profiles(party_id,exposure_limit,approved_at) VALUES(manager_party,1000000,now());
- INSERT INTO financial_rule_versions(code,revision,name,parameters,calculation_version,status,effective_from,approved_by,approved_at,created_by) VALUES('synthetic_waiver_http',1,'Synthetic only','{"shareholderShareBps":7500,"waiverStandInBps":2000}','test','approved',now()-interval '1 day',staff_id,now(),staff_id) RETURNING id INTO rule_id;
+ INSERT INTO financial_rule_versions(code,revision,name,parameters,calculation_version,status,effective_from,approved_by,approved_at,created_by) VALUES('ci_fund_'||uuidv7(),1,'Synthetic only','{"shareholderShareBps":7500,"waiverStandInBps":2000}','test','approved',now()-interval '1 day',staff_id,now(),staff_id) RETURNING id INTO rule_id;
  INSERT INTO listings(manager_party_id,listing_number,created_by) VALUES(manager_party,uuidv7()::text,manager_user) RETURNING id INTO listing_id_v;
  INSERT INTO listing_versions(listing_id,revision,name,category_id,origin_country_id,destination_country_id,manager_capital_pct,investor_profit_pct,minimum_investment_cents,funding_target_cents,expected_sale_cents,cycle_days,financial_rule_version_id,terms_snapshot,created_by) VALUES(listing_id_v,1,'Synthetic funding',category,origin,destination,20,60,10000,100000,130000,5,rule_id,'{}',manager_user) RETURNING id INTO version_id_v;
  UPDATE listings SET current_revision=1,version=2 WHERE id=listing_id_v;
@@ -44,8 +44,10 @@ BEGIN
  INSERT INTO approval_requests(subject_id,subject_type,workflow_id,requested_by,current_step_id) VALUES(subject_id_v,'listing_review',workflow_id_v,manager_user,step_id_v) RETURNING id INTO request_id_v;
  INSERT INTO listing_market_assessments(listing_version_id,assessed_by,market_price_cents,assessment,outcome) VALUES(version_id_v,staff_id,130000,'Synthetic test only','acceptable');
 
- PERFORM public.owner_set_shareholder(staff_id,manager_party,0,true,'synthetic same-party shareholder');
- result:=public.staff_record_shareholder_review(staff_id,request_id_v,1,manager_party,true,'synthetic waiver');
+ IF current_setting('shehnat.test_funding_fixture_mode',true) IS DISTINCT FROM 'normal_manager' THEN
+  PERFORM public.owner_set_shareholder(staff_id,manager_party,0,true,'synthetic same-party shareholder');
+  result:=public.staff_record_shareholder_review(staff_id,request_id_v,1,manager_party,true,'synthetic waiver');
+ END IF;
  UPDATE system_settings SET value='false'::jsonb WHERE key IN ('finance.shareholder_funding_enabled','finance.internal_funding_enabled','finance.treasury_funding_enabled');
  SELECT id INTO treasury_id FROM ledger_accounts WHERE kind='treasury';
  SELECT id INTO external_id FROM ledger_accounts WHERE code='external:clearing';

@@ -1,0 +1,93 @@
+name: Investor native build smoke
+on:
+  push:
+    paths: ['production/investor/android/**','production/investor/ios/**','production/investor/scripts/**','production/investor/config/**','production/investor/pubspec.*','production/investor/lib/**','production/packages/shehnat_ui/**','.github/workflows/investor-native-smoke.yml']
+  pull_request:
+    paths: ['production/investor/android/**','production/investor/ios/**','production/investor/scripts/**','production/investor/config/**','production/investor/pubspec.*','production/investor/lib/**','production/packages/shehnat_ui/**','.github/workflows/investor-native-smoke.yml']
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: production/investor
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          # AGP lint JavaDocParser invokes Java 21 List.removeLast().
+          java-version: '21'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.2'
+          channel: stable
+      - run: flutter pub get --enforce-lockfile
+      - name: Select JDK 21 for Flutter and Gradle
+        run: |
+          flutter config --jdk-dir="$JAVA_HOME"
+          java -version
+          flutter doctor -v
+      - name: Compile Android debug without release key
+        run: flutter build apk --debug
+      - name: Require release signing when no key exists
+        run: |
+          test ! -f android/key.properties
+          cd android
+          if ./gradlew :app:preReleaseBuild > "$RUNNER_TEMP/investor-missing-signing.log" 2>&1; then
+            echo 'Release pre-build unexpectedly accepted absent signing'
+            exit 1
+          fi
+          grep -F 'Investor release signing is not configured' "$RUNNER_TEMP/investor-missing-signing.log"
+      - name: Compile release with disposable CI-only key (no publishing)
+        run: |
+          set -euo pipefail
+          keytool -genkeypair -noprompt -keystore "$RUNNER_TEMP/investor-ci.jks" -storepass synthetic-ci-only -keypass synthetic-ci-only -alias investor-ci -keyalg RSA -keysize 2048 -validity 1 -dname "CN=CI only"
+          trap 'rm -f android/key.properties config/android.local.json "$RUNNER_TEMP/investor-ci.jks"' EXIT
+          printf 'storeFile=%s\nstorePassword=synthetic-ci-only\nkeyAlias=investor-ci\nkeyPassword=synthetic-ci-only\n' "$RUNNER_TEMP/investor-ci.jks" > android/key.properties
+          printf '%s\n' '{"API_BASE_URL":"https://staging.algoray.tech","FIREBASE_API_KEY":"synthetic-only","FIREBASE_PROJECT_ID":"synthetic","FIREBASE_APP_ID":"1:123:android:abc123","FIREBASE_MESSAGING_SENDER_ID":"123"}' > config/android.local.json
+          python3 scripts/native_preflight.py android config/android.local.json
+          flutter build apk --release --dart-define-from-file=config/android.local.json
+          test -s build/app/outputs/flutter-apk/app-release.apk
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: production/investor
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.2'
+          channel: stable
+      - run: flutter pub get --enforce-lockfile
+      - name: Reject missing iOS build options
+        run: |
+          if python3 scripts/verify_ios_build_settings.py; then
+            echo 'Invalid empty iOS release settings accepted'
+            exit 1
+          fi
+      - name: Compile unsigned iOS release with synthetic public options
+        run: |
+          set -euo pipefail
+          trap 'rm -f config/ios.local.json ios/Flutter/InvestorFirebase.local.xcconfig' EXIT
+          printf '%s\n' '{"API_BASE_URL":"https://staging.algoray.tech","FIREBASE_API_KEY":"synthetic-only","FIREBASE_PROJECT_ID":"synthetic","FIREBASE_APP_ID":"1:123:ios:abc123","FIREBASE_MESSAGING_SENDER_ID":"123","FIREBASE_IOS_CLIENT_ID":"123-test.apps.googleusercontent.com","FIREBASE_IOS_BUNDLE_ID":"com.shehnat.shehnatInvestor"}' > config/ios.local.json
+          printf '%s\n' 'FIREBASE_IOS_ENCODED_APP_ID = app-1-123-ios-abc123' 'FIREBASE_IOS_REVERSED_CLIENT_ID = com.googleusercontent.apps.123-test' > ios/Flutter/InvestorFirebase.local.xcconfig
+          python3 scripts/native_preflight.py ios config/ios.local.json
+          flutter build ios --release --no-codesign --dart-define-from-file=config/ios.local.json
+          python3 - <<'PY'
+          import plistlib
+          from pathlib import Path
+          p = plistlib.loads(Path("build/ios/iphoneos/Runner.app/Info.plist").read_bytes())
+          assert p["CFBundleIdentifier"] == "com.shehnat.shehnatInvestor"
+          schemes = [s for entry in p["CFBundleURLTypes"] for s in entry["CFBundleURLSchemes"]]
+          assert "app-1-123-ios-abc123" in schemes and "com.googleusercontent.apps.123-test" in schemes
+          assert all(s and "$(" not in s for s in schemes)
+          PY

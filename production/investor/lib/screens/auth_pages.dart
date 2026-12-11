@@ -32,19 +32,19 @@ class WelcomePage extends StatelessWidget {
             if (state is AuthFailure) ...[
               Text(state.message, key: const Key('welcome-auth-error')),
               ScreenButton(
-                label: 'Retry session',
+                label: state.logoutPending ? 'Retry sign-out' : 'Retry session',
                 onPressed: () => context.read<AuthBloc>().add(
-                  const AuthRestoreRequested(),
+                  state.logoutPending ? const AuthSignOutRequested() : const AuthRestoreRequested(),
                 ),
               ),
             ],
             ScreenButton(
               label: 'Login',
-              onPressed: busy ? null : () => context.push('/login'),
+              onPressed: busy || (state is AuthFailure && state.logoutPending) ? null : () => context.push('/login'),
             ),
             ScreenButton(
               label: 'Create account',
-              onPressed: busy ? null : () => context.push('/register'),
+              onPressed: busy || (state is AuthFailure && state.logoutPending) ? null : () => context.push('/register'),
             ),
           ],
         );

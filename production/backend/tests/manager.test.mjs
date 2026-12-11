@@ -1,8 +1,9 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {Pool} from 'pg';import {buildApp} from '../dist/app.js';import {syntheticEvidence} from './fixtures/evidence.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {Pool} from 'pg';import {buildApp} from '../dist/app.js';import {syntheticEvidence} from './fixtures/evidence.mjs';import {observeDraftCommit} from './fixtures/draft-commit.mjs';
 test('manager onboarding with preapproved synthetic identity and clean trading evidence',{skip:!process.env.DATABASE_URL},async()=>{
 const pool=new Pool({connectionString:process.env.DATABASE_URL});const runtime=process.env.RESTRICTED_ONBOARDING_DATABASE_URL?new Pool({connectionString:process.env.RESTRICTED_ONBOARDING_DATABASE_URL}):pool;process.env.KYC_ENCRYPTION_KEY_HEX='ab'.repeat(32);process.env.KYC_ENCRYPTION_KEY_ID='ci';
 const cfg={databaseUrl:process.env.DATABASE_URL,issuer:'https://manager-ci.invalid/',audience:'ci',jwksUrl:'https://manager-ci.invalid/jwks',port:8080,swagger:false},token=crypto.randomUUID(),owner=crypto.randomUUID(),reviewer=crypto.randomUUID();
-const evidence=await syntheticEvidence();const app=await buildApp(cfg,runtime,async t=>({issuer:cfg.issuer,subject:t,email:t+'@example.invalid',emailVerified:true}));
+const evidence=await syntheticEvidence();const observation=observeDraftCommit(runtime,'/api/v1/me/applications');const app=await buildApp(cfg,observation.pool,async t=>({issuer:cfg.issuer,subject:t,email:t+'@example.invalid',emailVerified:true}));
+observation.install(app);
 const call=(method,url,t,payload)=>app.inject({method,url,headers:{authorization:'Bearer '+t},...(payload?{payload}:{})});
 try{
 const reg=await call('POST','/api/v1/auth/register',token,{firstName:'Synthetic',displayName:'Synthetic'});assert.equal(reg.statusCode,201,reg.body);const {partyId,userId}=reg.json();
@@ -20,7 +21,20 @@ const upload=await call('POST','/api/v1/me/documents',token,{documentType:'tradi
 const other=crypto.randomUUID();const otherReg=await call('POST','/api/v1/auth/register',other,{firstName:'Other',displayName:'Other'});assert.equal(otherReg.statusCode,201,otherReg.body);
 const foreign=await call('POST','/api/v1/me/documents',other,{documentType:'trading_profile',mimeType:'application/pdf',filename:'other.pdf',base64:evidence.bytes.toString('base64')});assert.equal(foreign.statusCode,201,foreign.body);
 
+observation.arm();
 const draft=await call('POST','/api/v1/me/applications',token,{applicationType:'manager_registration'});assert.equal(draft.statusCode,201,draft.body);
+assert.deepEqual(observation.finish(),[true],'201 must follow successful transaction commit');
+// Verify the committed draft and authenticated identity before submission.
+const draftId=draft.json().id;
+assert.match(draftId,/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
+const persisted=(await pool.query('SELECT id,party_id,application_type,status,version FROM public.applications WHERE id=$1',[draftId])).rows;
+assert.equal(persisted.length,1,'draft response must refer to a committed application');
+assert.deepEqual(persisted[0],{id:draftId,party_id:partyId,application_type:'manager_registration',status:'draft',version:draft.json().version});
+const identityRows=(await pool.query("SELECT u.id user_id,p.id party_id,p.status party_status FROM public.users u JOIN public.parties p ON p.user_id=u.id WHERE u.oidc_issuer=$1 AND u.oidc_subject=$2 AND u.status='active'",[cfg.issuer,token])).rows;
+assert.deepEqual(identityRows,[{user_id:userId,party_id:partyId,party_status:'active'}],'authenticated identity must resolve to exactly the draft owner');
+const foreignSubmission=await call('POST','/api/v1/me/manager-applications/'+draftId+'/submit',other,{version:draft.json().version,tradingName:'Foreign attempt',registrationCountryId:country,activities:'Export goods',yearsOfExperience:5,previousShipmentCount:10,documentVersionId:foreign.json().documentVersionId,acknowledged:true});
+assert.equal(foreignSubmission.statusCode,404,foreignSubmission.body);
+assert.equal((await pool.query('SELECT status FROM public.applications WHERE id=$1',[draftId])).rows[0].status,'draft');
 const sub=await call('POST','/api/v1/me/manager-applications/'+draft.json().id+'/submit',token,{version:draft.json().version,tradingName:'Synthetic trade',registrationCountryId:country,activities:'Export goods',yearsOfExperience:5,previousShipmentCount:10,documentVersionId:dv,acknowledged:true});assert.equal(sub.statusCode,200,sub.body);
 const id=sub.json().approvalRequestId;
 assert.equal((await call('GET','/api/v1/staff/manager-applications/'+id,token)).statusCode,403);
