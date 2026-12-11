@@ -1,6 +1,6 @@
 import {useState} from 'react';
 import {useMutation,useQuery,useQueryClient} from '@tanstack/react-query';
-import {dealBrokers,exposureHistory,changeExposure,type Broker} from '../api/dealBrokers';
+import {dealBrokers,exposureHistory,changeExposure,changeBrokerStatus,type Broker} from '../api/dealBrokers';
 import {useMe} from '../auth/auth';
 import {Page,Card,Empty,Loading,ErrorNote,Status} from '../components/ui';
 import {usd,usdToCents,dateTime} from '../lib/format';
@@ -17,30 +17,30 @@ function History({id}:{id:string}){
 export function DealBrokersPage(){
  const me=useMe(),owner=me.canReopenRegistrations===true,qc=useQueryClient();
  const [cursors,setCursors]=useState<(string|null)[]>([null]),[selected,setSelected]=useState<Broker|null>(null),[historyId,setHistoryId]=useState<string|null>(null);
- const [amount,setAmount]=useState(''),[reason,setReason]=useState('');
+ const [amount,setAmount]=useState(''),[reason,setReason]=useState(''),[mode,setMode]=useState<'exposure'|'status'>('exposure');
  const cursor=cursors.at(-1)??null;
  const q=useQuery({queryKey:['deal-brokers',me.id,cursor],queryFn:()=>dealBrokers(cursor),enabled:owner,retry:false});
  const current=q.data?.items.find(r=>r.id===selected?.id);
  const stale=!!selected&&(!current||current.profileVersion!==selected.profileVersion||current.roleVersion!==selected.roleVersion||current.status!==selected.status);
  const cents=usdToCents(amount);
- const valid=!!selected&&!stale&&!!cents&&cents!=='0'&&cents!==selected.limit&&cents.length<=18&&reason.trim().length>0&&reason.trim().length<=1000;
+ const valid=!!selected&&!stale&&(mode==='status'?['active','suspended'].includes(selected.status):!!cents&&cents!=='0'&&cents!==selected.limit&&cents.length<=18)&&reason.trim().length>0&&reason.trim().length<=1000;
  const reset=()=>{setSelected(null);setReason('');setAmount('');};
- const change=useMutation({mutationFn:()=>{if(!selected||!valid||!cents)throw new Error('Select a current record, exact amount and reason.');return changeExposure(selected,cents,reason.trim());},onSuccess:reset,onSettled:async()=>{await qc.invalidateQueries({queryKey:['deal-brokers',me.id]});await qc.invalidateQueries({queryKey:['broker-exposure-history',me.id]});}});
+ const change=useMutation({mutationFn:()=>{if(!selected||!valid)throw new Error('Select a current record and reason.');if(mode==='status')return changeBrokerStatus(selected,selected.status==='active'?'suspended':'active',reason.trim());if(!cents)throw new Error('Enter an exact amount.');return changeExposure(selected,cents,reason.trim());},onSuccess:reset,onSettled:async()=>{await qc.invalidateQueries({queryKey:['deal-brokers',me.id]});await qc.invalidateQueries({queryKey:['broker-exposure-history',me.id]});}});
  if(!owner)return <Page title="Deal Brokers"><Empty>Owner access required.</Empty></Page>;
  const busy=q.isFetching||change.isPending;
  return <Page title="Deal Brokers">
- <p className="muted">Exposure amendments affect future eligibility checks; this action does not move funds or change existing listing terms. Suspension and reactivation are not available until lifecycle acceptance.</p>
+ <p className="muted">Exposure amendments affect future eligibility checks; this action does not move funds or change existing listing terms. Suspension is blocked while active listings or shareholder designation exist; reactivation requires current eligibility. Existing commitments are not transferred or cancelled.</p>
  {change.error&&<ErrorNote error={change.error}/>}
  {q.isPending?<Loading/>:q.error?<ErrorNote error={q.error}/>:<Card title="Approved broker directory">
- {!q.data.items.length?<Empty>No Deal Brokers on this page.</Empty>:<div className="table-wrap"><table className="table"><thead><tr><th scope="col">Deal Broker</th><th scope="col">Role status</th><th scope="col">Exposure limit</th><th scope="col">Actions</th></tr></thead><tbody>{q.data.items.map(r=><tr key={r.id}><td className="broker-wrap">{r.name??r.id}</td><td><Status value={r.status}/></td><td><bdi>{usd(r.limit)}</bdi></td><td className="row-actions"><button type="button" className="btn btn-secondary btn-sm" disabled={busy||!['active','suspended'].includes(r.status)} onClick={()=>{setSelected(r);setAmount('');setReason('');}}>Amend exposure</button><button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={()=>setHistoryId(r.id)}>History</button></td></tr>)}</tbody></table></div>}
+ {!q.data.items.length?<Empty>No Deal Brokers on this page.</Empty>:<div className="table-wrap"><table className="table"><thead><tr><th scope="col">Deal Broker</th><th scope="col">Role status</th><th scope="col">Exposure limit</th><th scope="col">Actions</th></tr></thead><tbody>{q.data.items.map(r=><tr key={r.id}><td className="broker-wrap">{r.name??r.id}</td><td><Status value={r.status}/></td><td><bdi>{usd(r.limit)}</bdi></td><td className="row-actions"><button type="button" className="btn btn-secondary btn-sm" disabled={busy||!['active','suspended'].includes(r.status)} onClick={()=>{setMode('exposure');setSelected(r);setAmount('');setReason('');}}>Amend exposure</button><button type="button" className="btn btn-secondary btn-sm" disabled={busy||!['active','suspended'].includes(r.status)} onClick={()=>{setMode('status');setSelected(r);setAmount('');setReason('');}}>{r.status==='active'?'Suspend':'Reactivate'}</button><button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={()=>setHistoryId(r.id)}>History</button></td></tr>)}</tbody></table></div>}
  <div className="broker-actions"><button type="button" className="btn btn-secondary" disabled={busy||cursors.length===1} onClick={()=>{reset();setHistoryId(null);setCursors(c=>c.slice(0,-1));}}>Previous page</button><button type="button" className="btn btn-secondary" disabled={busy||!q.data.nextCursor} onClick={()=>{const next=q.data.nextCursor;if(next){reset();setHistoryId(null);setCursors(c=>[...c,next]);}}}>Next page</button><button type="button" className="btn btn-secondary" disabled={busy} onClick={()=>void q.refetch()}>Refresh</button></div></Card>}
- {selected&&<Card title="Confirm exposure amendment">
+ {selected&&<Card title={mode==='exposure'?'Confirm exposure amendment':selected.status==='active'?'Confirm suspension':'Confirm reactivation'}>
  <p className="broker-wrap">{selected.name??selected.id} · Current limit <bdi>{usd(selected.limit)}</bdi></p>
  {stale&&<p role="alert">Record changed. Select its latest version.</p>}
- <label className="field"><span className="label">New exposure limit (USD)</span><input inputMode="decimal" value={amount} onChange={e=>setAmount(e.target.value)} disabled={busy}/></label>
+ {mode==='exposure'?<label className="field"><span className="label">New exposure limit (USD)</span><input inputMode="decimal" value={amount} onChange={e=>setAmount(e.target.value)} disabled={busy}/></label>:<p>Proposed status: {selected.status==='active'?'Suspended':'Active'}. No financial posting is performed.</p>}
  <label className="field"><span className="label">Audit reason (required)</span><textarea maxLength={1000} value={reason} onChange={e=>setReason(e.target.value)} disabled={busy}/></label>
- {cents&&<p>Proposed limit: <bdi>{usd(cents)}</bdi></p>}
- <div className="broker-actions"><button type="button" className="btn btn-primary" disabled={!valid||busy||!!q.error} onClick={()=>change.mutate()}>Confirm amendment</button><button type="button" className="btn btn-secondary" disabled={change.isPending} onClick={reset}>Cancel</button></div></Card>}
+ {mode==='exposure'&&cents&&<p>Proposed limit: <bdi>{usd(cents)}</bdi></p>}
+ <div className="broker-actions"><button type="button" className="btn btn-primary" disabled={!valid||busy||!!q.error} onClick={()=>change.mutate()}>Confirm change</button><button type="button" className="btn btn-secondary" disabled={change.isPending} onClick={reset}>Cancel</button></div></Card>}
  {historyId&&<><button type="button" className="btn btn-secondary" onClick={()=>setHistoryId(null)}>Close history</button><History key={historyId} id={historyId}/></>}
  </Page>;
 }

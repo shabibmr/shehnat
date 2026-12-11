@@ -21,7 +21,7 @@ interface Exposure{profileVersion:number;roleVersion:number;exposureLimitCents:s
 function mapError(e:unknown):never{
  const code=(e as {code?:string}).code;
  if(code==='42501')throw new ApiError(403,'forbidden');if(code==='P0002')throw new ApiError(404,'not_found');
- if(code==='40001'||code==='40P01'||code==='55P03')throw new ApiError(409,'stale_version');if(code==='22023')throw new ApiError(400,'invalid_request');throw e;
+ if(code==='40001'||code==='40P01'||code==='55P03')throw new ApiError(409,'stale_version');if(code==='22023')throw new ApiError(400,'invalid_request');if(code==='23514')throw new ApiError(422,'broker_lifecycle_blocked');throw e;
 }
 export function registerAdminDealBrokers(app:FastifyInstance,pool:Pool,verify:Verify){
  app.get<{Querystring:PageQuery}>('/api/v1/staff/deal-brokers',{schema:{security,response:directory,querystring}},async(req,reply)=>{
@@ -37,5 +37,9 @@ export function registerAdminDealBrokers(app:FastifyInstance,pool:Pool,verify:Ve
   if(!b.reason.trim()||!/[1-9]/.test(b.exposureLimitCents))throw new ApiError(400,'invalid_request');
   try{return await tx(pool,async c=>(await c.query('SELECT public.owner_deal_broker_exposure_change($1,$2,$3,$4,$5,$6) result',[a.id,req.params.id,b.profileVersion,b.roleVersion,b.exposureLimitCents,b.reason])).rows[0].result);}catch(e){return mapError(e);}
  });
- // Suspension/reactivation deliberately not exposed until lifecycle acceptance.
+ app.patch<{Params:{id:string};Body:{profileVersion:number;roleVersion:number;status:string;reason:string}}>('/api/v1/staff/deal-brokers/:id/status',{schema:{security,params,body:object({profileVersion:version,roleVersion:version,status:{type:'string',enum:['active','suspended']},reason:{type:'string',minLength:1,maxLength:1000}}),response:response({partyId:uuid,status:{type:'string',enum:['active','suspended']},profileVersion:version,roleVersion:version})}},async(req,reply)=>{
+  const a=await actor(req,pool,verify);if(a.account_type!=='staff')throw new ApiError(403,'staff_required');reply.header('Cache-Control','no-store');const b=req.body;
+  if(!b.reason.trim())throw new ApiError(400,'invalid_request');
+  try{return await tx(pool,async c=>(await c.query('SELECT public.owner_deal_broker_status($1,$2,$3,$4,$5,$6) result',[a.id,req.params.id,b.profileVersion,b.roleVersion,b.status,b.reason])).rows[0].result);}catch(e){return mapError(e);}
+ });
 }

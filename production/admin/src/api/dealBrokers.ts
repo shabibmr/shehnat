@@ -31,3 +31,9 @@ export async function changeExposure(broker:Broker,amount:string,reason:string){
  if(!record(v)||v.partyId!==broker.id||!cents(v.exposureLimitCents)||v.exposureLimitCents!==amount||!version(v.profileVersion)||v.profileVersion!==broker.profileVersion+1||v.roleVersion!==broker.roleVersion)return invalid();
  return {partyId:v.partyId,exposureLimitCents:v.exposureLimitCents,profileVersion:v.profileVersion,roleVersion:v.roleVersion};
 }
+
+export async function changeBrokerStatus(broker:Broker,status:'active'|'suspended',reason:string){
+ const v=await request<unknown>('PATCH',root+'/'+encodeURIComponent(broker.id)+'/status',{profileVersion:broker.profileVersion,roleVersion:broker.roleVersion,status,reason});
+ if(!record(v)||v.partyId!==broker.id||v.status!==status||v.profileVersion!==broker.profileVersion||v.roleVersion!==broker.roleVersion+1)return invalid();
+ return {partyId:broker.id,status,profileVersion:broker.profileVersion,roleVersion:broker.roleVersion+1};
+}
