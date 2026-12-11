@@ -31,7 +31,16 @@ DO $guard$ BEGIN
   REVOKE ALL ON SCHEMA shehnat_migration FROM PUBLIC;
   CREATE TABLE shehnat_migration.history(filename text PRIMARY KEY,sha256 text NOT NULL CHECK(sha256 ~ '^[0-9a-f]{64}$'),applied_at timestamptz NOT NULL DEFAULT clock_timestamp());
   REVOKE ALL ON shehnat_migration.history FROM PUBLIC;
+  CREATE FUNCTION shehnat_migration.reject_history_mutation() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog AS $immutable$
+  BEGIN RAISE EXCEPTION 'migration history is append-only' USING ERRCODE='55000'; END $immutable$;
+  REVOKE ALL ON FUNCTION shehnat_migration.reject_history_mutation() FROM PUBLIC;
+  CREATE TRIGGER immutable_history BEFORE UPDATE OR DELETE OR TRUNCATE ON shehnat_migration.history FOR EACH STATEMENT EXECUTE FUNCTION shehnat_migration.reject_history_mutation();
  END IF;
+ IF NOT EXISTS(SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace JOIN pg_roles r ON r.oid=c.relowner
+ WHERE n.nspname='shehnat_migration' AND c.relname='history' AND c.relkind='r' AND r.rolname=current_user AND n.nspowner=c.relowner)
+ OR EXISTS(SELECT 1 FROM pg_class c CROSS JOIN LATERAL aclexplode(coalesce(c.relacl,acldefault('r',c.relowner))) a WHERE c.oid='shehnat_migration.history'::regclass AND a.grantee<>c.relowner AND a.privilege_type IN ('INSERT','UPDATE','DELETE','TRUNCATE','TRIGGER'))
+ OR NOT EXISTS(SELECT 1 FROM pg_trigger t JOIN pg_proc p ON p.oid=t.tgfoid JOIN pg_namespace n ON n.oid=p.pronamespace WHERE t.tgrelid='shehnat_migration.history'::regclass AND t.tgname='immutable_history' AND t.tgenabled IN ('O','A') AND t.tgtype=58 AND n.nspname='shehnat_migration' AND p.proname='reject_history_mutation')
+ THEN RAISE EXCEPTION 'untrusted or legacy migration history requires explicit reconciliation'; END IF;
 END $guard$;""",
               "DO $guard$ BEGIN IF (SELECT coalesce(jsonb_object_agg(filename,sha256),'{}'::jsonb) FROM shehnat_migration.history) IS DISTINCT FROM " + sql_literal(expected) + "::jsonb THEN RAISE EXCEPTION 'applied history changed'; END IF; END $guard$;",
               "COMMIT;"]
