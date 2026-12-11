@@ -1,9 +1,9 @@
 name: Production database validation
 on:
   push:
-    paths: ['database/**', '.github/workflows/production-database.yml']
+    paths: ['database/**', 'production/backend/**', '.github/workflows/production-database.yml']
   pull_request:
-    paths: ['database/**', '.github/workflows/production-database.yml']
+    paths: ['database/**', 'production/backend/**', '.github/workflows/production-database.yml']
   workflow_dispatch:
 permissions:
   contents: read
