@@ -1,3 +1,5 @@
+import {adminReviewResponses} from './admin-read-contracts.js';
+import {adminReadResponses,adminDomainResponses} from './admin-read-contracts.js';
 import {registerMasterData} from './master-data.js';
 import {registerInvestorRead} from './investor-read.js';
 import Fastify from 'fastify';
@@ -35,8 +37,8 @@ export async function buildApp(config:Config,pool:Pool,verify:Verify=verifier(co
  app.setErrorHandler((e,req,reply)=>{const status=e instanceof ApiError?e.statusCode:(e as {validation?:unknown})?.validation?400:(e as {statusCode?:number})?.statusCode===429?429:500;if(status===500)req.log.error({code:'internal_error'},'request failed');void reply.code(status).send({code:e instanceof ApiError?e.code:status===400?'invalid_request':status===429?'rate_limited':'internal_error',requestId:req.id})});
  app.get('/health/live',async()=>({status:'ok'}));
  app.get('/health/ready',async()=>{await pool.query('SELECT 1');return {status:'ok'}});
- app.get('/api/v1/meta/countries',async()=>({items:(await pool.query('SELECT id,iso2,iso3,name,phone_code FROM countries WHERE is_active ORDER BY name')).rows}));
- app.get('/api/v1/meta/categories',async()=>({items:(await pool.query('SELECT id,code,name,parent_id FROM product_categories WHERE is_active ORDER BY sort_order,name')).rows}));
+ app.get('/api/v1/meta/countries',{schema:{response:adminReadResponses.countries}},async()=>({items:(await pool.query('SELECT id,iso2,iso3,name,phone_code FROM countries WHERE is_active ORDER BY name')).rows}));
+ app.get('/api/v1/meta/categories',{schema:{response:adminReadResponses.categories}},async()=>({items:(await pool.query('SELECT id,code,name,parent_id FROM product_categories WHERE is_active ORDER BY sort_order,name')).rows}));
  app.post<{Body:{firstName:string;displayName:string}}>('/api/v1/auth/register',{schema:{security,body:body({firstName:str(100),displayName:str(200)},['firstName','displayName'])},config:{rateLimit:{max:10,timeWindow:'1 minute'}}},async(req,reply)=>{
  const i=await identity(req,verify);if(!i.emailVerified||!i.email||i.email.length>254||!i.email.includes('@'))throw new ApiError(403,'verified_email_required');
  const result=await tx(pool,async c=>{
@@ -45,7 +47,7 @@ export async function buildApp(config:Config,pool:Pool,verify:Verify=verifier(co
  });return reply.code(201).send(result);
  });
  app.get('/api/v1/auth/registration-eligibility',{schema:{security}},async(req,reply)=>{reply.header('Cache-Control','no-store');return registrationEligibility(req,pool,verify)});
- app.get('/api/v1/me',{schema:{security}},async req=>{const a=await actor(req,pool,verify);return {id:a.id,accountType:a.account_type,partyId:a.party_id,permissions:a.permissions,canReopenRegistrations:a.account_type==='staff'&&a.permissions.includes('application.approve')?Boolean((await pool.query('SELECT public.staff_is_registration_owner($1) result',[a.id])).rows[0].result):false}});
+ app.get('/api/v1/me',{schema:{security,response:adminReadResponses.me}},async req=>{const a=await actor(req,pool,verify);return {id:a.id,accountType:a.account_type,partyId:a.party_id,permissions:a.permissions,canReopenRegistrations:a.account_type==='staff'&&a.permissions.includes('application.approve')?Boolean((await pool.query('SELECT public.staff_is_registration_owner($1) result',[a.id])).rows[0].result):false}});
  app.get('/api/v1/me/party',{schema:{security}},async req=>{const a=await actor(req,pool,verify);permission(a,'profile.own');const p=customer(a);return (await pool.query('SELECT id,first_name,last_name,display_name,preferred_language,status,kyc_status,version FROM parties WHERE id=$1',[p])).rows[0]});
  app.patch<{Body:{displayName:string;version:number}}>('/api/v1/me/party',{schema:{security,body:body({displayName:str(200),version:{type:'integer',minimum:1}},['displayName','version'])}},async req=>{
  const a=await actor(req,pool,verify);permission(a,'profile.own');customer(a);
@@ -60,30 +62,30 @@ export async function buildApp(config:Config,pool:Pool,verify:Verify=verifier(co
  return reply.code(201).send(result);
  });
  app.get('/api/v1/me/documents',{schema:{security}},async req=>{const a=await actor(req,pool,verify);return {items:(await pool.query('SELECT id,document_type,status,created_at FROM documents WHERE owner_party_id=$1 ORDER BY created_at DESC LIMIT 100',[customer(a)])).rows}});
- app.get('/api/v1/staff/approvals',{schema:{security}},async req=>{const a=await actor(req,pool,verify);staff(a,'application.review');try{const items=(await pool.query('SELECT public.staff_approval_queue($1) result',[a.id])).rows[0].result;return {items:items.map(({requested_at,...item}:Record<string,unknown>)=>item)}}catch(e){if((e as {code?:string}).code==='42501')throw new ApiError(403,'forbidden');throw e}});
- app.get<{Params:{id:string}}>('/api/v1/staff/approvals/:id/reviewers',{schema:{security,params,response:{200:{type:'object',required:['items','hasMore'],properties:{items:{type:'array',items:{type:'object',required:['id','email'],properties:{id:uuid,email:{type:'string'}}}},hasMore:{type:'boolean'}}}}}},async(req,reply)=>{
+ app.get('/api/v1/staff/approvals',{schema:{security,response:adminReadResponses.approvals}},async req=>{const a=await actor(req,pool,verify);staff(a,'application.review');try{const items=(await pool.query('SELECT public.staff_approval_queue($1) result',[a.id])).rows[0].result;return {items:items.map(({requested_at,...item}:Record<string,unknown>)=>item)}}catch(e){if((e as {code?:string}).code==='42501')throw new ApiError(403,'forbidden');throw e}});
+ app.get<{Params:{id:string}}>('/api/v1/staff/approvals/:id/reviewers',{schema:{security,params,response:adminReadResponses.reviewers}},async(req,reply)=>{
  const a=await actor(req,pool,verify);staff(a,'application.review');reply.header('Cache-Control','no-store');
  try{return (await pool.query('SELECT public.staff_eligible_reviewers($1,$2) result',[a.id,req.params.id])).rows[0].result}catch(e){if((e as {code?:string}).code==='42501')throw new ApiError(403,'forbidden');throw e}
  });
- app.post<{Params:{id:string};Body:{action:string;assigneeId?:string;reason?:string;version:number}}>('/api/v1/staff/approvals/:id/actions',{schema:{security,params,body:body({action:{type:'string',enum:['assign','unassign']},assigneeId:uuid,reason:str(1000),version:{type:'integer',minimum:1}},['action','version'])}},async req=>{
+ app.post<{Params:{id:string};Body:{action:string;assigneeId?:string;reason?:string;version:number}}>('/api/v1/staff/approvals/:id/actions',{schema:{security,response:adminDomainResponses.assignment,params,body:body({action:{type:'string',enum:['assign','unassign']},assigneeId:uuid,reason:str(1000),version:{type:'integer',minimum:1}},['action','version'])}},async req=>{
  const a=await actor(req,pool,verify);staff(a,'application.review');
  if((req.body.action==='assign')!==Boolean(req.body.assigneeId))throw new ApiError(400,'invalid_assignment');
  return tx(pool,async c=>{try{return (await c.query('SELECT public.approval_assign_request($1,$2,$3,$4,$5,$6) result',[a.id,req.params.id,req.body.version,req.body.action,req.body.assigneeId??null,req.body.reason??null])).rows[0].result}catch(e){const code=(e as {code?:string}).code;if(code==='P0002')throw new ApiError(404,'not_found');if(code==='42501')throw new ApiError(403,'forbidden');if(code==='22023')throw new ApiError(400,'invalid_assignment');if(code==='P0001')throw new ApiError(409,'assignment_rejected');throw e}});
 
  });
- app.get('/api/v1/staff/registrations/rejected',{schema:{security}},async req=>{
+ app.get('/api/v1/staff/registrations/rejected',{schema:{security,response:adminReadResponses.rejectedRegistrations}},async req=>{
  const a=await actor(req,pool,verify);staff(a,'application.approve');
  try{return {items:(await pool.query('SELECT public.staff_rejected_registrations($1) result',[a.id])).rows[0].result}}catch(e){if((e as {code?:string}).code==='42501')throw new ApiError(403,'owner_required');throw e}
  });
- app.post<{Params:{id:string};Body:{version:number;reason:string}}>('/api/v1/staff/registrations/:id/reopen',{schema:{security,params,body:body({version:{type:'integer',minimum:1},reason:str(1000)},['version','reason'])}},async req=>{
+ app.post<{Params:{id:string};Body:{version:number;reason:string}}>('/api/v1/staff/registrations/:id/reopen',{schema:{security,response:adminDomainResponses.reopen,params,body:body({version:{type:'integer',minimum:1},reason:str(1000)},['version','reason'])}},async req=>{
  const a=await actor(req,pool,verify);staff(a,'application.approve');
  return tx(pool,async c=>{try{return (await c.query('SELECT public.registration_reopen($1,$2,$3,$4) result',[a.id,req.params.id,req.body.version,req.body.reason])).rows[0].result}catch(e){const code=(e as {code?:string}).code;if(code==='42501')throw new ApiError(403,'owner_required');if(code==='P0002')throw new ApiError(404,'not_found');if(code==='22023')throw new ApiError(400,'invalid_reopen');if(code==='40001')throw new ApiError(409,'invalid_application_state');throw e}});
  });
- app.get<{Querystring:{offset?:string}}>('/api/v1/staff/shareholder-candidates',{schema:{security,querystring:body({offset:{type:'string',pattern:'^[0-9]{1,6}$'}},[])}},async(req,reply)=>{
+ app.get<{Querystring:{offset?:string}}>('/api/v1/staff/shareholder-candidates',{schema:{security,response:adminReviewResponses.candidates,querystring:body({offset:{type:'string',pattern:'^[0-9]{1,6}$'}},[])}},async(req,reply)=>{
  const a=await actor(req,pool,verify);staff(a,'settings.manage');reply.header('Cache-Control','no-store');
  try{return (await pool.query('SELECT public.staff_shareholder_candidates($1,$2) result',[a.id,Number(req.query.offset??0)])).rows[0].result}catch(e){const code=(e as {code?:string}).code;if(code==='42501')throw new ApiError(403,'owner_required');if(code==='22023')throw new ApiError(400,'invalid_request');throw e}
  });
- app.patch<{Params:{id:string};Body:{version:number;active:boolean;reason:string}}>('/api/v1/staff/shareholders/:id',{schema:{security,params,body:body({version:{type:'integer',minimum:0,maximum:2147483647},active:{type:'boolean'},reason:str(1000)},['version','active','reason'])}},async req=>{
+ app.patch<{Params:{id:string};Body:{version:number;active:boolean;reason:string}}>('/api/v1/staff/shareholders/:id',{schema:{security,response:adminReviewResponses.shareholderSave,params,body:body({version:{type:'integer',minimum:0,maximum:2147483647},active:{type:'boolean'},reason:str(1000)},['version','active','reason'])}},async req=>{
  const a=await actor(req,pool,verify);staff(a,'settings.manage');const b=req.body;
  return tx(pool,async c=>{try{return (await c.query('SELECT public.owner_set_shareholder($1,$2,$3,$4,$5) result',[a.id,req.params.id,b.version,b.active,b.reason])).rows[0].result}catch(e){const code=(e as {code?:string}).code;if(code==='42501')throw new ApiError(403,'owner_required');if(code==='40001')throw new ApiError(409,'stale_version');if(code==='P0002')throw new ApiError(404,'not_found');if(code==='22023')throw new ApiError(400,'invalid_shareholder');if(code==='23514')throw new ApiError(422,'shareholder_not_eligible');throw e}});
  });

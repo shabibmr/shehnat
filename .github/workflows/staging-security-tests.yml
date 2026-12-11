@@ -1,9 +1,9 @@
 name: Staging security acceptance tests
 on:
   push:
-    paths: ['production/staging/**','production/admin/staging-nginx.conf','.github/workflows/staging-security-tests.yml','.github/workflows/staging-deploy.yml']
+    paths: ['production/staging/**', 'production/backend/**','production/admin/staging-nginx.conf','.github/workflows/staging-security-tests.yml','.github/workflows/staging-deploy.yml']
   pull_request:
-    paths: ['production/staging/**','production/admin/staging-nginx.conf','.github/workflows/staging-security-tests.yml','.github/workflows/staging-deploy.yml']
+    paths: ['production/staging/**', 'production/backend/**','production/admin/staging-nginx.conf','.github/workflows/staging-security-tests.yml','.github/workflows/staging-deploy.yml']
 permissions:
   contents: read
 jobs:

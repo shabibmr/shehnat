@@ -1,3 +1,4 @@
+import {snapshotText} from '../lib/snapshot';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router';
@@ -78,14 +79,14 @@ export function KycReviewPage() {
         <Card title="Submitted details">
           <dl className="details">
             {[
-              ['Date of birth', k.submission.dateOfBirth ?? '—'],
-              ['Nationality', countryName(k.submission.nationalityId)],
-              ['Country of residence', countryName(k.submission.residenceId)],
-              ['Occupation', k.submission.occupation ?? '—'],
-              ['Source of funds', k.submission.sourceOfFunds ?? '—'],
-              ['ID type', idTypes[k.submission.idType ?? ''] ?? humanize(k.submission.idType)],
-              ['ID number', k.submission.idNumber ?? '—'],
-              ['Declaration accepted', k.submission.acknowledged ? 'Yes' : 'No'],
+              ['Date of birth', snapshotText(k.submission.dateOfBirth) ?? '—'],
+              ['Nationality', countryName(snapshotText(k.submission.nationalityId))],
+              ['Country of residence', countryName(snapshotText(k.submission.residenceId))],
+              ['Occupation', snapshotText(k.submission.occupation) ?? '—'],
+              ['Source of funds', snapshotText(k.submission.sourceOfFunds) ?? '—'],
+              ['ID type', idTypes[snapshotText(k.submission.idType) ?? ''] ?? humanize(snapshotText(k.submission.idType))],
+              ['ID number', snapshotText(k.submission.idNumber) ?? '—'],
+              ['Declaration accepted', k.submission.acknowledged === true ? 'Yes' : 'No'],
             ].map(([label, value]) => (
               <div key={label} className="details-row">
                 <dt>{label}</dt>
