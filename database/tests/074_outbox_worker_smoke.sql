@@ -2,7 +2,8 @@ BEGIN;
 DO $$
 DECLARE target uuid; first_token uuid; second_token uuid; attempts integer; denied boolean:=false;
 BEGIN
- IF has_function_privilege('shehnat_api_trade','public.outbox_claim(integer,integer)','EXECUTE') OR has_function_privilege('shehnat_api_trade','public.outbox_finish(uuid,uuid,boolean,text)','EXECUTE') OR NOT has_function_privilege('shehnat_outbox_worker','public.outbox_claim(integer,integer)','EXECUTE') OR has_table_privilege('shehnat_outbox_worker','public.outbox_events','INSERT,UPDATE,DELETE,TRUNCATE,SELECT') THEN RAISE EXCEPTION 'incorrect worker ACL'; END IF;
+ IF has_function_privilege('shehnat_api_trade','public.outbox_claim(integer,integer)','EXECUTE') OR has_function_privilege('shehnat_api_trade','public.outbox_finish(uuid,uuid,boolean,text)','EXECUTE') OR has_function_privilege('shehnat_outbox_worker','public.outbox_claim(integer,integer)','EXECUTE') OR NOT has_function_privilege('shehnat_outbox_worker','public.outbox_claim_registration(integer)','EXECUTE') OR has_table_privilege('shehnat_outbox_worker','public.outbox_events','INSERT,UPDATE,DELETE,TRUNCATE,SELECT') THEN RAISE EXCEPTION 'incorrect worker ACL'; END IF;
+ -- The generic claim regression is executed as the migration owner, never the worker login.
  INSERT INTO public.outbox_events(event_type,aggregate_type,aggregate_id,dedupe_key,available_at) VALUES('test_event','test',uuidv7(),uuidv7()::text,'2000-01-01'::timestamptz) RETURNING id INTO target;
  SELECT x.lease_token,x.attempt_count INTO first_token,attempts FROM public.outbox_claim(1,60) x WHERE x.id=target;
  IF first_token IS NULL OR attempts<>1 THEN RAISE EXCEPTION 'claim missing'; END IF;
