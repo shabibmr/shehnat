@@ -1,0 +1,150 @@
+// These contracts describe the existing read payloads, not new permissions or
+// DB commands. Preserve additional fields until each producer is fully audited.
+const string = {type:'string'};
+const integer = {type:'integer'};
+const boolean = {type:'boolean'};
+const nullableString = {type:'string',nullable:true};
+const array = (items:Record<string,unknown>) => ({type:'array',items});
+const object = (properties:Record<string,unknown>, required=Object.keys(properties)) =>
+  ({type:'object',properties,required,additionalProperties:true});
+const items = (row:Record<string,unknown>) => object({items:array(row)});
+
+// The existing global error handler returns exactly these two fields.
+// Only explicit status codes are declared, not a guessed success payload.
+export const apiErrorResponse = {
+  type:'object',required:['code','requestId'],
+  properties:{code:string,requestId:string},additionalProperties:false,
+};
+const errors = Object.fromEntries([400,401,403,404,409,422,429,500,503]
+  .map(status=>[status,apiErrorResponse]));
+const read = (success:Record<string,unknown>) => ({200:success,...errors});
+
+export const adminReadResponses = {
+  countries:read(items(object({id:string,iso2:string,iso3:string,name:string,phone_code:nullableString}))),
+  categories:read(items(object({id:string,code:string,name:string,parent_id:nullableString}))),
+  me:read(object({id:string,accountType:string,partyId:nullableString,
+    permissions:array(string),canReopenRegistrations:boolean})),
+  // Migration 037 staff_approval_queue; app.ts removes requested_at.
+  approvals:read(items(object({id:string,subject_type:string,status:string,
+    current_step_id:nullableString,assigned_to:nullableString,version:integer}))),
+  // Migration 043 staff_rejected_registrations.
+  rejectedRegistrations:read(items(object({id:string,application_type:string,
+    status:{type:'string',enum:['rejected']},version:integer,current_revision:integer,
+    display_name:nullableString,decision_reason:nullableString}))),
+  reviewers:read({type:'object',required:['items','hasMore'],properties:{items:array({
+    type:'object',required:['id','email'],properties:{id:{type:'string',
+      pattern:'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'},email:string}
+  }),hasMore:boolean}}),
+};
+
+// Effective SQL projections: migrations 021, 025, 041, 044 and 049.
+// Pending decisions omit final-only fields; cents must remain exact strings.
+const cents={type:'string',pattern:'^[0-9]+$'};
+const decision=(extra:Record<string,unknown>)=>object({status:string,version:integer,...extra},['status','version']);
+export const adminDomainResponses={
+ assignment:read(object({id:string,status:string,assigned_to:nullableString,version:integer})),
+ reopen:read(object({applicationId:string,status:{type:'string',enum:['returned']},version:integer,revision:integer})),
+ history:read(object({items:array(object({id:string,step_id:string,actor_id:string,action:string,assignee_id:nullableString,reason:nullableString,created_at:string})),hasMore:boolean,status:string,version:integer})),
+ kycCheck:read(object({checkId:string,version:integer})),
+ kycDecision:read(decision({investorActivated:boolean})),
+ managerExposure:read(object({defaultExposureLimitCents:cents,version:integer})),
+ managerDecision:read(decision({managerActivated:boolean,exposureLimitCents:{...cents,nullable:true}})),
+};
+
+// Effective master data and shareholder SQL projections (001,002,045,053,059).
+const paged=(row:Record<string,unknown>)=>object({items:array(row),hasMore:boolean});
+const categoryFields={id:string,code:string,name:string,description:nullableString,
+ parent_id:nullableString,sort_order:integer,is_active:boolean,version:integer};
+const restrictionFields={id:string,country_id:string,restriction_type:string,reason:string,
+ effective_from:string,effective_to:nullableString,created_by:nullableString,revoked_at:nullableString,
+ revoked_by:nullableString,created_at:string,version:integer};
+const goodsFields={id:string,name:string,reason:string,is_active:boolean,version:integer,
+ created_at:string,updated_at:string};
+// Four table projections share id/version; other fields remain kind-specific.
+const masterRow=object({...categoryFields,...restrictionFields,...goodsFields},['id','version']);
+export const adminMasterResponses={
+ masterList:read(paged(masterRow)),
+ categorySave:read(object(categoryFields)),
+ countryBlock:read(object(restrictionFields)),
+ goodsSave:read(object(goodsFields)),
+ shareholders:read(paged(object({party_id:string,display_name:nullableString,status:string,
+  version:integer,approved_at:nullableString,reason:nullableString}))),
+ shareholderSave:read(object({partyId:string,status:string,version:integer})),
+ waiverAssessment:read(object({listingId:string,listingVersionId:string,listingStatus:string,
+  buyerPartyId:string,eligibleShareholderBuyer:boolean,draftEligible:boolean,managerDepositPct:string,
+  executionEnabled:boolean,approvalRequired:boolean,financialRulesAndShariaReviewRequired:boolean})),
+};
+
+// Review projections: 037, 044, 059, 062 and 063. Historical encrypted
+// snapshots are extensible objects, not the current submission schema.
+const snapshot=object({});
+const documentFields={id:string,document_type:string,mime_type:string};
+const nullableInteger={type:'integer',nullable:true};
+export const adminReviewResponses={
+ candidates:read(paged(object({id:string,display_name:nullableString,shareholder_status:string,version:integer,eligible:boolean}))),
+ shareholderSave:adminMasterResponses.shareholderSave,
+ review:read(object({managerShareholder:boolean,shareholderListing:boolean,buyerPartyId:nullableString,buyerName:nullableString,
+  buyerEligible:boolean,waiverRequested:boolean,version:integer,canSelectBuyer:boolean,canAuthorizeWaiver:boolean,
+  candidates:array(object({id:string,display_name:nullableString})),hasMore:boolean,financialExecutionEnabled:boolean,
+  financialRulesReady:boolean,standInBps:nullableInteger,standInCents:{...cents,nullable:true},independentApprover:boolean})),
+ reviewSave:read(object({buyerPartyId:nullableString,waiverRequested:boolean,version:integer,financialExecutionEnabled:boolean})),
+ kycDetail:read(object({applicationId:string,revision:integer,version:integer,displayName:nullableString,
+  submission:snapshot,documents:array(object({...documentFields,size_bytes:cents})),
+  checks:array(object({id:string,notes:nullableString,created_at:nullableString,check_type:string,result:nullableString,status:string,reviewed_by:nullableString,reviewed_at:nullableString,expires_at:nullableString},['check_type','result','status','reviewed_by','reviewed_at','expires_at']))})),
+ managerDetail:read(object({applicationId:string,version:integer,profile:snapshot,documents:array(object(documentFields)),
+  defaultExposureLimitCents:{...cents,nullable:true},exposureSettingVersion:nullableInteger,canOverrideExposureLimit:boolean})),
+};
+
+// Listing review projections: 022/034/035/052/063. SQL JSON numeric
+// percentages in terms offers are numbers; bigint cents are explicitly text.
+const shareholderFlags=object({shareholderListing:boolean,managerShareholder:boolean,waiverRequested:boolean,financialExecutionEnabled:boolean});
+const binarySchema={type:'string',format:'binary'};
+const binaryResponse={200:{content:{
+ 'application/pdf':{schema:binarySchema},
+ 'image/jpeg':{schema:binarySchema},
+ 'image/png':{schema:binarySchema},
+}},...errors};
+export const adminListingResponses={
+ queue:read(items(object({id:string,listing_number:string,status:string,version:integer,name:string,
+  funding_target_cents:cents,expected_sale_cents:cents,cycle_days:integer,shareholder:shareholderFlags}))),
+ detail:read(object({id:string,listingId:string,revision:integer,version:integer,
+  assessments:array(object({id:string,market_price_cents:{...cents,nullable:true},assessment:nullableString,
+   outcome:string,assessed_by:string,created_at:string})),
+  documents:array(object({id:string,mime_type:string,size_bytes:cents,purpose:string}))})),
+ assessment:read(object({id:string,version:integer})),
+ termsOffer:read(object({id:string,approval_request_id:string,listing_version_id:string,proposed_by:string,
+  manager_capital_pct:{type:'number'},investor_profit_pct:{type:'number'},minimum_investment_cents:cents,
+  reason:string,created_at:string,expires_at:string})),
+ decision:read(object({status:string,version:integer,listingStatus:string,listingVersion:integer})),
+ binary:binaryResponse,
+};
+
+// Treasury and withdrawal projections: 006/015/026/052/055/064.
+// Preserve nullable left-join values, historical snapshots and replay receipts.
+// Treasury balance is signed text; all original monetary values stay strings.
+const signedCents={type:'string',pattern:'^-?[0-9]+$'};
+const nullableSignedCents={...signedCents,nullable:true};
+const nullableBoolean={type:'boolean',nullable:true};
+const statusReceipt=object({id:string,status:string,version:integer});
+export const adminTreasuryResponses={
+ overdue:read(items(object({id:string,name:string,live_at:string,remaining_cents:cents}))),
+ propose:{201:object({id:string,approvalRequestId:string,status:{type:'string',enum:['proposed']}}),...errors},
+ requests:read(items(object({id:string,listing_id:string,listing_version_id:string,
+  request_type:string,amount_cents:cents,reason:string,requested_by:string,status:string,
+  approval_request_id:nullableString,created_at:string,overrun_request_id:nullableString,
+  approval_version:nullableInteger,current_step_id:nullableString,assigned_to:nullableString}))),
+ review:read(object({status:string,version:integer,assigned_to:nullableString})),
+ execute:read(object({contributionId:string,journalId:string,replayed:boolean})),
+ detail:read(object({id:string,listingId:string,status:string,approvalStatus:nullableString,
+  version:nullableInteger,amountCents:cents,remainingCents:{...cents,nullable:true},
+  treasuryBalanceCents:nullableSignedCents,amountStillMatches:nullableBoolean,
+  hasSufficientBalance:boolean,executionEnabled:boolean,contributionId:nullableString,journalId:nullableString,
+  history:array(object({id:string,actor_id:string,action:string,assignee_id:nullableString,reason:nullableString,created_at:string})),
+  hasMore:boolean,canCancel:boolean})),
+ cancel:read(statusReceipt),
+ withdrawalList:read(object({items:array(object({id:string,party_id:string,amount_cents:cents,status:string,
+  version:integer,bank_name_snapshot:nullableString,bank_last_four_snapshot:nullableString,created_at:string,
+  finance_approved_by:nullableString,owner_approved_by:nullableString,hold_status:string})),hasMore:boolean,externalPayoutEnabled:boolean})),
+ withdrawalDecision:read(statusReceipt),
+ expenseDecision:read(object({id:string,status:string,version:integer,journalId:nullableString,replayed:boolean})),
+};
