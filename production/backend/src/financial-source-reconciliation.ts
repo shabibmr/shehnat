@@ -1,10 +1,8 @@
-import type {Pool} from 'pg';
+import type {Pool,PoolClient} from 'pg';
 /** Internal operator diagnostics, no API exposure. All money uses database exact numeric. */
-export async function reconcileFinancialSources(pool:Pick<Pool,'connect'>,limit=100){
+export async function reconcileFinancialSourcesOnClient(c:Pick<PoolClient,'query'>,limit:number){
  if(!Number.isInteger(limit)||limit<1||limit>200)throw Error('invalid limit');
- const c=await pool.connect();let broken=false;
- try{
-  await c.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+
   const {rows}=await c.query<{domain:string;entity_id:string;reason:string}>(`WITH movements AS (
  SELECT 'contribution' domain,c.id entity_id,c.ledger_transaction_id journal,c.source_account_id debit,a.id credit,c.amount_cents amount FROM public.contributions c LEFT JOIN public.ledger_accounts a ON a.listing_id=c.listing_id AND a.kind='escrow'
  UNION ALL SELECT 'refund',r.id,r.ledger_transaction_id,a.id,c.source_account_id,r.amount_cents FROM public.contribution_refunds r JOIN public.contributions c ON c.id=r.contribution_id LEFT JOIN public.ledger_accounts a ON a.listing_id=r.listing_id AND a.kind='escrow'
@@ -24,7 +22,10 @@ export async function reconcileFinancialSources(pool:Pick<Pool,'connect'>,limit=
  UNION ALL SELECT 'proceeds',u.id,'consumed_payment_mismatch' FROM public.sale_proceeds_utilizations u LEFT JOIN public.expense_payments p ON p.id=u.expense_payment_id WHERE u.status='consumed' AND (p.id IS NULL OR p.expense_id<>u.target_expense_id OR p.amount_cents<u.amount_cents)
  UNION ALL SELECT 'overrun',o.id,'executed_contribution_mismatch' FROM public.expense_overrun_requests o WHERE o.status='executed' AND ((o.shortfall_cents>0 AND NOT EXISTS(SELECT 1 FROM public.funding_requests f JOIN public.contributions c ON c.funding_request_id=f.id WHERE f.overrun_request_id=o.id AND f.status='executed' AND c.source='treasury' AND c.listing_id=o.listing_id AND c.amount_cents=o.shortfall_cents)) OR (o.shortfall_cents=0 AND EXISTS(SELECT 1 FROM public.funding_requests f JOIN public.contributions c ON c.funding_request_id=f.id WHERE f.overrun_request_id=o.id)))
  ) SELECT domain,entity_id,reason FROM errors ORDER BY domain,entity_id,reason LIMIT $1`,[limit+1]);
-  await c.query('COMMIT');
   return {exceptions:rows.slice(0,limit),truncated:rows.length>limit,coverage:'partial' as const,limitations:['consumed_withdrawals_and_external_payouts','approved_reservation_cross_expense_totals','journal_kind_and_reference_validation','settlement_distribution_reconciliation']};
- }catch(e){try{await c.query('ROLLBACK')}catch{broken=true}throw e}finally{c.release(broken)}
+}
+export async function reconcileFinancialSources(pool:Pick<Pool,'connect'>,limit=100){
+ if(!Number.isInteger(limit)||limit<1||limit>200)throw Error('invalid limit');
+ const c=await pool.connect();let broken=false;
+ try{await c.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');const result=await reconcileFinancialSourcesOnClient(c,limit);await c.query('COMMIT');return result}catch(e){try{await c.query('ROLLBACK')}catch{broken=true}throw e}finally{c.release(broken)}
 }

@@ -1,10 +1,8 @@
-import type {Pool} from 'pg';
+import type {Pool,PoolClient} from 'pg';
 /** Read-only operator diagnostics; deliberately not exposed to runtime API. */
-export async function reconcileFinancialLifecycle(pool:Pick<Pool,'connect'>,limit=100){
+export async function reconcileFinancialLifecycleOnClient(c:Pick<PoolClient,'query'>,limit:number){
  if(!Number.isInteger(limit)||limit<1||limit>200)throw Error('invalid limit');
- const c=await pool.connect();let broken=false;
- try{
-  await c.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+
   const {rows}=await c.query<{domain:string;entity_id:string;reason:string}>(`WITH errors AS (
  SELECT 'treasury' domain,f.id entity_id,'request_contribution_mismatch' reason FROM public.funding_requests f LEFT JOIN public.contributions x ON x.funding_request_id=f.id LEFT JOIN public.ledger_accounts a ON a.id=x.source_account_id
  WHERE (f.status='executed' AND (x.id IS NULL OR x.source<>'treasury' OR x.amount_cents<>f.amount_cents OR x.listing_id<>f.listing_id OR x.listing_version_id<>f.listing_version_id OR a.kind IS DISTINCT FROM 'treasury')) OR (f.status<>'executed' AND x.id IS NOT NULL)
@@ -15,7 +13,10 @@ export async function reconcileFinancialLifecycle(pool:Pick<Pool,'connect'>,limi
  UNION ALL SELECT 'proceeds',e.id,'expense_overallocated' FROM public.shipment_expenses e WHERE (SELECT coalesce(sum(u.amount_cents),0) FROM public.sale_proceeds_utilizations u WHERE u.target_expense_id=e.id AND u.status IN ('approved','consumed'))>coalesce(e.actual_amount_cents,0)
  UNION ALL SELECT 'refund',r.id,'refund_source_mismatch' FROM public.contribution_refunds r JOIN public.contributions c ON c.id=r.contribution_id JOIN public.ledger_transactions t ON t.id=r.ledger_transaction_id WHERE r.amount_cents<>c.amount_cents OR r.listing_id<>c.listing_id OR t.kind<>'listing_contribution_refund' OR t.reverses_transaction_id IS DISTINCT FROM c.ledger_transaction_id
  ) SELECT domain,entity_id,reason FROM errors ORDER BY domain,entity_id,reason LIMIT $1`,[limit+1]);
-  await c.query('COMMIT');
   return {exceptions:rows.slice(0,limit),truncated:rows.length>limit,coverage:'partial' as const,limitations:['external_provider_finality','settlement_posting','combined_snapshot','durable_report_persistence']};
- }catch(e){try{await c.query('ROLLBACK')}catch{broken=true}throw e}finally{c.release(broken)}
+}
+export async function reconcileFinancialLifecycle(pool:Pick<Pool,'connect'>,limit=100){
+ if(!Number.isInteger(limit)||limit<1||limit>200)throw Error('invalid limit');
+ const c=await pool.connect();let broken=false;
+ try{await c.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');const result=await reconcileFinancialLifecycleOnClient(c,limit);await c.query('COMMIT');return result}catch(e){try{await c.query('ROLLBACK')}catch{broken=true}throw e}finally{c.release(broken)}
 }

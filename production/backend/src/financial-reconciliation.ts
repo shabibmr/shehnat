@@ -1,13 +1,10 @@
-import type {Pool} from 'pg';
+import type {Pool,PoolClient} from 'pg';
 export type LedgerException={transaction_id:string;status:string;entry_count:string;net_cents:string};
 export type EscrowCheck={listing_id:string;status:string;capital_cents:string;refund_cents:string;receipt_cents:string;expense_cents:string;expected_cents:string;actual_cents:string|null;result:'matched'|'mismatch'|'post_settlement_unsupported'|'no_escrow'};
 /** Offline/operator service only. Do not expose through API or grant raw reads to API runtime. */
-export async function reconcileFinancialSnapshot(pool:Pick<Pool,'connect'>,afterListingId:string|null,limit=100){
+export async function reconcileFinancialSnapshotOnClient(c:Pick<PoolClient,'query'>,afterListingId:string|null,limit:number){
  if(!Number.isInteger(limit)||limit<1||limit>200)throw Error('invalid limit');
- const c=await pool.connect();
- let broken=false;
- try{
-  await c.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+
   const journals=await c.query<LedgerException>(`SELECT t.id transaction_id,t.status,count(e.id)::text entry_count,coalesce(sum(e.amount_cents),0)::text net_cents
  FROM public.ledger_transactions t LEFT JOIN public.ledger_entries e ON e.transaction_id=t.id GROUP BY t.id,t.status
  HAVING t.status<>'posted' OR count(e.id)<2 OR coalesce(sum(e.amount_cents),0)<>0 ORDER BY t.id LIMIT 201`);
@@ -25,7 +22,10 @@ export async function reconcileFinancialSnapshot(pool:Pick<Pool,'connect'>,after
  SELECT id listing_id,status,capital::text capital_cents,refunds::text refund_cents,receipts::text receipt_cents,expenses::text expense_cents,(capital-refunds+receipts-expenses)::text expected_cents,actual::text actual_cents,
  CASE WHEN status='completed' THEN 'post_settlement_unsupported' WHEN actual IS NULL THEN 'no_escrow' WHEN actual=capital-refunds+receipts-expenses THEN 'matched' ELSE 'mismatch' END result FROM amounts ORDER BY id`,[afterListingId,limit+1]);
   const rows=listings.rows.slice(0,limit);
-  await c.query('COMMIT');
   return {journalExceptions:journals.rows.slice(0,200),journalExceptionsTruncated:journals.rows.length>200,negativeAccounts:accounts.rows.slice(0,200),negativeAccountsTruncated:accounts.rows.length>200,listings:rows,nextListingId:listings.rows.length>limit?rows.at(-1)!.listing_id:null};
- }catch(e){try{await c.query('ROLLBACK')}catch{broken=true}throw e}finally{c.release(broken)}
+}
+export async function reconcileFinancialSnapshot(pool:Pick<Pool,'connect'>,afterListingId:string|null,limit=100){
+ if(!Number.isInteger(limit)||limit<1||limit>200)throw Error('invalid limit');
+ const c=await pool.connect();let broken=false;
+ try{await c.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');const result=await reconcileFinancialSnapshotOnClient(c,afterListingId,limit);await c.query('COMMIT');return result}catch(e){try{await c.query('ROLLBACK')}catch{broken=true}throw e}finally{c.release(broken)}
 }
