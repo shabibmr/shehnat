@@ -1,0 +1,35 @@
+# SHEHNAT Deal Broker — 07-operations: Shipment execution and operations
+
+Status: 0/11 accepted at branch creation. Base: a925bd20eb8a1facbf4803882fff325f503047d1 (feat/deal-broker-app). This is a parallel work package, not a second master backlog. [Canonical tracker](../../TASKS.md).
+
+## Assigned tasks (implementation order)
+
+- [ ] DBR-050 — Active shipments dashboard
+- [ ] DBR-051 — Shipment activation after full funding
+- [ ] DBR-052 — Shipment schedule and timeline
+- [ ] DBR-053 — Step assignment and ownership
+- [ ] DBR-054 — Start and complete shipment steps
+- [ ] DBR-055 — Upload mandatory step evidence
+- [ ] DBR-056 — Step verification status
+- [ ] DBR-057 — Stage progression and completion history
+- [ ] DBR-058 — Live shipment plan change requests
+- [ ] DBR-059 — Shipment delays and incident reporting
+- [ ] DBR-060 — Incident resolution and write-off tracking
+
+## Dependencies and ownership
+
+Depends on fully funded listing, plan and evidence contracts; plan revisions and incidents require backend readiness.
+
+Own the feature module or test scope for this workstream under the Deal Broker app. Coordinate shared app/router/config/API changes through the integration branch; do not overwrite other workstreams. Begin independent work against stable contracts and synthetic fixtures; do not bypass dependencies for actual integration or acceptance. Base predates current main: synchronize with main via the integration branch and reverify CI before merging; do not merge directly into main.
+
+## Applicable legacy requirements (cross-reference only)
+
+- **DB-037 — Shipment dashboard** → DBR-050–053,057,059. (P1; 31 Dec). Planned/actual dates, least-advanced stage, assigned actions, late indicators and revised expected dates.
+- **DB-038 — Assigned step execution** → DBR-051,054,056. (P1; 31 Dec). Start/complete only authorized broker steps on fully funded listings; evidence, verification, approved skips.
+- **DB-039 — Operational evidence** → DBR-055–056. (P1; 31 Dec). Private step documents and proofs, review status and immutable history.
+- **DB-040 — Plan change proposals** → DBR-058. (P1; 31 Dec). Live plan change revision, reason and budget diff, independent review; no direct mutation.
+- **DB-044 — Incident reporting** → DBR-059–060. (P1; 31 Dec). Lost/seized/rejected/unpaid shipment evidence; track ops write-off/resale/insurance/salvage decisions.
+
+## Completion evidence
+
+For each ID record PR/commit, CI runs, applicable unit/widget/API tests, negative authorization and error/retry cases; record unresolved backend, policy, signing and staging/device UAT separately. Preserve server-authoritative amounts and permissions, integer minor units, private evidence and idempotency where relevant. No production financial activation, live migration or deployment without authorization. Update only this checklist for assigned IDs; integration owner reconciles the canonical tracker upon accepted merge.
