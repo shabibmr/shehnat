@@ -11,6 +11,7 @@ from migration_plan import inventory, plan
 from migration_script import render
 from disposable_backup import target, ensure_empty, backup, restore, run, environment
 from disposable_restore_evidence import reference_fingerprint, acl_fingerprint
+from disposable_security_restore import business_fingerprint, security_fingerprint, restricted_probe
 
 def psql(connection, statement, allow_failure=False):
     result=subprocess.run(["psql","-X","-q","-At","-v","ON_ERROR_STOP=1",*connection],
@@ -80,6 +81,10 @@ def acceptance(directory, source_name, restore_name, port, user, cutoff):
         if not seed_files: raise ValueError("reference seeds unavailable")
         for seed in seed_files:
             psql(source,seed.read_text(encoding="utf-8"))
+        psql(source,(directory.parent/"disposable_business_fixture.sql").read_text(encoding="utf-8"))
+        business_hash=business_fingerprint(source,psql)
+        security_hash=security_fingerprint(source,psql)
+        restricted_probe(source,psql)
         data_hash=reference_fingerprint(source,psql)
         acl_hash=acl_fingerprint(source,psql)
         archive=tmp/"acceptance.dump"
@@ -89,7 +94,10 @@ def acceptance(directory, source_name, restore_name, port, user, cutoff):
             raise ValueError("restored migration history or schema shape differs")
         if reference_fingerprint(destination,psql)!=data_hash or acl_fingerprint(destination,psql)!=acl_hash:
             raise ValueError("restored reference data or explicit grants differ")
-    return {"status":"passed_disposable_schema_acceptance","postgresVersion":versions[0],"initialMigrations":len(first),"finalMigrations":len(final),"rollbackVerified":True,"historyAndColumnShapeRestored":True,"referenceDataRestored":True,"explicitNonOwnerGrantsRestored":True,"securityAndDataAcceptance":False}
+        if business_fingerprint(destination,psql)!=business_hash or security_fingerprint(destination,psql)!=security_hash:
+            raise ValueError("restored business data or security metadata differs")
+        restricted_probe(destination,psql)
+    return {"status":"passed_disposable_schema_acceptance","postgresVersion":versions[0],"initialMigrations":len(first),"finalMigrations":len(final),"rollbackVerified":True,"historyAndColumnShapeRestored":True,"referenceDataRestored":True,"explicitNonOwnerGrantsRestored":True,"syntheticWalletJournalRestored":True,"securityMetadataMatched":True,"restrictedProbesPassed":True,"securityAndDataAcceptance":False}
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
