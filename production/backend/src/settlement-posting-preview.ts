@@ -14,7 +14,7 @@ export type PostingPreviewInput={listingId:string;listingVersionId:string;settle
 export function buildSettlementPostingPreview(input:PostingPreviewInput){
  const listingId=identity(input.listingId),listingVersionId=identity(input.listingVersionId),settlementVersionId=identity(input.settlementVersionId);
  identity(input.managerPartyId);
- if(!/^[0-9a-f]{64}$/.test(input.sourceEvidenceHash)||input.shareholderListing!==false)throw Error('unsupported policy or evidence');
+ if(typeof input.sourceEvidenceHash!=='string'||!/^[0-9a-f]{64}$/.test(input.sourceEvidenceHash)||input.shareholderListing!==false)throw Error('unsupported policy or evidence');
  const escrow=identity(input.escrowAccount.id);
  if(input.escrowAccount.kind!=='escrow'||input.escrowAccount.listingId!==listingId||input.escrowAccount.partyId!==null)throw Error('escrow identity mismatch');
  const balance=cents(input.escrowCents),capital=cents(input.capitalCents),pool=cents(input.poolCents,true),fee=cents(input.feeCents),manager=cents(input.managerShareCents);
@@ -24,7 +24,7 @@ export function buildSettlementPostingPreview(input:PostingPreviewInput){
  const contributions=new Map<string,Contribution>();
  for(const c of input.contributions){
   const id=identity(c.id);if(contributions.has(id)||c.refunded!==false||c.listingVersionId!==listingVersionId||!['investor','manager','treasury'].includes(c.source)||cents(c.capitalCents)===0n)throw Error('invalid contribution');
-  if(c.source==='treasury'?c.partyId!==null:c.partyId===null||!uuid.test(c.partyId))throw Error('invalid contribution beneficiary');
+  if(c.source==='treasury'?c.partyId!==null:typeof c.partyId!=='string'||!uuid.test(c.partyId))throw Error('invalid contribution beneficiary');
   if(c.source==='manager'&&c.partyId!==input.managerPartyId)throw Error('manager contribution mismatch');
   contributions.set(id,c);
  }
@@ -38,6 +38,12 @@ export function buildSettlementPostingPreview(input:PostingPreviewInput){
  if(allocations.size!==contributions.size||capitalTotal!==capital||poolTotal!==pool)throw Error('allocation totals mismatch');
  const accounts=new Map<string,Account>();
  for(const a of input.destinationAccounts){const id=identity(a.id);if(accounts.has(id)||id===escrow)throw Error('duplicate destination');accounts.set(id,a)}
+ // One wallet per party and one platform account per kind are schema invariants.
+ const destinationIdentity=new Set<string>();
+ for(const a of accounts.values()){
+  if(a.listingId!=null||!['wallet','treasury','revenue'].includes(a.kind)||(a.kind==='wallet'?(typeof a.partyId!=='string'||!uuid.test(a.partyId)):a.partyId!==null))throw Error('unsupported destination identity');
+  const key=a.kind+':'+(a.partyId??'platform');if(destinationIdentity.has(key))throw Error('ambiguous destination account');destinationIdentity.add(key);
+ }
  const seen=new Set<string>(),distributed=new Set<string>(),credits=new Map<string,bigint>();let feeTotal=0n,managerTotal=0n;
  for(const d of input.distributions){
   const id=identity(d.id),dest=accounts.get(d.destinationAccountId),amount=cents(d.amountCents);
@@ -60,6 +66,23 @@ export function buildSettlementPostingPreview(input:PostingPreviewInput){
  }
  if([...allocations].some(([cid,payout])=>payout>0n&&!distributed.has(cid))||feeTotal!==fee||managerTotal!==manager||[...credits.values()].reduce((a,b)=>a+b,0n)!==balance)throw Error('distribution totals mismatch');
  const lines=[{account_id:escrow,amount_cents:(-balance).toString()},...[...credits].map(([account_id,n])=>({account_id,amount_cents:n.toString()}))].sort((a,b)=>a.account_id<b.account_id?-1:a.account_id>b.account_id?1:0);
- const preview={formatVersion:1,listingId,listingVersionId,settlementVersionId,sourceEvidenceHash:input.sourceEvidenceHash,lines,policyApproved:false,executionEnabled:false,sourceAttested:false};
+ // Bind the individual source/allocation/distribution identities as well as net journal lines.
+ // Reordering rows cannot change the evidence digest; reassignment of equal-value distributions can.
+ const compare=(a:string,b:string)=>a<b?-1:a>b?1:0;
+ const evidence={managerPartyId:input.managerPartyId,shareholderListing:false,escrowCents:balance.toString(),capitalCents:capital.toString(),poolCents:pool.toString(),feeCents:fee.toString(),managerShareCents:manager.toString(),
+ escrowAccount:{id:escrow,kind:'escrow',partyId:null,listingId},
+ contributions:input.contributions.map(c=>({id:c.id,source:c.source,partyId:c.partyId,capitalCents:c.capitalCents,refunded:false,listingVersionId:c.listingVersionId})).sort((a,b)=>compare(a.id,b.id)),
+ allocations:input.allocations.map(a=>({contributionId:a.contributionId,capitalCents:a.capitalCents,profitLossCents:a.profitLossCents,payoutCents:a.payoutCents})).sort((a,b)=>compare(a.contributionId,b.contributionId)),
+ distributions:input.distributions.map(d=>({id:d.id,kind:d.kind,contributionId:d.contributionId,beneficiaryPartyId:d.beneficiaryPartyId,destinationAccountId:d.destinationAccountId,amountCents:d.amountCents})).sort((a,b)=>compare(a.id,b.id)),
+ destinations:input.destinationAccounts.map(a=>({id:a.id,kind:a.kind,partyId:a.partyId,listingId:a.listingId??null})).sort((a,b)=>compare(a.id,b.id))};
+ const allocationEvidenceHash=createHash('sha256').update(JSON.stringify(evidence)).digest('hex');
+ const preview={formatVersion:2,listingId,listingVersionId,settlementVersionId,sourceEvidenceHash:input.sourceEvidenceHash,allocationEvidenceHash,lines,policyApproved:false,executionEnabled:false,sourceAttested:false};
  return {...preview,previewHash:createHash('sha256').update(JSON.stringify(preview)).digest('hex')};
+}
+
+/** Recompute both evidence and journal hash before operator review. This cannot authorize posting. */
+export function verifySettlementPostingPreview(input:PostingPreviewInput,expectedHash:string){
+ const preview=buildSettlementPostingPreview(input);
+ if(typeof expectedHash!=='string'||preview.previewHash!==expectedHash)throw Error('posting preview evidence changed');
+ return preview;
 }
