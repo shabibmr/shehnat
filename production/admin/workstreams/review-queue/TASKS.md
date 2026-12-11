@@ -48,3 +48,8 @@ Coordinate approval queue response contracts with API tooling; retain assignment
 
 - ADM-026/027: authored migration 075 for the existing authorized queue scope, request date, step and current applicant/Deal Broker display names, server type/assignment filters and bounded stable timestamp/UUID cursor. Treasury subjects without an applicant project null. Existing queue and assignment commands unchanged. Synthetic 101-row regression authored; no database execution verified. Cursor is a live queue, not a snapshot.
 - Remaining: actual restricted-runtime SQL acceptance, HTTP query/response contracts and exact regenerated declarations (coordinate PR #79), replace bounded client filters with server pages, browser authorization and design acceptance. No live migration applied. Both tasks remain unchecked.
+
+## Third implementation slice — 2026-12-11
+
+- ADM-026/027: additive authenticated `/api/v1/staff/approval-queue` HTTP route and explicit response/query schemas, no-store and existing authorization, exact opaque cursor timestamps. UI now uses server pages/filters and displays applicant, step and requested date, preserves assignment version checks and clears selection when paging. Treasury assignment remains on its separate workflow. Authored HTTP and defensive decoder tests; no test execution yet.
+- Existing legacy `/staff/approvals` preserved. Exact `schema.d.ts` regeneration and adoption must follow actual generator artifact; no declaration fabricated, no drift check weakened. Expected schema drift until regeneration. PR #79 conflict coordination and real browser/database acceptance still outstanding. Both tasks unchecked.
