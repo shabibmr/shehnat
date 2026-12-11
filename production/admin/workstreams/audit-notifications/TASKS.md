@@ -1,0 +1,54 @@
+# SHEHNAT Admin — Audit and notifications
+
+Branch: `feat/admin-audit-notifications`
+
+Baseline: `980154ceb7ae308da43c1bba364c055a452ae8e0` (main, includes ADM-006 + ADM-010 API contracts)
+
+Created: 2026-12-11. Assigned tasks: 2. Completed in this workstream: 0 at creation.
+
+Canonical tracker: [Admin TASKS.md](../../TASKS.md). This file is a scoped execution checklist, not a replacement for the canonical tracker. Original task IDs, priorities, status and scope are retained below. All tasks are pending; no implementation or UAT is claimed by this setup commit.
+
+## Assigned tasks
+
+- [ ] **ADM-087** — P1 · 31 Dec — Audit log search and export (owner). Backend: missing. **[DEV-PARTIAL]** — *Development:* partial; *CI:* workflow pass B31; partial slice only; *Main:* supporting slice merged; task incomplete; *Staging UAT:* not accepted / live evidence outstanding.
+
+- [ ] **ADM-088** — P1 · 31 Dec — Staff notification inbox. Backend: missing. **[DEV]** — *Development:* pending; *CI:* no task-level passing evidence identified; *Main:* task not integrated; *Staging UAT:* not accepted / live evidence outstanding.
+
+## Implementation sequence and coordination
+
+Coordinate event contracts across streams; enforce owner-only audit export and staff notification scoping. Avoid exposing sensitive payloads or altering append-only histories.
+
+## Parallel coordination & reservations
+
+- **Reserved migration prefix(es):** `085`–`086` (`085` owner audit search/export `ADM-087`; `086` staff notification inbox `ADM-088`, align with `071` `inv-14-notification-inbox`).
+- **Occupied prefixes:** `000`–`064` and `066`–`069` are merged on `main`; `065` is reserved by `be-20`; `070`–`073` are reserved by `inv-12`–`inv-15`; `074`–`084` are reserved across the other Admin parallel streams.
+- **Generated API schema rule:** After any backend route schema change, run `npm run gen:api` in `production/admin` and commit `src/api/schema.d.ts` (never hand-merge `schema.d.ts`; regenerate after rebasing).
+- **Canonical tracker rule:** Do not edit root `TASKS.md` or `production/admin/TASKS.md` until final PR integration to prevent cross-stream merge conflicts.
+
+## Common delivery requirements
+
+- Review current code and synchronize with main before implementation; preserve existing functionality and migration history.
+- Coordinate unique migration numbering and shared backend/API changes with other streams before committing; do not overwrite other streams' work.
+- Implement frontend, backend and database changes only as needed for assigned scope. Keep server authorization and restricted runtime safeguards intact.
+- Add focused regression tests, including denied access, invalid input, stale versions, replay and concurrent operations where applicable.
+- Run applicable lint/typecheck, unit, build, database and backend integration checks; record exact CI evidence and any remaining blockers.
+- Update this scoped tracker and the corresponding canonical Admin tracker entries without replacing or reformatting unrelated tasks. Coordinate canonical tracker updates during PR integration.
+- Commit, push and open a pull request when implementation is ready; do not merge without required review/CI.
+- Staging UAT and business, financial and Sharia approvals remain separate. No deployment, live migration, financial activation or gate changes without explicit authorization.
+
+## Candidate implementation — 2026-12-11
+
+- ADM-087: migration 085 adds owner-only metadata search, action/entity/date filters and bounded cursor pages with timestamp/UUID tie-break. Raw audit details/request references are not projected. SQL regression authored for 101 equal-time events, denied access, invalid cursor and page bounds. Audit history unchanged. Export policy, HTTP/generated API, export format and UI remain required.
+- ADM-088: pending; coordinate PR #72 investor notification migration 071 before designing staff read markers. No duplicate shared notification tables or migration 086 created.
+- Main and open PR migration filenames checked with no 085/086 collision; applied environment inventory not verified. No live application of migration. SQL and integration CI pending.
+- [Shared design-system acceptance](../../docs/DESIGN-SYSTEM-ACCEPTANCE.md) applies to forthcoming UI. No visual or release acceptance claimed.
+
+## Second implementation slice — 2026-12-11
+
+- ADM-088: inspected PR #72 at af341ae7 and authored migration 086 using the existing notification table and read_at semantics, with staff-only recipient scoping, delivered in-app metadata, exact unread count, UUID cursor, idempotent read markers and account lock against suspension. No raw payload, template, duplicate index or delivery dispatch. Added synthetic 51-row, foreign access and replay regression. No execution evidence yet.
+- Remaining: HTTP contracts, exact generated types, shared inbox UI, event production acceptance, and integrated migration 071/086 compatibility. ADM-087 export remains pending. No live migrations or release acceptance; both tasks unchecked.
+
+## Third implementation slice — 2026-12-11
+
+- ADM-087: registered owner-scoped audit search HTTP route with concrete schemas, no-store and exact cursor. Added metadata search UI with action/entity/date filters and bounded fresh-authorized JSON page export; no raw details, unbounded bulk export or CSV. Full export policy and authorization/browser acceptance remain outstanding.
+- ADM-088: staff-only notification GET/read command routes, commit-before-response, paginated inbox and read markers, defensive decoders and tests. Generic metadata only until approved event templates/production integration; no notification dispatch. Coordinate migration 071 with PR #72 and route integration with PR #79. Exact generated declarations still required; do not fabricate or weaken drift enforcement. Unit/HTTP/browser/SQL execution not verified. No live changes; tasks remain unchecked.

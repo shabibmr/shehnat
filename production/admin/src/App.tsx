@@ -18,6 +18,10 @@ import { ShareholdersPage } from './pages/ShareholdersPage';
 import { SalesProceedsPage } from './pages/SalesProceedsPage';
 import { OverrunPage } from './pages/OverrunPage';
 import { SettingsPage } from './pages/SettingsPage';
+import {StaffDirectoryPage} from './pages/StaffDirectoryPage';
+import {DealBrokersPage} from './pages/DealBrokersPage';
+import {AuditLogPage} from './pages/AuditLogPage';
+import {StaffNotificationsPage} from './pages/StaffNotificationsPage';
 
 // A fresh cache for each mounted authorized session; never share prior staff data.
 function StaffSession({owner}:{owner:string}){
@@ -64,6 +68,10 @@ export function App() {
           <Route path="sales-proceeds" element={<SalesProceedsPage />} />
           <Route path="overrun" element={<OverrunPage />} />
           <Route path="settings" element={<SettingsPage />} />
+          <Route path="staff-directory" element={<StaffDirectoryPage />} />
+          <Route path="deal-brokers" element={<DealBrokersPage />} />
+          <Route path="audit-log" element={<AuditLogPage />} />
+          <Route path="notifications" element={<StaffNotificationsPage />} />
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>

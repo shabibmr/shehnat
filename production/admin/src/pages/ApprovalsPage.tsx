@@ -1,4 +1,8 @@
 import { useState } from 'react';
+import { type AssignmentFilter } from '../lib/reviewQueueFilter';
+import { approvalQueuePage, queueSubjectTypes, type QueueCursor } from '../api/approvalQueue';
+import { dateTime } from '../lib/format';
+import '../styles/review-queue.css';
 import { validReviewerSelection } from '../lib/reviewPolicy';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router';
@@ -9,8 +13,13 @@ import { Empty, ErrorNote, Loading, Page, Status } from '../components/ui';
 export function ApprovalsPage() {
   const me = useMe();
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: ['approvals'], queryFn: api.approvals });
-
+  const [typeFilter, setTypeFilter] = useState('');
+  const [assignmentFilter, setAssignmentFilter] = useState<AssignmentFilter>('all');
+  const [cursors, setCursors] = useState<(QueueCursor|null)[]>([null]);
+  const cursor = cursors[cursors.length-1] ?? null;
+  const q = useQuery({queryKey:['approvals','page',me.id,typeFilter,assignmentFilter,cursor],
+    queryFn:()=>approvalQueuePage(typeFilter,assignmentFilter,cursor),retry:false});
+  const visibleRows = q.data?.items ?? [];
   const [selection, setSelection] = useState<{id:string;version:number}|null>(null);
   const [reviewer,setReviewer] = useState('');
   const [reason,setReason] = useState('');
@@ -18,13 +27,15 @@ export function ApprovalsPage() {
   const reviewers = useQuery({queryKey:['eligible-reviewers',selection?.id,selection?.version],queryFn:()=>api.eligibleReviewers(selection!.id),enabled:Boolean(selectedRequest),retry:false});
   const openPicker = (r:ApprovalRequest) => {setSelection({id:r.id,version:r.version});setReviewer('');setReason('');};
   const closePicker = () => {setSelection(null);setReviewer('');setReason('');};
+  const resetPage = () => { setCursors([null]); closePicker(); };
   const assign = useMutation({
     mutationFn: (v:{request:ApprovalRequest;assigneeId:string;reason?:string}) => api.assign(v.request.id,v.request.version,v.assigneeId,v.reason),
-    onSuccess:closePicker,
+    onSuccess:resetPage,
     onSettled: async()=>{await qc.invalidateQueries({queryKey:['approvals']});await qc.invalidateQueries({queryKey:['eligible-reviewers']});},
   });
   const unassign = useMutation({
     mutationFn: (r: ApprovalRequest) => api.unassign(r.id, r.version),
+    onSuccess:resetPage,
     onSettled: () => qc.invalidateQueries({ queryKey: ['approvals'] }),
   });
   const busy = assign.isPending || unassign.isPending || q.isFetching;
@@ -33,12 +44,33 @@ export function ApprovalsPage() {
     <Page
       title="Review queue"
       actions={
-        <button type="button" className="btn btn-secondary" onClick={() => void q.refetch()} disabled={q.isFetching}>
+        <button type="button" className="btn btn-secondary" onClick={() => { resetPage(); void qc.invalidateQueries({queryKey:['approvals']}); }} disabled={busy}>
           {q.isFetching ? 'Refreshing…' : 'Refresh'}
         </button>
       }
     >
       <p className="muted">Pending approvals you are eligible to review, oldest first. Assign one to yourself to open it.</p>
+      <section className="card review-queue-filters" aria-label="Review queue filters">
+        <label className="field"><span className="label">Request type</span>
+          <select value={typeFilter} onChange={e => { setTypeFilter(e.target.value); resetPage(); }}>
+            <option value="">All types</option>
+            {queueSubjectTypes.map(type => <option key={type} value={type}>{subjectLabel(type)}</option>)}
+          </select>
+        </label>
+        <label className="field"><span className="label">Assignment</span>
+          <select value={assignmentFilter} onChange={e => {
+            const value = e.target.value;
+            if (value === 'all' || value === 'mine' || value === 'unassigned' || value === 'other') {
+              setAssignmentFilter(value); resetPage();
+            }
+          }}>
+            <option value="all">All assignments</option><option value="mine">Assigned to me</option>
+            <option value="unassigned">Unassigned</option><option value="other">Other reviewer</option>
+          </select>
+        </label>
+        <button type="button" className="btn btn-secondary" onClick={() => { setTypeFilter(''); setAssignmentFilter('all'); resetPage(); }}>Clear filters</button>
+        {q.data && !q.error && <p className="muted review-queue-count" role="status">Page {cursors.length} · {visibleRows.length} requests.{q.data.hasMore ? ' More requests are available.' : ' End of queue.'}</p>}
+      </section>
       {assign.error && <ErrorNote error={assign.error} />}
       {selection && <section className="card" aria-label="Assign reviewer">
         <h2 className="section-title">Assign eligible reviewer</h2>
@@ -55,14 +87,17 @@ export function ApprovalsPage() {
         <Loading />
       ) : q.error ? (
         <ErrorNote error={q.error} />
-      ) : !q.data.items.length ? (
-        <Empty>Nothing is waiting for review.</Empty>
+      ) : !visibleRows.length ? (
+        <Empty>No requests match these filters on this page.</Empty>
       ) : (
         <div className="table-wrap">
           <table className="table">
             <thead>
               <tr>
                 <th scope="col">Type</th>
+                <th scope="col">Applicant</th>
+                <th scope="col">Requested (UTC)</th>
+                <th scope="col">Step</th>
                 <th scope="col">Status</th>
                 <th scope="col">Assigned to</th>
                 <th scope="col">Request</th>
@@ -72,26 +107,29 @@ export function ApprovalsPage() {
               </tr>
             </thead>
             <tbody>
-              {q.data.items.map((r) => {
+              {visibleRows.map((r) => {
                 const mine = r.assigned_to === me.id;
                 const path = reviewPath(r);
                 const label = `${subjectLabel(r.subject_type)} ${r.id}`;
                 return (
                   <tr key={r.id}>
                     <td>{subjectLabel(r.subject_type)}</td>
+                    <td>{r.applicant_name ?? "—"}</td>
+                    <td>{dateTime(r.requested_at)}</td>
+                    <td>{r.step_name}</td>
                     <td>
                       <Status value={r.status} />
                     </td>
                     <td>{mine ? 'You' : r.assigned_to ? 'Another reviewer' : 'Unassigned'}</td>
-                    <td className="mono" style={{overflowWrap:'anywhere'}}>{r.id}</td>
+                    <td><bdi className="mono review-queue-id" dir="ltr">{r.id}</bdi></td>
                     <td className="row-actions">
-                      {!r.assigned_to && (
+                      {r.subject_type!=='treasury_funding' && !r.assigned_to && (
                         <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => assign.mutate({request:r,assigneeId:me.id})} aria-label={`Assign ${label} to me`}>
                           Assign to me
                         </button>
                       )}
                       {r.status==='pending' && r.subject_type!=='treasury_funding' && (!r.assigned_to || mine || me.canReopenRegistrations===true) && <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={()=>openPicker(r)} aria-label={`Assign eligible reviewer: ${label}`}> {r.assigned_to?'Reassign':'Assign reviewer'} </button>}
-                      {mine && (
+                      {mine && r.subject_type!=='treasury_funding' && (
                         <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => unassign.mutate(r)} aria-label={`Unassign ${label}`}>
                           Unassign
                         </button>
@@ -110,6 +148,10 @@ export function ApprovalsPage() {
           </table>
         </div>
       )}
+      {q.data && !q.error && <div className="review-queue-filters" aria-label="Queue pagination">
+        <button type="button" className="btn btn-secondary" disabled={busy||cursors.length===1} onClick={()=>{closePicker();setCursors(c=>c.slice(0,-1));}}>Previous page</button>
+        <button type="button" className="btn btn-secondary" disabled={busy||!q.data.nextCursor} onClick={()=>{const next=q.data.nextCursor;if(next){closePicker();setCursors(c=>[...c,next]);}}}>Next page</button>
+      </div>}
     </Page>
   );
 }
