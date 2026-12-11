@@ -19,6 +19,7 @@ export function Layout() {
   const me = useMe();
   const cap=useQuery({queryKey:['overrun-capabilities'],queryFn:overrun.capabilities,retry:false});
   const visible = nav.filter((n) => (n.to==='/overrun'||n.to==='/sales-proceeds')?(!cap.error&&(cap.data?.operations===true||cap.data?.finance===true)): (n.to === '/rejected-registrations' || n.to === '/shareholders') ? me.canReopenRegistrations === true : !n.permission || me.permissions.includes(n.permission));
+  if(me.canReopenRegistrations===true)visible.push({to:'/deal-brokers',label:'Deal Brokers'});
   return (
     <div className="shell">
       <a className="skip-link" href="#main">
