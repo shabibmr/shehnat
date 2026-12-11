@@ -33,3 +33,9 @@ Own the feature module or test scope for `onboarding` under the Deal Broker app.
 ## Completion evidence
 
 For each ID record PR/commit, CI runs, applicable unit/widget/API tests, negative authorization and error/retry cases; record unresolved backend, policy, signing and staging/device UAT separately. Preserve server-authoritative amounts and permissions, integer minor units, private evidence and idempotency where relevant. No production financial activation, live migration or deployment without authorization. Update only this checklist for assigned IDs; integration owner reconciles the canonical tracker upon accepted merge.
+
+## Implementation checkpoint
+
+Partial code authored: DBR-011–017 domain validation, own application reads and draft creation, scanned document upload, identity and broker submissions, returned/final rejection guards, profile reads and a read-only status screen. Regression tests authored. No acceptance checkboxes changed.
+
+Remaining: full identity and individual/company forms, file picker and legal/deed presentation, approved company-specific fields and deed contract, renewal and amendments, recovery of uncertain submissions, profile/exposure UI, BLoC/router/session integration and localization. POST is injected from Group 01; no duplicate transport. Compile, CI, scanner and staging acceptance pending. No PR or merge.
