@@ -31,8 +31,8 @@ export const adminReadResponses = {
   rejectedRegistrations:read(items(object({id:string,application_type:string,
     status:{type:'string',enum:['rejected']},version:integer,current_revision:integer,
     display_name:nullableString,decision_reason:nullableString}))),
-  reviewers:read(object({items:array({
+  reviewers:read({type:'object',required:['items','hasMore'],properties:{items:array({
     type:'object',required:['id','email'],properties:{id:{type:'string',
       pattern:'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'},email:string}
-  }),hasMore:boolean})),
+  }),hasMore:boolean}}),
 };
