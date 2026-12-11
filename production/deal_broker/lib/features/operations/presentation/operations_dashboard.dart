@@ -1,0 +1,43 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:shehnat_ui/shehnat_ui.dart';
+import '../data/shipment_repository.dart';
+import '../domain/shipment_execution.dart';
+
+class OperationsDashboard extends StatefulWidget{
+ const OperationsDashboard({super.key,required this.repository,required this.onOpen});
+ final ShipmentRepository repository;
+ final void Function(String listingId,String shipmentId) onOpen;
+ @override State<OperationsDashboard> createState()=>_OperationsDashboardState();
+}
+class _OperationsDashboardState extends State<OperationsDashboard>{
+ late Future<ActiveShipmentSnapshot> data=widget.repository.active();
+ bool assignedOnly=false;
+ String tr(String en,String ar)=>Localizations.localeOf(context).languageCode=='ar'?ar:en;
+ @override void didUpdateWidget(covariant OperationsDashboard old){
+   super.didUpdateWidget(old);if(!identical(old.repository,widget.repository)){data=widget.repository.active();assignedOnly=false;}
+ }
+ @override Widget build(BuildContext context)=>FutureBuilder<ActiveShipmentSnapshot>(key:ObjectKey(widget.repository),future:data,builder:(c,s){
+   if(s.connectionState!=ConnectionState.done)return const Center(child:CircularProgressIndicator());
+   if(s.hasError||!s.hasData)return Center(child:ShehnatEmptyState(title:tr('Shipments unavailable','الشحنات غير متاحة'),
+     action:ShehnatButton(label:tr('Refresh','تحديث'),onPressed:()=>setState(()=>data=widget.repository.active()))));
+   final d=s.data!;
+   int assigned(ActiveShipmentRow r)=>r.workspace.execution.steps.where((st)=>r.workspace.mayExecute&&
+     (r.workspace.execution.canStart(st,widget.repository.actorId)||r.workspace.execution.canComplete(st,widget.repository.actorId))).length;
+   final rows=d.rows.where((r)=>!assignedOnly||assigned(r)>0);
+   return ListView(padding:const EdgeInsets.all(ShehnatSpace.space2),children:[
+     ShehnatDocHeader(title:tr('Active shipments','الشحنات النشطة'),subtitle:tr('Owned live listings only','الصفقات النشطة المملوكة فقط')),
+     ShehnatButton(label:tr('Refresh','تحديث'),variant:ShehnatButtonVariant.secondary,onPressed:()=>setState(()=>data=widget.repository.active())),
+     if(d.listingsMayBeTruncated)ShehnatCallout(message:tr('Latest 100 listings only; pagination unavailable.','آخر ١٠٠ صفقة فقط؛ الترقيم غير متاح.')),
+     if(d.failedListings>0)ShehnatCallout(message:'${tr('Some listings could not be fully loaded','تعذر تحميل بعض الصفقات بالكامل')}: ${d.failedListings}'),
+     CheckboxListTile(value:assignedOnly,title:Text(tr('Assigned actions only','الإجراءات المسندة فقط')),onChanged:(v)=>setState(()=>assignedOnly=v==true)),
+     if(rows.isEmpty)ShehnatEmptyState(title:tr('No matching loaded shipments','لا توجد شحنات مطابقة محملة')),
+     for(final r in rows)ShehnatPanel(title:r.workspace.summary.name,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+       Text(r.reference),Text('${tr('Stage','المرحلة')} ${r.workspace.execution.stage} · ${tr('Assigned actions','الإجراءات المسندة')} ${assigned(r)}'),
+       Text(r.workspace.execution.activated?tr('Activated','مفعلة'):tr('Awaiting Operations activation','بانتظار تفعيل العمليات')),
+       for(final st in r.workspace.execution.steps.where((st)=>st.ownedBy(widget.repository.actorId)&&!st.finished))
+         Text('${st.name} · ${st.status}'),
+       ShehnatButton(label:tr('View execution','عرض التنفيذ'),onPressed:widget.repository.isCurrent?()=>widget.onOpen(r.listingId,r.workspace.summary.id):null),
+     ])),
+   ]);
+ });
+}

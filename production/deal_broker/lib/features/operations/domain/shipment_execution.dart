@@ -44,9 +44,10 @@ final class ExecutionHistory {
   ExecutionHistory.fromJson(ExecutionJson j):action=j['action'] as String,
     version=executionInt(j['version'],1,2147483647),
     stepId=j['step_id']==null?null:executionId(j['step_id']),
+    actorId=j['actor_id']==null?null:executionId(j['actor_id']),
     at=executionDate(j['created_at'])!;
   final String action;
-  final String? stepId;
+  final String? stepId,actorId;
   final int version;
   final DateTime at;
 }
@@ -77,7 +78,7 @@ final class ShipmentSummary {
 }
 final class ShipmentWorkspace {
   ShipmentWorkspace({required this.execution,required this.summary,required this.listingStatus,
-    required this.fullyFunded,required Map<String,Set<String>> requiredTypes,
+    required this.fullyFunded,this.listingId,this.listingVersion,this.approvedVersionId,required Map<String,Set<String>> requiredTypes,
     required Map<String,Set<String>> allowedTypes}):
     requiredTypes=Map.unmodifiable(requiredTypes.map((k,v)=>MapEntry(k,Set<String>.unmodifiable(v)))),
     allowedTypes=Map.unmodifiable(allowedTypes.map((k,v)=>MapEntry(k,Set<String>.unmodifiable(v)))) {
@@ -86,6 +87,8 @@ final class ShipmentWorkspace {
   final ShipmentExecution execution;
   final ShipmentSummary summary;
   final String listingStatus;
+  final String? listingId,approvedVersionId;
+  final int? listingVersion;
   final bool fullyFunded;
   final Map<String,Set<String>> requiredTypes,allowedTypes;
   bool get mayExecute=>listingStatus=='live'&&fullyFunded&&execution.activated;
@@ -98,4 +101,39 @@ final class ShipmentWorkspace {
       throw StateError('Missing or invalid step evidence');
     }
   }
+}
+
+bool fundingTargetReached(Object? target,Object? raised,Object? remaining){
+  BigInt parse(Object? v){
+    if(v is! String||!RegExp(r'^(0|[1-9][0-9]{0,17})$').hasMatch(v))throw const FormatException('Invalid funding amount');
+    return BigInt.parse(v);
+  }
+  final t=parse(target),r=parse(raised),m=parse(remaining);
+  if(t<=BigInt.zero||m!=(r>=t?BigInt.zero:t-r))throw const FormatException('Inconsistent funding summary');
+  // Aggregate net capital can include Treasury overrun funding. This is only
+  // a necessary client-side screen; shipment_execute checks initial capital.
+  return r>=t&&m==BigInt.zero;
+}
+bool commandRecorded(ShipmentExecution e,{required int priorVersion,required String actorId,required String stepId,required bool complete}){
+  return e.version>=priorVersion+1&&e.history.any((h)=>h.version==priorVersion+1&&h.actorId==actorId&&h.stepId==stepId&&h.action==(complete?'complete':'start'));
+}
+DateTime? actualEvent(ShipmentExecution e,String action,{String? stepId}){
+  final rows=e.history.where((h)=>h.action==action&&h.stepId==stepId).toList();
+  return rows.length==1?rows.single.at:null;
+}
+DateTime? indicativeStepDue(ShipmentExecution e,ExecutionStep step){
+  final start=actualEvent(e,'start',stepId:step.id);
+  return start?.add(Duration(days:step.duration));
+}
+final class ActiveShipmentRow{
+ const ActiveShipmentRow(this.listingId,this.reference,this.workspace);
+ final String listingId,reference;
+ final ShipmentWorkspace workspace;
+}
+final class ActiveShipmentSnapshot{
+ ActiveShipmentSnapshot(List<ActiveShipmentRow> rows,{required this.listingsMayBeTruncated,required this.failedListings})
+   :rows=List.unmodifiable(rows);
+ final List<ActiveShipmentRow> rows;
+ final bool listingsMayBeTruncated;
+ final int failedListings;
 }

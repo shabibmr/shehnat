@@ -1,3 +1,8 @@
+import 'dart:async';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'bloc/operations_bloc.dart';
+import 'bloc/operations_event.dart';
+import 'bloc/operations_state.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
 import '../domain/shipment_execution.dart';
@@ -41,92 +46,93 @@ class _ShipmentListState extends State<_ShipmentList>{
 /// Evidence selection is supplied by the secure document workstream. It must
 /// return actual authorized version IDs; no arbitrary upload or fake scan.
 typedef StepEvidencePicker=Future<List<ExecutionEvidence>?> Function(ExecutionStep step,Set<String> requiredTypes,Set<String> allowedTypes);
-class ShipmentExecutionPage extends StatefulWidget{
-  const ShipmentExecutionPage({super.key,required this.repository,required this.listingId,required this.shipmentId,this.pickEvidence});
-  final ShipmentRepository repository;
-  final String listingId,shipmentId;
-  final StepEvidencePicker? pickEvidence;
-  @override State<ShipmentExecutionPage> createState()=>_ShipmentExecutionPageState();
+class ShipmentExecutionPage extends StatelessWidget{
+ const ShipmentExecutionPage({super.key,required this.repository,required this.listingId,required this.shipmentId,this.pickEvidence});
+ final ShipmentRepository repository;final String listingId,shipmentId;final StepEvidencePicker? pickEvidence;
+ @override Widget build(BuildContext context)=>BlocProvider(key:ValueKey((repository,listingId,shipmentId)),
+   create:(_)=>OperationsBloc(repository,listingId,shipmentId)..add(const OperationsLoad()),child:_ExecutionBody(pickEvidence:pickEvidence));
 }
-class _ShipmentExecutionPageState extends State<ShipmentExecutionPage>{
-  late Future<ShipmentWorkspace> data;
-  int generation=0;bool busy=false,uncertain=false;
-  Future<ShipmentWorkspace> load()=>widget.repository.load(widget.listingId,widget.shipmentId);
-  @override void initState(){super.initState();data=load();}
-  @override void didUpdateWidget(covariant ShipmentExecutionPage old){
-    super.didUpdateWidget(old);
-    if(!identical(old.repository,widget.repository)||old.listingId!=widget.listingId||old.shipmentId!=widget.shipmentId){
-      generation++;busy=false;uncertain=false;data=load();
-    }
-  }
-  Future<void> action(ShipmentWorkspace w,ExecutionStep step,bool complete)async{
-    if(busy||uncertain)return;
-    final g=generation,repo=widget.repository,listing=widget.listingId;
-    setState(()=>busy=true);
-    try{
-      List<ExecutionEvidence> evidence=[];
-      if(complete){
-        final required=w.requiredTypes[step.id],allowed=w.allowedTypes[step.id];
-        if(required==null||allowed==null)throw StateError('Requirements unavailable');
-        if(allowed.isNotEmpty&&widget.pickEvidence!=null){
-          final selected=await widget.pickEvidence!(step,required,allowed);
-          if(selected==null)return;
-          evidence=selected;
-        }
-        w.validateEvidence(step,evidence);
-      }
-      if(!mounted||g!=generation)return;
-      final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(
-        title:Text(complete?'Complete step?':'Start step?'),content:Text(step.name),actions:[
-          ShehnatButton(label:'Cancel',variant:ShehnatButtonVariant.secondary,onPressed:()=>Navigator.pop(c,false)),
-          ShehnatButton(label:'Confirm',onPressed:()=>Navigator.pop(c,true)),
-        ]));
-      if(ok!=true||!mounted||g!=generation)return;
-      final fresh=await repo.command(listing,w,step,complete:complete,evidence:evidence);
-      if(mounted&&g==generation)setState(()=>data=Future.value(fresh));
-    }catch(_){
-      if(mounted&&g==generation)setState(()=>uncertain=true);
-    }finally{
-      if(mounted&&g==generation)setState(()=>busy=false);
-    }
-  }
-  @override Widget build(BuildContext context)=>FutureBuilder<ShipmentWorkspace>(
-    key:ValueKey((widget.repository,widget.listingId,widget.shipmentId)),future:data,builder:(c,s){
-      if(s.connectionState!=ConnectionState.done)return const Center(child:CircularProgressIndicator());
-      if(s.hasError||!s.hasData)return Center(child:ShehnatEmptyState(title:'Execution unavailable',
-        action:ShehnatButton(label:'Refresh',onPressed:()=>setState(()=>data=load()))));
-      final w=s.data!,e=w.execution;
-      final steps=[...e.steps]..sort((a,b)=>a.sequence.compareTo(b.sequence));
-      final enabled=w.mayExecute&&!busy&&!uncertain;
-      return ListView(padding:const EdgeInsets.all(ShehnatSpace.space2),children:[
-        ShehnatDocHeader(title:w.summary.name,subtitle:'Server-derived stage ${e.stage} · Execution version ${e.version}'),
-        const SizedBox(height:ShehnatSpace.space2),
-        if(!w.mayExecute)const ShehnatCallout(message:'Execution requires a live, fully funded listing and activation by Operations.'),
-        if(uncertain)const ShehnatCallout(message:'Action not confirmed. Refresh the server state before retrying.'),
-        ShehnatButton(label:'Refresh',variant:ShehnatButtonVariant.secondary,onPressed:busy?null:()=>setState((){uncertain=false;data=load();})),
-        const SizedBox(height:ShehnatSpace.space2),
-        ShehnatPanel(title:'Planned sequence',child:ShehnatTimeline(steps:[
-          for(final step in steps)ShehnatMilestone(title:step.name,
-            state:step.finished?ShehnatStepState.done:step.status=='pending'?ShehnatStepState.upcoming:ShehnatStepState.current,
-            date:step.completedAt?.toIso8601String(),detail:'${step.owner} · ${step.duration} planned days · ${step.status}'),
-        ])),
-        for(final step in steps)Padding(padding:const EdgeInsets.only(top:ShehnatSpace.space2),child:ShehnatPanel(
-          title:'${step.sequence}. ${step.name}',child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-            Text('Owner: ${step.owner} · Status: ${step.status}'),
-            if(step.awaitingVerification)const ShehnatCallout(message:'Awaiting independent Operations verification.'),
-            if(step.verifiedAt!=null)Text('Verified: ${step.verifiedAt!.toIso8601String()}'),
-            for(final type in w.requiredTypes[step.id]??<String>{})Text('Required evidence: $type'),
-            if(e.canStart(step,widget.repository.actorId))ShehnatButton(label:'Start step',onPressed:enabled?()=>action(w,step,false):null),
-            if(e.canComplete(step,widget.repository.actorId))ShehnatButton(label:'Complete step',
-              onPressed:enabled&&w.requiredTypes.containsKey(step.id)&&
-                (w.requiredTypes[step.id]!.isEmpty||widget.pickEvidence!=null)?()=>action(w,step,true):null),
-          ]))),
-        const SizedBox(height:ShehnatSpace.space2),
-        ShehnatPanel(title:'Execution history',child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          for(final h in e.history)Text('v${h.version} · ${h.action} · ${h.at.toIso8601String()}'),
-        ])),
-        const SizedBox(height:ShehnatSpace.space2),
-        const ShehnatCallout(message:'Live plan changes, incident reports and write-off tracking require additional approved server workflows.'),
-      ]);
-    });
+class _ExecutionBody extends StatefulWidget{
+ const _ExecutionBody({this.pickEvidence});final StepEvidencePicker? pickEvidence;
+ @override State<_ExecutionBody> createState()=>_ExecutionBodyState();
+}
+class _ExecutionBodyState extends State<_ExecutionBody>{
+ bool confirming=false;String? localError;Timer? clock;
+ String tr(String en,String ar)=>Localizations.localeOf(context).languageCode=='ar'?ar:en;
+ @override void initState(){super.initState();clock=Timer.periodic(const Duration(minutes:1),(_){if(mounted)setState((){});});}
+ @override void dispose(){clock?.cancel();super.dispose();}
+ Future<void> action(ShipmentWorkspace w,ExecutionStep st,bool complete)async{
+   if(confirming)return;
+   final bloc=context.read<OperationsBloc>();setState((){confirming=true;localError=null;});
+   try{
+     List<ExecutionEvidence> evidence=[];
+     if(complete){
+       final required=w.requiredTypes[st.id],allowed=w.allowedTypes[st.id];
+       if(required==null||allowed==null)throw StateError('Requirements unavailable');
+       if(allowed.isNotEmpty&&widget.pickEvidence!=null){
+         final picked=await widget.pickEvidence!(st,required,allowed);if(picked==null)return;evidence=List.of(picked);
+       }
+       w.validateEvidence(st,evidence);
+     }
+     if(!mounted||bloc.isClosed||!bloc.repo.isCurrent)return;
+     final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(
+       title:Text(complete?tr('Complete step?','إكمال الخطوة؟'):tr('Start step?','بدء الخطوة؟')),
+       content:Text([st.name,...evidence.map((e)=>'${e.type}: ${e.versionId}')].join('\n')),
+       actions:[ShehnatButton(label:tr('Cancel','إلغاء'),variant:ShehnatButtonVariant.secondary,onPressed:()=>Navigator.pop(c,false)),
+         ShehnatButton(label:tr('Confirm','تأكيد'),onPressed:()=>Navigator.pop(c,true))]));
+     if(ok==true&&mounted&&!bloc.isClosed&&bloc.repo.isCurrent&&identical(bloc.state.workspace,w))bloc.add(OperationsCommand(w,st,complete,evidence));
+   }catch(_){if(mounted)setState(()=>localError=tr('Evidence selection incomplete or invalid.','اختيار المستندات غير مكتمل أو غير صالح.'));}
+   finally{if(mounted)setState(()=>confirming=false);}
+ }
+ @override Widget build(BuildContext context)=>BlocBuilder<OperationsBloc,OperationsState>(builder:(c,s){
+   final bloc=c.read<OperationsBloc>(),w=s.workspace;
+   if(w==null)return Center(child:s.busy?const CircularProgressIndicator():ShehnatEmptyState(title:tr('Execution unavailable','التنفيذ غير متاح'),
+     action:ShehnatButton(label:tr('Refresh','تحديث'),onPressed:()=>bloc.add(const OperationsLoad()))));
+   final e=w.execution,steps=[...w.execution.steps]..sort((a,b)=>a.sequence.compareTo(b.sequence));
+   final enabled=w.mayExecute&&s.canWrite&&!s.busy&&!s.requiresRefresh&&!confirming&&bloc.repo.isCurrent;
+   final activation=actualEvent(e,'activate');
+   return ListView(padding:const EdgeInsets.all(ShehnatSpace.space2),children:[
+     ShehnatDocHeader(title:w.summary.name,subtitle:'${tr('Server stage','مرحلة الخادم')} ${e.stage} · v${e.version}'),
+     if(s.busy)const LinearProgressIndicator(),
+     if(s.requiresRefresh)ShehnatCallout(message:tr('Action outcome uncertain or state changed. Refresh and inspect history; never automatically replay.','نتيجة الإجراء غير مؤكدة أو تغيرت الحالة. حدّث وافحص السجل.')),
+     if(localError!=null)ShehnatCallout(message:localError!),
+     if(!w.mayExecute)ShehnatCallout(message:tr('Live listing, funding target and Operations activation required.','تتطلب صفقة نشطة وهدف التمويل وتفعيل العمليات.')),
+     ShehnatCallout(message:tr('Final execution eligibility, initial funded capital and restrictions are checked by the server.','يتحقق الخادم من أهلية التنفيذ ورأس المال الأولي والقيود.')),
+     ShehnatButton(label:tr('Refresh','تحديث'),variant:ShehnatButtonVariant.secondary,onPressed:s.busy||confirming?null:()=>bloc.add(const OperationsLoad())),
+     ShehnatPanel(title:tr('Shipment schedule','جدول الشحنة'),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+       Text('${tr('Planned start offset (days)','بداية مخططة بالأيام')}: ${w.summary.plannedStartDays}'),
+       Text('${tr('Planned step duration (days)','مدة الخطوات المخططة بالأيام')}: ${steps.fold<int>(0,(n,st)=>n+st.duration)}'),
+       if(activation!=null)Text('${tr('Actual activation UTC','التفعيل الفعلي UTC')}: ${activation.toIso8601String()}'),
+       Text(tr('Revised contractual dates unavailable.','التواريخ التعاقدية المعدلة غير متاحة.')),
+     ])),
+     ShehnatPanel(title:tr('Stage progression','تقدم المراحل'),child:Wrap(spacing:ShehnatSpace.space1,children:[
+       for(var i=0;i<=5;i++)Chip(label:Text('${tr('Stage','المرحلة')} $i'),avatar:Icon(i<e.stage?Icons.check:i==e.stage?Icons.radio_button_checked:Icons.radio_button_unchecked)),
+     ])),
+     ShehnatPanel(title:tr('Planned sequence','التسلسل المخطط'),child:ShehnatTimeline(steps:[
+       for(final st in steps)ShehnatMilestone(title:st.name,state:st.finished?ShehnatStepState.done:st.status=='pending'?ShehnatStepState.upcoming:ShehnatStepState.current,
+         date:st.completedAt?.toIso8601String(),detail:'${st.owner} · ${st.duration} days · ${st.status}'),
+     ])),
+     for(final st in steps)ShehnatPanel(title:'${st.sequence}. ${st.name}',child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+       Text('${tr('Owner','المسؤول')}: ${st.owner} · ${st.status}'),
+       if(st.ownedBy(bloc.repo.actorId))Text(tr('Assigned to your manager role','مسند إلى دور المدير الخاص بك')),
+       if(actualEvent(e,'start',stepId:st.id)!=null)Text('${tr('Started UTC','بدأت UTC')}: ${actualEvent(e,'start',stepId:st.id)!.toIso8601String()}'),
+       if(st.completedAt!=null)Text('${tr('Completed UTC','اكتملت UTC')}: ${st.completedAt!.toIso8601String()}'),
+       if(!st.finished&&indicativeStepDue(e,st)!=null&&DateTime.now().toUtc().isAfter(indicativeStepDue(e,st)!))
+         ShehnatCallout(message:tr('Indicative planned duration exceeded since actual start; not an approved revised deadline.','تم تجاوز المدة التقديرية منذ البدء الفعلي؛ ليس موعداً معدلاً معتمداً.')),
+       if(st.awaitingVerification)ShehnatCallout(message:tr('Awaiting independent Operations verification.','بانتظار تحقق العمليات المستقل.')),
+       if(st.verifiedAt!=null)Text('${tr('Verified UTC','تم التحقق UTC')}: ${st.verifiedAt!.toIso8601String()}'),
+       for(final type in w.requiredTypes[st.id]??<String>{})Text('${tr('Required evidence','المستند المطلوب')}: $type'),
+       if(e.canStart(st,bloc.repo.actorId))ShehnatButton(label:tr('Start step','بدء الخطوة'),onPressed:enabled?()=>action(w,st,false):null),
+       if(e.canComplete(st,bloc.repo.actorId))ShehnatButton(label:tr('Complete step','إكمال الخطوة'),onPressed:enabled&&w.requiredTypes.containsKey(st.id)&&
+         (w.requiredTypes[st.id]!.isEmpty||widget.pickEvidence!=null)?()=>action(w,st,true):null),
+       if(e.canComplete(st,bloc.repo.actorId)&&(w.requiredTypes[st.id]?.isNotEmpty??false)&&widget.pickEvidence==null)
+         ShehnatCallout(message:tr('Authorized typed evidence picker required.','يلزم منتقي مستندات مصرح به.')),
+     ])),
+     ShehnatPanel(title:tr('Execution history','سجل التنفيذ'),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+       for(final h in e.history)Text('v${h.version} · ${h.action} · ${h.at.toIso8601String()}'),
+       ShehnatCallout(message:tr('Submitted evidence version history is not available in this API.','سجل نسخ المستندات المرسلة غير متاح.')),
+     ])),
+     ShehnatCallout(message:tr('Live plan changes, incident reports and write-offs require approved backend workflows.','تتطلب تغييرات الخطة والحوادث والشطب إجراءات خادم معتمدة.')),
+   ]);
+ });
 }
