@@ -33,3 +33,9 @@ Own the feature module or test scope for this workstream under the Deal Broker a
 ## Completion evidence
 
 For each ID record PR/commit, CI runs, applicable unit/widget/API tests, negative authorization and error/retry cases; record unresolved backend, policy, signing and staging/device UAT separately. Preserve server-authoritative amounts and permissions, integer minor units, private evidence and idempotency where relevant. No production financial activation, live migration or deployment without authorization. Update only this checklist for assigned IDs; integration owner reconciles the canonical tracker upon accepted merge.
+
+## Implementation checkpoint
+
+Initial code authored for DBR-050–057: approved shipment discovery within an owned listing, funding and activation guards, step sequence/ownership, versioned start and completion, mandatory evidence selection contract, independent verification display, server-derived stage and execution history. Shared SHEHNAT UI components and domain regression tests authored. No broker activation or verify commands exposed.
+
+Remaining: cross-listing active dashboard, authoritative actual/revised dates and delay alerts, secure typed step upload and picker (current document API lacks arbitrary required types), BLoC/router/session integration, execution-gate read model, localization and CI/staging. DBR-058–060 remain unimplemented: live plan change and incident/write-off workflows lack broker-authorized server contracts; no fabricated endpoints or local financial decisions. Acceptance boxes unchanged. No PR or merge.
