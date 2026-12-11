@@ -2,7 +2,7 @@
 
 Branch: `feat/admin-audit-notifications`
 
-Baseline: `a9bc03831500dc07baa6d7bdf0da7b188ef413cb` (main)
+Baseline: `980154ceb7ae308da43c1bba364c055a452ae8e0` (main, includes ADM-006 + ADM-010 API contracts)
 
 Created: 2026-12-11. Assigned tasks: 2. Completed in this workstream: 0 at creation.
 
@@ -17,6 +17,13 @@ Canonical tracker: [Admin TASKS.md](../../TASKS.md). This file is a scoped execu
 ## Implementation sequence and coordination
 
 Coordinate event contracts across streams; enforce owner-only audit export and staff notification scoping. Avoid exposing sensitive payloads or altering append-only histories.
+
+## Parallel coordination & reservations
+
+- **Reserved migration prefix(es):** `085`–`086` (`085` owner audit search/export `ADM-087`; `086` staff notification inbox `ADM-088`, align with `071` `inv-14-notification-inbox`).
+- **Occupied prefixes:** `000`–`064` and `066`–`069` are merged on `main`; `065` is reserved by `be-20`; `070`–`073` are reserved by `inv-12`–`inv-15`; `074`–`084` are reserved across the other Admin parallel streams.
+- **Generated API schema rule:** After any backend route schema change, run `npm run gen:api` in `production/admin` and commit `src/api/schema.d.ts` (never hand-merge `schema.d.ts`; regenerate after rebasing).
+- **Canonical tracker rule:** Do not edit root `TASKS.md` or `production/admin/TASKS.md` until final PR integration to prevent cross-stream merge conflicts.
 
 ## Common delivery requirements
 
