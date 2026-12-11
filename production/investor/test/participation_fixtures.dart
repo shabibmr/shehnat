@@ -89,6 +89,9 @@ class InvestorFixture {
   bool? currentVerification;
   bool listingsFailure=false;
   bool portfolioHasMore=false;
+  bool topUpFailure=false;
+  bool topUpHasMore=false;
+  List<Map<String,dynamic>> topUps=[];
   bool hideFundedListing=false;
   int listingReads=0;
   bool investmentPermission=true;
@@ -194,8 +197,9 @@ class InvestorFixture {
           'financialExecutionEnabled': enabled,
         };
       } else if (path == '/api/v1/me/wallet/top-ups') {
+        if (topUpFailure) return http.Response(jsonEncode({'code':'unavailable'}),503);
         body = {'currency':'USD','initiationEnabled':false,
-          'unavailableReason':'payment_provider_not_configured','items':[], 'hasMore':false};
+          'unavailableReason':'payment_provider_not_configured','items':topUps, 'hasMore':topUpHasMore};
       } else if (path == '/api/v1/me/wallet/transactions') {
         body = {'items': [], 'nextCursor': null};
       } else if (path == '/api/v1/me/portfolio') {
