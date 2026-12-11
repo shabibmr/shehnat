@@ -38,6 +38,7 @@ BEGIN
  PERFORM public.treasury_require_permission(p_actor);
  IF p_key IS NULL OR p_from IS NULL OR p_until IS NULL OR NOT isfinite(p_from) OR NOT isfinite(p_until) OR p_until<=p_from OR p_until-p_from>366 OR (p_status IS NOT NULL AND p_status NOT IN ('proposed','approved','rejected','executed','cancelled')) THEN RAISE EXCEPTION 'invalid export request' USING ERRCODE='22023'; END IF;
  -- Serialize enqueue quotas; no cleanup policy or unbounded persistence.
+ IF current_setting('transaction_isolation')<>'read committed' THEN RAISE EXCEPTION 'read committed required for export quota serialization' USING ERRCODE='25001'; END IF;
  PERFORM pg_advisory_xact_lock(73483216,24090);
  PERFORM public.treasury_require_permission(p_actor);
  SELECT * INTO j FROM public.treasury_export_jobs WHERE requested_by=p_actor AND request_key=p_key;
