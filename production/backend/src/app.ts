@@ -1,3 +1,4 @@
+import {adminRemainingResponses} from './admin-read-contracts.js';
 import {randomUUID} from 'node:crypto';
 import {adminReviewResponses} from './admin-read-contracts.js';
 import {adminReadResponses,adminDomainResponses} from './admin-read-contracts.js';
@@ -95,7 +96,7 @@ export async function buildApp(config:Config,pool:Pool,verify:Verify=verifier(co
  const a=await actor(req,pool,verify);staff(a,'settings.manage');const b=req.body;
  return tx(pool,async c=>{try{return (await c.query('SELECT public.owner_set_shareholder($1,$2,$3,$4,$5) result',[a.id,req.params.id,b.version,b.active,b.reason])).rows[0].result}catch(e){const code=(e as {code?:string}).code;if(code==='42501')throw new ApiError(403,'owner_required');if(code==='40001')throw new ApiError(409,'stale_version');if(code==='P0002')throw new ApiError(404,'not_found');if(code==='22023')throw new ApiError(400,'invalid_shareholder');if(code==='23514')throw new ApiError(422,'shareholder_not_eligible');throw e}});
  });
- app.get('/api/v1/staff/settings',{schema:{security}},async req=>{const a=await actor(req,pool,verify);staff(a,'settings.manage');return {items:(await pool.query('SELECT key,value,value_type,category,is_editable,version FROM system_settings ORDER BY key')).rows}});
+ app.get('/api/v1/staff/settings',{schema:{security,response:adminRemainingResponses.settings}},async req=>{const a=await actor(req,pool,verify);staff(a,'settings.manage');return {items:(await pool.query('SELECT key,value,value_type,category,is_editable,version FROM system_settings ORDER BY key')).rows}});
  registerKycRoutes(app,pool,verify);
  registerKycAdmin(app,pool,verify);
  registerManager(app,pool,verify);
