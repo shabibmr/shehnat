@@ -113,11 +113,31 @@ test('reviewer assigns real KYC request and opens submitted details',async({page
  await expect(alert).toHaveText(/^Error\s+The server could not be reached\.$/);
  expect(Number(downloads())).toBe(before);
  await page.unroute(routeMatch);
+ // Observe the actual application Blob at the viewer handoff, not DevTools'
+ // response-body cache. Do not stub fetch, response.blob, URL creation or navigation.
+ await page.evaluate(()=>{
+  const original=URL.createObjectURL;
+  window.__adm006Evidence=null;
+  URL.createObjectURL=function(blob){
+   const url=original.call(URL,blob);
+   if(blob instanceof Blob){
+    URL.createObjectURL=original;
+    window.__adm006Evidence=blob.arrayBuffer().then(bytes=>({type:blob.type,size:blob.size,bytes:Array.from(new Uint8Array(bytes))}));
+   }
+   return url;
+  };
+ });
  const download=page.waitForResponse(r=>match(r.request()));
  await evidenceButton.click();
  const recovered=await download;
  expect(recovered.status()).toBe(200);
- expect((await recovered.body()).subarray(0,5).toString()).toBe('%PDF-');
+ await expect.poll(()=>page.evaluate(()=>window.__adm006Evidence!==null)).toBe(true);
+ const actual=await page.evaluate(()=>window.__adm006Evidence);
+ const expected=Buffer.from('%PDF-1.4\nSynthetic ADM006 evidence\n%%EOF\n');
+ expect(actual.type).toBe('application/pdf');
+ expect(actual.size).toBe(expected.length);
+ expect(Buffer.from(actual.bytes)).toEqual(expected);
+ expect(Buffer.from(actual.bytes)).toEqual(await response.body());
  expect(recovered.headers()['cache-control']).toBe('no-store');
  expect(Number(downloads())).toBe(before+1);
  await expect(alert).toHaveCount(0);
