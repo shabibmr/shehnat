@@ -8,7 +8,7 @@ permissions:
   contents: read
 jobs:
   reproducible-install:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, macOS, ARM64, shehnat]
     strategy:
       matrix:
         app: [admin, backend]
@@ -35,7 +35,11 @@ jobs:
           cmp "$RUNNER_TEMP/tree-first.json" "$RUNNER_TEMP/tree-second.json"
           git diff --exit-code -- package.json package-lock.json
   container-builds:
-    runs-on: ubuntu-latest
+    # Fixed tags shehnat-backend-ci, shehnat-backend-staging-ci, and shehnat-admin-ci.
+    concurrency:
+      group: shehnat-ci-image-builds
+      queue: max
+    runs-on: [self-hosted, macOS, ARM64, shehnat]
     steps:
       - uses: actions/checkout@v4
         with:
