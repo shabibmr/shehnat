@@ -10,6 +10,10 @@ Production Flutter app for iOS, Android and web under `production/deal_broker`. 
 - 31 December 2026: complete app — remaining workflow, financial views, operations, reports and acceptance. Target, not achieved.
 - P0: DBR-001–033, review/status needed for minimal scope, security and release acceptance. Sequence remaining modules by backend readiness and confirmed milestone scope.
 
+## Consolidated tracker status — 2026-12-11
+
+**111 total; 8 engineering-complete; 103 outstanding (7.2%).** The accepted foundation is on `feat/deal-broker-app`, not main. CI 48631815413 was independently confirmed successful via GitHub Actions at cb5a8044c12d9e1c9fbed1bef8cc1e81cd3e42d1. This tracker supersedes the separate 51-item `production/deal-broker/TASKS.md`; its requirements are retained in the crosswalk below, not counted again. No staging or production acceptance implied. The existing integration branch is 61 commits behind main at review; synchronize and verify before merging app code. DBR-009 is the next implementation task.
+
 ## Architecture and safeguards
 
 Use Flutter Clean Architecture (data/domain/presentation), flutter_bloc with separate bloc/event/state files, go_router, shared `production/packages/shehnat_ui`, responsive layouts and existing API contracts. Reuse verified Investor infrastructure, not investor-specific authorization. Backend is authoritative for eligibility, amounts, approval and state transitions; deny by default, enforce ownership and independent approval, preserve immutable approved terms and integer minor units. Do not expose staff-only or other-party data. Handle session changes, stale responses, idempotency and uncertain financial outcomes safely. No invented financial rules, live migrations, deployment or gate activation without explicit authorization; financial execution gates stay disabled by default.
@@ -238,3 +242,59 @@ Main advanced four commits after this run. Both branches synchronized again with
 ## WS-01 code-level acceptance and integration
 
 CI [48631815413](https://github.com/shabibmr/shehnat/actions/runs/48631815413) passed Web, Android and iOS at cb5a8044c12d9e1c9fbed1bef8cc1e81cd3e42d1. PR #59 merged into feat/deal-broker-app at af29cddc095e58d78b8c0de0f162bec31de19b37. DBR-001–008 checked for foundation engineering scope only; no release or live authentication acceptance claimed. DBR-009–111 remain open. Firebase/provider setup, secure storage integration, revocation propagation, final role eligibility verification, signing, translation review, manual browser/device tests and staging UAT remain separately outstanding. Current main has newer Investor/backend auth changes (including 503 key-service outage handling); no broker/shared UI changes were identified in the comparison. Integrate and test those auth changes before WS-02 acceptance. No deployment, migrations or financial gate activation.
+
+## Legacy 51-task requirements crosswalk (not additional tasks)
+
+The following original scope and deadlines remain acceptance criteria for the mapped DBR IDs. Where one legacy item spans multiple DBR IDs, close its scope only after all applicable requirements are met. In particular DBR-044 shareholder waiver staging is due 15 December; full acceptance by 31 December. Treat the original milestone's staging requirements as binding. No extra checkboxes or duplicated counts.
+
+- **DB-001 — App scaffold** → DBR-001–004. (P0; 15 Dec). Flutter iOS/Android/web; feature BLoCs, GoRouter, repositories, shared shehnat_ui; no Riverpod.
+- **DB-002 — Build and CI** → DBR-008,100–102. (P0; 15 Dec). Pin toolchain and lockfile; strict analysis, unit/widget tests, release web and native build checks.
+- **DB-003 — Configuration and API transport** → DBR-006,008. (P0; 15 Dec). Environment-specific Firebase config, HTTPS typed API client, timeouts, correlation IDs; no privileged credentials.
+- **DB-004 — Navigation and shared UX** → DBR-005. (P0; 15 Dec). Home, Listings, Wallet, You; responsive shell, guarded routes, deep links, accessible loading/error/empty states.
+- **DB-005 — Session security** → DBR-006,009,103. (P0; 15 Dec). Firebase Google login, token freshness, logout/revocation, account switching, secure cache and request isolation.
+- **DB-006 — Account and role selection** → DBR-010,017–018. (P0; 15 Dec). Shared party identity, distinct broker permissions, registration eligibility and suspension gates.
+- **DB-007 — Personal identity and KYC** → DBR-011. (P0; 15 Dec). Reuse approved identity where permitted; new KYC and renewal; no duplicate party.
+- **DB-008 — Broker registration form** → DBR-012–013. (P0; 15 Dec). Individual/business paths; legal and trading details, residence/registration country, signatory and trading history; reconcile API and approved policy.
+- **DB-009 — Evidence upload** → DBR-014. (P0; 15 Dec). Private authorized uploads, scan failures, limits, progress, retries, versioned evidence and isolation.
+- **DB-010 — Agreements and declarations** → DBR-014–015. (P0; 15 Dec). Approved terms/deed, versioned consent and evidence; legal text/document requirements need approval.
+- **DB-011 — Submit and recover** → DBR-015. (P0; 15 Dec). Create manager_registration, save permitted progress, submit with versioning and duplicate-safe recovery.
+- **DB-012 — Review status and resubmission** → DBR-015–016. (P0; 15 Dec). Pending/approved/returned/rejected, reason/history; only returned can resubmit, rejected final unless owner reopens.
+- **DB-013 — Broker profile** → DBR-017–018. (P0; 15 Dec). Business and compliance data, exposure, eligibility, version conflicts and approved amendment flows.
+- **DB-014 — Onboarding acceptance** → DBR-102–104,110. (P0; 15 Dec). Synthetic new/existing users, evidence isolation, Admin review, role activation, return/reject/reopen and expired KYC.
+- **DB-015 — Home and exposure** → DBR-019. (P0; 15 Dec). Server-authoritative used/remaining exposure, actions due, pending applications and listing summary.
+- **DB-016 — My listings** → DBR-020. (P0; 15 Dec). Owned listings with pagination, statuses, search/filter and server-authorized actions.
+- **DB-017 — Listing basics** → DBR-021,023–024. (P0; 15 Dec). Private draft; category, product, buyer/supplier, countries, prohibited goods; live master data.
+- **DB-018 — Shipment editor** → DBR-025,027–030. (P0; 15 Dec). Add/remove shipments before approval, goods costs, expected sales, planned starts, validate amounts and quantities.
+- **DB-019 — Step plan editor** → DBR-026,028. (P0; 15 Dec). Per-shipment ordered steps, owners, durations, costs, stage tags, counterparties, evidence; template copy if supported.
+- **DB-020 — Trade evidence** → DBR-031. (P0; 15 Dec). Buyer purchase order, supplier sales order, certificates and required documents; secure typed evidence.
+- **DB-021 — Terms and server calculations** → DBR-029–032. (P0; 15 Dec). Investor share, deposit, minimum contribution, funding target, expected profit and cycle; authoritative limits and precision.
+- **DB-022 — Draft persistence and deletion** → DBR-021–022. (P0; 15 Dec). Save/reload, conflicts, unsaved-change guard, ownership and draft-only deletion if supported.
+- **DB-023 — Preview and submit** → DBR-032–033. (P0; 15 Dec). Immutable revision preview, validation/exposure, duplicate-safe submit and recovery.
+- **DB-024 — Listing review and details** → DBR-034–036,039,041. (P0; 15 Dec). History, return reason, editable returned draft, final rejection, approval and frozen revision.
+- **DB-025 — Minimal listing acceptance** → DBR-102,104,110. (P0; 15 Dec). Multi-shipment save/reload/submit, blocked country/product, exposure races, isolation and return/resubmit.
+- **DB-026 — Revised terms** → DBR-037–038,040. (P1; 31 Dec). Immutable offer and diff, accept/decline with version and recovery; acceptance requires fresh approval, decline returns listing; expiry.
+- **DB-027 — Withdrawal before live** → DBR-040. (P1; 31 Dec). Authorized withdrawal, reason/deadline and final state; no money movement; distinguish staff cancellation.
+- **DB-028 — Deposit payment** → DBR-042–043. (P1; 31 Dec). Exact server amount, balance/shortfall, confirmation, durable idempotency and uncertain-result recovery; gated.
+- **DB-029 — Shareholder deposit waiver** → DBR-044. (P0; 15 Dec staging / 31 Dec complete). Staff-approved locked waiver, treasury stand-in status; no broker override; staging only until authorized.
+- **DB-030 — Funding progress** → DBR-045–048. (P1; 31 Dec). Target, contributions, overdue, funding completion and planned start; no premature purchase.
+- **DB-031 — Funding and lifecycle acceptance** → DBR-102,105,110. (P0; 31 Dec). Synthetic deposit/replay/timeout, insufficient funds, restrictions, funding concurrency and expiry; ledger reconciliation.
+- **DB-032 — Wallet and statement** → DBR-086–087,092. (P1; 31 Dec). Shared dual-role wallet, balance/holds, paginated history and filters.
+- **DB-033 — Top-up** → DBR-088. (P1; 31 Dec). Verified gateway and server-confirmed credit, pending/failure/reconciliation; provider approval prerequisite; no fake credit.
+- **DB-034 — Bank destinations** → DBR-089. (P1; 31 Dec). Verified beneficiary and destination selection, masking, ownership and blocked-country checks; confirm contract.
+- **DB-035 — Withdrawals** → DBR-090–091. (P1; 31 Dec). Request, history, holds, approvals, payout status, failed/uncertain recovery; provider and authorization required.
+- **DB-036 — Wallet acceptance** → DBR-102,104–105. (P0; 31 Dec). Synthetic duplicate/retry, insufficient funds, hold/release, suspension and isolation; exact cents reconciliation.
+- **DB-037 — Shipment dashboard** → DBR-050–053,057,059. (P1; 31 Dec). Planned/actual dates, least-advanced stage, assigned actions, late indicators and revised expected dates.
+- **DB-038 — Assigned step execution** → DBR-051,054,056. (P1; 31 Dec). Start/complete only authorized broker steps on fully funded listings; evidence, verification, approved skips.
+- **DB-039 — Operational evidence** → DBR-055–056. (P1; 31 Dec). Private step documents and proofs, review status and immutable history.
+- **DB-040 — Plan change proposals** → DBR-058. (P1; 31 Dec). Live plan change revision, reason and budget diff, independent review; no direct mutation.
+- **DB-041 — Expense proposals and tracking** → DBR-061–068. (P1; 31 Dec). Planned/unplanned costs, evidence and review, payment references and shortfalls; no broker ledger posting.
+- **DB-042 — Sales and receipt tracking** → DBR-070–075,077. (P1; 31 Dec). Buyer, invoice, receipts and exceptions; authorized evidence submission, staff confirmation separate.
+- **DB-043 — Proceeds and overrun visibility** → DBR-068,076. (P1; 31 Dec). Approved within-listing proceeds and overrun status where exposed; treasury authorization staff-only.
+- **DB-044 — Incident reporting** → DBR-059–060. (P1; 31 Dec). Lost/seized/rejected/unpaid shipment evidence; track ops write-off/resale/insurance/salvage decisions.
+- **DB-045 — Execution acceptance** → DBR-102,104–105,110. (P0; 31 Dec). Synthetic funded-to-sold journey, unauthorized step/wrong evidence, late status, plan revision, expenses and stage/financial gates.
+- **DB-046 — Settlement and profitability** → DBR-078–085. (P1; 31 Dec). Read-only actual sales/costs, capital/profit/loss and performance share, approved settlement statement; no posting.
+- **DB-047 — Cancellation and refund status** → DBR-049. (P1; 31 Dec). Staff cancellation before goods purchased, refund status, holds and reconciliation; no broker cancellation after live.
+- **DB-048 — Notifications and action inbox** → DBR-093–095. (P1; 31 Dec). Registration/review, terms, deposit, steps, late shipment, payouts and settlement; secure links and read state.
+- **DB-049 — Account settings and support** → DBR-017–018,099,103,106. (P1; 31 Dec). Profile, consent history, locale, accessibility, session/security actions and support; no sensitive logs.
+- **DB-050 — Synthetic demo and staging** → DBR-107,110. (P0; 31 Dec). Isolated synthetic accounts/evidence, no production balances; staging storage/scanner, runtime permissions and deployed revision.
+- **DB-051 — Release acceptance** → DBR-100–111. (P0; 31 Dec). Independent staging UAT with Admin/Investor, native builds/signing, HTTPS, device matrix, accessibility, regression, rollback and owner sign-off.
