@@ -1,3 +1,5 @@
+import {randomUUID} from 'node:crypto';
+import {registerRequestTelemetry} from './request-telemetry.js';
 import {adminReviewResponses} from './admin-read-contracts.js';
 import {adminReadResponses,adminDomainResponses} from './admin-read-contracts.js';
 import {registerMasterData} from './master-data.js';
@@ -30,7 +32,8 @@ const body=(properties:Record<string,unknown>,required:string[])=>({type:'object
 const security=[{bearerAuth:[]}];
 const params={type:'object',required:['id'],properties:{id:uuid}};
 export async function buildApp(config:Config,pool:Pool,verify:Verify=verifier(config)){
- const app=Fastify({logger:{redact:['req.headers.authorization','req.headers.cookie']},bodyLimit:1024*1024,ajv:{customOptions:{removeAdditional:false,coerceTypes:false}}});
+ const app=Fastify({disableRequestLogging:true,requestIdHeader:false,genReqId:()=>randomUUID(),logger:{redact:['req.headers.authorization','req.headers.cookie']},bodyLimit:1024*1024,ajv:{customOptions:{removeAdditional:false,coerceTypes:false}}});
+ registerRequestTelemetry(app);
  await app.register(helmet);await app.register(rateLimit,{max:100,timeWindow:'1 minute'});
  await app.register(swagger,{openapi:{info:{title:'SHEHNAT API',version:'0.1.0'},components:{securitySchemes:{bearerAuth:{type:'http',scheme:'bearer',bearerFormat:'JWT'}}}}});
  if(config.swagger)await app.register(swaggerUi,{routePrefix:'/documentation'});
