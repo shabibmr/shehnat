@@ -42,3 +42,13 @@ export async function markNotificationRead(id:string){
  if(!record(v)||v.id!==id||!time(v.readAt))return invalid();
  return {id,readAt:v.readAt};
 }
+
+export function decodeAuditExport(v:unknown){
+ if(!record(v)||!uuid(v.exportId)||!time(v.exportedAt)||!Array.isArray(v.items)||v.items.length>1000||v.count!==v.items.length)return invalid();
+ const items=v.items.map(auditRow);if(new Set(items.map(r=>r.id)).size!==items.length)return invalid();
+ return {exportId:v.exportId,exportedAt:v.exportedAt,count:items.length,items};
+}
+export async function auditExport(filters:AuditFilters,reason:string){
+ const body=Object.fromEntries(Object.entries({...filters,reason}).filter(([,value])=>value!==''));
+ return decodeAuditExport(await request<unknown>('POST','/api/v1/staff/audit-log/export',body));
+}

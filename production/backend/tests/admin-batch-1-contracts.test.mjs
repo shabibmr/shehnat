@@ -7,7 +7,7 @@ const expected=[
  ['get','/api/v1/staff/identity'],['get','/api/v1/staff/directory'],['patch','/api/v1/staff/directory/{id}'],
  ['get','/api/v1/staff/approval-queue'],['get','/api/v1/staff/deal-brokers'],
  ['get','/api/v1/staff/deal-brokers/{id}/exposure-history'],['patch','/api/v1/staff/deal-brokers/{id}/exposure'],
- ['patch','/api/v1/staff/deal-brokers/{id}/status'],['get','/api/v1/staff/audit-log'],
+ ['patch','/api/v1/staff/deal-brokers/{id}/status'],['get','/api/v1/staff/audit-log'],['post','/api/v1/staff/audit-log/export'],
  ['get','/api/v1/staff/notifications'],['post','/api/v1/staff/notifications/{id}/read']
 ];
 test('Batch 1 routes coexist with explicit success/error contracts and bearer auth',async()=>{

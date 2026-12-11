@@ -11,7 +11,7 @@ const object=(properties:Record<string,unknown>,required=Object.keys(properties)
 const response=(properties:Record<string,unknown>)=>({200:object(properties),...Object.fromEntries([400,401,403,404,409,422,429,500,503].map(s=>[s,apiErrorResponse]))});
 const page=(item:Record<string,unknown>)=>response({items:{type:'array',items:object(item)},hasMore:{type:'boolean'},nextCursor:{...uuid,nullable:true}});
 const directory=page({party_id:uuid,trading_name:nullableString,exposure_limit_cents:nullableCents,profile_version:version,role_status:string,role_version:version});
-const history=page({id:uuid,actor_id:uuid,created_at:string,previous_cents:nullableCents,new_cents:cents,profile_version:version,reason:string});
+const history=page({id:uuid,actor_id:uuid,created_at:string,kind:{type:'string',enum:['initial_approval','amendment']},previous_cents:nullableCents,new_cents:cents,profile_version:{...version,nullable:true},reason:nullableString,exposure_source:nullableString});
 const changed=response({partyId:uuid,exposureLimitCents:cents,profileVersion:version,roleVersion:version});
 const security=[{bearerAuth:[]}];
 const querystring=object({cursor:uuid,limit:{type:'string',pattern:'^(?:[1-9]|[1-9][0-9]|100)$'}},[]);

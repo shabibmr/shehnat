@@ -11,8 +11,9 @@ function broker(v:unknown){
 }
 export type Broker=ReturnType<typeof broker>;
 function history(v:unknown){
- if(!record(v)||!uuid(v.id)||!uuid(v.actor_id)||typeof v.created_at!=='string'||!Number.isFinite(Date.parse(v.created_at))||!(v.previous_cents===null||cents(v.previous_cents))||!cents(v.new_cents)||!version(v.profile_version)||typeof v.reason!=='string')return invalid();
- return {id:v.id,actorId:v.actor_id,createdAt:v.created_at,previous:v.previous_cents,next:v.new_cents,profileVersion:v.profile_version,reason:v.reason};
+ if(!record(v)||!uuid(v.id)||!uuid(v.actor_id)||typeof v.created_at!=='string'||!Number.isFinite(Date.parse(v.created_at))||!(v.previous_cents===null||cents(v.previous_cents))||!cents(v.new_cents)||!(v.profile_version===null||version(v.profile_version))||!nullableText(v.reason)||!(v.kind==='initial_approval'||v.kind==='amendment')||!(v.exposure_source===null||v.exposure_source==='default'||v.exposure_source==='owner_override'))return invalid();
+ if(v.kind==='initial_approval'&&(v.previous_cents!==null||v.profile_version!==null)||v.kind==='amendment'&&(v.profile_version===null||v.reason===null||v.exposure_source!==null))return invalid();
+ return {id:v.id,actorId:v.actor_id,createdAt:v.created_at,previous:v.previous_cents,next:v.new_cents,profileVersion:v.profile_version,reason:v.reason,kind:v.kind,source:v.exposure_source};
 }
 function page<T extends {id:string}>(v:unknown,decode:(item:unknown)=>T){
  if(!record(v)||!Array.isArray(v.items)||v.items.length>100||typeof v.hasMore!=='boolean'||!(v.nextCursor===null||uuid(v.nextCursor)))return invalid();

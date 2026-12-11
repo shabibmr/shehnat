@@ -96,4 +96,20 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.owner_staff_manage(uuid,uuid,integer,text,text,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.owner_staff_manage(uuid,uuid,integer,text,text,text) TO shehnat_api_staff_review;
+
+-- Complete the existing verified-identity operator procedure atomically.
+-- Never grant this command to the HTTP runtime, or accept identity claims
+-- supplied by an arbitrary browser. The operator verifies the realm and UID.
+CREATE FUNCTION public.iam_provision_named_staff(p_actor uuid,p_issuer text,p_subject text,p_email text,p_role text,p_name text,p_reason text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE uid uuid; v integer;
+BEGIN
+ PERFORM pg_advisory_xact_lock(41902);
+ IF NOT public.common_is_owner(p_actor) THEN RAISE EXCEPTION 'owner required' USING ERRCODE='42501'; END IF;
+ IF length(btrim(coalesce(p_name,''))) NOT BETWEEN 1 AND 200 THEN RAISE EXCEPTION 'invalid staff name' USING ERRCODE='22023'; END IF;
+ uid:=public.iam_provision_staff(p_actor,p_issuer,p_subject,p_email,p_role,p_reason);
+ v:=public.iam_set_staff_display_name(p_actor,uid,1,p_name,p_reason);
+ RETURN jsonb_build_object('id',uid,'version',v);
+END $$;
+REVOKE ALL ON FUNCTION public.iam_provision_named_staff(uuid,text,text,text,text,text,text) FROM PUBLIC;
 COMMIT;
