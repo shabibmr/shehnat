@@ -15,13 +15,24 @@ const staffContractedBaseline = new Set([
   "GET /api/v1/staff/listing-reviews/{id}/documents/{documentId}",
   "GET /api/v1/staff/listing-reviews/{id}/shareholder",
   "GET /api/v1/staff/listings",
+  "GET /api/v1/staff/listings/{id}/sales-summary",
   "GET /api/v1/staff/listings/{id}/waiver-assessment",
   "GET /api/v1/staff/manager-applications/{id}",
   "GET /api/v1/staff/manager-applications/{id}/documents/{documentId}",
   "GET /api/v1/staff/master-data/{kind}",
+  "GET /api/v1/staff/overrun/capabilities",
+  "GET /api/v1/staff/overrun/commands",
+  "GET /api/v1/staff/overrun/discovery",
+  "GET /api/v1/staff/proceeds-utilizations/{id}/evidence-context",
   "GET /api/v1/staff/registrations/rejected",
+  "GET /api/v1/staff/sale-receiving-accounts",
+  "GET /api/v1/staff/sales/command-access",
+  "GET /api/v1/staff/sales/commands",
+  "GET /api/v1/staff/sales/{id}/payment-exceptions",
+  "GET /api/v1/staff/sales/{id}/receiving-accounts",
   "GET /api/v1/staff/shareholder-candidates",
   "GET /api/v1/staff/shareholders",
+  "GET /api/v1/staff/shipments/{id}/reconciliation",
   "GET /api/v1/staff/treasury/overdue",
   "GET /api/v1/staff/treasury/requests",
   "GET /api/v1/staff/treasury/requests/{id}",
@@ -30,6 +41,7 @@ const staffContractedBaseline = new Set([
   "PATCH /api/v1/staff/shareholders/{id}",
   "POST /api/v1/staff/approvals/{id}/actions",
   "POST /api/v1/staff/expenses/{id}/decision",
+  "POST /api/v1/staff/expenses/{id}/overrun-requests",
   "POST /api/v1/staff/kyc/{id}/checks",
   "POST /api/v1/staff/kyc/{id}/decision",
   "POST /api/v1/staff/listing-reviews/{id}/assessment",
@@ -41,8 +53,20 @@ const staffContractedBaseline = new Set([
   "POST /api/v1/staff/master-data/country-restrictions/{id}/revoke",
   "POST /api/v1/staff/master-data/prohibited-goods",
   "POST /api/v1/staff/master-data/{kind}/categories",
+  "POST /api/v1/staff/overrun-requests/{id}/decision",
+  "POST /api/v1/staff/overrun/commands",
+  "POST /api/v1/staff/overrun/commands/{id}/abandon",
+  "POST /api/v1/staff/overrun/commands/{id}/run",
+  "POST /api/v1/staff/receipts/{id}/decision",
   "POST /api/v1/staff/registrations/{id}/reopen",
+  "POST /api/v1/staff/sales/commands",
+  "POST /api/v1/staff/sales/commands/{id}/abandon",
+  "POST /api/v1/staff/sales/commands/{id}/run",
+  "POST /api/v1/staff/sales/{id}/confirm",
+  "POST /api/v1/staff/sales/{id}/return",
+  "POST /api/v1/staff/sales/{id}/shortfalls",
   "POST /api/v1/staff/shareholders/{id}",
+  "POST /api/v1/staff/shortfalls/{id}/decision",
   "POST /api/v1/staff/treasury/requests",
   "POST /api/v1/staff/treasury/requests/{id}/cancel",
   "POST /api/v1/staff/treasury/requests/{id}/decision",
@@ -52,32 +76,8 @@ const staffContractedBaseline = new Set([
 const staffOutstanding = new Set([
   "GET /api/v1/staff/listings/{id}",
   "GET /api/v1/staff/listings/{id}/funding-reconciliation",
-  "GET /api/v1/staff/listings/{id}/sales-summary",
-  "GET /api/v1/staff/overrun/capabilities",
-  "GET /api/v1/staff/overrun/commands",
-  "GET /api/v1/staff/overrun/discovery",
-  "GET /api/v1/staff/proceeds-utilizations/{id}/evidence-context",
-  "GET /api/v1/staff/sale-receiving-accounts",
-  "GET /api/v1/staff/sales/command-access",
-  "GET /api/v1/staff/sales/commands",
-  "GET /api/v1/staff/sales/{id}/payment-exceptions",
-  "GET /api/v1/staff/sales/{id}/receiving-accounts",
   "GET /api/v1/staff/settings",
-  "GET /api/v1/staff/shipments/{id}/reconciliation",
-  "POST /api/v1/staff/expenses/{id}/overrun-requests",
-  "POST /api/v1/staff/listings/{id}/cancellation",
-  "POST /api/v1/staff/overrun-requests/{id}/decision",
-  "POST /api/v1/staff/overrun/commands",
-  "POST /api/v1/staff/overrun/commands/{id}/abandon",
-  "POST /api/v1/staff/overrun/commands/{id}/run",
-  "POST /api/v1/staff/receipts/{id}/decision",
-  "POST /api/v1/staff/sales/commands",
-  "POST /api/v1/staff/sales/commands/{id}/abandon",
-  "POST /api/v1/staff/sales/commands/{id}/run",
-  "POST /api/v1/staff/sales/{id}/confirm",
-  "POST /api/v1/staff/sales/{id}/return",
-  "POST /api/v1/staff/sales/{id}/shortfalls",
-  "POST /api/v1/staff/shortfalls/{id}/decision"
+  "POST /api/v1/staff/listings/{id}/cancellation"
 ]);
 const commonAdmin = new Set([
   "GET /api/v1/me",
@@ -97,7 +97,10 @@ const sharedAdmin = new Set([
   "GET /api/v1/shipments/{id}/sales",
   "POST /api/v1/shipments/{id}/sale-evidence"
 ]);
-const sharedOutstanding = new Set(sharedAdmin);
+const sharedOutstanding = new Set([
+  "GET /api/v1/listings/{id}/proceeds-utilizations",
+  "GET /api/v1/shipments/{id}/expenses"
+]);
 const methods = new Set(['get','put','post','delete','options','head','patch','trace']);
 const config={databaseUrl:'',issuer:'https://id.example.invalid/',audience:'offline',
   jwksUrl:'https://id.example.invalid/jwks',port:8080,swagger:false};
@@ -149,4 +152,37 @@ test('staff and Admin shared API operation counts reconcile without coverage reg
     console.log(`ADM-010 original scope (staff + common): ${a.covered+b.covered}/${a.total+b.total}; ${a.missing+b.missing} outstanding`);
     console.log(`ADM-010 expanded audited Admin scope (including shared): ${a.covered+b.covered+c.covered}/${a.total+b.total+c.total}; ${a.missing+b.missing+c.missing} outstanding`);
   } finally { await app.close(); }
+});
+
+
+test('overrun and sales contracts preserve exact cents, recovery variants and evidence bytes',async()=>{
+  const {default:Fastify}=await import('fastify');
+  const {adminOverrunResponses:o,adminSalesResponses:s}=await import('../dist/admin-read-contracts.js');
+  const app=Fastify();
+  const id='01900000-0000-7000-8000-000000000001',date='2026-01-01T00:00:00Z';
+  const receipt={id,status:'proposed',version:1,shortfallCents:'9007199254740993',replayed:false};
+  const replay={...receipt,status:'executed',contributionId:id,journalId:null,replayed:true};
+  const abandoned={id,status:'abandoned',version:2,reason:'Synthetic',replayed:true};
+  const payload={expenseVersion:1,quoteDigest:'a'.repeat(64),reason:'Synthetic',documentVersionId:id};
+  const fixtures=[
+    [o.propose,201,receipt],[o.propose,200,replay],[o.prepare,200,{id,outcome:null}],
+    [o.commands,200,{items:[{id,kind:'proposal',target_id:id,payload,created_at:date,outcome:abandoned,completed_at:date,version:2}],hasMore:false}],
+    [s.prepare,200,{id,outcome:null}],[s.run,200,{id,status:'approved',amountCents:'9007199254740993',replayed:true}],
+    [s.receiptDecision,200,{id,status:'reconciliation_required',version:2,exceptionType:'overpayment',replayed:false}],
+    [s.receiptDecision,200,{id,status:'rejected',version:2,receiptId:null,journalId:null,replayed:false}],
+    [s.shipment,200,{shipmentId:id,operationalStage:null,collection:{collectionStatus:'awaiting_sale',collectionClosed:false},sale:null,executionEnabled:false}],
+    [s.upload,201,{documentVersionId:id,scanStatus:'clean'}],
+  ];
+  fixtures.forEach(([schema,status,value],i)=>app.get('/fixture/'+i,{schema:{response:schema}},async(req,reply)=>reply.code(status).send(value)));
+  const bytes=Buffer.from([0,1,128,255,13,10]);
+  for(const [i,mime] of ['application/pdf','image/jpeg','image/png'].entries())
+    app.get('/evidence/'+i,{schema:{response:s.binary}},async(req,reply)=>reply.type(mime).send(bytes));
+  try{
+    for(const [i,[,status,value]] of fixtures.entries()){
+      const r=await app.inject('/fixture/'+i);assert.equal(r.statusCode,status,r.body);assert.deepEqual(r.json(),value);
+    }
+    for(const [i,mime] of ['application/pdf','image/jpeg','image/png'].entries()){
+      const r=await app.inject('/evidence/'+i);assert.equal(r.statusCode,200);assert.equal(r.headers['content-type'],mime);assert.deepEqual(r.rawPayload,bytes);
+    }
+  }finally{await app.close()}
 });
