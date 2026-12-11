@@ -1,0 +1,3 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {runRestrictedExportBatch} from '../dist/restricted-export-runtime.js';
+test('unsafe runtime cannot claim exports',async()=>{let calls=0;const pool={async query(){calls++;return {rows:[{safe:false}]}}};await assert.rejects(runRestrictedExportBatch(pool,new AbortController().signal),/unsafe/);assert.equal(calls,1)});
+test('restricted runtime checks precede claim',async()=>{let calls=0;const pool={async query(sql){calls++;return {rows:[calls===1?{safe:true}:{result:null}]}}};const r=await runRestrictedExportBatch(pool,new AbortController().signal);assert.equal(calls,2);assert.equal(r.idle,true)});
