@@ -26,3 +26,9 @@ Own the feature module or test scope for this workstream under the Deal Broker a
 ## Completion evidence
 
 For each ID record PR/commit, CI runs, applicable unit/widget/API tests, negative authorization and error/retry cases; record unresolved backend, policy, signing and staging/device UAT separately. Preserve server-authoritative amounts and permissions, integer minor units, private evidence and idempotency where relevant. No production financial activation, live migration or deployment without authorization. Update only this checklist for assigned IDs; integration owner reconciles the canonical tracker upon accepted merge.
+
+## Implementation checkpoint
+
+DBR-095–099 partial: listing-scoped derived action list, owned document metadata/filtering, approved listing cash report and gross comparison, static privacy/reconciliation help, shared SHEHNAT screens and regression tests. DBR-093–094 blocked: no broker notification inbox/read-state API, delivery preferences/device token registration or confirmed delivery worker contract. No fake notifications or support tickets.
+
+Remaining: centralized action inbox and authoritative schedule, secure document preview/download/version history, shipment report/export and atomic analytics, exposure read model, support ticket API and verified contact channels, push/email consent and delivery integration, BLoC/router/session integration, localization, compile/CI/staging. Acceptance boxes unchanged; no PR or merge.
