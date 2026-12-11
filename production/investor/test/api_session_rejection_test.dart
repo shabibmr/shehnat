@@ -5,7 +5,7 @@ import 'package:shehnat_investor/api/api_client.dart';
 
 void main() {
   test('definitive account denial invalidates but ordinary permission denial does not', () async {
-    for (final item in [(401, 'invalid_token', true), (403, 'account_not_active', true), (403, 'forbidden', false), (503, 'unavailable', false)]) {
+    for (final item in [(401, 'invalid_token', true), (403, 'account_not_active', true), (403, 'forbidden', false), (503, 'unavailable', false), (503, 'authentication_unavailable', false)]) {
       var rejected = false;
       final client = ApiClient(baseUrl: 'https://example.invalid',
         tokenProvider: () async => 'test-token',
