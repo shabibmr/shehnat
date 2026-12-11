@@ -8,3 +8,5 @@ test('signed deterministic rounding',()=>{const r=allocate(-2n,[{id:'b',capital:
 test('fee capped and policy gate',()=>{assert.equal(calculate({...base,receiptsCents:'1800001'}).fee,'1');assert.throws(()=>calculate({...base,shareholderListing:true}));assert.throws(()=>calculate({...base,paidCostCents:'99999999'}))});
 
 import './settlement-preview.test.mjs';
+
+import './settlement-candidate.test.mjs';
