@@ -50,3 +50,6 @@ Deployment runs `node scripts/scanner-smoke.mjs` inside the backend container as
 
 ## SEC-004 verified runtime database TLS
 Staging Compose enables `REQUIRE_VERIFIED_DB_TLS=true`. The backend requires a PostgreSQL URI with exactly `sslmode=verify-full` and no other query options, explicitly enables certificate verification using the bundled Supabase root CA via Node trust configuration, and checks the actual client-to-pooler TLS stream and expected database role before listening. This does not independently verify pooler-to-database transport. The startup log records role and negotiated protocol only. A failed check prevents startup. CI uses disposable local PostgreSQL without staging TLS enforcement; live deployment acceptance is still required.
+
+## ADM-017 / ADM-089 / ADM-090 rollout
+See [STAGING_ROLLOUT.md](STAGING_ROLLOUT.md) for explicit deployment preflight, authenticated MFA acceptance and the opt-in synthetic customer seed command. The GitHub staging variable REQUIRE_STAFF_MFA must now be explicitly true or false.
