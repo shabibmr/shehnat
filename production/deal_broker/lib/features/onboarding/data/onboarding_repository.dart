@@ -24,6 +24,18 @@ final class OnboardingRepository {
   Future<Json> countries() => api.get('/api/v1/meta/countries');
   Future<Json> recoverEvidence() => api.get('/api/v1/me/kyc/evidence');
 
+  Future<OnboardingSnapshot> load() async {
+    final apps=await applications();
+    final identity=await identityProfile();
+    final manager=await profile();
+    final legal=await legalDocuments();
+    final countriesResult=await countries();
+    final recovered=await recoverEvidence();
+    return OnboardingSnapshot(apps,manager,identity,legal,
+      (countriesResult['items'] as List).map((e)=>Map<String,dynamic>.from(e as Map)).toList(),
+      (recovered['items'] as List).map((e)=>Map<String,dynamic>.from(e as Map)).toList());
+  }
+
   Future<List<RegistrationApplication>> create(String type) async {
     if (!const {'identity_kyc', 'manager_registration'}.contains(type)) {
       throw ArgumentError('Unsupported application type');
@@ -33,6 +45,9 @@ final class OnboardingRepository {
         const {'draft','returned','submitted','under_review','rejected','approved'}.contains(a.status))) {
       return existing;
     }
+    final identity=await identityProfile();
+    if(type=='manager_registration'&&identity['kycStatus']!='approved')throw StateError('Approved KYC required');
+    if(type=='identity_kyc'&&const {'approved','expired'}.contains(identity['kycStatus']))throw StateError('Identity reuse or renewal required');
     try {
       await post('/api/v1/me/applications', {'applicationType': type});
     } on ApiFailure catch (e) {
@@ -60,19 +75,31 @@ final class OnboardingRepository {
     return ScannedEvidence.fromJson(type, result);
   }
 
-  Future<List<RegistrationApplication>> submitBroker(RegistrationApplication app,
-      BrokerRegistrationDraft draft, ScannedEvidence evidence,
-      {required bool acknowledged}) async {
-    await post('/api/v1/me/manager-applications/${app.id}/submit',
-        draft.payload(app, evidence, acknowledged: acknowledged));
+  Future<List<RegistrationApplication>> _submit(RegistrationApplication app,String path,Json body)async{
+    final fresh=await applications();
+    final current=fresh.singleWhere((a)=>a.id==app.id);
+    if(!current.editable||current.version!=app.version||current.type!=app.type)throw StateError('Application changed; refresh');
+    try{
+      final result=await post(path,body);
+      if(result['applicationId']!=app.id||result['version']!=app.version+1||result['status']!='submitted')throw StateError('Submission not confirmed');
+    }catch(_){
+      // Never replay a mutation automatically. Read authoritative state first.
+      final recovered=await applications();
+      final row=recovered.singleWhere((a)=>a.id==app.id);
+      if(row.version>app.version&&const {'submitted','under_review','approved'}.contains(row.status))return recovered;
+      rethrow;
+    }
     return applications();
   }
-
+  Future<List<RegistrationApplication>> submitBroker(RegistrationApplication app,
+      BrokerRegistrationDraft draft, ScannedEvidence evidence,{required bool acknowledged}) async{
+    final identity=await identityProfile();
+    if(identity['kycStatus']!='approved')throw StateError('Approved KYC required');
+    return _submit(app,'/api/v1/me/manager-applications/${app.id}/submit',draft.payload(app,evidence,acknowledged:acknowledged));
+  }
   Future<List<RegistrationApplication>> submitIdentity(RegistrationApplication app,
-      IdentityDraft draft, ScannedEvidence photo, ScannedEvidence address,
-      Json legal, Set<String> accepted) async {
-    await post('/api/v1/me/applications/${app.id}/submit',
-        draft.payload(app, photo, address, legal, accepted));
-    return applications();
+      IdentityDraft draft,ScannedEvidence photo,ScannedEvidence address,Json legal,Set<String> accepted)async{
+    final current=await legalDocuments();
+    return _submit(app,'/api/v1/me/applications/${app.id}/submit',draft.payload(app,photo,address,current,accepted));
   }
 }

@@ -95,7 +95,7 @@ final class IdentityDraft {
     final date = DateTime.tryParse(dob);
     if (!RegExp(r'^\+[1-9][0-9]{7,14}$').hasMatch(mobile) ||
         date == null || date.toIso8601String().substring(0, 10) != dob ||
-        date.isAfter(DateTime.now()) ||
+        !adultAt(date, DateTime.now()) ||
         !const {'passport','national_id','drivers_licence','residence_permit'}.contains(idType)) {
       throw const FormatException('Invalid identity fields');
     }
@@ -105,9 +105,30 @@ final class IdentityDraft {
       'nationalityId': requireUuid(nationality), 'residenceId': requireUuid(residence),
       'occupation': field('occupation', 200), 'sourceOfFunds': field('sourceOfFunds', 200),
       'idType': idType, 'idNumber': field('idNumber', 200),
-      'address': {'line1': field('line1', 250), 'city': field('city', 100)},
+      'address': {'line1': field('line1', 250), 'city': field('city', 100),
+        for(final e in {'line2':250,'region':100,'postalCode':20}.entries)
+          if((fields[e.key]??'').trim().isNotEmpty)e.key:field(e.key,e.value)},
       'legalDocumentIds': ids.toList(), 'documentVersionIds': [photo.versionId, address.versionId],
       'acknowledged': true,
     };
   }
+}
+
+bool adultAt(DateTime birth,DateTime now){
+  final age=now.year-birth.year-((now.month<birth.month||(now.month==birth.month&&now.day<birth.day))?1:0);
+  return age>=18;
+}
+final class OnboardingSnapshot {
+  OnboardingSnapshot(this.apps,this.profile,this.identity,this.legal,this.countries,this.recovered);
+  final List<RegistrationApplication> apps;
+  final Json profile,identity,legal;
+  final List<Json> countries,recovered;
+  RegistrationApplication? application(String type){
+    final matching=apps.where((a)=>a.type==type&&a.status!='withdrawn').toList();
+    final active=matching.where((a)=>a.status!='approved').toList();
+    if(active.length>1)throw StateError('Ambiguous application state');
+    return active.isNotEmpty?active.single:matching.firstOrNull;
+  }
+  bool get identityApproved=>identity['kycStatus']=='approved';
+  bool get identityExpired=>identity['kycStatus']=='expired';
 }
