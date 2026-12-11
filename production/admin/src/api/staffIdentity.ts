@@ -23,3 +23,11 @@ export async function staffDirectory(after:string|null){
  const q=new URLSearchParams({limit:'100'});if(after)q.set('after',after);
  return decodeStaffDirectory(await request<unknown>('GET','/api/v1/staff/directory?'+q));
 }
+
+export type StaffRow=ReturnType<typeof decodeRow>;
+export type StaffAction='display_name'|'status'|'grant_role'|'revoke_role';
+export async function manageStaff(row:StaffRow,action:StaffAction,value:string,reason:string){
+ const v=await request<unknown>('PATCH','/api/v1/staff/directory/'+encodeURIComponent(row.id),{version:row.version,action,value,reason});
+ if(!record(v)||v.id!==row.id||v.version!==row.version+1)return invalid();
+ return {id:v.id,version:v.version};
+}

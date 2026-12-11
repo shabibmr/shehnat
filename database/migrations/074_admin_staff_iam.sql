@@ -69,4 +69,31 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.staff_self_identity(uuid),public.owner_staff_directory(uuid,uuid,integer),public.iam_set_staff_display_name(uuid,uuid,integer,text,text),public.iam_change_staff_role(uuid,uuid,integer,text,boolean,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.staff_self_identity(uuid),public.owner_staff_directory(uuid,uuid,integer) TO shehnat_api_staff_review;
+
+-- Narrow owner UI capability. Existing provisioning and underlying operator commands
+-- remain ungranted. No owner-role grant, self-change or arbitrary OIDC binding.
+CREATE FUNCTION public.owner_staff_manage(p_actor uuid,p_target uuid,p_version integer,p_action text,p_value text,p_reason text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE v integer; target_status text;
+BEGIN
+ PERFORM pg_advisory_xact_lock(41902);
+ IF NOT public.common_is_owner(p_actor) OR p_actor=p_target THEN RAISE EXCEPTION 'owner required' USING ERRCODE='42501'; END IF;
+ IF p_version IS NULL OR p_version<1 OR p_action IS NULL OR p_value IS NULL OR length(btrim(coalesce(p_reason,''))) NOT BETWEEN 1 AND 1000 THEN RAISE EXCEPTION 'invalid staff command' USING ERRCODE='22023'; END IF;
+ SELECT status INTO target_status FROM public.users WHERE id=p_target AND account_type='staff' AND version=p_version FOR UPDATE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'stale staff version' USING ERRCODE='40001'; END IF;
+ IF EXISTS(SELECT 1 FROM public.user_roles ur JOIN public.roles r ON r.id=ur.role_id WHERE ur.user_id=p_target AND ur.revoked_at IS NULL AND r.code='owner') THEN RAISE EXCEPTION 'owner target forbidden' USING ERRCODE='42501'; END IF;
+ -- Do not strand pending reviews. Assignment commands also lock the target user.
+ IF (p_action='revoke_role' OR (p_action='status' AND p_value='suspended')) AND EXISTS(SELECT 1 FROM public.approval_requests WHERE assigned_to=p_target AND status='pending') THEN
+ RAISE EXCEPTION 'staff has pending assignments' USING ERRCODE='23514';
+ END IF;
+ IF p_action='display_name' THEN v:=public.iam_set_staff_display_name(p_actor,p_target,p_version,p_value,p_reason);
+ ELSIF p_action='status' AND p_value IN ('active','suspended') THEN
+   IF p_value='active' AND NOT EXISTS(SELECT 1 FROM public.user_roles ur JOIN public.roles r ON r.id=ur.role_id AND r.is_active WHERE ur.user_id=p_target AND ur.revoked_at IS NULL) THEN RAISE EXCEPTION 'no active staff role' USING ERRCODE='23514'; END IF;
+   v:=public.iam_set_staff_status(p_actor,p_target,p_version,p_value,p_reason);
+ ELSIF p_action IN ('grant_role','revoke_role') THEN v:=public.iam_change_staff_role(p_actor,p_target,p_version,p_value,p_action='grant_role',p_reason);
+ ELSE RAISE EXCEPTION 'invalid staff command' USING ERRCODE='22023'; END IF;
+ RETURN jsonb_build_object('id',p_target,'version',v);
+END $$;
+REVOKE ALL ON FUNCTION public.owner_staff_manage(uuid,uuid,integer,text,text,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.owner_staff_manage(uuid,uuid,integer,text,text,text) TO shehnat_api_staff_review;
 COMMIT;

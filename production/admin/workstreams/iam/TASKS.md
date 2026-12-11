@@ -55,3 +55,7 @@ Staff identity projection before permission-aware navigation and owner role mana
 
 - ADM-021: added authenticated actor-bound `/staff/identity` route, concrete schema, no-store, client response validation and sidebar real staff name/email fallback plus active roles. Explicit unavailable/missing-name states; no inferred role. ADM-075: added owner-scoped paginated read-only directory API and UI. Management writes remain operator-only; no authority expansion. Authored HTTP/decoder tests; execution pending.
 - Regenerate exact API declarations from actual generator output; no fabricated declaration and no weakened drift enforcement. Coordinate app.ts, App.tsx and Layout.tsx integration with other branches and PR #79. Actual permission revocation, owner management command boundary, browser and staging acceptance pending. Tasks remain unchecked.
+
+## Fourth implementation slice — 2026-12-11
+
+- ADM-075: added candidate narrow owner-only staff management command and confirmation UI for existing non-owner staff name/status and role grant/revoke. No direct table or original operator command grants; no provisioning or arbitrary identity binding. Blocks self/owner changes, final-role revocation and suspend/revoke with pending assigned approvals. This conservative restriction needs concurrency and policy acceptance; treasury assignment concurrency not yet proved. HTTP commit-before-response. SQL smoke authored, not run. Generated declarations, actual restricted runtime, HTTP/browser tests and CI remain outstanding. No live change. Task unchecked.
