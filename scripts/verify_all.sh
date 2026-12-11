@@ -89,7 +89,7 @@ if command -v node >/dev/null 2>&1 && command -v npm >/dev/null 2>&1; then
     else
       skip_check "$package_name / npm ci (no package-lock.json; dependencies not installed by this script)"
     fi
-    run_check "$package_name / npm test" bash -c 'cd "$1" && npm test -- --runInBand' _ "$package_dir"
+    run_check "$package_name / npm test" bash -c 'cd "$1" && npm test' _ "$package_dir"
   done < <(
     find "$ROOT/production" \
       \( -name .git -o -name node_modules -o -name build -o -name .dart_tool \) -prune -o \
