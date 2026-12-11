@@ -9,6 +9,14 @@ class BrokerAccessRepository implements AccessRepository {
 
   @override
   Future<BrokerAccess> currentAccess() async {
+    final account = await api.get('/api/v1/me');
+    final id = account['id'];
+    final partyId = account['partyId'];
+    if (account['accountType'] != 'customer' ||
+        id is! String || id.trim().isEmpty ||
+        partyId is! String || partyId.trim().isEmpty) {
+      return BrokerAccess.locked;
+    }
     final result = await api.get('/api/v1/me/manager-profile');
     return result['role'] == 'active' && result['profile'] is Map
         ? BrokerAccess.approved
