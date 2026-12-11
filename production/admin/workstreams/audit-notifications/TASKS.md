@@ -35,3 +35,10 @@ Coordinate event contracts across streams; enforce owner-only audit export and s
 - Update this scoped tracker and the corresponding canonical Admin tracker entries without replacing or reformatting unrelated tasks. Coordinate canonical tracker updates during PR integration.
 - Commit, push and open a pull request when implementation is ready; do not merge without required review/CI.
 - Staging UAT and business, financial and Sharia approvals remain separate. No deployment, live migration, financial activation or gate changes without explicit authorization.
+
+## Candidate implementation — 2026-12-11
+
+- ADM-087: migration 085 adds owner-only metadata search, action/entity/date filters and bounded cursor pages with timestamp/UUID tie-break. Raw audit details/request references are not projected. SQL regression authored for 101 equal-time events, denied access, invalid cursor and page bounds. Audit history unchanged. Export policy, HTTP/generated API, export format and UI remain required.
+- ADM-088: pending; coordinate PR #72 investor notification migration 071 before designing staff read markers. No duplicate shared notification tables or migration 086 created.
+- Main and open PR migration filenames checked with no 085/086 collision; applied environment inventory not verified. No live application of migration. SQL and integration CI pending.
+- [Shared design-system acceptance](../../docs/DESIGN-SYSTEM-ACCEPTANCE.md) applies to forthcoming UI. No visual or release acceptance claimed.

@@ -1,0 +1,11 @@
+name: Stop local PostgreSQL
+description: Stop and delete the cluster started by local-postgres. Use with if always().
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        if [[ -n "${CI_PG_DIR:-}" && -d "$CI_PG_DIR" ]]; then
+          "$CI_PG_BIN/pg_ctl" -D "$CI_PG_DIR" -m immediate stop > /dev/null 2>&1 || true
+          rm -rf "$CI_PG_DIR"
+        fi

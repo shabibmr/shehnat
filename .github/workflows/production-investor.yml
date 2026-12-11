@@ -19,7 +19,7 @@ permissions:
   contents: read
 jobs:
   investor:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, macOS, ARM64, shehnat]
     timeout-minutes: 30
     defaults:
       run:
