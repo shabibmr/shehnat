@@ -6,6 +6,7 @@ import pathlib
 import re
 import sys
 from migration_plan import inventory, plan
+from migration_framing import validate_transaction_frame
 
 def sql_literal(value):
     return "'" + value.replace("'", "''") + "'"
@@ -45,6 +46,7 @@ END $guard$;""",
         # This is not a general SQL parser: trusted migration source review is required.
         if not re.match(r"\ABEGIN;\s", source) or not re.search(r"(?m)^COMMIT;\s*\Z", source) or re.search(r"(?m)^\s*\\", source):
             raise ValueError("unsupported migration framing: " + name)
+        validate_transaction_frame(source, name)
         body = re.sub(r"(?m)^COMMIT;\s*\Z", "", source)
         chunks.extend([body, "INSERT INTO shehnat_migration.history(filename,sha256) VALUES ("+sql_literal(name)+","+sql_literal(item["sha256"])+");", "COMMIT;"])
     chunks.append("SELECT pg_advisory_unlock(73483216, 26001);")
