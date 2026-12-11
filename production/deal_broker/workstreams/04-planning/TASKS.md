@@ -31,3 +31,9 @@ Own the feature module or test scope for `planning` under the Deal Broker app. C
 ## Completion evidence
 
 For each ID record PR/commit, CI runs, applicable unit/widget/API tests, negative authorization and error/retry cases; record unresolved backend, policy, signing and staging/device UAT separately. Preserve server-authoritative amounts and permissions, integer minor units, private evidence and idempotency where relevant. No production financial activation, live migration or deployment without authorization. Update only this checklist for assigned IDs; integration owner reconciles the canonical tracker upon accepted merge.
+
+## Implementation checkpoint
+
+Partial code authored for DBR-025–033: immutable multi-shipment/item/step models, ownership and five-stage validation, exact cost/term/gross/cycle estimates, generic clean listing evidence upload, versioned save, server revision preview and submission recovery guard. Shared ShehnatPanel, ShehnatMoneyRow, ShehnatCallout, ShehnatButton and spacing tokens used. Tests authored, not executed. No acceptance checkboxes changed.
+
+Remaining: interactive shipment/step editor and template support, BLoC and router integration with Groups 01/03, typed buyer/supplier documents and certificates (generic evidence contract only), exposure read model, approved return/deposit policy and investor return calculation, complete revision detail review, localization and CI/staging. No invented financial gates or unsupported routes. No PR or merge.
