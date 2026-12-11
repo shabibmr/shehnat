@@ -6,6 +6,12 @@ final class ListingReviewRepository {
   const ListingReviewRepository(this.api,this.post);
   final BrokerApiClient api;
   final ReviewPost post;
+  bool get isCurrent=>api.session.isCurrent;
+  Future<void> requireWriter()async{
+    final a=await api.get('/api/v1/me'),p=await api.get('/api/v1/me/party'),m=await api.get('/api/v1/me/manager-profile');
+    if(!isCurrent||a['accountType']!='customer'||a['partyId']!=p['id']||p['status']!='active'||p['kyc_status']!='approved'||
+      m['role']!='active'||m['profile'] is! Map||a['permissions'] is! List||!(a['permissions'] as List).contains('listing.create'))throw StateError('Manager permission required');
+  }
   String _path(String id)=>'/api/v1/me/listings/${reviewId(id)}';
 
   Future<ListingLifecycle> history(String id,{int offset=0}) async {
@@ -21,34 +27,52 @@ final class ListingReviewRepository {
     return ReviewSnapshot(lifecycle,offers,await api.get(_path(id)));
   }
   Future<ReviewSnapshot> respond(ReviewSnapshot reviewed,RevisedOffer offer,{required bool accept}) async {
+    await requireWriter();
     final l=reviewed.lifecycle;
     if(!reviewed.offers.contains(offer)||!offer.actionable(l,DateTime.now()))throw StateError('Offer unavailable');
     final fresh=await load(l.id);
     if(fresh.lifecycle.version!=l.version||!fresh.offers.any((o)=>o.id==offer.id&&
         o.actionable(fresh.lifecycle,DateTime.now())&&o.capital==offer.capital&&o.profit==offer.profit&&
         o.minimum==offer.minimum&&o.reason==offer.reason&&o.expires==offer.expires))throw StateError('Offer changed');
-    await post('${_path(l.id)}/terms-response',{'version':l.version,'offerId':offer.id,'decision':accept?'accept':'decline'});
-    final confirmed=await load(l.id);
+    final confirmed=await _command(l.id,'terms-response',{'version':l.version,'offerId':offer.id,'decision':accept?'accept':'decline'},
+      (s)=>s.lifecycle.version>l.version&&s.offers.any((o)=>o.id==offer.id&&o.decision==(accept?'accept':'decline')));
+
     if(!confirmed.offers.any((o)=>o.id==offer.id&&o.decision==(accept?'accept':'decline'))) {
       throw StateError('Response not confirmed');
     }
     return confirmed;
   }
   Future<ReviewSnapshot> reopen(ReviewSnapshot reviewed) async {
+    await requireWriter();
     final l=reviewed.lifecycle;
     if(!l.returned||reviewed.hasPendingOffer(DateTime.now()))throw StateError('Correction unavailable');
-    await post('${_path(l.id)}/reopen',{'version':l.version});
-    final fresh=await load(l.id);
+    final current=await load(l.id);
+    if(!sameLifecycle(l,current.lifecycle)||current.hasPendingOffer(DateTime.now()))throw StateError('Listing changed');
+    final fresh=await _command(l.id,'reopen',{'version':l.version},(s)=>s.lifecycle.status=='draft'&&s.lifecycle.revision==l.revision&&s.lifecycle.version==l.version+1);
     if(fresh.lifecycle.status!='draft')throw StateError('Reopen not confirmed');
     return fresh;
   }
   Future<ReviewSnapshot> withdraw(ReviewSnapshot reviewed,String reason) async {
+    await requireWriter();
     final l=reviewed.lifecycle;
     final text=reason.trim();
     if(!l.mayWithdraw||text.isEmpty||text.length>1000)throw StateError('Withdrawal unavailable');
-    await post('${_path(l.id)}/withdraw',{'version':l.version,'reason':text});
-    final fresh=await load(l.id);
+    final current=await load(l.id);
+    if(!sameLifecycle(l,current.lifecycle))throw StateError('Listing changed');
+    final fresh=await _command(l.id,'withdraw',{'version':l.version,'reason':text},(s)=>s.lifecycle.status=='withdrawn'&&s.lifecycle.version==l.version+1);
     if(fresh.lifecycle.status!='withdrawn')throw StateError('Withdrawal not confirmed');
     return fresh;
+  }
+  Future<ReviewSnapshot> _command(String id,String action,ReviewJson body,bool Function(ReviewSnapshot) confirmed)async{
+    try{await post('${_path(id)}/$action',body);}
+    catch(_){
+      // Read after ambiguity; never replay a mutation automatically.
+      final current=await load(id);
+      if(confirmed(current))return current;
+      rethrow;
+    }
+    final current=await load(id);
+    if(!confirmed(current))throw StateError('Command outcome not confirmed');
+    return current;
   }
 }

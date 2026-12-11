@@ -91,3 +91,35 @@ final class ReviewSnapshot {
   final ReviewJson detail;
   bool hasPendingOffer(DateTime now)=>offers.any((o)=>o.actionable(lifecycle,now));
 }
+
+int percentUnits(String value){
+  final parts=value.split('.');
+  return int.parse(parts.first)*10000+(parts.length==2?int.parse(parts[1].padRight(4,'0')):0);
+}
+/// Indicative arithmetic only; waivers, final deposits and payouts remain server controlled.
+BigInt indicativeCapital(String target,String percent){
+  final n=BigInt.parse(reviewCents(target))*BigInt.from(percentUnits(reviewPercent(percent,20,90)));
+  final divisor=BigInt.from(1000000);
+  return (n+divisor-BigInt.one)~/divisor;
+}
+final class TermsComparison{
+  TermsComparison(ReviewSnapshot s,RevisedOffer offer){
+    final p=s.detail['plan'];
+    if(p is! Map||p['revision']!=offer.revision||offer.revision!=s.lifecycle.revision)throw StateError('Original revision unavailable');
+    originalCapital=reviewPercent(p['manager_capital_pct'].toString(),20,90);
+    originalProfit=reviewPercent(p['investor_profit_pct'].toString(),40,95);
+    originalMinimum=reviewCents(p['minimum_investment_cents']);
+    final target=reviewCents(p['funding_target_cents']);
+    oldCapitalEstimate=indicativeCapital(target,originalCapital);
+    newCapitalEstimate=indicativeCapital(target,offer.capital);
+  }
+  late final String originalCapital,originalProfit,originalMinimum;
+  late final BigInt oldCapitalEstimate,newCapitalEstimate;
+}
+bool sameLifecycle(ListingLifecycle a,ListingLifecycle b)=>a.id==b.id&&a.version==b.version&&a.revision==b.revision&&a.status==b.status;
+List<LifecycleEntry> appendHistory(ListingLifecycle base,List<LifecycleEntry> prior,ListingLifecycle page){
+  if(!sameLifecycle(base,page))throw StateError('History changed; refresh');
+  final seen=prior.map((e)=>e.id).toSet();
+  if(page.items.any((e)=>!seen.add(e.id)))throw StateError('History overlaps; refresh');
+  return List.unmodifiable([...prior,...page.items]);
+}
