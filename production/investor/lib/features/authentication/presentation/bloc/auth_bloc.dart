@@ -16,7 +16,12 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
     );
     final repository = _repository;
     if (repository is ObservableGoogleSessionRepository) {
+      _observedIdentity = repository.currentIdentity;
       _identitySubscription = repository.identityChanges.listen((uid) {
+        if (uid != _observedIdentity) {
+          _observedIdentity = uid;
+          _identityGeneration++;
+        }
         if (!isClosed) add(AuthIdentityChanged(uid));
       });
     }
@@ -32,27 +37,94 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
 
   final SessionRepository _repository;
   bool _registrationQueued = false;
+  bool _logoutPending = false;
+  bool _logoutRequested = false;
+  String? _observedIdentity;
+  int _identityGeneration = 0;
+  int _publishedGeneration = -1;
+
+  bool isCurrentSession(SessionAccount account) {
+    final current = state;
+    final repository = _repository;
+    return !_logoutRequested && !_logoutPending && current is AuthAuthenticated && identical(current.account, account) &&
+      _publishedGeneration == _identityGeneration &&
+      (repository is! ObservableGoogleSessionRepository || repository.currentIdentity == account.providerUid);
+  }
+
+  bool _validOutcome(String? uid, int generation, {bool allowIdentityChange = false}) {
+    if (_logoutRequested || _logoutPending) return false;
+    final repository = _repository;
+    if (repository is! ObservableGoogleSessionRepository) return true;
+    final delta = _identityGeneration - generation;
+    return uid != null && repository.currentIdentity == uid &&
+      (delta == 0 || (allowIdentityChange && delta == 1 && _observedIdentity == uid));
+  }
+
+  Future<void> _finishLogout(Emitter<AuthState> emit) async {
+    _logoutPending = true;
+    try {
+      await _repository.signOut();
+      _logoutPending = false;
+      emit(const AuthSignedOut());
+    } catch (_) {
+      emit(const AuthFailure('Sign-out could not be completed. Retry sign-out before restoring a session.', logoutPending: true));
+    }
+  }
 
   @override
   void add(AuthEvent event) {
+    // Fence existing clients and in-flight sign-in outcomes immediately, not
+    // only when the sequential event handler eventually reaches logout.
+    if (event is AuthSignOutRequested) {
+      if (_logoutRequested) return;
+      _logoutRequested = true;
+    }
     // Suppress repeated clicks while a registration command is queued or running.
     if (event is AuthRegistrationSubmitted) {
-      if (_registrationQueued || state is! AuthRegistrationRequired) return;
+      if (_logoutRequested || _logoutPending || _registrationQueued || state is! AuthRegistrationRequired) return;
       _registrationQueued = true;
     }
     super.add(event);
   }
 
+  void _publishAccount(SessionAccount account, Emitter<AuthState> emit, int generation, {bool allowIdentityChange = false}) {
+    if (!_validOutcome(account.providerUid, generation, allowIdentityChange: allowIdentityChange)) {
+      emit(const AuthSignedOut());
+      return;
+    }
+    _publishedGeneration = _identityGeneration;
+    emit(AuthAuthenticated(account));
+  }
+
   Future<void> _handle(AuthEvent event, Emitter<AuthState> emit) async {
+    final generation = _identityGeneration;
+    if (event is AuthSignOutRequested) {
+      _logoutRequested = false;
+      emit(const AuthLoading());
+      await _finishLogout(emit);
+      return;
+    }
+    if (_logoutRequested && event is! AuthIdentityChanged && event is! AuthSessionRevoked) {
+      if (event is AuthRegistrationSubmitted) _registrationQueued = false;
+      return;
+    }
+    if (_logoutPending && event is! AuthIdentityChanged && event is! AuthSessionRevoked) {
+      // A failed explicit sign-out must never be followed by automatic restore.
+      if (event is AuthRestoreRequested) {
+        emit(const AuthLoading());
+        await _finishLogout(emit);
+      }
+      return;
+    }
     if (event is AuthSessionRevoked) {
       final current = state;
       if (current is AuthAuthenticated && identical(current.account, event.account)) {
+        final cleanupCurrent = isCurrentSession(event.account);
         emit(const AuthSignedOut());
-        final repository=_repository;
-        if(repository is ObservableGoogleSessionRepository && repository.currentIdentity!=event.account.providerUid) return;
-        try { await _repository.signOut(); } catch (_) {
-          // Keep protected routes closed even if provider cleanup fails.
-        }
+        // A delayed rejection must not sign out a new provider generation,
+        // including a replacement session with the same UID.
+        if (!cleanupCurrent) return;
+        await _finishLogout(emit);
       }
       return;
     }
@@ -72,7 +144,7 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
         AuthRegistrationRequired(:final providerUid) => providerUid,
         _ => null,
       };
-      if (expected != null && repository.currentIdentity != expected) {
+      if (expected != null && (repository.currentIdentity != expected || _publishedGeneration != _identityGeneration)) {
         emit(const AuthSignedOut());
       }
       return;
@@ -82,7 +154,7 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
       final current = state;
       final repository = _repository;
       if (current is! AuthRegistrationRequired || repository is! InvestorRegistrationRepository) return;
-      if (repository.currentIdentity != current.providerUid) {
+      if (!_validOutcome(current.providerUid, _publishedGeneration)) {
         emit(const AuthSignedOut());
         return;
       }
@@ -95,15 +167,15 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
       emit(AuthRegistrationRequired(current.providerUid, submitting: true));
       try {
         final account = await repository.registerInvestor(providerUid: current.providerUid, firstName: first, displayName: display);
-        if (repository.currentIdentity != current.providerUid || account.providerUid != current.providerUid) {
+        if (!_validOutcome(current.providerUid, generation) || account.providerUid != current.providerUid) {
           emit(const AuthSignedOut());
           return;
         }
-        emit(AuthAuthenticated(account));
+        _publishAccount(account, emit, generation);
       } on SessionRevoked {
         emit(const AuthSignedOut());
       } catch (_) {
-        if (repository.currentIdentity != current.providerUid) {
+        if (!_validOutcome(current.providerUid, generation)) {
           emit(const AuthSignedOut());
         } else {
           emit(AuthRegistrationRequired(current.providerUid, error: 'Registration could not be confirmed. Please retry or sign in again.'));
@@ -117,23 +189,25 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
       switch (event) {
         case AuthRestoreRequested():
           final account = await _repository.restore();
-          emit(account == null
-              ? const AuthSignedOut()
-              : AuthAuthenticated(account));
+          if (account == null) {
+            emit(const AuthSignedOut());
+          } else {
+            _publishAccount(account, emit, generation, allowIdentityChange: true);
+          }
         case AuthCredentialSubmitted(:final credential):
           if (credential.trim().isEmpty) {
             emit(const AuthFailure('Sign-in credential is missing.'));
             return;
           }
           final account = await _repository.authenticate(credential);
-          emit(AuthAuthenticated(account));
+          _publishAccount(account,emit,generation);
         case AuthGoogleRequested():
           final repository = _repository;
           if (repository is! GoogleSessionRepository) {
             emit(const AuthFailure('Google sign-in is not configured.'));
             return;
           }
-          emit(AuthAuthenticated(await repository.signInWithGoogle()));
+          _publishAccount(await repository.signInWithGoogle(),emit,generation,allowIdentityChange:true);
         case AuthRegistrationSubmitted():
           return;
         case AuthSessionRevoked():
@@ -143,8 +217,7 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
         case AuthEquityPreviewChanged():
           return;
         case AuthSignOutRequested():
-          await _repository.signOut();
-          emit(const AuthSignedOut());
+          return;
       }
     } on SessionRevoked {
       emit(const AuthSignedOut());
@@ -156,7 +229,12 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
     } on GoogleSignInCancelled {
       emit(const AuthSignedOut());
     } on RegistrationRequired catch (registration) {
-      emit(AuthRegistrationRequired(registration.providerUid));
+      if (!_validOutcome(registration.providerUid, generation, allowIdentityChange: true)) {
+        emit(const AuthSignedOut());
+      } else {
+        _publishedGeneration = _identityGeneration;
+        emit(AuthRegistrationRequired(registration.providerUid));
+      }
     } catch (_) {
       // Never expose credentials or raw provider exceptions to the UI.
       emit(const AuthFailure('Unable to complete the session operation.'));
