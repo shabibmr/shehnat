@@ -16,5 +16,5 @@ jobs:
           node-version: '24'
       - run: bash -n production/staging/deploy.sh
       - run: bash -n production/staging/build-investor.sh
-      - run: node --test production/staging/security-acceptance.test.mjs production/staging/investor-acceptance.test.mjs
+      - run: node --test production/staging/security-acceptance.test.mjs production/staging/investor-acceptance.test.mjs production/staging/staging-preflight.test.mjs
       - run: bash production/staging/nginx-routing-test.sh
