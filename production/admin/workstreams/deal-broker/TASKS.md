@@ -39,3 +39,8 @@ Treat exposure changes and suspension/reactivation as audited, authorized lifecy
 - ADM-049: migration 076 adds an owner-only read directory with bounded keyset pages, exact exposure cents and independent role/profile versions. SQL regression authored for owner/reviewer/customer/suspended-owner boundaries, cursor and exact amounts. No lifecycle mutation or financial/eligibility change.
 - Remaining: exposure history and safe suspension/reactivation semantics, financial concurrency acceptance, HTTP/generated API, UI and actual test execution. Main and open PR migration filenames checked with no 076 collision; applied environment inventory not verified. No live application of migration.
 - [Shared design-system acceptance](../../docs/DESIGN-SYSTEM-ACCEPTANCE.md) applies to forthcoming UI. No visual or release acceptance claimed.
+
+## Second implementation slice — 2026-12-11
+
+- ADM-049: extended the unmerged, repository-only 076 migration with an owner-only exposure amendment command and bounded amendment history. Uses party-first locks consistent with migration 009/018, profile and role version checks, positive exact cents, audited old/new values and reason. Does not change listings or ledger entries. Added denial, precision, stale version and side-effect count regressions; unexecuted. Existing approved registration audit remains separate from amendment history.
+- Remaining: suspension/reactivation rules and concurrency (including ongoing shipment responsibilities and funding eligibility), integration of initial approval history, HTTP/generated contracts, UI and full database/financial acceptance. No live migration or financial gate change. Do not alter 076 after it is applied; verify environment inventory at release. Task remains unchecked.
