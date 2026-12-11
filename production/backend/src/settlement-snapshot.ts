@@ -8,7 +8,7 @@ export async function readSettlementSnapshot(pool:Pick<Pool,'connect'>,listingId
   await c.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
   const {rows:[listing]}=await c.query(`SELECT l.id,l.status,l.version,l.approved_version_id,v.financial_rule_version_id,r.status rule_status,r.calculation_version,r.effective_from,r.effective_to,
   (v.investor_profit_pct*10000)::bigint::text pool_pct_millionths,
-  EXISTS(SELECT 1 FROM public.listing_parties p WHERE p.listing_version_id=v.id AND p.is_shareholder) shareholder_listing,
+  (EXISTS(SELECT 1 FROM public.listing_parties p WHERE p.listing_version_id=v.id AND p.is_shareholder) OR EXISTS(SELECT 1 FROM public.listing_shareholder_approvals x WHERE x.listing_version_id=v.id)) shareholder_listing,
   (SELECT b.balance_cents::text FROM public.ledger_accounts a JOIN public.ledger_balances b ON b.account_id=a.id WHERE a.listing_id=l.id AND a.kind='escrow') escrow_cents
   FROM public.listings l JOIN public.listing_versions v ON v.id=l.approved_version_id JOIN public.financial_rule_versions r ON r.id=v.financial_rule_version_id WHERE l.id=$1`,[listingId]);
   if(!listing)throw Error('approved listing not found');
@@ -17,16 +17,17 @@ export async function readSettlementSnapshot(pool:Pick<Pool,'connect'>,listingId
   EXISTS(SELECT 1 FROM public.shipment_resolutions r WHERE r.shipment_id=s.id AND r.resolution_type='write_off' AND r.status='executed') has_executed_writeoff,
   EXISTS(SELECT 1 FROM public.shipment_sales z WHERE z.shipment_id=s.id AND (z.status IN ('draft','proposed','returned') OR (z.status='confirmed' AND z.amount_cents<>(SELECT coalesce(sum(x.amount_cents),0) FROM public.shipment_sale_receipts x WHERE x.sale_id=z.id)))) unresolved_sale,
   EXISTS(SELECT 1 FROM public.shipment_expenses e WHERE e.shipment_id=s.id AND (e.status IN ('planned','proposed','approved') OR (e.status='closed' AND e.actual_amount_cents IS DISTINCT FROM (SELECT coalesce(sum(p.amount_cents),0) FROM public.expense_payments p WHERE p.expense_id=e.id)))) unresolved_expense
-  FROM public.shipments s JOIN public.shipment_progress p ON p.shipment_id=s.id WHERE s.listing_version_id=$1 ORDER BY s.id`,[listing.approved_version_id]);
+  FROM public.shipments s JOIN public.shipment_progress p ON p.shipment_id=s.id WHERE s.listing_version_id=$1 ORDER BY s.id LIMIT 5001`,[listing.approved_version_id]);
   const {rows:contributions}=await c.query(`SELECT c.id,c.listing_version_id,c.source,c.amount_cents::text,c.ledger_transaction_id,
-  EXISTS(SELECT 1 FROM public.contribution_refunds r WHERE r.contribution_id=c.id) refunded FROM public.contributions c WHERE c.listing_id=$1 ORDER BY c.id`,[listingId]);
-  const {rows:receipts}=await c.query(`SELECT r.id,r.shipment_id,r.amount_cents::text,r.ledger_transaction_id FROM public.shipment_sale_receipts r JOIN public.shipments s ON s.id=r.shipment_id WHERE s.listing_version_id=$1 ORDER BY r.id`,[listing.approved_version_id]);
-  const {rows:payments}=await c.query(`SELECT p.id,e.shipment_id,p.amount_cents::text,p.ledger_transaction_id FROM public.expense_payments p JOIN public.shipment_expenses e ON e.id=p.expense_id JOIN public.shipments s ON s.id=e.shipment_id WHERE s.listing_version_id=$1 ORDER BY p.id`,[listing.approved_version_id]);
+  EXISTS(SELECT 1 FROM public.contribution_refunds r WHERE r.contribution_id=c.id) refunded FROM public.contributions c WHERE c.listing_id=$1 ORDER BY c.id LIMIT 5001`,[listingId]);
+  const {rows:receipts}=await c.query(`SELECT r.id,r.shipment_id,r.amount_cents::text,r.ledger_transaction_id FROM public.shipment_sale_receipts r JOIN public.shipments s ON s.id=r.shipment_id WHERE s.listing_version_id=$1 ORDER BY r.id LIMIT 5001`,[listing.approved_version_id]);
+  const {rows:payments}=await c.query(`SELECT p.id,e.shipment_id,p.amount_cents::text,p.ledger_transaction_id FROM public.expense_payments p JOIN public.shipment_expenses e ON e.id=p.expense_id JOIN public.shipments s ON s.id=e.shipment_id WHERE s.listing_version_id=$1 ORDER BY p.id LIMIT 5001`,[listing.approved_version_id]);
   const {rows:[pending]}=await c.query(`SELECT EXISTS(SELECT 1 FROM public.funding_requests WHERE listing_id=$1 AND status IN ('proposed','approved')) funding,
   EXISTS(SELECT 1 FROM public.listing_cancellations WHERE listing_id=$1 AND status IN ('proposed','approved','executed')) cancellation,
   EXISTS(SELECT 1 FROM public.expense_overrun_requests WHERE listing_id=$1 AND status IN ('proposed','approved')) overrun,
   EXISTS(SELECT 1 FROM public.sale_proceeds_utilizations u JOIN public.shipment_sale_receipts r ON r.id=u.receipt_id JOIN public.shipments s ON s.id=r.shipment_id WHERE s.listing_version_id=$2 AND u.status IN ('proposed','approved')) proceeds,
   EXISTS(SELECT 1 FROM public.shipment_receipt_requests q JOIN public.shipment_sales z ON z.id=q.sale_id JOIN public.shipments s ON s.id=z.shipment_id WHERE s.listing_version_id=$2 AND q.status IN ('pending','returned')) receipt_requests`,[listingId,listing.approved_version_id]);
+  if([shipments,contributions,receipts,payments].some(rows=>rows.length>5000))throw Error('snapshot exceeds bounded diagnostic capacity');
   const blockers:string[]=[];
   if(listing.status!=='live')blockers.push('listing_not_live');
   if(listing.rule_status!=='approved')blockers.push('rule_not_approved');
