@@ -59,3 +59,10 @@ Staff identity projection before permission-aware navigation and owner role mana
 ## Fourth implementation slice — 2026-12-11
 
 - ADM-075: added candidate narrow owner-only staff management command and confirmation UI for existing non-owner staff name/status and role grant/revoke. No direct table or original operator command grants; no provisioning or arbitrary identity binding. Blocks self/owner changes, final-role revocation and suspend/revoke with pending assigned approvals. This conservative restriction needs concurrency and policy acceptance; treasury assignment concurrency not yet proved. HTTP commit-before-response. SQL smoke authored, not run. Generated declarations, actual restricted runtime, HTTP/browser tests and CI remain outstanding. No live change. Task unchecked.
+
+## Consolidated implementation follow-up — 2026-12-12
+
+- ADM-020: root landing now derives from available navigation; refresh server access on window focus, remount the protected query cache when the actor's reported permission scope changes. Server authorization remains authoritative.
+- ADM-075: migration 074 adds a narrow treasury assignment trigger that locks the active recipient and rechecks treasury eligibility after waiting, serializing assignment with staff management's target-user lock. This is an unverified candidate; no live migration or financial gate change.
+- Shared session isolation: discard JSON and private Blob responses if the authentication epoch changes during body consumption; two deferred-body regression cases authored. No assertions removed.
+- Implementation commits: 31c5233, db766f5, ba8d0cb, 7af15ac, 84b70a7. GitHub Actions execution intentionally deferred at the owner's request; these commits use [skip ci]. Combined local/CI acceptance, main synchronization, PR #79 contract reconciliation, policy and staging UAT remain outstanding. Do not mark tasks accepted on source review alone.
