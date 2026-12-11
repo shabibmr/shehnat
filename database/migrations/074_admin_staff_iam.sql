@@ -97,6 +97,30 @@ END $$;
 REVOKE ALL ON FUNCTION public.owner_staff_manage(uuid,uuid,integer,text,text,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.owner_staff_manage(uuid,uuid,integer,text,text,text) TO shehnat_api_staff_review;
 
+-- Treasury assignment uses a separate command from migration 047. Its
+-- original eligibility check did not lock the assignee. Serialize that path
+-- with owner_staff_manage's target-user lock and recheck after any wait.
+-- Keep the original treasury command and approval validation authoritative.
+CREATE FUNCTION public.admin_lock_treasury_assignee()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $
+DECLARE request_step uuid; requester uuid;
+BEGIN
+ SELECT r.current_step_id,r.requested_by INTO request_step,requester
+ FROM public.approval_requests r WHERE r.id=NEW.request_id AND r.subject_type='treasury_funding';
+ IF NOT FOUND THEN RETURN NEW; END IF;
+ PERFORM 1 FROM public.users WHERE id=NEW.assignee_id AND account_type='staff' AND status='active' FOR SHARE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'treasury assignee not active' USING ERRCODE='42501'; END IF;
+ PERFORM public.treasury_require_permission(NEW.assignee_id);
+ IF NEW.assignee_id=requester OR NOT public.common_can_review(NEW.assignee_id,request_step) THEN
+  RAISE EXCEPTION 'treasury assignee not eligible' USING ERRCODE='42501';
+ END IF;
+ RETURN NEW;
+END $;
+REVOKE ALL ON FUNCTION public.admin_lock_treasury_assignee() FROM PUBLIC;
+CREATE TRIGGER admin_lock_treasury_assignee BEFORE INSERT ON public.approval_actions
+FOR EACH ROW WHEN (NEW.action='assign' AND NEW.assignee_id IS NOT NULL)
+EXECUTE FUNCTION public.admin_lock_treasury_assignee();
+
 -- Complete the existing verified-identity operator procedure atomically.
 -- Never grant this command to the HTTP runtime, or accept identity claims
 -- supplied by an arbitrary browser. The operator verifies the realm and UID.
