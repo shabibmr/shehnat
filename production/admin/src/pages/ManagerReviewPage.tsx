@@ -9,6 +9,8 @@ import { useClearDrafts, useDraft } from '../lib/draft';
 import { humanize, usd, usdToCents } from '../lib/format';
 import { exposureDecision } from '../lib/reviewPolicy';
 import { openBlob } from '../lib/openBlob';
+import { EvidencePreview } from '../components/EvidencePreview';
+import { ApprovalHistory } from '../components/ApprovalHistory';
 
 const shown = new Set([
   'version',
@@ -110,6 +112,7 @@ export function ManagerReviewPage() {
                     {humanize(d.document_type)}
                     <span className="muted"> · {d.mime_type}</span>
                   </span>
+                  <EvidencePreview key={`${id}:${q.data.version}:${d.id}`} load={()=>api.managerDocument(id,d.id)} mime={d.mime_type} label={humanize(d.document_type)}/>
                   <button
                     type="button"
                     className="btn btn-secondary btn-sm"
@@ -127,6 +130,7 @@ export function ManagerReviewPage() {
           )}
         </Card>
       </div>
+      <ApprovalHistory key={`${id}:${q.data.version}`} requestId={id} version={q.data.version}/>
       <Card title="Decision">
         <DecisionForm
           draftKey={`dealbroker:${id}`}

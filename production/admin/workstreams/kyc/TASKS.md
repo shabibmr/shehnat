@@ -35,3 +35,9 @@ Preserve authenticated evidence access and avoid public URLs or caching sensitiv
 - Update this scoped tracker and the corresponding canonical Admin tracker entries without replacing or reformatting unrelated tasks. Coordinate canonical tracker updates during PR integration.
 - Commit, push and open a pull request when implementation is ready; do not merge without required review/CI.
 - Staging UAT and business, financial and Sharia approvals remain separate. No deployment, live migration, financial activation or gate changes without explicit authorization.
+
+## Candidate implementation — 2026-12-11
+
+- ADM-039: Private, explicit PDF/JPEG/PNG preview in KYC and Deal Broker review pages; validates MIME, bounded size and signature, revokes Blob URLs on close/unmount and discards late responses. Sandboxed PDF with existing open/download fallback. Unit regressions authored; actual browser PDF rendering, permission-denial and session-change integration checks remain outstanding.
+- ADM-040: Existing migration 049 and generated history contract reused in both registration review pages; explicit on-demand scoped history, status/version, truncation notice and error/refresh states. No API or DB changes. Restricted-runtime history and real browser acceptance still required.
+- Both tasks remain unchecked. No local dependency execution available in this environment; CI and staging UAT pending. Main baseline synchronized in this candidate; no live changes.
