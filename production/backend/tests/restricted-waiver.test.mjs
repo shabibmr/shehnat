@@ -216,6 +216,23 @@ test('restricted ordinary manager deposit: permission, exact amount, replay, gat
   assert.equal(first.json().listing_version_id,f.version_id);
   assert.equal(second.json().listing_version_id,f.version_id);
   await assert.rejects(setup.query('UPDATE listings SET current_revision=current_revision+1 WHERE id=$1',[f.listing_id]),e=>e.code==='P0001');
+  // Exercise a real draft allocation with the existing read role in a
+  // disposable transaction. Roll back before cancellation: draft settlements
+  // intentionally block the cancellation workflow. No guard is disabled.
+  await setup.query('BEGIN');
+  try {
+    const settlement=(await setup.query('INSERT INTO settlements(listing_id,listing_version_id,created_by) VALUES($1,$2,$3) RETURNING id',[f.listing_id,f.version_id,f.maker_id])).rows[0].id;
+    const revision=(await setup.query(`INSERT INTO settlement_versions(settlement_id,listing_id,revision,financial_rule_version_id,calculation_version,capital_cents,paid_cost_cents,received_sale_cents,gross_cents,fee_cents,net_cents,manager_share_cents,pool_cents,escrow_balance_cents,input_snapshot,input_hash,proposed_by)
+      SELECT $1,$2,1,financial_rule_version_id,'synthetic-read-only',40000,100,0,-100,0,-100,0,-100,39900,'{}'::jsonb,repeat('a',64),$3 FROM listing_versions WHERE id=$4 RETURNING id`,[settlement,f.listing_id,f.maker_id,f.version_id])).rows[0].id;
+    await setup.query('INSERT INTO settlement_allocations(settlement_version_id,listing_id,contribution_id,capital_cents,profit_loss_cents,payout_cents) VALUES($1,$2,$3,10000,-100,9900)',[revision,f.listing_id,ids[0]]);
+    await setup.query('SAVEPOINT settlement_guard_check');
+    await assert.rejects(setup.query("UPDATE settlements SET status='approved',approved_version_id=$1 WHERE id=$2",[revision,settlement]),e=>e.code==='P0001');
+    await setup.query('ROLLBACK TO SAVEPOINT settlement_guard_check');
+    await setup.query('SET LOCAL ROLE shehnat_api_trade');
+    assert.equal((await setup.query('SELECT current_user AS role')).rows[0].role,'shehnat_api_trade');
+    const projected=(await setup.query('SELECT public.investor_posted_returns($1,0,1) AS result',[f.investor_user])).rows[0].result;
+    assert.deepEqual(projected,{items:[],hasMore:false});
+  } finally {await setup.query('ROLLBACK')}
   const draftReturns=await call('GET','/api/v1/me/returns?limit=1&offset=0',investor);
   assert.equal(draftReturns.statusCode,200,draftReturns.body);
   assert.deepEqual(draftReturns.json(),{items:[],hasMore:false});

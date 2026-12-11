@@ -50,6 +50,12 @@ void main() {
     expect(combined.hasMore, isFalse);
   });
 
+  test('posted return model rejects inconsistent exact-cent allocations', () {
+    expect(() => PostedReturn.fromJson({...allocation('a'), 'payout_cents': '9007199254740894'}), throwsFormatException);
+    expect(() => PostedReturn.fromJson({...allocation('a'), 'capital_cents': '0', 'profit_loss_cents': '0', 'payout_cents': '0'}), throwsFormatException);
+    expect(() => PostedReturn.fromJson({...allocation('a'), 'capital_cents': '100', 'profit_loss_cents': '-101', 'payout_cents': '-1'}), throwsFormatException);
+  });
+
   test('posted return model rejects numeric money', () {
     expect(() => PostedReturn.fromJson({...allocation('a'), 'payout_cents': 10}), throwsFormatException);
   });
