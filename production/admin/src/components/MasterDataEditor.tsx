@@ -5,7 +5,6 @@ import {Card,ErrorNote,Loading} from './ui';
 import {humanize,usd} from '../lib/format';
 import {restrictionTypes,validReason,validVersion,validName,validCategory,positiveExposure,settingExposure} from '../lib/masterPolicy';
 
-const restrictionTypes=['registration','investment','shipment_origin','shipment_destination','banking','all'] as const;
 type RestrictionType=typeof restrictionTypes[number];
 function Editor({kind}:{kind:MasterKind}){
  const qc=useQueryClient(),[offset,setOffset]=useState(0);
