@@ -4,10 +4,10 @@ const events=new Set(['kyc.approved','kyc.rejected','kyc.returned','manager.appr
 type Claim={id:string;event_type:string;lease_token:string};
 /** Registration notifications already materialized by the originating transaction.
  * Only confirm exact existing delivered notification, atomically with lease completion.
- * Other event families deliberately remain unsupported; this loop is not deployed.
+ * Other event families remain unclaimed; this loop is not deployed.
  */
 export async function reconcileRegistrationEvent(pool:Pick<Pool,'query'>){
- const r=await pool.query<Claim>('SELECT id,event_type,lease_token FROM public.outbox_claim($1,$2)',[1,60]);
+ const r=await pool.query<Claim>('SELECT id,event_type,lease_token FROM public.outbox_claim_registration($1)',[60]);
  const e=r.rows[0];if(!e)return 'idle' as const;
  if(events.has(e.event_type)){
   const checked=await pool.query<{ok:boolean}>('SELECT public.outbox_confirm_registration_notification($1,$2) ok',[e.id,e.lease_token]);
