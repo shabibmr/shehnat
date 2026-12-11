@@ -10,3 +10,5 @@ test('fee capped and policy gate',()=>{assert.equal(calculate({...base,receiptsC
 import './settlement-preview.test.mjs';
 
 import './settlement-candidate.test.mjs';
+
+import './reference-draft-artifact.test.mjs';
