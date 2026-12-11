@@ -36,3 +36,17 @@ export const adminReadResponses = {
       pattern:'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'},email:string}
   }),hasMore:boolean}}),
 };
+
+// Effective SQL projections: migrations 021, 025, 041, 044 and 049.
+// Pending decisions omit final-only fields; cents must remain exact strings.
+const cents={type:'string',pattern:'^[0-9]+$'};
+const decision=(extra:Record<string,unknown>)=>object({status:string,version:integer,...extra},['status','version']);
+export const adminDomainResponses={
+ assignment:read(object({id:string,status:string,assigned_to:nullableString,version:integer})),
+ reopen:read(object({applicationId:string,status:{type:'string',enum:['returned']},version:integer,revision:integer})),
+ history:read(object({items:array(object({id:string,step_id:string,actor_id:string,action:string,assignee_id:nullableString,reason:nullableString,created_at:string})),hasMore:boolean,status:string,version:integer})),
+ kycCheck:read(object({checkId:string,version:integer})),
+ kycDecision:read(decision({investorActivated:boolean})),
+ managerExposure:read(object({defaultExposureLimitCents:cents,version:integer})),
+ managerDecision:read(decision({managerActivated:boolean,exposureLimitCents:{...cents,nullable:true}})),
+};

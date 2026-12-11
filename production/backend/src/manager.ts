@@ -1,3 +1,4 @@
+import {adminDomainResponses} from './admin-read-contracts.js';
 import type {FastifyInstance} from 'fastify';
 import type {Pool} from 'pg';
 import {actor,customer,permission,staff,ApiError,type Verify} from './auth.js';
@@ -12,7 +13,7 @@ const body=(properties:Record<string,unknown>,required:string[])=>({type:'object
 interface Profile {version:number;tradingName:string;registrationCountryId:string;registrationNumber?:string;activities:string;yearsOfExperience:number;previousShipmentCount:number;documentVersionId:string;acknowledged:boolean}
 export function registerManager(app:FastifyInstance,pool:Pool,verify:Verify){
  const store=evidenceStore();
- app.patch<{Body:{version:number;exposureLimitCents:string;reason:string}}>('/api/v1/staff/settings/manager-default-exposure',{schema:{security,body:body({version,exposureLimitCents:{type:'string',pattern:'^[0-9]{1,18}$'},reason:str(1000)},['version','exposureLimitCents','reason'])}},async req=>{
+ app.patch<{Body:{version:number;exposureLimitCents:string;reason:string}}>('/api/v1/staff/settings/manager-default-exposure',{schema:{security,response:adminDomainResponses.managerExposure,body:body({version,exposureLimitCents:{type:'string',pattern:'^[0-9]{1,18}$'},reason:str(1000)},['version','exposureLimitCents','reason'])}},async req=>{
  const a=await actor(req,pool,verify);staff(a,'settings.manage');const b=req.body;
  return tx(pool,async c=>{try{return (await c.query('SELECT public.owner_set_manager_exposure($1,$2,$3,$4) result',[a.id,b.version,b.exposureLimitCents,b.reason])).rows[0].result}catch(e){const code=(e as {code?:string}).code;if(code==='42501')throw new ApiError(403,'forbidden');if(code==='40001')throw new ApiError(409,'stale_version');if(code==='22023')throw new ApiError(400,'invalid_request');throw e}});
  });
@@ -38,7 +39,7 @@ export function registerManager(app:FastifyInstance,pool:Pool,verify:Verify){
  const data=await tx(pool,async c=>{const v=await staffApplicationReview(c,a.id,req.params.id,'manager_registration','download',req.params.documentId,req.id);const bytes=await store.read!(v.storage_key,v.encryption_key_id,v.sha256.trim());return {bytes,mime:v.mime_type};});
  return reply.header('Cache-Control','no-store').header('Content-Disposition','attachment; filename="trading-evidence"').type(data.mime).send(data.bytes);
  });
- app.post<{Params:{id:string};Body:{version:number;action:string;reason?:string;exposureLimitCents?:string;tradingVerified?:boolean}}>('/api/v1/staff/manager-applications/:id/decision',{schema:{security,params,body:body({version,action:{type:'string',enum:['approve','reject','return']},reason:str(1000),exposureLimitCents:{type:'string',pattern:'^[0-9]{1,18}$'},tradingVerified:{type:'boolean'}},['version','action'])}},async req=>{
+ app.post<{Params:{id:string};Body:{version:number;action:string;reason?:string;exposureLimitCents?:string;tradingVerified?:boolean}}>('/api/v1/staff/manager-applications/:id/decision',{schema:{security,response:adminDomainResponses.managerDecision,params,body:body({version,action:{type:'string',enum:['approve','reject','return']},reason:str(1000),exposureLimitCents:{type:'string',pattern:'^[0-9]{1,18}$'},tradingVerified:{type:'boolean'}},['version','action'])}},async req=>{
  const a=await actor(req,pool,verify);staff(a,'application.approve');const b=req.body;if(b.action!=='approve'&&!b.reason?.trim())throw new ApiError(400,'reason_required');
  return tx(pool,async c=>{const x=await staffApplicationReview(c,a.id,req.params.id,'manager_registration','decision');if(x.version!==b.version)throw new ApiError(409,'stale_version');if(a.id===x.submitted_by||a.id===x.requested_by)throw new ApiError(403,'maker_checker');
  const p=decryptSnapshot(x.submitted_data_encrypted,x.encryption_key_id,x.content_hash.trim()) as Profile;

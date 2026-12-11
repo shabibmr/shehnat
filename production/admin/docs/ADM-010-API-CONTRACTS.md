@@ -11,3 +11,7 @@ Baseline: `d8dca92404f4b758a57ba196c1bcb181652c641c`. This is partial implementa
 - Review actual DB command projections before declaring response schemas; do not silently drop fields or change authorization. Verify exact amount representations and receipt replay against real isolated DB tests.
 - Coordinate app.ts with PRs #64 and #65, and root tracker updates with #71. Do not overwrite other changes. ADM-011 and ADM-012 remain dependent on stable contracts; #64 already owns browser integration work.
 - No live migration, deployment, Firebase configuration or financial gate change. Staging UAT is unchanged.
+
+## Approval and registration receipt slice
+
+All five PR workflows at `157d47ae6db8a150275bd03d5d547f94f15c889a` passed (backend 48681990905 and dependencies 48681990818). Seven additional staff operation contracts are authored from migrations 021, 025, 041, 044 and 049. No handlers, auth, DB commands, or financial gates changed. Serializer tests cover exact payload equality, omitted pending-decision fields, nulls and cents beyond JS safe integer range. Candidate generation artifact is uploaded before the mandatory checked-in drift check, which remains blocking. Generated types for this slice and fresh full cross-client compatibility evidence are pending. Do not merge with stale declarations or unverified consumers.

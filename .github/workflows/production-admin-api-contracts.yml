@@ -22,16 +22,16 @@ jobs:
         working-directory: production/admin
       - run: npm run gen:api:check
         working-directory: production/admin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: admin-api-declarations
+          path: production/admin/src/api/schema.d.ts
+          if-no-files-found: error
       - name: Verify mandatory checked-in declarations
         run: |
           git ls-files --error-unmatch production/admin/src/api/schema.d.ts
           git diff --exit-code -- production/admin/src/api/schema.d.ts
       - run: npm run typecheck
         working-directory: production/admin
-      - run: node --test tests/admin-read-contracts.test.mjs
+      - run: node --test tests/admin-read-contracts.test.mjs tests/admin-domain-contracts.test.mjs
         working-directory: production/backend
-      - uses: actions/upload-artifact@v4
-        with:
-          name: admin-api-declarations
-          path: production/admin/src/api/schema.d.ts
-          if-no-files-found: error
