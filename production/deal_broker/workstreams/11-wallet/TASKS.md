@@ -28,3 +28,9 @@ Own the feature module or test scope for this workstream under the Deal Broker a
 ## Completion evidence
 
 For each ID record PR/commit, CI runs, applicable unit/widget/API tests, negative authorization and error/retry cases; record unresolved backend, policy, signing and staging/device UAT separately. Preserve server-authoritative amounts and permissions, integer minor units, private evidence and idempotency where relevant. No production financial activation, live migration or deployment without authorization. Update only this checklist for assigned IDs; integration owner reconciles the canonical tracker upon accepted merge.
+
+## Implementation checkpoint
+
+DBR-086/087/090/091/092 partial: server wallet/hold balances, exact signed cents, paginated filtered posted transactions, verified-destination withdrawal contract, durable actor/party intent interface and same-key retry, masked withdrawal history and hold/approval tracking, shared-design wallet and online statement screens. Regression tests authored. DBR-088/089 blocked: no broker top-up/payment gateway or verified bank-account management API. No fake credit, account provisioning or external payout action.
+
+Remaining: verified bank selector and withdrawal form, concrete encrypted atomic intent store, dedicated withdrawal gate/read model, withdrawal pagination UI, official statement export/date filters, provider payout and top-up integration, BLoC/router/session integration, localization, compile/CI/staging. No acceptance boxes changed. No PR/merge or financial gate changes.
