@@ -51,4 +51,10 @@ sql -Atc "select json_object_agg(scenario,request_id) from adm006_listing_fixtur
 wait_url http://127.0.0.1:55173/health/ready
 touch "$STATE/ready"
 echo 'ADM006 ready: http://127.0.0.1:55173'
-wait -n "${pids[@]}"
+# macOS bash 3.2 has no 'wait -n': poll until any supervised process exits, then mirror its status.
+while :; do
+  for pid in "${pids[@]}"; do
+    kill -0 "$pid" 2>/dev/null || { wait "$pid" || exit $?; exit 0; }
+  done
+  sleep 1
+done
