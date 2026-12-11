@@ -1,0 +1,38 @@
+name: Admin API contract generation
+on:
+  push:
+    paths: ['production/admin/**','production/backend/**','.github/workflows/production-admin-api-contracts.yml']
+  pull_request:
+    paths: ['production/admin/**','production/backend/**','.github/workflows/production-admin-api-contracts.yml']
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --no-audit --no-fund
+        working-directory: production/backend
+      - run: npm ci --no-audit --no-fund
+        working-directory: production/admin
+      - run: npm run gen:api
+        working-directory: production/admin
+      - run: npm run gen:api:check
+        working-directory: production/admin
+      - name: Verify checked-in declarations when present
+        run: |
+          if git ls-files --error-unmatch production/admin/src/api/schema.d.ts >/dev/null 2>&1; then
+            git diff --exit-code -- production/admin/src/api/schema.d.ts
+          fi
+      - run: npm run typecheck
+        working-directory: production/admin
+      - run: node --test tests/admin-read-contracts.test.mjs
+        working-directory: production/backend
+      - uses: actions/upload-artifact@v4
+        with:
+          name: admin-api-declarations
+          path: production/admin/src/api/schema.d.ts
+          if-no-files-found: error
