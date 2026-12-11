@@ -75,7 +75,7 @@ export function ApprovalsPage() {
               {q.data.items.map((r) => {
                 const mine = r.assigned_to === me.id;
                 const path = reviewPath(r);
-                const label = `${subjectLabel(r.subject_type)} ${r.id.slice(0, 8)}`;
+                const label = `${subjectLabel(r.subject_type)} ${r.id}`;
                 return (
                   <tr key={r.id}>
                     <td>{subjectLabel(r.subject_type)}</td>
@@ -83,7 +83,7 @@ export function ApprovalsPage() {
                       <Status value={r.status} />
                     </td>
                     <td>{mine ? 'You' : r.assigned_to ? 'Another reviewer' : 'Unassigned'}</td>
-                    <td className="mono">{r.id.slice(0, 8)}</td>
+                    <td className="mono" style={{overflowWrap:'anywhere'}}>{r.id}</td>
                     <td className="row-actions">
                       {!r.assigned_to && (
                         <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => assign.mutate({request:r,assigneeId:me.id})} aria-label={`Assign ${label} to me`}>
