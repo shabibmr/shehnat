@@ -1,3 +1,4 @@
+import {registerTreasuryExportJobs} from './treasury-export-jobs.js';
 import {registerOperationalActivityReports} from './operational-activity-reports.js';
 import {registerFinancialActivityReports} from './financial-activity-report.js';
 import {registerListingActivityReport} from './listing-activity-report.js';
@@ -117,6 +118,7 @@ export async function buildApp(config:Config,pool:Pool,verify:Verify=verifier(co
  registerListingActivityReport(app,pool,verify);
  registerFinancialActivityReports(app,pool,verify);
  registerOperationalActivityReports(app,pool,verify);
+ registerTreasuryExportJobs(app,pool,verify);
  // No decisions or monetary endpoints until complete domain adapters are accepted.
  return app;
 }
