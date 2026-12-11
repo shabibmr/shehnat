@@ -13,6 +13,19 @@ Map<String,dynamic> allocation(String id) => {
 };
 
 void main() {
+  test('version conflict clears loaded pages rather than retaining mismatched financial records', () async {
+    final bloc = ReadBloc<int>(() async => 1, loadMore: (_) async {
+      throw ApiException(409, 'portfolio_version_conflict');
+    });
+    addTearDown(bloc.close);
+    final ready = bloc.stream.firstWhere((s) => s is ReadReady<int>);
+    bloc.add(const ReadRequested());
+    await ready;
+    final failed = bloc.stream.firstWhere((s) => s is ReadFailed<int>);
+    bloc.add(const ReadMoreRequested());
+    expect((await failed as ReadFailed<int>).error, isA<ApiException>());
+    expect(bloc.state, isA<ReadFailed<int>>());
+  });
   test('authorization loss on another portfolio page clears earlier records', () async {
     final bloc = ReadBloc<int>(() async => 1, loadMore: (_) async {
       throw ApiException(403, 'forbidden');

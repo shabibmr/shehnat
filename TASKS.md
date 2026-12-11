@@ -426,3 +426,7 @@ PR #64 merged into main at ff3f7fec44be728651b0670bd657678b1a059de1 from validat
 ## Investor WS-01 — Portfolio and wallet integration (INV-019/020)
 
 Candidate only: combine PR #66 d6b76fac and PR #68 2b4f5aeb on main 980154ce. Both independent heads passed Investor and native CI (48669669087/48669669311 and 48669541108/48669541130). Shared Flutter files reconciled; fresh combined tests, positive PostgreSQL and actual Flutter integration acceptance, exact ledger reconciliation and staging UAT remain open. No live migrations, deployments or financial gate activation.
+
+
+### WS-01 version and settlement source audit (11 December 2026)
+At 2403fb72 all nine workflows were queued (48807533402, 48807533482, 48807533371, 48807533676, 48807533647, 48807533640, 48807533420, 48807533378, 48807533525). Effective funding 046/066 and listing guard 063 pin the approved revision; cancellation 054 is terminal. Detail now rejects ambiguous historical groups before journal reads and binds the selected listing version; portfolio ordering includes a version tie-breaker. Read BLoC clears on explicit version conflict. Migration 007 still rejects all non-draft settlement states; positive actual posted-settlement acceptance is backend-dependent, not simulated by disabling triggers. PR #58 migration 065 extends progress JSON without removing existing keys; combined CI and effective schedule/collection acceptance remain pending. Keep staging UAT, all release gates and original PRs open.

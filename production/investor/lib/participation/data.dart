@@ -178,6 +178,7 @@ String participationError(Object error) {
       'invalid_token' => 'Your session has expired. Sign in again.',
       'investor_required' || 'forbidden' || 'customer_required' => 'An approved investor account is required. Check your verification status.',
       'not_found' => 'This listing is unavailable or you do not have access.',
+      'portfolio_version_conflict' => 'This holding contains inconsistent historical revisions. Contact support before relying on its totals.',
       'wallet_not_provisioned' => 'Your wallet is not available yet. Complete verification or contact support.',
       'financial_execution_disabled' =>
         'Participation is not available yet. No new confirmation was received.',

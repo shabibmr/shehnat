@@ -211,6 +211,11 @@ test('restricted ordinary manager deposit: permission, exact amount, replay, gat
   assert.equal(walletBefore.statusCode,200,walletBefore.body);
   assert.equal(walletBefore.json().walletBalanceCents,'10000');
   assert.equal(credit.items.reduce((n,x)=>n+BigInt(x.amount_cents),0n)+debitRows.reduce((n,x)=>n+BigInt(x.amount_cents),0n),BigInt(walletBefore.json().walletBalanceCents));
+  // The effective funding command and listing lifecycle pin one approved version.
+  assert.deepEqual((await setup.query('SELECT DISTINCT listing_version_id FROM contributions WHERE id=ANY($1::uuid[])',[ids])).rows.map(x=>x.listing_version_id),[f.version_id]);
+  assert.equal(first.json().listing_version_id,f.version_id);
+  assert.equal(second.json().listing_version_id,f.version_id);
+  await assert.rejects(setup.query('UPDATE listings SET current_revision=current_revision+1 WHERE id=$1',[f.listing_id]),e=>e.code==='P0001');
   const draftReturns=await call('GET','/api/v1/me/returns?limit=1&offset=0',investor);
   assert.equal(draftReturns.statusCode,200,draftReturns.body);
   assert.deepEqual(draftReturns.json(),{items:[],hasMore:false});
@@ -221,6 +226,7 @@ test('restricted ordinary manager deposit: permission, exact amount, replay, gat
   await setup.query("UPDATE system_settings SET value='true'::jsonb WHERE key='finance.cancellation_refunds_enabled'");
   const executed=await cancellation(f.checker_id,accepted.id,accepted.version,'execute');assert.equal(executed.status,'executed');
   await checkPortfolio(true);
+  await assert.rejects(setup.query('UPDATE listings SET current_revision=current_revision+1 WHERE id=$1',[f.listing_id]),e=>e.code==='P0001');
   assert.equal((await setup.query('SELECT balance_cents::text b FROM ledger_balances WHERE account_id=$1',[investorWallet])).rows[0].b,'30000');
   assert.equal((await setup.query("SELECT b.balance_cents::text b FROM ledger_balances b JOIN ledger_accounts a ON a.id=b.account_id WHERE a.kind='escrow' AND a.listing_id=$1",[f.listing_id])).rows[0].b,'0');
   assert.equal((await setup.query('SELECT count(*)::int n FROM contribution_refunds WHERE contribution_id=ANY($1::uuid[])',[ids])).rows[0].n,2);

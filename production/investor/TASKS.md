@@ -221,3 +221,7 @@ INV-09/15: anonymous approved Shareholder/waiver disclosure fields are consumed 
 ## WS-01 — INV-019 / INV-020 combined integration
 
 Candidate integration from main `980154ce`, PR #66 `d6b76fac` (workflows 48669669311, 48669669087 passed) and PR #68 `2b4f5aeb` (48669541108, 48669541130 passed). Reconciled shared client, scope, repository and pages. Fresh combined CI, positive PostgreSQL/actual Flutter integration, ledger reconciliation and staging UAT outstanding. Preserve #65 refund aggregation, #62 review/replay and all financial gates. No live changes.
+
+
+### WS-01 version and settlement source audit (11 December 2026)
+At 2403fb72 all nine workflows were queued (48807533402, 48807533482, 48807533371, 48807533676, 48807533647, 48807533640, 48807533420, 48807533378, 48807533525). Effective funding 046/066 and listing guard 063 pin the approved revision; cancellation 054 is terminal. Detail now rejects ambiguous historical groups before journal reads and binds the selected listing version; portfolio ordering includes a version tie-breaker. Read BLoC clears on explicit version conflict. Migration 007 still rejects all non-draft settlement states; positive actual posted-settlement acceptance is backend-dependent, not simulated by disabling triggers. PR #58 migration 065 extends progress JSON without removing existing keys; combined CI and effective schedule/collection acceptance remain pending. Keep staging UAT, all release gates and original PRs open.
