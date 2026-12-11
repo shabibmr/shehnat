@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:shehnat_investor/api/api_client.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_bloc.dart';
 import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_event.dart';
@@ -12,6 +13,19 @@ Map<String,dynamic> allocation(String id) => {
 };
 
 void main() {
+  test('authorization loss on another portfolio page clears earlier records', () async {
+    final bloc = ReadBloc<int>(() async => 1, loadMore: (_) async {
+      throw ApiException(403, 'forbidden');
+    });
+    addTearDown(bloc.close);
+    final ready = bloc.stream.firstWhere((s) => s is ReadReady<int>);
+    bloc.add(const ReadRequested());
+    await ready;
+    final denied = bloc.stream.firstWhere((s) => s is ReadFailed<int>);
+    bloc.add(const ReadMoreRequested());
+    expect((await denied as ReadFailed<int>).error, isA<ApiException>());
+    expect(bloc.state, isA<ReadFailed<int>>());
+  });
   test('posted allocations preserve signed exact cents and deduplicate by allocation id', () {
     final first = PostedReturns.fromJson({'items': [allocation('a')], 'hasMore': true});
     final next = PostedReturns.fromJson({'items': [allocation('a'), allocation('b')], 'hasMore': false});

@@ -1,4 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:shehnat_investor/api/api_client.dart';
+import 'package:shehnat_investor/features/authentication/domain/repositories/session_repository.dart';
 
 import 'read_event.dart';
 import 'read_state.dart';
@@ -23,7 +25,13 @@ final class ReadBloc<T> extends Bloc<ReadEvent, ReadState<T>> {
       if (!emit.isDone && generation == _generation) emit(ReadReady<T>(value));
     } catch (error) {
       if (!emit.isDone && generation == _generation) {
-        emit(ReadReady<T>(current.value, pageError: error));
+        // A denied or no-longer-owned page must not preserve previously visible financial records.
+        if (error is SessionRevoked || (error is ApiException &&
+            (error.status == 401 || error.status == 403 || error.status == 404))) {
+          emit(ReadFailed<T>(error));
+        } else {
+          emit(ReadReady<T>(current.value, pageError: error));
+        }
       }
     }
   }

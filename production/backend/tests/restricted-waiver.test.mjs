@@ -182,6 +182,38 @@ test('restricted ordinary manager deposit: permission, exact amount, replay, gat
    assert.equal((await call('GET',detail,manager)).statusCode,404);
   };
   await checkPortfolio(false);
+  // Positive restricted-runtime reads against the actual posted fixture.
+  const progress=await call('GET',listing+'/progress',investor);
+  assert.equal(progress.statusCode,200,progress.body);
+  assert.equal(progress.headers['cache-control'],'no-store');
+  assert.equal(progress.json().listingId,f.listing_id);
+  assert.equal(progress.json().expectedCostCents,t.funding_target_cents);
+  assert.equal(typeof progress.json().paidExpenseCents,'string');
+  const first=await call('GET',detail+'?limit=1&offset=0',investor);
+  const second=await call('GET',detail+'?limit=1&offset=1',investor);
+  for(const page of [first,second]){assert.equal(page.statusCode,200,page.body);assert.equal(page.json().contributions.length,1);assert.equal(page.json().contributed_cents,'20000')}
+  assert.equal(first.json().hasMore,true);assert.equal(second.json().hasMore,false);
+  assert.deepEqual([first.json().contributions[0].id,second.json().contributions[0].id].sort(),ids.slice().sort());
+  const walletRead=async(token,query)=>{const r=await call('GET','/api/v1/me/wallet/transactions?'+query,token);assert.equal(r.statusCode,200,r.body);assert.equal(r.headers['cache-control'],'no-store');return r.json()};
+  const debit1=await walletRead(investor,'limit=1&direction=debit');
+  assert.equal(debit1.items.length,1);assert.ok(debit1.nextCursor);
+  const debit2=await walletRead(investor,'limit=1&direction=debit&before='+debit1.nextCursor);
+  assert.equal(debit2.items.length,1);assert.equal(debit2.nextCursor,null);
+  const debitRows=[...debit1.items,...debit2.items];
+  const journals=(await setup.query('SELECT ledger_transaction_id FROM contributions WHERE id=ANY($1::uuid[])',[ids])).rows.map(x=>x.ledger_transaction_id).sort();
+  assert.deepEqual(debitRows.map(x=>x.id).sort(),journals);
+  for(const item of debitRows){assert.equal(item.amount_cents,'-10000');assert.equal(item.account_kind,'wallet')}
+  const credit=await walletRead(investor,'kind=synthetic_test_credit&direction=credit');
+  assert.deepEqual(credit.items.map(x=>x.amount_cents),['30000']);
+  const other=await walletRead(manager,'direction=debit');
+  assert.ok(other.items.every(x=>!journals.includes(x.id)));
+  const walletBefore=await call('GET','/api/v1/me/wallet',investor);
+  assert.equal(walletBefore.statusCode,200,walletBefore.body);
+  assert.equal(walletBefore.json().walletBalanceCents,'10000');
+  assert.equal(credit.items.reduce((n,x)=>n+BigInt(x.amount_cents),0n)+debitRows.reduce((n,x)=>n+BigInt(x.amount_cents),0n),BigInt(walletBefore.json().walletBalanceCents));
+  const draftReturns=await call('GET','/api/v1/me/returns?limit=1&offset=0',investor);
+  assert.equal(draftReturns.statusCode,200,draftReturns.body);
+  assert.deepEqual(draftReturns.json(),{items:[],hasMore:false});
   const version=(await setup.query('SELECT version FROM listings WHERE id=$1',[f.listing_id])).rows[0].version;
   const cancellation=async(actor,request,v,action)=>(await setup.query('SELECT public.cancellation_command($1,$2,$3,$4,$5,$6) result',[actor,f.listing_id,request,v,action,'synthetic refund read reconciliation'])).rows[0].result;
   const proposed=await cancellation(f.maker_id,null,version,'propose');

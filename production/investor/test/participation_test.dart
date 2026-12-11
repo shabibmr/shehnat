@@ -99,6 +99,44 @@ Future<void> review(WidgetTester tester, GoRouter router) async {
 }
 
 void main() {
+  testWidgets('actual portfolio and wallet routes page, retry and render posted records', (tester) async {
+    final f=InvestorFixture()..statementJourney=true;
+    final router=await start(tester,f);
+    router.go('/portfolio');
+    await tester.pumpAndSettle();
+    await click(tester,'Load more');
+    expect(f.portfolioQueries.any((q)=>q['offset']=='1'),isTrue);
+    await reveal(tester,find.text('Second shipment'));
+    await reveal(tester,find.text('Posted settlement'));
+    expect(find.text('Profit / loss · USD -1.01'),findsOneWidget);
+    router.go('/portfolio/$fixtureListingId');
+    await tester.pumpAndSettle();
+    await reveal(tester,find.text('Shipment progress'));
+    router.go('/wallet');
+    await tester.pumpAndSettle();
+    f.failStatementPage=true;
+    await click(tester,'Load older transactions');
+    expect(find.text('Unable to load older records'),findsOneWidget);
+    f.failStatementPage=false;
+    await click(tester,'Retry loading older transactions');
+    expect(f.statementQueries.any((q)=>q['before']=='00000000-0000-4000-8000-000000000003'),isTrue);
+    expect(find.text('synthetic credit'),findsOneWidget);
+    final filter=find.byKey(const Key('wallet-direction-filter'));
+    // Return to the top of the wallet statement before selecting the filter.
+    for(var i=0;i<10&&filter.hitTestable().evaluate().isEmpty;i++){
+      await tester.drag(find.byType(ListView).last,const Offset(0,350));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(filter);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Credits').last);
+    await tester.pumpAndSettle();
+    expect(f.statementQueries.last['direction'],'credit');
+    expect(f.statementQueries.last.containsKey('before'),isFalse);
+    expect(find.text('listing investor funding'),findsNothing);
+    expect(f.postedKeys,isEmpty);
+  });
+
   testWidgets('changed approved terms disable previously acknowledged confirmation', (tester) async {
     final f=InvestorFixture();
     final router=await start(tester,f);
