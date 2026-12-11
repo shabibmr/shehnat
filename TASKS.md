@@ -423,19 +423,7 @@ PR workflow 48680144614 browser job 149628526384 (9.4m) and push workflow 486801
 
 ### ADM-006 final engineering closure — merged PR #64
 PR #64 merged into main at ff3f7fec44be728651b0670bd657678b1a059de1 from validated head e54c12445a98e4da6f5e266301b3896a6401d22f (synchronized main a9bc038, zero commits behind). All five final PR workflows succeeded: Admin integration 48683400125, Admin build 48683400146, database validation 48683400059, backend integration 48683400089 and adapter tests 48683400052. PR browser job 149639843898 and push job 149639821580 each passed 16/16 (9.5m), including exact authenticated PDF recovery, no-store and audit, independent Shareholder denial, protected runtime, nine closed financial gates, shared-volume refusal and verified reset/second startup. PG18 PR/push jobs 149639843447 and 149639821244 passed. Migration coordination resolved by PR #69 commit 8c8d136d1735c0a0f69d3710fc1297f020af02bb: unmerged top-up migration reserved 073 with identical SQL blob 2080e3d2dfd8391d2b3f27e815ad52efdbe02568; 069 retained for ADM-006. Read-only accessible staging migration history through 039 plus staging setup and absent top-up-history function supported the rename. Other operator-managed inventories must be reconciled before deployment; #69 combined fresh/upgrade CI and provider acceptance remain outstanding. All 30 local engineering tasks accepted; actual staging UAT, Firebase/MFA, real scanner and live release remain outstanding. Parent UAT checkbox stays open. No live migrations, deployment, Firebase changes or financial activation.
-- [x] PR #55 synchronized head c1bd637 passed all five CI workflows including database 48605579079 and backend 48605579211 with BE-19 present; PR #55 remains separate and unmerged at verification.
-- [ ] Revalidate combined guards at final PR #55 merge head; staging UAT pending.
-- [ ] Separate release dependencies: financial rule approval, staging UAT and live bank/evidence acceptance; no live migrations, deploy or activation.
-See [BE-19 specification](docs/production/trade-finance/TREASURY_OVERRUN_FUNDING.md).
 
-## BE-20 — Shipment amendments and exceptions (partial implementation)
-Baseline 9be47d1; migration 065. PR #55 uses 062/063 and passed combined BE-19 CI at c1bd637; still separate.
-- [x] Author immutable plan snapshots, effective pending-step duration/owner/swap/stage overlays, independently approved skip with second finance authorization for cost-bearing skip, evidence, versioning, reconciliation and audit history.
-- [x] Author effective execution and investor-safe revised schedule, incident report/review and financial settlement blockers, scoped APIs, SQL and restricted-runtime concurrency regressions.
-- [x] Initial synchronized code head 58ede665 passed database 48606963063, integration 48606963082 and adapter 48606962874; logs confirm both smoke fixtures, competing approvals and restricted HTTP tests ran successfully.
-- [ ] Revalidate final head after remaining scope is completed and combined PR #55 integration. Do not merge the partial scope.
-- [ ] Complete structural add/remove, broader cost amendment and assigned-user/pre-activation handling, late step tracking and approved financial resolution adapters; no unsupported policy invented. Draft until acceptance or explicit scope split.
-- [ ] Staging UAT and release authorization. No live migration or gate activation.
 ## BE-20 — Shipment amendments and exceptions (PR #58 draft)
 Migration 065. PR #55 merged with five passing workflows at c1bd637. Combined synchronization preserves shareholder/overrun runtime guards and race fixtures, npm lockfiles and authentication updates.
 - [x] Author immutable plan snapshots, effective duration/owner/swap/stage overlays, reviewed skip with finance authorization for cost-bearing skip, evidence, versioning, reconciliation and audit.
