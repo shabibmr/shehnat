@@ -45,3 +45,8 @@ Staff identity projection before permission-aware navigation and owner role mana
 - Synchronized main within this commit; no backend schema, migration or financial changes. Unit/build/browser CI not executed locally.
 
 - [Shared design-system acceptance](../../docs/DESIGN-SYSTEM-ACCEPTANCE.md) applies; authoritative visual reference and rendered acceptance remain unverified. No canonical completion or release acceptance claimed.
+
+## Second implementation slice — 2026-12-11
+
+- ADM-021/075: migration 074 authors explicit optional staff display name, self identity with active roles, paginated owner directory, and operator-only audited name and role updates with version checks. No fabricated names; no direct API grant for management writes, respecting migration 047. Role updates exclude owner targets, owner grants, self changes and revocation of the final active role (conservative candidate restriction, review required). Added synthetic denial, audit, stale version and grant/revoke regression. No execution evidence yet.
+- Remaining: agree on safe owner UI command boundary for previously operator-only management, HTTP contract and real generated declarations, staff identity UI, actual role revocation/browser and restricted runtime acceptance. No Firebase changes or live migration; tasks unchecked.
