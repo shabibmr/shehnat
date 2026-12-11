@@ -18,6 +18,9 @@ def security_fingerprint(connection, psql):
  UNION ALL SELECT 'routine:'||n.nspname||'.'||p.proname||'('||pg_get_function_identity_arguments(p.oid)||')',jsonb_build_object('owner',pg_get_userbyid(p.proowner),'securityDefiner',p.prosecdef,'config',p.proconfig) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public'
  UNION ALL SELECT 'policy:'||schemaname||'.'||tablename||'.'||policyname,to_jsonb(p) FROM pg_policies p WHERE schemaname='public'
  UNION ALL SELECT 'column:'||n.nspname||'.'||c.relname||'.'||a.attname,coalesce((SELECT jsonb_agg(jsonb_build_object('grantee',CASE WHEN x.grantee=0 THEN 'PUBLIC' ELSE pg_get_userbyid(x.grantee) END,'privilege',x.privilege_type,'grantable',x.is_grantable) ORDER BY x.grantee,x.privilege_type) FROM aclexplode(a.attacl) x),'[]'::jsonb) FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND a.attnum>0 AND NOT a.attisdropped AND a.attacl IS NOT NULL
+ UNION ALL SELECT 'default_acl:'||pg_get_userbyid(d.defaclrole)||':'||coalesce(n.nspname,'global')||':'||d.defaclobjtype,
+ coalesce((SELECT jsonb_agg(jsonb_build_object('grantee',CASE WHEN a.grantee=0 THEN 'PUBLIC' ELSE pg_get_userbyid(a.grantee) END,'grantor',pg_get_userbyid(a.grantor),'privilege',a.privilege_type,'grantable',a.is_grantable) ORDER BY CASE WHEN a.grantee=0 THEN 'PUBLIC' ELSE pg_get_userbyid(a.grantee) END,pg_get_userbyid(a.grantor),a.privilege_type,a.is_grantable) FROM aclexplode(d.defaclacl) a),'[]'::jsonb)
+ FROM pg_default_acl d LEFT JOIN pg_namespace n ON n.oid=d.defaclnamespace WHERE n.nspname IN ('public','shehnat_migration') OR d.defaclnamespace=0
  UNION ALL SELECT 'role:'||rolname,jsonb_build_object('super',rolsuper,'inherit',rolinherit,'createRole',rolcreaterole,'createDb',rolcreatedb,'replication',rolreplication,'bypassRls',rolbypassrls,'login',rolcanlogin) FROM pg_roles WHERE rolname LIKE 'shehnat%'
  UNION ALL SELECT 'membership:'||r.rolname||':'||m.rolname||':'||g.rolname,jsonb_build_object('admin',a.admin_option,'inherit',a.inherit_option,'set',a.set_option) FROM pg_auth_members a JOIN pg_roles r ON r.oid=a.roleid JOIN pg_roles m ON m.oid=a.member JOIN pg_roles g ON g.oid=a.grantor WHERE r.rolname LIKE 'shehnat%' OR m.rolname LIKE 'shehnat%'
  ) SELECT encode(sha256(convert_to(coalesce(jsonb_object_agg(k,v),'{}'::jsonb)::text,'UTF8')),'hex') FROM rows;"""
@@ -33,8 +36,12 @@ DO $$ BEGIN
 END $$;
 RESET ROLE;
 SET LOCAL ROLE shehnat_api_trade;
-DO $$ BEGIN
+DO $ DECLARE denied boolean; BEGIN
  IF has_function_privilege(current_user,'public.ledger_post(text,text,jsonb,text,text,uuid,uuid)','EXECUTE') OR has_table_privilege(current_user,'public.ledger_entries','INSERT,UPDATE,DELETE,TRUNCATE') THEN RAISE EXCEPTION 'API privileged'; END IF;
-END $$;
+ denied:=false; BEGIN PERFORM payload_encrypted FROM public.payment_webhook_events LIMIT 1; EXCEPTION WHEN insufficient_privilege THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'raw webhook payload exposed'; END IF;
+ denied:=false; BEGIN PERFORM destination_snapshot_encrypted FROM public.withdrawals LIMIT 1; EXCEPTION WHEN insufficient_privilege THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'raw withdrawal destination exposed'; END IF;
+END $;
 ROLLBACK;"""
     psql(connection,sql)
