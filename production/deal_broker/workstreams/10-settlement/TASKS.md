@@ -26,3 +26,9 @@ Own the feature module or test scope for this workstream under the Deal Broker a
 ## Completion evidence
 
 For each ID record PR/commit, CI runs, applicable unit/widget/API tests, negative authorization and error/retry cases; record unresolved backend, policy, signing and staging/device UAT separately. Preserve server-authoritative amounts and permissions, integer minor units, private evidence and idempotency where relevant. No production financial activation, live migration or deployment without authorization. Update only this checklist for assigned IDs; integration owner reconciles the canonical tracker upon accepted merge.
+
+## Implementation checkpoint
+
+DBR-078/079/081/085 partial: read-only approved listing completion, diagnostic shipment/collection/escrow readiness, exact expected-versus-observed gross cash comparison, latest listing financial history and shared-design screens. Regression tests authored. DBR-080/082/083/084 blocked: no settlement read route or production-approved calculation/approval/posting adapter exists; statements explicitly unavailable rather than invented. No settlement writes or local fee/profit allocation calculation.
+
+Remaining: authoritative atomic completion/eligibility summary, broker-scoped settlement proposal and statement API, approved financial rules and signed rounding/loss policies, manager allocation/capital/loss/approval/posted history read models, historical pagination, BLoC/router/session integration, localization and compile/CI/staging. Acceptance boxes unchanged. No PR or merge; no activation of financial gates.
