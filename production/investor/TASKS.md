@@ -137,6 +137,8 @@ Investor source audited against main at `8090742` (20 incoming commits during re
 
 **INV-11 engineering candidate (11 December 2026):** existing posted wallet transaction endpoint now supports client direction/type filters and server cursor pagination. Dedicated session-owned statement BLoC discards obsolete results, deduplicates records, retains earlier pages on transient paging errors, clears on authorization failure, validates cursor progression, and refreshes after confirmed contributions. Exact signed cent strings and ledger references retained. Transaction-kind input uses the existing exact ledger code rather than inventing a taxonomy. Unit/API regression coverage added; CI, restricted-runtime ownership verification, actual app UAT and device acceptance remain open. No change to financial commands or gates.
 
+**INV-11 known edge:** the statement dedupes by ledger transaction id and the backend returns one row per wallet entry, so a transaction with two wallet entries for the same investor would show once. Not expected with today's ledger; revisit if one is introduced.
+
 ### INV-12 — Add funds (P1)
 - Main: `AddFundsPage` is a non-executing scaffold; approved-KYC route guard is not a top-up implementation.
 - Dependency: approved payment mechanism, external provider/operating model, financial rules, independent authorization and reconciliation. Implement only approved funding contract, verified receipt/ledger credit, idempotency, cancellation/failure recovery, ownership and financial gates. No manual balance credit or fabricated payment receipt.
