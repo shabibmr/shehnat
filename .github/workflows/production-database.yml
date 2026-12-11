@@ -9,26 +9,14 @@ permissions:
   contents: read
 jobs:
   postgres:
-    runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:17
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: ci-only
-          POSTGRES_DB: shehnat_ci
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 12
-    env:
-      DATABASE_URL: postgresql://postgres:ci-only@localhost:5432/shehnat_ci
+    runs-on: [self-hosted, macOS, ARM64, shehnat]
     steps:
       - uses: actions/checkout@v4
-      - name: Install PostgreSQL client
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - uses: ./.github/actions/local-postgres
+        with:
+          version: '17'
+          database: shehnat_ci
       - name: Run migrations, seed data, smoke and concurrency tests
         run: bash database/validate.sh
+      - if: always()
+        uses: ./.github/actions/local-postgres-stop

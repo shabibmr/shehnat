@@ -33,3 +33,9 @@ Treat exposure changes and suspension/reactivation as audited, authorized lifecy
 - Update this scoped tracker and the corresponding canonical Admin tracker entries without replacing or reformatting unrelated tasks. Coordinate canonical tracker updates during PR integration.
 - Commit, push and open a pull request when implementation is ready; do not merge without required review/CI.
 - Staging UAT and business, financial and Sharia approvals remain separate. No deployment, live migration, financial activation or gate changes without explicit authorization.
+
+## Candidate implementation — 2026-12-11
+
+- ADM-049: migration 076 adds an owner-only read directory with bounded keyset pages, exact exposure cents and independent role/profile versions. SQL regression authored for owner/reviewer/customer/suspended-owner boundaries, cursor and exact amounts. No lifecycle mutation or financial/eligibility change.
+- Remaining: exposure history and safe suspension/reactivation semantics, financial concurrency acceptance, HTTP/generated API, UI and actual test execution. Main and open PR migration filenames checked with no 076 collision; applied environment inventory not verified. No live application of migration.
+- [Shared design-system acceptance](../../docs/DESIGN-SYSTEM-ACCEPTANCE.md) applies to forthcoming UI. No visual or release acceptance claimed.
