@@ -18,7 +18,7 @@ const holdings = `SELECT l.id,l.status,v.name,v.id AS listing_version_id,
   count(*)::int AS contribution_count,max(c.created_at) AS last_contribution_at
   FROM contributions c JOIN listings l ON l.id=c.listing_id
   JOIN listing_versions v ON v.id=c.listing_version_id
-  LEFT JOIN contribution_refunds r ON r.contribution_id=c.id
+  LEFT JOIN LATERAL (SELECT sum(amount_cents) AS amount_cents FROM contribution_refunds WHERE contribution_id=c.id) r ON true
   LEFT JOIN listing_progress pr ON pr.listing_version_id=v.id
   WHERE c.party_id=$1 AND c.source='investor'`;
 const group = ' GROUP BY l.id,l.status,v.id,v.name,pr.derived_stage';
@@ -76,7 +76,7 @@ export function registerInvestorRead(app: FastifyInstance, pool: Pool, verify: V
     const limit=Number(req.query.limit??100),offset=Number(req.query.offset??0);
     const contributions = await pool.query(`SELECT c.id,c.amount_cents::text,c.created_at,
       c.ledger_transaction_id,coalesce(r.amount_cents,0)::text AS refunded_cents
-      FROM contributions c LEFT JOIN contribution_refunds r ON r.contribution_id=c.id
+      FROM contributions c LEFT JOIN LATERAL (SELECT sum(amount_cents) AS amount_cents FROM contribution_refunds WHERE contribution_id=c.id) r ON true
       WHERE c.party_id=$1 AND c.listing_id=$2 AND c.source='investor'
       ORDER BY c.created_at DESC,c.id DESC OFFSET $3 LIMIT $4`, [party, req.params.id,offset,limit+1]);
     return {...result.rows[0], contributions: contributions.rows.slice(0, limit), hasMore: contributions.rows.length > limit};

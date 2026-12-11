@@ -80,6 +80,7 @@ class InvestorFixture {
   final bool enabled, failFirst, empty, verified, reject, shareholderWaived;
   Map<String,dynamic> disclosedListing() => {
     ...listingFixture(),
+    'approved_version_id':approvedVersion,
     if (shareholderWaived) ...{
       'shareholder_listing':true,'deposit_waived':true,'stand_in_cents':'20000',
       'stand_in_bps':2000,'shareholder_share_bps':7500,'reserve_share_bps':2500,
@@ -99,8 +100,12 @@ class InvestorFixture {
   final store = MemoryPendingStore();
   final postedKeys = <String>[];
   final postedAmounts = <String>[];
+  final postedReviews = <Map<String,dynamic>?>[];
+  String approvedVersion='version-1';
   int writes = 0;
   bool committed = false;
+  Completer<void>? contributionResponse;
+  final contributionCommitted=Completer<void>();
   ApiClient client() => ApiClient(
     baseUrl: 'https://test.invalid',
     token: 'fixture',
@@ -118,9 +123,11 @@ class InvestorFixture {
         final amount = (jsonDecode(r.body) as Map)['amountCents'] as String;
         postedKeys.add(key);
         postedAmounts.add(amount);
+        final rawReview=(jsonDecode(r.body) as Map)['review'];
+        postedReviews.add(rawReview==null?null:Map<String,dynamic>.from(rawReview as Map));
         // The pending intent must already be durable before the request starts.
         if (!store.entries.values.any(
-          (p) => p.key == key && p.amountCents == amount,
+          (p) => p.key == key && p.amountCents == amount && jsonEncode(p.review?.toJson())==jsonEncode(rawReview),
         )) {
           throw StateError('Request sent before pending intent was saved');
         }
@@ -134,6 +141,9 @@ class InvestorFixture {
           writes++;
           committed = true;
         }
+        if (!contributionCommitted.isCompleted) contributionCommitted.complete();
+        final delayed=contributionResponse;
+        if(delayed!=null)await delayed.future;
         if (failFirst && postedKeys.length == 1) {
           throw TimeoutException('Response lost after server commit');
         }
