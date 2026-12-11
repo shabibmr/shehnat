@@ -1,17 +1,32 @@
 name: Production Deal Broker validation
 on:
   push:
+    branches:
+      - main
+      - feat/deal-broker-app
     paths:
       - 'production/deal_broker/**'
       - 'production/packages/shehnat_ui/**'
       - '.github/workflows/production-deal-broker.yml'
   pull_request:
+    branches:
+      - main
+      - feat/deal-broker-app
     paths:
       - 'production/deal_broker/**'
       - 'production/packages/shehnat_ui/**'
       - '.github/workflows/production-deal-broker.yml'
+  workflow_dispatch:
+    inputs:
+      native_builds:
+        description: 'Also build Android and iOS (full verification)'
+        type: boolean
+        default: false
 permissions:
   contents: read
+concurrency:
+  group: deal-broker-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 jobs:
   validation:
     runs-on: ubuntu-latest
@@ -36,6 +51,7 @@ jobs:
       - run: flutter build web --no-pub --release --base-href /deal-broker/
 
   android:
+    if: github.event_name != 'workflow_dispatch' || inputs.native_builds
     runs-on: ubuntu-latest
     timeout-minutes: 35
     defaults:
@@ -54,6 +70,7 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - run: flutter build apk --debug --no-pub
   ios:
+    if: github.event_name != 'workflow_dispatch' || inputs.native_builds
     runs-on: macos-latest
     timeout-minutes: 45
     defaults:
