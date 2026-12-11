@@ -27,3 +27,9 @@ Own the feature module or test scope for this workstream under the Deal Broker a
 ## Completion evidence
 
 For each ID record PR/commit, CI runs, applicable unit/widget/API tests, negative authorization and error/retry cases; record unresolved backend, policy, signing and staging/device UAT separately. Preserve server-authoritative amounts and permissions, integer minor units, private evidence and idempotency where relevant. No production financial activation, live migration or deployment without authorization. Update only this checklist for assigned IDs; integration owner reconciles the canonical tracker upon accepted merge.
+
+## Implementation checkpoint
+
+Initial code authored for DBR-070–077: invoice proposal and returned correction contracts, scoped clean sales evidence uploads, receipt observations and returned receipt correction, exact server collection/outstanding amounts, verification and exception status, visible shortfalls, proceeds request/reconciliation repository, durable intent interface and same-key retry, shared-design sales/collection screen and regression tests. No staff confirmation, approval, shortfall decision or ledger posting exposed.
+
+Remaining: actual invoice/receipt form and file picker, broker-safe approved receiving account selector, concrete durable intent storage and recovery tests, proceeds request UI and target-expense selection, receipt correction UI, binary evidence viewing, pagination, BLoC/router integration, localization, compile/CI/staging. Staff-only exception details not exposed. Acceptance boxes unchanged; no PR or merge.

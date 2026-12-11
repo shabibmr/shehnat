@@ -1,0 +1,135 @@
+typedef SalesJson = Map<String,dynamic>;
+
+String salesId(Object? v){
+  if(v is! String||!RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$').hasMatch(v))throw const FormatException('Invalid identifier');
+  return v;
+}
+String salesText(String v,int max){
+  final s=v.trim();
+  if(s.isEmpty||s.length>max)throw const FormatException('Invalid text');
+  return s;
+}
+BigInt salesCents(Object? v,{bool signed=false}){
+  if(v is! String||!(signed?RegExp(r'^-?(0|[1-9][0-9]{0,19})$'):RegExp(r'^(0|[1-9][0-9]{0,19})$')).hasMatch(v))throw const FormatException('Invalid cents');
+  return BigInt.parse(v);
+}
+String salesMoney(BigInt v){
+  final n=v.abs(),h=BigInt.from(100);
+  return '${v.isNegative?'-':''}${n~/h}.${(n%h).toString().padLeft(2,'0')}';
+}
+String salesAmount(String v){
+  final n=salesCents(v);
+  if(n<BigInt.one||n>BigInt.parse('100000000000'))throw const FormatException('Amount outside permitted range');
+  return v;
+}
+String invoiceDay(String v){
+  final d=DateTime.tryParse(v);
+  if(!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(v)||d==null||
+    d.toIso8601String().substring(0,10)!=v||v.compareTo(DateTime.now().toIso8601String().substring(0,10))>0)throw const FormatException('Invalid invoice date');
+  return v;
+}
+final class SalesEvidence {
+  SalesEvidence({required this.shipmentId,required this.type,required this.versionId,required String scanStatus}){
+    salesId(shipmentId);salesId(versionId);
+    if(!const {'sale_invoice','sale_receipt','sale_shortfall','proceeds_evidence'}.contains(type)||scanStatus!='clean')throw StateError('Clean scoped evidence required');
+  }
+  final String shipmentId,type,versionId;
+  void require(String shipment,String purpose){
+    if(shipmentId!=shipment||type!=purpose)throw StateError('Evidence scope mismatch');
+  }
+}
+final class InvoiceDraft {
+  InvoiceDraft({required this.reference,required this.date,required this.amountCents,required this.evidence}){
+    salesText(reference,200);invoiceDay(date);salesAmount(amountCents);
+    if(evidence.type!='sale_invoice')throw StateError('Invoice evidence required');
+  }
+  final String reference,date,amountCents;
+  final SalesEvidence evidence;
+  SalesJson toJson()=>{'invoiceReference':reference.trim(),'invoiceDate':date,'amountCents':amountCents,'documentVersionId':evidence.versionId};
+}
+final class SaleRecord {
+  SaleRecord.fromJson(SalesJson j):id=salesId(j['id']),status=j['status'] as String,
+    version=j['version'] as int,reference=j['invoiceReference'] as String?,
+    reason=j['decisionReason'] as String?,invoice=salesCents(j['invoiceAmountCents']),
+    expected=salesCents(j['expectedSaleCents']),received=salesCents(j['receivedCents']),
+    shortfall=salesCents(j['approvedShortfallCents']),outstanding=salesCents(j['outstandingCents']),
+    collectionStatus=j['collectionStatus'] as String {
+    final remaining=invoice-received-shortfall;
+    if(version<1||outstanding!=(remaining.isNegative?BigInt.zero:remaining))throw const FormatException('Inconsistent sale totals');
+  }
+  final String id,status,collectionStatus;
+  final String? reference,reason;
+  final int version;
+  final BigInt invoice,expected,received,shortfall,outstanding;
+  bool get canCorrect=>status=='returned'||status=='draft';
+  bool get canSubmitReceipt=>status=='confirmed'&&shortfall==BigInt.zero&&outstanding>BigInt.zero;
+}
+final class SaleSnapshot {
+  SaleSnapshot.fromJson(SalesJson j):shipmentId=salesId(j['shipmentId']),
+    operationalStage=j['operationalStage'] as int,executionEnabled=j['executionEnabled'] as bool,
+    sale=j['sale']==null?null:SaleRecord.fromJson(Map<String,dynamic>.from(j['sale'] as Map));
+  final String shipmentId;
+  final int operationalStage;
+  final bool executionEnabled;
+  final SaleRecord? sale;
+}
+final class ReceiptDraft {
+  ReceiptDraft({required this.amountCents,required this.receivedAt,required this.accountRef,
+    required this.externalRef,required this.payer,required this.evidence}){
+    salesAmount(amountCents);salesText(accountRef,200);salesText(externalRef,200);salesText(payer,200);
+    if(receivedAt.isAfter(DateTime.now())||evidence.type!='sale_receipt')throw const FormatException('Invalid receipt');
+  }
+  final String amountCents,accountRef,externalRef,payer;
+  final DateTime receivedAt;
+  final SalesEvidence evidence;
+  SalesJson toJson()=>{'amountCents':amountCents,'receivedAt':receivedAt.toUtc().toIso8601String(),
+    'receivingAccountRef':accountRef.trim(),'externalReference':externalRef.trim(),
+    'payerName':payer.trim(),'documentVersionId':evidence.versionId};
+}
+final class ReceiptRecord {
+  ReceiptRecord.fromJson(SalesJson j):id=salesId(j['id']),status=j['status'] as String,
+    version=j['version'] as int,amount=salesCents(j['amount_cents']),
+    postedId=j['posted_receipt_id']==null?null:salesId(j['posted_receipt_id']),
+    reason=j['decision_reason'] as String?,evidenceVersionId=j['evidence_version_id'] as String? {
+    if(version<1||(status=='confirmed')!=(postedId!=null))throw const FormatException('Inconsistent receipt state');
+  }
+  final String id,status;
+  final String? postedId,reason,evidenceVersionId;
+  final int version;
+  final BigInt amount;
+  bool get posted=>status=='confirmed'&&postedId!=null;
+  bool get canCorrect=>status=='returned'&&evidenceVersionId!=null;
+}
+final class ProceedsSummary {
+  ProceedsSummary.fromJson(SalesJson j):listingId=salesId(j['listingId']),
+    received=salesCents(j['receivedCents']),reserved=salesCents(j['reservedCents']),
+    consumed=salesCents(j['consumedCents']),available=salesCents(j['availableCents'],signed:true),
+    reconciliation=j['reconciliationStatus'] as String,executionEnabled=j['executionEnabled'] as bool,
+    hasMore=j['hasMore'] as bool,items=List.unmodifiable((j['items'] as List).map((e)=>Map<String,dynamic>.unmodifiable(e as Map))),
+    receipts=List.unmodifiable((j['receipts'] as List).map((e)=>Map<String,dynamic>.unmodifiable(e as Map))) {
+    if(available!=received-reserved-consumed)throw const FormatException('Inconsistent proceeds totals');
+  }
+  final String listingId,reconciliation;
+  final BigInt received,reserved,consumed,available;
+  final bool executionEnabled,hasMore;
+  final List<SalesJson> items,receipts;
+}
+final class ProceedsDraft {
+  ProceedsDraft({required this.receiptId,required this.expenseId,required this.amountCents,
+    required this.reason,required this.evidence}){
+    salesId(receiptId);salesId(expenseId);salesAmount(amountCents);salesText(reason,1000);
+    if(evidence.type!='proceeds_evidence')throw StateError('Proceeds evidence required');
+  }
+  final String receiptId,expenseId,amountCents,reason;
+  final SalesEvidence evidence;
+  SalesJson toJson()=>{'receiptId':receiptId,'amountCents':amountCents,'reason':reason.trim(),'documentVersionId':evidence.versionId};
+}
+final class SalesIntent {
+  SalesIntent({required this.actorId,required this.scopeId,required this.kind,required this.targetId,
+    required this.key,required SalesJson body}):body=Map.unmodifiable(body){
+    salesId(actorId);salesId(scopeId);salesId(targetId);
+    if(!const {'receipt','proceeds'}.contains(kind)||!RegExp(r'^[A-Za-z0-9_.:-]{1,100}$').hasMatch(key))throw const FormatException('Invalid intent');
+  }
+  final String actorId,scopeId,kind,targetId,key;
+  final SalesJson body;
+}
