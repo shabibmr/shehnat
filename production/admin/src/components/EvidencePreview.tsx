@@ -1,10 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { ApiError } from '../api/client';
 import { validatePreview } from '../lib/evidencePreview';
-import { ErrorNote, Loading } from './ui';
+import { ErrorNote } from './ui';
+import { ReviewLoading } from './ReviewLoading';
+import '../styles/review.css';
 
 // No query cache, storage or public evidence URL. The parent keys this by
-// review/revision/document and unmounts it on navigation or session loss.
-export function EvidencePreview({load,mime,label}:{load:()=>Promise<Blob>;mime:string;label:string}) {
+// request/version/document and unmounts it on navigation or session loss.
+export function EvidencePreview({load,mime,label,children}:{load:()=>Promise<Blob>;mime:string;label:string;children?:ReactNode}) {
+  const panelId=useId();
   const [blob,setBlob] = useState<Blob|null>(null);
   const [url,setUrl] = useState<string|null>(null);
   const [pending,setPending] = useState(false);
@@ -30,15 +34,21 @@ export function EvidencePreview({load,mime,label}:{load:()=>Promise<Blob>;mime:s
     }catch(e){if(epoch.current===attempt)setError(e);}
     finally{if(epoch.current===attempt)setPending(false);}
   };
-  return <div style={{minWidth:0}}>
-    {blob||pending||error!==null ?
-      <button type="button" className="btn btn-secondary btn-sm" onClick={close}>Close preview</button> :
-      <button type="button" className="btn btn-secondary btn-sm" onClick={()=>void open()} aria-label={`Preview ${label}`}>Preview</button>}
-    {pending&&<Loading label="Loading private evidence"/>}
-    {error!==null&&<ErrorNote error={error}/>}
-    {blob&&url&&(mime==='application/pdf'?
-      <><iframe title={`PDF preview: ${label}`} src={url} sandbox="" referrerPolicy="no-referrer" style={{width:'100%',minHeight:'24rem',border:0}}/>
-      <p className="muted small">If your browser cannot display a sandboxed PDF, use the existing Open or Download control.</p></>:
-      <img src={url} alt={`Evidence: ${label}`} style={{display:'block',maxWidth:'100%',maxHeight:'32rem',objectFit:'contain'}}/>)}
+  const expanded=Boolean(blob||pending||error!==null);
+  return <div className="review-evidence">
+    <div className="review-actions">
+      <button type="button" className="btn btn-secondary btn-sm" aria-controls={panelId} aria-expanded={expanded}
+        aria-label={expanded?`Close preview: ${label}`:`Preview ${label}`}
+        onClick={expanded?close:()=>void open()}>{expanded?'Close preview':'Preview'}</button>
+      {children}
+    </div>
+    <div id={panelId} className="review-preview-panel" hidden={!expanded} aria-busy={pending}>
+      {(pending||(blob&&!url))&&<ReviewLoading label="Loading private evidence"/>}
+      {error!==null&&(error instanceof ApiError?<ErrorNote error={error}/>:<div className="status status-danger" role="alert"><span className="status-word">Preview unavailable.</span> The evidence could not be safely displayed.</div>)}
+      {blob&&url&&(mime==='application/pdf'?
+        <><iframe className="review-preview-pdf" title={`PDF preview: ${label}`} src={url} sandbox="" referrerPolicy="no-referrer"/>
+        <p className="review-help muted">If your browser cannot display a sandboxed PDF, use the existing Open or Download control.</p></>:
+        <img className="review-preview-image" src={url} alt={`Evidence: ${label}`}/>)}
+    </div>
   </div>;
 }

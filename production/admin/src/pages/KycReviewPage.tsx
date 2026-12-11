@@ -110,12 +110,12 @@ export function KycReviewPage() {
           ) : (
             <ul className="list">
               {k.documents.map((d) => (
-                <li key={d.id} className="list-row">
-                  <span>
+                <li key={d.id} className="list-row review-evidence-row">
+                  <span className="review-evidence-label">
                     {humanize(d.document_type)}
                     <span className="muted"> · {d.mime_type} · {bytes(d.size_bytes)}</span>
                   </span>
-                  <EvidencePreview key={`${id}:${k.version}:${d.id}`} load={()=>api.kycDocument(id,d.id)} mime={d.mime_type} label={humanize(d.document_type)}/>
+                  <EvidencePreview key={`${id}:${k.version}:${d.id}`} load={()=>api.kycDocument(id,d.id)} mime={d.mime_type} label={humanize(d.document_type)}>
                   <button
                     type="button"
                     className="btn btn-secondary btn-sm"
@@ -127,6 +127,7 @@ export function KycReviewPage() {
                   >
                     Open
                   </button>
+                  </EvidencePreview>
                 </li>
               ))}
             </ul>
