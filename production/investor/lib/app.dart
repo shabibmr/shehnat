@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -38,7 +39,7 @@ class ShehnatInvestorApp extends StatefulWidget {
   State<ShehnatInvestorApp> createState() => _AppState();
 }
 
-class _AppState extends State<ShehnatInvestorApp> {
+class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
   late final SessionRepository _repository;
   late final AuthBloc _auth;
   late final InvestorRouter _router;
@@ -49,45 +50,80 @@ class _AppState extends State<ShehnatInvestorApp> {
   StreamSubscription<AccessState>? _accessSubscription;
   String? _token;
   String? _account;
+  SessionAccount? _session;
+  Timer? _accessRefreshTimer;
+  // UI freshness only: backend authorization remains mandatory on every command.
+  static const _accessRefreshInterval = Duration(minutes: 1);
 
   @override
   void initState() {
     super.initState();
     _repository = widget.sessionRepository ??
-        ApiSessionRepository(baseUrl: apiBaseUrl, tokenStore: SecureTokenStore());
+        (kDebugMode ? ApiSessionRepository(baseUrl: apiBaseUrl, tokenStore: SecureTokenStore()) : const UnconfiguredSessionRepository());
     _auth = AuthBloc(_repository);
     _replaceScope(null, null);
     // Update dependencies before notifying the router of a session change.
     _subscription = _auth.stream.listen(_onAuth);
     _router = InvestorRouter(_auth,access:()=>_access.state);
     _listenAccess();
+    WidgetsBinding.instance.addObserver(this);
     _auth.add(const AuthRestoreRequested());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _refreshAccess();
+      _scheduleAccessRefresh();
+    } else {
+      _accessRefreshTimer?.cancel();
+      _accessRefreshTimer = null;
+    }
+  }
+
+  void _refreshAccess() {
+    final session = _session;
+    if (session != null && _auth.isCurrentSession(session) && !_access.isClosed) {
+      _access.add(const AccessRefreshRequested());
+    }
+  }
+
+  void _scheduleAccessRefresh() {
+    _accessRefreshTimer?.cancel();
+    _accessRefreshTimer = null;
+    final session = _session;
+    if (session == null || !_auth.isCurrentSession(session) ||
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+      return;
+    }
+    _accessRefreshTimer = Timer.periodic(_accessRefreshInterval, (_) {
+      if (mounted && identical(_session, session) && _auth.isCurrentSession(session) &&
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
+          _access.state is! AccessLoading) {
+        _refreshAccess();
+      }
+    });
   }
 
   void _replaceScope(String? token, String? account, [SessionAccount? session]) {
     _token = token;
     _account = account;
+    _session = session;
     final repository = _repository;
     _api = ApiSessionScope(
       baseUrl: apiBaseUrl, token: token, createClient: widget.createClient,
+      isCurrent: () => session==null ? _auth.state is! AuthAuthenticated :
+        _auth.isCurrentSession(session),
       onSessionRejected: session == null ? null : () {
         if (!_auth.isClosed) _auth.add(AuthSessionRevoked(session));
       },
       tokenProvider: repository is GoogleSessionRepository && session != null
-          ? () async {
-              try {
-                return await repository.freshCredential(session);
-              } on SessionRevoked {
-                if (!_auth.isClosed) _auth.add(AuthSessionRevoked(session));
-                rethrow;
-              }
-            } : null,
+          ? () => repository.freshCredential(session) : null,
     );
     _financial = FinancialScope(InvestorReadRepository(_api.api), widget.pendingStore);
     final api=_api;
     _access=AccessBloc(AccessRepository(api.api,account??'').load,
-      isCurrent:()=>identical(_api,api)&&session!=null&&_auth.state is AuthAuthenticated&&identical((_auth.state as AuthAuthenticated).account,session)&&
-        (repository is! ObservableGoogleSessionRepository || repository.currentIdentity==session.providerUid));
+      isCurrent:()=>identical(_api,api)&&session!=null&&_auth.isCurrentSession(session));
     if(session!=null) _access.add(const AccessRefreshRequested());
   }
 
@@ -98,13 +134,15 @@ class _AppState extends State<ShehnatInvestorApp> {
   void _onAuth(AuthState state) {
     final token = state is AuthAuthenticated ? state.account.credential : null;
     final account = state is AuthAuthenticated ? state.account.accountId : null;
-    if (token == _token && account == _account) return;
+    final session = state is AuthAuthenticated ? state.account : null;
+    if (token == _token && account == _account && identical(session,_session)) return;
     final oldApi = _api;
     final oldFinancial = _financial;
     final oldAccess = _access;
     unawaited(_accessSubscription?.cancel());
     setState(() => _replaceScope(token, account, state is AuthAuthenticated ? state.account : null));
     _listenAccess();
+    _scheduleAccessRefresh();
     unawaited(oldAccess.close());
     oldApi.close();
     unawaited(oldFinancial.close());
@@ -112,6 +150,8 @@ class _AppState extends State<ShehnatInvestorApp> {
 
   @override
   void dispose() {
+    _accessRefreshTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     unawaited(_subscription.cancel());
     unawaited(_accessSubscription?.cancel());
     unawaited(_access.close());

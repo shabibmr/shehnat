@@ -26,12 +26,16 @@ export function setUnauthorizedHandler(fn: (code: string) => void): void {
   onUnauthorized = fn;
 }
 
-async function send(method: string, path: string, body?: unknown): Promise<Response> {
+async function send(method: string, path: string, body?: unknown, idempotencyKey?: string): Promise<Response> {
   const epoch = sessionEpoch;
   const token = await tokenProvider();
   if (epoch !== sessionEpoch) throw new ApiError(401, 'session_changed');
   const headers: Record<string, string> = {};
   if (token) headers.Authorization = `Bearer ${token}`;
+  if (idempotencyKey !== undefined) {
+    if (method !== 'POST' || !/^[A-Za-z0-9_.:-]{1,100}$/.test(idempotencyKey)) throw new ApiError(400, 'invalid_idempotency_key');
+    headers['Idempotency-Key'] = idempotencyKey;
+  }
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   const res = await fetch(path, {
     method,
@@ -58,8 +62,8 @@ async function send(method: string, path: string, body?: unknown): Promise<Respo
   return res;
 }
 
-export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const res = await send(method, path, body);
+export async function request<T>(method: string, path: string, body?: unknown, idempotencyKey?: string): Promise<T> {
+  const res = await send(method, path, body, idempotencyKey);
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
 }

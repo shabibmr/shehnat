@@ -1,9 +1,9 @@
 name: Financial reference calculator
 on:
   push:
-    paths: ['production/financial-rules/**', '.github/workflows/financial-rules.yml']
+    paths: ['production/financial-rules/**', 'production/backend/**', '.github/workflows/financial-rules.yml']
   pull_request:
-    paths: ['production/financial-rules/**', '.github/workflows/financial-rules.yml']
+    paths: ['production/financial-rules/**', 'production/backend/**', '.github/workflows/financial-rules.yml']
   workflow_dispatch:
 permissions:
   contents: read

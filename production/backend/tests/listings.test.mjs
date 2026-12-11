@@ -1,9 +1,10 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {Pool} from 'pg';import {buildApp} from '../dist/app.js';import {syntheticEvidence} from './fixtures/evidence.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {Pool} from 'pg';import {buildApp} from '../dist/app.js';import {syntheticEvidence} from './fixtures/evidence.mjs';import {observeDraftCommit} from './fixtures/draft-commit.mjs';
 import {planTotals} from '../dist/listings.js';
 const shipment={name:'Container 1',startDays:0,goodsCostCents:'100000',saleCents:'150000',items:[{description:'Goods',quantity:'1',unit:'lot'}],steps:Array.from({length:5},(_,i)=>({name:'Stage '+(i+1),ownerKind:'operations',durationDays:1,costCents:'1000',stageNo:i+1,verificationRequired:true,requiredDocuments:[]}))};
 test('exact plan totals and stage coverage',()=>{assert.deepEqual(planTotals({shipments:[shipment,shipment],minimumInvestmentCents:'1000'}),{target:'210000',sale:'300000',cycle:5,gross:'90000'});assert.throws(()=>planTotals({shipments:[{...shipment,steps:shipment.steps.slice(0,4)}],minimumInvestmentCents:'1000'}))});
 test('manager listing draft and submission, investor cannot create or see draft',{skip:!process.env.DATABASE_URL},async()=>{
-const pool=new Pool({connectionString:process.env.DATABASE_URL}),cfg={databaseUrl:process.env.DATABASE_URL,issuer:'https://listing-ci.invalid/',audience:'ci',jwksUrl:'https://listing-ci.invalid/jwks',port:8080,swagger:false};const runtime=process.env.RESTRICTED_ONBOARDING_DATABASE_URL?new Pool({connectionString:process.env.RESTRICTED_ONBOARDING_DATABASE_URL}):pool;process.env.KYC_ENCRYPTION_KEY_HEX='ab'.repeat(32);process.env.KYC_ENCRYPTION_KEY_ID='ci';const evidence=await syntheticEvidence();const app=await buildApp(cfg,runtime,async t=>({issuer:cfg.issuer,subject:t,email:t+'@example.invalid',emailVerified:true}));
+const pool=new Pool({connectionString:process.env.DATABASE_URL}),cfg={databaseUrl:process.env.DATABASE_URL,issuer:'https://listing-ci.invalid/',audience:'ci',jwksUrl:'https://listing-ci.invalid/jwks',port:8080,swagger:false};const runtime=process.env.RESTRICTED_ONBOARDING_DATABASE_URL?new Pool({connectionString:process.env.RESTRICTED_ONBOARDING_DATABASE_URL}):pool;process.env.KYC_ENCRYPTION_KEY_HEX='ab'.repeat(32);process.env.KYC_ENCRYPTION_KEY_ID='ci';const evidence=await syntheticEvidence();const observation=observeDraftCommit(runtime,'/api/v1/me/listings');const app=await buildApp(cfg,observation.pool,async t=>({issuer:cfg.issuer,subject:t,email:t+'@example.invalid',emailVerified:true}));
+observation.install(app);
 const call=(method,url,t,payload)=>app.inject({method,url,headers:{authorization:'Bearer '+t},...(payload?{payload}:{})});
 try{
  const token=crypto.randomUUID(),other=crypto.randomUUID();
@@ -16,7 +17,10 @@ try{
  await pool.query("INSERT INTO party_roles(party_id,role_code,status,approved_by,approved_at) VALUES($1,'manager','active',$3,now()),($2,'investor','active',$3,now())",[partyId,b.json().partyId,owner]);
  await pool.query("INSERT INTO manager_profiles(party_id,exposure_limit,approved_at) VALUES($1,10000000,now())",[partyId]);
  assert.equal((await call('POST','/api/v1/me/listings',other)).statusCode,403);
+observation.arm();
  const l=await call('POST','/api/v1/me/listings',token);assert.equal(l.statusCode,201,l.body);const id=l.json().id;
+assert.deepEqual(observation.finish(),[true],'201 must follow successful transaction commit');
+ assert.deepEqual((await pool.query('SELECT id,manager_party_id,status,version FROM public.listings WHERE id=$1',[id])).rows,[{id,manager_party_id:partyId,status:'draft',version:l.json().version}]);
  const cat=(await pool.query("SELECT id FROM product_categories WHERE code='food'")).rows[0].id;
  const rule=(await pool.query("SELECT id FROM financial_rule_versions WHERE code='listing_settlement' AND revision=1")).rows[0].id;
  const upload=await call('POST','/api/v1/me/documents',token,{documentType:'listing_evidence',mimeType:'application/pdf',filename:'evidence.pdf',base64:evidence.bytes.toString('base64')});assert.equal(upload.statusCode,201,upload.body);const dv=upload.json().documentVersionId;
