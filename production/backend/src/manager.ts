@@ -1,3 +1,4 @@
+import {adminReviewResponses} from './admin-read-contracts.js';
 import {adminDomainResponses} from './admin-read-contracts.js';
 import type {FastifyInstance} from 'fastify';
 import type {Pool} from 'pg';
@@ -30,7 +31,7 @@ export function registerManager(app:FastifyInstance,pool:Pool,verify:Verify){
  });
  });
 
- app.get<{Params:{id:string}}>('/api/v1/staff/manager-applications/:id',{schema:{security,params}},async(req,reply)=>{
+ app.get<{Params:{id:string}}>('/api/v1/staff/manager-applications/:id',{schema:{security,response:adminReviewResponses.managerDetail,params}},async(req,reply)=>{
  const a=await actor(req,pool,verify);staff(a,'application.review');reply.header('Cache-Control','no-store');
  return tx(pool,async c=>{const x=await staffApplicationReview(c,a.id,req.params.id,'manager_registration','detail');const profile=decryptSnapshot(x.submitted_data_encrypted,x.encryption_key_id,x.content_hash.trim());const exposure=(await c.query('SELECT public.staff_manager_exposure($1,$2) result',[a.id,req.params.id])).rows[0].result;return {applicationId:x.application_id,version:x.version,profile,documents:x.documents,...exposure};});
  });

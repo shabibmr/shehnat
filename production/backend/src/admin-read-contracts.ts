@@ -74,3 +74,23 @@ export const adminMasterResponses={
   buyerPartyId:string,eligibleShareholderBuyer:boolean,draftEligible:boolean,managerDepositPct:string,
   executionEnabled:boolean,approvalRequired:boolean,financialRulesAndShariaReviewRequired:boolean})),
 };
+
+// Review projections: 037, 044, 059, 062 and 063. Historical encrypted
+// snapshots are extensible objects, not the current submission schema.
+const snapshot=object({});
+const documentFields={id:string,document_type:string,mime_type:string};
+const nullableInteger={type:'integer',nullable:true};
+export const adminReviewResponses={
+ candidates:read(paged(object({id:string,display_name:nullableString,shareholder_status:string,version:integer,eligible:boolean}))),
+ shareholderSave:adminMasterResponses.shareholderSave,
+ review:read(object({managerShareholder:boolean,shareholderListing:boolean,buyerPartyId:nullableString,buyerName:nullableString,
+  buyerEligible:boolean,waiverRequested:boolean,version:integer,canSelectBuyer:boolean,canAuthorizeWaiver:boolean,
+  candidates:array(object({id:string,display_name:nullableString})),hasMore:boolean,financialExecutionEnabled:boolean,
+  financialRulesReady:boolean,standInBps:nullableInteger,standInCents:{...cents,nullable:true},independentApprover:boolean})),
+ reviewSave:read(object({buyerPartyId:nullableString,waiverRequested:boolean,version:integer,financialExecutionEnabled:boolean})),
+ kycDetail:read(object({applicationId:string,revision:integer,version:integer,displayName:nullableString,
+  submission:snapshot,documents:array(object({...documentFields,size_bytes:cents})),
+  checks:array(object({check_type:string,result:nullableString,status:string,reviewed_by:nullableString,reviewed_at:nullableString,expires_at:nullableString}))})),
+ managerDetail:read(object({applicationId:string,version:integer,profile:snapshot,documents:array(object(documentFields)),
+  defaultExposureLimitCents:{...cents,nullable:true},exposureSettingVersion:nullableInteger,canOverrideExposureLimit:boolean})),
+};
