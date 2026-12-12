@@ -1,3 +1,4 @@
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'participation_fixtures.dart';
 import 'participation_test.dart' show reveal;
@@ -9,6 +10,7 @@ import 'package:shehnat_investor/features/authentication/domain/repositories/ses
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
 
   testWidgets('login rejection stays on login with a safe error', (tester) async {
     await tester.pumpWidget(

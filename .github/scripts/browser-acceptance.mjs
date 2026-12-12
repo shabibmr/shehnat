@@ -6,7 +6,7 @@ export const BATCH_SIZE = 10;
 
 // Only an actual successful main browser job is acceptance evidence. A skipped
 // job or a successful workflow containing a skipped browser is never evidence.
-export async function findAcceptedRun({ runs, jobs, acceptSha }) {
+export async function findAcceptedRun({ runs, jobs, acceptSha, requireAll = false }) {
   for await (const run of runs) {
     if (run.head_branch !== 'main' || !['push', 'workflow_dispatch'].includes(run.event)
         || run.conclusion !== 'success' || !acceptSha(run.head_sha)) continue;
@@ -16,7 +16,15 @@ export async function findAcceptedRun({ runs, jobs, acceptSha }) {
       && job.head_sha === run.head_sha
       && job.steps?.some(step => step.name === 'Start real local stack and run browser tests'
         && step.status === 'completed' && step.conclusion === 'success'));
-    if (browser) return { sha: run.head_sha, runId: run.id, jobId: browser.id };
+    const acceptedStep = (name, stepName) => actualJobs.some(job => job.name === name
+      && job.status === 'completed' && job.conclusion === 'success'
+      && job.head_sha === run.head_sha
+      && job.steps?.some(step => step.name === stepName
+        && step.status === 'completed' && step.conclusion === 'success'));
+    if (browser && (!requireAll || (
+      acceptedStep('admin-browser', 'Run Admin Playwright acceptance')
+      && acceptedStep('investor-browser', 'Browser-origin contribution locking')
+    ))) return { sha: run.head_sha, runId: run.id, jobId: browser.id };
   }
   return null;
 }
@@ -43,7 +51,7 @@ export async function planBrowser({ event, isMain, checkpoint, commitsSince, pul
 }
 
 export async function requireExactAcceptance({ sha, runs, jobs }) {
-  const accepted = await findAcceptedRun({ runs, jobs, acceptSha: value => value === sha });
+  const accepted = await findAcceptedRun({ runs, jobs, acceptSha: value => value === sha, requireAll: true });
   if (!accepted) throw new Error('No successful real browser acceptance for exact main revision ' + sha);
   return accepted;
 }

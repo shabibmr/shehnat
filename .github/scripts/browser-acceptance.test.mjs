@@ -45,8 +45,16 @@ test('checkpoint ignores skipped, failed, non-main and unexecuted browser eviden
   }
   assert.deepEqual(await findAcceptedRun({ runs: [run], jobs: async () => [job], acceptSha: () => true }), accepted);
 });
-test('release accepts exact SHA only and refuses deferred browser jobs', async () => {
-  assert.deepEqual(await requireExactAcceptance({ sha, runs: [run], jobs: async () => [job] }), accepted);
-  await assert.rejects(requireExactAcceptance({ sha: other, runs: [run], jobs: async () => [job] }), /No successful/);
-  await assert.rejects(requireExactAcceptance({ sha, runs: [run], jobs: async () => [{ ...job, conclusion: 'skipped' }] }), /No successful/);
+test('release accepts exact SHA only with all three executed browser suites', async () => {
+  const admin = { ...job, id: 3, name: 'admin-browser',
+    steps: [{ ...job.steps[0], name: 'Run Admin Playwright acceptance' }] };
+  const investor = { ...job, id: 4, name: 'investor-browser',
+    steps: [{ ...job.steps[0], name: 'Browser-origin contribution locking' }] };
+  const all = [job, admin, investor];
+  assert.deepEqual(await requireExactAcceptance({ sha, runs: [run], jobs: async () => all }), accepted);
+  await assert.rejects(requireExactAcceptance({ sha: other, runs: [run], jobs: async () => all }), /No successful/);
+  for (const required of all) {
+    await assert.rejects(requireExactAcceptance({ sha, runs: [run], jobs: async () => all.filter(j => j !== required) }), /No successful/);
+    await assert.rejects(requireExactAcceptance({ sha, runs: [run], jobs: async () => all.map(j => j === required ? { ...j, conclusion: 'skipped' } : j) }), /No successful/);
+  }
 });

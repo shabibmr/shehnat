@@ -1,4 +1,5 @@
 export 'package:shehnat_investor/participation/pages.dart';
+export 'package:shehnat_investor/features/withdrawal/presentation/withdrawal_page.dart';
 export 'package:shehnat_investor/features/top_up/presentation/top_up_page.dart';
 export 'package:shehnat_investor/features/notifications/presentation/notifications_page.dart';
 import 'package:flutter/foundation.dart';
@@ -21,20 +22,6 @@ import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_
 import 'package:shehnat_investor/router/screens.dart';
 import 'package:shehnat_investor/screens/scaffold_page.dart';
 import 'package:shehnat_investor/widgets/shared.dart';
-
-class WithdrawPage extends StatelessWidget {
-  const WithdrawPage({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final screen = screenById('WAL-05');
-    return ScaffoldPage(
-      screenId: screen.id,
-      title: screen.title,
-      purpose: screen.purpose,
-    );
-  }
-}
 
 class KycStatusPage extends StatelessWidget {
   const KycStatusPage({super.key});

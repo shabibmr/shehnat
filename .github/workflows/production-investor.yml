@@ -59,6 +59,10 @@ jobs:
         run: python3 -m unittest discover -s scripts -p 'test_native_preflight.py'
       - run: flutter analyze
       - run: flutter test
+      - name: Record browser acceptance deferral
+        if: ${{ github.event_name != 'workflow_dispatch' && vars.BROWSER_ACCEPTANCE_MODE != 'per_pr' }}
+        run: echo 'Chrome acceptance DEFERRED — consolidated cycle required before release.' >> "$GITHUB_STEP_SUMMARY"
       - name: Browser-origin contribution locking
+        if: ${{ github.event_name == 'workflow_dispatch' || vars.BROWSER_ACCEPTANCE_MODE == 'per_pr' }}
         run: flutter test --platform chrome test/contribution_lock_browser.dart
       - run: flutter build web --release --base-href /investor/ --dart-define=API_BASE_URL=https://staging.algoray.tech

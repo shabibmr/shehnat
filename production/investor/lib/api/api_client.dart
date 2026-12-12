@@ -264,6 +264,16 @@ class InvestorApi {
   }
 
   Future<Map<String, dynamic>> wallet() => _client.getJson('/api/v1/me/wallet');
+  Future<Map<String, dynamic>> withdrawalOptions() =>
+      _client.getJson('/api/v1/me/withdrawals/options');
+  Future<Map<String, dynamic>> withdrawals({int offset = 0}) =>
+      _client.getJson('/api/v1/me/withdrawals?offset=$offset');
+  Future<Map<String, dynamic>> requestWithdrawal({
+    required String bankId, required int bankVersion, required String amountCents,
+    required String idempotencyKey,
+  }) => _client.sendJson('POST', '/api/v1/me/withdrawals/reviewed',
+      {'bankAccountId': bankId, 'bankVersion': bankVersion, 'amountCents': amountCents},
+      idempotencyKey: idempotencyKey);
 
   Future<Map<String, dynamic>> topUpHistory() =>
       _client.getJson('/api/v1/me/wallet/top-ups');

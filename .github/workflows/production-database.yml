@@ -41,3 +41,18 @@ jobs:
         run: bash database/tests/073_top_up_upgrade.sh
       - if: always()
         uses: ./.github/actions/local-postgres-stop
+  withdrawal-upgrade:
+    # Test late application of migration 070 on a disposable main-equivalent schema.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/local-postgres
+        with:
+          version: '18'
+          database: withdrawal_upgrade_ci
+      - name: Verify late migration 070 without changing existing financial state
+        run: bash database/tests/070_withdrawal_upgrade.sh
+      - if: always()
+        uses: ./.github/actions/local-postgres-stop
