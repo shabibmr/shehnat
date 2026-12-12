@@ -37,7 +37,8 @@ final class ListingReviewRepository {
         o.actionable(fresh.lifecycle,DateTime.now())&&o.capital==offer.capital&&o.profit==offer.profit&&
         o.minimum==offer.minimum&&o.reason==offer.reason&&o.expires==offer.expires)) {throw StateError('Offer changed');}
     final confirmed=await _command(l.id,'terms-response',{'version':l.version,'offerId':offer.id,'decision':accept?'accept':'decline'},
-      (s)=>s.lifecycle.version>l.version&&s.offers.any((o)=>o.id==offer.id&&o.decision==(accept?'accept':'decline')));
+      (s)=>s.lifecycle.revision==l.revision+(accept?1:0)&&s.lifecycle.status==(accept?'in_review':'returned')&&
+        s.offers.any((o)=>o.id==offer.id&&o.decision==(accept?'accept':'decline')));
 
     if(!confirmed.offers.any((o)=>o.id==offer.id&&o.decision==(accept?'accept':'decline'))) {
       throw StateError('Response not confirmed');
@@ -69,7 +70,9 @@ final class ListingReviewRepository {
     // An uncertain response is not a receipt. Require explicit refresh;
     // a matching state could have been produced by another session.
     final receipt=await post('${_path(id)}/$action',body);
-    final expected=(body['version'] as int)+1;
+    final accepting=action=='terms-response'&&body['decision']=='accept';
+    // Migration 042 reopens, creates a revision and submits (three increments).
+    final expected=(body['version'] as int)+(accepting?3:1);
     if(!isCurrent||receipt['version']!=expected)throw StateError('Command receipt not confirmed');
     if(action=='reopen'||action=='withdraw'){
       if(receipt['id']!=id||receipt['status']!=(action=='reopen'?'draft':'withdrawn')){
@@ -86,6 +89,12 @@ final class ListingReviewRepository {
     }
     final current=await load(id);
     if(current.lifecycle.version!=expected)throw StateError('Listing changed; refresh');
+    if(accepting){
+      final plan=current.detail['plan'];
+      if(plan is! Map||plan['id']!=receipt['listingVersionId']||current.lifecycle.status!='in_review'){
+        throw StateError('Accepted revision not confirmed');
+      }
+    }
     if(!confirmed(current))throw StateError('Command outcome not confirmed');
     return current;
   }

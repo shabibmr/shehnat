@@ -1,6 +1,7 @@
 import {request} from './client';
 import type {paths} from './schema';
 import type {ShipmentStep} from './endpoints';
+import type {decodeAmendmentRead} from './amendmentRead';
 type Command=paths['/api/v1/shipments/{id}/execution']['post']['requestBody']['content']['application/json'];
 export type Evidence=NonNullable<Command['evidence']>;
 type RecordValue=Record<string,unknown>;
@@ -21,14 +22,33 @@ export function decodeExecution(v:unknown,id:string){
  return {shipmentId:id,version:int(o.version),planRevision:int(o.planRevision),operationsTakeover:bool(o.operationsTakeover),derivedStage:o.derivedStage===null?null:int(o.derivedStage),steps,history:list(o.history).map(x=>{const h=obj(x);return {id:str(h.id),stepId:nullable(h.step_id),actorId:str(h.actor_id),action:str(h.action),version:int(h.version),createdAt:str(h.created_at)};})};
 }
 export function decodeExpenses(v:unknown){const o=obj(v);return {hasMore:bool(o.hasMore),executionEnabled:bool(o.executionEnabled),paidCents:cents(o.paidCents),items:list(o.items).map(x=>{const e=obj(x);return {id:str(e.id),kind:str(e.expense_kind),description:str(e.description),status:str(e.status),version:int(e.version),planned:cents(e.planned_amount_cents),actual:cents(e.actual_amount_cents),paid:cents(e.paid_cents),journal:nullable(e.ledger_transaction_id),createdAt:str(e.created_at)};})};}
-type Execution=ReturnType<typeof decodeExecution>;
+export type Execution=ReturnType<typeof decodeExecution>;
 export type Action=Command['action'];
+export type TransitionIntent={action:Action;version:number;planRevision:number;stepId?:string};
+type PlanProjection=Pick<ReturnType<typeof decodeAmendmentRead>,'planRevision'|'plan'>;
+type Requirements=ShipmentStep['requirements'];
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function completionEvidence(requirements:ShipmentStep['requirements']|undefined,values:Record<string,string>):Evidence|null{
  if(!requirements||requirements.length>30||new Set(requirements.map(x=>x.document_type)).size!==requirements.length)return null;
  const out:Evidence=[];
  for(const r of requirements){const id=(values[r.document_type]??'').trim();if(!id){if(r.required)return null;continue;}if(!uuid.test(id))return null;out.push({documentType:r.document_type,documentVersionId:id});}
  return out;
+}
+// Required documents are authoritative in the current effective plan, including
+// Steps introduced after initial approval. Original optional requirements remain
+// available for original Steps; a disagreement in required documents fails closed.
+export function effectiveCompletionRequirements(d:Execution|undefined,projection:PlanProjection|undefined,stepId:string|undefined,original:Requirements|undefined):Requirements|undefined{
+ if(!d||!projection||!stepId||projection.planRevision!==d.planRevision||!d.steps.some(x=>x.id===stepId))return undefined;
+ const step=projection.plan.find(x=>x.id===stepId);if(!step)return undefined;
+ const required=step.requiredDocuments;
+ if(required.length>30||new Set(required).size!==required.length||required.some(x=>!x.trim()||x.length>100))return undefined;
+ if(original&&(original.some(x=>x.required&&!required.includes(x.document_type))||required.some(x=>!original.some(r=>r.required&&r.document_type===x))))return undefined;
+ const result:Requirements=[...required.map(document_type=>({document_type,required:true})),...(original??[]).filter(x=>!x.required&&!required.includes(x.document_type))];
+ if(result.length>30||new Set(result.map(x=>x.document_type)).size!==result.length)return undefined;
+ return result;
+}
+export function canConfirmTransition(d:Execution|undefined,actorId:string,intent:TransitionIntent|null,canOperate:boolean,refreshing:boolean,evidence:Evidence|null|undefined):boolean{
+ return !!(d&&intent&&canOperate&&!refreshing&&intent.version===d.version&&intent.planRevision===d.planRevision&&allowedAction(d,actorId,intent.stepId)===intent.action&&(intent.action!=='complete'||evidence!=null));
 }
 export function allowedAction(d:Execution,actorId:string,stepId?:string):Action|null{
  if(!stepId)return d.version===0?'activate':null;

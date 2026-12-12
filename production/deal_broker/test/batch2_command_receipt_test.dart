@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'listing_plan_test.dart' as fixtures;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -85,6 +86,84 @@ void main(){
       }
       expect(posts,mode=='stale version'?0:1);
       expect(reads,mode=='success'?2:1);
+    });
+  }
+  for(final mode in ['success','wrong revision','wrong identity','wrong totals','lost response','stale version','revoked session']){
+    test('plan save: $mode',()async{
+      final lease=SessionLease(()async=>'synthetic');
+      var writes=0,reads=0;
+      final plan=fixtures.plan([fixtures.shipment(0)]);
+      final api=BrokerApiClient('https://example.test',lease,MockClient((request)async{
+        if(request.method=='GET'){
+          if(request.url.path==root){
+            reads++;
+            if(writes==0){
+              return json({'listing':{'id':id,'status':'draft','version':mode=='stale version'?2:1,'current_revision':0},'plan':null});
+            }
+            return json(draft(2));
+          }
+          return json(account(request.url.path));
+        }
+        expect(request.method,'PUT');expect(request.url.path,'$root/plan');
+        expect(jsonDecode(request.body),plan.toJson());writes++;
+        if(mode=='lost response')throw StateError('Response lost');
+        if(mode=='revoked session')lease.revoke();
+        return json({'id':mode=='wrong identity'?approval:id,'version':2,'revision':mode=='wrong revision'?2:1,
+          'totals':{'target':'105000','sale':mode=='wrong totals'?'150001':'150000','cycle':10,'gross':mode=='wrong totals'?'45001':'45000'}});
+      }));
+      addTearDown(api.invalidate);
+      final repo=PlanningRepository(api,post:(p,b)=>api.post(p,b),put:(p,b)=>api.put(p,b));
+      if(mode=='success'){
+        expect((await repo.save(id,plan)).revision,1);
+      }else{
+        await expectLater(repo.save(id,plan),throwsA(anything));
+      }
+      expect(writes,mode=='stale version'?0:1);
+      expect(reads,mode=='success'?2:1);
+    });
+  }
+  for(final mode in ['accept','decline','wrong version','wrong revision id','lost response','stale offer','revoked session']){
+    test('revised terms: $mode',()async{
+      final lease=SessionLease(()async=>'synthetic');
+      const offerId='33333333-3333-3333-3333-333333333333';
+      const revisionId='44444444-4444-4444-4444-444444444444';
+      final accept=mode!='decline';
+      final expiry=DateTime.now().toUtc().add(const Duration(days:1)).toIso8601String();
+      Map<String,dynamic> offer(String status,int version,String? decision)=>{'id':offerId,'revision':1,
+        'listing_version':version,'listing_status':status,'manager_capital_pct':'20','investor_profit_pct':'40',
+        'minimum_investment_cents':'1000','reason':'Synthetic terms','expires_at':expiry,'decision':decision};
+      var posts=0,reads=0;
+      final api=BrokerApiClient('https://example.test',lease,MockClient((request)async{
+        final path=request.url.path;
+        if(request.method=='POST'){
+          expect(path,'$root/terms-response');expect(jsonDecode(request.body),{'version':2,'offerId':offerId,'decision':accept?'accept':'decline'});posts++;
+          if(mode=='lost response')throw StateError('Response lost');
+          if(mode=='revoked session')lease.revoke();
+          return json({'status':accept?'in_review':'returned','version':mode=='wrong version'?3:accept?5:3,
+            if(accept)'listingVersionId':revisionId,if(accept)'approvalRequestId':approval});
+        }
+        final status=posts>0&&accept?'in_review':'returned';
+        final version=posts==0?(mode=='stale offer'?3:2):accept?5:3;
+        final revision=posts>0&&accept?2:1;
+        if(path=='$root/lifecycle'){reads++;return json({...lifecycle(status,version),'revision':revision});}
+        if(path=='$root/terms-offers')return json({'items':[offer(status,version,posts==0?null:accept?'accept':'decline')]});
+        if(path==root)return json({'listing':{'id':id,'status':status,'version':version,'current_revision':revision},
+          'plan':{'id':mode=='wrong revision id'?approval:revisionId}});
+        return json(account(path));
+      }));
+      addTearDown(api.invalidate);
+      final repo=ListingReviewRepository(api,(p,b)=>api.post(p,b));
+      final terms=RevisedOffer.fromJson(offer('returned',2,null));
+      final reviewed=ReviewSnapshot(ListingLifecycle.fromJson(lifecycle('returned',2)),[terms],reviewDetail('returned',2));
+      if(mode=='accept'||mode=='decline'){
+        final result=await repo.respond(reviewed,terms,accept:accept);
+        expect(result.lifecycle.version,accept?5:3);
+        expect(result.lifecycle.revision,accept?2:1);
+      }else{
+        await expectLater(repo.respond(reviewed,terms,accept:accept),throwsA(anything));
+      }
+      expect(posts,mode=='stale offer'?0:1);
+      expect(reads,mode=='accept'||mode=='decline'||mode=='wrong revision id'?2:1);
     });
   }
   test('read-only planning and review repositories refuse commands before network',()async{
