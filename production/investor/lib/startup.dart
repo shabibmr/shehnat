@@ -31,8 +31,12 @@ class _InvestorStartupState extends State<InvestorStartup> {
         return _StartupMessage(
           message:
               'Investor could not start. Check your connection and try again.',
-          retry: () =>
-              setState(() => _startup = Future.sync(widget.initialize)),
+          retry: () {
+            final startup = Future<Widget>.sync(widget.initialize);
+            setState(() {
+              _startup = startup;
+            });
+          },
         );
       }
       return snapshot.requireData;
