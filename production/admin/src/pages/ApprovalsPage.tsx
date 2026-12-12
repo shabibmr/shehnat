@@ -31,7 +31,7 @@ export function ApprovalsPage() {
   const assign = useMutation({
     mutationFn: (v:{request:ApprovalRequest;assigneeId:string;reason?:string}) => api.assign(v.request.id,v.request.version,v.assigneeId,v.reason),
     onSuccess:resetPage,
-    onSettled: async()=>{await qc.invalidateQueries({queryKey:['approvals']});await qc.invalidateQueries({queryKey:['eligible-reviewers']});},
+    onSettled: async()=>{await qc.invalidateQueries({queryKey:['approvals']});await qc.invalidateQueries({queryKey:['eligible-reviewers']});await qc.invalidateQueries({queryKey:['staff-notifications',me.id]});},
   });
   const unassign = useMutation({
     mutationFn: (r: ApprovalRequest) => api.unassign(r.id, r.version),
