@@ -40,3 +40,7 @@ Confirm the supported revised-term scope; coordinate with Broker client and Oper
 
 ## ADM-058 candidate — 2026-12-12
 - Added Admin revised-terms panel using existing generated contract, bounded exact cents, confirmation and current review version; server remains authoritative. Unit regression authored, not run. Deal Broker accept/decline client and end-to-end acceptance remain outstanding. ADM-059/066 require verified counterparty evidence and independent resale policy/commands; no invented financial approval or live changes.
+
+## Counterparty review foundation — 2026-12-12
+- ADM-059: read-only buyer/supplier projection and listing evidence index, restricted to matching current review revision. No attestation or verification status inferred from names or files. Regression authored, not run. Actual scoped verification command, approved evidence requirements and approval integration remain open.
+- ADM-058: revised-terms offer panel retained; Broker accept/decline client remains a cross-workstream dependency. ADM-066: independent shareholder resale approval not implemented. Browser temporarily deferred only on named Admin candidates. No live changes.

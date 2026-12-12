@@ -1,3 +1,4 @@
+import { CounterpartyReviewPanel } from '../components/CounterpartyReviewPanel';
 import { TermsOfferPanel } from '../components/TermsOfferPanel';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -88,6 +89,7 @@ export function ListingReviewPage() {
         <ListingPlanView detail={detail.data} />
       )}
 
+      {detail.isSuccess&&!detail.isFetching&&<CounterpartyReviewPanel detail={detail.data} reviewRevision={r.revision}/>}
       <ShareholderReviewPanel key={id} id={id} reviewVersion={r.version} />
       <Card title="Listing evidence">
         <p className="muted">Clean, authorized documents linked to review revision {r.revision}. Downloads are audited.</p>
