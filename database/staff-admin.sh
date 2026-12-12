@@ -20,7 +20,7 @@ SQL
   : "${STAFF_ID:?Target staff UUID}" "${STAFF_VERSION:?Current version}"
   status=suspended; [[ "$1" == activate ]] && status=active
   psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -v actor="$OWNER_ID" -v target="$STAFF_ID" -v version="$STAFF_VERSION" -v status="$status" -v reason="$REASON" <<'SQL'
-SELECT public.iam_set_staff_status(:'actor'::uuid,:'target'::uuid,:'version'::integer,:'status',:'reason') AS version;
+SELECT public.owner_staff_manage(:'actor'::uuid,:'target'::uuid,:'version'::integer,'status',:'status',:'reason') AS staff;
 SQL
  ;;
  *) echo 'Usage: bash database/staff-admin.sh provision|provision-named|suspend|activate' >&2; exit 2;;
