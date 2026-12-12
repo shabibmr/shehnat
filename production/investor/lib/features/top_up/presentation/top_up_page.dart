@@ -49,7 +49,7 @@ class _TopUpView extends StatelessWidget {
       BlocBuilder<ReadBloc<TopUpHistory>, ReadState<TopUpHistory>>(
         builder: (context, state) => switch (state) {
           ReadLoading<TopUpHistory>() => const InvestorLoading(showLabel:false),
-          ReadFailed<TopUpHistory>(:final error) => InvestorNotice(message:'Unable to load payment history. No payment was initiated.'+safeSupportReference(error)),
+          ReadFailed<TopUpHistory>(:final error) => InvestorNotice(message:'Unable to load payment history. No payment was initiated.${safeSupportReference(error)}'),
           ReadReady<TopUpHistory>(:final value,:final loadingMore,:final pageError) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -72,7 +72,7 @@ class _TopUpView extends StatelessWidget {
                   ),
                 ),
               if(value.hasMore&&!value.canLoadMore)const Text('Showing the latest 50 requests only.'),
-              if(pageError!=null)ShehnatCallout(message:'Unable to load older payment requests. Retry or refresh.'+safeSupportReference(pageError)),
+              if(pageError!=null)ShehnatCallout(message:'Unable to load older payment requests. Retry or refresh.${safeSupportReference(pageError)}'),
               if(loadingMore)const InvestorLoading(showLabel:false,more:true),
               if(value.canLoadMore)ScreenButton(label:'Load older payment requests',onPressed:loadingMore?null:()=>
                 context.read<ReadBloc<TopUpHistory>>().add(const ReadMoreRequested())),

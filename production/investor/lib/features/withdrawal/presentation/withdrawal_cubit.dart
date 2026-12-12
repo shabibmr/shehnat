@@ -38,7 +38,7 @@ class WithdrawalCubit extends Cubit<WithdrawalState> {
       final data=await WithdrawalData.load(api);
       if(_valid&&generation==_generation)emit(WithdrawalState(data:data,intent:saved));
     } catch(error) {
-      if(_valid&&generation==_generation)emit(WithdrawalState(error:'Unable to load withdrawal information. Refresh before continuing.'+safeSupportReference(error)));
+      if(_valid&&generation==_generation)emit(WithdrawalState(error:'Unable to load withdrawal information. Refresh before continuing.${safeSupportReference(error)}'));
     }
   }
 
@@ -50,14 +50,16 @@ class WithdrawalCubit extends Cubit<WithdrawalState> {
     emit(WithdrawalState(data:data,intent:before.intent,receipt:before.receipt,busy:true));
     try {
       final page=WithdrawalHistory.fromJson(await api.withdrawals(offset:data.history.nextOffset));
-      if(_valid&&generation==_generation)emit(WithdrawalState(
-        data:WithdrawalData(data.options,data.wallet,data.history.append(page)),
-        intent:before.intent,receipt:before.receipt));
+      if(_valid&&generation==_generation) {
+        emit(WithdrawalState(
+          data:WithdrawalData(data.options,data.wallet,data.history.append(page)),
+          intent:before.intent,receipt:before.receipt));
+      }
     } catch(error) {
       if(!_valid||generation!=_generation)return;
       final denied=error is SessionRevoked||(error is ApiException&&(error.status==401||error.status==403));
       emit(WithdrawalState(data:denied?null:data,intent:denied?null:before.intent,
-        receipt:denied?null:before.receipt,error:'Unable to load older withdrawals. Refresh or retry.'+safeSupportReference(error)));
+        receipt:denied?null:before.receipt,error:'Unable to load older withdrawals. Refresh or retry.${safeSupportReference(error)}'));
     }
   }
 

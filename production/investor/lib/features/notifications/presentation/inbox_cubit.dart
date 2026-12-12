@@ -52,7 +52,7 @@ final class InboxCubit extends Cubit<InboxState> {
       if(!_active||gen!=_generation)return;
       final retain=more&&!_denied(error);
       emit(InboxState(items:retain?prior.items:const [],cursor:retain?cursor:null,
-        unreadOnly:unread,unreadCount:retain?prior.unreadCount:'0',error:'Unable to load notifications. Try again.'+safeSupportReference(error)));
+        unreadOnly:unread,unreadCount:retain?prior.unreadCount:'0',error:'Unable to load notifications. Try again.${safeSupportReference(error)}'));
     }
   }
 
@@ -81,7 +81,7 @@ final class InboxCubit extends Cubit<InboxState> {
       if(!_active||gen!=_generation)return;
       final retain=!_denied(error);
       emit(InboxState(items:retain?prior.items:const [],cursor:retain?prior.cursor:null,
-        unreadOnly:prior.unreadOnly,unreadCount:retain?prior.unreadCount:'0',error:'Read status not confirmed. Refresh or retry.'+safeSupportReference(error)));
+        unreadOnly:prior.unreadOnly,unreadCount:retain?prior.unreadCount:'0',error:'Read status not confirmed. Refresh or retry.${safeSupportReference(error)}'));
     }
   }
 }
