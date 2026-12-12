@@ -76,6 +76,26 @@ class WithdrawalCubit extends Cubit<WithdrawalState> {
     }
   }
 
+  Future<void> loadMoreBanks() async {
+    final before=state;
+    final data=before.data;
+    final after=data?.options.nextBankCursor;
+    if(!_valid||!canDispatch()||_commandInFlight||before.busy||data==null||after==null||before.intent!=null||before.receipt!=null)return;
+    final generation=++_generation;
+    emit(WithdrawalState(data:data,busy:true));
+    try {
+      final page=WithdrawalOptions.fromJson(await api.withdrawalOptions(after:after));
+      if(_valid&&generation==_generation&&canDispatch()){
+        emit(WithdrawalState(data:WithdrawalData(data.options.append(page),data.wallet,data.history)));
+      }
+    } catch (error) {
+      if(_valid&&generation==_generation){
+        // Refresh rather than allow a failed page to leave a stale selection.
+        emit(WithdrawalState(error:'Unable to load more banks. Refresh before continuing.${safeSupportReference(error)}'));
+      }
+    }
+  }
+
   Future<void> confirm({VerifiedBank? bank,String? input}) async {
     final before=state;
     if(!_valid||_commandInFlight||!canDispatch()||before.busy||before.data==null||before.receipt!=null)return;

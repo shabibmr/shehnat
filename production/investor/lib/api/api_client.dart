@@ -294,8 +294,9 @@ class InvestorApi {
   }
 
   Future<Map<String, dynamic>> wallet() => _client.getJson('/api/v1/me/wallet');
-  Future<Map<String, dynamic>> withdrawalOptions() =>
-      _client.getJson('/api/v1/me/withdrawals/options');
+  Future<Map<String, dynamic>> withdrawalOptions({String? after}) =>
+      _client.getJson(after==null?'/api/v1/me/withdrawals/options/page':
+        Uri(path:'/api/v1/me/withdrawals/options/page',queryParameters:{'after':after}).toString());
   Future<Map<String, dynamic>> withdrawals({int offset = 0}) =>
       _client.getJson('/api/v1/me/withdrawals?offset=$offset');
   Future<Map<String, dynamic>> requestWithdrawal({

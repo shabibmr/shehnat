@@ -5,14 +5,14 @@ import 'package:shehnat_investor/router/screens.dart';
 import 'package:shehnat_investor/session/session.dart';
 
 void main() {
-  test('catalog is 16 investor screens plus 2 equity screens', () {
-    expect(investorScreens, hasLength(16));
+  test('catalog is 17 investor screens plus 2 equity screens', () {
+    expect(investorScreens, hasLength(17));
     expect(equityScreens, hasLength(2));
     final ids = [
       ...investorScreens,
       ...equityScreens,
     ].map((screen) => screen.id);
-    expect(ids.toSet(), hasLength(18));
+    expect(ids.toSet(), hasLength(19));
     expect(
       equityScreens.every((screen) => screen.group == ScreenGroup.equity),
       isTrue,
@@ -35,6 +35,8 @@ void main() {
     expect(redirectFor(equity, '/profile/equity'), '/profile');
     expect(redirectFor(equity, '/profile/equity', serverAccess: true), isNull);
     expect(accessRedirect(null, '/profile/equity/treasury'), '/profile');
+    expect(accessRedirect(null, '/profile/bank-accounts'), '/profile');
+    expect(redirectFor(signedOut, '/profile/bank-accounts'), '/welcome');
     expect(redirectFor(signedIn, '/wallet'), isNull);
   });
 
