@@ -1,0 +1,3 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {assertWorkerRuntime,deliverRegistrationInApp} from '../dist/worker-runtime.js';
+test('rejects unsafe and incomplete runtime checks',async()=>{await assert.rejects(assertWorkerRuntime({async query(){return {rows:[{worker:true,no_raw_access:false}]}}}),/unsafe/);await assert.rejects(assertWorkerRuntime({async query(){return {rows:[{worker:true}]}}}),/unsafe/)});
+test('bounds delivery and validates result',async()=>{const pool={async query(sql,args){assert.deepEqual(args,[20]);return {rows:[{count:2}]}}};assert.equal(await deliverRegistrationInApp(pool),2);await assert.rejects(deliverRegistrationInApp(pool,0),/invalid limit/)});

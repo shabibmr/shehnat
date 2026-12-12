@@ -1,3 +1,11 @@
+import {registerSettlementDiagnostics} from './settlement-diagnostic-routes.js';
+import {registerTreasuryExportJobs} from './treasury-export-jobs.js';
+import {registerOperationalActivityReports} from './operational-activity-reports.js';
+import {registerFinancialActivityReports} from './financial-activity-report.js';
+import {registerListingActivityReport} from './listing-activity-report.js';
+import {registerFinancialReporting} from './financial-reporting.js';
+import {registerDomainReporting} from './domain-reporting.js';
+import {registerManagementReporting} from './management-reporting.js';
 import {adminRemainingResponses} from './admin-read-contracts.js';
 import {randomUUID} from 'node:crypto';
 import {adminReviewResponses} from './admin-read-contracts.js';
@@ -122,6 +130,14 @@ export async function buildApp(config:Config,pool:Pool,verify:Verify=verifier(co
  registerAdminQueue(app,pool,verify);
  registerAdminDealBrokers(app,pool,verify);
  registerAdminAuditInbox(app,pool,verify);
+ registerSettlementDiagnostics(app,pool,verify);
+ registerManagementReporting(app,pool,verify);
+ registerDomainReporting(app,pool,verify);
+ registerFinancialReporting(app,pool,verify);
+ registerListingActivityReport(app,pool,verify);
+ registerFinancialActivityReports(app,pool,verify);
+ registerOperationalActivityReports(app,pool,verify);
+ registerTreasuryExportJobs(app,pool,verify);
  // No decisions or monetary endpoints until complete domain adapters are accepted.
  return app;
 }

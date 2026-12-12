@@ -2286,6 +2286,149 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/reports/broker-overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            amendmentAware: boolean;
+                            /** Format: date-time */
+                            asOf: string;
+                            listingStatuses: {
+                                [key: string]: string;
+                            };
+                            liveShipmentStages: {
+                                [key: string]: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/reports/listing-activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query: {
+                    after?: string;
+                    from: string;
+                    limit?: string;
+                    status?: "draft" | "in_review" | "returned" | "rejected" | "awaiting_terms" | "approved" | "live" | "withdrawn" | "cancelled" | "completed";
+                    until: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: date-time */
+                            asOf: string;
+                            /** @enum {string} */
+                            dateBasis: "created_at_utc";
+                            items: {
+                                approvedVersionId: string | null;
+                                /** Format: date-time */
+                                createdAt: string;
+                                id: string;
+                                /** @enum {string} */
+                                status: "draft" | "in_review" | "returned" | "rejected" | "awaiting_terms" | "approved" | "live" | "withdrawn" | "cancelled" | "completed";
+                            }[];
+                            nextCursor: string | null;
+                            /** @enum {string} */
+                            statusBasis: "current";
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/reports/listing-activity.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query: {
+                    after?: string;
+                    from: string;
+                    limit?: string;
+                    status?: "draft" | "in_review" | "returned" | "rejected" | "awaiting_terms" | "approved" | "live" | "withdrawn" | "cancelled" | "completed";
+                    until: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": string;
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/returns": {
         parameters: {
             query?: never;
@@ -9780,6 +9923,81 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/staff/listings/{id}/settlement-diagnostics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    before?: string;
+                    limit?: string;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            eligibleForApproval: false;
+                            /** @enum {boolean} */
+                            executionEnabled: false;
+                            items: {
+                                /** Format: date-time */
+                                capturedAt: string;
+                                evidence: {
+                                    capitalCents: string;
+                                    /** @enum {string} */
+                                    coverage: "aggregate_diagnostic_only";
+                                    /** @enum {boolean} */
+                                    eligibleForApproval: false;
+                                    escrowCents: string | null;
+                                    /** @enum {boolean} */
+                                    executionEnabled: false;
+                                    expenseCents: string;
+                                    financialRuleVersionId: string;
+                                    listingId: string;
+                                    listingStatus: string;
+                                    listingVersion: number;
+                                    listingVersionId: string;
+                                    receiptCents: string;
+                                    refundCents: string;
+                                    ruleStatus: string;
+                                };
+                                evidenceHash: string;
+                                id: string;
+                                listingVersionId: string;
+                                /** @enum {string|null} */
+                                reviewDisposition: "examined" | "needs_correction" | null;
+                                revision: number;
+                            }[];
+                            nextBefore: number | null;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/staff/listings/{id}/waiver-assessment": {
         parameters: {
             query?: never;
@@ -13288,6 +13506,824 @@ export interface paths {
                         "application/json": {
                             code: string;
                             requestId: string;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/reports/compliance-activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query: {
+                    applicationType?: "identity_kyc" | "kyc_renewal" | "investor_registration" | "manager_registration";
+                    from: string;
+                    until: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            applicationCurrentStatuses: {
+                                [key: string]: string;
+                            };
+                            /** Format: date-time */
+                            asOf: string;
+                            /** @enum {string} */
+                            dateBasis: "created_or_submitted_at_utc";
+                            submissionCount: string;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/reports/compliance-overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            activeRestrictions: string;
+                            /** Format: date-time */
+                            asOf: string;
+                            kycStatuses: {
+                                [key: string]: string;
+                            };
+                            registrationStatuses: {
+                                [key: string]: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/reports/financial-activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query: {
+                    from: string;
+                    until: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: date-time */
+                            asOf: string;
+                            /** @enum {string} */
+                            dateBasis: "posted_at_utc";
+                            from: string;
+                            items: {
+                                grossCreditCents: string;
+                                grossDebitCents: string;
+                                journalCount: string;
+                                kind: string;
+                                netCents: string;
+                            }[];
+                            /** @enum {string} */
+                            reconciliationStatus: "not_certified";
+                            until: string;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/reports/financial-overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            accountBalancesCents: {
+                                [key: string]: string;
+                            };
+                            /** Format: date-time */
+                            asOf: string;
+                            /** @enum {string} */
+                            reconciliationStatus: "not_certified";
+                            withdrawalStatuses: {
+                                [key: string]: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/reports/listing-activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query: {
+                    after?: string;
+                    from: string;
+                    limit?: string;
+                    status?: "draft" | "in_review" | "returned" | "rejected" | "awaiting_terms" | "approved" | "live" | "withdrawn" | "cancelled" | "completed";
+                    until: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: date-time */
+                            asOf: string;
+                            /** @enum {string} */
+                            dateBasis: "created_at_utc";
+                            items: {
+                                approvedVersionId: string | null;
+                                /** Format: date-time */
+                                createdAt: string;
+                                id: string;
+                                /** @enum {string} */
+                                status: "draft" | "in_review" | "returned" | "rejected" | "awaiting_terms" | "approved" | "live" | "withdrawn" | "cancelled" | "completed";
+                            }[];
+                            nextCursor: string | null;
+                            /** @enum {string} */
+                            statusBasis: "current";
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/reports/listing-activity.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query: {
+                    after?: string;
+                    from: string;
+                    limit?: string;
+                    status?: "draft" | "in_review" | "returned" | "rejected" | "awaiting_terms" | "approved" | "live" | "withdrawn" | "cancelled" | "completed";
+                    until: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": string;
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/reports/management-overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            applicationStatuses: {
+                                [key: string]: string;
+                            };
+                            /** Format: date-time */
+                            asOf: string;
+                            listingStatuses: {
+                                [key: string]: string;
+                            };
+                            liveShipmentSteps: {
+                                [key: string]: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/reports/operations-activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query: {
+                    from: string;
+                    listingId?: string;
+                    until: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            amendmentAware: false;
+                            /** Format: date-time */
+                            asOf: string;
+                            /** @enum {string} */
+                            dateBasis: "created_at_utc";
+                            executionActions: {
+                                [key: string]: string;
+                            };
+                            expenseCurrentStatuses: {
+                                [key: string]: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/reports/operations-overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            amendmentAware: boolean;
+                            /** Format: date-time */
+                            asOf: string;
+                            expenseStatuses: {
+                                [key: string]: string;
+                            };
+                            liveListings: string;
+                            shipmentStages: {
+                                [key: string]: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/reports/treasury-activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query: {
+                    after?: string;
+                    from: string;
+                    limit?: string;
+                    status?: "proposed" | "approved" | "rejected" | "executed" | "cancelled";
+                    until: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: date-time */
+                            asOf: string;
+                            /** @enum {string} */
+                            dateBasis: "created_at_utc";
+                            items: {
+                                amountCents: string;
+                                /** Format: date-time */
+                                createdAt: string;
+                                id: string;
+                                listingId: string;
+                                /** @enum {string} */
+                                requestType: "waiver_stand_in" | "overdue_fill" | "overrun_fill";
+                                /** @enum {string} */
+                                status: "proposed" | "approved" | "rejected" | "executed" | "cancelled";
+                            }[];
+                            nextCursor: string | null;
+                            /** @enum {string} */
+                            statusBasis: "current";
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/reports/treasury-activity-full.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query: {
+                    from: string;
+                    status?: "proposed" | "approved" | "rejected" | "executed" | "cancelled";
+                    until: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": string;
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/reports/treasury-export-jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    before?: string;
+                    limit?: string;
+                    state?: "queued" | "ready" | "failed" | "cancelled";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: {
+                                /** Format: date-time */
+                                completedAt: string | null;
+                                /** Format: date-time */
+                                createdAt: string;
+                                /** @enum {string|null} */
+                                errorCode: "access_revoked" | "window_too_large" | null;
+                                from: string;
+                                id: string;
+                                /** @enum {string} */
+                                state: "queued" | "ready" | "failed" | "cancelled";
+                                /** @enum {string|null} */
+                                statusFilter: "proposed" | "approved" | "rejected" | "executed" | "cancelled" | null;
+                                until: string;
+                            }[];
+                            nextBefore: string | null;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        from: string;
+                        requestKey: string;
+                        /** @enum {string} */
+                        status?: "proposed" | "approved" | "rejected" | "executed" | "cancelled";
+                        until: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: date-time */
+                            completedAt: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** @enum {string|null} */
+                            errorCode: "access_revoked" | "window_too_large" | null;
+                            from: string;
+                            id: string;
+                            /** @enum {string} */
+                            state: "queued" | "ready" | "failed" | "cancelled";
+                            /** @enum {string|null} */
+                            statusFilter: "proposed" | "approved" | "rejected" | "executed" | "cancelled" | null;
+                            until: string;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/reports/treasury-export-jobs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: date-time */
+                            completedAt: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** @enum {string|null} */
+                            errorCode: "access_revoked" | "window_too_large" | null;
+                            from: string;
+                            id: string;
+                            /** @enum {string} */
+                            state: "queued" | "ready" | "failed" | "cancelled";
+                            /** @enum {string|null} */
+                            statusFilter: "proposed" | "approved" | "rejected" | "executed" | "cancelled" | null;
+                            until: string;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/reports/treasury-export-jobs/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: date-time */
+                            completedAt: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** @enum {string|null} */
+                            errorCode: "access_revoked" | "window_too_large" | null;
+                            from: string;
+                            id: string;
+                            /** @enum {string} */
+                            state: "queued" | "ready" | "failed" | "cancelled";
+                            /** @enum {string|null} */
+                            statusFilter: "proposed" | "approved" | "rejected" | "executed" | "cancelled" | null;
+                            until: string;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/reports/treasury-export-jobs/{id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": string;
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/reports/treasury-overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            approvedRequestCents: string;
+                            /** Format: date-time */
+                            asOf: string;
+                            fundingStatuses: {
+                                [key: string]: string;
+                            };
+                            grossExecutedContributionCents: string;
+                            proposedRequestCents: string;
+                            treasuryBalanceCents: string;
                         };
                     };
                 };
