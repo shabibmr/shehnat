@@ -106,3 +106,6 @@ Review and commit the exact generator output, then run the repository's combined
 ### 12 December — synthetic browser source consolidation
 - Ported #79's approve/return/reject and sanitized-reference browser scenarios into the combined Batch 1 candidate. Adapted mock queue path, UUID and timestamp validation, paginated response, identity and inbox bootstrap, and empty-state assertion to the effective UI. Preserved reason, exact decision body and support-reference checks. Vitest excludes only the separate Playwright e2e directory; test artifacts are ignored.
 - Browser execution remains temporarily deferred by the owner, not passed. Restore the dedicated Playwright execution steps from #79 against the final hosted-runner workflow after #83 is integrated; keep the tests separate from unit CI. This commit uses normal CI, superseding the earlier implementation-only skip instruction. No generated declarations fabricated or financial safeguards changed.
+
+### Hosted acceptance restart
+- Restore both browser suites, exact artifact generation, expanded offline contract coverage and mandatory byte-for-byte drift checks on Ubuntu 24.04. Full CI is required; the former browser deferral no longer applies to this candidate. No task accepted until verified.
