@@ -1,10 +1,10 @@
 BE-21	feat/be-21-settlement-engine	793b9594cbabc6feb0cf54a2315d0af9c4fed2ac
 BE-23	feat/be-23-background-worker	a9eed8fae78fbc60e36d3472a4828b1ffd05b694
 BE-24	feat/be-24-reporting-api	b8d823f0bd51c604d636d1240234bd9fb9c1b00a
-BE-26	feat/be-26-migration-management	66286014a90a161b38ae462db7e203bbec77867e
+BE-26	feat/be-26-migration-management	b8d84315654dacbcf26679331f55f8a07e43260c
 BE-30	feat/be-30-financial-reconciliation	3144ed45bfd1a052649a66dd4076c7408ba586d8
 BE-22	feat/be-22-settlement-distribution	2d45cfa2246958f8f0a0d8e6bfdb47ab784b3adc
-BE-25	feat/be-25-payment-adapters	2a8977d8f7dde010e81da498fb206c9b270ab461
-BE-28	feat/be-28-observability	e3f151367482d0e47d30d424db49af2e964000b1
-CS	feat/backend-common-services	f53c4ee768915ea540b704719493c4091dec9c47
-BE-27	feat/be-27-dependency-security	d3ebcef04bf2214e774854eecd2abd060a6184ea
+BE-25	feat/be-25-payment-adapters	e240fa900d2ccd295b2d945d3a1f895259a47db9
+BE-28	feat/be-28-observability	e88b403558a550791aa46e41c7853d099083982c
+CS	feat/backend-common-services	42a71a274b365c0548dc049e85aa483e1d48f2a4
+BE-27	feat/be-27-dependency-security	f343c77e0d21f3c1c5f5b8e2d45ab3460dc74822
