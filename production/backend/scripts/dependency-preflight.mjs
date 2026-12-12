@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import {readFileSync,readdirSync} from 'node:fs';
+import {readFileSync,readdirSync,lstatSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
 import {spawnSync} from 'node:child_process';
@@ -58,12 +58,15 @@ export function inspectActionReferences(source){
 }
 export function inspectRepositoryActions(root){
  const paths=[];
- for(const name of readdirSync(resolve(root,'.github/workflows')).sort())if(/\.ya?ml$/.test(name))paths.push('.github/workflows/'+name);
+ for(const dir of ['.github','.github/workflows','.github/actions'])if(!lstatSync(resolve(root,dir)).isDirectory())throw Error('unsafe workflow directory');
+ for(const entry of readdirSync(resolve(root,'.github/workflows'),{withFileTypes:true}).sort((a,b)=>a.name.localeCompare(b.name))){if(!/\.ya?ml$/.test(entry.name))continue;if(!entry.isFile()||entry.isSymbolicLink())throw Error('unsafe workflow source');paths.push('.github/workflows/'+entry.name);}
  for(const entry of readdirSync(resolve(root,'.github/actions'),{withFileTypes:true})){
+  if(entry.isSymbolicLink())throw Error('unsafe local action directory');
   if(!entry.isDirectory())continue;
-  for(const name of readdirSync(resolve(root,'.github/actions',entry.name)).sort())if(/^action\.ya?ml$/.test(name))paths.push('.github/actions/'+entry.name+'/'+name);
+  for(const file of readdirSync(resolve(root,'.github/actions',entry.name),{withFileTypes:true}))if(/^action\.ya?ml$/.test(file.name)){if(!file.isFile()||file.isSymbolicLink())throw Error('unsafe local action source');paths.push('.github/actions/'+entry.name+'/'+file.name);}
  }
- return paths.sort().map(path=>({path,references:inspectActionReferences(readFileSync(resolve(root,path),'utf8'))}));
+ const inventory=new Set(paths);
+ return paths.sort().map(path=>({path,references:inspectActionReferences(readFileSync(resolve(root,path),'utf8')).map(ref=>{if(!ref.local)return ref;const dir=ref.reference.slice(2).replace(/\/$/,'');const resolved=inventory.has(dir+'/action.yml')||inventory.has(dir+'/action.yaml')||inventory.has(dir);return {...ref,local:resolved}})}));
 }
 export function inspectAuditResult(document,exitCode){
  if(!object(document)||document.error||document.auditReportVersion!==2||!object(document.metadata)||!object(document.metadata.vulnerabilities)||!object(document.vulnerabilities)||![0,1].includes(exitCode))throw Error('audit unavailable or malformed');
