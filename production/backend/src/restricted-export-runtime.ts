@@ -11,8 +11,15 @@ export async function assertExportRuntime(pool:Pick<Pool,'query'>){
  AND NOT EXISTS(SELECT 1 FROM reachable r CROSS JOIN pg_proc p WHERE p.pronamespace='public'::regnamespace AND (p.proowner=r.oid OR (p.prosecdef AND p.oid<>'public.process_next_treasury_export()'::regprocedure AND has_function_privilege(r.oid,p.oid,'EXECUTE')))) AS safe`);
  if(rows.length!==1||rows[0].safe!==true)throw Error('unsafe export processor identity');
 }
-export async function runRestrictedExportBatch(pool:Pick<Pool,'query'>,signal:AbortSignal,maxJobs=10){
+export async function runRestrictedExportBatch(pool:Pick<Pool,'connect'>,signal:AbortSignal,maxJobs=10){
  if(signal.aborted)return {processed:[],idle:false,budgetReached:false,aborted:true};
- await assertExportRuntime(pool);
- return processTreasuryExports(pool,signal,maxJobs);
+ if(!Number.isInteger(maxJobs)||maxJobs<1||maxJobs>20)throw Error('invalid export job budget');
+ // A pool query can select another connection after the privilege check. Hold one
+ // client for the complete batch so the checked session is the claiming session.
+ const client=await pool.connect();let discard=false;
+ try{
+  if(signal.aborted)return {processed:[],idle:false,budgetReached:false,aborted:true};
+  await assertExportRuntime(client);
+  return await processTreasuryExports(client,signal,maxJobs);
+ }catch(error){discard=true;throw error}finally{client.release(discard)}
 }
