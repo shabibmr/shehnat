@@ -1,6 +1,6 @@
 # Investor core foundation read contracts
 
-Candidate migration 139. No payment initiation, settlement posting, payout or financial policy activation.
+Candidate migration 143 (renamed from unapplied Investor 139, SQL unchanged). No payment initiation, settlement posting, payout or financial policy activation.
 
 - Portfolio summary represents all owned holdings, not the current page. Amounts remain integer cent strings; count is a decimal string. Portfolio, holding and posted returns return an opaque SHA-256 projection fingerprint; the client passes it on continuation. A changed projection returns 409 `financial_snapshot_changed`; refresh rather than mixing records. Legacy reads without a token are compatible but not snapshot-consistent. Fingerprints detect changed projections, not a persistent cross-request database snapshot. Whole-account scan performance requires evaluation.
 - Holding detail uses one read-only repeatable-read transaction. Explicit version must belong to the authenticated investor; legacy ambiguous holdings fail closed. Progress and posted return navigation retain version identity. Only already posted allocations are projected; actual settlement posting remains gated.
