@@ -45,3 +45,7 @@ Establish Step lifecycle before amendments and downstream operational views. Coo
 - ADM-083: scoped expense history, exact paid amounts and payment gate display; amendments/expense proposals pending BE-20 and verified evidence workflow.
 - ADM-086: per-shipment ordered execution timeline; global dashboard and overdue policy remain pending.
 - ADM-085: policy and independent write-off/resale commands not implemented. No migration, gate changes or acceptance claims. Defensive decoding and transition unit regressions authored, not run.
+
+## Evidence completion candidate — 2026-12-12
+- ADM-082: operations-owned in-progress Step completion through existing execution command; requires approved Step requirement projection and valid existing document version references, server enforces clean scans, ownership and mandatory evidence. No upload or bypass. Regression authored, not executed. Assignment and skip approval remain pending.
+- ADM-083/086 expense history and timeline retained; amendments, proposals and overdue dashboard remain incomplete. Browser job deferred on named Admin candidates only; no live activation or test pass claimed.
