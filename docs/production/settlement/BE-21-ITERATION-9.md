@@ -1,2 +1,5 @@
 # Iteration 9
 Added database-enforced diagnostic digest, pinned identity and exact JSON boolean checks plus a composite foreign key binding independent review to exact evidence. Operator review context identifies listing revision changes but never claims journal freshness. Operator capture wrapper returns only after commit. No actual settlement row or financial approval/participant projection is enabled. Participant financial visibility cannot be completed honestly without trusted settlement allocations and approved disclosure policy. Migration 092 provisional; all new tests unexecuted. Remaining settlement persistence/approval/distribution work is blocked on lifecycle, amendment and approved financial policy coordination, rather than another reference calculation layer.
+
+## Iteration 10 — receipt boundary
+Require a COMMIT command tag, reject array receipts and non-string identities, and discard a connection after ambiguous commit outcomes. Authored regressions for rollback tags and connection loss; no financial approval or posting enabled. Fresh acceptance pending.
