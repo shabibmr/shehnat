@@ -1,28 +1,42 @@
 import {request,requestBlob} from './client';
 export const uuid=(value:string)=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 const id=(value:string)=>{if(!uuid(value))throw new Error('Invalid record ID');return value};
-export interface OverrunQuote {quoteDigest?:string;shipmentId?:string;canPropose?:boolean;listingId:string;listingVersionId:string;expenseId:string;expenseVersion:number;amountCents:string;budgetExcessCents:string;proceedsCents:string;shortfallCents:string;availableCapitalCents:string;executionEnabled:boolean}
-export interface OverrunItem {id:string;expense_id:string;shipment_id:string;can_decide:boolean;version:number;status:string;amount_cents:string;budget_excess_cents:string;proceeds_cents:string;shortfall_cents:string;reason:string;evidence_version_id:string;decision_reason:string|null;contribution_id:string|null;journal_id:string|null}
-export interface OverrunSummary {listingId:string;originalTargetCents:string;initialCapitalCents:string;overrunCapitalCents:string;totalNetCapitalCents:string;reconciliationStatus:string;expectedEscrowCents:string;actualEscrowCents:string;items:OverrunItem[];hasMore:boolean;executionEnabled:boolean}
-export interface ExpenseList {items:{id:string;description:string;status:string;version:number;actual_amount_cents:string|null}[];hasMore:boolean}
-export type OverrunAction='approve'|'reject'|'cancel'|'execute';
-export interface Proposal {quoteDigest:string;expenseVersion:number;reason:string;documentVersionId:string}
-export interface Result {id:string;status:string;version:number;shortfallCents:string;replayed:boolean;contributionId?:string;journalId?:string}
-export interface RecoveryCommand {id:string;kind:'proposal'|'decision';target_id:string;payload:Record<string,unknown>;created_at:string;outcome:(Result|{id:string;status:'abandoned';reason:string;version:number;replayed:boolean})|null;completed_at:string|null;version:number}
+import type {paths} from './schema';
+type QuoteOperation=paths['/api/v1/expenses/{id}/overrun-quote']['get'];
+type SummaryOperation=paths['/api/v1/listings/{id}/overrun-requests']['get'];
+type CommandsOperation=paths['/api/v1/staff/overrun/commands']['get'];
+type ProposalOperation=paths['/api/v1/staff/expenses/{id}/overrun-requests']['post'];
+type DecisionOperation=paths['/api/v1/staff/overrun-requests/{id}/decision']['post'];
+type PrepareOperation=paths['/api/v1/staff/overrun/commands']['post'];
+type RunOperation=paths['/api/v1/staff/overrun/commands/{id}/run']['post'];
+export type OverrunQuote=QuoteOperation['responses'][200]['content']['application/json'];
+export type OverrunSummary=SummaryOperation['responses'][200]['content']['application/json'];
+export type OverrunItem=OverrunSummary['items'][number];
+export type ExpenseList=paths['/api/v1/shipments/{id}/expenses']['get']['responses'][200]['content']['application/json'];
+export type OverrunAction=DecisionOperation['requestBody']['content']['application/json']['action'];
+export type Proposal=ProposalOperation['requestBody']['content']['application/json'];
+export type Result=RunOperation['responses'][200]['content']['application/json'];
+type CommandsResponse=CommandsOperation['responses'][200]['content']['application/json'];
+export type RecoveryCommand=CommandsResponse['items'][number];
+type PrepareResponse=PrepareOperation['responses'][200]['content']['application/json'];
+type AbandonResponse=paths['/api/v1/staff/overrun/commands/{id}/abandon']['post']['responses'][200]['content']['application/json'];
+type Capabilities=paths['/api/v1/staff/overrun/capabilities']['get']['responses'][200]['content']['application/json'];
+type Discovery=paths['/api/v1/staff/overrun/discovery']['get']['responses'][200]['content']['application/json'];
+type UploadResponse=paths['/api/v1/shipments/{id}/sale-evidence']['post']['responses'][201]['content']['application/json'];
 export const overrun={
- abandon:(commandId:string,version:number,reason:string)=>request<{id:string;status:string;version:number;replayed:boolean}>('POST','/api/v1/staff/overrun/commands/'+id(commandId)+'/abandon',{version,reason}),
- commands:(offset=0)=>request<{items:RecoveryCommand[];hasMore:boolean}>('GET','/api/v1/staff/overrun/commands?offset='+offset),
- prepare:(key:string,kind:'proposal'|'decision',targetId:string,payload:Proposal|{version:number;action:OverrunAction;reason:string})=>request<{id:string;outcome:Result|null}>('POST','/api/v1/staff/overrun/commands',{key,kind,targetId,payload}),
+ abandon:(commandId:string,version:number,reason:string)=>request<AbandonResponse>('POST','/api/v1/staff/overrun/commands/'+id(commandId)+'/abandon',{version,reason}),
+ commands:(offset=0)=>request<CommandsResponse>('GET','/api/v1/staff/overrun/commands?offset='+offset),
+ prepare:(key:string,kind:'proposal'|'decision',targetId:string,payload:Proposal|{version:number;action:OverrunAction;reason:string})=>request<PrepareResponse>('POST','/api/v1/staff/overrun/commands',{key,kind,targetId,payload}),
  run:(commandId:string)=>request<Result>('POST','/api/v1/staff/overrun/commands/'+id(commandId)+'/run'),
 
- capabilities:()=>request<{operations:boolean;finance:boolean}>('GET','/api/v1/staff/overrun/capabilities'),
- discovery:(offset=0)=>request<{items:{listing_id:string;listing_name:string;listing_number:string;shipment_id:string;shipment_name:string}[];hasMore:boolean}>('GET','/api/v1/staff/overrun/discovery?offset='+offset),
+ capabilities:()=>request<Capabilities>('GET','/api/v1/staff/overrun/capabilities'),
+ discovery:(offset=0)=>request<Discovery>('GET','/api/v1/staff/overrun/discovery?offset='+offset),
  expenses:(shipment:string)=>request<ExpenseList>('GET','/api/v1/shipments/'+id(shipment)+'/expenses'),
  quote:(expense:string)=>request<OverrunQuote>('GET','/api/v1/expenses/'+id(expense)+'/overrun-quote'),
  summary:(listing:string,offset=0)=>request<OverrunSummary>('GET','/api/v1/listings/'+id(listing)+'/overrun-requests?offset='+offset),
- propose:(expense:string,body:Proposal,key:string)=>request<Result>('POST','/api/v1/staff/expenses/'+id(expense)+'/overrun-requests',body,key),
- decide:(item:string,version:number,action:OverrunAction,reason:string)=>request<Result>('POST','/api/v1/staff/overrun-requests/'+id(item)+'/decision',{version,action,reason}),
- upload:(shipment:string,body:{filename:string;mimeType:string;base64:string})=>request<{documentVersionId:string;scanStatus:string}>('POST','/api/v1/shipments/'+id(shipment)+'/sale-evidence',{...body,documentType:'proceeds_evidence'}),
+ propose:(expense:string,body:Proposal,key:string)=>request<ProposalOperation['responses'][200]['content']['application/json']|ProposalOperation['responses'][201]['content']['application/json']>('POST','/api/v1/staff/expenses/'+id(expense)+'/overrun-requests',body,key),
+ decide:(item:string,version:number,action:OverrunAction,reason:string)=>request<DecisionOperation['responses'][200]['content']['application/json']>('POST','/api/v1/staff/overrun-requests/'+id(item)+'/decision',{version,action,reason}),
+ upload:(shipment:string,body:{filename:string;mimeType:string;base64:string})=>request<UploadResponse>('POST','/api/v1/shipments/'+id(shipment)+'/sale-evidence',{...body,documentType:'proceeds_evidence'}),
  evidence:(shipment:string,doc:string)=>requestBlob('/api/v1/shipments/'+id(shipment)+'/sale-evidence/'+id(doc))
 };
 export function allowedActions(status:string,gate:boolean,finance:boolean):OverrunAction[]{

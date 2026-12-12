@@ -24,6 +24,9 @@ import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_state.dart';
 import 'package:shehnat_investor/features/investor_data/presentation/financial_scope.dart';
 
+import 'package:shehnat_investor/features/wallet_statement/presentation/bloc/wallet_statement_event.dart';
+import 'package:shehnat_investor/features/wallet_statement/presentation/wallet_statement_view.dart';
+
 import 'data.dart';
 import 'submission.dart';
 
@@ -954,7 +957,7 @@ class WalletPage extends StatelessWidget {
     title: 'Wallet',
     refresh: () {
       c.read<FinancialScope>().wallet.add(const ReadRequested());
-      c.read<FinancialScope>().transactions.add(const ReadRequested());
+      c.read<FinancialScope>().walletStatement.add(const WalletStatementRefreshRequested());
     },
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1000,29 +1003,11 @@ class WalletPage extends StatelessWidget {
           message: 'Wallet and escrow balances are internal ledger records. They do not themselves confirm external transfers or custody of actual funds.',
         ),
         _gap,
-        Text('Recent wallet activity', style: Theme.of(c).textTheme.titleLarge),
+        Text('Wallet transaction history', style: Theme.of(c).textTheme.titleLarge),
         const SizedBox(height: 16),
-        _ReadView(
-          bloc: c.watch<FinancialScope>().transactions,
-          builder: (tx) => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (tx.items.isEmpty)
-                const ShehnatEmptyState(title: 'No recorded wallet activity'),
-              for (final t in tx.items)
-                ShehnatMoneyRow(
-                  label: t.kind.replaceAll('_', ' '),
-                  amount: _amount(t.amountCents),
-                  currency: 'USD',
-                  asOf: t.postedAt,
-                  source: 'Ledger ${t.id}',
-                ),
-              if (tx.nextCursor != null)
-                const Text(
-                  'Showing recent activity. Earlier transactions are not included.',
-                ),
-            ],
-          ),
+        WalletStatementView(
+          key: ObjectKey(c.watch<FinancialScope>().walletStatement),
+          bloc: c.watch<FinancialScope>().walletStatement,
         ),
         _gap,
         ShehnatButton(

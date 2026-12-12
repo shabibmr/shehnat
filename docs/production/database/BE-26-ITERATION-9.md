@@ -1,2 +1,5 @@
 # Iteration 9
 Disposable migration history bootstrap now creates a statement-level UPDATE/DELETE/TRUNCATE rejection trigger, and checks history table/schema ownership, non-owner write grants and enabled guard identity before accepting existing history. Existing unguarded histories are refused rather than silently upgraded. This is a conservative integrity check, not proof against a privileged owner who can replace functions or disable triggers. No deployed history is changed. Regression code authored; actual PG17/18 framing, trigger/ACL behavior, effective RLS and restoration verification still pending. Verified operator inventory and production bootstrap policy remain required.
+
+## Batch 2 remediation
+Synchronized main bf692100. Corrected invalid single-dollar PL/pgSQL delimiters in the actual restricted restore probe; preserved both protected field denials and rollback. Regression authored. Actual PostgreSQL 17/18 upgrade and restore execution still required; no deployed history or permissions changed.

@@ -1,3 +1,4 @@
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'participation_fixtures.dart';
 import 'participation_test.dart' show reveal;
@@ -9,6 +10,7 @@ import 'package:shehnat_investor/features/authentication/domain/repositories/ses
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
 
   testWidgets('login rejection stays on login with a safe error', (tester) async {
     await tester.pumpWidget(
@@ -46,7 +48,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final fixture = InvestorFixture();
+    final fixture = InvestorFixture()..equityEligible = true;
     await tester.pumpWidget(
       ShehnatInvestorApp(sessionRepository: FixtureSessionRepository(),
         createClient: (_) => fixture.client(), pendingStore: fixture.store),
@@ -120,14 +122,12 @@ void main() {
     await tester.pageBack();
     await _settle(tester);
 
-    await reveal(tester, find.byType(Switch));
-    await tester.tap(find.byType(Switch));
-    await _settle(tester);
+    expect(find.byType(Switch), findsNothing);
     await reveal(tester, find.text('Equity dashboard'));
     await tester.tap(find.text('Equity dashboard'));
     await _settle(tester);
     expect(find.byKey(const Key('screen-EQ-01')), findsOneWidget);
-    await tester.tap(find.text('Treasury profit'));
+    await tester.tap(find.text('Posted treasury distributions'));
     await _settle(tester);
     expect(find.byKey(const Key('screen-EQ-07')), findsOneWidget);
     await tester.pageBack();

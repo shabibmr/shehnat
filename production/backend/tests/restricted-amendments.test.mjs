@@ -1,0 +1,68 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {Pool} from 'pg';
+import {buildApp} from '../dist/app.js';
+import {assertRestrictedRuntime} from '../dist/db.js';
+const url=process.env.RESTRICTED_ONBOARDING_DATABASE_URL;
+test('BE-20 restricted HTTP: scoped revisions, independent decisions, idempotency and preserved funding',{skip:!url||!process.env.DATABASE_URL},async()=>{
+ const owner=new Pool({connectionString:process.env.DATABASE_URL});
+ const runtime=new Pool({connectionString:url});
+ const cfg={databaseUrl:url,issuer:'https://amendment-ci.invalid/',audience:'ci',jwksUrl:'https://amendment-ci.invalid/jwks',port:8080,swagger:false};
+ const app=await buildApp(cfg,runtime,async token=>({issuer:cfg.issuer,subject:token,email:token+'@example.invalid',emailVerified:true}));
+ const call=(method,path,token,payload,key)=>app.inject({method,url:path,headers:{authorization:'Bearer '+token,...(key?{'idempotency-key':key}:{})},...(payload?{payload}:{})});
+ try{
+  await assertRestrictedRuntime(runtime);
+  const f=(await owner.query("SELECT a.change_id,a.step_id,a.requested_by manager_id,a.evidence_version_id,p.shipment_id,l.id listing_id,ar.reviewer_id reviewer_id,(SELECT pa.user_id FROM contributions c JOIN parties pa ON pa.id=c.party_id WHERE c.listing_id=l.id AND c.source='investor' ORDER BY c.id LIMIT 1) investor_id,(SELECT id FROM ledger_accounts WHERE listing_id=l.id AND kind='escrow') escrow_id FROM shipment_amendment_requests a JOIN shipment_plan_changes p ON p.id=a.change_id JOIN shipments sh ON sh.id=p.shipment_id JOIN listings l ON l.approved_version_id=sh.listing_version_id JOIN shipment_amendment_requests ar ON ar.requested_by=a.requested_by AND ar.request_key IN ('amendment-race-a','amendment-race-b') AND ar.status='applied' WHERE a.request_key IN ('amendment-race-a','amendment-race-b') AND a.status='proposed'")).rows[0];
+  assert.ok(f,'disposable amendment race fixture required');
+  const manager=crypto.randomUUID(),reviewer=crypto.randomUUID(),investor=crypto.randomUUID();
+  for(const [id,token] of [[f.manager_id,manager],[f.reviewer_id,reviewer],[f.investor_id,investor]]) await owner.query('UPDATE users SET oidc_issuer=$1,oidc_subject=$2 WHERE id=$3',[cfg.issuer,token,id]);
+  const path='/api/v1/shipments/'+f.shipment_id+'/amendments';
+  const read=await call('GET',path,manager);assert.equal(read.statusCode,200,read.body);
+  assert.equal(read.json().planRevision,1);
+  assert.equal(read.json().executionEnabled,false);
+  assert.equal((await call('GET',path,investor)).statusCode,403);
+  const oldDecision='/api/v1/staff/shipment-amendments/'+f.change_id+'/decision';
+  assert.equal((await call('POST',oldDecision,manager,{version:1,action:'approve',reason:'Self'})).statusCode,403);
+  assert.equal((await call('POST',oldDecision,reviewer,{version:1,action:'approve',reason:'Gate closed'})).statusCode,503);
+  const before=(await owner.query('SELECT balance_cents::text balance FROM ledger_balances WHERE account_id=$1',[f.escrow_id])).rows[0].balance;
+  const payload={stepId:f.step_id,planRevision:1,executionVersion:2,kind:'duration',value:4,reason:'HTTP schedule revision',documentVersionId:f.evidence_version_id};
+  assert.equal((await call('POST',path,investor,payload,'denied')).statusCode,403);
+  const [a,b]=await Promise.all([call('POST',path,manager,payload,'amendment-http-replay'),call('POST',path,manager,payload,'amendment-http-replay')]);
+  assert.deepEqual([a.statusCode,b.statusCode].sort(),[200,201],[a.body,b.body].join('\n'));
+  assert.equal(a.json().id,b.json().id);
+  assert.equal((await call('POST',path,manager,{...payload,value:5},'amendment-http-replay')).statusCode,409);
+  const d='/api/v1/staff/shipment-amendments/'+a.json().id+'/decision';
+  const cancelled=await call('POST',d,manager,{version:1,action:'cancel',reason:'Withdraw'});assert.equal(cancelled.statusCode,200,cancelled.body);assert.equal(cancelled.json().status,'cancelled');
+  // Exercise new structural request schema and verify cancellation without insertion.
+  const newStep=crypto.randomUUID();
+  const structural={...payload,kind:'add',value:{id:newStep,name:'HTTP added inspection',ownerKind:'operations',durationDays:2,stage:2,costCents:'1000',verificationRequired:true,requiredDocuments:['inspection_report']},reason:'Synthetic structural amendment'};
+  const proposed=await call('POST',path,manager,structural,'amendment-http-structural');
+  assert.equal(proposed.statusCode,201,proposed.body);
+  assert.equal(proposed.json().financeRequired,true);
+  const sd='/api/v1/staff/shipment-amendments/'+proposed.json().id+'/decision';
+  assert.equal((await call('POST',sd,reviewer,{version:1,action:'approve',reason:'Gate closed'})).statusCode,503);
+  assert.equal((await call('POST',sd,manager,{version:1,action:'cancel',reason:'Withdraw structural request'})).statusCode,200);
+  assert.equal((await owner.query('SELECT count(*)::integer n FROM shipment_steps WHERE id=$1',[newStep])).rows[0].n,0);
+  // Use dedicated synthetic finance identity, not a token shared with another test.
+  const fin=crypto.randomUUID();
+  const financeId=(await owner.query("INSERT INTO users(email,password_hash,account_type,status,oidc_issuer,oidc_subject) VALUES($1,'test','staff','active',$2,$3) RETURNING id",[fin+'@example.invalid',cfg.issuer,fin])).rows[0].id;
+  await owner.query("INSERT INTO user_roles(user_id,role_id) SELECT $1,id FROM roles WHERE code='finance'",[financeId]);
+  const proof=(await owner.query("SELECT sale_evidence_upload($1,$2,'incident_evidence','loss.pdf','application/pdf',10,repeat('a',64),$3,'test') result",[f.reviewer_id,f.shipment_id,crypto.randomUUID().replaceAll('-','')+crypto.randomUUID().replaceAll('-','')])).rows[0].result.documentVersionId;
+  const ip='/api/v1/shipments/'+f.shipment_id+'/incidents';
+  const report=await call('POST',ip,reviewer,{kind:'lost',proposedOutcome:'write_off',reason:'Synthetic loss',documentVersionId:proof},'amendment-http-incident');
+  assert.equal(report.statusCode,201,report.body);
+  const idp='/api/v1/staff/shipment-incidents/'+report.json().id;
+  assert.equal((await call('POST',idp+'/decision',fin,{version:1,action:'review',reason:'Independent review'})).statusCode,200);
+  assert.equal((await call('POST',idp+'/execute-zero-writeoff',reviewer,{version:2,reason:'Self'})).statusCode,403);
+  assert.equal((await call('POST',idp+'/execute-zero-writeoff',fin,{version:2,reason:'Gate closed'})).statusCode,503);
+  const progress=await call('GET','/api/v1/listings/'+f.listing_id+'/progress',investor);
+  assert.equal(progress.statusCode,200,progress.body);
+  assert.ok(progress.json().schedule.revisedExpectedAt);
+  assert.doesNotMatch(progress.body,/evidenceVersionId|before_snapshot|HTTP schedule revision/);
+  assert.equal((await owner.query('SELECT balance_cents::text balance FROM ledger_balances WHERE account_id=$1',[f.escrow_id])).rows[0].balance,before);
+  for(const table of ['shipment_plan_changes','shipment_amendment_requests','shipment_incident_reports','shipment_change_events','shipment_resolutions','shipment_steps','shipment_step_requirements']){
+    const p=(await runtime.query("SELECT has_table_privilege(current_user,$1,'INSERT,UPDATE,DELETE,TRUNCATE') allowed",['public.'+table])).rows[0];
+    assert.equal(p.allowed,false,table);
+  }
+ }finally{await app.close();await runtime.end();await owner.end();}
+});

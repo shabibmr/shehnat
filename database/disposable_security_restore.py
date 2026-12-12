@@ -36,12 +36,12 @@ DO $$ BEGIN
 END $$;
 RESET ROLE;
 SET LOCAL ROLE shehnat_api_trade;
-DO $ DECLARE denied boolean; BEGIN
+DO $$ DECLARE denied boolean; BEGIN
  IF has_function_privilege(current_user,'public.ledger_post(text,text,jsonb,text,text,uuid,uuid)','EXECUTE') OR has_table_privilege(current_user,'public.ledger_entries','INSERT,UPDATE,DELETE,TRUNCATE') THEN RAISE EXCEPTION 'API privileged'; END IF;
  denied:=false; BEGIN PERFORM payload_encrypted FROM public.payment_webhook_events LIMIT 1; EXCEPTION WHEN insufficient_privilege THEN denied:=true; END;
  IF NOT denied THEN RAISE EXCEPTION 'raw webhook payload exposed'; END IF;
  denied:=false; BEGIN PERFORM destination_snapshot_encrypted FROM public.withdrawals LIMIT 1; EXCEPTION WHEN insufficient_privilege THEN denied:=true; END;
  IF NOT denied THEN RAISE EXCEPTION 'raw withdrawal destination exposed'; END IF;
-END $;
+END $$;
 ROLLBACK;"""
     psql(connection,sql)
