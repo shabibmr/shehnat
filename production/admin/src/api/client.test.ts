@@ -1,5 +1,5 @@
 import {afterEach,describe,expect,it,vi} from 'vitest';
-import {request,requestBlob,setTokenProvider,setUnauthorizedHandler,invalidateApiSession} from './client';
+import {request,requestBlob,setTokenProvider,setUnauthorizedHandler,invalidateApiSession,captureApiSession} from './client';
 afterEach(()=>{vi.unstubAllGlobals();setTokenProvider(async()=>null);setUnauthorizedHandler(()=>{});});
 describe('authenticated API requests',()=>{
  it('reports 401 without replaying a mutation',async()=>{
@@ -75,4 +75,19 @@ describe('session isolation during response body consumption',()=>{
   finish(new Blob(['synthetic evidence'],{type:'application/pdf'}));
   await expect(pending).rejects.toMatchObject({status:401,code:'session_changed'});
  });
+});
+
+
+it('prevents a delayed local operation from beginning a request under a replacement session',async()=>{
+ const fetchMock=vi.fn(async()=>Response.json({id:'synthetic'}));
+ vi.stubGlobal('fetch',fetchMock);
+ const ensureSession=captureApiSession();
+ let finish!:()=>void;
+ const localRead=new Promise<void>(resolve=>{finish=resolve;});
+ const operation=(async()=>{await localRead;ensureSession();return request('POST','/api/v1/staff/synthetic');})();
+ invalidateApiSession();
+ finish();
+ await expect(operation).rejects.toMatchObject({code:'session_changed'});
+ expect(fetchMock).not.toHaveBeenCalled();
+ expect(()=>captureApiSession()()).not.toThrow();
 });
