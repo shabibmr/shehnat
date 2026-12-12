@@ -1,0 +1,26 @@
+# Candidate-only unit suite. No push/MR pipeline, deployment, database or gate changes.
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "api" && $CI_COMMIT_BRANCH == "integration/investor-a01-a11"'
+    - when: never
+stages:
+  - test
+investor_unit:
+  stage: test
+  image: ubuntu:24.04
+  timeout: 30m
+  retry: 0
+  variables:
+    DEBIAN_FRONTEND: noninteractive
+    FLUTTER_SUPPRESS_ANALYTICS: "true"
+  before_script:
+    - apt-get update -qq
+    - apt-get install -y --no-install-recommends git curl ca-certificates unzip xz-utils libglu1-mesa
+    - git clone --depth 1 --branch 3.50.2 https://github.com/flutter/flutter.git /opt/flutter
+    - git config --global --add safe.directory /opt/flutter
+    - export PATH="/opt/flutter/bin:$PATH"
+    - flutter --version
+  script:
+    - cd production/investor
+    - flutter pub get
+    - flutter test --reporter expanded

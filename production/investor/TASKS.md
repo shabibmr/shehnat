@@ -215,3 +215,23 @@ INV-09/15: anonymous approved Shareholder/waiver disclosure fields are consumed 
 
 
 **Native engineering closure (11 December 2026):** PR [#61](https://github.com/shabibmr/shehnat/pull/61) merged at `3d7416e605e24dfe90921bb1a9e405de031ca778` after all applicable workflows on integrated head `73ff8f117a53e81b6098293036e492185dc21849` succeeded: [Investor PR](https://github.com/shabibmr/shehnat/actions/runs/48638919078), [Investor push](https://github.com/shabibmr/shehnat/actions/runs/48638909468), [native PR retry](https://github.com/shabibmr/shehnat/actions/runs/48638919062). Both Investor runs: seven offline checks, 130 Flutter tests, clean analysis, successful web release. Android [job 149495581198](https://github.com/shabibmr/shehnat/actions/runs/48638919062/job/149495581198): Temurin 21, debug APK, missing-key rejection, normal release lint and 55.1 MB synthetic-key signed release APK. iOS [job 149495580149](https://github.com/shabibmr/shehnat/actions/runs/48638919062/job/149495580149): missing-options rejection, 24.4 MB unsigned release Runner.app, final built Info.plist bundle and both synthetic callback schemes asserted, no empty/unresolved scheme. All four prior corrected-head runs at `c67754a` passed (48638335705, 48638323543, 48638335753, 48638323459); integrated change was TASKS.md only, so no native push run was triggered. First integrated native attempt encountered Maven Central HTTP 429 and cancelled iOS; retry passed without code changes. Main was synchronized at `7301ca1` before merge. This supersedes intermediate pending CI notes. No actual Firebase registration/configuration, approved signing, independent artifact signer verification, physical device tests, browser multi-tab, independent security review or staging UAT accepted. No deployment, live migration, publishing or financial gate activation. Post-merge CI is tracked separately.
+
+## Investor review A-01–A-11 implementation candidate (12 December 2026)
+
+Dedicated GitLab branch `integration/investor-a01-a11` based on main `71dd63ed`. Preserves original MRs !68/!69/!70/!72/!81 and incorporates the !81, !70, !72 and !69 code changes without merging their branches. Commits `16b1c4a9`, `fa098944`, `cf753a48`, `c2e5fc68`, `5e7473cd`, `0adfcfd1`.
+
+| Item | Candidate implementation | Outstanding dependency / verification |
+|---|---|---|
+| A-01 | Explicit holding version in URL, API query, ownership-scoped SQL, response identity check and read cache key; old ambiguous listing-only requests fail closed | Historical version-specific progress/posted return links and positive PostgreSQL acceptance |
+| A-02 | Clear paginated read data after authorization/version failure | Unit and integrated authorization acceptance |
+| A-03 | Endpoint catalog reconciled to candidate routes | Cross-client generated contract verification |
+| A-04 | Typed exact-cent loaded-holding totals and explicit non-authoritative disclosure | Backend reconciled account-wide summary and stable snapshot |
+| A-05 | Shared wallet/dashboard/portfolio refresh orchestration including wallet statements after withdrawal | Integrated journey tests |
+| A-06 | Reference-counted listing-route leases remove and close detail loaders when last owning route leaves | Actual browser/navigation lifecycle verification |
+| A-07 | Withdrawal load generation fencing and command exclusion | Regression and integrated command acceptance |
+| A-08 | Existing offset-based withdrawal history paging and record deduplication | Real PostgreSQL history/reconciliation; bank onboarding and external payout excluded |
+| A-09 | Read acknowledgement retains older loaded notifications and reconciles authoritative unread count | Integrated notification event/policy and delivery remain separate |
+| A-10 | Safe support reference formatting and recovery messages in portfolio, wallet, withdrawal, top-up and inbox | App-wide error UX review |
+| A-11 | Top-up history model and load-more UI accept only an advertised advancing offset; bounded legacy history remains explicit | Backend currently returns no nextOffset; paging integration remains disabled until the contract is implemented |
+
+One API-triggered GitLab pipeline is configured on this candidate branch for a single `flutter test` invocation. No passing result is claimed before evidence is available. No database migration application, deployment, Firebase modification, provider activation, external payout, financial gate activation or merge. Original migrations 070/071/073 are carried unchanged; verify reservations and applied inventory before future integration. Backend multi-entry wallet identity, posted settlement reconciliation, financial approvals and all prior UAT remain open.

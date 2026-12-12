@@ -430,3 +430,8 @@ PR #64 merged into main at ff3f7fec44be728651b0670bd657678b1a059de1 from validat
 - [ ] P0 Run the script on the developer's macOS machine, fix all failures, and attach the consolidated summary. This repository-side environment cannot execute the user's local Mac test suite.
 - [ ] P0 Audit all production package manifests and add explicit backend, Supabase pgTAP, integration/device and native checks where the corresponding local services and test harness are available. Never run destructive database resets against shared or production environments.
 - [ ] Keep task completion and release acceptance separate: a local green run does not establish live staging UAT, signed-device acceptance or financial policy approval.
+
+## Investor A-01–A-11 candidate (12 December 2026)
+- Implementation branch `integration/investor-a01-a11`: version-pinned holdings, fail-closed reads, unified refresh, route leases, reviewed withdrawal history and load fencing, retained inbox pages, safe support references, and capability-gated top-up history pagination. See `production/investor/TASKS.md` for the exact item-by-item boundary.
+- [ ] Single Flutter unit/widget suite evidence at exact candidate SHA; no passing result claimed.
+- [ ] Combined DB/API/browser/native and staging acceptance, backend authoritative totals and wallet ledger identity, historical progress and settlement reconciliation, payment paging contract and external policy dependencies remain outstanding. No merge, live migration, deployment or financial activation.
