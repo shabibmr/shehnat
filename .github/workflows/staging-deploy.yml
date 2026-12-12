@@ -7,7 +7,25 @@ concurrency:
   group: shehnat-staging
   cancel-in-progress: false
 jobs:
+  browser-release-gate:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Require successful real browser acceptance of exact main revision
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node .github/scripts/browser-acceptance.mjs release
   deploy:
+    needs: browser-release-gate
     if: github.ref == 'refs/heads/main'
     environment: staging
     runs-on: ubuntu-24.04

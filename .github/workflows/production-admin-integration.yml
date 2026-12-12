@@ -3,10 +3,10 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['production/local/**','production/admin/**','production/backend/**','database/**','.github/workflows/production-admin-integration.yml']
+    # Count every merged PR, including documentation-only changes.
   pull_request:
     branches: [main]
-    paths: ['production/local/**','production/admin/**','production/backend/**','database/**','.github/workflows/production-admin-integration.yml']
+    paths: ['production/local/**','production/admin/**','production/backend/**','database/**','.github/workflows/production-admin-integration.yml','.github/scripts/browser-acceptance*.mjs']
 permissions:
   contents: read
 # One run per PR: a new push cancels that PR's older run. Runs on main finish.
@@ -14,6 +14,28 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
+  browser-policy:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    outputs:
+      run_browser: ${{ steps.plan.outputs.run_browser }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test .github/scripts/browser-acceptance.test.mjs
+      - name: Decide browser acceptance and record deferred status
+        id: plan
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node .github/scripts/browser-acceptance.mjs plan
   pg18-validation:
     runs-on: ubuntu-24.04
     steps:
@@ -43,8 +65,8 @@ jobs:
       - if: always()
         uses: ./.github/actions/local-postgres-stop
   browser:
-    # Temporary batch acceptance; manual dispatch always exercises the original suite.
-    if: ${{ github.event_name == 'workflow_dispatch' || vars.BROWSER_ACCEPTANCE_MODE == 'per_pr' }}
+    needs: browser-policy
+    if: needs.browser-policy.outputs.run_browser == 'true'
     # Playwright 1.56.1 supports Ubuntu 24.04; the job uses the runner's Docker.
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -111,3 +133,42 @@ jobs:
           path: production/local/test-results/results.json
           if-no-files-found: warn
           retention-days: 7
+  admin-browser:
+    needs: browser-policy
+    if: needs.browser-policy.outputs.run_browser == 'true'
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: production/admin
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --no-audit --no-fund
+      - run: npm install --no-save --package-lock=false --no-audit --no-fund @playwright/test@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - name: Run Admin Playwright acceptance
+        run: npx playwright test
+      - run: git diff --exit-code -- package.json package-lock.json
+  investor-browser:
+    needs: browser-policy
+    if: needs.browser-policy.outputs.run_browser == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: production/investor
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.2'
+          channel: stable
+      - run: flutter pub get --enforce-lockfile
+      - name: Browser-origin contribution locking
+        run: flutter test --platform chrome test/contribution_lock_browser.dart
