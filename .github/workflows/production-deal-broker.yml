@@ -2,46 +2,50 @@ name: Production Deal Broker validation
 on:
   push:
     branches: [main]
-    paths:
-      - 'production/deal_broker/**'
-      - 'production/packages/shehnat_ui/**'
-      - '.github/workflows/production-deal-broker.yml'
   pull_request:
     branches: [main]
-    paths:
-      - 'production/deal_broker/**'
-      - 'production/packages/shehnat_ui/**'
-      - '.github/workflows/production-deal-broker.yml'
+  schedule:
+    - cron: '37 0 * * *'
   workflow_dispatch:
     inputs:
       native_builds:
         description: 'Also build Android and iOS (full verification)'
         type: boolean
-        default: false
+        default: true
 permissions:
   contents: read
 concurrency:
   group: deal-broker-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
-  # The Flutter app (production/deal_broker) is not on main yet; until it lands,
-  # skip the Flutter jobs instead of failing on a missing directory.
-  app-present:
+  native-policy:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
     outputs:
-      present: ${{ steps.check.outputs.present }}
+      run_android: ${{ steps.plan.outputs.run_android }}
+      run_ios: ${{ steps.plan.outputs.run_ios }}
+      run_validation: ${{ steps.plan.outputs.run_validation }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-          sparse-checkout: production/deal_broker/pubspec.yaml
-          sparse-checkout-cone-mode: false
-      - id: check
-        run: |
-          if test -f production/deal_broker/pubspec.yaml; then echo present=true; else echo present=false; echo 'production/deal_broker is not on this branch; skipping Flutter jobs.' >&2; fi >> "$GITHUB_OUTPUT"
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+      - run: test -f production/deal_broker/pubspec.yaml
+      - run: node --test .github/scripts/native-acceptance.test.mjs
+      - name: Plan exact-revision native acceptance
+        id: plan
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          MANUAL_NATIVE: ${{ inputs.native_builds }}
+        run: node .github/scripts/native-acceptance.mjs plan deal_broker
   validation:
-    needs: app-present
-    if: needs.app-present.outputs.present == 'true'
+    needs: native-policy
+    if: needs.native-policy.outputs.run_validation == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     defaults:
@@ -64,8 +68,8 @@ jobs:
       - run: flutter build web --no-pub --release --base-href /deal-broker/
 
   android:
-    needs: app-present
-    if: needs.app-present.outputs.present == 'true' && (github.event_name != 'workflow_dispatch' || inputs.native_builds)
+    needs: [native-policy, validation]
+    if: needs.native-policy.outputs.run_android == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     defaults:
@@ -82,10 +86,11 @@ jobs:
           flutter-version: '3.50.2'
           channel: stable
       - run: flutter pub get --enforce-lockfile
-      - run: flutter build apk --debug --no-pub
+      - name: Compile Deal Broker Android debug
+        run: flutter build apk --debug --no-pub
   ios:
-    needs: app-present
-    if: needs.app-present.outputs.present == 'true' && (github.event_name != 'workflow_dispatch' || inputs.native_builds)
+    needs: [native-policy, validation]
+    if: needs.native-policy.outputs.run_ios == 'true'
     runs-on: macos-latest
     timeout-minutes: 45
     defaults:
@@ -98,4 +103,26 @@ jobs:
           flutter-version: '3.50.2'
           channel: stable
       - run: flutter pub get --enforce-lockfile
-      - run: flutter build ios --simulator --debug --no-codesign --no-pub
+      - name: Compile Deal Broker iOS simulator
+        run: flutter build ios --simulator --debug --no-codesign --no-pub
+  native-acceptance:
+    needs: [native-policy, android, ios, validation]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+      - name: Enforce applicable native acceptance
+        env:
+          POLICY_RESULT: ${{ needs.native-policy.result }}
+          RUN_ANDROID: ${{ needs.native-policy.outputs.run_android }}
+          RUN_IOS: ${{ needs.native-policy.outputs.run_ios }}
+          ANDROID_RESULT: ${{ needs.android.result }}
+          IOS_RESULT: ${{ needs.ios.result }}
+          RUN_VALIDATION: ${{ needs.native-policy.outputs.run_validation }}
+          VALIDATION_RESULT: ${{ needs.validation.result }}
+        run: node .github/scripts/native-acceptance.mjs gate
