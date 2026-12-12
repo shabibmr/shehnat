@@ -13,7 +13,12 @@ function list(v:unknown):unknown[]{if(!Array.isArray(v))throw Error('Invalid shi
 function cents(v:unknown):string|null{if(v===null)return null;const value=str(v);if(!/^\d+$/.test(value))throw Error('Invalid expense amount');return value;}
 export function decodeExecution(v:unknown,id:string){
  const o=obj(v);if(str(o.shipmentId)!==id)throw Error('Unexpected shipment');
- return {shipmentId:id,version:int(o.version),derivedStage:o.derivedStage===null?null:int(o.derivedStage),steps:list(o.steps).map(x=>{const s=obj(x);return {id:str(s.id),sequence:int(s.sequence_no),name:str(s.name),owner:str(s.owner_kind),ownerUser:nullable(s.owner_user_id),status:str(s.status),verification:bool(s.verification_required),completedBy:nullable(s.completed_by)};}),history:list(o.history).map(x=>{const h=obj(x);return {id:str(h.id),stepId:nullable(h.step_id),actorId:str(h.actor_id),action:str(h.action),version:int(h.version),createdAt:str(h.created_at)};})};
+ // Migration 065 deliberately preserves the original plan fields and projects
+ // effective_* values separately. Never fall back to the original owner,
+ // assignment or sequence: an explicitly cleared assignment is null.
+ const steps=list(o.steps).map(x=>{const s=obj(x);return {id:str(s.id),sequence:int(s.effective_sequence_no),name:str(s.name),owner:str(s.effective_owner_kind),ownerUser:nullable(s.effective_owner_user_id),status:str(s.status),verification:bool(s.verification_required),completedBy:nullable(s.completed_by)};});
+ if(new Set(steps.map(s=>s.id)).size!==steps.length||new Set(steps.map(s=>s.sequence)).size!==steps.length)throw Error('Invalid shipment execution steps');
+ return {shipmentId:id,version:int(o.version),planRevision:int(o.planRevision),operationsTakeover:bool(o.operationsTakeover),derivedStage:o.derivedStage===null?null:int(o.derivedStage),steps,history:list(o.history).map(x=>{const h=obj(x);return {id:str(h.id),stepId:nullable(h.step_id),actorId:str(h.actor_id),action:str(h.action),version:int(h.version),createdAt:str(h.created_at)};})};
 }
 export function decodeExpenses(v:unknown){const o=obj(v);return {hasMore:bool(o.hasMore),executionEnabled:bool(o.executionEnabled),paidCents:cents(o.paidCents),items:list(o.items).map(x=>{const e=obj(x);return {id:str(e.id),kind:str(e.expense_kind),description:str(e.description),status:str(e.status),version:int(e.version),planned:cents(e.planned_amount_cents),actual:cents(e.actual_amount_cents),paid:cents(e.paid_cents),journal:nullable(e.ledger_transaction_id),createdAt:str(e.created_at)};})};}
 type Execution=ReturnType<typeof decodeExecution>;
@@ -29,13 +34,21 @@ export function allowedAction(d:Execution,actorId:string,stepId?:string):Action|
  if(!stepId)return d.version===0?'activate':null;
  if(d.version===0)return null;
  const s=d.steps.find(x=>x.id===stepId);if(!s)return null;
- if(s.status==='pending'&&s.owner==='operations'&&(!s.ownerUser||s.ownerUser===actorId)&&d.steps.every(x=>x.sequence>=s.sequence||x.status==='verified'||(x.status==='done'&&!x.verification)))return 'start';
- if(s.status==='in_progress'&&s.owner==='operations'&&(!s.ownerUser||s.ownerUser===actorId))return 'complete';
+ const ownsStep=(s.owner==='operations'&&(s.ownerUser===null||s.ownerUser===actorId))||(s.owner==='manager'&&d.operationsTakeover);
+ if(s.status==='pending'&&ownsStep&&d.steps.every(x=>x.sequence>=s.sequence||x.status==='verified'||x.status==='skipped'||(x.status==='done'&&!x.verification)))return 'start';
+ if(s.status==='in_progress'&&ownsStep)return 'complete';
  if(s.status==='done'&&s.verification&&s.completedBy&&s.completedBy!==actorId)return 'verify';
  return null;
+}
+// The SQL receipt in migrations 056/065 is bound to the shipment and the
+// next execution version. A malformed or foreign receipt is not success.
+export function decodeExecutionReceipt(v:unknown,shipmentId:string,previousVersion:number){
+ const o=obj(v),version=int(o.version),derivedStage=o.derivedStage===null?null:int(o.derivedStage);
+ if(str(o.shipmentId)!==shipmentId||!Number.isSafeInteger(previousVersion)||previousVersion<0||version!==previousVersion+1)throw Error('Unrecognized shipment transition receipt; refresh before retry');
+ return {shipmentId,version,derivedStage};
 }
 export const operations={
  execution:async(id:string)=>decodeExecution(await request<unknown>('GET',`/api/v1/shipments/${id}/execution`),id),
  expenses:async(id:string)=>decodeExpenses(await request<unknown>('GET',`/api/v1/shipments/${id}/expenses`)),
- act:(id:string,version:number,action:Action,stepId?:string,evidence?:Evidence)=>{const body:Command={version,action,...(stepId?{stepId}:{}),...(action==='complete'&&evidence?{evidence}:{})};return request<unknown>('POST',`/api/v1/shipments/${id}/execution`,body);},
+ act:async(id:string,version:number,action:Action,stepId?:string,evidence?:Evidence)=>{const body:Command={version,action,...(stepId?{stepId}:{}),...(action==='complete'&&evidence?{evidence}:{})};return decodeExecutionReceipt(await request<unknown>('POST',`/api/v1/shipments/${id}/execution`,body),id,version);},
 };

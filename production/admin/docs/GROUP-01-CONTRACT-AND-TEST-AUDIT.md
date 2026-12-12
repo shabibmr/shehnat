@@ -1,0 +1,50 @@
+# Group 01 — ENG-03/04/06 contract and regression checkpoint
+
+**Baseline:** `51496682a3fac9f118845a11a6b0da6561d90e9e` (documentation-only successor to tested code `f761cef1`).  
+**Status:** static review and corrective implementation; tests authored, not executed. No backend response schema or generated declarations changed. No new CI or deployment.
+
+## ENG-03: six concrete contract gaps
+
+Reviewed all 21 Admin API source modules (including client/reference/helpers) and direct review/history call sites inspected during this checkpoint. Existing dynamic staff-route inventory discovers every registered staff path; its previously accepted staff/common/shared scope remains unchanged and still requires zero unexplained missing contracts. The explicitly enumerated shared Admin inventory contained only nine operations. Six additional registered shared operations used by the Admin have request schemas where applicable but no explicit 2xx response schema:
+
+| Method/path | Admin caller | Backend producer and effective SQL | Required contract correction |
+| --- | --- | --- | --- |
+| GET /api/v1/shipments/{id}/execution | operations.ts | shipment-execution.ts; migration 065 replaces shipment_execution_read | Preserve full effective projection, original fields used by other clients, exact nullable assignments, effective Step fields, history and schedule. |
+| POST /api/v1/shipments/{id}/execution | operations.ts | shipment-execution.ts; migration 065 shipment_execute | Shipment ID, next execution version, nullable derived stage, exact status/error semantics. |
+| GET /api/v1/shipments/{id}/amendments | amendmentRead.ts | amendments.ts; migration 065 amendment_read | Full effective plan, before/after snapshots, exact string cents, incident/amendment pages, nulls, schedule and gates. |
+| POST /api/v1/shipments/{id}/amendments | amendmentCommands.ts | amendments.ts; migration 065 amendment_propose | 201 new receipt includes financeRequired; 200 replay omits that field and returns current stored state. |
+| POST /api/v1/shipments/{id}/incidents | incidentProposal.ts | amendments.ts; migration 065 incident_report | 201 reported version 1 vs 200 current-state replay, exact ID/status/version/replayed. |
+| POST /api/v1/shipments/{id}/expenses | unplannedExpense.ts | expenses.ts; migration 065 replaces expense_propose | 201 proposed version 1 vs 200 current-state replay; preserve all callers and exact request cents. |
+
+The backend contract inventory now separately records these six known gaps and rejects unexpected additions, missing routes, or a stale known-gap set. Existing nine shared contracts remain required; no successful contract assertion has been weakened. A passing inventory with the known gaps does NOT constitute complete Admin API contract acceptance. All six require actual producer schemas, real serializer fixtures (including original/effective fields, exact nullable values, all replay variants and consumer compatibility), actual OpenAPI generation, type adoption where useful and mandatory checked-in drift verification. Do not generate declarations by hand. The GET execution view returns full row JSON including effective aliases; a narrow schema based only on the Admin decoder would silently strip fields used by other clients. Audit all consumers before changing it.
+
+ENG-03 remains in progress until the six are implemented and fresh generation/contract checks pass. No claim that every other client call site or serializer variant has been exhaustively audited.
+
+## ENG-04: test coverage reconciliation
+
+| Area | Existing assertion evidence inspected | Remaining acceptance or focused test work |
+| --- | --- | --- |
+| Core registration, KYC, approvals, listing review | 17 named real-stack browser scenarios in production/local/tests/admin.spec.mjs, synthetic review Playwright suite, review/queue component tests | Re-run exact-release browser tests, role/denial/stale cases in new modules; live Firebase and cross-app staging journeys. |
+| Shipment execution | operations.test.ts: activation, assignment, self-verification, required evidence | New effective-plan/skip/takeover/receipt regressions; rendered capability/version/plan-revision guard and live role paths still required. |
+| Amendment decisions/proposals | amendmentCommands.test.ts: nine proposal kinds, immutable idempotency, two-stage cost decision, resale preflight, closed gates; restricted-amendments.test.mjs: real HTTP authorization, conflict/replay, gate denial, unchanged ledger | New contradictory fresh receipt regression; real browser all nine kinds, stale snapshots, reviewer and finance separation, evidence selection. |
+| Incident and expense proposals | incidentProposal.test.ts, unplannedExpense.test.ts: immutable payload and idempotency | New incident decision receipt-status regression; component/browser confirmation, recovery and evidence; financial resolution remains policy-blocked. |
+| Cancellation and Treasury | adminReviewModels.test.ts: refund gate/source, exposure arithmetic, overdue basis; treasuryPolicy, fundingReconciliation, financialOverview tests | Maker-checker and cancellation/refund browser flows, lost response/replay and original-source evidence; certified reconciliation and settlement still incomplete. |
+| Operations reporting | operationsReporting.test.ts, amendmentRead.test.ts: effective dates, exact cents, immutable snapshots, malformed payload denial | Real UI overdue/dashboard, reporting across revisions and actual accessibility. |
+| Staff/audit/notifications | staffIdentity, adminNavigation, auditInbox tests and prior recipient-isolation browser scenario | Existing staff lifecycle, owner audit export and role revocation browser acceptance; policy decisions separate. |
+| New work not implemented | Counterparty verification, Broker terms acceptance, template publication, independent settlement | Test after implementation; cannot claim acceptance of absent commands. |
+
+ENG-04 is in progress: targeted regressions authored; full component/browser matrix and actual execution remain open.
+
+## ENG-06: confirmed source defects corrected
+
+1. **Effective Step execution projection:** migration 065 leaves original sequence_no, owner_kind and owner_user_id intact, returning effective_sequence_no, effective_owner_kind and effective_owner_user_id separately. Old Admin decoding used original values, so reorder/owner/assignment amendments were not reflected, including explicit unassignment. Decode effective values strictly, reject duplicate identities/sequences and missing effective data. Treat skipped predecessors as complete and follow the server's operations takeover rule. UI uses the existing server-reported operations capability (operations or owner) before offering/executing transitions; checks selected plan and execution revisions and still relies on server authorization/funding gates. No new financial capability or gate change.
+2. **Execution receipt:** migration 065 returns shipmentId, version and derivedStage. Previously any successful JSON was accepted. Require matching shipment and exactly next execution version before reporting success; malformed receipt leaves the command unresolved and requires refresh, never automatic replay.
+3. **Amendment/incident receipt:** fresh amendment receipt must be proposed/version 1, while replay can reflect later stored state. Incident decision receipt must match requested review/reject/resolve outcome and version, never authorize financial execution. Negative tests authored.
+
+Do not treat these fixes as accepted until actual tests run. Added/amended Step evidence remains a separate residual (original-plan requirements vs effective evidence selection), as do rendered UI role and stale-plan tests. No backend policy or SQL changes; no generated declaration drift intentionally introduced.
+
+## Next
+
+- Implement six producer response schemas and serializer tests with all existing consumers preserved; regenerate checked-in declarations from the actual locked build, not handwritten output.
+- Add dedicated rendered component and real browser scenarios for changed effective steps, takeover, skipped predecessors, capability denial, stale plan and malformed receipt; execute the authored regressions.
+- ENG-05 requires exact main browser acceptance after engineering changes; ENG-07 dependency security still open.

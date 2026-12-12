@@ -38,7 +38,7 @@ Groups 01 and 02 can run in parallel, then Group 03 establishes restricted stagi
 | ENG-03 | In progress | Verify Admin API contracts, generated types and mandatory schema drift checks. |
 | ENG-04 | In progress | Identify missing unit and component tests. |
 | ENG-05 | Open | Execute deferred Admin, Investor and real-stack browser tests on the exact release revision. |
-| ENG-06 | Open | Fix identified regressions and add focused tests. |
+| ENG-06 | In progress | Fix identified regressions and add focused tests. |
 | ENG-07 | Open | Verify dependency security and record unresolved findings. |
 | ENG-08 | Verified | Record branch reconciliation and archive all 21 branch HEAD SHAs before separately authorized cleanup. |
 
@@ -270,3 +270,8 @@ Arabic/RTL and productivity enhancements can be explicitly deferred. ADM-102 (Re
 ## Group 01 reconciliation checkpoint — 2026-12-12
 
 ENG-01/02/08 verified for reconciliation and historical SHA register only. ADM tracker now 54 checked / 48 open. ENG-03/04 in progress; ENG-05/06/07 open. See [full matrix and CI limitations](docs/GROUP-01-RECONCILIATION.md). No fresh execution, release acceptance, staging changes or branch deletion.
+
+
+## Group 01 contract and regression checkpoint
+
+ENG-03/04/06 in progress. [Contract-gap and regression audit](docs/GROUP-01-CONTRACT-AND-TEST-AUDIT.md) identifies six registered shared shipment operations without explicit success schemas; separately tracks the gaps without weakening the accepted baseline. Corrective Admin source and regression tests authored for effective amended Steps, skipped predecessors/takeover, current operations capability and plan revision, execution receipts, and amendment/incident receipt consistency. No test execution or generated schema changes in this checkpoint. Remaining producer contracts, actual API generation, rendered/browser acceptance and dependency review are open.

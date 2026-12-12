@@ -184,3 +184,8 @@ Prior audit found 12 direct ancestry merges, 8 alternative-history merges and 1 
 | ENG-08 | Verified (historical SHA register) | All 21 prior SHA strings recorded; refs already absent when rechecked. |
 
 No source, migration, environment, release gate, policy, deployment, or branch refs changed except advancing main with these documentation changes. No live or financial activation. Reconcile and run browser acceptance on the selected final main SHA before deployment.
+
+
+## Subsequent ENG-03/04/06 checkpoint
+
+See [contract and test audit](GROUP-01-CONTRACT-AND-TEST-AUDIT.md). Six shared success-schema gaps recorded; effective Step execution and command receipt defects corrected in source with targeted regression tests authored. ENG-03, ENG-04 and ENG-06 in progress, not verified. Original reconciliation totals unchanged. No fresh CI or live acceptance.

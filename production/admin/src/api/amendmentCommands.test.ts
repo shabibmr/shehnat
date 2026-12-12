@@ -70,3 +70,20 @@ it('accepts only nonposting version-bound resale screening receipts',async()=>{
  vi.stubGlobal('fetch',vi.fn(async()=>Response.json({...result,financialExecutionAuthorized:true})));
  await expect(resalePreflight(step,input)).rejects.toThrow();
 });
+
+it('rejects a contradictory fresh amendment receipt but permits current-state idempotent recovery',async()=>{
+ const intent=buildIntent(shipment,key,step,2,1,'duration','30','change',doc);
+ setTokenProvider(async()=> 'synthetic');
+ const f=vi.fn(async()=>Response.json({id:step,status:'reviewed',version:2,replayed:false}));vi.stubGlobal('fetch',f);
+ await expect(submitAmendment(intent)).rejects.toThrow('Unrecognized amendment receipt');
+ vi.stubGlobal('fetch',vi.fn(async()=>Response.json({id:step,status:'reviewed',version:2,replayed:true})));
+ await expect(submitAmendment(intent)).resolves.toMatchObject({status:'reviewed',version:2,replayed:true});
+});
+it('requires the incident receipt status to match the exact requested decision',async()=>{
+ setTokenProvider(async()=> 'synthetic');
+ const body={version:1,action:'review' as const,reason:'Reviewed evidence'};
+ vi.stubGlobal('fetch',vi.fn(async()=>Response.json({id:step,status:'resolved',version:2,replayed:false,financialExecutionAuthorized:false})));
+ await expect(decideIncident(step,body)).rejects.toThrow('Unrecognized incident decision receipt');
+ vi.stubGlobal('fetch',vi.fn(async()=>Response.json({id:step,status:'reviewed',version:2,replayed:true})));
+ await expect(decideIncident(step,body)).resolves.toMatchObject({status:'reviewed',replayed:true});
+});

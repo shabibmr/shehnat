@@ -33,7 +33,7 @@ export function buildIntent(shipmentId:string,key:string,stepId:string,planRevis
 export async function submitAmendment(intent:Intent){
  const x=decodeIntent(intent,intent.shipmentId);
  const result=await request<unknown>('POST',`/api/v1/shipments/${x.shipmentId}/amendments`,x.body,x.key);
- if(!record(result)||!validId(result.id)||!validRevision(result.version)||result.version<1||typeof result.status!=='string'||typeof result.replayed!=='boolean')throw Error('Unrecognized amendment receipt; recover with the same request key');
+ if(!record(result)||!validId(result.id)||!validRevision(result.version)||result.version<1||typeof result.status!=='string'||typeof result.replayed!=='boolean'||(!result.replayed&&(result.status!=='proposed'||result.version!==1)))throw Error('Unrecognized amendment receipt; recover with the same request key');
  return {id:result.id,version:result.version,status:result.status,replayed:result.replayed};
 }
 type IncidentOperation=paths['/api/v1/staff/shipment-incidents/{id}/decision']['post'];
@@ -44,9 +44,10 @@ export function incidentActions(status:string,kind:string,authorized:boolean):In
  return status==='reviewed'&&kind==='delay'?['resolve']:[];
 }
 export async function decideIncident(id:string,body:IncidentOperation['requestBody']['content']['application/json']){
- if(!validId(id)||!validRevision(body.version)||body.version<1||!reasonOk(body.reason))throw Error('Invalid incident decision');
+ if(!validId(id)||!validRevision(body.version)||body.version<1||!reasonOk(body.reason)||!['review','reject','resolve'].includes(body.action))throw Error('Invalid incident decision');
  const result=await request<IncidentOperation['responses'][200]['content']['application/json']>('POST',`/api/v1/staff/shipment-incidents/${id}/decision`,body);
- if(result.id!==id||!validRevision(result.version)||result.version!==body.version+1||typeof result.replayed!=='boolean'||(result.financialExecutionAuthorized!==undefined&&result.financialExecutionAuthorized!==false))throw Error('Unrecognized incident decision receipt');
+ const expected=body.action==='review'?'reviewed':body.action==='reject'?'rejected':'resolved';
+ if(result.id!==id||!validRevision(result.version)||result.version!==body.version+1||result.status!==expected||typeof result.replayed!=='boolean'||(result.financialExecutionAuthorized!==undefined&&result.financialExecutionAuthorized!==false))throw Error('Unrecognized incident decision receipt');
  return result;
 }
 
