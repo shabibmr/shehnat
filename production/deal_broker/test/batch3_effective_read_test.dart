@@ -21,12 +21,14 @@ ExecutionJson amendment()=>{'shipmentId':id,'planRevision':3,'effectiveCycleDays
   'effectivePlan':{'steps':[{'id':added,'name':'Added','ownerKind':'operations','ownerUserId':null,'sequenceNo':1,'durationDays':4,'verificationRequired':true,'costCents':'1000','requiredDocuments':['proof']}]},
   'schedule':{'originalCycleDays':10,'effectiveCycleDays':12,'fundedAt':'2026-12-01T00:00:00Z','revisedExpectedAt':'2026-12-13T00:00:00Z','late':true},
   'stepSchedule':[{'stepId':added,'plannedEndAt':null,'startedAt':null,'expectedEndAt':'2026-12-12T00:00:00Z','late':true}],
-  'items':[{'id':id,'kind':'add','version':2,'status':'applied','reason':'Synthetic','created_at':'2026-12-01T00:00:00Z'}],
+  'items':[{...row(0),'id':id,'kind':'add','version':2,'status':'applied','applied_revision':3,'base_revision':2,'reason':'Synthetic'}],
   'incidents':[],'hasMore':false,'incidentsHasMore':false};
 const root='/api/v1/me/listings/$id';
 ExecutionJson listing()=>{'id':id,'listing_number':'SYNTHETIC-1','status':'live','version':3,'current_revision':1,'approved_version_id':added};
 ExecutionJson detail()=>{'listing':listing(),'plan':{'id':added,'funding_target_cents':'105000'},'shipments':[{'id':id,'name':'Synthetic shipment','shipment_number':1,'planned_start_days':0}]};
-ExecutionJson row(int i)=>{'id':'00000000-0000-0000-0000-${i.toString().padLeft(12,'0')}','kind':'duration','version':1,'status':'proposed','reason':'Change $i','created_at':'2026-12-01T00:00:00Z'};
+ExecutionJson historical({String step=added,String cost='1000',int duration=2,int seq=1})=>{'id':step,'name':'Synthetic step','sequenceNo':seq,'durationDays':duration,'ownerKind':'manager','ownerUserId':null,'stageId':null,'verificationRequired':true,'requiredDocuments':['proof'],'costCents':cost};
+ExecutionJson row(int i)=>{'id':'00000000-0000-0000-0000-${i.toString().padLeft(12,'0')}','kind':'duration','version':1,'status':'proposed','reason':'Change $i','created_at':'2026-12-01T00:00:00Z',
+ 'before_snapshot':{'steps':[historical()]},'after_snapshot':{'steps':[historical(duration:4)]},'base_revision':2,'applied_revision':null,'changes_cost':false,'evidence_version_id':added,'decision_reason':null};
 ExecutionJson page(int offset,{bool changed=false}){
   final a=amendment();
   a['items']=offset==0?[for(var i=0;i<100;i++)row(i)]:[row(changed?99:100)];
@@ -46,6 +48,59 @@ ExecutionJson answer(String path,int offset)=>switch(path){
   _=>throw StateError('Unexpected path $path'),
 };
 void main(){
+  test('amendment comparison preserves exact planned cost and changed step',(){
+    final j=row(0);
+    j['kind']='cost';j['changes_cost']=true;
+    j['before_snapshot']={'steps':[historical(cost:'9007199254740993')]};
+    j['after_snapshot']={'steps':[historical(cost:'9007199254740994')]};
+    final comparison=AmendmentComparison.fromJson(j);
+    expect(comparison.costDelta,BigInt.one);
+    expect(historicalMoney(comparison.costDelta),'0.01');
+    expect(comparison.differences.single.before?.id,added);
+    expect(comparison.appliedRevision,isNull);
+  });
+  test('amendment added and removed steps retain original identity',(){
+    final j=row(0);
+    j['before_snapshot']={'steps':[historical()]};
+    j['after_snapshot']={'steps':[historical(step:id)]};
+    final differences=AmendmentComparison.fromJson(j).differences;
+    expect(differences.length,2);
+    expect(differences.first.after,isNull);
+    expect(differences.last.before,isNull);
+  });
+  for(final mode in ['duplicate step','bad cost','wrong applied revision','bad evidence']){
+    test('reject malformed amendment $mode',(){
+      final j=row(0);
+      if(mode=='duplicate step'){j['after_snapshot']={'steps':[historical(),historical(seq:2)]};}
+      if(mode=='bad cost'){j['after_snapshot']={'steps':[historical(cost:'1.5')]};}
+      if(mode=='wrong applied revision'){j['status']='applied';j['applied_revision']=2;}
+      if(mode=='bad evidence'){j['evidence_version_id']='bad';}
+      expect(()=>AmendmentComparison.fromJson(j),throwsA(anything));
+    });
+  }
+  test('incident disclosure validates proposed outcome and does not infer settlement',(){
+    final j={'id':id,'incident_kind':'lost','proposed_outcome':'write_off','status':'reviewed','version':2,
+      'reason':'Synthetic incident','decision_reason':'Reviewed only','created_at':'2026-12-01T00:00:00Z','evidence_version_id':added};
+    final incident=IncidentDisclosure.fromJson(j);
+    expect(incident.status,'reviewed');expect(incident.outcome,'write_off');
+    expect(incident.decisionReason,'Reviewed only');
+    expect(()=>IncidentDisclosure.fromJson({...j,'incident_kind':'delay'}),throwsFormatException);
+  });
+  test('shared offset independent incident history validates complete rows',(){
+    final raw=execution(),a=page(0);
+    a['incidents']=[{'id':id,'incident_kind':'delay','proposed_outcome':null,'status':'resolved','version':2,'reason':'Synthetic delay',
+      'decision_reason':'Resolved','created_at':'2026-12-01T00:00:00Z','evidence_version_id':added}];
+    final first=EffectiveShipmentRead(raw,a,ShipmentExecution.fromJson(raw),extraPages:[page(100)]);
+    expect(first.comparisons.length,101);expect(first.resolutions.single.status,'resolved');
+    expect(first.incidentsHasMore,isFalse);
+    final bad=page(100);bad['incidents']=a['incidents'];
+    expect(()=>EffectiveShipmentRead(raw,a,ShipmentExecution.fromJson(raw),extraPages:[bad]),throwsStateError);
+  });
+  test('approved skipped step is finished without inventing verification',(){
+    final raw=execution();raw['steps'][0]['status']='skipped';
+    final step=ShipmentExecution.fromJson(raw).steps.single;
+    expect(step.finished,isTrue);expect(step.awaitingVerification,isFalse);
+  });
   for(final mode in ['success','wrong target','wrong shipment','stale execution','revoked session','pagination','duplicate page']){
     test('owned shipment repository: $mode',()async{
       final lease=SessionLease(()async=>'synthetic');

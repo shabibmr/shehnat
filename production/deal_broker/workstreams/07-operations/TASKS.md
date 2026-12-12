@@ -49,3 +49,20 @@ OPS-01/06/09/11/12/15/17/19/25: actor and manager preflight, activation history,
 
 ## Proposal contract audit — 2026-12-13
 Migration 065 and amendments.ts expose amendment/incident proposal APIs, both idempotent by actor/request key; amendment requires exact plan and execution revisions, incident does not. Clean owned amendment_evidence/incident_evidence mandatory. Migration 147 only adds expense_evidence; 058 recovery only identity/address, so typed upload/recovery and incident revision safety remain unresolved. No proposals, execution, staff decision or write-off enabled. Retain all 11 operations requirements.
+
+## Engineering scope and residual register — 2026-12-13
+49019553553 at 117335bf04107e105020217c6f288fe8dfca7624 passed all four jobs: presence 150777651134, validation 150777698520 exact lockfile, zero analysis issues, 142/142 tests and web, Android 150777698414, iOS 150777698498.
+| ID | Included | Retained residual |
+|---|---|---|
+| DBR-050 | owned active shipment dashboard, assigned filter | owned pagination (100 cap), partial read handling, staging |
+| DBR-051 | activation and server progress read | authoritative initial capital/release eligibility, no broker activation |
+| DBR-052 | effective cycle, server expected dates and delays | complete device/visual schedule acceptance |
+| DBR-053 | effective owner/assignee/sequence and takeover | restriction and assignment authorization acceptance |
+| DBR-054 | gated command repository and version/receipt checks | authoritative write eligibility and typed evidence; disabled |
+| DBR-055 | mandatory effective document types | secure typed upload/recovery, optional evidence and submitted history |
+| DBR-056 | independent verification status and timestamps | full verifier/negative acceptance |
+| DBR-057 | server-derived stage and history, approved skipped status | complete step/history acceptance |
+| DBR-058 | paged amendments, before/after revision and planned cost differences | typed amendment_evidence, proposal idempotency and acceptance; disabled |
+| DBR-059 | authoritative late flags and paged incidents | typed incident_evidence, incident revision binding and proposal recovery; disabled |
+| DBR-060 | server incident state, proposed outcome and decision reason | authoritative executed resolution/settlement/insurance/salvage evidence, staff-only decisions |
+New history comparisons/incident disclosures and nine tests await fresh CI. All eleven remain unchecked. Offset pages lack immutable snapshot token. No financial release approval.

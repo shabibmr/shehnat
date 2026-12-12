@@ -42,3 +42,17 @@ FND-01/04/05/06/07/08/09/10: actor preflight, cryptographic key, exact intent co
 
 ## Consolidated funding checkpoint — 2026-12-13
 125/125 tests and all four jobs passed in 49018504765. Fresh candidate adds funding eligibility, exact disclosures and synthetic deposit intent store/receipt tests; payment UI and transport remain disabled. Backend manager deposit lacks approved-version precondition; durable native crash/cross-process and web storage acceptance outstanding. Treasury actual payment/refund detail still unavailable. No task checkbox closed.
+
+## Engineering scope and residual register — 2026-12-13
+49019553553 at 117335bf04107e105020217c6f288fe8dfca7624 passed all four jobs: presence 150777651134, validation 150777698520 exact lockfile, zero analysis issues, 142/142 tests and web, Android 150777698414, iOS 150777698498.
+| ID | Included | Retained residual |
+|---|---|---|
+| DBR-042 | exact server required deposit and wallet shortfall, protected read UI | staging/waiver validation |
+| DBR-043 | gated deposit repository, same-key intent, synthetic store tests | approved revision command binding, native crash/cross-process and web durability, independent financial approval; disabled |
+| DBR-044 | approved locked waiver and stand-in disclosure | waiver policy/staging UAT |
+| DBR-045 | server listing publication status | automatic activation acceptance, no broker publication command |
+| DBR-046 | exact net raised/target/remaining | full contribution detail and staged dashboard acceptance |
+| DBR-047 | deadline and target-reached distinction | authoritative initial capital/release eligibility, overdue and planned-start acceptance |
+| DBR-048 | approved Treasury stand-in disclosure | actual Treasury contribution/release breakdown |
+| DBR-049 | cancellation/withdrawn status | authoritative refund/holds/reconciliation, no broker cancellation |
+All eight remain unchecked; scope not release acceptance.

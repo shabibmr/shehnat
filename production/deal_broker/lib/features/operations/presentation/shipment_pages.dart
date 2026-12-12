@@ -84,6 +84,18 @@ class _ExecutionBodyState extends State<_ExecutionBody>{
    }catch(_){if(mounted)setState(()=>localError=tr('Evidence selection incomplete or invalid.','اختيار المستندات غير مكتمل أو غير صالح.'));}
    finally{if(mounted)setState(()=>confirming=false);}
  }
+ Widget _historicalStep(String label,HistoricalStep? step){
+   if(step==null)return Text('$label: ${tr('Not present','غير موجود')}');
+   return Padding(padding:const EdgeInsets.all(ShehnatSpace.space1),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+     Text('$label: ${step.name}'),
+     Text('${tr('Sequence','التسلسل')}: ${step.sequence} · ${step.duration} ${tr('days','أيام')} · ${step.owner}'),
+     Text('USD ${historicalMoney(step.cost)}'),
+     Text('${tr('Assigned user','المستخدم المسند')}: ${step.assignee??tr('None','لا يوجد')}'),
+     Text('${tr('Stage ID','معرف المرحلة')}: ${step.stageId??tr('None','لا يوجد')}'),
+     Text(step.verification?tr('Verification required','التحقق مطلوب'):tr('No verification required','لا يلزم التحقق')),
+     Text('${tr('Required evidence','المستند المطلوب')}: ${step.requiredDocuments.join(', ')}'),
+   ]));
+ }
  @override Widget build(BuildContext context)=>BlocBuilder<OperationsBloc,OperationsState>(builder:(c,s){
    final bloc=c.read<OperationsBloc>(),w=s.workspace;
    if(!bloc.repo.isCurrent)return Center(child:ShehnatEmptyState(title:tr('Execution unavailable','التنفيذ غير متاح')));
@@ -145,20 +157,34 @@ class _ExecutionBodyState extends State<_ExecutionBody>{
      ])),
      if(effective!=null)...[
        ShehnatPanel(title:tr('Amendment history','سجل التعديلات'),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-         for(final row in effective.changes)...[
-           Text('${row['kind']} · ${row['status']} · v${row['version']}'),
-           Text(row['reason'] as String),
-           if(row['decision_reason'] is String)Text(row['decision_reason'] as String),
-         ],
+         for(final change in effective.comparisons)
+           Material(type:MaterialType.transparency,child:ExpansionTile(key:ValueKey(change.id),title:Text('${change.kind} · ${change.status} · v${change.version}'),
+             subtitle:Text(change.reason),children:[
+               Text('${tr('Created UTC','تاريخ الإنشاء UTC')}: ${change.createdAt.toIso8601String()}'),
+               Text('${tr('Base revision','النسخة الأساسية')}: ${change.baseRevision}'),
+               if(change.appliedRevision!=null)Text('${tr('Applied revision','النسخة المطبقة')}: ${change.appliedRevision}'),
+               Text('${tr('Before planned cost','التكلفة المخططة السابقة')}: USD ${historicalMoney(change.beforeCost)}'),
+               Text('${tr('Proposed planned cost','التكلفة المخططة المقترحة')}: USD ${historicalMoney(change.afterCost)}'),
+               Text('${tr('Planned cost difference','فرق التكلفة المخططة')}: USD ${historicalMoney(change.costDelta)}'),
+               if(change.changesCost)ShehnatCallout(message:tr('Cost-changing amendment. Not an approved payment.','تعديل تكلفة. ليس دفعة معتمدة.')),
+               if(change.decisionReason!=null)Text(change.decisionReason!),
+               for(final diff in change.differences)...[
+                 Text((diff.before??diff.after!).name),
+                 _historicalStep(tr('Before','قبل'),diff.before),
+                 _historicalStep(tr('Proposed after','بعد مقترح'),diff.after),
+               ],
+             ])),
          if(effective.changes.isEmpty)Text(tr('No loaded amendments','لا توجد تعديلات محملة')),
          if(effective.hasMore)ShehnatCallout(message:tr('More amendments available.','توجد تعديلات أخرى.')),
        ])),
        ShehnatPanel(title:tr('Incident history','سجل الحوادث'),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-         for(final row in effective.incidents)...[
-           Text('${row['incident_kind']} · ${row['status']} · v${row['version']}'),
-           Text(row['reason'] as String),
-           if(row['proposed_outcome'] is String)Text('${tr('Proposed outcome','النتيجة المقترحة')}: ${row['proposed_outcome']}'),
-           if(row['decision_reason'] is String)Text(row['decision_reason'] as String),
+         for(final incident in effective.resolutions)...[
+           Text('${incident.kind} · ${incident.status} · v${incident.version}'),
+           Text('${tr('Reported UTC','تاريخ البلاغ UTC')}: ${incident.createdAt.toIso8601String()}'),
+           Text(incident.reason),
+           if(incident.outcome!=null)Text('${tr('Proposed outcome','النتيجة المقترحة')}: ${incident.outcome}'),
+           if(incident.decisionReason!=null)Text(incident.decisionReason!),
+           if(incident.outcome!=null)ShehnatCallout(message:tr('Incident status is not a financial settlement or refund receipt.','حالة الحادث ليست إيصال تسوية مالية أو استرداد.')),
          ],
          if(effective.incidents.isEmpty)Text(tr('No loaded incidents','لا توجد حوادث محملة')),
          if(effective.incidentsHasMore)ShehnatCallout(message:tr('More incidents available.','توجد حوادث أخرى.')),

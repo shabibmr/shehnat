@@ -42,7 +42,7 @@ final class ExecutionStep {
   final int sequence,duration;
   final bool verificationRequired;
   final DateTime? completedAt,verifiedAt;
-  bool get finished=>status=='verified'||(status=='done'&&!verificationRequired);
+  bool get finished=>status=='verified'||status=='skipped'||(status=='done'&&!verificationRequired);
   bool get awaitingVerification=>status=='done'&&verificationRequired;
   bool ownedBy(String actorId)=>owner=='manager'&&(ownerUserId==null||ownerUserId==actorId);
 }
@@ -207,6 +207,8 @@ final class EffectiveShipmentRead{
       moreChanges=nextChanges;moreIncidents=nextIncidents;
     }
     changes=List.unmodifiable(allChanges);incidents=List.unmodifiable(allIncidents);
+    comparisons=List.unmodifiable(changes.map(AmendmentComparison.fromJson));
+    resolutions=List.unmodifiable(incidents.map(IncidentDisclosure.fromJson));
     hasMore=moreChanges;incidentsHasMore=moreIncidents;
     pagesLoaded=1+extraPages.length;
   }
@@ -243,6 +245,8 @@ final class EffectiveShipmentRead{
   late final Map<String,Set<String>> requiredTypes;
   late final Map<String,EffectiveStepSchedule> stepDates;
   late final List<ExecutionJson> changes,incidents;
+  late final List<AmendmentComparison> comparisons;
+  late final List<IncidentDisclosure> resolutions;
 }
 final class EffectiveStepSchedule{
   const EffectiveStepSchedule(this.plannedEndAt,this.startedAt,this.expectedEndAt,this.late);
@@ -261,4 +265,105 @@ bool sameReadValue(Object? a,Object? b){
     return value;
   }
   return jsonEncode(canonical(a))==jsonEncode(canonical(b));
+}
+
+/// Exact historical step snapshot; cost is planned, never actual or payable.
+final class HistoricalStep{
+  HistoricalStep.fromJson(ExecutionJson json):
+    id=executionId(json['id']),name=json['name'] as String,
+    sequence=executionInt(json['sequenceNo'],1,2147483647),
+    duration=executionInt(json['durationDays'],0,365),
+    owner=json['ownerKind'] as String,
+    assignee=json['ownerUserId']==null?null:executionId(json['ownerUserId']),
+    stageId=json['stageId']==null?null:executionId(json['stageId']),
+    verification=json['verificationRequired'] as bool,
+    requiredDocuments=List.unmodifiable((json['requiredDocuments'] as List).cast<String>()),
+    cost=_cost(json['costCents']){
+    if(name.trim().isEmpty||!const {'manager','operations'}.contains(owner)||
+        requiredDocuments.toSet().length!=requiredDocuments.length||
+        requiredDocuments.any((s)=>s.trim().isEmpty||s.length>100)){
+      throw const FormatException('Invalid historical step');
+    }
+  }
+  static BigInt _cost(Object? value){
+    if(value is! String||!RegExp(r'^(0|[1-9][0-9]{0,17})$').hasMatch(value))throw const FormatException('Invalid historical cost');
+    return BigInt.parse(value);
+  }
+  final String id,name,owner;
+  final String? assignee,stageId;
+  final int sequence,duration;
+  final bool verification;
+  final List<String> requiredDocuments;
+  final BigInt cost;
+  ExecutionJson toJson()=>{'id':id,'name':name,'sequenceNo':sequence,'durationDays':duration,'ownerKind':owner,
+    'ownerUserId':assignee,'stageId':stageId,'verificationRequired':verification,'requiredDocuments':requiredDocuments,'costCents':cost.toString()};
+}
+final class HistoricalStepDifference{
+  const HistoricalStepDifference(this.before,this.after);
+  final HistoricalStep? before,after;
+  String get id=>(before??after!).id;
+}
+final class AmendmentComparison{
+  AmendmentComparison.fromJson(ExecutionJson j):
+    id=executionId(j['id']),kind=j['kind'] as String,status=j['status'] as String,
+    version=executionInt(j['version'],1,2147483647),
+    baseRevision=executionInt(j['base_revision'],0,2147483647),
+    appliedRevision=j['applied_revision']==null?null:executionInt(j['applied_revision'],1,2147483647),
+    changesCost=j['changes_cost'] as bool,reason=j['reason'] as String,
+    decisionReason=j['decision_reason'] as String?,createdAt=executionDate(j['created_at'])!,
+    evidenceId=executionId(j['evidence_version_id']),
+    before=_snapshot(j['before_snapshot']),after=_snapshot(j['after_snapshot']){
+    if(!const {'duration','owner','reorder','stage','skip','assigned_user','cost','add','remove'}.contains(kind)||
+       !const {'proposed','reviewed','applied','rejected','cancelled'}.contains(status)||
+       (status=='applied')!=(appliedRevision!=null)||
+       (appliedRevision!=null&&appliedRevision!<=baseRevision)){
+      throw const FormatException('Invalid amendment history');
+    }
+  }
+  static List<HistoricalStep> _snapshot(Object? raw){
+    final rows=((raw as Map)['steps'] as List).map((s)=>HistoricalStep.fromJson(Map<String,dynamic>.from(s as Map))).toList();
+    if(rows.map((s)=>s.id).toSet().length!=rows.length||rows.map((s)=>s.sequence).toSet().length!=rows.length){
+      throw const FormatException('Duplicate snapshot step');
+    }
+    rows.sort((a,b)=>a.sequence.compareTo(b.sequence));
+    return List.unmodifiable(rows);
+  }
+  final String id,kind,status,reason,evidenceId;
+  final String? decisionReason;
+  final int version,baseRevision;
+  final int? appliedRevision;
+  final bool changesCost;
+  final DateTime createdAt;
+  final List<HistoricalStep> before,after;
+  BigInt get beforeCost=>before.fold(BigInt.zero,(n,s)=>n+s.cost);
+  BigInt get afterCost=>after.fold(BigInt.zero,(n,s)=>n+s.cost);
+  BigInt get costDelta=>afterCost-beforeCost;
+  List<HistoricalStepDifference> get differences{
+    final old={for(final s in before)s.id:s},next={for(final s in after)s.id:s};
+    return List.unmodifiable([
+      for(final id in {...old.keys,...next.keys})
+        if(!sameReadValue(old[id]?.toJson(),next[id]?.toJson()))HistoricalStepDifference(old[id],next[id])
+    ]);
+  }
+}
+final class IncidentDisclosure{
+  IncidentDisclosure.fromJson(ExecutionJson j):id=executionId(j['id']),kind=j['incident_kind'] as String,
+    outcome=j['proposed_outcome'] as String?,status=j['status'] as String,
+    version=executionInt(j['version'],1,2147483647),reason=j['reason'] as String,
+    decisionReason=j['decision_reason'] as String?,createdAt=executionDate(j['created_at'])!,
+    evidenceId=executionId(j['evidence_version_id']){
+    if(!const {'delay','lost','seized','rejected','unpaid'}.contains(kind)||
+       !const {'reported','reviewed','resolved','rejected'}.contains(status)||
+       ((kind=='delay')!=(outcome==null))||(outcome!=null&&!const {'write_off','resale'}.contains(outcome))){
+      throw const FormatException('Invalid incident history');
+    }
+  }
+  final String id,kind,status,reason,evidenceId;
+  final String? outcome,decisionReason;
+  final int version;
+  final DateTime createdAt;
+}
+String historicalMoney(BigInt value){
+  final n=value.abs(),hundred=BigInt.from(100);
+  return '${value.isNegative?'-':''}${n~/hundred}.${(n%hundred).toString().padLeft(2,'0')}';
 }
