@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 target="${1:?target required}"
-base=0b9548c2e0e5b3bd45d590ddbc7980ee036b75c4
+base=bf692100951a647015996fc94d6045f711918004
 # Only an isolated GitLab service database; never consume externally configured URLs.
 export DATABASE_URL=postgresql://postgres:ci-disposable-only@postgres:5432/shehnat_ci
 export RESTRICTED_ONBOARDING_DATABASE_URL=postgresql://shehnat_ci_onboarding:ci-onboarding-only@postgres:5432/shehnat_ci
