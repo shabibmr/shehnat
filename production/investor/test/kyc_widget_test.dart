@@ -46,6 +46,18 @@ Future<void> revealKyc(WidgetTester tester,Finder target) async {
   expect(target.hitTestable(),findsOneWidget);
 }
 void main(){
+ testWidgets('incomplete form cannot reach confirmation or submit',(tester) async{
+  await mountKyc(tester);
+  final review=find.text('Review identity verification');
+  await revealKyc(tester,review);
+  final bloc=BlocProvider.of<KycBloc>(tester.element(review));
+  await tester.tap(review);
+  await tester.pumpAndSettle();
+  expect(find.text('Submit identity verification'),findsNothing);
+  expect(bloc.state.review,isNull);
+  expect(bloc.state.error,isNotNull);
+ });
+
  testWidgets('recovered evidence is not selected until explicit user action',(tester) async{
   await mountKyc(tester);
   final reuse=find.text('Reuse id.pdf');
@@ -74,6 +86,7 @@ void main(){
   expect(find.text('Status: Rejected'),findsOneWidget);
   expect(find.byType(TextField),findsNothing);
   expect(find.text('Submit identity verification'),findsNothing);
+  expect(find.text('Review identity verification'),findsNothing);
  });
  testWidgets('returned application exposes correction reason and form',(tester) async{
   await mountKyc(tester,status:'returned');
@@ -82,8 +95,8 @@ void main(){
  });
  testWidgets('unpublished legal documents disable submission',(tester) async{
   await mountKyc(tester,legalReady:false);
-  await revealKyc(tester,find.text('Submit identity verification'));
-  final button=find.ancestor(of:find.text('Submit identity verification'),matching:find.byType(FilledButton));
+  await revealKyc(tester,find.text('Review identity verification'));
+  final button=find.ancestor(of:find.text('Review identity verification'),matching:find.byType(FilledButton));
   expect(tester.widget<FilledButton>(button).onPressed,isNull);
  });
 }

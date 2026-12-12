@@ -100,6 +100,7 @@ const investorEndpoints = <ApiEndpoint>[
     'Recover submitted KYC evidence',
   ),
   ApiEndpoint('GET', '/api/v1/me/kyc/profile', EndpointStatus.live, 'KYC'),
+  ApiEndpoint('GET', '/api/v1/me/consents', EndpointStatus.live, 'Own legal consent history'),
   ApiEndpoint(
     'GET',
     '/api/v1/me/kyc/legal-documents',

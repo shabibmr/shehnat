@@ -154,3 +154,6 @@ Current counts: 10 candidate, 45 partial, 22 open, 57 blocked.
 | DEP-18 | P0 | 15 | App Store and Google Play submission readiness | Blocked | [Native](FIREBASE_CONFIGURATION.md) | Signing, privacy declarations, device tests, authorized release and listings. |
 | DEP-19 | P0 | 14 | Authorized stakeholder UAT sign-off | Blocked | [Release evidence](RELEASE_ACCEPTANCE.md), [staging workflow](../../../.github/workflows/staging-deploy.yml) | Record decision after all applicable UAT scenarios. |
 | DEP-20 | P0 | 15 | Financial activation approval or explicitly enforced release exclusions | Blocked | [Release evidence](RELEASE_ACCEPTANCE.md), [staging workflow](../../../.github/workflows/staging-deploy.yml) | POL-14/POL-18 approval and enforced launch scope required. |
+
+### Batch 03 candidate evidence
+See [KYC Batch 03 matrix](KYC_BATCH03.md) for all 23 dispositions, validated pre-submission review and read-only consent receipt history. Finding statuses are retained until exact-head acceptance; approved historical content access, policy and live evidence acceptance remain unresolved.

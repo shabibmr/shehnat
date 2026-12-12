@@ -5,6 +5,7 @@ import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_b
 import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_event.dart';
 import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_state.dart';
 import 'legal_documents.dart';
+import 'legal_consent_history.dart';
 
 /// Read-only preview; acceptance is persisted exclusively by KYC submission.
 class LegalDocumentsView extends StatelessWidget {
@@ -16,7 +17,10 @@ class LegalDocumentsView extends StatelessWidget {
       key: ObjectKey(api),
       create: (_) => ReadBloc<LegalDocuments>(() async =>
           LegalDocuments.fromJson(await api.legalDocuments()))..add(const ReadRequested()),
-      child: const _LegalContent(),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const _LegalContent(),
+        LegalConsentHistoryView(key:ObjectKey(api),api:api),
+      ]),
     );
   }
 }

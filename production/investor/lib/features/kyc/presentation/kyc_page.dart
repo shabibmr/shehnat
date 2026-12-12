@@ -1,6 +1,5 @@
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
 import 'package:file_selector/file_selector.dart';
-import 'package:shehnat_investor/features/authentication/domain/repositories/session_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_investor/api/api_client.dart';
@@ -24,14 +23,10 @@ class KycPage extends StatelessWidget {
     final api=context.watch<InvestorApi>();
     final bloc=context.read<AuthBloc>();
     final account=auth.account;
-    final repository=context.read<SessionRepository?>();
     return BlocProvider(
       key:ObjectKey(api),
-      create:(_) => KycBloc(KycRepository(api),isCurrent:(){
-        final state=bloc.state;
-        return state is AuthAuthenticated && identical(state.account,account) &&
-          (repository is! ObservableGoogleSessionRepository || repository.currentIdentity==account.providerUid);
-      })..add(const KycLoad()),
+      create:(_) => KycBloc(KycRepository(api),isCurrent:()=>bloc.isCurrentSession(account))
+        ..add(const KycLoad()),
       child:const _KycForm(),
     );
   }
@@ -93,6 +88,7 @@ class _KycFormState extends State<_KycForm> {
       final app=snapshot?.application;
       final enabled=!state.busy&&!state.requiresReload&&!state.confirmed;
       final editable=enabled&&app?.canSubmit==true;
+      final review=state.review;
       final countries=snapshot?.countries??const <KycCountry>[];
       final ids=countries.map((c)=>c.id).toSet();
       return ScaffoldPage(screenId:screen.id,title:screen.title,purpose:screen.purpose,children:[
@@ -104,7 +100,7 @@ class _KycFormState extends State<_KycForm> {
         if(snapshot!=null&&app==null)
           ScreenButton(label:'Start identity verification',onPressed:enabled?()=>context.read<KycBloc>().add(const KycCreate()):null),
         if(app!=null&&!app.canSubmit)Text(registrationActionMessage(app)),
-        if(snapshot!=null&&app?.canSubmit==true&&!state.confirmed)...[
+        if(snapshot!=null&&app?.canSubmit==true&&!state.confirmed&&review==null)...[
           _field('firstName','First name',editable),_field('lastName','Last name',editable),
           _field('dateOfBirth','Date of birth (YYYY-MM-DD)',editable),_field('mobile','Mobile number (+country code)',editable),
           DropdownButtonFormField<String>(initialValue:ids.contains(_nationality)?_nationality:null,
@@ -139,8 +135,27 @@ class _KycFormState extends State<_KycForm> {
                 value:state.accepted.contains(doc.id),onChanged:editable?(v)=>context.read<KycBloc>().add(KycConsentChanged(doc.id,v??false)):null),
             ],
           ]else const Text('Required legal documents are unavailable. Submission is blocked.'),
-          ScreenButton(label:'Submit identity verification',onPressed:editable&&snapshot.legal.ready?
-            ()=>context.read<KycBloc>().add(KycSubmit(KycDraft({for(final e in _fields.entries)e.key:e.value.text},_nationality,_residence,_idType))):null),
+          ScreenButton(label:'Review identity verification',onPressed:editable&&snapshot.legal.ready?
+            ()=>context.read<KycBloc>().add(KycReviewRequested(KycDraft({for(final e in _fields.entries)e.key:e.value.text},_nationality,_residence,_idType))):null),
+        ],
+        if(snapshot!=null&&review!=null&&app?.canSubmit==true&&!state.confirmed)...[
+          Text('Review your application',style:Theme.of(context).textTheme.titleLarge),
+          const Text('Verify all details, evidence and accepted revisions before submitting. Submission does not approve your account.'),
+          for(final entry in const {
+            'firstName':'First name','lastName':'Last name','dateOfBirth':'Date of birth','mobile':'Mobile number',
+            'line1':'Address line 1','line2':'Address line 2','city':'City','region':'Region',
+            'postalCode':'Postal code','occupation':'Occupation','sourceOfFunds':'Source of funds','idNumber':'Identification number'
+          }.entries)
+            Text('${entry.value}: ${review.value(entry.key).isEmpty?"Not provided":review.value(entry.key)}'),
+          Text('Nationality: ${countries.firstWhere((c)=>c.id==review.nationality).name}'),
+          Text('Country of residence: ${countries.firstWhere((c)=>c.id==review.residence).name}'),
+          Text('Identity document: ${const {'passport':'Passport','national_id':'National ID','drivers_licence':'Driving licence','residence_permit':'Residence permit'}[review.idType]}'),
+          for(final entry in const {'photo_id':'Photo identification','proof_of_address':'Proof of address'}.entries)
+            Text('${entry.value}: ${state.evidence[entry.key]!.filename} — scanned'),
+          for(final doc in snapshot.legal.items)
+            Text('${doc.title} — revision ${doc.revision} accepted'),
+          ScreenButton(label:'Edit application',onPressed:enabled?()=>context.read<KycBloc>().add(const KycReviewCancelled()):null),
+          ScreenButton(label:'Submit identity verification',onPressed:enabled?()=>context.read<KycBloc>().add(const KycSubmit()):null),
         ],
         ScreenButton(label:'Refresh verification status',onPressed:state.busy?null:()=>context.read<KycBloc>().add(const KycLoad())),
       ]);

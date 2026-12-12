@@ -12,11 +12,12 @@ import 'kyc_data_test.dart' as fixture;
 class FakeKycRepository extends KycRepository {
  FakeKycRepository():super(InvestorApi(ApiClient(baseUrl:'https://example.invalid')));
  int submits=0;
+ Map<String,dynamic>? submitted;
  final pending=Completer<void>();
  KycSnapshot data=fixture.snapshot();
  @override Future<KycSnapshot> load() async=>data;
  @override Future<KycEvidence> upload(String type,String filename,Uint8List bytes) async=>fixture.evidence[type]!;
- @override Future<void> submit(String id,Map<String,dynamic> body){submits++;return pending.future;}
+ @override Future<void> submit(String id,Map<String,dynamic> body){submits++;submitted=body;return pending.future;}
 }
 Future<KycState> next(KycBloc bloc,KycEvent event,bool Function(KycState) predicate) {
  final future=bloc.stream.firstWhere(predicate);
@@ -31,6 +32,38 @@ Future<void> prepare(KycBloc bloc) async{
  await next(bloc,const KycConsentChanged('privacy',true),(s)=>s.accepted.length==2);
 }
 void main(){
+ test('review freezes inputs and does not dispatch until explicit confirmation',() async{
+  final repo=FakeKycRepository();
+  final bloc=KycBloc(repo,isCurrent:()=>true);
+  await prepare(bloc);
+  final draft=fixture.draft();
+  await next(bloc,KycReviewRequested(draft),(s)=>s.review!=null&&!s.busy);
+  expect(repo.submits,0);
+  draft.fields['firstName']='Changed after review';
+  await next(bloc,const KycSubmit(),(s)=>s.busy);
+  expect(repo.submitted?['firstName'],'Test');
+  final confirmed=bloc.stream.firstWhere((s)=>s.confirmed);
+  repo.pending.complete();
+  await confirmed;
+  expect(repo.submits,1);
+  await bloc.close();
+ });
+ test('refresh or cancel invalidates review and unreviewed submission cannot dispatch',() async{
+  final repo=FakeKycRepository();
+  final bloc=KycBloc(repo,isCurrent:()=>true);
+  await prepare(bloc);
+  await next(bloc,KycReviewRequested(fixture.draft()),(s)=>s.review!=null&&!s.busy);
+  await next(bloc,const KycReviewCancelled(),(s)=>s.review==null&&!s.busy);
+  await next(bloc,const KycSubmit(),(s)=>!s.busy);
+  expect(repo.submits,0);
+  await next(bloc,KycReviewRequested(fixture.draft()),(s)=>s.review!=null&&!s.busy);
+  await next(bloc,const KycLoad(),(s)=>!s.busy);
+  expect(bloc.state.review,isNull);
+  await next(bloc,const KycSubmit(),(s)=>!s.busy);
+  expect(repo.submits,0);
+  await bloc.close();
+ });
+
  test('only server-listed evidence can be recovered and refresh discards withdrawn evidence',() async{
   final repo=FakeKycRepository();
   final original=fixture.snapshot();
@@ -50,8 +83,9 @@ void main(){
   final repo=FakeKycRepository();
   final bloc=KycBloc(repo,isCurrent:()=>true);
   await prepare(bloc);
-  final busy=next(bloc,KycSubmit(fixture.draft()),(s)=>s.busy);
-  bloc.add(KycSubmit(fixture.draft()));
+  await next(bloc,KycReviewRequested(fixture.draft()),(s)=>s.review!=null&&!s.busy);
+  final busy=next(bloc,const KycSubmit(),(s)=>s.busy);
+  bloc.add(const KycSubmit());
   await busy;
   final failed=bloc.stream.firstWhere((s)=>s.requiresReload&&!s.busy);
   repo.pending.completeError(ApiException(409,'legal_version_changed'));
@@ -66,7 +100,8 @@ void main(){
   var current=true;
   final bloc=KycBloc(repo,isCurrent:()=>current);
   await prepare(bloc);
-  await next(bloc,KycSubmit(fixture.draft()),(s)=>s.busy);
+  await next(bloc,KycReviewRequested(fixture.draft()),(s)=>s.review!=null&&!s.busy);
+  await next(bloc,const KycSubmit(),(s)=>s.busy);
   current=false;
   repo.pending.complete();
   await bloc.close();
