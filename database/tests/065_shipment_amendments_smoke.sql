@@ -474,6 +474,19 @@ BEGIN
  IF result->'schedule'->>'revisedExpectedAt' IS NULL OR result::text LIKE '%evidenceVersionId%' OR result::text LIKE '%Synthetic loss%' THEN RAISE EXCEPTION 'investor schedule missing or private data leaked'; END IF;
  denied:=false; BEGIN PERFORM amendment_read(investor_user,second_shipment,0); EXCEPTION WHEN insufficient_privilege THEN denied:=true; END;
  IF NOT denied THEN RAISE EXCEPTION 'investor accessed amendment evidence'; END IF;
+ -- BE-24: current effective plan is distinct from historical actions and uses the approved version.
+ result:=staff_operations_activity(staff_id,(now() AT TIME ZONE 'UTC')::date,(now() AT TIME ZONE 'UTC')::date+1,listing_id_v);
+ IF result->>'amendmentAware' IS DISTINCT FROM 'true'
+    OR result->>'effectiveStepBasis' IS DISTINCT FROM 'current_approved_shipments_created_in_window'
+    OR result->'effectiveStepCurrentStatuses'->>'skipped' IS DISTINCT FROM '1'
+    OR result->'amendmentActions'->>'approve' IS DISTINCT FROM '5'
+    OR result->'incidentActions'->>'report' IS DISTINCT FROM '2'
+    OR result->'incidentActions'->>'resolve' IS DISTINCT FROM '1'
+    OR result::text LIKE '%Synthetic loss%' THEN RAISE EXCEPTION 'amendment-aware report mismatch %',result; END IF;
+ result:=staff_operations_activity(staff_id,(now() AT TIME ZONE 'UTC')::date,(now() AT TIME ZONE 'UTC')::date+1,uuidv7());
+ IF result->'effectiveStepCurrentStatuses'<>'{}'::jsonb OR result->'amendmentActions'<>'{}'::jsonb OR result->'incidentActions'<>'{}'::jsonb THEN RAISE EXCEPTION 'report listing filter mismatch'; END IF;
+ denied:=false; BEGIN PERFORM staff_operations_activity(investor_user,(now() AT TIME ZONE 'UTC')::date,(now() AT TIME ZONE 'UTC')::date+1,listing_id_v); EXCEPTION WHEN insufficient_privilege THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'investor accessed operations report'; END IF;
 
 END $$;
 ROLLBACK;
