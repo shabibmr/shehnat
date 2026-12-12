@@ -298,3 +298,6 @@ The following original scope and deadlines remain acceptance criteria for the ma
 - **DB-049 — Account settings and support** → DBR-017–018,099,103,106. (P1; 31 Dec). Profile, consent history, locale, accessibility, session/security actions and support; no sensitive logs.
 - **DB-050 — Synthetic demo and staging** → DBR-107,110. (P0; 31 Dec). Isolated synthetic accounts/evidence, no production balances; staging storage/scanner, runtime permissions and deployed revision.
 - **DB-051 — Release acceptance** → DBR-100–111. (P0; 31 Dec). Independent staging UAT with Admin/Investor, native builds/signing, HTTPS, device matrix, accessibility, regression, rollback and owner sign-off.
+
+## DBR-A consolidated candidate — 2026-12-12
+Auth and onboarding workstream code retained from e53cde20 and 5a94eb35. Shared transport denies staff routes, fences session generation and clears scope on unauthorized; prior nonempty customer identity guard retained. Onboarding mounted only for the current eligible identity using its session-bound repository; sign-out remains available. Company registration and final trader submission remain blocked on approved contracts/deed consent. Exact resolved lockfile and fresh analysis/test/native acceptance pending. No live identity setup, deployment or financial activation.

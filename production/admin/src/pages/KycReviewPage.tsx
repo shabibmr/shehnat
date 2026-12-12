@@ -8,6 +8,8 @@ import { useCountryName } from '../api/reference';
 import { Card, DecisionForm, Details, Empty, ErrorNote, Loading, Page, Status } from '../components/ui';
 import { bytes, dateTime, humanize } from '../lib/format';
 import { openBlob } from '../lib/openBlob';
+import { EvidencePreview } from '../components/EvidencePreview';
+import { ApprovalHistory } from '../components/ApprovalHistory';
 
 type CheckType = 'identity' | 'address' | 'sanctions';
 type CheckResult = 'pass' | 'fail' | 'review';
@@ -108,11 +110,12 @@ export function KycReviewPage() {
           ) : (
             <ul className="list">
               {k.documents.map((d) => (
-                <li key={d.id} className="list-row">
-                  <span>
+                <li key={d.id} className="list-row review-evidence-row">
+                  <span className="review-evidence-label">
                     {humanize(d.document_type)}
                     <span className="muted"> · {d.mime_type} · {bytes(d.size_bytes)}</span>
                   </span>
+                  <EvidencePreview key={`${id}:${k.version}:${d.id}`} load={()=>api.kycDocument(id,d.id)} mime={d.mime_type} label={humanize(d.document_type)}>
                   <button
                     type="button"
                     className="btn btn-secondary btn-sm"
@@ -124,6 +127,7 @@ export function KycReviewPage() {
                   >
                     Open
                   </button>
+                  </EvidencePreview>
                 </li>
               ))}
             </ul>
@@ -195,6 +199,7 @@ export function KycReviewPage() {
         </p>
       </Card>
 
+      <ApprovalHistory key={`${id}:${k.version}`} requestId={id} version={k.version}/>
       <Card title="Decision">
         <DecisionForm
           draftKey={`kyc:${id}`}

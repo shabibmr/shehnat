@@ -1,15 +1,21 @@
 name: Production database validation
 on:
   push:
+    branches: [main]
     paths: ['database/**', 'production/backend/**', '.github/workflows/production-database.yml']
   pull_request:
+    branches: [main]
     paths: ['database/**', 'production/backend/**', '.github/workflows/production-database.yml']
   workflow_dispatch:
 permissions:
   contents: read
+# One run per PR: a new push cancels that PR's older run. Runs on main finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   postgres:
-    runs-on: [self-hosted, macOS, ARM64, shehnat]
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/local-postgres
@@ -18,5 +24,72 @@ jobs:
           database: shehnat_ci
       - name: Run migrations, seed data, smoke and concurrency tests
         run: bash database/validate.sh
+      - if: always()
+        uses: ./.github/actions/local-postgres-stop
+  top-up-upgrade:
+    # Test the late application of migration 073 to a disposable main-equivalent schema.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/local-postgres
+        with:
+          version: '18'
+          database: topup_upgrade_ci
+      - name: Verify migration 073 against existing payment records and later migrations
+        run: bash database/tests/073_top_up_upgrade.sh
+      - if: always()
+        uses: ./.github/actions/local-postgres-stop
+  withdrawal-upgrade:
+    # Test late application of migration 070 on a disposable main-equivalent schema.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/local-postgres
+        with:
+          version: '18'
+          database: withdrawal_upgrade_ci
+      - name: Verify late migration 070 without changing existing financial state
+        run: bash database/tests/070_withdrawal_upgrade.sh
+      - if: always()
+        uses: ./.github/actions/local-postgres-stop
+
+  equity-upgrade:
+    # Late migration and synthetic historical reconciliation, dedicated disposable cluster only.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/local-postgres
+        with:
+          version: '18'
+          database: equity_upgrade_ci
+      - name: Verify migration 072 and posted shareholder read reconciliation
+        run: bash database/tests/072_equity_upgrade.sh
+      - if: always()
+        uses: ./.github/actions/local-postgres-stop
+
+  backend-batch1-upgrade:
+    # Exact already-applied main inventory, not merely a fresh migration run.
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        pg: ['17', '18']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/local-postgres
+        with:
+          version: ${{ matrix.pg }}
+          database: backend_batch1_upgrade_ci
+      - name: Verify coordinated Batch 1 migrations against exact current-main inventory
+        run: bash database/tests/backend_batch1_upgrade.sh
       - if: always()
         uses: ./.github/actions/local-postgres-stop

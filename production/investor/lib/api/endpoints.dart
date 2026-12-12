@@ -87,6 +87,7 @@ const investorEndpoints = <ApiEndpoint>[
     EndpointStatus.live,
     'Investment detail',
   ),
+  ApiEndpoint('GET', '/api/v1/me/wallet/top-ups', EndpointStatus.live, 'Add funds history'),
   ApiEndpoint(
     'POST',
     '/api/v1/me/wallet/top-ups',
@@ -108,9 +109,10 @@ const investorEndpoints = <ApiEndpoint>[
   ApiEndpoint(
     'GET',
     '/api/v1/me/notifications',
-    EndpointStatus.proposed,
+    EndpointStatus.live,
     'Profile',
   ),
+  ApiEndpoint('POST','/api/v1/me/notifications/:id/read',EndpointStatus.live,'Notifications'),
   ApiEndpoint(
     'GET',
     '/api/v1/me/bank-accounts',
@@ -123,11 +125,11 @@ const investorEndpoints = <ApiEndpoint>[
     EndpointStatus.proposed,
     'Register',
   ),
-  ApiEndpoint('GET', '/api/v1/me/equity', EndpointStatus.proposed, 'Equity'),
+  ApiEndpoint('GET', '/api/v1/me/equity', EndpointStatus.live, 'Equity'),
   ApiEndpoint(
     'GET',
     '/api/v1/me/equity/treasury',
-    EndpointStatus.proposed,
+    EndpointStatus.live,
     'Treasury profit',
   ),
 ];

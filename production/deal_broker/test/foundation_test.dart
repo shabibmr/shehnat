@@ -59,14 +59,16 @@ void main() {
       final api = BrokerApiClient('https://example.test', TestSession(),
         MockClient((request) async {
           paths.add(request.url.path);
-          return http.Response(request.url.path == '/api/v1/me'
-            ? '{"accountType":"customer","id":"a","partyId":"p"}'
-            : profile, 200);
+          return http.Response(switch(request.url.path){
+            '/api/v1/me'=>'{"accountType":"customer","id":"a","partyId":"p","permissions":["listing.create"]}',
+            '/api/v1/me/party'=>'{"id":"p","status":"active","kyc_status":"approved"}',
+            _=>profile,
+          }, 200);
         }));
       expect(await BrokerAccessRepository(api).currentAccess(),
         profile == '{"role":"active","profile":{}}'
           ? BrokerAccess.approved : BrokerAccess.locked);
-      expect(paths, ['/api/v1/me', '/api/v1/me/manager-profile']);
+      expect(paths, ['/api/v1/me', '/api/v1/me/party', '/api/v1/me/manager-profile']);
       api.invalidate();
     }
   });
