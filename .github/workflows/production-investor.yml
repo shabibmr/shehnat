@@ -1,21 +1,31 @@
 name: Production investor validation
 on:
   push:
+    branches: [main]
     paths:
       - 'production/investor/**'
+      - 'production/backend/**'
+      - 'database/**'
       - 'production/packages/shehnat_ui/**'
       - '.github/workflows/production-investor.yml'
   pull_request:
+    branches: [main]
     paths:
       - 'production/investor/**'
+      - 'production/backend/**'
+      - 'database/**'
       - 'production/packages/shehnat_ui/**'
       - '.github/workflows/production-investor.yml'
   workflow_dispatch:
 permissions:
   contents: read
+# One run per PR: a new push cancels that PR's older run. Runs on main finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   investor:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     defaults:
       run:

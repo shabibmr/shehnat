@@ -30,6 +30,7 @@ class Holding {
   Holding.fromJson(Map<String, dynamic> json)
     : id = reqString(json, 'id'),
       name = reqString(json, 'name'),
+      versionId = optString(json, 'listing_version_id'),
       status = reqString(json, 'status'),
       contributedCents = reqCents(json, 'contributed_cents'),
       refundedCents = reqCents(json, 'refunded_cents'),
@@ -43,14 +44,23 @@ class Holding {
       refundedCents,
       lastContributionAt;
   final int count, stage;
+  final String? versionId;
+  (String, String?) get key => (id, versionId);
 }
 
 class PortfolioData {
   PortfolioData.fromJson(Map<String, dynamic> json)
-    : items = reqItems(json, Holding.fromJson),
-      hasMore = reqBool(json, 'hasMore');
+    : this._(reqItems(json, Holding.fromJson), reqBool(json, 'hasMore'));
+  PortfolioData._(List<Holding> rows, this.hasMore, [int? offset])
+    : items = List.unmodifiable(rows), nextOffset = offset ?? rows.length;
   final List<Holding> items;
   final bool hasMore;
+  final int nextOffset;
+  PortfolioData append(PortfolioData page) => PortfolioData._(
+    {...{for (final row in items) row.key: row},
+     for (final row in page.items) row.key: row}.values.toList(),
+    page.hasMore && page.items.isNotEmpty, nextOffset + page.items.length,
+  );
 }
 
 class ContributionRecord {
@@ -64,14 +74,87 @@ class ContributionRecord {
 
 class HoldingData {
   HoldingData.fromJson(Map<String, dynamic> json)
-    : holding = Holding.fromJson(json),
-      contributions = reqItems({
+    : this._(Holding.fromJson(json), reqItems({
         'items': json['contributions'],
-      }, ContributionRecord.fromJson),
-      hasMore = reqBool(json, 'hasMore');
+      }, ContributionRecord.fromJson), reqBool(json, 'hasMore'));
+  HoldingData._(this.holding, List<ContributionRecord> rows, this.hasMore, [int? offset])
+    : contributions = List.unmodifiable(rows), nextOffset = offset ?? rows.length;
   final Holding holding;
   final List<ContributionRecord> contributions;
   final bool hasMore;
+  final int nextOffset;
+  HoldingData append(HoldingData page) {
+    if (page.holding.key != holding.key) throw const FormatException('Holding changed; refresh required');
+    return HoldingData._(page.holding,
+      {...{for (final row in contributions) row.id: row},
+       for (final row in page.contributions) row.id: row}.values.toList(),
+      page.hasMore && page.contributions.isNotEmpty, nextOffset + page.contributions.length);
+  }
+}
+
+class ShipmentMilestone {
+  ShipmentMilestone.fromJson(Map<String, dynamic> json)
+    : stage = reqInt(json, 'stage'), recordedAt = reqString(json, 'recordedAt');
+  final int stage;
+  final String recordedAt;
+}
+
+class ShipmentProgress {
+  ShipmentProgress.fromJson(Map<String, dynamic> json)
+    : number = reqInt(json, 'number'),
+      name = reqString(json, 'name'),
+      plannedStartDays = reqInt(json, 'plannedStartDays'),
+      stage = reqInt(json, 'stage'),
+      milestones = List.unmodifiable(reqItems({'items': json['milestones']}, ShipmentMilestone.fromJson));
+  final int number, plannedStartDays, stage;
+  final String name;
+  final List<ShipmentMilestone> milestones;
+}
+
+class ListingProgress {
+  ListingProgress.fromJson(Map<String, dynamic> json)
+    : listingId = reqString(json, 'listingId'),
+      stage = reqInt(json, 'stage'),
+      expectedCostCents = reqCents(json, 'expectedCostCents'),
+      expectedSaleCents = reqCents(json, 'expectedSaleCents'),
+      paidExpenseCents = reqCents(json, 'paidExpenseCents'),
+      receivedSaleCents = reqCents(json, 'receivedSaleCents'),
+      shipments = List.unmodifiable(reqItems({'items': json['shipments']}, ShipmentProgress.fromJson));
+  final String listingId, expectedCostCents, expectedSaleCents, paidExpenseCents, receivedSaleCents;
+  final int stage;
+  final List<ShipmentProgress> shipments;
+}
+
+class PostedReturn {
+  PostedReturn.fromJson(Map<String, dynamic> json)
+    : id = reqString(json, 'allocation_id'),
+      listingId = reqString(json, 'listing_id'),
+      contributionId = reqString(json, 'contribution_id'),
+      capitalCents = reqCents(json, 'capital_cents'),
+      profitLossCents = reqCents(json, 'profit_loss_cents'),
+      payoutCents = reqCents(json, 'payout_cents'),
+      postedAt = reqString(json, 'posted_at') {
+    final capital = BigInt.parse(capitalCents), payout = BigInt.parse(payoutCents);
+    if (capital <= BigInt.zero || payout < BigInt.zero ||
+        capital + BigInt.parse(profitLossCents) != payout) {
+      throw const FormatException('Posted allocation does not reconcile');
+    }
+  }
+  final String id, listingId, contributionId, capitalCents, profitLossCents, payoutCents, postedAt;
+}
+
+class PostedReturns {
+  PostedReturns.fromJson(Map<String, dynamic> json)
+    : this._(reqItems(json, PostedReturn.fromJson), reqBool(json, 'hasMore'));
+  PostedReturns._(List<PostedReturn> rows, this.hasMore, [int? offset])
+    : items = List.unmodifiable(rows), nextOffset = offset ?? rows.length;
+  final List<PostedReturn> items;
+  final bool hasMore;
+  final int nextOffset;
+  PostedReturns append(PostedReturns page) => PostedReturns._(
+    {...{for (final row in items) row.id: row},
+     for (final row in page.items) row.id: row}.values.toList(),
+    page.hasMore && page.items.isNotEmpty, nextOffset + page.items.length);
 }
 
 class ParticipationContext {
@@ -101,6 +184,7 @@ String participationError(Object error) {
       'invalid_token' => 'Your session has expired. Sign in again.',
       'investor_required' || 'forbidden' || 'customer_required' => 'An approved investor account is required. Check your verification status.',
       'not_found' => 'This listing is unavailable or you do not have access.',
+      'portfolio_version_conflict' => 'This holding contains inconsistent historical revisions. Contact support before relying on its totals.',
       'wallet_not_provisioned' => 'Your wallet is not available yet. Complete verification or contact support.',
       'financial_execution_disabled' =>
         'Participation is not available yet. No new confirmation was received.',
@@ -129,14 +213,29 @@ final class InvestorReadRepository {
   Future<WalletSnapshot> wallet() async =>
       WalletSnapshot.fromJson(await _api.wallet());
 
-  Future<WalletTransactions> transactions() async =>
-      WalletTransactions.fromJson(await _api.walletTransactions());
+  Future<WalletTransactions> transactions({
+    int? limit, String? before, String? kind, String? direction,
+  }) async => WalletTransactions.fromJson(await _api.walletTransactions(
+    limit: limit, before: before, kind: kind, direction: direction,
+  ));
 
-  Future<PortfolioData> portfolio() async =>
-      PortfolioData.fromJson(await _api.portfolio());
+  Future<PortfolioData> portfolio({int offset = 0}) async =>
+      PortfolioData.fromJson(await _api.portfolio(offset: offset));
 
-  Future<HoldingData> holding(String id) async =>
-      HoldingData.fromJson(await _api.holding(id));
+  Future<HoldingData> holding(String id, {int offset = 0}) async {
+    final result = HoldingData.fromJson(await _api.holding(id, offset: offset));
+    if (result.holding.id != id) throw const FormatException('Unexpected holding identity');
+    return result;
+  }
+
+  Future<ListingProgress> progress(String id) async {
+    final result = ListingProgress.fromJson(await _api.progress(id));
+    if (result.listingId != id) throw const FormatException('Unexpected listing progress');
+    return result;
+  }
+
+  Future<PostedReturns> postedReturns({int offset = 0}) async =>
+      PostedReturns.fromJson(await _api.postedReturns(offset: offset));
 
   Future<ParticipationContext> participation(String id, PendingStore store) async {
     final account = Account.fromJson(await _api.me());

@@ -24,6 +24,9 @@ import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_state.dart';
 import 'package:shehnat_investor/features/investor_data/presentation/financial_scope.dart';
 
+import 'package:shehnat_investor/features/wallet_statement/presentation/bloc/wallet_statement_event.dart';
+import 'package:shehnat_investor/features/wallet_statement/presentation/wallet_statement_view.dart';
+
 import 'data.dart';
 import 'submission.dart';
 
@@ -102,9 +105,10 @@ class JourneyPage extends StatelessWidget {
 }
 
 class _ReadView<T> extends StatelessWidget {
-  const _ReadView({required this.bloc, required this.builder});
+  const _ReadView({required this.bloc, required this.builder, this.hasMore});
   final ReadBloc<T> bloc;
   final Widget Function(T) builder;
+  final bool Function(T)? hasMore;
 
   @override
   Widget build(BuildContext context) => BlocBuilder<ReadBloc<T>, ReadState<T>>(
@@ -117,7 +121,22 @@ class _ReadView<T> extends StatelessWidget {
           Text('Loading…'),
         ],
       ),
-      ReadReady<T>(:final value) => builder(value),
+      ReadReady<T>(:final value, :final loadingMore, :final pageError) =>
+        hasMore == null ? builder(value) : Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            builder(value),
+            if (pageError != null) const ShehnatCallout(
+              message: 'Unable to load more records. Existing records are retained. Retry or refresh.',
+            ),
+            if (loadingMore) const LinearProgressIndicator(),
+            if (hasMore!(value)) ShehnatButton(
+              label: pageError != null ? 'Retry loading more' : 'Load more',
+              onPressed: loadingMore ? null : () => bloc.add(const ReadMoreRequested()),
+              variant: ShehnatButtonVariant.secondary,
+            ),
+          ],
+        ),
       ReadFailed<T>(:final error) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -729,9 +748,17 @@ class PortfolioPage extends StatelessWidget {
   Widget build(BuildContext c) => JourneyPage(
     id: 'INV-01',
     title: 'Portfolio',
-    refresh: () => c.read<FinancialScope>().portfolio.add(const ReadRequested()),
-    child: _ReadView(
+    refresh: () {
+      final scope = c.read<FinancialScope>();
+      scope.portfolio.add(const ReadRequested());
+      scope.postedReturns.add(const ReadRequested());
+    },
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _ReadView(
           bloc: c.watch<FinancialScope>().portfolio,
+          hasMore: (value) => value.hasMore,
       builder: (json) {
         final items = json.items;
         return items.isEmpty
@@ -748,7 +775,7 @@ class PortfolioPage extends StatelessWidget {
                 children: [
                   if (json.hasMore)
                     const ShehnatCallout(
-                      message: 'Showing your latest 100 positions. Older positions are not included in this list.',
+                      message: 'More positions are available. Load more or refresh for the latest records.',
                     ),
                   for (final h in items)
                     Padding(
@@ -777,6 +804,39 @@ class PortfolioPage extends StatelessWidget {
               );
       },
     ),
+    _gap,
+    Text('Posted settlement returns', style: Theme.of(c).textTheme.titleLarge),
+    _ReadView(
+      bloc: c.watch<FinancialScope>().postedReturns,
+      hasMore: (value) => value.hasMore,
+      builder: (returns) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const ShehnatCallout(message: 'Only posted settlement allocations are shown. These are recorded internal ledger amounts, not confirmation of external payment.'),
+          if (returns.items.isEmpty) const ShehnatEmptyState(title: 'No posted settlements'),
+          for (final row in returns.items) Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: ShehnatPanel(
+              title: 'Posted settlement',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Capital · USD ${_amount(row.capitalCents)}'),
+                  Text('Profit / loss · USD ${_amount(row.profitLossCents)}'),
+                  Text('Recorded payout · USD ${_amount(row.payoutCents)}'),
+                  Text(row.postedAt),
+                  SelectableText('Allocation: ${row.id}'),
+                  SelectableText('Contribution: ${row.contributionId}'),
+                  ShehnatButton(label: 'View contribution', onPressed: () => c.push('/portfolio/${row.listingId}'), variant: ShehnatButtonVariant.secondary),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+      ],
+    ),
   );
 }
 
@@ -787,9 +847,17 @@ class InvestmentDetailPage extends StatelessWidget {
   Widget build(BuildContext c) => JourneyPage(
     id: 'INV-03',
     title: 'Your contribution',
-    refresh: () => c.read<FinancialScope>().holding(listingId).add(const ReadRequested()),
-    child: _ReadView(
+    refresh: () {
+      final scope = c.read<FinancialScope>();
+      scope.holding(listingId).add(const ReadRequested());
+      scope.progress(listingId).add(const ReadRequested());
+    },
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _ReadView(
           bloc: c.watch<FinancialScope>().holding(listingId),
+          hasMore: (value) => value.hasMore,
       builder: (json) {
         final h = json.holding;
         final contributions = json.contributions;
@@ -818,7 +886,7 @@ class InvestmentDetailPage extends StatelessWidget {
             _gap,
             if (json.hasMore)
               const ShehnatCallout(
-                message: 'Showing the latest 100 contribution references. The total above includes all your contributions to this listing.',
+                message: 'More contribution references are available. The recorded total is supplied by the server.',
               ),
             for (final row in contributions)
               ShehnatPanel(
@@ -846,6 +914,38 @@ class InvestmentDetailPage extends StatelessWidget {
         );
       },
     ),
+    _gap,
+    Text('Shipment progress', style: Theme.of(c).textTheme.titleLarge),
+    _ReadView(
+      bloc: c.watch<FinancialScope>().progress(listingId),
+      builder: (progress) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Current approved listing stage ${progress.stage}'),
+          Text('Recorded paid expenses · USD ${_amount(progress.paidExpenseCents)}'),
+          Text('Recorded received sales · USD ${_amount(progress.receivedSaleCents)}'),
+          const ShehnatCallout(message: 'Shipment-wide operational amounts are not your personal return.'),
+          if (progress.shipments.isEmpty) const ShehnatEmptyState(title: 'No shipment progress recorded'),
+          for (final shipment in progress.shipments) Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: ShehnatPanel(
+              title: shipment.name,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Shipment ${shipment.number} · stage ${shipment.stage}'),
+                  Text('Planned start · day ${shipment.plannedStartDays}'),
+                  for (final milestone in shipment.milestones)
+                    Text('Stage ${milestone.stage} recorded ${milestone.recordedAt}'),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+      ],
+    ),
   );
 }
 
@@ -857,7 +957,7 @@ class WalletPage extends StatelessWidget {
     title: 'Wallet',
     refresh: () {
       c.read<FinancialScope>().wallet.add(const ReadRequested());
-      c.read<FinancialScope>().transactions.add(const ReadRequested());
+      c.read<FinancialScope>().walletStatement.add(const WalletStatementRefreshRequested());
     },
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -903,29 +1003,11 @@ class WalletPage extends StatelessWidget {
           message: 'Wallet and escrow balances are internal ledger records. They do not themselves confirm external transfers or custody of actual funds.',
         ),
         _gap,
-        Text('Recent wallet activity', style: Theme.of(c).textTheme.titleLarge),
+        Text('Wallet transaction history', style: Theme.of(c).textTheme.titleLarge),
         const SizedBox(height: 16),
-        _ReadView(
-          bloc: c.watch<FinancialScope>().transactions,
-          builder: (tx) => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (tx.items.isEmpty)
-                const ShehnatEmptyState(title: 'No recorded wallet activity'),
-              for (final t in tx.items)
-                ShehnatMoneyRow(
-                  label: t.kind.replaceAll('_', ' '),
-                  amount: _amount(t.amountCents),
-                  currency: 'USD',
-                  asOf: t.postedAt,
-                  source: 'Ledger ${t.id}',
-                ),
-              if (tx.nextCursor != null)
-                const Text(
-                  'Showing recent activity. Earlier transactions are not included.',
-                ),
-            ],
-          ),
+        WalletStatementView(
+          key: ObjectKey(c.watch<FinancialScope>().walletStatement),
+          bloc: c.watch<FinancialScope>().walletStatement,
         ),
         _gap,
         ShehnatButton(

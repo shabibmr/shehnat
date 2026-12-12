@@ -1,0 +1,111 @@
+name: Admin local PostgreSQL 18 integration
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['production/local/**','production/admin/**','production/backend/**','database/**','.github/workflows/production-admin-integration.yml']
+  pull_request:
+    branches: [main]
+    paths: ['production/local/**','production/admin/**','production/backend/**','database/**','.github/workflows/production-admin-integration.yml']
+permissions:
+  contents: read
+# One run per PR: a new push cancels that PR's older run. Runs on main finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  pg18-validation:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: ./.github/actions/local-postgres
+        with:
+          version: '18'
+          database: adm006_validation
+      - run: bash database/validate.sh
+      - name: Provision restricted disposable API login
+        run: |
+          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE shehnat_ci_onboarding LOGIN INHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD 'ci-onboarding-only';
+          GRANT shehnat_api_onboarding,shehnat_api_staff_review,shehnat_api_trade TO shehnat_ci_onboarding;
+          SQL
+      - run: npm ci --no-audit --no-fund
+        working-directory: production/backend
+      - run: npm test
+        working-directory: production/backend
+        env:
+          RESTRICTED_ONBOARDING_DATABASE_URL: postgresql://shehnat_ci_onboarding:ci-onboarding-only@127.0.0.1:${{ env.CI_PG_PORT }}/adm006_validation
+      - if: always()
+        uses: ./.github/actions/local-postgres-stop
+  browser:
+    # Playwright 1.56.1 supports Ubuntu 24.04; the job uses the runner's Docker.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Validate shell syntax
+        run: for file in production/local/*.sh; do bash -n "$file"; done
+      - name: Install locked browser runner
+        working-directory: production/local
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Start real local stack and run browser tests
+        run: |
+          bash production/local/start.sh > /tmp/adm006-start.log 2>&1 &
+          supervisor=$!
+          probe=''
+          trap 'if test -n "$probe"; then docker rm "$probe" >/dev/null || true; fi; kill "$supervisor" 2>/dev/null || true; wait "$supervisor" 2>/dev/null || true; tail -n 80 /tmp/adm006-start.log; for log in production/local/.state/{backend,identity,admin}.log; do if test -f "$log"; then tail -n 30 "$log"; fi; done; bash production/local/reset.sh --confirm-disposable-adm006' EXIT
+          for n in $(seq 1 240); do
+            if test -f production/local/.state/ready; then break; fi
+            if ! kill -0 "$supervisor" 2>/dev/null; then echo 'Local stack failed'; exit 1; fi
+            sleep 1
+          done
+          test -f production/local/.state/ready
+          # Refuse an unconfirmed reset and an inherited remote endpoint without touching the live local stack.
+          if bash production/local/reset.sh; then echo 'Unconfirmed reset accepted'; exit 1; else test "$?" -eq 2; fi
+          if DOCKER_HOST=tcp://example.invalid:2375 bash production/local/reset.sh --confirm-disposable-adm006; then echo 'Remote endpoint accepted'; exit 1; else test "$?" -eq 2; fi
+          if bash production/local/start.sh; then echo 'Duplicate start accepted'; exit 1; else test "$?" -eq 2; fi
+          # An unstarted, CI-owned probe sharing the local volume must prevent reset.
+          probe="$(docker create --mount type=volume,source=shehnat-adm006_adm006-data,target=/adm006-probe,readonly --entrypoint /bin/true postgres:18)"
+          if bash production/local/reset.sh --confirm-disposable-adm006; then echo 'Shared-volume reset accepted'; exit 1; else test "$?" -eq 2; fi
+          docker rm "$probe" >/dev/null
+          probe=''
+          test -f production/local/.state/ready
+          curl --fail --silent http://127.0.0.1:55173/health/ready
+          bash production/local/verify-runtime.sh
+          (cd production/local && npm test)
+          bash production/local/verify-runtime.sh
+          # Stop only the CI-owned supervisor; rebuild the same disposable Compose project.
+          kill "$supervisor"
+          wait "$supervisor" || test "$?" -eq 130
+          bash production/local/reset.sh --confirm-disposable-adm006
+          test ! -e production/local/.state
+          bash production/local/start.sh > /tmp/adm006-start.log 2>&1 &
+          supervisor=$!
+          for n in $(seq 1 240); do
+            if test -f production/local/.state/ready; then break; fi
+            if ! kill -0 "$supervisor" 2>/dev/null; then echo 'Second local stack failed'; exit 1; fi
+            sleep 1
+          done
+          test -f production/local/.state/ready
+          bash production/local/verify-runtime.sh
+          curl --fail --silent http://127.0.0.1:55173/health/ready
+          git diff --exit-code -- production/local/package-lock.json production/admin/package-lock.json production/backend/package-lock.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: adm006-browser-results
+          path: production/local/test-results/results.json
+          if-no-files-found: warn
+          retention-days: 7

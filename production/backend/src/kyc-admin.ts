@@ -1,3 +1,6 @@
+import {adminListingResponses} from './admin-read-contracts.js';
+import {adminReviewResponses} from './admin-read-contracts.js';
+import {adminDomainResponses} from './admin-read-contracts.js';
 import type {FastifyInstance} from 'fastify';
 import type {Pool} from 'pg';
 import {actor,staff,ApiError,type Verify} from './auth.js';
@@ -9,24 +12,24 @@ const security=[{bearerAuth:[]}],params={type:'object',required:['id'],propertie
 const schema=(properties:Record<string,unknown>,required:string[])=>({type:'object',additionalProperties:false,properties,required});
 const version={type:'integer',minimum:1};
 export function registerKycAdmin(app:FastifyInstance,pool:Pool,verify:Verify,store:EvidenceStore|undefined=evidenceStore()){
- app.get<{Params:{id:string}}>('/api/v1/staff/approvals/:id/history',{schema:{security,params}},async(req,reply)=>{
+ app.get<{Params:{id:string}}>('/api/v1/staff/approvals/:id/history',{schema:{security,response:adminDomainResponses.history,params}},async(req,reply)=>{
  const a=await actor(req,pool,verify);staff(a,'application.review');reply.header('Cache-Control','no-store');
  try{return (await pool.query('SELECT public.staff_approval_history($1,$2) result',[a.id,req.params.id])).rows[0].result}catch(e){const code=(e as {code?:string}).code;if(code==='42501')throw new ApiError(403,'forbidden');if(code==='P0002')throw new ApiError(404,'not_found');throw e}
  });
- app.get<{Params:{id:string}}>('/api/v1/staff/kyc/:id',{schema:{security,params}},async(req,reply)=>{
+ app.get<{Params:{id:string}}>('/api/v1/staff/kyc/:id',{schema:{security,response:adminReviewResponses.kycDetail,params}},async(req,reply)=>{
  const a=await actor(req,pool,verify);staff(a,'application.review');reply.header('Cache-Control','no-store');
  return tx(pool,async c=>{const x=await staffApplicationReview(c,a.id,req.params.id,'identity_kyc','detail');const data=decryptSnapshot(x.submitted_data_encrypted,x.encryption_key_id,x.content_hash.trim());
  return {applicationId:x.application_id,revision:x.revision,version:x.version,displayName:x.display_name,submission:data,documents:x.documents,checks:x.checks};
  });
  });
- app.get<{Params:{id:string;documentId:string}}>('/api/v1/staff/kyc/:id/documents/:documentId',{schema:{security,params:{type:'object',required:['id','documentId'],properties:{id:uuid,documentId:uuid}}}},async(req,reply)=>{
+ app.get<{Params:{id:string;documentId:string}}>('/api/v1/staff/kyc/:id/documents/:documentId',{schema:{security,response:adminListingResponses.binary,params:{type:'object',required:['id','documentId'],properties:{id:uuid,documentId:uuid}}}},async(req,reply)=>{
  const a=await actor(req,pool,verify);staff(a,'application.review');if(!store?.read)throw new ApiError(503,'document_storage_unavailable');
  const data=await tx(pool,async c=>{const v=await staffApplicationReview(c,a.id,req.params.id,'identity_kyc','download',req.params.documentId,req.id);
  const bytes=await store.read!(v.storage_key,v.encryption_key_id,v.sha256.trim());
  return {bytes,mime:v.mime_type};});
  return reply.header('Cache-Control','no-store').header('Content-Disposition','attachment; filename="kyc-evidence"').header('X-Content-Type-Options','nosniff').type(data.mime).send(data.bytes);
  });
- app.post<{Params:{id:string};Body:{version:number;checkType:string;result:string;notes:string}}>('/api/v1/staff/kyc/:id/checks',{schema:{security,params,body:schema({version,checkType:{type:'string',enum:['identity','address','sanctions']},result:{type:'string',enum:['pass','fail','review']},notes:{type:'string',minLength:1,maxLength:1000}},['version','checkType','result','notes'])}},async req=>{
+ app.post<{Params:{id:string};Body:{version:number;checkType:string;result:string;notes:string}}>('/api/v1/staff/kyc/:id/checks',{schema:{security,response:adminDomainResponses.kycCheck,params,body:schema({version,checkType:{type:'string',enum:['identity','address','sanctions']},result:{type:'string',enum:['pass','fail','review']},notes:{type:'string',minLength:1,maxLength:1000}},['version','checkType','result','notes'])}},async req=>{
  const a=await actor(req,pool,verify);staff(a,'application.approve');const b=req.body;
  return tx(pool,async c=>{
  try{return (await c.query('SELECT public.kyc_record_check($1,$2,$3,$4,$5,$6) result',[a.id,req.params.id,b.version,b.checkType,b.result,b.notes])).rows[0].result}
@@ -34,7 +37,7 @@ export function registerKycAdmin(app:FastifyInstance,pool:Pool,verify:Verify,sto
 
  });
  });
- app.post<{Params:{id:string};Body:{version:number;action:string;reason?:string}}>('/api/v1/staff/kyc/:id/decision',{schema:{security,params,body:schema({version,action:{type:'string',enum:['approve','reject','return']},reason:{type:'string',minLength:1,maxLength:1000}},['version','action'])}},async req=>{
+ app.post<{Params:{id:string};Body:{version:number;action:string;reason?:string}}>('/api/v1/staff/kyc/:id/decision',{schema:{security,response:adminDomainResponses.kycDecision,params,body:schema({version,action:{type:'string',enum:['approve','reject','return']},reason:{type:'string',minLength:1,maxLength:1000}},['version','action'])}},async req=>{
  const a=await actor(req,pool,verify);staff(a,'application.approve');const b=req.body;
  if(b.action!=='approve'&&!b.reason?.trim())throw new ApiError(400,'reason_required');
  return tx(pool,async c=>{

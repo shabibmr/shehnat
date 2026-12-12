@@ -89,6 +89,13 @@ class InvestorFixture {
   bool? currentVerification;
   bool listingsFailure=false;
   bool portfolioHasMore=false;
+  bool topUpFailure=false;
+  bool topUpHasMore=false;
+  List<Map<String,dynamic>> topUps=[];
+  bool statementJourney=false;
+  final statementQueries=<Map<String,String>>[];
+  final portfolioQueries=<Map<String,String>>[];
+  bool failStatementPage=false;
   bool hideFundedListing=false;
   int listingReads=0;
   bool investmentPermission=true;
@@ -201,12 +208,50 @@ class InvestorFixture {
           'withdrawalRestricted': false,
           'financialExecutionEnabled': enabled,
         };
+      } else if (path == '/api/v1/me/wallet/top-ups') {
+        if (topUpFailure) return http.Response(jsonEncode({'code':'unavailable'}),503);
+        body = {'currency':'USD','initiationEnabled':false,
+          'unavailableReason':'payment_provider_not_configured','items':topUps, 'hasMore':topUpHasMore};
       } else if (path == '/api/v1/me/wallet/transactions') {
-        body = {'items': [], 'nextCursor': null};
+        statementQueries.add(r.url.queryParameters);
+        if (!statementJourney) {
+          body = {'items': [], 'nextCursor': null};
+        } else {
+          const latest = '00000000-0000-4000-8000-000000000003';
+          const older = '00000000-0000-4000-8000-000000000002';
+          Map<String,dynamic> row(String id,String kind,String amount) => {
+            'id':id,'kind':kind,'amount_cents':amount,'account_kind':'wallet',
+            'posted_at':'2026-12-10T10:00:00Z',
+          };
+          if (r.url.queryParameters['before'] != null && failStatementPage) {
+            return http.Response(jsonEncode({'code':'unavailable'}),503);
+          }
+          if (r.url.queryParameters['direction']=='credit') {
+            body={'items':[row(older,'synthetic_credit','10001')],'nextCursor':null};
+          } else if (r.url.queryParameters['before']==latest) {
+            body={'items':[row(older,'synthetic_credit','10001')],'nextCursor':null};
+          } else {
+            body={'items':[row(latest,'listing_investor_funding','-5001')],'nextCursor':latest};
+          }
+        }
+      } else if (path == '/api/v1/me/returns') {
+        body = {'items': [if(statementJourney) {
+          'allocation_id':'allocation-1','listing_id':fixtureListingId,
+          'contribution_id':'contribution-1','capital_cents':'5000',
+          'profit_loss_cents':'-101','payout_cents':'4899','posted_at':'2026-12-10T10:00:00Z',
+        }], 'hasMore': false};
+      } else if (path == '/api/v1/listings/$fixtureListingId/progress') {
+        body = {'listingId': fixtureListingId, 'stage': 1,
+          'expectedCostCents': '100000', 'expectedSaleCents': '120000',
+          'paidExpenseCents': '1000', 'receivedSaleCents': '0', 'shipments': []};
       } else if (path == '/api/v1/me/portfolio') {
+        portfolioQueries.add(r.url.queryParameters);
+        final later=r.url.queryParameters['offset']!=null;
         body = {
-          'items': [holdingFixture()],
-          'hasMore': portfolioHasMore,
+          'items': [if(statementJourney && later)
+            {...holdingFixture(),'id':'00000000-0000-4000-8000-000000000004','name':'Second shipment'}
+            else holdingFixture()],
+          'hasMore': statementJourney ? !later : portfolioHasMore,
         };
       } else if (path == '/api/v1/me/portfolio/$fixtureListingId') {
         body = holdingFixture();

@@ -159,8 +159,96 @@ test('restricted ordinary manager deposit: permission, exact amount, replay, gat
   assert.equal((await setup.query('SELECT balance_cents::text b FROM ledger_balances WHERE account_id=$1',[wallet])).rows[0].b,'10000');
   assert.equal((await setup.query("SELECT b.balance_cents::text b FROM ledger_accounts a JOIN ledger_balances b ON b.account_id=a.id WHERE a.kind='escrow' AND a.listing_id=$1",[f.listing_id])).rows[0].b,'20000');
   assert.equal((await setup.query('SELECT count(*)::int n FROM investment_review_receipts WHERE contribution_id=$1',[deposit.json().contributionId])).rows[0].n,0);
+  // Exercise the actual restricted read endpoints and posted refund commands
+  // against the disposable CI database, not direct refund inserts.
+  const listing='/api/v1/listings/'+f.listing_id;
+  const terms=await call('GET',listing,investor);assert.equal(terms.statusCode,200,terms.body);
+  const t=terms.json(),review={listingVersionId:t.approved_version_id,ruleCode:t.financial_rule_code,ruleRevision:t.financial_rule_revision,riskAcknowledged:true};
+  const ids=[];
+  for(let i=0;i<2;i++){
+   const funded=await call('POST',listing+'/contributions',investor,{amountCents:'10000',review},{'idempotency-key':crypto.randomUUID()});
+   assert.equal(funded.statusCode,200,funded.body);ids.push(funded.json().contributionId);
+  }
+  assert.notEqual(ids[0],ids[1]);
+  const portfolio='/api/v1/me/portfolio',detail=portfolio+'/'+f.listing_id;
+  const checkPortfolio=async refunded=>{
+   const response=await call('GET',portfolio,investor);assert.equal(response.statusCode,200,response.body);assert.equal(response.headers['cache-control'],'no-store');
+   const items=response.json().items.filter(x=>x.id===f.listing_id);assert.equal(items.length,1);
+   assert.equal(items[0].contributed_cents,'20000');assert.equal(items[0].refunded_cents,refunded?'20000':'0');assert.equal(items[0].contribution_count,2);
+   const d=await call('GET',detail,investor);assert.equal(d.statusCode,200,d.body);assert.equal(d.headers['cache-control'],'no-store');
+   assert.equal(d.json().contributed_cents,'20000');assert.equal(d.json().refunded_cents,refunded?'20000':'0');assert.equal(d.json().contribution_count,2);
+   assert.deepEqual(d.json().contributions.map(x=>x.id).sort(),ids.slice().sort());
+   for(const c of d.json().contributions){assert.equal(c.amount_cents,'10000');assert.equal(c.refunded_cents,refunded?'10000':'0')}
+   assert.equal((await call('GET',detail,manager)).statusCode,404);
+  };
+  await checkPortfolio(false);
+  // Positive restricted-runtime reads against the actual posted fixture.
+  const progress=await call('GET',listing+'/progress',investor);
+  assert.equal(progress.statusCode,200,progress.body);
+  assert.equal(progress.headers['cache-control'],'no-store');
+  assert.equal(progress.json().listingId,f.listing_id);
+  assert.equal(progress.json().expectedCostCents,t.funding_target_cents);
+  assert.equal(typeof progress.json().paidExpenseCents,'string');
+  const first=await call('GET',detail+'?limit=1&offset=0',investor);
+  const second=await call('GET',detail+'?limit=1&offset=1',investor);
+  for(const page of [first,second]){assert.equal(page.statusCode,200,page.body);assert.equal(page.json().contributions.length,1);assert.equal(page.json().contributed_cents,'20000')}
+  assert.equal(first.json().hasMore,true);assert.equal(second.json().hasMore,false);
+  assert.deepEqual([first.json().contributions[0].id,second.json().contributions[0].id].sort(),ids.slice().sort());
+  const walletRead=async(token,query)=>{const r=await call('GET','/api/v1/me/wallet/transactions?'+query,token);assert.equal(r.statusCode,200,r.body);assert.equal(r.headers['cache-control'],'no-store');return r.json()};
+  const debit1=await walletRead(investor,'limit=1&direction=debit');
+  assert.equal(debit1.items.length,1);assert.ok(debit1.nextCursor);
+  const debit2=await walletRead(investor,'limit=1&direction=debit&before='+debit1.nextCursor);
+  assert.equal(debit2.items.length,1);assert.equal(debit2.nextCursor,null);
+  const debitRows=[...debit1.items,...debit2.items];
+  const journals=(await setup.query('SELECT ledger_transaction_id FROM contributions WHERE id=ANY($1::uuid[])',[ids])).rows.map(x=>x.ledger_transaction_id).sort();
+  assert.deepEqual(debitRows.map(x=>x.id).sort(),journals);
+  for(const item of debitRows){assert.equal(item.amount_cents,'-10000');assert.equal(item.account_kind,'wallet')}
+  const credit=await walletRead(investor,'kind=synthetic_test_credit&direction=credit');
+  assert.deepEqual(credit.items.map(x=>x.amount_cents),['30000']);
+  const other=await walletRead(manager,'direction=debit');
+  assert.ok(other.items.every(x=>!journals.includes(x.id)));
+  const walletBefore=await call('GET','/api/v1/me/wallet',investor);
+  assert.equal(walletBefore.statusCode,200,walletBefore.body);
+  assert.equal(walletBefore.json().walletBalanceCents,'10000');
+  assert.equal(credit.items.reduce((n,x)=>n+BigInt(x.amount_cents),0n)+debitRows.reduce((n,x)=>n+BigInt(x.amount_cents),0n),BigInt(walletBefore.json().walletBalanceCents));
+  // The effective funding command and listing lifecycle pin one approved version.
+  assert.deepEqual((await setup.query('SELECT DISTINCT listing_version_id FROM contributions WHERE id=ANY($1::uuid[])',[ids])).rows.map(x=>x.listing_version_id),[f.version_id]);
+  assert.equal(first.json().listing_version_id,f.version_id);
+  assert.equal(second.json().listing_version_id,f.version_id);
+  await assert.rejects(setup.query('UPDATE listings SET current_revision=current_revision+1 WHERE id=$1',[f.listing_id]),e=>e.code==='P0001');
+  // Exercise a real draft allocation with the existing read role in a
+  // disposable transaction. Roll back before cancellation: draft settlements
+  // intentionally block the cancellation workflow. No guard is disabled.
+  await setup.query('BEGIN');
+  try {
+    const settlement=(await setup.query('INSERT INTO settlements(listing_id,listing_version_id,created_by) VALUES($1,$2,$3) RETURNING id',[f.listing_id,f.version_id,f.maker_id])).rows[0].id;
+    const revision=(await setup.query(`INSERT INTO settlement_versions(settlement_id,listing_id,revision,financial_rule_version_id,calculation_version,capital_cents,paid_cost_cents,received_sale_cents,gross_cents,fee_cents,net_cents,manager_share_cents,pool_cents,escrow_balance_cents,input_snapshot,input_hash,proposed_by)
+      SELECT $1,$2,1,financial_rule_version_id,'synthetic-read-only',40000,100,0,-100,0,-100,0,-100,39900,'{}'::jsonb,repeat('a',64),$3 FROM listing_versions WHERE id=$4 RETURNING id`,[settlement,f.listing_id,f.maker_id,f.version_id])).rows[0].id;
+    await setup.query('INSERT INTO settlement_allocations(settlement_version_id,listing_id,contribution_id,capital_cents,profit_loss_cents,payout_cents) VALUES($1,$2,$3,10000,-100,9900)',[revision,f.listing_id,ids[0]]);
+    await setup.query('SAVEPOINT settlement_guard_check');
+    await assert.rejects(setup.query("UPDATE settlements SET status='approved',approved_version_id=$1 WHERE id=$2",[revision,settlement]),e=>e.code==='P0001');
+    await setup.query('ROLLBACK TO SAVEPOINT settlement_guard_check');
+    await setup.query('SET LOCAL ROLE shehnat_api_trade');
+    assert.equal((await setup.query('SELECT current_user AS role')).rows[0].role,'shehnat_api_trade');
+    const projected=(await setup.query('SELECT public.investor_posted_returns($1,0,1) AS result',[f.investor_user])).rows[0].result;
+    assert.deepEqual(projected,{items:[],hasMore:false});
+  } finally {await setup.query('ROLLBACK')}
+  const draftReturns=await call('GET','/api/v1/me/returns?limit=1&offset=0',investor);
+  assert.equal(draftReturns.statusCode,200,draftReturns.body);
+  assert.deepEqual(draftReturns.json(),{items:[],hasMore:false});
+  const version=(await setup.query('SELECT version FROM listings WHERE id=$1',[f.listing_id])).rows[0].version;
+  const cancellation=async(actor,request,v,action)=>(await setup.query('SELECT public.cancellation_command($1,$2,$3,$4,$5,$6) result',[actor,f.listing_id,request,v,action,'synthetic refund read reconciliation'])).rows[0].result;
+  const proposed=await cancellation(f.maker_id,null,version,'propose');
+  const accepted=await cancellation(f.checker_id,proposed.id,proposed.version,'approve');
+  await setup.query("UPDATE system_settings SET value='true'::jsonb WHERE key='finance.cancellation_refunds_enabled'");
+  const executed=await cancellation(f.checker_id,accepted.id,accepted.version,'execute');assert.equal(executed.status,'executed');
+  await checkPortfolio(true);
+  await assert.rejects(setup.query('UPDATE listings SET current_revision=current_revision+1 WHERE id=$1',[f.listing_id]),e=>e.code==='P0001');
+  assert.equal((await setup.query('SELECT balance_cents::text b FROM ledger_balances WHERE account_id=$1',[investorWallet])).rows[0].b,'30000');
+  assert.equal((await setup.query("SELECT b.balance_cents::text b FROM ledger_balances b JOIN ledger_accounts a ON a.id=b.account_id WHERE a.kind='escrow' AND a.listing_id=$1",[f.listing_id])).rows[0].b,'0');
+  assert.equal((await setup.query('SELECT count(*)::int n FROM contribution_refunds WHERE contribution_id=ANY($1::uuid[])',[ids])).rows[0].n,2);
  }finally{
-  try{await setup.query('ROLLBACK');await setup.query("UPDATE system_settings SET value='false'::jsonb WHERE key IN ('finance.shareholder_funding_enabled','finance.internal_funding_enabled','finance.treasury_funding_enabled'); DROP TABLE IF EXISTS restricted_waiver_fixture");await setup.query("RESET shehnat.test_funding_fixture_mode")}
+  try{await setup.query('ROLLBACK');await setup.query("UPDATE system_settings SET value='false'::jsonb WHERE key IN ('finance.shareholder_funding_enabled','finance.internal_funding_enabled','finance.treasury_funding_enabled','finance.cancellation_refunds_enabled'); DROP TABLE IF EXISTS restricted_waiver_fixture");await setup.query("RESET shehnat.test_funding_fixture_mode")}
   finally{setup.release();await app.close();await runtime.end();await owner.end()}
  }
 });

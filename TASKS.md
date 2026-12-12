@@ -1,6 +1,6 @@
 # SHEHNAT — Master Development Task Tracker
 
-Last updated: 2026-12-10. Reviewed main commit: `09f931982f9c837595dc5fa27b17d5ffa046ae67`. Original baseline commit: `4c90dcf477c964e311323bea558df5839329938c`.
+Last updated: 2026-12-11. Reviewed main commit: `dacf65487bdb69d2d7fedb2ebf82f2f2d8e1e874`. Original baseline commit: `4c90dcf477c964e311323bea558df5839329938c`.
 This is the consolidated engineering backlog, not a production release certificate. Update it after every implementation and verified CI run. Preserve Demo/, MockUI/, accepted business requirements and migration history.
 
 ## Status convention
@@ -97,7 +97,7 @@ This is the consolidated engineering backlog, not a production release certifica
 - [ ] P1 Complete master data CRUD, expense categories, country restriction management, settings validation/versioning, workflow/template publication UI/API.
 - [ ] P1 Implement legal consent/version acceptance APIs, comments, audit search, notification inbox and read status.
 - [ ] P0 Implement outbox worker, retries/leases/dead letter, email/push integrations and deduplication.
-- [ ] P1 Complete pagination, API response contracts, request IDs, OpenAPI coverage and client generation.
+- [ ] P1 Complete pagination, API response contracts, request IDs, OpenAPI coverage and client generation. ADM-010 initial read contracts and offline declaration generation on `feat/admin-api-contracts`: five PR workflows passed at `f2fee65` (contract run 48679586261); exact generated artifact checked in, mandatory drift check and six read wrapper adoptions authored; not merged or accepted. All five workflows at `157d47a` passed; seven additional approval/registration response contracts authored. Exact regenerated artifact 16473692611 checked in, generated command receipt types adopted and backend-change triggers extended to Investor/database/financial/security CI; previous contract drift failure corrected; all nine workflows at `b22d723` passed; 14 more master/shareholder/review contracts authored; exact regenerated artifact 16474795716 checked in and master/shareholder wrapper adoption authored; all nine workflows at `0655ded` passed; synchronized with merged ADM-006; eight new listing/evidence contracts authored; verified artifact 16476258936 checked in and generated listing/review types adopted; ten further treasury/withdrawal/expense contracts authored; exact regenerated artifact 16477525246 checked in; prior listing/review contract workflow 48691135940 and PG18 passed; fresh CI pending. Full staff coverage, remaining generated types adoption, cross-client integration acceptance, ADM-011 and ADM-012 remain outstanding.
 
 ## 4. Investor KYC
 - [x] File upload endpoints: PDF/JPEG/PNG, 5 MiB limit, canonical base64, magic-byte checks, SHA256, random private file IDs, AES-GCM encryption, ClamAV command adapter; fail closed when not configured.
@@ -175,10 +175,10 @@ This is the consolidated engineering backlog, not a production release certifica
 
 ## 9. Cancellation, refunds and withdrawal
 - [ ] P0 Listing withdrawal before live, approved deposit/terms timeouts (14 days per current requirements), pending review closure.
-- [ ] P0 Typed cancellation approval before first goods purchase; validate no irreversible spend/receipt and lock listing.
-- [ ] P0 Refund all unrefunded contributions to source wallet or treasury, exact ledger reversals, atomic cancellation, pre-lock accounts in deterministic order.
+- [x] Implement typed cancellation approval and preflight safeguards (migration 054); release and full acceptance remain open.
+- [x] Implement gated atomic original-source contribution refunds and zero-escrow reconciliation (054, extended by 063). Restricted destinations and existing refunds fail closed; verify all locking and policy edge cases separately.
 - [ ] P0 Cancellation/replay, concurrent investment versus cancellation, failure rollback and full reconciliation tests.
-- [ ] P0 Withdrawal request, verified bank destination snapshot, wallet-to-hold posting, restrictions, finance approval and owner threshold >= USD 10,000.
+- [x] Implement gated withdrawal request, verified destination snapshot, wallet hold, eligibility checks, finance approval and independent owner approval at >= USD 10,000 (055). External payout remains disabled.
 - [ ] P0 External payout provider/verified bank process, idempotent confirmation, hold consumption/release, failed or uncertain payout recovery, audit.
 - [ ] P0 Withdrawal maker-checker, concurrent spend, duplicate payout and compliance hold tests.
 - [ ] P1 Cancellation and withdrawal UI/history, notifications and staff queue.
@@ -186,14 +186,18 @@ This is the consolidated engineering backlog, not a production release certifica
 ## 10. Shipment execution and trade finance
 - [x] Schema for shipment steps, milestones, plan changes, expenses, payments, sales, receipts, proceeds utilization and incident resolutions.
 - [x] Derived stage and finance summary views; current execution gates and proposal guards.
-- [ ] P0 Execute only funded approved shipment plan; schedule relative to full funding.
-- [ ] P0 Manager/operations step assignment, start, completion and verification; required evidence links to step; reviewer-approved skip and reasons.
-- [ ] P0 Enforce forward-only stage history, listing least-advanced shipment stage, verification and shipment completion rules.
+- [x] Implement gated funded approved shipment execution prerequisite (056; PR #47). Verify complete scheduling and staging acceptance separately.
+- [x] Implement role-scoped sequential step execution, clean evidence and independent verification (056; PR #47).
+- [ ] P0 Complete assigned-user changes, reviewer-approved skips, evidence transport and remaining amendment integration (PR #58).
+- [x] Implement stage history and execution verification guards (056); full multi-shipment and completion acceptance remains open.
 - [ ] P0 Live plan change approval, reviewer and finance cost-change checks, revised budgets and audit.
-- [ ] P0 Planned goods/step expenses, unplanned expense proposals and typed approvals, payment proofs and exact ledger-backed expense payments.
-- [ ] P0 Sales invoice records, confirmed buyer, receipts into escrow, payment/receipt references and global journal exclusivity.
-- [ ] P0 Approve sale proceeds utilization for later shipments within same listing; link payment, enforce receipt remaining balance and avoid double use.
-- [ ] P0 Overrun treasury contribution based on approved expense shortfall; pro-rata loss/profit handling.
+- [x] Implement evidence-backed expense proposals, independent finance decisions, budget guard and gated exact escrow payments (057; PR #48; extended by 061/064).
+- [ ] P0 Complete remaining unplanned expense and payment evidence acceptance, including amendment and overrun policy.
+- [x] Implement sale confirmation, receipt verification and gated ledger posting (060; PR #52).
+- [ ] P0 Complete compatible legacy journal exclusivity, verified bank accounts and correction/exception acceptance (PR #67 and follow-up policy).
+- [x] Implement gated same-listing receipt-to-expense allocation, independent approval, limits and atomic consumption (061; PR #54). Further Admin mutation/UAT acceptance remains open.
+- [x] Implement gated treasury overrun contribution, independent authorization and contribution tracking (064; PR #57; 067 PR #63).
+- [ ] P0 Approve and implement final settlement loss/profit treatment.
 - [ ] P0 Incident write-off/resale/insurance/salvage approvals, shareholder resale owner approval and resolution evidence.
 - [ ] P0 End-to-end trade execution tests, insufficient escrow, duplicate receipt/payment, concurrent payment/utilization, wrong shipment evidence and approval tests.
 - [ ] P1 Operations dashboard, schedules, reminders, shipment timelines and document management.
@@ -271,7 +275,7 @@ The Admin web app (`production/admin`, branch `feat/admin-web-scaffold`) and its
 
 ## Current development checkpoint (reviewed 10 December 2026)
 - Backend foundation, onboarding, listing planning/review, wallet reads, internal funding and overdue treasury funding have implemented slices with synthetic CI evidence.
-- Active work: least-privilege database command refactoring. Startup rejects elevated identities, but a fully functional restricted API login has not been provisioned or verified. Financial release gates remain closed; no production authorization implied.
+- Historical checkpoint superseded: restricted staging API login and disposable restricted-runtime tests are recorded above and in the 11 December reconciliation below. Remaining capability audit, worker identity and full acceptance are open. Financial release gates remain closed; no production authorization implied.
 - Cancellation/refunds, withdrawal, shipment execution, settlement posting, production client integration and release acceptance remain open; existing schema or demo assets do not establish feature completion.
 - Scope of review: main tree inventory, Migration 026 and smoke test, validation runner, selected backend mutation paths and privilege documentation, main push CI, Admin branch comparison, selected source and tracker, and branch CI. No independent test execution or review of uncommitted development.
 
@@ -357,7 +361,7 @@ PR #55: all five PR workflows passed at 0078e04 (backend 48604650379, Admin 4860
 ## PR #55 — Shareholder classification and waiver funding (merged; release gated)
 - [x] ADM-062/063: migrations 062/063, gated immutable approved terms, independent waiver authorization, exact treasury stand-in and original-source refunds, scoped Admin and anonymous Investor disclosure integrated in main f812a07.
 - [x] All five CI workflows on synchronized c1bd637 passed: database 48605579079, backend 48605579211 (44/44 tests, zero skipped), Admin 48605579189, adapter 48605579105, Investor 48605579053. Combined proceeds/overrun/waiver race suites passed. BE-18/19 integrated; restricted-runtime safeguards preserved.
-- [ ] ADM-064 staging end-to-end acceptance; ADM-065 approved financial rule/Sharia release; no live migration, deployment or financial activation. ADM-078 engineering merged in PR #63; staging UAT remains open. ADM-084 Admin UI remains open.
+- [ ] ADM-064 staging end-to-end acceptance; ADM-065 approved financial rule/Sharia release; no live migration, deployment or financial activation. ADM-078 engineering merged in PR #63; staging UAT remains open. ADM-084 engineering merged in PR #67; staging UAT remains open.
 
 ### ADM-007 dependency reproducibility (development branch)
 Actual npm v3 lockfiles generated by Node 24/npm on disposable read-only GitHub Actions run 48629893299, package-lock-only with lifecycle scripts disabled. Both production manifests have committed lockfiles; root ignore fixed, Admin/backend CI and all three production/staging Dockerfiles use npm ci (backend runtime dependency reinstall with --omit=dev). Added two-clean-install dependency-tree comparison and no-deploy container build checks. Backend test-file isolation unchanged. CI and merge pending; no staging deployment, migrations or gate changes. Base-image digests, vulnerability scanning and production secret manager remain separate release controls.
@@ -369,3 +373,251 @@ PR #60 merged at 7e503cc9600639842281167c44145b1336d2b477 from 2802c29. Actual n
 
 - [x] PR #63 merged at 879194672736bf4f917b3011d2e34e0bd0018328 from f0c4fa85ef63dc2c04657688cc4163ee8b31ee17, synchronized with beb4343. Four workflows passed: database 48668132374, Admin 48668132330, adapter 48668132238, backend 48668132353 (46/46 tests, zero skipped; job 149586661079). Migration 067 adds scoped capability/discovery, exact quote binding, immutable actor-scoped durable journal, independent review, evidence validation, replay, concurrent decision locking and versioned abandonment. Restricted runtime protections retain investment and shipment amendment guards. Engineering complete at gated scope; staging UAT, actual evidence and financial policy/release approval outstanding. ADM-084 remains open. No live migration, deployment or gate activation.
 - [ ] Staging end-to-end acceptance with authorized staff and actual evidence; retain all disabled financial release gates pending approval.
+
+## ADM-084 — Admin sales and proceeds workbench
+
+- [x] PR #67 squash-merged at 73b8b310af26ee3ab8e9b416b29252653ee37bb3 from c2beff7e6e4779a0741f869bf5b3ec4012b69f13, synchronized with 396bc0a. Four PR workflows passed: database 48674405785 (job 149608523951), backend 48674405831 (job 149608524327, 46/46 tests, zero skipped), Admin 48674405771, adapter 48674405819. Migration 068 and Admin workbench provide scoped sales/receipt/shortfall/reservation review, exact-cent source balance checks, evidence context, payment exceptions, immutable durable command outcomes, legacy journal wrappers, authorization on replay, canonical payloads and restricted-runtime concurrency/reconciliation regressions. Earlier backend job 149603797097 at ba7c294 failed manager submission with 404; root cause unconfirmed, not reproduced at c2beff7 after adding draft persistence, identity ownership and cross-customer denial assertions. No claim of a confirmed root-cause fix. Engineering accepted at gated scope; staging end-to-end UAT, actual evidence and financial release/policy approvals remain open. No live migrations, deployment or financial gate activation.
+- [ ] Staging end-to-end acceptance with authorized staff, actual evidence, and approved financial release policies; retain disabled financial gates.
+
+### ADM-006 local integration (draft)
+Dedicated branch codex/adm-006-local-integration; 30-task register and plan committed. Isolated PG18 Compose, local-only actual backend, restricted runtime, signed HTTPS test JWTs, synthetic KYC/Broker/listing fixtures and initial real-browser suite authored. PG18 and browser CI pending; full decisions, stale/concurrent UI, evidence recovery and persisted-state acceptance remain open. Existing PG17 CI and closed financial gates retained. No live migration/deploy/financial activation.
+
+### ADM-006 verified checkpoint — e355109 (draft PR #64)
+PG18 PR run 48643855026 job 149500442632 and push run 48643846919 job 149500410441 passed migrations through 064, SQL/race validation and 45/45 backend tests, zero skipped. PG17 backend, Admin and adapter PR checks passed. Both browser jobs reached actual restricted backend startup and signed KYC submission, then failed on malformed Broker fixture SQL; no browser scenarios executed. Correction write blocked; no implementation completion or merge. Detailed evidence and updated 30-task register are in production/admin/docs/ADM-006-ACCEPTANCE.md and ADM-006-TASKS.md. Parent ADM-006 remains UAT pending. No live environment or financial actions.
+
+### ADM-006 — manual correction and first browser acceptance checkpoint
+Manual correction 52b58b3 resolved fixture bootstrap. PG18 PR/push and PG17 validation passed. Browser run 48668410578 job 149587615427 executed 7 tests: 3 passed, 4 failed. Full request identity and exact selectors corrected at d0146c9; fresh CI pending. Register: 13 done, 16 partial, 1 open. ADM-006 parent remains open. Preserve ADM-078 acceptance and migration 067 from main; no live actions or gate activation.
+
+### ADM-006 ten-scenario acceptance checkpoint
+PR #64 at 61dec2a: both PG18 jobs passed; real browser jobs 149592785955 and 149592751162 passed 7 of 10, including reviewer concurrency, two shipments and individual Broker approval. Scoped KYC check projection fixed in migration 069; tests paced under the unchanged rate limiter. Register 15 verified, 14 partial, 1 open. Additional decision, company, evidence and master-data scenarios authored; full acceptance and merge remain pending. No staging or financial activation.
+
+### ADM-006 migration 069 and remaining acceptance checkpoint
+PR #64 at a8ceeea: PG17 and both PG18 validation jobs passed 46/46, no skips/failures; browser runs pending. Extended Broker correction lifecycle, authenticated PDF transport recovery, independent closed Shareholder gate reconciliation, guarded Compose ownership and exact closed-gate checks. Register 15 done, 14 partial, 1 open until actual browser and reset verification. No live environment or financial activation.
+
+### ADM-006 successful intermediate browser checkpoint
+00f52a9 push run 48670875361 job 149596253198 passed 10/10 browser scenarios, exact exposure audit, KYC/listing return, actual restricted ledger pre/post checks and clean reset/second startup. Register 17 DONE, 12 PARTIAL, 1 OPEN. Expanded 16-scenario suite and shared-volume guard remain pending; ADM-006 parent open, draft PR #64 unmerged. No live actions.
+
+### ADM-006 shared-volume checkpoint
+PR/push browser startup logs at 8d669d2 and 6bc01f2 verified shared-volume refusal and healthy endpoint. Exact gate assertion then failed because the test used a non-existent overrun key and an incomplete inventory; logs showed nine actual switches all false. 99a76f8 corrects the required inventory and verifies every matching switch explicitly false without altering data. Register 18 DONE, 11 PARTIAL, 1 OPEN. Expanded suite still unverified; no merge or live actions.
+
+### ADM-006 verified 15-scenario checkpoint
+PR #64 a8ceeea PR job 149597427183 and push job 149597405551 passed 15/15 including KYC lifecycle, company Broker override, listing decisions and master-data audit; guarded reset and healthy second startup passed. 9ac1b43 PG17/PG18 46/46 passed including scoped KYC projection and listing evidence regression. Register 22 DONE, 7 PARTIAL, 1 OPEN. Expanded Broker lifecycle, transport recovery, independent gate denial and strengthened exact financial snapshots await CI. Migration 069 collision with later PR #69 requires coordination before combined acceptance. Parent ADM-006 and staging UAT remain open. No live actions.
+
+### ADM-006 16-scenario checkpoint
+9ac1b43 PR/push browser jobs 149602986204 and 149602955694 both passed 15/16. Broker correction lifecycle and independent Shareholder 422 denial passed; nine closed gates and shared-volume protection verified. Sole failure is transport alert locator; corrected with exact intercepted request, failed-request and audit/no-store retry assertions. Register 23 DONE, 6 PARTIAL, 1 OPEN; final exact financial snapshots and all CI still required. Migration collision coordination posted on PR #69 (comment 7604225563). No live changes; staging UAT outstanding.
+
+
+ADM-006 synchronized with main 2d7e875, retaining merged ADM-084 migration 068 and its gated engineering and staging UAT records. Fresh combined CI required.
+
+### ADM-006 exact reconciliation checkpoint
+68b0e58 PR browser job 149605695125 passed 14/16. Independent Shareholder HTTP 422 full-state snapshot passed. Ordinary approval legitimately created a single empty escrow account (migration 063); exact delta assertion corrected to require that account only and unchanged all other rows. Transport alert correction retained. Register 24 DONE, 5 PARTIAL, 1 OPEN. Main 2d7e875 synchronized with ADM-084 migration 068. Latest combined CI required before merge; staging UAT and closed gates preserved.
+
+### ADM-006 combined backend regression — db8ef16
+PG17 job 149612674579 and PG18 PR job 149612675602 each failed 1/46: committed manager draft assertion returned 0 rows immediately after HTTP 201; PG18 push 149612637440 passed 46/46. Root cause identified in app.ts: reply.send(201) inside tx callback precedes COMMIT. Same pattern in listing draft route corrected; response now emitted after awaited transaction. Added real delayed-COMMIT observation to both draft regressions and preserved immediate committed ownership/cross-customer denial. No change to grants, ownership, migrations, financial policy or gates. Prior browser push 149605674560 confirmed 14/16, same transport and legitimate empty escrow delta failures. Latest browser fixes and combined backend correction require fresh CI. Register 24 DONE, 5 PARTIAL, 1 OPEN; ADM-006 and staging UAT remain open. Migration #69 collision coordination outstanding.
+
+
+### ADM-006 commit-order and exact escrow verification
+At 3b5a579, PG17 job 149615300181 and PG18 PR/push 149615300228 / 149615279034 passed 46/46, no failures/skips, including real delayed-COMMIT application/listing regressions. Browser jobs 149612675191, 149612637924, 149615300801 and 149615279539 each passed 15/16: exact ordinary empty escrow delta and independent full-state Shareholder denial passed, nine gates and shared-volume guard passed before browser. Evidence test now passes real injected request failure, visible alert, no failed-download audit and actual retry HTTP 200, but Playwright response.body returned empty. Cause of empty inspection not established. Observe original application Blob at URL.createObjectURL handoff, preserve actual network and navigation, require MIME, exact fixture bytes, equality to earlier authenticated API bytes and existing no-store and exactly-one-audit checks. Fresh CI needed; no production evidence behavior changed. Main synchronized through d8dca92 (staging changes preserved); staging UAT remains outstanding. PR #69 migration conflict remains unresolved. Register 24 DONE, 5 PARTIAL, 1 OPEN. No live actions.
+
+
+### ADM-006 full local browser acceptance — 5c4e3b9
+PR workflow 48680144614 browser job 149628526384 (9.4m) and push workflow 48680137896 browser job 149628503281 (9.5m) each passed all 16 scenarios with no failures or skips. Scenario 4 verified exact authenticated PDF bytes at the real Blob viewer handoff, application/pdf, exact size, equality with authenticated API bytes, no-store, one failed request and no failed-download audit, one successful retry audit and cleared error. Independent Shareholder 422 denial preserved exact financial and workflow state; ordinary approval provisioned only the expected empty escrow account; rejection preserved full state. Actual restricted-runtime login, protected ledger SQLSTATE 42501 denial, nine closed gates, unconfirmed/remote/duplicate/shared-volume refusals, confirmed reset and healthy second startup passed in both runs. PG17 job 149628532011 and PG18 PR/push jobs 149628525990 / 149628503796 each passed 46/46 backend tests, zero failures/skips; PR Admin 48680144959, adapters 48680144900, database 48680144619 also passed. Register 29 DONE at this tested checkpoint, 1 OPEN for final synchronized CI, migration coordination and merge. Main advanced by unrelated Deal Broker tracker change a9bc038; preserve it. #69 still contains 069_investor_top_up_history.sql, conflicting with #64 069_staff_kyc_check_read_model.sql; prior coordination comment 7604225563 remains outstanding. No applied migration identity changed. Keep ADM-006 parent open until merge, and actual staging UAT outstanding. No live actions.
+
+
+### ADM-006 final engineering closure — merged PR #64
+PR #64 merged into main at ff3f7fec44be728651b0670bd657678b1a059de1 from validated head e54c12445a98e4da6f5e266301b3896a6401d22f (synchronized main a9bc038, zero commits behind). All five final PR workflows succeeded: Admin integration 48683400125, Admin build 48683400146, database validation 48683400059, backend integration 48683400089 and adapter tests 48683400052. PR browser job 149639843898 and push job 149639821580 each passed 16/16 (9.5m), including exact authenticated PDF recovery, no-store and audit, independent Shareholder denial, protected runtime, nine closed financial gates, shared-volume refusal and verified reset/second startup. PG18 PR/push jobs 149639843447 and 149639821244 passed. Migration coordination resolved by PR #69 commit 8c8d136d1735c0a0f69d3710fc1297f020af02bb: unmerged top-up migration reserved 073 with identical SQL blob 2080e3d2dfd8391d2b3f27e815ad52efdbe02568; 069 retained for ADM-006. Read-only accessible staging migration history through 039 plus staging setup and absent top-up-history function supported the rename. Other operator-managed inventories must be reconciled before deployment; #69 combined fresh/upgrade CI and provider acceptance remain outstanding. All 30 local engineering tasks accepted; actual staging UAT, Firebase/MFA, real scanner and live release remain outstanding. Parent UAT checkbox stays open. No live migrations, deployment, Firebase changes or financial activation.
+
+## Local verification pipeline (12 December 2026)
+- [x] Add macOS repository-local verification entry point at `scripts/verify_all.sh`: discover production Flutter packages, run dependency resolution, non-mutating format checks, static analysis, unit/widget tests with coverage, and run npm test scripts for production Node packages with lockfiles.
+- [x] Add operator runbook at `docs/development/LOCAL_VERIFICATION_MACOS.md` with prerequisites, command, report locations and explicit boundaries for Supabase, device integration tests, native signing and staging UAT.
+- [x] Ignore local verification output in Git; generated reports and coverage must not be committed by default.
+- [ ] P0 Run the script on the developer's macOS machine, fix all failures, and attach the consolidated summary. This repository-side environment cannot execute the user's local Mac test suite.
+- [ ] P0 Audit all production package manifests and add explicit backend, Supabase pgTAP, integration/device and native checks where the corresponding local services and test harness are available. Never run destructive database resets against shared or production environments.
+- [ ] Keep task completion and release acceptance separate: a local green run does not establish live staging UAT, signed-device acceptance or financial policy approval.
+
+## Backend reconciliation — 2026-12-11 (historical checkpoint; see 12 December delta below)
+Reviewed main `396bc0a9644b3d939ee6eec6a937cccd42e824de`: recursive inventory, selected actual SQL commands (054–057, 066), backend app/config/server and investor read source, PR metadata and exact-head Actions results. This is a targeted static review, not independent execution of the complete backend or an exhaustive security audit. Historical pending entries above remain evidence of earlier checkpoints; do not treat them as the latest status.
+
+### Merged engineering evidence
+- [x] Migrations 040–053, 058–059 exist on main, with registration/listing lifecycle, Deal Broker exposure, master data, staff IAM, consent, approval history, wallet validation, treasury, shareholder and evidence recovery implementation/test files. Full per-task positive/restricted acceptance is not established by inventory alone.
+- [x] BE-15 PR #47, head 1a35e3d: database 48569779556, backend 48569779564, adapter 48569779622 passed; merge bffb51a. Remaining evidence and concurrency acceptance stays open.
+- [x] BE-16 PR #48, head 2beaa21: database 48570789052, backend 48570788850, adapter 48570788738 passed; merge 1c48028. Remaining unplanned/overrun integration acceptance stays open.
+- [x] INV-09 PR #62 merged beb4343; migration 066 reviewed funding wrappers, immutable receipt and legacy replay. Final head 42cbc38 passed database 48658138453, backend 48658138264, adapter 48658138363, Investor 48658138460, native 48658138427. Legal/risk policy and real UAT remain open.
+- [x] ADM-078 PR #63 merged; preserve engineering acceptance and outstanding staging UAT as recorded above.
+- [x] Latest inspected main push 396bc0a: Admin run 48668716362 passed. This docs commit did not provide fresh full backend CI.
+
+### Open draft integration snapshot (exact inspected heads)
+| PR | Head | Actions result | Remaining |
+|---|---|---|---|
+| #58 BE-20 | c657094 | 3 passed: 48633232474, 48633232461, 48633232518 | sync, remaining incident disposition and amendments |
+| #64 ADM-006 | f63f633 | 3 passed; 48671861436 and 48671861446 running | browser/restricted integration acceptance |
+| #65 hardening | 970a40f | 3 passed: 48663571352, 48663571404, 48663571471 | deployment compatibility and combined review |
+| #66 INV-10 | d6b76fa | 48669669087 passed; 48669669311 failed | native failure and actual DB reconciliation |
+| #67 ADM-084 | eb1416f | 4 passed: 48671782019, 48671782028, 48671782143, 48671782231 | remaining mutations/recovery acceptance |
+| #68 INV-11 | 2b4f5ae | 48669541108, 48669541130 passed | shared integration and UAT |
+| #69 INV-12 | e5b65a94 (tested code) | 10/10 passed; fresh + late PG18 upgrade, 17/17 browser and native smoke | readiness engineering accepted; provider and staging UAT blocked; migration 073 collision resolved |
+| #70 INV-13 | e13036e | 48671566171, 48671566214 passed; 48671566293, 48671566150 failed; 48671566111 running | correct failures; bank and payout acceptance |
+
+### P0 findings and remaining backend acceptance
+- [ ] Production configuration currently defaults staff MFA to false (production/backend/src/config.ts:7–8); verified DB TLS is opt-in and server binds 0.0.0.0 (server.ts:4–9). Integrate PR #65, validate explicit production defaults, LISTEN_HOST, staging proxy and restricted TLS integration; do not weaken local synthetic tests.
+- [ ] Investor holdings aggregation joins refunds before summing contributions/counting rows (investor-read.ts:14–24); verify refund cardinality and aggregate per contribution to prevent fan-out if multiple refund rows exist. PR #65 candidate; require actual-schema reconciliation regression before acceptance.
+- [ ] Migration numbering coordination: main contains the explicitly grandfathered 052 pair and skips reserved 065; PR #58 owns 065, #64 and #69 both introduce 069. The historical 052 pair is not a new collision. Verify applied migration inventory and runner identity, coordinate unique pending names without renaming applied migrations, test fresh and existing-schema upgrades.
+- [ ] Complete BE-20 amendment/incident acceptance and approved resale/insurance/salvage/late recovery policy. Do not invent financial rules.
+- [ ] Complete settlement execution, deterministic approved allocation, reconciliation and immutable posting; schema/reference calculator are not execution acceptance.
+- [ ] Complete external wallet credit/payout provider decisions, verified bank processing, operational recovery, approved financial/Sharia/legal rules, staging/manual UAT and production release controls.
+- [ ] Complete combined restricted-runtime tests, actor binding, migration/worker identity separation, outbox worker, backup/restore, deployment and security acceptance. Preserve all financial release gates disabled pending explicit approval.
+
+No application code changes, live migrations, deployments, Firebase changes or financial gate activation in this reconciliation. Open PRs remain separate workstreams; no merge authorized by this tracker review.
+
+
+### Iteration 2 — current integration and acceptance delta (11 December 2026)
+Main unchanged at 396bc0a. PR #71 remains documentation-only. This snapshot supersedes earlier CI rows for changed heads.
+| PR | Exact head (short) | Current observed Actions evidence |
+|---|---|---|
+| #64 | 9ac1b43 | 48672796658, 48672796604, 48672796632, 48672796609 passed; browser 48672796655 running |
+| #65 | ba3d32f | 48673231409, 48673231323, 48673231413 queued |
+| #67 | ba7c294 | backend 48673035642 failed; 48673035958, 48673035844, 48673035908 queued |
+| #70 | 253241a | 48672964513, 48672964531, 48672964454 passed; 48672964561, 48672964489 queued |
+| #72 INV-14 | af341ae | 48672363565, 48672363350, 48672363284, 48672363547 passed; native 48672363200 running |
+| #73 INV-15 | c32232f | 48673010727, 48673010749, 48673010773, 48673010715, 48673010902 queued/running |
+
+- [ ] PR #67 actual failure: job 149603797097, npm test, tests/manager.test.mjs:2 manager onboarding with preapproved synthetic identity and clean trading evidence; expected HTTP 200, got 404 not_found (req-9). Investigate fixture and routing/authorization root cause without relaxing assertions; not established as a production defect.
+- [ ] PR #66 native run 48669669311 had failed previously; latest job query showed Android 149602642772 unfinished and iOS 149602645930 successful. Verify retry conclusion.
+- [ ] Migration reservation coordination (proposal, not authorization): 065 #58, 068 #67, 069 #64, 070 #70, 071 #72, 072 #73; move pending #69 top-up to 073 only after checking all active reservations and applied inventories. Do not rename applied migrations. database/check-migration-identities.sh:8–11 explicitly allows only the historical 052 pair; database/validate.sh:8 requires empty public schema, so upgrade testing remains separate.
+- [ ] Shared-file integration: #58/#67 db.ts and sales.ts; #69/#70 wallet.ts; #58/#72/#73 app.ts; #64 server.ts overlaps production hardening #65. Preserve every capability and verify combined CI before merging.
+- [ ] Settlement execution confirmed absent: migration 007 lines 94–105 explicitly disallows non-draft state; backend app.ts:89–103 registers no settlement adapter. docs/production/settlement/POSTING_APPROVAL.md specifies typed approval subject, input locks/hash, exact allocation, one journal, zero-balance path and compliance hold policy as future work. Separate engineering implementation from financial policy approval. No fabricated settlement results or activation.
+- [ ] Notification inbox (#72) and equity/treasury read views (#73) remain draft-only; do not confuse read projections with settlement posting or outbox delivery.
+- [ ] Complete canonical BE-01–32 task mapping against the original roadmap; current main TASKS.md does not enumerate all 32 IDs. No invented task labels or completion counts.
+
+
+### Iteration 3 — recovered original BE roadmap (11 December 2026)
+Original titles BE-01–29 recovered from prior project discussion on 10 December 2026 12:42 UTC; BE-30–32 subsequently recovered from 10 December 2026 14:06 UTC roadmap discussion (iteration 4). Status is source-level unless exact CI is referenced in preceding sections; no blanket acceptance. Original BE-19 differs from later implementation numbering, preserve both.
+
+| ID | Original title | Status | Evidence / remaining |
+|---|---|---|---|
+| BE-01 | Staging security and authentication | Partial | config.ts/server.ts; #65 pending, MFA/UAT |
+| BE-02 | IAM and user administration | Implemented slice | 047; staff-iam tests; actual provisioning acceptance |
+| BE-03 | Approval engine completion | Implemented slice | 037/043/049; approval-lifecycle tests; complete cross-domain acceptance |
+| BE-04 | Investor registration and KYC | Implemented slice | 027/041/048/058; restricted-onboarding and evidence tests; #64 UAT |
+| BE-05 | Deal Broker registration | Implemented slice | 028/041/044; manager test; #67 regression |
+| BE-06 | Master data and configuration | Implemented slice | 045/master-data.ts; master-data tests |
+| BE-07 | Listing lifecycle completion | Implemented slice | 030–035/042/046/052/059; listings tests; policy acceptance |
+| BE-08 | Investor read API completion | Partial | 040/050/investor-read.ts; #65/#66/#73 |
+| BE-09 | Wallet and investment validation | Merged gated slice | 051/066; #62 five passing workflows recorded above |
+| BE-10 | Staging integration and regression testing | Open | ADM-006 #64; actual staging UAT |
+| BE-11 | Treasury funding completion | Merged gated slice | 015/026/039/052; restricted-treasury tests; stale requests acceptance |
+| BE-12 | Shareholder management and deposit waivers | Merged gated slice | 053/059/062/063; #55 five passed above; policy/UAT |
+| BE-13 | Listing cancellation and refunds | Implemented gated slice | 054/063; exact refund and source reconciliation; edge cases open |
+| BE-14 | Withdrawal and approval engine | Implemented gated slice | 055; #70 reviewed destination and UI pending; payout absent |
+| BE-15 | Shipment execution and step management | Merged gated slice | 056 #47 three passed above; remaining evidence/concurrency |
+| BE-16 | Expense management and approvals | Merged gated slice | 057 #48 three passed above; 061/064 extensions |
+| BE-17 | Sales invoices and receipt management | Merged gated slice | 060 #52 three passed above; #67 command acceptance |
+| BE-18 | Escrow and proceeds utilization | Merged gated slice | 061 #54 three passed above; #67 workbench |
+| BE-19 | Live shipment plan amendments | Draft / numbering changed | Original scope #58; later BE-19 treasury overrun #57 merged 064 |
+| BE-20 | Incident, loss and write-off management | Draft | #58 065 includes amendment overlays and zero-recovery write-off; resale/insurance pending |
+| BE-21 | Settlement calculation and approval | Open | 007 draft guard; reference calculator only |
+| BE-22 | Profit distribution and ledger posting | Open | 007 draft guard; no posting adapter |
+| BE-23 | Notifications and background workers | Partial | 003 outbox schema; #72 inbox only; worker missing |
+| BE-24 | Dashboards and reporting APIs | Partial | investor-read.ts; #66/#67/#73; no full reporting acceptance |
+| BE-25 | External payment integration adapters | Open | #69 readiness only; #70 hold only; provider undecided |
+| BE-26 | Database backup, restore and migration management | Open | validate.sh fresh only; upgrade/restore acceptance missing |
+| BE-27 | Dependency security and reproducible builds | Partial | #60 five passed above; vulnerability scans/pinning pending |
+| BE-28 | Monitoring, logging and alerting | Partial | app.ts health endpoints; operations acceptance absent |
+| BE-29 | Performance, concurrency and security testing | Partial | DB explicit race scripts and restricted tests; combined/load/penetration pending |
+| BE-30 | Financial reconciliation and release validation | Open | Combined ledger conservation, reconciliation, financial rule and gate acceptance |
+| BE-31 | Production infrastructure and deployment | Open | Production secrets, network, verified TLS, restricted roles, backup/restore and approved deployment |
+| BE-32 | Final UAT and release acceptance | Open | Actual authorized staging UAT, signed acceptance and release prerequisites |
+
+Fresh exact-head CI delta: #58 c657094 3 passed; #64 68b0e58 five pending (48673586114, 48673586101, 48673586125, 48673586237, 48673586104); #65 e27d711 adapter 48673850638 passed, backend 48673850640 and staging 48673850660 queued; #66 native 48669669311 running, Investor 48669669087 passed; #67 ba7c294 three passed 48673035958/48673035844/48673035908, backend 48673035642 failed; #68 two passed; #69 five passed including native 48670979062; #70 253241a three backend/database/adapter passed, Investor 48672964561 failed, native 48672964489 queued; #72 af341ae all five passed including native 48672363200; #73 c32232f three backend/database/adapter passed, Investor 48673010902 failed, native 48673010727 queued; new #74 isolated demo 239e76b two pending 48673473769/48673473755. Main unchanged. No new merge acceptance.
+- PR #67 manager failure stack precisely tests/manager.test.mjs:24:305, initial submission POST, not evidence download. manager.ts:28 maps P0002 to 404; migration 028 historical command selects actor-owned application FOR UPDATE and raises P0002 when missing. Inspect effective replacement in 041, actual draft response ID and actor ownership; no proven root cause yet. Preserve existing authorization. #70 job 149603567147 failed flutter test; #73 job 149603718373 failed flutter test (expected hit-testable Switch, found zero); no backend failure inferred from these UI failures.
+- Settlement specification ST-01–09 requires all obligations resolved, exact snapshot/hash, independent approval, one atomic journal, compliance hold and stage 6 only after posting. FINANCIAL_RULES_DRAFT.md explicitly leaves fee rounding, excess losses, corrections, unpaid obligations, shareholder Sharia and compliance hold treatment unresolved. Do not invent approved rules. Migration 007:94–105 draft-only guard is intentional; not a defect to bypass.
+- Preserve proposed top-up 073 reservation only after all PRs (including #74) and applied inventory verified; no renames or cross-branch mutations in this review.
+
+
+### Iteration 4 — full original roadmap recovered; ADM-084 merged
+Main inspected 73b8b310af26ee3ab8e9b416b29252653ee37bb3. Original BE-30–32 recovered from previous roadmap discussion (2026-12-10 14:06 UTC). All 32 titles known; original BE-19 numbering distinction remains. Earlier pending snapshots are historical.
+- [x] ADM-084 PR #67 merged at 73b8b31 from c2beff7e6e4779a0741f869bf5b3ec4012b69f13. Final PR workflows passed: Admin 48674405771, backend 48674405831, adapter 48674405819, database 48674405785. Migration 068 and durable sales/proceeds command journal integrated; staging UAT and financial release remain open.
+- [ ] Prior manager submission 404 superseded by passing final CI: final commit adds persisted draft identity and ownership assertions and foreign submission denial before legitimate submission. Effective migration 041:132–137 resolves authenticated actor and locks only owned application; missing application produces P0002. No production registration command change in final fix; intermittent original root cause not proven. Repeat isolated and combined tests without weakening authorization.
+- [ ] Main push at 73b8b31: adapter 48675121060 passed; database 48675121093, backend 48675121024, Admin 48675121159 queued at inspection.
+| PR | Inspected head | Current CI evidence |
+|---|---|---|
+| #58 | c657094 | 3 passed (previous exact IDs) |
+| #64 | 68b0e58 | 48673586237/48673586104/48673586101/48673586125 passed; 48673586114 running |
+| #65 | e27d711 | 48673850638/48673850660/48673850640 passed |
+| #66 | d6b76fa | 48669669311/48669669087 passed |
+| #68 | 2b4f5ae | 48669541108/48669541130 passed |
+| #69 | 08b480b | all five passed (previous IDs) |
+| #70 | 75128d6 | 48674355191/48674355190/48674355229/48674355266 passed; 48674355186 queued |
+| #71 | 0b79b1f | no PR-triggered workflows returned; docs only |
+| #72 | af341ae | all five passed (previous IDs) |
+| #73 | 9b87992 | 48674336184/48674336075/48674336072/48674336047 passed; 48674335955 running |
+| #74 | e37cd67 | 48674443357 passed; 48674443425 running |
+| #75 | 465c72f | 48674517117 queued; 48674517137 running |
+| #76 | 8be056f | 48674678130 running |
+
+- [ ] Migration coordination: 068 now merged. #64/#69 still collide at 069; 070 #70, 071 #72, 072 #73 confirmed, #75/#76 add no migrations in inspected file lists. Proposed 073 top-up remains unassigned in code; confirm deployed inventory before change. 065 remains reserved by #58. Preserve historical 052 pair.
+- [ ] Runtime review: db.ts:39–55 checks reachable roles, ownership, raw posting and protected table writes including sales_command_journal. Verify explicit denied execution of renamed internal sales/proceeds functions and ownership of SECURITY DEFINER routines, including indirect memberships; current startup guard only explicitly checks two raw posting functions. No demonstrated runtime bypass from inspection alone.
+- [ ] Evidence recovery: migration 058:6–12 scopes to active customer, application.submit and own active clean evidence metadata, caps at 100 ordered by ID. No proof of actual encrypted blob availability in that query. Test missing/corrupt blobs, deterministic ordering and >100 evidence versions; verify storage/scanner UAT separately.
+- [ ] Funding replay: migration 066:28–43 checks gate, actor, listing, advisory key and prior review equality before delegating to underlying command; immutable receipts and revoked raw funding grants exist. Verify combined restricted-runtime and lock ordering after #58 and #67. Gate-closed replay intentionally fails closed; no policy override.
+- [ ] Financial reconciliation: BE-30 remains open; run combined cancellation, expense, receipt, proceeds, treasury and investment race suites, exact journal/escrow reconciliation, upgrade and settlement acceptance. BE-31/32 remain open. No live operations.
+
+
+### Iteration 5 — post-merge regression and synchronized tracker (11 December 2026)
+Main inspected 2d7e875b6b92d42c37d26fdec4460fb3d4412ed3. Preserved main ADM-084 tracker changes and Admin tracker untouched. Original 32-task mapping retained; implementation slices are not release acceptance.
+- [ ] P0 BE-05/07/10/29: main 73b8b31 post-merge backend workflow 48675121024 failed (job 149611009270), manager.test.mjs:28 expected one persisted draft row, found zero after successful 201. Database 48675121093, Admin 48675121159, adapter 48675121060 passed. Latest docs main 2d7e875 Admin push 48675230729 passed; not a fresh backend run.
+- [ ] Root cause at source level: app.ts:58 calls reply.code(201).send inside tx callback; db.ts:35 commits after callback returns. Migration 029 returns inserted application ID and audit within same transaction; migration 041 correctly denies nonexistent/foreign application. Premature 201 can race visibility on another connection. listings.ts has equivalent draft response defect. #64 3b5a579 includes both fixes and deterministic delayed-COMMIT fixture; #65 c572df4 includes application fix. Coordinate shared app.ts/server.ts with both branches, retain delayed-COMMIT tests for both routes, verify commit failure yields no success, no weakened ownership checks. Do not duplicate implementation or certify until merged main CI passes.
+- [ ] ADM-006 #64 browser 48676352592 job 149615300801: 15/16 passed. admin.spec.mjs:120 authenticated recovery HTTP 200 but body empty rather than %PDF-. PG18 job 149615300228 passed. Keep exact payload and audit assertions, investigate response capture/transport before claiming backend storage defect.
+| PR | Inspected head | Exact current workflow evidence |
+|---|---|---|
+| #58 | c657094 | 48633232518/48633232474/48633232461 passed |
+| #64 | 3b5a579 | 48676352740/48676352587/48676352571/48676352727 passed; 48676352592 failed |
+| #65 | c572df4 | 48676371457/48676371409/48676371594 passed |
+| #66 | d6b76fa | 48669669311/48669669087 passed |
+| #67 | c2beff7 | merged; final PR evidence retained, main regression above |
+| #68 | 2b4f5ae | 48669541108/48669541130 passed |
+| #69 | 08b480b | 48670979299/48670979082/48670979316/48670979062/48670979008 passed |
+| #70 | 75128d6 | 48674355186/48674355190/48674355229/48674355266/48674355191 passed |
+| #72 | af341ae | 48672363547/48672363200/48672363565/48672363350/48672363284 passed |
+| #73 | 9b87992 | 48674336047/48674336075/48674336072/48674336184/48674335955 passed |
+| #74 | e37cd67 | 48674443425/48674443357 passed |
+| #75 | 465c72f | 48674517117/48674517137 passed |
+| #76 | 8be056f | 48674678130 passed |
+
+- [ ] BE-26: #64 latest files still reserve 069 for staff KYC, #69 top-up also 069; proposal 073 remains pending deployed inventory and branch owner coordination. Historical 052 pair explicitly exempt; do not rename applied migration. Fresh schema runner is not an upgrade ledger.
+- [ ] BE-29/30: migration 068:80–101 revokes PUBLIC and trade runtime execute from 11 renamed internal sales/proceeds commands; 155–156 grants scoped public wrappers. 105–115 locks actor journal row then sale/shortfall for relevant commands; 217–218 legacy path acquires actor/key advisory lock then journal row. Migration 066:31–36 locks party, listing, advisory funding key. No demonstrated inversion from these excerpts alone; build full cross-domain lock graph and verify effective ACL across reachable roles and direct denied calls, including #58 combined tests.
+- [ ] BE-04/10: 058 metadata recovery bounded to 100 clean own documents, order by UUID ID; deterministic latest selection and actual encrypted file existence/integrity must be tested, not inferred from metadata. No relaxation of evidence checks.
+- [ ] BE-21/22/30: settlement draft-only guard and approved-rule prerequisites remain; independent approval, exact journal conservation, zero-escrow and compliance holds pending. No financial policy invented or gate activation.
+- [ ] BE-31/32: actual staging UAT, deployment credentials/security, restore, production authorization and signed release remain open. Documentation reconciliation does not certify failed main.
+
+- [x] Parallel PR #77 merged at dacf654 (staging preflight, MFA acceptance tooling, synthetic customer tooling ADM-017/089/090); main push Admin 48678256478 and staging security 48678256475 passed. Actual staging MFA, credentials, operator UAT and production approval remain open. No backend source or root tracker change in #77; preserve all staging/Admin files in synchronization. No live action performed.
+
+
+### 12 December 2026 — PR reconciliation delta
+Reviewed main `71dd63ed7dc023f8812b4abf0a9a969e143cafb5` and PR heads; retain all earlier observations as historical, not current acceptance. PR #64 and #65 are merged; the main tracker above records #64's full local engineering acceptance and migration 069 coordination with #69 (073). PR #68 closed as superseded by #81 at 7a3aeddc; its exact head is an ancestor of #81. PR #81 remains open with combined integration and conflict resolution outstanding. #58 remains draft at 961138b2, with no exact-head PR/push workflow runs returned and unresolved incident disposition policy. #84 at e3b825c1 corrects migration 074 dollar quoting; fresh CI pending. #83 at 1e5232e8 has nine successful hosted-runner workflows and three in progress at inspection. Preserve all staging UAT, upgrade, settlement, worker and financial release gates. No application files changed in this reconciliation; no live migration, deployment or activation.
+
+### 12 December 2026 — hosted CI and consolidation update
+Main synchronized to `54768fdbb1a690b4eb72650893d3e56b7ea6b594` (PR #83, validated head `1e5232e8e4f5ab09b72692b8e5ddaeb60b2f3204`, all 12 PR workflows passed, including browser/PG18 48918878239 and Investor native 48918878230). Preserve the complete GitHub-hosted runner configuration and manual-only staging deployment. PR #81 conflict resolved at 86b97266 and #75/#76 superseded at c5c366d0; their original heads remain in the combined candidate's ancestry, not independently accepted or merged into main. PR #84 at 426c88b3 includes adapted synthetic browser source tests; generation 48918279848 was interrupted by runner shutdown, not a proven contract defect. Fresh exact generation, integration acceptance and staging UAT remain outstanding. This PR changes only TASKS.md relative to synchronized main; historical test observations are not release approval. No live migration, deployment or financial activation.
+
+**PR #69 acceptance checkpoint (12 December 2026):** synchronized head `3dede7474afa8df3155371c5c16f55ff6db83e19` against main `93e32c5e`; Admin contracts 48926222584 (generation, exact checked-in declaration comparison and typecheck), database 48926222583 (fresh migration 073), backend 48926222609 and PG18 job 150477254610 (real actor ownership/no-posting regression) passed. Security 48926222595, adapter 48926222715, financial reference 48926222585, Admin build 48926222640, Investor 48926222603 and isolated demo 48926218422 passed. Native 48926222735 and browser job 150477254830 were still in progress at this checkpoint. A dedicated disposable PG18 late-application regression is authored because the standard validator only accepts a fresh schema; no upgrade execution claim until its job passes. Migration 073 stays unchanged; provider/funding policy and staging UAT remain outstanding. No live migration, deployment, financial activation or other PR modifications.
+
+**PR #69 final engineering acceptance (12 December 2026):** tested head `e5b65a943cb6cc4dd0eea020e68785dc15bee1e7`, synchronized main `93e32c5e`, passed all ten PR workflows: database/upgrade 48927463584 (jobs 150481328608 and 150481328733), PostgreSQL 18/browser 48927463667 (jobs 150481329671 and 150481329844, 17/17 real scenarios in 10.6m), native 48927463513 (Android 150481328565, 55.7 MB disposable signed APK; iOS 150481328916, 24.5 MB unsigned Runner.app), API generation/drift 48927463551, backend 48927463564, Investor 48927463570, Admin build 48927463512, security 48927463622, financial calculator 48927463550 and adapter 48927463587. Late migration 073 succeeded against a baseline including 074, 075, 076, 085 and 086, preserving existing payment records, exact cents, ownership and financial state. No provider, initiation, posting, new financial write permissions or gate activation. Provider selection, fee/finality/reconciliation policy, payment adapter, actual staging/device UAT and operator-managed migration inventory remain open. Engineering readiness only; merge status is tracked by PR #69. This documentation-only reconciliation changes no executable inputs.
+
+
+## Investor WS-01 — Portfolio and wallet integration (INV-019/020)
+
+Candidate only: combine PR #66 d6b76fac and PR #68 2b4f5aeb on main 980154ce. Both independent heads passed Investor and native CI (48669669087/48669669311 and 48669541108/48669541130). Shared Flutter files reconciled; fresh combined tests, positive PostgreSQL and actual Flutter integration acceptance, exact ledger reconciliation and staging UAT remain open. No live migrations, deployments or financial gate activation.
+
+
+### WS-01 version and settlement source audit (11 December 2026)
+At 2403fb72 all nine workflows were queued (48807533402, 48807533482, 48807533371, 48807533676, 48807533647, 48807533640, 48807533420, 48807533378, 48807533525). Effective funding 046/066 and listing guard 063 pin the approved revision; cancellation 054 is terminal. Detail now rejects ambiguous historical groups before journal reads and binds the selected listing version; portfolio ordering includes a version tie-breaker. Read BLoC clears on explicit version conflict. Migration 007 still rejects all non-draft settlement states; positive actual posted-settlement acceptance is backend-dependent, not simulated by disabling triggers. PR #58 migration 065 extends progress JSON without removing existing keys; combined CI and effective schedule/collection acceptance remain pending. Keep staging UAT, all release gates and original PRs open.
+
+WS-01 follow-up: add real draft allocation exclusion under `SET LOCAL ROLE shehnat_api_trade` in a rolled-back disposable transaction, assert settlement approval denial and retain actual restricted HTTP read checks. Client validates posted allocation arithmetic using BigInt and holding identity. Positive **posted** settlement cannot be generated by the effective production producer yet; no disabled triggers or fabricated financial posting. Fresh combined CI remains required.
+
+
+### WS-01 CI recovery and synchronization (12 December 2026)
+Previous candidate a09dee86 and compatibility 5d8556af had 29 failed runs with missing execution evidence. Main now 2634354b (PR #66 merged), self-hosted macOS ARM64 shehnat runner; main Investor 48832886264 and native 48832887156 passed, and PR #68 head 33098e17 Investor 48849673688/native 48849673629 passed. Preserve all main workflow/local PostgreSQL changes, every #66 implementation, latest #68 session-revocation/filter/view regressions, and WS-01 version/settlement/ledger/actual-route safeguards. Integrated engineering acceptance, BE-20 combined acceptance and staging UAT remain pending. Do not activate financial gates. Positive posted settlement remains backend-dependent. Wallet deduplication assumes one wallet entry per transaction for a party; revisit if multi-entry same-wallet postings are introduced. No obsolete reruns.
+
+### WS-01 main synchronization — 12 December 2026
+PR #68 is closed as superseded, with its exact head retained in this candidate's ancestry. Previous head 7a3aeddc passed eight of nine PR workflows; local Admin integration 48892575870 failed. Preserve all existing acceptance requirements, including BE-20 compatibility, actual ledger reconciliation, missing posted settlement producer and staging UAT. Fresh synchronized CI required; no gate activation.
+
+**PR #81 synchronization checkpoint (12 December 2026):** Candidate head `c5c366d0` had eight successful PR workflows; Admin local PostgreSQL 18 integration 48920025881 failed because its browser job 150456629749 used `wait -n` on macOS Bash 3.2. Main `21607d81` contains the portable supervision fix and hosted-runner configuration; preserve these, the merged top-up and notification contracts, and both branches' historical evidence. Fresh combined workflow, migration compatibility, financial reconciliation and route/session acceptance remain required. Positive posted settlement remains dependent on an approved backend producer; multi-entry wallet deduplication remains a separate backend dependency. Staging UAT, provider approvals and financial gates stay outstanding. No live actions.
