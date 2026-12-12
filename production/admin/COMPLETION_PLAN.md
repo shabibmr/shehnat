@@ -1,0 +1,267 @@
+# SHEHNAT Admin App — Completion & Deployment Plan
+
+**Prepared:** 2026-12-12  
+**Audit baseline:** `f761cef1be17684eac7d3b8e3f89b57e5d082540` (main)  
+**Status:** Proposed execution plan; no task is accepted by this document.  
+**Scope:** production/admin, required shared backend/database contracts, staging and cross-app acceptance.
+
+## Objective
+
+Deploy a secure restricted staging Admin for synthetic-data testing, complete outstanding functional development and obtain final business acceptance. Continue from current main; do not merge historical branches merely because their Git ancestry diverges.
+
+The [Admin task tracker](TASKS.md) remains canonical for ADM-001–102; the [root tracker](../../TASKS.md) remains canonical for backend and platform residuals. This plan supplements, not replaces, those registers. Work packages include verification, implementation, operator actions and policy dependencies; they are not all new features.
+
+## Baseline and blockers
+
+- Original Admin tracker: 102 tasks, 47 checked, 55 open at audit. Existing implementation is ahead of historical checkbox counts.
+- Audited main passed Admin build/typecheck/unit tests, API generation, PostgreSQL 18 integration, backend integration, database validation, adapter tests and staging security script tests.
+- Browser jobs were deferred/skipped on the audited revision: [Admin build](https://github.com/shabibmr/shehnat/actions/runs/48991593709), [PG18 integration](https://github.com/shabibmr/shehnat/actions/runs/48991593567). Staging requires successful real-stack, Admin and Investor browser jobs on the exact main SHA. Manually dispatch the [integration workflow](https://github.com/shabibmr/shehnat/actions/workflows/production-admin-integration.yml) after selecting the deployment revision. Skipped jobs never count as acceptance.
+- Staging environment, applied migration receipts, Firebase/MFA, real scanner and authenticated UAT require live verification. Historical migration checkpoints do not establish current applied history.
+- Branch reconciliation: 12 direct ancestry merges, 8 alternate-history merged PRs, 1 superseded branch (#79 via #84). Across nine divergent branches: 85 branch-file pairs, 32 identical, 53 differing, none missing; eight merged PR heads matched branch tips. Targeted semantic review found no missing branch-specific implementation requiring a merge. Not exhaustive behavioural verification of all differing files; no fresh tests or deletions were performed. Preserve branch SHAs before separately authorized cleanup.
+- Financial gates remain closed. Policy-independent engineering and restricted synthetic testing may continue; no financial activation is authorized.
+
+## Execution model
+
+Groups 01 and 02 can run in parallel, then Group 03 establishes restricted staging. Groups 04–09 can proceed in parallel once the engineering baseline and shared contracts/migration reservations are coordinated; their live acceptance depends on staging. Group 10 integrates in-scope workstreams and completes release acceptance. Dependencies between listings, configuration, Treasury and operations must be coordinated before shared financial or database changes. Branch names are proposed, not created.
+
+## Group 01 — Engineering reconciliation
+
+**Priority:** P0  
+**Proposed branch / target:** `fix/admin-engineering-closure`  
+**Dependencies:** None; synchronize with current main.  
+**Related original tasks:** ADM-006, 010–012; all 102 tracker rows
+
+| ID | Status | Work package |
+| --- | --- | --- |
+| ENG-01 | Open | Reconcile all 102 ADM tasks against current code and acceptance evidence. |
+| ENG-02 | Open | Update completed, partial and pending classifications while retaining historical evidence. |
+| ENG-03 | Open | Verify Admin API contracts, generated types and mandatory schema drift checks. |
+| ENG-04 | Open | Identify missing unit and component tests. |
+| ENG-05 | Open | Execute deferred Admin, Investor and real-stack browser tests on the exact release revision. |
+| ENG-06 | Open | Fix identified regressions and add focused tests. |
+| ENG-07 | Open | Verify dependency security and record unresolved findings. |
+| ENG-08 | Open | Record branch reconciliation and archive all 21 branch HEAD SHAs before separately authorized cleanup. |
+
+## Group 02 — Staging infrastructure and security
+
+**Priority:** P0  
+**Proposed branch / target:** `fix/admin-staging-readiness`  
+**Dependencies:** Parallel with Group 01; operator access needed for live checks.  
+**Related original tasks:** ADM-017, 019, 089, 090; BE-26-R2; SEC-004/010
+
+| ID | Status | Work package |
+| --- | --- | --- |
+| STG-01 | Open | Verify VPS, Docker/Compose configuration and deployment environment settings. |
+| STG-02 | Open | Reconcile actual Supabase migration history, full filenames, checksums and applied receipts against main. |
+| STG-03 | Open | Prepare and validate outstanding append-only migrations; test fresh and upgrade paths. |
+| STG-04 | Open | Verify restricted runtime database permissions, grants and privileged-operation denials. |
+| STG-05 | Open | Verify TLS, CSP, reverse proxy and same-origin routing. |
+| STG-06 | Open | Configure Firebase Identity Platform with operator approval. |
+| STG-07 | Open | Enable and verify staff TOTP MFA, safe enrollment and recovery. |
+| STG-08 | Open | Verify real Firebase token refresh, expiry and session invalidation. |
+| STG-09 | Open | Verify encrypted document storage and live ClamAV clean/EICAR rejection and fail-closed behaviour. |
+| STG-10 | Open | Prepare isolated synthetic staff and business data; never use real funds or customer data. |
+
+## Group 03 — Initial test deployment
+
+**Priority:** P0  
+**Proposed branch / target:** `main / staging deployment workflow`  
+**Dependencies:** Groups 01 and 02; separate authorization for staging changes.  
+**Related original tasks:** ADM-006, 017, 089, 090, 100
+
+| ID | Status | Work package |
+| --- | --- | --- |
+| DEP-01 | Open | Verify exact main revision passes all release gates, including real-stack, Admin and Investor browser jobs. |
+| DEP-02 | Open | Back up staging database and evidence storage; verify encryption-key backup and recovery readiness. |
+| DEP-03 | Open | Apply reviewed outstanding migrations using a separate authorized migration operator. |
+| DEP-04 | Open | Deploy backend and Admin via existing staging workflow, including required shared Investor build. |
+| DEP-05 | Open | Provision synthetic staff and test accounts through audited procedures. |
+| DEP-06 | Open | Execute deployed health, readiness, security and scanner checks. |
+| DEP-07 | Open | Verify core registration, KYC and approval workflows with synthetic users. |
+| DEP-08 | Open | Verify rollback procedure and record compatible release and schema constraints. |
+
+## Group 04 — IAM, KYC and compliance
+
+**Priority:** P1  
+**Proposed branch / target:** `feat/admin-iam-compliance-completion`  
+**Dependencies:** Group 01; live checks after Group 03; approved compliance policies.  
+**Related original tasks:** ADM-017, 019–021, 037–040, 048, 075
+
+| ID | Status | Work package |
+| --- | --- | --- |
+| IAM-01 | Open | Complete staff enrollment verification. |
+| IAM-02 | Open | Verify staff role assignment and revocation. |
+| IAM-03 | Open | Verify server-side permission boundaries for every staff role. |
+| IAM-04 | Open | Complete compliance-check validity handling against approved policy. |
+| IAM-05 | Open | Integrate approved AML and sanctions screening; distinguish manual attestations from provider results. |
+| IAM-06 | Open | Complete trading verification requirements against approved evidence policy. |
+| IAM-07 | Open | Validate KYC documents, secure preview and review history. |
+| IAM-08 | Open | Verify Return, Reject, Resubmit and owner-only Reopen workflows. |
+
+## Group 05 — Listing and Deal Broker management
+
+**Priority:** P1  
+**Proposed branch / target:** `feat/admin-listing-completion`  
+**Dependencies:** Group 01; coordinate Broker client, financial policy and Groups 06–08.  
+**Related original tasks:** ADM-049, 055, 056, 058, 059, 064, 066
+
+| ID | Status | Work package |
+| --- | --- | --- |
+| LST-01 | Open | Complete revised terms workflow using immutable versioned offers. |
+| LST-02 | Open | Implement Deal Broker acceptance and rejection/decline of revised terms across apps. |
+| LST-03 | Open | Implement actual buyer verification and authoritative evidence. |
+| LST-04 | Open | Implement actual supplier verification and authoritative evidence. |
+| LST-05 | Open | Complete Broker suspension and reactivation policy and controls. |
+| LST-06 | Open | Verify exposure limit lifecycle, owner override and history. |
+| LST-07 | Open | Complete Shareholder resale approval with approved market-price and eligibility rules; keep execution gated. |
+| LST-08 | Open | Verify listing approval, rejection and resubmission. |
+| LST-09 | Open | Validate Shareholder eligibility and deposit waiver using approved rules and synthetic fixtures. |
+
+## Group 06 — Configuration and workflow management
+
+**Priority:** P1  
+**Proposed branch / target:** `feat/admin-configuration-completion`  
+**Dependencies:** Group 01; coordinate schema/contracts; approved financial policies for activation.  
+**Related original tasks:** ADM-065, 072, 073
+
+| ID | Status | Work package |
+| --- | --- | --- |
+| CFG-01 | Open | Implement financial rule version proposal. |
+| CFG-02 | Open | Implement independent financial rule approval and separation of duties. |
+| CFG-03 | Open | Implement effective-date and version management without mutating historical rules. |
+| CFG-04 | Open | Implement workflow template editor. |
+| CFG-05 | Open | Implement controlled workflow template publication. |
+| CFG-06 | Open | Implement shipment Step template editor. |
+| CFG-07 | Open | Implement Step template publication and versioning. |
+| CFG-08 | Open | Verify immutability and configuration audit history. |
+
+## Group 07 — Treasury and financial management
+
+**Priority:** P1  
+**Proposed branch / target:** `feat/admin-treasury-completion`  
+**Dependencies:** Group 01; coordinate Groups 05, 06 and 08; policy approval for execution.  
+**Related original tasks:** ADM-076–081; related backend residuals
+
+| ID | Status | Work package |
+| --- | --- | --- |
+| TRS-01 | Open | Verify overdue funding workflow. |
+| TRS-02 | Open | Verify Treasury maker-checker controls and replay-safe execution. |
+| TRS-03 | Open | Complete certified Treasury balance reconciliation. |
+| TRS-04 | Open | Complete Reserve fund reconciliation. |
+| TRS-05 | Open | Verify outstanding capital and exposure calculations using exact cents. |
+| TRS-06 | Open | Complete withdrawal approval acceptance, including authority thresholds. |
+| TRS-07 | Open | Verify cancellation and original-source refunds and exact reversal receipts. |
+| TRS-08 | Open | Implement independent settlement review with requester/approver separation and return reasons. |
+| TRS-09 | Open | Verify profit distribution and financial closure against approved rule versions. |
+| TRS-10 | Open | Verify ledger integrity, concurrency and duplicate transaction prevention. |
+
+## Group 08 — Shipment operations
+
+**Priority:** P1  
+**Proposed branch / target:** `feat/admin-operations-completion`  
+**Dependencies:** Group 01; coordinate Groups 05 and 07; policy approval for financial resolution.  
+**Related original tasks:** ADM-082, 083, 085, 086
+
+| ID | Status | Work package |
+| --- | --- | --- |
+| OPS-01 | Open | Verify Step assignments and state transitions. |
+| OPS-02 | Open | Complete authorized document upload and evidence selection. |
+| OPS-03 | Open | Verify Step skip approval. |
+| OPS-04 | Open | Verify all nine shipment amendment types. |
+| OPS-05 | Open | Validate independent amendment approvals, including finance review for cost changes. |
+| OPS-06 | Open | Verify unplanned expense and overrun workflows without redundant approvals. |
+| OPS-07 | Open | Complete write-off approval and resolution subject to approved policy and gates. |
+| OPS-08 | Open | Complete resale approval and resolution subject to approved policy and gates. |
+| OPS-09 | Open | Verify global overdue shipment dashboard against effective schedules. |
+| OPS-10 | Open | Verify operational timeline and reporting accuracy. |
+
+## Group 09 — Audit, notifications and design
+
+**Priority:** P1  
+**Proposed branch / target:** `feat/admin-quality-completion`  
+**Dependencies:** Group 01; staging verification after Group 03.  
+**Related original tasks:** ADM-087, 088, 092, 093, 098, 099
+
+| ID | Status | Work package |
+| --- | --- | --- |
+| QLT-01 | Open | Complete audit search and export acceptance, including approved scope and privacy bounds. |
+| QLT-02 | Open | Complete approved notification event coverage. |
+| QLT-03 | Open | Verify notification recipient isolation and durable read marking. |
+| QLT-04 | Open | Review all screens against authoritative design system and rendered references. |
+| QLT-05 | Open | Standardize loading, empty and error states. |
+| QLT-06 | Open | Verify accessibility: keyboard, screen reader and contrast. |
+| QLT-07 | Open | Verify Chrome, Safari, Firefox and Edge. |
+| QLT-08 | Open | Implement Arabic localization and RTL support (deferrable). |
+| QLT-09 | Open | Implement saved filters, keyboard shortcuts and bulk actions (deferrable). |
+
+## Group 10 — Final integration and release acceptance
+
+**Priority:** P0  
+**Proposed branch / target:** `main / coordinated integration`  
+**Dependencies:** Group 03 and all in-scope Groups 04–09; approved policies and live acceptance.  
+**Related original tasks:** ADM-095, 097, 100, 101; ADM-102 remains separately tracked
+
+| ID | Status | Work package |
+| --- | --- | --- |
+| REL-01 | Open | Integrate completed workstreams without reverting accepted code. |
+| REL-02 | Open | Regenerate and validate exact API contracts. |
+| REL-03 | Open | Execute consolidated unit, component and integration tests. |
+| REL-04 | Open | Execute complete database fresh-install and upgrade tests with migration checksum verification. |
+| REL-05 | Open | Execute complete browser acceptance on exact final main revision. |
+| REL-06 | Open | Execute staging end-to-end UAT and record signed acceptance. |
+| REL-07 | Open | Verify cross-app Investor and Deal Broker workflows. |
+| REL-08 | Open | Complete security and financial integrity audit, including closed-gate assertions. |
+| REL-09 | Open | Update canonical task trackers and acceptance matrix with evidence and residuals. |
+| REL-10 | Open | Complete deployment and rollback documentation. |
+| REL-11 | Open | Obtain business, financial, compliance and Sharia sign-off before applicable production activation. |
+
+## Business and operator decisions
+
+| Decision / dependency | Affected work |
+| --- | --- |
+| Approved compliance validity period (24 hours is a proposal, not an approved rule) | ADM-037 / IAM-04 |
+| AML/sanctions provider, policy and evidence standard | ADM-038 / IAM-05 |
+| Trading verification evidence policy | ADM-048 / IAM-06 |
+| Shareholder, Reserve fund, stand-in and related financial rules; Sharia review | ADM-065 / LST, CFG, TRS, OPS |
+| Settlement, resale and write-off policy, maker-checker roles and approval limits | TRS-08/09, LST-07, OPS-07/08 |
+| Broker lifecycle, audit export bounds and notification event policies | LST-05, QLT-01/02 |
+| Authorized staging access, credentials, Firebase billing/Identity Platform, migration operator and backup/rollback ownership | STG and DEP |
+
+No unapproved policy values may be hardcoded or enabled. Keep gated commands disabled or explicitly unavailable until approvals and verification exist. Never use real money or customer records in staging. Never place secrets in GitHub files or logs.
+
+## Development and verification rules
+
+1. Synchronize each workstream with current main; avoid merging stale branches. Coordinate shared API and migration reservations centrally.
+2. Preserve existing code, audit history, immutable financial records and original task identities. Never edit or renumber applied migrations. Validate inventory, fresh installation, upgrades, exact ledger amounts, restricted runtime and concurrency.
+3. Use `[skip ci]` for intermediate documentation/implementation commits where appropriate; skipped CI is not passed CI. Run consolidated applicable CI at workstream acceptance and verify the exact main revision before release. Never weaken browser, contract, security or financial checks.
+4. Regenerate API types from actual backend OpenAPI output; never hand-edit declarations to hide drift.
+5. For each work package, record owner, status (Open / In progress / Implemented / Verified / Blocked / Deferred), commit/PR, test evidence, residuals and policy/operator dependencies. Update canonical trackers only when actual scope and acceptance criteria are satisfied.
+6. Preserve maker-checker separation, exact integer cents, immutable versions, idempotency, evidence privacy, auditability, authorization and session isolation. Keep production financial gates closed until explicit sign-off.
+7. Live migrations, deployment, provider configuration, branch deletion, financial activation and production actions require separate authorization; this document is a plan only.
+
+## Milestone acceptance
+
+- **Engineering baseline:** task-level reconciliation and exact-revision automated checks; no unexplained failures or skipped required browser jobs.
+- **Restricted staging:** verified infrastructure and migration receipts, backups, exact-revision release gate, synthetic identities, live scanner and smoke tests; financial gates closed.
+- **Full Admin UAT:** role-based positive and negative scenarios, Investor/Broker integration, accessibility and cross-browser evidence, required policy approvals, signed acceptance and documented residuals.
+- **Production:** separate release approval, financial/Sharia and compliance sign-off, compatible migration/rollback plan, no unresolved release-blocking defects.
+
+## Work package allocation
+
+| Group | Packages |
+| --- | ---: |
+| 01 — Engineering reconciliation | 8 |
+| 02 — Staging infrastructure and security | 10 |
+| 03 — Initial test deployment | 8 |
+| 04 — IAM, KYC and compliance | 8 |
+| 05 — Listing and Deal Broker management | 9 |
+| 06 — Configuration and workflow management | 8 |
+| 07 — Treasury and financial management | 10 |
+| 08 — Shipment operations | 10 |
+| 09 — Audit, notifications and design | 9 |
+| 10 — Final integration and release acceptance | 11 |
+| **Total** | **91** |
+
+Arabic/RTL and productivity enhancements can be explicitly deferred. ADM-102 (React stack review) remains a separate original tracker decision; this plan does not authorize a stack migration. The prior conversational 90-task display was a counting error; the ten workstreams contain 91 packages.
+
+**Recommended first action:** execute Groups 01 and 02 in parallel, followed by restricted staging deployment once its gates are satisfied.
