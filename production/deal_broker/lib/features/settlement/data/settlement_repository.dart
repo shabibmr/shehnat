@@ -60,7 +60,7 @@ final class SettlementRepository{
    final f2=await api.get(fundPath),p2=await api.get(proceedsPath),o2=await api.get(overrunPath);
    if(!isCurrent||!sameFields(l,current,['id','manager_party_id','version','status','approved_version_id'])||
      jsonEncode(f2)!=jsonEncode(funding)||jsonEncode(p2)!=jsonEncode(proceeds)||jsonEncode(o2)!=jsonEncode(overrun)||
-     sales!=settlementCents(proceeds['receivedCents']))throw StateError('Financial snapshot changed');
+     sales!=settlementCents(proceeds['receivedCents'])){throw StateError('Financial snapshot changed');}
    final initial=settlementCents(overrun['initialCapitalCents']),extra=settlementCents(overrun['overrunCapitalCents']),net=settlementCents(overrun['totalNetCapitalCents']);
    if(net!=initial+extra||net!=settlementCents(funding['raised_cents']))throw StateError('Capital reconciliation mismatch');
    return CompletionSummary(listingId:listingId,reference:l['listing_number'] as String,status:l['status'] as String,version:l['version'] as int,approvedRevisionId:revision,

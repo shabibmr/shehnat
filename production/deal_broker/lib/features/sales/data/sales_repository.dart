@@ -63,7 +63,7 @@ final class SalesRepository {
     await requireManager();salesId(shipment);
     if(!const {'sale_invoice','sale_receipt','sale_shortfall','proceeds_evidence'}.contains(type)||
       filename.trim().isEmpty||filename.length>200||filename.contains('/')||filename.contains('\\')||
-      bytes.isEmpty||bytes.length>5*1024*1024)throw const FormatException('Invalid evidence');
+      bytes.isEmpty||bytes.length>5*1024*1024){throw const FormatException('Invalid evidence');}
     final lower=filename.toLowerCase();
     final mime=lower.endsWith('.pdf')?'application/pdf':lower.endsWith('.png')?'image/png':
       lower.endsWith('.jpg')||lower.endsWith('.jpeg')?'image/jpeg':null;
@@ -120,7 +120,7 @@ final class SalesRepository {
     final fresh=await proceeds(listing);
     final matches=fresh.receipts.where((r)=>r['id']==draft.receiptId).toList();
     if(fresh.reconciliation!='matched'||matches.length!=1||
-      salesCents(matches.single['available_cents'],signed:true)<salesCents(draft.amountCents))throw StateError('Proceeds availability changed');
+      salesCents(matches.single['available_cents'],signed:true)<salesCents(draft.amountCents)){throw StateError('Proceeds availability changed');}
     // Target expense ownership, scope, budget and authorization are server checked.
     return _reserve(SalesIntent(actorId:actorId,scopeId:listing,kind:'proceeds',
       targetId:draft.expenseId,key:newKey(),body:draft.toJson()));
@@ -130,7 +130,7 @@ final class SalesRepository {
     if(await pending(proposed.scopeId)!=null)throw StateError('Reconcile existing command first');
     final saved=await store.reserve(proposed);
     if(saved.actorId!=actorId||saved.scopeId!=proposed.scopeId||saved.kind!=proposed.kind||
-      saved.targetId!=proposed.targetId||saved.key!=proposed.key||jsonEncode(saved.body)!=jsonEncode(proposed.body))throw StateError('Existing command requires reconciliation');
+      saved.targetId!=proposed.targetId||saved.key!=proposed.key||jsonEncode(saved.body)!=jsonEncode(proposed.body)){throw StateError('Existing command requires reconciliation');}
     return _send(saved);
   }
   Future<String> retry(SalesIntent reviewed)async{

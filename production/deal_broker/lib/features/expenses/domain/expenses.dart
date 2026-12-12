@@ -125,7 +125,7 @@ final class OverrunRecord {
 final class OverrunSummary {
   OverrunSummary.fromJson(ExpenseJson j):listingId=expenseId(j['listingId']),
     originalTarget=expenseCents(j['originalTargetCents']),initialCapital=expenseCents(j['initialCapitalCents']),
-    overrunCapital=expenseCents(j['overrunCapitalCents']),totalCapital=expenseCents(j['totalNetCapitalCents']),
+    overrunCapital=expenseCents(j['overrunCapitalCents'],signed:true),totalCapital=expenseCents(j['totalNetCapitalCents'],signed:true),
     expectedEscrow=j['expectedEscrowCents']==null?null:expenseCents(j['expectedEscrowCents'],signed:true),actualEscrow=j['actualEscrowCents']==null?null:expenseCents(j['actualEscrowCents'],signed:true),
     reconciliation=j['reconciliationStatus'] as String,hasMore=j['hasMore'] as bool,
     items=List.unmodifiable((j['items'] as List).map((e)=>OverrunRecord.fromJson(Map<String,dynamic>.from(e as Map))));

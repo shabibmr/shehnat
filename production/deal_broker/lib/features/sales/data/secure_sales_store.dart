@@ -6,7 +6,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../domain/sales.dart';
 import 'sales_repository.dart';
 String secureSalesKey(){
- final rng=Random.secure();return 'dbr-sales-'+List.generate(32,(_)=>rng.nextInt(256).toRadixString(16).padLeft(2,'0')).join();
+ final rng=Random.secure();return 'dbr-sales-${List.generate(32,(_)=>rng.nextInt(256).toRadixString(16).padLeft(2,'0')).join()}';
 }
 abstract interface class SalesRecordStorage{
  Future<String?> read(String key);

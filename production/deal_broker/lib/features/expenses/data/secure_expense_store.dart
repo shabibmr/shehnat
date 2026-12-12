@@ -6,7 +6,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../domain/expenses.dart';
 import 'expense_repository.dart';
 String secureExpenseKey(){
- final rng=Random.secure();return 'dbr-expense-'+List.generate(32,(_)=>rng.nextInt(256).toRadixString(16).padLeft(2,'0')).join();
+ final rng=Random.secure();return 'dbr-expense-${List.generate(32,(_)=>rng.nextInt(256).toRadixString(16).padLeft(2,'0')).join()}';
 }
 abstract interface class ExpenseRecordStorage{
  Future<String?> read(String key);

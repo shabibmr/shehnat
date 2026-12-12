@@ -25,7 +25,7 @@ String salesAmount(String v){
 String invoiceDay(String v){
   final d=DateTime.tryParse(v);
   if(!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(v)||d==null||
-    d.toIso8601String().substring(0,10)!=v||v.compareTo(DateTime.now().toIso8601String().substring(0,10))>0)throw const FormatException('Invalid invoice date');
+    d.toIso8601String().substring(0,10)!=v||v.compareTo(DateTime.now().toIso8601String().substring(0,10))>0){throw const FormatException('Invalid invoice date');}
   return v;
 }
 final class SalesEvidence {

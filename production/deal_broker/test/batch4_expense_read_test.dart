@@ -1,0 +1,74 @@
+import 'dart:convert';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:shehnat_deal_broker/core/data/api_client.dart';
+import 'package:shehnat_deal_broker/core/domain/session_repository.dart';
+import 'package:shehnat_deal_broker/features/expenses/data/expense_repository.dart';
+import 'package:shehnat_deal_broker/features/expenses/data/secure_expense_store.dart';
+import 'package:shehnat_deal_broker/features/expenses/domain/expenses.dart';
+import 'package:shehnat_deal_broker/features/expenses/presentation/bloc/expense_bloc.dart';
+
+const actor='11111111-1111-1111-1111-111111111111';
+const party='22222222-2222-2222-2222-222222222222';
+const listing='33333333-3333-3333-3333-333333333333';
+const shipment='44444444-4444-4444-4444-444444444444';
+const revision='55555555-5555-5555-5555-555555555555';
+class ForbiddenStorage implements ExpenseRecordStorage {
+  int accesses=0;
+  @override Future<String?> read(String key)async{accesses++;throw StateError('Storage must remain unused');}
+  @override Future<void> write(String key,String value)async{accesses++;throw StateError('Storage must remain unused');}
+}
+class Fixture {
+  bool approved=true, revokeAfterRead=false, wrongOwner=false;
+  int expenseReads=0;
+  final storage=ForbiddenStorage();
+  late final ExpenseRepository repo=ExpenseRepository(
+    BrokerApiClient('https://example.test',SessionLease(()async=>'synthetic'),MockClient((request)async{
+      expect(request.method,'GET');
+      final path=request.url.path;
+      final Object body=switch(path){
+        '/api/v1/me'=>{'id':actor,'accountType':'customer','partyId':party},
+        '/api/v1/me/party'=>{'id':party,'status':'active','kyc_status':'approved'},
+        '/api/v1/me/manager-profile'=>{'role':approved?'active':'suspended','profile':{}},
+        '/api/v1/me/listings/$listing'=>{'listing':{'id':listing,'manager_party_id':wrongOwner?actor:party,'approved_version_id':revision,'status':'live'},'plan':{'id':revision},'shipments':[{'id':shipment,'expected_goods_cost_cents':'100','steps':[]}]},
+        '/api/v1/shipments/$shipment/expenses'=>expenseData(),
+        '/api/v1/listings/$listing/overrun-requests'=>{'listingId':listing,'originalTargetCents':'100','initialCapitalCents':'100','overrunCapitalCents':'-10','totalNetCapitalCents':'90','expectedEscrowCents':'90','actualEscrowCents':'90','reconciliationStatus':'matched','hasMore':false,'items':[]},
+        _=>throw StateError('Unexpected read: $path'),
+      };
+      return http.Response(jsonEncode(body),200,headers:{'content-type':'application/json'});
+    })),(_,_,{idempotencyKey})async=>throw StateError('Mutation must remain disabled'),actorId:actor,
+    store:SecureExpenseIntentStore(storage),newKey:()=>throw StateError('No key allowed'));
+  ExpenseJson expenseData(){
+    expenseReads++;
+    if(revokeAfterRead){approved=false;}
+    return {'items':[],'hasMore':false,'executionEnabled':false,'paidCents':'0'};
+  }
+}
+void main(){
+  test('restricted manager cannot read expenses',()async{
+    final f=Fixture()..approved=false;
+    await expectLater(f.repo.load(shipment),throwsStateError);
+    expect(f.expenseReads,0);
+  });
+  test('manager revocation during read discards response',()async{
+    final f=Fixture()..revokeAfterRead=true;
+    await expectLater(f.repo.load(shipment),throwsStateError);
+    expect(f.expenseReads,1);
+  });
+  test('different listing owner fails approved plan read',()async{
+    final f=Fixture()..wrongOwner=true;
+    await expectLater(f.repo.plan(listing,shipment),throwsStateError);
+  });
+  test('read-only BLoC never opens command storage or enables writes',()async{
+    final f=Fixture();
+    final bloc=ExpenseBloc(f.repo,listing,shipment);
+    addTearDown(bloc.close);
+    final state=await bloc.load();
+    expect(state.plan!.total,BigInt.from(100));
+    expect(state.overruns!.overrunCapital,BigInt.from(-10));
+    expect(state.storageReady,isFalse);
+    expect(state.canWrite,isFalse);
+    expect(f.storage.accesses,0);
+  });
+}

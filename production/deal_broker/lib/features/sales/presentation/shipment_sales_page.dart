@@ -56,7 +56,7 @@ class _SalesBodyState extends State<_SalesBody>{
      }
      if(!mounted||bloc.isClosed||!bloc.repo.isCurrent)return;
      final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:Text(tr('Confirm submission','تأكيد الإرسال')),
-       content:SingleChildScrollView(child:Text('$details\n'+tr('Independent review required. Not a posted payment.','يلزم تحقق مستقل. ليست دفعة مرحّلة.'))),
+       content:SingleChildScrollView(child:Text('$details\n${tr('Independent review required. Not a posted payment.','يلزم تحقق مستقل. ليست دفعة مرحّلة.')}')),
        actions:[ShehnatButton(label:tr('Cancel','إلغاء'),variant:ShehnatButtonVariant.secondary,onPressed:()=>Navigator.pop(c,false)),ShehnatButton(label:tr('Confirm','تأكيد'),onPressed:()=>Navigator.pop(c,true))]));
      if(ok==true&&mounted&&!bloc.isClosed&&bloc.repo.isCurrent&&identical(bloc.state,s))bloc.add(event);
    }catch(_){if(mounted)setState(()=>error=tr('Submission preparation unavailable.','إعداد الإرسال غير متاح.'));}

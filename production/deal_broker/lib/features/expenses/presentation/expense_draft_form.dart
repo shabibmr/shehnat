@@ -22,11 +22,11 @@ class _ExpenseDraftFormState extends State<ExpenseDraftForm>{
    }catch(_){setState(()=>error=tr('Complete valid expense fields.','أكمل حقول المصروف الصحيحة.'));}
  }
  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:Text(tr('Expense proposal','اقتراح مصروف'))),body:ListView(padding:const EdgeInsets.all(ShehnatSpace.space2),children:[
-   DropdownButtonFormField<String>(value:kind,decoration:InputDecoration(labelText:tr('Expense kind','نوع المصروف')),items:[
+   DropdownButtonFormField<String>(initialValue:kind,decoration:InputDecoration(labelText:tr('Expense kind','نوع المصروف')),items:[
      DropdownMenuItem(value:'goods',child:Text(tr('Goods','بضاعة'))),DropdownMenuItem(value:'step',child:Text(tr('Step','خطوة'))),DropdownMenuItem(value:'unplanned',child:Text(tr('Unplanned','غير مخطط')))],
      onChanged:picking?null:(v)=>setState((){kind=v!;step=null;})),
-   if(kind=='step')DropdownButtonFormField<String>(value:step,isExpanded:true,items:widget.plan.names.entries.map((e)=>DropdownMenuItem(value:e.key,child:Text(e.value))).toList(),onChanged:picking?null:(v)=>setState(()=>step=v)),
-   DropdownButtonFormField<String>(value:category,isExpanded:true,decoration:InputDecoration(labelText:tr('Category','الفئة')),items:widget.categories.map((c)=>DropdownMenuItem(value:c.id,child:Text(c.name))).toList(),onChanged:picking?null:(v)=>setState(()=>category=v)),
+   if(kind=='step')DropdownButtonFormField<String>(initialValue:step,isExpanded:true,items:widget.plan.names.entries.map((e)=>DropdownMenuItem(value:e.key,child:Text(e.value))).toList(),onChanged:picking?null:(v)=>setState(()=>step=v)),
+   DropdownButtonFormField<String>(initialValue:category,isExpanded:true,decoration:InputDecoration(labelText:tr('Category','الفئة')),items:widget.categories.map((c)=>DropdownMenuItem(value:c.id,child:Text(c.name))).toList(),onChanged:picking?null:(v)=>setState(()=>category=v)),
    ShehnatTextField(label:tr('Description','الوصف'),controller:description,enabled:!picking),
    ShehnatTextField(label:tr('Amount in USD cents','المبلغ بالسنت الأمريكي'),controller:amount,enabled:!picking,keyboardType:TextInputType.number),
    if(evidence!=null)Text(evidence!.versionId),

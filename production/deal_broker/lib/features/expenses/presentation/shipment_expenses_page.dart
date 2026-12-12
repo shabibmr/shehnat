@@ -30,7 +30,7 @@ class _ExpenseBodyState extends State<_ExpenseBody>{
      if(d==null||!mounted||bloc.isClosed||!bloc.repo.isCurrent)return;
      final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(
        title:Text(pending==null?tr('Submit proposal?','إرسال الاقتراح؟'):tr('Retry original proposal?','إعادة محاولة الاقتراح الأصلي؟')),
-       content:Text('${d.description}\n${d.kind}\nUSD ${expenseMoney(expenseCents(d.amountCents))}\n${d.evidence.versionId}\n'+tr('No payment is authorized.','لا يتم تفويض أي دفع.')),
+       content:Text('${d.description}\n${d.kind}\nUSD ${expenseMoney(expenseCents(d.amountCents))}\n${d.evidence.versionId}\n${tr('No payment is authorized.','لا يتم تفويض أي دفع.')}'),
        actions:[ShehnatButton(label:tr('Cancel','إلغاء'),variant:ShehnatButtonVariant.secondary,onPressed:()=>Navigator.pop(c,false)),
          ShehnatButton(label:tr('Confirm','تأكيد'),onPressed:()=>Navigator.pop(c,true))]));
      if(ok==true&&mounted&&!bloc.isClosed&&bloc.repo.isCurrent&&identical(bloc.state,s))bloc.add(pending==null?ExpenseSubmit(s.plan!,d):ExpenseRetry(pending));
@@ -52,8 +52,8 @@ class _ExpenseBodyState extends State<_ExpenseBody>{
  }
  @override Widget build(BuildContext context)=>BlocBuilder<ExpenseBloc,ExpenseState>(builder:(c,s){
    final bloc=c.read<ExpenseBloc>(),p=s.plan,e=s.expenses,o=s.overruns;
-   if(p==null||e==null||o==null)return Center(child:s.busy?const CircularProgressIndicator():ShehnatEmptyState(title:tr('Expenses unavailable','المصروفات غير متاحة'),
-     action:ShehnatButton(label:tr('Refresh','تحديث'),onPressed:()=>bloc.add(const ExpenseLoad()))));
+   if(p==null||e==null||o==null){return Center(child:s.busy?const CircularProgressIndicator():ShehnatEmptyState(title:tr('Expenses unavailable','المصروفات غير متاحة'),
+     action:ShehnatButton(label:tr('Refresh','تحديث'),onPressed:()=>bloc.add(const ExpenseLoad()))));}
    final enabled=s.canWrite&&s.storageReady&&!s.busy&&!confirming&&bloc.repo.isCurrent;
    final visibleActual=e.items.where((r)=>r.status!='rejected').fold(BigInt.zero,(n,r)=>n+(r.actual??BigInt.zero));
    return ListView(padding:const EdgeInsets.all(ShehnatSpace.space2),children:[

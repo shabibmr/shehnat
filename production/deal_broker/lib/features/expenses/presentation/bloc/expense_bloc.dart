@@ -9,8 +9,11 @@ final class ExpenseBloc extends Bloc<ExpenseEvent,ExpenseState>{
  Future<ExpenseState> load({bool uncertain=false})async{
    final p=await repo.plan(listingId,shipmentId),e=await repo.load(shipmentId),o=await repo.overruns(listingId);
    ExpenseIntent? pending;List<SavedExpenseReceipt> receipts=[];bool storageReady=false,canWrite=false;
-   try{pending=await repo.pending(shipmentId);receipts=await repo.receipts(shipmentId);storageReady=true;}catch(_){}
-   try{await repo.requireManager();canWrite=true;}catch(_){}
+   if(repo.allowWrites){
+     try{pending=await repo.pending(shipmentId);receipts=await repo.receipts(shipmentId);storageReady=true;}catch(_){}
+     try{await repo.requireManager();canWrite=true;}catch(_){}
+   }
+   await repo.requireManager();
    return ExpenseState(plan:p,expenses:e,overruns:o,pending:pending,receipts:receipts,rows:o.items,hasMore:o.hasMore,storageReady:storageReady,canWrite:canWrite,uncertain:uncertain);
  }
  Future<void> _handle(ExpenseEvent event,Emitter<ExpenseState> emit)async{
@@ -27,7 +30,7 @@ final class ExpenseBloc extends Bloc<ExpenseEvent,ExpenseState>{
          if(old.overruns==null||!old.hasMore){if(!emit.isDone)emit(old);return;}
          final p=await repo.overruns(listingId,offset:old.rows.length),base=old.overruns!;
          if(p.totalCapital!=base.totalCapital||p.reconciliation!=base.reconciliation||p.actualEscrow!=base.actualEscrow||p.expectedEscrow!=base.expectedEscrow||
-           p.items.any((r)=>old.rows.any((x)=>x.id==r.id)))throw StateError('Overrun history changed');
+           p.items.any((r)=>old.rows.any((x)=>x.id==r.id))){throw StateError('Overrun history changed');}
          if(repo.isCurrent&&!emit.isDone)emit(ExpenseState(plan:old.plan,expenses:old.expenses,overruns:base,pending:old.pending,receipts:old.receipts,rows:[...old.rows,...p.items],hasMore:p.hasMore,canWrite:old.canWrite,storageReady:old.storageReady,uncertain:old.uncertain));
          return;
      }

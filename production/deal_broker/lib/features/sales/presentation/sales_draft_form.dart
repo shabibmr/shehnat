@@ -47,11 +47,11 @@ class _SalesDraftFormState extends State<SalesDraftForm>{
    ],
    if(widget.kind=='receipt')...[
      ShehnatTextField(label:tr('Payer','الدافع'),controller:payer,enabled:!busy),
-     DropdownButtonFormField<String>(value:account,isExpanded:true,items:widget.accounts.map((a)=>DropdownMenuItem(value:a.reference,child:Text(a.label))).toList(),onChanged:busy?null:(v)=>setState(()=>account=v)),
+     DropdownButtonFormField<String>(initialValue:account,isExpanded:true,items:widget.accounts.map((a)=>DropdownMenuItem(value:a.reference,child:Text(a.label))).toList(),onChanged:busy?null:(v)=>setState(()=>account=v)),
    ],
    if(widget.kind=='proceeds')...[
-     DropdownButtonFormField<String>(value:receipt,isExpanded:true,items:widget.receipts.map((r)=>DropdownMenuItem(value:r['id'] as String,child:Text('${r['id']} · USD ${salesMoney(salesCents(r['available_cents'],signed:true))}'))).toList(),onChanged:busy?null:(v)=>setState(()=>receipt=v)),
-     DropdownButtonFormField<String>(value:expense,isExpanded:true,items:widget.expenses.map((r)=>DropdownMenuItem(value:r['id'] as String,child:Text(r['description'] as String))).toList(),onChanged:busy?null:(v)=>setState(()=>expense=v)),
+     DropdownButtonFormField<String>(initialValue:receipt,isExpanded:true,items:widget.receipts.map((r)=>DropdownMenuItem(value:r['id'] as String,child:Text('${r['id']} · USD ${salesMoney(salesCents(r['available_cents'],signed:true))}'))).toList(),onChanged:busy?null:(v)=>setState(()=>receipt=v)),
+     DropdownButtonFormField<String>(initialValue:expense,isExpanded:true,items:widget.expenses.map((r)=>DropdownMenuItem(value:r['id'] as String,child:Text(r['description'] as String))).toList(),onChanged:busy?null:(v)=>setState(()=>expense=v)),
      ShehnatTextField(label:tr('Reason','السبب'),controller:reason,enabled:!busy),
    ],
    if(evidence!=null)Text(evidence!.versionId),

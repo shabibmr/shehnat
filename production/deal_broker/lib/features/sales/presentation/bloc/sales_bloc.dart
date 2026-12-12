@@ -12,8 +12,11 @@ final class SalesBloc extends Bloc<SalesEvent,SalesState>{
    final s=await repo.load(shipmentId),id=s.sale?.id;
    final r=id==null?<String,dynamic>{'items':[],'hasMore':false}:await repo.receipts(id),f=id==null?<String,dynamic>{'items':[],'hasMore':false}:await repo.shortfalls(id),p=await repo.proceeds(listingId);
    SalesIntent? sp,lp;List<SalesSubmission> submissions=[];bool storage=false,write=false;
-   try{sp=await repo.pending(shipmentId);lp=await repo.pending(listingId);submissions=[...await repo.submissions(shipmentId),...await repo.submissions(listingId)];storage=true;}catch(_){}
-   try{await repo.requireManager();write=true;}catch(_){}
+   if(repo.allowWrites){
+     try{sp=await repo.pending(shipmentId);lp=await repo.pending(listingId);submissions=[...await repo.submissions(shipmentId),...await repo.submissions(listingId)];storage=true;}catch(_){}
+     try{await repo.requireManager();write=true;}catch(_){}
+   }
+   await repo.requireManager();
    return SalesState(snapshot:s,proceeds:p,receipts:rows(r),shortfalls:rows(f),utilizations:p.items,receiptMore:r['hasMore']==true,shortfallMore:f['hasMore']==true,proceedsMore:p.hasMore,shipmentPending:sp,listingPending:lp,submissions:submissions,storageReady:storage,canWrite:write,uncertain:uncertain);
  }
  Future<void> _handle(SalesEvent event,Emitter<SalesState> emit)async{
@@ -23,7 +26,7 @@ final class SalesBloc extends Bloc<SalesEvent,SalesState>{
      if(event is SalesRetry){
        final pending=event.intent.scopeId==shipmentId?old.shipmentPending:event.intent.scopeId==listingId?old.listingPending:null;
        if(pending==null||!sameSalesIntent(pending,event.intent))return;
-     }else if(old.uncertain||old.shipmentPending!=null||old.listingPending!=null)return;
+     }else if(old.uncertain||old.shipmentPending!=null||old.listingPending!=null){return;}
    }
    _busy=true;emit(const SalesState(busy:true));
    try{

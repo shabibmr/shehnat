@@ -75,7 +75,7 @@ class _HistoryBodyState extends State<_HistoryBody>{
      ShehnatCallout(message:tr('Listing status is not settlement status; historical settlement reports unavailable.','حالة الصفقة ليست حالة التسوية؛ تقارير التسوية التاريخية غير متاحة.')),
      if(h.truncated)ShehnatCallout(message:tr('Latest 100 owned listings only.','آخر ١٠٠ صفقة مملوكة فقط.')),
      ShehnatTextField(label:tr('Search listing','بحث عن صفقة'),onChanged:(v)=>setState(()=>query=v)),
-     DropdownButtonFormField<String>(value:filter,items:['all','live','completed','approved','cancelled'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>setState(()=>filter=v??'all')),
+     DropdownButtonFormField<String>(initialValue:filter,items:['all','live','completed','approved','cancelled'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>setState(()=>filter=v??'all')),
      if(rows.isEmpty)ShehnatEmptyState(title:tr('No matching listings','لا توجد صفقات مطابقة')),
      for(final l in rows)ShehnatPanel(title:(l['name']??l['listing_number']) as String,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
        Text(l['status'] as String),ShehnatButton(label:tr('View completion summary','عرض ملخص الإكمال'),variant:ShehnatButtonVariant.secondary,onPressed:c.read<SettlementBloc>().repo.isCurrent?()=>widget.onOpen(settlementId(l['id'])):null),
