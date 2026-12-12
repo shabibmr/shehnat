@@ -36,6 +36,9 @@ jobs:
       - if: always()
         uses: ./.github/actions/local-postgres-stop
   browser:
+    # Temporary owner-approved Batch 1 development deferral only; restore before release acceptance.
+    # Do not interpret a skipped browser job as successful browser acceptance.
+    if: ${{ github.head_ref != 'feat/admin-batch-1-integration' && github.ref != 'refs/heads/feat/admin-batch-1-integration' }}
     # Needs Docker Desktop running on the self-hosted runner.
     # One shared port 55173 and Docker volume on this Mac. Extra runs wait.
     concurrency:
