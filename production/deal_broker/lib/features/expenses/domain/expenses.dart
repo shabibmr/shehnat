@@ -104,7 +104,7 @@ final class OverrunQuote {
     listingId=expenseId(j['listingId']),expenseVersion=j['expenseVersion'] as int,
     amount=expenseCents(j['amountCents']),excess=expenseCents(j['budgetExcessCents']),
     proceeds=expenseCents(j['proceedsCents']),shortfall=expenseCents(j['shortfallCents']),
-    availableCapital=expenseCents(j['availableCapitalCents']){
+    availableCapital=expenseCents(j['availableCapitalCents'],signed:true){
     if(expenseVersion<1||excess>amount||proceeds>amount)throw const FormatException('Invalid quote');
   }
   final String expenseIdValue,listingId;
@@ -114,10 +114,17 @@ final class OverrunQuote {
 final class OverrunRecord {
   OverrunRecord.fromJson(ExpenseJson j):id=expenseId(j['id']),expense=expenseId(j['expense_id']),
     status=j['status'] as String,reason=j['reason'] as String,decisionReason=j['decision_reason'] as String?,
+    version=j['version'] as int,shipmentId=expenseId(j['shipment_id']),evidenceId=expenseId(j['evidence_version_id']),
+    createdAt=j['created_at'] as String,proceeds=expenseCents(j['proceeds_cents']),
     amount=expenseCents(j['amount_cents']),excess=expenseCents(j['budget_excess_cents']),
     shortfall=expenseCents(j['shortfall_cents']),contributionId=j['contribution_id']==null?null:expenseId(j['contribution_id']),
-    journalId=j['journal_id']==null?null:expenseId(j['journal_id']);
-  final String id,expense,status,reason;
+    journalId=j['journal_id']==null?null:expenseId(j['journal_id']){
+    if(version<1){throw const FormatException('Invalid overrun revision');}
+  }
+  final int version;
+  final String id,expense,status,reason,shipmentId,evidenceId,createdAt;
+  final BigInt proceeds;
+  bool sameRecord(OverrunRecord other)=>id==other.id&&expense==other.expense&&status==other.status&&reason==other.reason&&decisionReason==other.decisionReason&&version==other.version&&shipmentId==other.shipmentId&&evidenceId==other.evidenceId&&createdAt==other.createdAt&&amount==other.amount&&excess==other.excess&&shortfall==other.shortfall&&proceeds==other.proceeds&&contributionId==other.contributionId&&journalId==other.journalId;
   final String? decisionReason,contributionId,journalId;
   final BigInt amount,excess,shortfall;
   bool get contributionRecorded=>contributionId!=null&&journalId!=null;
@@ -134,6 +141,7 @@ final class OverrunSummary {
   final BigInt? expectedEscrow,actualEscrow;
   final bool hasMore;
   final List<OverrunRecord> items;
+  bool sameTotals(OverrunSummary other)=>listingId==other.listingId&&originalTarget==other.originalTarget&&initialCapital==other.initialCapital&&overrunCapital==other.overrunCapital&&totalCapital==other.totalCapital&&expectedEscrow==other.expectedEscrow&&actualEscrow==other.actualEscrow&&reconciliation==other.reconciliation;
 }
 
 final class ExpensePlan{
@@ -145,14 +153,17 @@ final class ExpensePlan{
    if(l['id']!=listingId||p is! Map||p['id']!=approvedVersionId)throw StateError('Approved plan required');
    final sh=(d['shipments'] as List).whereType<Map>().singleWhere((s)=>s['id']==shipmentId);
    goods=expenseCents(sh['expected_goods_cost_cents']);
-   steps=Map.unmodifiable({for(final s in (sh['steps'] as List).whereType<Map>())expenseId(s['id']):expenseCents(s['planned_cost_cents'])});
-   names=Map.unmodifiable({for(final s in (sh['steps'] as List).whereType<Map>())expenseId(s['id']):s['name'] as String});
+   final rawSteps=(sh['steps'] as List).cast<Map>();
+   steps=Map.unmodifiable({for(final s in rawSteps)expenseId(s['id']):expenseCents(s['planned_cost_cents'])});
+   names=Map.unmodifiable({for(final s in rawSteps)expenseId(s['id']):s['name'] as String});
+   if(steps.length!=rawSteps.length){throw StateError('Duplicate approved steps');}
  }
  final String listingId,shipmentId,approvedVersionId,listingStatus;
  late final BigInt goods;
  late final Map<String,BigInt> steps;
  late final Map<String,String> names;
  BigInt get total=>steps.values.fold(goods,(a,b)=>a+b);
+ bool sameBudget(ExpensePlan other)=>listingId==other.listingId&&shipmentId==other.shipmentId&&approvedVersionId==other.approvedVersionId&&listingStatus==other.listingStatus&&goods==other.goods&&steps.length==other.steps.length&&steps.entries.every((e)=>other.steps[e.key]==e.value&&other.names[e.key]==names[e.key]);
 }
 bool sameExpenseIntent(ExpenseIntent a,ExpenseIntent b)=>a.actorId==b.actorId&&a.shipmentId==b.shipmentId&&a.key==b.key&&
  a.draft.kind==b.draft.kind&&a.draft.categoryId==b.draft.categoryId&&a.draft.stepId==b.draft.stepId&&a.draft.description.trim()==b.draft.description.trim()&&

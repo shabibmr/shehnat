@@ -13,6 +13,8 @@ final class ExpenseBloc extends Bloc<ExpenseEvent,ExpenseState>{
      try{pending=await repo.pending(shipmentId);receipts=await repo.receipts(shipmentId);storageReady=true;}catch(_){}
      try{await repo.requireManager();canWrite=true;}catch(_){}
    }
+   final confirmed=await repo.plan(listingId,shipmentId);
+   if(!p.sameBudget(confirmed)){throw StateError('Approved budget changed');}
    await repo.requireManager();
    return ExpenseState(plan:p,expenses:e,overruns:o,pending:pending,receipts:receipts,rows:o.items,hasMore:o.hasMore,storageReady:storageReady,canWrite:canWrite,uncertain:uncertain);
  }
@@ -28,9 +30,9 @@ final class ExpenseBloc extends Bloc<ExpenseEvent,ExpenseState>{
        case ExpenseRetry():await repo.retry(event.intent);
        case ExpenseMore():
          if(old.overruns==null||!old.hasMore){if(!emit.isDone)emit(old);return;}
-         final p=await repo.overruns(listingId,offset:old.rows.length),base=old.overruns!;
-         if(p.totalCapital!=base.totalCapital||p.reconciliation!=base.reconciliation||p.actualEscrow!=base.actualEscrow||p.expectedEscrow!=base.expectedEscrow||
-           p.items.any((r)=>old.rows.any((x)=>x.id==r.id))){throw StateError('Overrun history changed');}
+         final base=old.overruns!,p=await repo.moreOverruns(listingId,base,old.rows);
+         final confirmed=await repo.plan(listingId,shipmentId);
+         if(old.plan==null||!old.plan!.sameBudget(confirmed)){throw StateError('Approved budget changed');}
          if(repo.isCurrent&&!emit.isDone)emit(ExpenseState(plan:old.plan,expenses:old.expenses,overruns:base,pending:old.pending,receipts:old.receipts,rows:[...old.rows,...p.items],hasMore:p.hasMore,canWrite:old.canWrite,storageReady:old.storageReady,uncertain:old.uncertain));
          return;
      }

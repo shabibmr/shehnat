@@ -21,7 +21,17 @@ class ForbiddenStorage implements ExpenseRecordStorage {
 }
 class Fixture {
   bool approved=true, revokeAfterRead=false, wrongOwner=false;
-  int expenseReads=0;
+  int expenseReads=0,historyReads=0;
+  bool paged=false,changePrefix=false,duplicateNext=false;
+  ExpenseJson history(int offset){
+    historyReads++;
+    final items=paged?List.generate(offset==0?100:1,(i){
+      final n=offset==0?i:(duplicateNext?0:100);
+      final rowId='00000000-0000-0000-0000-${n.toString().padLeft(12,'0')}';
+      return {'id':rowId,'expense_id':actor,'shipment_id':shipment,'evidence_version_id':revision,'version':changePrefix&&historyReads>1&&offset==0&&i==0?2:1,'status':'proposed','reason':'Synthetic','decision_reason':null,'created_at':'2026-12-13T00:00:00Z','amount_cents':'100','budget_excess_cents':'50','shortfall_cents':'25','proceeds_cents':'25','contribution_id':null,'journal_id':null};
+    }):<ExpenseJson>[];
+    return {'listingId':listing,'originalTargetCents':'100','initialCapitalCents':'100','overrunCapitalCents':'-10','totalNetCapitalCents':'90','expectedEscrowCents':'90','actualEscrowCents':'90','reconciliationStatus':'matched','hasMore':paged&&offset==0,'items':items};
+  }
   final storage=ForbiddenStorage();
   late final ExpenseRepository repo=ExpenseRepository(
     BrokerApiClient('https://example.test',SessionLease(()async=>'synthetic'),MockClient((request)async{
@@ -33,7 +43,7 @@ class Fixture {
         '/api/v1/me/manager-profile'=>{'role':approved?'active':'suspended','profile':{}},
         '/api/v1/me/listings/$listing'=>{'listing':{'id':listing,'manager_party_id':wrongOwner?actor:party,'approved_version_id':revision,'status':'live'},'plan':{'id':revision},'shipments':[{'id':shipment,'expected_goods_cost_cents':'100','steps':[]}]},
         '/api/v1/shipments/$shipment/expenses'=>expenseData(),
-        '/api/v1/listings/$listing/overrun-requests'=>{'listingId':listing,'originalTargetCents':'100','initialCapitalCents':'100','overrunCapitalCents':'-10','totalNetCapitalCents':'90','expectedEscrowCents':'90','actualEscrowCents':'90','reconciliationStatus':'matched','hasMore':false,'items':[]},
+        '/api/v1/listings/$listing/overrun-requests'=>history(int.parse(request.url.queryParameters['offset']!)),
         _=>throw StateError('Unexpected read: $path'),
       };
       return http.Response(jsonEncode(body),200,headers:{'content-type':'application/json'});
@@ -70,5 +80,25 @@ void main(){
     expect(state.storageReady,isFalse);
     expect(state.canWrite,isFalse);
     expect(f.storage.accesses,0);
+  });
+  test('stable overrun history appends only new rows',()async{
+    final f=Fixture()..paged=true;
+    final base=await f.repo.overruns(listing);
+    final next=await f.repo.moreOverruns(listing,base,base.items);
+    expect(next.items.length,1);
+    expect(next.hasMore,isFalse);
+    expect(f.historyReads,4);
+  });
+  test('overrun prefix revision change is rejected',()async{
+    final f=Fixture()..paged=true;
+    final base=await f.repo.overruns(listing);
+    f.changePrefix=true;
+    await expectLater(f.repo.moreOverruns(listing,base,base.items),throwsStateError);
+  });
+  test('overrun duplicate across pages is rejected',()async{
+    final f=Fixture()..paged=true;
+    final base=await f.repo.overruns(listing);
+    f.duplicateNext=true;
+    await expectLater(f.repo.moreOverruns(listing,base,base.items),throwsStateError);
   });
 }

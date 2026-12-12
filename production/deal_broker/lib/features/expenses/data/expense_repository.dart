@@ -56,9 +56,30 @@ final class ExpenseRepository {
     final party=await _managerParty();
     if(offset<0||offset>100000)throw ArgumentError('Invalid offset');
     final r=OverrunSummary.fromJson(await api.get('/api/v1/listings/${expenseId(listingId)}/overrun-requests?offset=$offset'));
-    if(r.listingId!=listingId)throw StateError('Unexpected listing');
+    if(r.listingId!=listingId||r.items.length>100||(r.hasMore&&r.items.length!=100)||r.items.map((row)=>row.id).toSet().length!=r.items.length){throw StateError('Invalid overrun page');}
     await _recheck(party);
     return r;
+  }
+  /// Offset pages are not an atomic snapshot. Verify the already displayed prefix
+  /// before and after obtaining a new page; fail closed on observed drift.
+  Future<OverrunSummary> moreOverruns(String listingId,OverrunSummary base,List<OverrunRecord> prefix)async{
+    if(base.listingId!=listingId||prefix.isEmpty||prefix.length>100000||prefix.length%100!=0){throw StateError('Invalid history prefix');}
+    final known=prefix.map((r)=>r.id).toSet();
+    if(known.length!=prefix.length){throw StateError('Duplicate history');}
+    Future<void> verifyPrefix()async{
+      for(var offset=0;offset<prefix.length;offset+=100){
+        final page=await overruns(listingId,offset:offset);
+        if(!base.sameTotals(page)||!page.hasMore||page.items.length!=100){throw StateError('Overrun history changed');}
+        for(var i=0;i<100;i++){
+          if(!prefix[offset+i].sameRecord(page.items[i])){throw StateError('Overrun history changed');}
+        }
+      }
+    }
+    await verifyPrefix();
+    final next=await overruns(listingId,offset:prefix.length);
+    if(!base.sameTotals(next)||next.items.length>100||next.items.isEmpty||(next.hasMore&&next.items.length!=100)||next.items.any((row)=>!known.add(row.id))){throw StateError('Overrun history changed');}
+    await verifyPrefix();
+    return next;
   }
   Future<OverrunQuote> quote(String listingId,ExpenseRecord expense)async{
     final party=await _managerParty();
