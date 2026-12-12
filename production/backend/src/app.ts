@@ -53,17 +53,17 @@ const body=(properties:Record<string,unknown>,required:string[])=>({type:'object
 const security=[{bearerAuth:[]}];
 const params={type:'object',required:['id'],properties:{id:uuid}};
 export async function buildApp(config:Config,pool:Pool,verify:Verify=verifier(config)){
- const app=Fastify({disableRequestLogging:true,genReqId:()=>randomUUID(),requestIdHeader:false,logger:{redact:['req.headers.authorization','req.headers.cookie']},bodyLimit:1024*1024,ajv:{customOptions:{removeAdditional:false,coerceTypes:false}}});
+ const app=Fastify({disableRequestLogging:true,genReqId:()=>randomUUID(),requestIdHeader:false,logger:{redact:['req.headers.authorization','req.headers.cookie']},bodyLimit:1024*1024,trustProxy:(_address:string,hop:number)=>hop<(config.trustProxyHops??0),ajv:{customOptions:{removeAdditional:false,coerceTypes:false}}});
  registerRequestTelemetry(app);
  await app.register(helmet);await app.register(rateLimit,{max:100,timeWindow:'1 minute'});
  await app.register(swagger,{openapi:{info:{title:'SHEHNAT API',version:'0.1.0'},components:{securitySchemes:{bearerAuth:{type:'http',scheme:'bearer',bearerFormat:'JWT'}}}}});
  app.addHook('onRequest',async(req,reply)=>{reply.header('X-Request-ID',req.id)});
  if(config.swagger)await app.register(swaggerUi,{routePrefix:'/documentation'});
  app.setErrorHandler((e,req,reply)=>{const status=e instanceof ApiError?e.statusCode:(e as {validation?:unknown})?.validation?400:(e as {statusCode?:number})?.statusCode===429?429:500;if(status===500)req.log.error({code:'internal_error'},'request failed');void reply.code(status).send({code:e instanceof ApiError?e.code:status===400?'invalid_request':status===429?'rate_limited':'internal_error',requestId:req.id})});
- app.get('/health/live',async()=>({status:'ok'}));
+ app.get('/health/live',{config:{rateLimit:false}},async()=>({status:'ok'}));
  const readiness=createReadinessProbe(pool);
  app.addHook('onClose',async()=>readiness.stop());
- app.get('/health/ready',async(req,reply)=>{
+ app.get('/health/ready',{config:{rateLimit:false}},async(req,reply)=>{
   reply.header('Cache-Control','no-store');
   if(!await readiness.check())throw new ApiError(503,'service_unavailable');
   return {status:'ok'};
