@@ -66,6 +66,7 @@ export function buildSettlementPostingPreview(input:PostingPreviewInput){
  }
  if([...allocations].some(([cid,payout])=>payout>0n&&!distributed.has(cid))||feeTotal!==fee||managerTotal!==manager||[...credits.values()].reduce((a,b)=>a+b,0n)!==balance)throw Error('distribution totals mismatch');
  const lines=[{account_id:escrow,amount_cents:(-balance).toString()},...[...credits].map(([account_id,n])=>({account_id,amount_cents:n.toString()}))].sort((a,b)=>a.account_id<b.account_id?-1:a.account_id>b.account_id?1:0);
+ if(lines.length<2||lines.length>10000)throw Error('journal line capacity exceeded');
  // Bind the individual source/allocation/distribution identities as well as net journal lines.
  // Reordering rows cannot change the evidence digest; reassignment of equal-value distributions can.
  const compare=(a:string,b:string)=>a<b?-1:a>b?1:0;
