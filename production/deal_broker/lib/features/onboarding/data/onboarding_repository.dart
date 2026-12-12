@@ -92,9 +92,9 @@ final class OnboardingRepository {
   }
   Future<List<RegistrationApplication>> submitBroker(RegistrationApplication app,
       BrokerRegistrationDraft draft, ScannedEvidence evidence,{required bool acknowledged}) async{
-    final identity=await identityProfile();
-    if(identity['kycStatus']!='approved')throw StateError('Approved KYC required');
-    return _submit(app,'/api/v1/me/manager-applications/${app.id}/submit',draft.payload(app,evidence,acknowledged:acknowledged));
+    // The current manager command has no atomic approved deed binding.
+    // Do not dispatch even if this repository is called outside the UI.
+    throw StateError('Approved Deal Broker deed contract required');
   }
   Future<List<RegistrationApplication>> submitIdentity(RegistrationApplication app,
       IdentityDraft draft,ScannedEvidence photo,ScannedEvidence address,Json legal,Set<String> accepted)async{

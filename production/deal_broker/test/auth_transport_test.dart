@@ -20,6 +20,22 @@ void main() {
     api.invalidate();
   });
 
+  test('provider identity change rejects a delayed response', () async {
+    var sameIdentity = true;
+    final lease = SessionLease(() async => 'test-token',
+        isIdentityCurrent: () => sameIdentity);
+    var requests = 0;
+    final api = BrokerApiClient('https://example.test', lease, MockClient((_) async {
+      requests++;
+      sameIdentity = false;
+      return http.Response('{}', 200);
+    }));
+    addTearDown(api.invalidate);
+    await expectLater(api.get('/api/v1/me'), throwsA(isA<ApiFailure>()));
+    await expectLater(api.get('/api/v1/me'), throwsA(isA<ApiFailure>()));
+    expect(requests, 1);
+  });
+
   test('staff route and revoked session never dispatch', () async {
     final lease = SessionLease(() async => 'token');
     final api = BrokerApiClient('https://example.test', lease, MockClient((_) async {

@@ -96,7 +96,7 @@ final class BrokerIdentity extends ChangeNotifier {
       final token=await user.getIdToken(true);
       if(!current()||token==null||token.isEmpty)throw StateError('Session changed');
       return token;
-    });
+    },isIdentityCurrent:current);
     _lease=lease;
     try{
       final client=BrokerApiClient(origin,lease,http.Client(),onUnauthorized:(){
@@ -104,11 +104,12 @@ final class BrokerIdentity extends ChangeNotifier {
       });
       _api=client;
       await _resolve(client,generation);
-    }catch(_){if(current()){_clear();_set(BrokerIdentityState.locked);}}
+    }catch(_){if(!_disposed&&_generation==generation){_clear();_set(BrokerIdentityState.locked);}}
   }
   Future<void> _resolve(BrokerApiClient client,int generation)async{
     final result=await resolveAccountAccess(client);
     if(_disposed||_generation!=generation)return;
+    if(!client.session.isCurrent){_clear();_set(BrokerIdentityState.locked);return;}
     _set(switch(result){
       AccountAccess.registrationRequired=>BrokerIdentityState.registrationRequired,
       AccountAccess.onboarding=>BrokerIdentityState.onboarding,

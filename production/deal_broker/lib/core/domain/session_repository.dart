@@ -8,17 +8,19 @@ abstract interface class SessionRepository {
 /// One instance per authenticated identity generation. Revocation is permanent,
 /// including when the same account signs in again. No credentials are persisted.
 final class SessionLease implements SessionRepository {
-  SessionLease(this._load);
+  SessionLease(this._load, {bool Function()? isIdentityCurrent})
+      : _isIdentityCurrent = isIdentityCurrent;
   final Future<String> Function() _load;
+  final bool Function()? _isIdentityCurrent;
   bool _current = true;
   @override
-  bool get isCurrent => _current;
+  bool get isCurrent => _current && (_isIdentityCurrent?.call() ?? true);
   void revoke() => _current = false;
   @override
   Future<String> credential() async {
-    if (!_current) throw StateError('Session revoked');
+    if (!isCurrent) throw StateError('Session revoked');
     final token = await _load().timeout(const Duration(seconds: 20));
-    if (!_current) throw StateError('Session revoked');
+    if (!isCurrent) throw StateError('Session revoked');
     return token;
   }
 }
