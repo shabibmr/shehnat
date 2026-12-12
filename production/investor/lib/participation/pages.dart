@@ -27,7 +27,6 @@ import 'package:shehnat_investor/features/investor_data/presentation/financial_s
 
 import 'package:shehnat_investor/features/wallet_statement/presentation/wallet_statement_view.dart';
 
-import 'data.dart';
 import 'submission.dart';
 
 String _amount(String cents) => usdAmountFromCents(cents);
