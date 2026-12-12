@@ -20,6 +20,17 @@ test('BE-20 restricted HTTP: scoped revisions, independent decisions, idempotenc
   const read=await call('GET',path,manager);assert.equal(read.statusCode,200,read.body);
   assert.equal(read.json().planRevision,1);
   assert.equal(read.json().executionEnabled,false);
+  // Real SQL projection vs HTTP serializer, including raw original/effective
+  // fields and immutable snapshots. Compare stable data only (late is time-based).
+  const projected=(await runtime.query('SELECT public.amendment_read($1,$2,0) result',[f.manager_id,f.shipment_id])).rows[0].result;
+  for(const key of ['shipmentId','planRevision','effectiveCycleDays','operationsTakeover','effectivePlan','items','incidents','hasMore','incidentsHasMore','executionEnabled'])
+    assert.deepEqual(read.json()[key],projected[key],key+' changed by HTTP serialization');
+  const execPath='/api/v1/shipments/'+f.shipment_id+'/execution';
+  const exec=await call('GET',execPath,manager);assert.equal(exec.statusCode,200,exec.body);
+  const execProjection=(await runtime.query('SELECT public.shipment_execution_read($1,$2) result',[f.manager_id,f.shipment_id])).rows[0].result;
+  for(const key of ['shipmentId','planRevision','effectiveCycleDays','operationsTakeover','version','derivedStage','steps','history'])
+    assert.deepEqual(exec.json()[key],execProjection[key],key+' changed by HTTP serialization');
+  assert.equal((await call('GET',execPath,investor)).statusCode,403);
   assert.equal((await call('GET',path,investor)).statusCode,403);
   const oldDecision='/api/v1/staff/shipment-amendments/'+f.change_id+'/decision';
   assert.equal((await call('POST',oldDecision,manager,{version:1,action:'approve',reason:'Self'})).statusCode,403);
@@ -30,6 +41,10 @@ test('BE-20 restricted HTTP: scoped revisions, independent decisions, idempotenc
   const [a,b]=await Promise.all([call('POST',path,manager,payload,'amendment-http-replay'),call('POST',path,manager,payload,'amendment-http-replay')]);
   assert.deepEqual([a.statusCode,b.statusCode].sort(),[200,201],[a.body,b.body].join('\n'));
   assert.equal(a.json().id,b.json().id);
+  const initial=(a.statusCode===201?a:b).json(),replay=(a.statusCode===200?a:b).json();
+  assert.equal(initial.financeRequired,false);
+  assert.equal(initial.replayed,false);assert.equal(replay.replayed,true);
+  assert.equal(Object.hasOwn(replay,'financeRequired'),false);
   assert.equal((await call('POST',path,manager,{...payload,value:5},'amendment-http-replay')).statusCode,409);
   const d='/api/v1/staff/shipment-amendments/'+a.json().id+'/decision';
   const cancelled=await call('POST',d,manager,{version:1,action:'cancel',reason:'Withdraw'});assert.equal(cancelled.statusCode,200,cancelled.body);assert.equal(cancelled.json().status,'cancelled');
@@ -51,8 +66,12 @@ test('BE-20 restricted HTTP: scoped revisions, independent decisions, idempotenc
   const ip='/api/v1/shipments/'+f.shipment_id+'/incidents';
   const report=await call('POST',ip,reviewer,{kind:'lost',proposedOutcome:'write_off',reason:'Synthetic loss',documentVersionId:proof},'amendment-http-incident');
   assert.equal(report.statusCode,201,report.body);
+  assert.deepEqual(report.json(),{id:report.json().id,status:'reported',version:1,replayed:false});
   const idp='/api/v1/staff/shipment-incidents/'+report.json().id;
   assert.equal((await call('POST',idp+'/decision',fin,{version:1,action:'review',reason:'Independent review'})).statusCode,200);
+  const incidentReplay=await call('POST',ip,reviewer,{kind:'lost',proposedOutcome:'write_off',reason:'Synthetic loss',documentVersionId:proof},'amendment-http-incident');
+  assert.equal(incidentReplay.statusCode,200,incidentReplay.body);
+  assert.deepEqual(incidentReplay.json(),{id:report.json().id,status:'reviewed',version:2,replayed:true});
   assert.equal((await call('POST',idp+'/execute-zero-writeoff',reviewer,{version:2,reason:'Self'})).statusCode,403);
   assert.equal((await call('POST',idp+'/execute-zero-writeoff',fin,{version:2,reason:'Gate closed'})).statusCode,503);
   const progress=await call('GET','/api/v1/listings/'+f.listing_id+'/progress',investor);

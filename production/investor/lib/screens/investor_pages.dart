@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/widgets/investor_feedback.dart';
 export 'package:shehnat_investor/features/withdrawal/presentation/withdrawal_page.dart';
 export 'package:shehnat_investor/participation/pages.dart';
 export 'package:shehnat_investor/features/top_up/presentation/top_up_page.dart';
@@ -47,8 +48,8 @@ class _KycStatusView extends StatelessWidget {
       children: [
         BlocBuilder<ReadBloc<RegistrationStates>, ReadState<RegistrationStates>>(
           builder: (context, state) => switch (state) {
-          ReadLoading<RegistrationStates>() => const CircularProgressIndicator(),
-          ReadFailed<RegistrationStates>() => const Text('Unable to load verification status. Sign in again if your session expired.'),
+          ReadLoading<RegistrationStates>() => const InvestorLoading(showLabel:false),
+          ReadFailed<RegistrationStates>() => const InvestorNotice(message:'Unable to load verification status. Sign in again if your session expired.'),
           ReadReady<RegistrationStates>(:final value) => Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
