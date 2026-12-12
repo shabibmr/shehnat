@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:js_interop';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shehnat_investor/participation/contribution_lock.dart';
+import 'withdrawal_cubit_cases.dart';
 
 @JS('document')
 external _Document get _document;
@@ -30,6 +31,45 @@ extension type _Options._(JSObject _) implements JSObject {
 }
 
 void main() {
+  registerWithdrawalCases();
+  test('withdrawal command refuses another same-origin context lock, then recovers', () async {
+    final frame = _document.createElement('iframe');
+    _document.body.appendChild(frame);
+    addTearDown(() => frame.remove());
+    final f = WithdrawalHarness()..loseFirstResponse=true;
+    final first = f.cubit('withdrawal-browser');
+    await first.load();
+    await first.confirm(bank:first.state.data!.options.banks.single,input:'10.01');
+    final saved=f.store.entries['withdrawal-browser']!;
+    final second=f.cubit('withdrawal-browser');
+    await second.load();
+    final entered=Completer<void>(), finish=Completer<void>();
+    Future<JSBoolean> hold(JSObject? lock) async {
+      expect(lock,isNotNull);
+      entered.complete();
+      await finish.future;
+      return true.toJS;
+    }
+    final external=frame.contentWindow.navigator.locks.request(
+      'shehnat:participation:withdrawal-browser:withdrawal-request',
+      _Options(ifAvailable:true,mode:'exclusive'),
+      ((JSObject? lock)=>hold(lock).toJS).toJS).toDart;
+    await entered.future;
+    try {
+      await second.confirm();
+      expect(f.commands.length,1);
+      expect(second.state.intent?.matches(saved),isTrue);
+      expect(f.store.entries['withdrawal-browser']?.matches(saved),isTrue);
+    } finally {
+      finish.complete();
+    }
+    expect((await external).toDart,isTrue);
+    await second.confirm();
+    expect(second.state.receipt?.replayed,isTrue);
+    expect(f.writes,1);
+    expect(f.commands.every((x)=>x.matches(saved)),isTrue);
+    expect(f.store.entries,isEmpty);
+  });
   test('exclusive contribution lock excludes another same-origin context through cleanup', () async {
     final frame = _document.createElement('iframe');
     _document.body.appendChild(frame);
