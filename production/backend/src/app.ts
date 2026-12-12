@@ -1,3 +1,4 @@
+import {createReadinessProbe} from './readiness-probe.js';
 import {randomUUID} from 'node:crypto';
 import {registerRequestTelemetry} from './request-telemetry.js';
 import {adminReviewResponses} from './admin-read-contracts.js';
@@ -39,7 +40,13 @@ export async function buildApp(config:Config,pool:Pool,verify:Verify=verifier(co
  if(config.swagger)await app.register(swaggerUi,{routePrefix:'/documentation'});
  app.setErrorHandler((e,req,reply)=>{const status=e instanceof ApiError?e.statusCode:(e as {validation?:unknown})?.validation?400:(e as {statusCode?:number})?.statusCode===429?429:500;if(status===500)req.log.error({code:'internal_error'},'request failed');void reply.code(status).send({code:e instanceof ApiError?e.code:status===400?'invalid_request':status===429?'rate_limited':'internal_error',requestId:req.id})});
  app.get('/health/live',async()=>({status:'ok'}));
- app.get('/health/ready',async()=>{await pool.query('SELECT 1');return {status:'ok'}});
+ const readiness=createReadinessProbe(pool);
+ app.addHook('onClose',async()=>readiness.stop());
+ app.get('/health/ready',async(req,reply)=>{
+  reply.header('Cache-Control','no-store');
+  if(!await readiness.check())throw new ApiError(503,'service_unavailable');
+  return {status:'ok'};
+ });
  app.get('/api/v1/meta/countries',{schema:{response:adminReadResponses.countries}},async()=>({items:(await pool.query('SELECT id,iso2,iso3,name,phone_code FROM countries WHERE is_active ORDER BY name')).rows}));
  app.get('/api/v1/meta/categories',{schema:{response:adminReadResponses.categories}},async()=>({items:(await pool.query('SELECT id,code,name,parent_id FROM product_categories WHERE is_active ORDER BY sort_order,name')).rows}));
  app.post<{Body:{firstName:string;displayName:string}}>('/api/v1/auth/register',{schema:{security,body:body({firstName:str(100),displayName:str(200)},['firstName','displayName'])},config:{rateLimit:{max:10,timeWindow:'1 minute'}}},async(req,reply)=>{
