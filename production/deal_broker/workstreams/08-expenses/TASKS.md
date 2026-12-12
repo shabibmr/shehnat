@@ -1,0 +1,44 @@
+# SHEHNAT Deal Broker — 08-expenses: Expenses and trade finance
+
+Status: 0/9 accepted at branch creation. Base: a925bd20eb8a1facbf4803882fff325f503047d1 (feat/deal-broker-app). This is a parallel work package, not a second master backlog. [Canonical tracker](../../TASKS.md).
+
+## Assigned tasks (implementation order)
+
+- [ ] DBR-061 — Planned expense management
+- [ ] DBR-062 — Unplanned expense requests
+- [ ] DBR-063 — Expense evidence and supporting documents
+- [ ] DBR-064 — Expense submission and approval status
+- [ ] DBR-065 — Escrow-funded expense payment status
+- [ ] DBR-066 — Planned versus actual expense analysis
+- [ ] DBR-067 — Budget variance and overrun requests
+- [ ] DBR-068 — Treasury overrun contribution tracking
+- [ ] DBR-069 — Shipment financial statement
+
+## Dependencies and ownership
+
+Depends on shipment execution and Treasury contracts; no broker ledger posting.
+
+Own the feature module or test scope for this workstream under the Deal Broker app. Coordinate shared app/router/config/API changes through the integration branch; do not overwrite other workstreams. Begin independent work against stable contracts and synthetic fixtures; do not bypass dependencies for actual integration or acceptance. Base predates current main: synchronize with main via the integration branch and reverify CI before merging; do not merge directly into main.
+
+## Applicable legacy requirements (cross-reference only)
+
+- **DB-041 — Expense proposals and tracking** → DBR-061–068. (P1; 31 Dec). Planned/unplanned costs, evidence and review, payment references and shortfalls; no broker ledger posting.
+- **DB-043 — Proceeds and overrun visibility** → DBR-068,076. (P1; 31 Dec). Approved within-listing proceeds and overrun status where exposed; treasury authorization staff-only.
+
+## Completion evidence
+
+For each ID record PR/commit, CI runs, applicable unit/widget/API tests, negative authorization and error/retry cases; record unresolved backend, policy, signing and staging/device UAT separately. Preserve server-authoritative amounts and permissions, integer minor units, private evidence and idempotency where relevant. No production financial activation, live migration or deployment without authorization. Update only this checklist for assigned IDs; integration owner reconciles the canonical tracker upon accepted merge.
+
+## Implementation checkpoint
+
+Initial code authored for DBR-061–069: typed planned/unplanned expense proposals, strict amount/step/evidence validation, durable actor-scoped intent contract and same-key retry, approval versus posted payment display, server paid total and approved budget comparison, read-only overrun quote/request and Treasury contribution/reconciliation display, shared SHEHNAT financial components, domain regression tests. No ledger, approval, overrun proposal or payment command exposed to the broker.
+
+Remaining: broker-authorized active expense category read and clean expense_evidence upload (current API lacks these), actual draft form/picker, concrete durable command store, approved budget retrieval and complete shipment financial statement, per-step commitment variance and pagination, BLoC/router integration, localization, compile/CI and staging. Overrun proposal remains Operations-only; no broker override. Acceptance boxes unchanged; no PR/merge.
+
+## Corrective checkpoint
+
+EXP-01/02/08/10/12/14/16/19/20/21/24 authored: actor/manager binding, immutable approved budget, typed evidence validation, cryptographic keys, exact retry, persisted receipts, journal references, quote/overrun views, nullable escrow, BLoC. EXP-03/04/05/09/11/13/15/17/18/22/23/25/26/27 partial: draft form requires authorized selectors, native encrypted storage with single-isolate serialization (web disabled), same-key recovery, limited approval reasons and variance, overrun pagination only, expense summary not full statement, integration/Arabic/tests pending verification. EXP-06/07 blocked category and typed upload APIs. EXP-28 compile/CI pending. No acceptance checkboxes changed; no financial gates or staff commands modified.
+
+## Batch 4 consolidation candidate — 2026-12-13
+
+Retained implementation imported into the independent draft development candidate from 9cfeebbb15ae79699eb2e19300b70d1ffdcaba78. All assigned parent requirements remain open. Current main does not yet include Batch 3; no runtime routes or financial writes are connected. Typed expense evidence now exists via POST /api/v1/me/documents; broker category discovery and evidence recovery remain unverified. Repository mutations default closed. Strict analysis, tests and applicable platform builds pending; no acceptance or release claims.
