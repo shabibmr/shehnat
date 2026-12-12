@@ -84,6 +84,7 @@ class _SalesBodyState extends State<_SalesBody>{
        if(!snap.executionEnabled)ShehnatCallout(message:tr('Financial posting disabled.','الترحيل المالي معطل.')),
      ])),
      ShehnatPanel(title:tr('Receipt verification','التحقق من المقبوضات'),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+       ShehnatCallout(message:tr('Your authorized receipt history; not a complete accounting statement.','سجل المقبوضات المصرح لك بعرضه؛ وليس كشف حساب كاملاً.')),
        for(final raw in s.receipts)...[
          Text('${raw['status']} · USD ${salesMoney(salesCents(raw['amount_cents']))}'),
          if(raw['decision_reason']!=null)Text(raw['decision_reason'] as String),
@@ -93,7 +94,8 @@ class _SalesBodyState extends State<_SalesBody>{
        if(s.receiptMore)ShehnatButton(label:tr('More receipts','مزيد من المقبوضات'),onPressed:reviewing?null:()=>bloc.add(const SalesMore('receipt'))),
      ])),
      ShehnatPanel(title:tr('Payment shortfalls','عجز المدفوعات'),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-       for(final raw in s.shortfalls)...[Text('${raw['status']} · USD ${salesMoney(salesCents(raw['amount_cents']))}'),if(raw['decision_reason']!=null)Text(raw['decision_reason'] as String)],
+       ShehnatCallout(message:tr('Only shortfalls visible to your account are shown.','يتم عرض حالات العجز المتاحة لحسابك فقط.')),
+       for(final raw in s.shortfalls)...[Text('${raw['status']} · USD ${salesMoney(salesCents(raw['amount_cents']))}'),if(raw['reason']!=null)Text(raw['reason'] as String)],
        if(s.shortfallMore)ShehnatButton(label:tr('More shortfalls','مزيد من العجز'),onPressed:reviewing?null:()=>bloc.add(const SalesMore('shortfall'))),
        ShehnatCallout(message:tr('Staff decisions only.','قرارات الموظفين فقط.')),
      ])),

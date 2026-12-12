@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 import '../../../core/data/api_client.dart';
 import '../domain/sales.dart';
+import '../../expenses/data/expense_evidence_contract.dart';
 
 typedef SalesPost=Future<SalesJson> Function(String path,SalesJson body,{String? idempotencyKey});
 typedef SalesPatch=Future<SalesJson> Function(String path,SalesJson body);
@@ -30,46 +31,74 @@ final class SalesRepository {
     final a=await api.get('/api/v1/me');
     if(!isCurrent||a['id']!=salesId(actorId)||a['accountType']!='customer')throw StateError('Actor changed');
   }
-  Future<void> requireManager()async{
+  Future<void> requireManager()async{await _managerParty();}
+  Future<String> _managerParty()async{
     await requireActor();
     final a=await api.get('/api/v1/me'),p=await api.get('/api/v1/me/party'),m=await api.get('/api/v1/me/manager-profile');
-    if(!isCurrent||a['id']!=actorId||a['partyId'] is! String||a['partyId']!=p['id']||p['status']!='active'||p['kyc_status']!='approved'||m['role']!='active'||m['profile'] is! Map)throw StateError('Manager required');
+    if(!isCurrent||a['id']!=actorId||a['accountType']!='customer'||a['partyId'] is! String||a['partyId']!=p['id']||p['status']!='active'||p['kyc_status']!='approved'||m['role']!='active'||m['profile'] is! Map)throw StateError('Manager required');
+    return salesId(a['partyId']);
   }
-  Future<void> requireScope(String listing,String shipment)async{
-    await requireActor();
+  Future<void> _recheck(String party)async{
+    if(await _managerParty()!=party){throw StateError('Manager scope changed');}
+  }
+  Future<void> requireScope(String listing,String shipment)async{await approvedScope(listing,shipment);}
+  Future<String> approvedScope(String listing,String shipment)async{
+    final party=await _managerParty();
     final d=await api.get('/api/v1/me/listings/${salesId(listing)}'),l=d['listing'] as Map,p=d['plan'];
-    if(l['id']!=listing||p is! Map||p['id']!=l['approved_version_id']||!(d['shipments'] as List).whereType<Map>().any((s)=>s['id']==salesId(shipment)))throw StateError('Shipment scope mismatch');
+    if(l['id']!=listing||l['manager_party_id']!=party||p is! Map||p['id']!=l['approved_version_id']||(d['shipments'] as List).whereType<Map>().where((s)=>s['id']==salesId(shipment)).length!=1){throw StateError('Shipment scope mismatch');}
+    final revision=salesId(l['approved_version_id']);
+    await _recheck(party);
+    return revision;
   }
   Future<SaleSnapshot> load(String shipment)async{
-    await requireActor();
+    final party=await _managerParty();
     final s=SaleSnapshot.fromJson(await api.get('/api/v1/shipments/${salesId(shipment)}/sales'));
     if(s.shipmentId!=shipment)throw StateError('Unexpected shipment');
+    await _recheck(party);
     return s;
   }
   Future<SalesJson> receipts(String sale,{int offset=0})=>_page('/api/v1/sales/${salesId(sale)}/receipts',offset);
   Future<SalesJson> shortfalls(String sale,{int offset=0})=>_page('/api/v1/sales/${salesId(sale)}/shortfalls',offset);
   Future<SalesJson> _page(String path,int offset)async{
-    await requireActor();
+    final party=await _managerParty();
     if(offset<0||offset>100000)throw ArgumentError('Invalid offset');
-    return api.get('$path?offset=$offset');
+    final result=await api.get('$path?offset=$offset');
+    validateSalesPage(result);
+    await _recheck(party);
+    return result;
   }
   Future<ProceedsSummary> proceeds(String listing,{int offset=0})async{
     final s=ProceedsSummary.fromJson(await _page('/api/v1/listings/${salesId(listing)}/proceeds-utilizations',offset));
     if(s.listingId!=listing)throw StateError('Unexpected listing');
     return s;
   }
+  /// Re-read the previously displayed prefix around an offset request.
+  /// This detects observed drift, not a transactional snapshot.
+  Future<SalesJson> moreHistory(Future<SalesJson> Function(int) read,List<SalesJson> prefix)async{
+    if(prefix.isEmpty||prefix.length>100000||prefix.length%100!=0){throw StateError('Invalid history prefix');}
+    final known=prefix.map((r)=>salesId(r['id'])).toSet();
+    if(known.length!=prefix.length){throw StateError('Duplicate history');}
+    Future<void> verify()async{
+      for(var offset=0;offset<prefix.length;offset+=100){
+        final page=await read(offset),rows=validateSalesPage(page);
+        if(page['hasMore']!=true||rows.length!=100){throw StateError('History changed');}
+        for(var i=0;i<100;i++){
+          if(!sameSalesFields(prefix[offset+i],rows[i])){throw StateError('History changed');}
+        }
+      }
+    }
+    await verify();
+    final next=await read(prefix.length),rows=validateSalesPage(next);
+    if(rows.isEmpty||rows.any((r)=>!known.add(salesId(r['id'])))){throw StateError('History changed');}
+    await verify();
+    return next;
+  }
   Future<SalesEvidence> upload(String shipment,String type,String filename,Uint8List bytes)async{
     _requireWrites();
     await requireManager();salesId(shipment);
-    if(!const {'sale_invoice','sale_receipt','sale_shortfall','proceeds_evidence'}.contains(type)||
-      filename.trim().isEmpty||filename.length>200||filename.contains('/')||filename.contains('\\')||
-      bytes.isEmpty||bytes.length>5*1024*1024){throw const FormatException('Invalid evidence');}
-    final lower=filename.toLowerCase();
-    final mime=lower.endsWith('.pdf')?'application/pdf':lower.endsWith('.png')?'image/png':
-      lower.endsWith('.jpg')||lower.endsWith('.jpeg')?'image/jpeg':null;
-    if(mime==null)throw const FormatException('Unsupported evidence type');
-    final r=await post('/api/v1/shipments/$shipment/sale-evidence',{'documentType':type,
-      'filename':filename,'mimeType':mime,'base64':base64Encode(bytes)});
+    if(!const {'sale_invoice','sale_receipt','sale_shortfall','proceeds_evidence'}.contains(type)){throw const FormatException('Invalid evidence purpose');}
+    final payload=expenseEvidencePayload(filename,bytes)..['documentType']=type;
+    final r=await post('/api/v1/shipments/$shipment/sale-evidence',payload);
     return SalesEvidence(shipmentId:shipment,type:type,versionId:salesId(r['documentVersionId']),scanStatus:r['scanStatus'] as String);
   }
   Future<SaleSnapshot> submitInvoice(SaleSnapshot reviewed,InvoiceDraft draft)async{

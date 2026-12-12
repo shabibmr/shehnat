@@ -67,11 +67,17 @@ final class SaleRecord {
 final class SaleSnapshot {
   SaleSnapshot.fromJson(SalesJson j):shipmentId=salesId(j['shipmentId']),
     operationalStage=j['operationalStage'] as int?,executionEnabled=j['executionEnabled'] as bool,
+    collectionClosed=(j['collection'] as Map?)?['collectionClosed'] as bool?,
     sale=j['sale']==null?null:SaleRecord.fromJson(Map<String,dynamic>.from(j['sale'] as Map));
   final String shipmentId;
   final int? operationalStage;
   final bool executionEnabled;
   final SaleRecord? sale;
+  final bool? collectionClosed;
+  bool sameRead(SaleSnapshot other){
+    final a=sale,b=other.sale;
+    return shipmentId==other.shipmentId&&operationalStage==other.operationalStage&&executionEnabled==other.executionEnabled&&collectionClosed==other.collectionClosed&&(a==null?b==null:b!=null&&a.id==b.id&&a.version==b.version&&a.status==b.status&&a.reference==b.reference&&a.reason==b.reason&&a.date==b.date&&a.evidenceVersionId==b.evidenceVersionId&&a.invoice==b.invoice&&a.expected==b.expected&&a.received==b.received&&a.shortfall==b.shortfall&&a.outstanding==b.outstanding&&a.collectionStatus==b.collectionStatus);
+  }
 }
 final class ReceiptDraft {
   ReceiptDraft({required this.amountCents,required this.receivedAt,required this.accountRef,
@@ -105,14 +111,19 @@ final class ProceedsSummary {
     received=salesCents(j['receivedCents']),reserved=salesCents(j['reservedCents']),
     consumed=salesCents(j['consumedCents']),available=salesCents(j['availableCents'],signed:true),
     reconciliation=j['reconciliationStatus'] as String,executionEnabled=j['executionEnabled'] as bool,
+    expectedEscrow=j['expectedEscrowCents']==null?null:salesCents(j['expectedEscrowCents'],signed:true),actualEscrow=j['actualEscrowCents']==null?null:salesCents(j['actualEscrowCents'],signed:true),
+    capitalCommitted=j['capitalCommittedCents']==null?null:salesCents(j['capitalCommittedCents']),receiptsHasMore=j['receiptsHasMore']==true,
     hasMore=j['hasMore'] as bool,items=List.unmodifiable((j['items'] as List).map((e)=>Map<String,dynamic>.unmodifiable(e as Map))),
     receipts=List.unmodifiable((j['receipts'] as List).map((e)=>Map<String,dynamic>.unmodifiable(e as Map))) {
     if(available!=received-reserved-consumed)throw const FormatException('Inconsistent proceeds totals');
   }
   final String listingId,reconciliation;
   final BigInt received,reserved,consumed,available;
-  final bool executionEnabled,hasMore;
+  final bool executionEnabled,hasMore,receiptsHasMore;
+  final BigInt? expectedEscrow,actualEscrow,capitalCommitted;
   final List<SalesJson> items,receipts;
+  bool sameTotals(ProceedsSummary other)=>listingId==other.listingId&&received==other.received&&reserved==other.reserved&&consumed==other.consumed&&available==other.available&&reconciliation==other.reconciliation&&executionEnabled==other.executionEnabled&&expectedEscrow==other.expectedEscrow&&actualEscrow==other.actualEscrow&&capitalCommitted==other.capitalCommitted;
+  bool sameSourcePage(ProceedsSummary other)=>receiptsHasMore==other.receiptsHasMore&&receipts.length==other.receipts.length&&List.generate(receipts.length,(i)=>sameSalesFields(receipts[i],other.receipts[i])).every((v)=>v);
 }
 final class ProceedsDraft {
   ProceedsDraft({required this.receiptId,required this.expenseId,required this.amountCents,
@@ -145,4 +156,13 @@ final class SalesSubmission{
 final class SalesAccount{
  SalesAccount(this.reference,this.label){salesText(reference,200);salesText(label,200);}
  final String reference,label;
+}
+
+/// Compare the complete scalar fields exposed in the actor-filtered read.
+bool sameSalesFields(SalesJson a,SalesJson b)=>a.length==b.length&&a.entries.every((e)=>b.containsKey(e.key)&&b[e.key]==e.value);
+List<SalesJson> validateSalesPage(SalesJson page){
+  final rows=(page['items'] as List).map((r)=>Map<String,dynamic>.from(r as Map)).toList();
+  final more=page['hasMore'] as bool;
+  if(rows.length>100||(more&&rows.length!=100)||rows.map((r)=>salesId(r['id'])).toSet().length!=rows.length){throw StateError('Invalid sales page');}
+  return rows;
 }

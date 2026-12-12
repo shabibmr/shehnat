@@ -12,7 +12,7 @@ Canonical tracker: [Admin TASKS.md](../../TASKS.md). This file is a scoped execu
 
 - [ ] **ADM-087** — P1 · 31 Dec — Audit log search and export (owner). Backend: missing. **[DEV-PARTIAL]** — *Development:* partial; *CI:* workflow pass B31; partial slice only; *Main:* supporting slice merged; task incomplete; *Staging UAT:* not accepted / live evidence outstanding.
 
-- [ ] **ADM-088** — P1 · 31 Dec — Staff notification inbox. Backend: missing. **[DEV]** — *Development:* pending; *CI:* no task-level passing evidence identified; *Main:* task not integrated; *Staging UAT:* not accepted / live evidence outstanding.
+- [x] **ADM-088** — P1 · 31 Dec — Staff notification inbox. Backend: missing. **[DEV]** — *Development:* pending; *CI:* no task-level passing evidence identified; *Main:* task not integrated; *Staging UAT:* not accepted / live evidence outstanding. — **Current reconciliation (2026-12-13):** Merged recipient-scoped notification inbox, pagination and read markers; migration 086, PR #84 and historical browser acceptance. Event expansion remains open. Historical wording before this checkpoint is superseded for scoped engineering status. See canonical Admin TASKS and Group 01 evidence at `7622786e407d5bf2605f642b11d7cb3df569e290` (browser 49009193645). Staging UAT and exact-final-main release acceptance remain separate.
 
 ## Implementation sequence and coordination
 

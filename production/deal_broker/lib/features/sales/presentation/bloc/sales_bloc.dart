@@ -8,7 +8,7 @@ final class SalesBloc extends Bloc<SalesEvent,SalesState>{
  final SalesRepository repo;final String listingId,shipmentId;bool _busy=false;
  List<SalesJson> rows(SalesJson p)=>(p['items'] as List).map((e)=>Map<String,dynamic>.from(e as Map)).toList();
  Future<SalesState> load({bool uncertain=false})async{
-   await repo.requireScope(listingId,shipmentId);
+   final revision=await repo.approvedScope(listingId,shipmentId);
    final s=await repo.load(shipmentId),id=s.sale?.id;
    final r=id==null?<String,dynamic>{'items':[],'hasMore':false}:await repo.receipts(id),f=id==null?<String,dynamic>{'items':[],'hasMore':false}:await repo.shortfalls(id),p=await repo.proceeds(listingId);
    SalesIntent? sp,lp;List<SalesSubmission> submissions=[];bool storage=false,write=false;
@@ -16,8 +16,9 @@ final class SalesBloc extends Bloc<SalesEvent,SalesState>{
      try{sp=await repo.pending(shipmentId);lp=await repo.pending(listingId);submissions=[...await repo.submissions(shipmentId),...await repo.submissions(listingId)];storage=true;}catch(_){}
      try{await repo.requireManager();write=true;}catch(_){}
    }
-   await repo.requireManager();
-   return SalesState(snapshot:s,proceeds:p,receipts:rows(r),shortfalls:rows(f),utilizations:p.items,receiptMore:r['hasMore']==true,shortfallMore:f['hasMore']==true,proceedsMore:p.hasMore,shipmentPending:sp,listingPending:lp,submissions:submissions,storageReady:storage,canWrite:write,uncertain:uncertain);
+   final confirmedProceeds=await repo.proceeds(listingId);
+   if(await repo.approvedScope(listingId,shipmentId)!=revision||!s.sameRead(await repo.load(shipmentId))||!p.sameTotals(confirmedProceeds)||!p.sameSourcePage(confirmedProceeds)){throw StateError('Sales snapshot changed');}
+   return SalesState(approvedRevision:revision,snapshot:s,proceeds:p,receipts:rows(r),shortfalls:rows(f),utilizations:p.items,receiptMore:r['hasMore']==true,shortfallMore:f['hasMore']==true,proceedsMore:p.hasMore,shipmentPending:sp,listingPending:lp,submissions:submissions,storageReady:storage,canWrite:write,uncertain:uncertain);
  }
  Future<void> _handle(SalesEvent event,Emitter<SalesState> emit)async{
    if(_busy||!repo.isCurrent)return;final old=state;
@@ -40,17 +41,22 @@ final class SalesBloc extends Bloc<SalesEvent,SalesState>{
        case SalesMore():
          final id=old.snapshot?.sale?.id;
          var r=old.receipts,f=old.shortfalls,p=old.utilizations,rm=old.receiptMore,fm=old.shortfallMore,pm=old.proceedsMore;
-         List<SalesJson> append(List<SalesJson> a,List<SalesJson> b){
-           if(b.any((x)=>a.any((y)=>x['id']==y['id'])))throw StateError('Page changed');return [...a,...b];
-         }
-         if(event.kind=='receipt'&&id!=null&&rm){final page=await repo.receipts(id,offset:r.length);r=append(r,rows(page));rm=page['hasMore']==true;}
-         if(event.kind=='shortfall'&&id!=null&&fm){final page=await repo.shortfalls(id,offset:f.length);f=append(f,rows(page));fm=page['hasMore']==true;}
+         final revision=await repo.approvedScope(listingId,shipmentId);
+         if(old.approvedRevision!=revision||old.snapshot==null||!old.snapshot!.sameRead(await repo.load(shipmentId))){throw StateError('Sale changed');}
+         if(event.kind=='receipt'&&id!=null&&rm){final page=await repo.moreHistory((offset)=>repo.receipts(id,offset:offset),r);r=[...r,...rows(page)];rm=page['hasMore']==true;}
+         if(event.kind=='shortfall'&&id!=null&&fm){final page=await repo.moreHistory((offset)=>repo.shortfalls(id,offset:offset),f);f=[...f,...rows(page)];fm=page['hasMore']==true;}
          if(event.kind=='proceeds'&&pm){
-           final page=await repo.proceeds(listingId,offset:p.length),base=old.proceeds!;
-           if(page.available!=base.available||page.received!=base.received||page.reconciliation!=base.reconciliation)throw StateError('Proceeds changed');
-           p=append(p,page.items);pm=page.hasMore;
+           final base=old.proceeds!;
+           final page=await repo.moreHistory((offset)async{
+             final current=await repo.proceeds(listingId,offset:offset);
+             if(!base.sameTotals(current)){throw StateError('Proceeds changed');}
+             return {'items':current.items,'hasMore':current.hasMore};
+           },p);
+           p=[...p,...rows(page)];pm=page['hasMore']==true;
          }
-         if(repo.isCurrent&&!emit.isDone)emit(SalesState(snapshot:old.snapshot,proceeds:old.proceeds,receipts:r,shortfalls:f,utilizations:p,receiptMore:rm,shortfallMore:fm,proceedsMore:pm,shipmentPending:old.shipmentPending,listingPending:old.listingPending,submissions:old.submissions,storageReady:old.storageReady,canWrite:old.canWrite,uncertain:old.uncertain));
+         final confirmedProceeds=await repo.proceeds(listingId);
+         if(await repo.approvedScope(listingId,shipmentId)!=revision||!old.snapshot!.sameRead(await repo.load(shipmentId))||!old.proceeds!.sameTotals(confirmedProceeds)||!old.proceeds!.sameSourcePage(confirmedProceeds)){throw StateError('Sales snapshot changed');}
+         if(repo.isCurrent&&!emit.isDone)emit(SalesState(approvedRevision:revision,snapshot:old.snapshot,proceeds:old.proceeds,receipts:r,shortfalls:f,utilizations:p,receiptMore:rm,shortfallMore:fm,proceedsMore:pm,shipmentPending:old.shipmentPending,listingPending:old.listingPending,submissions:old.submissions,storageReady:old.storageReady,canWrite:old.canWrite,uncertain:old.uncertain));
          return;
      }
      final fresh=await load(uncertain:event is SalesLoad?old.uncertain:false);
