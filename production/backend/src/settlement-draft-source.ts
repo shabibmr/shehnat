@@ -21,3 +21,13 @@ export async function previewExistingSettlementDraft(pool:Pick<Pool,'query'>,ver
  if(rows.length!==1||!row?.input||row.input.settlementVersionId!==versionId||row.draft_status!=='draft'||row.current_revision!==row.revision||row.approved_listing_version_id!==row.input.listingVersionId||row.actual_escrow_cents!==row.input.escrowCents)throw Error('draft unavailable or stale');
  return buildSettlementPostingPreview(row.input);
 }
+
+/** Re-read the current draft in one snapshot and reject a changed review candidate.
+ * This is an operator comparison, not a durable freeze or authorization to post.
+ */
+export async function revalidateSettlementDraftReview(pool:Pick<Pool,'query'>,versionId:string,reviewedPreviewHash:string){
+ if(typeof reviewedPreviewHash!=='string'||!/^[0-9a-f]{64}$/.test(reviewedPreviewHash))throw Error('invalid reviewed preview hash');
+ const preview=await previewExistingSettlementDraft(pool,versionId);
+ if(preview.previewHash!==reviewedPreviewHash)throw Error('reviewed settlement draft changed');
+ return {preview,reviewMatched:true as const,sourceFrozen:false as const,approvalEnabled:false as const,executionEnabled:false as const};
+}
