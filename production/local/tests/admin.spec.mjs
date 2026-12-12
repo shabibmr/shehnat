@@ -259,7 +259,7 @@ test('ordinary listing assessment and return persist; shareholder approval remai
  expect(assessed.status(),await assessed.text()).toBe(200);
  await expect(page.getByText('ADM006 reviewed market evidence',{exact:true})).toBeVisible();
  await page.getByRole('radio',{name:'Return for changes'}).check();
- await page.getByLabel('Reason (required)').fill('ADM006 synthetic plan correction');
+ await page.locator('section.card').filter({has:page.getByRole('heading',{name:'Decision',exact:true})}).getByLabel('Reason (required)',{exact:true}).fill('ADM006 synthetic plan correction');
  const decisionResponse=page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/decision'));
  await page.getByRole('button',{name:'Confirm: return for changes'}).click();
  const decided=await decisionResponse;
@@ -452,7 +452,7 @@ test('ordinary listing approval and rejection preserve closed financial gates',a
   await expect(row).toContainText('You');await openAssigned(page,id);
   await expect(page.getByRole('heading',{name:'Market assessment'})).toBeVisible();
   await page.getByRole('radio',{name:action==='approve'?'Approve':'Reject',exact:true}).check();
-  if(action==='reject')await page.getByLabel('Reason (required)').fill('ADM006 synthetic listing rejection');
+  if(action==='reject')await page.locator('section.card').filter({has:page.getByRole('heading',{name:'Decision',exact:true})}).getByLabel('Reason (required)',{exact:true}).fill('ADM006 synthetic listing rejection');
   const result=page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/listing-reviews/'+id+'/decision'));
   await page.getByRole('button',{name:'Confirm: '+action}).click();
   const response=await result;expect(response.status(),await response.text()).toBe(200);
