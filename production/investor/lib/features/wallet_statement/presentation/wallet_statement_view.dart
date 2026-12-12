@@ -1,7 +1,9 @@
+import 'package:shehnat_investor/widgets/investor_feedback.dart';
+import 'package:shehnat_investor/widgets/investor_financial.dart';
+import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart' show BlocBuilder;
 import 'package:shehnat_ui/shehnat_ui.dart';
-import 'package:shehnat_investor/money.dart';
 import 'package:shehnat_investor/participation/data.dart';
 
 import 'bloc/wallet_statement_bloc.dart';
@@ -64,24 +66,25 @@ class _WalletStatementViewState extends State<WalletStatementView> {
             }, child: const Text('Clear filters')),
           ],
         ),
-        if (state.loading) const LinearProgressIndicator(),
+        if (state.loading) const InvestorLoading(showLabel:false),
         if (state.error != null) ...[
           ShehnatCallout(lead: 'Unable to load statement', message: participationError(state.error!)),
-          ShehnatButton(label: 'Try again', onPressed: () => widget.bloc.add(const WalletStatementRefreshRequested())),
+          ShehnatButton(label: InvestorStrings.of(context).retry, onPressed: () => widget.bloc.add(const WalletStatementRefreshRequested())),
         ],
         if (!state.loading && state.error == null && state.items.isEmpty)
           ShehnatEmptyState(title: state.filtered ? 'No matching transactions' : 'No recorded wallet activity'),
         for (final item in state.items)
-          ShehnatMoneyRow(
+          InvestorLedgerRow(
             label: item.kind.replaceAll('_', ' '),
-            amount: usdFromCents(item.amountCents).replaceFirst(r'$', ''),
+            cents: item.amountCents,
             currency: 'USD',
             asOf: item.postedAt,
             source: 'Ledger ${item.id}',
+            timestampLabel:'Posted',
           ),
         if (state.pageError != null)
           ShehnatCallout(lead: 'Unable to load older records', message: participationError(state.pageError!)),
-        if (state.loadingMore) const LinearProgressIndicator(),
+        if (state.loadingMore) const InvestorLoading(showLabel:false,more:true),
         if (state.nextCursor != null)
           ShehnatButton(
             label: state.pageError == null ? 'Load older transactions' : 'Retry loading older transactions',

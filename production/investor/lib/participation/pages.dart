@@ -1,3 +1,7 @@
+import 'package:shehnat_investor/widgets/investor_feedback.dart';
+import 'package:shehnat_investor/l10n/investor_strings.dart';
+import 'package:shehnat_investor/widgets/investor_financial.dart';
+import 'package:shehnat_investor/widgets/investor_layout.dart';
 import 'package:shehnat_investor/features/access/presentation/bloc/access_bloc.dart';
 import 'dart:async';
 import 'package:shehnat_investor/features/discovery/data/discovery_repository.dart';
@@ -7,9 +11,7 @@ import 'package:shehnat_investor/features/discovery/presentation/bloc/discovery_
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart' show BlocBuilder, BlocConsumer, BlocProvider, ReadContext, WatchContext;
-import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_bloc.dart';
 import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_event.dart';
-import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_state.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/api/api_client.dart';
@@ -29,8 +31,7 @@ import 'package:shehnat_investor/features/wallet_statement/presentation/wallet_s
 import 'data.dart';
 import 'submission.dart';
 
-String _amount(String cents) => usdFromCents(cents).replaceFirst(r'$', '');
-String get _today => DateTime.now().toUtc().toIso8601String().substring(0, 10);
+String _amount(String cents) => usdAmountFromCents(cents);
 const _gap = SizedBox(height: 24);
 
 String _bpsPercent(int bps) =>
@@ -114,82 +115,13 @@ class JourneyPage extends StatelessWidget {
       actions: [
         if (refresh != null)
           IconButton(
-            tooltip: 'Refresh',
+            tooltip: InvestorStrings.of(c).refresh,
             onPressed: refresh,
             icon: const Icon(Icons.refresh),
           ),
       ],
     ),
-    body: SafeArea(
-      child: ListView(
-        key: ValueKey('$id:$title'),
-        padding: const EdgeInsets.all(24),
-        children: [
-          Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 720),
-              child: child,
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
-class _ReadView<T> extends StatelessWidget {
-  const _ReadView({required this.bloc, required this.builder, this.hasMore});
-  final ReadBloc<T> bloc;
-  final Widget Function(T) builder;
-  final bool Function(T)? hasMore;
-
-  @override
-  Widget build(BuildContext context) => BlocBuilder<ReadBloc<T>, ReadState<T>>(
-    bloc: bloc,
-    builder: (context, state) => switch (state) {
-      ReadLoading<T>() => const Column(
-        children: [
-          LinearProgressIndicator(),
-          SizedBox(height: 16),
-          Text('Loading…'),
-        ],
-      ),
-      ReadReady<T>(:final value, :final loadingMore, :final pageError) =>
-        hasMore == null ? builder(value) : Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            builder(value),
-            if (pageError != null) ShehnatCallout(
-              message: 'Unable to load more records. Existing records are retained. Retry or refresh.'+safeSupportReference(pageError),
-            ),
-            if (loadingMore) const LinearProgressIndicator(),
-            if (hasMore!(value)) ShehnatButton(
-              label: pageError != null ? 'Retry loading more' : 'Load more',
-              onPressed: loadingMore ? null : () => bloc.add(const ReadMoreRequested()),
-              variant: ShehnatButtonVariant.secondary,
-            ),
-          ],
-        ),
-      ReadFailed<T>(:final error) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ShehnatCallout(
-            lead: 'Unable to load',
-            message: participationError(error),
-          ),
-          const SizedBox(height: 16),
-          ShehnatButton(
-            label: 'Try again',
-            onPressed: () => bloc.add(const ReadRequested()),
-          ),
-          if (error is ApiException && error.status == 403)
-            TextButton(
-              onPressed: () => context.push('/kyc/status'),
-              child: const Text('View verification status'),
-            ),
-        ],
-      ),
-    },
+    body: InvestorContent(storageKey: PageStorageKey('$id:$title'),child:child),
   );
 }
 
@@ -235,14 +167,13 @@ class HomePage extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _ReadView(
+        InvestorReadView(
           bloc: c.watch<FinancialScope>().wallet,
-          builder: (w) => Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[ShehnatKpiCard(
+          builder: (w) => Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[InvestorLedgerKpi(
             label: 'Available wallet balance',
-            value: _amount(w.walletBalanceCents),
+            cents: w.walletBalanceCents,
             currency: w.currency,
-            asOf: _today,
-            source: 'Internal wallet ledger',
+                        source: 'Internal wallet ledger',
             signature: true,
           ),
           Text('Withdrawal holds · USD ${_amount(w.withdrawalHoldCents)}'),
@@ -250,7 +181,7 @@ class HomePage extends StatelessWidget {
           ]),
         ),
         _gap,
-        _ReadView(bloc:c.watch<FinancialScope>().portfolio,builder:(p){
+        InvestorReadView(bloc:c.watch<FinancialScope>().portfolio,builder:(p){
           final gross=p.loadedContributedCents;
           final refunds=p.loadedRefundedCents;
           return ShehnatPanel(title:'Portfolio · loaded holdings',child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -264,7 +195,7 @@ class HomePage extends StatelessWidget {
         _gap,
         Text('Explore opportunities', style: Theme.of(c).textTheme.titleLarge),
         const SizedBox(height: 16),
-        _ReadView(
+        InvestorReadView(
           bloc: c.watch<FinancialScope>().listings,
           builder: (items) => items.isEmpty
               ? const ShehnatEmptyState(
@@ -341,7 +272,7 @@ class _DiscoveryViewState extends State<_DiscoveryView> {
     return JourneyPage(id:'SHP-01',title:'Opportunities',
       refresh:()=>bloc.add(const DiscoveryRefreshRequested()),
       child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-        if(state.loading)const LinearProgressIndicator(),
+        if(state.loading)const InvestorLoading(showLabel:false),
         if(state.failed)...[
           const ShehnatCallout(lead:'Unable to load',message:'Refresh to retry shipment discovery.'),
           ShehnatButton(label:'Try again',onPressed:()=>bloc.add(const DiscoveryRefreshRequested())),
@@ -373,7 +304,7 @@ class ShipmentDetailPage extends StatelessWidget {
     id: 'SHP-03',
     title: 'Opportunity details',
     refresh: () => c.read<FinancialScope>().listing(listingId).add(const ReadRequested()),
-    child: _ReadView(
+    child: InvestorReadView(
           bloc: c.watch<FinancialScope>().listing(listingId),
       builder: (d) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -559,12 +490,11 @@ class _InvestState extends State<_InvestForm> {
           children: [
             const ShehnatStatusChip(status: ShehnatStatus.funded),
             _gap,
-            ShehnatKpiCard(
+            InvestorLedgerKpi(
               label: 'Funds committed',
-              value: _amount(state.pending!.amountCents),
+              cents: state.pending!.amountCents,
               currency: 'USD',
-              asOf: _today,
-              source: 'Confirmed contribution',
+                            source: 'Confirmed contribution',
               signature: true,
             ),
             _gap,
@@ -584,7 +514,7 @@ class _InvestState extends State<_InvestForm> {
             _gap,
             ShehnatButton(
               label: 'View in portfolio',
-              onPressed: () => c.go('/portfolio/${widget.listingId}'),
+              onPressed: () => c.go(holdingLocation(widget.listingId,versionId:state.pending?.review?.listingVersionId)),
             ),
             const SizedBox(height: 16),
             ShehnatButton(
@@ -604,7 +534,7 @@ class _InvestState extends State<_InvestForm> {
         refresh: busy
             ? null
             : () => widget.scope.participation(widget.listingId).add(const ReadRequested()),
-        child: _ReadView(
+        child: InvestorReadView(
           bloc: widget.scope.participation(widget.listingId),
           builder: (data) {
             final pending = state.pending ?? data.pending,
@@ -779,14 +709,14 @@ class PortfolioPage extends StatelessWidget {
   @override
   Widget build(BuildContext c) => JourneyPage(
     id: 'INV-01',
-    title: 'Portfolio',
+    title: InvestorStrings.of(c).portfolio,
     refresh: () {
       c.read<FinancialScope>().refreshPortfolioReads();
     },
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _ReadView(
+        InvestorReadView(
           bloc: c.watch<FinancialScope>().portfolio,
           hasMore: (value) => value.hasMore,
       builder: (json) {
@@ -837,7 +767,7 @@ class PortfolioPage extends StatelessWidget {
     ),
     _gap,
     Text('Posted settlement returns', style: Theme.of(c).textTheme.titleLarge),
-    _ReadView(
+    InvestorReadView(
       bloc: c.watch<FinancialScope>().postedReturns,
       hasMore: (value) => value.hasMore,
       builder: (returns) => Column(
@@ -887,7 +817,7 @@ class InvestmentDetailPage extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _ReadView(
+        InvestorReadView(
           bloc: c.watch<FinancialScope>().holding(listingId,versionId:versionId),
           hasMore: (value) => value.hasMore,
       builder: (json) {
@@ -898,20 +828,22 @@ class InvestmentDetailPage extends StatelessWidget {
           children: [
             Text(h.name, style: Theme.of(c).textTheme.headlineSmall),
             _gap,
-            ShehnatKpiCard(
+            InvestorLedgerKpi(
               label: 'Total contributed',
-              value: _amount(h.contributedCents),
+              cents: h.contributedCents,
               currency: 'USD',
               asOf: h.lastContributionAt,
+               timestampLabel: 'Last contribution',
               source: 'Your recorded contributions',
               signature: true,
             ),
             _gap,
-            ShehnatMoneyRow(
+            InvestorLedgerRow(
               label: 'Recorded refunds',
-              amount: _amount(h.refundedCents),
+              cents: h.refundedCents,
               currency: 'USD',
               asOf: h.lastContributionAt,
+               timestampLabel: 'Last contribution',
               source: 'Your contribution records',
             ),
             Text('Shipment stage ${h.stage}'),
@@ -948,7 +880,7 @@ class InvestmentDetailPage extends StatelessWidget {
     ),
     _gap,
     Text('Shipment progress', style: Theme.of(c).textTheme.titleLarge),
-    _ReadView(
+    InvestorReadView(
       bloc: c.watch<FinancialScope>().progress(listingId),
       builder: (progress) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -987,40 +919,37 @@ class WalletPage extends StatelessWidget {
   @override
   Widget build(BuildContext c) => JourneyPage(
     id: 'WAL-01',
-    title: 'Wallet',
+    title: InvestorStrings.of(c).wallet,
     refresh: () {
       c.read<FinancialScope>().refreshWalletReads();
     },
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _ReadView(
+        InvestorReadView(
           bloc: c.watch<FinancialScope>().wallet,
           builder: (w) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              ShehnatKpiCard(
+              InvestorLedgerKpi(
                 label: 'Available wallet balance',
-                value: _amount(w.walletBalanceCents),
+                cents: w.walletBalanceCents,
                 currency: w.currency,
-                asOf: _today,
-                source: 'Internal ledger',
+                                source: 'Internal ledger',
                 signature: true,
               ),
               _gap,
-              ShehnatMoneyRow(
+              InvestorLedgerRow(
                 label: 'Withdrawal hold',
-                amount: _amount(w.withdrawalHoldCents),
+                cents: w.withdrawalHoldCents,
                 currency: w.currency,
-                asOf: _today,
-                source: 'Internal ledger',
+                                source: 'Internal ledger',
               ),
-              ShehnatMoneyRow(
+              InvestorLedgerRow(
                 label: 'Compliance hold',
-                amount: _amount(w.complianceHoldCents),
+                cents: w.complianceHoldCents,
                 currency: w.currency,
-                asOf: _today,
-                source: 'Internal ledger',
+                                source: 'Internal ledger',
               ),
               if (w.withdrawalRestricted)
                 const ShehnatCallout(

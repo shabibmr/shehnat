@@ -1,3 +1,6 @@
+import 'package:shehnat_investor/widgets/investor_feedback.dart';
+import 'package:shehnat_investor/widgets/investor_financial.dart';
+import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart' show BlocProvider,BlocBuilder,BlocListener,ReadContext,WatchContext;
 import 'package:go_router/go_router.dart';
@@ -49,10 +52,11 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
     try{cents=validatedWithdrawalAmount(input,data);}
     catch(_){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Enter a valid USD amount within your available balance and request limit.')));return;}
     final approved=await showDialog<bool>(context:context,builder:(context)=>AlertDialog(
+      scrollable:true,
       title:const Text('Review withdrawal request'),
       content:Text('${usdFromCents(cents)} to ${bank.label}. The server will place an internal hold if accepted. Approval is required and no external payout is executed here.'),
       actions:[TextButton(onPressed:()=>Navigator.pop(context,false),child:const Text('Back')),
-        FilledButton(onPressed:()=>Navigator.pop(context,true),child:const Text('Confirm request'))],
+        ShehnatButton(label:'Confirm request',onPressed:()=>Navigator.pop(context,true))],
     ));
     if(mounted&&approved==true)await cubit.confirm(bank:bank,input:input);
   }
@@ -73,11 +77,11 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
         return ScaffoldPage(screenId:'WAL-05',title:'Withdraw',
           purpose:'Request an internal withdrawal hold. Approval is not an external payment.',
           children:[
-            if(state.busy)const LinearProgressIndicator(),
-            if(state.error!=null)ShehnatCallout(message:state.error!),
+            if(state.busy)const InvestorLoading(showLabel:false),
+            if(state.error!=null)InvestorNotice(message:state.error!),
             if(state.receipt!=null)...[
               ShehnatCallout(lead:'Request recorded',message:'Reference: ${state.receipt!.id} · status: ${state.receipt!.status}. No external payout confirmed.'),
-              ScreenButton(label:'Return to wallet',onPressed:()=>context.go('/wallet')),
+              ScreenButton(label:InvestorStrings.of(context).returnToWallet,onPressed:()=>context.go('/wallet')),
             ]else if(state.intent!=null)...[
               ShehnatCallout(lead:'Saved withdrawal request',message:'${usdFromCents(state.intent!.amountCents)} · bank reference ${state.intent!.bankId}. Resolve this request before creating another.'),
               ScreenButton(label:'Retry saved request',onPressed:state.busy?null:()=>cubit.confirm()),
@@ -89,7 +93,7 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
               if(data.options.hasMoreBanks)const Text('Showing the first 100 eligible verified banks.'),
               DropdownButton<VerifiedBank>(isExpanded:true,value:bank,
                 hint:const Text('Select verified bank'),
-                items:[for(final b in data.options.banks)DropdownMenuItem(value:b,child:Text(b.label))],
+                items:[for(final b in data.options.banks)DropdownMenuItem(value:b,child:Text(b.label,maxLines:2,overflow:TextOverflow.ellipsis))],
                 onChanged:canRequest&&!state.busy?(b)=>setState(()=>_bank=b):null),
               TextField(controller:_amount,enabled:canRequest&&!state.busy,
                 keyboardType:const TextInputType.numberWithOptions(decimal:true),
@@ -99,11 +103,12 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
             ScreenButton(label:'Refresh withdrawal information',onPressed:state.busy?null:cubit.load),
             if(data!=null)...[
               const Text('Withdrawal history'),
-              if(data.history.items.isEmpty)const Text('No recorded withdrawals'),
+              if(data.history.items.isEmpty)const ShehnatEmptyState(title:'No recorded withdrawals'),
               for(final item in data.history.items)
-                ShehnatPanel(title:usdFromCents(item.amountCents),child:Column(
+                ShehnatPanel(title:'Withdrawal request',child:Column(
                   crossAxisAlignment:CrossAxisAlignment.start,
-                  children:[Text('Status: ${item.status} · hold: ${item.holdStatus}'),
+                  children:[InvestorLedgerRow(label:'Requested amount',cents:item.amountCents,currency:'USD',asOf:item.createdAt,source:'Withdrawal request',timestampLabel:'Created'),
+                    Text('Status: ${item.status} · hold: ${item.holdStatus}'),
                     Text('${item.bankName??'Bank'} ${item.lastFour??''}'),Text(item.createdAt),SelectableText(item.id)],
                 )),
               if(data.history.hasMore)ScreenButton(label:'Load older withdrawals',onPressed:state.busy?null:cubit.more),

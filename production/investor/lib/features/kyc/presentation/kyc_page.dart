@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/widgets/investor_feedback.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:shehnat_investor/features/authentication/domain/repositories/session_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -95,8 +96,8 @@ class _KycFormState extends State<_KycForm> {
       final countries=snapshot?.countries??const <KycCountry>[];
       final ids=countries.map((c)=>c.id).toSet();
       return ScaffoldPage(screenId:screen.id,title:screen.title,purpose:screen.purpose,children:[
-        if(state.busy)const LinearProgressIndicator(),
-        if(state.error!=null)Text(state.error!,key:const Key('kyc-error')),
+        if(state.busy)const InvestorLoading(showLabel:false),
+        if(state.error!=null)Semantics(liveRegion:true,child:Text(state.error!,key:const Key('kyc-error'))),
         if(state.confirmed)const Text('Application submitted. Await the review decision.'),
         if(app!=null)Text('Status: ${state.confirmed?'Submitted':registrationStatusLabel(app.status)}'),
         if(app?.decisionReason!=null)Text(app!.decisionReason!),
@@ -122,7 +123,7 @@ class _KycFormState extends State<_KycForm> {
           _field('occupation','Occupation',editable),_field('sourceOfFunds','Source of funds',editable),
           DropdownButtonFormField<String>(initialValue:_idType,decoration:const InputDecoration(labelText:'Identity document type'),
             items:const {'passport':'Passport','national_id':'National ID','drivers_licence':'Driving licence','residence_permit':'Residence permit'}.entries.map((e)=>DropdownMenuItem(value:e.key,child:Text(e.value))).toList(),
-            onChanged:editable?(v)=>setState(()=>_idType=v):null),
+            onChanged:editable?(v)=>setState(()=>_idType=v):null,isExpanded:true),
           const SizedBox(height:12),_field('idNumber','Identification number',editable),
           for(final entry in const {'photo_id':'Photo identification','proof_of_address':'Proof of address'}.entries)...[
             if(state.evidence[entry.key]!=null)Text('${entry.value}: ${state.evidence[entry.key]!.filename} — scanned'),

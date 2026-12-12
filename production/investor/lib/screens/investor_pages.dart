@@ -3,6 +3,9 @@ export 'package:shehnat_investor/features/top_up/presentation/top_up_page.dart';
 export 'package:shehnat_investor/features/notifications/presentation/notifications_page.dart';
 export 'package:shehnat_investor/features/withdrawal/presentation/withdrawal_page.dart';
 import 'package:flutter/foundation.dart';
+import 'package:shehnat_investor/widgets/investor_feedback.dart';
+import 'package:shehnat_investor/l10n/investor_strings.dart';
+
 import 'package:shehnat_investor/features/profile/presentation/profile_details.dart';
 import 'package:shehnat_investor/features/access/presentation/bloc/access_bloc.dart';
 import 'package:shehnat_investor/features/access/presentation/bloc/access_event.dart';
@@ -47,8 +50,8 @@ class _KycStatusView extends StatelessWidget {
       children: [
         BlocBuilder<ReadBloc<RegistrationStates>, ReadState<RegistrationStates>>(
           builder: (context, state) => switch (state) {
-          ReadLoading<RegistrationStates>() => const CircularProgressIndicator(),
-          ReadFailed<RegistrationStates>() => const Text('Unable to load verification status. Sign in again if your session expired.'),
+          ReadLoading<RegistrationStates>() => const InvestorLoading(showLabel:false),
+          ReadFailed<RegistrationStates>() => const InvestorNotice(message:'Unable to load verification status. Sign in again if your session expired.'),
           ReadReady<RegistrationStates>(:final value) => Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -95,7 +98,7 @@ class ProfilePage extends StatelessWidget {
           access is AccessLoading?'Loading verification status':'Verification status unavailable')),
         ScreenButton(label:'Refresh verification',onPressed:()=>context.read<AccessBloc>().add(const AccessRefreshRequested())),
         const ProfileDetails(),
-        ScreenButton(label:'Notifications',onPressed:()=>context.push('/profile/notifications')),
+        ScreenButton(label:InvestorStrings.of(context).notifications,onPressed:()=>context.push('/profile/notifications')),
         const SizedBox(height: 12),
         ScreenButton(
           label: 'KYC documents',
@@ -120,7 +123,7 @@ class ProfilePage extends StatelessWidget {
             onPressed: () => context.push('/profile/equity'),
           ),
         ScreenButton(
-          label: 'Sign out',
+          label: InvestorStrings.of(context).signOut,
           onPressed: () => BlocProvider.of<AuthBloc>(context).add(
             const AuthSignOutRequested(),
           ),
