@@ -149,6 +149,8 @@ Investor source audited against main at `8090742` (20 incoming commits during re
 - Main: ProfilePage displays an inbox placeholder; proposed /me/notifications is not an implemented client workflow.
 - Remaining: approved event types and recipient policy, authenticated inbox/history/read state, paging, notification preferences and delivery integration; session-safe deep links, deduplication, failure/retry and no sensitive data leakage. Verify backend contract before client implementation.
 
+**INV-14 candidate (11 December 2026):** migration 071 and typed authenticated inbox/read endpoints support delivered in-app metadata only, recipient isolation, unread filter/count, bounded cursor, idempotent read markers, session-scoped client refresh/retry. No raw payload or arbitrary deep link. Generic notice display until approved templates/recipient policy; external delivery, preferences, dispatch and live acceptance remain outstanding. Added Flutter/API and SQL regression tests; CI not yet verified.
+
 ### INV-15 — Equity and treasury (P2, gated)
 - Main: debug-only equity preview and placeholder EquityPage/TreasuryProfitPage. Backend shareholder administration (migrations 053/059) is not investor read authorization or a payout rule.
 - Dependency: approved Financial Business Rules Specification, server-granted equity eligibility, capital/treasury statement read models and reviewed permissions/release gates. Replace debug preview with server authorization in release; test non-shareholder/suspended access, exact posted statements and no unapproved distribution computation. Do not activate treasury or equity financial execution.
