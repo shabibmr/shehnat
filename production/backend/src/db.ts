@@ -46,6 +46,7 @@ export async function tx<T>(pool:Pool,work:(c:PoolClient)=>Promise<T>):Promise<T
  const metrics=counters(pool),started=performance.now();
  metrics.attempts++;metrics.inFlight++;
  let c:PoolClient|undefined;
+ let discard=false;
  try{
   try{c=await pool.connect()}catch(e){metrics.acquisitionFailures++;throw e}
   try{
@@ -54,13 +55,13 @@ export async function tx<T>(pool:Pool,work:(c:PoolClient)=>Promise<T>):Promise<T
    await c.query('COMMIT');
    metrics.committed++;
    return result;
-  }catch(e){try{await c.query('ROLLBACK')}catch{metrics.rollbackFailures++}throw e}
+  }catch(e){try{await c.query('ROLLBACK')}catch{metrics.rollbackFailures++;discard=true}throw e}
  }catch(e){metrics.failed++;throw e}
  finally{
   metrics.inFlight--;
   const elapsed=Math.max(0,Math.round(performance.now()-started));
   metrics.totalDurationMs+=elapsed;metrics.maxDurationMs=Math.max(metrics.maxDurationMs,elapsed);
-  c?.release();
+  if(c){if(discard)c.release(true);else c.release()}
  }
 }
 
