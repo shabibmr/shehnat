@@ -1,17 +1,13 @@
 name: Production Deal Broker validation
 on:
   push:
-    branches:
-      - main
-      - feat/deal-broker-app
+    branches: [main]
     paths:
       - 'production/deal_broker/**'
       - 'production/packages/shehnat_ui/**'
       - '.github/workflows/production-deal-broker.yml'
   pull_request:
-    branches:
-      - main
-      - feat/deal-broker-app
+    branches: [main]
     paths:
       - 'production/deal_broker/**'
       - 'production/packages/shehnat_ui/**'
@@ -26,10 +22,27 @@ permissions:
   contents: read
 concurrency:
   group: deal-broker-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
+  # The Flutter app (production/deal_broker) is not on main yet; until it lands,
+  # skip the Flutter jobs instead of failing on a missing directory.
+  app-present:
+    runs-on: ubuntu-24.04
+    outputs:
+      present: ${{ steps.check.outputs.present }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: production/deal_broker/pubspec.yaml
+          sparse-checkout-cone-mode: false
+      - id: check
+        run: |
+          if test -f production/deal_broker/pubspec.yaml; then echo present=true; else echo present=false; echo 'production/deal_broker is not on this branch; skipping Flutter jobs.' >&2; fi >> "$GITHUB_OUTPUT"
   validation:
-    runs-on: ubuntu-latest
+    needs: app-present
+    if: needs.app-present.outputs.present == 'true'
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     defaults:
       run:
@@ -51,8 +64,9 @@ jobs:
       - run: flutter build web --no-pub --release --base-href /deal-broker/
 
   android:
-    if: github.event_name != 'workflow_dispatch' || inputs.native_builds
-    runs-on: ubuntu-latest
+    needs: app-present
+    if: needs.app-present.outputs.present == 'true' && (github.event_name != 'workflow_dispatch' || inputs.native_builds)
+    runs-on: ubuntu-24.04
     timeout-minutes: 35
     defaults:
       run:
@@ -70,7 +84,8 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - run: flutter build apk --debug --no-pub
   ios:
-    if: github.event_name != 'workflow_dispatch' || inputs.native_builds
+    needs: app-present
+    if: needs.app-present.outputs.present == 'true' && (github.event_name != 'workflow_dispatch' || inputs.native_builds)
     runs-on: macos-latest
     timeout-minutes: 45
     defaults:

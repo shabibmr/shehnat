@@ -1,4 +1,6 @@
 export 'package:shehnat_investor/participation/pages.dart';
+export 'package:shehnat_investor/features/top_up/presentation/top_up_page.dart';
+export 'package:shehnat_investor/features/notifications/presentation/notifications_page.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shehnat_investor/features/profile/presentation/profile_details.dart';
 import 'package:shehnat_investor/features/access/presentation/bloc/access_bloc.dart';
@@ -19,20 +21,6 @@ import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_
 import 'package:shehnat_investor/router/screens.dart';
 import 'package:shehnat_investor/screens/scaffold_page.dart';
 import 'package:shehnat_investor/widgets/shared.dart';
-
-class AddFundsPage extends StatelessWidget {
-  const AddFundsPage({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final screen = screenById('WAL-02');
-    return ScaffoldPage(
-      screenId: screen.id,
-      title: screen.title,
-      purpose: screen.purpose,
-    );
-  }
-}
 
 class WithdrawPage extends StatelessWidget {
   const WithdrawPage({super.key});
@@ -120,7 +108,7 @@ class ProfilePage extends StatelessWidget {
           access is AccessLoading?'Loading verification status':'Verification status unavailable')),
         ScreenButton(label:'Refresh verification',onPressed:()=>context.read<AccessBloc>().add(const AccessRefreshRequested())),
         const ProfileDetails(),
-        const Text('Notifications will list here when the inbox API exists.'),
+        ScreenButton(label:'Notifications',onPressed:()=>context.push('/profile/notifications')),
         const SizedBox(height: 12),
         ScreenButton(
           label: 'KYC documents',
