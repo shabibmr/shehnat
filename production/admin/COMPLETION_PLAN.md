@@ -39,7 +39,7 @@ Groups 01 and 02 can run in parallel, then Group 03 establishes restricted stagi
 | ENG-04 | In progress | Identify missing unit and component tests. |
 | ENG-05 | Open | Execute deferred Admin, Investor and real-stack browser tests on the exact release revision. |
 | ENG-06 | In progress | Fix identified regressions and add focused tests. |
-| ENG-07 | In progress | Verify dependency security and record unresolved findings. |
+| ENG-07 | Verified | Verify dependency security and record unresolved findings. |
 | ENG-08 | Verified | Record branch reconciliation and archive all 21 branch HEAD SHAs before separately authorized cleanup. |
 
 ## Group 02 — Staging infrastructure and security
@@ -300,3 +300,8 @@ Admin CI [48998148185](https://github.com/shabibmr/shehnat/actions/runs/48998148
 ## Dependency lockfile remediation — candidate
 
 The npm registry successfully generated the exact Firebase 13.5.0 and Vitest 5.1.2 dependency manifest and lockfile in [Admin run 48998356957](https://github.com/shabibmr/shehnat/actions/runs/48998356957). The deliberately strict tracked-file gate failed because those generated changes were not yet checked in. Reconstructed both generated files directly from the runner's full-index git diff; verified every hunk and both complete Git blob identities (manifest `fdb06b63de4721399c5daeef02eea05112ff7ab3`, lockfile `fc62a0ff0d5af4b32422e3fdb22a24819ad6df8b`). Removed temporary PR-only generation step. No audit suppression or manual dependency fabrication. New candidate must pass locked install, typecheck, full test suite, runtime/full advisory audit, API drift and all applicable CI before merge. Exact-main browser acceptance remains outstanding.
+
+
+## Dependency acceptance and browser scheduling checkpoint
+
+All eleven workflows passed on candidate `0d9fa96eba71e425b2f0dde5ab01e93116cbc5a4`, including [Admin build and registry audit](https://github.com/shabibmr/shehnat/actions/runs/48998696714), [strict contracts](https://github.com/shabibmr/shehnat/actions/runs/48998696713), [dependency reproducibility](https://github.com/shabibmr/shehnat/actions/runs/48998696721), restricted PG18 and backend integration. Admin runtime and full advisory counts are both zero; 136/136 unit/component tests (38 files), typecheck and production build passed after the locked Firebase 13.5.0/Vitest 5.1.2 upgrade. ENG-07 verified for the audited locked graphs and pinned build references, not a guarantee against unknown vulnerabilities. Added explicit opt-in `Browser-Acceptance: required` main commit trailer and policy unit test. Normal ten-merge batching remains unchanged, manual dispatch still works, PRs still defer, and the exact-main release gate still requires all three actually successful browser jobs. This schedules additional acceptance, never waives it. ENG-04/05/06 remain open for additional browser verification; final merge should use the explicit trailer. No staging deployment, financial gate or migration changes.

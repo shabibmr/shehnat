@@ -3,6 +3,8 @@ import { appendFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 export const BATCH_SIZE = 10;
+// Explicit opt-in to run acceptance on a main integration revision.
+export const requestsBrowserAcceptance = message => message.split('\n').some(line => line.trim() === 'Browser-Acceptance: required');
 
 // Only an actual successful main browser job is acceptance evidence. A skipped
 // job or a successful workflow containing a skipped browser is never evidence.
@@ -39,10 +41,11 @@ export async function countMergedPulls(pulls, commits) {
   return numbers.size;
 }
 
-export async function planBrowser({ event, isMain, checkpoint, commitsSince, pulls }) {
+export async function planBrowser({ event, isMain, checkpoint, commitsSince, pulls, explicitlyRequested = false }) {
   if (event === 'pull_request') return { run: false, reason: 'PR browser acceptance deferred to main batch' };
   if (event === 'workflow_dispatch') return { run: true, reason: 'manual browser acceptance' };
   if (event !== 'push' || !isMain) throw new Error('Unsupported browser acceptance trigger');
+  if (explicitlyRequested) return { run: true, reason: 'explicit main integration acceptance' };
   const previous = await checkpoint();
   if (!previous) return { run: true, reason: 'no verified main browser checkpoint; establish baseline' };
   const count = await countMergedPulls(pulls(), commitsSince(previous.sha));
@@ -124,6 +127,7 @@ async function main() {
   if (mode !== 'plan') throw new Error('Expected plan or release');
   const client = event === 'push' ? githubClient({ repository, token, api }) : null;
   const result = await planBrowser({ event, isMain,
+    explicitlyRequested: event === 'push' && isMain && requestsBrowserAcceptance(git(['show','-s','--format=%B',sha])),
     checkpoint: () => findAcceptedRun({ runs: client.runs(), jobs: client.jobs,
       acceptSha: candidate => ancestor(candidate, sha) }),
     commitsSince: previous => new Set(git(['rev-list', sha, '--not', previous]).split(/\s+/).filter(Boolean)),
