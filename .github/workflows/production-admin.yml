@@ -8,7 +8,7 @@ permissions:
   contents: read
 jobs:
   admin:
-    runs-on: ubuntu-24.04 # Playwright 1.56.1 supports this runner; ubuntu-latest moved to 26.04.
+    runs-on: [self-hosted, macOS, ARM64, shehnat]
     defaults:
       run:
         working-directory: production/admin
@@ -23,6 +23,6 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm install --no-save --package-lock=false --no-audit --no-fund @playwright/test@1.56.1
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install chromium
       - run: npx playwright test
       - run: git diff --exit-code -- package.json package-lock.json
