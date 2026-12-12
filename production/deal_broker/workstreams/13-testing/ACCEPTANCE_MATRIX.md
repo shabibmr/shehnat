@@ -60,3 +60,59 @@ Stop for any failed security or financial test, missing approved financial
 rule, missing signing or provider credentials, unverified migrations,
 unresolved P0/P1 defect, incomplete cross-role UAT, or absent owner approval.
 No gate activation or deployment is performed by this branch.
+
+## Consolidated local evidence (after integration)
+
+Run once on the integrated commit: `bash scripts/verify-release.sh all --disposable-db`.
+Docker PostgreSQL 17 is created on a random loopback port and removed on exit.
+No supplied database URL is used. Node 24+, Flutter 3.50.2 stable, Python 3,
+Android SDK/JDK, macOS/Xcode, Docker and psql required. Without Docker use
+`all --backend` for non-database tests only. Do not accept skipped DB tests.
+The runner preserves private logs, commit SHA, worktree status, step exit
+codes, Flutter JSON counts and coverage. A dirty worktree is not release evidence.
+No raw logs, coverage or credentials should be committed.
+
+| TST | Implementation/evidence | Status |
+|---|---|---|
+| 01 | Unified runner and target selection | Authored |
+| 02 | CI-pinned Flutter check and Node minimum | Authored |
+| 03 | Enforced lockfile and diff | Authored |
+| 04 | Flutter analyze | Authored |
+| 05 | All Flutter tests | Authored |
+| 06 | Access BLoC failure regression; feature BLoCs after integration | Partial |
+| 07 | Coverage and JSON count report, reject skipped/incomplete | Authored |
+| 08 | Foundation widgets; integrated forms pending | Partial |
+| 09 | 360/400/840/1440 existing tests | Partial |
+| 10 | Access failure/locked tests; feature states pending | Partial |
+| 11 | Existing backend suites and API status regressions | Partial |
+| 12 | Existing restricted onboarding tests; full app journey pending | Partial |
+| 13 | Existing funding/listing tests; full app journey pending | Partial |
+| 14 | Existing sales/proceeds/expense/race tests; full app journey pending | Partial |
+| 15 | Existing signed JWT tests and local revoked lease | Partial |
+| 16 | Existing revoke/401 plus invalidated pending response | Partial |
+| 17 | Existing delayed identity test; real account switching pending | Partial |
+| 18 | Restricted backend tests; full two-broker matrix pending | Partial |
+| 19 | Existing protected initial link test; integrated routes pending | Partial |
+| 20 | Existing scanner/evidence tests; device preview pending | Partial |
+| 21 | Existing database smoke and finance tests | Partial |
+| 22 | Existing multi-session race scripts; app concurrency pending | Partial |
+| 23 | Existing feature retry tests after integration; actual interrupted response pending | Partial |
+| 24 | Native encrypted storage and cross-process/device verification pending | Blocked |
+| 25 | Existing RTL tests; complete translations pending | Partial |
+| 26 | Real-device accessibility and large text pending | Partial |
+| 27 | Benchmark protocol, no baseline measurements | Partial |
+| 28 | Benchmark protocol, no latency measurements | Partial |
+| 29 | Benchmark protocol, no memory measurements | Partial |
+| 30 | Isolated database runner; actual staging deployment pending | Partial |
+| 31 | Existing synthetic fixtures and fresh container | Partial |
+| 32 | Web build command; actual result pending | Authored |
+| 33 | Debug Android build command; signing/device pending | Partial |
+| 34 | Unsigned iOS simulator build; signing/device pending | Partial |
+| 35 | Cross-role UAT checklist | Partial |
+| 36 | Release/rollback runbook; rehearsal pending | Partial |
+| 37 | Monitoring/handover requirements; operational setup pending | Partial |
+| 38 | Private evidence report; acceptance sign-off pending | Partial |
+
+All statuses are authoring checkpoints, not acceptance. Record actual result,
+commit SHA, run date, reviewer, evidence location and remaining blocker for
+every DBR/TST before checking original tasks.

@@ -45,3 +45,7 @@ For each ID record PR/commit, CI runs, applicable unit/widget/API tests, negativ
 DBR-100/101/103/106 partial: additional executable Flutter regression tests for revoked identity, 401 invalidation, redirect behavior, malformed responses, responsive layouts, RTL and basic semantics. DBR-102/104/105: integration and financial negative-case acceptance matrix authored; not executable end-to-end tests and not verified. DBR-107–111: release prerequisites, stop conditions and local build verification script authored; staging, signing, UAT and release remain pending. Existing CI retained. No other workstream merged, no deployment, no financial gate change. Acceptance boxes unchanged.
 
 See [acceptance matrix](ACCEPTANCE_MATRIX.md). Full integrated compilation and test runs required after branch integration. No test execution claimed.
+
+## Corrective checkpoint
+
+TST-01–05/07/32 runner/check/report commands authored; TST-06/08–23/25–31/33–38 partial (regressions, existing backend/SQL suite orchestration, evidence matrix, runbook); TST-24 blocked on actual native secure storage/device verification. See expanded ACCEPTANCE_MATRIX.md for individual evidence requirements. No runtime test results claimed. No original task accepted. [skip ci].
