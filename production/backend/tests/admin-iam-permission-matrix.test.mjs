@@ -155,3 +155,122 @@ for(const [role,permissions] of Object.entries({reviewer,operations,finance})){
     }finally{await app.close()}
   });
 }
+
+const period='?from=2026-01-01&until=2026-01-02';
+const reason='Synthetic denial fixture';
+const versioned={version:1,reason};
+// Explicitly enumerate the remaining staff operations. Some commands use
+// the current actor's domain capability in SQL rather than a generic staff
+// guard. The SQL mock below tests delegation, not the actual role policy.
+const delegated=[
+  read('/deal-brokers','staff_required'),
+  read('/deal-brokers/'+target+'/exposure-history','staff_required'),
+  write('PATCH','/deal-brokers/'+target+'/exposure','staff_required',{profileVersion:1,roleVersion:1,exposureLimitCents:'100',reason}),
+  write('PATCH','/deal-brokers/'+target+'/status','staff_required',{profileVersion:1,roleVersion:1,status:'suspended',reason}),
+  read('/audit-log','staff_required'),
+  write('POST','/audit-log/export','staff_required',{from:'2026-01-01T00:00:00Z',to:'2026-01-02T00:00:00Z',reason}),
+  read('/notifications','staff_required'),
+  write('POST','/notifications/'+target+'/read','staff_required'),
+  read('/listing-reviews/'+target+'/shareholder','staff_required'),
+  write('POST','/listing-reviews/'+target+'/shareholder','staff_required',{version:1,waiverRequested:false,reason}),
+  write('POST','/shipment-amendments/'+target+'/decision','sql',{...versioned,action:'reject'}),
+  write('POST','/shipment-incidents/'+target+'/decision','sql',{...versioned,action:'reject'}),
+  write('POST','/shipment-incidents/'+target+'/execute-zero-writeoff','sql',versioned),
+  write('POST','/shipment-incidents/'+target+'/resale-preflight','sql',{version:1,buyerName:'Synthetic',buyerCountryId:target,amountCents:'100',documentVersionId:target}),
+  read('/overrun/capabilities','staff_required'),
+  read('/overrun/discovery','staff_required'),
+  write('POST','/expenses/'+target+'/overrun-requests','sql',{expenseVersion:1,reason,documentVersionId:target,quoteDigest:'a'.repeat(64)}),
+  write('POST','/overrun-requests/'+target+'/decision','sql',{...versioned,action:'reject'}),
+  read('/overrun/commands','staff_required'),
+  write('POST','/overrun/commands','staff_required',{key:'synthetic',kind:'decision',targetId:target,payload:{version:1,action:'reject',reason}}),
+  write('POST','/overrun/commands/'+target+'/run','staff_required'),
+  write('POST','/overrun/commands/'+target+'/abandon','staff_required',versioned),
+  write('POST','/sales/'+target+'/confirm','sql',versioned),
+  write('POST','/receipts/'+target+'/decision','sql',{...versioned,action:'reject'}),
+  write('POST','/sales/'+target+'/shortfalls','sql',{...versioned,documentVersionId:target}),
+  write('POST','/shortfalls/'+target+'/decision','sql',{action:'reject',reason}),
+  write('POST','/sales/'+target+'/return','sql',versioned),
+  read('/listings/'+target+'/sales-summary','sql'),
+  read('/sale-receiving-accounts','sql'),
+  read('/shipments/'+target+'/reconciliation','sql'),
+  read('/sales/'+target+'/payment-exceptions','sql'),
+  read('/sales/command-access?kind=invoice&targetId='+target,'staff_required'),
+  read('/sales/commands','staff_required'),
+  write('POST','/sales/commands','staff_required',{key:'synthetic',kind:'invoice_confirm',targetId:target,payload:versioned}),
+  write('POST','/sales/commands/'+target+'/run','staff_required'),
+  write('POST','/sales/commands/'+target+'/abandon','staff_required',versioned),
+  read('/sales/'+target+'/receiving-accounts','staff_required'),
+  read('/proceeds-utilizations/'+target+'/evidence-context','staff_required'),
+  read('/listings/'+target+'/settlement-diagnostics','forbidden'),
+  read('/reports/treasury-export-jobs','forbidden'),
+  write('POST','/reports/treasury-export-jobs','forbidden',{requestKey:target,from:'2026-01-01',until:'2026-01-02'}),
+  read('/reports/treasury-export-jobs/'+target,'forbidden'),
+  write('POST','/reports/treasury-export-jobs/'+target+'/cancel','forbidden'),
+  read('/reports/treasury-export-jobs/'+target+'/download','forbidden'),
+  read('/reports/management-overview','forbidden'),
+  read('/reports/compliance-overview','forbidden'),
+  read('/reports/operations-overview','forbidden'),
+  read('/reports/financial-overview','forbidden'),
+  read('/reports/treasury-overview','forbidden'),
+  read('/reports/financial-activity'+period,'forbidden'),
+  read('/reports/treasury-activity'+period,'forbidden'),
+  read('/reports/listing-activity'+period,'forbidden'),
+  read('/reports/listing-activity.csv'+period,'forbidden'),
+  read('/reports/operations-activity'+period,'forbidden'),
+  read('/reports/compliance-activity'+period,'forbidden'),
+  read('/reports/treasury-activity-full.csv'+period,'forbidden'),
+  read('/reports/operations-overdue','staff_required'),
+];
+
+test('staff authorization fixture inventory reconciles every registered staff operation',async()=>{
+  const fail=async()=>{throw Error('Inventory must not access DB or identity')};
+  const app=await buildApp(config,{query:fail,connect:fail},fail);
+  try{
+    await app.ready();
+    const expected=[];
+    for(const [path,methods] of Object.entries(app.swagger().paths)){
+      if(!path.startsWith(base+'/'))continue;
+      const concrete=path.replace(/\{kind\}/g,path.includes('/configuration/')?'financial-rules':'product-categories').replace(/\{[^}]+\}/g,target);
+      for(const method of Object.keys(methods)){
+        if(['get','post','patch','put','delete'].includes(method))expected.push(method.toUpperCase()+' '+concrete);
+      }
+    }
+    const actual=[...routes,...delegated].map(r=>r.method+' '+r.url.split('?')[0]);
+    assert.equal(new Set(actual).size,actual.length,'duplicate authorization fixture');
+    assert.deepEqual(actual.sort(),expected.sort(),'staff authorization inventory drift');
+    console.log('IAM staff authorization inventory: '+actual.length+' operations');
+  }finally{await app.close()}
+});
+test('all remaining staff operations deny anonymous requests',()=>
+  denyBeforeDomain('anonymous remaining',null,delegated,401,'authentication_required',verify,{}));
+test('all remaining staff operations deny inactive accounts',()=>
+  denyBeforeDomain('inactive remaining',null,delegated,403,'account_not_active'));
+test('all remaining staff operations deny missing required TOTP',()=>
+  denyBeforeDomain('MFA remaining',staff(owner),delegated,403,'staff_mfa_required',
+    async()=>({...await verify(),requireStaffMfa:true})));
+for(const code of ['staff_required','forbidden']){
+  test('remaining explicit staff guards reject customer: '+code,()=>
+    denyBeforeDomain('customer remaining',{id:actorId,account_type:'customer',party_id:target,permissions:owner},
+      delegated.filter(r=>r.permission===code),403,code));
+}
+test('SQL-delegated staff commands bind the verified actor and propagate denial without commit',async()=>{
+  let calls=0,commits=0;
+  const query=async(sql,args)=>{
+    if(sql.includes('FROM users u'))return {rowCount:1,rows:[{id:actorId,account_type:'customer',party_id:target,permissions:owner}]};
+    if(sql.startsWith('BEGIN')||sql==='ROLLBACK')return {rows:[]};
+    if(sql==='COMMIT'){commits++;throw Error('Unexpected commit after SQL denial')}
+    assert.match(sql,/^SELECT public\./);
+    assert.equal(args[0],actorId);
+    calls++;
+    throw Object.assign(Error('synthetic SQL denial'),{code:'42501'});
+  };
+  const app=await buildApp(config,{query,connect:async()=>({query,release(){}})},verify);
+  try{
+    const selected=delegated.filter(r=>r.permission==='sql');
+    for(const {permission,...route} of selected){
+      assertError(await app.inject({...route,headers}),403,'forbidden',route.method+' '+route.url);
+    }
+    assert.equal(calls,selected.length);
+    assert.equal(commits,0);
+  }finally{await app.close()}
+});
