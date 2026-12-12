@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { findAcceptedRun, countMergedPulls, planBrowser, requireExactAcceptance } from './browser-acceptance.mjs';
+import { findAcceptedRun, countMergedPulls, planBrowser, requireExactAcceptance, requestsBrowserAcceptance } from './browser-acceptance.mjs';
 
 const sha = 'a'.repeat(40), other = 'b'.repeat(40);
 const accepted = { sha, runId: 1, jobId: 2 };
@@ -57,4 +57,15 @@ test('release accepts exact SHA only with all three executed browser suites', as
     await assert.rejects(requireExactAcceptance({ sha, runs: [run], jobs: async () => all.filter(j => j !== required) }), /No successful/);
     await assert.rejects(requireExactAcceptance({ sha, runs: [run], jobs: async () => all.map(j => j === required ? { ...j, conclusion: 'skipped' } : j) }), /No successful/);
   }
+});
+
+
+test('explicit main integration request runs acceptance while retaining normal batching', async () => {
+  assert.equal(requestsBrowserAcceptance('Merge Group 01\n\nBrowser-Acceptance: required\n'), true);
+  assert.equal(requestsBrowserAcceptance('Browser-Acceptance: optional'), false);
+  assert.equal(requestsBrowserAcceptance('ordinary merge'), false);
+  const unexpected=()=>{throw Error('unexpected API lookup')};
+  assert.deepEqual(await plan(0,{explicitlyRequested:true,checkpoint:unexpected}),{run:true,reason:'explicit main integration acceptance'});
+  assert.equal((await planBrowser({event:'pull_request',explicitlyRequested:true,checkpoint:unexpected})).run,false);
+  await assert.rejects(plan(0,{isMain:false,explicitlyRequested:true}),/Unsupported/);
 });
