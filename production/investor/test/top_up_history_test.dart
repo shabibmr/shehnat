@@ -12,6 +12,19 @@ Map<String,dynamic> history({Object amount = '9007199254740993'}) => {
 };
 
 void main() {
+  test('recorded status guidance never equates expiry or a request credit with external finality',(){
+    for(final status in ['pending','processing','review','credited','failed','expired']){
+      final json=history();
+      final row=(json['items'] as List).single as Map<String,dynamic>;
+      row['status']=status;
+      expect(TopUpHistory.fromJson(json).items.single.statusExplanation,isNotEmpty);
+    }
+    final json=history();
+    final row=(json['items'] as List).single as Map<String,dynamic>;
+    row['status']='cancelled';
+    expect(()=>TopUpHistory.fromJson(json),throwsFormatException);
+  });
+
   test('owned keyset continuation retains exact values and rejects overlapping pages', () {
     const newest='00000000-0000-4000-8000-000000000003';
     const older='00000000-0000-4000-8000-000000000002';

@@ -8,6 +8,43 @@ Map<String, dynamic> request(String id, String cents, String status) => {
 };
 
 void main() {
+  testWidgets('owned payment pages and status refresh remain read-only even with unexpected enabled flag',(tester) async {
+    const newest='00000000-0000-4000-8000-000000000003';
+    const older='00000000-0000-4000-8000-000000000002';
+    final f=InvestorFixture()
+      ..topUpInitiationEnabled=true
+      ..topUpHasMore=true
+      ..topUpCursor=newest
+      ..topUps=[request(newest,'12345','pending')]
+      ..olderTopUps=[request(older,'1000','expired')];
+    final router=await start(tester,f);
+    router.go('/wallet');await tester.pumpAndSettle();
+    router.go('/wallet/add');await tester.pumpAndSettle();
+    expect(find.text('Payments not available'),findsOneWidget);
+    expect(find.text('Recorded request status: pending'),findsOneWidget);
+    await click(tester,'Load older payment requests');
+    expect(f.topUpQueries.last['before'],newest);
+    expect(find.text('Recorded request status: expired'),findsOneWidget);
+    expect(find.textContaining('Do not infer that external funds were returned'),findsOneWidget);
+    final reads=f.walletReads;
+    f.topUps=[request(newest,'12345','credited')];
+    await click(tester,'Refresh history');
+    expect(find.text('Recorded request status: credited'),findsOneWidget);
+    expect(find.textContaining('Check the posted wallet ledger independently'),findsOneWidget);
+    expect(f.walletReads,greaterThan(reads));
+    expect(find.text('Recorded request status: expired'),findsNothing);
+    expect(find.text('Pay now'),findsNothing);
+    expect(f.writes,0);
+    expect(f.postedKeys,isEmpty);
+  });
+  testWidgets('pending investor cannot deep link to payment history',(tester) async {
+    final f=InvestorFixture(verified:false);
+    final router=await start(tester,f);
+    router.go('/wallet/add');await tester.pumpAndSettle();
+    expect(find.text('Payment request history'),findsNothing);
+    expect(f.topUpQueries,isEmpty);
+  });
+
   testWidgets('add funds shows unavailable notice and empty history without payment controls', (tester) async {
     final f = InvestorFixture();
     final router = await start(tester, f);
