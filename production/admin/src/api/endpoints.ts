@@ -54,14 +54,8 @@ export type Country = ReadResponse<'/api/v1/meta/countries'>['items'][number];
 
 export type Category = ReadResponse<'/api/v1/meta/categories'>['items'][number];
 
-export interface Setting {
-  key: string;
-  value: unknown;
-  value_type: string;
-  category: string;
-  is_editable: boolean;
-  version: number;
-}
+type SettingsResponse=paths['/api/v1/staff/settings']['get']['responses'][200]['content']['application/json'];
+export type Setting=SettingsResponse['items'][number];
 
 export type AssessmentOutcome = 'acceptable' | 'unacceptable' | 'review';
 
@@ -165,7 +159,7 @@ export const api = {
 
   countries: () => request<ReadResponse<'/api/v1/meta/countries'>>('GET', '/api/v1/meta/countries'),
   categories: () => request<ReadResponse<'/api/v1/meta/categories'>>('GET', '/api/v1/meta/categories'),
-  settings: () => request<{ items: Setting[] }>('GET', '/api/v1/staff/settings'),
+  settings: () => request<SettingsResponse>('GET', '/api/v1/staff/settings'),
 
   kycReview: (id: string) => request<KycReview>('GET', `/api/v1/staff/kyc/${id}`),
   kycCheck: (
