@@ -58,7 +58,7 @@ test('actual restricted runtime enforces single-role Admin IAM boundaries and cu
       const identity=(await check(role,staff+'/identity',200)).json();
       assert.equal(identity.id,actors[role].id);
       assert.deepEqual(identity.roles,[role]);
-      for(const perm of ['application.review','application.approve']){
+      for(const perm of ['application.review','application.approve','listing.review','listing.approve']){
         assert.equal(me.permissions.includes(perm),['owner','reviewer'].includes(role),role+' '+perm);
       }
       assert.equal(me.permissions.includes('settings.manage'),role==='owner');
@@ -91,6 +91,32 @@ test('actual restricted runtime enforces single-role Admin IAM boundaries and cu
     }
     for(const url of [staff+'/identity',staff+'/directory',staff+'/approvals',staff+'/settings',staff+'/treasury/requests']){
       await check('customer',url,403,'staff_required');
+    }
+    // These read-only operations delegate role authority to SQL, not just the HTTP staff guard.
+    const reportMatrix=[
+      ['/reports/management-overview',['owner']],
+      ['/reports/compliance-overview',['owner']],
+      ['/reports/operations-overview',['owner','operations']],
+      ['/reports/operations-overdue',['owner','operations']],
+      ['/reports/treasury-overview',['owner','finance']],
+      ['/reports/financial-overview',['owner','finance']],
+      ['/overrun/discovery',['owner','operations','finance']],
+      ['/deal-brokers?limit=1',['owner']],
+      ['/audit-log?limit=1',['owner']],
+    ];
+    for(const [suffix,allowed] of reportMatrix){
+      for(const role of ['owner','reviewer','operations','finance']){
+        await check(role,staff+suffix,allowed.includes(role)?200:403,allowed.includes(role)?undefined:'forbidden');
+      }
+    }
+    for(const role of ['owner','reviewer','operations','finance']){
+      const caps=(await check(role,staff+'/overrun/capabilities',200)).json();
+      assert.equal(caps.operations,['owner','operations'].includes(role));
+      assert.equal(caps.finance,['owner','finance'].includes(role));
+    }
+    for(const role of ['owner','reviewer','operations','finance']){
+      const canReview=['owner','reviewer'].includes(role);
+      await check(role,staff+'/listings',canReview?200:403,canReview?undefined:'forbidden');
     }
     const unchanged=(await owner.query('SELECT version,staff_display_name FROM users WHERE id=$1',[target.id])).rows[0];
     assert.equal(unchanged.version,target.version);
