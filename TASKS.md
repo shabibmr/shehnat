@@ -861,3 +861,7 @@ Baseline main 8f017a01dc8df2a7ffcd88e89aee20490c635e8a. Audited 117 branch-path 
 
 ## Group 02 — staging readiness checkpoint
 BE-26-R2 remains open: 39 numbered receipts exactly match main through 039; 000 staging bootstrap differs and 11 seed/operator receipts need reconciliation. 76 subsequent migrations are not matched. Legacy fund_listing EXECUTE remains inherited in staging; migration 066 already contains the revocation, with full disposable upgrade acceptance added to the candidate. Both funding flags observed false; no live changes. SEC-004 runtime TLS and SEC-010 real scanner evidence remain pending. See production/admin/COMPLETION_PLAN.md and production/staging/STAGING_ROLLOUT.md. No closure or financial activation.
+
+
+## Group 02 — concurrent main synchronization
+Main advanced to `fb53f3b7e55062322ac883d33949c2e02fb0bfa6` during Group 02; two new append-only migration files (146 and 147) increase inventory to 118, of which 78 lack matches against the previously observed staging receipts. The 39 exact numbered receipts and 000 discrepancy remain unchanged in the original snapshot; re-query immediately before any authorized migration. Preserve all concurrent backend and proxy changes, including `TRUST_PROXY_HOPS=2` and host X-Forwarded-For overwrite. The historical 039 upgrade test accepts later appended migrations, not altered historical files. Corrected generated shell quoting and added syntax check before running the upgrade suite. CI for the synchronized candidate is required; no live changes or task closure.

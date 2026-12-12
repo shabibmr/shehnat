@@ -16,7 +16,13 @@ export const makePool=(connectionString:string,requireTls=false)=> {
  // differences; remove the validated sslmode before pg parses the URL.
  let uri=connectionString;
  if(requireTls){const url=new URL(uri);url.searchParams.delete('sslmode');uri=url.toString()}
- return new Pool({connectionString:uri,max:10,connectionTimeoutMillis:5000,statement_timeout:15000,...(requireTls?{ssl:{rejectUnauthorized:true}}:{})});
+ const pool=new Pool({connectionString:uri,max:10,connectionTimeoutMillis:5000,statement_timeout:15000,...(requireTls?{ssl:{rejectUnauthorized:true}}:{})});
+ // A restart or dropped pooler connection emits 'error'; unhandled, it ends the
+ // process. pg discards the broken client itself, so only report it.
+ const lost=(e:Error)=>console.error(JSON.stringify({code:'database_connection_lost',sqlState:(e as {code?:string}).code}));
+ pool.on('error',lost);
+ pool.on('connect',client=>{client.on('error',lost)});
+ return pool;
 };
 export async function assertVerifiedRuntimeConnection(pool:Pool){
  const client=await pool.connect();

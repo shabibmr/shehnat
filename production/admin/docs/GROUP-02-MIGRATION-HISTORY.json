@@ -763,5 +763,21 @@
     }
   ],
   "planner_expected": "reject out-of-order applied inventory: 000_uuidv7_compat.sql",
-  "live_migration_authorized": false
+  "live_migration_authorized": false,
+  "followup_repository_comparison": {
+    "baseline": "fb53f3b7e55062322ac883d33949c2e02fb0bfa6",
+    "repository_file_count": 118,
+    "numbered_unmatched_against_original_receipt_snapshot": 78,
+    "appended_migrations": [
+      {
+        "filename": "146_definer_search_path_hardening.sql",
+        "repository_git_blob_sha1": "1ba7cf8a5ba593381d0a54d7bcf5768832550663"
+      },
+      {
+        "filename": "147_expense_evidence_upload.sql",
+        "repository_git_blob_sha1": "b5fd8f85bb99617b987e31e74734cc06901da252"
+      }
+    ],
+    "live_receipts_requeried": false
+  }
 }

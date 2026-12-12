@@ -15,7 +15,7 @@ export function validateCompose(model,validateEnvironment=validateStaging){
  if(ports?.length!==1||ports[0].host_ip!=='127.0.0.1'||String(ports[0].published)!=='18080'||Number(ports[0].target)!==8080||(ports[0].protocol??'tcp')!=='tcp')reject('loopback-only web port');
  const env=backend.environment??{};
  validateEnvironment(env);
- for(const [key,value] of Object.entries({PORT:'8080',ENABLE_SWAGGER:'false',SHEHNAT_RUNTIME_ENV:'staging',REQUIRE_VERIFIED_DB_TLS:'true',KYC_STORAGE_DIR:'/var/lib/shehnat/evidence',KYC_CLAMSCAN_PATH:'/usr/bin/clamscan',KYC_ENCRYPTION_KEY_ID:'staging-v1'})){
+ for(const [key,value] of Object.entries({PORT:'8080',ENABLE_SWAGGER:'false',SHEHNAT_RUNTIME_ENV:'staging',REQUIRE_VERIFIED_DB_TLS:'true',KYC_STORAGE_DIR:'/var/lib/shehnat/evidence',KYC_CLAMSCAN_PATH:'/usr/bin/clamscan',KYC_ENCRYPTION_KEY_ID:'staging-v1',TRUST_PROXY_HOPS:'2'})){
   if(env[key]!==value)reject('backend '+key);
  }
  if(!backend.cap_drop?.includes('ALL')||!backend.healthcheck?.test||backend.healthcheck.disable||web.depends_on?.backend?.condition!=='service_healthy')reject('backend isolation and readiness');

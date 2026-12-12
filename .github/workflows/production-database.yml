@@ -204,6 +204,8 @@ jobs:
           version: ${{ matrix.pg }}
           database: shehnat_ci_staging_upgrade
       - name: Verify the full synthetic upgrade from the repository 039 baseline
-        run: bash database/tests/staging_039_upgrade.sh
+        run: |
+          bash -n database/tests/staging_039_upgrade.sh
+          bash database/tests/staging_039_upgrade.sh
       - if: always()
         uses: ./.github/actions/local-postgres-stop

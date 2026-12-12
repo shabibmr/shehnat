@@ -26,7 +26,9 @@ for x in "${current[@]}"; do
 done
 [[ ${#initial[@]} == 40 && ${#pending[@]} -ge 76 ]]
 for x in "${initial[@]}"; do echo "BASELINE $x"; p -f "$x"; done
-mapfile -t seeds < <(git ls-tree -r --name-only "$baseline" -- database/seeds | grep -E '\.sql
+mapfile -t seeds < <(git ls-tree -r --name-only "$baseline" -- database/seeds | grep -E '\.sql$')
+[[ ${#seeds[@]} == 7 ]]
+for x in "${seeds[@]}"; do git show "$baseline:$x" | p; done
 p -f database/disposable_business_fixture.sql
 fingerprint(){
  p -At <<'SQL'
@@ -53,9 +55,9 @@ SQL
 p <<'SQL'
 CREATE ROLE shehnat_stg_upgrade_probe NOLOGIN INHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
 GRANT shehnat_api_onboarding,shehnat_api_staff_review,shehnat_api_trade TO shehnat_stg_upgrade_probe;
-DO $ BEGIN
+DO $$ BEGIN
  IF NOT has_function_privilege('shehnat_stg_upgrade_probe','public.fund_listing(uuid,uuid,text,bigint,text)','EXECUTE') THEN RAISE EXCEPTION 'historical permission fixture not reproduced'; END IF;
-END $;
+END $$;
 SQL
 assert_gates
 before="$(fingerprint)"
@@ -66,7 +68,7 @@ assert_gates
 p <<'SQL'
 BEGIN;
 SET LOCAL ROLE shehnat_stg_upgrade_probe;
-DO $ DECLARE denied boolean:=false; BEGIN
+DO $$ DECLARE denied boolean:=false; BEGIN
  IF has_schema_privilege(current_user,'public','CREATE')
  OR has_function_privilege(current_user,'public.ledger_post(text,text,jsonb,text,text,uuid,uuid)','EXECUTE')
  OR has_function_privilege(current_user,'public.fund_listing(uuid,uuid,text,bigint,text)','EXECUTE')
@@ -84,39 +86,7 @@ DO $ DECLARE denied boolean:=false; BEGIN
  BEGIN PERFORM destination_snapshot_encrypted FROM public.withdrawals LIMIT 0;
  EXCEPTION WHEN insufficient_privilege THEN denied:=true; END;
  IF NOT denied THEN RAISE EXCEPTION 'raw withdrawal destination privilege exposed'; END IF;
-END $;
+END $$;
 ROLLBACK;
 SQL
-echo 'PASS synthetic repository 039 upgrade, preserved journal and exact cents, closed gates; no claim of actual staging parity'
-)
-[[ ${#seeds[@]} == 7 ]]
-for x in "${seeds[@]}"; do git show "$baseline:$x" | p; done
-p -f database/disposable_business_fixture.sql
-fingerprint(){
- p -At <<'SQL'
-SELECT encode(sha256(convert_to(jsonb_build_object(
- 'journal',(SELECT to_jsonb(t)-'updated_at' FROM public.ledger_transactions t WHERE t.idempotency_key='restore-fixture-credit'),
- 'entries',(SELECT coalesce(jsonb_agg(jsonb_build_object('id',e.id,'account',e.account_id,'amount',e.amount_cents::text) ORDER BY e.id),'[]'::jsonb) FROM public.ledger_entries e JOIN public.ledger_transactions t ON t.id=e.transaction_id WHERE t.idempotency_key='restore-fixture-credit'),
- 'wallet',(SELECT jsonb_build_object('account',a.id,'balance',b.balance_cents::text) FROM public.users u JOIN public.parties pt ON pt.user_id=u.id JOIN public.ledger_accounts a ON a.party_id=pt.id AND a.kind='wallet' JOIN public.ledger_balances b ON b.account_id=a.id WHERE u.email='restore-fixture-customer@example.invalid')
- )::text,'UTF8')),'hex');
-SQL
-}
-assert_gates(){
- p <<'SQL'
-DO $$ BEGIN
- IF (SELECT count(*) FROM public.system_settings WHERE key IN ('finance.internal_funding_enabled','finance.treasury_funding_enabled') AND value='false'::jsonb)<>2
- OR EXISTS(SELECT 1 FROM public.system_settings WHERE key ~ '^(finance|trade)\..*_enabled$' AND value IS DISTINCT FROM 'false'::jsonb)
- THEN RAISE EXCEPTION 'synthetic upgrade requires closed financial gates'; END IF;
- IF NOT EXISTS(SELECT 1 FROM public.ledger_transactions WHERE idempotency_key='restore-fixture-credit' AND status='posted')
- OR NOT EXISTS(SELECT 1 FROM public.users u JOIN public.parties pt ON pt.user_id=u.id JOIN public.ledger_accounts a ON a.party_id=pt.id AND a.kind='wallet' JOIN public.ledger_balances b ON b.account_id=a.id WHERE u.email='restore-fixture-customer@example.invalid' AND b.balance_cents=9007199254740993)
- THEN RAISE EXCEPTION 'synthetic historical journal or exact balance missing'; END IF;
-END $$;
-SQL
-}
-assert_gates
-before="$(fingerprint)"
-[[ "$before" =~ ^[a-f0-9]{64}$ ]]
-for x in "${pending[@]}"; do echo "UPGRADE $x"; p -f "$x"; done
-assert_gates
-[[ "$(fingerprint)" == "$before" ]]
 echo 'PASS synthetic repository 039 upgrade, preserved journal and exact cents, closed gates; no claim of actual staging parity'
