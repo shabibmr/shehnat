@@ -11,7 +11,7 @@ DECLARE
  second_shipment uuid; finance_user uuid; sale_id_v uuid; receipt_request uuid; invoice_doc uuid; receipt_doc uuid; shortfall_doc uuid; shortfall_id uuid; before_balance bigint; before_journals bigint; receipt_journal uuid; expense_journal uuid; payment_request uuid; exception_request uuid;
  source_receipt uuid; second_receipt uuid; target_a uuid; target_b uuid; target_unplanned uuid; allocation_a uuid; allocation_b uuid; allocation_c uuid; allocation_d uuid; allocation_unused uuid; allocation_doc uuid; target_doc uuid; baseline bigint; paid_id uuid;
  overrun_expense uuid; overrun_id uuid; stale_id uuid; zero_id uuid; budget_expense uuid; budget_id uuid; treasury_id uuid; treasury_before bigint; overrun_baseline bigint; gap bigint; overrun_contribution uuid; reserved_id uuid; approval_journals bigint;
- proof uuid; incident_doc uuid; step2 uuid; step3 uuid; step4 uuid; step5 uuid; extra_step uuid; change_a uuid; change_b uuid; incident_v uuid; delay_v uuid; run_v integer; plan_v integer; original_plan jsonb; financial_before jsonb; financial_after jsonb; notice record; claimed_notice record; notice_count integer; inbox_id uuid; inbox_result jsonb;
+ proof uuid; incident_doc uuid; step2 uuid; step3 uuid; step4 uuid; step5 uuid; extra_step uuid; change_a uuid; change_b uuid; incident_v uuid; delay_v uuid; run_v integer; plan_v integer; original_plan jsonb; financial_before jsonb; financial_after jsonb; notice record; claimed_notice record; notice_count integer; inbox_id uuid; inbox_result jsonb; report_reference jsonb; report_start timestamptz; report_run integer;
 BEGIN
  SELECT id INTO origin FROM countries WHERE iso2='IN';
  SELECT id INTO destination FROM countries WHERE iso2='AE';
@@ -498,6 +498,13 @@ BEGIN
  IF result->'effectiveStepCurrentStatuses'<>'{}'::jsonb OR result->'amendmentActions'<>'{}'::jsonb OR result->'incidentActions'<>'{}'::jsonb THEN RAISE EXCEPTION 'report listing filter mismatch'; END IF;
  denied:=false; BEGIN PERFORM staff_operations_activity(investor_user,(now() AT TIME ZONE 'UTC')::date,(now() AT TIME ZONE 'UTC')::date+1,listing_id_v); EXCEPTION WHEN insufficient_privilege THEN denied:=true; END;
  IF NOT denied THEN RAISE EXCEPTION 'investor accessed operations report'; END IF;
+ report_reference:=staff_operations_activity(staff_id,(now() AT TIME ZONE 'UTC')::date,(now() AT TIME ZONE 'UTC')::date+1,listing_id_v)-'asOf';
+ report_start:=clock_timestamp();
+ FOR report_run IN 1..20 LOOP
+  result:=staff_operations_activity(staff_id,(now() AT TIME ZONE 'UTC')::date,(now() AT TIME ZONE 'UTC')::date+1,listing_id_v)-'asOf';
+  IF result IS DISTINCT FROM report_reference THEN RAISE EXCEPTION 'report snapshot changed within fixture'; END IF;
+ END LOOP;
+ RAISE NOTICE 'BE-24 populated report 20-call fixture total_ms=%',round(extract(epoch FROM clock_timestamp()-report_start)*1000,3);
 
  -- BE-23: actual committed-in-transaction overlay and delay producers, not loss/recovery notices.
  SELECT count(*) INTO notice_count FROM public.outbox_events e JOIN public.shipment_change_events h ON h.id=e.aggregate_id
@@ -515,6 +522,8 @@ BEGIN
   UPDATE public.outbox_events SET available_at='2000-01-01' WHERE id=notice.id;
   SELECT * INTO claimed_notice FROM public.outbox_claim_domain_notice(60);
   IF claimed_notice.id IS DISTINCT FROM notice.id THEN RAISE EXCEPTION 'incorrect shipment notice claim'; END IF;
+  IF public.outbox_dispatch_domain_notice(claimed_notice.id,uuidv7()) THEN RAISE EXCEPTION 'foreign lease dispatched notice'; END IF;
+  IF EXISTS(SELECT 1 FROM public.notifications WHERE dedupe_key='outbox-domain:'||notice.id::text) THEN RAISE EXCEPTION 'foreign lease created notification'; END IF;
   IF NOT public.outbox_dispatch_domain_notice(claimed_notice.id,claimed_notice.lease_token) THEN RAISE EXCEPTION 'shipment notice failed'; END IF;
   IF public.outbox_dispatch_domain_notice(claimed_notice.id,claimed_notice.lease_token) THEN RAISE EXCEPTION 'shipment notice replayed'; END IF;
   IF NOT EXISTS(SELECT 1 FROM public.notifications n WHERE n.dedupe_key='outbox-domain:'||notice.id::text AND n.recipient_user_id=manager_user AND n.status='delivered' AND n.channel='in_app' AND n.template_code=notice.event_type AND n.payload=jsonb_build_object('entityId',notice.aggregate_id,'eventId',notice.id,'version',(notice.payload->>'version')::integer)) THEN RAISE EXCEPTION 'shipment notice recipient or payload mismatch'; END IF;

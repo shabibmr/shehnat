@@ -15,10 +15,11 @@ export async function dispatchLocalEvent(pool:Pick<Pool,'query'>):Promise<WorkSt
  return failed.rows[0]?.ok===true?'failed':'lease_lost';
 }
 /** Explicit service entry function; caller provisions an isolated restricted pool. No automatic launch. */
-export async function runLocalWorker(pool:Pick<Pool,'connect'>,signal:AbortSignal,report:(status:string)=>void,observeQueue?:(sample:QueueHealth)=>void){
- let nextQueueSample=0;
+export async function runLocalWorker(pool:Pick<Pool,'connect'>,signal:AbortSignal,report:(status:string)=>void,observeQueue?:(sample:QueueHealth)=>void,maxFailedCycles?:number){
+ if(maxFailedCycles!==undefined&&(!Number.isInteger(maxFailedCycles)||maxFailedCycles<1||maxFailedCycles>100))throw Error('invalid worker supervision budget');
+ let nextQueueSample=0,failedCycles=0;
  while(!signal.aborted){
-  let delay=0,discard=false;
+  let delay=0,discard=false,failed=false;
   const client=await pool.connect();
   try{
    if(signal.aborted)break;
@@ -42,10 +43,14 @@ export async function runLocalWorker(pool:Pick<Pool,'connect'>,signal:AbortSigna
     stage='financial';const financial=await dispatchFinancialNotice(client);report('financial_'+financial);
     if(signal.aborted)break;
     stage='domain';const domain=await dispatchDomainNotice(client);report('domain_'+domain);
-    if(!delivered&&registration==='idle'&&local==='idle'&&financial==='idle'&&domain==='idle')delay=1000;
-   }catch{discard=true;report(stage+'_failed');report('worker_error');delay=2000}
+    failed=[registration,local,financial,domain].some(s=>s==='failed'||s==='lease_lost');
+    if(failed)delay=2000;
+    else if(!delivered&&registration==='idle'&&local==='idle'&&financial==='idle'&&domain==='idle')delay=1000;
+   }catch{discard=true;failed=true;report(stage+'_failed');report('worker_error');delay=2000}
   }catch(error){discard=true;throw error}
   finally{client.release(discard)}
+  failedCycles=failed?failedCycles+1:0;
+  if(!signal.aborted&&maxFailedCycles!==undefined&&failedCycles>=maxFailedCycles)throw Error('worker supervision budget exhausted');
   if(delay&&!signal.aborted){try{await sleep(delay,undefined,{signal})}catch(e){if(!signal.aborted)throw e}}
  }
 }

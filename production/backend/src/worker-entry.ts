@@ -10,5 +10,5 @@ export async function workerEntry(env:NodeJS.ProcessEnv=process.env){
  const pool=makePool(uri),abort=new AbortController();const stop=()=>abort.abort();
  process.once('SIGINT',stop);process.once('SIGTERM',stop);
  const telemetry=createWorkerTelemetry();
- try{await runLocalWorker(pool,abort.signal,s=>{telemetry.reportLocal(s);console.log(JSON.stringify({workerStatus:s,workerFamilies:telemetry.familyHealth(30000)}))},sample=>console.log(JSON.stringify({queueHealth:sample})))}finally{process.off('SIGINT',stop);process.off('SIGTERM',stop);await pool.end()}
+ try{await runLocalWorker(pool,abort.signal,s=>{telemetry.reportLocal(s);console.log(JSON.stringify({workerStatus:s,workerFamilies:telemetry.familyHealth(30000)}))},sample=>console.log(JSON.stringify({queueHealth:sample})),5)}finally{process.off('SIGINT',stop);process.off('SIGTERM',stop);await pool.end()}
 }

@@ -3,10 +3,10 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['production/admin/package*.json','production/backend/package*.json','production/backend/Dockerfile*','production/backend/scripts/installed-artifact-inventory.mjs','production/backend/scripts/dependency-preflight.mjs','production/backend/scripts/debian_security_inventory.py','production/backend/scripts/test_debian_security_inventory.py','production/staging/Admin.Dockerfile','.github/workflows/production-dependencies.yml']
+    paths: ['production/admin/package*.json','production/backend/package*.json','production/backend/Dockerfile*','production/backend/scripts/apply-debian-security-minimums.sh','production/backend/scripts/installed-artifact-inventory.mjs','production/backend/scripts/dependency-preflight.mjs','production/backend/scripts/debian_security_inventory.py','production/backend/scripts/test_debian_security_inventory.py','production/staging/Admin.Dockerfile','.github/workflows/production-dependencies.yml']
   pull_request:
     branches: [main]
-    paths: ['production/admin/package*.json','production/backend/package*.json','production/backend/Dockerfile*','production/backend/scripts/installed-artifact-inventory.mjs','production/backend/scripts/dependency-preflight.mjs','production/backend/scripts/debian_security_inventory.py','production/backend/scripts/test_debian_security_inventory.py','production/staging/Admin.Dockerfile','.github/workflows/production-dependencies.yml']
+    paths: ['production/admin/package*.json','production/backend/package*.json','production/backend/Dockerfile*','production/backend/scripts/apply-debian-security-minimums.sh','production/backend/scripts/installed-artifact-inventory.mjs','production/backend/scripts/dependency-preflight.mjs','production/backend/scripts/debian_security_inventory.py','production/backend/scripts/test_debian_security_inventory.py','production/staging/Admin.Dockerfile','.github/workflows/production-dependencies.yml']
 permissions:
   contents: read
 # One run per PR: a new push cancels that PR's older run. Runs on main finish.
