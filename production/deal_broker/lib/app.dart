@@ -8,6 +8,16 @@ import 'package:shehnat_ui/shehnat_ui.dart';
 import 'features/access/domain/access_repository.dart';
 import 'features/access/data/broker_access_repository.dart';
 import 'features/onboarding/domain/registration.dart';
+import 'features/listings/data/listings_repository.dart';
+import 'features/listings/presentation/broker_overview_page.dart';
+import 'features/listings/presentation/owned_listings_page.dart';
+import 'features/listings/presentation/listing_detail_page.dart';
+import 'features/approvals/data/listing_review_repository.dart';
+import 'features/approvals/presentation/listing_review_page.dart';
+import 'features/planning/data/planning_repository.dart';
+import 'features/planning/domain/listing_plan.dart';
+import 'features/planning/presentation/shipment_plan_editor.dart';
+import 'features/planning/presentation/plan_review_page.dart';
 import 'features/access/presentation/bloc/access_bloc.dart';
 import 'features/access/presentation/bloc/access_event.dart';
 import 'features/access/presentation/bloc/access_state.dart';
@@ -28,15 +38,45 @@ class _DealBrokerAppState extends State<DealBrokerApp> {
   late final StreamSubscription<AccessState> subscription;
   Locale locale = const Locale('en');
   bool _scopeReplaced = false;
+  late final ListingsRepository? listings;
+  late final ListingReviewRepository? reviews;
+  late final PlanningRepository? planning;
 
   @override
   void initState() {
     super.initState();
     access = AccessBloc(widget.repository);
+    final api=widget.profileRepository?.api;
+    // Each command is allowlisted independently; no alternate plan writer.
+    listings=api==null?null:ListingsRepository(api,post:(path,body) async {
+      if(path!='/api/v1/me/listings'||body.isNotEmpty)throw StateError('Listing command unavailable');
+      return api.post(path,body);
+    },put:(_,_) async => throw StateError('Alternate plan writer unavailable'),allowPlanSave:false);
+    // Reopen and revised-terms responses retain independent server approval.
+    reviews=api==null?null:ListingReviewRepository(api,(path,body) async {
+      if(!RegExp(r'^/api/v1/me/listings/[0-9a-fA-F-]{36}/(reopen|terms-response)$').hasMatch(path)){
+        throw StateError('Review command unavailable');
+      }
+      return api.post(path,body);
+    },allowWithdraw:false);
+    // Save and submit for review only; evidence uploads remain blocked.
+    planning=api==null?null:PlanningRepository(api,
+      post:(path,body) async {
+        if(!RegExp(r'^/api/v1/me/listings/[0-9a-fA-F-]{36}/submit$').hasMatch(path)){
+          throw StateError('Planning POST unavailable');
+        }
+        return api.post(path,body);
+      },
+      put:(path,body) async {
+        if(!RegExp(r'^/api/v1/me/listings/[0-9a-fA-F-]{36}/plan$').hasMatch(path)){
+          throw StateError('Planning command unavailable');
+        }
+        return api.put(path,body);
+      },allowUpload:false);
     router = GoRouter(
       initialLocation: widget.initialLocation,
       redirect: (context, state) {
-        final approved = !_scopeReplaced && access.state is AccessApproved;
+        final approved = !_scopeReplaced && access.state is AccessApproved && widget.profileRepository?.isCurrent!=false;
         final locked = state.matchedLocation == '/access';
         if (!approved && !locked) return '/access';
         if (approved && locked) return '/overview';
@@ -45,8 +85,61 @@ class _DealBrokerAppState extends State<DealBrokerApp> {
       routes: [
         GoRoute(path: '/access', builder: (context, state) => const _AccessPage()),
         GoRoute(path: '/profile', builder: (context, state) => _ApprovedProfilePage(repository: widget.profileRepository)),
+        GoRoute(path: '/listings/:id', builder: (context,state) {
+          final repo=listings,id=state.pathParameters['id']!;
+          if(repo==null||!repo.isCurrent)return const _AccessPage();
+          final planner=planning;
+          return ListingDetailPage(repository:repo,id:id,onReview:()async{await context.push('/listings/$id/review');},
+            openPlanEditor:planner==null||!planner.allowWrites?null:(detail,basics) async {
+              if(!context.mounted||!planner.isCurrent||detail.listing.id!=id)return false;
+              await planner.requireWriter();
+              final current=await planner.detail(id);
+              if(current['listing']['status']!='draft'||current['listing']['version']!=detail.listing.version){
+                throw StateError('Draft changed');
+              }
+              requireEditablePlanShape(current);
+              if(!context.mounted||!planner.isCurrent)return false;
+              final handoff=_PlanningHandoff(planner,id,detail.listing.version,Map.unmodifiable(basics));
+              final saved=await context.push<SavedPlan>('/listings/$id/edit-plan',extra:handoff);
+              if(!context.mounted||!planner.isCurrent||saved==null||saved.id!=id||saved.version!=handoff.version+1)return false;
+              await context.push('/listings/$id/saved-revision',extra:_SavedRevisionHandoff(planner,saved));
+              return planner.isCurrent;
+            },
+            onPlan:()=>context.push('/listings/$id/plan'),onSavedRevision:()async{await context.push('/listings/$id/saved-revision');});
+        }),
+        GoRoute(path:'/listings/:id/edit-plan',builder:(context,state){
+          final repo=planning,extra=state.extra,id=state.pathParameters['id']!;
+          if(repo==null||!repo.allowWrites||!repo.isCurrent||extra is! _PlanningHandoff||
+              !identical(extra.repository,repo)||extra.id!=id){
+            return const _AccessPage();
+          }
+          return ShipmentPlanEditor(key:ValueKey(extra),repository:repo,id:id,basics:extra.basics,
+            expectedVersion:extra.version,onSaved:(saved){
+              if(context.mounted&&repo.isCurrent&&saved.id==id&&saved.version==extra.version+1){
+                context.pop(saved);
+              }
+            });
+        }),
+        for(final preview in [false,true])
+          GoRoute(path:preview?'/listings/:id/saved-revision':'/listings/:id/plan',builder:(context,state){
+            final repo=planning,id=state.pathParameters['id']!;
+            if(repo==null||!repo.isCurrent)return const _AccessPage();
+            final extra=state.extra;
+            if(extra!=null&&(!preview||extra is! _SavedRevisionHandoff||
+                !identical(extra.repository,repo)||extra.saved.id!=id)){
+              return const _AccessPage();
+            }
+            return _SavedPlanningRoute(key:ValueKey((repo,id,preview,extra)),repository:repo,id:id,
+              preview:preview,confirmed:extra is _SavedRevisionHandoff?extra.saved:null);
+          }),
+        GoRoute(path: '/listings/:id/review', builder: (context,state) {
+          final repo=reviews,id=state.pathParameters['id']!;
+          if(repo==null||!repo.isCurrent)return const _AccessPage();
+          return Scaffold(appBar:AppBar(title:Text(_label(context,'Listing review','مراجعة الصفقة'))),
+            body:ListingReviewPage(repository:repo,listingId:id,onEdit:()=>context.go('/listings/$id')));
+        }),
         for (var i = 0; i < _sections.length; i++)
-          GoRoute(path: _sections[i].path, builder: (context, state) => _WorkspacePage(index: i,onSignOut:widget.onSignOut,showProfile:widget.profileRepository!=null)),
+          GoRoute(path: _sections[i].path, builder: (context, state) => _WorkspacePage(index: i,onSignOut:widget.onSignOut,showProfile:widget.profileRepository!=null,listings:listings)),
       ],
     );
     subscription = access.stream.listen((_) => router.refresh());
@@ -134,7 +227,8 @@ const _sections = [
 ];
 
 class _WorkspacePage extends StatelessWidget {
-  const _WorkspacePage({required this.index,this.onSignOut,required this.showProfile});
+  const _WorkspacePage({required this.index,this.onSignOut,required this.showProfile,this.listings});
+  final ListingsRepository? listings;
   final bool showProfile;
   final int index;
   final VoidCallback? onSignOut;
@@ -146,7 +240,12 @@ class _WorkspacePage extends StatelessWidget {
       appBar: AppBar(title: Text(_label(context, section.en, section.ar)),actions:[if(showProfile) TextButton(onPressed:()=>context.go('/profile'),child:Text(_label(context,'Profile','الملف الشخصي'))),if(onSignOut!=null) TextButton(onPressed:onSignOut,child:Text(_label(context,'Sign out','تسجيل الخروج')))]),
       body: LayoutBuilder(builder: (context, constraints) {
         final wide = constraints.maxWidth >= 840;
-        final content = Center(child: Padding(
+        final repo=listings;
+        final Widget content = repo!=null&&repo.isCurrent&&index==0
+          ? BrokerOverviewPage(repository:repo,onListings:()=>context.go('/listings'))
+          : repo!=null&&repo.isCurrent&&index==1
+          ? OwnedListingsPage(repository:repo,onOpen:(listing)=>context.push('/listings/${listing.id}'),canCreate:repo.allowCreate)
+          : Center(child: Padding(
           padding: const EdgeInsets.all(24),
           child: Text(_label(context, 'Features pending integration', 'الميزات قيد الربط')),
         ));
@@ -216,4 +315,65 @@ class _ApprovedProfilePageState extends State<_ApprovedProfilePage> {
         ]),
     );
   }
+}
+
+class _SavedPlanningRoute extends StatefulWidget {
+  const _SavedPlanningRoute({super.key,required this.repository,required this.id,required this.preview,this.confirmed});
+  final SavedPlan? confirmed;
+  final PlanningRepository repository;
+  final String id;
+  final bool preview;
+  @override State<_SavedPlanningRoute> createState()=>_SavedPlanningRouteState();
+}
+class _SavedPlanningRouteState extends State<_SavedPlanningRoute> {
+  late final Future<PlanJson> detail=_load();
+  Future<PlanJson> _load()async{
+    final repo=widget.repository;
+    if(await resolveAccountAccess(repo.api)!=AccountAccess.approved)throw StateError('Access unavailable');
+    final confirmed=widget.confirmed;
+    final value=confirmed==null?await repo.detail(widget.id):await repo.review(confirmed);
+    if(await resolveAccountAccess(repo.api)!=AccountAccess.approved||!repo.isCurrent){
+      throw StateError('Access changed');
+    }
+    return value;
+  }
+  @override Widget build(BuildContext context)=>FutureBuilder<PlanJson>(future:detail,builder:(context,s){
+    if(s.connectionState!=ConnectionState.done)return const Scaffold(body:Center(child:CircularProgressIndicator()));
+    final value=s.data;
+    if(value!=null&&!s.hasError&&widget.repository.isCurrent){
+      try{
+        final saved=widget.confirmed??SavedPlan.fromDetail(widget.id,value);
+        if(widget.preview){
+          return Scaffold(appBar:AppBar(title:Text(_label(context,'Saved revision','النسخة المحفوظة'))),
+            body:PlanReviewPage(repository:widget.repository,saved:saved,onSubmitted:(){
+              if(!context.mounted||!widget.repository.isCurrent)return;
+              if(context.canPop()){context.pop();}else{context.go('/listings/${widget.id}');}
+            }));
+        }
+        final plan=value['plan'] as Map;
+        final buyer=(value['parties'] as List).whereType<Map>().where((p)=>p['role_code']=='buyer').single;
+        final basics=<String,dynamic>{'name':plan['name'],'categoryId':plan['category_id'],
+          'originCountryId':plan['origin_country_id'],'destinationCountryId':plan['destination_country_id'],
+          'buyerName':buyer['counterparty_name'],'buyerCountryId':buyer['country_id']};
+        return ShipmentPlanEditor(repository:widget.repository,id:widget.id,basics:basics,expectedVersion:saved.version,onSaved:(_){},editable:false);
+      }catch(_){/* Unsupported saved shape remains unavailable. */}
+    }
+    return Scaffold(appBar:AppBar(title:Text(_label(context,'Shipment plan','خطة الشحن'))),
+      body:Center(child:Text(_label(context,'Saved draft unavailable','المسودة المحفوظة غير متاحة'))));
+  });
+}
+
+/// In-memory handoff, bound to the exact current repository and draft version.
+class _PlanningHandoff {
+  const _PlanningHandoff(this.repository,this.id,this.version,this.basics);
+  final PlanningRepository repository;
+  final String id;
+  final int version;
+  final PlanJson basics;
+}
+
+class _SavedRevisionHandoff {
+  const _SavedRevisionHandoff(this.repository,this.saved);
+  final PlanningRepository repository;
+  final SavedPlan saved;
 }
