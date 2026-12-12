@@ -60,7 +60,10 @@ jobs:
             echo 'Release pre-build unexpectedly accepted absent Firebase configuration'
             exit 1
           fi
-          grep -F 'FIREBASE_API_KEY: missing or invalid string' "$RUNNER_TEMP/investor-missing-options.log"
+          if ! grep -F 'FIREBASE_API_KEY: missing or invalid string' "$RUNNER_TEMP/investor-missing-options.log"; then
+            cat "$RUNNER_TEMP/investor-missing-options.log"
+            exit 1
+          fi
           python3 scripts/build_investor.py testing android
           test -s build/app/outputs/flutter-apk/app-release.apk
   ios:

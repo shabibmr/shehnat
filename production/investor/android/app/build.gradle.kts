@@ -77,11 +77,15 @@ val verifyReleaseSigning = tasks.register("verifyInvestorReleaseSigning") {
         check(missingReleaseSigning.isEmpty() && releaseKeystore?.isFile == true) {
             "Investor release signing is not configured. Set android/key.properties using the example; do not commit credentials."
         }
-        providers.exec {
+        val preflight = providers.exec {
             commandLine("python3", releasePreflight.absolutePath, "android", "--encoded")
             environment("DART_DEFINES", releaseDartDefines.get())
-            errorOutput = System.err
-        }.result.get()
+            isIgnoreExitValue = true
+        }
+        check(preflight.result.get().exitValue == 0) {
+            preflight.standardError.asText.get().trim()
+        }
+        logger.lifecycle(preflight.standardOutput.asText.get().trim())
     }
 }
 tasks.matching { it.name == "preReleaseBuild" }.configureEach {
