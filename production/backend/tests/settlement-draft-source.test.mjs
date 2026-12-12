@@ -1,0 +1,3 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {previewExistingSettlementDraft} from '../dist/settlement-draft-source.js';
+const id='00000000-0000-7000-8000-000000000001';
+test('refuses missing, stale, or non-draft sources before calculating',async()=>{for(const rows of [[],[{input:{settlementVersionId:id},draft_status:'posted'}],[{input:{settlementVersionId:id,listingVersionId:id,escrowCents:'10'},draft_status:'draft',current_revision:2,revision:1,approved_listing_version_id:id,actual_escrow_cents:'10'}]])await assert.rejects(previewExistingSettlementDraft({async query(sql,args){assert.deepEqual(args,[id]);assert.match(sql,/LIMIT 10001/);return {rows}}},id),/draft unavailable or stale/)});
