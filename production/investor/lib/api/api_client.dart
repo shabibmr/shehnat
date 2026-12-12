@@ -276,6 +276,13 @@ class InvestorApi {
       {'bankAccountId': bankId, 'bankVersion': bankVersion, 'amountCents': amountCents},
       idempotencyKey: idempotencyKey);
 
+  Future<Map<String,dynamic>> notifications({String? before,bool unread=false}) =>
+      _client.getJson(Uri(path:'/api/v1/me/notifications',
+        queryParameters:{'unread':'$unread','before':?before}).toString());
+
+  Future<Map<String,dynamic>> markNotificationRead(String id) =>
+      _client.sendJson('POST','/api/v1/me/notifications/${Uri.encodeComponent(id)}/read',{});
+
   Future<Map<String, dynamic>> walletTransactions({
     int? limit,
     String? before,

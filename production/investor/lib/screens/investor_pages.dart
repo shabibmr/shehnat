@@ -1,4 +1,5 @@
 export 'package:shehnat_investor/participation/pages.dart';
+export 'package:shehnat_investor/features/notifications/presentation/notifications_page.dart';
 export 'package:shehnat_investor/features/withdrawal/presentation/withdrawal_page.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shehnat_investor/features/profile/presentation/profile_details.dart';
@@ -107,7 +108,7 @@ class ProfilePage extends StatelessWidget {
           access is AccessLoading?'Loading verification status':'Verification status unavailable')),
         ScreenButton(label:'Refresh verification',onPressed:()=>context.read<AccessBloc>().add(const AccessRefreshRequested())),
         const ProfileDetails(),
-        const Text('Notifications will list here when the inbox API exists.'),
+        ScreenButton(label:'Notifications',onPressed:()=>context.push('/profile/notifications')),
         const SizedBox(height: 12),
         ScreenButton(
           label: 'KYC documents',
