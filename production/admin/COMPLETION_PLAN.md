@@ -2,7 +2,7 @@
 
 **Prepared:** 2026-12-12  
 **Audit baseline:** `f761cef1be17684eac7d3b8e3f89b57e5d082540` (main)  
-**Status:** Proposed execution plan; no task is accepted by this document.  
+**Status:** Execution started — Group 01 reconciliation checkpoint; see [evidence matrix](docs/GROUP-01-RECONCILIATION.md).  
 **Scope:** production/admin, required shared backend/database contracts, staging and cross-app acceptance.
 
 ## Objective
@@ -33,14 +33,14 @@ Groups 01 and 02 can run in parallel, then Group 03 establishes restricted stagi
 
 | ID | Status | Work package |
 | --- | --- | --- |
-| ENG-01 | Open | Reconcile all 102 ADM tasks against current code and acceptance evidence. |
-| ENG-02 | Open | Update completed, partial and pending classifications while retaining historical evidence. |
-| ENG-03 | Open | Verify Admin API contracts, generated types and mandatory schema drift checks. |
-| ENG-04 | Open | Identify missing unit and component tests. |
+| ENG-01 | Verified | Reconcile all 102 ADM tasks against current code and acceptance evidence. |
+| ENG-02 | Verified | Update completed, partial and pending classifications while retaining historical evidence. |
+| ENG-03 | In progress | Verify Admin API contracts, generated types and mandatory schema drift checks. |
+| ENG-04 | In progress | Identify missing unit and component tests. |
 | ENG-05 | Open | Execute deferred Admin, Investor and real-stack browser tests on the exact release revision. |
 | ENG-06 | Open | Fix identified regressions and add focused tests. |
 | ENG-07 | Open | Verify dependency security and record unresolved findings. |
-| ENG-08 | Open | Record branch reconciliation and archive all 21 branch HEAD SHAs before separately authorized cleanup. |
+| ENG-08 | Verified | Record branch reconciliation and archive all 21 branch HEAD SHAs before separately authorized cleanup. |
 
 ## Group 02 — Staging infrastructure and security
 
@@ -265,3 +265,8 @@ No unapproved policy values may be hardcoded or enabled. Keep gated commands dis
 Arabic/RTL and productivity enhancements can be explicitly deferred. ADM-102 (React stack review) remains a separate original tracker decision; this plan does not authorize a stack migration. The prior conversational 90-task display was a counting error; the ten workstreams contain 91 packages.
 
 **Recommended first action:** execute Groups 01 and 02 in parallel, followed by restricted staging deployment once its gates are satisfied.
+
+
+## Group 01 reconciliation checkpoint — 2026-12-12
+
+ENG-01/02/08 verified for reconciliation and historical SHA register only. ADM tracker now 54 checked / 48 open. ENG-03/04 in progress; ENG-05/06/07 open. See [full matrix and CI limitations](docs/GROUP-01-RECONCILIATION.md). No fresh execution, release acceptance, staging changes or branch deletion.
