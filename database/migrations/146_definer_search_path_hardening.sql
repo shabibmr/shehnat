@@ -1,6 +1,6 @@
+BEGIN;
 -- Put pg_temp last on every function that sets a search_path without it, so a
 -- caller's temporary types cannot shadow built-in ones inside owner-run code.
-BEGIN;
 DO $$
 DECLARE f record;
 BEGIN
