@@ -11,7 +11,7 @@ const base='/api/v1/staff';
 const read=(path,permission)=>({method:'GET',url:base+path,permission});
 const write=(method,path,permission,payload)=>({method,url:base+path,permission,payload});
 // Explicit independent expected permission inventory for the IAM/KYC surface,
-// plus settings and Treasury sentinels. Do not derive expected access from UI.
+// plus listing, configuration and Treasury permission-guarded routes. Do not derive expected access from UI.
 const routes=[
   read('/approvals','application.review'),
   read('/approval-queue','application.review'),
@@ -32,12 +32,44 @@ const routes=[
   read('/settings','settings.manage'),
   read('/treasury/requests','treasury.manage'),
   write('POST','/treasury/requests/'+target+'/execute','treasury.manage',undefined),
+  read('/listings','listing.review'),
+  read('/listings/'+target,'listing.review'),
+  read('/listings/'+target+'/funding-reconciliation','listing.review'),
+  read('/listing-reviews/'+target,'listing.review'),
+  read('/listing-reviews/'+target+'/documents/'+target,'listing.review'),
+  write('POST','/listing-reviews/'+target+'/assessment','listing.approve',{version:1,marketPriceCents:'100',assessment:'Synthetic',outcome:'review'}),
+  write('POST','/listing-reviews/'+target+'/terms-offer','listing.approve',{version:1,managerCapitalPct:20,investorProfitPct:40,minimumInvestmentCents:'100',reason:'Synthetic'}),
+  write('POST','/listing-reviews/'+target+'/decision','listing.approve',{version:1,action:'return',reason:'Synthetic'}),
+  read('/configuration/financial-rules','settings.manage'),
+  read('/master-data/product-categories','settings.manage'),
+  write('POST','/master-data/product-categories/categories','settings.manage',{code:'synthetic',name:'Synthetic',active:true,sortOrder:0,reason:'Synthetic'}),
+  write('POST','/master-data/country-restrictions','settings.manage',{countryId:target,restrictionType:'registration',reason:'Synthetic'}),
+  write('POST','/master-data/country-restrictions/'+target+'/revoke','settings.manage',{version:1,reason:'Synthetic'}),
+  write('POST','/master-data/prohibited-goods','settings.manage',{name:'Synthetic',active:true,reason:'Synthetic'}),
+  read('/shareholders','settings.manage'),
+  read('/shareholder-candidates','settings.manage'),
+  write('PATCH','/shareholders/'+target,'settings.manage',{version:1,active:false,reason:'Synthetic'}),
+  write('POST','/shareholders/'+target,'settings.manage',{version:1,status:'suspended',reason:'Synthetic'}),
+  write('PATCH','/settings/manager-default-exposure','settings.manage',{version:1,exposureLimitCents:'100',reason:'Synthetic'}),
+  read('/listings/'+target+'/waiver-assessment?buyerPartyId='+target,'treasury.manage'),
+  read('/treasury/overdue','treasury.manage'),
+  write('POST','/treasury/requests','treasury.manage',{listingId:target,amountCents:'100',reason:'Synthetic'}),
+  read('/treasury/requests/'+target,'treasury.manage'),
+  write('POST','/treasury/requests/'+target+'/decision','treasury.manage',{version:1,action:'reject',reason:'Synthetic'}),
+  write('POST','/treasury/requests/'+target+'/cancel','treasury.manage',{version:1,reason:'Synthetic'}),
+  read('/cancellations','treasury.manage'),
+  read('/listings/'+target+'/cancellation','treasury.manage'),
+  write('POST','/listings/'+target+'/cancellation','treasury.manage',{version:1,action:'propose',reason:'Synthetic'}),
+  read('/reports/treasury-exposure','treasury.manage'),
+  read('/withdrawals','treasury.manage'),
+  write('POST','/withdrawals/'+target+'/decision','treasury.manage',{version:1,action:'reject',reason:'Synthetic'}),
+  write('POST','/expenses/'+target+'/decision','treasury.manage',{version:1,action:'reject',reason:'Synthetic'}),
   read('/identity',null),
   read('/directory',null),
   write('PATCH','/directory/'+target,null,{version:1,action:'grant_role',value:'reviewer',reason:'Synthetic reason'}),
 ];
-const owner=['application.review','application.approve','settings.manage','treasury.manage'];
-const reviewer=['application.review','application.approve'];
+const owner=['application.review','application.approve','listing.review','listing.approve','settings.manage','treasury.manage'];
+const reviewer=['application.review','application.approve','listing.review','listing.approve'];
 const finance=['treasury.manage','bank.verify'];
 const operations=[];
 const staff=(permissions)=>({id:actorId,account_type:'staff',party_id:null,permissions});
