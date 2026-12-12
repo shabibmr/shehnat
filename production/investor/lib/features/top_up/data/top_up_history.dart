@@ -18,15 +18,34 @@ class TopUpRequest {
 }
 
 class TopUpHistory {
-  TopUpHistory.fromJson(Map<String, dynamic> json)
-    : items = List.unmodifiable(reqItems(json, TopUpRequest.fromJson)),
-      hasMore = reqBool(json, 'hasMore'),
-      initiationEnabled = reqBool(json, 'initiationEnabled'),
-      currency = reqString(json, 'currency'),
-      unavailableReason = reqString(json, 'unavailableReason') {
-    if (currency != 'USD') throw const FormatException('Unexpected currency');
+  TopUpHistory.fromJson(Map<String,dynamic> json)
+    : this._(reqItems(json,TopUpRequest.fromJson),reqBool(json,'hasMore'),
+        reqBool(json,'initiationEnabled'),reqString(json,'currency'),
+        reqString(json,'unavailableReason'),optString(json,'nextCursor'));
+  TopUpHistory._(List<TopUpRequest> rows,this.hasMore,this.initiationEnabled,
+    this.currency,this.unavailableReason,this.nextCursor):items=List.unmodifiable(rows){
+    if(currency!='USD'||items.map((row)=>row.id).toSet().length!=items.length||(nextCursor!=null&&(!hasMore||items.isEmpty||
+      items.last.id!=nextCursor||!_uuid.hasMatch(nextCursor!)))){
+      throw const FormatException('Invalid payment history');
+    }
   }
+  static final _uuid=RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
   final List<TopUpRequest> items;
-  final bool hasMore, initiationEnabled;
-  final String currency, unavailableReason;
+  final bool hasMore,initiationEnabled;
+  final String currency,unavailableReason;
+  final String? nextCursor;
+  bool get canLoadMore=>hasMore&&nextCursor!=null;
+
+  TopUpHistory append(TopUpHistory page){
+    if(!canLoadMore||page.currency!=currency||page.nextCursor==nextCursor){
+      throw const FormatException('Invalid payment history continuation');
+    }
+    final existing=items.map((row)=>row.id).toSet();
+    if(page.items.any((row)=>existing.contains(row.id))||
+       (page.hasMore&&(page.items.isEmpty||page.nextCursor==null))){
+      throw const FormatException('Non-advancing payment history; refresh required');
+    }
+    return TopUpHistory._([...items,...page.items],page.hasMore,page.initiationEnabled,
+      page.currency,page.unavailableReason,page.nextCursor);
+  }
 }

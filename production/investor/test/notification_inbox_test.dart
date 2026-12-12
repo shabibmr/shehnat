@@ -33,4 +33,31 @@ void main(){
   expect(cubit.state.unreadCount,'0');
   expect(cubit.state.items.single.readAt,isNotNull);
  });
+
+ test('read acknowledgement retains previously loaded pages and server count',()async{
+  const newer='00000000-0000-0000-0000-000000000003';
+  const older='00000000-0000-0000-0000-000000000002';
+  var marked=false;
+  Map<String,dynamic> notice(String key,{String? readAt})=>{...row(readAt:readAt),'id':key};
+  final client=ApiClient(baseUrl:'https://test.invalid',token:'token',httpClient:MockClient((request)async{
+   if(request.method=='POST'){
+    marked=true;
+    return http.Response(jsonEncode({'id':newer,'readAt':'2026-12-10T01:00:00Z'}),200);
+   }
+   final before=request.url.queryParameters['before'];
+   return http.Response(jsonEncode({
+    'items':before==null?[notice(newer,readAt:marked?'2026-12-10T01:00:00Z':null)]:[notice(older)],
+    'nextCursor':before==null?newer:null,'unreadCount':marked?'1':'2'}),200);
+  }));
+  final cubit=InboxCubit(InvestorApi(client),current:()=>true);
+  addTearDown(client.close);addTearDown(cubit.close);
+  await cubit.refresh();
+  await cubit.more();
+  expect(cubit.state.items.map((item)=>item.id),[newer,older]);
+  await cubit.markRead(newer);
+  expect(cubit.state.items.map((item)=>item.id),[newer,older]);
+  expect(cubit.state.items.first.readAt,isNotNull);
+  expect(cubit.state.unreadCount,'1');
+  expect(cubit.state.cursor,isNull);
+ });
 }

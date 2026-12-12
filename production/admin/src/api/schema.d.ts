@@ -950,7 +950,9 @@ export interface paths {
         };
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    versionId?: string;
+                };
                 header?: never;
                 path: {
                     id: string;
@@ -2490,6 +2492,7 @@ export interface paths {
                 query?: {
                     limit?: string;
                     offset?: string;
+                    snapshot?: string;
                 };
                 header?: never;
                 path?: never;
@@ -2526,6 +2529,8 @@ export interface paths {
                 query?: {
                     limit?: string;
                     offset?: string;
+                    snapshot?: string;
+                    versionId?: string;
                 };
                 header?: never;
                 path: {
@@ -2707,6 +2712,7 @@ export interface paths {
                 query?: {
                     limit?: string;
                     offset?: string;
+                    snapshot?: string;
                 };
                 header?: never;
                 path?: never;
@@ -2773,7 +2779,9 @@ export interface paths {
         };
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    before?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;

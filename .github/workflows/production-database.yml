@@ -165,3 +165,24 @@ jobs:
         run: bash database/tests/backend_batch3_upgrade.sh
       - if: always()
         uses: ./.github/actions/local-postgres-stop
+
+
+  investor-core-upgrade:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        pg: ['17', '18']
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/local-postgres
+        with:
+          version: ${{ matrix.pg }}
+          database: investor_core_upgrade_ci
+      - name: Verify migration 143 on the accepted Backend Batch 3 baseline
+        run: bash database/tests/investor_core_upgrade.sh
+      - if: always()
+        uses: ./.github/actions/local-postgres-stop

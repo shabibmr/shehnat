@@ -12,5 +12,12 @@ await pool.query("INSERT INTO party_roles(party_id,role_code,status,approved_by,
 const w=await call('GET','/api/v1/me/wallet');assert.equal(w.statusCode,200,w.body);assert.equal(w.json().walletBalanceCents,'0');assert.equal(w.json().financialExecutionEnabled,false);
 assert.equal((await pool.query("SELECT count(*)::int n FROM ledger_accounts WHERE party_id=$1 AND kind='wallet'",[partyId])).rows[0].n,1);
 const h=await call('GET','/api/v1/me/wallet/transactions');assert.equal(h.statusCode,200,h.body);assert.deepEqual(h.json().items,[]);
+const wallet=(await pool.query("SELECT id FROM ledger_accounts WHERE party_id=$1 AND kind='wallet'",[partyId])).rows[0].id;
+const clearing=(await pool.query("SELECT id FROM ledger_accounts WHERE code='external:clearing'")).rows[0].id;
+const journal=(await pool.query("SELECT ledger_post('synthetic_wallet_read',$1,$2::jsonb) id",[crypto.randomUUID(),JSON.stringify([{account_id:clearing,amount_cents:'-1001'},{account_id:wallet,amount_cents:'400'},{account_id:wallet,amount_cents:'601'}])])).rows[0].id;
+const credit=await call('GET','/api/v1/me/wallet/transactions?direction=credit');
+assert.equal(credit.statusCode,200,credit.body);assert.deepEqual(credit.json().items.map(x=>[x.id,x.amount_cents]),[[journal,'1001']]);
+assert.deepEqual((await call('GET','/api/v1/me/wallet/transactions?direction=debit')).json().items,[]);
+assert.equal((await call('GET','/api/v1/me/wallet')).json().walletBalanceCents,'1001');
 }finally{await app.close();if(runtime!==pool)await runtime.end();await pool.end()}
 });

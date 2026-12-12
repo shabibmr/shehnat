@@ -62,7 +62,11 @@ final class WalletStatementBloc extends Bloc<WalletStatementEvent, WalletStateme
           (cursor != null && next.toLowerCase().compareTo(cursor.toLowerCase()) >= 0))) {
         throw const FormatException('Invalid wallet page cursor');
       }
+      final pageIds=<String>{};
       for (final item in page.items) {
+        if(!pageIds.add(item.id)){
+          throw const FormatException('Duplicate wallet transaction in a single page');
+        }
         final amount = BigInt.parse(item.amountCents);
         if (item.accountKind != 'wallet' ||
             (kind != null && item.kind != kind) ||

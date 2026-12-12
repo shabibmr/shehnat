@@ -13,6 +13,31 @@ Map<String,dynamic> allocation(String id) => {
 };
 
 void main() {
+  test('portfolio totals are account-wide and changed projection cannot append', () {
+    final snapshot=List.filled(64,'a').join();
+    final first=PortfolioData.fromJson({
+      'items':[], 'hasMore':true,'snapshot':snapshot,
+      'summary':{'contributedCents':'9007199254740993','refundedCents':'0','holdingCount':'2'},
+    });
+    expect(first.summary!.contributedCents,'9007199254740993');
+    expect(first.summary!.holdingCount,'2');
+    final changed=PortfolioData.fromJson({
+      'items':[], 'hasMore':false,'snapshot':List.filled(64,'b').join(),
+      'summary':{'contributedCents':'9007199254740993','refundedCents':'0','holdingCount':'2'},
+    });
+    expect(()=>first.append(changed),throwsA(isA<ApiException>()));
+  });
+
+  test('posted returns carry historical listing version and reject changed snapshots', () {
+    final first=PostedReturns.fromJson({'items':[
+      {...allocation('a'),'listing_version_id':'v1'}
+    ],'hasMore':true,'snapshot':List.filled(64,'a').join()});
+    expect(first.items.single.versionId,'v1');
+    expect(()=>first.append(PostedReturns.fromJson({
+      'items':[allocation('b')],'hasMore':false,'snapshot':List.filled(64,'b').join()
+    })),throwsA(isA<ApiException>()));
+  });
+
   test('version conflict clears loaded pages rather than retaining mismatched financial records', () async {
     final bloc = ReadBloc<int>(() async => 1, loadMore: (_) async {
       throw ApiException(409, 'portfolio_version_conflict');
