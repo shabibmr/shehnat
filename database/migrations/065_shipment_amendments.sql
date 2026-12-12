@@ -650,4 +650,39 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.shipment_zero_writeoff_enabled(),public.shipment_written_off(uuid),public.zero_writeoff_validate(uuid,uuid,uuid),public.shipment_resolution_guard(),public.incident_execute_zero_writeoff(uuid,uuid,integer,text),public.shipment_amendments_enabled(),public.amendment_context(uuid),public.amendment_check_cash(uuid),public.amendment_financial_policy(uuid),public.amendment_assignee_valid(uuid,text,uuid),public.amendment_reviewer(uuid,uuid),public.amendment_read_actor(uuid,uuid),public.shipment_plan_revision(uuid),public.shipment_effective_cycle(uuid),public.shipment_schedule(uuid),public.shipment_manager_takeover(uuid),public.shipment_step_schedule(uuid),public.amendment_snapshot(uuid),public.amendment_after(uuid,uuid,text,jsonb),public.amendment_guard(),public.amendment_propose(uuid,uuid,uuid,integer,integer,text,jsonb,text,uuid,text),public.amendment_decide(uuid,uuid,integer,text,text),public.amendment_guard_expense(),public.incident_guard(),public.incident_report(uuid,uuid,text,text,text,uuid,text),public.incident_decide(uuid,uuid,integer,text,text),public.amendment_read(uuid,uuid,integer) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.incident_execute_zero_writeoff(uuid,uuid,integer,text),public.amendment_propose(uuid,uuid,uuid,integer,integer,text,jsonb,text,uuid,text),public.amendment_decide(uuid,uuid,integer,text,text),public.incident_report(uuid,uuid,text,text,text,uuid,text),public.incident_decide(uuid,uuid,integer,text,text),public.amendment_read(uuid,uuid,integer) TO shehnat_api_trade;
+
+-- Nonposting preparation only. Recheck identity, compliance and policy at eventual execution.
+CREATE FUNCTION public.incident_resale_preflight(p_actor uuid,p_id uuid,p_version integer,p_buyer uuid,p_name text,p_country uuid,p_amount bigint,p_doc uuid)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $resale$
+DECLARE i public.shipment_incident_reports%ROWTYPE; lid uuid; l public.listings%ROWTYPE; buyer_name text; shareholder boolean;
+BEGIN
+ IF p_version IS NULL OR p_version<1 OR p_country IS NULL OR p_amount IS NULL OR p_amount NOT BETWEEN 1 AND 999999999999 OR p_doc IS NULL
+ OR (p_buyer IS NULL AND length(btrim(coalesce(p_name,''))) NOT BETWEEN 1 AND 200)
+ OR (p_buyer IS NOT NULL AND p_name IS NOT NULL) THEN RAISE EXCEPTION 'invalid resale preflight' USING ERRCODE='22023'; END IF;
+ SELECT * INTO i FROM public.shipment_incident_reports WHERE id=p_id;
+ IF NOT FOUND THEN RAISE EXCEPTION 'not_found' USING ERRCODE='P0002'; END IF;
+ lid:=public.amendment_context(i.shipment_id);
+ SELECT * INTO STRICT l FROM public.listings WHERE id=lid;
+ IF public.shipment_actor(p_actor,l.manager_party_id)<>'operations' THEN RAISE EXCEPTION 'operations required' USING ERRCODE='42501'; END IF;
+ SELECT * INTO STRICT i FROM public.shipment_incident_reports WHERE id=p_id FOR SHARE;
+ IF i.version<>p_version OR i.proposed_outcome IS DISTINCT FROM 'resale' OR i.status NOT IN ('reported','reviewed') THEN RAISE EXCEPTION 'stale or unsupported resale' USING ERRCODE='40001'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.countries WHERE id=p_country AND is_active)
+ OR EXISTS(SELECT 1 FROM public.country_restrictions c WHERE c.country_id=p_country AND c.restriction_type IN ('shipment_destination','all') AND c.effective_from<=now() AND (c.effective_to IS NULL OR c.effective_to>now()) AND c.revoked_at IS NULL)
+ THEN RAISE EXCEPTION 'restricted resale destination' USING ERRCODE='23514'; END IF;
+ IF p_buyer IS NOT NULL THEN
+ SELECT display_name INTO buyer_name FROM public.parties WHERE id=p_buyer;
+ IF NOT FOUND THEN RAISE EXCEPTION 'unknown resale buyer' USING ERRCODE='23514'; END IF;
+ ELSE buyer_name:=btrim(p_name); END IF;
+ IF EXISTS(SELECT 1 FROM public.listing_parties b LEFT JOIN public.parties p ON p.id=b.party_id WHERE b.listing_version_id=l.approved_version_id AND b.role_code='buyer' AND
+ ((p_buyer IS NOT NULL AND b.party_id=p_buyer) OR lower(btrim(coalesce(p.display_name,b.counterparty_name)))=lower(btrim(buyer_name))))
+ THEN RAISE EXCEPTION 'replacement buyer required' USING ERRCODE='23514'; END IF;
+ PERFORM public.sale_evidence_check(i.shipment_id,p_doc,'sale_invoice');
+ shareholder:=EXISTS(SELECT 1 FROM public.party_roles r WHERE r.party_id=p_buyer AND r.role_code='shareholder' AND r.status IN ('active','suspended'));
+ RETURN jsonb_build_object('incidentId',i.id,'version',i.version,'amountCents',p_amount::text,'countryScreenPassed',true,'saleEvidenceChecked',true,
+ 'knownShareholderBuyer',shareholder,'ownerReviewRequired',shareholder,'marketPriceReviewRequired',shareholder,
+ 'buyerIdentityVerificationRequired',true,'financialExecutionAuthorized',false);
+END $resale$;
+REVOKE ALL ON FUNCTION public.incident_resale_preflight(uuid,uuid,integer,uuid,text,uuid,bigint,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.incident_resale_preflight(uuid,uuid,integer,uuid,text,uuid,bigint,uuid) TO shehnat_api_trade;
+
 COMMIT;

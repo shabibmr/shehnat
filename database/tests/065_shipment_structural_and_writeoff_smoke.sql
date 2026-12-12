@@ -8,7 +8,7 @@ DECLARE
  listing_id_v uuid; version_id_v uuid; shipment_id_v uuid; workflow_id_v uuid; step_id_v uuid; subject_id_v uuid; request_id_v uuid;
  manager_wallet uuid; investor_wallet uuid; other_wallet uuid; external_id uuid; escrow_id uuid;
  result jsonb; replay jsonb; denied boolean; n int; stage_id_v uuid;
- finance_user uuid; proof uuid; incident_proof uuid; step2 uuid; step4 uuid; step5 uuid; added uuid; cid uuid; incident uuid; exp uuid; run_v integer; prior_cash bigint; prior_journals bigint; restricted_id uuid;
+ finance_user uuid; proof uuid; incident_proof uuid; step2 uuid; step4 uuid; step5 uuid; added uuid; cid uuid; incident uuid; exp uuid; run_v integer; prior_cash bigint; prior_journals bigint; restricted_id uuid; resale_incident uuid; resale_doc uuid;
 BEGIN
  SELECT id INTO origin FROM countries WHERE iso2='IN';
  SELECT id INTO destination FROM countries WHERE iso2='AE';
@@ -189,6 +189,34 @@ BEGIN
  IF (SELECT planned_amount_cents FROM shipment_expenses WHERE id=exp)<>2000 OR overrun_budget_excess(exp)<>0 THEN RAISE EXCEPTION 'effective expense budget not integrated'; END IF;
  result:=sale_evidence_upload(staff_id,shipment_id_v,'incident_evidence','loss.pdf','application/pdf',10,repeat('b',64),repeat('9',64),'test');
  incident_proof:=(result->>'documentVersionId')::uuid;
+
+ -- Isolated nonposting resale preflight; preserve existing zero-writeoff fixture.
+ BEGIN
+  SELECT count(*) INTO prior_journals FROM ledger_transactions;
+  SELECT balance_cents INTO prior_cash FROM ledger_balances WHERE account_id=escrow_id;
+  resale_incident:=(incident_report(staff_id,shipment_id_v,'rejected','resale','Synthetic resale assessment',incident_proof,'resale-preflight')->>'id')::uuid;
+  resale_doc:=(sale_evidence_upload(staff_id,shipment_id_v,'sale_invoice','replacement.pdf','application/pdf',10,repeat('c',64),repeat('7',64),'test')->>'documentVersionId')::uuid;
+  result:=incident_resale_preflight(staff_id,resale_incident,1,NULL,'Replacement buyer',destination,12345,resale_doc);
+  IF result->>'amountCents' IS DISTINCT FROM '12345' OR result->>'countryScreenPassed' IS DISTINCT FROM 'true' OR result->>'saleEvidenceChecked' IS DISTINCT FROM 'true' OR result->>'financialExecutionAuthorized' IS DISTINCT FROM 'false' THEN RAISE EXCEPTION 'resale preflight contract mismatch'; END IF;
+  denied:=false; BEGIN PERFORM incident_resale_preflight(manager_user,resale_incident,1,NULL,'Replacement buyer',destination,12345,resale_doc); EXCEPTION WHEN insufficient_privilege THEN denied:=true; END;
+  IF NOT denied THEN RAISE EXCEPTION 'manager resale preflight accepted'; END IF;
+  denied:=false; BEGIN PERFORM incident_resale_preflight(staff_id,resale_incident,1,NULL,'Synthetic buyer',destination,12345,resale_doc); EXCEPTION WHEN check_violation THEN denied:=true; END;
+  IF NOT denied THEN RAISE EXCEPTION 'original buyer accepted'; END IF;
+  denied:=false; BEGIN PERFORM incident_resale_preflight(staff_id,resale_incident,1,NULL,'Replacement buyer',destination,12345,incident_proof); EXCEPTION WHEN check_violation THEN denied:=true; END;
+  IF NOT denied THEN RAISE EXCEPTION 'wrong evidence purpose accepted'; END IF;
+  denied:=false; BEGIN PERFORM incident_resale_preflight(staff_id,resale_incident,2,NULL,'Replacement buyer',destination,12345,resale_doc); EXCEPTION WHEN serialization_failure THEN denied:=true; END;
+  IF NOT denied THEN RAISE EXCEPTION 'stale incident accepted'; END IF;
+  PERFORM owner_set_shareholder(staff_id,investor_party,0,true,'Synthetic shareholder review');
+  result:=incident_resale_preflight(staff_id,resale_incident,1,investor_party,NULL,destination,12345,resale_doc);
+  IF result->>'ownerReviewRequired' IS DISTINCT FROM 'true' OR result->>'marketPriceReviewRequired' IS DISTINCT FROM 'true' OR result->>'financialExecutionAuthorized' IS DISTINCT FROM 'false' THEN RAISE EXCEPTION 'shareholder approval prerequisites missing'; END IF;
+  INSERT INTO country_restrictions(country_id,restriction_type,reason,effective_from,created_by) VALUES(destination,'shipment_destination','Synthetic blocked resale',now(),staff_id);
+  denied:=false; BEGIN PERFORM incident_resale_preflight(staff_id,resale_incident,1,NULL,'Replacement buyer',destination,12345,resale_doc); EXCEPTION WHEN check_violation THEN denied:=true; END;
+  IF NOT denied THEN RAISE EXCEPTION 'blocked resale destination accepted'; END IF;
+  IF EXISTS(SELECT 1 FROM shipment_sales WHERE shipment_id=shipment_id_v) OR EXISTS(SELECT 1 FROM shipment_resolutions WHERE shipment_id=shipment_id_v) OR (SELECT balance_cents FROM ledger_balances WHERE account_id=escrow_id)<>prior_cash OR (SELECT count(*) FROM ledger_transactions)<>prior_journals THEN RAISE EXCEPTION 'resale preflight changed financial state'; END IF;
+  RAISE EXCEPTION USING ERRCODE='PZ001',MESSAGE='rollback successful isolated resale fixture';
+ EXCEPTION WHEN SQLSTATE 'PZ001' THEN NULL;
+ END;
+
  result:=incident_report(staff_id,shipment_id_v,'lost','write_off','Confirmed synthetic loss',incident_proof,'zero-loss');
  incident:=(result->>'id')::uuid;
  PERFORM incident_decide(finance_user,incident,1,'review','Independent review');
