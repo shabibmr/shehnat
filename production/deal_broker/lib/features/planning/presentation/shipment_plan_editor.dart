@@ -143,8 +143,8 @@ class _EditorState extends State<_Editor>{
        onChanged:enabled?(v)=>change(()=>st['stageNo']=v):null),
      field(st,'durationDays',tr('Duration days','المدة بالأيام'),enabled),field(st,'costCents',tr('Cost USD cents','التكلفة بالسنت'),enabled),
      field(st,'requiredDocuments',tr('Required document codes (comma separated)','رموز المستندات المطلوبة'),enabled),
-     CheckboxListTile(title:Text(tr('Verification required','التحقق مطلوب')),value:st['verificationRequired'] as bool,
-       onChanged:enabled?(v)=>change(()=>st['verificationRequired']=v==true):null),
+     Material(type:MaterialType.transparency,child:CheckboxListTile(title:Text(tr('Verification required','التحقق مطلوب')),value:st['verificationRequired'] as bool,
+       onChanged:enabled?(v)=>change(()=>st['verificationRequired']=v==true):null)),
      Wrap(children:[
        button(tr('Move up','تحريك لأعلى'),enabled&&j>0?()=>change(()=>steps.insert(j-1,steps.removeAt(j))):null),
        button(tr('Move down','تحريك لأسفل'),enabled&&j<steps.length-1?()=>change(()=>steps.insert(j+1,steps.removeAt(j))):null),
