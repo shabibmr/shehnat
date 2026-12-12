@@ -17,6 +17,13 @@ def psql(connection, statement, allow_failure=False):
     result=subprocess.run(["psql","-X","-q","-At","-v","ON_ERROR_STOP=1",*connection],
                           input=statement,text=True,env=environment(),capture_output=True)
     if not allow_failure:
+        if result.returncode:
+            # This harness is restricted to synthetic disposable databases. Emit the
+            # primary server diagnostic, not the input SQL, connection or row details.
+            for line in result.stderr.splitlines():
+                if line.startswith(("ERROR:", "FATAL:", "psql: error:")):
+                    print("Disposable SQL failure: " + line[:300], file=sys.stderr)
+                    break
         result.check_returncode()
     return result
 
