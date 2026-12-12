@@ -10,9 +10,9 @@ Canonical plan: [COMPLETION_PLAN.md](../../COMPLETION_PLAN.md), Group 04. Canoni
 
 | Package | Work | Current disposition |
 |---|---|---|
-| IAM-01 | Complete staff enrollment verification. | Existing audited Firebase-identity provisioning CLI (ADM-074). Verify Firebase subject/issuer binding and operator evidence. Live provisioning and provider checks depend on Group 02. |
+| IAM-01 | Complete staff enrollment verification. | **In progress — named enrollment integration test committed.** Verify issuer/subject binding, audit, duplicate and operator-only access; live provisioning/provider checks depend on Group 02. |
 | IAM-02 | Verify staff role assignment and revocation. | Owner directory and versioned management API/UI exist for existing non-owner staff (ADM-075 candidate). Require fresh concurrency, pending-assignment, final-role and audit acceptance. |
-| IAM-03 | Verify server-side permission boundaries for every staff role. | **In progress — scoped IAM authorization verified on PG17/18.** Full Admin domain matrix and live acceptance remain open. |
+| IAM-03 | Verify server-side permission boundaries for every staff role. | **Engineering verified — all 111 staff operation fixtures and scoped actual role matrix on PG17/18.** Staging/live acceptance and exhaustive record-level combinations remain open. |
 | IAM-04 | Complete compliance-check validity handling against approved policy. | **Blocked — policy decision.** The proposed 24-hour window is not approved. Do not encode a duration or treat expired/manual checks as provider verification until approved. |
 | IAM-05 | Integrate approved AML and sanctions screening. | **Blocked — provider and compliance policy.** Manual attestations remain explicitly distinct from external screening results. No provider or result may be fabricated. |
 | IAM-06 | Complete trading verification requirements. | **Blocked — evidence policy.** Await approved evidence standard and reviewer authority; do not infer verification from uploaded documents or manual notes. |
@@ -131,3 +131,16 @@ Exact tested candidate `abf8a70c17abd3a2fa6671df70098e51c06dffd8`: all ten PR wo
 - Added explicit fixtures for the remaining 57 staff operations, bringing the expected inventory to 111 distinct method/path combinations. Assert equality with actual registered OpenAPI operations, including future drift detection; check anonymous/inactive/MFA denials and HTTP staff guards. For SQL-only routes, inject a synthetic SQLSTATE 42501 and verify verified-actor binding, safe denial and absence of commit. This is not proof of the underlying SQL policy.
 - Expand actual restricted-login read-only report checks across all four single staff roles (activity, CSV, treasury export list). Existing real restricted command tests continue to cover their own business-state and record-level assertions. No financial execution, live data, or policy changes.
 - Run consolidated CI once for the final inventory candidate. Full staff authentication fixture inventory and tested role boundaries are distinct from exhaustive role/action/record combinations, shared routes and live browser acceptance. No additional task completion claimed without evidence.
+
+## IAM-03 verified engineering checkpoint
+
+Exact candidate `b84678da9da48eaffe57c341d9b311ca075da4c7` passed all ten workflows. [PG17](https://github.com/shabibmr/shehnat/actions/runs/49020191490) and [PG18](https://github.com/shabibmr/shehnat/actions/runs/49020191585) logs confirm 238/238 backend tests passed each, zero failures/skips, exactly 111 staff operations reconciled, all remaining anonymous/inactive/MFA guards and SQL-denial delegation passed, and actual restricted role matrix passed. Existing restricted domain suites passed with this candidate as part of npm test. Three browser jobs skipped by existing policy. Engineering baseline accepted at the stated scope; do not claim exhaustive record/action combinations or live staging acceptance. Re-run on final integrated candidate.
+
+Main advanced three commits (including migration 148 and investor bank account changes); synchronized without upstream replacement via `edd05624f6052d77d38a5f570496d31aa6e09ca3` with main `7fef865d08f60ff7fd244d9ac3b8d2e34c18ddde`. Earlier CI does not apply to this new exact head.
+
+## IAM-01 enrollment engineering
+
+- Existing operator CLI test covers dry-run, create, grant/revoke, activation/suspension and audit. Migration 047 smoke verifies operator-only SQL provisioning and stale status; 074 adds named staff provisioning. Both provider verification and operator authorization remain external requirements.
+- Added `production/backend/tests/restricted-staff-enrollment.test.mjs` in `075f7b4d5a8cfa2eec9a4d004baf8ce5b2791857`: disposable PG17/18 only; operator SQL named enrollment, actual restricted login denial of provisioning, missing/mismatched issuer or subject, email-independent binding, required MFA, duplicate identities/email, non-owner denial and audit. Injected verifier is synthetic, not live Firebase signature verification.
+- Review finding for IAM-02: two operator paths exist. Legacy Node CLI directly writes roles/status and differs from migration 074 owner management safeguards (versioning, pending assignment protection, final-role/self/owner-target restrictions). It is not granted to the API runtime; reconcile operator procedures before claiming consistent role-management acceptance. No operator policy or code changed in this checkpoint.
+- Enrollment test not yet executed. Intermediate commit uses skip-ci to consolidate verification with IAM-02 work. No live provisioning or deployment performed. Canonical Admin counts unchanged.
