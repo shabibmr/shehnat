@@ -19,6 +19,32 @@ Canonical plan: [COMPLETION_PLAN.md](../../COMPLETION_PLAN.md), Group 04. Canoni
 | IAM-07 | Validate KYC documents, secure preview and review history. | Secure authenticated evidence route, bounded preview and scoped approval history are implemented. Verify MIME/size/signature handling, no-store, session changes, denied access and browser rendering. |
 | IAM-08 | Verify Return, Reject, Resubmit and owner-only Reopen. | Backend and client flows exist. Confirm Return permits correction/resubmission, Reject is final, and only owner can reopen with a reason. Cross-app and staging acceptance remain separate. |
 
+## Source review checkpoint — 2026-12-12
+
+Static source inspection completed on the branch base. This is not runtime or acceptance evidence.
+
+### IAM-01/02
+- `auth.ts` resolves a local account using the verified token issuer and subject, requires an active account, derives permissions from active roles, enforces the 15-minute token-age limit and conditionally requires Firebase TOTP for staff.
+- Migration 074 provides self-identity and owner directory read models. The owner management command is narrowly scoped to existing non-owner staff; it blocks self/owner targets, owner-role grants, final-role removal and changes that would strand pending approval assignments. Commands are versioned, reasoned and audited.
+- The named-staff provisioning function is deliberately not granted to the HTTP runtime. Identity provisioning remains an audited operator procedure; email is not an identity-binding key.
+- Residual: the static review does not prove concurrent assignment safety, database grants on a live restricted runtime, Firebase subject correctness or real operator provisioning.
+
+### IAM-03
+- The shared `staff(actor, permission)` guard checks both staff account type and the server-derived permission. The token's email or client navigation does not confer permissions.
+- Staff KYC detail/history/document reads require `application.review`; check/decision commands require `application.approve`. The database review function further enforces assignment and maker-checker constraints.
+- Owner directory and management commands independently enforce owner capability in the database function. Registration reopen is checked in the backend and owner-guarded in the database command.
+- Residual: a complete route-by-route matrix for owner, reviewer, operations and finance, plus direct unauthorized HTTP tests, is still required. Do not mark IAM-03 verified from these examples.
+
+### IAM-07
+- KYC document access uses an authenticated binary endpoint, `Cache-Control: no-store`, `nosniff`, scoped database authorization and encrypted evidence storage. The preview component uses an ephemeral Blob URL, validates the preview and revokes the URL on close/unmount; it does not use a public URL or query cache.
+- Approval history is fetched only when explicitly opened, uses zero cache retention and reports truncation.
+- Residual: actual browser PDF/image behavior, cross-party denial, stale/session-change response handling and restricted-runtime grants require executable tests.
+
+### IAM-08
+- KYC and Deal Broker decisions support approve/return/reject; non-approval decisions require reasons. Decision commands check version and maker-checker separation.
+- Registration reopen is a separate backend command; database policy restricts it to owner authority and the client supplies a reason. Return/resubmission and final rejection need integrated Investor/Deal Broker browser verification.
+- Residual: no fresh staging or cross-app acceptance is claimed.
+
 ## Execution sequence
 
 1. Reconcile current source, generated contracts, migrations and tests against this branch base. Do not merge or cherry-pick historical feature branches.
@@ -45,7 +71,8 @@ Canonical plan: [COMPLETION_PLAN.md](../../COMPLETION_PLAN.md), Group 04. Canoni
 
 | Date | SHA / PR / workflow | Result |
 |---|---|---|
-| 2026-12-12 | Base `7622786e407d5bf2605f642b11d7cb3df569e290` | Branch created from current main. Source reconnaissance only; no test or live acceptance claimed. |
+| 2026-12-12 | Base `7622786e407d5bf2605f642b11d7cb3df569e290` | Branch created from current main. |
+| 2026-12-12 | PR #100 / commit `203b1dc9801c1d2c6c7773cb16a71051e31535ea` | Workstream scope and static source review recorded. Documentation only; no tests or live acceptance claimed. |
 
 ## Current blockers
 
