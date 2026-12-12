@@ -90,13 +90,13 @@ Groups 01 and 02 can run in parallel, then Group 03 establishes restricted stagi
 | ID | Status | Work package |
 | --- | --- | --- |
 | IAM-01 | Scoped engineering verified on prior PR #100 candidate; live/operator open | Complete staff enrollment verification. |
-| IAM-02 | In progress — regression candidate | Verify staff role assignment and revocation. |
+| IAM-02 | Scoped engineering verified; Treasury race/operator acceptance open | Verify staff role assignment and revocation. |
 | IAM-03 | Scoped engineering verified on prior PR #100 candidate; record-level/live residuals open | Verify server-side permission boundaries for every staff role. |
 | IAM-04 | Blocked — written policy/provider approval | Complete compliance-check validity handling against approved policy. |
 | IAM-05 | Blocked — written policy/provider approval | Integrate approved AML and sanctions screening; distinguish manual attestations from provider results. |
 | IAM-06 | Blocked — written policy/provider approval | Complete trading verification requirements against approved evidence policy. |
-| IAM-07 | In progress — regression candidate | Validate KYC documents, secure preview and review history. |
-| IAM-08 | Open | Verify Return, Reject, Resubmit and owner-only Reopen workflows. |
+| IAM-07 | Scoped backend/component engineering verified; browser/live evidence open | Validate KYC documents, secure preview and review history. |
+| IAM-08 | Scoped HTTP lifecycle engineering verified; cross-app browser/staging open | Verify Return, Reject, Resubmit and owner-only Reopen workflows. |
 
 ## Group 05 — Listing and Deal Broker management
 
@@ -318,3 +318,5 @@ ADM-006, ADM-010 and ADM-011 meet their stated local integration, scoped API gen
 Group 04 candidate statuses are scoped to PR #100; see `workstreams/iam-compliance-completion/TASKS.md`. They are not merged or staging acceptance; 57/102 canonical count unchanged. Revised root CI policy supersedes historical skip-CI instructions.
 
 Group 04 prior IAM-02/07 targeted regression checks passed on `773a020d4b098e56ea86e6ce63162749c103ccd0`; next candidate operator CLI reconciliation and IAM-08 lifecycle regressions await fresh engineering evidence. No staging UAT, release acceptance or policy closure.
+
+Group 04 operator/lifecycle scope passed on `cc46d1ab2b101edc62d35a1bdf772be0a3f32f81`. Final synchronized PR acceptance outstanding; no new canonical task closure, live acceptance or policy changes.

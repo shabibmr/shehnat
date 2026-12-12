@@ -60,4 +60,58 @@ void main(){
   expect(cubit.state.unreadCount,'1');
   expect(cubit.state.cursor,isNull);
  });
+
+ test('refresh rebuilds loaded pages and reflects remote older read markers',()async{
+  const newer='00000000-0000-0000-0000-000000000003';
+  const older='00000000-0000-0000-0000-000000000002';
+  var remoteRead=false;
+  final calls=<String?>[];
+  Map<String,dynamic> notice(String key,{String? readAt})=>{...row(readAt:readAt),'id':key};
+  final client=ApiClient(baseUrl:'https://test.invalid',token:'token',httpClient:MockClient((request)async{
+   final before=request.url.queryParameters['before'];
+   calls.add(before);
+   return http.Response(jsonEncode({
+    'items':before==null?[notice(newer)]:[notice(older,readAt:remoteRead?'2026-12-10T02:00:00Z':null)],
+    'nextCursor':before==null?newer:null,'unreadCount':remoteRead?'1':'2'}),200);
+  }));
+  final cubit=InboxCubit(InvestorApi(client),current:()=>true);
+  addTearDown(client.close);addTearDown(cubit.close);
+  await cubit.refresh();
+  await cubit.more();
+  expect(cubit.state.items.last.readAt,isNull);
+  remoteRead=true;
+  calls.clear();
+  await cubit.refresh();
+  expect(calls,[null,newer]);
+  expect(cubit.state.items.map((item)=>item.id),[newer,older]);
+  expect(cubit.state.items.last.readAt,isNotNull);
+  expect(cubit.state.unreadCount,'1');
+  expect(cubit.state.cursor,isNull);
+  calls.clear();
+  await cubit.refresh(unread:true);
+  expect(calls,[null]);
+  expect(cubit.state.unreadOnly,isTrue);
+ });
+ test('refresh discards partially fetched pages on subsequent page failure',()async{
+  const newer='00000000-0000-0000-0000-000000000003';
+  var fail=false;
+  final client=ApiClient(baseUrl:'https://test.invalid',token:'token',httpClient:MockClient((request)async{
+   final before=request.url.queryParameters['before'];
+   if(fail&&before!=null)return http.Response('{"error":"forbidden"}',403);
+   return http.Response(jsonEncode({
+    'items':before==null?[{...row(),'id':newer}]:[row()],
+    'nextCursor':before==null?newer:null,'unreadCount':'2'}),200);
+  }));
+  final cubit=InboxCubit(InvestorApi(client),current:()=>true);
+  addTearDown(client.close);addTearDown(cubit.close);
+  await cubit.refresh();
+  await cubit.more();
+  expect(cubit.state.items.length,2);
+  fail=true;
+  await cubit.refresh();
+  expect(cubit.state.items,isEmpty);
+  expect(cubit.state.cursor,isNull);
+  expect(cubit.state.unreadCount,'0');
+  expect(cubit.state.error,isNotNull);
+ });
 }
