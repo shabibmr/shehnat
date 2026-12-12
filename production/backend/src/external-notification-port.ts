@@ -8,12 +8,15 @@ export interface NotificationProvider{
  send(request:{idempotencyKey:string;destinationRef:string;title:string;body:string},signal:AbortSignal):Promise<ProviderResult>;
 }
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+export function validateExternalDeliveryRequest(request:DeliveryRequest){
+ if(!request||typeof request.notificationId!=='string'||!uuid.test(request.notificationId)||!['email','push'].includes(request.channel)||typeof request.destinationRef!=='string'||!/^[A-Za-z0-9:_-]{1,200}$/.test(request.destinationRef)||typeof request.templateCode!=='string')throw Error('invalid delivery identity');
+ return renderNotificationTemplate(request.templateCode);
+}
 /** Pure adapter contract. Destination is an opaque trusted reference, not request-supplied address.
  * No queue claim, recipient resolver, configured provider or external activation is supplied.
  */
 export async function deliverThroughProvider(request:DeliveryRequest,providers:ReadonlyMap<ExternalChannel,NotificationProvider>,signal:AbortSignal):Promise<ProviderResult>{
- if(!uuid.test(request.notificationId)||!['email','push'].includes(request.channel)||!/^[A-Za-z0-9:_-]{1,200}$/.test(request.destinationRef))throw Error('invalid delivery identity');
- const copy=renderNotificationTemplate(request.templateCode);
+ const copy=validateExternalDeliveryRequest(request);
  const provider=providers.get(request.channel);
  if(!provider||provider.channel!==request.channel)throw Error('provider not configured');
  signal.throwIfAborted();

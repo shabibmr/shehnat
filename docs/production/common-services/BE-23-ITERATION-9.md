@@ -1,2 +1,5 @@
 # Iteration 9
 Provisional 093 adds append-only explicit channel/destination consent evidence and durable delivery observations. No plaintext destination, inferred consent, external queue claim, provider call, or runtime grants. The operator-only context defaults to no consent, reports accepted observations across destination changes, and always requires authoritative provider lookup; it cannot authorize external delivery. Actual authenticated consent ingestion, privacy/retention policy, recipient resolution, provider-specific recovery and atomic attempt orchestration remain blocked pending approved policy/provider configuration. SQL smoke code authored, not executed. Existing in-app worker remains separate.
+
+## Iteration 10
+Share strict delivery-request validation across send and recovery before any provider contact. Malformed destination, identity, channel or template cannot return a misleading accepted lookup result; abort during lookup cannot trigger send. Regressions authored. No configured provider, consent ingestion, external runtime grant or activation.

@@ -1,5 +1,5 @@
 import type {DeliveryRequest,ExternalChannel,NotificationProvider,ProviderResult} from './external-notification-port.js';
-import {deliverThroughProvider} from './external-notification-port.js';
+import {deliverThroughProvider,validateExternalDeliveryRequest} from './external-notification-port.js';
 export type LookupResult={status:'accepted';reference:string}|{status:'definitely_not_accepted'}|{status:'unknown'};
 export interface RecoverableNotificationProvider extends NotificationProvider {
  /** Authoritative outcome lookup for this exact durable idempotency key. Absence is not proof unless provider guarantees it. */
@@ -13,7 +13,7 @@ export type RecoveryOutcome={status:'blocked';reason:'consent_required'|'destina
 export async function recoverExternalDelivery(request:DeliveryRequest,authorization:{consentVerified:boolean;currentDestinationRef:string|null},providers:ReadonlyMap<ExternalChannel,RecoverableNotificationProvider>,signal:AbortSignal):Promise<RecoveryOutcome>{
  if(authorization.consentVerified!==true)return {status:'blocked',reason:'consent_required'};
  if(authorization.currentDestinationRef!==request.destinationRef)return {status:'blocked',reason:'destination_changed'};
- if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(request.notificationId))throw Error('invalid notification identity');
+ validateExternalDeliveryRequest(request);
  const provider=providers.get(request.channel);
  if(!provider||provider.channel!==request.channel)return {status:'blocked',reason:'provider_not_configured'};
  signal.throwIfAborted();
