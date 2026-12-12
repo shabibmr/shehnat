@@ -234,6 +234,18 @@ class InvestorApi {
   Future<Map<String, dynamic>> legalDocuments() =>
       _client.getJson('/api/v1/me/kyc/legal-documents');
 
+  Future<Map<String, dynamic>> legalConsentHistory({String? before}) =>
+      _client.getJson(Uri(path:'/api/v1/me/consents',queryParameters:{'limit':'50','before':?before}).toString());
+
+  Future<Map<String, dynamic>> applicationComments(String applicationId,{String? before}) {
+    final uuid=RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$');
+    if(!uuid.hasMatch(applicationId)||(before!=null&&!uuid.hasMatch(before))) {
+      throw ArgumentError('Invalid application comment scope');
+    }
+    return _client.getJson(Uri(path:'/api/v1/applications/$applicationId/comments',
+      queryParameters:{'limit':'50','before':?before}).toString());
+  }
+
   Future<Map<String, dynamic>> applications() =>
       _client.getJson('/api/v1/me/applications');
 

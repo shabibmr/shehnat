@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shehnat_investor/api/api_client.dart';
 import '../../data/kyc_repository.dart';
+import '../../domain/kyc_data.dart';
 import 'kyc_event.dart';
 import 'kyc_state.dart';
 
@@ -22,7 +23,7 @@ final class KycBloc extends Bloc<KycEvent,KycState> {
     try {
       if(!isCurrent()) return;
       if(event is KycConsentChanged) {
-        if(before.snapshot?.legal.ready!=true||before.requiresReload||before.confirmed) return;
+        if(before.snapshot?.legal.ready!=true||before.requiresReload||before.confirmed||before.review!=null) return;
         if(!before.snapshot!.legal.items.any((d)=>d.id==event.id)) return;
         final accepted={...before.accepted};
         if(event.accepted){accepted.add(event.id);}else{accepted.remove(event.id);}
@@ -75,13 +76,29 @@ final class KycBloc extends Bloc<KycEvent,KycState> {
           final selected=matches.single;
           emit(KycState(snapshot:snapshot,accepted:before.accepted,
             evidence:Map.unmodifiable({...before.evidence,selected.type:selected})));
-        case KycSubmit(:final draft):
+        case KycReviewRequested(:final draft):
           if(before.snapshot==null||before.requiresReload||before.confirmed) {
+            emit(before);
+            return;
+          }
+          final frozen=KycDraft(Map.unmodifiable(draft.fields),draft.nationality,draft.residence,draft.idType);
+          try {
+            frozen.payload(before.snapshot!,before.evidence,before.accepted);
+            emit(KycState(snapshot:before.snapshot,evidence:before.evidence,accepted:before.accepted,review:frozen));
+          } on StateError catch(e) {
+            emit(KycState(snapshot:before.snapshot,evidence:before.evidence,accepted:before.accepted,error:e.message.toString()));
+          }
+        case KycReviewCancelled():
+          emit(KycState(snapshot:before.snapshot,evidence:before.evidence,accepted:before.accepted,
+            requiresReload:before.requiresReload,confirmed:before.confirmed));
+        case KycSubmit():
+          final reviewed=before.review;
+          if(reviewed==null||before.snapshot==null||before.requiresReload||before.confirmed) {
             if(isCurrent()) emit(before);
             return;
           }
           final Map<String,dynamic> body;
-          try { body=draft.payload(before.snapshot!,before.evidence,before.accepted); }
+          try { body=reviewed.payload(before.snapshot!,before.evidence,before.accepted); }
           on StateError catch(e) {
             emit(KycState(snapshot:before.snapshot,evidence:before.evidence,accepted:before.accepted,error:e.message.toString()));
             return;
