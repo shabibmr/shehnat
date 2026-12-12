@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {validateStaging,PROJECT,DB_REF,ORIGIN} from './staging-preflight.mjs';
-import {syntheticIdentity,verifyMfa,seedCustomer} from './synthetic-uat.mjs';
+import {syntheticIdentity,verifyMfa,verifySession,seedCustomer} from './synthetic-uat.mjs';
 const env={FIREBASE_PROJECT_ID:PROJECT,OIDC_ISSUER:'https://securetoken.google.com/'+PROJECT,OIDC_AUDIENCE:PROJECT,OIDC_JWKS_URL:'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com',DATABASE_URL:'postgresql://shehnat_api.'+DB_REF+':fake@aws-0-ap-south-1.pooler.supabase.com:5432/postgres?sslmode=verify-full',REQUIRE_STAFF_MFA:'true',KYC_ENCRYPTION_KEY_HEX:'a'.repeat(64)};
 test('preflight pins staging identity and restricted verified pooler',()=>{
  assert.deepEqual(validateStaging(env),{mfaEnforced:true});
@@ -63,4 +63,14 @@ m=>m.services.backend.volumes.push({type:'bind',source:'/var/run/docker.sock',ta
 m=>m.services.backend.environment.KYC_ENCRYPTION_KEY_ID='changed',
 m=>m.services.backend.healthcheck.disable=true]){const m=good();mutate(m);assert.throws(()=>validateCompose(m),/Unsafe effective staging Compose configuration/)}
  const bad=good();bad.services.backend.environment.DATABASE_URL=env.DATABASE_URL.replace('verify-full','require');assert.throws(()=>validateCompose(bad),/Invalid staging configuration/);
+});
+
+test('session acceptance uses GET only, rejects old and expired tokens, pins one identity',async()=>{
+ const now=Date.now()/1000;
+ const input={fresh:token('alice','totp'),stale:token('alice','totp',{iat:now-1000,exp:now+600}),expired:token('alice','totp',{iat:now-4000,exp:now-100})};
+ const fetcher=async(url,o)=>{assert.equal(url,ORIGIN+'/api/v1/me');assert.equal(o.method,'GET');assert.equal(o.redirect,'error');return o.headers.Authorization==='Bearer '+input.fresh?reply(200,{accountType:'staff'}):reply(401,{code:'invalid_token'})};
+ assert.match(await verifySession(input,fetcher),/passed/);
+ await assert.rejects(verifySession({...input,stale:token('bob','totp',{iat:now-1000,exp:now+600})},fetcher),/same synthetic staff identity/);
+ await assert.rejects(verifySession({...input,stale:input.fresh},fetcher),/Invalid synthetic/);
+ await assert.rejects(verifySession(input,async()=>reply(200,{accountType:'staff'})),/stale token denied/);
 });

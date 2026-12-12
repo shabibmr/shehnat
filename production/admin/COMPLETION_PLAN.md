@@ -55,12 +55,12 @@ Groups 01 and 02 can run in parallel, then Group 03 establishes restricted stagi
 | STG-02 | Blocked — bootstrap and operator receipts | Reconcile actual Supabase migration history, full filenames, checksums and applied receipts against main. |
 | STG-03 | Implemented — disposable CI pending | Prepare and validate outstanding append-only migrations; test fresh and upgrade paths. |
 | STG-04 | Blocked — legacy funding grant | Verify restricted runtime database permissions, grants and privileged-operation denials. |
-| STG-05 | Open | Verify TLS, CSP, reverse proxy and same-origin routing. |
-| STG-06 | Open | Configure Firebase Identity Platform with operator approval. |
-| STG-07 | Open | Enable and verify staff TOTP MFA, safe enrollment and recovery. |
-| STG-08 | Open | Verify real Firebase token refresh, expiry and session invalidation. |
-| STG-09 | Open | Verify encrypted document storage and live ClamAV clean/EICAR rejection and fail-closed behaviour. |
-| STG-10 | Open | Prepare isolated synthetic staff and business data; never use real funds or customer data. |
+| STG-05 | Implemented — strict gate and browser evidence pending | Verify TLS, CSP, reverse proxy and same-origin routing. |
+| STG-06 | Blocked — provider/billing approval | Configure Firebase Identity Platform with operator approval. |
+| STG-07 | Blocked — provider, enrollment and recovery evidence | Enable and verify staff TOTP MFA, safe enrollment and recovery. |
+| STG-08 | Implemented — real token and revocation evidence pending | Verify real Firebase token refresh, expiry and session invalidation. |
+| STG-09 | Implemented — live scanner and authenticated UAT pending | Verify encrypted document storage and live ClamAV clean/EICAR rejection and fail-closed behaviour. |
+| STG-10 | Prepared — authorized synthetic provisioning pending | Prepare isolated synthetic staff and business data; never use real funds or customer data. |
 
 ## Group 03 — Initial test deployment
 
@@ -330,3 +330,7 @@ Added a dedicated PG17/18 disposable-only upgrade CI job, pinned to main `f8440d
 
 ## Group 02 — STG-04 restricted runtime checkpoint
 Read-only catalog verification of the known staging project on 2026-12-12: `shehnat_api` is LOGIN with four reachable roles (itself and onboarding, staff-review, trade). Safe role attributes, nonownership, direct financial writes denied, raw ledger posting denied and both sensitive column reads denied (21 present protected relations; later schemas not covered). **FAIL**: the runtime inherits EXECUTE on legacy `fund_listing(uuid,uuid,text,bigint,text)` through `shehnat_api_trade`; the ACL contains owner, trade and funding-command roles, not a direct login grant. Both funding flags are explicitly false. anon/authenticated have no public relation access, CREATE or executable SECURITY DEFINER functions in the observed schema. Migration 066 already revokes raw funding from PUBLIC, trade and funding roles and introduces reviewed wrapper commands. Do not edit historical 038 or apply 066 out of order. Added synthetic 039-upgrade membership and actual SQL permission-denial regressions to verify the existing fix; also refined historical seed/inventory pinning and stable journal fingerprint. CI pending. Actual restricted-login TLS and post-upgrade catalog/operation acceptance remain open. No live privilege change or financial operation was attempted.
+
+
+## Group 02 — STG-05–10 acceptance preparation
+STG-05 adds same-origin redirect regression and an opt-in strict HTTPS/HSTS/enforced-CSP gate; the baseline CSP still needs reviewed provider/browser allowlists and actual proxy evidence. STG-06/07 remain blocked on approved staging Identity Platform billing/configuration, TOTP enrollment and audited recovery. STG-08 adds read-only genuine fresh/stale/expired token acceptance with same-identity safeguards and negative unit cases; live browser refresh and session invalidation remain unverified (provider revocation alone is not immediate for a still-valid JWT). STG-09 strengthens the scanner smoke with private mount metadata, file permissions, tamper and wrong-key rejection; real ClamAV and authenticated upload remain pending. STG-10 documents isolated synthetic cases and audit-preserving cleanup, with no live seeding. See [operator rollout](../staging/STAGING_ROLLOUT.md). No migration, deployment, provider change, financial activation or user provisioning performed. All ten STG work packages reviewed in order; none live-verified. Consolidated candidate CI required; Admin tracker remains 57/102, with no checkbox closure.
