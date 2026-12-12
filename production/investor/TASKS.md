@@ -291,4 +291,4 @@ PR #70 at 0f732c1ca27a8ed6e06db0a13b4489c55ea96580 passed all ten non-browser wo
 | INV-P12 | Owned top-up history with a keyset cursor | Approved provider and real reconciliation |
 | INV-P13 | Withdrawal generation fencing and read/command exclusion | Bank pagination, payout and live UAT |
 
-Migration 143 is additive and preserves its prior candidate SQL. Legacy unpinned/no-fingerprint calls remain supported; changed fingerprints require refresh. The consolidated browser gate, staging UAT and financial approvals remain open.
+Migration 143 is additive. Legacy unpinned/no-fingerprint reads remain compatible and are not described as snapshot-consistent. No long-lived database snapshot is promised across HTTP pages; changed projections require refresh. Wallet rows are net per journal, not individual ledger-entry audit rows. Staging UAT and consolidated browser acceptance remain mandatory.

@@ -16,8 +16,9 @@ void main() {
 }
 
 Future<Widget> _initialize() async {
-  if (!validConfiguredInvestorApiOrigin)
+  if (!validConfiguredInvestorApiOrigin) {
     return const InvestorConfigurationError();
+  }
   // A compiled smoke artifact is deliberately disconnected. Integration tests
   // use debug/testing against disposable infrastructure or injected fixtures.
   if (investorEnvironment == InvestorEnvironment.testing && !kDebugMode) {

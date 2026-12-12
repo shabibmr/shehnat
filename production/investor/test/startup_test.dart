@@ -10,8 +10,9 @@ void main() {
       await tester.pumpWidget(
         InvestorStartup(
           initialize: () async {
-            if (++attempts == 1)
+            if (++attempts == 1) {
               throw StateError('provider error with details');
+            }
             return const MaterialApp(home: Text('Investor ready'));
           },
         ),
