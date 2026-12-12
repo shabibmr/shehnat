@@ -25,7 +25,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   validation:
-    runs-on: [self-hosted, macOS, ARM64, shehnat]
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     defaults:
       run:
@@ -48,7 +48,7 @@ jobs:
 
   android:
     if: github.event_name != 'workflow_dispatch' || inputs.native_builds
-    runs-on: [self-hosted, macOS, ARM64, shehnat]
+    runs-on: ubuntu-24.04
     timeout-minutes: 35
     defaults:
       run:
@@ -67,7 +67,7 @@ jobs:
       - run: flutter build apk --debug --no-pub
   ios:
     if: github.event_name != 'workflow_dispatch' || inputs.native_builds
-    runs-on: [self-hosted, macOS, ARM64, shehnat]
+    runs-on: macos-latest
     timeout-minutes: 45
     defaults:
       run:

@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   pg18-validation:
-    runs-on: [self-hosted, macOS, ARM64, shehnat]
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
@@ -43,12 +43,8 @@ jobs:
       - if: always()
         uses: ./.github/actions/local-postgres-stop
   browser:
-    # Needs Docker Desktop running on the self-hosted runner.
-    # One shared port 55173 and Docker volume on this Mac. Extra runs wait.
-    concurrency:
-      group: shehnat-adm006-browser
-      queue: max
-    runs-on: [self-hosted, macOS, ARM64, shehnat]
+    # Playwright 1.56.1 supports Ubuntu 24.04; the job uses the runner's Docker.
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -63,7 +59,7 @@ jobs:
         working-directory: production/local
         run: |
           npm ci --no-audit --no-fund
-          npx playwright install chromium
+          npx playwright install --with-deps chromium
       - name: Start real local stack and run browser tests
         run: |
           bash production/local/start.sh > /tmp/adm006-start.log 2>&1 &
