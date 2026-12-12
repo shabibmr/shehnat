@@ -15,6 +15,15 @@ void main() {
     expect(session.participatedCents, 1001);
   });
 
+  test('expiry boundary and backward wall clock deny writes', () {
+    final session = DemoSession(startedAt: start);
+    final last = start.add(const Duration(minutes: 30, milliseconds: -1));
+    session.simulate('0.01', last);
+    expect(() => session.simulate('1', start.subtract(const Duration(seconds: 1))), throwsStateError);
+    expect(() => session.simulate('1', session.expiresAt), throwsStateError);
+    expect(session.participatedCents, 1);
+  });
+
   test('expiry denies practice and a new session starts from fictional defaults', () {
     final session = DemoSession(startedAt: start);
     session.simulate('5', start);

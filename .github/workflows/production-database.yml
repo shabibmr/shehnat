@@ -1,34 +1,28 @@
 name: Production database validation
 on:
   push:
-    paths: ['database/**', '.github/workflows/production-database.yml']
+    branches: [main]
+    paths: ['database/**', 'production/backend/**', '.github/workflows/production-database.yml']
   pull_request:
-    paths: ['database/**', '.github/workflows/production-database.yml']
+    branches: [main]
+    paths: ['database/**', 'production/backend/**', '.github/workflows/production-database.yml']
   workflow_dispatch:
 permissions:
   contents: read
+# One run per PR: a new push cancels that PR's older run. Runs on main finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   postgres:
-    runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:17
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: ci-only
-          POSTGRES_DB: shehnat_ci
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 12
-    env:
-      DATABASE_URL: postgresql://postgres:ci-only@localhost:5432/shehnat_ci
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Install PostgreSQL client
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - uses: ./.github/actions/local-postgres
+        with:
+          version: '17'
+          database: shehnat_ci
       - name: Run migrations, seed data, smoke and concurrency tests
         run: bash database/validate.sh
+      - if: always()
+        uses: ./.github/actions/local-postgres-stop

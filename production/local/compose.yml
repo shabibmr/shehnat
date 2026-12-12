@@ -1,0 +1,19 @@
+# Disposable ADM-006 only. Never reuse for staging.
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: adm006_owner
+      POSTGRES_PASSWORD: adm006-disposable-owner
+      POSTGRES_DB: adm006_browser
+    ports:
+      - "127.0.0.1:55418:5432"
+    volumes:
+      - adm006-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U adm006_owner -d adm006_browser"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+volumes:
+  adm006-data:

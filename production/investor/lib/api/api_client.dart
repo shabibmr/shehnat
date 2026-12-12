@@ -163,10 +163,18 @@ class InvestorApi {
 
   Future<Map<String, dynamic>> listingDetail(String id) =>
       _client.getJson('/api/v1/listings/$id');
-  Future<Map<String, dynamic>> portfolio() =>
-      _client.getJson('/api/v1/me/portfolio');
-  Future<Map<String, dynamic>> holding(String id) =>
-      _client.getJson('/api/v1/me/portfolio/$id');
+  String _pagePath(String path, int offset) => offset == 0
+      ? path
+      : Uri(path: path, queryParameters: {'offset': '$offset', 'limit': '100'}).toString();
+
+  Future<Map<String, dynamic>> portfolio({int offset = 0}) =>
+      _client.getJson(_pagePath('/api/v1/me/portfolio', offset));
+  Future<Map<String, dynamic>> holding(String id, {int offset = 0}) =>
+      _client.getJson(_pagePath('/api/v1/me/portfolio/$id', offset));
+  Future<Map<String, dynamic>> progress(String id) =>
+      _client.getJson('/api/v1/listings/$id/progress');
+  Future<Map<String, dynamic>> postedReturns({int offset = 0}) =>
+      _client.getJson(_pagePath('/api/v1/me/returns', offset));
 
   Future<Map<String, dynamic>> countries() =>
       _client.getJson('/api/v1/meta/countries');
@@ -256,6 +264,13 @@ class InvestorApi {
   }
 
   Future<Map<String, dynamic>> wallet() => _client.getJson('/api/v1/me/wallet');
+
+  Future<Map<String,dynamic>> notifications({String? before,bool unread=false}) =>
+      _client.getJson(Uri(path:'/api/v1/me/notifications',
+        queryParameters:{'unread':'$unread','before':?before}).toString());
+
+  Future<Map<String,dynamic>> markNotificationRead(String id) =>
+      _client.sendJson('POST','/api/v1/me/notifications/${Uri.encodeComponent(id)}/read',{});
 
   Future<Map<String, dynamic>> walletTransactions({
     int? limit,

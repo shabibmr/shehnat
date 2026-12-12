@@ -1,0 +1,57 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_bloc/flutter_bloc.dart' show BlocProvider,BlocBuilder,ReadContext,WatchContext;
+import 'package:shehnat_ui/shehnat_ui.dart';
+import 'package:shehnat_investor/api/api_client.dart';
+import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_bloc.dart';
+import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_state.dart';
+import 'package:shehnat_investor/screens/scaffold_page.dart';
+import 'inbox_cubit.dart';
+
+class NotificationsPage extends StatelessWidget {
+  const NotificationsPage({super.key});
+  @override
+  Widget build(BuildContext context){
+    final api=context.watch<InvestorApi>();
+    final auth=context.read<AuthBloc>();
+    final session=auth.state;
+    if(session is! AuthAuthenticated)return const ScaffoldPage(screenId:'PROF-NOTIF',title:'Notifications',purpose:'Sign in to continue.');
+    return BlocProvider<InboxCubit>(
+      key:ObjectKey(api),
+      create:(_)=>InboxCubit(api,current:()=>auth.isCurrentSession(session.account))..refresh(),
+      child:const _InboxView(),
+    );
+  }
+}
+
+class _InboxView extends StatelessWidget {
+  const _InboxView();
+  @override
+  Widget build(BuildContext context)=>BlocBuilder<InboxCubit,InboxState>(
+    builder:(context,state){
+      final cubit=context.read<InboxCubit>();
+      return ScaffoldPage(screenId:'PROF-NOTIF',title:'Notifications',
+        purpose:'Your delivered in-app account notices.',
+        children:[
+          Text('Unread: ${state.unreadCount}'),
+          SwitchListTile(title:const Text('Unread only'),value:state.unreadOnly,
+            onChanged:state.busy?null:(value)=>cubit.refresh(unread:value)),
+          ScreenButton(label:'Refresh notifications',onPressed:state.busy?null:()=>cubit.refresh()),
+          if(state.loading||state.busy)const LinearProgressIndicator(),
+          if(state.error!=null)ShehnatCallout(message:state.error!),
+          if(!state.loading&&state.error==null&&state.items.isEmpty)
+            ShehnatEmptyState(title:state.unreadOnly?'No unread notifications':'No notifications'),
+          for(final item in state.items)
+            Padding(padding:const EdgeInsets.only(bottom:12),child:ShehnatPanel(
+              title:'Account notice',
+              child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                Text('Delivered: ${item.deliveredAt}'),
+                Text(item.readAt==null?'Unread':'Read'),
+                if(item.readAt==null)TextButton(onPressed:state.busy?null:()=>cubit.markRead(item.id),child:const Text('Mark as read')),
+              ]),
+            )),
+          if(state.cursor!=null)ScreenButton(label:'Load older notifications',onPressed:state.busy?null:cubit.more),
+          const ShehnatCallout(message:'Detailed notification templates and external delivery are not available yet. Check the relevant account screens for current status.'),
+        ]);
+    },
+  );
+}

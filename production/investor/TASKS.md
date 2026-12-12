@@ -32,7 +32,7 @@
 | INV-13 | P1 | Bank accounts and withdrawals | Not implemented in app; backend withdrawal foundation exists | Not applicable yet | Placeholder only | Blocked |
 | INV-14 | P1 | Notifications inbox and delivery | Not implemented | Not applicable yet | Placeholder only | Not ready |
 | INV-15 | P2 | Server-authorized equity and treasury | Gated; debug preview only | Not applicable yet | Preview only | Blocked by rules and authorization |
-| INV-16 | P1 | Isolated demo account | Not implemented in production app | Not applicable yet | Not integrated | Not ready |
+| INV-16 | P1 | Isolated demo account | Standalone web candidate (#74); partial walkthrough | Fresh CI and browser acceptance pending | Candidate only | Not ready |
 | INV-17 | P0 | Responsive UI, accessibility, localization and design tokens | Partial | Baseline only | Shared UI baseline merged | Not ready for full sign-off |
 | INV-18 | P0 | Staging integration, device builds and release acceptance | Partial (acceptance tooling) | Baseline only | Tooling merged | Not ready; UAT/sign-off outstanding |
 
@@ -131,6 +131,8 @@ Investor source audited against main at `8090742` (20 incoming commits during re
 - Main baseline: own portfolio and contribution read screens show stage, recorded contributions/refunds and journal references; partial-page warning. Backend `investor-read.ts` already supports limit/offset for portfolio and holdings, GET /listings/:id/progress and GET /me/returns; migration 050 and investor-read regression tests provide a foundation.
 - Gap: app does not consume progress/posted-returns endpoints or request further portfolio/contribution pages. Implement typed models, authoritative stage/step timeline, posted settlement/return statements, paginated load/refresh/deduplication, ownership/error/empty states. Reconcile amounts with ledger; no client-derived projected payout presented as actual return. Test multi-page and cross-account isolation.
 
+**INV-10 candidate (11 December 2026):** read-only client integration for existing progress and posted-return endpoints, typed exact-cent records, session-owned read BLoCs, paginated portfolio/holdings/returns with deduplication, retained records on page failure and refresh generation fencing. Offset pagination is not a snapshot under concurrent inserts; refresh for current records. Backend aggregation correction is separately in PR #65; verify reconciliation and multiple approved-version grouping against real PostgreSQL before sign-off. No money command or gate change. CI and live UAT not yet verified.
+
 ### INV-11 — Wallet statements (P1)
 - Main baseline: `WalletPage` displays available balance, separate holds/restrictions and recent transactions; client accepts limit/before and parses nextCursor. Backend `wallet.ts` supports limit/before, kind and credit/debit direction filters.
 - Gap: wire load-more and supported filters to UI and a dedicated session-scoped BLoC; stable pagination/deduplication, reset on filter change, refresh, loading/error/empty states, signed amounts and ownership tests. Do not change ledger entries from the read screen.
@@ -147,15 +149,16 @@ Investor source audited against main at `8090742` (20 incoming commits during re
 - Main: ProfilePage displays an inbox placeholder; proposed /me/notifications is not an implemented client workflow.
 - Remaining: approved event types and recipient policy, authenticated inbox/history/read state, paging, notification preferences and delivery integration; session-safe deep links, deduplication, failure/retry and no sensitive data leakage. Verify backend contract before client implementation.
 
+**INV-14 candidate (11 December 2026):** migration 071 and typed authenticated inbox/read endpoints support delivered in-app metadata only, recipient isolation, unread filter/count, bounded cursor, idempotent read markers, session-scoped client refresh/retry. No raw payload or arbitrary deep link. Generic notice display until approved templates/recipient policy; external delivery, preferences, dispatch and live acceptance remain outstanding. Added Flutter/API and SQL regression tests; CI not yet verified.
+
 ### INV-15 — Equity and treasury (P2, gated)
 - Main: debug-only equity preview and placeholder EquityPage/TreasuryProfitPage. Backend shareholder administration (migrations 053/059) is not investor read authorization or a payout rule.
 - Dependency: approved Financial Business Rules Specification, server-granted equity eligibility, capital/treasury statement read models and reviewed permissions/release gates. Replace debug preview with server authorization in release; test non-shareholder/suspended access, exact posted statements and no unapproved distribution computation. Do not activate treasury or equity financial execution.
 
 ### INV-16 — Demo (P1)
 - Main: test fixtures and debug authentication/preview are not a production demo account workflow.
-- Remaining: define isolated demo environment/account/data, explicit demo labeling, prevent all real financial writes and live identity/document leakage, reset/expiry policy and separate session tests. Do not reuse a real investor's identity or wallet.
-
-**INV-16 candidate (11 December 2026):** standalone web-only Flutter demo package at `production/investor_demo` with no production API, authentication, storage or document capabilities. Explicit demo labels, fictional exact-cent practice, isolated in-memory session, reset/end and proposed 30-minute expiry. Separate CI build, dependency/import checks and regression tests. No changes to production authentication, deployment or financial gates. CI, full screen parity, separately hosted origin/network acceptance and expiry-policy approval remain outstanding.
+- PR #74 candidate: standalone synthetic web package; exact-cent local practice, reset/end and proposed 30-minute expiry, explicit labels, restricted imports and origin-only CSP. Includes informational previews for registration, KYC, shipment/investment details, funds, profile, inbox and equity/treasury. No production client or live financial capabilities.
+- Remaining: fresh integrated CI, browser runtime/CSP and dedicated-origin network/storage acceptance, full production interaction parity, expiry-policy approval and native distribution. Do not reuse a real investor's identity or wallet.
 
 ### INV-17 — Design and accessibility (P0)
 - Main baseline: shared `production/packages/shehnat_ui`, `shehnatTheme()`, reusable widgets, scrollable constrained layouts, navigation shell, compact 390×844 widget navigation and capture tests.

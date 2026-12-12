@@ -31,6 +31,18 @@ class _DemoHomeState extends State<_DemoHome> with WidgetsBindingObserver {
   int _tab = 0;
   String? _message;
   bool _expired = false;
+  String? _preview;
+  static const _previews = <String, String>{
+    'Sign-in and registration': 'Fictional account only. Real sign-in, registration and consent submission are disabled.',
+    'KYC and verification': 'Sample verification status: verified for walkthrough only. Document upload and identity collection are disabled.',
+    'Shipment details': 'Sample agricultural shipment. Fictional listing; no real offer or return is represented.',
+    'Investment details': 'Practice contributions only. No settlement, claim or live investment record exists.',
+    'Add funds': 'Deposits and payment providers are disabled in this demo.',
+    'Withdraw funds': 'Bank selection, bank details and payouts are disabled in this demo.',
+    'Profile': 'DEMO-ACCOUNT — fictional profile. No personal information is collected.',
+    'Notifications': 'Sample notice: Welcome to the synthetic walkthrough. No delivery or read marker reaches a server.',
+    'Equity and treasury': 'Illustrative navigation only. No shareholder entitlement, projected return or real distribution is represented.',
+  };
 
   @override
   void initState() {
@@ -62,6 +74,7 @@ class _DemoHomeState extends State<_DemoHome> with WidgetsBindingObserver {
     setState(() {
       _session = DemoSession(startedAt: widget.clock(), lifetime: widget.lifetime);
       _tab = 0;
+      _preview = null;
       _message = null;
       _expired = false;
     });
@@ -76,6 +89,7 @@ class _DemoHomeState extends State<_DemoHome> with WidgetsBindingObserver {
     setState(() {
       _session = null;
       _tab = 0;
+      _preview = null;
       _message = null;
       _expired = expired;
     });
@@ -122,7 +136,12 @@ class _DemoHomeState extends State<_DemoHome> with WidgetsBindingObserver {
               ] else ...[
                 const Text('Synthetic investor • DEMO-ACCOUNT'),
                 const SizedBox(height: 12),
-                if (_tab == 0) ...[
+                if (_preview != null) ...[
+                  Text(_preview!, style: Theme.of(context).textTheme.headlineSmall),
+                  const SizedBox(height: 12),
+                  Text(_previews[_preview!]!),
+                  TextButton(onPressed: () => setState(() => _preview = null), child: const Text('Back to walkthrough')),
+                ] else if (_tab == 0) ...[
                   Text('Sample portfolio', style: Theme.of(context).textTheme.headlineSmall),
                   const SizedBox(height: 16),
                   Text('Practice contribution: ${demoUsd(session.participatedCents)}'),
@@ -146,6 +165,16 @@ class _DemoHomeState extends State<_DemoHome> with WidgetsBindingObserver {
                   const Text('Deposits, withdrawals and external payments are unavailable.'),
                 ],
                 const SizedBox(height: 24),
+                DropdownButton<String>(
+                  isExpanded: true,
+                  hint: const Text('Explore sample screens'),
+                  value: _preview,
+                  items: _previews.keys.map((name) => DropdownMenuItem(value: name, child: Text(name))).toList(),
+                  onChanged: (name) {
+                    _checkExpiry();
+                    if (_session != null) setState(() { _preview = name; _message = null; _amount.clear(); });
+                  },
+                ),
                 OutlinedButton(onPressed: _start, child: const Text('Reset demo')),
                 TextButton(onPressed: _end, child: const Text('End demo session')),
               ],
@@ -157,7 +186,7 @@ class _DemoHomeState extends State<_DemoHome> with WidgetsBindingObserver {
         selectedIndex: _tab,
         onDestinationSelected: (index) {
           _checkExpiry();
-          if (_session != null) setState(() { _tab = index; _message = null; });
+          if (_session != null) setState(() { _tab = index; _preview = null; _message = null; _amount.clear(); });
         },
         destinations: const [
           NavigationDestination(icon: Icon(Icons.dashboard_outlined), label: 'Overview'),

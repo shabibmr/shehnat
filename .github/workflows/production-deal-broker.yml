@@ -1,0 +1,101 @@
+name: Production Deal Broker validation
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'production/deal_broker/**'
+      - 'production/packages/shehnat_ui/**'
+      - '.github/workflows/production-deal-broker.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'production/deal_broker/**'
+      - 'production/packages/shehnat_ui/**'
+      - '.github/workflows/production-deal-broker.yml'
+  workflow_dispatch:
+    inputs:
+      native_builds:
+        description: 'Also build Android and iOS (full verification)'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: deal-broker-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  # The Flutter app (production/deal_broker) is not on main yet; until it lands,
+  # skip the Flutter jobs instead of failing on a missing directory.
+  app-present:
+    runs-on: ubuntu-24.04
+    outputs:
+      present: ${{ steps.check.outputs.present }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: production/deal_broker/pubspec.yaml
+          sparse-checkout-cone-mode: false
+      - id: check
+        run: |
+          if test -f production/deal_broker/pubspec.yaml; then echo present=true; else echo present=false; echo 'production/deal_broker is not on this branch; skipping Flutter jobs.' >&2; fi >> "$GITHUB_OUTPUT"
+  validation:
+    needs: app-present
+    if: needs.app-present.outputs.present == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: production/deal_broker
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.2'
+          channel: stable
+      - run: flutter pub get --enforce-lockfile
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deal-broker-resolved-lockfile
+          path: production/deal_broker/pubspec.lock
+          if-no-files-found: error
+      - run: flutter analyze --no-pub
+      - run: flutter test --no-pub
+      - run: flutter build web --no-pub --release --base-href /deal-broker/
+
+  android:
+    needs: app-present
+    if: needs.app-present.outputs.present == 'true' && (github.event_name != 'workflow_dispatch' || inputs.native_builds)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: production/deal_broker
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.2'
+          channel: stable
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter build apk --debug --no-pub
+  ios:
+    needs: app-present
+    if: needs.app-present.outputs.present == 'true' && (github.event_name != 'workflow_dispatch' || inputs.native_builds)
+    runs-on: macos-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: production/deal_broker
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.2'
+          channel: stable
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter build ios --simulator --debug --no-codesign --no-pub

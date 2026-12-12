@@ -14,3 +14,6 @@ flutter build web --release --base-href /investor-demo/ --no-web-resources-cdn
 ```
 
 CI builds this package independently and does not publish it. For future hosting use a separate origin with no production session cookies, no production API proxy, no production credentials, and no public deployment until acceptance. Native distribution, a full production-screen walkthrough, browser network-isolation acceptance and product approval remain pending. Production Investor configuration and backend are unchanged. Do not copy this build over the production Investor artifact.
+
+## Candidate isolation and scope
+The local web document has a restrictive CSP limiting network connections to the demo origin. The eventual dedicated origin must serve static demo assets only (no API proxy, cookies or credentials), with a server-side CSP including frame-ancestors 'none'. The additional sample screens are informational previews, not equivalent production workflows. Browser runtime/CSP compatibility, request capture, storage checks, full interaction parity, expiry policy and native distribution remain unverified. Do not publish this candidate.
