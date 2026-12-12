@@ -115,12 +115,9 @@ const sharedAdmin = new Set([
   "POST /api/v1/shipments/{id}/sale-evidence"
 ]);
 const sharedOutstanding = new Set();
-// Group 01 discovered six additional Admin-consumed shared operations in
-// operations.ts, amendmentRead.ts, amendmentCommands.ts, incidentProposal.ts
-// and unplannedExpense.ts. They are registered but lack explicit 2xx response
-// schemas. Track these separately: do not dilute the accepted nine-operation
-// baseline or count these known gaps as contracted. Once implemented, remove
-// them from sharedBatch2Outstanding but retain their operation identities.
+// Group 01: six additional Admin-consumed shared operations. Retain all
+// operation identities and require zero missing contracts; candidate acceptance
+// depends on actual producer serialization and generated declaration checks.
 const sharedBatch2Admin = new Set([
   "GET /api/v1/shipments/{id}/execution",
   "POST /api/v1/shipments/{id}/execution",
@@ -129,14 +126,7 @@ const sharedBatch2Admin = new Set([
   "POST /api/v1/shipments/{id}/incidents",
   "POST /api/v1/shipments/{id}/expenses"
 ]);
-const sharedBatch2Outstanding = new Set([
-  "GET /api/v1/shipments/{id}/execution",
-  "POST /api/v1/shipments/{id}/execution",
-  "GET /api/v1/shipments/{id}/amendments",
-  "POST /api/v1/shipments/{id}/amendments",
-  "POST /api/v1/shipments/{id}/incidents",
-  "POST /api/v1/shipments/{id}/expenses"
-]);
+const sharedBatch2Outstanding = new Set();
 const methods = new Set(['get','put','post','delete','options','head','patch','trace']);
 const config={databaseUrl:'',issuer:'https://id.example.invalid/',audience:'offline',
   jwksUrl:'https://id.example.invalid/jwks',port:8080,swagger:false};
@@ -175,7 +165,18 @@ test('staff and Admin shared API operation counts reconcile without coverage reg
   const app=await buildApp(config,{query:fail,connect:fail},fail);
   try {
     await app.ready();
-    const operations=inventory(app.swagger());
+    const spec=app.swagger();
+    const operations=inventory(spec);
+    // A 201-only declaration would hide current-state replay; a 200-only
+    // declaration would hide the initial receipt. Require both explicitly.
+    for(const key of sharedBatch2Admin){
+      const [method,path]=key.split(' ');
+      const statuses=method==='POST'&&!path.endsWith('/execution')?[200,201]:[200];
+      for(const status of statuses){
+        const schema=spec.paths[path][method.toLowerCase()].responses[status]?.content?.['application/json']?.schema;
+        assert.ok(schema&&Object.keys(schema).length,key+' missing JSON success '+status);
+      }
+    }
     const staff=new Set([...operations].filter(([,v])=>v.path.startsWith('/api/v1/staff/')).map(([key])=>key));
     // Every previously audited staff method/path must remain registered.
     for(const key of [...staffContractedBaseline,...staffOutstanding])
@@ -184,7 +185,7 @@ test('staff and Admin shared API operation counts reconcile without coverage reg
     const a=checkScope(operations,staff,staffOutstanding,'ADM-010 staff success contracts');
     const b=checkScope(operations,commonAdmin,new Set(),'ADM-010 common session/metadata contracts');
     const c=checkScope(operations,sharedAdmin,sharedOutstanding,'ADM-010 shared Admin-consumed contracts');
-    const d=checkScope(operations,sharedBatch2Admin,sharedBatch2Outstanding,'ENG-03 Batch 2 shared Admin contract gaps');
+    const d=checkScope(operations,sharedBatch2Admin,sharedBatch2Outstanding,'ENG-03 Batch 2 shared Admin contracts');
     const scoped=[...staff,...commonAdmin,...sharedAdmin,...sharedBatch2Admin];
     assert.equal(new Set(scoped).size,scoped.length,'Admin operation scopes overlap');
     console.log(`ADM-010 original scope (staff + common): ${a.covered+b.covered}/${a.total+b.total}; ${a.missing+b.missing} outstanding`);
@@ -258,4 +259,60 @@ test('listing and funding contracts preserve original snapshots, nullable values
   ];
   fixtures.forEach(([schema,status,value],i)=>app.get('/fixture/'+i,{schema:{response:schema}},async(req,reply)=>reply.code(status).send(value)));
   try{for(const [i,[,status,value]] of fixtures.entries()){const r=await app.inject('/fixture/'+i);assert.equal(r.statusCode,status,r.body);assert.deepEqual(r.json(),value)}}finally{await app.close()}
+});
+
+
+test('shipment contracts preserve original/effective rows, nullable schedules and exact snapshots, plus initial/replay receipts',async()=>{
+ const {default:Fastify}=await import('fastify');
+ const {shipmentResponses:s}=await import('../dist/shipment-response-contracts.js');
+ const app=Fastify(),id='01900000-0000-7000-8000-000000000001',
+ stepId='01900000-0000-7000-8000-000000000002',date='2026-12-01T00:00:00Z';
+ const schedule={originalCycleDays:10,effectiveCycleDays:12,fundedAt:null,revisedExpectedAt:null,late:false};
+ const common={shipmentId:id,planRevision:2,effectiveCycleDays:12,operationsTakeover:true,schedule,
+  stepSchedule:[{stepId,plannedEndAt:null,startedAt:null,expectedEndAt:null,late:false}]};
+ const rawStep={id:stepId,shipment_id:id,template_item_id:null,sequence_no:4,name:'Synthetic inspection',
+  owner_kind:'manager',owner_user_id:id,planned_duration_days:2,planned_cost_cents:100,stage_id:id,
+  verification_required:true,status:'pending',completed_by:null,completed_at:null,verified_by:null,
+  verified_at:null,skip_reason:null,created_at:date,amendment_origin_id:null,effective_duration_days:3,
+  effective_owner_kind:'operations',effective_sequence_no:2,effective_stage_id:id,effective_cost_cents:120,
+  effective_owner_user_id:null,extension:{future:'preserved'}};
+ const history={id,shipment_id:id,step_id:null,actor_id:id,action:'activate',version:1,created_at:date};
+ const execution={...common,version:1,derivedStage:0,steps:[rawStep],history:[history]};
+ const emptyExecution={...common,schedule:null,version:0,derivedStage:null,steps:[],history:[],stepSchedule:[]};
+ const before={steps:[{id:stepId,sequenceNo:4,ownerKind:'manager',ownerUserId:id,name:'Synthetic inspection',
+  verificationRequired:true,requiredDocuments:['invoice'],durationDays:2,stageId:id,costCents:'9007199254740993'}]};
+ const after={steps:[{...before.steps[0],sequenceNo:2,ownerKind:'operations',ownerUserId:null,
+  durationDays:3,costCents:'9007199254740994'}]};
+ const change={id,reason:'Synthetic',before_snapshot:before,after_snapshot:after,changes_cost:true,created_at:date,
+  kind:'cost',status:'proposed',version:1,base_revision:2,applied_revision:null,evidence_version_id:id,
+  reviewer_id:null,finance_id:null,decision_reason:null};
+ const incident={id,incident_kind:'delay',proposed_outcome:null,reason:'Synthetic delay',
+  evidence_version_id:id,status:'reported',version:1,created_at:date,decision_reason:null};
+ const amendment={...common,effectivePlan:after,items:[change],hasMore:true,incidents:[incident],
+  incidentsHasMore:false,executionEnabled:false};
+ const base={id,status:'proposed',version:1,replayed:false};
+ const fixtures=[
+  [s.executionRead,200,execution],[s.executionRead,200,emptyExecution],
+  [s.executionCommand,200,{shipmentId:id,version:2,derivedStage:1}],
+  [s.executionCommand,200,{shipmentId:id,version:1,derivedStage:null}],
+  [s.amendmentRead,200,amendment],
+  [s.amendmentRead,200,{...amendment,schedule:null,stepSchedule:[],effectivePlan:{steps:[]},items:[],incidents:[],hasMore:false}],
+  [s.amendmentProposal,201,{...base,financeRequired:true}],
+  [s.amendmentProposal,201,{...base,financeRequired:false}],
+  [s.amendmentProposal,200,{id,status:'cancelled',version:2,replayed:true}],
+  [s.incidentProposal,201,{...base,status:'reported'}],
+  [s.incidentProposal,200,{id,status:'reviewed',version:2,replayed:true}],
+  [s.expenseProposal,201,base],[s.expenseProposal,200,{id,status:'approved',version:2,replayed:true}],
+  [s.executionCommand,409,{code:'shipment_command_rejected',requestId:'synthetic'}],
+  [s.amendmentProposal,403,{code:'forbidden',requestId:'synthetic'}],
+  [s.expenseProposal,503,{code:'financial_execution_disabled',requestId:'synthetic'}]
+ ];
+ fixtures.forEach(([schema,status,value],i)=>app.get('/fixture/'+i,{schema:{response:schema}},async(req,reply)=>reply.code(status).send(value)));
+ try{
+  for(const [i,[,status,value]] of fixtures.entries()){
+   const r=await app.inject('/fixture/'+i);
+   assert.equal(r.statusCode,status,r.body);
+   assert.deepEqual(r.json(),value,'fixture '+i+' changed during serialization');
+  }
+ }finally{await app.close()}
 });
