@@ -109,3 +109,7 @@ Review and commit the exact generator output, then run the repository's combined
 
 ### Hosted acceptance restart
 - Restore both browser suites, exact artifact generation, expanded offline contract coverage and mandatory byte-for-byte drift checks on Ubuntu 24.04. Full CI is required; the former browser deferral no longer applies to this candidate. No task accepted until verified.
+
+## Exact combined API generation — 2026-12-12
+- Hosted contract run 48920997308, job 150459898892 at df961fae: actual generator and repeat generation check passed; artifact 16593750141 recovered. Offline contract and serializer tests 19/19 passed, 82/82 staff plus 3 common and 9 shared = 94/94 audited success operations. Mandatory drift check correctly failed against previous checked-in declarations. Admin build 48920997192 failed typecheck with missing success response types and cascading implicit-any diagnostics; no evidence of a separate type defect yet.
+- Verified artifact ZIP SHA-256 b8d030a5fa469b72d63bd03ddca73c25aeac33b4bdeacdd5a166847d4b4504cf against Actions metadata. Exact extracted declaration: 566635 bytes, SHA-256 7ef799a7b51afce636ac9173208b9fa60813a7a8f7bcf3c8f7a841ac6b9d4faf, Git blob 603f34c86908c3576bc0f550bcdc8e80dc36bf30. Applied all 166 hunks of the actual CI generator diff to the previously tracked blob, verified every context line and identical Git blob hash to the extracted artifact before committing. No handwritten declaration or drift-check exception. Fresh exact-head acceptance remains required.
