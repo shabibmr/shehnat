@@ -7,6 +7,45 @@ import 'package:shehnat_investor/api/api_session_scope.dart';
 import 'package:shehnat_investor/features/authentication/domain/repositories/session_repository.dart';
 
 void main(){
+  test('definitive server rejection immediately retires established client and late money receipt', () async {
+    var rejections = 0, calls = 0;
+    final dispatched = Completer<void>();
+    final receipt = Completer<http.Response>();
+    final client = ApiClient(baseUrl: 'https://test.invalid', token: 'old',
+      onSessionRejected: () => rejections++,
+      httpClient: MockClient((request) async {
+        calls++;
+        if (request.method == 'POST') {
+          expect(request.headers['idempotency-key'], 'durable-key');
+          dispatched.complete();
+          return receipt.future;
+        }
+        return http.Response('{"code":"account_not_active"}', 403);
+      }));
+    addTearDown(client.close);
+    final pending = expectLater(
+      InvestorApi(client).contribute('listing', '100', idempotencyKey: 'durable-key'),
+      throwsA(isA<SessionRevoked>()));
+    await dispatched.future;
+    await expectLater(client.getJson('/api/v1/me'),
+      throwsA(isA<ApiException>().having((e) => e.code, 'code', 'account_not_active')));
+    await expectLater(client.getJson('/api/v1/me/wallet'), throwsA(isA<SessionRevoked>()));
+    receipt.complete(http.Response('{"contributionId":"c","journalId":"j","replayed":false}', 200));
+    await pending;
+    expect(calls, 2);
+    expect(rejections, 1);
+  });
+
+  test('bootstrap denial does not prevent verified registration eligibility lookup', () async {
+    final client = ApiClient(baseUrl: 'https://test.invalid', token: 'verified',
+      httpClient: MockClient((request) async => request.url.path.endsWith('eligibility')
+        ? http.Response('{"eligible":true}', 200)
+        : http.Response('{"code":"account_not_active"}', 403)));
+    addTearDown(client.close);
+    await expectLater(client.getJson('/api/v1/me'), throwsA(isA<ApiException>()));
+    expect(await client.getJson('/api/v1/auth/registration-eligibility'), {'eligible':true});
+  });
+
   test('timed-out acquisition cannot revoke a later successful request', () async {
     var calls=0, rejects=0, reads=0;
     final stale=Completer<String>();
