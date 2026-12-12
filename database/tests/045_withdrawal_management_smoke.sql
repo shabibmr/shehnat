@@ -1,7 +1,7 @@
 BEGIN;
 SET LOCAL search_path=public,pg_catalog;
 DO $$
-DECLARE own uuid; fin uuid; u uuid; p uuid; country uuid; b uuid; w uuid; ext uuid; x jsonb; rid uuid; denied boolean;
+DECLARE own uuid; fin uuid; u uuid; p uuid; country uuid; b uuid; w uuid; ext uuid; x jsonb; rid uuid; denied boolean; claimed record; event_count integer;
 BEGIN
  SELECT id INTO country FROM countries WHERE iso2='IN';
  INSERT INTO users(email,password_hash,account_type,status) VALUES(uuidv7()||'@example.invalid','test','staff','active') RETURNING id INTO own;
@@ -31,6 +31,17 @@ BEGIN
  IF x->>'status'<>'approved' THEN RAISE EXCEPTION 'owner approval failed'; END IF;
  x:=withdrawal_decide(own,rid,3,'reject','Synthetic release');
  IF x->>'status'<>'rejected' OR (SELECT balance_cents FROM ledger_balances WHERE account_id=w)<>1000000 THEN RAISE EXCEPTION 'release failed'; END IF;
-END $$;
+ -- The actual withdrawal commands emitted one in-app domain notice per transition.
+ SELECT count(*) INTO event_count FROM public.outbox_events e WHERE e.aggregate_id=rid AND e.aggregate_type='withdrawal' AND e.event_type IN ('withdrawal.pending','withdrawal.review','withdrawal.approved','withdrawal.rejected');
+ IF event_count<>4 OR (SELECT count(DISTINCT e.event_type) FROM public.outbox_events e WHERE e.aggregate_id=rid AND e.aggregate_type='withdrawal')<>4 THEN RAISE EXCEPTION 'withdrawal notices missing or duplicated'; END IF;
+ FOR i IN 1..4 LOOP
+  SELECT * INTO claimed FROM public.outbox_claim_domain_notice(60);
+  IF claimed.id IS NULL OR NOT EXISTS(SELECT 1 FROM public.outbox_events e WHERE e.id=claimed.id AND e.aggregate_id=rid) THEN RAISE EXCEPTION 'wrong domain notice claim'; END IF;
+  IF NOT public.outbox_dispatch_domain_notice(claimed.id,claimed.lease_token) THEN RAISE EXCEPTION 'domain notice dispatch failed'; END IF;
+  IF public.outbox_dispatch_domain_notice(claimed.id,claimed.lease_token) THEN RAISE EXCEPTION 'completed lease dispatched again'; END IF;
+  IF NOT EXISTS(SELECT 1 FROM public.notifications n JOIN public.outbox_events e ON n.dedupe_key='outbox-domain:'||e.id::text WHERE e.id=claimed.id AND e.status='published' AND n.recipient_user_id=u AND n.channel='in_app' AND n.status='delivered' AND n.template_code=e.event_type AND n.payload=jsonb_build_object('entityId',rid,'eventId',e.id,'version',(e.payload->>'version')::integer)) THEN RAISE EXCEPTION 'notification recipient, payload or status mismatch'; END IF;
+ END LOOP;
+ IF (SELECT count(*) FROM public.notifications n JOIN public.outbox_events e ON n.dedupe_key='outbox-domain:'||e.id::text WHERE e.aggregate_id=rid AND e.aggregate_type='withdrawal')<>4 THEN RAISE EXCEPTION 'duplicate or missing notifications'; END IF;
+END $;
 SET CONSTRAINTS ALL IMMEDIATE;
 ROLLBACK;

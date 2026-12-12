@@ -3,3 +3,6 @@ Provisional 093 adds append-only explicit channel/destination consent evidence a
 
 ## Iteration 10
 Share strict delivery-request validation across send and recovery before any provider contact. Malformed destination, identity, channel or template cannot return a misleading accepted lookup result; abort during lookup cannot trigger send. Regressions authored. No configured provider, consent ingestion, external runtime grant or activation.
+
+## Iteration 11
+Existing PostgreSQL 17 backend job 150506294938 and PG18 job 150506295481 both fail 074_outbox_worker_smoke.sql:27 `retry missing`. Separate volatile mutation calls from state assertions in retry, dead-letter and publish fixtures so expression evaluation order / statement snapshots cannot hide committed-in-transaction state. Preserve every lease, retry and terminal assertion. Add actual withdrawal lifecycle integration against existing disposable command fixture: four distinct notice transitions, exact intended recipient, minimal payload, completed lease denial and dedupe. Fresh SQL execution required. No provider, new grants or financial activation. Prefixes 074 and 076 collide with main Admin migrations and need coordinated replacement of unapplied candidates only.
