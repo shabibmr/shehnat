@@ -243,3 +243,22 @@ test('amendment and incident command contracts preserve original and replay outc
   fixtures.forEach(([response,status,value],i)=>app.get('/fixture/'+i,{schema:{response}},async(req,reply)=>reply.code(status).send(value)));
   try{for(const [i,[,status,value]] of fixtures.entries()){const r=await app.inject('/fixture/'+i);assert.equal(r.statusCode,status,r.body);assert.deepEqual(r.json(),value)}}finally{await app.close()}
 });
+
+
+test('amendment history preserves snapshots, exact cost strings, schedule nulls and bounded page flags',async()=>{
+  const {default:Fastify}=await import('fastify');
+  const {adminAmendmentResponses:s}=await import('../dist/admin-read-contracts.js');
+  const app=Fastify();
+  const id='01900000-0000-7000-8000-000000000001',date='2026-12-01T00:00:00Z';
+  const plan={steps:[{id,sequenceNo:1,ownerKind:'manager',ownerUserId:null,name:'Synthetic',verificationRequired:true,
+    requiredDocuments:['inspection_report'],durationDays:5,stageId:null,costCents:'9007199254740993'}]};
+  const value={shipmentId:id,planRevision:0,effectiveCycleDays:5,schedule:{originalCycleDays:5,effectiveCycleDays:5,
+    fundedAt:null,revisedExpectedAt:null,late:false},operationsTakeover:false,stepSchedule:[{stepId:id,plannedEndAt:null,
+    startedAt:null,expectedEndAt:null,late:false}],effectivePlan:plan,items:[{id,reason:'Synthetic',before_snapshot:plan,
+    after_snapshot:plan,changes_cost:false,created_at:date,kind:'duration',status:'proposed',version:1,base_revision:0,
+    applied_revision:null,evidence_version_id:id,reviewer_id:null,finance_id:null,decision_reason:null}],hasMore:true,
+    incidents:[{id,incident_kind:'delay',proposed_outcome:null,reason:'Synthetic',evidence_version_id:id,status:'reported',
+      version:1,created_at:date,decision_reason:null}],incidentsHasMore:false,executionEnabled:false};
+  app.get('/fixture',{schema:{response:s.history}},async()=>value);
+  try{const response=await app.inject('/fixture');assert.equal(response.statusCode,200,response.body);assert.deepEqual(response.json(),value)}finally{await app.close()}
+});

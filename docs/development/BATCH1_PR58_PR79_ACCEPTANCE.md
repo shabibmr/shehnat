@@ -8,3 +8,6 @@ Required: exact generation, generated client adoption, contract coverage invento
 
 ## Additional contract reconciliation
 The three new BE20 staff commands expand the candidate inventory from 70 to 73 staff operations (85 total including three common and nine existing Admin shared routes). Authored producer-backed success schemas for those three commands and for shared proposal/report receipts, preserving SQL nulls, exact zero cents, optional replay fields and the false financial authorization flag. Added 11 serializer fixtures; not executed. Amendment read projection is not yet explicitly contracted. Generated declaration file remains stale; no inventory or drift assertion bypassed.
+
+## Amendment read contract
+Authored response schema from migration 065 amendment_read, amendment_snapshot, shipment_schedule and shipment_step_schedule. Preserves exact string costs, snapshots, nullable timestamps and review IDs, separate pagination and gate status. Added offline serialization and restricted SQL-to-HTTP equality tests. No tests run; exact generator output still required. The original 85-operation inventory excludes this additional shared history endpoint; it is explicitly registered but not counted as an existing Admin consumer.

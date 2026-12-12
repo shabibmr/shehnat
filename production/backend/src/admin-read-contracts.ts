@@ -277,7 +277,21 @@ const amendmentRequired=Object.keys(amendmentReceiptFields);
 const amendmentProposalReceipt=object({...amendmentReceiptFields,financeRequired:boolean},amendmentRequired);
 const amendmentDecisionReceipt=object({...amendmentReceiptFields,planRevision:nullableInteger,effectiveCycleDays:nullableInteger},amendmentRequired);
 const incidentDecisionReceipt=object({...amendmentReceiptFields,financialExecutionAuthorized:{type:'boolean',enum:[false]}},amendmentRequired);
+// Migration 065 amendment_read and its effective schedule/snapshot producers.
+const amendmentPlan=object({steps:array(object({id:string,sequenceNo:integer,ownerKind:string,ownerUserId:nullableString,
+ name:string,verificationRequired:boolean,requiredDocuments:array(string),durationDays:integer,stageId:nullableString,costCents:cents}))});
+const amendmentSchedule=object({originalCycleDays:integer,effectiveCycleDays:integer,fundedAt:nullableString,
+ revisedExpectedAt:nullableString,late:boolean});
+const amendmentStepSchedule=object({stepId:string,plannedEndAt:nullableString,startedAt:nullableString,expectedEndAt:nullableString,late:boolean});
+const amendmentHistoryRow=object({id:string,reason:string,before_snapshot:amendmentPlan,after_snapshot:amendmentPlan,
+ changes_cost:boolean,created_at:string,kind:string,status:string,version:integer,base_revision:integer,
+ applied_revision:nullableInteger,evidence_version_id:string,reviewer_id:nullableString,finance_id:nullableString,decision_reason:nullableString});
+const incidentHistoryRow=object({id:string,incident_kind:string,proposed_outcome:nullableString,reason:string,
+ evidence_version_id:string,status:string,version:integer,created_at:string,decision_reason:nullableString});
 export const adminAmendmentResponses={
+ history:read(object({shipmentId:string,planRevision:integer,effectiveCycleDays:integer,schedule:nullable(amendmentSchedule),
+  operationsTakeover:boolean,stepSchedule:array(amendmentStepSchedule),effectivePlan:amendmentPlan,
+  items:array(amendmentHistoryRow),hasMore:boolean,incidents:array(incidentHistoryRow),incidentsHasMore:boolean,executionEnabled:boolean})),
  propose:createdOrReplay(amendmentProposalReceipt),
  decide:read(amendmentDecisionReceipt),
  report:createdOrReplay(object(amendmentReceiptFields)),

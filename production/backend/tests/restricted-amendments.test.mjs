@@ -18,6 +18,8 @@ test('BE-20 restricted HTTP: scoped revisions, independent decisions, idempotenc
   for(const [id,token] of [[f.manager_id,manager],[f.reviewer_id,reviewer],[f.investor_id,investor]]) await owner.query('UPDATE users SET oidc_issuer=$1,oidc_subject=$2 WHERE id=$3',[cfg.issuer,token,id]);
   const path='/api/v1/shipments/'+f.shipment_id+'/amendments';
   const read=await call('GET',path,manager);assert.equal(read.statusCode,200,read.body);
+  const expectedHistory=(await owner.query('SELECT public.amendment_read($1,$2,0) result',[f.manager_id,f.shipment_id])).rows[0].result;
+  assert.deepEqual(read.json(),expectedHistory,'amendment history must preserve the complete scoped SQL projection');
   assert.equal(read.json().planRevision,1);
   assert.equal(read.json().executionEnabled,false);
   assert.equal((await call('GET',path,investor)).statusCode,403);
