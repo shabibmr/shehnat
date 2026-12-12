@@ -58,6 +58,20 @@ void main(){
     await dispatched.future;current=false;response.complete(http.Response('{"code":"invalid_token"}',401));await result;
     expect(rejections,0);
   });
+  test('late equity response cannot cross an identity generation',() async {
+    var current=true;
+    var rejected=0;
+    final dispatched=Completer<void>();
+    final response=Completer<http.Response>();
+    final client=ApiClient(baseUrl:'https://test.invalid',token:'old',onSessionRejected:()=>rejected++,httpClient:MockClient((r) async {
+      expect(r.url.path,'/api/v1/me/equity/treasury');
+      dispatched.complete();return response.future;
+    }))..bindSessionGuard(()=>current);
+    final result=expectLater(InvestorApi(client).equityStatement(),throwsA(isA<SessionRevoked>()));
+    await dispatched.future;current=false;
+    response.complete(http.Response('{"items":[{"id":"private-old-row"}]}',200));
+    await result;expect(rejected,0);client.close();
+  });
   test('late successful money receipt after scope close is uncertain, not HTTP rejection',()async{
     final dispatched=Completer<void>();
     final response=Completer<http.Response>();

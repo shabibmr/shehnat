@@ -109,14 +109,14 @@ const investorScreens = <AppScreen>[
     id: 'WAL-02',
     path: '/wallet/add',
     title: 'Add funds',
-    purpose: 'Top up the wallet. No payment provider is connected.',
+    purpose: 'View payment request history. Funding is unavailable until an approved payment mechanism is connected.',
     group: ScreenGroup.investor,
   ),
   AppScreen(
     id: 'WAL-05',
     path: '/wallet/withdraw',
     title: 'Withdraw',
-    purpose: 'Request a withdrawal. Amounts of USD 10,000 and above need owner approval.',
+    purpose: 'Request a withdrawal against a verified bank account. Server approval and internal hold rules apply.',
     group: ScreenGroup.investor,
   ),
   AppScreen(

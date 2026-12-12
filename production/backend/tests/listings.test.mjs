@@ -46,7 +46,19 @@ assert.deepEqual(observation.finish(),[true],'201 must follow successful transac
  const reviewer=(await pool.query("INSERT INTO users(email,password_hash,account_type,status,oidc_issuer,oidc_subject) VALUES($1,'test','staff','active',$2,$3) RETURNING id",[reviewerToken+'@example.invalid',cfg.issuer,reviewerToken])).rows[0].id;
  await pool.query("INSERT INTO user_roles(user_id,role_id) SELECT $1,id FROM roles WHERE code='reviewer'",[reviewer]);
  assert.equal((await call('GET','/api/v1/staff/listings/'+id,reviewerToken)).statusCode,404);
- assert.equal((await call('GET','/api/v1/staff/listings/'+id,staffToken)).statusCode,200);
+ // Both routes use detail(c,l); compare the new staff serializer against the
+ // existing manager wire projection, including timestamps, nested rows,
+ // exact decimal strings and immutable terms. Staff adds only its disclosure.
+ const staffDetail=await call('GET','/api/v1/staff/listings/'+id,staffToken);assert.equal(staffDetail.statusCode,200,staffDetail.body);
+ const managerDetail=await call('GET','/api/v1/me/listings/'+id,token);assert.equal(managerDetail.statusCode,200,managerDetail.body);
+ const {shareholder,approvedShareholder,...staffProjection}=staffDetail.json();
+ assert.equal(approvedShareholder,undefined);
+ assert.equal(typeof shareholder.shareholderListing,'boolean');
+ assert.deepEqual(staffProjection,managerDetail.json());
+ assert.equal(staffProjection.plan.funding_target_cents,'210000');
+ assert.equal(typeof staffProjection.plan.manager_capital_pct,'string');
+ assert.equal(typeof staffProjection.plan.terms_snapshot,'object');
+ assert.equal(staffProjection.shipments.length,2);
  assert.equal((await call('GET','/api/v1/staff/listing-reviews/'+rid,reviewerToken)).statusCode,403);
  const download='/api/v1/staff/listing-reviews/'+rid+'/documents/';
  assert.equal((await call('GET',download+dv,token)).statusCode,403);

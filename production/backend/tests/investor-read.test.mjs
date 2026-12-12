@@ -20,8 +20,8 @@ test('foreign portfolio detail is 404 and never reads journal references',async(
   try{const r=await app.inject({url:'/api/v1/me/portfolio/'+id,headers:{authorization:'Bearer a'}});assert.equal(r.statusCode,404);assert.equal(queries.length,1);assert.deepEqual(queries[0].args,[party,id]);}finally{await app.close();}
 });
 test('owned detail reads only the authenticated party contribution references',async()=>{
-  const queries=[];const app=await buildApp(config,poolFor([[{id,name:'Trade'}],[{id:'c-1',amount_cents:'5000',ledger_transaction_id:'j-1'}]],queries),verify);
-  try{const r=await app.inject({url:'/api/v1/me/portfolio/'+id,headers:{authorization:'Bearer a'}});assert.equal(r.statusCode,200);assert.deepEqual(queries[1].args,[party,id,0,101]);assert.equal(r.json().contributions[0].ledger_transaction_id,'j-1');assert.match(queries[1].sql,/c.party_id=\$1 AND c.listing_id=\$2/);}finally{await app.close();}
+  const queries=[];const app=await buildApp(config,poolFor([[{id,name:'Trade',listing_version_id:id}],[{id:'c-1',amount_cents:'5000',ledger_transaction_id:'j-1'}]],queries),verify);
+  try{const r=await app.inject({url:'/api/v1/me/portfolio/'+id,headers:{authorization:'Bearer a'}});assert.equal(r.statusCode,200);assert.deepEqual(queries[1].args,[party,id,0,101,id]);assert.match(queries[1].sql,/c.listing_version_id=\$5/);assert.equal(r.json().contributions[0].ledger_transaction_id,'j-1');assert.match(queries[1].sql,/c.party_id=\$1 AND c.listing_id=\$2/);}finally{await app.close();}
 });
 test('listing detail hides drafts and never returns an unavailable listing',async()=>{
   const queries=[];const app=await buildApp(config,poolFor([[]],queries),verify);
@@ -53,4 +53,16 @@ test('approved shareholder investor projection uses only anonymous disclosure fi
  assert.deepEqual(queries[0].args,[id,party]);assert.match(queries[0].sql,/approved_shareholder_disclosure/);
  assert.doesNotMatch(queries[0].sql,/buyer_party_id|waiver_authorized_by|waiver_reason|manager_shareholder|SELECT\s+\*/i);
  }finally{await app.close()}
+});
+
+test('ambiguous historical portfolio versions fail closed before journal lookup',async()=>{
+  const queries=[];
+  const app=await buildApp(config,poolFor([[{id,listing_version_id:id},{id,listing_version_id:party}]],queries),verify);
+  try{
+    const response=await app.inject({url:'/api/v1/me/portfolio/'+id,headers:{authorization:'Bearer a'}});
+    assert.equal(response.statusCode,409,response.body);
+    assert.equal(response.json().code,'portfolio_version_conflict');
+    assert.equal(queries.length,1);
+    assert.equal(response.headers['cache-control'],'no-store');
+  }finally{await app.close();}
 });

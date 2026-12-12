@@ -10,6 +10,12 @@ case "${1:-}" in
 SELECT public.iam_provision_staff(:'actor'::uuid,:'issuer',:'subject',:'email',:'role',:'reason') AS staff_id;
 SQL
  ;;
+ provision-named)
+  : "${FIREBASE_PROJECT_ID:?Expected Firebase project}" "${FIREBASE_UID:?Verified Firebase UID}" "${STAFF_EMAIL:?Verified Firebase email}" "${STAFF_ROLE:?owner/reviewer/operations/finance}" "${STAFF_DISPLAY_NAME:?Verified display name}"
+  psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -v actor="$OWNER_ID" -v issuer="https://securetoken.google.com/$FIREBASE_PROJECT_ID" -v subject="$FIREBASE_UID" -v email="$STAFF_EMAIL" -v role="$STAFF_ROLE" -v name="$STAFF_DISPLAY_NAME" -v reason="$REASON" <<'SQL'
+SELECT public.iam_provision_named_staff(:'actor'::uuid,:'issuer',:'subject',:'email',:'role',:'name',:'reason') AS staff;
+SQL
+ ;;
  suspend|activate)
   : "${STAFF_ID:?Target staff UUID}" "${STAFF_VERSION:?Current version}"
   status=suspended; [[ "$1" == activate ]] && status=active
@@ -17,5 +23,5 @@ SQL
 SELECT public.iam_set_staff_status(:'actor'::uuid,:'target'::uuid,:'version'::integer,:'status',:'reason') AS version;
 SQL
  ;;
- *) echo 'Usage: bash database/staff-admin.sh provision|suspend|activate' >&2; exit 2;;
+ *) echo 'Usage: bash database/staff-admin.sh provision|provision-named|suspend|activate' >&2; exit 2;;
 esac

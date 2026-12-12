@@ -22,6 +22,12 @@ export function setTokenProvider(fn: TokenProvider): void {
 let onUnauthorized: (code: string) => void = () => {};
 let sessionEpoch = 0;
 export function invalidateApiSession(): void { sessionEpoch++; }
+// Bind multi-step UI actions to the session in which they started. A file read
+// or another local await may finish before the next HTTP request even begins.
+export function captureApiSession(): () => void {
+  const epoch=sessionEpoch;
+  return () => { if (epoch!==sessionEpoch) throw new ApiError(401,'session_changed'); };
+}
 export function setUnauthorizedHandler(fn: (code: string) => void): void {
   onUnauthorized = fn;
 }
@@ -47,11 +53,11 @@ async function send(method: string, path: string, body?: unknown, idempotencyKey
   if (epoch !== sessionEpoch) throw new ApiError(401, 'session_changed');
   if (!res.ok) {
     let code = `http_${res.status}`;
-    let requestId: string | undefined;
+    let requestId = safeRequestId(res.headers.get('X-Request-ID'));
     try {
       const j = (await res.json()) as { code?: string; requestId?: string };
-      if (j.code) code = j.code;
-      requestId = j.requestId;
+      if (typeof j.code === 'string' && /^[a-z][a-z0-9_]{0,79}$/.test(j.code)) code = j.code;
+      requestId = requestId ?? safeRequestId(j.requestId);
     } catch {
       /* body was not JSON */
     }
@@ -63,13 +69,36 @@ async function send(method: string, path: string, body?: unknown, idempotencyKey
 }
 
 export async function request<T>(method: string, path: string, body?: unknown, idempotencyKey?: string): Promise<T> {
+  const epoch = sessionEpoch;
   const res = await send(method, path, body, idempotencyKey);
-  if (res.status === 204) return undefined as T;
-  return (await res.json()) as T;
+  if (res.status === 204) {
+    if (epoch !== sessionEpoch) throw new ApiError(401, 'session_changed');
+    return undefined as T;
+  }
+  const data: unknown = await res.json();
+  // A response body may finish after sign-out or a different staff sign-in.
+  if (epoch !== sessionEpoch) throw new ApiError(401, 'session_changed');
+  return data as T;
 }
 
 export async function requestBlob(path: string): Promise<Blob> {
-  return (await send('GET', path)).blob();
+  const epoch = sessionEpoch;
+  const res = await send('GET', path);
+  const blob = await res.blob();
+  if (epoch !== sessionEpoch) throw new ApiError(401, 'session_changed');
+  return blob;
+}
+
+// Support references must be bounded identifiers, never arbitrary server text.
+export function safeRequestId(value: unknown): string | undefined {
+  return typeof value === 'string' && /^[A-Za-z0-9_.:-]{1,100}$/.test(value) ? value : undefined;
+}
+
+export function supportReport(error: unknown): string {
+  if (!(error instanceof ApiError)) return 'SHEHNAT Admin — connection or client error (no server reference).';
+  const id = safeRequestId(error.requestId);
+  const status = Number.isInteger(error.status) && error.status >= 100 && error.status <= 599 ? error.status : 'unknown';
+  return `SHEHNAT Admin — HTTP ${status}${id ? `; request ID: ${id}` : '; no server reference'}`;
 }
 
 // Plain-language messages for codes the backend is known to return.
@@ -87,14 +116,19 @@ const messages: Record<string, string> = {
   invalid_assignment: 'The assignment request was incomplete.',
   not_found: 'This record was not found, or it is no longer waiting for review.',
   invalid_request: 'Some of the information sent was not accepted.',
+  session_changed: 'Your staff session changed. Reload and try again.',
+  staff_management_blocked: 'This staff change is blocked. Resolve pending assignments or role requirements first.',
+  broker_lifecycle_blocked: 'This Deal Broker change is blocked by current commitments or eligibility requirements.',
+  audit_export_too_large: 'The audit interval contains more than 1,000 events. Narrow the date range or filters and try again.',
   rate_limited: 'Too many requests. Wait a minute and try again.',
   internal_error: 'Something went wrong on the server.',
 };
 
 export function errorMessage(e: unknown): string {
   if (e instanceof ApiError) {
-    const base = messages[e.code] ?? `The request failed (${e.code}).`;
-    return e.requestId ? `${base} Reference: ${e.requestId}` : base;
+    const base = Object.hasOwn(messages, e.code) ? messages[e.code]! : 'The request failed.';
+    const id = safeRequestId(e.requestId);
+    return id ? `${base} Reference: ${id}` : base;
   }
   return 'The server could not be reached.';
 }
