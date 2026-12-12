@@ -29,7 +29,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   validation:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, macOS, ARM64, shehnat]
     timeout-minutes: 30
     defaults:
       run:
@@ -52,7 +52,7 @@ jobs:
 
   android:
     if: github.event_name != 'workflow_dispatch' || inputs.native_builds
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, macOS, ARM64, shehnat]
     timeout-minutes: 35
     defaults:
       run:
@@ -71,7 +71,7 @@ jobs:
       - run: flutter build apk --debug --no-pub
   ios:
     if: github.event_name != 'workflow_dispatch' || inputs.native_builds
-    runs-on: macos-latest
+    runs-on: [self-hosted, macOS, ARM64, shehnat]
     timeout-minutes: 45
     defaults:
       run:
