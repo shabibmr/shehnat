@@ -4,6 +4,7 @@ import { Navigate, NavLink, Outlet, useOutletContext } from 'react-router';
 import { useAuth, useMe } from '../auth/auth';
 
 import {staffIdentity} from '../api/staffIdentity';
+import {notificationPage} from '../api/auditInbox';
 import {humanize} from '../lib/format';
 import '../styles/staff-identity.css';
 import { visibleAdminNavigation } from '../lib/adminNavigation';
@@ -21,6 +22,9 @@ export function Layout() {
   const me = useMe();
   const cap=useQuery({queryKey:['overrun-capabilities'],queryFn:overrun.capabilities,retry:false});
   const identity=useQuery({queryKey:['staff-identity',me.id],queryFn:()=>staffIdentity(me.id),retry:false,staleTime:0});
+  // Share the first inbox page with the notifications screen; no extra polling.
+  const inbox=useQuery({queryKey:['staff-notifications',me.id,false,null],queryFn:()=>notificationPage(false,null),enabled:me.accountType==='staff',retry:false});
+  const unread=inbox.isSuccess&&!inbox.error?inbox.data.unreadCount:null;
   const visible = visibleAdminNavigation(me, cap.error ? undefined : cap.data);
   if(identity.isSuccess&&identity.data.roles.includes('owner')){
     visible.push({to:'/staff-directory',label:'Staff directory'},{to:'/deal-brokers',label:'Deal Brokers'},{to:'/audit-log',label:'Audit log'});
@@ -40,7 +44,7 @@ export function Layout() {
             {visible.map((n) => (
               <li key={n.to}>
                 <NavLink to={n.to} className={({ isActive }) => `nav-link ${isActive ? 'is-active' : ''}`}>
-                  {n.label}
+                  {n.label}{n.to==='/notifications'&&unread!==null&&unread!=='0'&&<span className="staff-nav-unread"> · {unread} unread</span>}
                 </NavLink>
               </li>
             ))}
