@@ -13,6 +13,7 @@ import '../domain/kyc_data.dart';
 import 'bloc/kyc_bloc.dart';
 import 'bloc/kyc_event.dart';
 import 'bloc/kyc_state.dart';
+import 'kyc_review_comments.dart';
 
 class KycPage extends StatelessWidget {
   const KycPage({super.key});
@@ -27,13 +28,15 @@ class KycPage extends StatelessWidget {
       key:ObjectKey(api),
       create:(_) => KycBloc(KycRepository(api),isCurrent:()=>bloc.isCurrentSession(account))
         ..add(const KycLoad()),
-      child:const _KycForm(),
+      child:_KycForm(api:api,isCurrent:()=>bloc.isCurrentSession(account)),
     );
   }
 }
 
 class _KycForm extends StatefulWidget {
-  const _KycForm();
+  const _KycForm({required this.api,required this.isCurrent});
+  final InvestorApi api;
+  final bool Function() isCurrent;
   @override
   State<_KycForm> createState()=>_KycFormState();
 }
@@ -97,6 +100,9 @@ class _KycFormState extends State<_KycForm> {
         if(state.confirmed)const Text('Application submitted. Await the review decision.'),
         if(app!=null)Text('Status: ${state.confirmed?'Submitted':registrationStatusLabel(app.status)}'),
         if(app?.decisionReason!=null)Text(app!.decisionReason!),
+        if(app!=null&&!state.requiresReload&&!state.busy)
+          KycReviewComments(key:ValueKey((widget.api,app.id,app.version)),api:widget.api,
+            applicationId:app.id,isCurrent:widget.isCurrent),
         if(snapshot!=null&&app==null)
           ScreenButton(label:'Start identity verification',onPressed:enabled?()=>context.read<KycBloc>().add(const KycCreate()):null),
         if(app!=null&&!app.canSubmit)Text(registrationActionMessage(app)),

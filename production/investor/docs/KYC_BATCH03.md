@@ -23,7 +23,7 @@ Issue #93 B03-01–23; main `f8440d2727b7d5c5c91d07f505cf2d33914dc37e`. Engineer
 | B03-11 | Policy blocked | Renewal/expiry lifecycle requires policy and backend contract. |
 | B03-12 | Policy blocked | Existing financial access restrictions; expiry reminders and authorized transition depend on POL-02. |
 | B03-13 | Dependency | Batch 04 and approved bank/onboarding policy. |
-| B03-14 | Partial | Returned reason and correction supported; structured additional document requests need contract. |
+| B03-14 | Candidate partial | Returned reason and correction supported; own participant-visible review comments now integrated via migration 138 and existing GET /applications/:id/comments. Structured additional document requests need contract. |
 | B03-15 | Partial | Own application state, version/revision and owner reopen; full history/approved correction contract pending. |
 | B03-16 | Partial | Operator legal lifecycle migration 136, effective revision APIs; approved publication authority/content and admin HTTP residual. |
 | B03-17 | Policy blocked | Separate investor agreement not approved under POL-03. |
@@ -36,3 +36,5 @@ Issue #93 B03-01–23; main `f8440d2727b7d5c5c91d07f505cf2d33914dc37e`. Engineer
 
 ## Candidate tests and safeguards
 KYC review does not submit; immutable review fields, edit/cancel/refresh invalidation, required evidence/consent and session generation fence. Own consent receipt pagination validates UUIDs, hash, revision, time and strict descending cursor; no mutation. Existing backend remains authority; no policy or financial gate changes. New tests plus prior suite require exact-head CI. Mandatory browser acceptance, staging UAT, provider and operator acceptance retained.
+
+B03-14 follow-up: read-only comments use the current owned application ID, 50-row descending UUID cursor, participant-only strict projection, session checks before and after the network request, and reset on application/version change. No posting or document-request mutation. Malformed pages are not appended; ownership/session denial removes previous results. Six targeted regressions require fresh CI. Prior corrected head 3b002e806858b67a4cfae515072f565dee97c706 passed 196 tests and web/Android/iOS smoke in 49013612547/49013612502.

@@ -12,14 +12,22 @@ import 'package:shehnat_investor/features/kyc/presentation/kyc_page.dart';
 import 'participation_fixtures.dart';
 import 'package:shehnat_investor/features/kyc/presentation/bloc/kyc_bloc.dart';
 
-Future<void> mountKyc(WidgetTester tester,{String status='draft',bool legalReady=true}) async {
+Future<void> mountKyc(WidgetTester tester,{String status='draft',bool legalReady=true,void Function()? onComments}) async {
   final auth=AuthBloc(FixtureSessionRepository(initialCredential:'fixture'));
   final authenticated=auth.stream.firstWhere((s)=>s is AuthAuthenticated);
   auth.add(const AuthRestoreRequested());
   await authenticated;
   final client=ApiClient(baseUrl:'https://test.invalid',token:'fixture',httpClient:MockClient((r) async {
+    if(r.url.path=='/api/v1/applications/00000000-0000-0000-0000-000000000001/comments'){
+      onComments?.call();
+      expect(r.method,'GET');
+      expect(r.headers['authorization'],'Bearer fixture');
+      return http.Response(jsonEncode({'items':[{'id':'00000000-0000-0000-0000-000000000002',
+        'visibility':'participant','body':'Please clarify the residential address.','authoredByMe':false,
+        'createdAt':'2026-12-10T12:00:00Z'}],'nextBefore':null}),200);
+    }
     final Object body=switch(r.url.path){
-      '/api/v1/me/applications'=>{'items':[{'id':'app','application_type':'identity_kyc','status':status,'current_revision':1,'version':2,'decision_reason':status=='returned'?'Correct address':null}]},
+      '/api/v1/me/applications'=>{'items':[{'id':'00000000-0000-0000-0000-000000000001','application_type':'identity_kyc','status':status,'current_revision':1,'version':2,'decision_reason':status=='returned'?'Correct address':null}]},
       '/api/v1/me/kyc/profile'=>{'firstName':'Amina'},
       '/api/v1/me/kyc/legal-documents'=>{'ready':legalReady,'items':[
         for(final code in ['terms_of_service','privacy_notice'])
@@ -46,6 +54,20 @@ Future<void> revealKyc(WidgetTester tester,Finder target) async {
   expect(target.hitTestable(),findsOneWidget);
 }
 void main(){
+ testWidgets('returned KYC displays only requested participant comment history',(tester) async{
+  var reads=0;
+  await mountKyc(tester,status:'returned',onComments:()=>reads++);
+  expect(reads,0);
+  final show=find.text('View review comments');
+  await revealKyc(tester,show);
+  await tester.tap(show);
+  await tester.pumpAndSettle();
+  expect(reads,1);
+  expect(find.text('Please clarify the residential address.'),findsOneWidget);
+  expect(find.text('Review team'),findsOneWidget);
+  expect(find.byType(TextField),findsWidgets);
+ });
+
  testWidgets('incomplete form cannot reach confirmation or submit',(tester) async{
   await mountKyc(tester);
   final review=find.text('Review identity verification');

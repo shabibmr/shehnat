@@ -41,6 +41,7 @@ const investorEndpoints = <ApiEndpoint>[
     'KYC status',
   ),
   ApiEndpoint('POST', '/api/v1/me/applications', EndpointStatus.live, 'KYC'),
+  ApiEndpoint('GET', '/api/v1/applications/:id/comments', EndpointStatus.live, 'KYC participant review comments'),
   ApiEndpoint(
     'POST',
     '/api/v1/me/applications/:id/submit',
