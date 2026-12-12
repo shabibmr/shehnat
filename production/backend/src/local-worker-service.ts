@@ -1,3 +1,4 @@
+import {readOutboxQueueHealth,type QueueHealth} from './outbox-queue-health.js';
 import {dispatchDomainNotice} from './domain-notice-worker.js';
 import {dispatchFinancialNotice} from './financial-notice-worker.js';
 import {setTimeout as sleep} from 'node:timers/promises';
@@ -14,7 +15,8 @@ export async function dispatchLocalEvent(pool:Pick<Pool,'query'>):Promise<WorkSt
  return failed.rows[0]?.ok===true?'failed':'lease_lost';
 }
 /** Explicit service entry function; caller provisions an isolated restricted pool. No automatic launch. */
-export async function runLocalWorker(pool:Pick<Pool,'connect'>,signal:AbortSignal,report:(status:string)=>void){
+export async function runLocalWorker(pool:Pick<Pool,'connect'>,signal:AbortSignal,report:(status:string)=>void,observeQueue?:(sample:QueueHealth)=>void){
+ let nextQueueSample=0;
  while(!signal.aborted){
   let delay=0,discard=false;
   const client=await pool.connect();
@@ -27,6 +29,10 @@ export async function runLocalWorker(pool:Pick<Pool,'connect'>,signal:AbortSigna
    if(signal.aborted)break;
    let stage='registration';
    try{
+    if(observeQueue&&performance.now()>=nextQueueSample){
+     nextQueueSample=performance.now()+30000;stage='queue';observeQueue(await readOutboxQueueHealth(client));report('queue_sampled');stage='registration';
+    }
+    if(signal.aborted)break;
     const delivered=await deliverRegistrationInApp(client);report(delivered?'registration_delivered':'registration_idle');
     if(signal.aborted)break;
     const registration=await reconcileRegistrationEvent(client);report('registration_'+registration);

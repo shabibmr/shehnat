@@ -750,3 +750,9 @@ Owner explicitly approves integration of gated engineering foundations in PR #88
 - [ ] BE-CS-R3 — Approved mandatory consent enforcement, revocation and applicable financial consent rules.
 
 Preserve all ten existing BE-21/22/23/24/30 R1/R2 residuals, BE-20-R1–R5, all 102 historical migration identities and exact candidate 132–138, original branches, closed financial gates, provider/legal policy blockers, consolidated and exact-release browser acceptance and staging UAT. No live migration, deployment or financial activation approved. Scoped checkpoints: BE-25-PROVIDER-DEADLINE.md, BE-26-RESTORE-ACCEPTANCE.md, BE-27-DEPENDENCY-ACCEPTANCE-FINDINGS.md, BE-28-WORKER-HEALTH.md, BATCH-2-LEGAL-LIFECYCLE.md and BATCH-2-COMMENT-PROJECTION.md.
+
+
+## Backend Batch 3 candidate checkpoint (2026-12-12)
+
+- [ ] Continue all seven BE-23-R1, BE-24-R1/R2, BE-27-R1, BE-28-R1/R2 and BE-CS-R2 residuals. Initial functional slices authored and consolidated; exact generation and fresh acceptance pending. No residual closed. See [source reconciliation and workstream evidence](docs/production/BACKEND-BATCH3-RECONCILIATION-20261212.md).
+- Preserve 25 residual requirements, candidate migrations 139–142 and all historical identities. No financial or legal policy approval inferred. No live migration, deployment, provider or worker activation. Staging UAT and consolidated/exact-release browser acceptance remain mandatory.

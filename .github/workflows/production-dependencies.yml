@@ -3,10 +3,10 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['production/admin/package*.json','production/backend/package*.json','production/backend/Dockerfile*','production/staging/Admin.Dockerfile','.github/workflows/production-dependencies.yml']
+    paths: ['production/admin/package*.json','production/backend/package*.json','production/backend/Dockerfile*','production/backend/scripts/installed-artifact-inventory.mjs','production/backend/scripts/dependency-preflight.mjs','production/staging/Admin.Dockerfile','.github/workflows/production-dependencies.yml']
   pull_request:
     branches: [main]
-    paths: ['production/admin/package*.json','production/backend/package*.json','production/backend/Dockerfile*','production/staging/Admin.Dockerfile','.github/workflows/production-dependencies.yml']
+    paths: ['production/admin/package*.json','production/backend/package*.json','production/backend/Dockerfile*','production/backend/scripts/installed-artifact-inventory.mjs','production/backend/scripts/dependency-preflight.mjs','production/staging/Admin.Dockerfile','.github/workflows/production-dependencies.yml']
 permissions:
   contents: read
 # One run per PR: a new push cancels that PR's older run. Runs on main finish.
@@ -56,3 +56,17 @@ jobs:
           mkdir -p production/admin/investor-web
           printf '%s\n' '<!doctype html><title>CI-only Investor placeholder</title>' > production/admin/investor-web/index.html
           docker build -t shehnat-admin-ci -f production/staging/Admin.Dockerfile --build-arg VITE_FIREBASE_API_KEY=ci-placeholder --build-arg VITE_FIREBASE_PROJECT_ID=ci-placeholder production/admin
+
+      - name: Inventory actual runtime files and installed OS packages
+        run: |
+          mkdir -p "$RUNNER_TEMP/installed-evidence"
+          for image in shehnat-backend-ci shehnat-backend-staging-ci; do
+            docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint node -v "$GITHUB_WORKSPACE/production/backend/scripts:/audit:ro" "$image" /audit/installed-artifact-inventory.mjs /app --runtime --dpkg > "$RUNNER_TEMP/installed-evidence/$image.json"
+            docker image inspect --format '{{.Id}}' "$image" > "$RUNNER_TEMP/installed-evidence/$image.image-id"
+          done
+          sha256sum "$RUNNER_TEMP/installed-evidence/"*
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: backend-installed-artifact-evidence
+          path: ${{ runner.temp }}/installed-evidence
+          if-no-files-found: error
