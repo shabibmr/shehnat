@@ -53,7 +53,7 @@ Groups 01 and 02 can run in parallel, then Group 03 establishes restricted stagi
 | --- | --- | --- |
 | STG-01 | Implemented — live evidence pending | Verify VPS, Docker/Compose configuration and deployment environment settings. |
 | STG-02 | Blocked — bootstrap and operator receipts | Reconcile actual Supabase migration history, full filenames, checksums and applied receipts against main. |
-| STG-03 | Open | Prepare and validate outstanding append-only migrations; test fresh and upgrade paths. |
+| STG-03 | Implemented — disposable CI pending | Prepare and validate outstanding append-only migrations; test fresh and upgrade paths. |
 | STG-04 | Open | Verify restricted runtime database permissions, grants and privileged-operation denials. |
 | STG-05 | Open | Verify TLS, CSP, reverse proxy and same-origin routing. |
 | STG-06 | Open | Configure Firebase Identity Platform with operator approval. |
@@ -322,3 +322,7 @@ Baseline `f8440d2727b7d5c5c91d07f505cf2d33914dc37e`. Effective Compose configura
 
 ## Group 02 — STG-02 read-only history checkpoint
 2026-12-12 19:30:38.870027+00: staging PG17.12, 51 receipts. 39/39 numbered SQL receipts through 039 exactly match the baseline repository blob identities; 116 repository migration files, 76 unmatched after 039, 1 nonidentical PG17 bootstrap (000), 11 seed/operator receipts not yet independently reconciled. The current UUIDv7 compatibility function exists with security invoker and pinned search_path; this does not establish exact migration identity. See [migration evidence](docs/GROUP-02-MIGRATION-HISTORY.md) and full checksum inventory. Planner must refuse the missing earlier 000 identity; no fabricated receipt, replay, rename, gap bypass, migration, deployment or financial activation. STG-02 and BE-26-R2 remain blocked; canonical ADM count stays 57/102.
+
+
+## Group 02 — STG-03 synthetic upgrade checkpoint
+Added a dedicated PG17/18 disposable-only upgrade CI job, pinned to main `f8440d2727b7d5c5c91d07f505cf2d33914dc37e`: exactly 40 repository files (000–039), all seven reference seeds, a synthetic posted journal with 9,007,199,254,740,993 cents, then the 76 later files, retaining both 052 identities. Assertions check historical journal/entry and wallet fingerprint, exact cents and closed financial gates before and after upgrade. Existing fresh-install, rollback, restore and later upgrade checks are preserved. No new or edited migration SQL. This is a repository-baseline simulation, not a reconstruction of actual staging operator/bootstrap effects; STG-02 remains blocked. Tests authored; consolidated PostgreSQL CI not yet executed.

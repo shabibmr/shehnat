@@ -186,3 +186,24 @@ jobs:
         run: bash database/tests/investor_core_upgrade.sh
       - if: always()
         uses: ./.github/actions/local-postgres-stop
+
+  staging-039-upgrade:
+    # Repository baseline 000–039 plus synthetic history, NOT the actual staging bootstrap.
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        pg: ['17', '18']
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/local-postgres
+        with:
+          version: ${{ matrix.pg }}
+          database: shehnat_ci_staging_upgrade
+      - name: Verify the full synthetic upgrade from the repository 039 baseline
+        run: bash database/tests/staging_039_upgrade.sh
+      - if: always()
+        uses: ./.github/actions/local-postgres-stop
