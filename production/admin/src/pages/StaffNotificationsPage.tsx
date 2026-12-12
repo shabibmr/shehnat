@@ -14,7 +14,7 @@ export function StaffNotificationsPage(){
  const mark=useMutation({mutationFn:markNotificationRead,onSuccess:()=>setCursors([null]),onSettled:()=>qc.invalidateQueries({queryKey:['staff-notifications',me.id]})});
  const busy=q.isFetching||mark.isPending;
  return <Page title="Notifications">
- <Card title="Inbox"><div className="audit-actions"><label className="field"><span className="label">Show</span><select value={unread?'unread':'all'} disabled={busy} onChange={e=>{setUnread(e.target.value==='unread');setCursors([null]);}}><option value="all">All notifications</option><option value="unread">Unread only</option></select></label><button type="button" className="btn btn-secondary" disabled={busy} onClick={()=>void q.refetch()}>Refresh</button></div>
+ <Card title="Inbox"><div className="audit-actions"><div className="field"><label className="label" htmlFor="staff-notification-filter">Show</label><select id="staff-notification-filter" value={unread?'unread':'all'} disabled={busy} onChange={e=>{setUnread(e.target.value==='unread');setCursors([null]);}}><option value="all">All notifications</option><option value="unread">Unread only</option></select></div><button type="button" className="btn btn-secondary" disabled={busy} onClick={()=>void q.refetch()}>Refresh</button></div>
  {mark.error&&<ErrorNote error={mark.error}/>}
  {q.isPending?<Loading/>:q.error?<ErrorNote error={q.error}/>:<>
  <p role="status">{q.data.unreadCount} unread notifications</p>

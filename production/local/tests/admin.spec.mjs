@@ -558,7 +558,12 @@ test('staff assignment inbox is recipient-scoped, read marking is durable, and s
  expect((await page.request.post(readPath,{headers:auth('investor')})).status()).toBe(403);
  await page.getByRole('link',{name:/^Notifications/}).click();
  await expect(page.getByRole('heading',{name:'Notifications',exact:true})).toBeVisible();
- await page.getByLabel('Show',{exact:true}).selectOption('unread');
+ const inboxFilter=page.getByRole('combobox',{name:'Show',exact:true});
+ await expect(inboxFilter).toBeVisible();
+ await expect(inboxFilter).toBeEnabled();
+ await expect(inboxFilter).toHaveValue('all');
+ await inboxFilter.selectOption('unread');
+ await expect(inboxFilter).toHaveValue('unread');
  await expect(page.getByText(unread.unreadCount+' unread notifications',{exact:true})).toBeVisible();
  const marked=page.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname===readPath);
  await page.getByRole('button',{name:'Mark as read',exact:true}).first().click();
