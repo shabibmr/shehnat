@@ -7,6 +7,15 @@ import 'package:shehnat_deal_broker/core/domain/session_repository.dart';
 import 'package:shehnat_deal_broker/features/onboarding/data/onboarding_repository.dart';
 import 'package:shehnat_deal_broker/features/onboarding/domain/registration.dart';
 void main(){
+  test('approved exposure is exact USD cents, never an inferred balance', () {
+    expect(approvedExposureUsd('12345'), 'USD 123.45');
+    expect(approvedExposureUsd('999999999999999999'), 'USD 9999999999999999.99');
+    expect(approvedExposureUsd(1), 'USD 0.01');
+    for (final value in [null, '0', '-1', '12.5', '1e6', 1.25, 9007199254740992]) {
+      expect(approvedExposureUsd(value), isNull);
+    }
+  });
+
   test('own KYC review binds application id, status and version', () async {
     const id = '11111111-1111-1111-1111-111111111111';
     final app = RegistrationApplication.fromJson({

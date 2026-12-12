@@ -137,6 +137,43 @@ bool adultAt(DateTime birth,DateTime now){
   final age=now.year-birth.year-((now.month<birth.month||(now.month==birth.month&&now.day<birth.day))?1:0);
   return age>=18;
 }
+/// The manager profile read returns USD cents, not dollars. Never round a
+/// floating point value or infer a used/available limit from this field.
+String? approvedExposureUsd(Object? value) {
+  final String cents;
+  if (value is String) {
+    cents = value;
+  } else if (value is int && value >= 0 && value <= 9007199254740991) {
+    cents = value.toString();
+  } else {
+    return null;
+  }
+  if (!RegExp(r'^[0-9]{1,18}
+  OnboardingSnapshot(this.apps,this.profile,this.identity,this.legal,this.countries,this.recovered,{this.identityReview});
+  final IdentityReview? identityReview;
+  final List<RegistrationApplication> apps;
+  final Json profile,identity,legal;
+  final List<Json> countries,recovered;
+  RegistrationApplication? application(String type){
+    final matching=apps.where((a)=>a.type==type&&a.status!='withdrawn').toList();
+    final active=matching.where((a)=>a.status!='approved').toList();
+    if(active.length>1)throw StateError('Ambiguous application state');
+    return active.isNotEmpty?active.single:matching.firstOrNull;
+  }
+  bool get identityApproved=>identity['kycStatus']=='approved';
+  bool get identityExpired=>identity['kycStatus']=='expired';
+}
+).hasMatch(cents)) {
+    return null;
+  }
+  final amount = BigInt.parse(cents);
+  if (amount == BigInt.zero) {
+    return null;
+  }
+  final hundred = BigInt.from(100);
+  return 'USD ${amount ~/ hundred}.${(amount % hundred).toString().padLeft(2, '0')}';
+}
+
 final class OnboardingSnapshot {
   OnboardingSnapshot(this.apps,this.profile,this.identity,this.legal,this.countries,this.recovered,{this.identityReview});
   final IdentityReview? identityReview;

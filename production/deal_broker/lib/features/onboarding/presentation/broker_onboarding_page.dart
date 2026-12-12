@@ -173,7 +173,20 @@ class _OnboardingFormState extends State<_OnboardingForm>{
       ],
       if(profile is Map)ShehnatPanel(title:tr('Broker profile','الملف التجاري'),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Text(profile['trading_name'] as String),Text(tr('Role: $role','الدور: $role')),
-        Text(tr('Approved exposure limit (server value): ${profile['exposure_limit']}','حد التعرض المعتمد: ${profile['exposure_limit']}')),
+        if(profile['registration_number'] is String)
+          Text(tr('Registration number: ${profile['registration_number']}','رقم التسجيل: ${profile['registration_number']}')),
+        if(profile['trading_activities'] is String)
+          Text(tr('Activities: ${profile['trading_activities']}','الأنشطة: ${profile['trading_activities']}')),
+        if(profile['years_of_experience'] is int)
+          Text(tr('Years of experience: ${profile['years_of_experience']}','سنوات الخبرة: ${profile['years_of_experience']}')),
+        if(profile['previous_shipment_count'] is int)
+          Text(tr('Previous shipments: ${profile['previous_shipment_count']}','الشحنات السابقة: ${profile['previous_shipment_count']}')),
+        if(profile['version'] is int)
+          Text(tr('Profile version: ${profile['version']}','نسخة الملف: ${profile['version']}')),
+        if(approvedExposureUsd(profile['exposure_limit']) case final String amount)
+          Text(tr('Approved exposure limit: $amount','حد التعرض المعتمد: $amount'))
+        else
+          Text(tr('Approved exposure limit unavailable','حد التعرض المعتمد غير متاح')),
         Text(tr('Used and available exposure require a server read model.','التعرض المستخدم والمتاح يتطلب بيانات الخادم.')),
       ])),
       ShehnatButton(label:tr('Refresh status','تحديث الحالة'),variant:ShehnatButtonVariant.secondary,onPressed:enabled||s.requiresRefresh&&!s.busy?()=>bloc.add(const OnboardingLoad()):null),

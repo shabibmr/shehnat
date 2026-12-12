@@ -39,12 +39,12 @@ final class OnboardingRepository {
     final legal=await legalDocuments();
     final countriesResult=await countries();
     final recovered=await recoverEvidence();
-    final countries=(countriesResult['items'] as List).map((e)=>Map<String,dynamic>.from(e as Map)).toList();
+    final countryRows=(countriesResult['items'] as List).map((e)=>Map<String,dynamic>.from(e as Map)).toList();
     final evidence=(recovered['items'] as List).map((e)=>Map<String,dynamic>.from(e as Map)).toList();
-    final snapshot=OnboardingSnapshot(apps,manager,identity,legal,countries,evidence);
+    final snapshot=OnboardingSnapshot(apps,manager,identity,legal,countryRows,evidence);
     final application=snapshot.application('identity_kyc');
     final review=application==null?null:await identityReview(application);
-    return OnboardingSnapshot(apps,manager,identity,legal,countries,evidence,identityReview:review);
+    return OnboardingSnapshot(apps,manager,identity,legal,countryRows,evidence,identityReview:review);
   }
 
   Future<List<RegistrationApplication>> create(String type) async {
