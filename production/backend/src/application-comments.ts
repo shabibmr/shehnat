@@ -5,6 +5,14 @@ import {tx} from './db.js';
 const uuid={type:'string',pattern:'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'};
 const obj=(properties:Record<string,unknown>)=>({type:'object',additionalProperties:false,required:Object.keys(properties),properties});
 export function registerApplicationComments(app:FastifyInstance,pool:Pool,verify:Verify){
+ const listPath='/api/v1/applications/:id/comments';
+ app.get<{Params:{id:string};Querystring:{before?:string;limit?:number}}>(listPath,{schema:{security:[{bearerAuth:[]}],params:obj({id:uuid}),querystring:{type:'object',additionalProperties:false,properties:{before:uuid,limit:{type:'integer',minimum:1,maximum:50}}},response:{200:obj({items:{type:'array',items:obj({id:uuid,body:{type:'string'},visibility:{type:'string',enum:['participant']},authoredByMe:{type:'boolean'},createdAt:{type:'string',format:'date-time'}})},nextBefore:{anyOf:[uuid,{type:'null'}]}})}}},async(req,reply)=>{
+  reply.header('Cache-Control','no-store');const a=await actor(req,pool,verify);customer(a);
+  try{
+   const {rows}=await pool.query('SELECT public.list_own_application_comments($1,$2,$3,$4) result',[a.id,req.params.id,req.query.before??null,req.query.limit??50]);
+   return rows[0].result;
+  }catch(e){const code=(e as {code?:string}).code;if(code==='P0002')throw new ApiError(404,'not_found');if(code==='22023')throw new ApiError(400,'invalid_request');throw e}
+ });
  app.post<{Params:{id:string};Body:{body:string;visibility:'participant'}}>('/api/v1/applications/:id/comments',{schema:{security:[{bearerAuth:[]}],params:obj({id:uuid}),body:obj({body:{type:'string',minLength:1,maxLength:4000},visibility:{type:'string',enum:['participant']}}),response:{200:obj({id:uuid,applicationId:uuid,visibility:{type:'string',enum:['participant']},createdAt:{type:'string',format:'date-time'}})}}},async(req,reply)=>{
   reply.header('Cache-Control','no-store');const a=await actor(req,pool,verify);customer(a);
   const key=req.headers['idempotency-key'];if(typeof key!=='string'||!/^[A-Za-z0-9_.:-]{1,100}$/.test(key))throw new ApiError(400,'idempotency_key_required');
