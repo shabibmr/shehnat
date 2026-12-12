@@ -3,6 +3,7 @@ import {useQuery} from '@tanstack/react-query';
 import {readShipmentAmendments} from '../api/amendmentRead';
 import {dateTime,humanize,usd} from '../lib/format';
 import {Empty,ErrorNote,Loading,Status} from './ui';
+import {ShipmentAmendmentCommands} from './ShipmentAmendmentCommands';
 
 export function ShipmentAmendmentHistory({shipmentId}:{shipmentId:string}){
  const [offset,setOffset]=useState(0);
@@ -22,7 +23,8 @@ export function ShipmentAmendmentHistory({shipmentId}:{shipmentId:string}){
    <h3>Incident history</h3>
    {q.data.incidents.length?<ul className="list">{q.data.incidents.map(a=><li key={a.id}>{humanize(a.kind)} · <Status value={a.status}/> · {dateTime(a.createdAt)} · Version {a.version} · Proposed outcome: {humanize(a.outcome)}<p>{a.reason}</p>{a.decisionReason&&<p>Decision: {a.decisionReason}</p>}</li>)}</ul>:<Empty>No incidents on this page.</Empty>}
    <button type="button" className="btn btn-secondary" disabled={offset===0||q.isFetching} onClick={()=>setOffset(Math.max(0,offset-100))}>Previous</button>{' '}<button type="button" className="btn btn-secondary" disabled={(!q.data.hasMore&&!q.data.incidentsHasMore)||offset>=100000||q.isFetching} onClick={()=>setOffset(offset+100)}>Next</button>
-   <p className="muted">Read-only server projection. This view does not approve amendments, write-offs or resales and does not authorize settlement or financial execution.</p>
+   <p className="muted">Server projection. Amendment approval, financial incident resolution and settlement execution are not available here.</p>
+   <ShipmentAmendmentCommands shipmentId={shipmentId} projection={q.data} refreshing={q.isFetching}/>
   </>}
  </section>;
 }
