@@ -1,5 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shehnat_investor/api/api_client.dart';
+import 'package:shehnat_investor/api/support_reference.dart';
 import 'package:shehnat_investor/models/json_read.dart';
 import 'package:shehnat_investor/features/authentication/domain/repositories/session_repository.dart';
 import '../data/inbox.dart';
@@ -52,7 +53,7 @@ final class InboxCubit extends Cubit<InboxState> {
       if(!_active||gen!=_generation)return;
       final retain=more&&!_denied(error);
       emit(InboxState(items:retain?prior.items:const [],cursor:retain?cursor:null,
-        unreadOnly:unread,unreadCount:retain?prior.unreadCount:'0',error:'Unable to load notifications. Try again.'));
+        unreadOnly:unread,unreadCount:retain?prior.unreadCount:'0',error:'Unable to load notifications. Try again.${safeSupportReference(error)}'));
     }
   }
 
@@ -64,13 +65,37 @@ final class InboxCubit extends Cubit<InboxState> {
       unreadCount:prior.unreadCount,busy:true));
     try{
       final result=await api.markNotificationRead(id);
-      if(reqString(result,'id')!=id||reqString(result,'readAt').isEmpty)throw const FormatException('Invalid read receipt');
-      if(_active&&gen==_generation)await refresh();
+      final readAt=reqString(result,'readAt');
+      if(reqString(result,'id')!=id||DateTime.tryParse(readAt)==null){
+        throw const FormatException('Invalid read receipt');
+      }
+      if(!_active||gen!=_generation)return;
+      // Fetch an authoritative count without dropping older loaded pages.
+      // Keep the existing continuation boundary; explicit refresh starts a new traversal.
+      final fresh=InboxPage.fromJson(await api.notifications(unread:prior.unreadOnly));
+      if(!_active||gen!=_generation)return;
+      if(prior.unreadOnly&&fresh.items.any((item)=>item.readAt!=null)){
+        throw const FormatException('Unexpected read item');
+      }
+      final merged=<String,InboxItem>{
+        for(final item in prior.items)item.id:item,
+        for(final item in fresh.items)item.id:item,
+      };
+      if(prior.unreadOnly){
+        merged.remove(id);
+      }else{
+        final item=merged[id];
+        if(item!=null)merged[id]=item.read(readAt);
+      }
+      final items=merged.values.where((item)=>!prior.unreadOnly||item.readAt==null).toList()
+        ..sort((a,b)=>b.id.toLowerCase().compareTo(a.id.toLowerCase()));
+      emit(InboxState(items:items,cursor:prior.cursor,unreadOnly:prior.unreadOnly,
+        unreadCount:fresh.unreadCount));
     }catch(error){
       if(!_active||gen!=_generation)return;
       final retain=!_denied(error);
       emit(InboxState(items:retain?prior.items:const [],cursor:retain?prior.cursor:null,
-        unreadOnly:prior.unreadOnly,unreadCount:retain?prior.unreadCount:'0',error:'Read status not confirmed. Refresh or retry.'));
+        unreadOnly:prior.unreadOnly,unreadCount:retain?prior.unreadCount:'0',error:'Read status not confirmed. Refresh or retry.${safeSupportReference(error)}'));
     }
   }
 }

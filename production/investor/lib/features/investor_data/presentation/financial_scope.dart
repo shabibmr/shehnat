@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:shehnat_investor/models/records.dart';
 import 'package:shehnat_investor/features/discovery/presentation/bloc/discovery_bloc.dart';
 import 'package:shehnat_investor/features/discovery/presentation/bloc/discovery_event.dart';
@@ -31,9 +32,10 @@ final class FinancialScope {
   WalletStatementBloc? _statement;
   ReadBloc<PortfolioData>? _portfolio;
   ReadBloc<PostedReturns>? _returns;
-  final _progress = <String, ReadBloc<ListingProgress>>{};
+  final _progress = <(String,String?), ReadBloc<ListingProgress>>{};
   final _details = <String, ReadBloc<ListingDetail>>{};
-  final _holdings = <String, ReadBloc<HoldingData>>{};
+  final _holdings = <(String,String?), ReadBloc<HoldingData>>{};
+  final _listingLeases=<String,int>{};
   final _participations = <String, ReadBloc<ParticipationContext>>{};
 
   void _ensureOpen() {
@@ -67,18 +69,18 @@ final class FinancialScope {
   ReadBloc<PortfolioData> get portfolio {
     _ensureOpen();
     return _portfolio ??= _start(_repository.portfolio, loadMore: (page) async =>
-      page.hasMore ? page.append(await _repository.portfolio(offset: page.nextOffset)) : page);
+      page.hasMore ? page.append(await _repository.portfolio(offset:page.nextOffset,snapshot:page.snapshot)) : page);
   }
 
   ReadBloc<PostedReturns> get postedReturns {
     _ensureOpen();
     return _returns ??= _start(_repository.postedReturns, loadMore: (page) async =>
-      page.hasMore ? page.append(await _repository.postedReturns(offset: page.nextOffset)) : page);
+      page.hasMore ? page.append(await _repository.postedReturns(offset:page.nextOffset,snapshot:page.snapshot)) : page);
   }
 
-  ReadBloc<ListingProgress> progress(String id) {
+  ReadBloc<ListingProgress> progress(String id,{String? versionId}) {
     _ensureOpen();
-    return _progress.putIfAbsent(id, () => _start(() => _repository.progress(id)));
+    return _progress.putIfAbsent((id,versionId),()=>_start(()=>_repository.progress(id,versionId:versionId)));
   }
 
   ReadBloc<ListingDetail> listing(String id) {
@@ -86,11 +88,52 @@ final class FinancialScope {
     return _details.putIfAbsent(id, () => _start(() => _repository.listing(id)));
   }
 
-  ReadBloc<HoldingData> holding(String id) {
+  ReadBloc<HoldingData> holding(String id,{String? versionId}) {
     _ensureOpen();
-    return _holdings.putIfAbsent(id, () => _start(() => _repository.holding(id),
-      loadMore: (page) async => page.hasMore
-        ? page.append(await _repository.holding(id, offset: page.nextOffset)) : page));
+    return _holdings.putIfAbsent((id,versionId),()=>_start(()=>_repository.holding(id,versionId:versionId),
+      loadMore:(page)async=>page.hasMore
+        ? page.append(await _repository.holding(id,offset:page.nextOffset,
+          versionId:versionId??page.holding.versionId,snapshot:page.snapshot)):page));
+  }
+
+  /// Detail loaders are shared by live routes for the same listing only.
+  void retainListing(String id){
+    _ensureOpen();
+    _listingLeases.update(id,(count)=>count+1,ifAbsent:()=>1);
+  }
+
+  void releaseListing(String id){
+    if(_closed)return;
+    final count=_listingLeases[id];
+    if(count==null)return;
+    if(count>1){
+      _listingLeases[id]=count-1;
+      return;
+    }
+    _listingLeases.remove(id);
+    final detail=_details.remove(id);
+    final participation=_participations.remove(id);
+    if(detail!=null)unawaited(detail.close());
+    if(participation!=null)unawaited(participation.close());
+    for(final key in _progress.keys.where((key)=>key.$1==id).toList()){
+      unawaited(_progress.remove(key)!.close());
+    }
+    for(final key in _holdings.keys.where((key)=>key.$1==id).toList()){
+      unawaited(_holdings.remove(key)!.close());
+    }
+  }
+
+  void refreshDashboardReads(){
+    _ensureOpen();
+    _wallet?.add(const ReadRequested());
+    _listings?.add(const ReadRequested());
+    _portfolio?.add(const ReadRequested());
+  }
+
+  void refreshPortfolioReads(){
+    _ensureOpen();
+    _portfolio?.add(const ReadRequested());
+    _returns?.add(const ReadRequested());
   }
 
   ReadBloc<ParticipationContext> participation(String id) {
@@ -105,6 +148,10 @@ final class FinancialScope {
     _wallet?.add(const ReadRequested());
     _transactions?.add(const ReadRequested());
     _statement?.add(const WalletStatementRefreshRequested());
+    // Participation uses its own wallet snapshot; refresh already-open contexts.
+    for(final bloc in _participations.values) {
+      bloc.add(const ReadRequested());
+    }
   }
 
   /// Reload only instantiated views after an authenticated server receipt.
@@ -112,15 +159,15 @@ final class FinancialScope {
     _ensureOpen();
     _listings?.add(const ReadRequested());
     _discovery?.add(const DiscoveryRefreshRequested());
-    _wallet?.add(const ReadRequested());
-    _transactions?.add(const ReadRequested());
-    _statement?.add(const WalletStatementRefreshRequested());
-    _portfolio?.add(const ReadRequested());
-    _returns?.add(const ReadRequested());
-    _progress[listingId]?.add(const ReadRequested());
+    refreshWalletReads();
+    refreshPortfolioReads();
     _details[listingId]?.add(const ReadRequested());
-    _holdings[listingId]?.add(const ReadRequested());
-    _participations[listingId]?.add(const ReadRequested());
+    for(final entry in _progress.entries.where((entry)=>entry.key.$1==listingId)){
+      entry.value.add(const ReadRequested());
+    }
+    for(final entry in _holdings.entries.where((entry)=>entry.key.$1==listingId)){
+      entry.value.add(const ReadRequested());
+    }
   }
 
   Future<void> close() async {
@@ -139,6 +186,7 @@ final class FinancialScope {
       for (final bloc in _holdings.values) bloc.close(),
       for (final bloc in _participations.values) bloc.close(),
     ]);
+    _listingLeases.clear();
     _details.clear();
     _holdings.clear();
     _participations.clear();

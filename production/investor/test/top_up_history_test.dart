@@ -12,6 +12,24 @@ Map<String,dynamic> history({Object amount = '9007199254740993'}) => {
 };
 
 void main() {
+  test('owned keyset continuation retains exact values and rejects overlapping pages', () {
+    const newest='00000000-0000-4000-8000-000000000003';
+    const older='00000000-0000-4000-8000-000000000002';
+    Map<String,dynamic> page(String id,{bool more=false}) {
+      final value=history();
+      final row=(value['items'] as List).single as Map<String,dynamic>;
+      return {...value,'items':[ {...row,'id':id} ],'hasMore':more,
+        'nextCursor':more?id:null};
+    }
+    final first=TopUpHistory.fromJson(page(newest,more:true));
+    expect(first.canLoadMore,isTrue);
+    final result=first.append(TopUpHistory.fromJson(page(older)));
+    expect(result.items.map((r)=>r.id),[newest,older]);
+    expect(result.items.last.amountCents,'9007199254740993');
+    expect(result.canLoadMore,isFalse);
+    expect(()=>first.append(TopUpHistory.fromJson(page(newest))),throwsFormatException);
+  });
+
   test('read-only request history preserves exact cents and disabled initiation', () {
     final value = TopUpHistory.fromJson(history());
     expect(value.initiationEnabled,isFalse);

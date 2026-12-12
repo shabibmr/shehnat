@@ -190,7 +190,15 @@ test('restricted ordinary manager deposit: permission, exact amount, replay, gat
   assert.equal(progress.json().expectedCostCents,t.funding_target_cents);
   assert.equal(typeof progress.json().paidExpenseCents,'string');
   const first=await call('GET',detail+'?limit=1&offset=0',investor);
-  const second=await call('GET',detail+'?limit=1&offset=1',investor);
+  assert.equal(first.statusCode,200,first.body);
+  assert.match(first.json().snapshot,/^[0-9a-f]{64}$/);
+  const second=await call('GET',detail+'?limit=1&offset=1&versionId='+f.version_id+'&snapshot='+first.json().snapshot,investor);
+  const historical=await call('GET',listing+'/progress?versionId='+f.version_id,investor);
+  assert.equal(historical.statusCode,200,historical.body);
+  assert.equal(historical.json().listingVersionId,f.version_id);
+  assert.equal(historical.json().listingId,f.listing_id);
+  assert.equal((await call('GET',listing+'/progress?versionId='+f.version_id,manager)).statusCode,404);
+  assert.equal((await call('GET',detail+'?versionId='+crypto.randomUUID(),investor)).statusCode,404);
   for(const page of [first,second]){assert.equal(page.statusCode,200,page.body);assert.equal(page.json().contributions.length,1);assert.equal(page.json().contributed_cents,'20000')}
   assert.equal(first.json().hasMore,true);assert.equal(second.json().hasMore,false);
   assert.deepEqual([first.json().contributions[0].id,second.json().contributions[0].id].sort(),ids.slice().sort());
@@ -235,7 +243,7 @@ test('restricted ordinary manager deposit: permission, exact amount, replay, gat
   } finally {await setup.query('ROLLBACK')}
   const draftReturns=await call('GET','/api/v1/me/returns?limit=1&offset=0',investor);
   assert.equal(draftReturns.statusCode,200,draftReturns.body);
-  assert.deepEqual(draftReturns.json(),{items:[],hasMore:false});
+  assert.deepEqual(draftReturns.json().items,[]);assert.equal(draftReturns.json().hasMore,false);assert.match(draftReturns.json().snapshot,/^[0-9a-f]{64}$/);
   const version=(await setup.query('SELECT version FROM listings WHERE id=$1',[f.listing_id])).rows[0].version;
   const cancellation=async(actor,request,v,action)=>(await setup.query('SELECT public.cancellation_command($1,$2,$3,$4,$5,$6) result',[actor,f.listing_id,request,v,action,'synthetic refund read reconciliation'])).rows[0].result;
   const proposed=await cancellation(f.maker_id,null,version,'propose');
@@ -243,6 +251,8 @@ test('restricted ordinary manager deposit: permission, exact amount, replay, gat
   await setup.query("UPDATE system_settings SET value='true'::jsonb WHERE key='finance.cancellation_refunds_enabled'");
   const executed=await cancellation(f.checker_id,accepted.id,accepted.version,'execute');assert.equal(executed.status,'executed');
   await checkPortfolio(true);
+  const stale=await call('GET',detail+'?limit=1&offset=1&versionId='+f.version_id+'&snapshot='+first.json().snapshot,investor);
+  assert.equal(stale.statusCode,409,stale.body);assert.equal(stale.json().code,'financial_snapshot_changed');
   await assert.rejects(setup.query('UPDATE listings SET current_revision=current_revision+1 WHERE id=$1',[f.listing_id]),e=>e.code==='P0001');
   assert.equal((await setup.query('SELECT balance_cents::text b FROM ledger_balances WHERE account_id=$1',[investorWallet])).rows[0].b,'30000');
   assert.equal((await setup.query("SELECT b.balance_cents::text b FROM ledger_balances b JOIN ledger_accounts a ON a.id=b.account_id WHERE a.kind='escrow' AND a.listing_id=$1",[f.listing_id])).rows[0].b,'0');

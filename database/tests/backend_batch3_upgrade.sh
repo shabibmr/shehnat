@@ -15,6 +15,8 @@ p(){ psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 "$@"; }
 mapfile -t baseline < <(git ls-tree -r --name-only "$base" -- database/migrations | grep -E '\.sql$')
 [[ ${#baseline[@]} == 109 ]]
 git diff --exit-code "$base" HEAD -- "${baseline[@]}"
+# Freeze this historical test at the accepted Batch 3 inventory. Later
+# migrations get independent upgrade tests and cannot change these files.
 batch3=11e23f1381c54a9a546da53b1e151a7e6818548f
 git merge-base --is-ancestor "$batch3" HEAD
 mapfile -t delta < <(git diff --name-only --diff-filter=A "$base" "$batch3" -- database/migrations)
