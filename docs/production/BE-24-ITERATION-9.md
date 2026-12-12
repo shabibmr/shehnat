@@ -6,3 +6,6 @@ Lease one pool client across capability verification and job processing to elimi
 
 ## Iteration 11
 Existing CI at d7bd0596: backend job 150506446960 and API generation job 150506446856 failed during TypeScript parsing of treasury-export-jobs.ts:20. Remove accidentally duplicated route block embedded in the list limit regex and restore anchored 1–50 query validation. Preserve all five intended routes, authorization and no-store headers. Fresh backend and exact API generation required; no financial or runtime activation.
+
+## Iteration 12
+At 1ca718fd exact declaration drift 48935957656 and Admin build 48935957677 passed. PG18 job 150509213265 passed; browser 150509213672 failed local readiness exit 7, retain for consolidated acceptance. Prior code head 9e1fb04b passed backend 48935682548 and database 48935682632. Candidate migrations 075/077/080/082/086/088/090/091/095 become 111/113/116/118/122/124/126/127/131 preserving SQL content and relative order; retain Admin 074–086 reservations. Staging history through 039 and absent treasury export jobs verified read-only. Other inventories require operator confirmation before release. No runtime provisioning or financial activation. Fresh validation pending.
