@@ -12,6 +12,26 @@ void main(){
  test('invalid cursor rejected',(){
   expect(()=>InboxPage.fromJson({'items':[row()],'nextCursor':'bad','unreadCount':'1'}),throwsFormatException);
  });
+ test('read acknowledgement retains older loaded page and authoritative count',()async{
+  const newer='00000000-0000-0000-0000-000000000002';
+  var marked=false;
+  final client=ApiClient(baseUrl:'https://test.invalid',token:'token',httpClient:MockClient((request)async{
+   if(request.method=='POST'){
+    marked=true;
+    return http.Response(jsonEncode({'id':id,'readAt':'2026-12-10T01:00:00Z'}),200);
+   }
+   final older=request.url.queryParameters['before']!=null;
+   final item=older?row():{...row(),'id':newer};
+   return http.Response(jsonEncode({'items':[item],'nextCursor':older?null:newer,'unreadCount':marked?'1':'2'}),200);
+  }));
+  final cubit=InboxCubit(InvestorApi(client),current:()=>true);
+  addTearDown(client.close);addTearDown(cubit.close);
+  await cubit.refresh();await cubit.more();await cubit.markRead(id);
+  expect(cubit.state.items.map((item)=>item.id),[newer,id]);
+  expect(cubit.state.items.last.readAt,isNotNull);
+  expect(cubit.state.cursor,isNull);
+  expect(cubit.state.unreadCount,'1');
+ });
  test('authenticated inbox and idempotent read acknowledgement refresh',()async{
   var marked=false;
   final client=ApiClient(baseUrl:'https://test.invalid',token:'token',httpClient:MockClient((request)async{

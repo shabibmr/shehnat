@@ -1,5 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shehnat_investor/api/api_client.dart';
+import 'package:shehnat_investor/features/authentication/domain/repositories/session_repository.dart';
 import 'package:shehnat_investor/participation/contribution_lock.dart';
 import 'package:shehnat_investor/participation/submission.dart';
 import '../data/withdrawal_data.dart';
@@ -36,8 +37,8 @@ class WithdrawalCubit extends Cubit<WithdrawalState> {
       final saved=await store.read(account);
       final data=await WithdrawalData.load(api);
       if(_valid&&generation==_generation)emit(WithdrawalState(data:data,intent:saved));
-    } catch (_) {
-      if(_valid&&generation==_generation)emit(const WithdrawalState(error:'Unable to load withdrawal information. Refresh before continuing.'));
+    } catch(error) {
+      if(_valid&&generation==_generation)emit(WithdrawalState(error:'Unable to load withdrawal information. Refresh before continuing.'+safeSupportReference(error)));
     }
   }
 
@@ -54,9 +55,9 @@ class WithdrawalCubit extends Cubit<WithdrawalState> {
         intent:before.intent,receipt:before.receipt));
     } catch(error) {
       if(!_valid||generation!=_generation)return;
-      final denied=error is ApiException&&(error.status==401||error.status==403);
-      emit(WithdrawalState(data:denied?null:data,intent:before.intent,
-        receipt:denied?null:before.receipt,error:'Unable to load older withdrawals. Refresh or retry.'));
+      final denied=error is SessionRevoked||(error is ApiException&&(error.status==401||error.status==403));
+      emit(WithdrawalState(data:denied?null:data,intent:denied?null:before.intent,
+        receipt:denied?null:before.receipt,error:'Unable to load older withdrawals. Refresh or retry.'+safeSupportReference(error)));
     }
   }
 
@@ -118,9 +119,9 @@ class WithdrawalCubit extends Cubit<WithdrawalState> {
       });
       if(_valid&&state.busy){emit(WithdrawalState(data:data,intent:retained,
         error:acquired?'Request not dispatched. Refresh access before continuing.':'Another window is resolving a withdrawal. Refresh before continuing.'));}
-    } catch (_) {
+    } catch(error) {
       if(_valid){emit(WithdrawalState(data:data,intent:retained,
-        error:retained==null?'Request was not confirmed. Refresh before trying again.':'Result is unresolved. Retry only this saved request; do not create another.'));}
+        error:(retained==null?'Request was not confirmed. Refresh before trying again.':'Result is unresolved. Retry only this saved request; do not create another.')+safeSupportReference(error)));}
     } finally {_command=false;_active.remove(account);}
   }
 }

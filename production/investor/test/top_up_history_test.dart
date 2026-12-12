@@ -21,6 +21,17 @@ void main() {
     expect(() => TopUpHistory.fromJson(history(amount: '-100')),throwsFormatException);
   });
 
+  test('paging requires an advertised offset and preserves exact records',(){
+    final legacy=TopUpHistory.fromJson({...history(),'hasMore':true});
+    expect(legacy.canLoadMore,isFalse);
+    final first=TopUpHistory.fromJson({...history(),'hasMore':true,'nextOffset':1});
+    final next=TopUpHistory.fromJson(history());
+    expect(first.canLoadMore,isTrue);
+    expect(first.append(next).items.single.amountCents,'9007199254740993');
+    expect(first.append(next).canLoadMore,isFalse);
+    expect(()=>first.append(first),throwsFormatException);
+  });
+
   test('top-up history is a bearer-authenticated GET only', () async {
     final client = ApiClient(baseUrl:'https://test.invalid',token:'token',
       httpClient:MockClient((request) async {

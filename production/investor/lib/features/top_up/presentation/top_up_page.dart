@@ -21,6 +21,7 @@ class AddFundsPage extends StatelessWidget {
       key: ObjectKey(api),
       create: (_) => ReadBloc<TopUpHistory>(
         () async => TopUpHistory.fromJson(await api.topUpHistory()),
+        loadMore:(page) async=>page.canLoadMore? page.append(await api.topUpHistory(offset:page.nextOffset).then(TopUpHistory.fromJson)):page,
       )..add(const ReadRequested()),
       child: const _TopUpView(),
     );
@@ -46,8 +47,8 @@ class _TopUpView extends StatelessWidget {
       BlocBuilder<ReadBloc<TopUpHistory>, ReadState<TopUpHistory>>(
         builder: (context, state) => switch (state) {
           ReadLoading<TopUpHistory>() => const LinearProgressIndicator(),
-          ReadFailed<TopUpHistory>() => const Text('Unable to load payment history. No payment was initiated.'),
-          ReadReady<TopUpHistory>(:final value) => Column(
+          ReadFailed<TopUpHistory>(:final error) => Text('Unable to load payment history. No payment was initiated.'+safeSupportReference(error)),
+          ReadReady<TopUpHistory>(:final value,:final loadingMore,:final pageError) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (value.items.isEmpty) const ShehnatEmptyState(title: 'No payment requests'),
@@ -67,7 +68,11 @@ class _TopUpView extends StatelessWidget {
                     ),
                   ),
                 ),
-              if (value.hasMore) const Text('Showing the latest 50 requests only.'),
+              if(value.hasMore&&!value.canLoadMore)const Text('Showing the latest 50 requests only.'),
+              if(pageError!=null)ShehnatCallout(message:'Unable to load older payment requests. Retry or refresh.'+safeSupportReference(pageError)),
+              if(loadingMore)const LinearProgressIndicator(),
+              if(value.canLoadMore)ScreenButton(label:'Load older payment requests',onPressed:loadingMore?null:()=>
+                context.read<ReadBloc<TopUpHistory>>().add(const ReadMoreRequested())),
               const ShehnatCallout(message: 'Request status is not proof of external payment. Refer to the wallet ledger for posted balances.'),
             ],
           ),

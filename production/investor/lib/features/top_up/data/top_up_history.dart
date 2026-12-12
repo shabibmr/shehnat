@@ -18,15 +18,32 @@ class TopUpRequest {
 }
 
 class TopUpHistory {
-  TopUpHistory.fromJson(Map<String, dynamic> json)
-    : items = List.unmodifiable(reqItems(json, TopUpRequest.fromJson)),
-      hasMore = reqBool(json, 'hasMore'),
-      initiationEnabled = reqBool(json, 'initiationEnabled'),
-      currency = reqString(json, 'currency'),
-      unavailableReason = reqString(json, 'unavailableReason') {
-    if (currency != 'USD') throw const FormatException('Unexpected currency');
+  factory TopUpHistory.fromJson(Map<String,dynamic> json){
+    final items=reqItems(json,TopUpRequest.fromJson);
+    final more=reqBool(json,'hasMore');
+    final offset=json['nextOffset']==null?null:reqInt(json,'nextOffset');
+    final currency=reqString(json,'currency');
+    if(currency!='USD'||(offset!=null&&(!more||offset<1||offset>100000||items.isEmpty))){
+      throw const FormatException('Unexpected payment history page');
+    }
+    return TopUpHistory._(items,more,reqBool(json,'initiationEnabled'),
+      currency,reqString(json,'unavailableReason'),offset);
   }
+  TopUpHistory._(List<TopUpRequest> rows,this.hasMore,this.initiationEnabled,
+    this.currency,this.unavailableReason,this.nextOffset):items=List.unmodifiable(rows);
   final List<TopUpRequest> items;
-  final bool hasMore, initiationEnabled;
-  final String currency, unavailableReason;
+  final bool hasMore,initiationEnabled;
+  final String currency,unavailableReason;
+  // Legacy history is bounded. Never invent an offset when the server does not advertise one.
+  final int? nextOffset;
+  bool get canLoadMore=>hasMore&&nextOffset!=null;
+  TopUpHistory append(TopUpHistory page){
+    if(!canLoadMore||page.currency!=currency||
+       (page.nextOffset!=null&&page.nextOffset!<=nextOffset!)){
+      throw const FormatException('Non-advancing payment history page');
+    }
+    return TopUpHistory._(
+      {...{for(final row in items)row.id:row},for(final row in page.items)row.id:row}.values.toList(),
+      page.hasMore,page.initiationEnabled,page.currency,page.unavailableReason,page.nextOffset);
+  }
 }
