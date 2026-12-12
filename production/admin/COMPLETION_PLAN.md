@@ -35,11 +35,11 @@ Groups 01 and 02 can run in parallel, then Group 03 establishes restricted stagi
 | --- | --- | --- |
 | ENG-01 | Verified | Reconcile all 102 ADM tasks against current code and acceptance evidence. |
 | ENG-02 | Verified | Update completed, partial and pending classifications while retaining historical evidence. |
-| ENG-03 | In progress | Verify Admin API contracts, generated types and mandatory schema drift checks. |
+| ENG-03 | Verified | Verify Admin API contracts, generated types and mandatory schema drift checks. |
 | ENG-04 | In progress | Identify missing unit and component tests. |
 | ENG-05 | Open | Execute deferred Admin, Investor and real-stack browser tests on the exact release revision. |
 | ENG-06 | In progress | Fix identified regressions and add focused tests. |
-| ENG-07 | Open | Verify dependency security and record unresolved findings. |
+| ENG-07 | In progress | Verify dependency security and record unresolved findings. |
 | ENG-08 | Verified | Record branch reconciliation and archive all 21 branch HEAD SHAs before separately authorized cleanup. |
 
 ## Group 02 — Staging infrastructure and security
@@ -285,3 +285,8 @@ ENG-03: six producer success-response contracts authored on the engineering-clos
 ## Group 01 generated-contract and CI checkpoint
 
 Candidate `6ea257d740084a86a754b19b778acb47483aba62` completed nine of ten PR workflows successfully. Admin build/typecheck and 129/129 unit tests passed (48996442812); backend integration (48996442774), PostgreSQL 18 integration (48996442809), database validation (48996442833), Investor validation (48996442825), calculator (48996442792), adapter tests (48996442836), staging security scripts (48996442861), and backend dependency evidence (48996442900) passed. The dependency run includes actual registry advisory verification and immutable container/workflow checks; Admin-specific dependency advisory review remains separate. Contract run 48996442828 passed generation, reproducibility and all contract tests including the 16 shipment serializer fixtures; inventory: 129/129 scoped operations contracted, six of six new shared operations, zero known gaps. It failed only the required tracked declaration diff. The generated artifact ID 16625971626 is retained; the actual runner's six-hunk git diff was applied verbatim to the original declaration blob with every context/deletion line and hunk size checked. New Git blob `cf6a8bf44cf8dbc27b7a91b431837b10cea952be` matches the runner diff's generated blob prefix `cf6a8bf`. No manual schema edits or gate changes. Fresh PR CI must verify byte equality and generated-type compatibility. Browser acceptance on the exact final main SHA is still pending; ENG-03/04/06 remain in progress, ENG-05/07 remain open. No deployment or live gate activation.
+
+
+## Group 01 further regression and security iteration
+
+ENG-03 verified on candidate `ee0e5f947501a6bcecfffa36cb6f9476cf949500`: [contract workflow 48997686521](https://github.com/shabibmr/shehnat/actions/runs/48997686521) passed deterministic generation, exact tracked declaration diff, all scoped 129/129 success contracts, serializer fixtures and generated-type typecheck. Backend integration, PG18 restricted runtime, database validation and Admin build also passed on this revision. Browser jobs were deferred, not passed. ENG-04/06: further corrective source changes use current effective-plan requirements (including newly added Steps), fail closed for mismatched plan revisions/requirements, retain original optional evidence and use the same permission/version/evidence confirmation guard for UI and mutation. Added five rendered action-control tests and two focused unit cases. ENG-07: add actual registry advisory check for both runtime and full locked Admin dependency graph using the existing strict audit parser; no auto-fixes or dependency changes. New changes require fresh CI. Exact-final-main browser acceptance remains open, as do dedicated live browser scenarios and staging UAT. Prior scope's raw execution numeric cost limitation remains unchanged.

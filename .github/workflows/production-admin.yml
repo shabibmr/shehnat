@@ -29,6 +29,8 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - name: Actual Admin runtime and build dependency advisory verification
+        run: node scripts/dependency-audit.mjs
       # Temporary ten-merge batching: manual dispatch retains all browser tests.
       - name: Record browser acceptance deferral
         if: ${{ github.event_name != 'workflow_dispatch' && vars.BROWSER_ACCEPTANCE_MODE != 'per_pr' }}
