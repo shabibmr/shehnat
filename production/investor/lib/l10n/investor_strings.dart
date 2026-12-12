@@ -19,6 +19,14 @@ class InvestorStrings {
   String get loading => 'Loading';
   String get retry => 'Try again';
   String get navigation => 'Main navigation';
+  String get unableToLoad => 'Unable to load';
+  String get loadingMore => 'Loading more records';
+  String get loadMore => 'Load more';
+  String get retryMore => 'Retry loading more';
+  String get olderRecordsFailed => 'Unable to load more records. Existing records are retained. Retry or refresh.';
+  String get verification => 'View verification status';
+  String get timestampUnavailable => 'Server timestamp not supplied';
+  String get amountUnavailable => 'Amount unavailable';
 }
 
 class _InvestorStringsDelegate extends LocalizationsDelegate<InvestorStrings> {

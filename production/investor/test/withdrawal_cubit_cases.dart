@@ -34,6 +34,7 @@ class WithdrawalHarness {
   bool loseFirstResponse = false;
   bool failHistory = false;
   bool enabled = true;
+  String maxAmountCents = '1000000000';
   bool current = true;
   bool allowed = true;
   int writes = 0;
@@ -79,6 +80,7 @@ class WithdrawalHarness {
             'replayed':replay,if (!replay) 'ownerApprovalRequired':false};
         } else if (path.endsWith('/options')) {
           final requestedEnabled=enabled;
+          final requestedMaximum=maxAmountCents;
           final pendingOptions=nextOptionsResponse;
           nextOptionsResponse=null;
           if(pendingOptions!=null){
@@ -86,7 +88,7 @@ class WithdrawalHarness {
             await pendingOptions.future;
           }
           body = {'requestEnabled':requestedEnabled,'externalPayoutEnabled':false,
-            'maxAmountCents':'1000000000','hasMoreBanks':false,'banks':[
+            'maxAmountCents':requestedMaximum,'hasMoreBanks':false,'banks':[
               {'id':bankId,'bank_name':'Synthetic Bank','account_last_four':'4321','version':3,'is_default':false}
             ]};
         } else if (path.endsWith('/wallet')) {
@@ -128,11 +130,16 @@ void registerWithdrawalCases() {
     final first=c.load();
     await f.optionsArrived!.future;
     f.enabled=false;
+    f.maxAmountCents='20000';
     await c.load();
     expect(c.state.data!.canRequest,isFalse);
+    expect(c.state.data!.options.maxAmountCents,'20000');
     blocked.complete();
     await first;
     expect(c.state.data!.canRequest,isFalse);
+    expect(c.state.data!.options.maxAmountCents,'20000');
+    expect(c.state.busy,isFalse);
+    expect(f.commands,isEmpty);
   });
 
   test('manual refresh and paging cannot replace in-flight withdrawal command state', () async {

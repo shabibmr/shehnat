@@ -11,3 +11,6 @@ String usdFromCents(String cents) {
   final sign = negative ? '-' : '';
   return '$sign\$$whole.$fraction';
 }
+
+/// Exact amount without symbol, for a separately displayed currency code.
+String usdAmountFromCents(String cents) => usdFromCents(cents).replaceFirst(r'$', '');
