@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 target="${1:?target required}"
-base=bf692100951a647015996fc94d6045f711918004
+base=fda26c2b1eafcd13b22e168b5642a9df522dc7db
 # Only an isolated GitLab service database; never consume externally configured URLs.
 export DATABASE_URL=postgresql://postgres:ci-disposable-only@postgres:5432/shehnat_ci
 export RESTRICTED_ONBOARDING_DATABASE_URL=postgresql://shehnat_ci_onboarding:ci-onboarding-only@postgres:5432/shehnat_ci
@@ -15,8 +15,13 @@ fetch_exact(){
 }
 if [[ "$target" == combined || "$target" == combined-batch1 ]]; then
   fetch_exact main "$base"
-  fetch_exact integration/backend-batch1 "93725193d8754729e7990ae5c7b06d548f41d1de"
-  git checkout --detach "93725193d8754729e7990ae5c7b06d548f41d1de"
+  if [[ "$target" == combined ]]; then
+    candidate=00eb8642e13dc687690b1dfc8d38dcb1130f60c5
+    fetch_exact integration/backend-batch2 "$candidate"
+  else
+    candidate="$base"
+  fi
+  git checkout --detach "$candidate"
   git merge-base --is-ancestor "$base" HEAD
   count=0
   while IFS=$'\t' read -r name branch sha; do
@@ -26,20 +31,17 @@ if [[ "$target" == combined || "$target" == combined-batch1 ]]; then
         git merge-base --is-ancestor "$sha" HEAD
         count=$((count+1))
         ;;
-      *)
+      BE-25|BE-26|BE-27|BE-28|CS)
         if [[ "$target" == combined ]]; then
           fetch_exact "$branch" "$sha"
-          if ! git merge --no-edit --no-ff "$sha"; then
-            echo "BLOCKED: integration conflict in $name ($sha)"
-            git diff --name-only --diff-filter=U
-            git merge --abort
-            exit 1
-          fi
+          git merge-base --is-ancestor "$sha" HEAD
+          count=$((count+1))
         fi
         ;;
+      *) echo "Unexpected workstream: $name"; exit 1;;
     esac
   done </tmp/shehnat-refs.tsv
-  [[ "$count" == 5 ]]
+  if [[ "$target" == combined ]]; then [[ "$count" == 10 ]]; else [[ "$count" == 5 ]]; fi
 else
   row=$(awk -F '\t' -v target="$target" '$1==target{print}' /tmp/shehnat-refs.tsv)
   IFS=$'\t' read -r name branch sha <<< "$row"
