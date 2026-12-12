@@ -102,7 +102,7 @@ GRANT EXECUTE ON FUNCTION public.owner_staff_manage(uuid,uuid,integer,text,text,
 -- with owner_staff_manage's target-user lock and recheck after any wait.
 -- Keep the original treasury command and approval validation authoritative.
 CREATE FUNCTION public.admin_lock_treasury_assignee()
-RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $treasury_assignee$
 DECLARE request_step uuid; requester uuid;
 BEGIN
  SELECT r.current_step_id,r.requested_by INTO request_step,requester
@@ -115,7 +115,7 @@ BEGIN
   RAISE EXCEPTION 'treasury assignee not eligible' USING ERRCODE='42501';
  END IF;
  RETURN NEW;
-END $;
+END $treasury_assignee$;
 REVOKE ALL ON FUNCTION public.admin_lock_treasury_assignee() FROM PUBLIC;
 CREATE TRIGGER admin_lock_treasury_assignee BEFORE INSERT ON public.approval_actions
 FOR EACH ROW WHEN (NEW.action='assign' AND NEW.assignee_id IS NOT NULL)
