@@ -7,6 +7,7 @@ export async function assertExportRuntime(pool:Pick<Pool,'query'>){
  AND has_function_privilege(current_user,'public.process_next_treasury_export()','EXECUTE')
  AND NOT EXISTS(SELECT 1 FROM reachable r WHERE r.rolsuper OR r.rolcreatedb OR r.rolcreaterole OR r.rolreplication OR r.rolbypassrls OR has_schema_privilege(r.oid,'public','CREATE'))
  AND NOT EXISTS(SELECT 1 FROM reachable r JOIN pg_database d ON d.datdba=r.oid WHERE d.datname=current_database())
+ AND NOT EXISTS(SELECT 1 FROM reachable r JOIN pg_namespace n ON n.nspowner=r.oid WHERE n.nspname='public')
  AND NOT EXISTS(SELECT 1 FROM reachable r CROSS JOIN pg_class c WHERE c.relnamespace='public'::regnamespace AND c.relkind IN ('r','p','v','m','f','S') AND (c.relowner=r.oid OR CASE WHEN c.relkind='S' THEN has_sequence_privilege(r.oid,c.oid,'USAGE,SELECT,UPDATE') ELSE has_table_privilege(r.oid,c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE') OR has_any_column_privilege(r.oid,c.oid,'SELECT,INSERT,UPDATE') END))
  AND NOT EXISTS(SELECT 1 FROM reachable r CROSS JOIN pg_proc p WHERE p.pronamespace='public'::regnamespace AND (p.proowner=r.oid OR (p.prosecdef AND p.oid<>'public.process_next_treasury_export()'::regprocedure AND has_function_privilege(r.oid,p.oid,'EXECUTE')))) AS safe`);
  if(rows.length!==1||rows[0].safe!==true)throw Error('unsafe export processor identity');

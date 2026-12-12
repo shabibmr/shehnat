@@ -423,6 +423,17 @@ BEGIN
  denied:=false; BEGIN PERFORM amendment_decide(manager_user,change_a,1,'approve','Self'); EXCEPTION WHEN insufficient_privilege THEN denied:=true; END;
  IF NOT denied THEN RAISE EXCEPTION 'amendment self approval accepted'; END IF;
  result:=amendment_propose(manager_user,second_shipment,step3,0,run_v,'owner','"operations"','Stale parallel request',proof,'stale-owner'); change_b:=(result->>'id')::uuid;
+ -- A real applied-overlay command must roll back its event, outbox and plan together.
+ BEGIN
+  PERFORM amendment_decide(staff_id,change_a,1,'approve','Review duration');
+  IF NOT EXISTS(SELECT 1 FROM public.outbox_events e JOIN public.shipment_change_events h ON h.id=e.aggregate_id WHERE h.amendment_id=change_a AND e.aggregate_type='shipment_change_event' AND e.event_type='shipment.amendment_applied') THEN RAISE EXCEPTION 'missing notice before rollback'; END IF;
+  RAISE EXCEPTION 'synthetic notice rollback' USING ERRCODE='P1234';
+ EXCEPTION WHEN SQLSTATE 'P1234' THEN NULL;
+ END;
+ IF (SELECT status FROM public.shipment_amendment_requests WHERE change_id=change_a) IS DISTINCT FROM 'proposed'
+ OR public.shipment_plan_revision(second_shipment)<>0
+ OR EXISTS(SELECT 1 FROM public.outbox_events e JOIN public.shipment_change_events h ON h.id=e.aggregate_id WHERE h.amendment_id=change_a AND e.aggregate_type='shipment_change_event')
+ THEN RAISE EXCEPTION 'rolled-back amendment leaked plan or notice'; END IF;
  result:=amendment_decide(staff_id,change_a,1,'approve','Review duration');
  IF result->>'status' IS DISTINCT FROM 'applied' OR result->>'effectiveCycleDays' IS DISTINCT FROM '7' OR (SELECT planned_duration_days FROM shipment_steps WHERE id=step2)<>1 OR (SELECT effective_duration_days FROM shipment_effective_steps WHERE id=step2)<>3 THEN RAISE EXCEPTION 'effective duration mismatch %',result; END IF;
  denied:=false; BEGIN PERFORM amendment_decide(staff_id,change_b,1,'approve','Stale plan'); EXCEPTION WHEN serialization_failure THEN denied:=true; END;

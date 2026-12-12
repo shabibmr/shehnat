@@ -756,3 +756,11 @@ Preserve all ten existing BE-21/22/23/24/30 R1/R2 residuals, BE-20-R1–R5, all 
 
 - [ ] Continue all seven BE-23-R1, BE-24-R1/R2, BE-27-R1, BE-28-R1/R2 and BE-CS-R2 residuals. Initial functional slices authored and consolidated; exact generation and fresh acceptance pending. No residual closed. See [source reconciliation and workstream evidence](docs/production/BACKEND-BATCH3-RECONCILIATION-20261212.md).
 - Preserve 25 residual requirements, candidate migrations 139–142 and all historical identities. No financial or legal policy approval inferred. No live migration, deployment, provider or worker activation. Staging UAT and consolidated/exact-release browser acceptance remain mandatory.
+
+
+### Backend Batch 3 iteration 2 candidate (2026-12-12)
+
+- All five workstreams advanced: amendment notice rollback, exact restricted worker capabilities and fixed-label queue metrics, real restricted export HTTP/processor regression, reproducible extracted npm artifact evidence, staff comment reassignment race and pagination. Fresh CI pending. No residual closed.
+- Preserve accepted historical Batch 2 delta against main 17871646 instead of moving HEAD; independent Batch 3 PG17/18 upgrade fixture checks all 109 historical migrations and four candidate migrations.
+- Migration reservation conflict: Investor PR #89 head ff21f5792e9f76b4f8d41bc8093e5af160a7386b adds 139_investor_core_read_models.sql, while backend candidate has 139_outbox_queue_health.sql. No renumbering or merge until candidate reservation and operator-verified applied histories are coordinated. Neither PR is evidence of applied history.
+- Exact generated declaration output not yet obtained; preserve drift gate. No live operations or financial policy changes. See [iteration 2 evidence](docs/production/BACKEND-BATCH3-ITERATION2-20261212.md).

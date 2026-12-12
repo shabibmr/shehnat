@@ -31,10 +31,32 @@ test('assigned staff comments are scoped, idempotent, audited and participant-no
   assert.equal((await request('POST',url,assigned,{...payload,body:'changed'},key)).statusCode,409);
   assert.equal((await request('POST',url,assigned,{...payload,version:2},randomUUID())).statusCode,409);
   const page=await request('GET',url,assigned);assert.equal(page.statusCode,200,page.body);assert.equal(page.headers['cache-control'],'no-store');assert.equal(page.json().items.length,2);
+  const firstPage=await request('GET',url+'?limit=1',assigned);assert.equal(firstPage.statusCode,200,firstPage.body);assert.ok(firstPage.json().nextBefore);
+  const secondPage=await request('GET',url+'?limit=1&before='+firstPage.json().nextBefore,assigned);assert.equal(secondPage.statusCode,200,secondPage.body);assert.equal(secondPage.json().nextBefore,null);
+  assert.deepEqual(new Set([firstPage.json().items[0].id,secondPage.json().items[0].id]),new Set(page.json().items.map(x=>x.id)));
   const publicPage=await request('GET',own,customer);assert.equal(publicPage.statusCode,200,publicPage.body);assert.deepEqual(publicPage.json().items.map(x=>x.body),[payload.body]);
   const count=(await owner.query("SELECT count(*)::int n FROM notifications WHERE recipient_user_id=$1 AND template_code='application.comment' AND payload='{}'::jsonb",[userId])).rows[0].n;assert.equal(count,1);
   const audit=(await owner.query("SELECT count(*)::int n FROM audit_logs WHERE action='staff.application.comment' AND details->>'applicationId'=$1",[aid])).rows[0].n;assert.equal(audit,2);
-  await owner.query("UPDATE approval_requests SET assigned_to=$2,version=version+1 WHERE id=$1",[rid,staffIds[1]]);
+  // Prove that an in-flight write cannot use a stale assignment after the reassignment commits.
+  const lock=await owner.connect();let pending;
+  try{
+   await lock.query('BEGIN');
+   await lock.query("UPDATE approval_requests SET assigned_to=$2,version=version+1 WHERE id=$1",[rid,staffIds[1]]);
+   pending=request('POST',url,assigned,{...payload,body:'stale concurrent note'},randomUUID());
+   const deadline=Date.now()+5000;
+   let blocked=false;
+   while(Date.now()<deadline){
+    const result=await owner.query("SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE usename='shehnat_ci_onboarding' AND wait_event_type='Lock' AND query LIKE '%add_staff_application_comment%') AS blocked");
+    if(result.rows[0].blocked){blocked=true;break}
+    await new Promise(resolve=>setTimeout(resolve,25));
+   }
+   assert.equal(blocked,true,'comment must wait on held review row');
+   await lock.query('COMMIT');
+   const stale=await pending;assert.equal(stale.statusCode,403,stale.body);
+  }finally{await lock.query('ROLLBACK');lock.release();if(pending)await pending;}
+  assert.equal((await owner.query("SELECT count(*)::int n FROM comments WHERE application_id=$1",[aid])).rows[0].n,2);
+  assert.equal((await owner.query("SELECT count(*)::int n FROM notifications WHERE recipient_user_id=$1 AND template_code='application.comment'",[userId])).rows[0].n,1);
+  assert.equal((await owner.query("SELECT count(*)::int n FROM audit_logs WHERE action='staff.application.comment' AND details->>'applicationId'=$1",[aid])).rows[0].n,2);
   assert.equal((await request('GET',url,assigned)).statusCode,403);assert.equal((await request('POST',url,assigned,payload,key)).statusCode,403);
   assert.equal((await request('GET',url,unassigned)).statusCode,200);
   await assert.rejects(runtime.query("INSERT INTO public.comments(application_id,author_id,visibility,body) VALUES($1,$2,'participant','bypass')",[aid,staffIds[0]]),e=>e.code==='42501');

@@ -36,9 +36,17 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npm ls --all --json > "$RUNNER_TEMP/tree-first.json"
+          if [[ "${{ matrix.app }}" == backend ]]; then
+            node scripts/installed-artifact-inventory.mjs . > "$RUNNER_TEMP/backend-files-first.json"
+          fi
           rm -rf node_modules
           npm ci --no-audit --no-fund
           npm ls --all --json > "$RUNNER_TEMP/tree-second.json"
+          if [[ "${{ matrix.app }}" == backend ]]; then
+            node scripts/installed-artifact-inventory.mjs . > "$RUNNER_TEMP/backend-files-second.json"
+            cmp "$RUNNER_TEMP/backend-files-first.json" "$RUNNER_TEMP/backend-files-second.json"
+            sha256sum "$RUNNER_TEMP/backend-files-first.json" "$RUNNER_TEMP/backend-files-second.json"
+          fi
           cmp "$RUNNER_TEMP/tree-first.json" "$RUNNER_TEMP/tree-second.json"
           git diff --exit-code -- package.json package-lock.json
   container-builds:
@@ -64,6 +72,7 @@ jobs:
             docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint node -v "$GITHUB_WORKSPACE/production/backend/scripts:/audit:ro" "$image" /audit/installed-artifact-inventory.mjs /app --runtime --dpkg > "$RUNNER_TEMP/installed-evidence/$image.json"
             docker image inspect --format '{{.Id}}' "$image" > "$RUNNER_TEMP/installed-evidence/$image.image-id"
           done
+          node --input-type=module -e 'import {readFileSync} from "node:fs"; import assert from "node:assert/strict"; const [a,b]=process.argv.slice(1).map(p=>JSON.parse(readFileSync(p,"utf8"))); assert.deepEqual(a.npm,b.npm,"production and staging npm artifacts differ");' "$RUNNER_TEMP/installed-evidence/shehnat-backend-ci.json" "$RUNNER_TEMP/installed-evidence/shehnat-backend-staging-ci.json"
           sha256sum "$RUNNER_TEMP/installed-evidence/"*
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
