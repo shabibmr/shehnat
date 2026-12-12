@@ -1,74 +1,45 @@
-# INV-18 — Investor release acceptance
+# Investor release acceptance (INV-18)
 
-Audit date: 11 December 2026 (IST). Audited main tree/commit: `396bc0a9644b3d939ee6eec6a937cccd42e824de`. Candidate branches are independent, not merged into one accepted release. **Release decision: BLOCKED.** No deployment, migration application, financial gate activation, signed-device acceptance or stakeholder approval is claimed.
+Audit date: 12 December 2026. Audited main: `ab0c1e1dac05f14e84365b8d284edb6b4ee465ca`. The source includes merged PRs #90 (Backend 139–142), #89 (Investor 143) and #87 (Admin 144–145). PR #91 adds the Deal Broker foundation. The other two changes since Issue #93's baseline concern Admin. Release decision: **blocked**.
 
-## Candidate CI evidence (point-in-time snapshot)
+## Verified engineering baseline
 
-| Task | PR | Exact head | Passed / observed | Failed | Pending |
-|---|---|---|---:|---:|---:|
-| INV-10 | [#66](https://github.com/shabibmr/shehnat/pull/66) | `d6b76facc47d3db428a1ab57f2c0e7a8c5e43c8c` | 2/2 | 0 | 0 |
-| INV-11 | [#68](https://github.com/shabibmr/shehnat/pull/68) | `2b4f5aeb3a17b1f1d494f510da05df31dd6a8728` | 2/2 | 0 | 0 |
-| INV-12 | [#69](https://github.com/shabibmr/shehnat/pull/69) | `08b480bcbc0863fe82c2461b86b043c03bb7c5f9` | 5/5 | 0 | 0 |
-| INV-13 | [#70](https://github.com/shabibmr/shehnat/pull/70) | `75128d669a13bdde2395cd85a5ffdc1d69293330` | 1/5 | 0 | 4 |
-| INV-14 | [#72](https://github.com/shabibmr/shehnat/pull/72) | `af341ae7232993f94e733080525d5bb87e2ef92b` | 5/5 | 0 | 0 |
-| INV-15 | [#73](https://github.com/shabibmr/shehnat/pull/73) | `9b87992588f3e28e3bba4c191a2797e67d6c97f2` | 1/5 | 0 | 4 |
-| INV-16 | [#74](https://github.com/shabibmr/shehnat/pull/74) | `e37cd671593592a29d6dcc5a3607ee2ff236cb81` | 0/2 | 0 | 2 |
-| INV-17 | [#75](https://github.com/shabibmr/shehnat/pull/75) | `465c72ffee2602c0039f37530e64d38327671561` | 0/2 | 0 | 2 |
+PR #89 head `e60ade6dee1f21947652a942f2cbde14b0352764` merged at `71efd6e99492855f26648d8bc7c1a7a22af00911`. All 11 pull request workflows passed:
 
-- INV-10: [Investor native build smoke](https://github.com/shabibmr/shehnat/actions/runs/48669669311) — success; [Production investor validation](https://github.com/shabibmr/shehnat/actions/runs/48669669087) — success
-- INV-11: [Production investor validation](https://github.com/shabibmr/shehnat/actions/runs/48669541108) — success; [Investor native build smoke](https://github.com/shabibmr/shehnat/actions/runs/48669541130) — success
-- INV-12: [Backend adapter unit tests](https://github.com/shabibmr/shehnat/actions/runs/48670979299) — success; [Production database validation](https://github.com/shabibmr/shehnat/actions/runs/48670979082) — success; [Production backend build and integration](https://github.com/shabibmr/shehnat/actions/runs/48670979316) — success; [Investor native build smoke](https://github.com/shabibmr/shehnat/actions/runs/48670979062) — success; [Production investor validation](https://github.com/shabibmr/shehnat/actions/runs/48670979008) — success
-- INV-13: [Production investor validation](https://github.com/shabibmr/shehnat/actions/runs/48674355266) — queued; [Backend adapter unit tests](https://github.com/shabibmr/shehnat/actions/runs/48674355229) — queued; [Production database validation](https://github.com/shabibmr/shehnat/actions/runs/48674355191) — queued; [Investor native build smoke](https://github.com/shabibmr/shehnat/actions/runs/48674355186) — queued; [Production backend build and integration](https://github.com/shabibmr/shehnat/actions/runs/48674355190) — success
-- INV-14: [Production investor validation](https://github.com/shabibmr/shehnat/actions/runs/48672363547) — success; [Investor native build smoke](https://github.com/shabibmr/shehnat/actions/runs/48672363200) — success; [Backend adapter unit tests](https://github.com/shabibmr/shehnat/actions/runs/48672363565) — success; [Production database validation](https://github.com/shabibmr/shehnat/actions/runs/48672363350) — success; [Production backend build and integration](https://github.com/shabibmr/shehnat/actions/runs/48672363284) — success
-- INV-15: [Production investor validation](https://github.com/shabibmr/shehnat/actions/runs/48674336072) — queued; [Backend adapter unit tests](https://github.com/shabibmr/shehnat/actions/runs/48674336184) — queued; [Production backend build and integration](https://github.com/shabibmr/shehnat/actions/runs/48674336075) — queued; [Production database validation](https://github.com/shabibmr/shehnat/actions/runs/48674336047) — success; [Investor native build smoke](https://github.com/shabibmr/shehnat/actions/runs/48674335955) — in_progress
-- INV-16: [Isolated investor demo validation](https://github.com/shabibmr/shehnat/actions/runs/48674443425) — queued; [Production investor validation](https://github.com/shabibmr/shehnat/actions/runs/48674443357) — in_progress
-- INV-17: [Investor native build smoke](https://github.com/shabibmr/shehnat/actions/runs/48674517117) — queued; [Production investor validation](https://github.com/shabibmr/shehnat/actions/runs/48674517137) — queued
+| Area | Exact run and result |
+|---|---|
+| Investor Flutter | [48987453576](https://github.com/shabibmr/shehnat/actions/runs/48987453576), job 150674107600 passed. |
+| Native | [48987453569](https://github.com/shabibmr/shehnat/actions/runs/48987453569), Android 150674107027 and iOS 150674107307 passed. |
+| Database | [48987453635](https://github.com/shabibmr/shehnat/actions/runs/48987453635) passed 15/15 jobs, including migration 143 upgrade job 150674107597 (PG17) and 150674107570 (PG18). |
+| Backend and adapters | [48987453605](https://github.com/shabibmr/shehnat/actions/runs/48987453605), [48987453669](https://github.com/shabibmr/shehnat/actions/runs/48987453669) passed. |
+| API, Admin and restricted PG18 | [48987453674](https://github.com/shabibmr/shehnat/actions/runs/48987453674), [48987453718](https://github.com/shabibmr/shehnat/actions/runs/48987453718), [48987453561](https://github.com/shabibmr/shehnat/actions/runs/48987453561) passed. The latter deferred all browser jobs. |
+| Dependencies, security and financial calculator | [48987453634](https://github.com/shabibmr/shehnat/actions/runs/48987453634), [48987453609](https://github.com/shabibmr/shehnat/actions/runs/48987453609), [48987453616](https://github.com/shabibmr/shehnat/actions/runs/48987453616) passed. |
 
-Corrections during audit:
-- INV-13: initialize mock secure storage in wallet-route tests; rerun required.
-- INV-15: replace obsolete debug switch navigation test with explicit server-granted equity fixture; rerun required.
-- INV-16: use SDK-compatible material_ui dependency and retain import isolation check; rerun required.
-- INV-17: dispose semantics handle before end-of-test verification; rerun required.
+Main `ab0c1e1d…` triggered [Deal Broker 48998982081](https://github.com/shabibmr/shehnat/actions/runs/48998982081) and [integration 48998982147](https://github.com/shabibmr/shehnat/actions/runs/48998982147). The Batch 01 candidate needs its own Flutter, native and staging safety results. The [findings register](FINDINGS_REGISTER.md) and [roadmap](../TASKS.md) identify issue-specific work and its engineering state.
 
-## Integration gates
+## Browser acceptance
 
-1. Confirm each corrected head has passed every applicable required workflow. Recheck heads and base before merge; do not equate success on an older SHA with current validation.
-2. Coordinate independently authored overlapping changes in API client, wallet routes, profile pages, shared financial scope, endpoint inventories, router tests and participation fixtures. Preserve all changes; reconcile endpoint counts, remove obsolete placeholders only where supported. Include the backend portfolio aggregation correction (#65) after its own review. Check migration ordering and collisions across all open backend work (065–072). Do not edit already applied migrations.
-3. Validate the integrated revision using disposable PostgreSQL 18: migration history, constrained runtime roles, owner/recipient isolation, ledger reconciliation, race and idempotency tests, disabled-by-default gates. Re-run backend, database, investor web/browser, native and isolated demo checks at the exact integrated revision. A clean branch CI is not combined CI.
-4. Verify deployment configuration and backup/restore, separate migration/runtime roles, staging project/issuer and audience, Firebase sign-in and account revocation, KYC document encryption/scanning, signed native build and device tests. Run existing staging security and hosting checks only against authorized staging after approved deployment. Synthetic accounts only; no shared staging money or real documents. Separate demo origin, no production cookies/API proxy, and confirm network isolation.
-5. Record evidence and approvals below. Do not approve release while any required row is missing, failed, on another revision, or awaiting an approved policy. Financial execution is independently gated; no gate activation under INV-18.
+The last accepted batch-counter checkpoint is `5b55a2b62023cd7e763bce2638fae60bd060c212`, [run 48932073573, job 150496514456](https://github.com/shabibmr/shehnat/actions/runs/48932073573/job/150496514456). Nine PRs have merged since that checkpoint (#58, #70, #73, #86, #88, #90, #89, #87 and #91). At `ab0c1e1dac05f14e84365b8d284edb6b4ee465ca`, [run 48998982147](https://github.com/shabibmr/shehnat/actions/runs/48998982147) passed browser-policy job 150710868300 and PG18 job 150710868649. The real local-stack (150710947091), Admin Playwright (150710947146) and Investor Chrome (150710947196) jobs were deferred.
 
-## Required acceptance evidence
+The ten-merge policy is an engineering scheduling rule. The manual staging workflow requires all three actual browser jobs to pass on the exact main SHA, with the required steps completed. Retain the Chrome command-lock regression cases below. There is no exact-revision browser pass for the audited main in this snapshot.
 
-Record each row with exact integrated/deployed SHA, environment, date, tester/reviewer, evidence URL or internal reference and pass/fail. Do not store tokens, private evidence, personal data or connection strings in this file.
+## Required staging and release evidence
 
-| Scope | Required evidence | State |
-|---|---|---|
-| Source and integrated CI | Merged revision, migration manifest, all applicable successful workflow links | Pending |
-| Database & financial integrity | Restricted PostgreSQL integration, reconciliation, consent binding, exact replay, concurrency, unchanged gates | Pending |
-| Firebase & sessions | Real configured synthetic login, token refresh, logout, revocation, account switching | Pending |
-| Onboarding/KYC | Synthetic application, document scanning, maker-checker approval/rejection/return, cross-party denial | Pending |
-| Investor read/write journeys | Listing, participation disabled gate, portfolio, wallet, top-up history, withdrawal restrictions, inbox, shareholder access | Pending |
-| Payment and bank policies | Approved providers, bank onboarding, payout/reconciliation, approved legal/fee/risk policies or formal release exclusions | Pending |
-| Notification policy | Approved event/recipient/template policy, preference and channel delivery acceptance or formal release exclusions | Pending |
-| Equity policy | Approved capital/distribution policy and positive posted distribution reconciliation or formal release exclusion | Pending |
-| Demo | Separate-origin artifact, network isolation, no real credentials or data, reset/expiry | Pending |
-| Accessibility | Actual mobile/tablet/desktop, keyboard, screen-reader, scaling, language acceptance | Pending |
-| Native builds | Approved signing, artifact identity, Android/iOS devices and Firebase callbacks | Pending |
-| Security and dependencies | Independent authorization and dependency review, approved deployment and rollback evidence | Pending |
-| Stakeholder decision | Authorized scope-specific UAT and release approval, recorded by reviewer | Pending |
+Record the exact revision, environment, reviewer, workflow/scenario and result. Keep credentials, private documents, tokens and personal data outside the record.
 
-Release exclusion requires explicit approved scope and enforcement, not merely absence of implementation. Production payment execution remains independently disabled. See `production/staging/BACKEND_ACCEPTANCE.md` and `production/staging/SECURITY_ACCEPTANCE.md`.
+| Scope | Outstanding evidence |
+|---|---|
+| Integrated source and browser | All applicable CI; consolidated real local stack, Admin Playwright and Investor Chrome on the exact release SHA. |
+| Database, restore and runtime | Operator-applied identities and checksums compared with the [manifest](MIGRATION_MANIFEST.md); rehearsal, restore, restricted runtime/worker identity. |
+| Firebase, KYC and access | Configured synthetic accounts, provider, scanner/encryption, maker-checker, revocation and cross-account isolation. |
+| Financial journeys | Approved sandbox providers, exact ledger, concurrency, uncertain-outcome recovery and beneficiary reconciliation. Funding, deposits, settlement and payout each retain their own controls. |
+| Onboarding, equity and notifications | Approved policies and legal documents; verified bank lifecycle, eligible equity disclosures and approved notification catalogue/delivery. |
+| Demo, accessibility and devices | Hosted isolation, responsive and assistive-device coverage, approved signed artifact identities and physical-device authentication. |
+| Operational release and approvals | Deployment authorization, applicable UAT-01–25, monitoring, security and dependency review, approved launch scope and financial authorization or enforced exclusions. |
 
-## Final decision record
+**Deployed revision:** unverified. **Staging UAT:** pending. **Release reviewer and approved exclusions:** pending. See the [runbook](PRODUCTION_RUNBOOK.md) and [staging security acceptance](../../staging/SECURITY_ACCEPTANCE.md).
 
-- Integrated commit: not established
-- Deployed revision: not verified
-- Release scope/exclusions: not approved
-- Reviewer and date: pending
-- Decision: blocked
-
-## 12 December 2026 — Temporary browser acceptance batching (PR #70)
+## Historical browser policy and failure evidence (PR #70)
 
 Owner-authorized engineering merge exception only: all applicable non-browser checks (including restricted HTTP, PostgreSQL 17/18 and migration upgrades, generated API drift, financial/security tests, Flutter analysis and unit/widget, web compilation, Admin build and Android/iOS native smoke) remain mandatory. Admin Playwright, the Admin real local-stack browser job and Investor Chrome tests are deferred on automatic runs; manual workflow_dispatch retains the original full suites. Restore automatic browser execution with BROWSER_ACCEPTANCE_MODE=per_pr. No release exception: run and pass all outstanding suites against the integrated main revision after each ten merged PRs (or earlier before any release). Record exact SHA, run/job IDs, results and remaining deferred PRs. Do not count already completed pre-policy merges; #70 is the first candidate and counts only upon merge. Prior browser results remain historical evidence, not consolidated acceptance. Other PR branches and staging deployment workflow are untouched. Release, staging UAT, signed-device acceptance, financial reconciliation and approvals remain blocked until their existing criteria are met.
 

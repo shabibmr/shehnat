@@ -1,0 +1,10 @@
+{
+  "staging": {
+    "apiOrigin": "",
+    "firebaseProjectId": ""
+  },
+  "production": {
+    "apiOrigin": "",
+    "firebaseProjectId": ""
+  }
+}
