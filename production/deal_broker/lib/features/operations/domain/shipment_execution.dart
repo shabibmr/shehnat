@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 typedef ExecutionJson = Map<String,dynamic>;
 
 String executionId(Object? v) {
@@ -146,7 +148,7 @@ final class ActiveShipmentSnapshot{
 
 /// The effective snapshot is the server's amended plan, not the original listing.
 final class EffectiveShipmentRead{
-  EffectiveShipmentRead(ExecutionJson execution,ExecutionJson amendment,ShipmentExecution parsed){
+  EffectiveShipmentRead(ExecutionJson execution,ExecutionJson amendment,ShipmentExecution parsed,{List<ExecutionJson> extraPages=const []}){
     if(executionId(amendment['shipmentId'])!=parsed.id||executionId(execution['shipmentId'])!=parsed.id||
         execution['planRevision']!=amendment['planRevision']||execution['effectiveCycleDays']!=amendment['effectiveCycleDays']||
         execution['operationsTakeover']!=amendment['operationsTakeover']){
@@ -191,10 +193,22 @@ final class EffectiveShipmentRead{
       dates[id]=EffectiveStepSchedule(executionDate(raw['plannedEndAt']),executionDate(raw['startedAt']),executionDate(raw['expectedEndAt']),raw['late'] as bool);
     }
     stepDates=Map.unmodifiable(dates);
-    changes=_history(amendment['items']);
-    incidents=_history(amendment['incidents']);
-    hasMore=amendment['hasMore'] as bool;
-    incidentsHasMore=amendment['incidentsHasMore'] as bool;
+    final allChanges=<ExecutionJson>[],allIncidents=<ExecutionJson>[];
+    var moreChanges=true,moreIncidents=true;
+    for(final page in [amendment,...extraPages]){
+      if(!moreChanges&&!moreIncidents)throw StateError('Unexpected history page');
+      for(final key in ['shipmentId','planRevision','effectiveCycleDays','operationsTakeover','executionEnabled','effectivePlan']){
+        if(!sameReadValue(amendment[key],page[key]))throw StateError('History snapshot changed');
+      }
+      final changePage=_history(page['items']),incidentPage=_history(page['incidents']);
+      final nextChanges=page['hasMore'] as bool,nextIncidents=page['incidentsHasMore'] as bool;
+      _append(allChanges,changePage,moreChanges,nextChanges);
+      _append(allIncidents,incidentPage,moreIncidents,nextIncidents);
+      moreChanges=nextChanges;moreIncidents=nextIncidents;
+    }
+    changes=List.unmodifiable(allChanges);incidents=List.unmodifiable(allIncidents);
+    hasMore=moreChanges;incidentsHasMore=moreIncidents;
+    pagesLoaded=1+extraPages.length;
   }
   static List<ExecutionJson> _history(Object? value){
     final rows=(value as List).map((e)=>Map<String,dynamic>.from(e as Map)).toList();
@@ -205,7 +219,23 @@ final class EffectiveShipmentRead{
     }
     return List.unmodifiable(rows.map((r)=>Map<String,dynamic>.unmodifiable(r)));
   }
-  late final int revision,cycleDays;
+  static void _append(List<ExecutionJson> loaded,List<ExecutionJson> page,bool previousMore,bool nextMore){
+    if((!previousMore&&(page.isNotEmpty||nextMore))||(nextMore&&page.length!=100)){
+      throw StateError('Inconsistent history pagination');
+    }
+    final ids=loaded.map((r)=>r['id']).toSet();
+    if(page.any((r)=>!ids.add(r['id'])))throw StateError('Duplicate history; refresh');
+    loaded.addAll(page);
+  }
+  void requirePrefix(EffectiveShipmentRead previous){
+    if(revision!=previous.revision||takeover!=previous.takeover||cycleDays!=previous.cycleDays||
+        changes.length<previous.changes.length||incidents.length<previous.incidents.length||
+        !sameReadValue(changes.take(previous.changes.length).toList(),previous.changes)||
+        !sameReadValue(incidents.take(previous.incidents.length).toList(),previous.incidents)){
+      throw StateError('History changed; refresh from first page');
+    }
+  }
+  late final int revision,cycleDays,pagesLoaded;
   late final bool takeover,executionEnabled,hasMore,incidentsHasMore;
   int? originalCycleDays;
   DateTime? fundedAt,revisedExpectedAt;
@@ -218,4 +248,17 @@ final class EffectiveStepSchedule{
   const EffectiveStepSchedule(this.plannedEndAt,this.startedAt,this.expectedEndAt,this.late);
   final DateTime? plannedEndAt,startedAt,expectedEndAt;
   final bool late;
+}
+
+/// JSON comparison ignores object key order but preserves list order and values.
+bool sameReadValue(Object? a,Object? b){
+  Object? canonical(Object? value){
+    if(value is Map){
+      final keys=value.keys.cast<String>().toList()..sort();
+      return {for(final key in keys)key:canonical(value[key])};
+    }
+    if(value is List)return value.map(canonical).toList();
+    return value;
+  }
+  return jsonEncode(canonical(a))==jsonEncode(canonical(b));
 }

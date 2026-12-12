@@ -151,7 +151,7 @@ class _ExecutionBodyState extends State<_ExecutionBody>{
            if(row['decision_reason'] is String)Text(row['decision_reason'] as String),
          ],
          if(effective.changes.isEmpty)Text(tr('No loaded amendments','لا توجد تعديلات محملة')),
-         if(effective.hasMore)ShehnatCallout(message:tr('First 100 amendments only.','أول ١٠٠ تعديل فقط.')),
+         if(effective.hasMore)ShehnatCallout(message:tr('More amendments available.','توجد تعديلات أخرى.')),
        ])),
        ShehnatPanel(title:tr('Incident history','سجل الحوادث'),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
          for(final row in effective.incidents)...[
@@ -161,9 +161,10 @@ class _ExecutionBodyState extends State<_ExecutionBody>{
            if(row['decision_reason'] is String)Text(row['decision_reason'] as String),
          ],
          if(effective.incidents.isEmpty)Text(tr('No loaded incidents','لا توجد حوادث محملة')),
-         if(effective.incidentsHasMore)ShehnatCallout(message:tr('First 100 incidents only.','أول ١٠٠ حادث فقط.')),
+         if(effective.incidentsHasMore)ShehnatCallout(message:tr('More incidents available.','توجد حوادث أخرى.')),
        ])),
      ],
+     if(effective!=null&&(effective.hasMore||effective.incidentsHasMore))ShehnatButton(label:tr('Load more history','تحميل المزيد من السجل'),onPressed:s.busy||s.requiresRefresh||effective.pagesLoaded>=1001?null:()=>bloc.add(const OperationsMore())),
      ShehnatCallout(message:tr('Amendment and incident proposals are disabled. Write-off decisions remain staff-controlled.','طلبات التعديل والحوادث معطلة. قرارات الشطب للموظفين فقط.')),
    ]);
  });

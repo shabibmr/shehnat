@@ -1,4 +1,13 @@
+import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:http/http.dart' as http;
+import 'package:shehnat_deal_broker/app.dart';
+import 'package:shehnat_deal_broker/features/access/data/broker_access_repository.dart';
+import 'package:shehnat_deal_broker/features/operations/presentation/shipment_pages.dart';
+import 'package:shehnat_deal_broker/features/funding/data/funding_repository.dart';
+import 'package:shehnat_deal_broker/features/funding/data/secure_deposit_store.dart';
+import 'package:shehnat_deal_broker/features/funding/domain/funding.dart';
 import 'package:shehnat_deal_broker/features/operations/domain/shipment_execution.dart';
 import 'package:shehnat_deal_broker/features/operations/data/shipment_repository.dart';
 import 'package:shehnat_deal_broker/core/data/api_client.dart';
@@ -14,7 +23,97 @@ ExecutionJson amendment()=>{'shipmentId':id,'planRevision':3,'effectiveCycleDays
   'stepSchedule':[{'stepId':added,'plannedEndAt':null,'startedAt':null,'expectedEndAt':'2026-12-12T00:00:00Z','late':true}],
   'items':[{'id':id,'kind':'add','version':2,'status':'applied','reason':'Synthetic','created_at':'2026-12-01T00:00:00Z'}],
   'incidents':[],'hasMore':false,'incidentsHasMore':false};
+const root='/api/v1/me/listings/$id';
+ExecutionJson listing()=>{'id':id,'listing_number':'SYNTHETIC-1','status':'live','version':3,'current_revision':1,'approved_version_id':added};
+ExecutionJson detail()=>{'listing':listing(),'plan':{'id':added,'funding_target_cents':'105000'},'shipments':[{'id':id,'name':'Synthetic shipment','shipment_number':1,'planned_start_days':0}]};
+ExecutionJson row(int i)=>{'id':'00000000-0000-0000-0000-${i.toString().padLeft(12,'0')}','kind':'duration','version':1,'status':'proposed','reason':'Change $i','created_at':'2026-12-01T00:00:00Z'};
+ExecutionJson page(int offset,{bool changed=false}){
+  final a=amendment();
+  a['items']=offset==0?[for(var i=0;i<100;i++)row(i)]:[row(changed?99:100)];
+  a['hasMore']=offset==0;
+  return a;
+}
+ExecutionJson answer(String path,int offset)=>switch(path){
+  '/api/v1/me'=>{'id':id,'accountType':'customer','partyId':added,'permissions':['listing.create']},
+  '/api/v1/me/party'=>{'id':added,'status':'active','kyc_status':'approved'},
+  '/api/v1/me/manager-profile'=>{'role':'active','profile':{'trading_name':'Synthetic'}},
+  '/api/v1/me/applications'=>{'items':[]},
+  '/api/v1/me/listings'=>{'items':[listing()]},
+  root=>detail(),
+  '/api/v1/listings/$id/funding'=>{'id':id,'status':'live','target_cents':'105000','raised_cents':'105000','remaining_cents':'0'},
+  '/api/v1/shipments/$id/execution'=>execution(),
+  '/api/v1/shipments/$id/amendments'=>page(offset),
+  _=>throw StateError('Unexpected path $path'),
+};
 void main(){
+  for(final mode in ['success','wrong target','wrong shipment','stale execution','revoked session','pagination','duplicate page']){
+    test('owned shipment repository: $mode',()async{
+      final lease=SessionLease(()async=>'synthetic');
+      var executionReads=0;
+      final api=BrokerApiClient('https://example.test',lease,MockClient((req)async{
+        expect(req.method,'GET');
+        final path=req.url.path,offset=int.parse(req.url.queryParameters['offset']??'0');
+        final value=answer(path,offset);
+        if(path.endsWith('/funding')&&mode=='wrong target'){value['target_cents']='1';}
+        if(path.endsWith('/execution')){
+          executionReads++;
+          if(mode=='wrong shipment'){value['shipmentId']=added;}
+          if(mode=='stale execution'&&executionReads==2){value['version']=3;}
+        }
+        if(path.endsWith('/amendments')){
+          if(mode=='revoked session'){lease.revoke();}
+          if(mode=='duplicate page'&&offset==100){value['items']=[row(99)];}
+        }
+        return http.Response(jsonEncode(value),200);
+      }));
+      addTearDown(api.invalidate);
+      final repo=ShipmentRepository(api,(_,_)async=>throw StateError('No mutation'),actorId:id);
+      if(const ['wrong target','wrong shipment','stale execution','revoked session'].contains(mode)){
+        await expectLater(repo.load(id,id),throwsA(anything));
+      }else{
+        final first=await repo.load(id,id);
+        expect(first.effective?.changes.length,100);
+        expect(first.requiredTypes[added],{'proof'});
+        if(mode=='pagination'){
+          final next=await repo.load(id,id,moreFrom:first);
+          expect(next.effective?.changes.length,101);
+          expect(next.effective?.hasMore,isFalse);
+        }else if(mode=='duplicate page'){
+          await expectLater(repo.load(id,id,moreFrom:first),throwsStateError);
+        }
+      }
+    });
+  }
+  test('disabled deposit and replay refuse before dispatch or storage',()async{
+    final api=BrokerApiClient('https://example.test',SessionLease(()async=>'synthetic'),MockClient((_)async=>throw StateError('No network')));
+    addTearDown(api.invalidate);
+    final repo=FundingRepository(api,(_,_,{idempotencyKey})async=>throw StateError('No mutation'),actorId:id,
+      store:const SecureDepositIntentStore(PlatformDepositStorage()),newKey:secureDepositKey);
+    final intent=DepositIntent(actorId:id,listingId:id,approvedVersionId:added,version:1,amountCents:'100',key:'synthetic');
+    await expectLater(repo.retryPending(intent),throwsStateError);
+    await expectLater(repo.requireWriter(),throwsStateError);
+  });
+  testWidgets('approved workspace opens owned shipment execution read only',(tester)async{
+    tester.view.physicalSize=const Size(400,1600);
+    tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final api=BrokerApiClient('https://example.test',SessionLease(()async=>'synthetic'),MockClient((req)async{
+      expect(req.method,'GET');
+      final value=answer(req.url.path,int.parse(req.url.queryParameters['offset']??'0'));
+      return http.Response(jsonEncode(value),200);
+    }));
+    addTearDown(api.invalidate);
+    final access=BrokerAccessRepository(api);
+    await tester.pumpWidget(DealBrokerApp(repository:access,profileRepository:access));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Shipments'));await tester.pumpAndSettle();
+    await tester.tap(find.text('View execution'));await tester.pumpAndSettle();
+    expect(find.byType(ShipmentExecutionPage),findsOneWidget);
+    expect(find.text('Read-only execution. Commands are disabled.'),findsOneWidget);
+    expect(find.text('Start step'),findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
   test('effective added step, authoritative schedule and history',(){
     final raw=execution(),parsed=ShipmentExecution.fromJson(raw),read=EffectiveShipmentRead(raw,amendment(),parsed);
     expect(parsed.steps.single.owner,'operations');expect(parsed.steps.single.ownerUserId,isNull);

@@ -39,11 +39,15 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
   bool _registrationQueued = false;
   bool _logoutPending = false;
   bool _logoutRequested = false;
+  SessionAccount? _revocationPending;
   String? _observedIdentity;
   int _identityGeneration = 0;
   int _publishedGeneration = -1;
 
-  bool isCurrentSession(SessionAccount account) {
+  bool isCurrentSession(SessionAccount account) =>
+      _revocationPending == null && _matchesCurrentSession(account);
+
+  bool _matchesCurrentSession(SessionAccount account) {
     final current = state;
     final repository = _repository;
     return !_logoutRequested && !_logoutPending && current is AuthAuthenticated && identical(current.account, account) &&
@@ -52,7 +56,7 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
   }
 
   bool _validOutcome(String? uid, int generation, {bool allowIdentityChange = false}) {
-    if (_logoutRequested || _logoutPending) return false;
+    if (_logoutRequested || _logoutPending || _revocationPending != null) return false;
     final repository = _repository;
     if (repository is! ObservableGoogleSessionRepository) return true;
     final delta = _identityGeneration - generation;
@@ -79,6 +83,12 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
       if (_logoutRequested) return;
       _logoutRequested = true;
     }
+    // A definitive rejection retires the exact active account immediately.
+    // An old account's rejection must never fence a replacement session.
+    if (event is AuthSessionRevoked && _matchesCurrentSession(event.account)) {
+      if (identical(_revocationPending, event.account)) return;
+      _revocationPending = event.account;
+    }
     // Suppress repeated clicks while a registration command is queued or running.
     if (event is AuthRegistrationSubmitted) {
       if (_logoutRequested || _logoutPending || _registrationQueued || state is! AuthRegistrationRequired) return;
@@ -104,7 +114,8 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
       await _finishLogout(emit);
       return;
     }
-    if (_logoutRequested && event is! AuthIdentityChanged && event is! AuthSessionRevoked) {
+    if ((_logoutRequested || _revocationPending != null) &&
+        event is! AuthIdentityChanged && event is! AuthSessionRevoked) {
       if (event is AuthRegistrationSubmitted) _registrationQueued = false;
       return;
     }
@@ -118,8 +129,9 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
     }
     if (event is AuthSessionRevoked) {
       final current = state;
+      if (identical(_revocationPending, event.account)) _revocationPending = null;
       if (current is AuthAuthenticated && identical(current.account, event.account)) {
-        final cleanupCurrent = isCurrentSession(event.account);
+        final cleanupCurrent = _matchesCurrentSession(event.account);
         emit(const AuthSignedOut());
         // A delayed rejection must not sign out a new provider generation,
         // including a replacement session with the same UID.

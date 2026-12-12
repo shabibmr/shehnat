@@ -47,8 +47,12 @@ final class ShipmentRepository {
     return (detail['shipments'] as List).map((s)=>ShipmentSummary.fromJson(Map<String,dynamic>.from(s as Map))).toList();
   }
 
-  Future<ShipmentWorkspace> load(String listingId,String shipmentId)async{
-    await requireActor();executionId(listingId);executionId(shipmentId);
+  Future<ShipmentWorkspace> load(String listingId,String shipmentId,{ShipmentWorkspace? moreFrom})async{
+    await requireManager();executionId(listingId);executionId(shipmentId);
+    final previous=moreFrom?.effective;
+    if(moreFrom!=null&&(previous==null||moreFrom.listingId!=listingId||moreFrom.execution.id!=shipmentId||(!previous.hasMore&&!previous.incidentsHasMore)||previous.pagesLoaded>=1001)){
+      throw StateError('History page unavailable');
+    }
     final detail=await api.get('/api/v1/me/listings/$listingId');
     final row=detail['listing'] as Map;
     final plan=detail['plan'];
@@ -57,18 +61,40 @@ final class ShipmentRepository {
     final raw=(detail['shipments'] as List).whereType<Map>().singleWhere((s)=>s['id']==shipmentId);
     final summary=ShipmentSummary.fromJson(Map<String,dynamic>.from(raw));
     final funding=await api.get('/api/v1/listings/$listingId/funding');
-    if(funding['id']!=listingId||funding['status']!=row['status'])throw StateError('Listing changed');
+    if(funding['id']!=listingId||funding['status']!=row['status']||funding['target_cents']!=plan['funding_target_cents'])throw StateError('Listing changed');
     final fullyFunded=fundingTargetReached(funding['target_cents'],funding['raised_cents'],funding['remaining_cents']);
     final executionRaw=await api.get('/api/v1/shipments/$shipmentId/execution');
     final execution=ShipmentExecution.fromJson(executionRaw);
     final amendment=await api.get('/api/v1/shipments/$shipmentId/amendments?offset=0');
-    final effective=EffectiveShipmentRead(executionRaw,amendment,execution);
+    final pages=<ExecutionJson>[];
+    if(previous!=null){
+      for(var i=1;i<=previous.pagesLoaded;i++){
+        pages.add(await api.get('/api/v1/shipments/$shipmentId/amendments?offset=${i*100}'));
+      }
+    }
+    final effective=EffectiveShipmentRead(executionRaw,amendment,execution,extraPages:pages);
+    if(previous!=null){
+      if(moreFrom!.listingVersion!=row['version']||moreFrom.approvedVersionId!=row['approved_version_id']||moreFrom.execution.version!=execution.version){
+        throw StateError('Workspace changed; refresh');
+      }
+      effective.requirePrefix(previous);
+    }
     // Only authoritative mandatory types are exposed; optional evidence and
     // mutation eligibility need a separately verified write contract.
     final required=effective.requiredTypes,allowed=effective.requiredTypes;
     final latest=(await api.get('/api/v1/me/listings/$listingId'))['listing'] as Map;
     final finalExecution=await api.get('/api/v1/shipments/$shipmentId/execution');
-    if(finalExecution['shipmentId']!=shipmentId||finalExecution['version']!=execution.version||finalExecution['planRevision']!=effective.revision)throw StateError('Execution changed during read');
+    if(finalExecution['shipmentId']!=shipmentId||finalExecution['version']!=execution.version||finalExecution['planRevision']!=effective.revision||
+        !sameReadValue(finalExecution['steps'],executionRaw['steps'])||!sameReadValue(finalExecution['history'],executionRaw['history'])){
+      throw StateError('Execution changed during read');
+    }
+    if(previous!=null){
+      final firstAgain=await api.get('/api/v1/shipments/$shipmentId/amendments?offset=0');
+      for(final key in ['shipmentId','planRevision','effectivePlan','items','incidents','hasMore','incidentsHasMore','executionEnabled','operationsTakeover']){
+        if(!sameReadValue(firstAgain[key],amendment[key]))throw StateError('History changed during read');
+      }
+    }
+    await requireManager();
     if(!isCurrent||latest['id']!=listingId||latest['version']!=row['version']||latest['status']!=row['status']||
       latest['approved_version_id']!=row['approved_version_id']||execution.id!=shipmentId||
       execution.steps.any((s)=>!required.containsKey(s.id))) { throw StateError('Workspace changed during read'); }

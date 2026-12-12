@@ -34,7 +34,7 @@ export function evidenceStore(env=process.env):EvidenceStore|undefined{
  return {storageKey:id,keyId:keyId!,sha256:createHash('sha256').update(data).digest('hex')};
  },
  async remove(id){await unlink(path(id))},
- async read(id,expectedKey,hash){if(expectedKey!==keyId)throw new ApiError(503,'evidence_key_unavailable');const bytes=await readFile(path(id));if(bytes.length<28||bytes.length>MAX_BYTES+28)throw new ApiError(503,'evidence_corrupt');const c=createDecipheriv('aes-256-gcm',key,bytes.subarray(0,12));c.setAAD(Buffer.from(id));c.setAuthTag(bytes.subarray(-16));const data=Buffer.concat([c.update(bytes.subarray(12,-16)),c.final()]);if(createHash('sha256').update(data).digest('hex')!==hash)throw new ApiError(503,'evidence_corrupt');return data;}
+ async read(id,expectedKey,hash){if(expectedKey!==keyId)throw new ApiError(503,'evidence_key_unavailable');const bytes=await readFile(path(id)).catch(e=>{if((e as {code?:string}).code==='ENOENT')throw new ApiError(503,'evidence_missing');throw e});if(bytes.length<28||bytes.length>MAX_BYTES+28)throw new ApiError(503,'evidence_corrupt');const c=createDecipheriv('aes-256-gcm',key,bytes.subarray(0,12));c.setAAD(Buffer.from(id));c.setAuthTag(bytes.subarray(-16));let data:Buffer;try{data=Buffer.concat([c.update(bytes.subarray(12,-16)),c.final()])}catch{throw new ApiError(503,'evidence_corrupt')}if(createHash('sha256').update(data).digest('hex')!==hash)throw new ApiError(503,'evidence_corrupt');return data;}
  };
 }
 async function scan(scanner:string,data:Buffer):Promise<void>{

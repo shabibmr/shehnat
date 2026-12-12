@@ -43,6 +43,38 @@ class FakeGoogleRepository implements ObservableGoogleSessionRepository {
 }
 
 void main() {
+  test('definitive rejection fences immediately and suppresses earlier queued restore', () async {
+    final repo = FakeGoogleRepository();
+    final bloc = AuthBloc(repo);
+    final authenticated = bloc.stream.firstWhere((s) => s is AuthAuthenticated);
+    bloc.add(const AuthGoogleRequested());
+    final state = await authenticated as AuthAuthenticated;
+    expect(bloc.isCurrentSession(state.account), isTrue);
+    final signedOut = bloc.stream.firstWhere((s) => s is AuthSignedOut);
+    bloc.add(const AuthRestoreRequested());
+    bloc.add(AuthSessionRevoked(state.account));
+    expect(bloc.isCurrentSession(state.account), isFalse);
+    bloc.add(AuthSessionRevoked(state.account));
+    await signedOut;
+    await bloc.close();
+    expect(repo.restores, 0);
+    expect(repo.logouts, 1);
+    await repo.changes.close();
+  });
+
+  test('old-account rejection cannot immediately fence current account', () async {
+    final repo = FakeGoogleRepository();
+    final bloc = AuthBloc(repo);
+    final authenticated = bloc.stream.firstWhere((s) => s is AuthAuthenticated);
+    bloc.add(const AuthGoogleRequested());
+    final state = await authenticated as AuthAuthenticated;
+    bloc.add(const AuthSessionRevoked(SessionAccount(accountId: 'customer', credential: 'old')));
+    expect(bloc.isCurrentSession(state.account), isTrue);
+    await bloc.close();
+    expect(repo.logouts, 0);
+    await repo.changes.close();
+  });
+
   test('logout immediately fences an authenticated session before the event handler runs', () async {
     final repo = FakeGoogleRepository();
     final bloc = AuthBloc(repo);

@@ -61,7 +61,7 @@ test('KYC submission to reviewed activation with disposable database and synthet
  const detail=await call('GET','/api/v1/staff/kyc/'+id,reviewer);assert.equal(detail.statusCode,200,detail.body);
  const ok=await call('GET',download+docs[0],reviewer);assert.equal(ok.statusCode,200,ok.body);assert.deepEqual(ok.rawPayload,evidence.bytes);assert.equal(ok.headers['cache-control'],'no-store');
  assert.equal((await call('GET',download+foreignId,reviewer)).statusCode,404);
- await evidence.corrupt(keys[1]);assert.equal((await call('GET',download+docs[1],reviewer)).statusCode,500);
+ await evidence.corrupt(keys[1]);assert.equal((await call('GET',download+docs[1],reviewer)).statusCode,503);
  const access=(await pool.query("SELECT document_version_id,actor_id FROM document_access_logs WHERE document_version_id=ANY($1::uuid[]) AND action='download'",[[...docs,foreignId]])).rows;
  assert.deepEqual(access,[{document_version_id:docs[0],actor_id:u}]);
  const premature=await call('POST','/api/v1/staff/kyc/'+id+'/decision',reviewer,{action:'approve',version:ver});assert.equal(premature.statusCode,422,premature.body);
