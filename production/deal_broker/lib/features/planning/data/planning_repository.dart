@@ -6,8 +6,8 @@ import '../domain/listing_plan.dart';
 typedef PlanWrite = Future<PlanJson> Function(String path, PlanJson body);
 
 final class PlanningRepository {
-  const PlanningRepository(this.api,{required this.post,required this.put,this.allowWrites=true});
-  final bool allowWrites;
+  const PlanningRepository(this.api,{required this.post,required this.put,this.allowWrites=true,this.allowUpload=true,this.allowSubmit=true});
+  final bool allowWrites,allowUpload,allowSubmit;
   final BrokerApiClient api;
   final PlanWrite post,put;
   Future<PlanJson> options()=>api.get('/api/v1/meta/listing-options');
@@ -25,6 +25,7 @@ final class PlanningRepository {
   }
 
   Future<String> uploadEvidence(String filename,Uint8List bytes) async {
+    if(!allowUpload)throw StateError('Evidence upload unavailable');
     await requireWriter();
     if (filename.trim().isEmpty||filename.length>200||filename.contains('/')||
         filename.contains('\\')||bytes.isEmpty||bytes.length>5*1024*1024) {
@@ -65,6 +66,7 @@ final class PlanningRepository {
   /// Submit exactly the reviewed server revision. No automatic retry of an
   /// ambiguous command; reload detail and reconcile before another attempt.
   Future<PlanJson> submit(SavedPlan saved) async {
+    if(!allowSubmit)throw StateError('Submission unavailable');
     await requireWriter();
     final current=await review(saved);
     final row=current['listing'];

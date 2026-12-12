@@ -10,15 +10,17 @@ import 'bloc/planning_event.dart';
 import 'bloc/planning_state.dart';
 
 class ShipmentPlanEditor extends StatelessWidget{
- const ShipmentPlanEditor({super.key,required this.repository,required this.id,required this.basics,required this.expectedVersion,required this.onSaved});
+ const ShipmentPlanEditor({super.key,required this.repository,required this.id,required this.basics,required this.expectedVersion,required this.onSaved,this.editable=true});
+ final bool editable;
  final PlanningRepository repository;final String id;final PlanJson basics;final int expectedVersion;
  final ValueChanged<SavedPlan> onSaved;
  @override Widget build(BuildContext context)=>BlocProvider(key:ValueKey((repository,id,expectedVersion)),
    create:(_)=>PlanningBloc(repository,id)..add(const PlanningLoad()),
-   child:_Editor(id:id,basics:basics,expectedVersion:expectedVersion,onSaved:onSaved));
+   child:_Editor(id:id,basics:basics,expectedVersion:expectedVersion,onSaved:onSaved,editable:editable));
 }
 class _Editor extends StatefulWidget{
- const _Editor({required this.id,required this.basics,required this.expectedVersion,required this.onSaved});
+ const _Editor({required this.id,required this.basics,required this.expectedVersion,required this.onSaved,required this.editable});
+ final bool editable;
  final String id;final PlanJson basics;final int expectedVersion;final ValueChanged<SavedPlan> onSaved;
  @override State<_Editor> createState()=>_EditorState();
 }
@@ -41,7 +43,9 @@ class _EditorState extends State<_Editor>{
      ShehnatButton(label:tr('Discard','تجاهل'),onPressed:()=>Navigator.pop(c,true))]))??false;
  }
  Future<void> upload()async{
-   if(picking)return;final bloc=context.read<PlanningBloc>();setState(()=>picking=true);
+   if(picking)return;final bloc=context.read<PlanningBloc>();
+   if(!widget.editable||!bloc.repo.allowWrites||!bloc.repo.allowUpload||!bloc.repo.isCurrent)return;
+   setState(()=>picking=true);
    try{
      final file=await openFile(acceptedTypeGroups:const [XTypeGroup(label:'PDF and images',extensions:['pdf','jpg','jpeg','png'],mimeTypes:['application/pdf','image/jpeg','image/png'],uniformTypeIdentifiers:['com.adobe.pdf','public.jpeg','public.png'])]);
      if(file==null||!mounted||bloc.isClosed)return;
@@ -59,13 +63,14 @@ class _EditorState extends State<_Editor>{
    if(draft==null&&s.detail!=null){
      try{
        if(s.detail!['listing']['version']!=widget.expectedVersion)throw StateError('Stale handoff');
+       if(widget.editable)requireEditablePlanShape(s.detail!);
        draft=hydratePlan(widget.id,s.detail!,widget.basics);
      }catch(_){error=tr('Saved revision cannot be safely edited. Return to listing.','لا يمكن تحرير النسخة بأمان. عد إلى الصفقة.');}
    }
    final d=draft;
    if(d==null){return Scaffold(body:Center(child:s.busy?const CircularProgressIndicator():ShehnatEmptyState(title:error??tr('Plan unavailable','الخطة غير متاحة'),
      action:button(tr('Refresh','تحديث'),()=>bloc.add(const PlanningLoad())))));}
-   final enabled=bloc.repo.allowWrites&&bloc.repo.isCurrent&&!s.busy&&!s.reloadRequired&&!picking;
+   final enabled=widget.editable&&bloc.repo.allowWrites&&bloc.repo.isCurrent&&!s.busy&&!s.reloadRequired&&!picking;
    PlanTotals? totals;
    try{final p=parseEditor(d);p.toJson();totals=p.estimate();}catch(_){}
    final shipments=rows(d,'shipments'),ids=d['documentVersionIds'] as List;
@@ -76,7 +81,7 @@ class _EditorState extends State<_Editor>{
      setState(()=>allowPop=true);WidgetsBinding.instance.addPostFrameCallback((_){if(mounted)Navigator.pop(context);});
    },child:Scaffold(appBar:AppBar(title:Text(tr('Shipment plan','خطة الشحن'))),body:ListView(padding:const EdgeInsets.all(ShehnatSpace.space2),children:[
      ShehnatDocHeader(title:d['name'] as String,subtitle:tr('Unsaved planning workspace','مساحة تخطيط غير محفوظة')),
-     if(!bloc.repo.allowWrites)const ShehnatCallout(message:'Read-only saved plan; editing and uploads require engineering acceptance.'),
+     if(!widget.editable||!bloc.repo.allowWrites)const ShehnatCallout(message:'Read-only saved plan; editing and uploads require engineering acceptance.'),
      if(s.busy||picking)const LinearProgressIndicator(),
      if(error!=null||s.error!=null)ShehnatCallout(message:error??tr('Action failed; inspect server state before retry.','فشل الإجراء؛ تحقق من حالة الخادم قبل المحاولة.')),
      if(s.reloadRequired)ShehnatCallout(message:tr('Save outcome uncertain or version changed. Return to listing and reopen latest revision.','نتيجة الحفظ غير مؤكدة أو تغيرت النسخة. عد إلى الصفقة وافتح أحدث نسخة.')),
@@ -111,7 +116,7 @@ class _EditorState extends State<_Editor>{
      button(tr('Add shipment','إضافة شحنة'),enabled&&shipments.length<20?()=>change(()=>shipments.add(shipment())):null),
      ShehnatPanel(title:tr('Listing evidence','مستندات الصفقة'),child:Column(children:[
        for(final id in ids)Row(children:[Expanded(child:Text(id.toString())),button(tr('Remove','إزالة'),enabled?()=>change(()=>ids.remove(id)):null)]),
-       button(tr('Upload scanned evidence','رفع مستند للفحص'),enabled&&ids.length<20?upload:null),
+       button(tr('Upload scanned evidence','رفع مستند للفحص'),enabled&&bloc.repo.allowUpload&&ids.length<20?upload:null),
        ShehnatCallout(message:tr('Generic listing evidence only. Typed purchase orders, sales orders and certificates require backend contracts.','المستندات العامة فقط. تتطلب أنواع المستندات واجهات خادم معتمدة.')),
      ])),
      ShehnatPanel(title:tr('Estimated totals','الإجماليات التقديرية'),child:Column(children:[

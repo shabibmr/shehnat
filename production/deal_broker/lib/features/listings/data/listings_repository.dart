@@ -6,8 +6,8 @@ typedef ListingPut = Future<ListingJson> Function(String path, ListingJson body)
 
 /// Write methods are injected from the authenticated transport workstream.
 final class ListingsRepository {
-  const ListingsRepository(this.api, {required this.post, required this.put,this.allowWrites=true});
-  final bool allowWrites;
+  const ListingsRepository(this.api, {required this.post, required this.put,this.allowWrites=true,this.allowCreate=true,this.allowPlanSave=true});
+  final bool allowWrites,allowCreate,allowPlanSave;
   final BrokerApiClient api;
   final ListingPost post;
   final ListingPut put;
@@ -39,6 +39,7 @@ final class ListingsRepository {
     return ListingEditorSnapshot(d,countriesResult,categoriesResult,await canWrite());
   }
   Future<OwnedListing> createDraft() async {
+    if(!allowCreate)throw StateError('Draft creation unavailable');
     if(!await canWrite())throw StateError('Listing permission required');
     // No automatic replay: the backend does not expose an idempotency key here.
     final draft = OwnedListing.fromJson(await post('/api/v1/me/listings', {}));
@@ -56,6 +57,7 @@ final class ListingsRepository {
   /// Group 04 supplies a complete validated plan. A partial plan cannot be
   /// persisted. Retain the caller's original version to detect stale edits.
   Future<ListingDetail> savePlan(OwnedListing draft, ListingJson completePlan) async {
+    if(!allowPlanSave)throw StateError('Use the complete planning workflow');
     if (!draft.canEdit || completePlan['version'] != draft.version) {
       throw StateError('Draft is not editable or version differs');
     }

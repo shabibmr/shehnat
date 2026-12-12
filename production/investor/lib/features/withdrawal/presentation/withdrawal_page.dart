@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/widgets/investor_feedback.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart' show BlocProvider,BlocBuilder,BlocListener,ReadContext,WatchContext;
 import 'package:go_router/go_router.dart';
@@ -49,6 +50,7 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
     try{cents=validatedWithdrawalAmount(input,data);}
     catch(_){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Enter a valid USD amount within your available balance and request limit.')));return;}
     final approved=await showDialog<bool>(context:context,builder:(context)=>AlertDialog(
+      scrollable:true,
       title:const Text('Review withdrawal request'),
       content:Text('${usdFromCents(cents)} to ${bank.label}. The server will place an internal hold if accepted. Approval is required and no external payout is executed here.'),
       actions:[TextButton(onPressed:()=>Navigator.pop(context,false),child:const Text('Back')),
@@ -73,8 +75,8 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
         return ScaffoldPage(screenId:'WAL-05',title:'Withdraw',
           purpose:'Request an internal withdrawal hold. Approval is not an external payment.',
           children:[
-            if(state.busy)const LinearProgressIndicator(),
-            if(state.error!=null)ShehnatCallout(message:state.error!),
+            if(state.busy)const InvestorLoading(showLabel:false),
+            if(state.error!=null)InvestorNotice(message:state.error!),
             if(state.receipt!=null)...[
               ShehnatCallout(lead:'Request recorded',message:'Reference: ${state.receipt!.id} · status: ${state.receipt!.status}. No external payout confirmed.'),
               ScreenButton(label:'Return to wallet',onPressed:()=>context.go('/wallet')),
@@ -89,7 +91,7 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
               if(data.options.hasMoreBanks)const Text('Showing the first 100 eligible verified banks.'),
               DropdownButton<VerifiedBank>(isExpanded:true,value:bank,
                 hint:const Text('Select verified bank'),
-                items:[for(final b in data.options.banks)DropdownMenuItem(value:b,child:Text(b.label))],
+                items:[for(final b in data.options.banks)DropdownMenuItem(value:b,child:Text(b.label,maxLines:2,overflow:TextOverflow.ellipsis))],
                 onChanged:canRequest&&!state.busy?(b)=>setState(()=>_bank=b):null),
               TextField(controller:_amount,enabled:canRequest&&!state.busy,
                 keyboardType:const TextInputType.numberWithOptions(decimal:true),

@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'dart:typed_data';
+import 'package:shehnat_deal_broker/features/listings/data/listings_repository.dart';
 import 'listing_plan_test.dart' as fixtures;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -189,6 +191,17 @@ void main(){
     expect(()=>requireEditablePlanShape(accepted),throwsStateError);
     final evidence=detail();(evidence['evidence'] as List).add({'purpose':'certificate'});
     expect(()=>requireEditablePlanShape(evidence),throwsStateError);
+  });
+  test('save-only planning refuses upload, submit and alternate listing writes before network',()async{
+    final api=BrokerApiClient('https://example.test',SessionLease(()async=>'synthetic'),MockClient((_)async{
+      fail('Disabled command must not dispatch');
+    }));
+    addTearDown(api.invalidate);
+    final planner=PlanningRepository(api,post:(p,b)=>api.post(p,b),put:(p,b)=>api.put(p,b),allowUpload:false,allowSubmit:false);
+    final listings=ListingsRepository(api,post:(p,b)=>api.post(p,b),put:(p,b)=>api.put(p,b),allowCreate:false,allowPlanSave:false);
+    await expectLater(planner.uploadEvidence('synthetic.pdf',Uint8List.fromList([1])),throwsStateError);
+    await expectLater(planner.submit(SavedPlan.fromDetail(id,draft(2))),throwsStateError);
+    await expectLater(listings.createDraft(),throwsStateError);
   });
   test('read-only planning and review repositories refuse commands before network',()async{
     final api=BrokerApiClient('https://example.test',SessionLease(()async=>'synthetic'),MockClient((_)async{
