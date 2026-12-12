@@ -10,6 +10,20 @@ const reference=/^[A-Za-z0-9_.:-]{1,200}$/;
 const code=/^[a-z][a-z0-9_]{0,49}$/;
 const amount=(s:unknown,positive:boolean)=>typeof s==='string'&&/^(0|[1-9][0-9]{0,18})$/.test(s)&&BigInt(s)<=9223372036854775807n&&(!positive||BigInt(s)>0n);
 export type PaymentEvidence=VerifiedPaymentEvent&{payloadHash:string;executionEnabled:false};
+/** Enforce an operator diagnostic deadline even if an adapter ignores cancellation.
+ * No external mutation is permitted through this read/verify port. */
+async function boundedProviderCall<T>(signal:AbortSignal,call:(signal:AbortSignal)=>Promise<T>):Promise<T>{
+ signal.throwIfAborted();
+ const deadline=new AbortController();
+ const combined=AbortSignal.any([signal,deadline.signal]);
+ let onAbort:()=>void=()=>{};
+ const timeout=setTimeout(()=>deadline.abort(Error('provider deadline exceeded')),10000);
+ try{
+  const cancellation=new Promise<never>((_,reject)=>{onAbort=()=>reject(Error('provider call interrupted'));combined.addEventListener('abort',onAbort,{once:true});if(combined.aborted)onAbort()});
+  return await Promise.race([Promise.resolve().then(()=>{combined.throwIfAborted();return call(combined)}),cancellation]);
+ }finally{clearTimeout(timeout);combined.removeEventListener('abort',onAbort)}
+}
+
 export async function verifyPaymentEvidence(providerCode:string,raw:Uint8Array,headers:Readonly<Record<string,string>>,providers:ReadonlyMap<string,PaymentProviderVerifier>,signal:AbortSignal):Promise<PaymentEvidence>{
  if(typeof providerCode!=='string'||!code.test(providerCode)||!(raw instanceof Uint8Array)||raw.byteLength===0||raw.byteLength>1048576)throw Error('invalid payment envelope');
  const provider=providers.get(providerCode);if(!provider||provider.providerCode!==providerCode)throw Error('payment provider not configured');
@@ -22,7 +36,7 @@ export async function verifyPaymentEvidence(providerCode:string,raw:Uint8Array,h
  const bytes=Buffer.from(raw),payloadHash=createHash('sha256').update(bytes).digest('hex');
  signal.throwIfAborted();
  let event:VerifiedPaymentEvent;
- try{event=await provider.verify(bytes,Object.fromEntries(entries),signal)}catch{throw Error('payment verification failed')}
+ try{event=await boundedProviderCall(signal,active=>provider.verify(bytes,Object.fromEntries(entries),active))}catch{throw Error('payment verification failed')}
  signal.throwIfAborted();
  if(createHash('sha256').update(bytes).digest('hex')!==payloadHash)throw Error('payment payload changed');
  if(!event||event.providerCode!==providerCode||![event.eventId,event.transactionRef,event.merchantReference].every(v=>typeof v==='string'&&reference.test(v))||event.currency!=='USD'||!amount(event.amountCents,true)||(event.feeCents!==null&&!amount(event.feeCents,false))||!['confirmed','failed','pending','unknown'].includes(event.outcome))throw Error('invalid payment evidence');
@@ -71,7 +85,7 @@ export async function comparePaymentLookup(evidence:PaymentEvidence,providers:Re
  if(!provider||provider.providerCode!==evidence.providerCode)return {...base,disposition:'unavailable' as const,reasons:['provider_not_configured']};
  signal.throwIfAborted();
  let result:PaymentLookupResult;
- try{result=await provider.lookup({providerCode:evidence.providerCode,transactionRef:evidence.transactionRef,merchantReference:evidence.merchantReference},signal)}catch{return {...base,disposition:'unavailable' as const,reasons:['provider_lookup_failed']}};
+ try{result=await boundedProviderCall(signal,active=>provider.lookup({providerCode:evidence.providerCode,transactionRef:evidence.transactionRef,merchantReference:evidence.merchantReference},active))}catch{return {...base,disposition:'unavailable' as const,reasons:['provider_lookup_failed']}};
  signal.throwIfAborted();
  if(result?.status==='not_found'||result?.status==='unknown')return {...base,disposition:'unresolved' as const,reasons:['provider_outcome_unresolved']};
  if(result?.status!=='found'||!result.event)return {...base,disposition:'unresolved' as const,reasons:['invalid_provider_lookup']};
