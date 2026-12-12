@@ -28,6 +28,17 @@ void main() {
     expect(()=>first.append(changed),throwsA(isA<ApiException>()));
   });
 
+  test('posted snapshot is complete only after consistent nonoverlapping pages', () {
+    final token=List.filled(64,'a').join();
+    final first=PostedReturns.fromJson({'items':[allocation('a')],'hasMore':true,'snapshot':token});
+    expect(first.isCompleteSnapshot,isFalse);
+    expect(()=>first.append(PostedReturns.fromJson({'items':[allocation('a')],'hasMore':false,'snapshot':token})),throwsA(isA<ApiException>()));
+    final last=first.append(PostedReturns.fromJson({'items':[allocation('b')],'hasMore':false,'snapshot':token}));
+    expect(last.isCompleteSnapshot,isTrue);
+    expect(last.loadedProfitLossCents,'-200');
+    expect(PostedReturns.fromJson({'items':[],'hasMore':false}).isCompleteSnapshot,isFalse);
+  });
+
   test('posted returns carry historical listing version and reject changed snapshots', () {
     final first=PostedReturns.fromJson({'items':[
       {...allocation('a'),'listing_version_id':'v1'}
@@ -73,6 +84,9 @@ void main() {
     expect(combined.items.first.profitLossCents, '-100');
     expect(combined.items.first.capitalCents, '9007199254740993');
     expect(combined.hasMore, isFalse);
+    expect(combined.loadedCapitalCents, '18014398509481986');
+    expect(combined.loadedProfitLossCents, '-200');
+    expect(combined.loadedPayoutCents, '18014398509481786');
   });
 
   test('posted return model rejects inconsistent exact-cent allocations', () {
