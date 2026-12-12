@@ -46,7 +46,11 @@ try:
             });
         """)
         page.goto(origin + prefix, wait_until="load", timeout=60000)
-        page.locator("flt-semantics-placeholder").click(force=True, timeout=60000)
+        # Flutter positions its accessibility bootstrap outside the viewport.
+        # Dispatch its activation event, then require real accessible button interactions.
+        placeholder = page.locator("flt-semantics-placeholder")
+        placeholder.wait_for(state="attached", timeout=60000)
+        placeholder.dispatch_event("click", timeout=60000)
         start = page.get_by_role("button", name="Start demo session")
         start.click(timeout=30000)
         page.get_by_role("button", name="Reset demo").click(timeout=15000)
@@ -55,7 +59,11 @@ try:
         start.click(timeout=15000)
         assert page.evaluate("window.demoPolicyViolations") == [], "CSP violations before reload"
         page.reload(wait_until="load")
-        page.locator("flt-semantics-placeholder").click(force=True, timeout=60000)
+        # Flutter positions its accessibility bootstrap outside the viewport.
+        # Dispatch its activation event, then require real accessible button interactions.
+        placeholder = page.locator("flt-semantics-placeholder")
+        placeholder.wait_for(state="attached", timeout=60000)
+        placeholder.dispatch_event("click", timeout=60000)
         start.wait_for(timeout=30000)
         assert page.evaluate("window.demoPolicyViolations") == [], "CSP violations after reload"
         assert page.evaluate("localStorage.length === 0 && sessionStorage.length === 0")
