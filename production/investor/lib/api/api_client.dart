@@ -265,6 +265,9 @@ class InvestorApi {
 
   Future<Map<String, dynamic>> wallet() => _client.getJson('/api/v1/me/wallet');
 
+  Future<Map<String, dynamic>> topUpHistory() =>
+      _client.getJson('/api/v1/me/wallet/top-ups');
+
   Future<Map<String,dynamic>> notifications({String? before,bool unread=false}) =>
       _client.getJson(Uri(path:'/api/v1/me/notifications',
         queryParameters:{'unread':'$unread','before':?before}).toString());
