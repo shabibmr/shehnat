@@ -6,6 +6,11 @@ import {buildApp} from '../dist/app.js';
 // a path alone, a schema object, a frontend wrapper, or an error status.
 // Keep staff coverage distinct from common and shared Admin-consumed routes.
 const staffContractedBaseline = new Set([
+  // BE-20 decision routes extend the accepted Admin inventory.
+  "POST /api/v1/staff/shipment-amendments/{id}/decision",
+  "POST /api/v1/staff/shipment-incidents/{id}/decision",
+  "POST /api/v1/staff/shipment-incidents/{id}/execute-zero-writeoff",
+  "POST /api/v1/staff/shipment-incidents/{id}/resale-preflight",
   // Batch 1 additive staff routes, all required in the combined candidate.
   "GET /api/v1/staff/approval-queue",
   "GET /api/v1/staff/audit-log",
@@ -153,7 +158,7 @@ test('staff and Admin shared API operation counts reconcile without coverage reg
     // Every previously audited staff method/path must remain registered.
     for(const key of [...staffContractedBaseline,...staffOutstanding])
       assert.ok(staff.has(key),'Previously audited staff operation removed: '+key);
-    assert.equal(staffContractedBaseline.size,82,'Combined staff baseline (70 prior + 12 Batch 1)');
+    assert.equal(staffContractedBaseline.size,86,'Combined staff baseline (82 accepted + 4 BE-20)');
     const a=checkScope(operations,staff,staffOutstanding,'ADM-010 staff success contracts');
     const b=checkScope(operations,commonAdmin,new Set(),'ADM-010 common session/metadata contracts');
     const c=checkScope(operations,sharedAdmin,sharedOutstanding,'ADM-010 shared Admin-consumed contracts');
