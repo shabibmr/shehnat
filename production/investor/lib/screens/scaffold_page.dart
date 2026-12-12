@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:shehnat_ui/shehnat_ui.dart';
+import 'package:shehnat_investor/widgets/investor_layout.dart';
 
 class ScaffoldPage extends StatelessWidget {
   const ScaffoldPage({
@@ -20,13 +22,16 @@ class ScaffoldPage extends StatelessWidget {
     return Scaffold(
       key: Key('screen-$screenId'),
       appBar: AppBar(title: Text(title)),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Text(purpose, style: text.bodyLarge),
-          const SizedBox(height: 16),
-          ...children,
-        ],
+      body: InvestorContent(
+        storageKey: PageStorageKey('screen-$screenId'),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(purpose, style: text.bodyLarge),
+            const SizedBox(height: ShehnatSpace.space2),
+            ...children,
+          ],
+        ),
       ),
     );
   }
@@ -42,13 +47,7 @@ class ScreenButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: FilledButton(
-        onPressed: onPressed,
-        style: FilledButton.styleFrom(
-          minimumSize: const Size(double.infinity, 48),
-        ),
-        child: Text(label),
-      ),
+      child: SizedBox(width: double.infinity,child: ShehnatButton(label:label,onPressed:onPressed)),
     );
   }
 }
