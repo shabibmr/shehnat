@@ -3,3 +3,6 @@ Provisional 095 defines a separate NOLOGIN/NOINHERIT report processor capability
 
 ## Iteration 10
 Lease one pool client across capability verification and job processing to eliminate cross-connection privilege-check/claim drift. Validate job budget before checkout; release on abort and discard on failure. No new grants, scheduler or production runtime. Regression coverage authored; fresh acceptance pending.
+
+## Iteration 11
+Existing CI at d7bd0596: backend job 150506446960 and API generation job 150506446856 failed during TypeScript parsing of treasury-export-jobs.ts:20. Remove accidentally duplicated route block embedded in the list limit regex and restore anchored 1–50 query validation. Preserve all five intended routes, authorization and no-store headers. Fresh backend and exact API generation required; no financial or runtime activation.

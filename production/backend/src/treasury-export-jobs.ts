@@ -17,25 +17,7 @@ async function command(pool:Pool,sql:string,args:unknown[]){
 type Create={requestKey:string;from:string;until:string;status?:string};
 export function registerTreasuryExportJobs(app:FastifyInstance,pool:Pool,verify:Verify){
  const path='/api/v1/staff/reports/treasury-export-jobs';
- app.get<{Querystring:{before?:string;limit?:string;state?:string}}>(path,{schema:{security,querystring:{type:'object',additionalProperties:false,properties:{before:uuid,limit:{type:'string',pattern:'^([1-9]|[1-4][0-9]|50){schema:{security,body:{type:'object',additionalProperties:false,required:['requestKey','from','until'],properties:{requestKey:uuid,from:date,until:date,status}},response:{202:metadata}}},async(req,reply)=>{
-  reply.header('Cache-Control','no-store');const a=await actor(req,pool,verify);if(a.account_type!=='staff')throw new ApiError(403,'forbidden');
-  const b=req.body;validateActivityRange(b.from,b.until);const r=await command(pool,'SELECT public.enqueue_treasury_export($1,$2,$3::date,$4::date,$5) result',[a.id,b.requestKey,b.from,b.until,b.status??null]);return reply.code(202).send(r);
- });
- app.get<{Params:{id:string}}>(path+'/:id',{schema:{security,params:obj({id:uuid}),response:{200:metadata}}},async(req,reply)=>{
-  reply.header('Cache-Control','no-store');const a=await actor(req,pool,verify);if(a.account_type!=='staff')throw new ApiError(403,'forbidden');
-  return command(pool,'SELECT public.read_treasury_export_job($1,$2,false) result',[a.id,req.params.id]);
- });
- app.post<{Params:{id:string}}>(path+'/:id/cancel',{schema:{security,params:obj({id:uuid}),response:{200:metadata}}},async(req,reply)=>{
-  reply.header('Cache-Control','no-store');const a=await actor(req,pool,verify);if(a.account_type!=='staff')throw new ApiError(403,'forbidden');
-  return command(pool,'SELECT public.cancel_treasury_export_job($1,$2) result',[a.id,req.params.id]);
- });
- app.get<{Params:{id:string}}>(path+'/:id/download',{schema:{security,params:obj({id:uuid}),response:{200:{type:'string'}}}},async(req,reply)=>{
-  reply.header('Cache-Control','no-store');const a=await actor(req,pool,verify);if(a.account_type!=='staff')throw new ApiError(403,'forbidden');
-  const r=await command(pool,'SELECT public.read_treasury_export_job($1,$2,true) result',[a.id,req.params.id]);
-  const bytes=treasuryExportCsv(r.items);reply.header('Content-Disposition','attachment; filename="treasury-activity.csv"').type('text/csv; charset=utf-8');return reply.send(bytes);
- });
-}
-},state:{type:'string',enum:['queued','ready','failed','cancelled']}}},response:{200:obj({items:{type:'array',items:metadata},nextBefore:nullable(uuid)})}}},async(req,reply)=>{
+ app.get<{Querystring:{before?:string;limit?:string;state?:string}}>(path,{schema:{security,querystring:{type:'object',additionalProperties:false,properties:{before:uuid,limit:{type:'string',pattern:'^([1-9]|[1-4][0-9]|50)$'},state:{type:'string',enum:['queued','ready','failed','cancelled']}}},response:{200:obj({items:{type:'array',items:metadata},nextBefore:nullable(uuid)})}}},async(req,reply)=>{
   reply.header('Cache-Control','no-store');const a=await actor(req,pool,verify);if(a.account_type!=='staff')throw new ApiError(403,'forbidden');
   const q=req.query;return command(pool,'SELECT public.list_treasury_export_jobs($1,$2::uuid,$3,$4) result',[a.id,q.before??null,Number(q.limit??50),q.state??null]);
  });
