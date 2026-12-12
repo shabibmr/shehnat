@@ -12,6 +12,7 @@ import 'features/access/presentation/bloc/access_event.dart';
 import 'features/access/presentation/bloc/access_state.dart';
 import 'api/api_session_scope.dart';
 import 'config.dart';
+import 'l10n/investor_strings.dart';
 import 'features/authentication/data/repositories/api_session_repository.dart';
 import 'features/authentication/domain/repositories/session_repository.dart';
 import 'features/authentication/presentation/bloc/auth_bloc.dart';
@@ -175,6 +176,8 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
       value: _auth,
       child: BlocProvider<AccessBloc>.value(value:_access,child: MaterialApp.router(
         title: 'Shehnat',
+        localizationsDelegates: const [InvestorStrings.delegate],
+        supportedLocales: const [Locale('en')],
         theme: shehnatTheme(),
         routerConfig: _router.router,
       )),

@@ -148,3 +148,124 @@ export const adminTreasuryResponses={
  withdrawalDecision:read(statusReceipt),
  expenseDecision:read(object({id:string,status:string,version:integer,journalId:nullableString,replayed:boolean})),
 };
+
+// ADM-010: effective producers in migrations 060, 061, 064, 067, 068.
+// Keep optional variant fields optional; additional historical fields are
+// passed through rather than projected away by response serialization.
+const nullable=(schema:Record<string,unknown>)=>({...schema,nullable:true});
+const created=(schema:Record<string,unknown>)=>({201:schema,...errors});
+const createdOrReplay=(schema:Record<string,unknown>)=>({200:schema,201:schema,...errors});
+const overrunReceiptFields={id:string,status:string,version:integer,shortfallCents:cents,replayed:boolean,
+ contributionId:nullableString,journalId:nullableString};
+const overrunReceipt=object(overrunReceiptFields,['id','status','version','shortfallCents','replayed']);
+const abandonReceipt=object({id:string,status:string,version:integer,reason:string,replayed:boolean});
+const overrunOutcome=nullable(object({...overrunReceiptFields,reason:string},['id','status','version','replayed']));
+const salesOutcomeFields={id:string,status:string,version:integer,amountCents:cents,replayed:boolean,
+ receiptId:nullableString,journalId:nullableString,exceptionType:string,reason:string};
+const salesOutcome=object(salesOutcomeFields,['id','status']);
+const shortfallReceipt=object({id:string,status:string,amountCents:cents,replayed:boolean},['id','status','amountCents']);
+const invoiceReceipt=object({id:string,status:string,version:integer,replayed:boolean},['id','status','version']);
+const receiptDecision=object({id:string,status:string,version:integer,receiptId:nullableString,journalId:nullableString,exceptionType:string,replayed:boolean},['id','status','version','replayed']);
+const overrunItem=object({id:string,expense_id:string,shipment_id:string,can_decide:boolean,version:integer,status:string,
+ amount_cents:cents,budget_excess_cents:cents,proceeds_cents:cents,shortfall_cents:cents,reason:string,
+ evidence_version_id:string,created_at:string,decision_reason:nullableString,contribution_id:nullableString,journal_id:nullableString});
+const journalRow=(outcome:Record<string,unknown>,kinds:string[])=>object({id:string,kind:{type:'string',enum:kinds},
+ target_id:string,payload:snapshot,created_at:string,outcome,completed_at:nullableString,version:integer});
+const salesKinds=['invoice','invoice_confirm','invoice_return','invoice_resubmit','receipt','receipt_correct','receipt_decision','shortfall','shortfall_decision','reservation','reservation_decision'];
+const collection=object({expectedSaleCents:cents,invoiceAmountCents:cents,receivedCents:cents,approvedShortfallCents:cents,
+ outstandingCents:cents,collectionStatus:string,collectionClosed:boolean},['collectionStatus','collectionClosed']);
+const sale=object({id:string,status:string,version:integer,invoiceReference:string,invoiceDate:string,
+ evidenceVersionId:string,decisionReason:nullableString,expectedSaleCents:cents,confirmedAt:nullableString,
+ invoiceAmountCents:cents,receivedCents:cents,approvedShortfallCents:cents,outstandingCents:cents,collectionStatus:string});
+const shipmentCollection=object({shipmentId:string,operationalStage:integer,collection});
+const reconciliationFields={listingId:string,capitalCents:cents,refundCents:cents,receivedCents:cents,paidExpenseCents:cents,
+ expectedEscrowCents:signedCents,actualEscrowCents:nullableSignedCents,reconciliationStatus:string,
+ preconditionsSatisfied:boolean,blockers:array(string),settlementAuthorized:{type:'boolean',enum:[false]}};
+const accounts=read(items(object({accountRef:string})));
+export const adminOverrunResponses={
+ capabilities:read(object({operations:boolean,finance:boolean})),
+ discovery:read(paged(object({listing_id:string,listing_name:string,listing_number:string,shipment_id:string,shipment_name:string}))),
+ quote:read(object({listingId:string,listingVersionId:string,expenseId:string,expenseVersion:integer,amountCents:cents,
+  budgetExcessCents:cents,proceedsCents:cents,shortfallCents:cents,availableCapitalCents:signedCents,quoteDigest:string,
+  shipmentId:string,canPropose:boolean,executionEnabled:boolean})),
+ summary:read(object({listingId:string,originalTargetCents:cents,initialCapitalCents:cents,overrunCapitalCents:signedCents,
+  totalNetCapitalCents:signedCents,reconciliationStatus:string,expectedEscrowCents:signedCents,actualEscrowCents:nullableSignedCents,
+  items:array(overrunItem),hasMore:boolean,executionEnabled:boolean})),
+ propose:createdOrReplay(overrunReceipt),decide:read(overrunReceipt),run:read(overrunReceipt),
+ prepare:read(object({id:string,outcome:overrunOutcome})),
+ commands:read(paged(journalRow(overrunOutcome,['proposal','decision']))),
+ abandon:read(abandonReceipt),
+};
+export const adminSalesResponses={
+ shipment:read(object({shipmentId:string,operationalStage:nullableInteger,collection,sale:nullable(sale),executionEnabled:boolean})),
+ upload:created(object({documentVersionId:string,scanStatus:string})),
+ binary:binaryResponse,
+ confirm:read(invoiceReceipt),returnInvoice:read(invoiceReceipt),
+ receipts:read(paged(object({id:string,status:string,version:integer,amount_cents:cents,received_at:string,created_at:string,
+  posted_receipt_id:nullableString,external_reference:nullableString,evidence_version_id:nullableString,
+  receiving_account_ref:nullableString,payer_name:nullableString,decision_reason:nullableString,decided_at:nullableString}))),
+ receiptDecision:read(receiptDecision),
+ shortfallPropose:created(shortfallReceipt),shortfallDecision:read(shortfallReceipt),
+ shortfalls:read(paged(object({id:string,status:string,amount_cents:cents,receipt_snapshot_cents:cents,sale_version:integer,
+  created_at:string,decided_at:nullableString,reason:nullableString,evidence_version_id:nullableString}))),
+ accounts,
+ listingSummary:read(object({...reconciliationFields,shipments:array(shipmentCollection)})),
+ shipmentSummary:read(object({...reconciliationFields,shipment:nullable(shipmentCollection),
+  paidShipmentExpenseCents:nullableSignedCents,receivedShipmentSaleCents:nullableSignedCents})),
+ exceptions:read(paged(object({request_id:string,observed_amount_cents:cents,remaining_cents:cents,excess_cents:cents,
+  detected_at:string,detection_phase:string,independently_verified:boolean,request_status:string,
+  external_reference:string,receiving_account_ref:string,evidence_version_id:string,decision_reason:nullableString,reconciliation_status:string}))),
+ access:read(object({allowed:boolean})),
+ commands:read(paged(journalRow(nullable(salesOutcome),salesKinds))),
+ prepare:read(object({id:string,outcome:nullable(salesOutcome)})),
+ run:read(salesOutcome),abandon:read(abandonReceipt),
+ context:read(object({shipmentId:string,documentVersionId:string})),
+};
+
+// ADM-010: listing detail is a scoped read of the original pg row projections
+// (005, 038, 063). Numeric and bigint columns from pg remain exact strings.
+// Additional historical columns and terms snapshots must survive serialization.
+const listingPlan=object({id:string,listing_id:string,revision:integer,name:string,category_id:string,
+ origin_country_id:string,destination_country_id:string,manager_capital_pct:string,investor_profit_pct:string,
+ minimum_investment_cents:cents,funding_target_cents:cents,expected_sale_cents:cents,cycle_days:integer,
+ product_certificate:nullableString,financial_rule_version_id:string,terms_snapshot:snapshot,created_by:string,created_at:string});
+const listingStep=object({id:string,sequence_no:integer,name:string,owner_kind:string,planned_duration_days:integer,
+ planned_cost_cents:cents,stage_no:nullableInteger,verification_required:boolean,status:string,
+ requirements:array(object({document_type:string,required:boolean}))});
+const listingShipment=object({id:string,shipment_number:integer,name:string,planned_start_days:integer,
+ expected_goods_cost_cents:cents,expected_sale_cents:cents,container_description:nullableString,
+ items:array(object({id:string,description:string,quantity:string,unit:string})),steps:array(listingStep)});
+const approvedDisclosure=object({listing_version_id:string,shareholder_listing:boolean,deposit_waived:boolean,
+ manager_shareholder:boolean,stand_in_bps:nullableInteger,stand_in_cents:nullableSignedCents,
+ shareholder_share_bps:integer,reserve_share_bps:integer,stand_in_funded:boolean,stand_in_refunded:boolean});
+const listingDetail=object({
+ listing:object({id:string,listing_number:string,status:string,current_revision:integer,created_at:string}),
+ plan:nullable(listingPlan),shipments:array(listingShipment),
+ parties:array(object({role_code:string,counterparty_name:nullableString,country_id:nullableString})),
+ evidence:array(object({document_version_id:string,purpose:string})),
+ totals:object({calculated_target_cents:cents,calculated_sale_cents:cents,calculated_cycle_days:string}),
+ shareholder:shareholderFlags,approvedShareholder:nullable(approvedDisclosure),
+},['listing','plan']);
+const cancellationReceipt=object({id:string,status:string,version:integer,replayed:boolean});
+const reservation=object({id:string,receipt_id:string,target_expense_id:string,amount_cents:cents,status:string,
+ version:integer,reason:string,decision_reason:nullableString,evidence_version_id:string,expense_payment_id:nullableString,
+ created_at:string,approved_at:nullableString,consumed_at:nullableString});
+const sourceReceipt=object({id:string,shipment_id:string,amount_cents:cents,reserved_cents:cents,
+ consumed_cents:cents,available_cents:signedCents});
+export const adminRemainingResponses={
+ listingDetail:read(listingDetail),
+ cancellation:createdOrReplay(cancellationReceipt),
+ fundingReconciliation:read(object({listingId:string,status:string,contributionCount:integer,netContributedCents:signedCents,
+  escrowBalanceCents:nullableSignedCents,unmatchedContributionCount:integer,fundingOnlyBalanceMatches:nullableBoolean})),
+ // system_settings.value is JSONB with a kind check (001). Preserve scalar,
+ // array and object settings without coercing to a single type.
+ settings:read(items(object({key:string,value:{},value_type:{type:'string',enum:['string','number','boolean','object','array']},
+  category:string,is_editable:boolean,version:integer}))),
+ proceeds:read(object({listingId:string,receivedCents:cents,reservedCents:cents,consumedCents:cents,
+  availableCents:signedCents,expectedEscrowCents:signedCents,actualEscrowCents:nullableSignedCents,
+  capitalCommittedCents:cents,reconciliationStatus:string,items:array(reservation),hasMore:boolean,
+  receipts:array(sourceReceipt),receiptsHasMore:boolean,executionEnabled:boolean})),
+ expenses:read(object({items:array(object({id:string,expense_kind:string,description:string,status:string,
+  version:integer,planned_amount_cents:nullableSignedCents,actual_amount_cents:nullableSignedCents,paid_cents:nullableSignedCents,
+  ledger_transaction_id:nullableString,created_at:string})),hasMore:boolean,executionEnabled:boolean,paidCents:nullableSignedCents})),
+};

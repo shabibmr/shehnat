@@ -1,10 +1,11 @@
 name: Local PostgreSQL
 description: >-
-  Start a disposable PostgreSQL cluster on a free port for self-hosted macOS runners,
-  where service containers are unavailable. Exports DATABASE_URL, CI_PG_PORT and CI_PG_DIR.
+  Start a disposable PostgreSQL cluster on a free port. On GitHub's Ubuntu runners the
+  server comes from the PostgreSQL apt repository; on macOS from Homebrew
+  postgresql@<version>. Exports DATABASE_URL, CI_PG_PORT, CI_PG_DIR and CI_PG_BIN.
 inputs:
   version:
-    description: Homebrew postgresql@<version> major version
+    description: PostgreSQL major version
     default: '17'
   database:
     description: Database to create
@@ -18,8 +19,16 @@ runs:
         PG_DATABASE: ${{ inputs.database }}
       run: |
         set -euo pipefail
-        bin="/opt/homebrew/opt/postgresql@${PG_VERSION}/bin"
-        [[ -x "$bin/initdb" ]] || { echo "Missing $bin/initdb: run 'brew install postgresql@${PG_VERSION}' on the runner"; exit 1; }
+        if [[ "$RUNNER_OS" == Linux ]]; then
+          bin="/usr/lib/postgresql/${PG_VERSION}/bin"
+          if [[ ! -x "$bin/initdb" ]]; then
+            sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y > /dev/null
+            sudo apt-get install -y --no-install-recommends "postgresql-${PG_VERSION}" > /dev/null
+          fi
+        else
+          bin="/opt/homebrew/opt/postgresql@${PG_VERSION}/bin"
+        fi
+        [[ -x "$bin/initdb" ]] || { echo "Missing $bin/initdb for PostgreSQL ${PG_VERSION}"; exit 1; }
         # Disposable CI cluster only; never reuse this password anywhere else.
         dir="$(mktemp -d "$RUNNER_TEMP/pg.XXXXXX")"
         pwfile="$dir.pw"; printf 'ci-only' > "$pwfile"
