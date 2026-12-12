@@ -66,6 +66,17 @@ test('KYC submission to reviewed activation with disposable database and synthet
  assert.deepEqual(access,[{document_version_id:docs[0],actor_id:u}]);
  const premature=await call('POST','/api/v1/staff/kyc/'+id+'/decision',reviewer,{action:'approve',version:ver});assert.equal(premature.statusCode,422,premature.body);
  for(const checkType of ['identity','address','sanctions']){const r=await call('POST','/api/v1/staff/kyc/'+id+'/checks',reviewer,{version:ver,checkType,result:'pass',notes:'Synthetic manual test'});assert.equal(r.statusCode,200,r.body);ver=r.json().version}
+ // Scoped review projection must round-trip actual recorded notes and timestamps.
+ const reviewed=await call('GET','/api/v1/staff/kyc/'+id,reviewer);
+ assert.equal(reviewed.statusCode,200,reviewed.body);
+ assert.equal(reviewed.headers['cache-control'],'no-store');
+ assert.equal(reviewed.json().version,ver);
+ const checks=reviewed.json().checks;
+ assert.equal(checks.length,3);
+ assert.deepEqual(checks.map(c=>c.check_type).sort(),['address','identity','sanctions']);
+ for(const c of checks){assert.match(c.id,/^[0-9a-f-]{36}$/i);assert.equal(c.notes,'Synthetic manual test');assert.equal(c.result,'pass');assert.ok(Number.isFinite(Date.parse(c.created_at)));assert.equal(c.created_at,c.reviewed_at);}
+ assert.equal((await call('GET','/api/v1/staff/kyc/'+id,token)).statusCode,403);
+ assert.equal((await call('GET','/api/v1/staff/kyc/'+id,other)).statusCode,403);
  const approved=await call('POST','/api/v1/staff/kyc/'+id+'/decision',reviewer,{version:ver,action:'approve'});assert.equal(approved.statusCode,200,approved.body);assert.equal(approved.json().investorActivated,true);
  assert.equal((await pool.query("SELECT status FROM party_roles WHERE party_id=$1 AND role_code='investor'",[partyId])).rows[0].status,'active');
  }finally{await app.close();if(runtime!==pool)await runtime.end();await pool.end();await evidence.close();delete process.env.KYC_ENCRYPTION_KEY_HEX;delete process.env.KYC_ENCRYPTION_KEY_ID;}

@@ -1,14 +1,21 @@
 name: Investor native build smoke
 on:
+  workflow_dispatch:
   push:
+    branches: [main]
     paths: ['production/investor/android/**','production/investor/ios/**','production/investor/scripts/**','production/investor/config/**','production/investor/pubspec.*','production/investor/lib/**','production/packages/shehnat_ui/**','.github/workflows/investor-native-smoke.yml']
   pull_request:
+    branches: [main]
     paths: ['production/investor/android/**','production/investor/ios/**','production/investor/scripts/**','production/investor/config/**','production/investor/pubspec.*','production/investor/lib/**','production/packages/shehnat_ui/**','.github/workflows/investor-native-smoke.yml']
 permissions:
   contents: read
+# One run per PR: a new push cancels that PR's older run. Runs on main finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   android:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     defaults:
       run:

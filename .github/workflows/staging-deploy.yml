@@ -10,7 +10,7 @@ jobs:
   deploy:
     if: github.ref == 'refs/heads/main'
     environment: staging
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -18,7 +18,7 @@ jobs:
         run: |
           bash -n production/staging/deploy.sh
           bash -n production/staging/build-investor.sh
-          node --test production/staging/security-acceptance.test.mjs production/staging/investor-acceptance.test.mjs
+          node --test production/staging/security-acceptance.test.mjs production/staging/investor-acceptance.test.mjs production/staging/staging-preflight.test.mjs
           bash production/staging/nginx-routing-test.sh
       - uses: subosito/flutter-action@v2
         with:
@@ -44,13 +44,14 @@ jobs:
           OIDC_ISSUER: ${{ secrets.OIDC_ISSUER }}
           OIDC_AUDIENCE: ${{ secrets.OIDC_AUDIENCE }}
           OIDC_JWKS_URL: ${{ secrets.OIDC_JWKS_URL }}
-          REQUIRE_STAFF_MFA: ${{ vars.REQUIRE_STAFF_MFA || 'false' }}
+          REQUIRE_STAFF_MFA: ${{ vars.REQUIRE_STAFF_MFA }}
           FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
           FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
           KYC_ENCRYPTION_KEY_HEX: ${{ secrets.KYC_ENCRYPTION_KEY_HEX }}
         shell: bash
         run: |
           set -euo pipefail
+          node production/staging/staging-preflight.mjs
           umask 077
           tmp="$(mktemp -d)"
           trap 'rm -rf "$tmp"' EXIT

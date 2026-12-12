@@ -1,0 +1,32 @@
+BEGIN;
+SET LOCAL search_path=public,pg_catalog;
+DO $$
+DECLARE own uuid; rev uuid; customer_id uuid; x jsonb; v integer;
+BEGIN
+ INSERT INTO users(email,password_hash,account_type,status) VALUES(uuidv7()||'@example.invalid','test','staff','active') RETURNING id INTO own;
+ INSERT INTO user_roles(user_id,role_id) SELECT own,id FROM roles WHERE code='owner';
+ INSERT INTO users(email,password_hash,account_type,status) VALUES(uuidv7()||'@example.invalid','test','staff','active') RETURNING id INTO rev;
+ INSERT INTO user_roles(user_id,role_id) SELECT rev,id FROM roles WHERE code='reviewer';
+ INSERT INTO users(email,password_hash,account_type,status) VALUES(uuidv7()||'@example.invalid','test','customer','active') RETURNING id INTO customer_id;
+ x:=staff_self_identity(rev);
+ IF x->'displayName' IS DISTINCT FROM 'null'::jsonb OR x->'roles' IS DISTINCT FROM '["reviewer"]'::jsonb THEN RAISE EXCEPTION 'identity mismatch'; END IF;
+ v:=iam_set_staff_display_name(own,rev,1,'Test reviewer','Synthetic CI');
+ IF v<>2 OR staff_self_identity(rev)->>'displayName'<>'Test reviewer' THEN RAISE EXCEPTION 'name mismatch'; END IF;
+ v:=iam_change_staff_role(own,rev,2,'finance',true,'Synthetic grant');
+ IF v<>3 OR staff_self_identity(rev)->'roles' IS DISTINCT FROM '["finance","reviewer"]'::jsonb THEN RAISE EXCEPTION 'grant mismatch'; END IF;
+ BEGIN PERFORM iam_change_staff_role(own,rev,2,'finance',false,'Stale'); RAISE EXCEPTION 'stale accepted'; EXCEPTION WHEN serialization_failure THEN NULL; END;
+ v:=iam_change_staff_role(own,rev,3,'finance',false,'Synthetic revoke');
+ IF v<>4 OR staff_self_identity(rev)->'roles' IS DISTINCT FROM '["reviewer"]'::jsonb THEN RAISE EXCEPTION 'revoke mismatch'; END IF;
+ IF (SELECT count(*) FROM audit_logs WHERE actor_id=own AND entity_id=rev AND action IN ('staff.role.grant','staff.role.revoke'))<>2 THEN RAISE EXCEPTION 'role audit mismatch'; END IF;
+ x:=owner_staff_directory(own,NULL,100);
+ IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(x->'items') e WHERE e->>'id'=rev::text AND e->>'version'='4') THEN RAISE EXCEPTION 'directory mismatch'; END IF;
+ BEGIN PERFORM owner_staff_directory(rev,NULL,100); RAISE EXCEPTION 'reviewer directory access'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN PERFORM staff_self_identity(customer_id); RAISE EXCEPTION 'customer identity access'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN PERFORM iam_change_staff_role(own,rev,4,'owner',true,'Forbidden'); RAISE EXCEPTION 'owner grant accepted'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ BEGIN PERFORM iam_change_staff_role(own,rev,4,'reviewer',false,'Forbidden'); RAISE EXCEPTION 'last role revoked'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN PERFORM iam_change_staff_role(rev,own,1,'finance',true,'Forbidden'); RAISE EXCEPTION 'reviewer escalated'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ IF has_function_privilege('shehnat_api_staff_review','public.iam_change_staff_role(uuid,uuid,integer,text,boolean,text)','EXECUTE') OR has_function_privilege('shehnat_api_staff_review','public.iam_set_staff_display_name(uuid,uuid,integer,text,text)','EXECUTE') OR has_function_privilege('shehnat_api_onboarding','public.staff_self_identity(uuid)','EXECUTE') THEN RAISE EXCEPTION 'unexpected IAM grants'; END IF;
+ UPDATE users SET status='suspended' WHERE id=rev;
+ BEGIN PERFORM staff_self_identity(rev); RAISE EXCEPTION 'suspended identity access'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+ROLLBACK;

@@ -1,34 +1,30 @@
 name: Production backend build and integration
 on:
+  workflow_dispatch:
   push:
+    branches: [main]
     paths: ['production/backend/**','database/**','.github/workflows/production-backend.yml']
   pull_request:
+    branches: [main]
     paths: ['production/backend/**','database/**','.github/workflows/production-backend.yml']
 permissions:
   contents: read
+# One run per PR: a new push cancels that PR's older run. Runs on main finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   backend:
-    runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:17
-        env:
-          POSTGRES_PASSWORD: ci-only
-          POSTGRES_DB: shehnat_ci
-        ports: ['5432:5432']
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 12
-    env:
-      DATABASE_URL: postgresql://postgres:ci-only@localhost:5432/shehnat_ci
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - uses: ./.github/actions/local-postgres
+        with:
+          version: '17'
+          database: shehnat_ci
       - run: bash database/validate.sh
       # Disposable CI service only; never reuse this login/password in staging.
       - name: Provision restricted onboarding test login
@@ -44,4 +40,6 @@ jobs:
       - run: npm test
         working-directory: production/backend
         env:
-          RESTRICTED_ONBOARDING_DATABASE_URL: postgresql://shehnat_ci_onboarding:ci-onboarding-only@localhost:5432/shehnat_ci
+          RESTRICTED_ONBOARDING_DATABASE_URL: postgresql://shehnat_ci_onboarding:ci-onboarding-only@127.0.0.1:${{ env.CI_PG_PORT }}/shehnat_ci
+      - if: always()
+        uses: ./.github/actions/local-postgres-stop
