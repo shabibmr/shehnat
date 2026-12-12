@@ -51,7 +51,9 @@ class EquityStatement {
   EquityStatement append(EquityStatement page){
     final cursor=nextCursor;
     if(cursor==null||page.items.any((row)=>row.id.compareTo(cursor)>=0)||
-       (page.nextCursor!=null&&page.nextCursor!.compareTo(cursor)>=0))throw const FormatException('Invalid cursor');
+       (page.nextCursor!=null&&page.nextCursor!.compareTo(cursor)>=0)) {
+      throw const FormatException('Invalid cursor');
+    }
     return EquityStatement._([...items,...page.items],page.nextCursor);
   }
 }
