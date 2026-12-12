@@ -4,7 +4,7 @@ import {allowedActions,type OverrunQuote} from '../api/overrun';
 import {QueryClient,QueryClientProvider} from '@tanstack/react-query';
 import {QuoteAmounts,RecoveryPanel} from './OverrunPage';
 vi.mock('../auth/auth',()=>({useMe:vi.fn()}));
-const quote:OverrunQuote={listingId:'listing',listingVersionId:'revision',expenseId:'expense',expenseVersion:2,amountCents:'9007199254740993',budgetExcessCents:'1',proceedsCents:'200',shortfallCents:'100',availableCapitalCents:'0',executionEnabled:false};
+const quote:OverrunQuote={listingId:'listing',listingVersionId:'revision',expenseId:'expense',expenseVersion:2,amountCents:'9007199254740993',budgetExcessCents:'1',proceedsCents:'200',shortfallCents:'100',availableCapitalCents:'0',executionEnabled:false,quoteDigest:'a'.repeat(64),shipmentId:'shipment',canPropose:true};
 describe('overrun safeguards',()=>{
  it('renders integer cents without rounding or editable amounts',()=>{const html=renderToStaticMarkup(<QuoteAmounts quote={quote}/>);expect(html).toContain('USD 90,071,992,547,409.93');expect(html).toContain('USD 1.00');expect(html).not.toContain('<input')});
  it('blocks approval and execution with closed gates',()=>{expect(allowedActions('proposed',false,true)).toEqual(['reject','cancel']);expect(allowedActions('approved',false,true)).toEqual(['cancel'])});
