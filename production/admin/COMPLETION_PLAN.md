@@ -89,13 +89,13 @@ Groups 01 and 02 can run in parallel, then Group 03 establishes restricted stagi
 
 | ID | Status | Work package |
 | --- | --- | --- |
-| IAM-01 | Open | Complete staff enrollment verification. |
-| IAM-02 | Open | Verify staff role assignment and revocation. |
-| IAM-03 | Open | Verify server-side permission boundaries for every staff role. |
-| IAM-04 | Open | Complete compliance-check validity handling against approved policy. |
-| IAM-05 | Open | Integrate approved AML and sanctions screening; distinguish manual attestations from provider results. |
-| IAM-06 | Open | Complete trading verification requirements against approved evidence policy. |
-| IAM-07 | Open | Validate KYC documents, secure preview and review history. |
+| IAM-01 | Scoped engineering verified on prior PR #100 candidate; live/operator open | Complete staff enrollment verification. |
+| IAM-02 | In progress — regression candidate | Verify staff role assignment and revocation. |
+| IAM-03 | Scoped engineering verified on prior PR #100 candidate; record-level/live residuals open | Verify server-side permission boundaries for every staff role. |
+| IAM-04 | Blocked — written policy/provider approval | Complete compliance-check validity handling against approved policy. |
+| IAM-05 | Blocked — written policy/provider approval | Integrate approved AML and sanctions screening; distinguish manual attestations from provider results. |
+| IAM-06 | Blocked — written policy/provider approval | Complete trading verification requirements against approved evidence policy. |
+| IAM-07 | In progress — regression candidate | Validate KYC documents, secure preview and review history. |
 | IAM-08 | Open | Verify Return, Reject, Resubmit and owner-only Reopen workflows. |
 
 ## Group 05 — Listing and Deal Broker management
@@ -314,3 +314,5 @@ All eleven workflows passed on candidate `0d9fa96eba71e425b2f0dde5ab01e93116cbc5
 ADM-006, ADM-010 and ADM-011 meet their stated local integration, scoped API generation and main review regression engineering requirements. Tracker moves from 54/102 to 57/102 checked; 45 remain open. No staging UAT or cross-browser production acceptance inferred. ENG-08 register: ten ancestry-only archived IDs resolve as ancestors of main, eleven other IDs match historical PR heads. Exact last position of deleted refs cannot independently be reconstructed from current refs; the register is commit/PR evidence, not proof of final deleted branch tips.
 
 **Release caveat:** main has advanced to `a06fdf91749df32a6518dd8eb0b564cb13cc2bbc` through subsequent Investor authentication changes (seven Investor files compared to accepted SHA). Current-main restricted PG18 and Investor validation passed, but browser jobs were deferred at the newer revision. This documentation-only closure records historical exact-SHA engineering acceptance, not release acceptance of the newer main. Before Group 03 test deployment, select the exact release SHA and run all three required browser jobs; no gate relaxation. No staging deployment, migration, production credentials, policy approval or financial activation. Continue Group 02 staging infrastructure/security; residual role/action, live Firebase, cross-browser, financial and business acceptance stay with Groups 02–10.
+
+Group 04 candidate statuses are scoped to PR #100; see `workstreams/iam-compliance-completion/TASKS.md`. They are not merged or staging acceptance; 57/102 canonical count unchanged. Revised root CI policy supersedes historical skip-CI instructions.

@@ -130,6 +130,34 @@ test('actual restricted runtime enforces single-role Admin IAM boundaries and cu
     const unchanged=(await owner.query('SELECT version,staff_display_name FROM users WHERE id=$1',[target.id])).rows[0];
     assert.equal(unchanged.version,target.version);
     assert.equal(unchanged.staff_display_name,null);
+    // Two concurrent owner commands share the same target version. Exactly one
+    // role grant may commit; the stale command must leave no role or audit row.
+    const targetUrl=staff+'/directory/'+target.id;
+    const grantRoles=['finance','reviewer'];
+    const grants=await Promise.all(grantRoles.map(value=>call('owner',targetUrl,'PATCH',
+      {version:target.version,action:'grant_role',value,reason:'Synthetic concurrent grant'})));
+    assert.deepEqual(grants.map(r=>r.statusCode).sort(),[200,409],grants.map(r=>r.body).join('\n'));
+    const won=grants.findIndex(r=>r.statusCode===200);
+    const granted=grantRoles[won];
+    assert.equal(grants[1-won].json().code,'stale_version');
+    assert.deepEqual(grants[won].json(),{id:target.id,version:target.version+1});
+    assert.equal(grants[won].headers['cache-control'],'no-store');
+    assert.deepEqual((await check('operations',staff+'/identity',200)).json().roles.sort(),['operations',granted].sort());
+    const meGranted=(await check('operations','/api/v1/me',200)).json();
+    const addedPermission=granted==='finance'?'treasury.manage':'application.review';
+    assert.ok(meGranted.permissions.includes(addedPermission));
+    const revoked=await check('owner',targetUrl,200,undefined,'PATCH',
+      {version:target.version+1,action:'revoke_role',value:granted,reason:'Synthetic revoke'});
+    assert.deepEqual(revoked.json(),{id:target.id,version:target.version+2});
+    assert.deepEqual((await check('operations',staff+'/identity',200)).json().roles,['operations']);
+    assert.equal((await check('operations','/api/v1/me',200)).json().permissions.includes(addedPermission),false);
+    await check('owner',targetUrl,403,'forbidden','PATCH',
+      {version:target.version+2,action:'revoke_role',value:'operations',reason:'Synthetic final-role denial'});
+    await check('owner',targetUrl,400,'invalid_request','PATCH',
+      {version:target.version+2,action:'grant_role',value:'owner',reason:'Synthetic owner grant denial'});
+    const roleAudit=(await owner.query("SELECT action,details->>'role' AS role FROM audit_logs WHERE actor_id=$1 AND entity_id=$2 AND action IN ('staff.role.grant','staff.role.revoke') ORDER BY action",[actors.owner.id,target.id])).rows;
+    assert.deepEqual(roleAudit,[{action:'staff.role.grant',role:granted},{action:'staff.role.revoke',role:granted}]);
+    assert.equal((await owner.query('SELECT version FROM users WHERE id=$1',[target.id])).rows[0].version,target.version+2);
     // Fixture-only revocation; the same synthetic bearer token must lose review permission.
     await owner.query("UPDATE user_roles SET revoked_at=now(),revoked_by=$2 WHERE user_id=$1 AND role_id=(SELECT id FROM roles WHERE code='reviewer')",[actors.reviewer.id,actors.owner.id]);
     await check('reviewer',staff+'/approvals',403,'forbidden');
