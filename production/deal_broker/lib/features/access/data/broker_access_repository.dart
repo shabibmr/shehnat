@@ -14,7 +14,9 @@ Future<AccountAccess> resolveAccountAccess(BrokerApiClient api)async{
   }
   if(account['accountType']!='customer'||account['id'] is! String||
     (account['id'] as String).trim().isEmpty||account['partyId'] is! String||
-    (account['partyId'] as String).trim().isEmpty)return AccountAccess.locked;
+    (account['partyId'] as String).trim().isEmpty){
+    return AccountAccess.locked;
+  }
   final party=await api.get('/api/v1/me/party');
   if(party['id']!=account['partyId']||party['status']!='active')return AccountAccess.locked;
   final profile=await api.get('/api/v1/me/manager-profile');

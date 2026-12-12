@@ -366,6 +366,7 @@ BEGIN
  PERFORM ledger_post('synthetic_test_credit','test:'||uuidv7(),jsonb_build_array(jsonb_build_object('account_id',external_id,'amount_cents',(-gap)::text),jsonb_build_object('account_id',treasury_id,'amount_cents',gap::text)));
  SELECT balance_cents INTO treasury_before FROM ledger_balances WHERE account_id=treasury_id;
  result:=overrun_decide(finance_user,overrun_id,2,'execute','Execute exact treasury contribution');
+ IF staff_treasury_exposure(finance_user)->>'unmatchedCount'<>'0' OR (staff_treasury_exposure(finance_user)->>'outstandingPrincipalCents')::numeric<gap THEN RAISE EXCEPTION 'recorded treasury exposure mismatch'; END IF;
  overrun_contribution:=(result->>'contributionId')::uuid;
  IF overrun_contribution IS NULL OR (SELECT amount_cents FROM contributions WHERE id=overrun_contribution)<>gap OR (SELECT source FROM contributions WHERE id=overrun_contribution)<>'treasury' OR (SELECT balance_cents FROM ledger_balances WHERE account_id=escrow_id)<>overrun_baseline+gap OR (SELECT balance_cents FROM ledger_balances WHERE account_id=treasury_id)<>treasury_before-gap THEN RAISE EXCEPTION 'exact overrun transfer mismatch'; END IF;
  replay:=overrun_decide(finance_user,overrun_id,2,'execute','Execute exact treasury contribution');

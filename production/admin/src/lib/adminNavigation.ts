@@ -20,6 +20,7 @@ export function visibleAdminNavigation(me: Identity, cap?: Capabilities): NavIte
   if (cap?.operations === true || cap?.finance === true) {
     items.push({to:'/overrun', label:'Overrun funding'}, {to:'/sales-proceeds', label:'Sales and proceeds'});
   }
+  if (has('treasury.manage')) items.push({to:'/treasury', label:'Treasury and withdrawals'});
   if (has('settings.manage')) items.push({to:'/settings', label:'Settings'});
   return items;
 }

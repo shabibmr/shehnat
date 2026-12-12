@@ -29,6 +29,8 @@ class WithdrawalHarness {
   final commands = <WithdrawalIntent>[];
   final arrived = Completer<void>();
   Completer<void>? response;
+  Completer<void>? nextOptionsResponse;
+  Completer<void>? optionsArrived;
   bool loseFirstResponse = false;
   bool failHistory = false;
   bool enabled = true;
@@ -76,7 +78,14 @@ class WithdrawalHarness {
           body = {'id':'request-1','status':'pending','version':1,
             'replayed':replay,if (!replay) 'ownerApprovalRequired':false};
         } else if (path.endsWith('/options')) {
-          body = {'requestEnabled':enabled,'externalPayoutEnabled':false,
+          final requestedEnabled=enabled;
+          final pendingOptions=nextOptionsResponse;
+          nextOptionsResponse=null;
+          if(pendingOptions!=null){
+            optionsArrived?.complete();
+            await pendingOptions.future;
+          }
+          body = {'requestEnabled':requestedEnabled,'externalPayoutEnabled':false,
             'maxAmountCents':'1000000000','hasMoreBanks':false,'banks':[
               {'id':bankId,'bank_name':'Synthetic Bank','account_last_four':'4321','version':3,'is_default':false}
             ]};
@@ -112,6 +121,37 @@ class WithdrawalHarness {
 }
 
 void registerWithdrawalCases() {
+  test('a late options read cannot replace a newer refresh', () async {
+    final f=WithdrawalHarness()..nextOptionsResponse=Completer<void>()..optionsArrived=Completer<void>();
+    final blocked=f.nextOptionsResponse!;
+    final c=f.cubit('account-read-generation');
+    final first=c.load();
+    await f.optionsArrived!.future;
+    f.enabled=false;
+    await c.load();
+    expect(c.state.data!.canRequest,isFalse);
+    blocked.complete();
+    await first;
+    expect(c.state.data!.canRequest,isFalse);
+  });
+
+  test('manual refresh and paging cannot replace in-flight withdrawal command state', () async {
+    final f=WithdrawalHarness()..response=Completer<void>();
+    final c=f.cubit('account-command-exclusion');
+    await c.load();
+    final pending=c.confirm(bank:c.state.data!.options.banks.single,input:'10.01');
+    await f.arrived.future;
+    final offsets=List<int>.of(f.readOffsets);
+    await c.load();
+    await c.loadMore();
+    expect(c.state.busy,isTrue);
+    expect(f.readOffsets,offsets);
+    f.response!.complete();
+    await pending;
+    expect(c.state.receipt?.id,'request-1');
+    expect(f.commands.length,1);
+  });
+
   test('reviewed withdrawal persists exact cents and bank version, refreshes history and pages', () async {
     final f = WithdrawalHarness();
     final c = f.cubit('account-submit');

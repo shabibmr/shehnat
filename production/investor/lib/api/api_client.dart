@@ -163,18 +163,23 @@ class InvestorApi {
 
   Future<Map<String, dynamic>> listingDetail(String id) =>
       _client.getJson('/api/v1/listings/$id');
-  String _pagePath(String path, int offset) => offset == 0
-      ? path
-      : Uri(path: path, queryParameters: {'offset': '$offset', 'limit': '100'}).toString();
+  String _pagePath(String path, int offset,{String? versionId,String? snapshot}) {
+    final query=<String,String>{
+      if(offset!=0)...{'offset':'$offset','limit':'100'},
+      'versionId':?versionId,
+      'snapshot':?snapshot,
+    };
+    return query.isEmpty?path:Uri(path:path,queryParameters:query).toString();
+  }
 
-  Future<Map<String, dynamic>> portfolio({int offset = 0}) =>
-      _client.getJson(_pagePath('/api/v1/me/portfolio', offset));
-  Future<Map<String, dynamic>> holding(String id, {int offset = 0}) =>
-      _client.getJson(_pagePath('/api/v1/me/portfolio/$id', offset));
-  Future<Map<String, dynamic>> progress(String id) =>
-      _client.getJson('/api/v1/listings/$id/progress');
-  Future<Map<String, dynamic>> postedReturns({int offset = 0}) =>
-      _client.getJson(_pagePath('/api/v1/me/returns', offset));
+  Future<Map<String, dynamic>> portfolio({int offset = 0,String? snapshot}) =>
+      _client.getJson(_pagePath('/api/v1/me/portfolio', offset,snapshot:snapshot));
+  Future<Map<String, dynamic>> holding(String id, {int offset = 0,String? versionId,String? snapshot}) =>
+      _client.getJson(_pagePath('/api/v1/me/portfolio/$id', offset,versionId:versionId,snapshot:snapshot));
+  Future<Map<String, dynamic>> progress(String id,{String? versionId}) =>
+      _client.getJson(_pagePath('/api/v1/listings/$id/progress',0,versionId:versionId));
+  Future<Map<String, dynamic>> postedReturns({int offset = 0,String? snapshot}) =>
+      _client.getJson(_pagePath('/api/v1/me/returns', offset,snapshot:snapshot));
 
   Future<Map<String, dynamic>> countries() =>
       _client.getJson('/api/v1/meta/countries');
@@ -280,8 +285,9 @@ class InvestorApi {
       _client.getJson(before==null?'/api/v1/me/equity/treasury':
         Uri(path:'/api/v1/me/equity/treasury',queryParameters:{'before':before}).toString());
 
-  Future<Map<String, dynamic>> topUpHistory() =>
-      _client.getJson('/api/v1/me/wallet/top-ups');
+  Future<Map<String, dynamic>> topUpHistory({String? before}) =>
+      _client.getJson(before==null?'/api/v1/me/wallet/top-ups':
+        Uri(path:'/api/v1/me/wallet/top-ups',queryParameters:{'before':before}).toString());
 
   Future<Map<String,dynamic>> notifications({String? before,bool unread=false}) =>
       _client.getJson(Uri(path:'/api/v1/me/notifications',

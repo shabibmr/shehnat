@@ -83,10 +83,9 @@ final class OnboardingRepository {
       final result=await post(path,body);
       if(result['applicationId']!=app.id||result['version']!=app.version+1||result['status']!='submitted')throw StateError('Submission not confirmed');
     }catch(_){
-      // Never replay a mutation automatically. Read authoritative state first.
-      final recovered=await applications();
-      final row=recovered.singleWhere((a)=>a.id==app.id);
-      if(row.version>app.version&&const {'submitted','under_review','approved'}.contains(row.status))return recovered;
+      // A later version may have been submitted by another device. Do not
+      // attribute it to this request without a matching immutable receipt.
+      // The BLoC requires explicit refresh and does not replay the mutation.
       rethrow;
     }
     return applications();

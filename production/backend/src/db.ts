@@ -31,8 +31,38 @@ export async function assertVerifiedRuntimeConnection(pool:Pool){
   return {role:row.role as string,tls:stream.getProtocol!()};
  }finally{client.release()}
 }
-export async function tx<T>(pool:Pool,work:(c:PoolClient)=>Promise<T>):Promise<T>{
- const c=await pool.connect();try{await c.query('BEGIN ISOLATION LEVEL READ COMMITTED');const result=await work(c);await c.query('COMMIT');return result}catch(e){try{await c.query('ROLLBACK')}catch{}throw e}finally{c.release()}
+type TransactionCounters={attempts:number;acquisitionFailures:number;committed:number;failed:number;rollbackFailures:number;inFlight:number;totalDurationMs:number;maxDurationMs:number};
+const transactionCounters=new WeakMap<Pool,TransactionCounters>();
+function counters(pool:Pool){
+ let value=transactionCounters.get(pool);
+ if(!value){value={attempts:0,acquisitionFailures:0,committed:0,failed:0,rollbackFailures:0,inFlight:0,totalDurationMs:0,maxDurationMs:0};transactionCounters.set(pool,value)}
+ return value;
+}
+/** Internal process-local metrics; never expose SQL, connection strings or identity. */
+export function snapshotDatabaseTelemetry(pool:Pool){
+ return {pool:{total:pool.totalCount,idle:pool.idleCount,waiting:pool.waitingCount},transactions:{...counters(pool)}};
+}
+export async function tx<T>(pool:Pool,work:(c:PoolClient)=>Promise<T>,options:{readOnlySnapshot?:true}={}):Promise<T>{
+ const metrics=counters(pool),started=performance.now();
+ metrics.attempts++;metrics.inFlight++;
+ let c:PoolClient|undefined;
+ let discard=false;
+ try{
+  try{c=await pool.connect()}catch(e){metrics.acquisitionFailures++;throw e}
+  try{
+   await c.query(options.readOnlySnapshot?'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY':'BEGIN ISOLATION LEVEL READ COMMITTED');
+   const result=await work(c);
+   await c.query('COMMIT');
+   metrics.committed++;
+   return result;
+  }catch(e){try{await c.query('ROLLBACK')}catch{metrics.rollbackFailures++;discard=true}throw e}
+ }catch(e){metrics.failed++;throw e}
+ finally{
+  metrics.inFlight--;
+  const elapsed=Math.max(0,Math.round(performance.now()-started));
+  metrics.totalDurationMs+=elapsed;metrics.maxDurationMs=Math.max(metrics.maxDurationMs,elapsed);
+  if(c){if(discard)c.release(true);else c.release()}
+ }
 }
 
 /** Fail closed before serving requests with an overprivileged database identity. */

@@ -1,4 +1,14 @@
-import {test} from 'node:test';import assert from 'node:assert/strict';import {renderNotificationTemplate,notificationTemplateCodes} from '../dist/notification-templates.js';import {deliverThroughProvider} from '../dist/external-notification-port.js';
+import {test} from 'node:test';import assert from 'node:assert/strict';import {renderNotificationTemplate,notificationTemplateCodes,renderInAppNotificationTemplate,inAppNotificationTemplateCodes} from '../dist/notification-templates.js';import {deliverThroughProvider} from '../dist/external-notification-port.js';
 const id='00000000-0000-7000-8000-000000000001';
 test('known historical templates are fixed, unknown templates refused',()=>{assert.equal(notificationTemplateCodes.length,34);for(const code of notificationTemplateCodes)assert.match(renderNotificationTemplate(code).body,/current details/);assert.throws(()=>renderNotificationTemplate('__proto__'));assert.throws(()=>renderNotificationTemplate('unknown'))});
 test('provider port fails closed without configured adapter; same ID yields same durable key',async()=>{const request={notificationId:id,channel:'email',destinationRef:'opaque:1',templateCode:'withdrawal.approved'};const signal=new AbortController().signal;await assert.rejects(deliverThroughProvider(request,new Map(),signal),/not configured/);const calls=[];const provider={channel:'email',async send(input){calls.push(input);return {status:'accepted',reference:'synthetic-receipt'}}};const map=new Map([['email',provider]]);await deliverThroughProvider(request,map,signal);await deliverThroughProvider(request,map,signal);assert.deepEqual(calls[0],calls[1]);assert.equal(calls[0].idempotencyKey,'shehnat-notification:'+id);assert.equal(Object.keys(calls[0]).sort().join(','),'body,destinationRef,idempotencyKey,title')});
+
+test('new transactional notices are in-app only and use fixed copy',async()=>{
+ assert.equal(inAppNotificationTemplateCodes.length,38);
+ for(const code of ['shipment.amendment_applied','shipment.delay_reported','shipment.delay_resolved','application.comment']){
+  assert.match(renderInAppNotificationTemplate(code).body,/current details/);
+  assert.throws(()=>renderNotificationTemplate(code),/unsupported/);
+  await assert.rejects(deliverThroughProvider({notificationId:id,channel:'email',destinationRef:'opaque:1',templateCode:code},new Map([['email',{channel:'email',async send(){assert.fail('external send must not occur')}}]]),new AbortController().signal),/unsupported/);
+ }
+ assert.throws(()=>renderInAppNotificationTemplate('__proto__'),/unsupported/);
+});

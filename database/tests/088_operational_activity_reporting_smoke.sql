@@ -1,5 +1,5 @@
 BEGIN;
-DO $$ DECLARE u uuid; denied boolean;
+DO $$ DECLARE u uuid; denied boolean; owner_id uuid; report jsonb; started timestamptz; elapsed numeric;
 BEGIN
  INSERT INTO public.users(email,password_hash,account_type,status) VALUES(uuidv7()::text||'@example.invalid','!test','staff','active') RETURNING id INTO u;
  INSERT INTO public.user_roles(user_id,role_id) SELECT u,id FROM public.roles WHERE code='reviewer';
@@ -10,5 +10,14 @@ BEGIN
  denied:=false;BEGIN PERFORM public.staff_treasury_export(u,current_date-1,current_date,NULL);EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;
  IF NOT denied THEN RAISE EXCEPTION 'unauthorized treasury export'; END IF;
  IF has_function_privilege('shehnat_api_onboarding','public.staff_treasury_export(uuid,date,date,text)','EXECUTE') THEN RAISE EXCEPTION 'incorrect ACL'; END IF;
+ INSERT INTO public.users(email,password_hash,account_type,status) VALUES(uuidv7()::text||'@example.invalid','!test','staff','active') RETURNING id INTO owner_id;
+ INSERT INTO public.user_roles(user_id,role_id) SELECT owner_id,id FROM public.roles WHERE code='owner';
+ started:=clock_timestamp();
+ report:=public.staff_operations_activity(owner_id,current_date-366,current_date,NULL);
+ elapsed:=round(extract(epoch FROM clock_timestamp()-started)*1000,3);
+ IF report->>'amendmentAware' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'maximum window report missing'; END IF;
+ RAISE NOTICE 'BE-24 maximum 366-day report fixture elapsed_ms=% (synthetic evidence only)',elapsed;
+ denied:=false;BEGIN PERFORM public.staff_operations_activity(owner_id,current_date-367,current_date,NULL);EXCEPTION WHEN invalid_parameter_value THEN denied:=true;END;
+ IF NOT denied THEN RAISE EXCEPTION 'oversized operations report accepted'; END IF;
 END $$;
 ROLLBACK;

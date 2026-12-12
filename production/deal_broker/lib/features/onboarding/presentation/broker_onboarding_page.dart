@@ -73,8 +73,10 @@ class _OnboardingFormState extends State<_OnboardingForm>{
   ]));
   @override Widget build(BuildContext context)=>BlocBuilder<OnboardingBloc,OnboardingState>(builder:(c,s){
     final bloc=c.read<OnboardingBloc>(),snap=s.snapshot;
-    if(snap==null)return Scaffold(body:Center(child:s.busy?const CircularProgressIndicator():ShehnatEmptyState(
-      title:tr('Onboarding unavailable','التسجيل غير متاح'),action:ShehnatButton(label:tr('Refresh','تحديث'),onPressed:()=>bloc.add(const OnboardingLoad())))));
+    if(snap==null){
+      return Scaffold(body:Center(child:s.busy?const CircularProgressIndicator():ShehnatEmptyState(
+        title:tr('Onboarding unavailable','التسجيل غير متاح'),action:ShehnatButton(label:tr('Refresh','تحديث'),onPressed:()=>bloc.add(const OnboardingLoad())))));
+    }
     prefill(snap);
     final identity=snap.application('identity_kyc'),manager=snap.application('manager_registration');
     final enabled=!s.busy&&!s.requiresRefresh&&!picking;
@@ -136,10 +138,14 @@ class _OnboardingFormState extends State<_OnboardingForm>{
         ],
       ],
       if(snap.identityApproved&&role!='active'&&!const {'suspended','revoked'}.contains(role))...[
-        ShehnatPanel(title:tr('Trader type','نوع التاجر'),child:Column(children:[
-          RadioListTile<bool>(value:false,groupValue:company,onChanged:enabled?(v)=>setState(()=>company=false):null,title:Text(tr('Individual trader','تاجر فردي'))),
-          RadioListTile<bool>(value:true,groupValue:company,onChanged:enabled?(v)=>setState(()=>company=true):null,title:Text(tr('Trading company','شركة تجارية'))),
-        ])),
+        ShehnatPanel(title:tr('Trader type','نوع التاجر'),child:DropdownButtonFormField<bool>(
+          initialValue:company,isExpanded:true,
+          items:[
+            DropdownMenuItem(value:false,child:Text(tr('Individual trader','تاجر فردي'))),
+            DropdownMenuItem(value:true,child:Text(tr('Trading company','شركة تجارية'))),
+          ],
+          onChanged:enabled?(value){if(value!=null){setState(()=>company=value);}}:null,
+        )),
         if(company)ShehnatCallout(message:tr('Company registration is blocked until the legal entity and signatory contract is approved.','تسجيل الشركات متوقف حتى اعتماد متطلبات الكيان القانوني والمفوض.')),
         if(!company)...[
           if(manager==null)ShehnatButton(label:tr('Start trading registration','بدء التسجيل التجاري'),onPressed:enabled?()=>bloc.add(const OnboardingCreate('manager_registration')):null),

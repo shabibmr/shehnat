@@ -85,7 +85,7 @@ class _BrokerAuthShellState extends State<BrokerAuthShell> with WidgetsBindingOb
               ShehnatButton(label:tr('Create account','إنشاء الحساب'),loading:i.busy,onPressed:i.busy?null:()=>run(()=>i.register(first.text,display.text))),
             ],
             if(i.state==BrokerIdentityState.onboarding)
-              ShehnatCallout(message:tr('Deal Broker registration requires KYC and independent role approval. Onboarding forms are supplied by Group 02.','يتطلب تسجيل وسيط الصفقات التحقق من الهوية والموافقة المستقلة. نماذج التسجيل قيد الربط.')),
+              ShehnatCallout(message:tr('Deal Broker registration requires KYC and independent role approval. Refresh access to load the onboarding workspace.','يتطلب تسجيل وسيط الصفقات التحقق من الهوية والموافقة المستقلة. نماذج التسجيل قيد الربط.')),
             if(i.state==BrokerIdentityState.locked)
               ShehnatCallout(message:tr('Access is locked while account eligibility is checked or unavailable.','الوصول مقفل أثناء التحقق من أهلية الحساب أو عند تعذرها.')),
             if(i.state!=BrokerIdentityState.signedOut)...[
@@ -94,6 +94,6 @@ class _BrokerAuthShellState extends State<BrokerAuthShell> with WidgetsBindingOb
             ],
             if(error!=null)ShehnatCallout(message:tr('Action could not be confirmed. Refresh before retrying.','تعذر تأكيد الإجراء. حدّث الحالة قبل إعادة المحاولة.')),
           ])),
-        ]))))));
+        ])))));
   }
 }

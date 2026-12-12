@@ -240,12 +240,12 @@ class InvestorFixture {
         }
       } else if (path == '/api/v1/me/returns') {
         body = {'items': [if(statementJourney) {
-          'allocation_id':'allocation-1','listing_id':fixtureListingId,
+          'allocation_id':'allocation-1','listing_id':fixtureListingId,'listing_version_id':'version-1',
           'contribution_id':'contribution-1','capital_cents':'5000',
           'profit_loss_cents':'-101','payout_cents':'4899','posted_at':'2026-12-10T10:00:00Z',
         }], 'hasMore': false};
       } else if (path == '/api/v1/listings/$fixtureListingId/progress') {
-        body = {'listingId': fixtureListingId, 'stage': 1,
+        body = {'listingId': fixtureListingId,if(r.url.queryParameters['versionId']!=null)'listingVersionId':'version-1', 'stage': 1,
           'expectedCostCents': '100000', 'expectedSaleCents': '120000',
           'paidExpenseCents': '1000', 'receivedSaleCents': '0', 'shipments': []};
       } else if (path == '/api/v1/me/portfolio') {

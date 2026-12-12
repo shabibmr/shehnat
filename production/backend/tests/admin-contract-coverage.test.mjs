@@ -115,6 +115,28 @@ const sharedAdmin = new Set([
   "POST /api/v1/shipments/{id}/sale-evidence"
 ]);
 const sharedOutstanding = new Set();
+// Group 01 discovered six additional Admin-consumed shared operations in
+// operations.ts, amendmentRead.ts, amendmentCommands.ts, incidentProposal.ts
+// and unplannedExpense.ts. They are registered but lack explicit 2xx response
+// schemas. Track these separately: do not dilute the accepted nine-operation
+// baseline or count these known gaps as contracted. Once implemented, remove
+// them from sharedBatch2Outstanding but retain their operation identities.
+const sharedBatch2Admin = new Set([
+  "GET /api/v1/shipments/{id}/execution",
+  "POST /api/v1/shipments/{id}/execution",
+  "GET /api/v1/shipments/{id}/amendments",
+  "POST /api/v1/shipments/{id}/amendments",
+  "POST /api/v1/shipments/{id}/incidents",
+  "POST /api/v1/shipments/{id}/expenses"
+]);
+const sharedBatch2Outstanding = new Set([
+  "GET /api/v1/shipments/{id}/execution",
+  "POST /api/v1/shipments/{id}/execution",
+  "GET /api/v1/shipments/{id}/amendments",
+  "POST /api/v1/shipments/{id}/amendments",
+  "POST /api/v1/shipments/{id}/incidents",
+  "POST /api/v1/shipments/{id}/expenses"
+]);
 const methods = new Set(['get','put','post','delete','options','head','patch','trace']);
 const config={databaseUrl:'',issuer:'https://id.example.invalid/',audience:'offline',
   jwksUrl:'https://id.example.invalid/jwks',port:8080,swagger:false};
@@ -162,10 +184,11 @@ test('staff and Admin shared API operation counts reconcile without coverage reg
     const a=checkScope(operations,staff,staffOutstanding,'ADM-010 staff success contracts');
     const b=checkScope(operations,commonAdmin,new Set(),'ADM-010 common session/metadata contracts');
     const c=checkScope(operations,sharedAdmin,sharedOutstanding,'ADM-010 shared Admin-consumed contracts');
-    const scoped=[...staff,...commonAdmin,...sharedAdmin];
+    const d=checkScope(operations,sharedBatch2Admin,sharedBatch2Outstanding,'ENG-03 Batch 2 shared Admin contract gaps');
+    const scoped=[...staff,...commonAdmin,...sharedAdmin,...sharedBatch2Admin];
     assert.equal(new Set(scoped).size,scoped.length,'Admin operation scopes overlap');
     console.log(`ADM-010 original scope (staff + common): ${a.covered+b.covered}/${a.total+b.total}; ${a.missing+b.missing} outstanding`);
-    console.log(`ADM-010 expanded audited Admin scope (including shared): ${a.covered+b.covered+c.covered}/${a.total+b.total+c.total}; ${a.missing+b.missing+c.missing} outstanding`);
+    console.log(`ADM-010 expanded audited Admin scope (including shared and Batch 2 gaps): ${a.covered+b.covered+c.covered+d.covered}/${a.total+b.total+c.total+d.total}; ${a.missing+b.missing+c.missing+d.missing} outstanding`);
   } finally { await app.close(); }
 });
 
