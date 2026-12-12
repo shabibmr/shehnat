@@ -109,7 +109,21 @@ export function inspectAuditResult(document,exitCode){
  }
  if(keys.slice(0,-1).some(k=>actual[k]!==counts[k]))throw Error('inconsistent advisory severity counts');
  if(exitCode===0&&counts.total!==0||exitCode===1&&counts.total===0)throw Error('audit exit mismatch');
- return {counts:Object.fromEntries(keys.map(k=>[k,counts[k]])),passed:counts.total===0};
+ // Preserve actionable registry evidence without logging arbitrary advisory text or raw output.
+ const safeName=value=>typeof value==='string'&&/^(?:@[a-zA-Z0-9_.-]+\/)?[a-zA-Z0-9_.-]+$/.test(value);
+ const safeRange=value=>typeof value==='string'&&value.length<=200&&/^[a-zA-Z0-9.*+<>=~^| -]+$/.test(value)?value:null;
+ const packages=Object.entries(document.vulnerabilities).sort(([a],[b])=>a.localeCompare(b)).map(([name,v])=>{
+  if(!safeName(name))throw Error('invalid advisory package identity');
+  const via=Array.isArray(v.via)?v.via.map(item=>{
+   if(typeof item==='string')return safeName(item)?{dependency:item}:null;
+   if(!object(item))return null;
+   const url=typeof item.url==='string'&&/^https:\/\/github\.com\/advisories\/GHSA-[a-z0-9-]+$/i.test(item.url)?item.url:null;
+   return {source:Number.isSafeInteger(item.source)?item.source:null,advisoryUrl:url,range:safeRange(item.range)};
+  }).filter(Boolean):[];
+  const fix=v.fixAvailable===true?{available:true}:object(v.fixAvailable)&&safeName(v.fixAvailable.name)&&typeof v.fixAvailable.version==='string'&&/^[0-9]+\.[0-9]+\.[0-9]+(?:[-+][A-Za-z0-9.+-]+)?$/.test(v.fixAvailable.version)?{available:true,name:v.fixAvailable.name,version:v.fixAvailable.version,isSemVerMajor:v.fixAvailable.isSemVerMajor===true}:{available:false};
+  return {name,severity:v.severity,range:safeRange(v.range),via,fix};
+ });
+ return {counts:Object.fromEntries(keys.map(k=>[k,counts[k]])),packages,passed:counts.total===0};
 }
 /** Optional explicit operator audit. Does not install, modify dependencies or run tests.
  * The report is a point-in-time advisory lookup, not proof of supply-chain safety.
