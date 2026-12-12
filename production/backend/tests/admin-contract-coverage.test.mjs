@@ -100,6 +100,12 @@ const sharedAdmin = new Set([
   "POST /api/v1/shipments/{id}/sale-evidence"
 ]);
 const sharedOutstanding = new Set();
+// Additional shared BE-20 operations, tracked separately from existing Admin consumers.
+const amendmentShared = new Set([
+  "GET /api/v1/shipments/{id}/amendments",
+  "POST /api/v1/shipments/{id}/amendments",
+  "POST /api/v1/shipments/{id}/incidents"
+]);
 const methods = new Set(['get','put','post','delete','options','head','patch','trace']);
 const config={databaseUrl:'',issuer:'https://id.example.invalid/',audience:'offline',
   jwksUrl:'https://id.example.invalid/jwks',port:8080,swagger:false};
@@ -146,7 +152,9 @@ test('staff and Admin shared API operation counts reconcile without coverage reg
     const a=checkScope(operations,staff,staffOutstanding,'ADM-010 staff success contracts');
     const b=checkScope(operations,commonAdmin,new Set(),'ADM-010 common session/metadata contracts');
     const c=checkScope(operations,sharedAdmin,sharedOutstanding,'ADM-010 shared Admin-consumed contracts');
-    const scoped=[...staff,...commonAdmin,...sharedAdmin];
+    const e=checkScope(operations,amendmentShared,new Set(),'BE-20 additional shared contracts');
+    const scoped=[...staff,...commonAdmin,...sharedAdmin,...amendmentShared];
+    console.log(`Combined audited contracts: ${a.covered+b.covered+c.covered+e.covered}/${a.total+b.total+c.total+e.total}`);
     assert.equal(new Set(scoped).size,scoped.length,'Admin operation scopes overlap');
     console.log(`ADM-010 original scope (staff + common): ${a.covered+b.covered}/${a.total+b.total}; ${a.missing+b.missing} outstanding`);
     console.log(`ADM-010 expanded audited Admin scope (including shared): ${a.covered+b.covered+c.covered}/${a.total+b.total+c.total}; ${a.missing+b.missing+c.missing} outstanding`);

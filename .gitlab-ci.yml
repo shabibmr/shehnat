@@ -1,0 +1,72 @@
+# Dedicated disposable engineering acceptance for the combined Batch 1 branch.
+# No deployment, live endpoints, secret credentials or financial activation.
+workflow:
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "integration/pr58-pr79-batch1"'
+    - when: never
+
+stages:
+  - acceptance
+
+default:
+  image: node:24-bookworm
+  interruptible: false
+
+admin_contracts:
+  stage: acceptance
+  timeout: 30m
+  script:
+    - npm --prefix production/backend ci --no-audit --no-fund
+    - npm --prefix production/admin ci --no-audit --no-fund
+    - npm --prefix production/admin run gen:api
+    - npm --prefix production/admin run gen:api:check
+    - sha256sum production/admin/src/api/schema.d.ts
+    - cd production/backend
+    - node --test --test-concurrency=1 tests/admin-read-contracts.test.mjs tests/admin-domain-contracts.test.mjs tests/admin-master-contracts.test.mjs tests/admin-review-contracts.test.mjs tests/admin-listing-contracts.test.mjs tests/admin-treasury-contracts.test.mjs tests/admin-contract-coverage.test.mjs
+    - cd ../admin
+    - npm run typecheck
+    - npm test
+    - npm run build
+    - npm install --no-save --package-lock=false --no-audit --no-fund @playwright/test@1.56.1
+    - npx playwright install --with-deps chromium
+    - npx playwright test
+    - cd ../..
+    - git diff --exit-code -- production/admin/package.json production/admin/package-lock.json production/backend/package-lock.json
+    - git ls-files --error-unmatch production/admin/src/api/schema.d.ts
+    - git diff --exit-code -- production/admin/src/api/schema.d.ts
+  artifacts:
+    when: always
+    expire_in: 7 days
+    paths:
+      - production/admin/src/api/schema.d.ts
+      - production/admin/test-results/
+
+postgres_backend:
+  stage: acceptance
+  timeout: 40m
+  services:
+    - name: postgres:18-bookworm
+      alias: pg
+  variables:
+    POSTGRES_DB: batch1_disposable
+    POSTGRES_USER: batch1_owner
+    POSTGRES_PASSWORD: batch1-ci-only
+  script:
+    - apt-get update && apt-get install -y --no-install-recommends postgresql-client
+    - export DATABASE_URL=postgresql://batch1_owner:batch1-ci-only@pg:5432/batch1_disposable
+    - |
+      for attempt in $(seq 1 60); do
+        if psql "$DATABASE_URL" -X -Atc 'select 1' >/dev/null 2>&1; then break; fi
+        sleep 1
+      done
+      test "$(psql "$DATABASE_URL" -X -Atc 'select current_database()')" = batch1_disposable
+      test "$(psql "$DATABASE_URL" -X -Atc "select current_setting('server_version_num')::int/10000")" = 18
+    - bash database/validate.sh
+    - |
+      psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
+      CREATE ROLE shehnat_ci_onboarding LOGIN INHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD 'ci-onboarding-only';
+      GRANT shehnat_api_onboarding,shehnat_api_staff_review,shehnat_api_trade TO shehnat_ci_onboarding;
+      SQL
+    - npm --prefix production/backend ci --no-audit --no-fund
+    - cd production/backend
+    - env -i PATH="$PATH" HOME="$HOME" DATABASE_URL="$DATABASE_URL" RESTRICTED_ONBOARDING_DATABASE_URL=postgresql://shehnat_ci_onboarding:ci-onboarding-only@pg:5432/batch1_disposable npm test
