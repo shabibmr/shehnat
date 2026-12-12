@@ -26,3 +26,6 @@ Retained branches codex/investor-dashboard-discovery, codex/investor-participati
 | B06-25 | Existing confirmed contribution/journal receipt; verify exact-head and staging acceptance. |
 
 Regression source: portfolio_pagination_test.dart (exact BigInt aggregate and duplicate allocation identity), discovery_widget_test.dart (net contribution and separate posted loss panel). All 134 findings, 25 backend residuals, unresolved policies, original branches, migration identities and mandatory staging UAT retained. No new business rules introduced.
+
+
+PR #114 merged at `842b5801ed31d0bd4c666606642d28e6aedbb9d9` from `dd3f7fefdcd4efcf01c45174df224fd636f2325b`. Exact final Web 49031784944 (217 tests), native 49031785030, restricted backend 49031308331 and PG18 49031308318 (219 tests each), database 49031308386 (14 jobs), and API drift 49031308290 passed. The scoped B06-04 count improvement is merged; other open requirements and real browser/staging acceptance remain.

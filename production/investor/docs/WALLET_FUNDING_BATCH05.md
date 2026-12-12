@@ -26,3 +26,6 @@ Baseline main `7fef865d08f60ff7fd244d9ac3b8d2e34c18ddde`, merged PR #109. Existi
 | B05-20 | Partial existing | Disabled initiation and no payment posting route; actual provider release controls pending. |
 
 Tests authored for pagination and status transitions, wallet refresh, unexpected enabled flag remaining non-executing, pending deep link denial and status parsing. Exact-head CI pending. No new migration, API contract, provider, webhook route, posting capability, payment gate, financial activation or live operation. Preserve POL-01–06 and all unresolved policies, 134 audit findings, 25 backend residuals, original branches, mandatory consolidated browser acceptance and staging UAT. Audit GAP-040–048 and DEP-09 remain retained. No claim of payment finality from request status, expiry, or reported credit.
+
+
+Merged PR #110 at `4f00eea5f43c0df02da52133934a47e3d6ebdd0c`; exact head `e07f567c10c1be6e0d83647436beb2987d038dea` passed Investor 49022306465 and native 49022306466. This accepts the scoped read-only changes, not full B05-05/14/18 or any provider or financial execution. Staging UAT remains pending.
