@@ -44,6 +44,7 @@ final class PlanningRepository {
     await requireWriter();
     final d=await detail(id),l=d['listing'] as Map;
     if(l['status']!='draft'||l['version']!=plan.version)throw StateError('Draft changed');
+    requireEditablePlanShape(d);
     final expected=plan.estimate(),payload=plan.toJson();
     final result=await put('/api/v1/me/listings/${planId(id)}/plan',payload);
     if(!isCurrent)throw StateError('Session changed');

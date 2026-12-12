@@ -50,12 +50,19 @@ class _DealBrokerAppState extends State<DealBrokerApp> {
     // Integrate the read slice first; commands remain gated pending contract
     // and exact-receipt acceptance. Repositories share the existing session.
     listings=api==null?null:ListingsRepository(api,post:(_,_) async => throw StateError('Batch 2 writes unavailable'),put:(_,_) async => throw StateError('Batch 2 writes unavailable'),allowWrites:false);
-    reviews=api==null?null:ListingReviewRepository(api,(_,_) async => throw StateError('Batch 2 writes unavailable'),allowWrites:false);
+    // Reopen has passed exact-receipt, stale and lost-response tests.
+    // Expose only this non-financial lifecycle command.
+    reviews=api==null?null:ListingReviewRepository(api,(path,body) async {
+      if(!RegExp(r'^/api/v1/me/listings/[0-9a-fA-F-]{36}/reopen$').hasMatch(path)){
+        throw StateError('Review command unavailable');
+      }
+      return api.post(path,body);
+    },allowTerms:false,allowWithdraw:false);
     planning=api==null?null:PlanningRepository(api,post:(_,_) async => throw StateError('Batch 2 writes unavailable'),put:(_,_) async => throw StateError('Batch 2 writes unavailable'),allowWrites:false);
     router = GoRouter(
       initialLocation: widget.initialLocation,
       redirect: (context, state) {
-        final approved = !_scopeReplaced && access.state is AccessApproved;
+        final approved = !_scopeReplaced && access.state is AccessApproved && widget.profileRepository?.isCurrent!=false;
         final locked = state.matchedLocation == '/access';
         if (!approved && !locked) return '/access';
         if (approved && locked) return '/overview';
@@ -67,8 +74,30 @@ class _DealBrokerAppState extends State<DealBrokerApp> {
         GoRoute(path: '/listings/:id', builder: (context,state) {
           final repo=listings,id=state.pathParameters['id']!;
           if(repo==null||!repo.isCurrent)return const _AccessPage();
+          final planner=planning;
           return ListingDetailPage(repository:repo,id:id,onReview:()=>context.push('/listings/$id/review'),
+            openPlanEditor:planner==null||!planner.allowWrites?null:(detail,basics) async {
+              if(!context.mounted||!planner.isCurrent||detail.listing.id!=id)return false;
+              final handoff=_PlanningHandoff(planner,id,detail.listing.version,Map.unmodifiable(basics));
+              final saved=await context.push<SavedPlan>('/listings/$id/edit-plan',extra:handoff);
+              if(!context.mounted||!planner.isCurrent||saved==null||saved.id!=id||saved.version!=handoff.version+1)return false;
+              await context.push('/listings/$id/saved-revision');
+              return planner.isCurrent;
+            },
             onPlan:()=>context.push('/listings/$id/plan'),onSavedRevision:()=>context.push('/listings/$id/saved-revision'));
+        }),
+        GoRoute(path:'/listings/:id/edit-plan',builder:(context,state){
+          final repo=planning,extra=state.extra,id=state.pathParameters['id']!;
+          if(repo==null||!repo.allowWrites||!repo.isCurrent||extra is! _PlanningHandoff||
+              !identical(extra.repository,repo)||extra.id!=id){
+            return const _AccessPage();
+          }
+          return ShipmentPlanEditor(key:ValueKey(extra),repository:repo,id:id,basics:extra.basics,
+            expectedVersion:extra.version,onSaved:(saved){
+              if(context.mounted&&repo.isCurrent&&saved.id==id&&saved.version==extra.version+1){
+                context.pop(saved);
+              }
+            });
         }),
         for(final preview in [false,true])
           GoRoute(path:preview?'/listings/:id/saved-revision':'/listings/:id/plan',builder:(context,state){
@@ -300,4 +329,13 @@ class _SavedPlanningRouteState extends State<_SavedPlanningRoute> {
     return Scaffold(appBar:AppBar(title:Text(_label(context,'Shipment plan','خطة الشحن'))),
       body:Center(child:Text(_label(context,'Saved draft unavailable','المسودة المحفوظة غير متاحة'))));
   });
+}
+
+/// In-memory handoff, bound to the exact current repository and draft version.
+class _PlanningHandoff {
+  const _PlanningHandoff(this.repository,this.id,this.version,this.basics);
+  final PlanningRepository repository;
+  final String id;
+  final int version;
+  final PlanJson basics;
 }

@@ -90,12 +90,12 @@ class _ReviewBodyState extends State<_ReviewBody>{
          ShehnatCallout(message:tr('Capital estimate excludes waivers and is not a deposit obligation or investor return. Acceptance starts fresh approval.','تقدير رأس المال لا يشمل الإعفاءات ولا يمثل التزاماً أو عائداً. القبول يبدأ موافقة جديدة.')),
          for(final accept in [true,false])ShehnatButton(label:accept?tr('Accept terms','قبول الشروط'):tr('Decline terms','رفض الشروط'),
            variant:accept?ShehnatButtonVariant.primary:ShehnatButtonVariant.secondary,
-           onPressed:enabled?()=>confirm(s,ReviewRespond(s,o,accept),accept?tr('Accept revised terms?','قبول الشروط المعدلة؟'):tr('Decline revised terms?','رفض الشروط المعدلة؟'),
+           onPressed:enabled&&bloc.repo.allowTerms?()=>confirm(s,ReviewRespond(s,o,accept),accept?tr('Accept revised terms?','قبول الشروط المعدلة؟'):tr('Decline revised terms?','رفض الشروط المعدلة؟'),
              '${o.reason}\n${o.capital}% · ${o.profit}% · USD ${reviewMoney(o.minimum)}'):null),
        ]else if(o.decision==null)Text(tr('Offer no longer actionable','العرض غير متاح للإجراء')),
      ])),
      if(l.returned&&!s.hasPendingOffer(now))ShehnatButton(label:tr('Reopen for correction','إعادة فتح للتصحيح'),
-       onPressed:enabled?()=>confirm(s,ReviewReopen(s),tr('Reopen listing?','إعادة فتح الصفقة؟'),tr('Save a new revision before resubmission.','احفظ نسخة جديدة قبل إعادة الإرسال.')):null),
+       onPressed:enabled?()=>confirm(s,ReviewReopen(s),tr('Reopen listing?','إعادة فتح الصفقة؟'),tr('Reopen changes the server status to draft. A new revision is required before resubmission; planning writes may still be unavailable.','تعود الصفقة إلى المسودة. يلزم حفظ نسخة جديدة قبل إعادة الإرسال؛ قد لا يكون تحرير الخطة متاحاً بعد.')):null),
      if(l.status=='draft'&&enabled)ShehnatButton(label:tr('Open draft editor','فتح محرر المسودة'),onPressed:widget.onEdit),
      if(l.status=='rejected')ShehnatCallout(message:tr('Final rejection. Correction unavailable.','رفض نهائي. التصحيح غير متاح.')),
      ShehnatPanel(title:tr('Status history','سجل الحالة'),child:Column(children:[
@@ -103,7 +103,7 @@ class _ReviewBodyState extends State<_ReviewBody>{
        if(state.hasMore)ShehnatButton(label:tr('Load more','تحميل المزيد'),variant:ShehnatButtonVariant.secondary,onPressed:state.busy||state.requiresRefresh?null:()=>bloc.add(const ReviewMore())),
        ShehnatCallout(message:tr('Full reviewer comments and historical revision contents are not exposed by this API.','التعليقات الكاملة ومحتوى النسخ التاريخية غير متاحة عبر الواجهة.')),
      ])),
-     if(l.mayWithdraw)ShehnatPanel(title:tr('Withdraw listing','سحب الصفقة'),child:Column(children:[
+     if(l.mayWithdraw&&bloc.repo.allowWithdraw)ShehnatPanel(title:tr('Withdraw listing','سحب الصفقة'),child:Column(children:[
        ShehnatCallout(message:tr('Status alone does not establish eligibility. The server checks contributions and review state; withdrawal is not a refund or deletion.','الحالة وحدها لا تحدد الأهلية. يتحقق الخادم من المساهمات والمراجعة. السحب ليس استرداداً أو حذفاً.')),
        ShehnatTextField(label:tr('Reason','السبب'),controller:reason,enabled:enabled),
        ShehnatButton(label:tr('Request withdrawal','طلب السحب'),variant:ShehnatButtonVariant.danger,onPressed:enabled?(){

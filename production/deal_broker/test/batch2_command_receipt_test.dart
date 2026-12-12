@@ -147,8 +147,8 @@ void main(){
         final revision=posts>0&&accept?2:1;
         if(path=='$root/lifecycle'){reads++;return json({...lifecycle(status,version),'revision':revision});}
         if(path=='$root/terms-offers')return json({'items':[offer(status,version,posts==0?null:accept?'accept':'decline')]});
-        if(path==root)return json({'listing':{'id':id,'status':status,'version':version,'current_revision':revision},
-          'plan':{'id':mode=='wrong revision id'?approval:revisionId}});
+        if(path==root){return json({'listing':{'id':id,'status':status,'version':version,'current_revision':revision},
+          'plan':{'id':mode=='wrong revision id'?approval:revisionId}});}
         return json(account(path));
       }));
       addTearDown(api.invalidate);
@@ -166,6 +166,30 @@ void main(){
       expect(reads,mode=='accept'||mode=='decline'||mode=='wrong revision id'?2:1);
     });
   }
+  test('reopen-only review repository blocks withdrawal and terms before network',()async{
+    final api=BrokerApiClient('https://example.test',SessionLease(()async=>'synthetic'),MockClient((_)async{
+      fail('Disabled command must not dispatch');
+    }));
+    addTearDown(api.invalidate);
+    final repo=ListingReviewRepository(api,(p,b)=>api.post(p,b),allowTerms:false,allowWithdraw:false);
+    final offer=RevisedOffer.fromJson({'id':approval,'revision':1,'listing_version':2,'listing_status':'returned',
+      'manager_capital_pct':'20','investor_profit_pct':'40','minimum_investment_cents':'1000',
+      'reason':'Synthetic','expires_at':'2099-01-01T00:00:00Z','decision':null});
+    final reviewed=ReviewSnapshot(ListingLifecycle.fromJson(lifecycle('returned',2)),[offer],reviewDetail('returned',2));
+    await expectLater(repo.respond(reviewed,offer,accept:true),throwsStateError);
+    await expectLater(repo.withdraw(reviewed,'Synthetic'),throwsStateError);
+  });
+  test('atomic replacement refuses unsupported saved metadata',(){
+    Map<String,dynamic> detail()=>{'plan':{'terms_snapshot':{'source':'manager_draft','planVersion':1}},
+      'parties':[{'role_code':'manager'},{'role_code':'buyer'}],'shipments':[],'evidence':[]};
+    expect(()=>requireEditablePlanShape(detail()),returnsNormally);
+    final supplier=detail();(supplier['parties'] as List).add({'role_code':'supplier'});
+    expect(()=>requireEditablePlanShape(supplier),throwsStateError);
+    final accepted=detail();((accepted['plan'] as Map)['terms_snapshot'] as Map)['acceptedOfferId']=approval;
+    expect(()=>requireEditablePlanShape(accepted),throwsStateError);
+    final evidence=detail();(evidence['evidence'] as List).add({'purpose':'certificate'});
+    expect(()=>requireEditablePlanShape(evidence),throwsStateError);
+  });
   test('read-only planning and review repositories refuse commands before network',()async{
     final api=BrokerApiClient('https://example.test',SessionLease(()async=>'synthetic'),MockClient((_)async{
       fail('Read-only command must not dispatch');

@@ -3,8 +3,8 @@ import '../domain/listing_review.dart';
 
 typedef ReviewPost=Future<ReviewJson> Function(String path,ReviewJson body);
 final class ListingReviewRepository {
-  const ListingReviewRepository(this.api,this.post,{this.allowWrites=true});
-  final bool allowWrites;
+  const ListingReviewRepository(this.api,this.post,{this.allowWrites=true,this.allowTerms=true,this.allowWithdraw=true});
+  final bool allowWrites,allowTerms,allowWithdraw;
   final BrokerApiClient api;
   final ReviewPost post;
   bool get isCurrent=>api.session.isCurrent;
@@ -29,6 +29,7 @@ final class ListingReviewRepository {
     return ReviewSnapshot(lifecycle,offers,await api.get(_path(id)));
   }
   Future<ReviewSnapshot> respond(ReviewSnapshot reviewed,RevisedOffer offer,{required bool accept}) async {
+    if(!allowTerms)throw StateError('Terms response unavailable');
     await requireWriter();
     final l=reviewed.lifecycle;
     if(!reviewed.offers.contains(offer)||!offer.actionable(l,DateTime.now()))throw StateError('Offer unavailable');
@@ -56,6 +57,7 @@ final class ListingReviewRepository {
     return fresh;
   }
   Future<ReviewSnapshot> withdraw(ReviewSnapshot reviewed,String reason) async {
+    if(!allowWithdraw)throw StateError('Withdrawal unavailable');
     await requireWriter();
     final l=reviewed.lifecycle;
     final text=reason.trim();

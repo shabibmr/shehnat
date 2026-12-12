@@ -196,6 +196,33 @@ String storedPercent(Object? v){
   if(!RegExp(r'^[0-9]+(?:[.]0+)?$').hasMatch(s))throw const FormatException('Unsupported fractional terms');
   return s.split('.').first;
 }
+/// Refuse an atomic replacement when the current revision contains information
+/// that the broker write schema cannot faithfully preserve.
+void requireEditablePlanShape(PlanJson detail) {
+  final plan=detail['plan'];
+  if(plan==null)return;
+  if(plan is! Map||plan['product_certificate']!=null)throw StateError('Unsupported saved certificate');
+  final terms=plan['terms_snapshot'];
+  if(terms is! Map||terms['source']!='manager_draft'||terms['planVersion']!=1||terms.length!=2){
+    throw StateError('Unsupported saved terms metadata');
+  }
+  final parties=(detail['parties'] as List).cast<Map>();
+  if(parties.length!=2||parties.where((p)=>p['role_code']=='buyer').length!=1||
+      parties.where((p)=>p['role_code']=='manager').length!=1){
+    throw StateError('Unsupported counterparties');
+  }
+  for(final sh in (detail['shipments'] as List).cast<Map>()){
+    for(final step in (sh['steps'] as List).cast<Map>()){
+      if(step['owner_user_id']!=null||step['template_item_id']!=null||
+          (step['requirements'] as List).cast<Map>().any((r)=>r['required']!=true)){
+        throw StateError('Unsupported saved step metadata');
+      }
+    }
+  }
+  if((detail['evidence'] as List).cast<Map>().any((e)=>e['purpose']!='listing_evidence')){
+    throw StateError('Unsupported evidence purpose');
+  }
+}
 /// Reconstruct only the supported write schema. Reject unsupported evidence
 /// requirements rather than silently changing their semantics.
 PlanJson hydratePlan(String id,PlanJson detail,PlanJson basics){
