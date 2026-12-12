@@ -14,7 +14,8 @@ typedef OpenPlanEditor=Future<bool> Function(ListingDetail detail,ListingJson ba
 
 class ListingDetailPage extends StatelessWidget{
   const ListingDetailPage({super.key,required this.repository,required this.id,this.openPlanEditor,this.onReview,this.onPlan,this.onSavedRevision});
-  final VoidCallback? onReview,onPlan,onSavedRevision;
+  final Future<void> Function()? onReview,onSavedRevision;
+  final VoidCallback? onPlan;
   final ListingsRepository repository;final String id;final OpenPlanEditor? openPlanEditor;
   @override Widget build(BuildContext context)=>BlocProvider(
     key:ValueKey((repository,id)),create:(_)=>ListingEditorBloc(repository,id)..add(const ListingEditorLoad()),
@@ -22,7 +23,8 @@ class ListingDetailPage extends StatelessWidget{
 }
 class _DetailBody extends StatefulWidget{
   const _DetailBody({required this.repository,this.openPlanEditor,this.onReview,this.onPlan,this.onSavedRevision});
-  final VoidCallback? onReview,onPlan,onSavedRevision;
+  final Future<void> Function()? onReview,onSavedRevision;
+  final VoidCallback? onPlan;
   final ListingsRepository repository;final OpenPlanEditor? openPlanEditor;
   @override State<_DetailBody> createState()=>_DetailBodyState();
 }
@@ -79,6 +81,17 @@ class _DetailBodyState extends State<_DetailBody>{
     catch(_){if(mounted)setState(()=>error=tr('Unable to continue. Check fields and refresh if a save was attempted.','تعذر المتابعة. تحقق من الحقول وحدّث الحالة.'));}
     finally{if(mounted)setState(()=>busy=false);}
   }
+  Future<void> visit(Future<void> Function() action)async{
+    if(busy||!await discard()||!mounted||!widget.repository.isCurrent)return;
+    setState((){busy=true;dirty=false;});
+    try{await action();}
+    finally{
+      if(mounted&&widget.repository.isCurrent){
+        setState((){busy=false;loadedVersion=null;conflict=false;});
+        context.read<ListingEditorBloc>().add(const ListingEditorLoad());
+      }
+    }
+  }
   @override Widget build(BuildContext context)=>PopScope(
     canPop:allowPop||(!dirty&&!busy),
     onPopInvokedWithResult:(didPop,result)async{
@@ -86,7 +99,7 @@ class _DetailBodyState extends State<_DetailBody>{
       setState(()=>allowPop=true);
       WidgetsBinding.instance.addPostFrameCallback((_){if(mounted)Navigator.of(context).pop();});
     },
-    child:Scaffold(appBar:AppBar(title:Text(tr('Listing details','تفاصيل الصفقة')),actions:[if(widget.onReview!=null) TextButton(onPressed:busy?null:widget.onReview,child:Text(tr('Review','المراجعة')))]),
+    child:Scaffold(appBar:AppBar(title:Text(tr('Listing details','تفاصيل الصفقة')),actions:[if(widget.onReview!=null) TextButton(onPressed:busy?null:()=>visit(widget.onReview!),child:Text(tr('Review','المراجعة')))]),
       body:BlocBuilder<ListingEditorBloc,ListingEditorState>(builder:(c,state){
         if(state is ListingEditorLoading)return const Center(child:CircularProgressIndicator());
         if(state is! ListingEditorReady){return Center(child:ShehnatEmptyState(title:tr('Listing unavailable','الصفقة غير متاحة'),
@@ -98,7 +111,7 @@ class _DetailBodyState extends State<_DetailBody>{
           ShehnatDocHeader(title:d.listing.title,subtitle:d.listing.reference),
           ListingStatusLabel(status:d.listing.status),
           if(d.listing.canEdit&&p!=null&&widget.onPlan!=null)ShehnatButton(label:tr('View shipment plan','عرض خطة الشحن'),onPressed:busy?null:widget.onPlan),
-          if(d.listing.canEdit&&p!=null&&widget.onSavedRevision!=null)ShehnatButton(label:tr('Review saved revision','مراجعة النسخة المحفوظة'),onPressed:busy?null:widget.onSavedRevision),
+          if(d.listing.canEdit&&p!=null&&widget.onSavedRevision!=null)ShehnatButton(label:tr('Review saved revision','مراجعة النسخة المحفوظة'),onPressed:busy?null:()=>visit(widget.onSavedRevision!)),
           if(error!=null)ShehnatCallout(message:error!),
           if(d.listing.canEdit)...[
             ShehnatPanel(title:tr('Listing basics','أساسيات الصفقة'),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[

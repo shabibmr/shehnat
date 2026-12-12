@@ -20,8 +20,8 @@ void main(){
     addTearDown(tester.view.resetDevicePixelRatio);
     final id=fixture.a,other=fixture.b,root='/api/v1/me/listings/${fixture.a}';
     final original=fixture.plan([fixture.shipment(0)]).toJson();
-    var writes=0;
-    Map<String,dynamic> listing()=>{'id':id,'listing_number':'SYNTHETIC-1','status':'draft','version':2+writes,'current_revision':1+writes};
+    var writes=0,submissions=0;
+    Map<String,dynamic> listing()=>{'id':id,'listing_number':'SYNTHETIC-1','status':submissions==0?'draft':'in_review','version':2+writes+submissions,'current_revision':1+writes};
     Map<String,dynamic> detail()=>{'listing':listing(),'plan':{
       'id':other,'revision':1+writes,'name':original['name'],'category_id':id,'origin_country_id':id,'destination_country_id':other,
       'manager_capital_pct':'20.0000','investor_profit_pct':'40.0000','minimum_investment_cents':'1000',
@@ -42,6 +42,11 @@ void main(){
         expect(jsonDecode(request.body),{...original,'version':2});
         writes++;
         result={'id':id,'version':3,'revision':2,'totals':{'target':'105000','sale':'150000','cycle':10,'gross':'45000'}};
+      }else if(request.method=='POST'){
+        expect(path,'$root/submit');expect(writes,1);expect(submissions,0);
+        expect(jsonDecode(request.body),{'version':3});
+        submissions++;
+        result={'status':'in_review','version':4,'approvalRequestId':other,'approvalPendingIntegration':false};
       }else{
         expect(request.method,'GET');
         result=switch(path){
@@ -75,9 +80,11 @@ void main(){
     expect(writes,1);
     final review=tester.widget<PlanReviewPage>(find.byType(PlanReviewPage));
     expect(review.saved.version,3);expect(review.saved.revision,2);
-    expect(review.repository.allowSubmit,isFalse);expect(review.repository.allowUpload,isFalse);
+    expect(review.repository.allowSubmit,isTrue);expect(review.repository.allowUpload,isFalse);
     expect(find.text('Review listing plan'),findsOneWidget);
-    await tester.pageBack();await tester.pumpAndSettle();
+    await tester.tap(find.byType(CheckboxListTile));await tester.pumpAndSettle();
+    await tester.tap(find.text('Submit for review'));await tester.pumpAndSettle();
+    expect(submissions,1);
     expect(find.byType(ListingDetailPage),findsOneWidget);
     expect(writes,1);
   });

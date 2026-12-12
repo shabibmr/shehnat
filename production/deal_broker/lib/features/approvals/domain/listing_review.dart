@@ -68,9 +68,10 @@ final class RevisedOffer {
     profit=reviewPercent(j['investor_profit_pct'],40,95),
     minimum=reviewCents(j['minimum_investment_cents']),
     reason=j['reason'] as String, expires=reviewDate(j['expires_at']),
-    decision=j['decision'] as String?;
+    decision=j['decision'] as String?,
+    acceptedVersionId=j['accepted_version_id']==null?null:reviewId(j['accepted_version_id']);
   final String id,listingStatus,capital,profit,minimum,reason;
-  final String? decision;
+  final String? decision,acceptedVersionId;
   final int revision,listingVersion;
   final DateTime expires;
   bool actionable(ListingLifecycle l,DateTime now)=>l.returned&&listingStatus=='returned'&&

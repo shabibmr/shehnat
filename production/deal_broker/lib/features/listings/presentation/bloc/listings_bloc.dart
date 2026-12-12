@@ -9,14 +9,13 @@ final class ListingsBloc extends Bloc<ListingsEvent,ListingsState>{
   }
   final ListingsRepository repository;
   bool _busy=false;
-  ListingsSnapshot? _beforeUncertain;
   Future<void> _handle(ListingsEvent event,Emitter<ListingsState> emit)async{
     if(_busy||!repository.isCurrent)return;
     final old=state;
     if(event is ListingDraftRequested&&(old is! ListingsReady||!old.canCreate||old.recoveryRequired))return;
     if(event is ListingRecoveryAcknowledged){
       if(old is ListingsReady&&old.recoveryRequired){
-        _beforeUncertain=null;
+        repository.acknowledgeCreationRecovery();
         emit(ListingsReady(old.snapshot,canCreate:old.canCreate));
       }
       return;
@@ -26,17 +25,15 @@ final class ListingsBloc extends Bloc<ListingsEvent,ListingsState>{
     try{
       OwnedListing? created;
       if(event is ListingDraftRequested){
-        _beforeUncertain=(old as ListingsReady).snapshot;
         created=await repository.createDraft();
       }
       final snapshot=await repository.load();
-      final canCreate=await repository.canWrite();
-      if(created!=null)_beforeUncertain=null;
-      final before=_beforeUncertain;
+      final canCreate=repository.allowCreate&&await repository.canWrite();
+      final before=repository.uncertainCreation;
       if(repository.isCurrent&&!emit.isDone){emit(ListingsReady(snapshot,created:created,canCreate:canCreate,
         recoveryRequired:before!=null,recoveryCandidates:before==null?const []:draftCandidates(before,snapshot)));}
     }catch(_){
-      if(repository.isCurrent&&!emit.isDone)emit(ListingsFailure(uncertainCreate:_beforeUncertain!=null));
+      if(repository.isCurrent&&!emit.isDone)emit(ListingsFailure(uncertainCreate:repository.uncertainCreation!=null));
     }finally{_busy=false;}
   }
 }

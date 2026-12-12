@@ -35,6 +35,9 @@ class _ReviewBodyState extends State<_ReviewBody>{
      if(accepted==true&&mounted&&!bloc.isClosed&&bloc.repo.isCurrent&&identical(bloc.state.snapshot,s))bloc.add(event);
    }finally{if(mounted)setState(()=>confirming=false);}
  }
+ bool comparable(ReviewSnapshot s,RevisedOffer o){
+   try{TermsComparison(s,o);return true;}catch(_){return false;}
+ }
  Widget comparison(ReviewSnapshot s,RevisedOffer o){
    final TermsComparison diff;
    try{diff=TermsComparison(s,o);}catch(_){return ShehnatCallout(message:tr('Original revision unavailable for comparison.','النسخة الأصلية غير متاحة للمقارنة.'));}
@@ -90,7 +93,7 @@ class _ReviewBodyState extends State<_ReviewBody>{
          ShehnatCallout(message:tr('Capital estimate excludes waivers and is not a deposit obligation or investor return. Acceptance starts fresh approval.','تقدير رأس المال لا يشمل الإعفاءات ولا يمثل التزاماً أو عائداً. القبول يبدأ موافقة جديدة.')),
          for(final accept in [true,false])ShehnatButton(label:accept?tr('Accept terms','قبول الشروط'):tr('Decline terms','رفض الشروط'),
            variant:accept?ShehnatButtonVariant.primary:ShehnatButtonVariant.secondary,
-           onPressed:enabled&&bloc.repo.allowTerms?()=>confirm(s,ReviewRespond(s,o,accept),accept?tr('Accept revised terms?','قبول الشروط المعدلة؟'):tr('Decline revised terms?','رفض الشروط المعدلة؟'),
+           onPressed:enabled&&bloc.repo.allowTerms&&comparable(s,o)?()=>confirm(s,ReviewRespond(s,o,accept),accept?tr('Accept revised terms?','قبول الشروط المعدلة؟'):tr('Decline revised terms?','رفض الشروط المعدلة؟'),
              '${o.reason}\n${o.capital}% · ${o.profit}% · USD ${reviewMoney(o.minimum)}'):null),
        ]else if(o.decision==null)Text(tr('Offer no longer actionable','العرض غير متاح للإجراء')),
      ])),

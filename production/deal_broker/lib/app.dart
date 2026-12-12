@@ -47,26 +47,32 @@ class _DealBrokerAppState extends State<DealBrokerApp> {
     super.initState();
     access = AccessBloc(widget.repository);
     final api=widget.profileRepository?.api;
-    // Integrate the read slice first; commands remain gated pending contract
-    // and exact-receipt acceptance. Repositories share the existing session.
-    listings=api==null?null:ListingsRepository(api,post:(_,_) async => throw StateError('Batch 2 writes unavailable'),put:(_,_) async => throw StateError('Batch 2 writes unavailable'),allowCreate:false,allowPlanSave:false);
-    // Reopen has passed exact-receipt, stale and lost-response tests.
-    // Expose only this non-financial lifecycle command.
+    // Each command is allowlisted independently; no alternate plan writer.
+    listings=api==null?null:ListingsRepository(api,post:(path,body) async {
+      if(path!='/api/v1/me/listings'||body.isNotEmpty)throw StateError('Listing command unavailable');
+      return api.post(path,body);
+    },put:(_,_) async => throw StateError('Alternate plan writer unavailable'),allowPlanSave:false);
+    // Reopen and revised-terms responses retain independent server approval.
     reviews=api==null?null:ListingReviewRepository(api,(path,body) async {
-      if(!RegExp(r'^/api/v1/me/listings/[0-9a-fA-F-]{36}/reopen$').hasMatch(path)){
+      if(!RegExp(r'^/api/v1/me/listings/[0-9a-fA-F-]{36}/(reopen|terms-response)$').hasMatch(path)){
         throw StateError('Review command unavailable');
       }
       return api.post(path,body);
-    },allowTerms:false,allowWithdraw:false);
-    // Only atomic draft-plan replacement is enabled; no POST commands.
+    },allowWithdraw:false);
+    // Save and submit for review only; evidence uploads remain blocked.
     planning=api==null?null:PlanningRepository(api,
-      post:(_,_) async => throw StateError('Planning POST unavailable'),
+      post:(path,body) async {
+        if(!RegExp(r'^/api/v1/me/listings/[0-9a-fA-F-]{36}/submit$').hasMatch(path)){
+          throw StateError('Planning POST unavailable');
+        }
+        return api.post(path,body);
+      },
       put:(path,body) async {
         if(!RegExp(r'^/api/v1/me/listings/[0-9a-fA-F-]{36}/plan$').hasMatch(path)){
           throw StateError('Planning command unavailable');
         }
         return api.put(path,body);
-      },allowUpload:false,allowSubmit:false);
+      },allowUpload:false);
     router = GoRouter(
       initialLocation: widget.initialLocation,
       redirect: (context, state) {
@@ -83,7 +89,7 @@ class _DealBrokerAppState extends State<DealBrokerApp> {
           final repo=listings,id=state.pathParameters['id']!;
           if(repo==null||!repo.isCurrent)return const _AccessPage();
           final planner=planning;
-          return ListingDetailPage(repository:repo,id:id,onReview:()=>context.push('/listings/$id/review'),
+          return ListingDetailPage(repository:repo,id:id,onReview:()async{await context.push('/listings/$id/review');},
             openPlanEditor:planner==null||!planner.allowWrites?null:(detail,basics) async {
               if(!context.mounted||!planner.isCurrent||detail.listing.id!=id)return false;
               await planner.requireWriter();
@@ -99,7 +105,7 @@ class _DealBrokerAppState extends State<DealBrokerApp> {
               await context.push('/listings/$id/saved-revision',extra:_SavedRevisionHandoff(planner,saved));
               return planner.isCurrent;
             },
-            onPlan:()=>context.push('/listings/$id/plan'),onSavedRevision:()=>context.push('/listings/$id/saved-revision'));
+            onPlan:()=>context.push('/listings/$id/plan'),onSavedRevision:()async{await context.push('/listings/$id/saved-revision');});
         }),
         GoRoute(path:'/listings/:id/edit-plan',builder:(context,state){
           final repo=planning,extra=state.extra,id=state.pathParameters['id']!;
@@ -238,7 +244,7 @@ class _WorkspacePage extends StatelessWidget {
         final Widget content = repo!=null&&repo.isCurrent&&index==0
           ? BrokerOverviewPage(repository:repo,onListings:()=>context.go('/listings'))
           : repo!=null&&repo.isCurrent&&index==1
-          ? OwnedListingsPage(repository:repo,onOpen:(listing)=>context.push('/listings/${listing.id}'),canCreate:false)
+          ? OwnedListingsPage(repository:repo,onOpen:(listing)=>context.push('/listings/${listing.id}'),canCreate:repo.allowCreate)
           : Center(child: Padding(
           padding: const EdgeInsets.all(24),
           child: Text(_label(context, 'Features pending integration', 'الميزات قيد الربط')),
@@ -339,7 +345,10 @@ class _SavedPlanningRouteState extends State<_SavedPlanningRoute> {
         final saved=widget.confirmed??SavedPlan.fromDetail(widget.id,value);
         if(widget.preview){
           return Scaffold(appBar:AppBar(title:Text(_label(context,'Saved revision','النسخة المحفوظة'))),
-            body:PlanReviewPage(repository:widget.repository,saved:saved,onSubmitted:(){}));
+            body:PlanReviewPage(repository:widget.repository,saved:saved,onSubmitted:(){
+              if(!context.mounted||!widget.repository.isCurrent)return;
+              if(context.canPop()){context.pop();}else{context.go('/listings/${widget.id}');}
+            }));
         }
         final plan=value['plan'] as Map;
         final buyer=(value['parties'] as List).whereType<Map>().where((p)=>p['role_code']=='buyer').single;

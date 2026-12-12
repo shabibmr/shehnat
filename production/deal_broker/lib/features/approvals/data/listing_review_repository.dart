@@ -37,6 +37,8 @@ final class ListingReviewRepository {
     if(fresh.lifecycle.version!=l.version||!fresh.offers.any((o)=>o.id==offer.id&&
         o.actionable(fresh.lifecycle,DateTime.now())&&o.capital==offer.capital&&o.profit==offer.profit&&
         o.minimum==offer.minimum&&o.reason==offer.reason&&o.expires==offer.expires)) {throw StateError('Offer changed');}
+    TermsComparison(reviewed,offer);
+    TermsComparison(fresh,fresh.offers.singleWhere((o)=>o.id==offer.id));
     final confirmed=await _command(l.id,'terms-response',{'version':l.version,'offerId':offer.id,'decision':accept?'accept':'decline'},
       (s)=>s.lifecycle.revision==l.revision+(accept?1:0)&&s.lifecycle.status==(accept?'in_review':'returned')&&
         s.offers.any((o)=>o.id==offer.id&&o.decision==(accept?'accept':'decline')));
@@ -93,7 +95,8 @@ final class ListingReviewRepository {
     if(current.lifecycle.version!=expected)throw StateError('Listing changed; refresh');
     if(accepting){
       final plan=current.detail['plan'];
-      if(plan is! Map||plan['id']!=receipt['listingVersionId']||current.lifecycle.status!='in_review'){
+      if(plan is! Map||plan['id']!=receipt['listingVersionId']||current.lifecycle.status!='in_review'||
+          !current.offers.any((o)=>o.id==body['offerId']&&o.decision=='accept'&&o.acceptedVersionId==receipt['listingVersionId'])){
         throw StateError('Accepted revision not confirmed');
       }
     }

@@ -133,7 +133,8 @@ void main(){
       final expiry=DateTime.now().toUtc().add(const Duration(days:1)).toIso8601String();
       Map<String,dynamic> offer(String status,int version,String? decision)=>{'id':offerId,'revision':1,
         'listing_version':version,'listing_status':status,'manager_capital_pct':'20','investor_profit_pct':'40',
-        'minimum_investment_cents':'1000','reason':'Synthetic terms','expires_at':expiry,'decision':decision};
+        'minimum_investment_cents':'1000','reason':'Synthetic terms','expires_at':expiry,'decision':decision,
+        'accepted_version_id':decision=='accept'?revisionId:null};
       var posts=0,reads=0;
       final api=BrokerApiClient('https://example.test',lease,MockClient((request)async{
         final path=request.url.path;
@@ -150,13 +151,15 @@ void main(){
         if(path=='$root/lifecycle'){reads++;return json({...lifecycle(status,version),'revision':revision});}
         if(path=='$root/terms-offers')return json({'items':[offer(status,version,posts==0?null:accept?'accept':'decline')]});
         if(path==root){return json({'listing':{'id':id,'status':status,'version':version,'current_revision':revision},
-          'plan':{'id':mode=='wrong revision id'?approval:revisionId}});}
+          'plan':{'id':mode=='wrong revision id'?approval:revisionId,'revision':revision,
+            'manager_capital_pct':'20','investor_profit_pct':'40','minimum_investment_cents':'1000','funding_target_cents':'105000'}});}
         return json(account(path));
       }));
       addTearDown(api.invalidate);
       final repo=ListingReviewRepository(api,(p,b)=>api.post(p,b));
       final terms=RevisedOffer.fromJson(offer('returned',2,null));
-      final reviewed=ReviewSnapshot(ListingLifecycle.fromJson(lifecycle('returned',2)),[terms],reviewDetail('returned',2));
+      final reviewed=ReviewSnapshot(ListingLifecycle.fromJson(lifecycle('returned',2)),[terms],{...reviewDetail('returned',2),'plan':{'revision':1,'manager_capital_pct':'20',
+        'investor_profit_pct':'40','minimum_investment_cents':'1000','funding_target_cents':'105000'}});
       if(mode=='accept'||mode=='decline'){
         final result=await repo.respond(reviewed,terms,accept:accept);
         expect(result.lifecycle.version,accept?5:3);
@@ -203,6 +206,36 @@ void main(){
     await expectLater(planner.submit(SavedPlan.fromDetail(id,draft(2))),throwsStateError);
     await expectLater(listings.createDraft(),throwsStateError);
   });
+  for(final mode in ['success','wrong version','lost response','wrong reference','revoked session']){
+    test('draft creation: $mode',()async{
+      final lease=SessionLease(()async=>'synthetic');
+      var posts=0;
+      final api=BrokerApiClient('https://example.test',lease,MockClient((request)async{
+        final path=request.url.path;
+        if(request.method=='POST'){
+          expect(path,'/api/v1/me/listings');expect(jsonDecode(request.body),{});posts++;
+          if(mode=='lost response')throw StateError('Response lost');
+          if(mode=='revoked session')lease.revoke();
+          return json({'id':id,'listing_number':'SYNTHETIC-1','status':'draft','version':mode=='wrong version'?2:1});
+        }
+        if(path=='/api/v1/me/listings')return json({'items':[]});
+        if(path==root){return json({'listing':{'id':id,'listing_number':mode=='wrong reference'?'OTHER':'SYNTHETIC-1',
+          'status':'draft','version':1,'current_revision':0},'plan':null});}
+        return json(account(path));
+      }));
+      addTearDown(api.invalidate);
+      final repo=ListingsRepository(api,post:(p,b)=>api.post(p,b),put:(p,b)=>api.put(p,b));
+      if(mode=='success'){
+        expect((await repo.createDraft()).id,id);
+        expect(repo.uncertainCreation,isNull);
+      }else{
+        await expectLater(repo.createDraft(),throwsA(anything));
+        expect(repo.uncertainCreation,isNotNull);
+        await expectLater(repo.createDraft(),throwsStateError);
+      }
+      expect(posts,1);
+    });
+  }
   test('read-only planning and review repositories refuse commands before network',()async{
     final api=BrokerApiClient('https://example.test',SessionLease(()async=>'synthetic'),MockClient((_)async{
       fail('Read-only command must not dispatch');

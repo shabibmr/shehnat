@@ -6,11 +6,18 @@ typedef ListingPut = Future<ListingJson> Function(String path, ListingJson body)
 
 /// Write methods are injected from the authenticated transport workstream.
 final class ListingsRepository {
-  const ListingsRepository(this.api, {required this.post, required this.put,this.allowWrites=true,this.allowCreate=true,this.allowPlanSave=true});
+  ListingsRepository(this.api, {required this.post, required this.put,this.allowWrites=true,this.allowCreate=true,this.allowPlanSave=true});
   final bool allowWrites,allowCreate,allowPlanSave;
   final BrokerApiClient api;
   final ListingPost post;
   final ListingPut put;
+  ListingsSnapshot? _uncertainCreation;
+  ListingsSnapshot? get uncertainCreation=>_uncertainCreation;
+  bool _creating=false;
+  void acknowledgeCreationRecovery(){
+    if(!isCurrent||_creating)throw StateError('Creation recovery unavailable');
+    _uncertainCreation=null;
+  }
 
   Future<ListingsSnapshot> load() async {
     final result = await api.get('/api/v1/me/listings');
@@ -39,12 +46,29 @@ final class ListingsRepository {
     return ListingEditorSnapshot(d,countriesResult,categoriesResult,await canWrite());
   }
   Future<OwnedListing> createDraft() async {
-    if(!allowCreate)throw StateError('Draft creation unavailable');
-    if(!await canWrite())throw StateError('Listing permission required');
-    // No automatic replay: the backend does not expose an idempotency key here.
-    final draft = OwnedListing.fromJson(await post('/api/v1/me/listings', {}));
-    if (!draft.canEdit) throw StateError('Unexpected draft response');
-    return draft;
+    if(!allowCreate||_creating||_uncertainCreation!=null)throw StateError('Draft creation unavailable; inspect existing drafts');
+    _creating=true;
+    try{
+      if(!await canWrite())throw StateError('Listing permission required');
+      final before=await load();
+      if(!isCurrent)throw StateError('Session changed');
+      // No automatic replay: the backend does not expose an idempotency key.
+      // Keep recovery in this session's repository, not a remountable BLoC.
+      _uncertainCreation=before;
+      final draft=OwnedListing.fromJson(await post('/api/v1/me/listings',{}));
+      if(!isCurrent||!draft.canEdit||draft.version!=1||before.listings.any((l)=>l.id==draft.id)){
+        throw StateError('Unexpected draft receipt');
+      }
+      final raw=await api.get('/api/v1/me/listings/${draft.id}');
+      final row=raw['listing'],confirmed=ListingDetail.fromJson(raw);
+      if(!isCurrent||confirmed.listing.id!=draft.id||confirmed.listing.reference!=draft.reference||
+          confirmed.listing.version!=1||!confirmed.listing.canEdit||row is! Map||
+          row['current_revision']!=0||confirmed.plan!=null){
+        throw StateError('Draft receipt not confirmed');
+      }
+      _uncertainCreation=null;
+      return draft;
+    }finally{_creating=false;}
   }
   Future<List<ListingOption>> countries() => _options('/api/v1/meta/countries');
   Future<List<ListingOption>> categories() => _options('/api/v1/meta/categories');
