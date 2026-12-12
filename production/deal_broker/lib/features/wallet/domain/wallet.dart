@@ -18,11 +18,11 @@ DateTime walletDate(Object? v){
 final class WalletBalance {
   WalletBalance.fromJson(WalletJson j):balance=walletCents(j['walletBalanceCents'],signed:true),
     withdrawalHold=walletCents(j['withdrawalHoldCents']),complianceHold=walletCents(j['complianceHoldCents']),
-    restricted=j['withdrawalRestricted'] as bool,enabled=j['financialExecutionEnabled'] as bool {
+    restricted=j['withdrawalRestricted'] as bool,enabled=j['withdrawalRequestsEnabled']==true,withdrawalGateKnown=j['withdrawalRequestsEnabled'] is bool,internalFundingEnabled=j['financialExecutionEnabled'] as bool {
     if(j['currency']!='USD')throw const FormatException('Unexpected currency');
   }
   final BigInt balance,withdrawalHold,complianceHold;
-  final bool restricted,enabled;
+  final bool restricted,enabled,withdrawalGateKnown,internalFundingEnabled;
   // Holds are separate ledger accounts, not deducted from wallet again.
   bool canRequest(BigInt amount)=>enabled&&!restricted&&amount>BigInt.zero&&
     amount<=BigInt.from(1000000000)&&amount<=balance;
@@ -55,6 +55,7 @@ final class WithdrawalRecord {
     if(amount<=BigInt.zero||version<1||(lastFour!=null&&!RegExp(r'^[0-9A-Za-z]{4}$').hasMatch(lastFour!)))throw const FormatException('Invalid withdrawal');
   }
   final String id,partyId,status,holdStatus;
+  bool get ownerApprovalRequired=>amount>=BigInt.from(1000000);
   final String? bankName,lastFour;
   final BigInt amount;
   final int version;
@@ -80,12 +81,13 @@ final class VerifiedDestination {
 }
 final class WithdrawalIntent {
   WithdrawalIntent({required this.actorId,required this.partyId,required this.bankId,
-    required this.amountCents,required this.key}){
+    required this.amountCents,required this.key,this.maskedLabel}){
     walletId(actorId);walletId(partyId);walletId(bankId);
     final n=walletCents(amountCents);
     if(n<BigInt.one||n>BigInt.from(1000000000)||!RegExp(r'^[A-Za-z0-9_.:-]{1,100}$').hasMatch(key))throw const FormatException('Invalid withdrawal intent');
   }
   final String actorId,partyId,bankId,amountCents,key;
+  final String? maskedLabel;
 }
 final class WithdrawalReceipt {
   WithdrawalReceipt.fromJson(WalletJson j):id=walletId(j['id']),status=j['status'] as String,
@@ -95,4 +97,17 @@ final class WithdrawalReceipt {
   final String id,status;
   final int version;
   final bool replayed;
+}
+
+bool sameWithdrawalIntent(WithdrawalIntent a,WithdrawalIntent b)=>a.actorId==b.actorId&&a.partyId==b.partyId&&a.bankId==b.bankId&&a.amountCents==b.amountCents&&a.key==b.key;
+WalletJson encodeWithdrawalIntent(WithdrawalIntent i)=>{'actorId':i.actorId,'partyId':i.partyId,'bankId':i.bankId,'amountCents':i.amountCents,'key':i.key,'maskedLabel':i.maskedLabel};
+WithdrawalIntent decodeWithdrawalIntent(WalletJson j)=>WithdrawalIntent(actorId:j['actorId'] as String,partyId:j['partyId'] as String,bankId:j['bankId'] as String,amountCents:j['amountCents'] as String,key:j['key'] as String,maskedLabel:j['maskedLabel'] as String?);
+final class SavedWithdrawal{
+ const SavedWithdrawal(this.intent,this.receipt);
+ final WithdrawalIntent intent;final WithdrawalReceipt receipt;
+}
+bool cursorBefore(String id,String before)=>walletId(id).toLowerCase().compareTo(walletId(before).toLowerCase())<0;
+List<WalletTransaction> filterWalletDates(List<WalletTransaction> items,{DateTime? from,DateTime? until}){
+ if(from!=null&&until!=null&&!from.isBefore(until))throw ArgumentError('Invalid date range');
+ return items.where((t)=>(from==null||!t.postedAt.isBefore(from))&&(until==null||t.postedAt.isBefore(until))).toList();
 }
