@@ -181,6 +181,49 @@ class ShipmentProgress {
   final List<ShipmentMilestone> milestones;
 }
 
+// The existing progress API returns an optional schedule for the current
+// approved revision. Historical revisions and older responses may omit it.
+int? _optionalCycleDays(Map<String, dynamic> json, String key) {
+  if (json[key] == null) return null;
+  final days = reqInt(json, key);
+  if (days < 0) throw FormatException('invalid cycle duration', key);
+  return days;
+}
+
+class ListingSchedule {
+  ListingSchedule.fromJson(Map<String, dynamic> json)
+    : originalCycleDays = reqInt(json, 'originalCycleDays'),
+      effectiveCycleDays = reqInt(json, 'effectiveCycleDays'),
+      fundedAt = optString(json, 'fundedAt'),
+      revisedExpectedAt = optString(json, 'revisedExpectedAt'),
+      late = reqBool(json, 'late') {
+    if (originalCycleDays < 0 || effectiveCycleDays < 0 ||
+        (fundedAt == null) != (revisedExpectedAt == null) ||
+        (late && fundedAt == null)) {
+      throw const FormatException('Invalid shipment schedule');
+    }
+    if (fundedAt != null) {
+      final funded = _timestamp(fundedAt!);
+      final expected = _timestamp(revisedExpectedAt!);
+      if (expected.isBefore(funded)) {
+        throw const FormatException('Invalid shipment schedule dates');
+      }
+    }
+  }
+
+  static DateTime _timestamp(String value) {
+    final date = DateTime.tryParse(value);
+    if (date == null || !RegExp(r'(Z|[+-]\d{2}:\d{2})$').hasMatch(value)) {
+      throw const FormatException('Invalid shipment schedule timestamp');
+    }
+    return date;
+  }
+
+  final int originalCycleDays, effectiveCycleDays;
+  final String? fundedAt, revisedExpectedAt;
+  final bool late;
+}
+
 class ListingProgress {
   ListingProgress.fromJson(Map<String, dynamic> json)
     : listingId = reqString(json, 'listingId'),
@@ -190,10 +233,22 @@ class ListingProgress {
       expectedSaleCents = reqCents(json, 'expectedSaleCents'),
       paidExpenseCents = reqCents(json, 'paidExpenseCents'),
       receivedSaleCents = reqCents(json, 'receivedSaleCents'),
-      shipments = List.unmodifiable(reqItems({'items': json['shipments']}, ShipmentProgress.fromJson));
+      originalCycleDays = _optionalCycleDays(json, 'originalCycleDays'),
+      effectiveCycleDays = _optionalCycleDays(json, 'effectiveCycleDays'),
+      schedule = json['schedule'] == null ? null : ListingSchedule.fromJson(asMap(json['schedule'])),
+      shipments = List.unmodifiable(reqItems({'items': json['shipments']}, ShipmentProgress.fromJson)) {
+    final current = schedule;
+    if (current != null &&
+        ((originalCycleDays != null && originalCycleDays != current.originalCycleDays) ||
+         (effectiveCycleDays != null && effectiveCycleDays != current.effectiveCycleDays))) {
+      throw const FormatException('Inconsistent shipment cycle');
+    }
+  }
   final String listingId, expectedCostCents, expectedSaleCents, paidExpenseCents, receivedSaleCents;
   final String? versionId;
   final int stage;
+  final int? originalCycleDays, effectiveCycleDays;
+  final ListingSchedule? schedule;
   final List<ShipmentProgress> shipments;
 }
 

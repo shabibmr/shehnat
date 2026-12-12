@@ -6,7 +6,7 @@ CompletionSummary summary({String reconciliation='matched',bool finished=true})=
   expectedSales:BigInt.from(150000),plannedCost:BigInt.from(100000),confirmedSales:BigInt.from(80000),
   paidCosts:BigInt.from(90000),netCapital:BigInt.from(100000),reservedProceeds:BigInt.zero,
   reconciliation:reconciliation,shipments:[CompletionShipment(id:id,name:'Synthetic shipment',stage:5,
-    collectionStatus:'fully_paid',allStepsFinished:finished)],observedAt:DateTime.utc(2026,12,11));
+    collectionStatus:'fully_paid',collectionServerClosed:true,allStepsFinished:finished)],observedAt:DateTime.utc(2026,12,11));
 void main(){
   test('gross cash loss and variance remain signed',(){
     final s=summary();expect(s.plannedGross,BigInt.from(50000));

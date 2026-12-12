@@ -1,0 +1,33 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shehnat_deal_broker/features/settlement/domain/completion.dart';
+const id='11111111-1111-1111-1111-111111111111';
+const other='22222222-2222-2222-2222-222222222222';
+const journal='33333333-3333-3333-3333-333333333333';
+void main(){
+  test('original approved budget excludes amended added steps',(){
+    expect(originalShipmentBudget({'expected_goods_cost_cents':'100','steps':[{'id':id,'planned_cost_cents':'50','amendment_origin_id':null},{'id':other,'planned_cost_cents':'900','amendment_origin_id':id}]}),BigInt.from(150));
+  });
+  test('approved skip requires server status and reason',(){
+    expect(completionStepFinished({'status':'skipped','skip_reason':'Approved change'}),isTrue);
+    expect(completionStepFinished({'status':'skipped','skip_reason':''}),isFalse);
+    expect(completionStepFinished({'status':'done','verification_required':true}),isFalse);
+  });
+  test('collection label is not authoritative closure',(){
+    final s=CompletionShipment(id:id,name:'Synthetic',stage:5,collectionStatus:'fully_paid',allStepsFinished:true);
+    expect(s.collectionClosed,isFalse);
+  });
+  test('collection projection detects inconsistent amounts',(){
+    final invoice={'status':'confirmed','expectedSaleCents':'100','invoiceAmountCents':'100','receivedCents':'100','approvedShortfallCents':'0','outstandingCents':'0','collectionStatus':'fully_paid'};
+    expect(verifiedCollectionClosed({'sale':invoice,'collection':{...invoice,'collectionClosed':true}}),isTrue);
+    expect(()=>verifiedCollectionClosed({'sale':invoice,'collection':{...invoice,'receivedCents':'99','collectionClosed':true}}),throwsStateError);
+  });
+  test('paid expense must match complete ledger-backed page',(){
+    final row={'id':id,'status':'closed','paid_cents':'50','actual_amount_cents':'50','ledger_transaction_id':journal};
+    expect(verifiedPaidExpenses({'paidCents':'50','hasMore':false,'items':[row]}),BigInt.from(50));
+    expect(()=>verifiedPaidExpenses({'paidCents':'51','hasMore':false,'items':[row]}),throwsStateError);
+    expect(()=>verifiedPaidExpenses({'paidCents':'50','hasMore':false,'items':[row,row]}),throwsStateError);
+  });
+  test('missing payment journal is rejected',(){
+    expect(()=>verifiedPaidExpenses({'paidCents':'50','hasMore':false,'items':[{'id':id,'status':'closed','paid_cents':'50','actual_amount_cents':'50','ledger_transaction_id':null}]}),throwsStateError);
+  });
+}

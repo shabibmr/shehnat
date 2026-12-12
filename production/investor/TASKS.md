@@ -335,3 +335,8 @@ Verified merged PRs #89, #96, #98, #104, #109, #110, #111, #112, #113 and #114. 
 ## Batch 10 — notification paging refresh candidate (DEF-12 / B10-11)
 
 Reuse the owner-scoped migration 071 inbox and existing GET /api/v1/me/notifications. Explicit refresh rebuilds the previously loaded page depth with fresh read markers, validates descending UUID traversal and discards incomplete refresh on failure. Switching filters restarts from page one. No snapshot, push/email, notification template, delivery, or policy claim. Local mark-read receipt semantics are retained. Two regression tests authored; exact-head CI pending. Cross-device live acceptance and all POL-15 dependencies remain open. No new API, migration, financial command or activation.
+
+
+## Investor Batch 07 — shipment schedule read presentation (Issue #93)
+
+PR #115 merged at `17cae58b20253b10eaba3f4e90ce0c01356dfeab`; final head fb7635a83458be3a2b7d71c388b6917c76b033fc passed 219 Flutter tests, Web 49033587955 and native 49033587977 plus Deal Broker gate 49033587940. DEF-12 live cross-device acceptance remains open. This new candidate reuses the owner/version-scoped progress API and migrations 065/143. Displays original and effective cycle, recorded funding timestamp, revised operational completion estimate and server lateness only when provided. Missing historical or unfunded schedules do not imply an on-time state or settlement date. Six regression tests authored; CI pending. No new backend, financial or migration change. See [Batch 07 matrix](docs/PORTFOLIO_BATCH07.md). All 134 findings, 25 backend residuals, policies, browser batching and staging UAT retained.

@@ -14,16 +14,17 @@ String settlementMoney(BigInt v){
 }
 final class CompletionShipment {
   CompletionShipment({required this.id,required this.name,required this.stage,
-    required this.collectionStatus,required this.allStepsFinished,this.collectionServerClosed,this.openSteps=0,this.pendingExpenses=0,this.pendingReceipts=0,this.incompleteHistory=false,this.expectedSales,this.paidCosts,this.confirmedSales,this.outstanding}){
+    required this.collectionStatus,required this.allStepsFinished,this.collectionServerClosed,this.openSteps=0,this.pendingExpenses=0,this.pendingReceipts=0,this.incompleteHistory=false,this.collectionHistoryRestricted=false,this.expectedSales,this.plannedCosts,this.paidCosts,this.confirmedSales,this.outstanding}){
     settlementId(id);
     if(stage<0||stage>6)throw const FormatException('Invalid stage');
   }
   final String id,name,collectionStatus;
   final int stage,openSteps,pendingExpenses,pendingReceipts;
-  final bool allStepsFinished,incompleteHistory;
+  final bool allStepsFinished,incompleteHistory,collectionHistoryRestricted;
   final bool? collectionServerClosed;
-  final BigInt? expectedSales,paidCosts,confirmedSales,outstanding;
-  bool get collectionClosed=>collectionServerClosed??const {'fully_paid','closed_with_shortfall'}.contains(collectionStatus);
+  final BigInt? expectedSales,plannedCosts,paidCosts,confirmedSales,outstanding;
+  bool get collectionClosed=>collectionServerClosed==true;
+  BigInt? get observedCash=>confirmedSales==null||paidCosts==null?null:confirmedSales!-paidCosts!;
 }
 /// Diagnostic cash comparison only. This never calculates an allocation,
 /// declares settlement eligibility, or represents an approved profit share.
@@ -61,6 +62,7 @@ final class CompletionSummary {
     if(shipments.any((s)=>s.pendingReceipts>0))'Visible unconfirmed receipt observations remain.',
     if(pendingProceeds>0||pendingOverruns>0)'Visible unresolved proceeds or overrun requests remain.',
     if(incompleteHistory||shipments.any((s)=>s.incompleteHistory))'Some history is truncated; absence of visible obligations does not prove closure.',
+    if(shipments.any((s)=>s.collectionHistoryRestricted))'Receipt and shortfall histories are actor-filtered; visible records do not prove all obligations are closed.',
     'Authoritative settlement eligibility, financial rules and approvals require server verification.',
   ];
 }
@@ -72,4 +74,62 @@ bool sameFields(Map a,Map b,List<String> keys)=>keys.every((k)=>a[k]==b[k]);
 final class ListingHistorySnapshot{
  ListingHistorySnapshot(List<SettlementJson> items,{required this.truncated}):items=List.unmodifiable(items);
  final List<SettlementJson> items;final bool truncated;
+}
+
+/// Original approved goods and step budget; live-added steps are not original
+/// funding target components (migration 065 listing_plan_totals).
+BigInt originalShipmentBudget(Map shipment){
+  final steps=(shipment['steps'] as List).cast<Map>();
+  final ids=<String>{};
+  var total=settlementCents(shipment['expected_goods_cost_cents']);
+  for(final step in steps){
+    if(!ids.add(settlementId(step['id']))){throw StateError('Duplicate shipment step');}
+    if(step['amendment_origin_id']!=null){
+      settlementId(step['amendment_origin_id']);
+      continue;
+    }
+    total+=settlementCents(step['planned_cost_cents']);
+  }
+  return total;
+}
+
+/// Skip status is server-guarded by an applied amendment in migration 065.
+/// A missing skip reason is not accepted as a completed step.
+bool completionStepFinished(Map row)=>row['status']=='verified'||(row['status']=='done'&&row['verification_required']==false)||(row['status']=='skipped'&&row['skip_reason'] is String&&(row['skip_reason'] as String).trim().isNotEmpty);
+
+/// Verify the server's collection projection instead of inferring closure
+/// from invoice labels or the filtered receipt history.
+bool verifiedCollectionClosed(SettlementJson sale){
+  final c=sale['collection'] as Map;
+  final closed=c['collectionClosed'] as bool;
+  final invoice=sale['sale'];
+  if(invoice is! Map||invoice['status']!='confirmed'){
+    if(closed){throw StateError('Unconfirmed invoice cannot close collection');}
+    return false;
+  }
+  for(final field in ['expectedSaleCents','invoiceAmountCents','receivedCents','approvedShortfallCents','outstandingCents']){
+    if(settlementCents(c[field])!=settlementCents(invoice[field])){throw StateError('Collection summary changed');}
+  }
+  if(c['collectionStatus']!=invoice['collectionStatus']){throw StateError('Collection status changed');}
+  if(closed&&settlementCents(c['invoiceAmountCents'])!=settlementCents(c['receivedCents'])+settlementCents(c['approvedShortfallCents'])){throw StateError('Collection closure inconsistent');}
+  return closed;
+}
+
+BigInt verifiedPaidExpenses(SettlementJson data){
+  final total=settlementCents(data['paidCents']),rows=settlementRows(data),more=data['hasMore'] as bool;
+  final ids=<String>{},journals=<String>{};
+  var observed=BigInt.zero;
+  if(rows.length>100||(more&&rows.length!=100)){throw StateError('Invalid expense page');}
+  for(final row in rows){
+    if(!ids.add(settlementId(row['id']))){throw StateError('Duplicate expense');}
+    final paid=row['paid_cents'],journal=row['ledger_transaction_id'];
+    if((paid==null)!=(journal==null)){throw StateError('Incomplete expense payment');}
+    if(paid!=null){
+      final amount=settlementCents(paid);
+      if(row['status']!='closed'||amount!=settlementCents(row['actual_amount_cents'])||!journals.add(settlementId(journal))){throw StateError('Invalid expense payment');}
+      observed+=amount;
+    }
+  }
+  if(observed>total||(!more&&observed!=total)){throw StateError('Expense paid total inconsistent');}
+  return total;
 }

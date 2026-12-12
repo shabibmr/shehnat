@@ -13,7 +13,8 @@ final class SettlementRepository{
    return settlementId(p['id']);
  }
  Future<ListingHistorySnapshot> history()async{
-   await requireActor();final data=await api.get('/api/v1/me/listings'),rows=settlementRows(data);
+   final party=await requireActor(),data=await api.get('/api/v1/me/listings'),rows=settlementRows(data);
+   if(await requireActor()!=party){throw StateError('Manager scope changed');}
    return ListingHistorySnapshot(rows.where((l)=>const {'live','completed','approved','cancelled'}.contains(l['status'])).map((l)=>Map<String,dynamic>.unmodifiable(l)).toList(),truncated:rows.length>=100);
  }
  Future<List<SettlementJson>> listingHistory()async=>(await history()).items;
@@ -29,18 +30,19 @@ final class SettlementRepository{
    final reads=<String,String>{};
    Future<SettlementJson> observed(String path)async{final j=await api.get(path);reads[path]=jsonEncode(j);return j;}
    final shipments=<CompletionShipment>[],ids=<String>{};
-   var costs=BigInt.zero,sales=BigInt.zero,expected=BigInt.zero;
-   for(final raw in (d['shipments'] as List).whereType<Map>()){
+   var costs=BigInt.zero,sales=BigInt.zero,expected=BigInt.zero,originalBudget=BigInt.zero;
+   for(final raw in (d['shipments'] as List).cast<Map>()){
      final id=settlementId(raw['id']);if(!ids.add(id))throw StateError('Duplicate shipment');
      final execution=await observed('/api/v1/shipments/$id/execution'),sale=await observed('/api/v1/shipments/$id/sales'),expense=await observed('/api/v1/shipments/$id/expenses');
      if(execution['shipmentId']!=id||sale['shipmentId']!=id)throw StateError('Shipment changed');
      final steps=(execution['steps'] as List).whereType<Map>().toList();
      final planned=(raw['steps'] as List).whereType<Map>().map((s)=>settlementId(s['id'])).toSet();
      if(steps.length!=planned.length||steps.map((s)=>s['id']).toSet().length!=steps.length||steps.any((s)=>s['shipment_id']!=id||!planned.contains(s['id'])))throw StateError('Execution plan mismatch');
-     final open=steps.where((s)=>s['status']!='verified'&&!(s['status']=='done'&&s['verification_required']==false)).length;
-     final invoice=sale['sale'],collection=sale['collection'];
-     final paid=settlementCents(expense['paidCents']),received=invoice is Map?settlementCents(invoice['receivedCents']):BigInt.zero,expectedSale=settlementCents(raw['expected_sale_cents']);
-     costs+=paid;sales+=received;expected+=expectedSale;
+     final open=steps.where((s)=>!completionStepFinished(s)).length;
+     final invoice=sale['sale'],collection=sale['collection'] as Map,closed=verifiedCollectionClosed(sale);
+     final budget=originalShipmentBudget(raw),paid=verifiedPaidExpenses(expense),received=invoice is Map?settlementCents(invoice['receivedCents']):BigInt.zero,expectedSale=settlementCents(raw['expected_sale_cents']);
+     if(invoice is Map&&settlementCents(invoice['expectedSaleCents'])!=expectedSale){throw StateError('Expected sale changed');}
+     costs+=paid;sales+=received;expected+=expectedSale;originalBudget+=budget;
      var pendingReceipts=0;bool truncated=expense['hasMore']==true;
      if(invoice is Map){
        final sid=settlementId(invoice['id']),receipts=await observed('/api/v1/sales/$sid/receipts'),shortfalls=await observed('/api/v1/sales/$sid/shortfalls');
@@ -48,23 +50,28 @@ final class SettlementRepository{
        truncated=truncated||receipts['hasMore']==true||shortfalls['hasMore']==true;
      }
      shipments.add(CompletionShipment(id:id,name:raw['name'] as String,stage:execution['derivedStage'] as int,
-       collectionStatus:invoice is Map?invoice['collectionStatus'] as String:'awaiting_sale',
-       collectionServerClosed:collection is Map&&collection['collectionClosed']==true,
+       collectionStatus:collection['collectionStatus'] as String,
+       collectionServerClosed:closed,collectionHistoryRestricted:invoice is Map,
        allStepsFinished:steps.isNotEmpty&&open==0,openSteps:open,
        pendingExpenses:unresolvedRows(expense,{'closed','rejected'}),pendingReceipts:pendingReceipts,incompleteHistory:truncated,
-       expectedSales:expectedSale,confirmedSales:received,paidCosts:paid,outstanding:invoice is Map?settlementCents(invoice['outstandingCents']):null));
+       expectedSales:expectedSale,plannedCosts:budget,confirmedSales:received,paidCosts:paid,outstanding:invoice is Map?settlementCents(invoice['outstandingCents']):null));
    }
    // Double-read reduces mixed snapshots; it is not a transactional snapshot.
    for(final entry in reads.entries){if(jsonEncode(await api.get(entry.key))!=entry.value)throw StateError('Shipment snapshot changed');}
    final latest=await api.get(path),current=latest['listing'] as Map;
    final f2=await api.get(fundPath),p2=await api.get(proceedsPath),o2=await api.get(overrunPath);
-   if(!isCurrent||!sameFields(l,current,['id','manager_party_id','version','status','approved_version_id'])||
+   if(!isCurrent||!sameFields(l,current,['id','manager_party_id','version','status','approved_version_id'])||jsonEncode(latest)!=jsonEncode(d)||
      jsonEncode(f2)!=jsonEncode(funding)||jsonEncode(p2)!=jsonEncode(proceeds)||jsonEncode(o2)!=jsonEncode(overrun)||
      sales!=settlementCents(proceeds['receivedCents'])){throw StateError('Financial snapshot changed');}
-   final initial=settlementCents(overrun['initialCapitalCents']),extra=settlementCents(overrun['overrunCapitalCents']),net=settlementCents(overrun['totalNetCapitalCents']);
-   if(net!=initial+extra||net!=settlementCents(funding['raised_cents']))throw StateError('Capital reconciliation mismatch');
+   final initial=settlementCents(overrun['initialCapitalCents']),extra=settlementCents(overrun['overrunCapitalCents'],signed:true),net=settlementCents(overrun['totalNetCapitalCents'],signed:true);
+   if(net!=initial+extra||net!=settlementCents(funding['raised_cents'],signed:true))throw StateError('Capital reconciliation mismatch');
+   final totals=d['totals'] as Map;
+   if(originalBudget!=settlementCents(totals['calculated_target_cents'])||originalBudget!=settlementCents(plan['funding_target_cents'])||originalBudget!=settlementCents(overrun['originalTargetCents'])||expected!=settlementCents(totals['calculated_sale_cents'])){throw StateError('Approved original budget inconsistent');}
+   final expectedCash=net+sales-costs,actual=optionalSettlementCents(overrun['actualEscrowCents'],signed:true);
+   if(expectedCash!=settlementCents(overrun['expectedEscrowCents'],signed:true)||expectedCash!=settlementCents(proceeds['expectedEscrowCents'],signed:true)||actual!=optionalSettlementCents(proceeds['actualEscrowCents'],signed:true)||(overrun['reconciliationStatus']=='matched'&&actual!=expectedCash)){throw StateError('Escrow summary inconsistent');}
+   if(await requireActor()!=party){throw StateError('Manager scope changed');}
    return CompletionSummary(listingId:listingId,reference:l['listing_number'] as String,status:l['status'] as String,version:l['version'] as int,approvedRevisionId:revision,
-     expectedSales:expected,plannedCost:settlementCents(plan['funding_target_cents']),confirmedSales:sales,paidCosts:costs,netCapital:net,reservedProceeds:settlementCents(proceeds['reservedCents']),
+     expectedSales:expected,plannedCost:originalBudget,confirmedSales:sales,paidCosts:costs,netCapital:net,reservedProceeds:settlementCents(proceeds['reservedCents']),
      reconciliation:overrun['reconciliationStatus'] as String,shipments:shipments,observedAt:DateTime.now().toUtc(),
      initialCapital:initial,overrunCapital:extra,originalTarget:settlementCents(overrun['originalTargetCents']),
      expectedEscrow:optionalSettlementCents(overrun['expectedEscrowCents'],signed:true),actualEscrow:optionalSettlementCents(overrun['actualEscrowCents'],signed:true),
