@@ -30,9 +30,9 @@ class _FundingBodyState extends State<_FundingBody>{
      final amount=pending==null?s.progress.deposit:fundingCents(pending.amountCents);
      final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(
        title:Text(pending==null?tr('Confirm wallet deposit','تأكيد إيداع المحفظة'):tr('Retry original deposit','إعادة محاولة الإيداع الأصلي')),
-       content:Text('${s.progress.id}\nUSD ${fundingMoney(amount)}\n'+(pending==null?
+       content:Text('${s.progress.id}\nUSD ${fundingMoney(amount)}\n${pending==null?
          tr('Exact required deposit from your wallet.','الإيداع المطلوب من محفظتك.'):
-         tr('Same saved amount and payment key. Server will reconcile or reject.','نفس المبلغ ومفتاح الدفع المحفوظين. يتحقق الخادم أو يرفض.'))),
+         tr('Same saved amount and payment key. Server will reconcile or reject.','نفس المبلغ ومفتاح الدفع المحفوظين. يتحقق الخادم أو يرفض.')}'),
        actions:[ShehnatButton(label:tr('Cancel','إلغاء'),variant:ShehnatButtonVariant.secondary,onPressed:()=>Navigator.pop(c,false)),
          ShehnatButton(label:tr('Confirm','تأكيد'),onPressed:()=>Navigator.pop(c,true))]));
      if(ok==true&&mounted&&!bloc.isClosed&&bloc.repo.isCurrent&&identical(bloc.state,state)){
@@ -44,9 +44,9 @@ class _FundingBodyState extends State<_FundingBody>{
  @override Widget build(BuildContext context)=>BlocBuilder<FundingBloc,FundingState>(builder:(c,state){
    final bloc=c.read<FundingBloc>(),s=state.snapshot;
    if(!bloc.repo.isCurrent)return Center(child:ShehnatEmptyState(title:tr('Funding unavailable','التمويل غير متاح')));
-   if(s==null)return Center(child:state.busy?const CircularProgressIndicator():ShehnatEmptyState(title:tr('Funding unavailable','التمويل غير متاح'),
+   if(s==null){return Center(child:state.busy?const CircularProgressIndicator():ShehnatEmptyState(title:tr('Funding unavailable','التمويل غير متاح'),
      body:tr('Payment storage or server state unavailable. No payment can be initiated.','تخزين الدفع أو حالة الخادم غير متاحة. لا يمكن بدء الدفع.'),
-     action:ShehnatButton(label:tr('Refresh','تحديث'),onPressed:()=>bloc.add(const FundingLoad()))));
+     action:ShehnatButton(label:tr('Refresh','تحديث'),onPressed:()=>bloc.add(const FundingLoad()))));}
    final f=s.progress,asOf=s.loadedAt.toUtc().toIso8601String(),now=DateTime.now();
    final enabled=state.canWrite&&!state.busy&&!confirming&&bloc.repo.isCurrent;
    final pending=state.pending,receipt=state.confirmed;

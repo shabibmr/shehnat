@@ -66,7 +66,7 @@ final class FundingSnapshot {
     final row = detail['listing'] as Map;
     if (version < 1 || lifecycle['id'] != progress.id || row['id'] != progress.id ||
         lifecycle['status'] != progress.status || row['status'] != progress.status ||
-        row['version'] != version) throw StateError('Listing changed during refresh');
+        row['version'] != version) { throw StateError('Listing changed during refresh'); }
   }
   static DateTime? _date(Object? value) {
     if (value == null) return null;

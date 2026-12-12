@@ -18,8 +18,8 @@ class _OperationsDashboardState extends State<OperationsDashboard>{
  }
  @override Widget build(BuildContext context)=>FutureBuilder<ActiveShipmentSnapshot>(key:ObjectKey(widget.repository),future:data,builder:(c,s){
    if(s.connectionState!=ConnectionState.done)return const Center(child:CircularProgressIndicator());
-   if(s.hasError||!s.hasData||!widget.repository.isCurrent)return Center(child:ShehnatEmptyState(title:tr('Shipments unavailable','الشحنات غير متاحة'),
-     action:ShehnatButton(label:tr('Refresh','تحديث'),onPressed:()=>setState(()=>data=widget.repository.active()))));
+   if(s.hasError||!s.hasData||!widget.repository.isCurrent){return Center(child:ShehnatEmptyState(title:tr('Shipments unavailable','الشحنات غير متاحة'),
+     action:ShehnatButton(label:tr('Refresh','تحديث'),onPressed:()=>setState(()=>data=widget.repository.active()))));}
    final d=s.data!;
    int assigned(ActiveShipmentRow r)=>r.workspace.execution.steps.where((st)=>r.workspace.mayExecute&&
      (r.workspace.execution.canStart(st,widget.repository.actorId)||r.workspace.execution.canComplete(st,widget.repository.actorId))).length;

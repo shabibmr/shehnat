@@ -34,7 +34,7 @@ final class FundingRepository {
     await requireActor();
     final a=await api.get('/api/v1/me'),p=await api.get('/api/v1/me/party'),m=await api.get('/api/v1/me/manager-profile');
     if(!isCurrent||a['id']!=actorId||a['partyId'] is! String||a['partyId']!=p['id']||p['status']!='active'||p['kyc_status']!='approved'||
-      m['role']!='active'||m['profile'] is! Map||a['permissions'] is! List||!(a['permissions'] as List).contains('listing.create'))throw StateError('Manager permission required');
+      m['role']!='active'||m['profile'] is! Map||a['permissions'] is! List||!(a['permissions'] as List).contains('listing.create')) { throw StateError('Manager permission required'); }
   }
   Future<FundingSnapshot> load(String id) async {
     await requireActor();
@@ -52,7 +52,7 @@ final class FundingRepository {
     final first=detail['listing'] as Map,last=latest['listing'] as Map;
     final plan=latest['plan'];
     if(!isCurrent||plan is! Map||plan['id']!=last['approved_version_id']||fundingCents(plan['funding_target_cents'])!=progress.target||first['id']!=id||last['id']!=id||progress.id!=id||first['version']!=last['version']||first['status']!=last['status']||
-      first['approved_version_id']!=last['approved_version_id'])throw StateError('Listing changed during refresh');
+      first['approved_version_id']!=last['approved_version_id']) { throw StateError('Listing changed during refresh'); }
     return FundingSnapshot(progress, wallet, lifecycle, latest, loadedAt: DateTime.now());
   }
 
@@ -81,7 +81,7 @@ final class FundingRepository {
     if (intent.actorId != actorId || intent.listingId != id ||
         intent.approvedVersionId != fresh.approvedVersionId ||
         intent.version != fresh.version || intent.amountCents != proposed.amountCents ||
-        intent.key != proposed.key) throw StateError('Existing deposit requires reconciliation');
+        intent.key != proposed.key) { throw StateError('Existing deposit requires reconciliation'); }
     return _send(intent);
   }
 

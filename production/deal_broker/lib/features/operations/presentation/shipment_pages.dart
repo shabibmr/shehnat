@@ -27,8 +27,8 @@ class _ShipmentListState extends State<_ShipmentList>{
   @override void initState(){super.initState();data=widget.repository.shipments(widget.listingId);}
   @override Widget build(BuildContext context)=>FutureBuilder<List<ShipmentSummary>>(future:data,builder:(c,s){
     if(s.connectionState!=ConnectionState.done)return const Center(child:CircularProgressIndicator());
-    if(s.hasError||!s.hasData||!widget.repository.isCurrent)return Center(child:ShehnatEmptyState(title:'Shipments unavailable',
-      action:ShehnatButton(label:'Refresh',onPressed:()=>setState(()=>data=widget.repository.shipments(widget.listingId)))));
+    if(s.hasError||!s.hasData||!widget.repository.isCurrent){return Center(child:ShehnatEmptyState(title:'Shipments unavailable',
+      action:ShehnatButton(label:'Refresh',onPressed:()=>setState(()=>data=widget.repository.shipments(widget.listingId)))));}
     return ListView(padding:const EdgeInsets.all(ShehnatSpace.space2),children:[
       const ShehnatDocHeader(title:'Approved shipments',subtitle:'Execution requires full funding and operations activation.'),
       const SizedBox(height:ShehnatSpace.space2),
@@ -87,11 +87,11 @@ class _ExecutionBodyState extends State<_ExecutionBody>{
  @override Widget build(BuildContext context)=>BlocBuilder<OperationsBloc,OperationsState>(builder:(c,s){
    final bloc=c.read<OperationsBloc>(),w=s.workspace;
    if(!bloc.repo.isCurrent)return Center(child:ShehnatEmptyState(title:tr('Execution unavailable','التنفيذ غير متاح')));
-   if(w==null)return Center(child:s.busy?const CircularProgressIndicator():ShehnatEmptyState(title:tr('Execution unavailable','التنفيذ غير متاح'),
-     action:ShehnatButton(label:tr('Refresh','تحديث'),onPressed:()=>bloc.add(const OperationsLoad()))));
+   if(w==null){return Center(child:s.busy?const CircularProgressIndicator():ShehnatEmptyState(title:tr('Execution unavailable','التنفيذ غير متاح'),
+     action:ShehnatButton(label:tr('Refresh','تحديث'),onPressed:()=>bloc.add(const OperationsLoad()))));}
    final e=w.execution,steps=[...w.execution.steps]..sort((a,b)=>a.sequence.compareTo(b.sequence));
    final enabled=w.mayExecute&&s.canWrite&&!s.busy&&!s.requiresRefresh&&!confirming&&bloc.repo.isCurrent;
-   final activation=actualEvent(e,'activate');
+   final activation=actualEvent(e,'activate'),effective=w.effective;
    return ListView(padding:const EdgeInsets.all(ShehnatSpace.space2),children:[
      ShehnatDocHeader(title:w.summary.name,subtitle:'${tr('Server stage','مرحلة الخادم')} ${e.stage} · v${e.version}'),
      if(!bloc.repo.allowWrites)ShehnatCallout(message:tr('Read-only execution. Commands are disabled.','التنفيذ للقراءة فقط. الأوامر معطلة.')),
@@ -105,7 +105,14 @@ class _ExecutionBodyState extends State<_ExecutionBody>{
        Text('${tr('Planned start offset (days)','بداية مخططة بالأيام')}: ${w.summary.plannedStartDays}'),
        Text('${tr('Planned step duration (days)','مدة الخطوات المخططة بالأيام')}: ${steps.fold<int>(0,(n,st)=>n+st.duration)}'),
        if(activation!=null)Text('${tr('Actual activation UTC','التفعيل الفعلي UTC')}: ${activation.toIso8601String()}'),
-       Text(tr('Revised contractual dates unavailable.','التواريخ التعاقدية المعدلة غير متاحة.')),
+       if(effective!=null)...[
+         Text('${tr('Effective plan revision','نسخة الخطة الفعلية')}: ${effective.revision}'),
+         Text('${tr('Effective cycle days','مدة الدورة الفعلية')}: ${effective.cycleDays}'),
+         if(effective.fundedAt!=null)Text('${tr('Funded UTC','تم التمويل UTC')}: ${effective.fundedAt!.toIso8601String()}'),
+         if(effective.revisedExpectedAt!=null)Text('${tr('Revised expected UTC','الموعد المتوقع المعدل UTC')}: ${effective.revisedExpectedAt!.toIso8601String()}'),
+         if(effective.late==true)ShehnatCallout(message:tr('Server reports a delay.','الخادم يبلغ عن تأخير.')),
+         if(effective.takeover)ShehnatCallout(message:tr('Operations takeover is active.','تولي العمليات نشط.')),
+       ]else Text(tr('Revised schedule unavailable.','الجدول المعدل غير متاح.')),
      ])),
      ShehnatPanel(title:tr('Stage progression','تقدم المراحل'),child:Wrap(spacing:ShehnatSpace.space1,children:[
        for(var i=0;i<=5;i++)Chip(label:Text('${tr('Stage','المرحلة')} $i'),avatar:Icon(e.stage!=null&&i<e.stage!?Icons.check:i==e.stage?Icons.radio_button_checked:Icons.radio_button_unchecked)),
@@ -121,6 +128,8 @@ class _ExecutionBodyState extends State<_ExecutionBody>{
        if(st.completedAt!=null)Text('${tr('Completed UTC','اكتملت UTC')}: ${st.completedAt!.toIso8601String()}'),
        if(!st.finished&&indicativeStepDue(e,st)!=null&&DateTime.now().toUtc().isAfter(indicativeStepDue(e,st)!))
          ShehnatCallout(message:tr('Indicative planned duration exceeded since actual start; not an approved revised deadline.','تم تجاوز المدة التقديرية منذ البدء الفعلي؛ ليس موعداً معدلاً معتمداً.')),
+       if(effective?.stepDates[st.id]?.expectedEndAt case final due?)Text('${tr('Server expected end UTC','النهاية المتوقعة UTC')}: ${due.toIso8601String()}'),
+       if(effective?.stepDates[st.id]?.late==true)ShehnatCallout(message:tr('Server reports step delay.','الخادم يبلغ عن تأخير الخطوة.')),
        if(st.awaitingVerification)ShehnatCallout(message:tr('Awaiting independent Operations verification.','بانتظار تحقق العمليات المستقل.')),
        if(st.verifiedAt!=null)Text('${tr('Verified UTC','تم التحقق UTC')}: ${st.verifiedAt!.toIso8601String()}'),
        for(final type in w.requiredTypes[st.id]??<String>{})Text('${tr('Required evidence','المستند المطلوب')}: $type'),
@@ -134,7 +143,28 @@ class _ExecutionBodyState extends State<_ExecutionBody>{
        for(final h in e.history)Text('v${h.version} · ${h.action} · ${h.at.toIso8601String()}'),
        ShehnatCallout(message:tr('Submitted evidence version history is not available in this API.','سجل نسخ المستندات المرسلة غير متاح.')),
      ])),
-     ShehnatCallout(message:tr('Live plan changes, incident reports and write-offs require approved backend workflows.','تتطلب تغييرات الخطة والحوادث والشطب إجراءات خادم معتمدة.')),
+     if(effective!=null)...[
+       ShehnatPanel(title:tr('Amendment history','سجل التعديلات'),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+         for(final row in effective.changes)...[
+           Text('${row['kind']} · ${row['status']} · v${row['version']}'),
+           Text(row['reason'] as String),
+           if(row['decision_reason'] is String)Text(row['decision_reason'] as String),
+         ],
+         if(effective.changes.isEmpty)Text(tr('No loaded amendments','لا توجد تعديلات محملة')),
+         if(effective.hasMore)ShehnatCallout(message:tr('First 100 amendments only.','أول ١٠٠ تعديل فقط.')),
+       ])),
+       ShehnatPanel(title:tr('Incident history','سجل الحوادث'),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+         for(final row in effective.incidents)...[
+           Text('${row['incident_kind']} · ${row['status']} · v${row['version']}'),
+           Text(row['reason'] as String),
+           if(row['proposed_outcome'] is String)Text('${tr('Proposed outcome','النتيجة المقترحة')}: ${row['proposed_outcome']}'),
+           if(row['decision_reason'] is String)Text(row['decision_reason'] as String),
+         ],
+         if(effective.incidents.isEmpty)Text(tr('No loaded incidents','لا توجد حوادث محملة')),
+         if(effective.incidentsHasMore)ShehnatCallout(message:tr('First 100 incidents only.','أول ١٠٠ حادث فقط.')),
+       ])),
+     ],
+     ShehnatCallout(message:tr('Amendment and incident proposals are disabled. Write-off decisions remain staff-controlled.','طلبات التعديل والحوادث معطلة. قرارات الشطب للموظفين فقط.')),
    ]);
  });
 }

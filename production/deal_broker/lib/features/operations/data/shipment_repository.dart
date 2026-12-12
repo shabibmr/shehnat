@@ -19,7 +19,7 @@ final class ShipmentRepository {
     await requireActor();
     final a=await api.get('/api/v1/me'),p=await api.get('/api/v1/me/party'),m=await api.get('/api/v1/me/manager-profile');
     if(!isCurrent||a['id']!=actorId||a['partyId'] is! String||a['partyId']!=p['id']||p['status']!='active'||
-       p['kyc_status']!='approved'||m['role']!='active'||m['profile'] is! Map)throw StateError('Manager access required');
+       p['kyc_status']!='approved'||m['role']!='active'||m['profile'] is! Map) { throw StateError('Manager access required'); }
   }
   Future<ActiveShipmentSnapshot> active()async{
     await requireActor();
@@ -43,7 +43,7 @@ final class ShipmentRepository {
     final row=detail['listing'] as Map;
     final plan=detail['plan'];
     if(row['id']!=listingId||plan is! Map||row['approved_version_id']==null||
-        plan['id']!=row['approved_version_id'])return [];
+        plan['id']!=row['approved_version_id']) { return []; }
     return (detail['shipments'] as List).map((s)=>ShipmentSummary.fromJson(Map<String,dynamic>.from(s as Map))).toList();
   }
 
@@ -53,27 +53,28 @@ final class ShipmentRepository {
     final row=detail['listing'] as Map;
     final plan=detail['plan'];
     if(row['id']!=listingId||plan is! Map||row['approved_version_id']==null||
-       plan['id']!=row['approved_version_id'])throw StateError('Approved plan required');
+       plan['id']!=row['approved_version_id']) { throw StateError('Approved plan required'); }
     final raw=(detail['shipments'] as List).whereType<Map>().singleWhere((s)=>s['id']==shipmentId);
     final summary=ShipmentSummary.fromJson(Map<String,dynamic>.from(raw));
     final funding=await api.get('/api/v1/listings/$listingId/funding');
     if(funding['id']!=listingId||funding['status']!=row['status'])throw StateError('Listing changed');
     final fullyFunded=fundingTargetReached(funding['target_cents'],funding['raised_cents'],funding['remaining_cents']);
-    final execution=ShipmentExecution.fromJson(await api.get('/api/v1/shipments/$shipmentId/execution'));
-    final required=<String,Set<String>>{},allowed=<String,Set<String>>{};
-    for(final step in (raw['steps'] as List).whereType<Map>()){
-      final id=executionId(step['id']);
-      final requirements=(step['requirements'] as List).whereType<Map>();
-      required[id]=requirements.where((q)=>q['required']==true).map((q)=>q['document_type'] as String).toSet();
-      allowed[id]=requirements.map((q)=>q['document_type'] as String).toSet();
-    }
+    final executionRaw=await api.get('/api/v1/shipments/$shipmentId/execution');
+    final execution=ShipmentExecution.fromJson(executionRaw);
+    final amendment=await api.get('/api/v1/shipments/$shipmentId/amendments?offset=0');
+    final effective=EffectiveShipmentRead(executionRaw,amendment,execution);
+    // Only authoritative mandatory types are exposed; optional evidence and
+    // mutation eligibility need a separately verified write contract.
+    final required=effective.requiredTypes,allowed=effective.requiredTypes;
     final latest=(await api.get('/api/v1/me/listings/$listingId'))['listing'] as Map;
+    final finalExecution=await api.get('/api/v1/shipments/$shipmentId/execution');
+    if(finalExecution['shipmentId']!=shipmentId||finalExecution['version']!=execution.version||finalExecution['planRevision']!=effective.revision)throw StateError('Execution changed during read');
     if(!isCurrent||latest['id']!=listingId||latest['version']!=row['version']||latest['status']!=row['status']||
       latest['approved_version_id']!=row['approved_version_id']||execution.id!=shipmentId||
-      execution.steps.any((s)=>!required.containsKey(s.id)))throw StateError('Workspace changed during read');
+      execution.steps.any((s)=>!required.containsKey(s.id))) { throw StateError('Workspace changed during read'); }
     return ShipmentWorkspace(execution:execution,summary:summary,listingStatus:row['status'] as String,
       listingId:listingId,listingVersion:executionInt(row['version'],1,2147483647),approvedVersionId:executionId(row['approved_version_id']),
-      fullyFunded:fullyFunded,requiredTypes:required,allowedTypes:allowed);
+      fullyFunded:fullyFunded,requiredTypes:required,allowedTypes:allowed,effective:effective);
   }
 
   /// Broker can start/complete owned steps only. Activation and independent

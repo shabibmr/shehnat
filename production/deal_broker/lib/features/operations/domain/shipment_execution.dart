@@ -62,7 +62,7 @@ final class ShipmentExecution {
     steps=List.unmodifiable((j['steps'] as List).map((s)=>ExecutionStep.fromJson(Map<String,dynamic>.from(s as Map)))),
     history=List.unmodifiable((j['history'] as List).map((h)=>ExecutionHistory.fromJson(Map<String,dynamic>.from(h as Map)))) {
     if(steps.any((s)=>s.shipmentId!=id)||steps.map((s)=>s.id).toSet().length!=steps.length||
-       steps.map((s)=>s.sequence).toSet().length!=steps.length)throw const FormatException('Invalid steps');
+       steps.map((s)=>s.sequence).toSet().length!=steps.length) { throw const FormatException('Invalid steps'); }
   }
   final String id;
   final int version;
@@ -83,7 +83,7 @@ final class ShipmentSummary {
 }
 final class ShipmentWorkspace {
   ShipmentWorkspace({required this.execution,required this.summary,required this.listingStatus,
-    required this.fullyFunded,this.listingId,this.listingVersion,this.approvedVersionId,required Map<String,Set<String>> requiredTypes,
+    required this.fullyFunded,this.listingId,this.listingVersion,this.approvedVersionId,this.effective,required Map<String,Set<String>> requiredTypes,
     required Map<String,Set<String>> allowedTypes}):
     requiredTypes=Map.unmodifiable(requiredTypes.map((k,v)=>MapEntry(k,Set<String>.unmodifiable(v)))),
     allowedTypes=Map.unmodifiable(allowedTypes.map((k,v)=>MapEntry(k,Set<String>.unmodifiable(v)))) {
@@ -95,6 +95,7 @@ final class ShipmentWorkspace {
   final String? listingId,approvedVersionId;
   final int? listingVersion;
   final bool fullyFunded;
+  final EffectiveShipmentRead? effective;
   final Map<String,Set<String>> requiredTypes,allowedTypes;
   bool get mayExecute=>listingStatus=='live'&&fullyFunded&&execution.activated;
   void validateEvidence(ExecutionStep step,List<ExecutionEvidence> evidence){
@@ -141,4 +142,80 @@ final class ActiveShipmentSnapshot{
  final List<ActiveShipmentRow> rows;
  final bool listingsMayBeTruncated;
  final int failedListings;
+}
+
+/// The effective snapshot is the server's amended plan, not the original listing.
+final class EffectiveShipmentRead{
+  EffectiveShipmentRead(ExecutionJson execution,ExecutionJson amendment,ShipmentExecution parsed){
+    if(executionId(amendment['shipmentId'])!=parsed.id||executionId(execution['shipmentId'])!=parsed.id||
+        execution['planRevision']!=amendment['planRevision']||execution['effectiveCycleDays']!=amendment['effectiveCycleDays']||
+        execution['operationsTakeover']!=amendment['operationsTakeover']){
+      throw StateError('Effective plan changed during read');
+    }
+    revision=executionInt(amendment['planRevision'],0,2147483647);
+    cycleDays=executionInt(amendment['effectiveCycleDays'],0,2147483647);
+    takeover=amendment['operationsTakeover'] as bool;
+    executionEnabled=amendment['executionEnabled'] as bool;
+    final plan=amendment['effectivePlan'] as Map;
+    final rows=(plan['steps'] as List).map((e)=>Map<String,dynamic>.from(e as Map)).toList();
+    final ids=rows.map((e)=>executionId(e['id'])).toSet();
+    if(ids.length!=rows.length||ids.length!=parsed.steps.length||parsed.steps.any((s)=>!ids.contains(s.id))){
+      throw StateError('Effective step identity mismatch');
+    }
+    final docs=<String,Set<String>>{};
+    for(final row in rows){
+      final id=executionId(row['id']),step=parsed.steps.singleWhere((s)=>s.id==id);
+      if(row['sequenceNo']!=step.sequence||row['ownerKind']!=step.owner||row['ownerUserId']!=step.ownerUserId||
+          row['durationDays']!=step.duration||row['name']!=step.name||row['verificationRequired']!=step.verificationRequired){
+        throw StateError('Effective step changed');
+      }
+      final cost=row['costCents'];
+      if(cost is! String||!RegExp(r'^(0|[1-9][0-9]{0,17})$').hasMatch(cost))throw const FormatException('Invalid effective cost');
+      final types=(row['requiredDocuments'] as List).cast<String>();
+      if(types.toSet().length!=types.length||types.any((t)=>t.trim().isEmpty||t.length>100))throw const FormatException('Invalid evidence types');
+      docs[id]=Set.unmodifiable(types);
+    }
+    requiredTypes=Map.unmodifiable(docs);
+    final schedule=amendment['schedule'];
+    if(schedule!=null){
+      if(schedule is! Map||schedule['effectiveCycleDays']!=cycleDays)throw StateError('Schedule changed');
+      originalCycleDays=executionInt(schedule['originalCycleDays'],0,2147483647);
+      fundedAt=executionDate(schedule['fundedAt']);
+      revisedExpectedAt=executionDate(schedule['revisedExpectedAt']);
+      late=schedule['late'] as bool;
+    }
+    final dates=<String,EffectiveStepSchedule>{};
+    for(final raw in (amendment['stepSchedule'] as List).cast<Map>()){
+      final id=executionId(raw['stepId']);
+      if(!ids.contains(id)||dates.containsKey(id))throw StateError('Invalid step schedule identity');
+      dates[id]=EffectiveStepSchedule(executionDate(raw['plannedEndAt']),executionDate(raw['startedAt']),executionDate(raw['expectedEndAt']),raw['late'] as bool);
+    }
+    stepDates=Map.unmodifiable(dates);
+    changes=_history(amendment['items']);
+    incidents=_history(amendment['incidents']);
+    hasMore=amendment['hasMore'] as bool;
+    incidentsHasMore=amendment['incidentsHasMore'] as bool;
+  }
+  static List<ExecutionJson> _history(Object? value){
+    final rows=(value as List).map((e)=>Map<String,dynamic>.from(e as Map)).toList();
+    if(rows.length>100||rows.map((r)=>executionId(r['id'])).toSet().length!=rows.length)throw StateError('Invalid history page');
+    for(final row in rows){
+      executionInt(row['version'],1,2147483647);executionDate(row['created_at'])!;
+      if(row['status'] is! String||row['reason'] is! String)throw const FormatException('Invalid history');
+    }
+    return List.unmodifiable(rows.map((r)=>Map<String,dynamic>.unmodifiable(r)));
+  }
+  late final int revision,cycleDays;
+  late final bool takeover,executionEnabled,hasMore,incidentsHasMore;
+  int? originalCycleDays;
+  DateTime? fundedAt,revisedExpectedAt;
+  bool? late;
+  late final Map<String,Set<String>> requiredTypes;
+  late final Map<String,EffectiveStepSchedule> stepDates;
+  late final List<ExecutionJson> changes,incidents;
+}
+final class EffectiveStepSchedule{
+  const EffectiveStepSchedule(this.plannedEndAt,this.startedAt,this.expectedEndAt,this.late);
+  final DateTime? plannedEndAt,startedAt,expectedEndAt;
+  final bool late;
 }

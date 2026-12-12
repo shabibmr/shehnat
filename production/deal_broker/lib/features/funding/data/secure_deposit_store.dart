@@ -8,7 +8,7 @@ import 'funding_repository.dart';
 
 String secureDepositKey(){
   final rng=Random.secure();
-  return 'dbr-deposit-'+List.generate(32,(_)=>rng.nextInt(256).toRadixString(16).padLeft(2,'0')).join();
+  return 'dbr-deposit-${List.generate(32,(_)=>rng.nextInt(256).toRadixString(16).padLeft(2,'0')).join()}';
 }
 abstract interface class DepositRecordStorage{
  Future<String?> read(String key);
