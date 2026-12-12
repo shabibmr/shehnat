@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {allowedAction,completionEvidence,decodeExecution,decodeExecutionReceipt,decodeExpenses} from './operations';
+import {allowedAction,completionEvidence,decodeExecution,decodeExecutionReceipt,decodeExpenses,effectiveCompletionRequirements,canConfirmTransition} from './operations';
 const id='shipment',step={id:'step',sequence_no:1,effective_sequence_no:1,name:'Load',owner_kind:'operations',effective_owner_kind:'operations',owner_user_id:null,effective_owner_user_id:null,status:'pending',verification_required:true,completed_by:null};
 const execution=(version:number,steps:unknown[]=[step],operationsTakeover=false)=>decodeExecution({shipmentId:id,version,derivedStage:0,planRevision:2,operationsTakeover,steps,history:[]},id);
 describe('shipment operation guards',()=>{
@@ -34,4 +34,30 @@ it('requires the exact shipment and next execution version in a successful trans
  expect(decodeExecutionReceipt(receipt,id,2)).toEqual(receipt);
  expect(decodeExecutionReceipt({shipmentId:id,version:1,derivedStage:null},id,0)).toEqual({shipmentId:id,version:1,derivedStage:null});
  for(const malformed of [{...receipt,shipmentId:'foreign'},{...receipt,version:2},{...receipt,version:4},{...receipt,version:'3'},{...receipt,derivedStage:undefined},null])expect(()=>decodeExecutionReceipt(malformed,id,2)).toThrow();
+});
+
+it('uses current effective document requirements for added Steps and retains original optional evidence',()=>{
+ const d=execution(2,[{...step,status:'in_progress'}]);
+ const planStep={id:'step',name:'Load',sequence:1,owner:'operations',assignee:null,duration:2,costCents:'0',requiredDocuments:['invoice']};
+ const projection={planRevision:2,plan:[planStep]};
+ const req=[{document_type:'invoice',required:true},{document_type:'photo',required:false}];
+ expect(effectiveCompletionRequirements(d,projection,'step',undefined)).toEqual([{document_type:'invoice',required:true}]);
+ expect(effectiveCompletionRequirements(d,projection,'step',req)).toEqual(req);
+ expect(effectiveCompletionRequirements(d,{...projection,planRevision:1},'step',req)).toBeUndefined();
+ expect(effectiveCompletionRequirements(d,{...projection,plan:[]},'step',req)).toBeUndefined();
+ expect(effectiveCompletionRequirements(d,projection,'foreign',undefined)).toBeUndefined();
+ expect(effectiveCompletionRequirements(d,projection,'step',[{document_type:'different',required:true}])).toBeUndefined();
+ expect(effectiveCompletionRequirements(d,{...projection,plan:[{...planStep,requiredDocuments:['invoice','invoice']}]},'step',undefined)).toBeUndefined();
+ expect(effectiveCompletionRequirements(d,{...projection,plan:[{...planStep,requiredDocuments:[]}]},'step',undefined)).toEqual([]);
+});
+it('requires current permission, execution and plan revisions, and valid evidence before confirmation',()=>{
+ const d=execution(2,[{...step,status:'in_progress'}]);
+ const intent={action:'complete' as const,version:2,planRevision:2,stepId:'step'};
+ expect(canConfirmTransition(d,'me',intent,true,false,[])).toBe(true);
+ expect(canConfirmTransition(d,'me',intent,true,false,null)).toBe(false);
+ expect(canConfirmTransition(d,'me',intent,false,false,[])).toBe(false);
+ expect(canConfirmTransition(d,'me',intent,true,true,[])).toBe(false);
+ expect(canConfirmTransition(d,'me',{...intent,planRevision:1},true,false,[])).toBe(false);
+ expect(canConfirmTransition(d,'me',{...intent,version:1},true,false,[])).toBe(false);
+ expect(canConfirmTransition(d,'me',{...intent,stepId:'foreign'},true,false,[])).toBe(false);
 });

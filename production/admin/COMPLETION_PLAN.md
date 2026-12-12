@@ -35,11 +35,11 @@ Groups 01 and 02 can run in parallel, then Group 03 establishes restricted stagi
 | --- | --- | --- |
 | ENG-01 | Verified | Reconcile all 102 ADM tasks against current code and acceptance evidence. |
 | ENG-02 | Verified | Update completed, partial and pending classifications while retaining historical evidence. |
-| ENG-03 | In progress | Verify Admin API contracts, generated types and mandatory schema drift checks. |
+| ENG-03 | Verified | Verify Admin API contracts, generated types and mandatory schema drift checks. |
 | ENG-04 | In progress | Identify missing unit and component tests. |
 | ENG-05 | Open | Execute deferred Admin, Investor and real-stack browser tests on the exact release revision. |
 | ENG-06 | In progress | Fix identified regressions and add focused tests. |
-| ENG-07 | Open | Verify dependency security and record unresolved findings. |
+| ENG-07 | Verified | Verify dependency security and record unresolved findings. |
 | ENG-08 | Verified | Record branch reconciliation and archive all 21 branch HEAD SHAs before separately authorized cleanup. |
 
 ## Group 02 — Staging infrastructure and security
@@ -275,3 +275,33 @@ ENG-01/02/08 verified for reconciliation and historical SHA register only. ADM t
 ## Group 01 contract and regression checkpoint
 
 ENG-03/04/06 in progress. [Contract-gap and regression audit](docs/GROUP-01-CONTRACT-AND-TEST-AUDIT.md) identifies six registered shared shipment operations without explicit success schemas; separately tracks the gaps without weakening the accepted baseline. Corrective Admin source and regression tests authored for effective amended Steps, skipped predecessors/takeover, current operations capability and plan revision, execution receipts, and amendment/incident receipt consistency. No test execution or generated schema changes in this checkpoint. Remaining producer contracts, actual API generation, rendered/browser acceptance and dependency review are open.
+
+
+## Group 01 shared shipment contracts — candidate
+
+ENG-03: six producer success-response contracts authored on the engineering-closure branch; zero known gaps in the enumerated shared scope required by inventory. ENG-04/06: added 16 serializer fixtures, explicit 200/201 inventory assertions and real restricted-runtime projection/replay regressions. Generated declarations must be recovered from actual locked generator output; strict drift gate remains in place. Candidate is not accepted and must not merge before generation, typecheck and applicable CI pass. Legacy raw execution cost numbers are preserved for consumer compatibility; exact snapshot cents remain strings. No financial, SQL, environment or deployment changes.
+
+
+## Group 01 generated-contract and CI checkpoint
+
+Candidate `6ea257d740084a86a754b19b778acb47483aba62` completed nine of ten PR workflows successfully. Admin build/typecheck and 129/129 unit tests passed (48996442812); backend integration (48996442774), PostgreSQL 18 integration (48996442809), database validation (48996442833), Investor validation (48996442825), calculator (48996442792), adapter tests (48996442836), staging security scripts (48996442861), and backend dependency evidence (48996442900) passed. The dependency run includes actual registry advisory verification and immutable container/workflow checks; Admin-specific dependency advisory review remains separate. Contract run 48996442828 passed generation, reproducibility and all contract tests including the 16 shipment serializer fixtures; inventory: 129/129 scoped operations contracted, six of six new shared operations, zero known gaps. It failed only the required tracked declaration diff. The generated artifact ID 16625971626 is retained; the actual runner's six-hunk git diff was applied verbatim to the original declaration blob with every context/deletion line and hunk size checked. New Git blob `cf6a8bf44cf8dbc27b7a91b431837b10cea952be` matches the runner diff's generated blob prefix `cf6a8bf`. No manual schema edits or gate changes. Fresh PR CI must verify byte equality and generated-type compatibility. Browser acceptance on the exact final main SHA is still pending; ENG-03/04/06 remain in progress, ENG-05/07 remain open. No deployment or live gate activation.
+
+
+## Group 01 further regression and security iteration
+
+ENG-03 verified on candidate `ee0e5f947501a6bcecfffa36cb6f9476cf949500`: [contract workflow 48997686521](https://github.com/shabibmr/shehnat/actions/runs/48997686521) passed deterministic generation, exact tracked declaration diff, all scoped 129/129 success contracts, serializer fixtures and generated-type typecheck. Backend integration, PG18 restricted runtime, database validation and Admin build also passed on this revision. Browser jobs were deferred, not passed. ENG-04/06: further corrective source changes use current effective-plan requirements (including newly added Steps), fail closed for mismatched plan revisions/requirements, retain original optional evidence and use the same permission/version/evidence confirmation guard for UI and mutation. Added five rendered action-control tests and two focused unit cases. ENG-07: add actual registry advisory check for both runtime and full locked Admin dependency graph using the existing strict audit parser; no auto-fixes or dependency changes. New changes require fresh CI. Exact-final-main browser acceptance remains open, as do dedicated live browser scenarios and staging UAT. Prior scope's raw execution numeric cost limitation remains unchanged.
+
+
+## Dependency remediation checkpoint — ENG-07
+
+Admin CI [48998148185](https://github.com/shabibmr/shehnat/actions/runs/48998148185) on `5c04094fe7946681f52c17d40950c4626a5b176b` passed typecheck, build and 136/136 unit/component tests (38 files). The new registry advisory check correctly failed: runtime 4 high package entries (firebase, @firebase/firestore, @firebase/firestore-compat, @grpc/grpc-js); full graph 7 entries (4 high, 1 moderate @vitest/mocker, 2 critical vitest/tinypool). Registry's recommended fixes are firebase 13.5.0 and vitest 5.1.2, both major updates requiring compatibility tests. No claim of seven independent CVEs or exploitation in the deployed Admin; these are advisory-affected dependency entries. A temporary PR-only generation step requests the two exact versions from the npm registry with lifecycle scripts disabled, prints the complete actual package/lockfile diff and deliberately preserves the tracked-file gate. Remove this temporary step after applying the actual generator diff; do not merge while it exists. No forced audit fix, manual lockfile fabrication, audit suppression, or changes to financial controls. Fresh full audit, actual generation, typecheck and all applicable tests must pass before merge. ENG-07 remains in progress and release-blocking.
+
+
+## Dependency lockfile remediation — candidate
+
+The npm registry successfully generated the exact Firebase 13.5.0 and Vitest 5.1.2 dependency manifest and lockfile in [Admin run 48998356957](https://github.com/shabibmr/shehnat/actions/runs/48998356957). The deliberately strict tracked-file gate failed because those generated changes were not yet checked in. Reconstructed both generated files directly from the runner's full-index git diff; verified every hunk and both complete Git blob identities (manifest `fdb06b63de4721399c5daeef02eea05112ff7ab3`, lockfile `fc62a0ff0d5af4b32422e3fdb22a24819ad6df8b`). Removed temporary PR-only generation step. No audit suppression or manual dependency fabrication. New candidate must pass locked install, typecheck, full test suite, runtime/full advisory audit, API drift and all applicable CI before merge. Exact-main browser acceptance remains outstanding.
+
+
+## Dependency acceptance and browser scheduling checkpoint
+
+All eleven workflows passed on candidate `0d9fa96eba71e425b2f0dde5ab01e93116cbc5a4`, including [Admin build and registry audit](https://github.com/shabibmr/shehnat/actions/runs/48998696714), [strict contracts](https://github.com/shabibmr/shehnat/actions/runs/48998696713), [dependency reproducibility](https://github.com/shabibmr/shehnat/actions/runs/48998696721), restricted PG18 and backend integration. Admin runtime and full advisory counts are both zero; 136/136 unit/component tests (38 files), typecheck and production build passed after the locked Firebase 13.5.0/Vitest 5.1.2 upgrade. ENG-07 verified for the audited locked graphs and pinned build references, not a guarantee against unknown vulnerabilities. Added explicit opt-in `Browser-Acceptance: required` main commit trailer and policy unit test. Normal ten-merge batching remains unchanged, manual dispatch still works, PRs still defer, and the exact-main release gate still requires all three actually successful browser jobs. This schedules additional acceptance, never waives it. ENG-04/05/06 remain open for additional browser verification; final merge should use the explicit trailer. No staging deployment, financial gate or migration changes.
