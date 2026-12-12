@@ -96,7 +96,7 @@ void main() {
     expect(find.text('Deal Broker access unavailable'), findsOneWidget);
     expect(find.text('Broker profile'), findsNothing);
   });
-  for(final suffix in ['plan','saved-revision','edit-plan','review']){
+  for(final suffix in ['plan','saved-revision','edit-plan','review','funding','shipments/22222222-2222-2222-2222-222222222222']){
     testWidgets('listing $suffix deep link denies unapproved access',(tester)async{
       await tester.pumpWidget(DealBrokerApp(initialLocation:'/listings/11111111-1111-1111-1111-111111111111/$suffix'));
       await tester.pumpAndSettle();
