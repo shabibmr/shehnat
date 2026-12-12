@@ -1,5 +1,6 @@
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
 export 'package:shehnat_investor/features/withdrawal/presentation/withdrawal_page.dart';
+export 'package:shehnat_investor/features/withdrawal/presentation/bank_accounts_page.dart';
 export 'package:shehnat_investor/participation/pages.dart';
 export 'package:shehnat_investor/features/top_up/presentation/top_up_page.dart';
 export 'package:shehnat_investor/features/notifications/presentation/notifications_page.dart';
@@ -96,6 +97,8 @@ class ProfilePage extends StatelessWidget {
           access is AccessLoading?'Loading verification status':'Verification status unavailable')),
         ScreenButton(label:'Refresh verification',onPressed:()=>context.read<AccessBloc>().add(const AccessRefreshRequested())),
         const ProfileDetails(),
+        if(context.watch<AccessBloc>().state.canOpenWalletCommands)
+          ScreenButton(label:'Bank accounts',onPressed:()=>context.push('/profile/bank-accounts')),
         ScreenButton(label:'Notifications',onPressed:()=>context.push('/profile/notifications')),
         const SizedBox(height: 12),
         ScreenButton(
