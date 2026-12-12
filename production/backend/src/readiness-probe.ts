@@ -1,3 +1,4 @@
+import {performance} from 'node:perf_hooks';
 import type {Pool} from 'pg';
 /** Coalesce concurrent readiness queries. No credentials, database identities or error strings exposed.
  * Existing pool connection and statement limits bound the underlying pg work; a response deadline
@@ -10,13 +11,13 @@ export function createReadinessProbe(pool:Pick<Pool,'query'>,options={deadlineMs
  let stopped=false;
  function start(){
   if(inFlight)return inFlight;
-  const query=Promise.resolve().then(()=>pool.query('SELECT 1 AS ok')).then(r=>r.rows.length===1&&r.rows[0]?.ok===1,()=>false);
-  inFlight=query.then(ok=>{cached={ok,at:Date.now()};return ok}).finally(()=>{inFlight=undefined});
+  const query=Promise.resolve().then(()=>pool.query('SELECT 1 AS ok')).then(r=>Array.isArray(r?.rows)&&r.rows.length===1&&r.rows[0]?.ok===1).catch(()=>false);
+  inFlight=query.then(ok=>{if(!stopped)cached={ok,at:performance.now()};return ok}).finally(()=>{inFlight=undefined});
   return inFlight;
  }
  async function check(){
   if(stopped)return false;
-  if(!inFlight&&cached&&Date.now()-cached.at<options.cacheMs)return cached.ok;
+  if(!inFlight&&cached&&performance.now()-cached.at<options.cacheMs)return cached.ok;
   let timer:ReturnType<typeof setTimeout>|undefined;
   try{
    const result=await Promise.race([start(),new Promise<boolean>(resolve=>{timer=setTimeout(()=>resolve(false),options.deadlineMs);timer.unref()})]);
