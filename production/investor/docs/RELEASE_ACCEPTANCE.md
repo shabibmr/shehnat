@@ -51,4 +51,4 @@ PR #70 at 0f732c1ca27a8ed6e06db0a13b4489c55ea96580 passed all ten non-browser wo
 
 ## CI Policy V2 — native acceptance
 
-See [repository-wide CI Policy V2](../../../docs/development/CI_POLICY_V2.md). The historical per-PR native requirement above is superseded for eligible ordinary changes only after the policy is merged and its required aggregate checks are enforced. Exact-main native smoke, signed artifact/device acceptance, browser acceptance, staging UAT and financial authorization remain mandatory. Deferred native jobs are not passes.
+See [repository-wide CI Policy V2](../../../docs/development/CI_POLICY_V2.md). The historical per-PR requirement above is superseded only after policy activation: exactly one platform per ordinary draft iteration, all three on exact synchronized final batch HEAD. Required aggregate gates must be enforced. Exact-main native smoke, signed artifact/device acceptance, browser acceptance, staging UAT and financial authorization remain mandatory. Deferred native jobs are not passes.

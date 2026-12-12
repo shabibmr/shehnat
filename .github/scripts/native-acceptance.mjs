@@ -3,7 +3,6 @@ import { appendFileSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 export const PLATFORMS = ['android', 'ios'];
-export const LIMIT = { android: 5, ios: 10 };
 export const APPS = {
   investor: { root: 'production/investor/', workflow: 'investor-native-smoke.yml', gate: 'Investor native acceptance policy gate',
     steps: { android: 'Compile release with disposable CI-only key (no publishing)', ios: 'Compile unsigned iOS release with synthetic public options' } },
@@ -60,23 +59,6 @@ export function classify(app, changes) {
 export function successfulJob(job, step, sha) {
   return job?.head_sha === sha && job.status === 'completed' && job.conclusion === 'success' &&
     job.steps?.some(s => s.name === step && s.status === 'completed' && s.conclusion === 'success');
-}
-
-export function decide({ event, manual, candidate, pending, checkpoint, failed, now }) {
-  if (event === 'workflow_dispatch') return { run: manual, state: manual ? 'REQUIRED' : 'NOT APPLICABLE', reason: 'manual selection' };
-  if (event === 'pull_request' && !candidate.relevant) return { run: false, state: 'NOT APPLICABLE', reason: 'no native input changes' };
-  if (event === 'push' && !candidate.relevant && pending.count === 0 && checkpoint && !failed)
-    return { run: false, state: 'NOT APPLICABLE', reason: 'no outstanding native inputs' };
-  if (event === 'schedule' && checkpoint && !failed && pending.count === 0)
-    return { run: false, state: 'NOT APPLICABLE', reason: 'no outstanding native inputs' };
-  const reason = failed ? 'unresolved main native failure; repair verification required' :
-    !checkpoint ? 'no verified main checkpoint; establish baseline' :
-    candidate.immediate || pending.immediate ? 'significant native-sensitive change' :
-    pending.count >= pending.limit ? 'integration threshold reached' :
-    event === 'schedule' && pending.count > 0 ? 'daily outstanding-change sweep' :
-    pending.oldest !== null && now - pending.oldest >= 24 * 60 * 60 * 1000 ? '24-hour verification deadline' : null;
-  return reason ? { run: true, state: 'REQUIRED', reason } :
-    { run: false, state: pending.count || candidate.relevant ? 'DEFERRED' : 'NOT APPLICABLE', reason: 'below threshold; no immediate trigger' };
 }
 
 function git(args, trim = true) {
@@ -145,23 +127,6 @@ export async function evidence(app, runs, jobs, acceptSha) {
   }
   return result;
 }
-function pending(app, platform, checkpoint, target) {
-  const result = { count:0, immediate:false, oldest:null, limit:LIMIT[platform] };
-  if (!checkpoint) return result;
-  // Count relevant first-parent integration revisions. Merge/squash PRs count
-  // once; rebase/direct pushes can count earlier, never extend the interval.
-  for (const sha of git(['rev-list','--first-parent',checkpoint.sha+'..'+target]).split(/\s+/).filter(Boolean)) {
-    const parent = git(['rev-parse',sha+'^1']);
-    const c = classify(app, changes(parent, sha));
-    if (!c.relevant[platform]) continue;
-    result.count++;
-    result.immediate ||= c.immediate[platform];
-    const time = Number(git(['show','-s','--format=%ct',sha]))*1000;
-    if (!Number.isFinite(time)) throw Error('Invalid integration timestamp');
-    result.oldest = result.oldest === null ? time : Math.min(result.oldest,time);
-  }
-  return result;
-}
 function summary(message) {
   console.log(message);
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY,message+'\n');
@@ -176,29 +141,75 @@ export function requireResults(expected, actual) {
       throw Error('Native acceptance mismatch: '+name+' expected '+(run?'success':'skipped')+', got '+actual[name]);
   }
 }
+
+// The current owner policy supersedes the former 5/10-merge scheduling rule.
+// The old evidence reader is retained for exact-main staging release checks.
+export const BUILD_PLATFORMS = ['web', 'android', 'ios'];
+export function iterationPlan({ app, event, draft, cumulative, iteration, ordinal, synchronized }) {
+  if (!APPS[app] || !['pull_request','push','workflow_dispatch'].includes(event)) throw Error('Invalid platform planning context');
+  if (!Array.isArray(cumulative) || !Array.isArray(iteration)) throw Error('Missing change evidence');
+  if (event === 'pull_request' && typeof draft !== 'boolean') throw Error('Missing PR draft state');
+  const root = APPS[app].root;
+  const policy = p => policyPath(p) || p === '.github/workflows/production-investor.yml';
+  const applicableChange = p => policy(p) || p.startsWith(root) || p.startsWith(shared)
+    || (app === 'investor' && /^(production\/backend\/|database\/)/.test(p));
+  const applicable = event === 'workflow_dispatch' || cumulative.some(c => applicableChange(c.path))
+    || classify(app,cumulative).validate;
+  if (!applicable) return { mode:'not_applicable', selected:[], deferred:[], validate:false };
+  const final = event !== 'pull_request' || !draft;
+  if (final && event === 'pull_request' && !synchronized) throw Error('Final acceptance requires a synchronized PR HEAD');
+  if (final) return { mode:'final', selected:[...BUILD_PLATFORMS], deferred:[], validate:true };
+  if (!Number.isSafeInteger(ordinal) || ordinal < 1) throw Error('Invalid first-parent iteration ordinal');
+  const affected = BUILD_PLATFORMS.filter(p => iteration.some(c => c.path.startsWith(root+p+'/')));
+  const ordinary = iteration.filter(c => !BUILD_PLATFORMS.some(p => c.path.startsWith(root+p+'/')));
+  const risk = classify(app,ordinary);
+  const cross = iteration.some(c => policy(c.path)) || PLATFORMS.every(p => risk.immediate[p]) || affected.length > 1;
+  const selected = cross ? [...BUILD_PLATFORMS] : [affected[0] || BUILD_PLATFORMS[(ordinal-1)%3]];
+  return { mode:cross?'sensitive':'iteration', selected, deferred:BUILD_PLATFORMS.filter(p => !selected.includes(p)), validate:true };
+}
+export function requirePlatformGate({ mode, validate, expected, actual, finalHeadSynchronized }) {
+  if (!['not_applicable','iteration','sensitive','final'].includes(mode)) throw Error('Invalid platform policy mode');
+  if (typeof validate !== 'boolean' || validate !== (mode !== 'not_applicable')) throw Error('Invalid validation selection');
+  const count = BUILD_PLATFORMS.filter(p => expected[p] === true).length;
+  if (count !== (mode === 'not_applicable'?0:mode === 'iteration'?1:3) ||
+      BUILD_PLATFORMS.some(p=>typeof expected[p] !== 'boolean')) throw Error('Invalid platform count');
+  requireResults(actual.validation === undefined ? {} : {validation:validate},{validation:actual.validation});
+  for (const p of BUILD_PLATFORMS) {
+    if (Object.hasOwn(actual,p)) requireResults({[p]:expected[p]},{[p]:actual[p]});
+  }
+  // Required merge gate must never pass a partial draft. Sensitive iterations
+  // with all platforms remain draft and still need final ready-for-review CI.
+  if (mode === 'iteration' || mode === 'sensitive') throw Error('Final acceptance DEFERRED: synchronize and mark ready for review for full exact-HEAD acceptance');
+  if (mode === 'final' && !finalHeadSynchronized) throw Error('Final acceptance HEAD not synchronized');
+}
+
 async function main() {
   const [mode,app] = process.argv.slice(2);
   const env = process.env;
   if (mode === 'gate') {
-    if (env.POLICY_RESULT !== 'success') throw Error('Native planning did not succeed');
-    const expected = {};
-    for (const p of PLATFORMS) {
-      const value = env['RUN_'+p.toUpperCase()];
-      if (!['true','false'].includes(value)) throw Error('Invalid native plan output');
-      expected[p] = value === 'true';
-    }
-    if (env.RUN_VALIDATION !== undefined) {
-      if (!['true','false'].includes(env.RUN_VALIDATION)) throw Error('Invalid validation plan output');
-      expected.validation = env.RUN_VALIDATION === 'true';
-    }
-    requireResults(expected,{android:env.ANDROID_RESULT,ios:env.IOS_RESULT,validation:env.VALIDATION_RESULT});
-    summary('Native policy gate PASSED; deferred/not-applicable builds are not native passes.');
+    if (env.POLICY_RESULT !== 'success') throw Error('Platform planning did not succeed');
+    const bool = key => {
+      if (!['true','false'].includes(env[key])) throw Error('Invalid plan output '+key);
+      return env[key] === 'true';
+    };
+    const expected = Object.fromEntries(BUILD_PLATFORMS.map(p=>[p,bool('RUN_'+p.toUpperCase())]));
+    const actual = {};
+    for (const p of BUILD_PLATFORMS) if (env[p.toUpperCase()+'_RESULT'] !== undefined)
+      actual[p] = env[p.toUpperCase()+'_RESULT'];
+    if (env.VALIDATION_RESULT !== undefined) actual.validation = env.VALIDATION_RESULT;
+    const scope=env.GATE_SCOPE;
+    const required=scope==='native'?['android','ios']:scope==='web'?['web','validation']:scope==='all'?['web','android','ios','validation']:[];
+    if (!required.length || required.some(key=>!Object.hasOwn(actual,key))) throw Error('Missing gate result');
+    requirePlatformGate({mode:env.PLAN_MODE,validate:bool('RUN_VALIDATION'),expected,actual,finalHeadSynchronized:bool('SYNCHRONIZED')});
+    summary('Final platform acceptance gate PASSED (or app not applicable).');
     return;
   }
-  const {GITHUB_SHA:sha,GITHUB_REF:ref,GITHUB_EVENT_NAME:event} = env;
+  const {GITHUB_SHA:workflowSha,GITHUB_REF:ref,GITHUB_EVENT_NAME:event} = env;
+  const payload = JSON.parse(readFileSync(env.GITHUB_EVENT_PATH,'utf8'));
+  const sha = event === 'pull_request' ? payload.pull_request?.head?.sha : workflowSha;
   if (!isSha(sha) || git(['rev-parse','HEAD']) !== sha) throw Error('Exact checkout required');
-  const api = client(env);
   if (mode === 'release') {
+    const api = client(env);
     if (ref !== 'refs/heads/main') throw Error('Native release evidence requires exact main');
     for (const a of Object.keys(APPS)) {
       const e = await evidence(a,api.runs(a,sha),api.jobs,s => s === sha);
@@ -211,35 +222,31 @@ async function main() {
     return;
   }
   if (mode !== 'plan' || !APPS[app]) throw Error('Expected plan <app> or release');
-  if (!['pull_request','push','schedule','workflow_dispatch'].includes(event) ||
-    (event !== 'pull_request' && ref !== 'refs/heads/main')) throw Error('Unsupported native trigger/ref');
-  const payload = JSON.parse(readFileSync(env.GITHUB_EVENT_PATH,'utf8'));
-  const target = event === 'pull_request' ? payload.pull_request?.base?.sha : sha;
-  if (!ancestor(target,sha)) throw Error('Cannot verify main base');
-  let current = classify(app,[]);
-  if (event === 'pull_request') current = classify(app,changes(target,sha));
-  if (event === 'push') {
-    if (ancestor(payload.before,sha)) current = classify(app,changes(payload.before,sha));
-    else current = {validate:true,relevant:{android:true,ios:true},immediate:{android:true,ios:true}};
+  if (!['pull_request','push','workflow_dispatch'].includes(event) ||
+    (event !== 'pull_request' && ref !== 'refs/heads/main')) throw Error('Unsupported platform trigger/ref');
+  let cumulative=[], iteration=[], ordinal=1, synchronized=true;
+  if (event === 'pull_request') {
+    const base=payload.pull_request?.base?.sha;
+    if (!isSha(base)) throw Error('Missing base SHA');
+    const fork=git(['merge-base',base,sha]);
+    synchronized=fork===base;
+    cumulative=changes(fork,sha);
+    const before=payload.before;
+    iteration=isSha(before)&&ancestor(before,sha)?changes(before,sha):cumulative;
+    ordinal=Number(git(['rev-list','--first-parent','--count',fork+'..'+sha]));
+  } else if (event === 'push') {
+    cumulative=ancestor(payload.before,sha)?changes(payload.before,sha):[{path:'.github/scripts/native-acceptance.mjs'}];
+    iteration=cumulative;
   }
-  const history = event === 'workflow_dispatch' || (event === 'pull_request' && !PLATFORMS.some(p=>current.relevant[p])) ?
-    Object.fromEntries(PLATFORMS.map(p=>[p,{checkpoint:null,failed:false}])) :
-    await evidence(app,api.runs(app),api.jobs,s=>ancestor(s,target));
-  let validate = current.validate || event === 'workflow_dispatch';
-  for (const p of PLATFORMS) {
-    const {checkpoint,failed} = history[p];
-    const outstanding = pending(app,p,checkpoint,target);
-    const decision = decide({event,manual:env.MANUAL_NATIVE !== 'false',
-      candidate:{relevant:current.relevant[p],immediate:current.immediate[p]},
-      pending:outstanding,checkpoint,failed,now:Date.now()});
-    validate ||= decision.run;
-    output('run_'+p,decision.run);
-    summary(app+'/'+p+': '+decision.state+' — '+decision.reason+
-      '; outstanding relevant integration revisions '+outstanding.count+'/'+LIMIT[p]+
-      '; last verified main '+(checkpoint ? checkpoint.sha+' (run '+checkpoint.runId+', job '+checkpoint.jobId+')' : 'none')+
-      '; candidate '+sha+'. Deferred is not a build pass or release approval.');
-  }
-  output('run_validation',validate);
+  const result=iterationPlan({app,event,draft:payload.pull_request?.draft,cumulative,iteration,ordinal,synchronized});
+  for (const p of BUILD_PLATFORMS) output('run_'+p,result.selected.includes(p));
+  output('run_validation',result.validate);
+  output('mode',result.mode);
+  output('synchronized',synchronized);
+  summary(app+' '+sha+' '+result.mode+'; selected: '+(result.selected.join(', ')||'none')+
+    '; deferred: '+(result.deferred.join(', ')||'none')+'; iteration ordinal: '+ordinal+
+    '. Deferred is not a build pass or release approval.');
+
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
   main().catch(e=>{console.error(e.message);process.exitCode=1;});

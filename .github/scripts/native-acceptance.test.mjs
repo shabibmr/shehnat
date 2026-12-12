@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {classify,decide,evidence,requireResults,APPS,successfulJob} from './native-acceptance.mjs';
+import {classify,evidence,requireResults,APPS,successfulJob} from './native-acceptance.mjs';
 const c=(path,patch='')=>({path,patch});
 test('shared ordinary Dart defers both; platform code and dependencies force both',()=>{
   for(const app of Object.keys(APPS)){
@@ -22,20 +22,6 @@ test('platform isolation, backend and documentation exclusions, test/web validat
     assert.equal(classify(app,[c(root+'test/foo_test.dart'),c(root+'web/index.html')]).validate,true);
     assert.equal(classify(app,[c(root+'test/foo_test.dart')]).relevant.android,false);
   }
-});
-const base={event:'push',manual:true,candidate:{relevant:true,immediate:false},pending:{count:1,limit:5,oldest:0,immediate:false},checkpoint:{sha:'a'},failed:false,now:1000};
-test('threshold, schedule, age, failures and significant changes override deferral',()=>{
-  assert.equal(decide(base).state,'DEFERRED');
-  for(const n of [5,10]) assert.equal(decide({...base,pending:{...base.pending,count:n,limit:n}}).run,true);
-  assert.equal(decide({...base,event:'schedule'}).run,true);
-  assert.equal(decide({...base,event:'schedule',pending:{...base.pending,count:0}}).run,false);
-  assert.equal(decide({...base,now:86400000}).run,true);
-  assert.equal(decide({...base,failed:true}).run,true);
-  assert.equal(decide({...base,checkpoint:null}).run,true);
-  assert.equal(decide({...base,event:'pull_request',candidate:{relevant:true,immediate:true}}).run,true);
-  assert.equal(decide({...base,event:'pull_request',candidate:{relevant:false,immediate:false},failed:true}).run,false);
-  assert.equal(decide({...base,event:'workflow_dispatch'}).run,true);
-  assert.equal(decide({...base,event:'workflow_dispatch',manual:false}).run,false);
 });
 const run=(id,sha,event='push')=>({id,head_sha:sha,head_branch:'main',event,status:'completed'});
 const job=(app,p,sha,conclusion='success')=>({name:p,id:p,head_sha:sha,status:'completed',conclusion,steps:[{name:APPS[app].steps[p],status:'completed',conclusion}]});
@@ -66,4 +52,46 @@ test('failed aggregate gate with skipped native jobs cannot silently defer a rep
 test('historical unverified success is not fabricated as either a failure or a checkpoint',async()=>{
  const a='deal_broker';const e=await evidence(a,[run(1,'a')],async()=>[{name:'ios',head_sha:'a',status:'completed',conclusion:'success',steps:[]}],()=>true);
  assert.equal(e.ios.checkpoint,null);assert.equal(e.ios.failed,false);
+});
+
+
+import {iterationPlan,requirePlatformGate,BUILD_PLATFORMS} from './native-acceptance.mjs';
+const draftPlan={app:'investor',event:'pull_request',draft:true,cumulative:[c('production/investor/lib/dashboard.dart')],iteration:[c('production/investor/lib/dashboard.dart')],ordinal:1,synchronized:true};
+test('ordinary draft iterations select exactly one platform in deterministic rotation',()=>{
+  for(const app of Object.keys(APPS)) for(let ordinal=1;ordinal<=12;ordinal++){
+    const changed=[c(APPS[app].root+'lib/dashboard.dart')];
+    const result=iterationPlan({...draftPlan,app,ordinal,cumulative:changed,iteration:changed});
+    assert.deepEqual(result.selected,[BUILD_PLATFORMS[(ordinal-1)%3]]);
+    assert.equal(result.deferred.length,2);assert.equal(result.validate,true);
+  }
+});
+test('affected platform overrides rotation, previous cumulative edit does not',()=>{
+  for(const p of BUILD_PLATFORMS){
+    const changes=[c('production/investor/'+p+'/file')];
+    assert.deepEqual(iterationPlan({...draftPlan,cumulative:changes,iteration:changes}).selected,[p]);
+  }
+  assert.deepEqual(iterationPlan({...draftPlan,cumulative:[...draftPlan.cumulative,c('production/investor/ios/file')],ordinal:2}).selected,['android']);
+});
+test('sensitive dependency, plugin, security and multi-platform changes run all',()=>{
+  for(const changes of [[c('production/investor/pubspec.lock')],[c('production/investor/lib/session/token.dart')],
+    [c('production/investor/lib/dashboard.dart','+import "dart:io";')],[c('production/investor/web/index.html'),c('production/investor/ios/file')],
+    [c('.github/workflows/production-investor.yml')]]){
+    assert.deepEqual(iterationPlan({...draftPlan,cumulative:changes,iteration:changes}).selected,BUILD_PLATFORMS);
+  }
+});
+test('ready PR requires synchronized full exact-head acceptance; main and dispatch full',()=>{
+  assert.deepEqual(iterationPlan({...draftPlan,draft:false}).selected,BUILD_PLATFORMS);
+  assert.throws(()=>iterationPlan({...draftPlan,draft:false,synchronized:false}));
+  for(const event of ['push','workflow_dispatch']) assert.equal(iterationPlan({...draftPlan,event}).mode,'final');
+  assert.equal(iterationPlan({...draftPlan,cumulative:[c('production/admin/src/a.ts')],iteration:[]}).mode,'not_applicable');
+  assert.equal(iterationPlan({...draftPlan,cumulative:[c('production/backend/src/wallet.ts')],iteration:[]}).validate,true);
+});
+test('required final gate rejects deferred, failed, skipped, cancelled or invalid builds',()=>{
+  const valid={mode:'final',validate:true,expected:{web:true,android:true,ios:true},actual:{web:'success',android:'success',ios:'success',validation:'success'},finalHeadSynchronized:true};
+  assert.doesNotThrow(()=>requirePlatformGate(valid));
+  for(const result of ['skipped','failure','cancelled','']) assert.throws(()=>requirePlatformGate({...valid,actual:{...valid.actual,ios:result}}));
+  assert.throws(()=>requirePlatformGate({...valid,mode:'iteration',expected:{web:true,android:false,ios:false},actual:{web:'success',android:'skipped',ios:'skipped'}}));
+  assert.throws(()=>requirePlatformGate({...valid,mode:'sensitive'}));
+  assert.throws(()=>requirePlatformGate({...valid,finalHeadSynchronized:false}));
+  assert.doesNotThrow(()=>requirePlatformGate({mode:'not_applicable',validate:false,expected:{web:false,android:false,ios:false},actual:{web:'skipped',validation:'skipped'},finalHeadSynchronized:false}));
 });
