@@ -1,4 +1,4 @@
-import {adminMasterResponses} from './admin-read-contracts.js';
+import {adminMasterResponses,apiErrorResponse} from './admin-read-contracts.js';
 import type {FastifyInstance} from 'fastify';
 import type {Pool} from 'pg';
 import {actor,staff,ApiError,type Verify} from './auth.js';
@@ -16,6 +16,13 @@ type Category={id?:string;version?:number;code:string;name:string;parentId?:stri
 type Goods={id?:string;version?:number;name:string;active:boolean;reason:string};
 function fail(e:unknown):never{const err=e as {code?:string;message?:string};switch(err.code){case '42501':throw new ApiError(403,'forbidden');case 'P0002':throw new ApiError(404,'not_found');case '40001':case '23505':throw new ApiError(409,err.code==='23505'?'duplicate_master':'stale_version');case '22023':throw new ApiError(400,'invalid_request');case '23514':throw new ApiError(422,['category_cycle','active_children','invalid_parent'].includes(err.message??'')?err.message!:'invalid_master');default:throw e}}
 export function registerMasterData(app:FastifyInstance,pool:Pool,verify:Verify){
+ const nullableString={type:'string',nullable:true};
+ const catalogueRow={type:'object',additionalProperties:false,required:['id','code','revision','name','status','context','effective_from','effective_to'],properties:{id:uuid,code:{type:'string'},revision:ver,name:{type:'string'},status:{type:'string',enum:['draft','approved','published','retired']},context:nullableString,effective_from:nullableString,effective_to:nullableString}};
+ const catalogueResponse={200:{type:'object',additionalProperties:false,required:['items','hasMore'],properties:{items:{type:'array',items:catalogueRow},hasMore:{type:'boolean'}}},...Object.fromEntries([400,401,403,404,409,422,429,500,503].map(status=>[status,apiErrorResponse]))};
+ app.get<{Params:{kind:string};Querystring:{offset?:string}}>('/api/v1/staff/configuration/:kind',{schema:{security,response:catalogueResponse,params:kindParams(['financial-rules','approval-workflows','step-templates']),querystring:body({offset:{type:'string',pattern:'^(?:0|[1-9][0-9]{0,4}|100000)$'}},[])}},async(req,reply)=>{
+  const a=await actor(req,pool,verify);staff(a,'settings.manage');reply.header('Cache-Control','no-store');
+  try{return (await pool.query('SELECT public.owner_configuration_catalogue($1,$2,$3) result',[a.id,req.params.kind,Number(req.query.offset??0)])).rows[0].result}catch(e){fail(e)}
+ })
  app.get<{Params:{kind:string};Querystring:{offset?:string}}>('/api/v1/staff/master-data/:kind',{schema:{security,response:adminMasterResponses.masterList,params:kindParams(kinds),querystring:body({offset:{type:'string',pattern:'^[0-9]{1,6}$'}},[])}},async(req,reply)=>{
  const a=await actor(req,pool,verify);staff(a,'settings.manage');reply.header('Cache-Control','no-store');
  try{return (await pool.query('SELECT public.master_read($1,$2,$3) result',[a.id,req.params.kind,Number(req.query.offset??0)])).rows[0].result}catch(e){fail(e)}

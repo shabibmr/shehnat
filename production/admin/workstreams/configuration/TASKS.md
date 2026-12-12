@@ -1,0 +1,45 @@
+# SHEHNAT Admin — Financial rules and configuration
+
+Branch: `feat/admin-configuration`
+
+Baseline: `980154ceb7ae308da43c1bba364c055a452ae8e0` (main, includes ADM-006 + ADM-010 API contracts)
+
+Created: 2026-12-11. Assigned tasks: 2. Completed in this workstream: 0 at creation.
+
+Canonical tracker: [Admin TASKS.md](../../TASKS.md). This file is a scoped execution checklist, not a replacement for the canonical tracker. Original task IDs, priorities, status and scope are retained below. All tasks are pending; no implementation or UAT is claimed by this setup commit.
+
+## Assigned tasks
+
+- [ ] **ADM-072** — P1 · 31 Dec — Money rules (Shareholder share, Reserve fund, stand-in %, deposit timeout) change only by proposing and approving a new financial rule version. Backend: missing / policy. **[DEV]** — *Development:* pending; *CI:* no task-level passing evidence identified; *Main:* task not integrated; *Staging UAT:* not accepted / live evidence outstanding.
+
+- [ ] **ADM-073** — P1 · 31 Dec — Expense categories, workflow and Step plan template publication. Backend: migration 045 and master-data.ts implement expense-category reads/writes; no corresponding Admin editor, workflow or Step plan publication established. **[DEV-PARTIAL]** — *Development:* partial; *CI:* workflow pass B31; partial slice only; *Main:* supporting slice merged; task incomplete; *Staging UAT:* not accepted / live evidence outstanding.
+
+## Implementation sequence and coordination
+
+Coordinate financial rules with ADM-065 policy approval and Treasury; preserve immutable effective versions and controlled template publication. No financial activation.
+
+## Parallel coordination & reservations
+
+- **Reserved migration prefix(es):** `079`–`080` (`079` versioned financial rules `ADM-072`; `080` workflow & step-plan templates `ADM-073`).
+- **Occupied prefixes:** `000`–`064` and `066`–`069` are merged on `main`; `065` is reserved by `be-20`; `070`–`073` are reserved by `inv-12`–`inv-15`; `074`–`078` and `081`–`086` are reserved across the other Admin parallel streams.
+- **Generated API schema rule:** After any backend route schema change, run `npm run gen:api` in `production/admin` and commit `src/api/schema.d.ts` (never hand-merge `schema.d.ts`; regenerate after rebasing).
+- **Canonical tracker rule:** Do not edit root `TASKS.md` or `production/admin/TASKS.md` until final PR integration to prevent cross-stream merge conflicts.
+
+## Common delivery requirements
+
+- Review current code and synchronize with main before implementation; preserve existing functionality and migration history.
+- Coordinate unique migration numbering and shared backend/API changes with other streams before committing; do not overwrite other streams' work.
+- Implement frontend, backend and database changes only as needed for assigned scope. Keep server authorization and restricted runtime safeguards intact.
+- Add focused regression tests, including denied access, invalid input, stale versions, replay and concurrent operations where applicable.
+- Run applicable lint/typecheck, unit, build, database and backend integration checks; record exact CI evidence and any remaining blockers.
+- Update this scoped tracker and the corresponding canonical Admin tracker entries without replacing or reformatting unrelated tasks. Coordinate canonical tracker updates during PR integration.
+- Commit, push and open a pull request when implementation is ready; do not merge without required review/CI.
+- Staging UAT and business, financial and Sharia approvals remain separate. No deployment, live migration, financial activation or gate changes without explicit authorization.
+
+## ADM-073 expense category implementation candidate — 2026-12-12
+
+- Reuses existing owner-only master-data read/write commands (045) and generated category request/response contract. Expense category editor supports separate pagination, create/edit, immutable code, parent hierarchy, sort, active status, version and required audit reason. Product category default routing preserved. No new backend grants, financial-rule activation or migration.
+- API routing and stale-version denial regression authored; execution pending. Workflow/Step plan publication and ADM-072 remain open. Relevant Admin and backend contract files were verified identical to main at implementation start; branch synchronization and integration CI remain required. Browser acceptance is not claimed.
+
+## Read-only configuration catalogue candidate — 2026-12-12
+- ADM-072/073: migration 080 adds bounded owner-only financial rule/workflow/Step template metadata catalogue; no raw financial parameter projection, write or publication privileges. HTTP no-store, explicit response schema and defensive client decoder; read-only shared design-system display. SQL denial and client decoder tests authored, not run. Exact combined schema.d.ts generation required from CI; no fabricated declarations. Publication, proposal/approval policy and immutable edit commands remain open. Browser temporarily deferred on named candidates only.

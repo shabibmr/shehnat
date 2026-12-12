@@ -1,0 +1,54 @@
+# SHEHNAT Admin — Treasury and finance
+
+Branch: `feat/admin-treasury`
+
+Baseline: `980154ceb7ae308da43c1bba364c055a452ae8e0` (main, includes ADM-006 + ADM-010 API contracts)
+
+Created: 2026-12-11. Assigned tasks: 5. Completed in this workstream: 0 at creation.
+
+Canonical tracker: [Admin TASKS.md](../../TASKS.md). This file is a scoped execution checklist, not a replacement for the canonical tracker. Original task IDs, priorities, status and scope are retained below. All tasks are pending; no implementation or UAT is claimed by this setup commit.
+
+## Assigned tasks
+
+- [ ] **ADM-076** — P1 · 31 Dec — Overdue funding queue and treasury requests. Backend: ready. **[DEV-PARTIAL]** — *Development:* partial; *CI:* workflow pass B40; partial slice only; *Main:* supporting slice merged; task incomplete; *Staging UAT:* not accepted / live evidence outstanding.
+
+- [ ] **ADM-077** — P1 · 31 Dec — Treasury decision and execution with maker-checker and replay-safe idempotency. Backend: ready; gated off in production. **[DEV-PARTIAL]** — *Development:* partial; *CI:* workflow pass B40; partial slice only; *Main:* supporting slice merged; task incomplete; *Staging UAT:* not accepted / live evidence outstanding.
+
+- [ ] **ADM-079** — P1 · 31 Dec — Treasury and Reserve fund balances, exposure, funding history and reconciliation. Backend: existing treasury request list/detail and ledger/capital records are prerequisites; dedicated Treasury/Reserve balances, exposure, history and reconciliation UI/API remain incomplete. **[DEV-PARTIAL]** — *Development:* partial; *CI:* workflow pass B40; partial slice only; *Main:* supporting slice merged; task incomplete; *Staging UAT:* not accepted / live evidence outstanding.
+
+- [ ] **ADM-080** — P1 · 31 Dec — Withdrawal approvals (finance; owner at USD 10,000 and above) and Cancelled-listing refunds. Backend: cancellation/original-source refunds (054, PR #43) and withdrawal decisions (055, PR #46) are merged with passing backend/database CI. Staff queues, actions, evidence and end-to-end acceptance remain. **[DEV-PARTIAL]** — *Development:* partial; *CI:* workflow pass B43,B46; partial slice only; *Main:* supporting slice merged; task incomplete; *Staging UAT:* not accepted / live evidence outstanding.
+
+- [ ] **ADM-081** — P1 · 31 Dec — Settlement review: proposed by ops, approved by a different staff member (finance or owner), or sent back with a reason. Backend: missing / policy. **[DEV]** — *Development:* pending; *CI:* no task-level passing evidence identified; *Main:* task not integrated; *Staging UAT:* not accepted / live evidence outstanding.
+
+## Implementation sequence and coordination
+
+Complete treasury queue before decision/execution and related reconciliation. Use constrained commands, independent approval, idempotency, exact minor units and restricted runtime. Settlement proposal depends on Operations; no financial release or activation.
+
+## Parallel coordination & reservations
+
+- **Reserved migration prefix(es):** `081`–`082` (`081` treasury/reserve balances & reconciliation `ADM-079`; `082` settlement review `ADM-081`; `ADM-076`/`077`/`080` already use `052`/`054`/`055`/`064`).
+- **Occupied prefixes:** `000`–`064` and `066`–`069` are merged on `main`; `065` is reserved by `be-20`; `070`–`073` are reserved by `inv-12`–`inv-15`; `074`–`080` and `083`–`086` are reserved across the other Admin parallel streams.
+- **Generated API schema rule:** After any backend route schema change, run `npm run gen:api` in `production/admin` and commit `src/api/schema.d.ts` (never hand-merge `schema.d.ts`; regenerate after rebasing).
+- **Canonical tracker rule:** Do not edit root `TASKS.md` or `production/admin/TASKS.md` until final PR integration to prevent cross-stream merge conflicts.
+
+## Common delivery requirements
+
+- Review current code and synchronize with main before implementation; preserve existing functionality and migration history.
+- Coordinate unique migration numbering and shared backend/API changes with other streams before committing; do not overwrite other streams' work.
+- Implement frontend, backend and database changes only as needed for assigned scope. Keep server authorization and restricted runtime safeguards intact.
+- Add focused regression tests, including denied access, invalid input, stale versions, replay and concurrent operations where applicable.
+- Run applicable lint/typecheck, unit, build, database and backend integration checks; record exact CI evidence and any remaining blockers.
+- Update this scoped tracker and the corresponding canonical Admin tracker entries without replacing or reformatting unrelated tasks. Coordinate canonical tracker updates during PR integration.
+- Commit, push and open a pull request when implementation is ready; do not merge without required review/CI.
+- Staging UAT and business, financial and Sharia approvals remain separate. No deployment, live migration, financial activation or gate changes without explicit authorization.
+
+## Candidate — 2026-12-12
+- ADM-076: overdue queue, exact shortfall proposal with reason and confirmation, recent funding requests and detail/history using generated contracts.
+- ADM-079: scoped per-request balance, remaining amount and journal/contribution readout; aggregate reserve/exposure/reconciliation remains unimplemented.
+- ADM-080: paginated withdrawal queue and explicit versioned decision with reason; server enforces role and threshold. Cancellation/refunds and acceptance still open. No payout execution.
+- ADM-077: review/execution controls not yet implemented; no client bypass of gates. ADM-081 remains policy/command dependent. No live changes or test pass claimed.
+
+## Treasury command candidate — 2026-12-12
+- ADM-077: generated review, execute and cancellation wrappers; maker/assignment/version/amount checks, explicit confirmation, gate-aware execution, server-owned replay identity, no automatic retries. Tests authored, not executed. Existing command remains authoritative; no live invocation.
+- ADM-076: align proposal cap with SQL (1,000,000,000 cents). ADM-080: restrict displayed withdrawal decisions to valid request states. Listing cancellation/refunds remain separate.
+- Temporary browser deferral is scoped to named Admin candidates. Non-browser checks retained. No release acceptance.

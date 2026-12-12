@@ -1,0 +1,46 @@
+# SHEHNAT Admin — Listing management
+
+Branch: `feat/admin-listings`
+
+Baseline: `980154ceb7ae308da43c1bba364c055a452ae8e0` (main, includes ADM-006 + ADM-010 API contracts)
+
+Created: 2026-12-11. Assigned tasks: 3. Completed in this workstream: 0 at creation.
+
+Canonical tracker: [Admin TASKS.md](../../TASKS.md). This file is a scoped execution checklist, not a replacement for the canonical tracker. Original task IDs, priorities, status and scope are retained below. All tasks are pending; no implementation or UAT is claimed by this setup commit.
+
+## Assigned tasks
+
+- [ ] **ADM-058** — P0 · 31 Dec — Revised terms UI and Broker acceptance/decline; backend supports three financial terms, not arbitrary term edits. Confirm remaining scope. **[DEV-PARTIAL]** — *Development:* partial; *CI:* workflow pass B31; partial slice only; *Main:* supporting slice merged; task incomplete; *Staging UAT:* not accepted / live evidence outstanding.
+
+- [ ] **ADM-059** — P0 · 31 Dec — Buyer and supplier verification. Backend: missing. **[DEV]** — *Development:* pending; *CI:* no task-level passing evidence identified; *Main:* task not integrated; *Staging UAT:* not accepted / live evidence outstanding.
+
+- [ ] **ADM-066** — P1 · 31 Dec — Resale to a Shareholder: owner approval with market-price check. Backend: missing. **[DEV]** — *Development:* pending; *CI:* no task-level passing evidence identified; *Main:* task not integrated; *Staging UAT:* not accepted / live evidence outstanding.
+
+## Implementation sequence and coordination
+
+Confirm the supported revised-term scope; coordinate with Broker client and Operations (ADM-085) on resale workflow ownership, market-price evidence and approval. Do not bypass policy gates.
+
+## Parallel coordination & reservations
+
+- **Reserved migration prefix(es):** `077`–`078` (`077` buyer/supplier verification `ADM-059`; `078` Shareholder resale `ADM-066`).
+- **Occupied prefixes:** `000`–`064` and `066`–`069` are merged on `main`; `065` is reserved by `be-20`; `070`–`073` are reserved by `inv-12`–`inv-15`; `074`–`076` and `079`–`086` are reserved across the other Admin parallel streams.
+- **Generated API schema rule:** After any backend route schema change, run `npm run gen:api` in `production/admin` and commit `src/api/schema.d.ts` (never hand-merge `schema.d.ts`; regenerate after rebasing).
+- **Canonical tracker rule:** Do not edit root `TASKS.md` or `production/admin/TASKS.md` until final PR integration to prevent cross-stream merge conflicts.
+
+## Common delivery requirements
+
+- Review current code and synchronize with main before implementation; preserve existing functionality and migration history.
+- Coordinate unique migration numbering and shared backend/API changes with other streams before committing; do not overwrite other streams' work.
+- Implement frontend, backend and database changes only as needed for assigned scope. Keep server authorization and restricted runtime safeguards intact.
+- Add focused regression tests, including denied access, invalid input, stale versions, replay and concurrent operations where applicable.
+- Run applicable lint/typecheck, unit, build, database and backend integration checks; record exact CI evidence and any remaining blockers.
+- Update this scoped tracker and the corresponding canonical Admin tracker entries without replacing or reformatting unrelated tasks. Coordinate canonical tracker updates during PR integration.
+- Commit, push and open a pull request when implementation is ready; do not merge without required review/CI.
+- Staging UAT and business, financial and Sharia approvals remain separate. No deployment, live migration, financial activation or gate changes without explicit authorization.
+
+## ADM-058 candidate — 2026-12-12
+- Added Admin revised-terms panel using existing generated contract, bounded exact cents, confirmation and current review version; server remains authoritative. Unit regression authored, not run. Deal Broker accept/decline client and end-to-end acceptance remain outstanding. ADM-059/066 require verified counterparty evidence and independent resale policy/commands; no invented financial approval or live changes.
+
+## Counterparty review foundation — 2026-12-12
+- ADM-059: read-only buyer/supplier projection and listing evidence index, restricted to matching current review revision. No attestation or verification status inferred from names or files. Regression authored, not run. Actual scoped verification command, approved evidence requirements and approval integration remain open.
+- ADM-058: revised-terms offer panel retained; Broker accept/decline client remains a cross-workstream dependency. ADM-066: independent shareholder resale approval not implemented. Browser temporarily deferred only on named Admin candidates. No live changes.
