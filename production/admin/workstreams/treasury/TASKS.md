@@ -47,3 +47,8 @@ Complete treasury queue before decision/execution and related reconciliation. Us
 - ADM-079: scoped per-request balance, remaining amount and journal/contribution readout; aggregate reserve/exposure/reconciliation remains unimplemented.
 - ADM-080: paginated withdrawal queue and explicit versioned decision with reason; server enforces role and threshold. Cancellation/refunds and acceptance still open. No payout execution.
 - ADM-077: review/execution controls not yet implemented; no client bypass of gates. ADM-081 remains policy/command dependent. No live changes or test pass claimed.
+
+## Treasury command candidate — 2026-12-12
+- ADM-077: generated review, execute and cancellation wrappers; maker/assignment/version/amount checks, explicit confirmation, gate-aware execution, server-owned replay identity, no automatic retries. Tests authored, not executed. Existing command remains authoritative; no live invocation.
+- ADM-076: align proposal cap with SQL (1,000,000,000 cents). ADM-080: restrict displayed withdrawal decisions to valid request states. Listing cancellation/refunds remain separate.
+- Temporary browser deferral is scoped to named Admin candidates. Non-browser checks retained. No release acceptance.
