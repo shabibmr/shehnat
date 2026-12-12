@@ -18,6 +18,21 @@ on:
       - '.github/workflows/production-deal-broker.yml'
   workflow_dispatch:
     inputs:
+      runner_target:
+        description: 'CI runner (Mac mini is manual only)'
+        type: choice
+        options: [github-hosted, mac-mini]
+        default: github-hosted
+      mac_target:
+        description: 'Mac mini build targets'
+        type: choice
+        options: [web, android, ios, all]
+        default: all
+      mac_backend:
+        description: 'Mac mini backend verification mode'
+        type: choice
+        options: [none, unit, disposable-db]
+        default: disposable-db
       native_builds:
         description: 'Also build Android and iOS (full verification)'
         type: boolean
@@ -29,6 +44,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   validation:
+    if: github.event_name != 'workflow_dispatch' || inputs.runner_target != 'mac-mini'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -51,7 +67,7 @@ jobs:
       - run: flutter build web --no-pub --release --base-href /deal-broker/
 
   android:
-    if: github.event_name != 'workflow_dispatch' || inputs.native_builds
+    if: github.event_name != 'workflow_dispatch' || (inputs.runner_target != 'mac-mini' && inputs.native_builds)
     runs-on: ubuntu-latest
     timeout-minutes: 35
     defaults:
@@ -70,7 +86,7 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - run: flutter build apk --debug --no-pub
   ios:
-    if: github.event_name != 'workflow_dispatch' || inputs.native_builds
+    if: github.event_name != 'workflow_dispatch' || (inputs.runner_target != 'mac-mini' && inputs.native_builds)
     runs-on: macos-latest
     timeout-minutes: 45
     defaults:
@@ -84,3 +100,56 @@ jobs:
           channel: stable
       - run: flutter pub get --enforce-lockfile
       - run: flutter build ios --simulator --debug --no-codesign --no-pub
+
+  mac-mini:
+    # Never execute pull-request or push jobs on the persistent host.
+    if: github.event_name == 'workflow_dispatch' && inputs.runner_target == 'mac-mini'
+    runs-on: [self-hosted, macOS, shehnat-mac-mini]
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: production/deal_broker
+    steps:
+      - name: Confirm dedicated runner identity
+        shell: bash
+        run: |
+          test "$RUNNER_NAME" = shehnat-mac-mini
+          test "$(uname -s)" = Darwin
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run consolidated local suite
+        shell: bash
+        env:
+          MAC_TARGET: ${{ inputs.mac_target }}
+          MAC_BACKEND: ${{ inputs.mac_backend }}
+        run: |
+          set -euo pipefail
+          # Use installed tools on the runner; no production environment secrets.
+          case "$MAC_TARGET" in web|android|ios|all) ;; *) exit 2;; esac
+          case "$MAC_BACKEND" in
+            none) bash scripts/verify-release.sh "$MAC_TARGET" ;;
+            unit) bash scripts/verify-release.sh "$MAC_TARGET" --backend ;;
+            disposable-db) bash scripts/verify-release.sh "$MAC_TARGET" --disposable-db ;;
+            *) exit 2 ;;
+          esac
+      - name: Summarize this checkout's verification
+        if: always()
+        shell: bash
+        run: |
+          # Checkout cleans previous workspace evidence. Publish only result counts,
+          # never raw logs, environment details or database contents.
+          shopt -s nullglob
+          for d in .dart_tool-verify.*; do
+            [[ -f "$d/commit.txt" && "$(cat "$d/commit.txt")" == "$GITHUB_SHA" ]] || continue
+            {
+              printf '### Mac mini verification\n\n'
+              printf 'Commit: `%s`\n\n' "$GITHUB_SHA"
+              if [[ -f "$d/results.tsv" ]]; then
+                printf '```text\n'; cat "$d/results.tsv"; printf '```\n'
+              fi
+              if [[ -f "$d/test-summary.json" ]]; then
+                printf '```json\n'; cat "$d/test-summary.json"; printf '```\n'
+              fi
+            } >> "$GITHUB_STEP_SUMMARY"
+          done

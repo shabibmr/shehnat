@@ -51,3 +51,21 @@ Monitor auth denials, error rates/latency, outbox backlog, scanner failures,
 ledger reconciliation, duplicate/uncertain transactions and payout exceptions.
 Use redacted alerts; verify monitoring and support contacts before sign-off.
 No deployment or activation from this branch.
+
+## Manual GitHub Actions on shehnat-mac-mini
+
+Register the dedicated runner with the custom label `shehnat-mac-mini` in addition
+to `self-hosted` and `macOS`. The runner name must also be shehnat-mac-mini.
+Install the pinned Flutter SDK and required tools in the runner service's PATH.
+Only manually dispatch reviewed, trusted branch code on this persistent machine.
+The existing workflow's GitHub-hosted jobs are skipped for this mode.
+
+From a machine authenticated with GitHub CLI:
+
+    gh workflow run production-deal-broker.yml --repo shabibmr/shehnat --ref feat/dbr-13-testing -f runner_target=mac-mini -f mac_target=all -f mac_backend=disposable-db
+
+Change ref to feat/deal-broker-app after consolidation. For Flutter only use
+mac_backend=none; for non-database backend tests use mac_backend=unit.
+The workflow publishes only step results and test counts in the job summary.
+Logs remain local to the checkout; review before sharing. No automatic
+Mac mini job on push or pull request. Runner availability is not verified.
