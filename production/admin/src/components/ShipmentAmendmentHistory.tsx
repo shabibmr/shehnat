@@ -23,7 +23,7 @@ export function ShipmentAmendmentHistory({shipmentId}:{shipmentId:string}){
    <h3>Incident history</h3>
    {q.data.incidents.length?<ul className="list">{q.data.incidents.map(a=><li key={a.id}>{humanize(a.kind)} · <Status value={a.status}/> · {dateTime(a.createdAt)} · Version {a.version} · Proposed outcome: {humanize(a.outcome)}<p>{a.reason}</p>{a.decisionReason&&<p>Decision: {a.decisionReason}</p>}</li>)}</ul>:<Empty>No incidents on this page.</Empty>}
    <button type="button" className="btn btn-secondary" disabled={offset===0||q.isFetching} onClick={()=>setOffset(Math.max(0,offset-100))}>Previous</button>{' '}<button type="button" className="btn btn-secondary" disabled={(!q.data.hasMore&&!q.data.incidentsHasMore)||offset>=100000||q.isFetching} onClick={()=>setOffset(offset+100)}>Next</button>
-   <p className="muted">Server projection. Amendment approval, financial incident resolution and settlement execution are not available here.</p>
+   <p className="muted">Server projection. Amendment decisions use existing independent review commands. Financial incident resolution and settlement execution are not available here.</p>
    <ShipmentAmendmentCommands shipmentId={shipmentId} projection={q.data} refreshing={q.isFetching}/>
   </>}
  </section>;

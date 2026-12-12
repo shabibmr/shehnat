@@ -1,5 +1,5 @@
 import {afterEach,describe,expect,it,vi} from 'vitest';
-import {buildIntent,decodeIntent,submitAmendment,incidentActions,decideIncident} from './amendmentCommands';
+import {buildIntent,decodeIntent,submitAmendment,incidentActions,decideIncident,amendmentActions,decideAmendment} from './amendmentCommands';
 import {setTokenProvider} from './client';
 const shipment='01900000-0000-7000-8000-000000000001',step='01900000-0000-7000-8000-000000000002',doc='01900000-0000-7000-8000-000000000003',key='01900000-0000-7000-8000-000000000004';
 afterEach(()=>{vi.unstubAllGlobals();setTokenProvider(async()=>null);});
@@ -24,4 +24,21 @@ describe('versioned shipment commands',()=>{
   const f=vi.fn(async()=>Response.json({id:step,status:'reviewed',version:2,replayed:false,financialExecutionAuthorized:false}));vi.stubGlobal('fetch',f);
   await decideIncident(step,{version:1,action:'review',reason:'Reviewed evidence'});expect(f).toHaveBeenCalledTimes(1);
  });
+});
+
+it('keeps approvals gated, separates reviewer and finance, and rejects stale plans',()=>{
+ const item={status:'proposed',changesCost:true,version:1,baseRevision:2,reviewerId:null};
+ expect(amendmentActions(item,step,true,false,false,2)).toEqual(['reject','cancel']);
+ expect(amendmentActions(item,step,true,false,true,3)).toEqual(['reject','cancel']);
+ expect(amendmentActions(item,step,true,false,true,2)).toEqual(['approve','reject','cancel']);
+ const reviewed={...item,status:'reviewed',reviewerId:step};
+ expect(amendmentActions(reviewed,step,true,true,true,2)).not.toContain('finance_approve');
+ expect(amendmentActions(reviewed,doc,false,true,true,2)).toEqual(['finance_approve']);
+ expect(amendmentActions(reviewed,doc,false,true,false,2)).toEqual([]);
+});
+it('verifies exact decision receipts and two-stage cost approval',async()=>{
+ const f=vi.fn(async()=>Response.json({id:step,version:2,status:'reviewed',replayed:false}));vi.stubGlobal('fetch',f);
+ await expect(decideAmendment(step,{version:1,action:'approve',reason:'Reviewed snapshots'},true)).resolves.toMatchObject({status:'reviewed'});
+ await expect(decideAmendment(step,{version:1,action:'approve',reason:'Reviewed snapshots'},false)).rejects.toThrow();
+ expect(f).toHaveBeenCalledWith(`/api/v1/staff/shipment-amendments/${step}/decision`,expect.objectContaining({method:'POST',body:JSON.stringify({version:1,action:'approve',reason:'Reviewed snapshots'})}));
 });

@@ -9,6 +9,7 @@ import {buildIntent,decodeIntent,submitAmendment,incidentActions,decideIncident,
 import {draftKey,isDraftOwner} from '../lib/draftStorage';
 import {ErrorNote,Status} from './ui';
 import {humanize,usd} from '../lib/format';
+import {AmendmentDecision} from './AmendmentDecision';
 
 type Projection=Awaited<ReturnType<typeof readShipmentAmendments>>;
 type Execution=Awaited<ReturnType<typeof operations.execution>>;
@@ -77,5 +78,6 @@ export function ShipmentAmendmentCommands({shipmentId,projection,refreshing}:{sh
  const propose=cap.data?.operations===true&&!cap.error;
  const review=!cap.error&&(cap.data?.finance===true||me.permissions.includes('listing.approve'));
  return <>{propose&&exec.data&&!exec.error&&<ProposalForm key={me.id+':'+shipmentId} shipmentId={shipmentId} projection={projection} execution={exec.data} refreshing={blocked} owner={me.id} onDone={refresh}/>}
+ {(me.permissions.includes('listing.approve')||cap.data?.finance===true)&&!cap.error&&<section aria-label="Amendment review"><h3>Amendment decisions</h3>{projection.items.map(item=><AmendmentDecision key={item.id+':'+item.version} item={item} actorId={me.id} reviewer={me.permissions.includes('listing.approve')} finance={cap.data?.finance===true&&me.permissions.includes('treasury.manage')} gate={projection.executionEnabled} planRevision={projection.planRevision} refreshing={blocked} onDone={refresh}/>)}</section>}
  {review&&projection.incidents.some(i=>incidentActions(i.status,i.kind,true).length>0)&&<section aria-label="Incident decisions"><h3>Incident review</h3>{projection.incidents.map(i=><div key={i.id+':'+i.version}><p>{humanize(i.kind)} · {i.reason}</p><IncidentDecision item={i} authorized={review} refreshing={blocked} onDone={refresh}/></div>)}</section>}</>;
 }

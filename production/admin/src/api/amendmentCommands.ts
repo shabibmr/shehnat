@@ -40,3 +40,22 @@ export async function decideIncident(id:string,body:IncidentOperation['requestBo
  if(result.id!==id||!validRevision(result.version)||result.version!==body.version+1||typeof result.replayed!=='boolean'||(result.financialExecutionAuthorized!==undefined&&result.financialExecutionAuthorized!==false))throw Error('Unrecognized incident decision receipt');
  return result;
 }
+
+type AmendmentDecisionOperation=paths['/api/v1/staff/shipment-amendments/{id}/decision']['post'];
+export type AmendmentAction=AmendmentDecisionOperation['requestBody']['content']['application/json']['action'];
+type ReviewItem={status:string;changesCost:boolean;version:number;baseRevision:number;reviewerId:string|null};
+export function amendmentActions(item:ReviewItem,actorId:string,reviewer:boolean,finance:boolean,gate:boolean,planRevision:number):AmendmentAction[]{
+ if(item.version<1||!validRevision(item.version)||!['proposed','reviewed'].includes(item.status))return [];
+ const result:AmendmentAction[]=reviewer?['reject','cancel']:[];
+ if(!gate||item.baseRevision!==planRevision)return result;
+ if(item.status==='proposed'&&reviewer)result.unshift('approve');
+ if(item.status==='reviewed'&&item.changesCost&&finance&&item.reviewerId!==null&&item.reviewerId!==actorId)result.unshift('finance_approve');
+ return result;
+}
+export async function decideAmendment(id:string,body:AmendmentDecisionOperation['requestBody']['content']['application/json'],changesCost:boolean){
+ if(!validId(id)||!validRevision(body.version)||body.version<1||!reasonOk(body.reason)||!['approve','finance_approve','reject','cancel'].includes(body.action)||body.action==='finance_approve'&&!changesCost)throw Error('Invalid amendment decision');
+ const result=await request<AmendmentDecisionOperation['responses'][200]['content']['application/json']>('POST',`/api/v1/staff/shipment-amendments/${id}/decision`,body);
+ const expected=body.action==='approve'?(changesCost?'reviewed':'applied'):body.action==='finance_approve'?'applied':body.action==='reject'?'rejected':'cancelled';
+ if(result.id!==id||result.version!==body.version+1||result.status!==expected||typeof result.replayed!=='boolean')throw Error('Unrecognized amendment decision receipt; refresh before retry');
+ return result;
+}
