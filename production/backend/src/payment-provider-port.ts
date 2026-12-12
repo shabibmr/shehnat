@@ -48,3 +48,34 @@ export function classifyPaymentEvidence(event:PaymentEvidence,request:PaymentReq
  }
  return {disposition,reasons,creditEnabled:false,payoutEnabled:false,externalFinalityVerified:false};
 }
+
+export type PaymentLookupIdentity={providerCode:string;transactionRef:string;merchantReference:string};
+export type PaymentLookupResult={status:'found';event:VerifiedPaymentEvent}|{status:'not_found'|'unknown'};
+export interface PaymentLookupProvider{
+ readonly providerCode:string;
+ /** Must use authenticated provider lookup in the configured trusted environment. */
+ lookup(identity:PaymentLookupIdentity,signal:AbortSignal):Promise<PaymentLookupResult>;
+}
+/** Compare provider lookup to existing evidence without treating a lookup as credit authorization.
+ * Missing or unavailable results do not imply payment failure or permission to retry a charge.
+ */
+export async function comparePaymentLookup(evidence:PaymentEvidence,providers:ReadonlyMap<string,PaymentLookupProvider>,signal:AbortSignal){
+ assertPaymentEvidence(evidence);
+ const provider=providers.get(evidence.providerCode);
+ const base={creditEnabled:false as const,payoutEnabled:false as const,externalFinalityVerified:false as const};
+ if(!provider||provider.providerCode!==evidence.providerCode)return {...base,disposition:'unavailable' as const,reasons:['provider_not_configured']};
+ signal.throwIfAborted();
+ let result:PaymentLookupResult;
+ try{result=await provider.lookup({providerCode:evidence.providerCode,transactionRef:evidence.transactionRef,merchantReference:evidence.merchantReference},signal)}catch{return {...base,disposition:'unavailable' as const,reasons:['provider_lookup_failed']}};
+ signal.throwIfAborted();
+ if(result?.status==='not_found'||result?.status==='unknown')return {...base,disposition:'unresolved' as const,reasons:['provider_outcome_unresolved']};
+ if(result?.status!=='found'||!result.event)return {...base,disposition:'unresolved' as const,reasons:['invalid_provider_lookup']};
+ const e=result.event;
+ try{assertPaymentEvidence({...e,payloadHash:evidence.payloadHash,executionEnabled:false})}catch{return {...base,disposition:'unresolved' as const,reasons:['invalid_provider_lookup']}};
+ const reasons:string[]=[];
+ if(e.providerCode!==evidence.providerCode||e.transactionRef!==evidence.transactionRef||e.merchantReference!==evidence.merchantReference||e.currency!==evidence.currency)reasons.push('provider_identity_mismatch');
+ if(e.amountCents!==evidence.amountCents)reasons.push('provider_amount_mismatch');
+ if(e.feeCents!==evidence.feeCents)reasons.push('provider_fee_mismatch');
+ if(e.outcome!==evidence.outcome||e.outcome!=='confirmed')reasons.push('provider_outcome_requires_review');
+ return {...base,disposition:reasons.length?'review' as const:'matched_evidence_only' as const,reasons};
+}
