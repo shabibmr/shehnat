@@ -22,6 +22,12 @@ export function setTokenProvider(fn: TokenProvider): void {
 let onUnauthorized: (code: string) => void = () => {};
 let sessionEpoch = 0;
 export function invalidateApiSession(): void { sessionEpoch++; }
+// Bind multi-step UI actions to the session in which they started. A file read
+// or another local await may finish before the next HTTP request even begins.
+export function captureApiSession(): () => void {
+  const epoch=sessionEpoch;
+  return () => { if (epoch!==sessionEpoch) throw new ApiError(401,'session_changed'); };
+}
 export function setUnauthorizedHandler(fn: (code: string) => void): void {
   onUnauthorized = fn;
 }
