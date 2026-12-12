@@ -1,0 +1,6 @@
+/* Shared tokens and components; logical layout. */
+.audit-filter-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));align-items:end;gap:var(--space-2);}
+.audit-filter-grid .field {min-inline-size:0;margin:0;}
+.audit-actions {display:flex;flex-wrap:wrap;gap:var(--space-1);align-items:end;margin-block:var(--space-2);}
+.audit-wrap {overflow-wrap:anywhere;}
+.audit-notice {flex-wrap:wrap;gap:var(--space-1);}

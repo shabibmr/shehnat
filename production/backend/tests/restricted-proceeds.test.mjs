@@ -18,6 +18,7 @@ test('BE-18 restricted HTTP: scoped reservations, gate, replay and cancellation'
   for(const [id,token] of [[f.manager_id,manager],[f.finance_id,finance],[f.investor_id,investor]])await owner.query('UPDATE users SET oidc_issuer=$1,oidc_subject=$2 WHERE id=$3',[cfg.issuer,token,id]);
   const summary='/api/v1/listings/'+f.listing_id+'/proceeds-utilizations';
   const read=await call('GET',summary,finance);assert.equal(read.statusCode,200,read.body);
+  assert.deepEqual(read.json(),(await runtime.query('SELECT public.proceeds_read($1,$2,$3) result',[f.finance_id,f.listing_id,0])).rows[0].result);
   assert.equal(read.json().receivedCents,'40000');
   assert.equal(read.json().reservedCents,'25000');
   assert.equal(read.json().consumedCents,'0');
@@ -72,6 +73,9 @@ test('BE-18 restricted HTTP: scoped reservations, gate, replay and cancellation'
   assert.equal(first.statusCode,200,first.body);assert.equal(second.statusCode,200,second.body);
   assert.deepEqual([first.json().replayed,second.json().replayed].sort(),[false,true]);assert.equal(first.json().status,'cancelled');assert.equal(second.json().id,first.json().id);
   const stored=(await owner.query('SELECT outcome,version FROM sales_command_journal WHERE id=$1',[jid])).rows[0];assert.equal(stored.version,2);assert.equal(stored.outcome.status,'cancelled');
+  for(const result of [first.json(),second.json()])assert.deepEqual(result,{...stored.outcome,replayed:result.replayed});
+  const completedJournal=await call('GET',commands,finance);assert.equal(completedJournal.statusCode,200,completedJournal.body);
+  assert.deepEqual(completedJournal.json(),(await runtime.query('SELECT public.sales_command_list($1,$2) result',[f.finance_id,0])).rows[0].result);
   await assert.rejects(owner.query("UPDATE sales_command_journal SET outcome='{}'::jsonb WHERE id=$1",[jid]));
   await assert.rejects(owner.query('DELETE FROM sales_command_journal WHERE id=$1',[jid]));
   assert.equal((await runtime.query("SELECT has_function_privilege(current_user,'public.proceeds_decide_internal(uuid,uuid,integer,text,text)','EXECUTE') allowed")).rows[0].allowed,false);

@@ -14,6 +14,9 @@ describe('usd', () => {
     expect(usd(null)).toBe('—');
     expect(usd('abc')).toBe('—');
     expect(usd(1.5)).toBe('—');
+    expect(usd(Number.MAX_SAFE_INTEGER+1)).toBe('—');
+    expect(usd('0x10')).toBe('—');
+    expect(usd(' ')).toBe('—');
   });
 });
 
@@ -27,6 +30,9 @@ describe('usdToCents', () => {
     expect(usdToCents('1.234')).toBeNull();
     expect(usdToCents('-5')).toBeNull();
     expect(usdToCents('')).toBeNull();
+    expect(usdToCents('1,2')).toBeNull();
+    expect(usdToCents('1,,000')).toBeNull();
+    expect(usdToCents('1.2,3')).toBeNull();
   });
 });
 

@@ -56,7 +56,7 @@ export function inspectContainerBases(source){
    else if(flags.includes('--from')||/--from\s*=/.test(line))bases.push({image:'unsupported COPY source',pinned:false});
    continue;
   }
-  if(/^\s*RUN\s+--mount(?:=|\s)/i.test(line)){bases.push({image:'unresolved RUN mount source',pinned:false});continue}
+  if(/^\s*RUN\s+(?:(?:--[a-z-]+(?:=[^\s]+)?\s+)*?)--mount(?:=|\s)/i.test(line)){bases.push({image:'unresolved RUN mount source',pinned:false});continue}
   if(!/^\s*FROM\s/i.test(line))continue;
   stageCount++;
   const parts=line.trim().split(/\s+/);let i=1;

@@ -35,6 +35,7 @@ class Party {
     required this.status,
     required this.kycStatus,
     required this.version,
+    this.equityEligible = false,
   });
 
   factory Party.fromJson(Map<String, dynamic> json) {
@@ -47,6 +48,7 @@ class Party {
       status: reqString(json, 'status'),
       kycStatus: reqString(json, 'kyc_status'),
       version: reqInt(json, 'version'),
+      equityEligible: json['equity_eligible'] == true,
     );
   }
 
@@ -57,6 +59,7 @@ class Party {
   final String? preferredLanguage;
   final String status;
   final String kycStatus;
+  final bool equityEligible;
   final int version;
 }
 

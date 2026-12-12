@@ -264,14 +264,43 @@ class InvestorApi {
   }
 
   Future<Map<String, dynamic>> wallet() => _client.getJson('/api/v1/me/wallet');
+  Future<Map<String, dynamic>> withdrawalOptions() =>
+      _client.getJson('/api/v1/me/withdrawals/options');
+  Future<Map<String, dynamic>> withdrawals({int offset = 0}) =>
+      _client.getJson('/api/v1/me/withdrawals?offset=$offset');
+  Future<Map<String, dynamic>> requestWithdrawal({
+    required String bankId, required int bankVersion, required String amountCents,
+    required String idempotencyKey,
+  }) => _client.sendJson('POST', '/api/v1/me/withdrawals/reviewed',
+      {'bankAccountId': bankId, 'bankVersion': bankVersion, 'amountCents': amountCents},
+      idempotencyKey: idempotencyKey);
+
+  Future<Map<String,dynamic>> equity() => _client.getJson('/api/v1/me/equity');
+  Future<Map<String,dynamic>> equityStatement({String? before}) =>
+      _client.getJson(before==null?'/api/v1/me/equity/treasury':
+        Uri(path:'/api/v1/me/equity/treasury',queryParameters:{'before':before}).toString());
+
+  Future<Map<String, dynamic>> topUpHistory() =>
+      _client.getJson('/api/v1/me/wallet/top-ups');
+
+  Future<Map<String,dynamic>> notifications({String? before,bool unread=false}) =>
+      _client.getJson(Uri(path:'/api/v1/me/notifications',
+        queryParameters:{'unread':'$unread','before':?before}).toString());
+
+  Future<Map<String,dynamic>> markNotificationRead(String id) =>
+      _client.sendJson('POST','/api/v1/me/notifications/${Uri.encodeComponent(id)}/read',{});
 
   Future<Map<String, dynamic>> walletTransactions({
     int? limit,
     String? before,
+    String? kind,
+    String? direction,
   }) {
     final query = <String, String>{
       'limit': ?limit?.toString(),
       'before': ?before,
+      'kind': ?kind,
+      'direction': ?direction,
     };
     final path = query.isEmpty
         ? '/api/v1/me/wallet/transactions'
