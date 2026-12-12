@@ -5522,6 +5522,81 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/staff/listings/{id}/settlement-diagnostics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    before?: string;
+                    limit?: string;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            eligibleForApproval: false;
+                            /** @enum {boolean} */
+                            executionEnabled: false;
+                            items: {
+                                /** Format: date-time */
+                                capturedAt: string;
+                                evidence: {
+                                    capitalCents: string;
+                                    /** @enum {string} */
+                                    coverage: "aggregate_diagnostic_only";
+                                    /** @enum {boolean} */
+                                    eligibleForApproval: false;
+                                    escrowCents: string | null;
+                                    /** @enum {boolean} */
+                                    executionEnabled: false;
+                                    expenseCents: string;
+                                    financialRuleVersionId: string;
+                                    listingId: string;
+                                    listingStatus: string;
+                                    listingVersion: number;
+                                    listingVersionId: string;
+                                    receiptCents: string;
+                                    refundCents: string;
+                                    ruleStatus: string;
+                                };
+                                evidenceHash: string;
+                                id: string;
+                                listingVersionId: string;
+                                /** @enum {string|null} */
+                                reviewDisposition: "examined" | "needs_correction" | null;
+                                revision: number;
+                            }[];
+                            nextBefore: number | null;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/staff/listings/{id}/waiver-assessment": {
         parameters: {
             query?: never;
