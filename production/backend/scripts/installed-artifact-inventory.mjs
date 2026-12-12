@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import {createHash} from 'node:crypto';
-import {lstatSync,readdirSync,readFileSync} from 'node:fs';
-import {resolve,join,relative,sep} from 'node:path';
+import {lstatSync,readdirSync,readFileSync,readlinkSync,realpathSync} from 'node:fs';
+import {resolve,join,relative,sep,isAbsolute} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {inspectLockfile} from './dependency-preflight.mjs';
@@ -34,11 +34,23 @@ function contentDigest(root){
 export function inspectInstalledArtifacts(root,manifest,lockBytes,{runtimeOnly=false}={}){
  const lock=JSON.parse(lockBytes.toString('utf8'));
  if(inspectLockfile(manifest,lock).errors.length)throw Error('invalid lockfile');
- const packages=lock.packages,found=new Set(),components=[];
+ const packages=lock.packages,found=new Set(),components=[],executables=[];
  function walkModules(dir,scope){
   directory(dir);
   for(const entry of readdirSync(dir).sort(sort)){
-   if(entry==='.bin'||entry==='.package-lock.json')continue;
+   if(entry==='.package-lock.json'){regular(join(dir,entry));continue}
+   if(entry==='.bin'){
+    const bin=join(dir,entry);directory(bin);
+    for(const child of readdirSync(bin).sort(sort)){
+     const link=join(bin,child);const st=lstatSync(link);
+     if(!/^[A-Za-z0-9_.-]+$/.test(child)||!st.isSymbolicLink())throw Error('unsafe npm executable');
+     const target=readlinkSync(link);if(isAbsolute(target))throw Error('absolute npm executable target');
+     const targetPath=realpathSync(link),rel=relative(realpathSync(dir),targetPath).split(sep).join('/');
+     if(!rel||rel==='..'||rel.startsWith('../')||isAbsolute(rel)||rel.startsWith('.bin/'))throw Error('npm executable outside installation');
+     const bytes=regular(targetPath);executables.push({path:(scope?scope+'/':'')+'node_modules/.bin/'+child,target:rel,contentSha256:hash(bytes)});
+    }
+    continue;
+   }
    if(entry.startsWith('@')){
     if(!/^@[A-Za-z0-9_.-]+$/.test(entry)||entry==='@.'||entry==='@..')throw Error('invalid package scope');
     const scopeDir=join(dir,entry);directory(scopeDir);
@@ -64,7 +76,7 @@ export function inspectInstalledArtifacts(root,manifest,lockBytes,{runtimeOnly=f
   omitted.push(path);
  }
  components.sort((a,b)=>sort(a.path,b.path));
- return {format:'shehnat-installed-npm-inventory',formatVersion:1,mode:runtimeOnly?'runtime':'full',lockSha256:hash(lockBytes),componentCount:components.length,components,omitted:omitted.sort(sort),archiveIntegrityVerified:false,provenanceVerified:false,releaseCertified:false};
+ return {format:'shehnat-installed-npm-inventory',formatVersion:1,mode:runtimeOnly?'runtime':'full',lockSha256:hash(lockBytes),componentCount:components.length,components,executables:executables.sort((a,b)=>sort(a.path,b.path)),omitted:omitted.sort(sort),archiveIntegrityVerified:false,provenanceVerified:false,releaseCertified:false};
 }
 export function parseDpkgInventory(output){
  const records=[],seen=new Set();

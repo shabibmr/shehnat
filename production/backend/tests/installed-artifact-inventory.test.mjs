@@ -31,3 +31,11 @@ test('dpkg inventory includes installed versions and architecture and rejects ma
  assert.deepEqual(result.components,[{name:'libc6:amd64',version:'2.36-9+deb12u7',architecture:'amd64'}]);assert.equal(result.securityScanVerified,false);
  assert.throws(()=>parseDpkgInventory(line+'\n'+line),/duplicate/);assert.throws(()=>parseDpkgInventory('invalid'),/invalid/);
 });
+
+test('npm executable inventory rejects links outside installed modules',t=>{
+ const {root}=fixture(t),bin=join(root,'node_modules/.bin');mkdirSync(bin);
+ symlinkSync('../alpha/index.js',join(bin,'alpha'));
+ const first=inspectInstalledArtifacts(root,manifest,lock);assert.equal(first.executables[0].target,'alpha/index.js');
+ writeFileSync(join(root,'outside.js'),'unsafe');symlinkSync('../../outside.js',join(bin,'outside'));
+ assert.throws(()=>inspectInstalledArtifacts(root,manifest,lock),/outside installation/);
+});
