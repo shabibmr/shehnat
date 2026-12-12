@@ -11,13 +11,18 @@ const code=/^[a-z][a-z0-9_]{0,49}$/;
 const amount=(s:unknown,positive:boolean)=>typeof s==='string'&&/^(0|[1-9][0-9]{0,18})$/.test(s)&&BigInt(s)<=9223372036854775807n&&(!positive||BigInt(s)>0n);
 export type PaymentEvidence=VerifiedPaymentEvent&{payloadHash:string;executionEnabled:false};
 export async function verifyPaymentEvidence(providerCode:string,raw:Uint8Array,headers:Readonly<Record<string,string>>,providers:ReadonlyMap<string,PaymentProviderVerifier>,signal:AbortSignal):Promise<PaymentEvidence>{
- if(!code.test(providerCode)||!(raw instanceof Uint8Array)||raw.byteLength===0||raw.byteLength>1048576)throw Error('invalid payment envelope');
+ if(typeof providerCode!=='string'||!code.test(providerCode)||!(raw instanceof Uint8Array)||raw.byteLength===0||raw.byteLength>1048576)throw Error('invalid payment envelope');
  const provider=providers.get(providerCode);if(!provider||provider.providerCode!==providerCode)throw Error('payment provider not configured');
+ // Reject ambiguous header names and unbounded values before crossing the verifier boundary.
+ if(!headers||typeof headers!=='object'||Array.isArray(headers))throw Error('invalid payment headers');
+ const entries=Object.entries(headers),names=new Set<string>();let headerBytes=0;
+ if(entries.length>64)throw Error('invalid payment headers');
+ for(const [name,value] of entries){const lower=name.toLowerCase();if(!/^[!#$%&'*+.^_`|~0-9A-Za-z-]{1,128}$/.test(name)||names.has(lower)||typeof value!=='string'||/[\r\n\x00]/.test(value)||Buffer.byteLength(value,'utf8')>8192)throw Error('invalid payment headers');names.add(lower);headerBytes+=Buffer.byteLength(name)+Buffer.byteLength(value);if(headerBytes>32768)throw Error('invalid payment headers')}
  // Snapshot exact bytes, don't reserialize incoming JSON.
  const bytes=Buffer.from(raw),payloadHash=createHash('sha256').update(bytes).digest('hex');
  signal.throwIfAborted();
  let event:VerifiedPaymentEvent;
- try{event=await provider.verify(bytes,{...headers},signal)}catch{throw Error('payment verification failed')}
+ try{event=await provider.verify(bytes,Object.fromEntries(entries),signal)}catch{throw Error('payment verification failed')}
  signal.throwIfAborted();
  if(createHash('sha256').update(bytes).digest('hex')!==payloadHash)throw Error('payment payload changed');
  if(!event||event.providerCode!==providerCode||![event.eventId,event.transactionRef,event.merchantReference].every(v=>typeof v==='string'&&reference.test(v))||event.currency!=='USD'||!amount(event.amountCents,true)||(event.feeCents!==null&&!amount(event.feeCents,false))||!['confirmed','failed','pending','unknown'].includes(event.outcome))throw Error('invalid payment evidence');
