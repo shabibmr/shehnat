@@ -22,8 +22,32 @@ runs:
         if [[ "$RUNNER_OS" == Linux ]]; then
           bin="/usr/lib/postgresql/${PG_VERSION}/bin"
           if [[ ! -x "$bin/initdb" ]]; then
+            # Only on disposable GitHub-hosted runners: isolate the unrelated
+            # Microsoft feed that can fail with HTTP 403 during PGDG installation.
+            # Never disable signature checks, and restore the source on exit.
+            saved_sources=()
+            source_backup=""
+            restore_sources() {
+              for source in "${saved_sources[@]}"; do
+                sudo mv "$source_backup/$(basename "$source")" "$source"
+              done
+              if [[ -n "$source_backup" ]]; then rmdir "$source_backup"; fi
+            }
+            if [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]]; then
+              source_backup="$(mktemp -d "$RUNNER_TEMP/apt-source.XXXXXX")"
+              trap restore_sources EXIT
+              for source in /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources; do
+                [[ -f "$source" && ! -L "$source" ]] || continue
+                if grep -Fq 'https://packages.microsoft.com/ubuntu/24.04/prod' "$source" &&
+                   ! grep -E '^[^#]*https?://' "$source" | grep -Fv 'https://packages.microsoft.com/ubuntu/24.04/prod'; then
+                  sudo mv "$source" "$source_backup/$(basename "$source")"
+                  saved_sources+=("$source")
+                fi
+              done
+            fi
             sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y > /dev/null
             sudo apt-get install -y --no-install-recommends "postgresql-${PG_VERSION}" > /dev/null
+            if [[ -n "$source_backup" ]]; then restore_sources; trap - EXIT; fi
           fi
         else
           bin="/opt/homebrew/opt/postgresql@${PG_VERSION}/bin"

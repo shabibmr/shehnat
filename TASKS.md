@@ -750,3 +750,54 @@ Owner explicitly approves integration of gated engineering foundations in PR #88
 - [ ] BE-CS-R3 — Approved mandatory consent enforcement, revocation and applicable financial consent rules.
 
 Preserve all ten existing BE-21/22/23/24/30 R1/R2 residuals, BE-20-R1–R5, all 102 historical migration identities and exact candidate 132–138, original branches, closed financial gates, provider/legal policy blockers, consolidated and exact-release browser acceptance and staging UAT. No live migration, deployment or financial activation approved. Scoped checkpoints: BE-25-PROVIDER-DEADLINE.md, BE-26-RESTORE-ACCEPTANCE.md, BE-27-DEPENDENCY-ACCEPTANCE-FINDINGS.md, BE-28-WORKER-HEALTH.md, BATCH-2-LEGAL-LIFECYCLE.md and BATCH-2-COMMENT-PROJECTION.md.
+
+
+## Backend Batch 3 candidate checkpoint (2026-12-12)
+
+- [ ] Continue all seven BE-23-R1, BE-24-R1/R2, BE-27-R1, BE-28-R1/R2 and BE-CS-R2 residuals. Initial functional slices authored and consolidated; exact generation and fresh acceptance pending. No residual closed. See [source reconciliation and workstream evidence](docs/production/BACKEND-BATCH3-RECONCILIATION-20261212.md).
+- Preserve 25 residual requirements, candidate migrations 139–142 and all historical identities. No financial or legal policy approval inferred. No live migration, deployment, provider or worker activation. Staging UAT and consolidated/exact-release browser acceptance remain mandatory.
+
+
+### Backend Batch 3 iteration 2 candidate (2026-12-12)
+
+- All five workstreams advanced: amendment notice rollback, exact restricted worker capabilities and fixed-label queue metrics, real restricted export HTTP/processor regression, reproducible extracted npm artifact evidence, staff comment reassignment race and pagination. Fresh CI pending. No residual closed.
+- Preserve accepted historical Batch 2 delta against main 17871646 instead of moving HEAD; independent Batch 3 PG17/18 upgrade fixture checks all 109 historical migrations and four candidate migrations.
+- Migration reservation conflict: Investor PR #89 head ff21f5792e9f76b4f8d41bc8093e5af160a7386b adds 139_investor_core_read_models.sql, while backend candidate has 139_outbox_queue_health.sql. No renumbering or merge until candidate reservation and operator-verified applied histories are coordinated. Neither PR is evidence of applied history.
+- Exact generated declaration output not yet obtained; preserve drift gate. No live operations or financial policy changes. See [iteration 2 evidence](docs/production/BACKEND-BATCH3-ITERATION2-20261212.md).
+
+### Backend Batch 3 iteration 3 first CI remediation (2026-12-12)
+
+- PR #90 initial head 17f1d86379f6b711473445697ef7aef7c48a8acb: six of ten workflows passed. Database validation, PG18 integration and PG17 backend integration fail on the same fixture terminator at tests/065_shipment_amendments_smoke.sql:524 (END $; rather than END $$;). Restore delimiter without removing assertions. Batch 3 PG17/18 upgrade jobs 150556229912 and 150556230136 passed; historical upgrade/restore jobs passed. Browser policy passed and three browser jobs deferred.
+- Admin contract job 150556229520 generated declarations successfully but mandatory drift failed. Recovered artifact 16606129103 from run 48950481826, archive SHA-256 0d5a737bb2c173e5eceefe701daf942c157f64f048b4c47ecbdd4f7aefd633b6; exact schema blob 6a106abb186c3e58fef69b947ed1b3ca1f289c01 (657834 bytes). Applied actual generator diff and verified exact artifact blob, no manually authored schema. Fresh CI required.
+- Dependency evidence and reproducibility workflows passed (48950481832, 48950481778). OS vulnerability assessment, provenance, broader notifications, performance, production observability and staff comment restricted runtime acceptance remain open. All 25 residuals retained. Migration 139 collision remains unresolved; no deployed applied-history evidence available, no renumbering or changes to PR #89. No live operations or activation.
+
+- Follow-up CI at 8baeb2f24045276e420cb8d3cbe4f3b5f9432705: mandatory API drift and Admin build passed; database validation passed. Both PG17 job 150557802191 and PG18 job 150557802495 completed 200/201 tests, zero skips, with the same staff comment fixture error `invalid initial request` in `common_guard_request_insert`. Correct fixture to create an unassigned initial request and use the existing authorized assignment command and actual version, including held-transaction reassignment. No production authorization change. Fresh CI required. Installed artifact 16606253705 verified: production/staging each 96 npm packages, five executable links, 88/122 OS packages respectively. OS vulnerability scan/provenance still outstanding.
+
+### Backend Batch 3 iteration 4 (2026-12-12)
+
+- PR #90 head fb1774ced8e16e631b1765c4a017a8836143db33: 10/11 workflows passed. PG17 job 150558644217 and PG18 job 150558643902 each passed 201/201 with zero skips, including assigned staff comments, real restricted report processor HTTP and worker capability isolation. API drift, Admin/Investor, dependency evidence/reproducibility, financial reference, staging security and adapters passed. Database 48951212383 passed 11/12 jobs: fresh PostgreSQL 17 and both exact Batch 3 upgrade jobs passed. Sole failed job 150558645137 stopped during local PostgreSQL provisioning because packages.microsoft.com returned HTTP 403; no database assertion failed in that job. Previous head 8baeb2f2 passed all twelve database jobs.
+- Targeted hosted-runner PostgreSQL provisioning correction temporarily isolates only the dedicated unrelated Microsoft prod source on GitHub-hosted Ubuntu, then restores it. Keep signed Ubuntu/PGDG sources, fail-closed provisioning, disposable cluster checks and all assertions. No manual reruns.
+- Add fixed-copy in-app-only templates for applied amendment, delay report/resolve and application comment; retain unchanged external provider allowlist. Extend real shipment notice fixture with owned inbox projection, foreign-read denial and own read marker. Remaining domain producer coverage and release acceptance open.
+- Add explicit-policy queue alert evaluation (exact decimal thresholds, stale/future sample rejection, bounded labels), no production transport or thresholds. Extend operations report fixture for maximum permitted 366-day window timing and oversized-window denial; this is synthetic timing only, not workload/SLO certification. BE-24 retention remains policy-dependent.
+- Add Debian Security Tracker evidence collection for actual production/staging runtime images: source package versions cross-checked against binary inventory, verified Debian bookworm release and image identity, exact snapshot hash and dpkg version ordering, open/undetermined/older-than-fix/unknown coverage retained. No assumption of zero vulnerabilities or signed provenance; collect actual evidence and review findings before release. Current iteration does not activate any scanner service.
+- Migration 139 collision remains with Investor PR #89 head ff21f5792e9f76b4f8d41bc8093e5af160a7386b; no operator-verified deployed applied history obtained. Preserve both candidate files and all original branches. All 25 residual requirements remain open until authorized scope and complete acceptance; no release, provider, production worker, financial activation or live database operations.
+
+
+### Backend Batch 3 iteration 5 checkpoint (2026-12-12)
+
+- Prior candidate 6fb1c5e6e4e42654040135dba0aea56a21f6eb2f passed all 11 workflows; PG17/18 each 203/203, DB 12/12 jobs. Actual Debian assessment identifies 13 fixed-version gaps across five source packages in each image. Targeted upgrades with fail-closed installed-version floors authored; fresh image build and assessment required. Add wrong-lease notice isolation, repeated populated report timing and bounded disposable worker supervision. See [iteration 5 evidence](docs/production/BACKEND-BATCH3-ITERATION5-20261212.md). All 25 residuals, all 113 migration files, browser/staging/financial gates and 139 collision blocker preserved.
+
+
+### Backend Batch 3 iteration 6 checkpoint (2026-12-12)
+
+- Previous head 96a2b02910633395f2e1b89a411694e3ae680b88 all 11 workflows passed, DB 12/12, PG17/18 each 204/204. Rebuilt artifact 16607746362 verifies all thirteen prior fixable advisory records eliminated from both images, no new findings, no remaining known fixed-version gaps in same snapshot. Remaining open/undetermined and missing coverage retained; no release certification. Extend urgency evidence, notification retry/lease recovery, real worker shutdown and service health, concurrent restricted reporting and staff foreign/revoked access regressions. Fresh CI required. All 113 migration files and 25 residual requirements preserved; 139 collision still blocked. See [iteration 6 evidence](docs/production/BACKEND-BATCH3-ITERATION6-20261212.md).
+
+
+### Backend Batch 3 iteration 7 checkpoint (2026-12-12)
+
+- Prior head 651c84775c60b49cecf571a15efeaec05bf2df94 passed all 11 workflows, database 12/12, PG17/18 each 205/205. Fresh artifact 16607778541 verifies zero remaining fixed-version gaps and no new source/advisory findings versus iteration 5. Audit all seven residuals against CS-04/10/11/13, onboarding, trade and reporting specs; distinguish verified engineering from remaining domain catalogue, retention/workload, provenance and production supervision dependencies. Implement customer inbox projection and explicit opt-in disposable queue alert transitions with focused tests. Fresh CI pending. All 113 migration files and 25 residual IDs preserved; migration 139 collision still blocked. See [iteration 7 scope evidence](docs/production/BACKEND-BATCH3-ITERATION7-20261212.md).
+
+
+### Backend Batch 3 iteration 8 — engineering acceptance checkpoint (2026-12-12)
+
+- Exact engineering revision b34c8bfde6a82e709ae6a2a3c72160fdfc31a189 passed 11/11 workflows, DB 12/12, PG17/18 each 209/209, API contracts 19/19 with drift, dependency evidence 20/20 and reproducibility 3/3. Fresh verified artifact 16608870349 confirms all 13 known fixed-version gaps resolved in both images; remaining open/undetermined/unknown-coverage security records retained. No code failures or additional approved functionality gap identified. See [engineering acceptance and owner-decision manifest](docs/production/BACKEND-BATCH3-ENGINEERING-ACCEPTANCE-20261212.md). All seven Batch 3 residuals and all 25 backend residual IDs remain open; owner scope approval and migration 139 coordination remain merge blockers. Preserve 113 migration files, exact API, original branches, consolidated browser acceptance, staging UAT and financial gates. Documentation-only reconciliation; no launch, policy assumption or additional manual runs.

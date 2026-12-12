@@ -21,7 +21,7 @@ jobs:
           node-version: '24'
       - name: Verify lockfile SBOM and graph
         run: |
-          node --test production/backend/tests/dependency-preflight.test.mjs
+          node --test production/backend/tests/dependency-preflight.test.mjs production/backend/tests/installed-artifact-inventory.test.mjs
           node production/backend/scripts/dependency-sbom.mjs --cyclonedx > "$RUNNER_TEMP/backend-sbom.json"
       - name: Actual registry advisory verification
         if: always()

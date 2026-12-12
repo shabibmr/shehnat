@@ -30,4 +30,5 @@ fi
 [[ $(p -c "SELECT version FROM shipment_execution_runs WHERE shipment_id='$shipment'") == 2 ]]
 [[ $(p -c "SELECT b.balance_cents FROM ledger_balances b JOIN ledger_accounts a ON a.id=b.account_id WHERE a.listing_id='$listing' AND a.kind='escrow'") == "$baseline" ]]
 [[ $(p -c 'SELECT count(*) FROM ledger_transactions') == "$before" ]]
+[[ $(p -c "SELECT count(*) FROM outbox_events e JOIN shipment_change_events h ON h.id=e.aggregate_id WHERE e.aggregate_type='shipment_change_event' AND e.event_type='shipment.amendment_applied' AND h.amendment_id IN ('$a_req','$b_req')") == 1 ]]
 echo 'PASS concurrent amendment approval: one overlay revision, original plan and ledger unchanged'
