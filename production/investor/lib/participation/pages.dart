@@ -178,6 +178,7 @@ class HomePage extends StatelessWidget {
         _gap,
         InvestorReadView(bloc:c.watch<FinancialScope>().portfolio,builder:(p){
           final summary=p.summary;
+          final statusCounts=summary?.statusCounts;
           final gross=summary?.contributedCents??p.items.fold(BigInt.zero,(sum,h)=>sum+BigInt.parse(h.contributedCents)).toString();
           final refunds=summary?.refundedCents??p.items.fold(BigInt.zero,(sum,h)=>sum+BigInt.parse(h.refundedCents)).toString();
           return ShehnatPanel(title:summary==null?(p.hasMore?'Portfolio · loaded page':'Portfolio · loaded records'):'Portfolio summary',child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -186,6 +187,11 @@ class HomePage extends StatelessWidget {
             Text('Net contributed capital · USD ${_amount((BigInt.parse(gross)-BigInt.parse(refunds)).toString())}'),
             const Text('Contributions less refunds; not outstanding exposure after settlement.'),
             if(summary!=null)Text('Account holdings: ${summary.holdingCount}'),
+            if(statusCounts!=null)...[
+              Text('Active holdings: ${statusCounts.live}'),
+              Text('Completed holdings: ${statusCounts.completed}'),
+              Text('Holdings with other listing statuses: ${statusCounts.other}'),
+            ],
             Text('Holdings shown: ${p.items.length}'),
             if(summary==null&&p.hasMore)const Text('Partial summary — more holdings are available.'),
             if(summary==null&&!p.hasMore)const Text('Loaded records only; account-wide totals are unavailable.'),

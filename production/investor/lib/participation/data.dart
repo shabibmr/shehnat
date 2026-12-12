@@ -63,18 +63,47 @@ void _verifyPageSnapshot(String? expected,String? actual) {
   }
 }
 
+typedef PortfolioStatusCounts = ({String live, String completed, String other});
+
 class PortfolioSummary {
-  PortfolioSummary.fromJson(Map<String,dynamic> json)
-    : contributedCents=reqCents(json,'contributedCents'),
-      refundedCents=reqCents(json,'refundedCents'),
-      holdingCount=reqString(json,'holdingCount') {
-    if(!RegExp(r'^(?:0|[1-9][0-9]*)$').hasMatch(holdingCount)||
-       BigInt.parse(contributedCents)<BigInt.zero||BigInt.parse(refundedCents)<BigInt.zero){
+  PortfolioSummary.fromJson(Map<String, dynamic> json)
+    : contributedCents = reqCents(json, 'contributedCents'),
+      refundedCents = reqCents(json, 'refundedCents'),
+      holdingCount = _count(json, 'holdingCount'),
+      statusCounts = json.containsKey('statusCounts')
+          ? _readStatusCounts(asMap(json['statusCounts']))
+          : null {
+    if (BigInt.parse(contributedCents) < BigInt.zero ||
+        BigInt.parse(refundedCents) < BigInt.zero) {
       throw const FormatException('Invalid portfolio summary');
     }
+    final counts = statusCounts;
+    if (counts != null &&
+        BigInt.parse(counts.live) + BigInt.parse(counts.completed) +
+            BigInt.parse(counts.other) != BigInt.parse(holdingCount)) {
+      throw const FormatException('Portfolio status counts do not match the total');
+    }
   }
-  final String contributedCents,refundedCents,holdingCount;
-  (String,String,String) get key=>(contributedCents,refundedCents,holdingCount);
+
+  final String contributedCents, refundedCents, holdingCount;
+  final PortfolioStatusCounts? statusCounts;
+
+  (String, String, String, PortfolioStatusCounts?) get key =>
+      (contributedCents, refundedCents, holdingCount, statusCounts);
+
+  static String _count(Map<String, dynamic> json, String key) {
+    final value = reqString(json, key);
+    if (!RegExp(r'^(?:0|[1-9][0-9]*)$').hasMatch(value)) {
+      throw FormatException('Invalid portfolio count', key);
+    }
+    return value;
+  }
+
+  static PortfolioStatusCounts _readStatusCounts(Map<String, dynamic> json) => (
+    live: _count(json, 'live'),
+    completed: _count(json, 'completed'),
+    other: _count(json, 'other'),
+  );
 }
 
 class PortfolioData {
