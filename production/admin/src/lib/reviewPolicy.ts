@@ -16,8 +16,16 @@ export function exposureDecision(defaultCents:string|null|undefined,canOverride:
 export function decisionNeedsReason(action:DecisionAction,override=false){return action!=='approve'||override;}
 export function validReviewerSelection(items:{id:string}[],selected:string,current:string|null){return selected!==current&&items.some(x=>x.id===selected);}
 
+// The transport contract requires all these fields, but the UI guard must
+// still reject older or malformed responses that omit approval-critical data.
+// Keep the generated type strict and explicitly model the defensive boundary.
+type UntrustedApprovalFields = 'shareholderListing'|'financialRulesReady'|'independentApprover'|'standInCents';
+type ShareholderApprovalInput =
+ Pick<ShareholderReview,'version'|'waiverRequested'|'buyerPartyId'|'managerShareholder'|'financialExecutionEnabled'|'buyerEligible'> &
+ {[K in UntrustedApprovalFields]?: ShareholderReview[K]|undefined};
+
 /** UI guard only; the server still enforces authorization, eligibility and posting. */
-export function shareholderApprovalError(review:ShareholderReview|undefined,version:number|undefined,unavailable:boolean):string|undefined{
+export function shareholderApprovalError(review:ShareholderApprovalInput|undefined,version:number|undefined,unavailable:boolean):string|undefined{
  if(unavailable||!review||version===undefined||review.version!==version||typeof review.shareholderListing!=='boolean')
   return 'Reload and verify the current Shareholder review before approval.';
  if((review.shareholderListing||review.waiverRequested||review.buyerPartyId||review.managerShareholder)&&(!review.financialExecutionEnabled||review.financialRulesReady!==true))

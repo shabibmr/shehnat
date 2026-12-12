@@ -54,70 +54,16 @@ export type Country = ReadResponse<'/api/v1/meta/countries'>['items'][number];
 
 export type Category = ReadResponse<'/api/v1/meta/categories'>['items'][number];
 
-export interface Setting {
-  key: string;
-  value: unknown;
-  value_type: string;
-  category: string;
-  is_editable: boolean;
-  version: number;
-}
+type SettingsResponse=paths['/api/v1/staff/settings']['get']['responses'][200]['content']['application/json'];
+export type Setting=SettingsResponse['items'][number];
 
 export type AssessmentOutcome = 'acceptable' | 'unacceptable' | 'review';
 
-// Staff listing detail (listings.ts `detail`). numeric(…) columns arrive as strings.
-export interface ListingPlan {
-  id: string;
-  revision: number;
-  name: string;
-  category_id: string;
-  origin_country_id: string;
-  destination_country_id: string;
-  manager_capital_pct: string; // Deal Broker deposit %
-  investor_profit_pct: string; // Investor share %
-  minimum_investment_cents: Cents;
-  funding_target_cents: Cents;
-  expected_sale_cents: Cents;
-  cycle_days: number;
-  product_certificate: string | null;
-  created_at: string;
-}
-
-export interface ShipmentStep {
-  id: string;
-  sequence_no: number;
-  name: string;
-  owner_kind: 'manager' | 'operations' | string;
-  planned_duration_days: number;
-  planned_cost_cents: Cents;
-  stage_no: number | null;
-  verification_required: boolean;
-  status: string;
-  requirements: { document_type: string; required: boolean }[];
-}
-
-export interface Shipment {
-  id: string;
-  shipment_number: number;
-  name: string;
-  planned_start_days: number;
-  expected_goods_cost_cents: Cents;
-  expected_sale_cents: Cents;
-  container_description: string | null;
-  items: { id: string; description: string; quantity: string; unit: string }[];
-  steps: ShipmentStep[];
-}
-
-export interface ListingDetail {
-  approvedShareholder?: {shareholder_listing:boolean;deposit_waived:boolean;manager_shareholder:boolean;stand_in_bps:number|null;stand_in_cents:Cents|null;shareholder_share_bps:number;reserve_share_bps:number;stand_in_funded:boolean;stand_in_refunded:boolean}|null;
-  shareholder?: {shareholderListing:boolean;managerShareholder?:boolean;waiverRequested:boolean;financialExecutionEnabled:boolean};
-  listing: { id: string; listing_number: string; status: string; current_revision: number; created_at: string };
-  plan: ListingPlan | null;
-  shipments?: Shipment[];
-  parties?: { role_code: 'manager' | 'buyer' | 'supplier' | string; counterparty_name: string | null; country_id: string | null }[];
-  evidence?: { document_version_id: string; purpose: string }[];
-  totals?: { calculated_target_cents: Cents; calculated_sale_cents: Cents; calculated_cycle_days: number | string };
-}
+// Preserve nullable approved plans and historical snapshots from the generated transport contract.
+export type ListingDetail=paths['/api/v1/staff/listings/{id}']['get']['responses'][200]['content']['application/json'];
+export type ListingPlan=NonNullable<ListingDetail['plan']>;
+export type Shipment=NonNullable<ListingDetail['shipments']>[number];
+export type ShipmentStep=Shipment['steps'][number];
 
 export type DecisionAction = 'approve' | 'reject' | 'return';
 
@@ -129,10 +75,10 @@ export interface Decision {
 
 export type RejectedRegistration = ReadResponse<'/api/v1/staff/registrations/rejected'>['items'][number];
 export type MasterKind = 'country-restrictions' | 'prohibited-goods' | 'product-categories';
-export interface MasterRow {id:string;version:number;name?:string;code?:string;parent_id?:string|null;is_active?:boolean;sort_order?:number;country_id?:string;restriction_type?:string;reason?:string;revoked_at?:string|null;effective_to?:string|null}
+export type MasterRow = ReadResponse<'/api/v1/staff/master-data/{kind}'>['items'][number];
 export interface MasterEdit {id?:string;version?:number;name:string;active:boolean;reason:string}
-export interface ShareholderCandidate {id:string;display_name:string|null;shareholder_status:string;version:number;eligible:boolean}
-export interface ShareholderReview {financialRulesReady?:boolean;standInBps?:number|null;standInCents?:Cents|null;independentApprover?:boolean;shareholderListing?:boolean;managerShareholder?:boolean;buyerPartyId:string|null;buyerName:string|null;buyerEligible:boolean;waiverRequested:boolean;version:number;canSelectBuyer:boolean;canAuthorizeWaiver:boolean;candidates:{id:string;display_name:string|null}[];hasMore:boolean;financialExecutionEnabled:boolean}
+export type ShareholderCandidate = ReadResponse<'/api/v1/staff/shareholder-candidates'>['items'][number];
+export type ShareholderReview = ReadResponse<'/api/v1/staff/listing-reviews/{id}/shareholder'>;
 export const api = {
   shareholders:(offset:number)=>request<ReadResponse<'/api/v1/staff/shareholder-candidates'>>('GET',`/api/v1/staff/shareholder-candidates?offset=${offset}`),
   setShareholder:(id:string,version:number,active:boolean,reason:string)=>request<paths['/api/v1/staff/shareholders/{id}']['patch']['responses'][200]['content']['application/json']>('PATCH',`/api/v1/staff/shareholders/${id}`,{version,active,reason}),
@@ -165,7 +111,7 @@ export const api = {
 
   countries: () => request<ReadResponse<'/api/v1/meta/countries'>>('GET', '/api/v1/meta/countries'),
   categories: () => request<ReadResponse<'/api/v1/meta/categories'>>('GET', '/api/v1/meta/categories'),
-  settings: () => request<{ items: Setting[] }>('GET', '/api/v1/staff/settings'),
+  settings: () => request<SettingsResponse>('GET', '/api/v1/staff/settings'),
 
   kycReview: (id: string) => request<KycReview>('GET', `/api/v1/staff/kyc/${id}`),
   kycCheck: (
