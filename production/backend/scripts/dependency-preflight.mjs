@@ -38,10 +38,20 @@ export function inspectLockfile(manifest,lock){
 export function inspectContainerBases(source){
  const bases=[];
  // Unsupported continuation/directive syntax must not silently evade base inventory.
- if(/^\s*#\s*escape\s*=/im.test(source)||/^\s*FROM\b[^\r\n]*\\\s*$/im.test(source))return [{image:'unsupported Dockerfile syntax',pinned:false}];
- const stages=new Set();
+ if(/^\s*#\s*escape\s*=/im.test(source)||/^\s*(FROM|COPY|ADD|RUN)\b[^\r\n]*\\\s*$/im.test(source))return [{image:'unsupported Dockerfile syntax',pinned:false}];
+ const stages=new Set();let stageCount=0;
  for(const line of source.split(/\r?\n/)){
+  if(/^\s*(COPY|ADD)\s/i.test(line)){
+   const flags=line.trim().split(/\s+/).slice(1);
+   const from=flags.find(x=>x.startsWith('--from='));
+   if(from){const image=from.slice(7);const internal=stages.has(image.toLowerCase())||(/^(0|[1-9][0-9]*)$/.test(image)&&Number(image)<stageCount-1);
+    if(!internal)bases.push({image,pinned:/^[A-Za-z0-9_./:-]+@sha256:[0-9a-f]{64}$/.test(image)})}
+   else if(flags.includes('--from')||/--from\s*=/.test(line))bases.push({image:'unsupported COPY source',pinned:false});
+   continue;
+  }
+  if(/^\s*RUN\s+--mount(?:=|\s)/i.test(line)){bases.push({image:'unresolved RUN mount source',pinned:false});continue}
   if(!/^\s*FROM\s/i.test(line))continue;
+  stageCount++;
   const parts=line.trim().split(/\s+/);let i=1;
   if(parts[i]?.startsWith('--platform='))i++;
   const image=parts[i];const rest=parts.slice(i+1);
