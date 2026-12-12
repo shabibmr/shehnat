@@ -434,3 +434,11 @@ Migration 065. PR #55 merged with five passing workflows at c1bd637. Combined sy
 - [ ] Complete financial incident resolution with resale buyer/country/shareholder/market review, verified insurance/salvage receipts and late recovery disposition. Do not merge partial scope or invent unresolved policy.
 - [ ] Staging UAT and financial release authorization; no live migrations, deployment or gate activation.
 See [BE-20 specification](docs/production/trade-finance/SHIPMENT_AMENDMENTS.md).
+
+## Local verification pipeline (12 December 2026)
+- [x] Add macOS repository-local verification entry point at `scripts/verify_all.sh`: discover production Flutter packages, run dependency resolution, non-mutating format checks, static analysis, unit/widget tests with coverage, and run npm test scripts for production Node packages with lockfiles.
+- [x] Add operator runbook at `docs/development/LOCAL_VERIFICATION_MACOS.md` with prerequisites, command, report locations and explicit boundaries for Supabase, device integration tests, native signing and staging UAT.
+- [x] Ignore local verification output in Git; generated reports and coverage must not be committed by default.
+- [ ] P0 Run the script on the developer's macOS machine, fix all failures, and attach the consolidated summary. This repository-side environment cannot execute the user's local Mac test suite.
+- [ ] P0 Audit all production package manifests and add explicit backend, Supabase pgTAP, integration/device and native checks where the corresponding local services and test harness are available. Never run destructive database resets against shared or production environments.
+- [ ] Keep task completion and release acceptance separate: a local green run does not establish live staging UAT, signed-device acceptance or financial policy approval.

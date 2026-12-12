@@ -8,21 +8,7 @@ permissions:
   contents: read
 jobs:
   pg18-validation:
-    runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:18
-        env:
-          POSTGRES_PASSWORD: ci-only
-          POSTGRES_DB: adm006_validation
-        ports: ['5432:5432']
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 12
-    env:
-      DATABASE_URL: postgresql://postgres:ci-only@localhost:5432/adm006_validation
+    runs-on: [self-hosted, macOS, ARM64, shehnat]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -30,7 +16,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - uses: ./.github/actions/local-postgres
+        with:
+          version: '18'
+          database: adm006_validation
       - run: bash database/validate.sh
       - name: Provision restricted disposable API login
         run: |
@@ -43,10 +32,16 @@ jobs:
       - run: npm test
         working-directory: production/backend
         env:
-          RESTRICTED_ONBOARDING_DATABASE_URL: postgresql://shehnat_ci_onboarding:ci-onboarding-only@localhost:5432/adm006_validation
+          RESTRICTED_ONBOARDING_DATABASE_URL: postgresql://shehnat_ci_onboarding:ci-onboarding-only@127.0.0.1:${{ env.CI_PG_PORT }}/adm006_validation
+      - if: always()
+        uses: ./.github/actions/local-postgres-stop
   browser:
-    # Playwright 1.56.1 supports Ubuntu 24.04, not the moving 26.04 runner.
-    runs-on: ubuntu-24.04
+    # Needs Docker Desktop running on the self-hosted runner.
+    # One shared port 55173 and Docker volume on this Mac. Extra runs wait.
+    concurrency:
+      group: shehnat-adm006-browser
+      queue: max
+    runs-on: [self-hosted, macOS, ARM64, shehnat]
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -55,14 +50,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: sudo apt-get update && sudo apt-get install -y postgresql-client
       - name: Validate shell syntax
         run: for file in production/local/*.sh; do bash -n "$file"; done
       - name: Install locked browser runner
         working-directory: production/local
         run: |
           npm ci --no-audit --no-fund
-          npx playwright install --with-deps chromium
+          npx playwright install chromium
       - name: Start real local stack and run browser tests
         run: |
           bash production/local/start.sh > /tmp/adm006-start.log 2>&1 &

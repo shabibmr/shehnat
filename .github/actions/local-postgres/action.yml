@@ -1,0 +1,37 @@
+name: Local PostgreSQL
+description: >-
+  Start a disposable PostgreSQL cluster on a free port for self-hosted macOS runners,
+  where service containers are unavailable. Exports DATABASE_URL, CI_PG_PORT and CI_PG_DIR.
+inputs:
+  version:
+    description: Homebrew postgresql@<version> major version
+    default: '17'
+  database:
+    description: Database to create
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        PG_VERSION: ${{ inputs.version }}
+        PG_DATABASE: ${{ inputs.database }}
+      run: |
+        set -euo pipefail
+        bin="/opt/homebrew/opt/postgresql@${PG_VERSION}/bin"
+        [[ -x "$bin/initdb" ]] || { echo "Missing $bin/initdb: run 'brew install postgresql@${PG_VERSION}' on the runner"; exit 1; }
+        # Disposable CI cluster only; never reuse this password anywhere else.
+        dir="$(mktemp -d "$RUNNER_TEMP/pg.XXXXXX")"
+        pwfile="$dir.pw"; printf 'ci-only' > "$pwfile"
+        "$bin/initdb" -D "$dir" -U postgres -E UTF8 --auth=scram-sha-256 --pwfile="$pwfile" > /dev/null
+        rm -f "$pwfile"
+        port="$(node -e "const s=require('net').createServer().listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close()})")"
+        "$bin/pg_ctl" -D "$dir" -o "-p $port -c listen_addresses=127.0.0.1 -k $dir" -l "$dir/server.log" -w start > /dev/null
+        PGPASSWORD=ci-only "$bin/psql" -h 127.0.0.1 -p "$port" -U postgres -d postgres -X -v ON_ERROR_STOP=1 -c "CREATE DATABASE \"$PG_DATABASE\"" > /dev/null
+        {
+          echo "DATABASE_URL=postgresql://postgres:ci-only@127.0.0.1:$port/$PG_DATABASE"
+          echo "CI_PG_PORT=$port"
+          echo "CI_PG_DIR=$dir"
+          echo "CI_PG_BIN=$bin"
+        } >> "$GITHUB_ENV"
+        echo "$bin" >> "$GITHUB_PATH"
