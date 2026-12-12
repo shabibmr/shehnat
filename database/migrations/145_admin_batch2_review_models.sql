@@ -61,7 +61,7 @@ BEGIN
  SELECT * INTO r FROM public.listing_cancellations x WHERE x.listing_id=l.id ORDER BY (x.status IN ('proposed','approved','executed')) DESC,x.created_at DESC,x.id DESC LIMIT 1;
  SELECT coalesce(sum(e.amount_cents),0),coalesce(sum(e.refund_cents),0),count(*),count(*) FILTER(WHERE NOT e.original_matched OR (e.refund_id IS NOT NULL AND e.refund_matched IS DISTINCT FROM true)),count(e.refund_id)
  INTO gross,refunded,n,bad,refund_count FROM public.admin_contribution_evidence(l.id) e;
- SELECT balance_cents INTO esc FROM public.ledger_balances WHERE listing_id=l.id AND kind='escrow';
+ SELECT b.balance_cents INTO esc FROM public.ledger_balances b JOIN public.ledger_accounts a ON a.id=b.account_id WHERE a.listing_id=l.id AND a.kind='escrow';
  gate:=public.cancellation_enabled() AND public.internal_funding_enabled();
  funding_clean:=bad=0 AND refund_count=0 AND esc IS NOT NULL AND esc=gross;
  independent:=coalesce(public.common_is_owner(p_actor) AND r.requested_by<>p_actor,false);
