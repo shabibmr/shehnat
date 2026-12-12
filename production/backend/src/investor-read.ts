@@ -9,6 +9,8 @@ const params = {type: 'object', additionalProperties: false, required: ['id'], p
 
 const pagination = {type:'object',additionalProperties:false,properties:{limit:{type:'string',pattern:'^(?:[1-9]|[1-9][0-9]|100)$'},offset:{type:'string',pattern:'^(?:0|[1-9][0-9]{0,4}|100000)$'}}};
 type Page={limit?:string;offset?:string};
+type HoldingPage=Page&{versionId?:string};
+const holdingPagination={...pagination,properties:{...pagination.properties,versionId:params.properties.id}};
 
 // Every holdings query binds the authenticated party, never a request party id.
 const holdings = `SELECT l.id,l.status,v.name,v.id AS listing_version_id,
@@ -67,10 +69,10 @@ export function registerInvestorRead(app: FastifyInstance, pool: Pool, verify: V
     return {items: result.rows.slice(0, limit), hasMore: result.rows.length > limit};
   });
 
-  app.get<{Params: {id: string};Querystring:Page}>('/api/v1/me/portfolio/:id', {schema: {security, params,querystring:pagination}}, async (req, reply) => {
+  app.get<{Params: {id: string};Querystring:HoldingPage}>('/api/v1/me/portfolio/:id', {schema: {security, params,querystring:holdingPagination}}, async (req, reply) => {
     const party = customer(await actor(req, pool, verify));
     reply.header('Cache-Control', 'no-store');
-    const result = await pool.query(holdings + ' AND l.id=$2' + group, [party, req.params.id]);
+    const result = await pool.query(holdings + ' AND l.id=$2 AND ($3::uuid IS NULL OR v.id=$3)' + group, [party, req.params.id,req.query.versionId??null]);
     if (!result.rowCount) throw new ApiError(404, 'not_found');
     // Funding pins the approved version. Fail closed rather than presenting
     // one revision's totals with another's historical contribution records.

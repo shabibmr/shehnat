@@ -24,7 +24,6 @@ import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_state.dart';
 import 'package:shehnat_investor/features/investor_data/presentation/financial_scope.dart';
 
-import 'package:shehnat_investor/features/wallet_statement/presentation/bloc/wallet_statement_event.dart';
 import 'package:shehnat_investor/features/wallet_statement/presentation/wallet_statement_view.dart';
 
 import 'data.dart';
@@ -61,6 +60,40 @@ class _ShareholderTerms extends StatelessWidget {
   );
 }
 
+
+/// URI retains historical version selection and safely escapes identifiers.
+String holdingLocation(String id,{String? versionId})=>Uri(
+  pathSegments:['','portfolio',id],queryParameters:versionId==null?null:{'versionId':versionId},
+).toString();
+
+class DetailReadLease extends StatelessWidget {
+  const DetailReadLease({super.key,required this.listingId,required this.child});
+  final String listingId;
+  final Widget child;
+  @override
+  Widget build(BuildContext context){
+    final scope=context.watch<FinancialScope>();
+    return _DetailReadLease(key:ValueKey((scope,listingId)),scope:scope,id:listingId,child:child);
+  }
+}
+
+class _DetailReadLease extends StatefulWidget {
+  const _DetailReadLease({super.key,required this.scope,required this.id,required this.child});
+  final FinancialScope scope;
+  final String id;
+  final Widget child;
+  @override
+  State<_DetailReadLease> createState()=>_DetailReadLeaseState();
+}
+
+class _DetailReadLeaseState extends State<_DetailReadLease>{
+  @override
+  void initState(){super.initState();widget.scope.retainListing(widget.id);}
+  @override
+  void dispose(){widget.scope.releaseListing(widget.id);super.dispose();}
+  @override
+  Widget build(BuildContext context)=>widget.child;
+}
 
 class JourneyPage extends StatelessWidget {
   const JourneyPage({
@@ -126,8 +159,8 @@ class _ReadView<T> extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             builder(value),
-            if (pageError != null) const ShehnatCallout(
-              message: 'Unable to load more records. Existing records are retained. Retry or refresh.',
+            if (pageError != null) ShehnatCallout(
+              message: 'Unable to load more records. Existing records are retained. Retry or refresh.'+safeSupportReference(pageError),
             ),
             if (loadingMore) const LinearProgressIndicator(),
             if (hasMore!(value)) ShehnatButton(
@@ -197,9 +230,7 @@ class HomePage extends StatelessWidget {
     id: 'DASH-01',
     title: 'Overview',
     refresh: () {
-      c.read<FinancialScope>().wallet.add(const ReadRequested());
-      c.read<FinancialScope>().listings.add(const ReadRequested());
-      c.read<FinancialScope>().portfolio.add(const ReadRequested());
+      c.read<FinancialScope>().refreshDashboardReads();
     },
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -220,13 +251,14 @@ class HomePage extends StatelessWidget {
         ),
         _gap,
         _ReadView(bloc:c.watch<FinancialScope>().portfolio,builder:(p){
-          final gross=p.items.fold(BigInt.zero,(sum,h)=>sum+BigInt.parse(h.contributedCents));
-          final refunds=p.items.fold(BigInt.zero,(sum,h)=>sum+BigInt.parse(h.refundedCents));
-          return ShehnatPanel(title:p.hasMore?'Portfolio · loaded page':'Portfolio summary',child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          final gross=p.loadedContributedCents;
+          final refunds=p.loadedRefundedCents;
+          return ShehnatPanel(title:'Portfolio · loaded holdings',child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
             Text('Recorded contributions · USD ${_amount(gross.toString())}'),
             Text('Recorded refunds · USD ${_amount(refunds.toString())}'),
             Text('Holdings shown: ${p.items.length}'),
             if(p.hasMore)const Text('Partial summary — more holdings are available.'),
+            const Text('Totals reflect loaded records, not an independently reconciled account statement.'),
           ]));
         }),
         _gap,
@@ -749,9 +781,7 @@ class PortfolioPage extends StatelessWidget {
     id: 'INV-01',
     title: 'Portfolio',
     refresh: () {
-      final scope = c.read<FinancialScope>();
-      scope.portfolio.add(const ReadRequested());
-      scope.postedReturns.add(const ReadRequested());
+      c.read<FinancialScope>().refreshPortfolioReads();
     },
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -790,10 +820,11 @@ class PortfolioPage extends StatelessWidget {
                             ),
                             const SizedBox(height: 8),
                             Text('Shipment stage ${h.stage}'),
+            if(h.versionId!=null)SelectableText('Holding revision: ${h.versionId}'),
                             const SizedBox(height: 16),
                             ShehnatButton(
                               label: 'View contribution',
-                              onPressed: () => c.push('/portfolio/${h.id}'),
+                              onPressed: () => c.push(holdingLocation(h.id,versionId:h.versionId)),
                               variant: ShehnatButtonVariant.secondary,
                             ),
                           ],
@@ -841,22 +872,23 @@ class PortfolioPage extends StatelessWidget {
 }
 
 class InvestmentDetailPage extends StatelessWidget {
-  const InvestmentDetailPage({super.key, required this.listingId});
+  const InvestmentDetailPage({super.key, required this.listingId,this.versionId});
   final String listingId;
+  final String? versionId;
   @override
   Widget build(BuildContext c) => JourneyPage(
     id: 'INV-03',
     title: 'Your contribution',
     refresh: () {
       final scope = c.read<FinancialScope>();
-      scope.holding(listingId).add(const ReadRequested());
+      scope.holding(listingId,versionId:versionId).add(const ReadRequested());
       scope.progress(listingId).add(const ReadRequested());
     },
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _ReadView(
-          bloc: c.watch<FinancialScope>().holding(listingId),
+          bloc: c.watch<FinancialScope>().holding(listingId,versionId:versionId),
           hasMore: (value) => value.hasMore,
       builder: (json) {
         final h = json.holding;
@@ -921,6 +953,7 @@ class InvestmentDetailPage extends StatelessWidget {
       builder: (progress) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          const Text('Current approved listing progress; this is not a historical revision timeline.'),
           Text('Current approved listing stage ${progress.stage}'),
           Text('Recorded paid expenses · USD ${_amount(progress.paidExpenseCents)}'),
           Text('Recorded received sales · USD ${_amount(progress.receivedSaleCents)}'),
@@ -956,8 +989,7 @@ class WalletPage extends StatelessWidget {
     id: 'WAL-01',
     title: 'Wallet',
     refresh: () {
-      c.read<FinancialScope>().wallet.add(const ReadRequested());
-      c.read<FinancialScope>().walletStatement.add(const WalletStatementRefreshRequested());
+      c.read<FinancialScope>().refreshWalletReads();
     },
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -87,6 +87,14 @@ const investorEndpoints = <ApiEndpoint>[
     EndpointStatus.live,
     'Investment detail',
   ),
+  ApiEndpoint('GET','/api/v1/me/kyc/profile',EndpointStatus.live,'KYC, Profile'),
+  ApiEndpoint('GET','/api/v1/me/kyc/evidence',EndpointStatus.live,'KYC'),
+  ApiEndpoint('GET','/api/v1/me/kyc/legal-documents',EndpointStatus.live,'KYC, Consent'),
+  ApiEndpoint('GET','/api/v1/listings/:id/progress',EndpointStatus.live,'Investment detail'),
+  ApiEndpoint('GET','/api/v1/me/returns',EndpointStatus.live,'Portfolio'),
+  ApiEndpoint('GET','/api/v1/me/withdrawals',EndpointStatus.live,'Withdrawal history'),
+  ApiEndpoint('GET','/api/v1/me/withdrawals/options',EndpointStatus.live,'Verified bank options'),
+  ApiEndpoint('POST','/api/v1/me/withdrawals/reviewed',EndpointStatus.live,'Reviewed withdrawal'),
   ApiEndpoint('GET', '/api/v1/me/wallet/top-ups', EndpointStatus.live, 'Add funds history'),
   ApiEndpoint(
     'POST',
@@ -97,8 +105,8 @@ const investorEndpoints = <ApiEndpoint>[
   ApiEndpoint(
     'POST',
     '/api/v1/me/withdrawals',
-    EndpointStatus.proposed,
-    'Withdraw',
+    EndpointStatus.live,
+    'Legacy backend command; not called by this client',
   ),
   ApiEndpoint(
     'GET',
@@ -118,12 +126,6 @@ const investorEndpoints = <ApiEndpoint>[
     '/api/v1/me/bank-accounts',
     EndpointStatus.proposed,
     'Withdraw',
-  ),
-  ApiEndpoint(
-    'POST',
-    '/api/v1/me/consents',
-    EndpointStatus.proposed,
-    'Register',
   ),
   ApiEndpoint('GET', '/api/v1/me/equity', EndpointStatus.proposed, 'Equity'),
   ApiEndpoint(

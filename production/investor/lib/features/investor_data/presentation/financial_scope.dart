@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:shehnat_investor/models/records.dart';
 import 'package:shehnat_investor/features/discovery/presentation/bloc/discovery_bloc.dart';
 import 'package:shehnat_investor/features/discovery/presentation/bloc/discovery_event.dart';
@@ -33,7 +34,8 @@ final class FinancialScope {
   ReadBloc<PostedReturns>? _returns;
   final _progress = <String, ReadBloc<ListingProgress>>{};
   final _details = <String, ReadBloc<ListingDetail>>{};
-  final _holdings = <String, ReadBloc<HoldingData>>{};
+  final _holdings = <(String,String?), ReadBloc<HoldingData>>{};
+  final _listingLeases=<String,int>{};
   final _participations = <String, ReadBloc<ParticipationContext>>{};
 
   void _ensureOpen() {
@@ -86,11 +88,47 @@ final class FinancialScope {
     return _details.putIfAbsent(id, () => _start(() => _repository.listing(id)));
   }
 
-  ReadBloc<HoldingData> holding(String id) {
+  ReadBloc<HoldingData> holding(String id,{String? versionId}) {
     _ensureOpen();
-    return _holdings.putIfAbsent(id, () => _start(() => _repository.holding(id),
+    return _holdings.putIfAbsent((id,versionId), () => _start(() => _repository.holding(id,versionId:versionId),
       loadMore: (page) async => page.hasMore
-        ? page.append(await _repository.holding(id, offset: page.nextOffset)) : page));
+        ? page.append(await _repository.holding(id,offset:page.nextOffset,versionId:versionId??page.holding.versionId)) : page));
+  }
+
+  /// Keep detail loaders alive only while a route for this listing owns them.
+  void retainListing(String id){
+    _ensureOpen();
+    _listingLeases.update(id,(n)=>n+1,ifAbsent:()=>1);
+  }
+
+  void releaseListing(String id){
+    if(_closed)return;
+    final count=_listingLeases[id];
+    if(count==null)return;
+    if(count>1){_listingLeases[id]=count-1;return;}
+    _listingLeases.remove(id);
+    final progress=_progress.remove(id);
+    final detail=_details.remove(id);
+    final participation=_participations.remove(id);
+    if(progress!=null)unawaited(progress.close());
+    if(detail!=null)unawaited(detail.close());
+    if(participation!=null)unawaited(participation.close());
+    for(final key in _holdings.keys.where((key)=>key.$1==id).toList()){
+      unawaited(_holdings.remove(key)!.close());
+    }
+  }
+
+  void refreshDashboardReads(){
+    _ensureOpen();
+    _wallet?.add(const ReadRequested());
+    _listings?.add(const ReadRequested());
+    _portfolio?.add(const ReadRequested());
+  }
+
+  void refreshPortfolioReads(){
+    _ensureOpen();
+    _portfolio?.add(const ReadRequested());
+    _returns?.add(const ReadRequested());
   }
 
   ReadBloc<ParticipationContext> participation(String id) {
@@ -113,11 +151,12 @@ final class FinancialScope {
     _listings?.add(const ReadRequested());
     _discovery?.add(const DiscoveryRefreshRequested());
     refreshWalletReads();
-    _portfolio?.add(const ReadRequested());
-    _returns?.add(const ReadRequested());
+    refreshPortfolioReads();
     _progress[listingId]?.add(const ReadRequested());
     _details[listingId]?.add(const ReadRequested());
-    _holdings[listingId]?.add(const ReadRequested());
+    for(final entry in _holdings.entries.where((entry)=>entry.key.$1==listingId)){
+      entry.value.add(const ReadRequested());
+    }
     _participations[listingId]?.add(const ReadRequested());
   }
 
@@ -137,6 +176,7 @@ final class FinancialScope {
       for (final bloc in _holdings.values) bloc.close(),
       for (final bloc in _participations.values) bloc.close(),
     ]);
+    _listingLeases.clear();
     _details.clear();
     _holdings.clear();
     _participations.clear();

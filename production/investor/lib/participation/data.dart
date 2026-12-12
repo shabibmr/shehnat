@@ -56,6 +56,9 @@ class PortfolioData {
   final List<Holding> items;
   final bool hasMore;
   final int nextOffset;
+  // These are loaded-record totals, never a server-certified account balance.
+  BigInt get loadedContributedCents=>items.fold(BigInt.zero,(sum,row)=>sum+BigInt.parse(row.contributedCents));
+  BigInt get loadedRefundedCents=>items.fold(BigInt.zero,(sum,row)=>sum+BigInt.parse(row.refundedCents));
   PortfolioData append(PortfolioData page) => PortfolioData._(
     {...{for (final row in items) row.key: row},
      for (final row in page.items) row.key: row}.values.toList(),
@@ -84,7 +87,7 @@ class HoldingData {
   final bool hasMore;
   final int nextOffset;
   HoldingData append(HoldingData page) {
-    if (page.holding.key != holding.key) throw const FormatException('Holding changed; refresh required');
+    if (page.holding.key != holding.key) throw ApiException(409,'portfolio_version_conflict');
     return HoldingData._(page.holding,
       {...{for (final row in contributions) row.id: row},
        for (final row in page.contributions) row.id: row}.values.toList(),
@@ -179,7 +182,7 @@ class ParticipationContext {
 
 String participationError(Object error) {
   if (error is ApiException) {
-    return switch (error.code) {
+    final message=switch (error.code) {
       'authentication_required' ||
       'invalid_token' => 'Your session has expired. Sign in again.',
       'investor_required' || 'forbidden' || 'customer_required' => 'An approved investor account is required. Check your verification status.',
@@ -195,6 +198,7 @@ String participationError(Object error) {
       'rate_limited' => 'Too many requests. Wait a moment before trying again.',
       _ => 'We could not confirm the request. Please try again.',
     };
+    return message+safeSupportReference(error);
   }
   return 'We could not load or confirm this request. Check your connection and try again.';
 }
@@ -222,9 +226,9 @@ final class InvestorReadRepository {
   Future<PortfolioData> portfolio({int offset = 0}) async =>
       PortfolioData.fromJson(await _api.portfolio(offset: offset));
 
-  Future<HoldingData> holding(String id, {int offset = 0}) async {
-    final result = HoldingData.fromJson(await _api.holding(id, offset: offset));
-    if (result.holding.id != id) throw const FormatException('Unexpected holding identity');
+  Future<HoldingData> holding(String id, {int offset = 0,String? versionId}) async {
+    final result = HoldingData.fromJson(await _api.holding(id, offset: offset,versionId:versionId));
+    if (result.holding.id != id || (versionId!=null&&result.holding.versionId!=versionId)) throw ApiException(409,'portfolio_version_conflict');
     return result;
   }
 

@@ -83,14 +83,17 @@ GoRouter createInvestorRouter({
                 routes: [
                   GoRoute(
                     path: ':id',
-                    builder: (context, state) => ShipmentDetailPage(
-                      listingId: state.pathParameters['id']!,
+                    builder: (context, state) => DetailReadLease(
+                      listingId:state.pathParameters['id']!,
+                      child:ShipmentDetailPage(listingId:state.pathParameters['id']!),
                     ),
                     routes: [
                       GoRoute(
                         path: 'invest',
-                        builder: (context, state) =>
-                            InvestPage(listingId: state.pathParameters['id']!),
+                        builder: (context, state) => DetailReadLease(
+                          listingId:state.pathParameters['id']!,
+                          child:InvestPage(listingId:state.pathParameters['id']!),
+                        ),
                       ),
                     ],
                   ),
@@ -106,8 +109,10 @@ GoRouter createInvestorRouter({
                 routes: [
                   GoRoute(
                     path: ':id',
-                    builder: (context, state) => InvestmentDetailPage(
-                      listingId: state.pathParameters['id']!,
+                    builder: (context, state) => DetailReadLease(
+                      listingId:state.pathParameters['id']!,
+                      child:InvestmentDetailPage(listingId:state.pathParameters['id']!,
+                        versionId:state.uri.queryParameters['versionId']),
                     ),
                   ),
                 ],

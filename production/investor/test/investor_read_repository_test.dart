@@ -1,11 +1,38 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/participation/data.dart';
+import 'package:shehnat_investor/features/investor_data/presentation/financial_scope.dart';
 import 'package:shehnat_investor/participation/submission.dart';
 
 import 'participation_fixtures.dart';
 
 void main() {
+  test('version-pinned holding rejects a mismatched response',() async {
+    final fixture=InvestorFixture();
+    final client=fixture.client();
+    addTearDown(client.close);
+    final repo=InvestorReadRepository(InvestorApi(client));
+    expect((await repo.holding(fixtureListingId,versionId:'version-1')).holding.versionId,'version-1');
+    await expectLater(repo.holding(fixtureListingId,versionId:'another-version'),throwsA(isA<ApiException>()));
+  });
+
+  test('detail lease releases old loaders only after last owner leaves',() async {
+    final fixture=InvestorFixture();
+    final client=fixture.client();
+    addTearDown(client.close);
+    final scope=FinancialScope(InvestorReadRepository(InvestorApi(client)),fixture.store);
+    addTearDown(scope.close);
+    scope.retainListing(fixtureListingId);
+    scope.retainListing(fixtureListingId);
+    final old=scope.holding(fixtureListingId);
+    scope.releaseListing(fixtureListingId);
+    expect(identical(scope.holding(fixtureListingId),old),isTrue);
+    scope.releaseListing(fixtureListingId);
+    scope.retainListing(fixtureListingId);
+    expect(identical(scope.holding(fixtureListingId),old),isFalse);
+    scope.releaseListing(fixtureListingId);
+  });
+
   test('repository loads all financial read models', () async {
     final fixture = InvestorFixture();
     final client = fixture.client();
