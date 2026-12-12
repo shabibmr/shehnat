@@ -24,9 +24,13 @@ export async function verifyPaymentEvidence(providerCode:string,raw:Uint8Array,h
  // Select allowlisted metadata; never pass raw payload, signature, headers or credentials.
  return {providerCode,eventId:event.eventId,transactionRef:event.transactionRef,merchantReference:event.merchantReference,currency:event.currency,amountCents:event.amountCents,feeCents:event.feeCents,outcome:event.outcome,payloadHash,executionEnabled:false};
 }
+/** Revalidate normalized data at storage/classification boundaries. A valid shape is not a provider signature. */
+export function assertPaymentEvidence(event:PaymentEvidence){
+ if(!event||event.executionEnabled!==false||typeof event.providerCode!=='string'||!code.test(event.providerCode)||![event.eventId,event.transactionRef,event.merchantReference].every(v=>typeof v==='string'&&reference.test(v))||event.currency!=='USD'||!amount(event.amountCents,true)||(event.feeCents!==null&&!amount(event.feeCents,false))||!['confirmed','failed','pending','unknown'].includes(event.outcome)||typeof event.payloadHash!=='string'||!/^[0-9a-f]{64}$/.test(event.payloadHash))throw Error('invalid payment evidence');
+}
 export type PaymentRequestSnapshot={providerCode:string;merchantReference:string;currency:string;amountCents:string;status:string};
 export function classifyPaymentEvidence(event:PaymentEvidence,request:PaymentRequestSnapshot|null,prior:{providerCode:string;eventId:string;payloadHash:string}|null){
- if(event.executionEnabled!==false)throw Error('execution not permitted');
+ assertPaymentEvidence(event);
  let disposition:'replay'|'conflict'|'review'|'confirmed_evidence_only'='review';
  const reasons:string[]=[];
  if(prior){
