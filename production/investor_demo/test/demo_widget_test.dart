@@ -81,6 +81,64 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('remaining safe sample journeys share one disposable session', (tester) async {
+    await tester.pumpWidget(InvestorDemoApp(clock: () => DateTime.utc(2026, 12, 11)));
+    Future<void> press(String label) async {
+      final button = find.widgetWithText(FilledButton, label);
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+    }
+    Future<void> open(String name) async {
+      final menu = find.byType(DropdownButton<String>);
+      await tester.ensureVisible(menu);
+      await tester.tap(menu);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(name).last);
+      await tester.pumpAndSettle();
+    }
+    await press('Start demo session');
+    await open('KYC and verification');
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Review sample checklist')).onPressed, isNull);
+    await open('Sign-in and registration');
+    await press('Acknowledge sample consent');
+    expect(find.text('Sample consent acknowledged locally.'), findsOneWidget);
+    await open('KYC and verification');
+    await press('Review sample checklist');
+    expect(find.text('Sample checklist reviewed locally.'), findsOneWidget);
+    await open('Profile');
+    expect(find.text('Sample consent: reviewed'), findsOneWidget);
+    expect(find.text('Sample checklist: reviewed'), findsOneWidget);
+    await open('Add funds');
+    await press('Review fictional top-up');
+    expect(find.text('Example reviewed. Wallet unchanged.'), findsOneWidget);
+    await open('Equity and treasury');
+    await press('View fictional treasury example');
+    expect(find.text('Sample distribution history: no entries. No real entitlement.'), findsOneWidget);
+    await open('Shipment details');
+    await press('Explore practice contribution');
+    await tester.ensureVisible(find.byType(TextField));
+    await tester.enterText(find.byType(TextField), '10.01');
+    await press('Simulate contribution');
+    await open('Investment details');
+    expect(find.text('Total practice contributions: USD 10.01'), findsOneWidget);
+    expect(find.text('Practice entry: USD 10.01'), findsOneWidget);
+    await tester.tap(find.text('Wallet'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sample balance: USD 989.99'), findsOneWidget);
+    expect(find.text('Local practice debit: USD 10.01'), findsOneWidget);
+    await tester.ensureVisible(find.text('Reset demo'));
+    await tester.tap(find.text('Reset demo'));
+    await tester.pumpAndSettle();
+    await open('Profile');
+    expect(find.text('Sample consent: not reviewed'), findsOneWidget);
+    expect(find.text('Sample checklist: not reviewed'), findsOneWidget);
+    await tester.ensureVisible(find.text('End demo session'));
+    await tester.tap(find.text('End demo session'));
+    await tester.pumpAndSettle();
+    expect(find.text('Start demo session'), findsOneWidget);
+  });
+
   testWidgets('timer expires the synthetic session', (tester) async {
     await tester.pumpWidget(InvestorDemoApp(
       clock: () => DateTime.utc(2026, 12, 11),
