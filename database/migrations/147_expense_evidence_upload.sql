@@ -1,5 +1,5 @@
--- Let an active manager upload the evidence that expense commands require.
 BEGIN;
+-- Let an active manager upload the evidence that expense commands require.
 CREATE OR REPLACE FUNCTION public.kyc_upload_evidence(p_actor uuid,p_type text,p_filename text,p_mime text,p_size bigint,p_hash text,p_storage text,p_key text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE pid uuid; did uuid; vid uuid;
