@@ -6,7 +6,8 @@ import '../domain/listing_plan.dart';
 typedef PlanWrite = Future<PlanJson> Function(String path, PlanJson body);
 
 final class PlanningRepository {
-  const PlanningRepository(this.api,{required this.post,required this.put});
+  const PlanningRepository(this.api,{required this.post,required this.put,this.allowWrites=true});
+  final bool allowWrites;
   final BrokerApiClient api;
   final PlanWrite post,put;
   Future<PlanJson> options()=>api.get('/api/v1/meta/listing-options');
@@ -17,6 +18,7 @@ final class PlanningRepository {
     return d;
   }
   Future<void> requireWriter()async{
+    if(!allowWrites)throw StateError('Batch 2 writes unavailable');
     final a=await api.get('/api/v1/me'),p=await api.get('/api/v1/me/party'),m=await api.get('/api/v1/me/manager-profile');
     if(!isCurrent||a['accountType']!='customer'||a['partyId']!=p['id']||p['status']!='active'||p['kyc_status']!='approved'||
       m['role']!='active'||m['profile'] is! Map||a['permissions'] is! List||!(a['permissions'] as List).contains('listing.create')) {throw StateError('Permission required');}
@@ -34,7 +36,7 @@ final class PlanningRepository {
     if(mime==null)throw const FormatException('Unsupported evidence type');
     final result=await post('/api/v1/me/documents',{'documentType':'listing_evidence',
       'filename':filename,'mimeType':mime,'base64':base64Encode(bytes)});
-    if(result['scanStatus']!='clean')throw StateError('Evidence scan not clean');
+    if(!isCurrent||result['scanStatus']!='clean')throw StateError('Evidence scan not clean');
     return planId(result['documentVersionId']);
   }
 
@@ -44,7 +46,9 @@ final class PlanningRepository {
     if(l['status']!='draft'||l['version']!=plan.version)throw StateError('Draft changed');
     final expected=plan.estimate(),payload=plan.toJson();
     final result=await put('/api/v1/me/listings/${planId(id)}/plan',payload);
+    if(!isCurrent)throw StateError('Session changed');
     final saved=SavedPlan.fromJson(id,plan.version,result);
+    if(l['current_revision'] is! int||saved.revision!=(l['current_revision'] as int)+1)throw StateError('Save revision not confirmed');
     if(!sameTotals(expected,saved.totals))throw StateError('Server totals differ; reload');
     await review(saved);
     return saved;
@@ -70,7 +74,7 @@ final class PlanningRepository {
     // No success attribution after a lost response. The caller must
     // explicitly reload; a different device may have submitted this revision.
     final result=await post('/api/v1/me/listings/${saved.id}/submit',{'version':saved.version});
-    if(result['status']!='in_review'||result['version']!=saved.version+1||
+    if(!isCurrent||result['status']!='in_review'||result['version']!=saved.version+1||
         result['approvalPendingIntegration']!=false) {throw StateError('Submission not confirmed');}
     planId(result['approvalRequestId']);
     return result;

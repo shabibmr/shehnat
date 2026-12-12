@@ -65,7 +65,7 @@ class _EditorState extends State<_Editor>{
    final d=draft;
    if(d==null){return Scaffold(body:Center(child:s.busy?const CircularProgressIndicator():ShehnatEmptyState(title:error??tr('Plan unavailable','الخطة غير متاحة'),
      action:button(tr('Refresh','تحديث'),()=>bloc.add(const PlanningLoad())))));}
-   final enabled=!s.busy&&!s.reloadRequired&&!picking;
+   final enabled=bloc.repo.allowWrites&&bloc.repo.isCurrent&&!s.busy&&!s.reloadRequired&&!picking;
    PlanTotals? totals;
    try{final p=parseEditor(d);p.toJson();totals=p.estimate();}catch(_){}
    final shipments=rows(d,'shipments'),ids=d['documentVersionIds'] as List;
@@ -76,6 +76,7 @@ class _EditorState extends State<_Editor>{
      setState(()=>allowPop=true);WidgetsBinding.instance.addPostFrameCallback((_){if(mounted)Navigator.pop(context);});
    },child:Scaffold(appBar:AppBar(title:Text(tr('Shipment plan','خطة الشحن'))),body:ListView(padding:const EdgeInsets.all(ShehnatSpace.space2),children:[
      ShehnatDocHeader(title:d['name'] as String,subtitle:tr('Unsaved planning workspace','مساحة تخطيط غير محفوظة')),
+     if(!bloc.repo.allowWrites)const ShehnatCallout(message:'Read-only saved plan; editing and uploads require engineering acceptance.'),
      if(s.busy||picking)const LinearProgressIndicator(),
      if(error!=null||s.error!=null)ShehnatCallout(message:error??tr('Action failed; inspect server state before retry.','فشل الإجراء؛ تحقق من حالة الخادم قبل المحاولة.')),
      if(s.reloadRequired)ShehnatCallout(message:tr('Save outcome uncertain or version changed. Return to listing and reopen latest revision.','نتيجة الحفظ غير مؤكدة أو تغيرت النسخة. عد إلى الصفقة وافتح أحدث نسخة.')),

@@ -164,6 +164,20 @@ final class SavedPlan {
         totals=PlanTotals.fromServer(Map<String,dynamic>.from(result['totals'] as Map)) {
     if(result['id']!=id||version!=priorVersion+1) throw StateError('Save not confirmed');
   }
+  factory SavedPlan.fromDetail(String id,PlanJson detail) {
+    final listing=detail['listing'],plan=detail['plan'];
+    if(listing is! Map||listing['id']!=id||listing['status']!='draft'||plan is! Map){
+      throw StateError('Saved draft unavailable');
+    }
+    final version=planInt(listing['version'],1,2147483647);
+    final revision=planInt(listing['current_revision'],1,2147483647);
+    if(plan['revision']!=revision)throw StateError('Saved revision changed');
+    final target=planCents(plan['funding_target_cents'],positive:true);
+    final sale=aggregateSales(plan['expected_sale_cents']);
+    return SavedPlan.fromJson(id,version-1,{'id':id,'version':version,'revision':revision,'totals':{
+      'target':target.toString(),'sale':sale.toString(),'cycle':plan['cycle_days'],'gross':(sale-target).toString(),
+    }});
+  }
   final String id;
   final int version,revision;
   final PlanTotals totals;

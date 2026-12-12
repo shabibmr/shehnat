@@ -24,7 +24,7 @@ class _PlanReviewPageState extends State<PlanReviewPage> {
     }
   }
   Future<void> submit() async {
-    if(busy||attempted||!reviewed)return;
+    if(!widget.repository.allowWrites||!widget.repository.isCurrent||busy||attempted||!reviewed)return;
     final repo=widget.repository,saved=widget.saved;
     setState((){busy=true;attempted=true;error=null;});
     try{
@@ -70,11 +70,12 @@ class _PlanReviewPageState extends State<PlanReviewPage> {
         for(final step in (sh['steps'] as List).whereType<Map>())Text('${step['sequence_no']}. ${step['name']} · ${step['owner_kind']} · ${step['planned_duration_days']} days · USD ${usdMinorUnits(planCents(step['planned_cost_cents']))} · stage ${step['stage_no']??'-'}'),
       ])),
       ShehnatPanel(title:'Evidence versions',child:Column(children:[for(final e in (d['evidence'] as List).whereType<Map>())Text(e['document_version_id'] as String)])),
-      CheckboxListTile(value:reviewed,onChanged:busy||attempted?null:(v)=>setState(()=>reviewed=v??false),
+      if(!widget.repository.allowWrites)const ShehnatCallout(message:'Read-only saved revision. Submission is not enabled.'),
+      CheckboxListTile(value:reviewed,onChanged:!widget.repository.allowWrites||busy||attempted?null:(v)=>setState(()=>reviewed=v??false),
         title:const Text('I have reviewed this saved revision.')),
       if(error!=null)ShehnatCallout(message:error!),
       ShehnatButton(label:'Submit for review',loading:busy,
-        onPressed:reviewed&&!busy&&!attempted?submit:null),
+        onPressed:widget.repository.allowWrites&&widget.repository.isCurrent&&reviewed&&!busy&&!attempted?submit:null),
     ]);});
   }
 }

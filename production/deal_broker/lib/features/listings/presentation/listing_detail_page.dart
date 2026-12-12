@@ -13,16 +13,16 @@ import 'owned_listings_page.dart';
 typedef OpenPlanEditor=Future<bool> Function(ListingDetail detail,ListingJson basics);
 
 class ListingDetailPage extends StatelessWidget{
-  const ListingDetailPage({super.key,required this.repository,required this.id,this.openPlanEditor,this.onReview});
-  final VoidCallback? onReview;
+  const ListingDetailPage({super.key,required this.repository,required this.id,this.openPlanEditor,this.onReview,this.onPlan,this.onSavedRevision});
+  final VoidCallback? onReview,onPlan,onSavedRevision;
   final ListingsRepository repository;final String id;final OpenPlanEditor? openPlanEditor;
   @override Widget build(BuildContext context)=>BlocProvider(
     key:ValueKey((repository,id)),create:(_)=>ListingEditorBloc(repository,id)..add(const ListingEditorLoad()),
-    child:_DetailBody(repository:repository,openPlanEditor:openPlanEditor,onReview:onReview));
+    child:_DetailBody(repository:repository,openPlanEditor:openPlanEditor,onReview:onReview,onPlan:onPlan,onSavedRevision:onSavedRevision));
 }
 class _DetailBody extends StatefulWidget{
-  const _DetailBody({required this.repository,this.openPlanEditor,this.onReview});
-  final VoidCallback? onReview;
+  const _DetailBody({required this.repository,this.openPlanEditor,this.onReview,this.onPlan,this.onSavedRevision});
+  final VoidCallback? onReview,onPlan,onSavedRevision;
   final ListingsRepository repository;final OpenPlanEditor? openPlanEditor;
   @override State<_DetailBody> createState()=>_DetailBodyState();
 }
@@ -97,6 +97,8 @@ class _DetailBodyState extends State<_DetailBody>{
         return ListView(padding:const EdgeInsets.all(ShehnatSpace.space2),children:[
           ShehnatDocHeader(title:d.listing.title,subtitle:d.listing.reference),
           ListingStatusLabel(status:d.listing.status),
+          if(d.listing.canEdit&&p!=null&&widget.onPlan!=null)ShehnatButton(label:tr('View shipment plan','عرض خطة الشحن'),onPressed:busy?null:widget.onPlan),
+          if(d.listing.canEdit&&p!=null&&widget.onSavedRevision!=null)ShehnatButton(label:tr('Review saved revision','مراجعة النسخة المحفوظة'),onPressed:busy?null:widget.onSavedRevision),
           if(error!=null)ShehnatCallout(message:error!),
           if(d.listing.canEdit)...[
             ShehnatPanel(title:tr('Listing basics','أساسيات الصفقة'),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[

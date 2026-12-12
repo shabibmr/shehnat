@@ -1,0 +1,100 @@
+import 'dart:convert';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:shehnat_deal_broker/core/data/api_client.dart';
+import 'package:shehnat_deal_broker/core/domain/session_repository.dart';
+import 'package:shehnat_deal_broker/features/planning/data/planning_repository.dart';
+import 'package:shehnat_deal_broker/features/planning/domain/listing_plan.dart';
+import 'package:shehnat_deal_broker/features/approvals/data/listing_review_repository.dart';
+import 'package:shehnat_deal_broker/features/approvals/domain/listing_review.dart';
+
+const id='11111111-1111-1111-1111-111111111111';
+const approval='22222222-2222-2222-2222-222222222222';
+const root='/api/v1/me/listings/$id';
+Map<String,dynamic> draft(int version)=>{'listing':{'id':id,'status':'draft','version':version,'current_revision':1},
+  'plan':{'revision':1,'funding_target_cents':'105000','expected_sale_cents':'150000','cycle_days':10}};
+Map<String,dynamic> lifecycle(String status,int version)=>{'id':id,'status':status,'version':version,'revision':1,'depositDeadline':null,'hasMore':false,'items':[]};
+Map<String,dynamic> reviewDetail(String status,int version)=>{'listing':{'id':id,'status':status,'version':version,'current_revision':1}};
+Map<String,dynamic> account(String path)=>switch(path){
+  '/api/v1/me'=>{'accountType':'customer','id':'user','partyId':'party','permissions':['listing.create']},
+  '/api/v1/me/party'=>{'id':'party','status':'active','kyc_status':'approved'},
+  '/api/v1/me/manager-profile'=>{'role':'active','profile':{}},
+  _=>throw StateError('Unexpected path $path'),
+};
+http.Response json(Map<String,dynamic> value)=>http.Response(jsonEncode(value),200);
+void main(){
+  test('saved draft read binds exact version and rejects inconsistent revision',(){
+    final d=draft(2),saved=SavedPlan.fromDetail(id,d);
+    expect(saved.version,2);expect(saved.revision,1);expect(saved.totals.gross,BigInt.from(45000));
+    (d['plan'] as Map)['revision']=2;
+    expect(()=>SavedPlan.fromDetail(id,d),throwsStateError);
+  });
+  for(final mode in ['success','wrong receipt','lost response','stale version','revoked session']){
+    test('submission: $mode',() async{
+      final lease=SessionLease(()async=>'synthetic');
+      var posts=0,reads=0;
+      final api=BrokerApiClient('https://example.test',lease,MockClient((request)async{
+        if(request.method=='GET'){
+          if(request.url.path==root){reads++;return json(draft(mode=='stale version'?3:2));}
+          return json(account(request.url.path));
+        }
+        expect(request.method,'POST');expect(request.url.path,'$root/submit');
+        expect(jsonDecode(request.body),{'version':2});posts++;
+        if(mode=='lost response')throw StateError('Response lost');
+        if(mode=='revoked session')lease.revoke();
+        return json({'status':'in_review','version':mode=='wrong receipt'?4:3,'approvalRequestId':approval,'approvalPendingIntegration':false});
+      }));
+      addTearDown(api.invalidate);
+      final repo=PlanningRepository(api,post:(p,b)=>api.post(p,b),put:(p,b)=>api.put(p,b));
+      final saved=SavedPlan.fromDetail(id,draft(2));
+      if(mode=='success'){
+        expect((await repo.submit(saved))['approvalRequestId'],approval);
+      }else{
+        await expectLater(repo.submit(saved),throwsA(anything));
+      }
+      expect(posts,mode=='stale version'?0:1);
+      expect(reads,1);
+    });
+  }
+  for(final mode in ['success','wrong identity','lost response','stale version']){
+    test('returned listing reopen: $mode',()async{
+      final lease=SessionLease(()async=>'synthetic');
+      var posts=0,reads=0;
+      final api=BrokerApiClient('https://example.test',lease,MockClient((request)async{
+        final path=request.url.path;
+        if(request.method=='POST'){
+          expect(path,'$root/reopen');expect(jsonDecode(request.body),{'version':2});posts++;
+          if(mode=='lost response')throw StateError('Response lost');
+          return json({'id':mode=='wrong identity'?approval:id,'status':'draft','version':3});
+        }
+        final status=posts==0?'returned':'draft';
+        final version=posts==0?(mode=='stale version'?3:2):3;
+        if(path=='$root/lifecycle'){reads++;return json(lifecycle(status,version));}
+        if(path=='$root/terms-offers')return json({'items':[]});
+        if(path==root)return json(reviewDetail(status,version));
+        return json(account(path));
+      }));
+      addTearDown(api.invalidate);
+      final repo=ListingReviewRepository(api,(p,b)=>api.post(p,b));
+      final reviewed=ReviewSnapshot(ListingLifecycle.fromJson(lifecycle('returned',2)),[],reviewDetail('returned',2));
+      if(mode=='success'){
+        expect((await repo.reopen(reviewed)).lifecycle.status,'draft');
+      }else{
+        await expectLater(repo.reopen(reviewed),throwsA(anything));
+      }
+      expect(posts,mode=='stale version'?0:1);
+      expect(reads,mode=='success'?2:1);
+    });
+  }
+  test('read-only planning and review repositories refuse commands before network',()async{
+    final api=BrokerApiClient('https://example.test',SessionLease(()async=>'synthetic'),MockClient((_)async{
+      fail('Read-only command must not dispatch');
+    }));
+    addTearDown(api.invalidate);
+    final planning=PlanningRepository(api,post:(p,b)=>api.post(p,b),put:(p,b)=>api.put(p,b),allowWrites:false);
+    final reviews=ListingReviewRepository(api,(p,b)=>api.post(p,b),allowWrites:false);
+    await expectLater(planning.submit(SavedPlan.fromDetail(id,draft(2))),throwsStateError);
+    await expectLater(reviews.reopen(ReviewSnapshot(ListingLifecycle.fromJson(lifecycle('returned',2)),[],reviewDetail('returned',2))),throwsStateError);
+  });
+}

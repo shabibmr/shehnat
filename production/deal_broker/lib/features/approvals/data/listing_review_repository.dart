@@ -70,7 +70,7 @@ final class ListingReviewRepository {
     // a matching state could have been produced by another session.
     final receipt=await post('${_path(id)}/$action',body);
     final expected=(body['version'] as int)+1;
-    if(receipt['version']!=expected)throw StateError('Command receipt not confirmed');
+    if(!isCurrent||receipt['version']!=expected)throw StateError('Command receipt not confirmed');
     if(action=='reopen'||action=='withdraw'){
       if(receipt['id']!=id||receipt['status']!=(action=='reopen'?'draft':'withdrawn')){
         throw StateError('Command receipt not confirmed');
