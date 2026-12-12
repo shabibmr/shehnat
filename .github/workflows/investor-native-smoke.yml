@@ -54,11 +54,14 @@ jobs:
         run: |
           set -euo pipefail
           keytool -genkeypair -noprompt -keystore "$RUNNER_TEMP/investor-ci.jks" -storepass synthetic-ci-only -keypass synthetic-ci-only -alias investor-ci -keyalg RSA -keysize 2048 -validity 1 -dname "CN=CI only"
-          trap 'rm -f android/key.properties config/android.local.json "$RUNNER_TEMP/investor-ci.jks"' EXIT
+          trap 'rm -f android/key.properties "$RUNNER_TEMP/investor-ci.jks"' EXIT
           printf 'storeFile=%s\nstorePassword=synthetic-ci-only\nkeyAlias=investor-ci\nkeyPassword=synthetic-ci-only\n' "$RUNNER_TEMP/investor-ci.jks" > android/key.properties
-          printf '%s\n' '{"API_BASE_URL":"https://staging.algoray.tech","FIREBASE_API_KEY":"synthetic-only","FIREBASE_PROJECT_ID":"synthetic","FIREBASE_APP_ID":"1:123:android:abc123","FIREBASE_MESSAGING_SENDER_ID":"123"}' > config/android.local.json
-          python3 scripts/native_preflight.py android config/android.local.json
-          flutter build apk --release --dart-define-from-file=config/android.local.json
+          if (cd android && ./gradlew :app:preReleaseBuild) > "$RUNNER_TEMP/investor-missing-options.log" 2>&1; then
+            echo 'Release pre-build unexpectedly accepted absent Firebase configuration'
+            exit 1
+          fi
+          grep -F 'FIREBASE_API_KEY: missing or invalid string' "$RUNNER_TEMP/investor-missing-options.log"
+          python3 scripts/build_investor.py testing android
           test -s build/app/outputs/flutter-apk/app-release.apk
   ios:
     runs-on: macos-latest
@@ -84,11 +87,9 @@ jobs:
       - name: Compile unsigned iOS release with synthetic public options
         run: |
           set -euo pipefail
-          trap 'rm -f config/ios.local.json ios/Flutter/InvestorFirebase.local.xcconfig' EXIT
-          printf '%s\n' '{"API_BASE_URL":"https://staging.algoray.tech","FIREBASE_API_KEY":"synthetic-only","FIREBASE_PROJECT_ID":"synthetic","FIREBASE_APP_ID":"1:123:ios:abc123","FIREBASE_MESSAGING_SENDER_ID":"123","FIREBASE_IOS_CLIENT_ID":"123-test.apps.googleusercontent.com","FIREBASE_IOS_BUNDLE_ID":"com.shehnat.shehnatInvestor"}' > config/ios.local.json
+          trap 'rm -f ios/Flutter/InvestorFirebase.local.xcconfig' EXIT
           printf '%s\n' 'FIREBASE_IOS_ENCODED_APP_ID = app-1-123-ios-abc123' 'FIREBASE_IOS_REVERSED_CLIENT_ID = com.googleusercontent.apps.123-test' > ios/Flutter/InvestorFirebase.local.xcconfig
-          python3 scripts/native_preflight.py ios config/ios.local.json
-          flutter build ios --release --no-codesign --dart-define-from-file=config/ios.local.json
+          python3 scripts/build_investor.py testing ios
           python3 - <<'PY'
           import plistlib
           from pathlib import Path

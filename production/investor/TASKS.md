@@ -1,7 +1,7 @@
 # Investor App delivery roadmap
 
 **Delivery target:** 15 December 2026 — Investor App (iOS, Android, web).  
-**Audit date:** 12 December 2026 (merged-scope reconciliation). **Audited main:** `17871646beae8041da10d0013600eb769c9e4dbb`. Batch 1 candidate not yet accepted.  
+**Audit date:** 12 December 2026. **Audited main:** `ab0c1e1dac05f14e84365b8d284edb6b4ee465ca`. PR #89 core engineering is merged. Issue #93 Batch 01 is tracked in the [completion plan](COMPLETION_PLAN.md).
 **Release acceptance:** Open. Engineering implementation, CI, integration and staging acceptance are independent.
 
 ## Status definitions
@@ -17,26 +17,26 @@
 
 | ID | Priority | Feature | Implementation | CI validation | Main integration | Staging UAT |
 |---|---|---|---|---|---|---|
-| INV-01 | P0 | Flutter BLoC architecture | Implemented | Passed #38 | Merged | Pending |
-| INV-02 | P0 | Firebase / Google authentication | Implemented; scoped security hardening accepted | Passed #45 and #56 (9/9 workflows, 130/130 Investor tests) | Merged d4bcfc0 | Pending live provider, multi-tab, native and staging verification |
-| INV-03 | P0 | CI and HTTPS staging hosting | Implemented tooling | Passed #45 | Merged | Pending exact deployed revision and deep-link checks |
-| INV-04 | P0 | Individual registration and persisted legal consent | Implemented | Passed #49 | Merged | Pending legal publication and live registration |
-| INV-05 | P0 | KYC form, evidence and submission | Implemented | Passed #49 | Merged | Pending scanner, storage and migrations |
-| INV-06 | P0 | KYC status and access control | Implemented; resume and foreground revalidation accepted | Passed #50 and #56 (9/9 workflows, 130/130 Investor tests) | Merged d4bcfc0 | Pending live review/revocation and wallet-form journey |
-| INV-07 | P0 | Profile management | Implemented | Passed #51 | Merged | Pending live profile edit/conflict verification |
-| INV-08 | P1 | Dashboard and shipment discovery | Implemented | Passed #53 | Merged | Pending server-backed dashboard/filter journey |
-| INV-09 | P0 | Participation hardening | Scoped engineering merged | PR #62 | Merged | Funding gate closed; UAT pending |
-| INV-10 | P1 | Portfolio progress, settlements and pagination | Read foundation merged; Batch 1 refinements pending | PR #66/#81 | Merged foundation | Real settlement producer and UAT pending |
-| INV-11 | P1 | Wallet statement pagination and filters | Read foundation merged; Batch 1 refinements pending | PR #66/#81 | Merged foundation | UAT pending |
-| INV-12 | P1 | Add funds | Partial; read-only payment history engineering accepted | 10/10 workflows; fresh + PG18 upgrade; browser and native passed | PR #69, tested e5b65a94 | Provider decision and staging/device UAT blocked |
-| INV-13 | P1 | Bank accounts and withdrawals | Reviewed request and verified bank selection merged | PR #70 | Merged foundation | Bank onboarding, payout policy and UAT blocked |
-| INV-14 | P1 | Notifications inbox and delivery | Inbox foundation merged | PR #72 | Merged foundation | Delivery and UAT pending |
-| INV-15 | P2 | Server-authorized equity and treasury | Read-only engineering accepted at f2f0cf35 | Migration 072, restricted own posted projection | Server-authorized; no preview fallback | Partial: financial policy, consolidated real browser and staging UAT outstanding |
-| INV-16 | P1 | Isolated demo account | Standalone interactive web foundation merged | PR #74 | Merged foundation | Extended journey and release acceptance pending |
-| INV-17 | P0 | Responsive UI, accessibility, localization and design tokens | Partial | Baseline only | Shared UI baseline merged | Not ready for full sign-off |
-| INV-18 | P0 | Staging integration, device builds and release acceptance | Partial (acceptance tooling) | Baseline only | Tooling merged | Not ready; UAT/sign-off outstanding |
+| INV-01 | P0 | Flutter BLoC architecture | Shared domain, data and feature BLoC/Cubit scopes | #38 7/7 | Merged `4749961` | Feature regressions and scope-specific UAT remain tracked |
+| INV-02 | P0 | Firebase / Google authentication | Firebase/Google and session security foundation | #45 8/8; #56 9/9 | Merged `8d63cd4`, `d4bcfc0` | Configured login, revocation, tabs, restarts and devices |
+| INV-03 | P0 | CI and HTTPS staging hosting | Protected staging workflow and exact browser gate; foundation build changes in Batch 01 | #45, #61; new candidate has separate CI | Web tooling merged | Approved configuration and exact deployed revision required |
+| INV-04 | P0 | Individual registration and persisted legal consent | Eligibility, registration and versioned KYC legal consent | #49 5/5 | Merged `05d4935` | Live registration, approved terms and agreement publication |
+| INV-05 | P0 | KYC form, evidence and submission | KYC form, evidence recovery and server submission | #49 5/5 | Merged `05d4935` | Deployed migrations, scanner, storage and full KYC policy |
+| INV-06 | P0 | KYC status and access control | Status, route enforcement and foreground access refresh | #50 2/2; #56 9/9 | Merged `0420a9f`, `d4bcfc0` | Live review, restrictions and session revocation |
+| INV-07 | P0 | Profile management | Owned profile and versioned updates | #51 2/2 | Merged `e39a3d8` | Live profile edit and conflict handling |
+| INV-08 | P1 | Dashboard and shipment discovery | Approved shipment reads, filtering and listing details | #53 5/5; #89 11/11 | Merged `ae40543`, `71efd6e` | Live search/filter journey, performance analytics and complete disclosures |
+| INV-09 | P0 | Participation hardening | Reviewed exact-cent contributions, immutable receipt and durable replay | #62; exact consolidated browser pending | Scoped engineering merged | Funding gate approval, actual browser command locks and investment disclosures |
+| INV-10 | P1 | Portfolio progress, posted returns and pagination | Version-pinned holdings, summaries, progress and returns | #66/#81; #89 11/11 | Merged `2634354`, `5b55a2b`, `71efd6e` | Full-account performance and real settlement posting / statement acceptance |
+| INV-11 | P1 | Wallet history and filters | Own net-per-journal rows, supported filters and shared refresh | #81; #89 11/11 | Merged `5b55a2b`, `71efd6e` | Date range, receipts, exports and UAT |
+| INV-12 | P1 | Add funds | Owned keyset payment history | #69 10/10 at `e5b65a94`; #89 11/11 | Merged `21607d8`, `71efd6e` | Approved provider and verified credit, reconciliation and UAT |
+| INV-13 | P1 | Bank accounts and withdrawals | Reviewed request, verified bank selection, internal hold, read fencing | #70; #89 11/11 | Merged `0b9548c`, `71efd6e` | Bank onboarding/pagination, external payout provider and rules |
+| INV-14 | P1 | Inbox and delivery | Own paged inbox, mark-read receipt and authoritative unread count | #72; #89 11/11 | Merged `f79db67`, `71efd6e` | Cross-device sync, approved catalogue/channels and worker UAT |
+| INV-15 | P2 | Equity and Treasury | Server-authorized own posted distributions | #73 10/10 at `f2f0cf35` | Merged `bf69210` | Approved valuation, allocation, Reserve and real financial reconciliation |
+| INV-16 | P1 | Isolated demo | Standalone synthetic web demo | #74 | Merged `dcc7def` | Unified entry, extended journeys and hosted origin isolation |
+| INV-17 | P0 | Responsive UI, accessibility and localization | Shared UI and baseline accessibility tests | [Accessibility evidence](docs/ACCESSIBILITY_ACCEPTANCE.md) | Baseline merged; PR #94 has separate candidate changes | Full route/screen, devices, accessibility and language checks |
+| INV-18 | P0 | Engineering, staging and release acceptance | Workflow gates, native smoke and acceptance records | [Exact evidence](docs/RELEASE_ACCEPTANCE.md) | Existing tooling merged; Batch 01 candidate adds preflight and manifests | Consolidated browser, exact revision, live UAT, signed devices and approvals |
 
-**Engineering summary:** All 18 roadmap modules have merged scoped foundations or tooling. This is not 18/18 release acceptance: policy-dependent scope, deeper engineering requirements, consolidated browser acceptance and staging UAT remain outstanding.
+All 18 parent tasks have scoped merged foundations or tooling. The findings register tracks unfinished requirements and does not certify staging or release.
 
 ## Evidence and remaining acceptance by task
 
@@ -114,7 +114,7 @@ Investor source audited against main at `8090742` (20 incoming commits during re
 - Main: `features/discovery/`, `participation/pages.dart`, `financial_scope.dart`, discovery repository/BLoC/widget tests. Exact integer-cent wallet balance/holds and portfolio page contribution/refund sums, explicit partial-page disclosure, approved listings, search and category/origin/destination filters, loading/retry/empty states, focus retention, session-owned scope and confirmed-contribution refresh.
 - Remaining: live data and filter/refresh UAT; verify permission errors and empty states. Account-wide portfolio totals beyond the loaded page belong to a separately validated summary/pagination contract (INV-10). Never describe contributions/refunds as guaranteed or realized returns.
 
-### INV-09 — Participation hardening (P0; next engineering task)
+### INV-09 — Participation hardening (P0)
 - Main baseline: `features/participation/`, `participation/submission.dart`, `participation/pages.dart`, backend `funding.ts`, migrations 014/051 and funding SQL tests. Exact integer-cent input and balance/remaining/minimum checks, explicit review, UI risk acknowledgment, approved listing/rule references, secure account/listing-scoped amount/key persistence, duplicate-command/replay recovery, confirmed contribution/journal receipt, server gate and post-receipt refresh. Existing tests include revocation during persistence and lost response.
 - Gap: actual contribution request accepts amountCents and Idempotency-Key only; durable intent stores amount/key, not pinned listing/rule/disclosure consent. KYC legal consent is not investment-specific consent. Complete approved disclosures and fee/risk terms; bind exact revisions to server-validated consent and idempotent atomic command without inventing unresolved financial rules. Preserve ambiguous-intent recovery and distinguish rejection from confirmed/replayed results.
 - Acceptance: exact amount edge cases, stale versions, changed terms, mismatched replay payload, concurrent same/different key and capacity races, session/permission changes, restricted-runtime HTTP and real PostgreSQL integration regressions, ledger reconciliation and disabled-by-default gate. No gate activation.
@@ -271,22 +271,24 @@ Preserve PR #75 at 465c72ffee2602c0039f37530e64d38327671561 and PR #76 at 8be056
 PR #70 at 0f732c1ca27a8ed6e06db0a13b4489c55ea96580 passed all ten non-browser workflows (API 48933629659, database 48933629712 including migration 070 job 150501630147, restricted backend 48933629713, PG18 job 150501637798, Investor analysis/unit/widget/web job 150501650253, Admin job 150501630323, Android 150501708307, iOS 150501708646, security 48933629671, financial calculator 48933629677, adapters 48933629666). All three browser paths were skipped. Prior Chrome failure and unverified harness correction remain recorded for consolidated acceptance. Main advanced to 66019de9b8f9a484c2564142313990fe86a94c2b via #58: preserve its automated merged-PR counter, fail-closed browser policy, exact-revision staging gate, BE-20-R1–R5 and all existing release safeguards. The consolidated integration workflow now includes Admin Playwright and Investor Chrome as separate jobs under the same browser-policy decision; exact revision release evidence requires all three successful actual browser jobs. Standalone Admin and Investor workflows retain manual dispatch, and automatic browser execution is deferred. The main policy counts distinct merges since the last accepted checkpoint; #70 counts once merged, not while open. Fresh combined non-browser CI and exact generated schema drift required before merge. Staging UAT, bank onboarding, external payout, financial reconciliation and policy approvals remain outstanding. No other PR changes, live migrations, deployments or gate activation.
 
 
-## Investor Batch 1 — core foundation (iteration 1, 12 December 2026)
-Base `17871646beae8041da10d0013600eb769c9e4dbb` includes Backend Batch 2 #88. Reuse A-01–A-11 selectively; no old branch wholesale merge. Candidate implements INV-P10 (preserve paged inbox after read receipt, authoritative unread count), INV-P13 (withdrawal read-generation fencing, public refresh/paging exclusion during command; existing durable replay and independent gate unchanged), partial INV-P08 (shared instantiated wallet and participation refresh), partial INV-P11 (bounded correlation reference in financial and inbox errors). Regressions authored; not accepted until fresh CI passes. Outstanding INV-P01–P07, P09, P12, remaining P08/P11 integrated journeys and design consistency; no claim of batch completion. Preserve prior financial policy dependencies, mandatory consolidated/exact-release browser acceptance, staging UAT, migration identities and original branches. No live migration, deployment or financial activation.
+## Investor Batch 1 read-model engineering (PR #89)
 
+[PR #89](https://github.com/shabibmr/shehnat/pull/89) merged at `71efd6e99492855f26648d8bc7c1a7a22af00911`, from `e60ade6dee1f21947652a942f2cbde14b0352764`. All 11 exact-head workflows passed, including 15 database jobs and the two migration 143 upgrade jobs. The [acceptance record](docs/RELEASE_ACCEPTANCE.md) links the exact results.
 
-### Batch 1 iteration 2 — backend read contracts
-Candidate forward migration 143 coordinated after Backend #90 reservations 139–142; original unapplied Investor migration 139 renamed with unchanged SQL blob after owner authorization and verified staging history. Fresh migration acceptance remains required. New scoped version-aware progress and posted-return functions and owned keyset top-up history, no provider or posting. Portfolio summary and per-view deterministic content fingerprints; old offset requests remain compatible but only clients sending the fingerprint have cross-page change detection. Detail aggregate and references are read under one read-only repeatable snapshot. Wallet history projects exact net signed amount per own journal transaction before direction filtering/pagination (same transaction ID contract; not an entry-by-entry audit). Existing ledger canonicalizes same-account lines; true future multiple wallet-entry shape needs additional acceptance. Restricted HTTP/PG regressions authored; generated API declaration and client adoption remain required. No engineering completion claimed without CI. Prior migrations and gates unchanged.
-
-### Batch 1 — core Investor foundation candidate
-
-All 13 work items have candidate implementation on `feat/investor-batch1-core`; no item is marked accepted until exact-head CI and applicable acceptance evidence pass.
-
-| ID | Candidate scope | Residual validation |
+| Work item | Merged engineering scope | Remaining acceptance |
 |---|---|---|
-| P01–P03 | Historical holding, progress, posted-return version identity | Restricted ownership, version routing, actual approved settlement production remains gated |
-| P04–P07 | Exact account totals, projection fingerprints, net wallet journal amounts and read-only repeatable holding snapshot | PG17/18, stale page rejection, concurrency and multi-entry regression; full-account scan performance |
-| P08–P11 | Shared refresh, route leases, inbox retention and bounded support references | App journeys, session disposal, delivery/read-state reconciliation |
-| P12–P13 | Owned top-up keyset and withdrawal generation/command exclusion | Restricted HTTP, widget and race tests; provider/payout gates unchanged |
+| INV-P01 | Historical holding query and route pin the listing version | Exact-revision business journey |
+| INV-P02 | Version-aware, owner-scoped shipment progress | Actual late milestone/delay journey |
+| INV-P03 | Own posted-return projection preserves recorded version | Approved settlement producer and reconciliation |
+| INV-P04 | Authoritative account-wide portfolio totals | Representative query performance |
+| INV-P05 | Per-projection fingerprint rejects changed subsequent pages | Integrated concurrency and stale recovery |
+| INV-P06 | Net exact-cent wallet amounts per journal before filtering | Entry-level statement detail and supported future shape acceptance |
+| INV-P07 | Repeatable read snapshot for holding aggregate and references | Representative concurrency and scale |
+| INV-P08 | Shared instantiated wallet and participation refresh | Complete cross-module financial event UAT |
+| INV-P09 | Reference-counted detail read route leases | Integrated route lifecycle and performance |
+| INV-P10 | Notification read receipt preserves loaded pages and authoritative count | Older-page cross-device synchronization |
+| INV-P11 | Bounded financial and inbox support references | Consistent app-wide references |
+| INV-P12 | Owned top-up history with a keyset cursor | Approved provider and real reconciliation |
+| INV-P13 | Withdrawal generation fencing and read/command exclusion | Bank pagination, payout and live UAT |
 
-Migration 143 is additive. Legacy unpinned/no-fingerprint reads remain compatible and are not described as snapshot-consistent. No long-lived database snapshot is promised across HTTP pages; changed projections require refresh. Wallet rows are net per journal, not individual ledger-entry audit rows. Staging UAT and consolidated browser acceptance remain mandatory.
+Migration 143 is additive and preserves its prior candidate SQL. Legacy unpinned/no-fingerprint calls remain supported; changed fingerprints require refresh. The consolidated browser gate, staging UAT and financial approvals remain open.

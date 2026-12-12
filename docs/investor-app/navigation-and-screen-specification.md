@@ -3,7 +3,7 @@
 ## Navigation & Screen Specification
 
 **Version:** 1.0  
-**Status:** Baseline specification  
+**Status:** Product specification. See the [current runtime routes](../../production/investor/docs/NAVIGATION.md) and [delivery roadmap](../../production/investor/TASKS.md) for implementation status.
 **Scope:** Investor Module and Equity Investor features  
 **Platform:** Mobile application (iOS and Android)
 

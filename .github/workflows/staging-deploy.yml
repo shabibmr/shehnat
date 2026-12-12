@@ -47,11 +47,19 @@ jobs:
         env:
           FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
           FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          INVESTOR_API_ORIGIN: ${{ vars.INVESTOR_API_ORIGIN }}
           FIREBASE_WEB_APP_ID: ${{ vars.FIREBASE_WEB_APP_ID }}
           FIREBASE_MESSAGING_SENDER_ID: ${{ vars.FIREBASE_MESSAGING_SENDER_ID }}
           OIDC_ISSUER: ${{ secrets.OIDC_ISSUER }}
           OIDC_AUDIENCE: ${{ secrets.OIDC_AUDIENCE }}
         run: bash ../staging/build-investor.sh
+      - name: Record exact Investor staging artifact identity
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: investor-staging-web-manifest
+          path: production/investor/build/investor-manifests/investor-staging-web-*.json
+          if-no-files-found: error
+          retention-days: 30
       - name: Deploy exact revision over verified SSH
         env:
           SSH_HOST: ${{ secrets.STAGING_HOST }}

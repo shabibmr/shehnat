@@ -70,11 +70,18 @@ flutter {
 
 // Debug builds remain usable without a release key. Any release build must
 // have explicit signing configuration; never silently fall back to debug.
+val releaseDartDefines = providers.gradleProperty("dart-defines").orElse("")
+val releasePreflight = rootProject.file("../scripts/native_preflight.py")
 val verifyReleaseSigning = tasks.register("verifyInvestorReleaseSigning") {
     doLast {
         check(missingReleaseSigning.isEmpty() && releaseKeystore?.isFile == true) {
             "Investor release signing is not configured. Set android/key.properties using the example; do not commit credentials."
         }
+        providers.exec {
+            commandLine("python3", releasePreflight.absolutePath, "android", "--encoded")
+            environment("DART_DEFINES", releaseDartDefines.get())
+            errorOutput = System.err
+        }.result.get()
     }
 }
 tasks.matching { it.name == "preReleaseBuild" }.configureEach {
