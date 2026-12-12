@@ -21,3 +21,11 @@ test('failed dispatch reports its family, discards the connection and permits sh
  await runLocalWorker({async connect(){return client}},abort.signal,status=>{reports.push(status);if(status==='worker_error')abort.abort()});
  assert.deepEqual(reports,['registration_failed','worker_error']);assert.deepEqual(releases,[true]);
 });
+
+test('bounded disposable supervision releases failed lease before stopping and never logs error details',async()=>{
+ const reports=[],releases=[];let calls=0,connects=0;
+ const client={async query(){calls++;if(calls===1)return {rows:[Object.fromEntries(['direct','worker','safe_roles','not_database_owner','no_privileged_commands','no_raw_access','commands'].map(k=>[k,true]))]};if(calls===2)return {rows:[{safe:true}]};throw Error('private database detail')},release(discard){releases.push(discard)}};
+ await assert.rejects(runLocalWorker({async connect(){connects++;return client}},new AbortController().signal,s=>reports.push(s),undefined,1),/worker supervision budget exhausted/);
+ assert.equal(connects,1);assert.deepEqual(releases,[true]);assert.deepEqual(reports,['registration_failed','worker_error']);
+ await assert.rejects(runLocalWorker({async connect(){assert.fail()}},new AbortController().signal,()=>assert.fail(),undefined,0),/invalid worker supervision budget/);
+});

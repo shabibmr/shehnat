@@ -11,7 +11,7 @@ DECLARE
  second_shipment uuid; finance_user uuid; sale_id_v uuid; receipt_request uuid; invoice_doc uuid; receipt_doc uuid; shortfall_doc uuid; shortfall_id uuid; before_balance bigint; before_journals bigint; receipt_journal uuid; expense_journal uuid; payment_request uuid; exception_request uuid;
  source_receipt uuid; second_receipt uuid; target_a uuid; target_b uuid; target_unplanned uuid; allocation_a uuid; allocation_b uuid; allocation_c uuid; allocation_d uuid; allocation_unused uuid; allocation_doc uuid; target_doc uuid; baseline bigint; paid_id uuid;
  overrun_expense uuid; overrun_id uuid; stale_id uuid; zero_id uuid; budget_expense uuid; budget_id uuid; treasury_id uuid; treasury_before bigint; overrun_baseline bigint; gap bigint; overrun_contribution uuid; reserved_id uuid; approval_journals bigint;
- proof uuid; incident_doc uuid; step2 uuid; step3 uuid; step4 uuid; step5 uuid; extra_step uuid; change_a uuid; change_b uuid; incident_v uuid; delay_v uuid; run_v integer; plan_v integer; original_plan jsonb; financial_before jsonb; financial_after jsonb;
+ proof uuid; incident_doc uuid; step2 uuid; step3 uuid; step4 uuid; step5 uuid; extra_step uuid; change_a uuid; change_b uuid; incident_v uuid; delay_v uuid; run_v integer; plan_v integer; original_plan jsonb; financial_before jsonb; financial_after jsonb; notice record; claimed_notice record; notice_count integer; inbox_id uuid; inbox_result jsonb; report_reference jsonb; report_start timestamptz; report_run integer; prior_notice_token uuid;
 BEGIN
  SELECT id INTO origin FROM countries WHERE iso2='IN';
  SELECT id INTO destination FROM countries WHERE iso2='AE';
@@ -423,6 +423,17 @@ BEGIN
  denied:=false; BEGIN PERFORM amendment_decide(manager_user,change_a,1,'approve','Self'); EXCEPTION WHEN insufficient_privilege THEN denied:=true; END;
  IF NOT denied THEN RAISE EXCEPTION 'amendment self approval accepted'; END IF;
  result:=amendment_propose(manager_user,second_shipment,step3,0,run_v,'owner','"operations"','Stale parallel request',proof,'stale-owner'); change_b:=(result->>'id')::uuid;
+ -- A real applied-overlay command must roll back its event, outbox and plan together.
+ BEGIN
+  PERFORM amendment_decide(staff_id,change_a,1,'approve','Review duration');
+  IF NOT EXISTS(SELECT 1 FROM public.outbox_events e JOIN public.shipment_change_events h ON h.id=e.aggregate_id WHERE h.amendment_id=change_a AND e.aggregate_type='shipment_change_event' AND e.event_type='shipment.amendment_applied') THEN RAISE EXCEPTION 'missing notice before rollback'; END IF;
+  RAISE EXCEPTION 'synthetic notice rollback' USING ERRCODE='P1234';
+ EXCEPTION WHEN SQLSTATE 'P1234' THEN NULL;
+ END;
+ IF (SELECT status FROM public.shipment_amendment_requests WHERE change_id=change_a) IS DISTINCT FROM 'proposed'
+ OR public.shipment_plan_revision(second_shipment)<>0
+ OR EXISTS(SELECT 1 FROM public.outbox_events e JOIN public.shipment_change_events h ON h.id=e.aggregate_id WHERE h.amendment_id=change_a AND e.aggregate_type='shipment_change_event')
+ THEN RAISE EXCEPTION 'rolled-back amendment leaked plan or notice'; END IF;
  result:=amendment_decide(staff_id,change_a,1,'approve','Review duration');
  IF result->>'status' IS DISTINCT FROM 'applied' OR result->>'effectiveCycleDays' IS DISTINCT FROM '7' OR (SELECT planned_duration_days FROM shipment_steps WHERE id=step2)<>1 OR (SELECT effective_duration_days FROM shipment_effective_steps WHERE id=step2)<>3 THEN RAISE EXCEPTION 'effective duration mismatch %',result; END IF;
  denied:=false; BEGIN PERFORM amendment_decide(staff_id,change_b,1,'approve','Stale plan'); EXCEPTION WHEN serialization_failure THEN denied:=true; END;
@@ -474,6 +485,75 @@ BEGIN
  IF result->'schedule'->>'revisedExpectedAt' IS NULL OR result::text LIKE '%evidenceVersionId%' OR result::text LIKE '%Synthetic loss%' THEN RAISE EXCEPTION 'investor schedule missing or private data leaked'; END IF;
  denied:=false; BEGIN PERFORM amendment_read(investor_user,second_shipment,0); EXCEPTION WHEN insufficient_privilege THEN denied:=true; END;
  IF NOT denied THEN RAISE EXCEPTION 'investor accessed amendment evidence'; END IF;
+ -- BE-24: current effective plan is distinct from historical actions and uses the approved version.
+ result:=staff_operations_activity(staff_id,(now() AT TIME ZONE 'UTC')::date,(now() AT TIME ZONE 'UTC')::date+1,listing_id_v);
+ IF result->>'amendmentAware' IS DISTINCT FROM 'true'
+    OR result->>'effectiveStepBasis' IS DISTINCT FROM 'current_approved_shipments_created_in_window'
+    OR result->'effectiveStepCurrentStatuses'->>'skipped' IS DISTINCT FROM '1'
+    OR result->'amendmentActions'->>'approve' IS DISTINCT FROM '5'
+    OR result->'incidentActions'->>'report' IS DISTINCT FROM '2'
+    OR result->'incidentActions'->>'resolve' IS DISTINCT FROM '1'
+    OR result::text LIKE '%Synthetic loss%' THEN RAISE EXCEPTION 'amendment-aware report mismatch %',result; END IF;
+ result:=staff_operations_activity(staff_id,(now() AT TIME ZONE 'UTC')::date,(now() AT TIME ZONE 'UTC')::date+1,uuidv7());
+ IF result->'effectiveStepCurrentStatuses'<>'{}'::jsonb OR result->'amendmentActions'<>'{}'::jsonb OR result->'incidentActions'<>'{}'::jsonb THEN RAISE EXCEPTION 'report listing filter mismatch'; END IF;
+ denied:=false; BEGIN PERFORM staff_operations_activity(investor_user,(now() AT TIME ZONE 'UTC')::date,(now() AT TIME ZONE 'UTC')::date+1,listing_id_v); EXCEPTION WHEN insufficient_privilege THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'investor accessed operations report'; END IF;
+ report_reference:=staff_operations_activity(staff_id,(now() AT TIME ZONE 'UTC')::date,(now() AT TIME ZONE 'UTC')::date+1,listing_id_v)-'asOf';
+ report_start:=clock_timestamp();
+ FOR report_run IN 1..20 LOOP
+  result:=staff_operations_activity(staff_id,(now() AT TIME ZONE 'UTC')::date,(now() AT TIME ZONE 'UTC')::date+1,listing_id_v)-'asOf';
+  IF result IS DISTINCT FROM report_reference THEN RAISE EXCEPTION 'report snapshot changed within fixture'; END IF;
+ END LOOP;
+ RAISE NOTICE 'BE-24 populated report 20-call fixture total_ms=%',round(extract(epoch FROM clock_timestamp()-report_start)*1000,3);
 
+ -- BE-23: actual committed-in-transaction overlay and delay producers, not loss/recovery notices.
+ SELECT count(*) INTO notice_count FROM public.outbox_events e JOIN public.shipment_change_events h ON h.id=e.aggregate_id
+ LEFT JOIN public.shipment_amendment_requests a ON a.change_id=h.amendment_id LEFT JOIN public.shipment_plan_changes c ON c.id=a.change_id
+ LEFT JOIN public.shipment_incident_reports i ON i.id=h.incident_id
+ WHERE e.aggregate_type='shipment_change_event' AND coalesce(c.shipment_id,i.shipment_id)=second_shipment;
+ IF notice_count<>7 THEN RAISE EXCEPTION 'shipment change notice count mismatch %',notice_count; END IF;
+ IF EXISTS(SELECT 1 FROM public.outbox_events e JOIN public.shipment_change_events h ON h.id=e.aggregate_id WHERE e.aggregate_type='shipment_change_event' AND h.incident_id=incident_v) THEN RAISE EXCEPTION 'unapproved loss notice emitted'; END IF;
+ FOR notice IN SELECT e.id,e.event_type,e.aggregate_id,e.payload FROM public.outbox_events e JOIN public.shipment_change_events h ON h.id=e.aggregate_id
+ LEFT JOIN public.shipment_amendment_requests a ON a.change_id=h.amendment_id LEFT JOIN public.shipment_plan_changes c ON c.id=a.change_id
+ LEFT JOIN public.shipment_incident_reports i ON i.id=h.incident_id
+ WHERE e.aggregate_type='shipment_change_event' AND coalesce(c.shipment_id,i.shipment_id)=second_shipment ORDER BY e.id
+ LOOP
+  -- Prioritize only this disposable fixture event through the real restricted claim command.
+  UPDATE public.outbox_events SET available_at='2000-01-01' WHERE id=notice.id;
+  SELECT * INTO claimed_notice FROM public.outbox_claim_domain_notice(60);
+  IF claimed_notice.id IS DISTINCT FROM notice.id THEN RAISE EXCEPTION 'incorrect shipment notice claim'; END IF;
+  IF public.outbox_dispatch_domain_notice(claimed_notice.id,uuidv7()) THEN RAISE EXCEPTION 'foreign lease dispatched notice'; END IF;
+  IF EXISTS(SELECT 1 FROM public.notifications WHERE dedupe_key='outbox-domain:'||notice.id::text) THEN RAISE EXCEPTION 'foreign lease created notification'; END IF;
+  -- Exercise retry and expired lease reclamation against one real delay event.
+  IF notice.event_type='shipment.delay_reported' THEN
+   prior_notice_token:=claimed_notice.lease_token;
+   IF NOT public.outbox_finish(notice.id,prior_notice_token,false,'handler_failed') THEN RAISE EXCEPTION 'notice retry not recorded'; END IF;
+   IF NOT EXISTS(SELECT 1 FROM public.outbox_events WHERE id=notice.id AND status='failed' AND attempt_count=1 AND available_at>clock_timestamp() AND lease_token IS NULL) THEN RAISE EXCEPTION 'notice retry state missing'; END IF;
+   UPDATE public.outbox_events SET available_at='2000-01-01' WHERE id=notice.id;
+   SELECT * INTO claimed_notice FROM public.outbox_claim_domain_notice(60);
+   IF claimed_notice.id IS DISTINCT FROM notice.id OR claimed_notice.lease_token IS NOT DISTINCT FROM prior_notice_token THEN RAISE EXCEPTION 'notice retry not reclaimed'; END IF;
+   prior_notice_token:=claimed_notice.lease_token;
+   UPDATE public.outbox_events SET lease_until=clock_timestamp()-interval '1 second' WHERE id=notice.id;
+   SELECT * INTO claimed_notice FROM public.outbox_claim_domain_notice(60);
+   IF claimed_notice.id IS DISTINCT FROM notice.id OR claimed_notice.lease_token IS NOT DISTINCT FROM prior_notice_token THEN RAISE EXCEPTION 'notice expired lease not reclaimed'; END IF;
+   IF public.outbox_dispatch_domain_notice(notice.id,prior_notice_token) THEN RAISE EXCEPTION 'expired notice lease accepted'; END IF;
+   IF EXISTS(SELECT 1 FROM public.notifications WHERE dedupe_key='outbox-domain:'||notice.id::text) THEN RAISE EXCEPTION 'retry created premature notice'; END IF;
+  END IF;
+  IF NOT public.outbox_dispatch_domain_notice(claimed_notice.id,claimed_notice.lease_token) THEN RAISE EXCEPTION 'shipment notice failed'; END IF;
+  IF public.outbox_dispatch_domain_notice(claimed_notice.id,claimed_notice.lease_token) THEN RAISE EXCEPTION 'shipment notice replayed'; END IF;
+  IF NOT EXISTS(SELECT 1 FROM public.notifications n WHERE n.dedupe_key='outbox-domain:'||notice.id::text AND n.recipient_user_id=manager_user AND n.status='delivered' AND n.channel='in_app' AND n.template_code=notice.event_type AND n.payload=jsonb_build_object('entityId',notice.aggregate_id,'eventId',notice.id,'version',(notice.payload->>'version')::integer)) THEN RAISE EXCEPTION 'shipment notice recipient or payload mismatch'; END IF;
+ END LOOP;
+ -- Existing inbox API must project only owned, delivered metadata.
+ SELECT n.id INTO STRICT inbox_id FROM public.notifications n JOIN public.outbox_events e ON n.dedupe_key='outbox-domain:'||e.id::text JOIN public.shipment_change_events h ON h.id=e.aggregate_id WHERE e.aggregate_type='shipment_change_event' AND h.incident_id=delay_v AND h.action='resolve';
+ inbox_result:=public.investor_inbox(manager_user,NULL,false);
+ IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(inbox_result->'items') x WHERE x->>'id'=inbox_id::text)
+ OR EXISTS(SELECT 1 FROM jsonb_array_elements(inbox_result->'items') x WHERE x ?| ARRAY['payload','template_code','recipient_user_id','reason'])
+ THEN RAISE EXCEPTION 'owned notice inbox projection mismatch'; END IF;
+ inbox_result:=public.investor_inbox(investor_user,NULL,false);
+ IF EXISTS(SELECT 1 FROM jsonb_array_elements(inbox_result->'items') x WHERE x->>'id'=inbox_id::text) THEN RAISE EXCEPTION 'foreign notice leaked'; END IF;
+ denied:=false; BEGIN PERFORM public.investor_notification_read(investor_user,inbox_id); EXCEPTION WHEN no_data_found THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'foreign notice marked read'; END IF;
+ inbox_result:=public.investor_notification_read(manager_user,inbox_id);
+ IF inbox_result->>'id' IS DISTINCT FROM inbox_id::text OR inbox_result->>'readAt' IS NULL THEN RAISE EXCEPTION 'owned notice read marker missing'; END IF;
 END $$;
 ROLLBACK;

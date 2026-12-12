@@ -144,3 +144,45 @@ jobs:
           python3 database/disposable_upgrade_acceptance.py --source shehnat_ci_batch2_source --restore shehnat_ci_batch2_restore --port "$CI_PG_PORT" --user postgres --cutoff 131 --confirm-isolated-disposable-cluster
       - if: always()
         uses: ./.github/actions/local-postgres-stop
+
+  backend-batch3-upgrade:
+    # Exact accepted Batch 2 baseline; all historical rows and gates preserved.
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        pg: ['17', '18']
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/local-postgres
+        with:
+          version: ${{ matrix.pg }}
+          database: backend_batch3_upgrade_ci
+      - name: Verify Batch 3 against exact accepted main and unchanged historical rows
+        run: bash database/tests/backend_batch3_upgrade.sh
+      - if: always()
+        uses: ./.github/actions/local-postgres-stop
+
+
+  investor-core-upgrade:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        pg: ['17', '18']
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/local-postgres
+        with:
+          version: ${{ matrix.pg }}
+          database: investor_core_upgrade_ci
+      - name: Verify migration 143 on the accepted Backend Batch 3 baseline
+        run: bash database/tests/investor_core_upgrade.sh
+      - if: always()
+        uses: ./.github/actions/local-postgres-stop

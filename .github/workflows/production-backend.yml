@@ -32,6 +32,10 @@ jobs:
           psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
           CREATE ROLE shehnat_ci_onboarding LOGIN INHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD 'ci-onboarding-only';
           GRANT shehnat_api_onboarding,shehnat_api_staff_review,shehnat_api_trade TO shehnat_ci_onboarding;
+          CREATE ROLE shehnat_ci_worker LOGIN INHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD 'ci-worker-only';
+          GRANT shehnat_outbox_worker TO shehnat_ci_worker;
+          CREATE ROLE shehnat_ci_report LOGIN INHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD 'ci-report-only';
+          GRANT shehnat_report_processor TO shehnat_ci_report;
           SQL
       - run: npm ci --no-audit --no-fund
         working-directory: production/backend
@@ -41,5 +45,7 @@ jobs:
         working-directory: production/backend
         env:
           RESTRICTED_ONBOARDING_DATABASE_URL: postgresql://shehnat_ci_onboarding:ci-onboarding-only@127.0.0.1:${{ env.CI_PG_PORT }}/shehnat_ci
+          RESTRICTED_WORKER_DATABASE_URL: postgresql://shehnat_ci_worker:ci-worker-only@127.0.0.1:${{ env.CI_PG_PORT }}/shehnat_ci
+          RESTRICTED_REPORT_DATABASE_URL: postgresql://shehnat_ci_report:ci-report-only@127.0.0.1:${{ env.CI_PG_PORT }}/shehnat_ci
       - if: always()
         uses: ./.github/actions/local-postgres-stop

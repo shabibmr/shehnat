@@ -1,6 +1,7 @@
 import {createReadinessProbe} from './readiness-probe.js';
 import {registerRequestTelemetry} from './request-telemetry.js';
 import {registerLegalConsent} from './legal-consent.js';
+import {registerStaffApplicationComments} from './staff-application-comments.js';
 import {registerApplicationComments} from './application-comments.js';
 import {registerSettlementDiagnostics} from './settlement-diagnostic-routes.js';
 import {registerTreasuryExportJobs} from './treasury-export-jobs.js';
@@ -152,5 +153,6 @@ export async function buildApp(config:Config,pool:Pool,verify:Verify=verifier(co
  // No decisions or monetary endpoints until complete domain adapters are accepted.
  registerLegalConsent(app,pool,verify);
  registerApplicationComments(app,pool,verify);
+ registerStaffApplicationComments(app,pool,verify);
  return app;
 }
