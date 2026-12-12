@@ -10,7 +10,7 @@ const ownerUrl=process.env.DATABASE_URL;
 function disposable(url){
   const u=new URL(url);
   assert.ok(['127.0.0.1','localhost','[::1]'].includes(u.hostname),'IAM fixtures require local disposable database');
-  assert.equal(u.pathname,'/shehnat_ci','IAM fixtures require shehnat_ci');
+  assert.ok(['/shehnat_ci','/adm006_validation'].includes(u.pathname),'IAM fixtures require a named disposable CI database');
   return u;
 }
 
@@ -18,6 +18,7 @@ test('actual restricted runtime enforces single-role Admin IAM boundaries and cu
   {skip:!runtimeUrl||!ownerUrl},async()=>{
   const runtimeAddress=disposable(runtimeUrl),ownerAddress=disposable(ownerUrl);
   assert.equal(runtimeAddress.host,ownerAddress.host);
+  assert.equal(runtimeAddress.pathname,ownerAddress.pathname);
   assert.equal(runtimeAddress.username,'shehnat_ci_onboarding');
   const owner=new Pool({connectionString:ownerUrl}),runtime=new Pool({connectionString:runtimeUrl});
   const config={databaseUrl:runtimeUrl,issuer:'https://admin-iam-matrix-ci.invalid/',audience:'ci',
@@ -95,7 +96,7 @@ test('actual restricted runtime enforces single-role Admin IAM boundaries and cu
     assert.equal(unchanged.version,target.version);
     assert.equal(unchanged.staff_display_name,null);
     // Fixture-only revocation; the same synthetic bearer token must lose review permission.
-    await owner.query("UPDATE user_roles SET revoked_at=now() WHERE user_id=$1 AND role_id=(SELECT id FROM roles WHERE code='reviewer')",[actors.reviewer.id]);
+    await owner.query("UPDATE user_roles SET revoked_at=now(),revoked_by=$2 WHERE user_id=$1 AND role_id=(SELECT id FROM roles WHERE code='reviewer')",[actors.reviewer.id,actors.owner.id]);
     await check('reviewer',staff+'/approvals',403,'forbidden');
     assert.equal((await check('reviewer','/api/v1/me',200)).json().permissions.includes('application.review'),false);
     // The restricted login cannot bypass domain commands with raw writes.
