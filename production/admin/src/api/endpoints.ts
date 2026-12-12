@@ -59,59 +59,11 @@ export type Setting=SettingsResponse['items'][number];
 
 export type AssessmentOutcome = 'acceptable' | 'unacceptable' | 'review';
 
-// Staff listing detail (listings.ts `detail`). numeric(…) columns arrive as strings.
-export interface ListingPlan {
-  id: string;
-  revision: number;
-  name: string;
-  category_id: string;
-  origin_country_id: string;
-  destination_country_id: string;
-  manager_capital_pct: string; // Deal Broker deposit %
-  investor_profit_pct: string; // Investor share %
-  minimum_investment_cents: Cents;
-  funding_target_cents: Cents;
-  expected_sale_cents: Cents;
-  cycle_days: number;
-  product_certificate: string | null;
-  created_at: string;
-}
-
-export interface ShipmentStep {
-  id: string;
-  sequence_no: number;
-  name: string;
-  owner_kind: 'manager' | 'operations' | string;
-  planned_duration_days: number;
-  planned_cost_cents: Cents;
-  stage_no: number | null;
-  verification_required: boolean;
-  status: string;
-  requirements: { document_type: string; required: boolean }[];
-}
-
-export interface Shipment {
-  id: string;
-  shipment_number: number;
-  name: string;
-  planned_start_days: number;
-  expected_goods_cost_cents: Cents;
-  expected_sale_cents: Cents;
-  container_description: string | null;
-  items: { id: string; description: string; quantity: string; unit: string }[];
-  steps: ShipmentStep[];
-}
-
-export interface ListingDetail {
-  approvedShareholder?: {shareholder_listing:boolean;deposit_waived:boolean;manager_shareholder:boolean;stand_in_bps:number|null;stand_in_cents:Cents|null;shareholder_share_bps:number;reserve_share_bps:number;stand_in_funded:boolean;stand_in_refunded:boolean}|null;
-  shareholder?: {shareholderListing:boolean;managerShareholder?:boolean;waiverRequested:boolean;financialExecutionEnabled:boolean};
-  listing: { id: string; listing_number: string; status: string; current_revision: number; created_at: string };
-  plan: ListingPlan | null;
-  shipments?: Shipment[];
-  parties?: { role_code: 'manager' | 'buyer' | 'supplier' | string; counterparty_name: string | null; country_id: string | null }[];
-  evidence?: { document_version_id: string; purpose: string }[];
-  totals?: { calculated_target_cents: Cents; calculated_sale_cents: Cents; calculated_cycle_days: number | string };
-}
+// Preserve nullable approved plans and historical snapshots from the generated transport contract.
+export type ListingDetail=paths['/api/v1/staff/listings/{id}']['get']['responses'][200]['content']['application/json'];
+export type ListingPlan=NonNullable<ListingDetail['plan']>;
+export type Shipment=NonNullable<ListingDetail['shipments']>[number];
+export type ShipmentStep=Shipment['steps'][number];
 
 export type DecisionAction = 'approve' | 'reject' | 'return';
 
