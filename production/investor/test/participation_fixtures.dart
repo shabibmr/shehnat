@@ -96,7 +96,12 @@ class InvestorFixture {
   List<Map<String,dynamic>> bankOptions=[];
   int bankOptionsReads=0;
   bool topUpHasMore=false;
+  bool topUpInitiationEnabled=false;
+  String? topUpCursor;
   List<Map<String,dynamic>> topUps=[];
+  List<Map<String,dynamic>> olderTopUps=[];
+  final topUpQueries=<Map<String,String>>[];
+  int walletReads=0;
   bool statementJourney=false;
   final statementQueries=<Map<String,String>>[];
   final portfolioQueries=<Map<String,String>>[];
@@ -205,6 +210,7 @@ class InvestorFixture {
         if (!equityEligible) return http.Response(jsonEncode({'code':'equity_forbidden'}),403);
         body={'currency':'USD','items':[],'nextCursor':null,'financialExecutionEnabled':false,'capitalStatementAvailable':false};
       } else if (path == '/api/v1/me/wallet') {
+        walletReads++;
         body = {
           'currency': 'USD',
           'walletBalanceCents': committed ? '95000' : '100000',
@@ -222,9 +228,12 @@ class InvestorFixture {
       } else if (path == '/api/v1/me/withdrawals') {
         body={'items':[],'hasMore':false,'externalPayoutEnabled':false};
       } else if (path == '/api/v1/me/wallet/top-ups') {
+        topUpQueries.add(r.url.queryParameters);
         if (topUpFailure) return http.Response(jsonEncode({'code':'unavailable'}),503);
-        body = {'currency':'USD','initiationEnabled':false,
-          'unavailableReason':'payment_provider_not_configured','items':topUps, 'hasMore':topUpHasMore};
+        final older=r.url.queryParameters.containsKey('before');
+        body = {'currency':'USD','initiationEnabled':topUpInitiationEnabled,
+          'unavailableReason':'payment_provider_not_configured','items':older?olderTopUps:topUps,
+          'hasMore':!older&&topUpHasMore,'nextCursor':older?null:topUpCursor};
       } else if (path == '/api/v1/me/wallet/transactions') {
         statementQueries.add(r.url.queryParameters);
         if (!statementJourney) {
