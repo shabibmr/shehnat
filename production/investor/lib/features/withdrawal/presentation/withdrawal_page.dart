@@ -88,7 +88,8 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
               if(!data.options.enabled)const ShehnatCallout(message:'Withdrawal requests are disabled by the server.'),
               if(data.wallet.withdrawalRestricted)const ShehnatCallout(message:'Your account has a withdrawal restriction.'),
               if(data.options.banks.isEmpty)const ShehnatCallout(message:'No eligible verified bank account. Bank onboarding and verification are not available in this app yet.'),
-              if(data.options.hasMoreBanks)const Text('Showing the first 100 eligible verified banks.'),
+              if(data.options.hasMoreBanks)
+                ScreenButton(label:'Load more verified banks',onPressed:state.busy?null:cubit.loadMoreBanks),
               DropdownButton<VerifiedBank>(isExpanded:true,value:bank,
                 hint:const Text('Select verified bank'),
                 items:[for(final b in data.options.banks)DropdownMenuItem(value:b,child:Text(b.label,maxLines:2,overflow:TextOverflow.ellipsis))],

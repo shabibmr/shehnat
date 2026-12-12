@@ -22,10 +22,27 @@ class WithdrawalOptions {
     : enabled=reqBool(json,'requestEnabled'),
       maxAmountCents=reqCents(json,'maxAmountCents'),
       hasMoreBanks=reqBool(json,'hasMoreBanks'),
-      banks=List.unmodifiable(reqItems({'items':json['banks']},VerifiedBank.fromJson));
+      banks=List.unmodifiable(reqItems({'items':json['banks']},VerifiedBank.fromJson)),
+      nextBankCursor=optString(json,'nextBankCursor') {
+    if(hasMoreBanks!=(nextBankCursor!=null)||
+        (nextBankCursor!=null&&(banks.isEmpty||banks.last.id!=nextBankCursor))||
+        banks.map((b)=>b.id).toSet().length!=banks.length){
+      throw const FormatException('Invalid bank page');
+    }
+  }
+  const WithdrawalOptions._(this.enabled,this.maxAmountCents,this.hasMoreBanks,this.banks,this.nextBankCursor);
   final bool enabled,hasMoreBanks;
   final String maxAmountCents;
   final List<VerifiedBank> banks;
+  final String? nextBankCursor;
+  WithdrawalOptions append(WithdrawalOptions page){
+    final after=nextBankCursor;
+    if(after==null||page.banks.any((b)=>b.id.compareTo(after)<=0)){
+      throw const FormatException('Bank page did not advance');
+    }
+    return WithdrawalOptions._(page.enabled,page.maxAmountCents,page.hasMoreBanks,
+      List.unmodifiable([...banks,...page.banks]),page.nextBankCursor);
+  }
 }
 
 class WithdrawalRecord {

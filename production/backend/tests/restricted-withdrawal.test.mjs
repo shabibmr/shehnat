@@ -44,6 +44,27 @@ test('reviewed withdrawal HTTP: masked ownership, closed gate, bank review, coun
   assert.deepEqual(read.json(),{requestEnabled:false,externalPayoutEnabled:false,maxAmountCents:'1000000000',banks:[{id:own,bank_name:'Synthetic Bank',account_last_four:null,version:1,is_default:false}],hasMoreBanks:false});
   assert.equal((await app.inject({url:options})).statusCode,401);
   assert.equal((await call(staffToken,'GET',options)).statusCode,403);
+  const pagePath=options+'/page';
+  const extra=(await owner.query("INSERT INTO party_bank_accounts(party_id,bank_name,bank_country_id,account_holder_name,account_number_encrypted,account_fingerprint,encryption_key_id,verification_status,verified_by,verified_at) SELECT $1,'Paged Synthetic Bank',$2,'Synthetic',decode('abcd','hex'),uuidv7()::text,'test','verified',$3,now() FROM generate_series(1,105) RETURNING id",[p,country,staff])).rows.map(b=>b.id);
+  const expected=[own,...extra].sort();
+  const page1=await call(first,'GET',pagePath);
+  assert.equal(page1.statusCode,200,page1.body);assert.equal(page1.headers['cache-control'],'no-store');
+  assert.equal(page1.json().banks.length,100);
+  assert.deepEqual(page1.json().banks.map(b=>b.id),expected.slice(0,100));
+  assert.equal(page1.json().requestEnabled,false);
+  assert.equal(page1.json().nextBankCursor,expected[99]);
+  const page2=await call(first,'GET',pagePath+'?after='+page1.json().nextBankCursor);
+  assert.equal(page2.statusCode,200,page2.body);
+  assert.deepEqual(page2.json().banks.map(b=>b.id),expected.slice(100));
+  assert.equal(page2.json().nextBankCursor,null);
+  assert.equal(page2.json().hasMoreBanks,false);
+  for(const b of [...page1.json().banks,...page2.json().banks]) assert.deepEqual(Object.keys(b).sort(),['account_last_four','bank_name','id','is_default','version']);
+  assert.equal((await call(first,'GET',pagePath+'?after=invalid')).statusCode,400);
+  assert.equal((await call(staffToken,'GET',pagePath)).statusCode,403);
+  assert.equal((await app.inject({url:pagePath})).statusCode,401);
+  assert.deepEqual((await call(other,'GET',pagePath)).json().banks.map(b=>b.id),[foreign]);
+  await owner.query("UPDATE party_bank_accounts SET is_active=false WHERE id=ANY($1::uuid[])",[extra]);
+
   const wallet=(await owner.query("SELECT id FROM ledger_accounts WHERE party_id=$1 AND kind='wallet'",[p])).rows[0].id;
   const external=(await owner.query("SELECT id FROM ledger_accounts WHERE code='external:clearing'")).rows[0].id;
   await owner.query("SELECT ledger_post('synthetic_test_credit','test:'||uuidv7(),jsonb_build_array(jsonb_build_object('account_id',$1::uuid,'amount_cents','-1000'),jsonb_build_object('account_id',$2::uuid,'amount_cents','1000')))",[external,wallet]);

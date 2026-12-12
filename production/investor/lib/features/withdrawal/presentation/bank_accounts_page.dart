@@ -13,7 +13,7 @@ import 'package:shehnat_investor/widgets/investor_feedback.dart';
 import '../data/withdrawal_data.dart';
 
 /// Read-only eligible beneficiaries. This is not a full bank register or a
-/// verification service: the withdrawal options contract is bounded.
+/// verification service: each request returns a bounded keyset page.
 class BankAccountsPage extends StatelessWidget {
   const BankAccountsPage({super.key});
 
@@ -39,6 +39,11 @@ class BankAccountsPage extends StatelessWidget {
           final options=WithdrawalOptions.fromJson(await api.withdrawalOptions());
           if(!current())throw StateError('Access changed');
           return options;
+        },loadMore:(previous) async {
+          if(!current()||previous.nextBankCursor==null)throw StateError('Access changed');
+          final page=WithdrawalOptions.fromJson(await api.withdrawalOptions(after:previous.nextBankCursor));
+          if(!current())throw StateError('Access changed');
+          return previous.append(page);
         })..add(const ReadRequested()),
         child:BlocBuilder<ReadBloc<WithdrawalOptions>,ReadState<WithdrawalOptions>>(
           builder:(context,state)=>ScaffoldPage(
@@ -49,7 +54,7 @@ class BankAccountsPage extends StatelessWidget {
               switch(state){
                 ReadLoading<WithdrawalOptions>()=>const InvestorLoading(showLabel:false),
                 ReadFailed<WithdrawalOptions>()=>const InvestorNotice(message:'Unable to load verified bank accounts. Refresh or sign in again.'),
-                ReadReady<WithdrawalOptions>(:final value)=>Column(
+                ReadReady<WithdrawalOptions>(:final value,:final loadingMore,:final pageError)=>Column(
                   crossAxisAlignment:CrossAxisAlignment.stretch,children:[
                     if(value.banks.isEmpty)const Text('No eligible verified bank accounts.'),
                     for(final bank in value.banks)
@@ -58,7 +63,9 @@ class BankAccountsPage extends StatelessWidget {
                         subtitle:Text(bank.lastFour==null?'Account suffix unavailable':'•••• ${bank.lastFour}'),
                         trailing:bank.isDefault==true?const Text('Default'):null,
                       ),
-                    if(value.hasMoreBanks)const Text('More eligible accounts exist. Only the first 100 are available from the current service.'),
+                    if(pageError!=null)const InvestorNotice(message:'Unable to load more banks. Retry or refresh.'),
+                    if(loadingMore)const InvestorLoading(showLabel:false),
+                    if(value.hasMoreBanks)ScreenButton(label:'Load more verified banks',onPressed:loadingMore?null:()=>context.read<ReadBloc<WithdrawalOptions>>().add(const ReadMoreRequested())),
                   ],
                 ),
               },

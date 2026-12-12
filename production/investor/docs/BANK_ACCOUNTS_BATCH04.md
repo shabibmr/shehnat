@@ -4,7 +4,7 @@ Candidate baseline: `e3997b74bbb9464411ece968c0472f677f21222c` (merged PR #104).
 
 ## Reconciliation
 
-Migration 070 and `wallet.ts` expose owned, active, verified, country-eligible bank options with masked suffix, version and default flag; the reviewed request rechecks bank ownership, version and eligibility, and preserves the independent withdrawal gate and replay contract. The options endpoint is capped at 100 and does not accept a cursor or offset. No bank write or complete register contract is provided by this endpoint. Retained `codex/inv-13-withdrawal-requests`, `codex/investor-registration`, `integration/investor-reconciliation` and `codex/be-14-withdrawal-management` are ancestors of the baseline; no wholesale branch merge. Admin #100 remains separate.
+Migration 070 and `wallet.ts` expose owned, active, verified, country-eligible bank options with masked suffix, version and default flag; the reviewed request rechecks bank ownership, version and eligibility, and preserves the independent withdrawal gate and replay contract. The legacy options endpoint remains capped at 100; additive migration 148 and GET /api/v1/me/withdrawals/options/page provide stable UUID-keyset pages of up to 100 eligible accounts. No cross-page snapshot is promised; refresh to see changed eligibility. Both bank discovery and withdrawal selection use this contract. No bank write or complete register contract is provided by this endpoint. Retained `codex/inv-13-withdrawal-requests`, `codex/investor-registration`, `integration/investor-reconciliation` and `codex/be-14-withdrawal-management` are ancestors of the baseline; no wholesale branch merge. Admin #100 remains separate.
 
 | Task | Candidate status | Evidence / remaining requirement |
 |---|---|---|
@@ -20,7 +20,7 @@ Migration 070 and `wallet.ts` expose owned, active, verified, country-eligible b
 | B04-10 | Blocked | Approved independent bank review and actor authorization. |
 | B04-11 | Partial | Eligible verified read only; full status and review history absent. |
 | B04-12 | Blocked | Approved rejection, return and correction transitions. |
-| B04-13 | Partial | Existing 100-record cap disclosed; real pagination needs restricted backend contract, coordinated additive migration and exact API generation. |
+| B04-13 | Candidate | Restricted read-only keyset pages in both UI paths; >100-record HTTP regression and later-bank reviewed submission regression. Exact-head CI pending. |
 | B04-14 | Partial | Existing version-pinned withdrawal selection preserved; registration and funding dependencies remain. |
 
-Audit IDs DEF-11, GAP-015 and GAP-052–056 are retained; B03-13 remains blocked. No financial commands, raw beneficiary fields, migrations, backend, API schema or policy changes. POL-01–03, POL-06 and all unresolved policies retained, as are 134 findings and 25 backend residuals. Candidate tests cover masked/default presentation with disabled withdrawal gate, failure clearing, pending-access denial and navigation. Exact-head CI, mandatory consolidated browser acceptance and staging UAT remain required.
+Audit IDs DEF-11, GAP-015 and GAP-052–056 are retained; B03-13 remains blocked. No new financial commands, raw beneficiary fields, policy or legacy migration changes. Additive migration 148 reserved after scanning 132 retained heads (two contain no migrations); 146/147 preserved. API declarations require exact generator/drift verification. POL-01–03, POL-06 and all unresolved policies retained, as are 134 findings and 25 backend residuals. Candidate tests cover masked/default presentation with disabled withdrawal gate, failure clearing, pending-access denial and navigation. Exact-head CI, mandatory consolidated browser acceptance and staging UAT remain required.

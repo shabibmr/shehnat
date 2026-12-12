@@ -134,7 +134,7 @@ const investorEndpoints = <ApiEndpoint>[
   ),
   ApiEndpoint(
     'GET',
-    '/api/v1/me/withdrawals/options',
+    '/api/v1/me/withdrawals/options/page',
     EndpointStatus.live,
     'Verified bank selection',
   ),

@@ -313,3 +313,5 @@ Batch 03 B03-14: integrated read-only participant comment history for the select
 
 ## Investor Batch 04 — bank accounts (Issue #93)
 Candidate read-only eligible bank view from Profile, with existing verified/masked withdrawal options, default indicator, explicit truncation, exact session/access fencing and no write controls. See [Batch 04 matrix](docs/BANK_ACCOUNTS_BATCH04.md) for B04-01–14. DEF-11 pagination, B03-13 onboarding and POL-06-dependent management/verification remain open; no backend, migration or financial gate changes. Fresh engineering CI required.
+
+Batch 04 iteration 2: candidate additive migration 148, restricted verified bank keyset pagination in Profile and withdrawal selection, legacy options and reviewed request unchanged. DEF-11 candidate pending exact-head restricted HTTP, API generation, Flutter/native and database acceptance. Android at previous head failed on Maven HTTP 429 dependency retrieval; no code fix indicated. POL-06/B03-13 remain blocked.
