@@ -37,3 +37,6 @@ Confirm the supported revised-term scope; coordinate with Broker client and Oper
 - Update this scoped tracker and the corresponding canonical Admin tracker entries without replacing or reformatting unrelated tasks. Coordinate canonical tracker updates during PR integration.
 - Commit, push and open a pull request when implementation is ready; do not merge without required review/CI.
 - Staging UAT and business, financial and Sharia approvals remain separate. No deployment, live migration, financial activation or gate changes without explicit authorization.
+
+## ADM-058 candidate — 2026-12-12
+- Added Admin revised-terms panel using existing generated contract, bounded exact cents, confirmation and current review version; server remains authoritative. Unit regression authored, not run. Deal Broker accept/decline client and end-to-end acceptance remain outstanding. ADM-059/066 require verified counterparty evidence and independent resale policy/commands; no invented financial approval or live changes.

@@ -1,3 +1,4 @@
+import { TermsOfferPanel } from '../components/TermsOfferPanel';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router';
@@ -170,6 +171,7 @@ export function ListingReviewPage() {
         {assess.error && <ErrorNote error={assess.error} />}
       </Card>
 
+      <TermsOfferPanel key={`${id}:${r.version}`} id={id} version={r.version} disabled={q.isFetching||assess.isPending||decide.isPending} onOffered={async()=>{clearDrafts(`listing:${id}`);await qc.invalidateQueries({queryKey:['approvals']});await qc.invalidateQueries({queryKey:['staff-listings']});navigate('/approvals');}} />
       <Card title="Decision">
         <DecisionForm
           draftKey={`listing:${id}`}
