@@ -54,7 +54,7 @@ Groups 01 and 02 can run in parallel, then Group 03 establishes restricted stagi
 | STG-01 | Implemented — live evidence pending | Verify VPS, Docker/Compose configuration and deployment environment settings. |
 | STG-02 | Blocked — bootstrap and operator receipts | Reconcile actual Supabase migration history, full filenames, checksums and applied receipts against main. |
 | STG-03 | Implemented — disposable CI pending | Prepare and validate outstanding append-only migrations; test fresh and upgrade paths. |
-| STG-04 | Open | Verify restricted runtime database permissions, grants and privileged-operation denials. |
+| STG-04 | Blocked — legacy funding grant | Verify restricted runtime database permissions, grants and privileged-operation denials. |
 | STG-05 | Open | Verify TLS, CSP, reverse proxy and same-origin routing. |
 | STG-06 | Open | Configure Firebase Identity Platform with operator approval. |
 | STG-07 | Open | Enable and verify staff TOTP MFA, safe enrollment and recovery. |
@@ -326,3 +326,7 @@ Baseline `f8440d2727b7d5c5c91d07f505cf2d33914dc37e`. Effective Compose configura
 
 ## Group 02 — STG-03 synthetic upgrade checkpoint
 Added a dedicated PG17/18 disposable-only upgrade CI job, pinned to main `f8440d2727b7d5c5c91d07f505cf2d33914dc37e`: exactly 40 repository files (000–039), all seven reference seeds, a synthetic posted journal with 9,007,199,254,740,993 cents, then the 76 later files, retaining both 052 identities. Assertions check historical journal/entry and wallet fingerprint, exact cents and closed financial gates before and after upgrade. Existing fresh-install, rollback, restore and later upgrade checks are preserved. No new or edited migration SQL. This is a repository-baseline simulation, not a reconstruction of actual staging operator/bootstrap effects; STG-02 remains blocked. Tests authored; consolidated PostgreSQL CI not yet executed.
+
+
+## Group 02 — STG-04 restricted runtime checkpoint
+Read-only catalog verification of the known staging project on 2026-12-12: `shehnat_api` is LOGIN with four reachable roles (itself and onboarding, staff-review, trade). Safe role attributes, nonownership, direct financial writes denied, raw ledger posting denied and both sensitive column reads denied (21 present protected relations; later schemas not covered). **FAIL**: the runtime inherits EXECUTE on legacy `fund_listing(uuid,uuid,text,bigint,text)` through `shehnat_api_trade`; the ACL contains owner, trade and funding-command roles, not a direct login grant. Both funding flags are explicitly false. anon/authenticated have no public relation access, CREATE or executable SECURITY DEFINER functions in the observed schema. Migration 066 already revokes raw funding from PUBLIC, trade and funding roles and introduces reviewed wrapper commands. Do not edit historical 038 or apply 066 out of order. Added synthetic 039-upgrade membership and actual SQL permission-denial regressions to verify the existing fix; also refined historical seed/inventory pinning and stable journal fingerprint. CI pending. Actual restricted-login TLS and post-upgrade catalog/operation acceptance remain open. No live privilege change or financial operation was attempted.
