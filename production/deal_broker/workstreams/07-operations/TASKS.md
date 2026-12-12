@@ -46,3 +46,6 @@ OPS-01/06/09/11/12/15/17/19/25: actor and manager preflight, activation history,
 
 ## Consolidated history paging checkpoint — 2026-12-13
 49012106919: all four jobs passed, 114/114 tests, exact lockfile, zero analyzer issues, native and web. Effective plan/schedule/incident/history reads integrated; shared offset paging and prefix checks, repository session-revocation and protected shipment route coverage authored. Typed evidence, mutation eligibility, amendment/incident proposals and staff resolution remain gated; no checklist closure. Fresh CI and staging/browser acceptance pending.
+
+## Proposal contract audit — 2026-12-13
+Migration 065 and amendments.ts expose amendment/incident proposal APIs, both idempotent by actor/request key; amendment requires exact plan and execution revisions, incident does not. Clean owned amendment_evidence/incident_evidence mandatory. Migration 147 only adds expense_evidence; 058 recovery only identity/address, so typed upload/recovery and incident revision safety remain unresolved. No proposals, execution, staff decision or write-off enabled. Retain all 11 operations requirements.

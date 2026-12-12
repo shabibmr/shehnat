@@ -78,6 +78,12 @@ final class SecureDepositIntentStore implements DepositIntentStore{
    await storage.write(_key(intent.actorId,intent.listingId),jsonEncode({'status':'confirmed','intent':encodeDeposit(intent),
      'receipt':{'contributionId':receipt.contributionId,'journalId':receipt.journalId,'replayed':receipt.replayed}}));
    final verified=await _read(intent.actorId,intent.listingId);
-   if(verified==null||verified['status']!='confirmed'||!sameDepositIntent(_intent(verified),intent))throw StateError('Receipt persistence not confirmed');
+   if(verified==null||verified['status']!='confirmed'||!sameDepositIntent(_intent(verified),intent)){
+     throw StateError('Receipt persistence not confirmed');
+   }
+   final saved=DepositReceipt.fromJson(Map<String,dynamic>.from(verified['receipt'] as Map));
+   if(saved.contributionId!=receipt.contributionId||saved.journalId!=receipt.journalId||saved.replayed!=receipt.replayed){
+     throw StateError('Receipt persistence mismatch');
+   }
  });
 }

@@ -1,0 +1,40 @@
+# Investor Batch 03 — registration, KYC and legal agreements
+
+Issue #93 B03-01–23; main `f8440d2727b7d5c5c91d07f505cf2d33914dc37e`. Engineering candidate only. No policy approval inferred. All 134 findings and 25 backend residuals retained; no migration changes.
+
+## Reconciliation
+- Merged KYC access c9689bc45e664150ea2fa5b98797fb47e10cd71f, registration 502687d142f7c06732e1059dbd20136dcd2bf5b0 and profile e3c0b19b556dbd55c82f5e287b8482f0a20dd8d5 are ancestors (0 ahead of audited main a06fdf91749df32a6518dd8eb0b564cb13cc2bbc).
+- Retained BE-04 8caa98a5ca3c4052fe07460540c61654ab626a4f (2 ahead) and registration lifecycle c8f4992e340bcfaeea7c0a6e62126cc05c896472 (5 ahead) use historical migration reservations. Current 041, 048, 058 and 069 plus merged routes incorporate corresponding functionality; no blind cherry-pick or migration renumbering.
+- Admin #100 head 265e12124b4c968b586555130f84badbf32bb601 changes only Admin scoped tracker; maker-checker, compliance validity and AML/trading policy tracked separately. No Admin or backend modifications. Main advanced four Admin documentation paths before branch creation; no overlap.
+- PROFILE_CONSENT.md documents current English terms/privacy and atomic consent, says confirm convention and publish approved content. BATCH-2-LEGAL-LIFECYCLE.md retains BE-CS-R1/R2/R3. Issue #93 POL-02/03 remain unchecked, no approval comments. No new legal text, eligibility criteria or signature policy.
+
+| Task | Disposition | Evidence and residual |
+|---|---|---|
+| B03-01 | Partial | Country metadata/active-country validation exists; approved country-specific policy/rules absent. |
+| B03-02 | Partial | Current backend enum passport, national ID, driving licence, residence permit; jurisdiction selection requires POL-02. |
+| B03-03 | Policy/contract blocked | No approved issue/expiry/issuing-country contract. |
+| B03-04 | Partial | Two distinct clean owned photo ID/address versions; front/back and variable required evidence need policy/backend contract. |
+| B03-05 | Partial | Residential address and scanned proof; country-specific address verification needs POL-02. |
+| B03-06 | Policy blocked | Occupation exists; employment/employer/business additions need approved data minimization. |
+| B03-07 | Policy blocked | Source of funds exists; income and experience need POL-02. |
+| B03-08 | Policy blocked | Suitability criteria and collection need approved scope. |
+| B03-09 | Candidate | Frozen validated review, explicit confirm; no post before confirm; refresh/edit invalidates review. |
+| B03-10 | Partial | Existing own application, profile and scanned evidence recovery; unsaved form draft storage and full returned snapshot not supported. |
+| B03-11 | Policy blocked | Renewal/expiry lifecycle requires policy and backend contract. |
+| B03-12 | Policy blocked | Existing financial access restrictions; expiry reminders and authorized transition depend on POL-02. |
+| B03-13 | Dependency | Batch 04 and approved bank/onboarding policy. |
+| B03-14 | Candidate partial | Returned reason and correction supported; own participant-visible review comments now integrated via migration 138 and existing GET /applications/:id/comments. Structured additional document requests need contract. |
+| B03-15 | Partial | Own application state, version/revision and owner reopen; full history/approved correction contract pending. |
+| B03-16 | Partial | Operator legal lifecycle migration 136, effective revision APIs; approved publication authority/content and admin HTTP residual. |
+| B03-17 | Policy blocked | Separate investor agreement not approved under POL-03. |
+| B03-18 | Policy blocked | Existing affirmative terms/privacy consent; signature/evidence mechanism not approved. |
+| B03-19 | Existing reviewed | 048 atomic user_consents and audit; 132/134 generic content hash and actor-bound receipts; live UAT pending. |
+| B03-20 | Candidate partial | Own GET /me/consents history (135), exact revision/hash/time and cursor. Historical document body endpoint absent; do not substitute current text. |
+| B03-21 | Partial | Current terms exact IDs, stale legal version rejected; new review invalidated on reload; separate reacceptance policy pending. |
+| B03-22 | Partial | Scanner, AES-GCM, secure storage, owned evidence, authorized download; configured scanner/storage/KMS and live acceptance pending. |
+| B03-23 | Admin dependency | Existing maker-checker/assigned review and mandatory compliance checks; Admin #100, approved rules and staging UAT pending. |
+
+## Candidate tests and safeguards
+KYC review does not submit; immutable review fields, edit/cancel/refresh invalidation, required evidence/consent and session generation fence. Own consent receipt pagination validates UUIDs, hash, revision, time and strict descending cursor; no mutation. Existing backend remains authority; no policy or financial gate changes. New tests plus prior suite require exact-head CI. Mandatory browser acceptance, staging UAT, provider and operator acceptance retained.
+
+B03-14 follow-up: read-only comments use the current owned application ID, 50-row descending UUID cursor, participant-only strict projection, session checks before and after the network request, and reset on application/version change. No posting or document-request mutation. Malformed pages are not appended; ownership/session denial removes previous results. Six targeted regressions require fresh CI. Prior corrected head 3b002e806858b67a4cfae515072f565dee97c706 passed 196 tests and web/Android/iOS smoke in 49013612547/49013612502.

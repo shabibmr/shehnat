@@ -39,3 +39,6 @@ Remaining: concrete encrypted durable intent store and atomic reservation/reconc
 ## Corrective checkpoint
 
 FND-01/04/05/06/07/08/09/10: actor preflight, cryptographic key, exact intent comparison, durable same-key replay, receipt record, duplicate guards and confirmation authored. FND-02/03 partial: encrypted platform storage adapter and single-isolate serialization, native persistence/crash and cross-process verification pending; web writes deliberately unavailable. FND-11/12/14/15/16/20: live deadline indicator, waiver disclosure, live status, net funding and readiness distinction, separate BLoC. FND-13/17/18 partial or blocked: no broker Treasury/refund breakdown. FND-19/21/22/23 partial: integration contract, bilingual UI, synthetic storage concurrency tests. FND-24 lockfile and SDK/CI verification pending. No acceptance checkboxes changed; no financial gates changed.
+
+## Consolidated funding checkpoint — 2026-12-13
+125/125 tests and all four jobs passed in 49018504765. Fresh candidate adds funding eligibility, exact disclosures and synthetic deposit intent store/receipt tests; payment UI and transport remain disabled. Backend manager deposit lacks approved-version precondition; durable native crash/cross-process and web storage acceptance outstanding. Treasury actual payment/refund detail still unavailable. No task checkbox closed.

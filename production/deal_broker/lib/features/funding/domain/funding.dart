@@ -33,7 +33,7 @@ final class FundingProgress {
     final expected = target - raised;
     if (target <= BigInt.zero || remaining != (expected.isNegative ? BigInt.zero : expected) ||
         (waived && deposit != BigInt.zero) || (!waived && deposit <= BigInt.zero) ||
-        deposit > target) {
+        deposit > target || (standIn!=null&&(!waived||standIn!>target))) {
       throw const FormatException('Inconsistent funding figures');
     }
   }

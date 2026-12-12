@@ -78,7 +78,7 @@ class _FundingBodyState extends State<_FundingBody>{
          SelectableText(receipt.receipt.contributionId),SelectableText(receipt.receipt.journalId),
          ShehnatCallout(message:tr('Receipt confirms a historical payment, not current refund or escrow status.','الإيصال يؤكد دفعاً سابقاً وليس حالة الاسترداد أو الضمان الحالية.')),
        ])),
-       ShehnatButton(label:pending==null?tr('Pay required deposit','دفع الإيداع المطلوب'):tr('Retry original deposit','إعادة محاولة الإيداع الأصلي'),
+       if(bloc.repo.allowWrites)ShehnatButton(label:pending==null?tr('Pay required deposit','دفع الإيداع المطلوب'):tr('Retry original deposit','إعادة محاولة الإيداع الأصلي'),
          loading:state.busy,onPressed:enabled&&receipt==null&&(pending!=null?s.wallet?.enabled==true&&s.wallet?.restricted==false:!state.uncertain&&s.canDeposit(now))?()=>confirm(state):null),
      ])),
      if(const {'cancelled','withdrawn'}.contains(f.status))ShehnatCallout(message:tr('Listing closed. Refund status requires an authoritative read model.','الصفقة مغلقة. حالة الاسترداد تتطلب بيانات الخادم.')),

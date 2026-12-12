@@ -14,9 +14,15 @@ final class KycConsentChanged extends KycEvent {
   final String id;
   final bool accepted;
 }
-final class KycSubmit extends KycEvent {
-  const KycSubmit(this.draft);
+final class KycReviewRequested extends KycEvent {
+  const KycReviewRequested(this.draft);
   final KycDraft draft;
+}
+final class KycReviewCancelled extends KycEvent {
+  const KycReviewCancelled();
+}
+final class KycSubmit extends KycEvent {
+  const KycSubmit();
 }
 
 final class KycRecover extends KycEvent {

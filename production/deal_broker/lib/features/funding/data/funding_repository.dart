@@ -31,13 +31,16 @@ final class FundingRepository {
   }
   Future<void> requireWriter()async{
     if(!allowWrites)throw StateError('Deposit execution disabled');
+    await requireManager();
+  }
+  Future<void> requireManager()async{
     await requireActor();
     final a=await api.get('/api/v1/me'),p=await api.get('/api/v1/me/party'),m=await api.get('/api/v1/me/manager-profile');
     if(!isCurrent||a['id']!=actorId||a['partyId'] is! String||a['partyId']!=p['id']||p['status']!='active'||p['kyc_status']!='approved'||
       m['role']!='active'||m['profile'] is! Map||a['permissions'] is! List||!(a['permissions'] as List).contains('listing.create')) { throw StateError('Manager permission required'); }
   }
   Future<FundingSnapshot> load(String id) async {
-    await requireActor();
+    await requireManager();
     fundingId(id);
     final detail = await api.get('/api/v1/me/listings/$id');
     final lifecycle = await api.get('/api/v1/me/listings/$id/lifecycle');
@@ -53,6 +56,8 @@ final class FundingRepository {
     final plan=latest['plan'];
     if(!isCurrent||plan is! Map||plan['id']!=last['approved_version_id']||fundingCents(plan['funding_target_cents'])!=progress.target||first['id']!=id||last['id']!=id||progress.id!=id||first['version']!=last['version']||first['status']!=last['status']||
       first['approved_version_id']!=last['approved_version_id']) { throw StateError('Listing changed during refresh'); }
+    await requireManager();
+    if(!isCurrent)throw StateError('Session changed');
     return FundingSnapshot(progress, wallet, lifecycle, latest, loadedAt: DateTime.now());
   }
 
