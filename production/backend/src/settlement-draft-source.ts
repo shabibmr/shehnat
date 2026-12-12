@@ -22,7 +22,7 @@ export async function previewExistingSettlementDraft(pool:Pick<Pool,'query'>,ver
  JOIN public.listing_versions lv ON lv.id=s.listing_version_id AND lv.listing_id=l.id JOIN public.financial_rule_versions r ON r.id=v.financial_rule_version_id
  LEFT JOIN public.ledger_accounts esc ON esc.listing_id=l.id AND esc.kind='escrow' LEFT JOIN public.ledger_balances b ON b.account_id=esc.id WHERE v.id=$1`,[versionId]);
  const row=rows[0];
- if(rows.length!==1||!row?.input||row.input.settlementVersionId!==versionId||row.draft_status!=='draft'||row.source_rule_current!==true||row.stored_totals_match!==true||row.treasury_result_matches!==true||row.current_revision!==row.revision||row.approved_listing_version_id!==row.input.listingVersionId||row.actual_escrow_cents!==row.input.escrowCents)throw Error('draft unavailable or stale');
+ if(rows.length!==1||!row?.input||row.input.settlementVersionId!==versionId||row.draft_status!=='draft'||row.source_rule_current!==true||row.stored_totals_match!==true||row.treasury_result_matches!==true||!Number.isInteger(row.revision)||row.revision<1||row.current_revision!==row.revision||typeof row.approved_listing_version_id!=='string'||!uuid.test(row.approved_listing_version_id)||row.approved_listing_version_id!==row.input.listingVersionId||typeof row.actual_escrow_cents!=='string'||!(/^(0|[1-9][0-9]{0,18})$/).test(row.actual_escrow_cents)||row.actual_escrow_cents!==row.input.escrowCents)throw Error('draft unavailable or stale');
  return buildSettlementPostingPreview(row.input);
 }
 
