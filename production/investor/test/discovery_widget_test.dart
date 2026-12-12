@@ -12,8 +12,17 @@ void main(){
   await start(tester,f);
   expect(find.text('Recorded contributions · USD 50.00'),findsOneWidget);
   expect(find.text('Recorded refunds · USD 0.00'),findsOneWidget);
+  expect(find.text('Net contributed capital · USD 50.00'),findsOneWidget);
   expect(find.text('Partial summary — more holdings are available.'),findsOneWidget);
   expect(find.text('Withdrawal holds · USD 0.00'),findsOneWidget);
+ });
+ testWidgets('dashboard distinguishes posted loss from projected proceeds',(tester)async{
+  final f=InvestorFixture()..statementJourney=true;
+  await start(tester,f);
+  expect(find.text('Posted capital · USD 50.00'),findsOneWidget);
+  expect(find.text('Posted profit / loss · USD -1.01'),findsOneWidget);
+  expect(find.text('Recorded payout · USD 48.99'),findsOneWidget);
+  expect(find.text('Based on loaded posted allocations only. Expected returns are not included; recorded payout is not proof of external payment.'),findsOneWidget);
  });
  testWidgets('discovery search keeps focus, combines filters and clears them',(tester)async{
   final f=InvestorFixture();

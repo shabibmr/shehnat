@@ -1,0 +1,28 @@
+# Investor Batch 06 — implementation and remaining scope
+
+Issue #93. Baseline `4f00eea5f43c0df02da52133934a47e3d6ebdd0c` (PR #110). Candidate engineering acceptance pending; no deployment or activation.
+
+Retained branches codex/investor-dashboard-discovery, codex/investor-participation and codex/investor-participation-hardening are ancestors of main (zero ahead). Reuse session-owned read BLoCs, account-owned portfolio summaries, exact-cent money, posted allocation validation, approved listing terms, review/replay and restricted runtime commands. No API or migration changes.
+
+| Requirement | Candidate disposition |
+|---|---|
+| B06-01 | Existing actor-scoped portfolio total and version-aware posted returns page; comprehensive authoritative performance API remains open. |
+| B06-02 | Candidate displays gross contributions, refunds and exact net contributed capital. Net is not remaining exposure after settlement. Existing partial-page labels retained. |
+| B06-03 | Candidate adds separate loaded posted settlement capital, signed profit/loss and recorded payout; no inferred expected investor returns or external payout claims. Account-wide posted aggregation and approved forecasts remain open. |
+| B06-04 | Existing version-aware holdings; active/completed authoritative summary remains open. |
+| B06-05 | Open: authorized settlement schedule and expected dates. |
+| B06-06 | Open: consolidated account-wide recent activity (wallet and inbox history exist). |
+| B06-07 | Open: approved period metrics and performance charts. |
+| B06-08 | Existing authenticated contribution refresh; candidate adds posted returns to manual dashboard refresh. Other financial event refresh coverage remains to be verified. |
+| B06-09–10 | Existing listing name and route/cycle; commodity quantity and complete approved logistics projection remain open. |
+| B06-11 | Existing funding target, raised and remaining amounts; verify actual allocation and acceptance. |
+| B06-12–14 | Existing anonymous approved terms and access control; POL-03/14 disclosures, authorized counterparty fields and secure approved shipment documents remain open. |
+| B06-15 | Existing version-aware progress; approved timeline/milestone coverage remains open. |
+| B06-16 | Existing search and category/country filters; discovery pagination and integration acceptance remain open. |
+| B06-17–19 | Existing review and terms references; approved legal revisions, charges and risk/expected-return disclosures remain blocked pending POL-03/14. |
+| B06-20–22 | Existing approved-version/rule review, exact cents, server enforcement and durable same-key replay; preserve and verify exact-head regressions. |
+| B06-23 | Consolidated real Chrome command-lock acceptance mandatory; never count skipped/deferred jobs as passed. |
+| B06-24 | Existing atomic funding command; exact concurrent restricted-runtime reconciliation evidence must be verified. |
+| B06-25 | Existing confirmed contribution/journal receipt; verify exact-head and staging acceptance. |
+
+Regression source: portfolio_pagination_test.dart (exact BigInt aggregate and duplicate allocation identity), discovery_widget_test.dart (net contribution and separate posted loss panel). All 134 findings, 25 backend residuals, unresolved policies, original branches, migration identities and mandatory staging UAT retained. No new business rules introduced.

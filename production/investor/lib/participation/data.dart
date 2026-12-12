@@ -197,6 +197,16 @@ class PostedReturns {
   final bool hasMore;
   final int nextOffset;
   final String? snapshot;
+
+  // These are sums of loaded, validated settlement allocations only.
+  String get loadedCapitalCents => _sum((row) => row.capitalCents);
+  String get loadedProfitLossCents => _sum((row) => row.profitLossCents);
+  String get loadedPayoutCents => _sum((row) => row.payoutCents);
+
+  String _sum(String Function(PostedReturn) amount) => items
+      .fold(BigInt.zero, (sum, row) => sum + BigInt.parse(amount(row)))
+      .toString();
+
   PostedReturns append(PostedReturns page) {
     _verifyPageSnapshot(snapshot,page.snapshot);
     return PostedReturns._(

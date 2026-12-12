@@ -183,12 +183,39 @@ class HomePage extends StatelessWidget {
           return ShehnatPanel(title:summary==null?(p.hasMore?'Portfolio · loaded page':'Portfolio · loaded records'):'Portfolio summary',child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
             Text('Recorded contributions · USD ${_amount(gross)}'),
             Text('Recorded refunds · USD ${_amount(refunds)}'),
+            Text('Net contributed capital · USD ${_amount((BigInt.parse(gross)-BigInt.parse(refunds)).toString())}'),
+            const Text('Contributions less refunds; not outstanding exposure after settlement.'),
             if(summary!=null)Text('Account holdings: ${summary.holdingCount}'),
             Text('Holdings shown: ${p.items.length}'),
             if(summary==null&&p.hasMore)const Text('Partial summary — more holdings are available.'),
             if(summary==null&&!p.hasMore)const Text('Loaded records only; account-wide totals are unavailable.'),
           ]));
         }),
+        _gap,
+        InvestorReadView(
+          bloc: c.watch<FinancialScope>().postedReturns,
+          builder: (returns) => ShehnatPanel(
+            title: 'Posted settlement summary',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Posted capital · USD ${_amount(returns.loadedCapitalCents)}'),
+                Text('Posted profit / loss · USD ${_amount(returns.loadedProfitLossCents)}'),
+                Text('Recorded payout · USD ${_amount(returns.loadedPayoutCents)}'),
+                if (returns.hasMore)
+                  const Text('Partial posted summary — more allocations are available in Portfolio.'),
+                if (returns.items.isEmpty && !returns.hasMore)
+                  const Text('No posted settlements'),
+                const Text('Based on loaded posted allocations only. Expected returns are not included; recorded payout is not proof of external payment.'),
+                ShehnatButton(
+                  label: 'View posted settlements',
+                  onPressed: () => c.go('/portfolio'),
+                  variant: ShehnatButtonVariant.secondary,
+                ),
+              ],
+            ),
+          ),
+        ),
         _gap,
         Text('Explore opportunities', style: Theme.of(c).textTheme.titleLarge),
         const SizedBox(height: 16),

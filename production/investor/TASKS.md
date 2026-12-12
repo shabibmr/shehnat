@@ -320,3 +320,7 @@ Batch 04 iteration 2: candidate additive migration 148, restricted verified bank
 Candidate read-only status guidance, explicit session/access fences and independent wallet refresh on existing payment history. B05-01–20 reconciliation: [Batch 05 matrix](docs/WALLET_FUNDING_BATCH05.md). Preserve POL-04/05/06 and all backend residuals; no provider, payment initiation or credit. Exact-head engineering acceptance pending.
 
 Batch 04 merged PR #109 at `7fef865d08f60ff7fd244d9ac3b8d2e34c18ddde` with 11/11 candidate workflows, 206 Flutter tests, 14 database jobs and exact API/native acceptance (comment 7659155022); B04-13/DEF-11 merged engineering scope, staging UAT still pending. All partial and blocked bank lifecycle tasks retained.
+
+## Investor Batch 06 — dashboard and opportunities (Issue #93)
+
+Initial candidate: exact net contribution (gross less refunds, not outstanding exposure), separate loaded posted capital/profit-loss/payout dashboard panel and dashboard refresh of existing posted returns. See [Batch 06 matrix](docs/DASHBOARD_BATCH06.md). Remaining disclosure, schedule, account-wide activity, performance and financial/browser acceptance requirements remain open. Engineering acceptance pending.
