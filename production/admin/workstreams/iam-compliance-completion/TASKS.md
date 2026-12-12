@@ -105,3 +105,10 @@ Matrix describes the expected boundaries for single-role fixtures on this scoped
 - No application, SQL, financial gates or staging changes. Canonical Admin task completion counts unchanged.
 
 Next: finish IAM-03 residuals and verification before moving to IAM-01/02.
+
+## IAM-03 synchronization and restricted-runtime candidate
+
+- Synchronized branch with main `fb53f3b7e55062322ac883d33949c2e02fb0bfa6` via merge `d1ba276796556b6732727eb3658d3112428f09ed`. Verified zero commits behind and only the two workstream additions in the comparison. All 21 upstream commits preserved; no force push.
+- Existing SQL smoke tests 074 cover owner-only commands, stale versions, role grants/revocation, final-role and owner-role denial, audit and runtime grants. Existing restricted staff-comment integration covers assignment isolation and concurrent reassignment.
+- Add a dedicated actual restricted-login HTTP test using synthetic single-role owner, reviewer, operations, finance and customer fixtures on the existing disposable CI database. Verify identity/permission resolution, positive owner/reviewer queue, non-owner directory and management denials, settings and Treasury boundaries, and same-token role revocation. No actual financial command executed. Refuse non-local/non-CI database URLs.
+- Consolidated CI requested through one final test commit without the skip marker; no pass claimed until workflow results are available. No live deployment or policy changes. IAM-03 remains in progress pending results and remaining domain inventory.
