@@ -315,3 +315,8 @@ Batch 03 B03-14: integrated read-only participant comment history for the select
 Candidate read-only eligible bank view from Profile, with existing verified/masked withdrawal options, default indicator, explicit truncation, exact session/access fencing and no write controls. See [Batch 04 matrix](docs/BANK_ACCOUNTS_BATCH04.md) for B04-01–14. DEF-11 pagination, B03-13 onboarding and POL-06-dependent management/verification remain open; no backend, migration or financial gate changes. Fresh engineering CI required.
 
 Batch 04 iteration 2: candidate additive migration 148, restricted verified bank keyset pagination in Profile and withdrawal selection, legacy options and reviewed request unchanged. DEF-11 candidate pending exact-head restricted HTTP, API generation, Flutter/native and database acceptance. Android at previous head failed on Maven HTTP 429 dependency retrieval; no code fix indicated. POL-06/B03-13 remain blocked.
+
+## Investor Batch 05 — wallet funding (Issue #93)
+Candidate read-only status guidance, explicit session/access fences and independent wallet refresh on existing payment history. B05-01–20 reconciliation: [Batch 05 matrix](docs/WALLET_FUNDING_BATCH05.md). Preserve POL-04/05/06 and all backend residuals; no provider, payment initiation or credit. Exact-head engineering acceptance pending.
+
+Batch 04 merged PR #109 at `7fef865d08f60ff7fd244d9ac3b8d2e34c18ddde` with 11/11 candidate workflows, 206 Flutter tests, 14 database jobs and exact API/native acceptance (comment 7659155022); B04-13/DEF-11 merged engineering scope, staging UAT still pending. All partial and blocked bank lifecycle tasks retained.
