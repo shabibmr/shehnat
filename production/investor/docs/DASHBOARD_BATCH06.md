@@ -8,7 +8,7 @@ Retained branches codex/investor-dashboard-discovery, codex/investor-participati
 |---|---|
 | B06-01 | Existing actor-scoped portfolio total and version-aware posted returns page; comprehensive authoritative performance API remains open. |
 | B06-02 | Candidate displays gross contributions, refunds and exact net contributed capital. Net is not remaining exposure after settlement. Existing partial-page labels retained. |
-| B06-03 | Candidate adds separate loaded posted settlement capital, signed profit/loss and recorded payout; no inferred expected investor returns or external payout claims. Account-wide posted aggregation and approved forecasts remain open. |
+| B06-03 | Candidate adds separate loaded posted settlement capital, signed profit/loss and recorded payout; no inferred expected investor returns or external payout claims. Dashboard can load additional snapshot-bound pages; only terminal, nonoverlapping fingerprinted results are labeled complete for that snapshot. Server aggregate endpoint and approved forecasts remain open. |
 | B06-04 | Existing version-aware holdings; active/completed authoritative summary remains open. |
 | B06-05 | Open: authorized settlement schedule and expected dates. |
 | B06-06 | Open: consolidated account-wide recent activity (wallet and inbox history exist). |
@@ -18,7 +18,7 @@ Retained branches codex/investor-dashboard-discovery, codex/investor-participati
 | B06-11 | Existing funding target, raised and remaining amounts; verify actual allocation and acceptance. |
 | B06-12–14 | Existing anonymous approved terms and access control; POL-03/14 disclosures, authorized counterparty fields and secure approved shipment documents remain open. |
 | B06-15 | Existing version-aware progress; approved timeline/milestone coverage remains open. |
-| B06-16 | Existing search and category/country filters; discovery pagination and integration acceptance remain open. |
+| B06-16 | Candidate uses existing server offset pages, retains loaded-only name/category/country search, explicit partial-results label, overlap invalidation, retry and session/generation fencing. No stable listing snapshot contract exists; global search consistency and integration acceptance remain open. |
 | B06-17–19 | Existing review and terms references; approved legal revisions, charges and risk/expected-return disclosures remain blocked pending POL-03/14. |
 | B06-20–22 | Existing approved-version/rule review, exact cents, server enforcement and durable same-key replay; preserve and verify exact-head regressions. |
 | B06-23 | Consolidated real Chrome command-lock acceptance mandatory; never count skipped/deferred jobs as passed. |

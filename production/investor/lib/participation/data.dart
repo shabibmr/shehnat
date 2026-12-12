@@ -192,11 +192,17 @@ class PostedReturns {
   PostedReturns.fromJson(Map<String, dynamic> json)
     : this._(reqItems(json, PostedReturn.fromJson),reqBool(json,'hasMore'),snapshot:_readSnapshot(json));
   PostedReturns._(List<PostedReturn> rows,this.hasMore,{int? offset,this.snapshot})
-    : items=List.unmodifiable(rows),nextOffset=offset??rows.length;
+    : items=List.unmodifiable(rows),nextOffset=offset??rows.length {
+    if(snapshot!=null&&((hasMore&&rows.isEmpty)||rows.map((row)=>row.id).toSet().length!=rows.length)){
+      throw const FormatException('Invalid posted returns page');
+    }
+  }
   final List<PostedReturn> items;
   final bool hasMore;
   final int nextOffset;
   final String? snapshot;
+
+  bool get isCompleteSnapshot => snapshot!=null&&!hasMore;
 
   // These are sums of loaded, validated settlement allocations only.
   String get loadedCapitalCents => _sum((row) => row.capitalCents);
@@ -209,6 +215,12 @@ class PostedReturns {
 
   PostedReturns append(PostedReturns page) {
     _verifyPageSnapshot(snapshot,page.snapshot);
+    if(snapshot!=null){
+      final ids=items.map((row)=>row.id).toSet();
+      if(page.items.isEmpty||page.items.any((row)=>!ids.add(row.id))){
+        throw ApiException(409,'financial_snapshot_changed');
+      }
+    }
     return PostedReturns._(
       {...{for(final row in items)row.id:row},for(final row in page.items)row.id:row}.values.toList(),
       page.hasMore&&page.items.isNotEmpty,offset:nextOffset+page.items.length,snapshot:snapshot);

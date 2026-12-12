@@ -324,3 +324,5 @@ Batch 04 merged PR #109 at `7fef865d08f60ff7fd244d9ac3b8d2e34c18ddde` with 11/11
 ## Investor Batch 06 — dashboard and opportunities (Issue #93)
 
 Initial candidate: exact net contribution (gross less refunds, not outstanding exposure), separate loaded posted capital/profit-loss/payout dashboard panel and dashboard refresh of existing posted returns. See [Batch 06 matrix](docs/DASHBOARD_BATCH06.md). Remaining disclosure, schedule, account-wide activity, performance and financial/browser acceptance requirements remain open. Engineering acceptance pending.
+
+Batch 06 iteration 2 candidate: explicit existing discovery offset pages with loaded-only filter disclosure, duplicate-page invalidation and session/generation fences. Dashboard posted returns can load additional snapshot-bound pages; complete-snapshot label requires a verified fingerprint and terminal page. No new aggregate endpoint, expected-return calculation or policy change. Fresh CI pending.

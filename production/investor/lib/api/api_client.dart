@@ -273,8 +273,8 @@ class InvestorApi {
     return _client.sendJson('POST', '/api/v1/me/documents', body);
   }
 
-  Future<Map<String, dynamic>> listings() =>
-      _client.getJson('/api/v1/listings');
+  Future<Map<String, dynamic>> listings({int offset = 0}) =>
+      _client.getJson(_pagePath('/api/v1/listings', offset));
 
   Future<Map<String, dynamic>> funding(String listingId) =>
       _client.getJson('/api/v1/listings/$listingId/funding');

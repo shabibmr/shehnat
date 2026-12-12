@@ -108,6 +108,8 @@ class InvestorFixture {
   bool failStatementPage=false;
   bool hideFundedListing=false;
   int listingReads=0;
+  bool discoveryHasMore=false;
+  final discoveryOffsets=<String?>[];
   bool investmentPermission=true;
   bool profilePermission=true;
   bool equityEligible=false;
@@ -172,9 +174,15 @@ class InvestorFixture {
         };
       } else if (path == '/api/v1/listings') {
         listingReads++;
+        final offset=r.url.queryParameters['offset'];
+        discoveryOffsets.add(offset);
         if(listingsFailure)return http.Response(jsonEncode({'code':'unavailable'}),503);
+        final unavailable=empty||(hideFundedListing&&committed);
         body = {
-          'items': empty || (hideFundedListing&&committed) ? [] : [disclosedListing()],
+          'items': unavailable ? [] : [if(discoveryHasMore&&offset!=null&&offset!='0')
+            {...disclosedListing(),'id':'00000000-0000-4000-8000-000000000005','name':'Second opportunity'}
+            else disclosedListing()],
+          'hasMore':!unavailable&&discoveryHasMore&&(offset==null||offset=='0'),
         };
       } else if (path == '/api/v1/listings/$fixtureListingId') {
         body = disclosedListing();

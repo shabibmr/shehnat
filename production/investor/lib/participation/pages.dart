@@ -194,6 +194,7 @@ class HomePage extends StatelessWidget {
         _gap,
         InvestorReadView(
           bloc: c.watch<FinancialScope>().postedReturns,
+          hasMore: (returns) => returns.hasMore,
           builder: (returns) => ShehnatPanel(
             title: 'Posted settlement summary',
             child: Column(
@@ -203,7 +204,9 @@ class HomePage extends StatelessWidget {
                 Text('Posted profit / loss · USD ${_amount(returns.loadedProfitLossCents)}'),
                 Text('Recorded payout · USD ${_amount(returns.loadedPayoutCents)}'),
                 if (returns.hasMore)
-                  const Text('Partial posted summary — more allocations are available in Portfolio.'),
+                  const Text('Partial posted summary — load more allocations to extend these totals.'),
+                if (returns.isCompleteSnapshot)
+                  const Text('All posted allocations in the verified account snapshot are included.'),
                 if (returns.items.isEmpty && !returns.hasMore)
                   const Text('No posted settlements'),
                 const Text('Based on loaded posted allocations only. Expected returns are not included; recorded payout is not proof of external payment.'),
@@ -312,9 +315,14 @@ class _DiscoveryViewState extends State<_DiscoveryView> {
             TextButton(onPressed:(){_search.clear();change(clear:true);},child:const Text('Clear filters')),
           ]),
           Text('${state.visible.length} opportunities shown'),
-          if(state.visible.isEmpty)ShehnatEmptyState(title:data.listings.isEmpty?'No opportunities available':'No matching opportunities',
-            body:'Check back or change your filters.'),
+          if(data.hasMore)const Text('More opportunities are available. Search and filters apply to loaded listings only.'),
+          if(state.visible.isEmpty)ShehnatEmptyState(title:data.hasMore?'No matches in loaded opportunities':data.listings.isEmpty?'No opportunities available':'No matching opportunities',
+            body:'Load more, refresh or change your filters.'),
           for(final item in state.visible)_ListingTile(item),
+          if(state.pageFailed)const InvestorNotice(message:'Unable to load more opportunities. Retry or refresh.'),
+          if(state.loadingMore)const InvestorLoading(more:true,showLabel:false),
+          if(data.hasMore)ShehnatButton(label:state.pageFailed?'Retry more opportunities':'Load more opportunities',
+            onPressed:state.loadingMore?null:()=>bloc.add(const DiscoveryMoreRequested()),variant:ShehnatButtonVariant.secondary),
         ],
       ]));
   });
