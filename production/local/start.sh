@@ -51,4 +51,17 @@ sql -Atc "select json_object_agg(scenario,request_id) from adm006_listing_fixtur
 wait_url http://127.0.0.1:55173/health/ready
 touch "$STATE/ready"
 echo 'ADM006 ready: http://127.0.0.1:55173'
-wait -n "${pids[@]}"
+# Bash 3.2 on macOS does not support wait -n. Detect any service exit
+# without losing its status or bypassing the existing EXIT cleanup.
+while :; do
+  for pid in "${pids[@]}"; do
+    if ! kill -0 "$pid" 2>/dev/null; then
+      status=0
+      wait "$pid" || status=$?
+      echo "Local service $pid exited unexpectedly (status $status)" >&2
+      if [[ "$status" -eq 0 ]]; then status=1; fi
+      exit "$status"
+    fi
+  done
+  sleep 1
+done
