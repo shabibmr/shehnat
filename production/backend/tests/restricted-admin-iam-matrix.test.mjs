@@ -42,7 +42,7 @@ test('actual restricted runtime enforces single-role Admin IAM boundaries and cu
       requireStaffMfa:true,secondFactor:'totp'
     }));
     const call=(role,url,method='GET',payload)=>app.inject({
-      method,url,headers:{authorization:'Bearer '+actors[role].token},...(payload?{payload}:{})
+      method,url,remoteAddress:'127.0.0.'+(10+Object.keys(actors).indexOf(role)),headers:{authorization:'Bearer '+actors[role].token},...(payload?{payload}:{})
     });
     const check=async(role,url,status,code,method='GET',payload)=>{
       const res=await call(role,url,method,payload);
@@ -93,7 +93,16 @@ test('actual restricted runtime enforces single-role Admin IAM boundaries and cu
       await check('customer',url,403,'staff_required');
     }
     // These read-only operations delegate role authority to SQL, not just the HTTP staff guard.
+    const period='?from=2026-01-01&until=2026-01-02';
     const reportMatrix=[
+      ['/reports/financial-activity'+period,['owner','finance']],
+      ['/reports/treasury-activity'+period,['owner','finance']],
+      ['/reports/operations-activity'+period,['owner','operations']],
+      ['/reports/compliance-activity'+period,['owner']],
+      ['/reports/listing-activity'+period,['owner']],
+      ['/reports/listing-activity.csv'+period,['owner']],
+      ['/reports/treasury-activity-full.csv'+period,['owner','finance']],
+      ['/reports/treasury-export-jobs',['owner','finance']],
       ['/reports/management-overview',['owner']],
       ['/reports/compliance-overview',['owner']],
       ['/reports/operations-overview',['owner','operations']],
