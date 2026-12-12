@@ -104,6 +104,7 @@ class InvestorFixture {
   final topUpQueries=<Map<String,String>>[];
   int walletReads=0;
   bool statementJourney=false;
+  Map<String, dynamic> progressScheduleFields = const {};
   final statementQueries=<Map<String,String>>[];
   final portfolioQueries=<Map<String,String>>[];
   bool failStatementPage=false;
@@ -294,7 +295,7 @@ class InvestorFixture {
       } else if (path == '/api/v1/listings/$fixtureListingId/progress') {
         body = {'listingId': fixtureListingId,if(r.url.queryParameters['versionId']!=null)'listingVersionId':'version-1', 'stage': 1,
           'expectedCostCents': '100000', 'expectedSaleCents': '120000',
-          'paidExpenseCents': '1000', 'receivedSaleCents': '0', 'shipments': []};
+          'paidExpenseCents': '1000', 'receivedSaleCents': '0', 'shipments': [], ...progressScheduleFields};
       } else if (path == '/api/v1/me/portfolio') {
         portfolioQueries.add(r.url.queryParameters);
         final later=r.url.queryParameters['offset']!=null;

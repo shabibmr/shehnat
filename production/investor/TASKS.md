@@ -335,3 +335,10 @@ Verified merged PRs #89, #96, #98, #104, #109, #110, #111, #112, #113 and #114. 
 ## Batch 10 — notification paging refresh candidate (DEF-12 / B10-11)
 
 Reuse the owner-scoped migration 071 inbox and existing GET /api/v1/me/notifications. Explicit refresh rebuilds the previously loaded page depth with fresh read markers, validates descending UUID traversal and discards incomplete refresh on failure. Switching filters restarts from page one. No snapshot, push/email, notification template, delivery, or policy claim. Local mark-read receipt semantics are retained. Two regression tests authored; exact-head CI pending. Cross-device live acceptance and all POL-15 dependencies remain open. No new API, migration, financial command or activation.
+
+
+### Merged inbox refresh and Batch 07 checkpoint
+
+PR #115 merged at `17cae58b20253b10eaba3f4e90ce0c01356dfeab` from `fb7635a83458be3a2b7d71c388b6917c76b033fc`. Final Web 49033587955/job 150823125085 passed 219/219 tests, analyzer, lockfile and build; aggregate 150823953157 passed. Final native 49033587977 Android 150823379342, iOS 150823379505 and aggregate 150826062639 passed. Deal Broker 49033587940 gate 150823172871 passed as unaffected. DEF-12 explicit refresh engineering merged; cross-device/UAT residual retained. No release acceptance inferred.
+
+Batch 07 candidate B07-07/08 and GAP-030: expose the existing actor-scoped migration 065/143 progress projection, original/effective cycle days, funding timestamp, revised shipment completion and server-determined late flag. Null historical schedule, unfunded records and legacy omitted fields remain distinguishable from an actual non-late forecast. No settlement date, client-clock lateness, financial return or payout is inferred. Keep the existing identity fence, milestones, recorded costs and sales; no new API, migration, financial command or policy. Five regressions authored (three model, two route); exact-head CI pending. Collection projection, complete milestones, policy-bound notifications, financial settlement and staging UAT remain open.

@@ -28,6 +28,7 @@ import 'package:shehnat_investor/features/investor_data/presentation/financial_s
 import 'package:shehnat_investor/features/wallet_statement/presentation/wallet_statement_view.dart';
 
 import 'submission.dart';
+import 'data.dart' show ListingProgress;
 
 String _amount(String cents) => usdAmountFromCents(cents);
 const _gap = SizedBox(height: 24);
@@ -846,6 +847,47 @@ class PortfolioPage extends StatelessWidget {
   );
 }
 
+class ShipmentSchedulePanel extends StatelessWidget {
+  const ShipmentSchedulePanel({super.key, required this.progress});
+  final ListingProgress progress;
+
+  @override
+  Widget build(BuildContext context) {
+    final schedule = progress.schedule;
+    final original = progress.originalCycleDays ?? schedule?.originalCycleDays;
+    final effective = progress.effectiveCycleDays ?? schedule?.effectiveCycleDays;
+    final funded = schedule?.fundedAt;
+    final expected = schedule?.revisedExpectedAt;
+    return ShehnatPanel(
+      title: 'Shipment schedule',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (original != null) Text('Original cycle: $original days'),
+          if (effective != null) Text('Effective cycle: $effective days'),
+          if (original == null && effective == null)
+            const Text('Cycle duration unavailable'),
+          if (funded != null)
+            Text('Funding recorded: ${funded.toUtc().toIso8601String()}'),
+          if (expected != null)
+            Text('Revised expected shipment completion: ${expected.toUtc().toIso8601String()}'),
+          if (schedule == null)
+            const Text('Schedule unavailable for this listing revision.')
+          else if (expected == null)
+            const Text('Funding-based completion estimate unavailable.')
+          else
+            Text(schedule.late
+                ? 'Shipment delay reported by server'
+                : 'No shipment delay flagged by server'),
+          const ShehnatCallout(
+            message: 'This is a shipment schedule, not a settlement or payment date. Dates are shown in UTC; refresh for the latest recorded schedule.',
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class InvestmentDetailPage extends StatelessWidget {
   const InvestmentDetailPage({super.key,required this.listingId,this.versionId});
   final String listingId;
@@ -930,6 +972,7 @@ class InvestmentDetailPage extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(versionId==null?'Current approved listing stage ${progress.stage}':'Holding revision stage ${progress.stage}'),
+          ShipmentSchedulePanel(progress: progress),
           Text('Recorded paid expenses · USD ${_amount(progress.paidExpenseCents)}'),
           Text('Recorded received sales · USD ${_amount(progress.receivedSaleCents)}'),
           const ShehnatCallout(message: 'Shipment-wide operational amounts are not your personal return.'),

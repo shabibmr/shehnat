@@ -181,18 +181,69 @@ class ShipmentProgress {
   final List<ShipmentMilestone> milestones;
 }
 
+// The optional fields are the existing server projection. Never derive a
+// funding date, delay status or settlement date from the client's clock.
+int? _optionalCycleDays(Map<String, dynamic> json, String key) {
+  if (json[key] == null) return null;
+  final value = reqInt(json, key);
+  if (value < 0) throw FormatException('Negative cycle duration', key);
+  return value;
+}
+
+DateTime? _scheduleInstant(Map<String, dynamic> json, String key) {
+  final value = optString(json, key);
+  if (value == null) return null;
+  final parsed = DateTime.tryParse(value);
+  if (parsed == null || !parsed.isUtc) {
+    throw FormatException('Expected timestamp with timezone', key);
+  }
+  return parsed;
+}
+
+class ShipmentSchedule {
+  ShipmentSchedule.fromJson(Map<String, dynamic> json)
+    : originalCycleDays = reqInt(json, 'originalCycleDays'),
+      effectiveCycleDays = reqInt(json, 'effectiveCycleDays'),
+      fundedAt = _scheduleInstant(json, 'fundedAt'),
+      revisedExpectedAt = _scheduleInstant(json, 'revisedExpectedAt'),
+      late = reqBool(json, 'late') {
+    if (originalCycleDays < 0 || effectiveCycleDays < 0 ||
+        (fundedAt == null) != (revisedExpectedAt == null) ||
+        (fundedAt == null && late) ||
+        (fundedAt != null && revisedExpectedAt!.isBefore(fundedAt!))) {
+      throw const FormatException('Invalid shipment schedule');
+    }
+  }
+  final int originalCycleDays, effectiveCycleDays;
+  final DateTime? fundedAt, revisedExpectedAt;
+  final bool late;
+}
+
 class ListingProgress {
   ListingProgress.fromJson(Map<String, dynamic> json)
     : listingId = reqString(json, 'listingId'),
       versionId = optString(json,'listingVersionId'),
       stage = reqInt(json, 'stage'),
+      originalCycleDays = _optionalCycleDays(json, 'originalCycleDays'),
+      effectiveCycleDays = _optionalCycleDays(json, 'effectiveCycleDays'),
+      schedule = json['schedule'] == null ? null :
+        ShipmentSchedule.fromJson(asMap(json['schedule'])),
       expectedCostCents = reqCents(json, 'expectedCostCents'),
       expectedSaleCents = reqCents(json, 'expectedSaleCents'),
       paidExpenseCents = reqCents(json, 'paidExpenseCents'),
       receivedSaleCents = reqCents(json, 'receivedSaleCents'),
-      shipments = List.unmodifiable(reqItems({'items': json['shipments']}, ShipmentProgress.fromJson));
+      shipments = List.unmodifiable(reqItems({'items': json['shipments']}, ShipmentProgress.fromJson)) {
+    final value = schedule;
+    if (value != null &&
+        ((originalCycleDays != null && originalCycleDays != value.originalCycleDays) ||
+         (effectiveCycleDays != null && effectiveCycleDays != value.effectiveCycleDays))) {
+      throw const FormatException('Inconsistent shipment cycle projection');
+    }
+  }
   final String listingId, expectedCostCents, expectedSaleCents, paidExpenseCents, receivedSaleCents;
   final String? versionId;
+  final int? originalCycleDays, effectiveCycleDays;
+  final ShipmentSchedule? schedule;
   final int stage;
   final List<ShipmentProgress> shipments;
 }

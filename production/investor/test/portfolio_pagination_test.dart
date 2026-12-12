@@ -12,7 +12,64 @@ Map<String,dynamic> allocation(String id) => {
   'payout_cents': '9007199254740893', 'posted_at': '2026-12-01T00:00:00Z',
 };
 
+Map<String, dynamic> progressJson() => {
+  'listingId': 'l', 'listingVersionId': 'v', 'stage': 1,
+  'expectedCostCents': '100', 'expectedSaleCents': '120',
+  'paidExpenseCents': '0', 'receivedSaleCents': '0', 'shipments': [],
+};
+Map<String, dynamic> scheduleJson() => {
+  'originalCycleDays': 45, 'effectiveCycleDays': 60,
+  'fundedAt': '2026-09-01T00:00:00Z',
+  'revisedExpectedAt': '2026-10-31T00:00:00Z', 'late': true,
+};
+
 void main() {
+  test('shipment schedule retains original and effective cycles and authoritative delay', () {
+    final value = ListingProgress.fromJson({
+      ...progressJson(), 'originalCycleDays': 45, 'effectiveCycleDays': 60,
+      'schedule': scheduleJson(),
+    });
+    expect(value.versionId, 'v');
+    expect(value.originalCycleDays, 45);
+    expect(value.effectiveCycleDays, 60);
+    expect(value.schedule!.fundedAt, DateTime.utc(2026, 9, 1));
+    expect(value.schedule!.revisedExpectedAt, DateTime.utc(2026, 10, 31));
+    expect(value.schedule!.late, isTrue);
+  });
+
+  test('legacy, historical and unfunded progress retain unavailable dates', () {
+    expect(ListingProgress.fromJson(progressJson()).schedule, isNull);
+    final history = ListingProgress.fromJson({
+      ...progressJson(), 'originalCycleDays': 45, 'effectiveCycleDays': 60, 'schedule': null,
+    });
+    expect(history.effectiveCycleDays, 60);
+    expect(history.schedule, isNull);
+    final unfunded = ListingProgress.fromJson({
+      ...progressJson(), 'schedule': {
+        ...scheduleJson(), 'fundedAt': null, 'revisedExpectedAt': null, 'late': false,
+      },
+    });
+    expect(unfunded.schedule!.fundedAt, isNull);
+    expect(unfunded.schedule!.revisedExpectedAt, isNull);
+    expect(unfunded.schedule!.late, isFalse);
+  });
+
+  test('shipment schedule rejects malformed and contradictory server fields', () {
+    for (final bad in <Map<String, dynamic>>[
+      {'originalCycleDays': -1}, {'effectiveCycleDays': '60'}, {'late': 'true'},
+      {'fundedAt': 'invalid'}, {'fundedAt': '2026-09-01T00:00:00'},
+      {'fundedAt': null}, {'revisedExpectedAt': '2026-08-01T00:00:00Z'},
+      {'fundedAt': null, 'revisedExpectedAt': null},
+    ]) {
+      expect(() => ListingProgress.fromJson({
+        ...progressJson(), 'schedule': {...scheduleJson(), ...bad},
+      }), throwsFormatException);
+    }
+    expect(() => ListingProgress.fromJson({
+      ...progressJson(), 'effectiveCycleDays': 61, 'schedule': scheduleJson(),
+    }), throwsFormatException);
+  });
+
   test('portfolio totals are account-wide and changed projection cannot append', () {
     final snapshot=List.filled(64,'a').join();
     final first=PortfolioData.fromJson({

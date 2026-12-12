@@ -99,6 +99,46 @@ Future<void> review(WidgetTester tester, GoRouter router) async {
 }
 
 void main() {
+  testWidgets('holding route shows server shipment schedule and delay without a settlement date', (tester) async {
+    final f = InvestorFixture()..progressScheduleFields = {
+      'originalCycleDays': 45,
+      'effectiveCycleDays': 60,
+      'schedule': {
+        'originalCycleDays': 45,
+        'effectiveCycleDays': 60,
+        'fundedAt': '2026-09-01T00:00:00Z',
+        'revisedExpectedAt': '2026-10-31T00:00:00Z',
+        'late': true,
+      },
+    };
+    final router = await start(tester, f);
+    router.go('/portfolio/$fixtureListingId?versionId=version-1');
+    await tester.pumpAndSettle();
+    await reveal(tester, find.text('Shipment schedule'));
+    expect(find.text('Original cycle: 45 days'), findsOneWidget);
+    expect(find.text('Effective cycle: 60 days'), findsOneWidget);
+    expect(find.text('Funding recorded: 2026-09-01T00:00:00.000Z'), findsOneWidget);
+    expect(find.text('Revised expected shipment completion: 2026-10-31T00:00:00.000Z'), findsOneWidget);
+    expect(find.text('Shipment delay reported by server'), findsOneWidget);
+    expect(find.textContaining('not a settlement or payment date'), findsOneWidget);
+    expect(f.postedKeys, isEmpty);
+  });
+
+  testWidgets('historical holding with unavailable schedule does not imply on-time shipment', (tester) async {
+    final f = InvestorFixture()..progressScheduleFields = {
+      'originalCycleDays': 45, 'effectiveCycleDays': 60, 'schedule': null,
+    };
+    final router = await start(tester, f);
+    router.go('/portfolio/$fixtureListingId?versionId=version-1');
+    await tester.pumpAndSettle();
+    await reveal(tester, find.text('Shipment schedule'));
+    expect(find.text('Effective cycle: 60 days'), findsOneWidget);
+    expect(find.text('Schedule unavailable for this listing revision.'), findsOneWidget);
+    expect(find.textContaining('Revised expected shipment completion:'), findsNothing);
+    expect(find.text('No shipment delay flagged by server'), findsNothing);
+    expect(f.postedKeys, isEmpty);
+  });
+
   testWidgets('actual portfolio and wallet routes page, retry and render posted records', (tester) async {
     final f=InvestorFixture()..statementJourney=true;
     final router=await start(tester,f);
