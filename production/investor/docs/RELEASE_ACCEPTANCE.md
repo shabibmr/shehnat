@@ -52,3 +52,8 @@ PR #70 at 0f732c1ca27a8ed6e06db0a13b4489c55ea96580 passed all ten non-browser wo
 ## CI Policy V2 — native acceptance
 
 See [repository-wide CI Policy V2](../../../docs/development/CI_POLICY_V2.md). The historical per-PR requirement above is superseded only after policy activation: exactly one platform per ordinary draft iteration, all three on exact synchronized final batch HEAD. Required aggregate gates must be enforced. Exact-main native smoke, signed artifact/device acceptance, browser acceptance, staging UAT and financial authorization remain mandatory. Deferred native jobs are not passes.
+
+
+## PR #115 final engineering acceptance — 13 December 2026
+
+Merged at `17cae58b20253b10eaba3f4e90ce0c01356dfeab` from exact head `fb7635a83458be3a2b7d71c388b6917c76b033fc`. Web [49033587955](https://github.com/shabibmr/shehnat/actions/runs/49033587955) job 150823125085 passed strict analyzer, enforced lockfile, 219/219 Flutter tests and Web smoke; aggregate 150823953157 passed. Native [49033587977](https://github.com/shabibmr/shehnat/actions/runs/49033587977) Android 150823379342, iOS 150823379505 and aggregate 150826062639 passed. Deal Broker aggregate 150823172871 passed with build inapplicable. Evidence comment 7661188825. Previous draft Android HTTP 429 resolved on mandatory final run, no source changes or manual rerun. Main post-merge and staging/browser acceptance separate.
