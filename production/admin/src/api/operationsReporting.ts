@@ -13,8 +13,8 @@ export function decodeOperationsOverview(v:unknown):Overview{
  return {liveListings:count(o.liveListings),shipmentStages:counts(o.shipmentStages),expenseStatuses:counts(o.expenseStatuses),amendmentAware:o.amendmentAware,asOf:timestamp(o.asOf)};
 }
 export function decodeOperationsActivity(v:unknown):Activity{
- const o=obj(v);if(o.amendmentAware!==false||o.dateBasis!=='created_at_utc')return invalid();
- return {amendmentAware:false,dateBasis:'created_at_utc',asOf:timestamp(o.asOf),executionActions:counts(o.executionActions),expenseCurrentStatuses:counts(o.expenseCurrentStatuses)};
+ const o=obj(v);if(o.amendmentAware!==true||o.dateBasis!=='created_at_utc'||o.effectiveStepBasis!=='current_approved_shipments_created_in_window')return invalid();
+ return {amendmentAware:true,dateBasis:'created_at_utc',effectiveStepBasis:'current_approved_shipments_created_in_window',asOf:timestamp(o.asOf),executionActions:counts(o.executionActions),expenseCurrentStatuses:counts(o.expenseCurrentStatuses),amendmentActions:counts(o.amendmentActions),incidentActions:counts(o.incidentActions),effectiveStepCurrentStatuses:counts(o.effectiveStepCurrentStatuses)};
 }
 export const operationsReporting={
  overview:async()=>decodeOperationsOverview(await request<unknown>('GET','/api/v1/staff/reports/operations-overview')),

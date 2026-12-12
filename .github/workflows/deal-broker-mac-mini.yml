@@ -27,7 +27,7 @@ concurrency:
 jobs:
   verify:
     if: github.ref == 'refs/heads/main'
-    runs-on: [self-hosted, macOS, shehnat-mac-mini]
+    runs-on: [self-hosted, macOS, ARM64, shehnat]
     timeout-minutes: 120
     steps:
       - name: Validate manual selections
@@ -46,6 +46,13 @@ jobs:
           ref: ${{ inputs.source_branch }}
           persist-credentials: false
           clean: true
+      - name: Set up pinned Flutter SDK
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          flutter-version: '3.50.2'
+          channel: stable
+          architecture: arm64
+          cache: false
       - name: Verify local tools and run consolidated suite
         shell: bash
         working-directory: production/deal_broker
@@ -54,8 +61,10 @@ jobs:
           BACKEND: ${{ inputs.backend }}
         run: |
           set -euo pipefail
-          # Support Homebrew and pre-installed Flutter without downloading SDKs.
-          export PATH="$HOME/flutter/bin:$HOME/development/flutter/bin:$HOME/.local/bin:/opt/homebrew/bin:/opt/homebrew/opt/node@24/bin:/opt/homebrew/opt/libpq/bin:/usr/local/bin:$PATH"
+          # Preserve the pinned Flutter action PATH ahead of Homebrew Flutter.
+          export PATH="$PATH:/opt/homebrew/opt/node@24/bin:/opt/homebrew/opt/libpq/bin:/opt/homebrew/bin:$HOME/.local/bin"
+          flutter --version
+          test "$(uname -m)" = arm64
           command -v flutter
           command -v python3
           test -f scripts/verify-release.sh || { echo 'Verification script missing; integrate Group 13 first.' >&2; exit 1; }
@@ -68,3 +77,21 @@ jobs:
           esac
           echo "Verified source selection: $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
           bash scripts/verify-release.sh "${args[@]}"
+
+      - name: Publish verification counts
+        if: always()
+        shell: bash
+        working-directory: production/deal_broker
+        run: |
+          shopt -s nullglob
+          for d in .dart_tool-verify.*; do
+            [[ -f "$d/commit.txt" && "$(cat "$d/commit.txt")" == "$(git rev-parse HEAD)" ]] || continue
+            {
+              if [[ -f "$d/results.tsv" ]]; then
+                printf '\n```text\n'; cat "$d/results.tsv"; printf '```\n'
+              fi
+              if [[ -f "$d/test-summary.json" ]]; then
+                printf '\n```json\n'; cat "$d/test-summary.json"; printf '```\n'
+              fi
+            } >> "$GITHUB_STEP_SUMMARY"
+          done

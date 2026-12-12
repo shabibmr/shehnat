@@ -7,8 +7,6 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 base=fda26c2b1eafcd13b22e168b5642a9df522dc7db
 git merge-base --is-ancestor "$base" HEAD
-batch2=17871646beae8041da10d0013600eb769c9e4dbb
-git merge-base --is-ancestor "$batch2" HEAD
 bash database/check-migration-identities.sh
 p(){ psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 "$@"; }
 [[ $(p -Atc 'show server_version_num') -ge 170000 ]]
@@ -17,10 +15,12 @@ p(){ psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 "$@"; }
 mapfile -t baseline < <(git ls-tree -r --name-only "$base" -- database/migrations | grep -E '\.sql$')
 [[ ${#baseline[@]} == 102 ]]
 git diff --exit-code "$base" HEAD -- "${baseline[@]}"
+batch2=17871646beae8041da10d0013600eb769c9e4dbb
+git merge-base --is-ancestor "$batch2" HEAD
 mapfile -t delta < <(git diff --name-only --diff-filter=A "$base" "$batch2" -- database/migrations)
 [[ ${#delta[@]} == 7 ]]
-git diff --exit-code "$batch2" HEAD -- "${delta[@]}"
 [[ $(git diff --name-only "$base" "$batch2" -- database/migrations | wc -l) == 7 ]]
+git diff --exit-code "$batch2" HEAD -- "${delta[@]}"
 for x in "${delta[@]}"; do
   [[ "$x" =~ ^database/migrations/13[2-8]_[a-z0-9_]+\.sql$ ]]
 done
