@@ -87,3 +87,31 @@ export function verifySettlementPostingPreview(input:PostingPreviewInput,expecte
  if(typeof expectedHash!=='string'||preview.previewHash!==expectedHash)throw Error('posting preview evidence changed');
  return preview;
 }
+
+/** Compare a structurally validated preview to observed journal evidence. Neither is trusted
+ * source attestation. This diagnostic must not be used to post or approve a settlement.
+ */
+export function reconcileSettlementPostingPreview(input:PostingPreviewInput,expectedHash:string,observed:{transactionId:string;kind:string;reference:string|null;status:string;reversesTransactionId:string|null;lines:{account_id:string;amount_cents:string}[]}){
+ const preview=verifySettlementPostingPreview(input,expectedHash);
+ identity(observed.transactionId);
+ if(!Array.isArray(observed.lines)||observed.lines.length>10000)throw Error('invalid observed journal');
+ const reasons:string[]=[];
+ // The posting command and final kind/reference policy are not approved. Require an explicit
+ // proposed kind/reference for diagnostics; no inference that such a journal is authorized.
+ if(observed.kind!=='settlement_posting'||observed.reference!==preview.settlementVersionId)reasons.push('proposed_journal_identity_mismatch');
+ if(observed.status!=='posted'||observed.reversesTransactionId!==null)reasons.push('journal_state_mismatch');
+ const actual=new Map<string,bigint>();let total=0n;
+ for(const line of observed.lines){
+  const account=identity(line.account_id),amount=cents(line.amount_cents,true);
+  if(amount===0n||actual.has(account))throw Error('invalid observed journal line');
+  actual.set(account,amount);total+=amount;
+ }
+ if(total!==0n)reasons.push('journal_unbalanced');
+ const expected=new Map(preview.lines.map(l=>[l.account_id,BigInt(l.amount_cents)]));
+ const differences=[...new Set([...expected.keys(),...actual.keys()])].sort().flatMap(accountId=>{
+  const a=actual.get(accountId)??0n,e=expected.get(accountId)??0n;
+  return a===e?[]:[{accountId,expectedCents:e.toString(),observedCents:a.toString(),differenceCents:(a-e).toString()}];
+ });
+ if(differences.length)reasons.push('journal_line_mismatch');
+ return {previewHash:preview.previewHash,transactionId:observed.transactionId,structurallyMatched:reasons.length===0,reasons,differences,policyApproved:false,sourceAttested:false,executionEnabled:false};
+}
