@@ -1,15 +1,15 @@
 # Investor Batch 06 — implementation and remaining scope
 
-Issue #93. Baseline `4f00eea5f43c0df02da52133934a47e3d6ebdd0c` (PR #110). PR #112 merged at `e92b102bb6bccb22e4a722ab90cca0ec456944aa`. Post-merge [Investor](https://github.com/shabibmr/shehnat/actions/runs/49026978984), [native](https://github.com/shabibmr/shehnat/actions/runs/49026976666) and [PG18](https://github.com/shabibmr/shehnat/actions/runs/49026976671) workflows passed. Browser jobs followed the approved deferral policy. The search follow-up has separate acceptance evidence.
+Issue #93. Baseline `4f00eea5f43c0df02da52133934a47e3d6ebdd0c` (PR #110). PR #112 merged at `e92b102bb6bccb22e4a722ab90cca0ec456944aa`. Post-merge [Investor](https://github.com/shabibmr/shehnat/actions/runs/49026978984), [native](https://github.com/shabibmr/shehnat/actions/runs/49026976666) and [PG18](https://github.com/shabibmr/shehnat/actions/runs/49026976671) workflows passed. Browser jobs followed the approved deferral policy. The [search follow-up](https://github.com/shabibmr/shehnat/pull/113) merged at `e362fccbed2ae4e3b2985688b7ee8054ac41ad65`, and all ten post-merge workflows passed.
 
-Retained branches codex/investor-dashboard-discovery, codex/investor-participation and codex/investor-participation-hardening are ancestors of main (zero ahead). Reuse session-owned read BLoCs, account-owned portfolio summaries, exact-cent money, posted allocation validation, approved listing terms, review/replay and restricted runtime commands. No API or migration changes.
+Retained branches codex/investor-dashboard-discovery, codex/investor-participation and codex/investor-participation-hardening are ancestors of main (zero ahead). Reuse session-owned read BLoCs, account-owned portfolio summaries, exact-cent money, posted allocation validation, approved listing terms, review/replay and restricted runtime commands. The status summary extends the existing response; it requires no migration or command change.
 
 | Requirement | Candidate disposition |
 |---|---|
 | B06-01 | Existing actor-scoped portfolio total and version-aware posted returns page; comprehensive authoritative performance API remains open. |
 | B06-02 | Candidate displays gross contributions, refunds and exact net contributed capital. Net is not remaining exposure after settlement. Existing partial-page labels retained. |
 | B06-03 | Candidate adds separate loaded posted settlement capital, signed profit/loss and recorded payout; no inferred expected investor returns or external payout claims. Dashboard can load additional snapshot-bound pages; only terminal, nonoverlapping fingerprinted results are labeled complete for that snapshot. Server aggregate endpoint and approved forecasts remain open. |
-| B06-04 | Existing version-aware holdings; active/completed authoritative summary remains open. |
+| B06-04 | The account-wide portfolio snapshot groups owned listing-version holdings by current listing status. Active counts live listings and Completed counts completed listings. Other retains all remaining statuses, including cancellations. The dashboard reads these counts separately from posted settlement amounts. Older responses can omit the status breakdown. |
 | B06-05 | Open: authorized settlement schedule and expected dates. |
 | B06-06 | Open: consolidated account-wide recent activity (wallet and inbox history exist). |
 | B06-07 | Open: approved period metrics and performance charts. |

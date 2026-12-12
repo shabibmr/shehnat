@@ -197,6 +197,17 @@ test('restricted ordinary manager deposit: permission, exact amount, replay, gat
   const checkPortfolio=async refunded=>{
    const response=await call('GET',portfolio,investor);assert.equal(response.statusCode,200,response.body);assert.equal(response.headers['cache-control'],'no-store');
    const items=response.json().items.filter(x=>x.id===f.listing_id);assert.equal(items.length,1);
+   const beyondPage=await call('GET',portfolio+'?limit=1&offset=1&snapshot='+response.json().snapshot,investor);
+   assert.equal(beyondPage.statusCode,200,beyondPage.body);
+   assert.deepEqual(beyondPage.json().items,[]);
+   const summary=beyondPage.json().summary;
+   assert.equal(summary.holdingCount,'1');
+   assert.deepEqual(summary.statusCounts,refunded
+    ? {live:'0',completed:'0',other:'1'}
+    : {live:'1',completed:'0',other:'0'});
+   const managerPortfolio=await call('GET',portfolio,manager);
+   assert.equal(managerPortfolio.statusCode,200,managerPortfolio.body);
+   assert.deepEqual(managerPortfolio.json().summary.statusCounts,{live:'0',completed:'0',other:'0'});
    assert.equal(items[0].contributed_cents,'20000');assert.equal(items[0].refunded_cents,refunded?'20000':'0');assert.equal(items[0].contribution_count,2);
    const d=await call('GET',detail,investor);assert.equal(d.statusCode,200,d.body);assert.equal(d.headers['cache-control'],'no-store');
    assert.equal(d.json().contributed_cents,'20000');assert.equal(d.json().refunded_cents,refunded?'20000':'0');assert.equal(d.json().contribution_count,2);
