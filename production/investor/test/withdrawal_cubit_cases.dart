@@ -53,7 +53,11 @@ class WithdrawalHarness {
             payload['amountCents'] as String,
             request.headers['Idempotency-Key']!,
           );
-          expect(store.entries[account]?.matches(intent), isTrue);
+          // A browser Web Locks JS callback may enter outside the test zone.
+          // Enforce the same invariant without a zone-dependent test matcher.
+          if (store.entries[account]?.matches(intent) != true) {
+            throw StateError('Withdrawal dispatched without matching durable intent');
+          }
           commands.add(intent);
           final replay = writes > 0;
           if (!replay) {

@@ -43,10 +43,11 @@ void main() {
     final saved=f.store.entries['withdrawal-browser']!;
     final second=f.cubit('withdrawal-browser');
     await second.load();
-    final entered=Completer<void>(), finish=Completer<void>();
+    final entered=Completer<bool>(), finish=Completer<void>();
     Future<JSBoolean> hold(JSObject? lock) async {
-      expect(lock,isNotNull);
-      entered.complete();
+      // Deliver the assertion input back into the test zone.
+      entered.complete(lock!=null);
+      if (lock==null) return false.toJS;
       await finish.future;
       return true.toJS;
     }
@@ -54,8 +55,8 @@ void main() {
       'shehnat:participation:withdrawal-browser:withdrawal-request',
       _Options(ifAvailable:true,mode:'exclusive'),
       ((JSObject? lock)=>hold(lock).toJS).toJS).toDart;
-    await entered.future;
     try {
+      expect(await entered.future,isTrue);
       await second.confirm();
       expect(f.commands.length,1);
       expect(second.state.intent?.matches(saved),isTrue);
