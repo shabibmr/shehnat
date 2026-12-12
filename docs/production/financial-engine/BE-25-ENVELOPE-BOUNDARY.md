@@ -1,0 +1,2 @@
+# Envelope and lifecycle boundary
+Reject duplicate case-insensitive headers, invalid syntax, line breaks and excessive sizes before verification. Reconciliation flags expiration, contradictory outcomes and processed webhook binding gaps. Chosen limits (64 headers, 8 KiB/value, 32 KiB total) are provisional defaults. A normalized map cannot recover duplicates collapsed by an HTTP parser. Actual transport authentication/provider configuration remain prerequisites. No financial activation or public route. Tests authored, not run.

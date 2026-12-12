@@ -2,3 +2,22 @@ import {test} from 'node:test';import assert from 'node:assert/strict';import {d
 test('successful local dispatch acknowledges within the database command',async()=>{let calls=[];const pool={async query(sql,args){calls.push([sql,args]);return {rows:calls.length===1?[{id:'a',lease_token:'t'}]:[{ok:true}]}}};assert.equal(await dispatchLocalEvent(pool),'published');assert.equal(calls.length,2);assert.deepEqual(calls[1][1],['a','t'])});
 test('failed dispatch is never reported published',async()=>{let n=0;const pool={async query(){n++;return {rows:n===1?[{id:'a',lease_token:'t'}]:[{ok:false}]}}};assert.equal(await dispatchLocalEvent(pool),'lease_lost');assert.equal(n,3)});
 test('abort before startup makes no database calls',async()=>{const c=new AbortController();c.abort();await runLocalWorker({query(){assert.fail()}},c.signal,()=>assert.fail())});
+
+test('worker privilege checks and polling share a single leased session',async()=>{
+ const abort=new AbortController(),calls=[],releases=[];let acquired=0;
+ const client={async query(sql){calls.push(sql);if(calls.length===1)return {rows:[Object.fromEntries(['direct','worker','safe_roles','not_database_owner','no_privileged_commands','no_raw_access','commands'].map(k=>[k,true]))]};if(calls.length===2)return {rows:[{safe:true}]};return {rows:[{count:0}]}},release(discard){releases.push(discard)}};
+ await runLocalWorker({async connect(){acquired++;return client},query(){assert.fail('unleased query')}},abort.signal,status=>{assert.equal(status,'registration_idle');abort.abort()});
+ assert.equal(acquired,1);assert.equal(calls.length,3);assert.deepEqual(releases,[false]);
+});
+test('unsafe worker session cannot claim an event and is discarded',async()=>{
+ let calls=0;const releases=[];
+ const client={async query(){calls++;return {rows:[{direct:false}]}},release(discard){releases.push(discard)}};
+ await assert.rejects(runLocalWorker({async connect(){return client}},new AbortController().signal,()=>assert.fail()),/unsafe worker identity/);
+ assert.equal(calls,1);assert.deepEqual(releases,[true]);
+});
+test('failed dispatch reports its family, discards the connection and permits shutdown',async()=>{
+ let calls=0;const releases=[],reports=[],abort=new AbortController();
+ const client={async query(){calls++;if(calls===1)return {rows:[Object.fromEntries(['direct','worker','safe_roles','not_database_owner','no_privileged_commands','no_raw_access','commands'].map(k=>[k,true]))]};if(calls===2)return {rows:[{safe:true}]};throw Error('synthetic query failure')},release(discard){releases.push(discard)}};
+ await runLocalWorker({async connect(){return client}},abort.signal,status=>{reports.push(status);if(status==='worker_error')abort.abort()});
+ assert.deepEqual(reports,['registration_failed','worker_error']);assert.deepEqual(releases,[true]);
+});

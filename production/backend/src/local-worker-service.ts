@@ -14,25 +14,32 @@ export async function dispatchLocalEvent(pool:Pick<Pool,'query'>):Promise<WorkSt
  return failed.rows[0]?.ok===true?'failed':'lease_lost';
 }
 /** Explicit service entry function; caller provisions an isolated restricted pool. No automatic launch. */
-export async function runLocalWorker(pool:Pick<Pool,'query'>,signal:AbortSignal,report:(status:string)=>void){
- if(signal.aborted)return;
- await assertWorkerRuntime(pool);
- const {rows:[checks]}=await pool.query(`SELECT has_function_privilege(current_user,'public.outbox_claim_local_dispatch(integer)','EXECUTE') AND has_function_privilege(current_user,'public.outbox_dispatch_local(uuid,uuid)','EXECUTE') AND has_function_privilege(current_user,'public.outbox_claim_financial_notice(integer)','EXECUTE') AND has_function_privilege(current_user,'public.outbox_dispatch_financial_notice(uuid,uuid)','EXECUTE') AND has_function_privilege(current_user,'public.outbox_claim_domain_notice(integer)','EXECUTE') AND has_function_privilege(current_user,'public.outbox_dispatch_domain_notice(uuid,uuid)','EXECUTE') AND NOT has_function_privilege(current_user,'public.outbox_claim(integer,integer)','EXECUTE') AS safe`);
- if(checks?.safe!==true)throw Error('unsafe local dispatch grants');
+export async function runLocalWorker(pool:Pick<Pool,'connect'>,signal:AbortSignal,report:(status:string)=>void){
  while(!signal.aborted){
-  let delay=0;
+  let delay=0,discard=false;
+  const client=await pool.connect();
   try{
-   const delivered=await deliverRegistrationInApp(pool);report(delivered?'registration_delivered':'registration_idle');
    if(signal.aborted)break;
-   const registration=await reconcileRegistrationEvent(pool);report('registration_'+registration);
+   await assertWorkerRuntime(client);
+ const {rows:[checks]}=await client.query(`SELECT has_function_privilege(current_user,'public.outbox_claim_local_dispatch(integer)','EXECUTE') AND has_function_privilege(current_user,'public.outbox_dispatch_local(uuid,uuid)','EXECUTE') AND has_function_privilege(current_user,'public.outbox_claim_financial_notice(integer)','EXECUTE') AND has_function_privilege(current_user,'public.outbox_dispatch_financial_notice(uuid,uuid)','EXECUTE') AND has_function_privilege(current_user,'public.outbox_claim_domain_notice(integer)','EXECUTE') AND has_function_privilege(current_user,'public.outbox_dispatch_domain_notice(uuid,uuid)','EXECUTE') AND NOT has_function_privilege(current_user,'public.outbox_claim(integer,integer)','EXECUTE') AS safe`);
+ if(checks?.safe!==true)throw Error('unsafe local dispatch grants');
+
    if(signal.aborted)break;
-   const local=await dispatchLocalEvent(pool);report('local_'+local);
-   if(signal.aborted)break;
-   const financial=await dispatchFinancialNotice(pool);report('financial_'+financial);
-   if(signal.aborted)break;
-   const domain=await dispatchDomainNotice(pool);report('domain_'+domain);
-   if(!delivered&&registration==='idle'&&local==='idle'&&financial==='idle'&&domain==='idle')delay=1000;
-  }catch{report('worker_error');delay=2000}
+   let stage='registration';
+   try{
+    const delivered=await deliverRegistrationInApp(client);report(delivered?'registration_delivered':'registration_idle');
+    if(signal.aborted)break;
+    const registration=await reconcileRegistrationEvent(client);report('registration_'+registration);
+    if(signal.aborted)break;
+    stage='local';const local=await dispatchLocalEvent(client);report('local_'+local);
+    if(signal.aborted)break;
+    stage='financial';const financial=await dispatchFinancialNotice(client);report('financial_'+financial);
+    if(signal.aborted)break;
+    stage='domain';const domain=await dispatchDomainNotice(client);report('domain_'+domain);
+    if(!delivered&&registration==='idle'&&local==='idle'&&financial==='idle'&&domain==='idle')delay=1000;
+   }catch{discard=true;report(stage+'_failed');report('worker_error');delay=2000}
+  }catch(error){discard=true;throw error}
+  finally{client.release(discard)}
   if(delay&&!signal.aborted){try{await sleep(delay,undefined,{signal})}catch(e){if(!signal.aborted)throw e}}
  }
 }
