@@ -1,0 +1,21 @@
+# Investor Batch 07 — portfolio, shipment progress and settlement
+
+Issue #93, baseline main `17cae58b20253b10eaba3f4e90ce0c01356dfeab` after PR #115. This is a read-only candidate for B07-07/08, not settlement completion.
+
+| Requirement | Disposition |
+|---|---|
+| B07-01 | Existing version-aware portfolio and holding reads reused. |
+| B07-02 | Open: representative full-account query performance. |
+| B07-03–04 | Partial: snapshot fingerprint and stale recovery implemented; concurrency/scale acceptance outstanding. |
+| B07-05 | Historical version identity pinned in existing reads; integrated acceptance pending. |
+| B07-06 | Partial: account-wide active/completed/other counts merged #114; detailed lifecycle and settlement state remain. |
+| B07-07–08 | Candidate: existing migration 065/143 original/effective cycle durations, funding timestamp, revised expected operational completion and server-reported lateness; optional/historical/unfunded schedule handling. Six regression tests authored. No step forecast or external notice inferred. |
+| B07-09 | Open: approved document access scope, ownership and download contracts. |
+| B07-10–20 | Blocked/partial: approved settlement rules, immutable source/approval, exact allocation, atomic posting, replay and receipt. Preserve POL-09/14 and BE-21/22 residuals. |
+| B07-21–23 | Partial: existing own posted allocation/return reads and shared refresh; authoritative complete statement, posted producer and actual reconciliation remain. |
+| B07-24–27 | Blocked: approved recovery dispositions, POL-10 and BE-20 residuals. |
+| B07-28 | Outstanding: full restricted-runtime settlement/ledger reconciliation under approved execution rules. |
+
+Contract: `GET /api/v1/listings/:id/progress?versionId=...` retains the exact holding revision. Migration 143 permits a historical holding but migration 065 schedule is nullable when no longer current. Both cycles may still be returned. No client clock, expected settlement payment date or implied on-time status. Legacy responses without these fields remain readable. The server's `late` flag is only displayed when true; no delay policy invented. Invalid schedule fields or contradictory cycles fail closed. Existing monetary amounts unchanged.
+
+Remaining: shipment-level collection projection requires explicit field/visibility review before presentation; detailed operational notices remain POL-15 dependent. Batch 10 date range, receipts and exports need authoritative period/report contracts; no loaded-page completeness or inferred opening balances. No API/migration changes, deployment or financial activation. Exact-head CI, consolidated browser and staging UAT mandatory. All 134 findings and 25 backend residuals retained.

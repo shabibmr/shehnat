@@ -926,10 +926,35 @@ class InvestmentDetailPage extends StatelessWidget {
     Text('Shipment progress', style: Theme.of(c).textTheme.titleLarge),
     InvestorReadView(
       bloc: c.watch<FinancialScope>().progress(listingId,versionId:versionId),
-      builder: (progress) => Column(
+      builder: (progress) {
+        final schedule = progress.schedule;
+        final original = progress.originalCycleDays ?? schedule?.originalCycleDays;
+        final effective = progress.effectiveCycleDays ?? schedule?.effectiveCycleDays;
+        return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(versionId==null?'Current approved listing stage ${progress.stage}':'Holding revision stage ${progress.stage}'),
+          ShehnatPanel(
+            title: 'Shipment schedule',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (original != null) Text('Original planned cycle · $original days'),
+                if (effective != null) Text('Effective planned cycle · $effective days'),
+                if (schedule == null)
+                  const Text('Funding-based schedule unavailable for this revision.')
+                else if (schedule.fundedAt == null)
+                  const Text('Funding-based forecast unavailable.')
+                else ...[
+                  Text('Recorded funding time · ${schedule.fundedAt}'),
+                  Text('Revised expected shipment completion · ${schedule.revisedExpectedAt}'),
+                  if (schedule.late)
+                    const ShehnatCallout(message: 'The server reports that the shipment schedule is overdue.'),
+                ],
+                const ShehnatCallout(message: 'This is an operational shipment estimate, not a settlement or payment date.'),
+              ],
+            ),
+          ),
           Text('Recorded paid expenses · USD ${_amount(progress.paidExpenseCents)}'),
           Text('Recorded received sales · USD ${_amount(progress.receivedSaleCents)}'),
           const ShehnatCallout(message: 'Shipment-wide operational amounts are not your personal return.'),
@@ -950,7 +975,8 @@ class InvestmentDetailPage extends StatelessWidget {
             ),
           ),
         ],
-      ),
+        );
+      },
     ),
       ],
     ),
