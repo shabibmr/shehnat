@@ -100,14 +100,19 @@ final class FinancialScope {
     );
   }
 
+  void refreshWalletReads() {
+    _ensureOpen();
+    _wallet?.add(const ReadRequested());
+    _transactions?.add(const ReadRequested());
+    _statement?.add(const WalletStatementRefreshRequested());
+  }
+
   /// Reload only instantiated views after an authenticated server receipt.
   void refreshAfterContribution(String listingId) {
     _ensureOpen();
     _listings?.add(const ReadRequested());
     _discovery?.add(const DiscoveryRefreshRequested());
-    _wallet?.add(const ReadRequested());
-    _transactions?.add(const ReadRequested());
-    _statement?.add(const WalletStatementRefreshRequested());
+    refreshWalletReads();
     _portfolio?.add(const ReadRequested());
     _returns?.add(const ReadRequested());
     _progress[listingId]?.add(const ReadRequested());

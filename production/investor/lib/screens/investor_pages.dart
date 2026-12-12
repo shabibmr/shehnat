@@ -1,4 +1,5 @@
 export 'package:shehnat_investor/participation/pages.dart';
+export 'package:shehnat_investor/features/withdrawal/presentation/withdrawal_page.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shehnat_investor/features/profile/presentation/profile_details.dart';
 import 'package:shehnat_investor/features/access/presentation/bloc/access_bloc.dart';
@@ -26,20 +27,6 @@ class AddFundsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final screen = screenById('WAL-02');
-    return ScaffoldPage(
-      screenId: screen.id,
-      title: screen.title,
-      purpose: screen.purpose,
-    );
-  }
-}
-
-class WithdrawPage extends StatelessWidget {
-  const WithdrawPage({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final screen = screenById('WAL-05');
     return ScaffoldPage(
       screenId: screen.id,
       title: screen.title,

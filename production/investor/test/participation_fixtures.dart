@@ -197,6 +197,10 @@ class InvestorFixture {
           'withdrawalRestricted': false,
           'financialExecutionEnabled': enabled,
         };
+      } else if (path == '/api/v1/me/withdrawals/options') {
+        body={'requestEnabled':false,'externalPayoutEnabled':false,'maxAmountCents':'1000000000','banks':[],'hasMoreBanks':false};
+      } else if (path == '/api/v1/me/withdrawals') {
+        body={'items':[],'hasMore':false,'externalPayoutEnabled':false};
       } else if (path == '/api/v1/me/wallet/transactions') {
         statementQueries.add(r.url.queryParameters);
         if (!statementJourney) {
