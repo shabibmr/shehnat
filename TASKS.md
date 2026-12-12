@@ -791,3 +791,8 @@ Preserve all ten existing BE-21/22/23/24/30 R1/R2 residuals, BE-20-R1–R5, all 
 ### Backend Batch 3 iteration 6 checkpoint (2026-12-12)
 
 - Previous head 96a2b02910633395f2e1b89a411694e3ae680b88 all 11 workflows passed, DB 12/12, PG17/18 each 204/204. Rebuilt artifact 16607746362 verifies all thirteen prior fixable advisory records eliminated from both images, no new findings, no remaining known fixed-version gaps in same snapshot. Remaining open/undetermined and missing coverage retained; no release certification. Extend urgency evidence, notification retry/lease recovery, real worker shutdown and service health, concurrent restricted reporting and staff foreign/revoked access regressions. Fresh CI required. All 113 migration files and 25 residual requirements preserved; 139 collision still blocked. See [iteration 6 evidence](docs/production/BACKEND-BATCH3-ITERATION6-20261212.md).
+
+
+### Backend Batch 3 iteration 7 checkpoint (2026-12-12)
+
+- Prior head 651c84775c60b49cecf571a15efeaec05bf2df94 passed all 11 workflows, database 12/12, PG17/18 each 205/205. Fresh artifact 16607778541 verifies zero remaining fixed-version gaps and no new source/advisory findings versus iteration 5. Audit all seven residuals against CS-04/10/11/13, onboarding, trade and reporting specs; distinguish verified engineering from remaining domain catalogue, retention/workload, provenance and production supervision dependencies. Implement customer inbox projection and explicit opt-in disposable queue alert transitions with focused tests. Fresh CI pending. All 113 migration files and 25 residual IDs preserved; migration 139 collision still blocked. See [iteration 7 scope evidence](docs/production/BACKEND-BATCH3-ITERATION7-20261212.md).
