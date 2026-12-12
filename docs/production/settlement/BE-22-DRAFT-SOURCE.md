@@ -1,0 +1,2 @@
+# Existing draft source adapter
+Read-only single-statement operator snapshot from the actual 007 settlement tables and ledger balances. Requires current draft revision, pinned approved listing version, current escrow match, and bounded complete contribution/allocation/distribution evidence. No attestation of financial policy or source journal provenance, no API grant, no posting. Actual source rows and SQL execution still require acceptance. Tests authored, not run.

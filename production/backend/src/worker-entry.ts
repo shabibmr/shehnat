@@ -1,0 +1,12 @@
+import {makePool} from './db.js';
+import {runLocalWorker} from './local-worker-service.js';
+/** Explicit opt-in test process only. Production service/provider approval remains outstanding. */
+export async function workerEntry(env:NodeJS.ProcessEnv=process.env){
+ if(env.SHEHNAT_WORKER_MODE!=='disposable-local' || env.NODE_ENV==='production'||env.SHEHNAT_RUNTIME_ENV!==undefined)throw Error('worker deployment not authorized');
+ const uri=env.WORKER_DATABASE_URL;if(!uri)throw Error('worker database URL required');
+ const u=new URL(uri);
+ if(!['postgres:','postgresql:'].includes(u.protocol)||u.hostname!=='127.0.0.1'||!/^\/shehnat_(ci|test|disposable)_[a-z0-9_]{1,40}$/.test(u.pathname)||u.search||u.hash)throw Error('isolated disposable target required');
+ const pool=makePool(uri),abort=new AbortController();const stop=()=>abort.abort();
+ process.once('SIGINT',stop);process.once('SIGTERM',stop);
+ try{await runLocalWorker(pool,abort.signal,s=>console.log(JSON.stringify({workerStatus:s})))}finally{process.off('SIGINT',stop);process.off('SIGTERM',stop);await pool.end()}
+}

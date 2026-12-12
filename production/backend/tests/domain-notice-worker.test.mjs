@@ -1,0 +1,2 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {dispatchDomainNotice} from '../dist/domain-notice-worker.js';
+test('dispatch does not separately ack a successful local notice',async()=>{const calls=[];const p={async query(sql,args){calls.push([sql,args]);return {rows:calls.length===1?[{id:'a',lease_token:'b'}]:[{ok:true}]}}};assert.equal(await dispatchDomainNotice(p),'published');assert.equal(calls.length,2);assert.deepEqual(calls[1][1],['a','b'])});
