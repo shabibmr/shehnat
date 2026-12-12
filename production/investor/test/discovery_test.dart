@@ -7,6 +7,19 @@ import 'package:shehnat_investor/features/discovery/presentation/bloc/discovery_
 import 'participation_fixtures.dart';
 
 void main(){
+ test('discovery loads the next server page with original metadata',()async{
+  final fixture=InvestorFixture()..discoveryHasMore=true;
+  final repo=DiscoveryRepository(InvestorApi(fixture.client()));
+  final first=await repo.load();
+  expect(first.hasMore,isTrue);
+  expect(first.nextOffset,1);
+  final next=await repo.loadMore(first);
+  expect(next.hasMore,isFalse);
+  expect(next.listings.length,2);
+  expect(next.nextOffset,2);
+  expect(fixture.discoveryOffsets.last,'1');
+  expect(DiscoveryState(data:next,query:'Second').visible.single.name,'Second opportunity');
+ });
  test('live discovery combines exact category and country filters with case insensitive search',()async{
   final data=await DiscoveryRepository(InvestorApi(InvestorFixture().client())).load();
   expect(DiscoveryState(data:data,query:'AGRICULTURAL',category:'food',origin:'IN',destination:'AE').visible.length,1);

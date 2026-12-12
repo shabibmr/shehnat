@@ -2,9 +2,9 @@ import 'package:shehnat_investor/models/records.dart';
 import '../../data/discovery_repository.dart';
 
 final class DiscoveryState {
-  const DiscoveryState({this.data,this.loading=true,this.failed=false,this.query='',this.category,this.origin,this.destination});
+  const DiscoveryState({this.data,this.loading=true,this.failed=false,this.loadingMore=false,this.pageFailed=false,this.query='',this.category,this.origin,this.destination});
   final DiscoveryData? data;
-  final bool loading,failed;
+  final bool loading,failed,loadingMore,pageFailed;
   final String query;
   final String? category,origin,destination;
   List<ListingSummary> get visible {

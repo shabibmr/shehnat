@@ -183,12 +183,42 @@ class HomePage extends StatelessWidget {
           return ShehnatPanel(title:summary==null?(p.hasMore?'Portfolio · loaded page':'Portfolio · loaded records'):'Portfolio summary',child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
             Text('Recorded contributions · USD ${_amount(gross)}'),
             Text('Recorded refunds · USD ${_amount(refunds)}'),
+            Text('Net contributed capital · USD ${_amount((BigInt.parse(gross)-BigInt.parse(refunds)).toString())}'),
+            const Text('Contributions less refunds; not outstanding exposure after settlement.'),
             if(summary!=null)Text('Account holdings: ${summary.holdingCount}'),
             Text('Holdings shown: ${p.items.length}'),
             if(summary==null&&p.hasMore)const Text('Partial summary — more holdings are available.'),
             if(summary==null&&!p.hasMore)const Text('Loaded records only; account-wide totals are unavailable.'),
           ]));
         }),
+        _gap,
+        InvestorReadView(
+          bloc: c.watch<FinancialScope>().postedReturns,
+          hasMore: (returns) => returns.hasMore,
+          builder: (returns) => ShehnatPanel(
+            title: 'Posted settlement summary',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Posted capital · USD ${_amount(returns.loadedCapitalCents)}'),
+                Text('Posted profit / loss · USD ${_amount(returns.loadedProfitLossCents)}'),
+                Text('Recorded payout · USD ${_amount(returns.loadedPayoutCents)}'),
+                if (returns.hasMore)
+                  const Text('Partial posted summary — load more allocations to extend these totals.'),
+                if (returns.isCompleteSnapshot)
+                  const Text('All posted allocations in the verified account snapshot are included.'),
+                if (returns.items.isEmpty && !returns.hasMore)
+                  const Text('No posted settlements'),
+                const Text('Based on loaded posted allocations only. Expected returns are not included; recorded payout is not proof of external payment.'),
+                ShehnatButton(
+                  label: 'View posted settlements',
+                  onPressed: () => c.go('/portfolio'),
+                  variant: ShehnatButtonVariant.secondary,
+                ),
+              ],
+            ),
+          ),
+        ),
         _gap,
         Text('Explore opportunities', style: Theme.of(c).textTheme.titleLarge),
         const SizedBox(height: 16),
@@ -285,9 +315,14 @@ class _DiscoveryViewState extends State<_DiscoveryView> {
             TextButton(onPressed:(){_search.clear();change(clear:true);},child:const Text('Clear filters')),
           ]),
           Text('${state.visible.length} opportunities shown'),
-          if(state.visible.isEmpty)ShehnatEmptyState(title:data.listings.isEmpty?'No opportunities available':'No matching opportunities',
-            body:'Check back or change your filters.'),
+          if(data.hasMore)const Text('More opportunities are available. Search and filters apply to loaded listings only.'),
+          if(state.visible.isEmpty)ShehnatEmptyState(title:data.hasMore?'No matches in loaded opportunities':data.listings.isEmpty?'No opportunities available':'No matching opportunities',
+            body:'Load more, refresh or change your filters.'),
           for(final item in state.visible)_ListingTile(item),
+          if(state.pageFailed)const InvestorNotice(message:'Unable to load more opportunities. Retry or refresh.'),
+          if(state.loadingMore)const InvestorLoading(more:true,showLabel:false),
+          if(data.hasMore)ShehnatButton(label:state.pageFailed?'Retry more opportunities':'Load more opportunities',
+            onPressed:state.loadingMore?null:()=>bloc.add(const DiscoveryMoreRequested()),variant:ShehnatButtonVariant.secondary),
         ],
       ]));
   });

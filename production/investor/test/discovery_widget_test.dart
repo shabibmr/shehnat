@@ -7,13 +7,33 @@ import 'participation_fixtures.dart';
 import 'participation_test.dart' show start,review,click;
 
 void main(){
+ testWidgets('discovery keeps loaded-only search explicit and loads additional opportunities',(tester)async{
+  final fixture=InvestorFixture()..discoveryHasMore=true;
+  final router=await start(tester,fixture);
+  router.go('/shipments');await tester.pumpAndSettle();
+  await tester.tap(find.text('Search and filters'));await tester.pumpAndSettle();
+  await tester.enterText(find.byKey(const Key('discovery-search')),'Second');await tester.pumpAndSettle();
+  expect(find.text('No matches in loaded opportunities'),findsOneWidget);
+  await click(tester,'Load more opportunities');
+  expect(find.text('Second opportunity'),findsOneWidget);
+  expect(find.text('1 opportunities shown'),findsOneWidget);
+ });
  testWidgets('dashboard shows exact loaded totals and partial-page warning',(tester)async{
   final f=InvestorFixture()..portfolioHasMore=true;
   await start(tester,f);
   expect(find.text('Recorded contributions · USD 50.00'),findsOneWidget);
   expect(find.text('Recorded refunds · USD 0.00'),findsOneWidget);
+  expect(find.text('Net contributed capital · USD 50.00'),findsOneWidget);
   expect(find.text('Partial summary — more holdings are available.'),findsOneWidget);
   expect(find.text('Withdrawal holds · USD 0.00'),findsOneWidget);
+ });
+ testWidgets('dashboard distinguishes posted loss from projected proceeds',(tester)async{
+  final f=InvestorFixture()..statementJourney=true;
+  await start(tester,f);
+  expect(find.text('Posted capital · USD 50.00'),findsOneWidget);
+  expect(find.text('Posted profit / loss · USD -1.01'),findsOneWidget);
+  expect(find.text('Recorded payout · USD 48.99'),findsOneWidget);
+  expect(find.text('Based on loaded posted allocations only. Expected returns are not included; recorded payout is not proof of external payment.'),findsOneWidget);
  });
  testWidgets('discovery search keeps focus, combines filters and clears them',(tester)async{
   final f=InvestorFixture();
