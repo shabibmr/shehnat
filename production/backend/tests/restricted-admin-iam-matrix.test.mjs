@@ -1,0 +1,110 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {Pool} from 'pg';
+import {buildApp} from '../dist/app.js';
+import {assertRestrictedRuntime} from '../dist/db.js';
+
+const runtimeUrl=process.env.RESTRICTED_ONBOARDING_DATABASE_URL;
+const ownerUrl=process.env.DATABASE_URL;
+function disposable(url){
+  const u=new URL(url);
+  assert.ok(['127.0.0.1','localhost','[::1]'].includes(u.hostname),'IAM fixtures require local disposable database');
+  assert.equal(u.pathname,'/shehnat_ci','IAM fixtures require shehnat_ci');
+  return u;
+}
+
+test('actual restricted runtime enforces single-role Admin IAM boundaries and current role revocation',
+  {skip:!runtimeUrl||!ownerUrl},async()=>{
+  const runtimeAddress=disposable(runtimeUrl),ownerAddress=disposable(ownerUrl);
+  assert.equal(runtimeAddress.host,ownerAddress.host);
+  assert.equal(runtimeAddress.username,'shehnat_ci_onboarding');
+  const owner=new Pool({connectionString:ownerUrl}),runtime=new Pool({connectionString:runtimeUrl});
+  const config={databaseUrl:runtimeUrl,issuer:'https://admin-iam-matrix-ci.invalid/',audience:'ci',
+    jwksUrl:'https://admin-iam-matrix-ci.invalid/jwks',port:8080,swagger:false};
+  const actors={};
+  let app;
+  try{
+    await assertRestrictedRuntime(runtime);
+    for(const role of ['owner','reviewer','operations','finance','customer']){
+      const token=randomUUID();
+      const type=role==='customer'?'customer':'staff';
+      const {rows:[user]}=await owner.query(
+        "INSERT INTO users(email,password_hash,account_type,status,oidc_issuer,oidc_subject) VALUES($1,'!ci',$2,'active',$3,$4) RETURNING id,version",
+        [token+'@example.invalid',type,config.issuer,token]);
+      const grant=await owner.query('INSERT INTO user_roles(user_id,role_id) SELECT $1,id FROM roles WHERE code=$2',[user.id,role]);
+      assert.equal(grant.rowCount,1,'seed role '+role);
+      actors[role]={...user,token};
+    }
+    app=await buildApp(config,runtime,async token=>({
+      issuer:config.issuer,subject:token,email:token+'@example.invalid',emailVerified:true,
+      requireStaffMfa:true,secondFactor:'totp'
+    }));
+    const call=(role,url,method='GET',payload)=>app.inject({
+      method,url,headers:{authorization:'Bearer '+actors[role].token},...(payload?{payload}:{})
+    });
+    const check=async(role,url,status,code,method='GET',payload)=>{
+      const res=await call(role,url,method,payload);
+      assert.equal(res.statusCode,status,role+' '+method+' '+url+' '+res.body);
+      if(code)assert.equal(res.json().code,code);
+      return res;
+    };
+    const staff='/api/v1/staff';
+    for(const role of ['owner','reviewer','operations','finance']){
+      const me=(await check(role,'/api/v1/me',200)).json();
+      assert.equal(me.id,actors[role].id);
+      assert.equal(me.accountType,'staff');
+      const identity=(await check(role,staff+'/identity',200)).json();
+      assert.equal(identity.id,actors[role].id);
+      assert.deepEqual(identity.roles,[role]);
+      for(const perm of ['application.review','application.approve']){
+        assert.equal(me.permissions.includes(perm),['owner','reviewer'].includes(role),role+' '+perm);
+      }
+      assert.equal(me.permissions.includes('settings.manage'),role==='owner');
+      assert.equal(me.permissions.includes('treasury.manage'),['owner','finance'].includes(role));
+      assert.equal(me.canReopenRegistrations,role==='owner');
+    }
+    for(const role of ['owner','reviewer']){
+      await check(role,staff+'/approvals',200);
+      await check(role,staff+'/approval-queue',200);
+    }
+    await check('owner',staff+'/directory?limit=1',200);
+    await check('owner',staff+'/settings',200);
+    await check('owner',staff+'/registrations/rejected',200);
+    const target=actors.operations;
+    const mutation={version:target.version,action:'display_name',value:'Forbidden mutation',reason:'Synthetic negative fixture'};
+    for(const role of ['reviewer','operations','finance']){
+      await check(role,staff+'/directory',403,'forbidden');
+      await check(role,staff+'/directory/'+target.id,403,'forbidden','PATCH',mutation);
+      await check(role,staff+'/settings',403,'forbidden');
+    }
+    await check('reviewer',staff+'/registrations/rejected',403,'owner_required');
+    await check('reviewer',staff+'/registrations/'+randomUUID()+'/reopen',403,'owner_required','POST',
+      {version:1,reason:'Synthetic negative fixture'});
+    for(const role of ['operations','finance']){
+      await check(role,staff+'/approvals',403,'forbidden');
+      await check(role,staff+'/kyc/'+randomUUID(),403,'forbidden');
+    }
+    for(const role of ['reviewer','operations']){
+      await check(role,staff+'/treasury/requests',403,'forbidden');
+    }
+    for(const url of [staff+'/identity',staff+'/directory',staff+'/approvals',staff+'/settings',staff+'/treasury/requests']){
+      await check('customer',url,403,'staff_required');
+    }
+    const unchanged=(await owner.query('SELECT version,staff_display_name FROM users WHERE id=$1',[target.id])).rows[0];
+    assert.equal(unchanged.version,target.version);
+    assert.equal(unchanged.staff_display_name,null);
+    // Fixture-only revocation; the same synthetic bearer token must lose review permission.
+    await owner.query("UPDATE user_roles SET revoked_at=now() WHERE user_id=$1 AND role_id=(SELECT id FROM roles WHERE code='reviewer')",[actors.reviewer.id]);
+    await check('reviewer',staff+'/approvals',403,'forbidden');
+    assert.equal((await check('reviewer','/api/v1/me',200)).json().permissions.includes('application.review'),false);
+    // The restricted login cannot bypass domain commands with raw writes.
+    for(const sql of ['UPDATE public.users SET status=status WHERE false','UPDATE public.user_roles SET revoked_at=revoked_at WHERE false']){
+      await assert.rejects(runtime.query(sql),e=>e.code==='42501');
+    }
+  }finally{
+    if(app)await app.close();
+    await runtime.end();
+    await owner.end();
+  }
+});
