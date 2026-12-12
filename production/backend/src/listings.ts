@@ -63,7 +63,31 @@ export function registerListings(app:FastifyInstance,pool:Pool,verify:Verify){
  const a=await actor(req,pool,verify);const p=customer(a);reply.header('Cache-Control','no-store');
  const eligible=await pool.query("SELECT 1 FROM parties p JOIN party_roles r ON r.party_id=p.id AND r.role_code='investor' AND r.status='active' WHERE p.id=$1 AND p.status='active' AND p.kyc_status='approved' AND NOT EXISTS(SELECT 1 FROM party_restrictions x WHERE x.party_id=p.id AND x.restriction_type IN ('investment_block','account_suspension') AND x.effective_from<=now() AND (x.effective_to IS NULL OR x.effective_to>now()) AND x.released_at IS NULL)",[p]);if(!eligible.rowCount)throw new ApiError(403,'investor_required');
  const q=req.query,limit=Number(q.limit??100),offset=Number(q.offset??0);
- const r=await pool.query("SELECT l.id,v.name,v.category_id,v.origin_country_id,v.destination_country_id,v.funding_target_cents::text,v.expected_sale_cents::text,v.minimum_investment_cents::text,v.manager_capital_pct::text,v.investor_profit_pct::text,v.cycle_days,coalesce(pr.derived_stage,0) stage,coalesce(sd.shareholder_listing,false) shareholder_listing,coalesce(sd.deposit_waived,false) deposit_waived,sd.stand_in_cents,sd.stand_in_bps,sd.shareholder_share_bps,sd.reserve_share_bps FROM listings l JOIN listing_versions v ON v.id=l.approved_version_id LEFT JOIN listing_progress pr ON pr.listing_version_id=v.id LEFT JOIN public.approved_shareholder_disclosure sd ON sd.listing_version_id=v.id WHERE l.status='live' AND ($1::text IS NULL OR strpos(lower(v.name),lower($1))>0) AND ($2::uuid IS NULL OR v.category_id=$2) AND ($3::uuid IS NULL OR v.origin_country_id=$3) AND ($4::uuid IS NULL OR v.destination_country_id=$4) ORDER BY l.live_at DESC,l.id DESC OFFSET $5 LIMIT $6",[q.q?.trim()||null,q.categoryId??null,q.originCountryId??null,q.destinationCountryId??null,offset,limit+1]);
+ const r=await pool.query(`
+   SELECT l.id,v.name,v.category_id,v.origin_country_id,v.destination_country_id,
+          v.funding_target_cents::text,v.expected_sale_cents::text,
+          v.minimum_investment_cents::text,v.manager_capital_pct::text,
+          v.investor_profit_pct::text,v.cycle_days,coalesce(pr.derived_stage,0) stage,
+          coalesce(sd.shareholder_listing,false) shareholder_listing,
+          coalesce(sd.deposit_waived,false) deposit_waived,sd.stand_in_cents,
+          sd.stand_in_bps,sd.shareholder_share_bps,sd.reserve_share_bps
+     FROM listings l
+     JOIN listing_versions v ON v.id=l.approved_version_id
+     LEFT JOIN listing_progress pr ON pr.listing_version_id=v.id
+     LEFT JOIN public.approved_shareholder_disclosure sd ON sd.listing_version_id=v.id
+     LEFT JOIN product_categories category ON category.id=v.category_id AND category.is_active
+     LEFT JOIN countries origin ON origin.id=v.origin_country_id AND origin.is_active
+     LEFT JOIN countries destination ON destination.id=v.destination_country_id AND destination.is_active
+    WHERE l.status='live'
+      AND ($1::text IS NULL OR strpos(lower(v.name),lower($1))>0
+        OR strpos(lower(category.name),lower($1))>0
+        OR strpos(lower(origin.name),lower($1))>0
+        OR strpos(lower(destination.name),lower($1))>0)
+      AND ($2::uuid IS NULL OR v.category_id=$2)
+      AND ($3::uuid IS NULL OR v.origin_country_id=$3)
+      AND ($4::uuid IS NULL OR v.destination_country_id=$4)
+    ORDER BY l.live_at DESC,l.id DESC OFFSET $5 LIMIT $6
+ `,[q.q?.trim()||null,q.categoryId??null,q.originCountryId??null,q.destinationCountryId??null,offset,limit+1]);
  return {items:r.rows.slice(0,limit),hasMore:r.rows.length>limit};
  });
 }

@@ -273,8 +273,25 @@ class InvestorApi {
     return _client.sendJson('POST', '/api/v1/me/documents', body);
   }
 
-  Future<Map<String, dynamic>> listings({int offset = 0}) =>
-      _client.getJson(_pagePath('/api/v1/listings', offset));
+  Future<Map<String, dynamic>> listings({
+    int offset = 0,
+    String query = '',
+    String? categoryId,
+    String? originCountryId,
+    String? destinationCountryId,
+  }) {
+    const path = '/api/v1/listings';
+    final params = <String, String>{
+      if (offset != 0) 'offset': '$offset',
+      if (query.isNotEmpty) 'q': query,
+      'categoryId': ?categoryId,
+      'originCountryId': ?originCountryId,
+      'destinationCountryId': ?destinationCountryId,
+    };
+    return _client.getJson(
+      params.isEmpty ? path : Uri(path: path, queryParameters: params).toString(),
+    );
+  }
 
   Future<Map<String, dynamic>> funding(String listingId) =>
       _client.getJson('/api/v1/listings/$listingId/funding');
