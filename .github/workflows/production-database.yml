@@ -72,3 +72,24 @@ jobs:
         run: bash database/tests/072_equity_upgrade.sh
       - if: always()
         uses: ./.github/actions/local-postgres-stop
+
+  backend-batch1-upgrade:
+    # Exact already-applied main inventory, not merely a fresh migration run.
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        pg: ['17', '18']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/local-postgres
+        with:
+          version: ${{ matrix.pg }}
+          database: backend_batch1_upgrade_ci
+      - name: Verify coordinated Batch 1 migrations against exact current-main inventory
+        run: bash database/tests/backend_batch1_upgrade.sh
+      - if: always()
+        uses: ./.github/actions/local-postgres-stop
