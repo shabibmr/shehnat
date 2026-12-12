@@ -1,11 +1,57 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/participation/data.dart';
+import 'package:shehnat_investor/features/investor_data/presentation/financial_scope.dart';
+import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_state.dart';
 import 'package:shehnat_investor/participation/submission.dart';
 
 import 'participation_fixtures.dart';
 
 void main() {
+  test('version-pinned holding rejects a mismatched response', () async {
+    final fixture = InvestorFixture();
+    final client = fixture.client();
+    addTearDown(client.close);
+    final repo = InvestorReadRepository(InvestorApi(client));
+    expect((await repo.holding(fixtureListingId, versionId: 'version-1'))
+        .holding.versionId, 'version-1');
+    await expectLater(
+      repo.holding(fixtureListingId, versionId: 'another-version'),
+      throwsA(isA<ApiException>()
+          .having((error) => error.status, 'status', 409)
+          .having((error) => error.code, 'code', 'portfolio_version_conflict')),
+    );
+    expect(fixture.postedKeys, isEmpty);
+  });
+
+  test('detail lease releases versioned loaders only after the last owner leaves', () async {
+    final fixture = InvestorFixture();
+    final client = fixture.client();
+    addTearDown(client.close);
+    final scope = FinancialScope(InvestorReadRepository(InvestorApi(client)), fixture.store);
+    addTearDown(scope.close);
+    scope.retainListing(fixtureListingId);
+    scope.retainListing(fixtureListingId);
+    final old = scope.holding(fixtureListingId, versionId: 'version-1');
+    await old.stream.firstWhere((state) => state is ReadReady<HoldingData>);
+    scope.releaseListing(fixtureListingId);
+    expect(old.isClosed, isFalse);
+    expect(identical(scope.holding(fixtureListingId, versionId: 'version-1'), old), isTrue);
+    final closed = old.stream.drain<void>();
+    scope.releaseListing(fixtureListingId);
+    await closed;
+    expect(old.isClosed, isTrue);
+    scope.retainListing(fixtureListingId);
+    final fresh = scope.holding(fixtureListingId, versionId: 'version-1');
+    expect(identical(fresh, old), isFalse);
+    await fresh.stream.firstWhere((state) => state is ReadReady<HoldingData>);
+    final freshClosed = fresh.stream.drain<void>();
+    scope.releaseListing(fixtureListingId);
+    await freshClosed;
+    expect(fresh.isClosed, isTrue);
+    expect(fixture.postedKeys, isEmpty);
+  });
+
   test('repository loads all financial read models', () async {
     final fixture = InvestorFixture();
     final client = fixture.client();

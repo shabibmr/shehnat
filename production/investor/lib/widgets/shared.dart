@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/models/records.dart';
 import 'package:shehnat_investor/money.dart';
-import 'package:shehnat_investor/theme/shehnat_theme.dart';
+import 'package:shehnat_ui/shehnat_ui.dart';
+import 'package:shehnat_investor/participation/data.dart' show participationError;
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 
 enum StatusTone { neutral, success, warning, danger }
@@ -20,20 +20,24 @@ class StatusLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = switch (tone) {
-      StatusTone.neutral => ShehnatColors.muted,
-      StatusTone.success => ShehnatColors.success,
-      StatusTone.warning => ShehnatColors.warning,
-      StatusTone.danger => ShehnatColors.danger,
+    // Use readable foreground for all statuses; icons and explicit words
+    // communicate tone without relying on low-contrast status colors.
+    final t = ShehnatTokens.of(context);
+    final (color,icon) = switch (tone) {
+      StatusTone.neutral => (t.inkMuted,Icons.info_outline),
+      StatusTone.success => (t.statusPositive,Icons.check_circle_outline),
+      StatusTone.warning => (t.statusAttention,Icons.warning_amber_outlined),
+      StatusTone.danger => (t.statusNegative,Icons.error_outline),
     };
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Semantics(
         liveRegion: true,
-        child: Text(
-          label,
-          style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: color),
-        ),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start,children:[
+          ExcludeSemantics(child:Icon(icon,color:color,size:20)),
+          const SizedBox(width:ShehnatSpace.space1),
+          Expanded(child:Text(label,style:Theme.of(context).textTheme.bodyLarge?.copyWith(color:t.ink))),
+        ]),
       ),
     );
   }
@@ -47,16 +51,16 @@ class MoneyText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final shown = _shown(cents);
-    return Text(shown, style: style ?? Theme.of(context).textTheme.bodyLarge);
+    final shown = _shown(cents, InvestorStrings.of(context).amountUnavailable);
+    return Text(shown,textDirection:TextDirection.ltr,style:style ?? Theme.of(context).textTheme.bodyLarge);
   }
 }
 
-String _shown(String cents) {
+String _shown(String cents, String unavailable) {
   try {
     return usdFromCents(cents);
   } on FormatException {
-    return cents;
+    return unavailable;
   }
 }
 
@@ -132,7 +136,7 @@ class TransactionRow extends StatelessWidget {
         final caption = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(transaction.kind),
           Text(transaction.postedAt, style: Theme.of(context).textTheme.bodyMedium
-            ?.copyWith(color: ShehnatColors.muted)),
+            ?.copyWith(color: ShehnatTokens.of(context).inkMuted)),
         ]);
         final amount = MoneyText(cents: transaction.amountCents);
         if (constraints.maxWidth < 340 || MediaQuery.textScalerOf(context).scale(16) > 22) {
@@ -185,7 +189,7 @@ class AsyncBody extends StatelessWidget {
     if (error != null) {
       return Padding(
         padding: const EdgeInsets.only(bottom: 12),
-        child: Text(errorText(error!)),
+        child: Semantics(liveRegion:true, child:Text(errorText(error!))),
       );
     }
     if (empty) {
@@ -199,6 +203,5 @@ class AsyncBody extends StatelessWidget {
 }
 
 String errorText(Object error) {
-  if (error is ApiException) return error.code;
-  return 'The request failed';
+  return participationError(error);
 }
