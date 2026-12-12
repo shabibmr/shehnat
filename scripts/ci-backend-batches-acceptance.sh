@@ -16,7 +16,7 @@ fetch_exact(){
 if [[ "$target" == combined || "$target" == combined-batch1 ]]; then
   fetch_exact main "$base"
   if [[ "$target" == combined ]]; then
-    candidate=00eb8642e13dc687690b1dfc8d38dcb1130f60c5
+    candidate=5fb5f831941ae5ab27020513e8f9c4893f02fda0
     fetch_exact integration/backend-batch2 "$candidate"
   else
     candidate="$base"
