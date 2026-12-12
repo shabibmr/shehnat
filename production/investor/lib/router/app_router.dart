@@ -168,7 +168,7 @@ String? redirectFor(Session session, String location, {bool serverAccess = false
   if (session.restoring) return auth ? null : '/welcome';
   if (!session.signedIn && !auth) return '/welcome';
   if (session.signedIn && auth) return '/home';
-  if (location.startsWith('/profile/equity') && !serverAccess && !session.equityAccess) {
+  if (location.startsWith('/profile/equity') && !serverAccess) {
     return '/profile';
   }
   return null;
@@ -177,8 +177,8 @@ String? redirectFor(Session session, String location, {bool serverAccess = false
 String? accessRedirect(AccessState? access,String location) {
   // Keep review and recovery reachable for pending investors; do not allow
   // financial command screens to bypass verification via a deep link.
+  if(location.startsWith('/profile/equity') && access?.canAccessEquity!=true) return '/profile';
   if(access==null) return null;
-  if(location.startsWith('/profile/equity') && !access.canAccessEquity) return '/profile';
   if(location=='/wallet/add'||location=='/wallet/withdraw') {
     if(!access.canOpenWalletCommands) return '/kyc/status';
   }

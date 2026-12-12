@@ -32,7 +32,9 @@ void main() {
     expect(redirectFor(signedOut, '/login'), isNull);
     expect(redirectFor(signedIn, '/login'), '/home');
     expect(redirectFor(signedIn, '/profile/equity'), '/profile');
-    expect(redirectFor(equity, '/profile/equity'), isNull);
+    expect(redirectFor(equity, '/profile/equity'), '/profile');
+    expect(redirectFor(equity, '/profile/equity', serverAccess: true), isNull);
+    expect(accessRedirect(null, '/profile/equity/treasury'), '/profile');
     expect(redirectFor(signedIn, '/wallet'), isNull);
   });
 
@@ -40,7 +42,7 @@ void main() {
     final live = investorEndpoints.where(
       (endpoint) => endpoint.status == EndpointStatus.live,
     );
-    expect(live, hasLength(23));
+    expect(live, hasLength(25));
     expect(
       live.map((endpoint) => '${endpoint.method} ${endpoint.path}'),
       contains('POST /api/v1/listings/:id/contributions'),
@@ -49,7 +51,7 @@ void main() {
       investorEndpoints.where(
         (endpoint) => endpoint.status == EndpointStatus.proposed,
       ),
-      hasLength(7),
+      hasLength(5),
     );
   });
 }
