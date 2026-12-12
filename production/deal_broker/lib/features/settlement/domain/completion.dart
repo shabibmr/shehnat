@@ -14,14 +14,16 @@ String settlementMoney(BigInt v){
 }
 final class CompletionShipment {
   CompletionShipment({required this.id,required this.name,required this.stage,
-    required this.collectionStatus,required this.allStepsFinished}){
+    required this.collectionStatus,required this.allStepsFinished,this.collectionServerClosed,this.openSteps=0,this.pendingExpenses=0,this.pendingReceipts=0,this.incompleteHistory=false,this.expectedSales,this.paidCosts,this.confirmedSales,this.outstanding}){
     settlementId(id);
     if(stage<0||stage>6)throw const FormatException('Invalid stage');
   }
   final String id,name,collectionStatus;
-  final int stage;
-  final bool allStepsFinished;
-  bool get collectionClosed=>const {'fully_paid','closed_with_shortfall'}.contains(collectionStatus);
+  final int stage,openSteps,pendingExpenses,pendingReceipts;
+  final bool allStepsFinished,incompleteHistory;
+  final bool? collectionServerClosed;
+  final BigInt? expectedSales,paidCosts,confirmedSales,outstanding;
+  bool get collectionClosed=>collectionServerClosed??const {'fully_paid','closed_with_shortfall'}.contains(collectionStatus);
 }
 /// Diagnostic cash comparison only. This never calculates an allocation,
 /// declares settlement eligibility, or represents an approved profit share.
@@ -30,7 +32,7 @@ final class CompletionSummary {
     required this.version,required this.approvedRevisionId,required this.expectedSales,
     required this.plannedCost,required this.confirmedSales,required this.paidCosts,
     required this.netCapital,required this.reservedProceeds,required this.reconciliation,
-    required List<CompletionShipment> shipments,required this.observedAt}):
+    required List<CompletionShipment> shipments,required this.observedAt,this.initialCapital,this.overrunCapital,this.originalTarget,this.expectedEscrow,this.actualEscrow,this.pendingProceeds=0,this.pendingOverruns=0,this.incompleteHistory=false}):
     shipments=List.unmodifiable(shipments){
     settlementId(listingId);settlementId(approvedRevisionId);
     if(version<1||[expectedSales,plannedCost,confirmedSales,paidCosts,netCapital,reservedProceeds].any((n)=>n<BigInt.zero))throw const FormatException('Invalid summary');
@@ -40,9 +42,14 @@ final class CompletionSummary {
   final BigInt expectedSales,plannedCost,confirmedSales,paidCosts,netCapital,reservedProceeds;
   final List<CompletionShipment> shipments;
   final DateTime observedAt;
+  final BigInt? initialCapital,overrunCapital,originalTarget,expectedEscrow,actualEscrow;
+  final int pendingProceeds,pendingOverruns;
+  final bool incompleteHistory;
   BigInt get plannedGross=>expectedSales-plannedCost;
   BigInt get observedGross=>confirmedSales-paidCosts;
   BigInt get grossVariance=>observedGross-plannedGross;
+  BigInt get revenueVariance=>confirmedSales-expectedSales;
+  BigInt get paidCostVariance=>paidCosts-plannedCost;
   List<String> get diagnostics=>[
     if(status!='live'&&status!='completed')'Listing is not live or completed.',
     if(shipments.isEmpty)'No approved shipments.',
@@ -50,6 +57,19 @@ final class CompletionSummary {
     if(shipments.any((s)=>!s.collectionClosed))'Collections remain open or unconfirmed.',
     if(reconciliation!='matched')'Escrow reconciliation is not confirmed.',
     if(reservedProceeds>BigInt.zero)'Approved proceeds reservations remain.',
+    if(shipments.any((s)=>s.pendingExpenses>0))'Visible unpaid expense proposals or approvals remain.',
+    if(shipments.any((s)=>s.pendingReceipts>0))'Visible unconfirmed receipt observations remain.',
+    if(pendingProceeds>0||pendingOverruns>0)'Visible unresolved proceeds or overrun requests remain.',
+    if(incompleteHistory||shipments.any((s)=>s.incompleteHistory))'Some history is truncated; absence of visible obligations does not prove closure.',
     'Authoritative settlement eligibility, financial rules and approvals require server verification.',
   ];
+}
+
+BigInt? optionalSettlementCents(Object? v,{bool signed=false})=>v==null?null:settlementCents(v,signed:signed);
+List<SettlementJson> settlementRows(SettlementJson j)=>(j['items'] as List).map((r)=>Map<String,dynamic>.from(r as Map)).toList(growable:false);
+int unresolvedRows(SettlementJson j,Set<String> terminal)=>settlementRows(j).where((r)=>!terminal.contains(r['status'])).length;
+bool sameFields(Map a,Map b,List<String> keys)=>keys.every((k)=>a[k]==b[k]);
+final class ListingHistorySnapshot{
+ ListingHistorySnapshot(List<SettlementJson> items,{required this.truncated}):items=List.unmodifiable(items);
+ final List<SettlementJson> items;final bool truncated;
 }

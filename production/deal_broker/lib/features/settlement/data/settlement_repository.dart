@@ -1,54 +1,74 @@
+import 'dart:convert';
 import '../../../core/data/api_client.dart';
 import '../domain/completion.dart';
-
-final class SettlementRepository {
-  const SettlementRepository(this.api);
-  final BrokerApiClient api;
-
-  Future<List<SettlementJson>> listingHistory()async{
-    final r=await api.get('/api/v1/me/listings');
-    return (r['items'] as List).whereType<Map>()
-      .where((l)=>const {'live','completed','approved','cancelled'}.contains(l['status']))
-      .map((l)=>Map<String,dynamic>.unmodifiable(l)).toList(growable:false);
-  }
-
-  Future<CompletionSummary> load(String listingId)async{
-    settlementId(listingId);
-    final path='/api/v1/me/listings/$listingId';
-    final d=await api.get(path),l=d['listing'] as Map,plan=d['plan'];
-    if(l['id']!=listingId||plan is! Map||plan['id']!=l['approved_version_id'])throw StateError('Approved revision unavailable');
-    final revision=settlementId(l['approved_version_id']);
-    final funding=await api.get('/api/v1/listings/$listingId/funding');
-    final proceeds=await api.get('/api/v1/listings/$listingId/proceeds-utilizations');
-    if(funding['id']!=listingId||funding['status']!=l['status']||proceeds['listingId']!=listingId)throw StateError('Listing changed');
-    final shipments=<CompletionShipment>[];
-    var costs=BigInt.zero,sales=BigInt.zero;
-    for(final raw in (d['shipments'] as List).whereType<Map>()){
-      final id=settlementId(raw['id']);
-      final execution=await api.get('/api/v1/shipments/$id/execution');
-      final sale=await api.get('/api/v1/shipments/$id/sales');
-      final expense=await api.get('/api/v1/shipments/$id/expenses');
-      if(execution['shipmentId']!=id||sale['shipmentId']!=id)throw StateError('Shipment changed');
-      final steps=(execution['steps'] as List).whereType<Map>().toList();
-      final invoice=sale['sale'];
-      costs+=settlementCents(expense['paidCents']);
-      if(invoice is Map)sales+=settlementCents(invoice['receivedCents']);
-      shipments.add(CompletionShipment(id:id,name:raw['name'] as String,stage:execution['derivedStage'] as int,
-        collectionStatus:invoice is Map?invoice['collectionStatus'] as String:'awaiting_sale',
-        allStepsFinished:steps.isNotEmpty&&steps.every((s)=>s['status']=='verified'||(s['status']=='done'&&s['verification_required']==false))));
-    }
-    final finalDetail=await api.get(path),current=finalDetail['listing'] as Map;
-    final finalProceeds=await api.get('/api/v1/listings/$listingId/proceeds-utilizations');
-    if(current['id']!=listingId||current['version']!=l['version']||current['approved_version_id']!=revision||
-      finalProceeds['listingId']!=listingId||finalProceeds['receivedCents']!=proceeds['receivedCents']||
-      finalProceeds['reservedCents']!=proceeds['reservedCents']||finalProceeds['actualEscrowCents']!=proceeds['actualEscrowCents']||
-      finalProceeds['reconciliationStatus']!=proceeds['reconciliationStatus']||
-      sales!=settlementCents(proceeds['receivedCents']))throw StateError('Financial snapshot changed; reload');
-    return CompletionSummary(listingId:listingId,reference:l['listing_number'] as String,status:l['status'] as String,
-      version:l['version'] as int,approvedRevisionId:revision,
-      expectedSales:settlementCents(plan['expected_sale_cents']),plannedCost:settlementCents(plan['funding_target_cents']),
-      confirmedSales:sales,paidCosts:costs,netCapital:settlementCents(funding['raised_cents']),
-      reservedProceeds:settlementCents(proceeds['reservedCents']),reconciliation:proceeds['reconciliationStatus'] as String,
-      shipments:shipments,observedAt:DateTime.now().toUtc());
-  }
+final class SettlementRepository{
+ const SettlementRepository(this.api,{this.actorId});
+ final BrokerApiClient api;final String? actorId;
+ bool get isCurrent=>api.session.isCurrent;
+ Future<String> requireActor()async{
+   final a=await api.get('/api/v1/me'),id=settlementId(a['id']);
+   if(!isCurrent||actorId==null||id!=actorId||a['accountType']!='customer')throw StateError('Actor mismatch');
+   final p=await api.get('/api/v1/me/party'),m=await api.get('/api/v1/me/manager-profile');
+   if(!isCurrent||a['partyId']!=p['id']||p['status']!='active'||p['kyc_status']!='approved'||m['role']!='active'||m['profile'] is! Map)throw StateError('Manager access required');
+   return settlementId(p['id']);
+ }
+ Future<ListingHistorySnapshot> history()async{
+   await requireActor();final data=await api.get('/api/v1/me/listings'),rows=settlementRows(data);
+   return ListingHistorySnapshot(rows.where((l)=>const {'live','completed','approved','cancelled'}.contains(l['status'])).map((l)=>Map<String,dynamic>.unmodifiable(l)).toList(),truncated:rows.length>=100);
+ }
+ Future<List<SettlementJson>> listingHistory()async=>(await history()).items;
+ Future<CompletionSummary> load(String listingId)async{
+   final party=await requireActor();settlementId(listingId);
+   final path='/api/v1/me/listings/$listingId',fundPath='/api/v1/listings/$listingId/funding',
+     proceedsPath='/api/v1/listings/$listingId/proceeds-utilizations',overrunPath='/api/v1/listings/$listingId/overrun-requests';
+   final d=await api.get(path),l=d['listing'] as Map,plan=d['plan'];
+   if(l['id']!=listingId||l['manager_party_id']!=party||plan is! Map||plan['id']!=l['approved_version_id'])throw StateError('Approved owned revision required');
+   final revision=settlementId(l['approved_version_id']);
+   final funding=await api.get(fundPath),proceeds=await api.get(proceedsPath),overrun=await api.get(overrunPath);
+   if(funding['id']!=listingId||funding['status']!=l['status']||proceeds['listingId']!=listingId||overrun['listingId']!=listingId)throw StateError('Scope changed');
+   final reads=<String,String>{};
+   Future<SettlementJson> observed(String path)async{final j=await api.get(path);reads[path]=jsonEncode(j);return j;}
+   final shipments=<CompletionShipment>[],ids=<String>{};
+   var costs=BigInt.zero,sales=BigInt.zero,expected=BigInt.zero;
+   for(final raw in (d['shipments'] as List).whereType<Map>()){
+     final id=settlementId(raw['id']);if(!ids.add(id))throw StateError('Duplicate shipment');
+     final execution=await observed('/api/v1/shipments/$id/execution'),sale=await observed('/api/v1/shipments/$id/sales'),expense=await observed('/api/v1/shipments/$id/expenses');
+     if(execution['shipmentId']!=id||sale['shipmentId']!=id)throw StateError('Shipment changed');
+     final steps=(execution['steps'] as List).whereType<Map>().toList();
+     final planned=(raw['steps'] as List).whereType<Map>().map((s)=>settlementId(s['id'])).toSet();
+     if(steps.length!=planned.length||steps.map((s)=>s['id']).toSet().length!=steps.length||steps.any((s)=>s['shipment_id']!=id||!planned.contains(s['id'])))throw StateError('Execution plan mismatch');
+     final open=steps.where((s)=>s['status']!='verified'&&!(s['status']=='done'&&s['verification_required']==false)).length;
+     final invoice=sale['sale'],collection=sale['collection'];
+     final paid=settlementCents(expense['paidCents']),received=invoice is Map?settlementCents(invoice['receivedCents']):BigInt.zero,expectedSale=settlementCents(raw['expected_sale_cents']);
+     costs+=paid;sales+=received;expected+=expectedSale;
+     var pendingReceipts=0;bool truncated=expense['hasMore']==true;
+     if(invoice is Map){
+       final sid=settlementId(invoice['id']),receipts=await observed('/api/v1/sales/$sid/receipts'),shortfalls=await observed('/api/v1/sales/$sid/shortfalls');
+       pendingReceipts=unresolvedRows(receipts,{'confirmed','rejected'})+unresolvedRows(shortfalls,{'approved','rejected','reopened'});
+       truncated=truncated||receipts['hasMore']==true||shortfalls['hasMore']==true;
+     }
+     shipments.add(CompletionShipment(id:id,name:raw['name'] as String,stage:execution['derivedStage'] as int,
+       collectionStatus:invoice is Map?invoice['collectionStatus'] as String:'awaiting_sale',
+       collectionServerClosed:collection is Map&&collection['collectionClosed']==true,
+       allStepsFinished:steps.isNotEmpty&&open==0,openSteps:open,
+       pendingExpenses:unresolvedRows(expense,{'closed','rejected'}),pendingReceipts:pendingReceipts,incompleteHistory:truncated,
+       expectedSales:expectedSale,confirmedSales:received,paidCosts:paid,outstanding:invoice is Map?settlementCents(invoice['outstandingCents']):null));
+   }
+   // Double-read reduces mixed snapshots; it is not a transactional snapshot.
+   for(final entry in reads.entries){if(jsonEncode(await api.get(entry.key))!=entry.value)throw StateError('Shipment snapshot changed');}
+   final latest=await api.get(path),current=latest['listing'] as Map;
+   final f2=await api.get(fundPath),p2=await api.get(proceedsPath),o2=await api.get(overrunPath);
+   if(!isCurrent||!sameFields(l,current,['id','manager_party_id','version','status','approved_version_id'])||
+     jsonEncode(f2)!=jsonEncode(funding)||jsonEncode(p2)!=jsonEncode(proceeds)||jsonEncode(o2)!=jsonEncode(overrun)||
+     sales!=settlementCents(proceeds['receivedCents']))throw StateError('Financial snapshot changed');
+   final initial=settlementCents(overrun['initialCapitalCents']),extra=settlementCents(overrun['overrunCapitalCents']),net=settlementCents(overrun['totalNetCapitalCents']);
+   if(net!=initial+extra||net!=settlementCents(funding['raised_cents']))throw StateError('Capital reconciliation mismatch');
+   return CompletionSummary(listingId:listingId,reference:l['listing_number'] as String,status:l['status'] as String,version:l['version'] as int,approvedRevisionId:revision,
+     expectedSales:expected,plannedCost:settlementCents(plan['funding_target_cents']),confirmedSales:sales,paidCosts:costs,netCapital:net,reservedProceeds:settlementCents(proceeds['reservedCents']),
+     reconciliation:overrun['reconciliationStatus'] as String,shipments:shipments,observedAt:DateTime.now().toUtc(),
+     initialCapital:initial,overrunCapital:extra,originalTarget:settlementCents(overrun['originalTargetCents']),
+     expectedEscrow:optionalSettlementCents(overrun['expectedEscrowCents'],signed:true),actualEscrow:optionalSettlementCents(overrun['actualEscrowCents'],signed:true),
+     pendingProceeds:unresolvedRows(proceeds,{'consumed','rejected','cancelled'}),pendingOverruns:unresolvedRows(overrun,{'executed','rejected','cancelled'}),
+     incompleteHistory:proceeds['hasMore']==true||overrun['hasMore']==true);
+ }
 }

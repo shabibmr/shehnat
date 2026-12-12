@@ -1,83 +1,86 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
 import '../domain/completion.dart';
 import '../data/settlement_repository.dart';
+import 'bloc/settlement_bloc.dart';
+import 'bloc/settlement_event.dart';
+import 'bloc/settlement_state.dart';
 
-class ListingCompletionPage extends StatefulWidget{
-  const ListingCompletionPage({super.key,required this.repository,required this.listingId});
-  final SettlementRepository repository;
-  final String listingId;
-  @override State<ListingCompletionPage> createState()=>_ListingCompletionPageState();
+String _tr(BuildContext c,String en,String ar)=>Localizations.localeOf(c).languageCode=='ar'?ar:en;
+Widget _unavailable(BuildContext c,SettlementState s)=>Center(child:s.loading?const CircularProgressIndicator():ShehnatEmptyState(title:_tr(c,'Financial data unavailable','البيانات المالية غير متاحة'),action:ShehnatButton(label:_tr(c,'Refresh','تحديث'),onPressed:()=>c.read<SettlementBloc>().add(const SettlementRefresh()))));
+class ListingCompletionPage extends StatelessWidget{
+ const ListingCompletionPage({super.key,required this.repository,required this.listingId});
+ final SettlementRepository repository;final String listingId;
+ @override Widget build(BuildContext context)=>BlocProvider(key:ValueKey((repository,listingId)),create:(_)=>SettlementBloc(repository,listingId:listingId)..add(const SettlementRefresh()),child:const _CompletionBody());
 }
-class _ListingCompletionPageState extends State<ListingCompletionPage>{
-  late Future<CompletionSummary> data;
-  @override void initState(){super.initState();data=widget.repository.load(widget.listingId);}
-  @override void didUpdateWidget(covariant ListingCompletionPage old){
-    super.didUpdateWidget(old);
-    if(!identical(old.repository,widget.repository)||old.listingId!=widget.listingId)data=widget.repository.load(widget.listingId);
-  }
-  void refresh()=>setState(()=>data=widget.repository.load(widget.listingId));
-  @override Widget build(BuildContext context)=>FutureBuilder<CompletionSummary>(
-    key:ValueKey((widget.repository,widget.listingId)),future:data,builder:(c,s){
-      if(s.connectionState!=ConnectionState.done)return const Center(child:CircularProgressIndicator());
-      if(s.hasError||!s.hasData)return Center(child:ShehnatEmptyState(title:'Completion data unavailable',
-        action:ShehnatButton(label:'Refresh',onPressed:refresh)));
-      final v=s.data!,asOf=v.observedAt.toIso8601String();
-      return ListView(padding:const EdgeInsets.all(ShehnatSpace.space2),children:[
-        ShehnatDocHeader(title:'Listing completion',subtitle:'${v.reference} · ${v.status}'),
-        const SizedBox(height:ShehnatSpace.space2),
-        ShehnatPanel(title:'Expected versus observed gross result',child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          for(final e in {'Expected sales':v.expectedSales,'Approved planned cost':v.plannedCost,
-            'Expected gross result':v.plannedGross,'Confirmed sale receipts':v.confirmedSales,
-            'Posted expense payments':v.paidCosts,'Observed gross cash result':v.observedGross,'Gross variance':v.grossVariance}.entries)
-            ShehnatMoneyRow(label:e.key,amount:settlementMoney(e.value),currency:'USD',asOf:asOf,source:'Approved plan / server cash summaries'),
-          const ShehnatCallout(message:'Observed receipts less paid expenses is a cash diagnostic, not final net profit. Unpaid obligations, fees, losses and allocation rules are not resolved here. Data is read across endpoints, not an atomic settlement snapshot.'),
-        ])),
-        const SizedBox(height:ShehnatSpace.space2),
-        ShehnatPanel(title:'Completion diagnostics',child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          for(final d in v.diagnostics)Padding(padding:const EdgeInsets.only(bottom:ShehnatSpace.space1),child:Text(d)),
-          for(final sh in v.shipments)Text('${sh.name}: stage ${sh.stage} · ${sh.collectionStatus.replaceAll('_',' ')}'),
-        ])),
-        const SizedBox(height:ShehnatSpace.space2),
-        const ShehnatPanel(title:'Settlement statement',child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          Text('Settlement proposal: unavailable'),
-          Text('Manager profit share: unavailable'),
-          Text('Capital return and loss allocation: unavailable'),
-          Text('Approval and payment: unavailable'),
-          ShehnatCallout(message:'A broker-authorized settlement statement API is not implemented. No local estimates or payment claims substitute for approved statements.'),
-        ])),
-        ShehnatButton(label:'Refresh',variant:ShehnatButtonVariant.secondary,onPressed:refresh),
-      ]);
-    });
+class _CompletionBody extends StatelessWidget{
+ const _CompletionBody();
+ @override Widget build(BuildContext context)=>BlocBuilder<SettlementBloc,SettlementState>(builder:(c,s){
+   final v=s.summary;if(v==null)return _unavailable(c,s);
+   String tr(String en,String ar)=>_tr(c,en,ar);
+   final asOf=v.observedAt.toIso8601String();
+   Widget money(String label,BigInt? n)=>n==null?Text('$label: ${tr('Unavailable','غير متاح')}'):ShehnatMoneyRow(label:label,amount:settlementMoney(n),currency:'USD',asOf:asOf,source:'Server summaries / approved plan');
+   return ListView(padding:const EdgeInsets.all(ShehnatSpace.space2),children:[
+     ShehnatDocHeader(title:tr('Listing completion','إكمال الصفقة'),subtitle:'${v.reference} · ${v.status}',meta:asOf),
+     ShehnatPanel(title:tr('Expected versus observed cash result','النتيجة النقدية المتوقعة والفعلية'),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+       money(tr('Expected sales','المبيعات المتوقعة'),v.expectedSales),money(tr('Confirmed sale receipts','مقبوضات المبيعات المؤكدة'),v.confirmedSales),money(tr('Revenue variance','انحراف الإيرادات'),v.revenueVariance),
+       money(tr('Approved funding target (planning proxy)','هدف التمويل المعتمد (مؤشر تخطيطي)'),v.plannedCost),money(tr('Posted expense payments','مدفوعات المصروفات المرحلة'),v.paidCosts),money(tr('Paid costs vs funding target','المدفوع مقابل هدف التمويل'),v.paidCostVariance),
+       money(tr('Expected gross proxy','مؤشر الإجمالي المتوقع'),v.plannedGross),money(tr('Observed gross cash result','النتيجة النقدية الإجمالية'),v.observedGross),money(tr('Gross proxy variance','انحراف المؤشر الإجمالي'),v.grossVariance),
+       ShehnatCallout(message:tr('Cash diagnostic only; not final net profit. Funding target is a planning proxy, not necessarily complete accrued costs. Unpaid obligations and fees remain unresolved.','مؤشر نقدي فقط وليس صافي الربح النهائي. هدف التمويل مؤشر تخطيطي وليس جميع التكاليف المستحقة.')),
+     ])),
+     ShehnatPanel(title:tr('Capital and escrow','رأس المال والضمان'),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+       money(tr('Original funding target','هدف التمويل الأصلي'),v.originalTarget),money(tr('Initial capital','رأس المال الأولي'),v.initialCapital),money(tr('Treasury overrun capital','رأس مال تجاوز الخزينة'),v.overrunCapital),money(tr('Net capital','صافي رأس المال'),v.netCapital),
+       money(tr('Reserved proceeds','العائدات المحجوزة'),v.reservedProceeds),money(tr('Expected escrow','الضمان المتوقع'),v.expectedEscrow),money(tr('Actual escrow','الضمان الفعلي'),v.actualEscrow),
+       Text('${tr('Server reconciliation','تسوية الخادم')}: ${v.reconciliation}'),
+       ShehnatCallout(message:tr('Read across endpoints; double-read checks are not an atomic settlement snapshot.','قراءات من عدة واجهات؛ التحقق المزدوج ليس لقطة تسوية ذرية.')),
+     ])),
+     ShehnatPanel(title:tr('Completion diagnostics','تشخيص الإكمال'),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+       for(final diagnostic in v.diagnostics)Text(diagnostic),
+       Text('${tr('Visible unresolved proceeds','العائدات غير المحسومة الظاهرة')}: ${v.pendingProceeds}'),
+       Text('${tr('Visible unresolved overruns','التجاوزات غير المحسومة الظاهرة')}: ${v.pendingOverruns}'),
+       for(final sh in v.shipments)ShehnatPanel(title:sh.name,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+         Text('${tr('Stage','المرحلة')} ${sh.stage} · ${sh.collectionStatus}'),Text('${tr('Open steps','الخطوات المفتوحة')}: ${sh.openSteps}'),
+         Text('${tr('Visible unpaid expenses','المصروفات غير المدفوعة الظاهرة')}: ${sh.pendingExpenses}'),
+         Text('${tr('Visible unresolved collection requests','طلبات التحصيل غير المحسومة الظاهرة')}: ${sh.pendingReceipts}'),
+         money(tr('Expected sales','المبيعات المتوقعة'),sh.expectedSales),money(tr('Confirmed receipts','المقبوضات المؤكدة'),sh.confirmedSales),money(tr('Paid expenses','المصروفات المدفوعة'),sh.paidCosts),money(tr('Outstanding','المتبقي'),sh.outstanding),
+         if(sh.incompleteHistory)ShehnatCallout(message:tr('History incomplete; not all obligations visible.','السجل غير مكتمل؛ ليست جميع الالتزامات ظاهرة.')),
+       ])),
+     ])),
+     ShehnatPanel(title:tr('Approved settlement statement','بيان التسوية المعتمد'),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+       for(final label in [tr('Settlement proposal','اقتراح التسوية'),tr('Approved financial rule version','نسخة القاعدة المالية المعتمدة'),tr('Platform fee','رسوم المنصة'),tr('Manager performance share','حصة أداء المدير'),tr('Capital return and loss allocation','إعادة رأس المال وتوزيع الخسائر'),tr('Approval and journal posting','الموافقة والترحيل')])Text('$label: ${tr('Unavailable','غير متاح')}'),
+       ShehnatCallout(message:tr('No approved broker settlement statement API. No local allocation or PDF settlement statement.','لا توجد واجهة بيان تسوية معتمدة للوسيط. لا توزيع محلي أو بيان تسوية PDF.')),
+     ])),
+     ShehnatButton(label:tr('Refresh','تحديث'),variant:ShehnatButtonVariant.secondary,onPressed:()=>c.read<SettlementBloc>().add(const SettlementRefresh())),
+   ]);
+ });
 }
-
-class SettlementHistoryPage extends StatefulWidget{
-  const SettlementHistoryPage({super.key,required this.repository,required this.onOpen});
-  final SettlementRepository repository;
-  final ValueChanged<String> onOpen;
-  @override State<SettlementHistoryPage> createState()=>_SettlementHistoryPageState();
+class SettlementHistoryPage extends StatelessWidget{
+ const SettlementHistoryPage({super.key,required this.repository,required this.onOpen});
+ final SettlementRepository repository;final ValueChanged<String> onOpen;
+ @override Widget build(BuildContext context)=>BlocProvider(key:ObjectKey(repository),create:(_)=>SettlementBloc(repository)..add(const SettlementRefresh()),child:_HistoryBody(onOpen:onOpen));
 }
-class _SettlementHistoryPageState extends State<SettlementHistoryPage>{
-  late Future<List<SettlementJson>> data;
-  @override void initState(){super.initState();data=widget.repository.listingHistory();}
-  @override void didUpdateWidget(covariant SettlementHistoryPage old){
-    super.didUpdateWidget(old);
-    if(!identical(old.repository,widget.repository))data=widget.repository.listingHistory();
-  }
-  @override Widget build(BuildContext context)=>FutureBuilder<List<SettlementJson>>(
-    key:ObjectKey(widget.repository),future:data,builder:(c,s){
-      if(s.connectionState!=ConnectionState.done)return const Center(child:CircularProgressIndicator());
-      if(s.hasError||!s.hasData)return Center(child:ShehnatEmptyState(title:'Listings unavailable',
-        action:ShehnatButton(label:'Refresh',onPressed:()=>setState(()=>data=widget.repository.listingHistory()))));
-      return ListView(padding:const EdgeInsets.all(ShehnatSpace.space2),children:[
-        const ShehnatDocHeader(title:'Listing financial history'),
-        const ShehnatCallout(message:'Latest owned listings only. Listing status is not settlement status; historical settlement reports require an additional server API.'),
-        for(final l in s.data!)Padding(padding:const EdgeInsets.only(top:ShehnatSpace.space2),child:ShehnatPanel(
-          title:(l['name']??l['listing_number']) as String,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-            Text(l['status'] as String),
-            ShehnatButton(label:'View completion summary',variant:ShehnatButtonVariant.secondary,
-              onPressed:()=>widget.onOpen(settlementId(l['id']))),
-          ]))),
-      ]);
-    });
+class _HistoryBody extends StatefulWidget{
+ const _HistoryBody({required this.onOpen});final ValueChanged<String> onOpen;
+ @override State<_HistoryBody> createState()=>_HistoryBodyState();
+}
+class _HistoryBodyState extends State<_HistoryBody>{
+ String filter='all',query='';
+ @override Widget build(BuildContext context)=>BlocBuilder<SettlementBloc,SettlementState>(builder:(c,s){
+   final h=s.history;if(h==null)return _unavailable(c,s);
+   String tr(String en,String ar)=>_tr(c,en,ar);
+   final rows=h.items.where((l)=>(filter=='all'||l['status']==filter)&&('${l['name']??''} ${l['listing_number']}').toLowerCase().contains(query.toLowerCase())).toList();
+   return ListView(padding:const EdgeInsets.all(ShehnatSpace.space2),children:[
+     ShehnatDocHeader(title:tr('Listing financial history','السجل المالي للصفقات')),
+     ShehnatCallout(message:tr('Listing status is not settlement status; historical settlement reports unavailable.','حالة الصفقة ليست حالة التسوية؛ تقارير التسوية التاريخية غير متاحة.')),
+     if(h.truncated)ShehnatCallout(message:tr('Latest 100 owned listings only.','آخر ١٠٠ صفقة مملوكة فقط.')),
+     ShehnatTextField(label:tr('Search listing','بحث عن صفقة'),onChanged:(v)=>setState(()=>query=v)),
+     DropdownButtonFormField<String>(value:filter,items:['all','live','completed','approved','cancelled'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>setState(()=>filter=v??'all')),
+     if(rows.isEmpty)ShehnatEmptyState(title:tr('No matching listings','لا توجد صفقات مطابقة')),
+     for(final l in rows)ShehnatPanel(title:(l['name']??l['listing_number']) as String,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+       Text(l['status'] as String),ShehnatButton(label:tr('View completion summary','عرض ملخص الإكمال'),variant:ShehnatButtonVariant.secondary,onPressed:c.read<SettlementBloc>().repo.isCurrent?()=>widget.onOpen(settlementId(l['id'])):null),
+     ])),
+     ShehnatButton(label:tr('Refresh','تحديث'),onPressed:()=>c.read<SettlementBloc>().add(const SettlementRefresh())),
+   ]);
+ });
 }
