@@ -7,16 +7,16 @@ import 'participation_fixtures.dart';
 import 'participation_test.dart' show start,review,click;
 
 void main(){
- testWidgets('discovery keeps loaded-only search explicit and loads additional opportunities',(tester)async{
+ testWidgets('discovery searches beyond the first page without manually loading it',(tester)async{
   final fixture=InvestorFixture()..discoveryHasMore=true;
   final router=await start(tester,fixture);
   router.go('/shipments');await tester.pumpAndSettle();
   await tester.tap(find.text('Search and filters'));await tester.pumpAndSettle();
   await tester.enterText(find.byKey(const Key('discovery-search')),'Second');await tester.pumpAndSettle();
-  expect(find.text('No matches in loaded opportunities'),findsOneWidget);
-  await click(tester,'Load more opportunities');
   expect(find.text('Second opportunity'),findsOneWidget);
+  expect(find.text('Agricultural goods'),findsNothing);
   expect(find.text('1 opportunities shown'),findsOneWidget);
+  expect(fixture.discoveryQueries.last, {'q':'Second'});
  });
  testWidgets('dashboard shows exact loaded totals and partial-page warning',(tester)async{
   final f=InvestorFixture()..portfolioHasMore=true;

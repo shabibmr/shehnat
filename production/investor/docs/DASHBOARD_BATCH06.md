@@ -1,6 +1,6 @@
 # Investor Batch 06 — implementation and remaining scope
 
-Issue #93. Baseline `4f00eea5f43c0df02da52133934a47e3d6ebdd0c` (PR #110). Candidate engineering acceptance pending; no deployment or activation.
+Issue #93. Baseline `4f00eea5f43c0df02da52133934a47e3d6ebdd0c` (PR #110). PR #112 merged at `e92b102bb6bccb22e4a722ab90cca0ec456944aa`. Post-merge [Investor](https://github.com/shabibmr/shehnat/actions/runs/49026978984), [native](https://github.com/shabibmr/shehnat/actions/runs/49026976666) and [PG18](https://github.com/shabibmr/shehnat/actions/runs/49026976671) workflows passed. Browser jobs followed the approved deferral policy. The search follow-up has separate acceptance evidence.
 
 Retained branches codex/investor-dashboard-discovery, codex/investor-participation and codex/investor-participation-hardening are ancestors of main (zero ahead). Reuse session-owned read BLoCs, account-owned portfolio summaries, exact-cent money, posted allocation validation, approved listing terms, review/replay and restricted runtime commands. No API or migration changes.
 
@@ -18,7 +18,7 @@ Retained branches codex/investor-dashboard-discovery, codex/investor-participati
 | B06-11 | Existing funding target, raised and remaining amounts; verify actual allocation and acceptance. |
 | B06-12–14 | Existing anonymous approved terms and access control; POL-03/14 disclosures, authorized counterparty fields and secure approved shipment documents remain open. |
 | B06-15 | Existing version-aware progress; approved timeline/milestone coverage remains open. |
-| B06-16 | Candidate uses existing server offset pages, retains loaded-only name/category/country search, explicit partial-results label, overlap invalidation, retry and session/generation fencing. No stable listing snapshot contract exists; global search consistency and integration acceptance remain open. |
+| B06-16 | Global search and category/country filters use the existing authorized server query. Listing name and active category/country names remain searchable. Filter changes restart pagination, and subsequent pages retain the same criteria. Overlap or a vanished promised page requires refresh. Stable listing snapshot consistency under concurrent changes and integrated browser acceptance remain open. |
 | B06-17–19 | Existing review and terms references; approved legal revisions, charges and risk/expected-return disclosures remain blocked pending POL-03/14. |
 | B06-20–22 | Existing approved-version/rule review, exact cents, server enforcement and durable same-key replay; preserve and verify exact-head regressions. |
 | B06-23 | Consolidated real Chrome command-lock acceptance mandatory; never count skipped/deferred jobs as passed. |
