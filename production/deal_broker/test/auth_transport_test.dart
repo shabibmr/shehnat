@@ -33,6 +33,11 @@ void main() {
     addTearDown(api.invalidate);
     await expectLater(api.get('/api/v1/me'), throwsA(isA<ApiFailure>()));
     await expectLater(api.get('/api/v1/me'), throwsA(isA<ApiFailure>()));
+    // Observed identity changes permanently revoke the old lease, even if
+    // the original account later returns.
+    sameIdentity = true;
+    await expectLater(api.get('/api/v1/me'), throwsA(isA<ApiFailure>()));
+    expect(lease.isCurrent, isFalse);
     expect(requests, 1);
   });
 

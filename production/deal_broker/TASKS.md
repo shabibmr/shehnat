@@ -307,3 +307,6 @@ Preserve current main `8f017a01dc8df2a7ffcd88e89aee20490c635e8a` and its pinned 
 
 ## DBR Batch 1 security regression candidate — 2026-12-12
 DBR-009/018: session lease checks provider identity at request and response boundaries, and access resolution denies stale identity. DBR-012/015/016: final trader submission now fails closed at the repository boundary, not just the disabled UI. Regression tests authored for delayed provider identity change and no deed-less dispatch. Current manager submission contract still lacks approved deed binding; company registration, renewal, profile amendments and trading evidence recovery remain blocked. No acceptance checkboxes changed; fresh CI and staging/device UAT remain required.
+
+## DBR Batch 1 strict-analysis correction — 2026-12-12
+Workflow 48996561403 / validation job 150703252481: exact lockfile passed, static analysis failed on one prefer_initializing_formals diagnostic in session_repository.dart:12. Tests and web build skipped. Correct the initializing formal without weakening lint configuration. Observed provider mismatch permanently revokes the lease, including switch-back; extend existing regression to assert no further dispatch. Fresh acceptance required; deed/company gates and all remaining requirements unchanged.
