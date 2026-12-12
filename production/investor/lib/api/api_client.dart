@@ -275,7 +275,6 @@ class InvestorApi {
       {'bankAccountId': bankId, 'bankVersion': bankVersion, 'amountCents': amountCents},
       idempotencyKey: idempotencyKey);
 
-
   Future<Map<String, dynamic>> topUpHistory() =>
       _client.getJson('/api/v1/me/wallet/top-ups');
 
@@ -289,10 +288,14 @@ class InvestorApi {
   Future<Map<String, dynamic>> walletTransactions({
     int? limit,
     String? before,
+    String? kind,
+    String? direction,
   }) {
     final query = <String, String>{
       'limit': ?limit?.toString(),
       'before': ?before,
+      'kind': ?kind,
+      'direction': ?direction,
     };
     final path = query.isEmpty
         ? '/api/v1/me/wallet/transactions'

@@ -63,7 +63,7 @@ export function registerInvestorRead(app: FastifyInstance, pool: Pool, verify: V
     reply.header('Cache-Control', 'no-store');
     // Explicit cap is surfaced, not silently presented as a full account total.
     const limit=Number(req.query.limit??100),offset=Number(req.query.offset??0);
-    const result = await pool.query(holdings + group + ' ORDER BY max(c.created_at) DESC,l.id DESC OFFSET $2 LIMIT $3', [party,offset,limit+1]);
+    const result = await pool.query(holdings + group + ' ORDER BY max(c.created_at) DESC,l.id DESC,v.id DESC OFFSET $2 LIMIT $3', [party,offset,limit+1]);
     return {items: result.rows.slice(0, limit), hasMore: result.rows.length > limit};
   });
 
@@ -72,13 +72,16 @@ export function registerInvestorRead(app: FastifyInstance, pool: Pool, verify: V
     reply.header('Cache-Control', 'no-store');
     const result = await pool.query(holdings + ' AND l.id=$2' + group, [party, req.params.id]);
     if (!result.rowCount) throw new ApiError(404, 'not_found');
+    // Funding pins the approved version. Fail closed rather than presenting
+    // one revision's totals with another's historical contribution records.
+    if (result.rowCount !== 1) throw new ApiError(409, 'portfolio_version_conflict');
     // Only the owner's journal references, never the listing's full ledger.
     const limit=Number(req.query.limit??100),offset=Number(req.query.offset??0);
     const contributions = await pool.query(`SELECT c.id,c.amount_cents::text,c.created_at,
       c.ledger_transaction_id,coalesce(r.amount_cents,0)::text AS refunded_cents
       FROM contributions c LEFT JOIN LATERAL (SELECT sum(amount_cents) AS amount_cents FROM contribution_refunds WHERE contribution_id=c.id) r ON true
-      WHERE c.party_id=$1 AND c.listing_id=$2 AND c.source='investor'
-      ORDER BY c.created_at DESC,c.id DESC OFFSET $3 LIMIT $4`, [party, req.params.id,offset,limit+1]);
+      WHERE c.party_id=$1 AND c.listing_id=$2 AND c.source='investor' AND c.listing_version_id=$5
+      ORDER BY c.created_at DESC,c.id DESC OFFSET $3 LIMIT $4`, [party, req.params.id,offset,limit+1,result.rows[0].listing_version_id]);
     return {...result.rows[0], contributions: contributions.rows.slice(0, limit), hasMore: contributions.rows.length > limit};
   });
   app.get<{Params:{id:string}}>('/api/v1/listings/:id/progress',{schema:{security,params}},async(req,reply)=>{
