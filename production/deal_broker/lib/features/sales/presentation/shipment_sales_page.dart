@@ -1,112 +1,113 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
 import '../domain/sales.dart';
 import '../data/sales_repository.dart';
-
+import 'sales_draft_form.dart';
+import 'bloc/sales_bloc.dart';
+import 'bloc/sales_event.dart';
+import 'bloc/sales_state.dart';
 typedef InvoicePicker=Future<InvoiceDraft?> Function(SaleSnapshot snapshot);
 typedef ReceiptPicker=Future<ReceiptDraft?> Function(SaleSnapshot snapshot);
-
-class ShipmentSalesPage extends StatefulWidget{
-  const ShipmentSalesPage({super.key,required this.repository,required this.shipmentId,
-    required this.listingId,this.pickInvoice,this.pickReceipt});
-  final SalesRepository repository;
-  final String shipmentId,listingId;
-  final InvoicePicker? pickInvoice;
-  final ReceiptPicker? pickReceipt;
-  @override State<ShipmentSalesPage> createState()=>_ShipmentSalesPageState();
+class ShipmentSalesPage extends StatelessWidget{
+ const ShipmentSalesPage({super.key,required this.repository,required this.shipmentId,required this.listingId,this.pickInvoice,this.pickReceipt,this.accounts=const []});
+ final SalesRepository repository;final String shipmentId,listingId;
+ final InvoicePicker? pickInvoice;final ReceiptPicker? pickReceipt;final List<SalesAccount> accounts;
+ @override Widget build(BuildContext context)=>BlocProvider(key:ValueKey((repository,listingId,shipmentId)),
+   create:(_)=>SalesBloc(repository,listingId,shipmentId)..add(const SalesLoad()),child:_SalesBody(pickInvoice:pickInvoice,pickReceipt:pickReceipt,accounts:accounts));
 }
-class _ShipmentSalesPageState extends State<ShipmentSalesPage>{
-  late Future<(SaleSnapshot,SalesJson,SalesJson,ProceedsSummary,SalesIntent?)> data;
-  bool busy=false,uncertain=false;
-  int generation=0;
-  Future<(SaleSnapshot,SalesJson,SalesJson,ProceedsSummary,SalesIntent?)> load()async{
-    final repo=widget.repository,shipment=widget.shipmentId,listing=widget.listingId;
-    final s=await repo.load(shipment),id=s.sale?.id;
-    return (s,id==null?{'items':[],'hasMore':false}:await repo.receipts(id),
-      id==null?{'items':[],'hasMore':false}:await repo.shortfalls(id),
-      await repo.proceeds(listing),await repo.pending(shipment));
-  }
-  @override void initState(){super.initState();data=load();}
-  @override void didUpdateWidget(covariant ShipmentSalesPage old){
-    super.didUpdateWidget(old);
-    if(!identical(old.repository,widget.repository)||old.shipmentId!=widget.shipmentId||old.listingId!=widget.listingId){
-      generation++;busy=false;uncertain=false;data=load();
-    }
-  }
-  Future<void> command(SaleSnapshot s,{required bool invoice,SalesIntent? pending})async{
-    if(busy||(uncertain&&pending==null))return;
-    final g=generation,repo=widget.repository,shipment=widget.shipmentId;
-    setState(()=>busy=true);
-    try{
-      final invoiceDraft=pending==null&&invoice?await widget.pickInvoice?.call(s):null;
-      final receiptDraft=pending==null&&!invoice?await widget.pickReceipt?.call(s):null;
-      if(pending==null&&invoiceDraft==null&&receiptDraft==null)return;
-      if(!mounted||g!=generation)return;
-      final amount=pending?.body['amountCents']??invoiceDraft?.amountCents??receiptDraft?.amountCents;
-      final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(
-        title:Text(pending!=null?'Retry original receipt':invoice?'Submit invoice':'Submit payment observation'),
-        content:Text('USD ${salesMoney(salesCents(amount))}. Independent review is required; this is not confirmation of collected funds.'),
-        actions:[ShehnatButton(label:'Cancel',variant:ShehnatButtonVariant.secondary,onPressed:()=>Navigator.pop(c,false)),
-          ShehnatButton(label:'Confirm',onPressed:()=>Navigator.pop(c,true))]));
-      if(ok!=true||!mounted||g!=generation)return;
-      if(pending!=null){await repo.retry(shipment);}else if(invoiceDraft!=null){await repo.submitInvoice(s,invoiceDraft);}
-      else{await repo.submitReceipt(s,receiptDraft!);}
-      if(mounted&&g==generation)setState((){uncertain=false;data=load();});
-    }catch(_){if(mounted&&g==generation)setState((){uncertain=true;data=load();});}
-    finally{if(mounted&&g==generation)setState(()=>busy=false);}
-  }
-  @override Widget build(BuildContext context)=>FutureBuilder<(SaleSnapshot,SalesJson,SalesJson,ProceedsSummary,SalesIntent?)>(
-    key:ValueKey((widget.repository,widget.shipmentId,widget.listingId)),future:data,builder:(c,result){
-      if(result.connectionState!=ConnectionState.done)return const Center(child:CircularProgressIndicator());
-      if(result.hasError||!result.hasData)return Center(child:ShehnatEmptyState(title:'Sales unavailable',
-        action:ShehnatButton(label:'Refresh',onPressed:()=>setState(()=>data=load()))));
-      final (s,receipts,shortfalls,proceeds,pending)=result.data!,sale=s.sale;
-      return ListView(padding:const EdgeInsets.all(ShehnatSpace.space2),children:[
-        const ShehnatDocHeader(title:'Sales and collections',subtitle:'Invoices and independently verified receipts'),
-        const SizedBox(height:ShehnatSpace.space2),
-        if(uncertain||pending!=null)const ShehnatCallout(message:'Previous submission needs reconciliation. Refresh before taking further action; reuse the original receipt command.'),
-        if(pending!=null)ShehnatButton(label:'Retry original receipt',loading:busy,onPressed:busy?null:()=>command(s,invoice:false,pending:pending)),
-        if(sale==null||sale.canCorrect)ShehnatButton(label:sale==null?'Record invoice':'Correct returned invoice',
-          onPressed:!busy&&!uncertain&&pending==null&&widget.pickInvoice!=null?()=>command(s,invoice:true):null),
-        if(sale!=null)ShehnatPanel(title:'Invoice and collection',child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          Text('${sale.reference??'Invoice'} · ${sale.status}'),
-          Text('Collection: ${sale.collectionStatus.replaceAll('_',' ')}'),
-          if(sale.reason!=null)Text(sale.reason!),
-          for(final e in {'Expected sales':sale.expected,'Invoice amount':sale.invoice,'Confirmed receipts':sale.received,
-            'Approved shortfall':sale.shortfall,'Outstanding':sale.outstanding}.entries)
-            ShehnatMoneyRow(label:e.key,amount:salesMoney(e.value),currency:'USD',asOf:'Latest refresh',source:'Server sale summary'),
-          if(sale.canSubmitReceipt)ShehnatButton(label:'Record buyer payment',
-            onPressed:!busy&&!uncertain&&pending==null&&widget.pickReceipt!=null?()=>command(s,invoice:false):null),
-          if(!s.executionEnabled)const ShehnatCallout(message:'Financial posting is disabled. Receipt observations are not posted collections.'),
-        ])),
-        const SizedBox(height:ShehnatSpace.space2),
-        ShehnatPanel(title:'Receipt verification',child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          for(final raw in (receipts['items'] as List))...[
-            Text('${raw['status']} · USD ${salesMoney(salesCents(raw['amount_cents']))}'),
-            if(raw['decision_reason']!=null)Text(raw['decision_reason'] as String),
-            if(raw['status']=='reconciliation_required')const ShehnatCallout(message:'Payment exception requires Treasury reconciliation.'),
-            const SizedBox(height:ShehnatSpace.space1),
-          ],
-          if(receipts['hasMore']==true)const Text('Showing latest 100 receipt records.'),
-          if((receipts['items'] as List).isEmpty)const Text('No visible receipts'),
-        ])),
-        const SizedBox(height:ShehnatSpace.space2),
-        ShehnatPanel(title:'Payment shortfalls',child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          for(final raw in (shortfalls['items'] as List))
-            Text('${raw['status']} · USD ${salesMoney(salesCents(raw['amount_cents']))}'),
-          if(shortfalls['hasMore']==true)const Text('Showing latest 100 visible shortfalls.'),
-          const ShehnatCallout(message:'Shortfall decisions remain with authorized staff.'),
-        ])),
-        const SizedBox(height:ShehnatSpace.space2),
-        ShehnatPanel(title:'Listing-level proceeds',child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          for(final e in {'Received':proceeds.received,'Reserved':proceeds.reserved,'Consumed':proceeds.consumed,'Available':proceeds.available}.entries)
-            ShehnatMoneyRow(label:e.key,amount:salesMoney(e.value),currency:'USD',asOf:'Latest refresh',source:'Server proceeds summary'),
-          Text('Reconciliation: ${proceeds.reconciliation}'),
-          for(final r in proceeds.items)Text('${r['status']} · USD ${salesMoney(salesCents(r['amount_cents']))}'),
-          if(proceeds.hasMore)const Text('Showing latest 100 utilization requests.'),
-          const ShehnatCallout(message:'Proceeds allocation requires independent authorization. Available proceeds are not withdrawable wallet funds.'),
-        ])),
-        ShehnatButton(label:'Refresh',variant:ShehnatButtonVariant.secondary,onPressed:busy?null:()=>setState(()=>data=load())),
-      ]);
-    });
+class _SalesBody extends StatefulWidget{
+ const _SalesBody({this.pickInvoice,this.pickReceipt,required this.accounts});
+ final InvoicePicker? pickInvoice;final ReceiptPicker? pickReceipt;final List<SalesAccount> accounts;
+ @override State<_SalesBody> createState()=>_SalesBodyState();
+}
+class _SalesBodyState extends State<_SalesBody>{
+ bool reviewing=false;String? error;
+ String tr(String en,String ar)=>Localizations.localeOf(context).languageCode=='ar'?ar:en;
+ Future<void> review(SalesState s,String kind,{SalesIntent? pending,ReceiptRecord? record})async{
+   if(reviewing)return;final bloc=context.read<SalesBloc>(),snapshot=s.snapshot!;
+   setState(()=>reviewing=true);
+   try{
+     final SalesEvent event;final String details;
+     if(pending!=null){event=SalesRetry(pending);details='${pending.kind} · ${pending.targetId}\n${pending.body}';}
+     else if(record!=null){
+       final e=await pickSalesEvidence(bloc.repo,snapshot.shipmentId,'sale_receipt');if(e==null)return;
+       event=SalesCorrect(record,e);details='${record.id}\n${e.versionId}';
+     }else{
+       Object? draft;
+       if(kind=='invoice'&&widget.pickInvoice!=null){draft=await widget.pickInvoice!(snapshot);}
+       else if(kind=='receipt'&&widget.pickReceipt!=null){draft=await widget.pickReceipt!(snapshot);}
+       else{
+         List<SalesJson> expenses=[];
+         if(kind=='proceeds'){
+           await bloc.repo.requireScope(bloc.listingId,bloc.shipmentId);
+           final raw=await bloc.repo.api.get('/api/v1/shipments/${bloc.shipmentId}/expenses');
+           expenses=(raw['items'] as List).whereType<Map>().where((e)=>const {'proposed','approved'}.contains(e['status'])).map((e)=>Map<String,dynamic>.from(e)).toList();
+         }
+         if(!mounted||bloc.isClosed||!bloc.repo.isCurrent)return;
+         draft=await Navigator.push<Object>(context,MaterialPageRoute(builder:(_)=>SalesDraftForm(repository:bloc.repo,snapshot:snapshot,kind:kind,accounts:widget.accounts,
+           receipts:s.proceeds!.receipts.where((r)=>salesCents(r['available_cents'],signed:true)>BigInt.zero).toList(),expenses:expenses)));
+       }
+       if(draft==null)return;
+       if(draft is InvoiceDraft){event=SalesInvoice(snapshot,draft);details=draft.toJson().toString();}
+       else if(draft is ReceiptDraft){event=SalesReceipt(snapshot,draft);details=draft.toJson().toString();}
+       else if(draft is ProceedsDraft){event=SalesProceeds(draft);details='${draft.expenseId}\n${draft.toJson()}';}
+       else{throw StateError('Invalid draft');}
+     }
+     if(!mounted||bloc.isClosed||!bloc.repo.isCurrent)return;
+     final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:Text(tr('Confirm submission','تأكيد الإرسال')),
+       content:SingleChildScrollView(child:Text('$details\n'+tr('Independent review required. Not a posted payment.','يلزم تحقق مستقل. ليست دفعة مرحّلة.'))),
+       actions:[ShehnatButton(label:tr('Cancel','إلغاء'),variant:ShehnatButtonVariant.secondary,onPressed:()=>Navigator.pop(c,false)),ShehnatButton(label:tr('Confirm','تأكيد'),onPressed:()=>Navigator.pop(c,true))]));
+     if(ok==true&&mounted&&!bloc.isClosed&&bloc.repo.isCurrent&&identical(bloc.state,s))bloc.add(event);
+   }catch(_){if(mounted)setState(()=>error=tr('Submission preparation unavailable.','إعداد الإرسال غير متاح.'));}
+   finally{if(mounted)setState(()=>reviewing=false);}
+ }
+ @override Widget build(BuildContext context)=>BlocBuilder<SalesBloc,SalesState>(builder:(c,s){
+   final bloc=c.read<SalesBloc>(),snap=s.snapshot,p=s.proceeds;
+   if(snap==null||p==null)return Center(child:s.busy?const CircularProgressIndicator():ShehnatEmptyState(title:tr('Sales unavailable','المبيعات غير متاحة'),action:ShehnatButton(label:tr('Refresh','تحديث'),onPressed:()=>bloc.add(const SalesLoad()))));
+   final sale=snap.sale,enabled=s.canWrite&&s.storageReady&&!reviewing&&!s.busy&&bloc.repo.isCurrent;
+   final fresh=enabled&&!s.uncertain&&s.shipmentPending==null&&s.listingPending==null;
+   return ListView(padding:const EdgeInsets.all(ShehnatSpace.space2),children:[
+     ShehnatDocHeader(title:tr('Sales and collections','المبيعات والتحصيل')),
+     if(error!=null)ShehnatCallout(message:error!),
+     if(!s.storageReady)ShehnatCallout(message:tr('Secure command storage unavailable; submissions disabled.','تخزين الأوامر الآمن غير متاح؛ الإرسال معطل.')),
+     if(s.uncertain||s.shipmentPending!=null||s.listingPending!=null)ShehnatCallout(message:tr('Previous command requires reconciliation; do not create another.','الأمر السابق يتطلب تسوية؛ لا تنشئ أمراً جديداً.')),
+     for(final pending in [s.shipmentPending,s.listingPending])if(pending!=null)
+       ShehnatButton(label:'${tr('Retry saved command','إعادة محاولة الأمر المحفوظ')} · ${pending.kind}',onPressed:enabled?()=>review(s,pending.kind,pending:pending):null),
+     if(sale==null||sale.canCorrect)ShehnatButton(label:sale==null?tr('Record invoice','تسجيل فاتورة'):tr('Correct invoice','تصحيح الفاتورة'),onPressed:fresh?()=>review(s,'invoice'):null),
+     if(sale!=null)ShehnatPanel(title:tr('Invoice and collection','الفاتورة والتحصيل'),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+       Text('${sale.reference??''} · ${sale.status}'),Text(sale.collectionStatus),if(sale.reason!=null)Text(sale.reason!),
+       for(final x in {tr('Expected sales','المبيعات المتوقعة'):sale.expected,tr('Invoice','الفاتورة'):sale.invoice,tr('Confirmed receipts','المقبوضات المؤكدة'):sale.received,tr('Approved shortfall','العجز المعتمد'):sale.shortfall,tr('Outstanding','المتبقي'):sale.outstanding}.entries)
+         ShehnatMoneyRow(label:x.key,amount:salesMoney(x.value),currency:'USD',asOf:'Latest refresh',source:'Server sale summary'),
+       if(sale.canSubmitReceipt)ShehnatButton(label:tr('Record buyer payment','تسجيل دفعة المشتري'),onPressed:fresh&&(widget.accounts.isNotEmpty||widget.pickReceipt!=null)?()=>review(s,'receipt'):null),
+       if(widget.accounts.isEmpty&&widget.pickReceipt==null)ShehnatCallout(message:tr('Authorized receiving account selector unavailable.','اختيار حساب الاستلام المصرح به غير متاح.')),
+       if(!snap.executionEnabled)ShehnatCallout(message:tr('Financial posting disabled.','الترحيل المالي معطل.')),
+     ])),
+     ShehnatPanel(title:tr('Receipt verification','التحقق من المقبوضات'),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+       for(final raw in s.receipts)...[
+         Text('${raw['status']} · USD ${salesMoney(salesCents(raw['amount_cents']))}'),
+         if(raw['decision_reason']!=null)Text(raw['decision_reason'] as String),
+         if(raw['posted_receipt_id']!=null)SelectableText(raw['posted_receipt_id'] as String),
+         if(raw['status']=='returned'&&raw['evidence_version_id']!=null)ShehnatButton(label:tr('Correct evidence','تصحيح المستند'),onPressed:fresh?()=>review(s,'receipt',record:ReceiptRecord.fromJson(raw)):null),
+       ],
+       if(s.receiptMore)ShehnatButton(label:tr('More receipts','مزيد من المقبوضات'),onPressed:reviewing?null:()=>bloc.add(const SalesMore('receipt'))),
+     ])),
+     ShehnatPanel(title:tr('Payment shortfalls','عجز المدفوعات'),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+       for(final raw in s.shortfalls)...[Text('${raw['status']} · USD ${salesMoney(salesCents(raw['amount_cents']))}'),if(raw['decision_reason']!=null)Text(raw['decision_reason'] as String)],
+       if(s.shortfallMore)ShehnatButton(label:tr('More shortfalls','مزيد من العجز'),onPressed:reviewing?null:()=>bloc.add(const SalesMore('shortfall'))),
+       ShehnatCallout(message:tr('Staff decisions only.','قرارات الموظفين فقط.')),
+     ])),
+     ShehnatPanel(title:tr('Listing proceeds','عائدات الصفقة'),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+       for(final x in {tr('Received','المستلم'):p.received,tr('Reserved','المحجوز'):p.reserved,tr('Consumed','المستخدم'):p.consumed,tr('Available','المتاح'):p.available}.entries)
+         ShehnatMoneyRow(label:x.key,amount:salesMoney(x.value),currency:'USD',asOf:'Latest refresh',source:'Server proceeds summary'),
+       Text(p.reconciliation),
+       for(final raw in s.utilizations)Text('${raw['status']} · USD ${salesMoney(salesCents(raw['amount_cents']))}'),
+       if(s.proceedsMore)ShehnatButton(label:tr('More utilization requests','مزيد من طلبات الاستخدام'),onPressed:reviewing?null:()=>bloc.add(const SalesMore('proceeds'))),
+       ShehnatButton(label:tr('Request proceeds allocation','طلب تخصيص العائدات'),onPressed:fresh&&p.reconciliation=='matched'&&p.available>BigInt.zero?()=>review(s,'proceeds'):null),
+       ShehnatCallout(message:tr('Independent authorization required; not withdrawable funds.','يلزم تفويض مستقل؛ ليست أموالاً قابلة للسحب.')),
+     ])),
+     if(s.submissions.isNotEmpty)ShehnatPanel(title:tr('Saved submission references','مراجع الإرسال المحفوظة'),child:Column(children:[for(final x in s.submissions)Text('${x.intent.kind} · ${x.resultId}')])),
+     ShehnatButton(label:tr('Refresh','تحديث'),variant:ShehnatButtonVariant.secondary,onPressed:reviewing?null:()=>bloc.add(const SalesLoad())),
+   ]);
+ });
 }

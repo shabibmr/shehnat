@@ -50,7 +50,7 @@ final class InvoiceDraft {
 final class SaleRecord {
   SaleRecord.fromJson(SalesJson j):id=salesId(j['id']),status=j['status'] as String,
     version=j['version'] as int,reference=j['invoiceReference'] as String?,
-    reason=j['decisionReason'] as String?,invoice=salesCents(j['invoiceAmountCents']),
+    reason=j['decisionReason'] as String?,date=j['invoiceDate'] as String?,evidenceVersionId=j['evidenceVersionId']==null?null:salesId(j['evidenceVersionId']),invoice=salesCents(j['invoiceAmountCents']),
     expected=salesCents(j['expectedSaleCents']),received=salesCents(j['receivedCents']),
     shortfall=salesCents(j['approvedShortfallCents']),outstanding=salesCents(j['outstandingCents']),
     collectionStatus=j['collectionStatus'] as String {
@@ -58,7 +58,7 @@ final class SaleRecord {
     if(version<1||outstanding!=(remaining.isNegative?BigInt.zero:remaining))throw const FormatException('Inconsistent sale totals');
   }
   final String id,status,collectionStatus;
-  final String? reference,reason;
+  final String? reference,reason,date,evidenceVersionId;
   final int version;
   final BigInt invoice,expected,received,shortfall,outstanding;
   bool get canCorrect=>status=='returned'||status=='draft';
@@ -66,10 +66,10 @@ final class SaleRecord {
 }
 final class SaleSnapshot {
   SaleSnapshot.fromJson(SalesJson j):shipmentId=salesId(j['shipmentId']),
-    operationalStage=j['operationalStage'] as int,executionEnabled=j['executionEnabled'] as bool,
+    operationalStage=j['operationalStage'] as int?,executionEnabled=j['executionEnabled'] as bool,
     sale=j['sale']==null?null:SaleRecord.fromJson(Map<String,dynamic>.from(j['sale'] as Map));
   final String shipmentId;
-  final int operationalStage;
+  final int? operationalStage;
   final bool executionEnabled;
   final SaleRecord? sale;
 }
@@ -132,4 +132,17 @@ final class SalesIntent {
   }
   final String actorId,scopeId,kind,targetId,key;
   final SalesJson body;
+}
+
+bool invoiceMatches(SaleRecord? sale,InvoiceDraft d)=>sale!=null&&sale.reference==d.reference.trim()&&sale.date==d.date&&sale.invoice==salesCents(d.amountCents)&&sale.evidenceVersionId==d.evidence.versionId;
+bool sameSalesIntent(SalesIntent a,SalesIntent b)=>a.actorId==b.actorId&&a.scopeId==b.scopeId&&a.kind==b.kind&&a.targetId==b.targetId&&a.key==b.key&&a.body.length==b.body.length&&a.body.entries.every((e)=>b.body.containsKey(e.key)&&b.body[e.key]==e.value);
+SalesJson encodeSalesIntent(SalesIntent i)=>{'actorId':i.actorId,'scopeId':i.scopeId,'kind':i.kind,'targetId':i.targetId,'key':i.key,'body':i.body};
+SalesIntent decodeSalesIntent(SalesJson j)=>SalesIntent(actorId:j['actorId'] as String,scopeId:j['scopeId'] as String,kind:j['kind'] as String,targetId:j['targetId'] as String,key:j['key'] as String,body:Map<String,dynamic>.from(j['body'] as Map));
+final class SalesSubmission{
+ const SalesSubmission(this.intent,this.resultId);
+ final SalesIntent intent;final String resultId;
+}
+final class SalesAccount{
+ SalesAccount(this.reference,this.label){salesText(reference,200);salesText(label,200);}
+ final String reference,label;
 }

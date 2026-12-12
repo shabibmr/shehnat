@@ -9,6 +9,7 @@ abstract interface class SalesIntentStore {
   Future<SalesIntent?> pending(String actorId,String scopeId);
   Future<SalesIntent> reserve(SalesIntent intent);
   Future<void> confirm(SalesIntent intent,String resultId);
+  Future<List<SalesSubmission>> submissions(String actorId,String scopeId);
 }
 final class SalesRepository {
   const SalesRepository(this.api,{required this.post,required this.patch,required this.actorId,
@@ -20,14 +21,31 @@ final class SalesRepository {
   final SalesIntentStore store;
   final String Function() newKey;
 
+  bool get isCurrent=>api.session.isCurrent;
+  Future<void> requireActor()async{
+    final a=await api.get('/api/v1/me');
+    if(!isCurrent||a['id']!=salesId(actorId)||a['accountType']!='customer')throw StateError('Actor changed');
+  }
+  Future<void> requireManager()async{
+    await requireActor();
+    final a=await api.get('/api/v1/me'),p=await api.get('/api/v1/me/party'),m=await api.get('/api/v1/me/manager-profile');
+    if(!isCurrent||a['id']!=actorId||a['partyId'] is! String||a['partyId']!=p['id']||p['status']!='active'||p['kyc_status']!='approved'||m['role']!='active'||m['profile'] is! Map)throw StateError('Manager required');
+  }
+  Future<void> requireScope(String listing,String shipment)async{
+    await requireActor();
+    final d=await api.get('/api/v1/me/listings/${salesId(listing)}'),l=d['listing'] as Map,p=d['plan'];
+    if(l['id']!=listing||p is! Map||p['id']!=l['approved_version_id']||!(d['shipments'] as List).whereType<Map>().any((s)=>s['id']==salesId(shipment)))throw StateError('Shipment scope mismatch');
+  }
   Future<SaleSnapshot> load(String shipment)async{
+    await requireActor();
     final s=SaleSnapshot.fromJson(await api.get('/api/v1/shipments/${salesId(shipment)}/sales'));
     if(s.shipmentId!=shipment)throw StateError('Unexpected shipment');
     return s;
   }
   Future<SalesJson> receipts(String sale,{int offset=0})=>_page('/api/v1/sales/${salesId(sale)}/receipts',offset);
   Future<SalesJson> shortfalls(String sale,{int offset=0})=>_page('/api/v1/sales/${salesId(sale)}/shortfalls',offset);
-  Future<SalesJson> _page(String path,int offset){
+  Future<SalesJson> _page(String path,int offset)async{
+    await requireActor();
     if(offset<0||offset>100000)throw ArgumentError('Invalid offset');
     return api.get('$path?offset=$offset');
   }
@@ -37,7 +55,7 @@ final class SalesRepository {
     return s;
   }
   Future<SalesEvidence> upload(String shipment,String type,String filename,Uint8List bytes)async{
-    salesId(shipment);
+    await requireManager();salesId(shipment);
     if(!const {'sale_invoice','sale_receipt','sale_shortfall','proceeds_evidence'}.contains(type)||
       filename.trim().isEmpty||filename.length>200||filename.contains('/')||filename.contains('\\')||
       bytes.isEmpty||bytes.length>5*1024*1024)throw const FormatException('Invalid evidence');
@@ -50,19 +68,28 @@ final class SalesRepository {
     return SalesEvidence(shipmentId:shipment,type:type,versionId:salesId(r['documentVersionId']),scanStatus:r['scanStatus'] as String);
   }
   Future<SaleSnapshot> submitInvoice(SaleSnapshot reviewed,InvoiceDraft draft)async{
+    await requireManager();
     draft.evidence.require(reviewed.shipmentId,'sale_invoice');
     final fresh=await load(reviewed.shipmentId),old=reviewed.sale,current=fresh.sale;
     if(old?.id!=current?.id||old?.version!=current?.version||old?.status!=current?.status)throw StateError('Invoice changed');
     if(current!=null&&!current.canCorrect)throw StateError('Invoice cannot be edited');
-    final r=await post(current==null?'/api/v1/shipments/${fresh.shipmentId}/sales':'/api/v1/sales/${current.id}/submit',
-      {...draft.toJson(),if(current!=null)'version':current.version});
-    final id=salesId(r['id']);
-    final confirmed=await load(fresh.shipmentId);
-    if(confirmed.sale?.id!=id)throw StateError('Submission not confirmed');
+    final SalesJson result;
+    try{result=await post(current==null?'/api/v1/shipments/${fresh.shipmentId}/sales':'/api/v1/sales/${current.id}/submit',
+      {...draft.toJson(),if(current!=null)'version':current.version});}
+    catch(_){
+      final recovered=await load(fresh.shipmentId);
+      if(invoiceMatches(recovered.sale,draft)&&
+        (current==null||recovered.sale!.id==current.id&&recovered.sale!.version>current.version))return recovered;
+      rethrow;
+    }
+    final id=salesId(result['id']),confirmed=await load(fresh.shipmentId);
+    if(confirmed.sale?.id!=id||!invoiceMatches(confirmed.sale,draft))throw StateError('Submission not confirmed');
     return confirmed;
   }
-  Future<SalesIntent?> pending(String scope)=>store.pending(salesId(actorId),salesId(scope));
+  Future<SalesIntent?> pending(String scope)async{await requireActor();return store.pending(salesId(actorId),salesId(scope));}
+  Future<List<SalesSubmission>> submissions(String scope)async{await requireActor();return store.submissions(salesId(actorId),salesId(scope));}
   Future<String> submitReceipt(SaleSnapshot reviewed,ReceiptDraft draft)async{
+    await requireManager();
     draft.evidence.require(reviewed.shipmentId,'sale_receipt');
     final fresh=await load(reviewed.shipmentId),sale=fresh.sale;
     if(sale==null||!sale.canSubmitReceipt||sale.id!=reviewed.sale?.id||sale.version!=reviewed.sale?.version)throw StateError('Sale changed');
@@ -71,16 +98,23 @@ final class SalesRepository {
       targetId:sale.id,key:newKey(),body:draft.toJson()));
   }
   Future<ReceiptRecord> correctReceipt(String shipment,String saleId,ReceiptRecord record,SalesEvidence evidence)async{
+    await requireManager();
     evidence.require(shipment,'sale_receipt');
     final snapshot=await load(shipment);
     if(snapshot.sale?.id!=saleId||!record.canCorrect)throw StateError('Receipt correction unavailable');
+    final page=await receipts(saleId);
+    final rows=(page['items'] as List).whereType<Map>().where((x)=>x['id']==record.id).toList();
+    if(rows.length!=1||rows.single['version']!=record.version||rows.single['status']!='returned')throw StateError('Receipt changed or outside current page');
     final r=await patch('/api/v1/receipts/${record.id}',{'version':record.version,'documentVersionId':evidence.versionId});
     if(r['id']!=record.id||r['version']!=record.version+1||r['status']!='pending')throw StateError('Correction not confirmed');
     return ReceiptRecord.fromJson({'id':record.id,'status':'pending','version':r['version'],
       'amount_cents':record.amount.toString(),'posted_receipt_id':null,'evidence_version_id':evidence.versionId});
   }
   Future<String> proposeProceeds(String listing,String targetShipment,ProceedsDraft draft)async{
+    await requireManager();await requireScope(listing,targetShipment);
     draft.evidence.require(targetShipment,'proceeds_evidence');
+    final expenses=await api.get('/api/v1/shipments/$targetShipment/expenses');
+    if(!(expenses['items'] as List).whereType<Map>().any((e)=>e['id']==draft.expenseId&&const {'proposed','approved'}.contains(e['status'])))throw StateError('Target expense unavailable');
     final fresh=await proceeds(listing);
     final matches=fresh.receipts.where((r)=>r['id']==draft.receiptId).toList();
     if(fresh.reconciliation!='matched'||matches.length!=1||
@@ -96,12 +130,14 @@ final class SalesRepository {
       saved.targetId!=proposed.targetId||saved.key!=proposed.key||jsonEncode(saved.body)!=jsonEncode(proposed.body))throw StateError('Existing command requires reconciliation');
     return _send(saved);
   }
-  Future<String> retry(String scope)async{
-    final saved=await pending(scope);
-    if(saved==null||saved.actorId!=actorId||saved.scopeId!=scope)throw StateError('No matching intent');
+  Future<String> retry(SalesIntent reviewed)async{
+    await requireManager();
+    final saved=await pending(reviewed.scopeId);
+    if(saved==null||saved.actorId!=actorId||!sameSalesIntent(saved,reviewed))throw StateError('No matching intent');
     return _send(saved);
   }
   Future<String> _send(SalesIntent intent)async{
+    await requireManager();
     final path=intent.kind=='receipt'?'/api/v1/sales/${intent.targetId}/receipts':'/api/v1/expenses/${intent.targetId}/proceeds-utilizations';
     final r=await post(path,intent.body,idempotencyKey:intent.key);
     final id=salesId(r['id']);
