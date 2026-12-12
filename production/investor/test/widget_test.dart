@@ -42,7 +42,7 @@ void main() {
   });
 
 
-  testWidgets('walks all 17 screens and returns to welcome', (tester) async {
+  testWidgets('walks all 18 screens and returns to welcome', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -109,6 +109,12 @@ void main() {
 
     await _openTab(tester, 'Profile');
     expect(find.byKey(const Key('screen-PROF-01')), findsOneWidget);
+    await reveal(tester, find.text('Bank accounts'));
+    await tester.tap(find.text('Bank accounts'));
+    await _settle(tester);
+    expect(find.byKey(const Key('screen-WAL-04')), findsOneWidget);
+    await tester.pageBack();
+    await _settle(tester);
     await reveal(tester, find.text('KYC documents'));
     await tester.tap(find.text('KYC documents'));
     await _settle(tester);

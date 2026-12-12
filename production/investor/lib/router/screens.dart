@@ -111,6 +111,13 @@ const investorScreens = <AppScreen>[
     group: ScreenGroup.investor,
   ),
   AppScreen(
+    id: 'WAL-04',
+    path: '/profile/bank-accounts',
+    title: 'Bank accounts',
+    purpose: 'View masked, eligible verified bank accounts.',
+    group: ScreenGroup.investor,
+  ),
+  AppScreen(
     id: 'WAL-05',
     path: '/wallet/withdraw',
     title: 'Withdraw',

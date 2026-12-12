@@ -234,6 +234,18 @@ class InvestorApi {
   Future<Map<String, dynamic>> legalDocuments() =>
       _client.getJson('/api/v1/me/kyc/legal-documents');
 
+  Future<Map<String, dynamic>> legalConsentHistory({String? before}) =>
+      _client.getJson(Uri(path:'/api/v1/me/consents',queryParameters:{'limit':'50','before':?before}).toString());
+
+  Future<Map<String, dynamic>> applicationComments(String applicationId,{String? before}) {
+    final uuid=RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$');
+    if(!uuid.hasMatch(applicationId)||(before!=null&&!uuid.hasMatch(before))) {
+      throw ArgumentError('Invalid application comment scope');
+    }
+    return _client.getJson(Uri(path:'/api/v1/applications/$applicationId/comments',
+      queryParameters:{'limit':'50','before':?before}).toString());
+  }
+
   Future<Map<String, dynamic>> applications() =>
       _client.getJson('/api/v1/me/applications');
 
@@ -261,8 +273,25 @@ class InvestorApi {
     return _client.sendJson('POST', '/api/v1/me/documents', body);
   }
 
-  Future<Map<String, dynamic>> listings() =>
-      _client.getJson('/api/v1/listings');
+  Future<Map<String, dynamic>> listings({
+    int offset = 0,
+    String query = '',
+    String? categoryId,
+    String? originCountryId,
+    String? destinationCountryId,
+  }) {
+    const path = '/api/v1/listings';
+    final params = <String, String>{
+      if (offset != 0) 'offset': '$offset',
+      if (query.isNotEmpty) 'q': query,
+      'categoryId': ?categoryId,
+      'originCountryId': ?originCountryId,
+      'destinationCountryId': ?destinationCountryId,
+    };
+    return _client.getJson(
+      params.isEmpty ? path : Uri(path: path, queryParameters: params).toString(),
+    );
+  }
 
   Future<Map<String, dynamic>> funding(String listingId) =>
       _client.getJson('/api/v1/listings/$listingId/funding');
@@ -282,8 +311,9 @@ class InvestorApi {
   }
 
   Future<Map<String, dynamic>> wallet() => _client.getJson('/api/v1/me/wallet');
-  Future<Map<String, dynamic>> withdrawalOptions() =>
-      _client.getJson('/api/v1/me/withdrawals/options');
+  Future<Map<String, dynamic>> withdrawalOptions({String? after}) =>
+      _client.getJson(after==null?'/api/v1/me/withdrawals/options/page':
+        Uri(path:'/api/v1/me/withdrawals/options/page',queryParameters:{'after':after}).toString());
   Future<Map<String, dynamic>> withdrawals({int offset = 0}) =>
       _client.getJson('/api/v1/me/withdrawals?offset=$offset');
   Future<Map<String, dynamic>> requestWithdrawal({

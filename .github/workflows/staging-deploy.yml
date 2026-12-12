@@ -24,6 +24,10 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node .github/scripts/browser-acceptance.mjs release
+      - name: Require actual native smoke acceptance of exact main revision
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node .github/scripts/native-acceptance.mjs release
   deploy:
     needs: browser-release-gate
     if: github.ref == 'refs/heads/main'

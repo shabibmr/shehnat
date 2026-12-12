@@ -41,6 +41,10 @@ export function registerWallet(app:FastifyInstance,pool:Pool,verify:Verify){
  const a=await actor(req,pool,verify);customer(a);reply.header('Cache-Control','no-store');
  try{return (await pool.query('SELECT public.investor_withdrawal_options($1) result',[a.id])).rows[0].result}catch(e){fail(e)}
  });
+ app.get<{Querystring:{after?:string}}>('/api/v1/me/withdrawals/options/page',{schema:{security,querystring:{type:'object',additionalProperties:false,properties:{after:uuid}},response:{200:object({...withdrawalOptionsResponse[200].properties,nextBankCursor:{type:'string',nullable:true}}),...errors}}},async(req,reply)=>{
+ const a=await actor(req,pool,verify);customer(a);reply.header('Cache-Control','no-store');
+ try{return (await pool.query('SELECT public.investor_withdrawal_options_page($1,$2) result',[a.id,req.query.after??null])).rows[0].result}catch(e){fail(e)}
+ });
  app.post<{Body:{bankAccountId:string;bankVersion:number;amountCents:string}}>('/api/v1/me/withdrawals/reviewed',{schema:{security,response:reviewedWithdrawalResponse,body:{type:'object',additionalProperties:false,required:['bankAccountId','bankVersion','amountCents'],properties:{bankAccountId:uuid,bankVersion:{type:'integer',minimum:1,maximum:2147483647},amountCents:{type:'string',pattern:'^[1-9][0-9]{0,9}$'}}}}},async(req,reply)=>{
  const a=await actor(req,pool,verify);customer(a);const key=req.headers['idempotency-key'];if(typeof key!=='string'||!/^[A-Za-z0-9_.:-]{1,100}$/.test(key))throw new ApiError(400,'idempotency_key_required');
  const result=await tx(pool,async c=>{try{return (await c.query('SELECT public.investor_withdrawal_reviewed($1,$2,$3,$4,$5) result',[a.id,req.body.bankAccountId,req.body.bankVersion,req.body.amountCents,key])).rows[0].result}catch(e){fail(e)}});return reply.code(result.replayed?200:201).send(result);

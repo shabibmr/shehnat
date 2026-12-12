@@ -35,11 +35,34 @@ test('restricted Shareholder waiver HTTP: gate, independent approval, atomic pos
   const discovery=await call('GET','/api/v1/listings?q=Synthetic%20funding',investor);assert.equal(discovery.statusCode,200,discovery.body);
   const item=discovery.json().items.find(x=>x.id===f.listing_id);assert.ok(item);assert.equal(item.deposit_waived,true);assert.equal(item.stand_in_cents,'20000');
   for(const id of [f.manager_party,f.manager_user,f.maker_id,f.checker_id])assert.ok(!JSON.stringify(item).includes(id));
+  const [categories,countries]=await Promise.all([
+   call('GET','/api/v1/meta/categories',investor),call('GET','/api/v1/meta/countries',investor),
+  ]);
+  const names=[
+   categories.json().items.find(row=>row.id===item.category_id).name,
+   countries.json().items.find(row=>row.id===item.origin_country_id).name,
+   countries.json().items.find(row=>row.id===item.destination_country_id).name,
+  ];
+  const filter={categoryId:item.category_id,originCountryId:item.origin_country_id,
+   destinationCountryId:item.destination_country_id};
+  for(const name of names){
+   const query=new URLSearchParams({...filter,q:name.toUpperCase()});
+   const match=await call('GET','/api/v1/listings?'+query,investor);
+   assert.equal(match.statusCode,200,match.body);
+   assert.ok(match.json().items.some(row=>row.id===item.id),name);
+  }
+  const noMatch=await call('GET','/api/v1/listings?'+new URLSearchParams({
+   ...filter,destinationCountryId:crypto.randomUUID(),q:names[0],
+  }),investor);
+  assert.equal(noMatch.statusCode,200,noMatch.body);
+  assert.deepEqual(noMatch.json(),{items:[],hasMore:false});
+
   const summary=await call('GET',listing+'/funding',manager);assert.equal(summary.statusCode,200,summary.body);assert.equal(summary.json().manager_deposit_cents,'0');assert.equal(summary.json().remaining_cents,'80000');assert.equal(summary.headers['cache-control'],'no-store');
   const staff=await call('GET','/api/v1/staff/listings/'+f.listing_id,checker);assert.equal(staff.statusCode,200,staff.body);assert.equal(staff.json().approvedShareholder.stand_in_funded,true);
   assert.equal((await call('GET','/api/v1/staff/listings/'+f.listing_id,investor)).statusCode,403);
   await setup.query("UPDATE parties SET status='suspended' WHERE user_id=$1",[f.other_user]);
   assert.equal((await call('GET',listing,outsider)).statusCode,404);
+  assert.equal((await call('GET','/api/v1/listings?q=Synthetic%20funding',outsider)).statusCode,403);
   assert.equal((await call('GET',listing+'/funding',outsider)).statusCode,404);
   assert.equal((await setup.query('SELECT count(*)::int n FROM contributions WHERE listing_id=$1',[f.listing_id])).rows[0].n,1);
   assert.equal((await setup.query('SELECT balance_cents=$2::numeric-20000 ok FROM ledger_balances WHERE account_id=$1',[f.treasury_id,f.treasury_before])).rows[0].ok,true);
@@ -174,6 +197,17 @@ test('restricted ordinary manager deposit: permission, exact amount, replay, gat
   const checkPortfolio=async refunded=>{
    const response=await call('GET',portfolio,investor);assert.equal(response.statusCode,200,response.body);assert.equal(response.headers['cache-control'],'no-store');
    const items=response.json().items.filter(x=>x.id===f.listing_id);assert.equal(items.length,1);
+   const beyondPage=await call('GET',portfolio+'?limit=1&offset=1&snapshot='+response.json().snapshot,investor);
+   assert.equal(beyondPage.statusCode,200,beyondPage.body);
+   assert.deepEqual(beyondPage.json().items,[]);
+   const summary=beyondPage.json().summary;
+   assert.equal(summary.holdingCount,'1');
+   assert.deepEqual(summary.statusCounts,refunded
+    ? {live:'0',completed:'0',other:'1'}
+    : {live:'1',completed:'0',other:'0'});
+   const managerPortfolio=await call('GET',portfolio,manager);
+   assert.equal(managerPortfolio.statusCode,200,managerPortfolio.body);
+   assert.deepEqual(managerPortfolio.json().summary.statusCounts,{live:'0',completed:'0',other:'0'});
    assert.equal(items[0].contributed_cents,'20000');assert.equal(items[0].refunded_cents,refunded?'20000':'0');assert.equal(items[0].contribution_count,2);
    const d=await call('GET',detail,investor);assert.equal(d.statusCode,200,d.body);assert.equal(d.headers['cache-control'],'no-store');
    assert.equal(d.json().contributed_cents,'20000');assert.equal(d.json().refunded_cents,refunded?'20000':'0');assert.equal(d.json().contribution_count,2);

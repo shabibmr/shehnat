@@ -3,10 +3,9 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['production/investor/android/**','production/investor/ios/**','production/investor/scripts/**','production/investor/config/**','production/investor/pubspec.*','production/investor/lib/**','production/packages/shehnat_ui/**','.github/workflows/investor-native-smoke.yml']
   pull_request:
     branches: [main]
-    paths: ['production/investor/android/**','production/investor/ios/**','production/investor/scripts/**','production/investor/config/**','production/investor/pubspec.*','production/investor/lib/**','production/packages/shehnat_ui/**','.github/workflows/investor-native-smoke.yml']
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
 permissions:
   contents: read
 # One run per PR: a new push cancels that PR's older run. Runs on main finish.
@@ -14,7 +13,36 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
+  native-policy:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      run_android: ${{ steps.plan.outputs.run_android }}
+      run_ios: ${{ steps.plan.outputs.run_ios }}
+      run_validation: ${{ steps.plan.outputs.run_validation }}
+      run_web: ${{ steps.plan.outputs.run_web }}
+      mode: ${{ steps.plan.outputs.mode }}
+      synchronized: ${{ steps.plan.outputs.synchronized }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+      - run: node --test .github/scripts/native-acceptance.test.mjs
+      - name: Plan exact-revision native acceptance
+        id: plan
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node .github/scripts/native-acceptance.mjs plan investor
   android:
+    needs: native-policy
+    if: needs.native-policy.outputs.run_android == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     defaults:
@@ -23,6 +51,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
@@ -67,6 +96,8 @@ jobs:
           python3 scripts/build_investor.py testing android
           test -s build/app/outputs/flutter-apk/app-release.apk
   ios:
+    needs: native-policy
+    if: needs.native-policy.outputs.run_ios == 'true'
     runs-on: macos-latest
     timeout-minutes: 60
     defaults:
@@ -75,6 +106,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
@@ -102,3 +134,29 @@ jobs:
           assert "app-1-123-ios-abc123" in schemes and "com.googleusercontent.apps.123-test" in schemes
           assert all(s and "$(" not in s for s in schemes)
           PY
+  native-acceptance:
+    name: Investor native acceptance policy gate
+    needs: [native-policy, android, ios]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+      - name: Enforce applicable native acceptance
+        env:
+          GATE_SCOPE: native
+          POLICY_RESULT: ${{ needs.native-policy.result }}
+          PLAN_MODE: ${{ needs.native-policy.outputs.mode }}
+          SYNCHRONIZED: ${{ needs.native-policy.outputs.synchronized }}
+          RUN_WEB: ${{ needs.native-policy.outputs.run_web }}
+          RUN_ANDROID: ${{ needs.native-policy.outputs.run_android }}
+          RUN_IOS: ${{ needs.native-policy.outputs.run_ios }}
+          ANDROID_RESULT: ${{ needs.android.result }}
+          IOS_RESULT: ${{ needs.ios.result }}
+          RUN_VALIDATION: ${{ needs.native-policy.outputs.run_validation }}
+        run: node .github/scripts/native-acceptance.mjs gate

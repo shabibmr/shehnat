@@ -15,6 +15,16 @@ class TopUpRequest {
   }
   final String id, amountCents, currency, status, createdAt;
   final String? expiresAt;
+  // Describes only the recorded server state, never provider finality or a credit command.
+  String get statusExplanation => switch(status){
+    'pending'=>'Awaiting recorded payment confirmation. No payment is initiated here.',
+    'processing'=>'Processing is recorded. Refresh to check for updates; do not send another payment based on this status.',
+    'review'=>'Under review. A recorded request is not proof of payment.',
+    'credited'=>'Credit is recorded on the request. Check the posted wallet ledger independently.',
+    'failed'=>'Failure is recorded. This screen cannot establish whether an external transfer occurred.',
+    'expired'=>'Expiry is recorded. Do not infer that external funds were returned.',
+    _=>throw StateError('Unknown payment request status'),
+  };
 }
 
 class TopUpHistory {

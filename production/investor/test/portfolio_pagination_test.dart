@@ -28,6 +28,63 @@ void main() {
     expect(()=>first.append(changed),throwsA(isA<ApiException>()));
   });
 
+  test('portfolio status counts balance exactly and old responses remain supported', () {
+    const base = {
+      'contributedCents': '0',
+      'refundedCents': '0',
+      'holdingCount': '9007199254740995',
+    };
+    expect(PortfolioSummary.fromJson(base).statusCounts, isNull);
+    final summary = PortfolioSummary.fromJson({
+      ...base,
+      'statusCounts': {'live': '9007199254740993', 'completed': '1', 'other': '1'},
+    });
+    expect(summary.statusCounts?.live, '9007199254740993');
+    for (final invalid in [
+      {'live': '9007199254740993', 'completed': '1', 'other': '2'},
+      {'live': '9007199254740993', 'completed': 1, 'other': '1'},
+      {'live': '9007199254740995', 'completed': '1', 'other': '-1'},
+      {'live': '9007199254740993', 'completed': '01', 'other': '1'},
+      null,
+    ]) {
+      expect(
+        () => PortfolioSummary.fromJson({...base, 'statusCounts': invalid}),
+        throwsFormatException,
+      );
+    }
+  });
+
+  test('changes in portfolio status counts invalidate cached pages', () {
+    PortfolioData page(String live, String completed, bool hasMore) => PortfolioData.fromJson({
+      'items': [],
+      'hasMore': hasMore,
+      'snapshot': List.filled(64, 'a').join(),
+      'summary': {
+        'contributedCents': '100',
+        'refundedCents': '0',
+        'holdingCount': '1',
+        'statusCounts': {'live': live, 'completed': completed, 'other': '0'},
+      },
+    });
+    expect(
+      () => page('1', '0', true).append(page('0', '1', false)),
+      throwsA(isA<ApiException>().having(
+        (error) => error.code, 'code', 'financial_snapshot_changed',
+      )),
+    );
+  });
+
+  test('posted snapshot is complete only after consistent nonoverlapping pages', () {
+    final token=List.filled(64,'a').join();
+    final first=PostedReturns.fromJson({'items':[allocation('a')],'hasMore':true,'snapshot':token});
+    expect(first.isCompleteSnapshot,isFalse);
+    expect(()=>first.append(PostedReturns.fromJson({'items':[allocation('a')],'hasMore':false,'snapshot':token})),throwsA(isA<ApiException>()));
+    final last=first.append(PostedReturns.fromJson({'items':[allocation('b')],'hasMore':false,'snapshot':token}));
+    expect(last.isCompleteSnapshot,isTrue);
+    expect(last.loadedProfitLossCents,'-200');
+    expect(PostedReturns.fromJson({'items':[],'hasMore':false}).isCompleteSnapshot,isFalse);
+  });
+
   test('posted returns carry historical listing version and reject changed snapshots', () {
     final first=PostedReturns.fromJson({'items':[
       {...allocation('a'),'listing_version_id':'v1'}
@@ -73,6 +130,9 @@ void main() {
     expect(combined.items.first.profitLossCents, '-100');
     expect(combined.items.first.capitalCents, '9007199254740993');
     expect(combined.hasMore, isFalse);
+    expect(combined.loadedCapitalCents, '18014398509481986');
+    expect(combined.loadedProfitLossCents, '-200');
+    expect(combined.loadedPayoutCents, '18014398509481786');
   });
 
   test('posted return model rejects inconsistent exact-cent allocations', () {

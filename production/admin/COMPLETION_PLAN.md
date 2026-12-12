@@ -89,14 +89,14 @@ Groups 01 and 02 can run in parallel, then Group 03 establishes restricted stagi
 
 | ID | Status | Work package |
 | --- | --- | --- |
-| IAM-01 | Open | Complete staff enrollment verification. |
-| IAM-02 | Open | Verify staff role assignment and revocation. |
-| IAM-03 | Open | Verify server-side permission boundaries for every staff role. |
-| IAM-04 | Open | Complete compliance-check validity handling against approved policy. |
-| IAM-05 | Open | Integrate approved AML and sanctions screening; distinguish manual attestations from provider results. |
-| IAM-06 | Open | Complete trading verification requirements against approved evidence policy. |
-| IAM-07 | Open | Validate KYC documents, secure preview and review history. |
-| IAM-08 | Open | Verify Return, Reject, Resubmit and owner-only Reopen workflows. |
+| IAM-01 | Scoped engineering verified on prior PR #100 candidate; live/operator open | Complete staff enrollment verification. |
+| IAM-02 | Scoped engineering verified; Treasury race/operator acceptance open | Verify staff role assignment and revocation. |
+| IAM-03 | Scoped engineering verified on prior PR #100 candidate; record-level/live residuals open | Verify server-side permission boundaries for every staff role. |
+| IAM-04 | Blocked — written policy/provider approval | Complete compliance-check validity handling against approved policy. |
+| IAM-05 | Blocked — written policy/provider approval | Integrate approved AML and sanctions screening; distinguish manual attestations from provider results. |
+| IAM-06 | Blocked — written policy/provider approval | Complete trading verification requirements against approved evidence policy. |
+| IAM-07 | Scoped backend/component engineering verified; browser/live evidence open | Validate KYC documents, secure preview and review history. |
+| IAM-08 | Scoped HTTP lifecycle engineering verified; cross-app browser/staging open | Verify Return, Reject, Resubmit and owner-only Reopen workflows. |
 
 ## Group 05 — Listing and Deal Broker management
 
@@ -315,6 +315,12 @@ ADM-006, ADM-010 and ADM-011 meet their stated local integration, scoped API gen
 
 **Release caveat:** main has advanced to `a06fdf91749df32a6518dd8eb0b564cb13cc2bbc` through subsequent Investor authentication changes (seven Investor files compared to accepted SHA). Current-main restricted PG18 and Investor validation passed, but browser jobs were deferred at the newer revision. This documentation-only closure records historical exact-SHA engineering acceptance, not release acceptance of the newer main. Before Group 03 test deployment, select the exact release SHA and run all three required browser jobs; no gate relaxation. No staging deployment, migration, production credentials, policy approval or financial activation. Continue Group 02 staging infrastructure/security; residual role/action, live Firebase, cross-browser, financial and business acceptance stay with Groups 02–10.
 
+Group 04 candidate statuses are scoped to PR #100; see `workstreams/iam-compliance-completion/TASKS.md`. They are not merged or staging acceptance; 57/102 canonical count unchanged. Revised root CI policy supersedes historical skip-CI instructions.
+
+Group 04 prior IAM-02/07 targeted regression checks passed on `773a020d4b098e56ea86e6ce63162749c103ccd0`; next candidate operator CLI reconciliation and IAM-08 lifecycle regressions await fresh engineering evidence. No staging UAT, release acceptance or policy closure.
+
+Group 04 operator/lifecycle scope passed on `cc46d1ab2b101edc62d35a1bdf772be0a3f32f81`. Final synchronized PR acceptance outstanding; no new canonical task closure, live acceptance or policy changes.
+
 
 ## Group 02 — STG-01 engineering checkpoint
 Baseline `f8440d2727b7d5c5c91d07f505cf2d33914dc37e`. Effective Compose configuration validation added before any build or container change: pinned loopback web port, no backend/scanner publication, restricted staging identity and verified TLS, runtime markers, named evidence/signature volume isolation, matching Firebase build/runtime settings, backend readiness and container privilege checks. Pure JavaScript logic exercised with 1 accepted configuration and 14 rejected mutations; Node unit and actual Compose rendering tests authored, consolidated CI pending. Host-side Node.js is now a prerequisite; verify version and availability before deployment. Dedicated VPS/SSH/host isolation and actual runtime settings remain unverified. STG-01 is implemented, not live-verified; STG-02–10 remain open. No live changes, migrations, deployment, provider configuration, financial activation or tracker checkbox closure.
@@ -338,3 +344,6 @@ STG-05 adds same-origin redirect regression and an opt-in strict HTTPS/HSTS/enfo
 
 ## Group 02 — concurrent main synchronization
 Main advanced to `fb53f3b7e55062322ac883d33949c2e02fb0bfa6` during Group 02; two new append-only migration files (146 and 147) increase inventory to 118, of which 78 lack matches against the previously observed staging receipts. The 39 exact numbered receipts and 000 discrepancy remain unchanged in the original snapshot; re-query immediately before any authorized migration. Preserve all concurrent backend and proxy changes, including `TRUST_PROXY_HOPS=2` and host X-Forwarded-For overwrite. The historical 039 upgrade test accepts later appended migrations, not altered historical files. Corrected generated shell quoting and added syntax check before running the upgrade suite. CI for the synchronized candidate is required; no live changes or task closure.
+
+## Group 02 — synchronized engineering checkpoint (2026-12-13)
+PR #108 prior HEAD `659727f83d4c9b26df757e83786e307d6ead91ee` passed 10/10 workflows and all 16 database jobs, including PG17 staging-039-upgrade job 150771753700 and PG18 job 150771753800 (run 49017738185); this is disposable engineering evidence, not live staging parity. Main `62098024bfc31a37750d231f5132bafa8f1ea812` includes merged PR #100 (final ready HEAD `6c9d382a1432d74e549343f770971bcffd524857`, all 12 final workflow categories successful; three superseded cancellations are not passes). Preserve Group 04 scope and residuals. Main now has 119 migration SQL files including appended 148; against the unchanged historical snapshot, 79 later files are unmatched, plus the distinct 000 discrepancy and eleven seed/operator receipts. This is a repository comparison, not a new staging read. Historical receipts and migration SQL remain unchanged; BE-26-R2 and live legacy funding grant remediation via authorized ordered migration remain blocked. All 25 backend residuals, Firebase approval/recovery, actual TLS/CSP and scanner evidence, browser acceptance (prior checkpoint 6/10) and staging UAT remain required. Canonical 57/102 unchanged. Fresh CI under CI_POLICY_V2 required at synchronized HEAD, followed by ready-for-review final applicable acceptance; no deployment, live migration, privilege change or financial activation.

@@ -304,3 +304,34 @@ Synchronized with main 50a521bc90ef0370418e2a191fc1df824c24d018, including merge
 
 ## Investor Batch 02 — authentication and session security (Issue #93)
 Candidate based on main 6c331af1dc828d4edb04164f227389c3f533f111 after merged #96. Existing Google Firebase provider, verified server identity, per-session scopes, generation fences, token refresh, persistent logout recovery, restricted account routing and durable financial intent recovery retained. Immediate definitive rejection now retires the established API client and fences its exact authenticated account before queued logout, without treating late successful money responses as definitive rejection or erasing replay intent. Bootstrap registration eligibility remains available after account-not-active. Four targeted regressions added; fresh CI required. See [Batch 02 acceptance matrix](docs/AUTHENTICATION_BATCH02.md). POL-01 remains open: the navigation specification describes additional methods, IAM explicitly leaves provider/recovery/MFA policy unresolved, and no approval for email/password, phone/OTP, linking, PIN or biometrics was found in the reviewed records. No new financial policy, migration, deployment or release gate change. Live configured Firebase, signing fingerprints, browser multi-tab, independent device and staging acceptance remain mandatory.
+
+
+## Investor Batch 03 — registration, KYC and legal agreements (Issue #93)
+Candidate based on main f8440d2727b7d5c5c91d07f505cf2d33914dc37e. Reuse existing atomic versioned identity submission, approved-state access restrictions, evidence scanning/recovery and terms/privacy acceptance. Introduce validated frozen application review before explicit submission, exact AuthBloc session fence and own paginated historical consent receipts. No new eligibility, evidence, expiry, suitability, publication, signature, bank or AML policy. Historical legal text is not returned by the receipt endpoint. All 23 requirements reconciled in [KYC Batch 03 matrix](docs/KYC_BATCH03.md); fresh CI required. Admin PR #100 scoped to IAM/KYC/compliance; no Admin/backend/migration changes here.
+
+Batch 03 B03-14: integrated read-only participant comment history for the selected owned identity application (existing migration 138 and GET route). No policy, write, internal-comment, structured-document-request or backend changes. Earlier 196-test corrected head passed native/web CI; six new regressions pending exact-head CI.
+
+## Investor Batch 04 — bank accounts (Issue #93)
+Candidate read-only eligible bank view from Profile, with existing verified/masked withdrawal options, default indicator, explicit truncation, exact session/access fencing and no write controls. See [Batch 04 matrix](docs/BANK_ACCOUNTS_BATCH04.md) for B04-01–14. DEF-11 pagination, B03-13 onboarding and POL-06-dependent management/verification remain open; no backend, migration or financial gate changes. Fresh engineering CI required.
+
+Batch 04 iteration 2: candidate additive migration 148, restricted verified bank keyset pagination in Profile and withdrawal selection, legacy options and reviewed request unchanged. DEF-11 candidate pending exact-head restricted HTTP, API generation, Flutter/native and database acceptance. Android at previous head failed on Maven HTTP 429 dependency retrieval; no code fix indicated. POL-06/B03-13 remain blocked.
+
+## Investor Batch 05 — wallet funding (Issue #93)
+Candidate read-only status guidance, explicit session/access fences and independent wallet refresh on existing payment history. B05-01–20 reconciliation: [Batch 05 matrix](docs/WALLET_FUNDING_BATCH05.md). Preserve POL-04/05/06 and all backend residuals; no provider, payment initiation or credit. Exact-head engineering acceptance pending.
+
+Batch 04 merged PR #109 at `7fef865d08f60ff7fd244d9ac3b8d2e34c18ddde` with 11/11 candidate workflows, 206 Flutter tests, 14 database jobs and exact API/native acceptance (comment 7659155022); B04-13/DEF-11 merged engineering scope, staging UAT still pending. All partial and blocked bank lifecycle tasks retained.
+
+## Investor Batch 06 — dashboard and opportunities (Issue #93)
+
+Initial candidate: exact net contribution (gross less refunds, not outstanding exposure), separate loaded posted capital/profit-loss/payout dashboard panel and dashboard refresh of existing posted returns. See [Batch 06 matrix](docs/DASHBOARD_BATCH06.md). Remaining disclosure, schedule, account-wide activity, performance and financial/browser acceptance requirements remain open. Engineering acceptance pending.
+
+Batch 06 iteration 2 candidate: explicit existing discovery offset pages with loaded-only filter disclosure, duplicate-page invalidation and session/generation fences. Dashboard posted returns can load additional snapshot-bound pages; complete-snapshot label requires a verified fingerprint and terminal page. No new aggregate endpoint, expected-return calculation or policy change. Fresh CI pending.
+
+
+## Investor reconciliation checkpoint — main 842b5801ed31d0bd4c666606642d28e6aedbb9d9
+
+Verified merged PRs #89, #96, #98, #104, #109, #110, #111, #112, #113 and #114. #96 exact-head workflows 49003633042, 49003632962, 49003632968, 49003632975 passed; #98 49009494620/49009494712 passed; #104 49018248587/49018248557 passed; #109 all 11 workflows passed; #110 49022306465/49022306466 passed. #113 final Web/native gates and all applicable workflows passed. #114 final Web 49031784944 and native 49031785030 passed; 217 Flutter tests, 219 restricted backend and 219 PG18 tests, 14 database jobs, API drift. Historical draft deferrals are not passes. Bank pagination is merged; bank management remains POL-06 blocked. Payment history refresh is merged, not provider integration. All 134 findings and 25 backend residuals remain tracked. The scoped register correction is not a complete re-audit. Exact-main push acceptance was still running at inspection; consolidated real browser and staging UAT remain required.
+
+## Batch 10 — notification paging refresh candidate (DEF-12 / B10-11)
+
+Reuse the owner-scoped migration 071 inbox and existing GET /api/v1/me/notifications. Explicit refresh rebuilds the previously loaded page depth with fresh read markers, validates descending UUID traversal and discards incomplete refresh on failure. Switching filters restarts from page one. No snapshot, push/email, notification template, delivery, or policy claim. Local mark-read receipt semantics are retained. Two regression tests authored; exact-head CI pending. Cross-device live acceptance and all POL-15 dependencies remain open. No new API, migration, financial command or activation.
