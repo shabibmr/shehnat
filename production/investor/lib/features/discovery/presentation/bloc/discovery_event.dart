@@ -9,3 +9,7 @@ final class DiscoveryFiltersChanged extends DiscoveryEvent {
   final String query;
   final String? category,origin,destination;
 }
+
+final class DiscoveryMoreRequested extends DiscoveryEvent {
+  const DiscoveryMoreRequested();
+}
