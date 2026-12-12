@@ -1,0 +1,4 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {dispatchLocalEvent,runLocalWorker} from '../dist/local-worker-service.js';
+test('successful local dispatch acknowledges within the database command',async()=>{let calls=[];const pool={async query(sql,args){calls.push([sql,args]);return {rows:calls.length===1?[{id:'a',lease_token:'t'}]:[{ok:true}]}}};assert.equal(await dispatchLocalEvent(pool),'published');assert.equal(calls.length,2);assert.deepEqual(calls[1][1],['a','t'])});
+test('failed dispatch is never reported published',async()=>{let n=0;const pool={async query(){n++;return {rows:n===1?[{id:'a',lease_token:'t'}]:[{ok:false}]}}};assert.equal(await dispatchLocalEvent(pool),'lease_lost');assert.equal(n,3)});
+test('abort before startup makes no database calls',async()=>{const c=new AbortController();c.abort();await runLocalWorker({query(){assert.fail()}},c.signal,()=>assert.fail())});

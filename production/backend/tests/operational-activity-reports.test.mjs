@@ -1,0 +1,3 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {treasuryExportCsv} from '../dist/operational-activity-reports.js';
+const id='00000000-0000-7000-8000-000000000001';const row={id,listingId:id,requestType:'overdue_fill',status:'approved',amountCents:'9007199254740993',createdAt:'2026-12-11T00:00:00+00:00'};
+test('exact amounts, finite export, fixed fields',()=>{assert.match(treasuryExportCsv([row]),/9007199254740993/);assert.throws(()=>treasuryExportCsv([{...row,amountCents:'=1+1'}]));assert.throws(()=>treasuryExportCsv(Array(1001).fill(row)));assert.throws(()=>treasuryExportCsv([{...row,status:'untrusted'}]))});
