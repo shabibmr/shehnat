@@ -1,6 +1,6 @@
 import {useState,useRef} from 'react';
 import {OperationsOverview} from '../components/OperationsOverview';
-import {IndependentExpenseApproval} from '../components/IndependentExpenseApproval';
+import {ExecutedExpenseEvidence} from '../components/IndependentExpenseApproval';
 import {captureApiSession} from '../api/client';
 import {useQuery,useQueryClient} from '@tanstack/react-query';
 import {useMe} from '../auth/auth';
@@ -93,7 +93,7 @@ export function OverrunPage(){
  {quote.data&&quote.data.listingId!==listing&&<p role="alert">Selected expense does not belong to this listing.</p>}
  {summary.error&&<ErrorNote error={summary.error}/>}
  {summary.data&&<><Card title="Listing capital and reconciliation"><p>Original target {usd(summary.data.originalTargetCents)}</p><p>Initial capital {usd(summary.data.initialCapitalCents)}</p><p>Overrun capital {usd(summary.data.overrunCapitalCents)}</p><p>Total net capital {usd(summary.data.totalNetCapitalCents)}</p><p>Expected escrow {usd(summary.data.expectedEscrowCents)} · Actual escrow {usd(summary.data.actualEscrowCents)}</p><Status value={summary.data.reconciliationStatus}/><p>{summary.data.executionEnabled?'Release gates enabled':'Financial approval and execution disabled'}</p></Card>
- {finance&&!expenses.error&&!summary.error&&expenses.data?.items.filter(e=>e.id===expense).map(e=><IndependentExpenseApproval key={me.id+':'+listing+':'+shipment+':'+e.id+':'+e.version} listingId={listing} shipmentId={shipment} expense={e} summary={summary.data!} offset={offset} finance={finance} owner={me.id} refreshing={cap.isFetching||expenses.isFetching||summary.isFetching} onDone={refresh}/>)}
+ {finance&&!expenses.error&&!summary.error&&expenses.data?.items.filter(e=>e.id===expense).map(e=><ExecutedExpenseEvidence key={me.id+':'+listing+':'+shipment+':'+e.id+':'+e.version} listingId={listing} shipmentId={shipment} expense={e} summary={summary.data!}/>)}
  {summary.data.items.map(item=><Review key={item.id} item={item} gate={summary.data.executionEnabled&&!summary.isFetching} finance={finance&&!summary.error&&!summary.isFetching&&item.can_decide===true} shipment={item.shipment_id} owner={me.id} onDone={refresh}/>)}
  {!summary.data.items.length&&<p>No overrun requests.</p>}<button disabled={offset===0||summary.isFetching} onClick={()=>setOffset(Math.max(0,offset-100))}>Previous</button><button disabled={!summary.data.hasMore||summary.isFetching||offset>=100000} onClick={()=>setOffset(offset+100)}>Next</button></>}
  </Page>
