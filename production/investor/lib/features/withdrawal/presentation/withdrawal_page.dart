@@ -106,7 +106,10 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
                   children:[Text('Status: ${item.status} · hold: ${item.holdStatus}'),
                     Text('${item.bankName??'Bank'} ${item.lastFour??''}'),Text(item.createdAt),SelectableText(item.id)],
                 )),
-              if(data.history.hasMore)const Text('Showing the latest 100 requests only.'),
+              if(data.history.canLoadMore)
+                ScreenButton(label:'Load older withdrawals',onPressed:state.busy?null:cubit.loadMore)
+              else if(data.history.hasMore)
+                const Text('History limit reached. Refresh to view the latest requests.'),
             ],
           ]);
       },

@@ -13,6 +13,19 @@ void main(){
     expect(()=>validatedWithdrawalAmount('0',data),throwsFormatException);
     expect(()=>validatedWithdrawalAmount('1.001',data),throwsFormatException);
   });
+  test('history pagination advances by raw rows and deduplicates overlapping IDs',(){
+    Map<String,dynamic> row(String id)=>{'id':id,'amount_cents':'1001','status':'pending',
+      'hold_status':'active','created_at':'2026-01-01T00:00:00Z'};
+    final first=WithdrawalHistory.fromJson({'items':[row('a'),row('b')],'hasMore':true});
+    final second=WithdrawalHistory.fromJson({'items':[row('b'),row('c')],'hasMore':true});
+    final combined=first.append(second);
+    expect(combined.items.map((x)=>x.id),['a','b','c']);
+    expect(combined.nextOffset,4);
+    expect(combined.canLoadMore,isTrue);
+    final last=combined.append(WithdrawalHistory.fromJson({'items':[],'hasMore':false}));
+    expect(last.canLoadMore,isFalse);
+    expect(last.items.length,3);
+  });
   test('durable request retains exact bank version and amount',(){
     const intent=WithdrawalIntent('00000000-0000-0000-0000-000000000001',3,'1001','saved-key');
     expect(WithdrawalIntent.decode(intent.encode()).matches(intent),isTrue);

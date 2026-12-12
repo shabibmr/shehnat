@@ -28,13 +28,31 @@ class WithdrawalCubit extends Cubit<WithdrawalState> {
 
   Future<void> load() async {
     if(!_valid)return;
-    emit(const WithdrawalState(busy:true));
+    final receipt=state.receipt;
+    emit(WithdrawalState(busy:true,receipt:receipt));
     try {
       final saved=await store.read(account);
       final data=await WithdrawalData.load(api);
-      if(_valid)emit(WithdrawalState(data:data,intent:saved));
+      if(_valid)emit(WithdrawalState(data:data,intent:receipt==null?saved:null,receipt:receipt));
     } catch (_) {
-      if(_valid)emit(const WithdrawalState(error:'Unable to load withdrawal information. Refresh before continuing.'));
+      if(_valid)emit(WithdrawalState(receipt:receipt,error:receipt==null
+        ?'Unable to load withdrawal information. Refresh before continuing.'
+        :'Request recorded; withdrawal history could not be refreshed. Refresh information to view it.'));
+    }
+  }
+
+  Future<void> loadMore() async {
+    final before=state;
+    final data=before.data;
+    if(!_valid||before.busy||data==null||!data.history.canLoadMore)return;
+    emit(WithdrawalState(data:data,intent:before.intent,receipt:before.receipt,busy:true));
+    try {
+      final page=WithdrawalHistory.fromJson(await api.withdrawals(offset:data.history.nextOffset));
+      if(_valid)emit(WithdrawalState(data:WithdrawalData(data.options,data.wallet,data.history.append(page)),
+        intent:before.intent,receipt:before.receipt));
+    } catch (_) {
+      if(_valid)emit(WithdrawalState(data:data,intent:before.intent,receipt:before.receipt,
+        error:'Unable to load older withdrawals. Retry or refresh.'));
     }
   }
 
@@ -90,7 +108,11 @@ class WithdrawalCubit extends Cubit<WithdrawalState> {
           final stored=await store.read(account);
           if(stored!=null&&stored.matches(intent)){await store.clear(account);}
         } catch (_) {}
-        if(_valid)emit(WithdrawalState(data:data,receipt:receipt));
+        if(_valid){
+          // Never turn a confirmed receipt into an unresolved command if reads fail.
+          emit(WithdrawalState(receipt:receipt,busy:true));
+          await load();
+        }
       });
       if(_valid&&state.busy){emit(WithdrawalState(data:data,intent:retained,
         error:acquired?'Request not dispatched. Refresh access before continuing.':'Another window is resolving a withdrawal. Refresh before continuing.'));}

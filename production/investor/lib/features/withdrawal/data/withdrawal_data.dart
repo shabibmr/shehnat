@@ -38,9 +38,19 @@ class WithdrawalRecord {
 
 class WithdrawalHistory {
   WithdrawalHistory.fromJson(Map<String,dynamic> json)
-    : items=List.unmodifiable(reqItems(json,WithdrawalRecord.fromJson)),hasMore=reqBool(json,'hasMore');
+    : this._page(List.unmodifiable(reqItems(json,WithdrawalRecord.fromJson)),reqBool(json,'hasMore'));
+  WithdrawalHistory._page(this.items,this.hasMore):nextOffset=items.length;
+  const WithdrawalHistory._(this.items,this.hasMore,this.nextOffset);
   final List<WithdrawalRecord> items;
   final bool hasMore;
+  final int nextOffset;
+  bool get canLoadMore => hasMore && nextOffset > 0 && nextOffset <= 100000;
+  WithdrawalHistory append(WithdrawalHistory page) {
+    final byId={for(final item in items) item.id:item};
+    for(final item in page.items){byId.putIfAbsent(item.id,()=>item);}
+    return WithdrawalHistory._(List.unmodifiable(byId.values),
+      page.hasMore && page.items.isNotEmpty,nextOffset+page.nextOffset);
+  }
 }
 
 class WithdrawalData {
