@@ -28,12 +28,18 @@ for x in database/seeds/*.sql; do p -f "$x"; done
 p <<'SQL'
 BEGIN;
 DO $$
-DECLARE a uuid; pt uuid; w uuid; ext uuid;
+DECLARE a uuid; pt uuid; w uuid; ext uuid; owner_id uuid; country uuid;
 BEGIN
+ SELECT id INTO STRICT country FROM public.countries WHERE iso2='IN';
+ INSERT INTO public.users(email,password_hash,account_type,status)
+ VALUES('batch1-upgrade-owner@example.invalid','synthetic','staff','active') RETURNING id INTO owner_id;
+ INSERT INTO public.user_roles(user_id,role_id) SELECT owner_id,id FROM public.roles WHERE code='owner';
  INSERT INTO public.users(email,password_hash,account_type,status)
  VALUES('batch1-upgrade@example.invalid','synthetic','customer','active') RETURNING id INTO a;
- INSERT INTO public.parties(user_id,party_number,first_name,display_name,status,kyc_status)
- VALUES(a,left(uuidv7()::text,30),'Synthetic','Upgrade','active','pending') RETURNING id INTO pt;
+ INSERT INTO public.parties(user_id,party_number,first_name,display_name,date_of_birth,nationality_id,residence_country_id,status,kyc_status,kyc_verified_at)
+ VALUES(a,left(uuidv7()::text,30),'Synthetic','Upgrade','1990-01-01',country,country,'active','approved',now()) RETURNING id INTO pt;
+ INSERT INTO public.party_roles(party_id,role_code,status,approved_by,approved_at)
+ VALUES(pt,'investor','active',owner_id,now());
  SELECT id INTO STRICT w FROM public.ledger_accounts WHERE party_id=pt AND kind='wallet';
  SELECT id INTO STRICT ext FROM public.ledger_accounts WHERE code='external:clearing';
  PERFORM public.ledger_post('synthetic_test_credit','batch1-upgrade:'||uuidv7(),jsonb_build_array(jsonb_build_object('account_id',ext,'amount_cents','-9007199254740993'),jsonb_build_object('account_id',w,'amount_cents','9007199254740993')));
