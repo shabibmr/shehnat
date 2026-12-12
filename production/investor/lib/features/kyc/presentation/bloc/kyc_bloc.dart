@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shehnat_investor/api/api_client.dart';
 import '../../data/kyc_repository.dart';
+import '../../domain/kyc_data.dart';
 import 'kyc_event.dart';
 import 'kyc_state.dart';
 
