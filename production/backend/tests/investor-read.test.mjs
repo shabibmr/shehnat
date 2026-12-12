@@ -6,21 +6,27 @@ const party='00000000-0000-4000-8000-000000000002';
 const config={databaseUrl:'',issuer:'https://test.invalid/',audience:'test',jwksUrl:'https://test.invalid/jwks',port:8080,swagger:false};
 const verify=async token=>({issuer:config.issuer,subject:token,emailVerified:true});
 const actor={id:'user-1',account_type:'customer',party_id:party,permissions:['investment.create']};
-function poolFor(responses,queries=[]){return {query:async(sql,args)=>{
+const fingerprint='a'.repeat(64);
+const projectedPage=(items,summary={contributedCents:'0',refundedCents:'0',holdingCount:String(items.length)})=>[{items,summary,snapshot:fingerprint}];
+function poolFor(responses,queries=[],transactions=[]){
+ const query=async(sql,args)=>{
   if(sql.includes('FROM users u LEFT JOIN parties'))return {rows:[actor],rowCount:1};
+  if(/^(BEGIN |COMMIT$|ROLLBACK$)/.test(sql)){transactions.push(sql);return {rows:[],rowCount:0};}
   queries.push({sql,args});const rows=responses.shift()??[];return {rows,rowCount:rows.length};
-}};}
+ };
+ return {query,connect:async()=>({query,release(){}})};
+}
 test('own portfolio binds identity, contains no PII, and is not cached',async()=>{
   const queries=[];const rows=[{id,name:'Trade',contributed_cents:'9007199254740993',refunded_cents:'0'}];
-  const app=await buildApp(config,poolFor([rows],queries),verify);
-  try{const r=await app.inject({url:'/api/v1/me/portfolio',headers:{authorization:'Bearer a'}});assert.equal(r.statusCode,200);assert.equal(r.headers['cache-control'],'no-store');assert.equal(r.json().items[0].contributed_cents,'9007199254740993');assert.equal(r.json().hasMore,false);assert.deepEqual(queries[0].args,[party,0,101]);assert.match(queries[0].sql,/c.party_id=\$1 AND c.source='investor'/);assert.doesNotMatch(queries[0].sql,/email|display_name|buyer_name|SELECT \*/i);}finally{await app.close();}
+  const app=await buildApp(config,poolFor([projectedPage(rows,{contributedCents:'9007199254740993',refundedCents:'0',holdingCount:'1'})],queries),verify);
+  try{const r=await app.inject({url:'/api/v1/me/portfolio',headers:{authorization:'Bearer a'}});assert.equal(r.statusCode,200);assert.equal(r.headers['cache-control'],'no-store');assert.equal(r.json().items[0].contributed_cents,'9007199254740993');assert.equal(r.json().hasMore,false);assert.equal(r.json().summary.contributedCents,'9007199254740993');assert.equal(r.json().snapshot,fingerprint);assert.deepEqual(queries[0].args,[party,0,101]);assert.match(queries[0].sql,/c.party_id=\$1 AND c.source='investor'/);assert.doesNotMatch(queries[0].sql,/email|display_name|buyer_name|SELECT \*/i);}finally{await app.close();}
 });
 test('foreign portfolio detail is 404 and never reads journal references',async()=>{
   const queries=[];const app=await buildApp(config,poolFor([[]],queries),verify);
   try{const r=await app.inject({url:'/api/v1/me/portfolio/'+id,headers:{authorization:'Bearer a'}});assert.equal(r.statusCode,404);assert.equal(queries.length,1);assert.deepEqual(queries[0].args,[party,id]);}finally{await app.close();}
 });
 test('owned detail reads only the authenticated party contribution references',async()=>{
-  const queries=[];const app=await buildApp(config,poolFor([[{id,name:'Trade',listing_version_id:id}],[{id:'c-1',amount_cents:'5000',ledger_transaction_id:'j-1'}]],queries),verify);
+  const queries=[];const app=await buildApp(config,poolFor([[{id,name:'Trade',listing_version_id:id}],[{items:[{id:'c-1',amount_cents:'5000',ledger_transaction_id:'j-1'}],snapshot:fingerprint}]],queries),verify);
   try{const r=await app.inject({url:'/api/v1/me/portfolio/'+id,headers:{authorization:'Bearer a'}});assert.equal(r.statusCode,200);assert.deepEqual(queries[1].args,[party,id,0,101,id]);assert.match(queries[1].sql,/c.listing_version_id=\$5/);assert.equal(r.json().contributions[0].ledger_transaction_id,'j-1');assert.match(queries[1].sql,/c.party_id=\$1 AND c.listing_id=\$2/);}finally{await app.close();}
 });
 test('listing detail hides drafts and never returns an unavailable listing',async()=>{
@@ -32,7 +38,7 @@ test('authentication and UUID validation happen before investor reads',async()=>
   try{assert.equal((await app.inject('/api/v1/me/portfolio')).statusCode,401);assert.equal((await app.inject({url:'/api/v1/listings/not-a-uuid',headers:{authorization:'Bearer a'}})).statusCode,400);assert.equal(queries.length,0);}finally{await app.close();}
 });
 test('portfolio cap is visible rather than a silently incomplete account total',async()=>{
-  const app=await buildApp(config,poolFor([Array.from({length:101},(_,i)=>({id:String(i)}))]),verify);
+  const app=await buildApp(config,poolFor([projectedPage(Array.from({length:101},(_,i)=>({id:String(i)})))]),verify);
   try{const r=await app.inject({url:'/api/v1/me/portfolio',headers:{authorization:'Bearer a'}});assert.equal(r.json().items.length,100);assert.equal(r.json().hasMore,true);}finally{await app.close();}
 });
 
@@ -42,7 +48,7 @@ test('discovery filters are bound and page size is capped',async()=>{
 });
 test('wallet filters remain party scoped',async()=>{
  const queries=[];const app=await buildApp(config,poolFor([[]],queries),verify);
- try{const r=await app.inject({url:'/api/v1/me/wallet/transactions?kind=listing_investor_funding&direction=debit',headers:{authorization:'Bearer a'}});assert.equal(r.statusCode,200,r.body);assert.deepEqual(queries[0].args,[party,null,51,'listing_investor_funding','debit'])}finally{await app.close()}
+ try{const r=await app.inject({url:'/api/v1/me/wallet/transactions?kind=listing_investor_funding&direction=debit',headers:{authorization:'Bearer a'}});assert.equal(r.statusCode,200,r.body);assert.deepEqual(queries[0].args,[party,null,51,'listing_investor_funding','debit']);assert.match(queries[0].sql,/sum\(e\.amount_cents\)::text/);assert.match(queries[0].sql,/GROUP BY t\.id/);assert.match(queries[0].sql,/HAVING .*sum\(e\.amount_cents\)>0/)}finally{await app.close()}
 });
 
 test('approved shareholder investor projection uses only anonymous disclosure fields',async()=>{
@@ -65,4 +71,25 @@ test('ambiguous historical portfolio versions fail closed before journal lookup'
     assert.equal(queries.length,1);
     assert.equal(response.headers['cache-control'],'no-store');
   }finally{await app.close();}
+});
+
+test('selected historical holding uses owned version and one read-only repeatable snapshot',async()=>{
+ const queries=[],transactions=[];
+ const app=await buildApp(config,poolFor([[{id,listing_version_id:party}],[{items:[{id:'c-1'}],snapshot:fingerprint}]],queries,transactions),verify);
+ try{
+  const response=await app.inject({url:'/api/v1/me/portfolio/'+id+'?versionId='+party,headers:{authorization:'Bearer a'}});
+  assert.equal(response.statusCode,200,response.body);
+  assert.deepEqual(queries[0].args,[party,id,party]);
+  assert.match(queries[0].sql,/AND v.id=\$3/);
+  assert.deepEqual(queries[1].args,[party,id,0,101,party]);
+  assert.match(response.json().snapshot,/^[0-9a-f]{64}$/);
+  assert.deepEqual(transactions,['BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY','COMMIT']);
+ }finally{await app.close()}
+});
+test('changed portfolio fingerprint fails closed before returning another page',async()=>{
+ const app=await buildApp(config,poolFor([projectedPage([])]),verify);
+ try{
+  const response=await app.inject({url:'/api/v1/me/portfolio?offset=1&snapshot='+'b'.repeat(64),headers:{authorization:'Bearer a'}});
+  assert.equal(response.statusCode,409,response.body);assert.equal(response.json().code,'financial_snapshot_changed');
+ }finally{await app.close()}
 });

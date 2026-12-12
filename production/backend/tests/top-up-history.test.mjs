@@ -35,5 +35,20 @@ test('top-up history isolates authenticated owner; no initiation or payment post
   assert.equal((await pool.query("SELECT count(*)::int n FROM payment_transactions WHERE payment_request_id=ANY($1::uuid[])",[[own,foreign]])).rows[0].n,0);
   const privileges=await pool.query("SELECT has_table_privilege('shehnat_api_trade','public.payment_requests','INSERT,UPDATE,DELETE,TRUNCATE') AS writes,has_function_privilege('shehnat_api_trade','public.investor_top_up_history(uuid)','EXECUTE') AS reads");
   assert.deepEqual(privileges.rows[0],{writes:false,reads:true});
+  await pool.query("INSERT INTO payment_requests(party_id,provider_code,merchant_reference,amount_cents,status) SELECT $1,'synthetic-test',uuidv7()::text,12345,'review' FROM generate_series(1,51)",[p1]);
+  const firstPage=await call(first,'GET',path);
+  assert.equal(firstPage.statusCode,200,firstPage.body);
+  const page1=firstPage.json();
+  assert.equal(page1.items.length,50);assert.equal(page1.hasMore,true);assert.equal(page1.nextCursor,page1.items.at(-1).id);
+  const secondPage=await call(first,'GET',path+'?before='+page1.nextCursor);
+  assert.equal(secondPage.statusCode,200,secondPage.body);
+  const page2=secondPage.json();
+  assert.equal(page2.items.length,2);assert.equal(page2.hasMore,false);assert.equal(page2.nextCursor,null);
+  const ids=[...page1.items,...page2.items].map(x=>x.id);
+  assert.equal(new Set(ids).size,52);assert.ok(ids.includes(own));assert.ok(!ids.includes(foreign));
+  assert.equal((await call(first,'GET',path+'?before='+foreign)).statusCode,404);
+  assert.equal((await call(first,'GET',path+'?before=invalid')).statusCode,400);
+  const newPrivilege=await pool.query("SELECT has_function_privilege('shehnat_api_trade','public.investor_top_up_history_page(uuid,uuid)','EXECUTE') AS reads");
+  assert.equal(newPrivilege.rows[0].reads,true);
  }finally{await app.close();if(runtime!==pool)await runtime.end();await pool.end();}
 });

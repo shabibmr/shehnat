@@ -70,7 +70,7 @@ class WithdrawalCubit extends Cubit<WithdrawalState> {
       if(_valid&&generation==_generation){
         final denied=error is ApiException&&(error.status==401||error.status==403);
         emit(WithdrawalState(data:denied?null:data,intent:denied?null:before.intent,
-          receipt:denied?null:before.receipt,
+          receipt:before.receipt,
           error:'Unable to load older withdrawals. Retry or refresh.${safeSupportReference(error)}'));
       }
     }
