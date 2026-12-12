@@ -8,6 +8,12 @@ import 'package:shehnat_ui/shehnat_ui.dart';
 import 'features/access/domain/access_repository.dart';
 import 'features/access/data/broker_access_repository.dart';
 import 'features/onboarding/domain/registration.dart';
+import 'features/listings/data/listings_repository.dart';
+import 'features/listings/presentation/broker_overview_page.dart';
+import 'features/listings/presentation/owned_listings_page.dart';
+import 'features/listings/presentation/listing_detail_page.dart';
+import 'features/approvals/data/listing_review_repository.dart';
+import 'features/approvals/presentation/listing_review_page.dart';
 import 'features/access/presentation/bloc/access_bloc.dart';
 import 'features/access/presentation/bloc/access_event.dart';
 import 'features/access/presentation/bloc/access_state.dart';
@@ -28,11 +34,18 @@ class _DealBrokerAppState extends State<DealBrokerApp> {
   late final StreamSubscription<AccessState> subscription;
   Locale locale = const Locale('en');
   bool _scopeReplaced = false;
+  late final ListingsRepository? listings;
+  late final ListingReviewRepository? reviews;
 
   @override
   void initState() {
     super.initState();
     access = AccessBloc(widget.repository);
+    final api=widget.profileRepository?.api;
+    // Integrate the read slice first; commands remain gated pending contract
+    // and exact-receipt acceptance. Repositories share the existing session.
+    listings=api==null?null:ListingsRepository(api,post:(_,_) async => throw StateError('Batch 2 writes unavailable'),put:(_,_) async => throw StateError('Batch 2 writes unavailable'),allowWrites:false);
+    reviews=api==null?null:ListingReviewRepository(api,(_,_) async => throw StateError('Batch 2 writes unavailable'),allowWrites:false);
     router = GoRouter(
       initialLocation: widget.initialLocation,
       redirect: (context, state) {
@@ -45,8 +58,19 @@ class _DealBrokerAppState extends State<DealBrokerApp> {
       routes: [
         GoRoute(path: '/access', builder: (context, state) => const _AccessPage()),
         GoRoute(path: '/profile', builder: (context, state) => _ApprovedProfilePage(repository: widget.profileRepository)),
+        GoRoute(path: '/listings/:id', builder: (context,state) {
+          final repo=listings,id=state.pathParameters['id']!;
+          if(repo==null||!repo.isCurrent)return const _AccessPage();
+          return ListingDetailPage(repository:repo,id:id,onReview:()=>context.push('/listings/$id/review'));
+        }),
+        GoRoute(path: '/listings/:id/review', builder: (context,state) {
+          final repo=reviews,id=state.pathParameters['id']!;
+          if(repo==null||!repo.isCurrent)return const _AccessPage();
+          return Scaffold(appBar:AppBar(title:Text(_label(context,'Listing review','مراجعة الصفقة'))),
+            body:ListingReviewPage(repository:repo,listingId:id,onEdit:()=>context.go('/listings/$id')));
+        }),
         for (var i = 0; i < _sections.length; i++)
-          GoRoute(path: _sections[i].path, builder: (context, state) => _WorkspacePage(index: i,onSignOut:widget.onSignOut,showProfile:widget.profileRepository!=null)),
+          GoRoute(path: _sections[i].path, builder: (context, state) => _WorkspacePage(index: i,onSignOut:widget.onSignOut,showProfile:widget.profileRepository!=null,listings:listings)),
       ],
     );
     subscription = access.stream.listen((_) => router.refresh());
@@ -134,7 +158,8 @@ const _sections = [
 ];
 
 class _WorkspacePage extends StatelessWidget {
-  const _WorkspacePage({required this.index,this.onSignOut,required this.showProfile});
+  const _WorkspacePage({required this.index,this.onSignOut,required this.showProfile,this.listings});
+  final ListingsRepository? listings;
   final bool showProfile;
   final int index;
   final VoidCallback? onSignOut;
@@ -146,7 +171,12 @@ class _WorkspacePage extends StatelessWidget {
       appBar: AppBar(title: Text(_label(context, section.en, section.ar)),actions:[if(showProfile) TextButton(onPressed:()=>context.go('/profile'),child:Text(_label(context,'Profile','الملف الشخصي'))),if(onSignOut!=null) TextButton(onPressed:onSignOut,child:Text(_label(context,'Sign out','تسجيل الخروج')))]),
       body: LayoutBuilder(builder: (context, constraints) {
         final wide = constraints.maxWidth >= 840;
-        final content = Center(child: Padding(
+        final repo=listings;
+        final Widget content = repo!=null&&repo.isCurrent&&index==0
+          ? BrokerOverviewPage(repository:repo,onListings:()=>context.go('/listings'))
+          : repo!=null&&repo.isCurrent&&index==1
+          ? OwnedListingsPage(repository:repo,onOpen:(listing)=>context.push('/listings/${listing.id}'),canCreate:false)
+          : Center(child: Padding(
           padding: const EdgeInsets.all(24),
           child: Text(_label(context, 'Features pending integration', 'الميزات قيد الربط')),
         ));
