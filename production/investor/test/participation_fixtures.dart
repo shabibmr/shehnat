@@ -89,6 +89,9 @@ class InvestorFixture {
   bool? currentVerification;
   bool listingsFailure=false;
   bool portfolioHasMore=false;
+  bool topUpFailure=false;
+  bool topUpHasMore=false;
+  List<Map<String,dynamic>> topUps=[];
   bool statementJourney=false;
   final statementQueries=<Map<String,String>>[];
   final portfolioQueries=<Map<String,String>>[];
@@ -201,6 +204,10 @@ class InvestorFixture {
         body={'requestEnabled':false,'externalPayoutEnabled':false,'maxAmountCents':'1000000000','banks':[],'hasMoreBanks':false};
       } else if (path == '/api/v1/me/withdrawals') {
         body={'items':[],'hasMore':false,'externalPayoutEnabled':false};
+      } else if (path == '/api/v1/me/wallet/top-ups') {
+        if (topUpFailure) return http.Response(jsonEncode({'code':'unavailable'}),503);
+        body = {'currency':'USD','initiationEnabled':false,
+          'unavailableReason':'payment_provider_not_configured','items':topUps, 'hasMore':topUpHasMore};
       } else if (path == '/api/v1/me/wallet/transactions') {
         statementQueries.add(r.url.queryParameters);
         if (!statementJourney) {

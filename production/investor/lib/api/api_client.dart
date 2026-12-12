@@ -283,6 +283,9 @@ class InvestorApi {
   Future<Map<String,dynamic>> markNotificationRead(String id) =>
       _client.sendJson('POST','/api/v1/me/notifications/${Uri.encodeComponent(id)}/read',{});
 
+  Future<Map<String, dynamic>> topUpHistory() =>
+      _client.getJson('/api/v1/me/wallet/top-ups');
+
   Future<Map<String, dynamic>> walletTransactions({
     int? limit,
     String? before,

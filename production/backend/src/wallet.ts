@@ -22,6 +22,10 @@ export function registerWallet(app:FastifyInstance,pool:Pool,verify:Verify){
  const r=await pool.query("SELECT t.id,t.kind,t.posted_at,e.amount_cents::text AS amount_cents,la.kind AS account_kind FROM ledger_entries e JOIN ledger_accounts la ON la.id=e.account_id JOIN ledger_transactions t ON t.id=e.transaction_id WHERE la.party_id=$1 AND la.kind='wallet' AND t.status='posted' AND ($2::uuid IS NULL OR t.id<$2::uuid) AND ($4::text IS NULL OR t.kind=$4) AND ($5::text IS NULL OR ($5='credit' AND e.amount_cents>0) OR ($5='debit' AND e.amount_cents<0)) ORDER BY t.id DESC LIMIT $3",[p,req.query.before??null,limit+1,req.query.kind??null,req.query.direction??null]);
  return {items:r.rows.slice(0,limit),nextCursor:r.rows.length>limit?r.rows[limit-1].id:null};
  });
+ app.get('/api/v1/me/wallet/top-ups',{schema:{security}},async(req,reply)=>{
+ const a=await actor(req,pool,verify);customer(a);reply.header('Cache-Control','no-store');
+ try{return (await pool.query('SELECT public.investor_top_up_history($1) result',[a.id])).rows[0].result}catch(e){if((e as {code?:string}).code==='42501')throw new ApiError(403,'forbidden');throw e}
+ });
  const uuid={type:'string',pattern:'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}
  });
  for(const isStaff of [false,true])app.get<{Querystring:{offset?:string}}>(isStaff?'/api/v1/staff/withdrawals':'/api/v1/me/withdrawals',{schema:{security,...(isStaff?{response:adminTreasuryResponses.withdrawalList}:{}),querystring:{type:'object',additionalProperties:false,properties:{offset:{type:'string',pattern:'^(?:0|[1-9][0-9]{0,4}|100000)$'}}}}},async(req,reply)=>{const a=await actor(req,pool,verify);if(isStaff)staff(a,'treasury.manage');else customer(a);reply.header('Cache-Control','no-store');try{return (await pool.query('SELECT public.withdrawal_list($1,$2,$3) result',[a.id,isStaff,Number(req.query.offset??0)])).rows[0].result}catch(e){fail(e)}});
