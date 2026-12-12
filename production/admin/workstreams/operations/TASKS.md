@@ -39,3 +39,9 @@ Establish Step lifecycle before amendments and downstream operational views. Coo
 - Update this scoped tracker and the corresponding canonical Admin tracker entries without replacing or reformatting unrelated tasks. Coordinate canonical tracker updates during PR integration.
 - Commit, push and open a pull request when implementation is ready; do not merge without required review/CI.
 - Staging UAT and business, financial and Sharia approvals remain separate. No deployment, live migration, financial activation or gate changes without explicit authorization.
+
+## Candidate — 2026-12-12
+- ADM-082: listing-linked execution view with actor-aware start/verify and activation confirmation; exact current version, server gates, independent verification retained. Required document list is read-only; evidence completion, assignment and skips pending.
+- ADM-083: scoped expense history, exact paid amounts and payment gate display; amendments/expense proposals pending BE-20 and verified evidence workflow.
+- ADM-086: per-shipment ordered execution timeline; global dashboard and overdue policy remain pending.
+- ADM-085: policy and independent write-off/resale commands not implemented. No migration, gate changes or acceptance claims. Defensive decoding and transition unit regressions authored, not run.
