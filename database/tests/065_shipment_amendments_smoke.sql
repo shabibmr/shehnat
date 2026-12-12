@@ -520,5 +520,5 @@ BEGIN
   IF NOT EXISTS(SELECT 1 FROM public.notifications n WHERE n.dedupe_key='outbox-domain:'||notice.id::text AND n.recipient_user_id=manager_user AND n.status='delivered' AND n.channel='in_app' AND n.template_code=notice.event_type AND n.payload=jsonb_build_object('entityId',notice.aggregate_id,'eventId',notice.id,'version',(notice.payload->>'version')::integer)) THEN RAISE EXCEPTION 'shipment notice recipient or payload mismatch'; END IF;
  END LOOP;
 
-END $;
+END $$;
 ROLLBACK;

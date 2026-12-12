@@ -5424,6 +5424,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/staff/approvals/{id}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    before?: string;
+                    limit?: string;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: {
+                                authoredByMe: boolean;
+                                body: string;
+                                /** Format: date-time */
+                                createdAt: string;
+                                id: string;
+                                /** @enum {string} */
+                                visibility: "internal" | "participant";
+                            }[];
+                            nextBefore: string | null;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        body: string;
+                        version: number;
+                        /** @enum {string} */
+                        visibility: "internal" | "participant";
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            applicationId: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            id: string;
+                            /** @enum {string} */
+                            visibility: "internal" | "participant";
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/staff/approvals/{id}/history": {
         parameters: {
             query?: never;
@@ -14150,16 +14238,27 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
+                            amendmentActions: {
+                                [key: string]: string;
+                            };
                             /** @enum {boolean} */
-                            amendmentAware: false;
+                            amendmentAware: true;
                             /** Format: date-time */
                             asOf: string;
                             /** @enum {string} */
                             dateBasis: "created_at_utc";
+                            /** @enum {string} */
+                            effectiveStepBasis: "current_approved_shipments_created_in_window";
+                            effectiveStepCurrentStatuses: {
+                                [key: string]: string;
+                            };
                             executionActions: {
                                 [key: string]: string;
                             };
                             expenseCurrentStatuses: {
+                                [key: string]: string;
+                            };
+                            incidentActions: {
                                 [key: string]: string;
                             };
                         };
