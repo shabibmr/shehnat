@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'package:flutter/foundation.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -60,7 +59,7 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     _repository = widget.sessionRepository ??
-        (kDebugMode ? ApiSessionRepository(baseUrl: apiBaseUrl, tokenStore: SecureTokenStore()) : const UnconfiguredSessionRepository());
+        (devTokenEnabled ? ApiSessionRepository(baseUrl: apiBaseUrl, tokenStore: SecureTokenStore()) : const UnconfiguredSessionRepository());
     _auth = AuthBloc(_repository);
     _replaceScope(null, null);
     // Update dependencies before notifying the router of a session change.

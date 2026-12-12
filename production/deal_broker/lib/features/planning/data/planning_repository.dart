@@ -27,6 +27,10 @@ final class PlanningRepository {
   Future<String> uploadEvidence(String filename,Uint8List bytes) async {
     if(!allowUpload)throw StateError('Evidence upload unavailable');
     await requireWriter();
+    final account=await api.get('/api/v1/me');
+    if(!isCurrent||account['permissions'] is! List||!(account['permissions'] as List).contains('application.submit')){
+      throw StateError('Evidence permission required');
+    }
     if (filename.trim().isEmpty||filename.length>200||filename.contains('/')||
         filename.contains('\\')||bytes.isEmpty||bytes.length>5*1024*1024) {
       throw const FormatException('Invalid evidence');
@@ -38,6 +42,7 @@ final class PlanningRepository {
     final result=await post('/api/v1/me/documents',{'documentType':'listing_evidence',
       'filename':filename,'mimeType':mime,'base64':base64Encode(bytes)});
     if(!isCurrent||result['scanStatus']!='clean')throw StateError('Evidence scan not clean');
+    planId(result['documentId']);
     return planId(result['documentVersionId']);
   }
 

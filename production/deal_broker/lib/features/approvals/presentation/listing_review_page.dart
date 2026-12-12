@@ -95,7 +95,7 @@ class _ReviewBodyState extends State<_ReviewBody>{
            variant:accept?ShehnatButtonVariant.primary:ShehnatButtonVariant.secondary,
            onPressed:enabled&&bloc.repo.allowTerms&&comparable(s,o)?()=>confirm(s,ReviewRespond(s,o,accept),accept?tr('Accept revised terms?','قبول الشروط المعدلة؟'):tr('Decline revised terms?','رفض الشروط المعدلة؟'),
              '${o.reason}\n${o.capital}% · ${o.profit}% · USD ${reviewMoney(o.minimum)}'):null),
-       ]else if(o.decision==null)Text(tr('Offer no longer actionable','العرض غير متاح للإجراء')),
+       ]else if(o.decision==null)Text(!o.expires.isAfter(now)?tr('Offer expired — refresh before further action','انتهت صلاحية العرض — حدّث قبل أي إجراء'):tr('Offer no longer actionable','العرض غير متاح للإجراء')),
      ])),
      if(l.returned&&!s.hasPendingOffer(now))ShehnatButton(label:tr('Reopen for correction','إعادة فتح للتصحيح'),
        onPressed:enabled?()=>confirm(s,ReviewReopen(s),tr('Reopen listing?','إعادة فتح الصفقة؟'),tr('Reopen changes the server status to draft. A new revision is required before resubmission; planning writes may still be unavailable.','تعود الصفقة إلى المسودة. يلزم حفظ نسخة جديدة قبل إعادة الإرسال؛ قد لا يكون تحرير الخطة متاحاً بعد.')):null),

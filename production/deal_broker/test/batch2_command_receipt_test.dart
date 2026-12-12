@@ -236,6 +236,39 @@ void main(){
       expect(posts,1);
     });
   }
+  for(final mode in ['clean','nonclean','wrong document id','wrong version id','lost response','revoked session','missing permission','bad filename','oversized']){
+    test('generic evidence: $mode',()async{
+      final lease=SessionLease(()async=>'synthetic');
+      var posts=0;
+      final bytes=Uint8List.fromList([37,80,68,70,45,49,46,55]);
+      final api=BrokerApiClient('https://example.test',lease,MockClient((request)async{
+        if(request.method=='POST'){
+          expect(request.url.path,'/api/v1/me/documents');posts++;
+          expect(jsonDecode(request.body),{'documentType':'listing_evidence','filename':'synthetic.pdf',
+            'mimeType':'application/pdf','base64':base64Encode(bytes)});
+          if(mode=='lost response')throw StateError('Response lost');
+          if(mode=='revoked session')lease.revoke();
+          return json({'documentId':mode=='wrong document id'?'bad':id,
+            'documentVersionId':mode=='wrong version id'?'bad':approval,'scanStatus':mode=='nonclean'?'pending':'clean'});
+        }
+        final value=account(request.url.path);
+        if(request.url.path=='/api/v1/me'&&mode!='missing permission'){
+          value['permissions']=['listing.create','application.submit'];
+        }
+        return json(value);
+      }));
+      addTearDown(api.invalidate);
+      final repo=PlanningRepository(api,post:(p,b)=>api.post(p,b),put:(p,b)=>api.put(p,b));
+      final name=mode=='bad filename'?'../synthetic.pdf':'synthetic.pdf';
+      final data=mode=='oversized'?Uint8List(5*1024*1024+1):bytes;
+      if(mode=='clean'){
+        expect(await repo.uploadEvidence(name,data),approval);
+      }else{
+        await expectLater(repo.uploadEvidence(name,data),throwsA(anything));
+      }
+      expect(posts,const ['missing permission','bad filename','oversized'].contains(mode)?0:1);
+    });
+  }
   test('read-only planning and review repositories refuse commands before network',()async{
     final api=BrokerApiClient('https://example.test',SessionLease(()async=>'synthetic'),MockClient((_)async{
       fail('Read-only command must not dispatch');

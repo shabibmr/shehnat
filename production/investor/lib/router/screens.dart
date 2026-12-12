@@ -16,7 +16,7 @@ class AppScreen {
   final ScreenGroup group;
 }
 
-/// Fifteen investor routes. Splash is the restore state on Welcome.
+/// Investor routes. Session restore is rendered on Welcome.
 const investorScreens = <AppScreen>[
   AppScreen(
     id: 'AUTH-02',
@@ -29,15 +29,14 @@ const investorScreens = <AppScreen>[
     id: 'AUTH-03',
     path: '/login',
     title: 'Login',
-    purpose:
-        'Sign in. Password login is not on the server. OIDC is still open.',
+    purpose: 'Sign in with Google to access your Investor account.',
     group: ScreenGroup.investor,
   ),
   AppScreen(
     id: 'REG-01',
     path: '/register',
     title: 'Register',
-    purpose: 'Create an individual investor. The server accepts this only after a verified OIDC email.',
+    purpose: 'Create an individual Investor account using your verified Google email.',
     group: ScreenGroup.investor,
   ),
   AppScreen(
@@ -73,14 +72,14 @@ const investorScreens = <AppScreen>[
     id: 'SHP-03',
     path: '/shipments/:id',
     title: 'Shipment detail',
-    purpose: 'Listing figures, funding progress and the risk note. Investor detail is not a server route yet.',
+    purpose: 'Review shipment figures, funding progress and current investment terms.',
     group: ScreenGroup.investor,
   ),
   AppScreen(
     id: 'SHP-11',
     path: '/shipments/:id/invest',
     title: 'Invest',
-    purpose: 'Enter a contribution in cents. The funding gate is closed until the server enables it.',
+    purpose: 'Enter a USD contribution and review the approved terms before confirming.',
     group: ScreenGroup.investor,
   ),
   AppScreen(
@@ -94,15 +93,14 @@ const investorScreens = <AppScreen>[
     id: 'INV-03',
     path: '/portfolio/:id',
     title: 'Investment detail',
-    purpose: 'Shipment progress and the settlement statement for one holding.',
+    purpose: 'View shipment progress and posted return information for this holding.',
     group: ScreenGroup.investor,
   ),
   AppScreen(
     id: 'WAL-01',
     path: '/wallet',
     title: 'Wallet',
-    purpose:
-        'Balance, holds and the wallet statement. Amounts are integer cents.',
+    purpose: 'View your available balance, holds and transaction history.',
     group: ScreenGroup.investor,
   ),
   AppScreen(
@@ -126,6 +124,13 @@ const investorScreens = <AppScreen>[
     purpose: 'Personal details, KYC, notifications and sign out.',
     group: ScreenGroup.investor,
   ),
+  AppScreen(
+    id: 'PROF-02',
+    path: '/profile/notifications',
+    title: 'Notifications',
+    purpose: 'View your notifications and mark them as read.',
+    group: ScreenGroup.investor,
+  ),
 ];
 
 /// Two extra routes, shown only when equity access is on.
@@ -134,14 +139,14 @@ const equityScreens = <AppScreen>[
     id: 'EQ-01',
     path: '/profile/equity',
     title: 'Equity',
-    purpose: 'Equity capital and treasury position. Administration turns this on. The app cannot grant it.',
+    purpose: 'View the equity information available to your account.',
     group: ScreenGroup.equity,
   ),
   AppScreen(
     id: 'EQ-07',
     path: '/profile/equity/treasury',
     title: 'Treasury profit',
-    purpose: 'Treasury profit statement. 75% is allocated to equity investors and 25% stays with treasury. The split among investors is not approved yet.',
+    purpose: 'View the Treasury distributions posted to your account.',
     group: ScreenGroup.equity,
   ),
 ];
