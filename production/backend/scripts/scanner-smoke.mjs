@@ -27,10 +27,13 @@ try {
  const ciphertext=await readFile(file);
  assert.equal(ciphertext.includes(clean),false);
  assert.equal((await lstat(file)).mode&0o777,0o600);
- await assert.rejects(store.read(saved.storageKey,'wrong-key',saved.sha256));
+ await assert.rejects(store.read(saved.storageKey,'wrong-key',saved.sha256),e=>e.statusCode===503&&e.code==='evidence_key_unavailable');
+ const wrongKey=Buffer.from(env.KYC_ENCRYPTION_KEY_HEX,'hex');wrongKey[0]^=1;
+ const wrongStore=evidenceStore({...env,KYC_ENCRYPTION_KEY_HEX:wrongKey.toString('hex')});
+ await assert.rejects(wrongStore.read(saved.storageKey,saved.keyId,saved.sha256),e=>e.statusCode===503&&e.code==='evidence_corrupt');
  const modified=Buffer.from(ciphertext);modified[12]^=1;
  await writeFile(file,modified);
- await assert.rejects(store.read(saved.storageKey,saved.keyId,saved.sha256));
+ await assert.rejects(store.read(saved.storageKey,saved.keyId,saved.sha256),e=>e.statusCode===503&&e.code==='evidence_corrupt');
  await store.remove(saved.storageKey);
  // Standard EICAR harmless antivirus test file, scanned directly at the storage boundary.
  const eicar=Buffer.from('X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*','ascii');
