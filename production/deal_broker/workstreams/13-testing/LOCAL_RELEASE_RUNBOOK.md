@@ -54,8 +54,8 @@ No deployment or activation from this branch.
 
 ## Manual GitHub Actions on shehnat-mac-mini
 
-Register the dedicated runner with the custom label `shehnat-mac-mini` in addition
-to `self-hosted` and `macOS`. The runner name must also be shehnat-mac-mini.
+The workflow selects a runner with labels `self-hosted`, `macOS`, `ARM64`, and
+`shehnat`. No specific runner name is required.
 Install the pinned Flutter SDK and required tools in the runner service's PATH.
 Only manually dispatch reviewed, trusted branch code on this persistent machine.
 The existing workflow's GitHub-hosted jobs are skipped for this mode.

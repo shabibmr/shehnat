@@ -104,17 +104,17 @@ jobs:
   mac-mini:
     # Never execute pull-request or push jobs on the persistent host.
     if: github.event_name == 'workflow_dispatch' && inputs.runner_target == 'mac-mini'
-    runs-on: [self-hosted, macOS, shehnat-mac-mini]
+    runs-on: [self-hosted, macOS, ARM64, shehnat]
     timeout-minutes: 120
     defaults:
       run:
         working-directory: production/deal_broker
     steps:
-      - name: Confirm dedicated runner identity
+      - name: Confirm runner platform
         shell: bash
         run: |
-          test "$RUNNER_NAME" = shehnat-mac-mini
           test "$(uname -s)" = Darwin
+          test "$(uname -m)" = arm64
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
