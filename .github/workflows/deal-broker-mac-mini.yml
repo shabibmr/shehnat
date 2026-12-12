@@ -1,0 +1,70 @@
+name: Deal Broker Mac mini verification
+on:
+  workflow_dispatch:
+    inputs:
+      source_branch:
+        description: Trusted Deal Broker branch to verify
+        type: choice
+        options:
+          - feat/dbr-13-testing
+          - feat/deal-broker-app
+        default: feat/dbr-13-testing
+      targets:
+        description: Flutter build targets (web always runs)
+        type: choice
+        options: [web, android, ios, all]
+        default: all
+      backend:
+        description: Backend verification mode
+        type: choice
+        options: [none, unit, disposable-db]
+        default: disposable-db
+permissions:
+  contents: read
+concurrency:
+  group: shehnat-mac-mini-deal-broker
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, macOS, shehnat-mac-mini]
+    timeout-minutes: 120
+    steps:
+      - name: Validate manual selections
+        shell: bash
+        env:
+          SOURCE_BRANCH: ${{ inputs.source_branch }}
+          TARGETS: ${{ inputs.targets }}
+          BACKEND: ${{ inputs.backend }}
+        run: |
+          set -euo pipefail
+          case "$SOURCE_BRANCH" in feat/dbr-13-testing|feat/deal-broker-app) ;; *) exit 2;; esac
+          case "$TARGETS" in web|android|ios|all) ;; *) exit 2;; esac
+          case "$BACKEND" in none|unit|disposable-db) ;; *) exit 2;; esac
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ inputs.source_branch }}
+          persist-credentials: false
+          clean: true
+      - name: Verify local tools and run consolidated suite
+        shell: bash
+        working-directory: production/deal_broker
+        env:
+          TARGETS: ${{ inputs.targets }}
+          BACKEND: ${{ inputs.backend }}
+        run: |
+          set -euo pipefail
+          # Support Homebrew and pre-installed Flutter without downloading SDKs.
+          export PATH="$HOME/flutter/bin:$HOME/development/flutter/bin:$HOME/.local/bin:/opt/homebrew/bin:/opt/homebrew/opt/node@24/bin:/opt/homebrew/opt/libpq/bin:/usr/local/bin:$PATH"
+          command -v flutter
+          command -v python3
+          test -f scripts/verify-release.sh || { echo 'Verification script missing; integrate Group 13 first.' >&2; exit 1; }
+          args=("$TARGETS")
+          case "$BACKEND" in
+            none) ;;
+            unit) args+=(--backend);;
+            disposable-db) args+=(--disposable-db);;
+            *) exit 2;;
+          esac
+          echo "Verified source selection: $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+          bash scripts/verify-release.sh "${args[@]}"
