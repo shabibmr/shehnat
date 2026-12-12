@@ -51,7 +51,9 @@ class ApiClient {
   void _rejectSession() {
     final notify = onSessionRejected;
     if (notify == null || _closed || _rejected ||
-        _sessionIsCurrent?.call() == false) return;
+        _sessionIsCurrent?.call() == false) {
+      return;
+    }
     _rejected = true;
     notify();
   }
