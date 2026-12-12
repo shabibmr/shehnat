@@ -36,3 +36,31 @@ test('MFA acceptance checks denied staff, allowed staff and customer isolation',
  assert.match(await verifyMfa(input,fetcher),/passed/);
  await assert.rejects(verifyMfa(input,async()=>reply(200,{accountType:'staff'})),/Google-only staff denied/);
 });
+
+// STG-01: effective Compose configuration regression cases.
+import {validateCompose} from './compose-preflight.mjs';
+function fixture(){
+ const sec={security_opt:['no-new-privileges:true']};
+ const env={FIREBASE_PROJECT_ID:'shehnat-staging',FIREBASE_API_KEY:'synthetic',REQUIRE_STAFF_MFA:'true',PORT:'8080',ENABLE_SWAGGER:'false',SHEHNAT_RUNTIME_ENV:'staging',REQUIRE_VERIFIED_DB_TLS:'true',KYC_STORAGE_DIR:'/var/lib/shehnat/evidence',KYC_CLAMSCAN_PATH:'/usr/bin/clamscan',KYC_ENCRYPTION_KEY_ID:'staging-v1'};
+ const v=(source,target,read_only=false)=>({type:'volume',source,target,read_only});
+ return {services:{backend:{...sec,environment:env,cap_drop:['ALL'],healthcheck:{test:['CMD','node']},volumes:[v('evidence','/var/lib/shehnat/evidence'),v('signatures','/var/lib/clamav',true)]},'scanner-update':{...sec,volumes:[v('signatures','/var/lib/clamav')]},web:{...sec,ports:[{host_ip:'127.0.0.1',published:'18080',target:8080,protocol:'tcp'}],depends_on:{backend:{condition:'service_healthy'}},build:{args:{VITE_FIREBASE_API_KEY:'synthetic',VITE_FIREBASE_PROJECT_ID:'shehnat-staging'}}}},volumes:{evidence:{name:'shehnat-staging_evidence'},signatures:{name:'shehnat-staging_signatures'}}};
+}
+test('effective Compose model accepts pinned staging settings and rejects unsafe changes',()=>{
+ const good=()=>{const m=fixture();Object.assign(m.services.backend.environment,env);return m};
+ assert.deepEqual(validateCompose(good()),{mfaEnforced:true});
+ for(const mutate of [m=>m.services.web.ports[0].host_ip='0.0.0.0',
+m=>m.services.web.ports[0].published='8081',
+m=>m.services.backend.ports=[{published:'8080'}],
+m=>m.services.backend.environment.REQUIRE_VERIFIED_DB_TLS='false',
+m=>m.services.backend.environment.ENABLE_SWAGGER='true',
+m=>m.services.backend.volumes[1].read_only=false,
+m=>m.services.web.build.args.VITE_FIREBASE_PROJECT_ID='other',
+m=>m.services['scanner-update'].privileged=true,
+m=>m.services.backend.cap_add=['SYS_ADMIN'],
+m=>m.volumes.evidence.name='production_evidence',
+m=>m.services.web.depends_on.backend.condition='service_started',
+m=>m.services.backend.volumes.push({type:'bind',source:'/var/run/docker.sock',target:'/var/run/docker.sock'}),
+m=>m.services.backend.environment.KYC_ENCRYPTION_KEY_ID='changed',
+m=>m.services.backend.healthcheck.disable=true]){const m=good();mutate(m);assert.throws(()=>validateCompose(m),/Unsafe effective staging Compose configuration/)}
+ const bad=good();bad.services.backend.environment.DATABASE_URL=env.DATABASE_URL.replace('verify-full','require');assert.throws(()=>validateCompose(bad),/Invalid staging configuration/);
+});

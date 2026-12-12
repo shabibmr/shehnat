@@ -51,7 +51,7 @@ Groups 01 and 02 can run in parallel, then Group 03 establishes restricted stagi
 
 | ID | Status | Work package |
 | --- | --- | --- |
-| STG-01 | Open | Verify VPS, Docker/Compose configuration and deployment environment settings. |
+| STG-01 | Implemented — live evidence pending | Verify VPS, Docker/Compose configuration and deployment environment settings. |
 | STG-02 | Open | Reconcile actual Supabase migration history, full filenames, checksums and applied receipts against main. |
 | STG-03 | Open | Prepare and validate outstanding append-only migrations; test fresh and upgrade paths. |
 | STG-04 | Open | Verify restricted runtime database permissions, grants and privileged-operation denials. |
@@ -314,3 +314,7 @@ All eleven workflows passed on candidate `0d9fa96eba71e425b2f0dde5ab01e93116cbc5
 ADM-006, ADM-010 and ADM-011 meet their stated local integration, scoped API generation and main review regression engineering requirements. Tracker moves from 54/102 to 57/102 checked; 45 remain open. No staging UAT or cross-browser production acceptance inferred. ENG-08 register: ten ancestry-only archived IDs resolve as ancestors of main, eleven other IDs match historical PR heads. Exact last position of deleted refs cannot independently be reconstructed from current refs; the register is commit/PR evidence, not proof of final deleted branch tips.
 
 **Release caveat:** main has advanced to `a06fdf91749df32a6518dd8eb0b564cb13cc2bbc` through subsequent Investor authentication changes (seven Investor files compared to accepted SHA). Current-main restricted PG18 and Investor validation passed, but browser jobs were deferred at the newer revision. This documentation-only closure records historical exact-SHA engineering acceptance, not release acceptance of the newer main. Before Group 03 test deployment, select the exact release SHA and run all three required browser jobs; no gate relaxation. No staging deployment, migration, production credentials, policy approval or financial activation. Continue Group 02 staging infrastructure/security; residual role/action, live Firebase, cross-browser, financial and business acceptance stay with Groups 02–10.
+
+
+## Group 02 — STG-01 engineering checkpoint
+Baseline `f8440d2727b7d5c5c91d07f505cf2d33914dc37e`. Effective Compose configuration validation added before any build or container change: pinned loopback web port, no backend/scanner publication, restricted staging identity and verified TLS, runtime markers, named evidence/signature volume isolation, matching Firebase build/runtime settings, backend readiness and container privilege checks. Pure JavaScript logic exercised with 1 accepted configuration and 14 rejected mutations; Node unit and actual Compose rendering tests authored, consolidated CI pending. Host-side Node.js is now a prerequisite; verify version and availability before deployment. Dedicated VPS/SSH/host isolation and actual runtime settings remain unverified. STG-01 is implemented, not live-verified; STG-02–10 remain open. No live changes, migrations, deployment, provider configuration, financial activation or tracker checkbox closure.

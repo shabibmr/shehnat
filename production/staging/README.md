@@ -53,3 +53,6 @@ Staging Compose enables `REQUIRE_VERIFIED_DB_TLS=true`; all deployed runtime con
 
 ## ADM-017 / ADM-089 / ADM-090 rollout
 See [STAGING_ROLLOUT.md](STAGING_ROLLOUT.md) for explicit deployment preflight, authenticated MFA acceptance and the opt-in synthetic customer seed command. The GitHub staging variable REQUIRE_STAFF_MFA must now be explicitly true or false.
+
+## Effective Compose preflight (STG-01)
+The deployment host must have Node.js 22+ installed and Docker Compose v2 with JSON config output. Before build or container changes, the deployment script pipes the effective Compose model directly to the fail-closed validator. Do not print or save rendered Compose JSON: it contains credentials. From the staging directory, the same read-only check can be run with `docker compose --project-name shehnat-staging --env-file "$STAGING_ENV_FILE" -f compose.yml config --format json | node compose-preflight.mjs` using the private mode-600 environment file. This does not establish host isolation, firewall, TLS termination, live database configuration or financial-gate status. Record those separately before acceptance.
