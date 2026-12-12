@@ -67,7 +67,17 @@ test('reviewer assigns real KYC request and opens submitted details',async({page
  const row=requestRow(page,records.kyc.id);
  await expect(row).toHaveCount(1);
  await expect(row).toContainText('Unassigned');
- const request=(await getJson(page,'reviewer-a','/api/v1/staff/approvals')).items.find(r=>r.id===records.kyc.id);
+ const request=(await getJson(page,'reviewer-a','/api/v1/staff/approval-queue?type=identity_kyc&assignment=unassigned')).items.find(r=>r.id===records.kyc.id);
+ expect(request).toBeTruthy();
+ expect(request.applicant_name).toBeTruthy();
+ expect(request.step_name).toBeTruthy();
+ expect(Number.isFinite(Date.parse(request.requested_at))).toBe(true);
+ await page.getByLabel('Request type').selectOption('identity_kyc');
+ await page.getByLabel('Assignment').selectOption('unassigned');
+ await expect(row).toHaveCount(1);
+ await expect(row).toContainText(request.applicant_name);
+ await expect(row).toContainText(request.step_name);
+ await page.getByRole('button',{name:'Clear filters'}).click();
  const [a,b]=await Promise.all(['reviewer-a','reviewer-b'].map(subject=>getJson(page,subject,'/api/v1/me')));
  const path='/api/v1/staff/approvals/'+records.kyc.id+'/actions';
  const outcomes=await Promise.all([['reviewer-a',a],['reviewer-b',b]].map(([subject,me])=>page.request.post(path,{headers:auth(subject),data:{action:'assign',assigneeId:me.id,version:request.version}})));
@@ -141,6 +151,20 @@ test('reviewer assigns real KYC request and opens submitted details',async({page
  expect(recovered.headers()['cache-control']).toBe('no-store');
  expect(Number(downloads())).toBe(before+1);
  await expect(alert).toHaveCount(0);
+ // Exercise the actual private preview and scoped review history, separately
+ // from the original open/download journey and its byte-level assertions.
+ await evidenceCard.getByRole('button',{name:'Preview Photo id',exact:true}).click();
+ const frame=page.locator('iframe[title="PDF preview: Photo id"]');
+ await expect(frame).toHaveCount(1);
+ await expect(frame).toHaveAttribute('sandbox','');
+ await expect(frame).toHaveAttribute('src',/^blob:/);
+ await evidenceCard.getByRole('button',{name:'Close preview: Photo id',exact:true}).click();
+ await expect(frame).toHaveCount(0);
+ await page.getByRole('button',{name:'Show history',exact:true}).click();
+ const history=page.locator('section.card').filter({has:page.getByRole('heading',{name:'Review history',exact:true})});
+ await expect(history).toContainText('Assign');
+ await page.getByRole('button',{name:'Hide history',exact:true}).click();
+ await expect(history.getByText('Request status:',{exact:false})).toHaveCount(0);
 
 });
 
@@ -509,4 +533,47 @@ test('independent Shareholder gate rejection leaves financial state unchanged',a
  expect(denied.code).toBe('listing_decision_rejected');
  expect(state()).toEqual(beforeDecision);
  expect(financialSnapshot()).toEqual(before);
+});
+
+
+test('staff assignment inbox is recipient-scoped, read marking is durable, and switching staff clears the previous inbox',async({page})=>{
+ await login(page,'reviewer-b');
+ const subject='reviewer-b',other='reviewer-a';
+ const me=await getJson(page,subject,'/api/v1/me');
+ const endpoint='/api/v1/staff/notifications';
+ const unread=await getJson(page,subject,endpoint+'?unread=true');
+ expect(BigInt(unread.unreadCount)>0n).toBe(true);
+ const notice=unread.items.find(n=>n.kind==='approval_assigned');
+ expect(notice).toBeTruthy();
+ // UI ordering is the actual recipient's unread page ordering.
+ expect(unread.items[0].id).toBeTruthy();
+ const first=unread.items[0];
+ expect(first.read_at).toBeNull();
+ expect(dbScalar('SELECT recipient_user_id FROM notifications WHERE id='+uuid(first.id))).toBe(me.id);
+ const foreign=await getJson(page,other,endpoint);
+ expect(foreign.items.some(n=>n.id===first.id)).toBe(false);
+ const readPath=endpoint+'/'+first.id+'/read';
+ expect((await page.request.post(readPath,{headers:auth(other)})).status()).toBe(404);
+ expect((await page.request.get(endpoint,{headers:auth('investor')})).status()).toBe(403);
+ expect((await page.request.post(readPath,{headers:auth('investor')})).status()).toBe(403);
+ await page.getByRole('link',{name:/^Notifications/}).click();
+ await expect(page.getByRole('heading',{name:'Notifications',exact:true})).toBeVisible();
+ await page.getByLabel('Show',{exact:true}).selectOption('unread');
+ await expect(page.getByText(unread.unreadCount+' unread notifications',{exact:true})).toBeVisible();
+ const marked=page.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname===readPath);
+ await page.getByRole('button',{name:'Mark as read',exact:true}).first().click();
+ const response=await marked;
+ expect(response.status()).toBe(200);
+ const receipt=await response.json();
+ expect(receipt.id).toBe(first.id);
+ const remaining=(BigInt(unread.unreadCount)-1n).toString();
+ await expect(page.getByText(remaining+' unread notifications',{exact:true})).toBeVisible();
+ expect(dbScalar('SELECT count(*) FROM notifications WHERE id='+uuid(first.id)+' AND read_at IS NOT NULL')).toBe('1');
+ expect(await command(page,subject,readPath,undefined)).toEqual(receipt);
+ await page.getByRole('button',{name:'Sign out'}).click();
+ await login(page,other);
+ await page.getByRole('link',{name:/^Notifications/}).click();
+ await expect(page.getByText(foreign.unreadCount+' unread notifications',{exact:true})).toBeVisible();
+ const now=await getJson(page,other,endpoint);
+ expect(now.items.some(n=>n.id===first.id)).toBe(false);
 });
