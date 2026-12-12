@@ -96,7 +96,7 @@ class _KycFormState extends State<_KycForm> {
       final ids=countries.map((c)=>c.id).toSet();
       return ScaffoldPage(screenId:screen.id,title:screen.title,purpose:screen.purpose,children:[
         if(state.busy)const LinearProgressIndicator(),
-        if(state.error!=null)Text(state.error!,key:const Key('kyc-error')),
+        if(state.error!=null)Semantics(liveRegion:true,child:Text(state.error!,key:const Key('kyc-error'))),
         if(state.confirmed)const Text('Application submitted. Await the review decision.'),
         if(app!=null)Text('Status: ${state.confirmed?'Submitted':registrationStatusLabel(app.status)}'),
         if(app?.decisionReason!=null)Text(app!.decisionReason!),

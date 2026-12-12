@@ -61,7 +61,7 @@ class _ProfileFormState extends State<_ProfileForm>{
       return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         Text('Personal details',style:Theme.of(context).textTheme.titleLarge),
         if(state.busy)const LinearProgressIndicator(),
-        if(state.message!=null)Text(state.message!,key:const Key('profile-message')),
+        if(state.message!=null)Semantics(liveRegion:true,child:Text(state.message!,key:const Key('profile-message'))),
         if(data!=null)...[
           TextField(key:const Key('profile-display-name'),controller:_name,enabled:state.canEdit,maxLength:200,
             decoration:const InputDecoration(labelText:'Display name')),
