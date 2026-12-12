@@ -48,3 +48,8 @@ Do not treat these fixes as accepted until actual tests run. Added/amended Step 
 - Implement six producer response schemas and serializer tests with all existing consumers preserved; regenerate checked-in declarations from the actual locked build, not handwritten output.
 - Add dedicated rendered component and real browser scenarios for changed effective steps, takeover, skipped predecessors, capability denial, stale plan and malformed receipt; execute the authored regressions.
 - ENG-05 requires exact main browser acceptance after engineering changes; ENG-07 dependency security still open.
+
+
+## Producer implementation — candidate checkpoint
+
+Added `production/backend/src/shipment-response-contracts.ts` and registered all six response schemas on existing routes. Preserve complete original and effective execution Step rows, nullable schedule/ownership, history, immutable snapshot exact string cents and initial/replay receipt differences (including financeRequired only on initial amendment). Raw legacy numeric cost fields preserved, not represented as newly exact financial amounts. Added 16 Fastify serializer fixtures, explicit required success-status checks and restricted HTTP producer comparison/replay checks. Six known gaps removed from expected-missing set but operation identities retained. No source schema generation shortcut or CI check relaxation. Still requires actual generation, artifact recovery, checked-in declaration byte comparison and fresh tests. No merge/acceptance until passed.

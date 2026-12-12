@@ -275,3 +275,8 @@ ENG-01/02/08 verified for reconciliation and historical SHA register only. ADM t
 ## Group 01 contract and regression checkpoint
 
 ENG-03/04/06 in progress. [Contract-gap and regression audit](docs/GROUP-01-CONTRACT-AND-TEST-AUDIT.md) identifies six registered shared shipment operations without explicit success schemas; separately tracks the gaps without weakening the accepted baseline. Corrective Admin source and regression tests authored for effective amended Steps, skipped predecessors/takeover, current operations capability and plan revision, execution receipts, and amendment/incident receipt consistency. No test execution or generated schema changes in this checkpoint. Remaining producer contracts, actual API generation, rendered/browser acceptance and dependency review are open.
+
+
+## Group 01 shared shipment contracts — candidate
+
+ENG-03: six producer success-response contracts authored on the engineering-closure branch; zero known gaps in the enumerated shared scope required by inventory. ENG-04/06: added 16 serializer fixtures, explicit 200/201 inventory assertions and real restricted-runtime projection/replay regressions. Generated declarations must be recovered from actual locked generator output; strict drift gate remains in place. Candidate is not accepted and must not merge before generation, typecheck and applicable CI pass. Legacy raw execution cost numbers are preserved for consumer compatibility; exact snapshot cents remain strings. No financial, SQL, environment or deployment changes.
