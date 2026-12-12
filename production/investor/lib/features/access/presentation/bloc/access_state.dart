@@ -4,6 +4,7 @@ sealed class AccessState {
   const AccessState();
   bool permits(String permission) => false;
   bool get canInvest => false;
+  bool get canAccessEquity => false;
   bool get canOpenWalletCommands => false;
 }
 final class AccessLoading extends AccessState {
@@ -24,4 +25,6 @@ final class AccessReady extends AccessState {
   bool get canOpenWalletCommands => active && party.kycStatus=='approved';
   @override
   bool get canInvest => permits('investment.create') && party.kycStatus=='approved';
+  @override
+  bool get canAccessEquity => active && party.kycStatus=='approved' && party.equityEligible;
 }

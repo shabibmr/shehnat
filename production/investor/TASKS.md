@@ -31,12 +31,12 @@
 | INV-12 | P1 | Add funds | Partial; read-only payment history engineering accepted | 10/10 workflows; fresh + PG18 upgrade; browser and native passed | PR #69, tested e5b65a94 | Provider decision and staging/device UAT blocked |
 | INV-13 | P1 | Bank accounts and withdrawals | Partial; reviewed request, verified bank selection and paginated history candidate | 9d066e12: API drift, PG17/18, restricted HTTP, Admin and Flutter unit/widget passed; native and fresh combined non-browser CI pending; browser deferred | PR #70 candidate only | Bank onboarding, payout policy and staging UAT blocked |
 | INV-14 | P1 | Notifications inbox and delivery | Not implemented | Not applicable yet | Placeholder only | Not ready |
-| INV-15 | P2 | Server-authorized equity and treasury | Gated; debug preview only | Not applicable yet | Preview only | Blocked by rules and authorization |
+| INV-15 | P2 | Server-authorized equity and treasury | Read-only engineering accepted at f2f0cf35 | Migration 072, restricted own posted projection | Server-authorized; no preview fallback | Partial: financial policy, consolidated real browser and staging UAT outstanding |
 | INV-16 | P1 | Isolated demo account | Standalone interactive web candidate (#74) | 3/3 CI at be5346a8; extended journey verification pending | Candidate only | Release requirements outstanding |
 | INV-17 | P0 | Responsive UI, accessibility, localization and design tokens | Partial | Baseline only | Shared UI baseline merged | Not ready for full sign-off |
 | INV-18 | P0 | Staging integration, device builds and release acceptance | Partial (acceptance tooling) | Baseline only | Tooling merged | Not ready; UAT/sign-off outstanding |
 
-**Engineering summary:** 8 implemented (INV-01–08, including deployment tooling), 7 partial (INV-09–13, 17–18), 3 not implemented/gated (INV-14–16). Zero of 18 has evidenced final staging UAT sign-off in this audit. Do not interpret this as zero working features or a failed live deployment.
+**Engineering summary:** 8 implemented (INV-01–08, including deployment tooling), 8 partial (INV-09–13, 15, 17–18), 2 not implemented/gated (INV-14, 16). Zero of 18 has evidenced final staging UAT sign-off in this audit. Do not interpret this as zero working features or a failed live deployment.
 
 ## Evidence and remaining acceptance by task
 
@@ -157,9 +157,13 @@ Investor source audited against main at `8090742` (20 incoming commits during re
 
 **INV-14 candidate (11 December 2026):** migration 071 and typed authenticated inbox/read endpoints support delivered in-app metadata only, recipient isolation, unread filter/count, bounded cursor, idempotent read markers, session-scoped client refresh/retry. No raw payload or arbitrary deep link. Generic notice display until approved templates/recipient policy; external delivery, preferences, dispatch and live acceptance remain outstanding. Added Flutter/API and SQL regression tests; CI not yet verified.
 
-### INV-15 — Equity and treasury (P2, gated)
-- Main: debug-only equity preview and placeholder EquityPage/TreasuryProfitPage. Backend shareholder administration (migrations 053/059) is not investor read authorization or a payout rule.
-- Dependency: approved Financial Business Rules Specification, server-granted equity eligibility, capital/treasury statement read models and reviewed permissions/release gates. Replace debug preview with server authorization in release; test non-shareholder/suspended access, exact posted statements and no unapproved distribution computation. Do not activate treasury or equity financial execution.
+### INV-15 — Equity and treasury (P2, partially implemented, financial execution gated)
+
+- [x] Server-authorized eligibility, read-only own posted shareholder distributions, exact cents, strict pagination, revocation, session isolation and fail-closed routes at the accepted engineering candidate.
+- [ ] Consolidated real-browser acceptance and staging UAT. No local preview fallback or financial execution.
+- [ ] Approved financial rules for capital valuation, ownership percentages, treasury profit computation, distribution allocation and execution. Existing posting guard remains in force.
+
+Engineering candidate `f2f0cf35ca8268e60ec3f1e740d6361e1515c06e` synchronized with `66019de9`: all ten PR workflows succeeded. PostgreSQL fresh validation 150504716871; late 072 upgrade with synthetic historical ledger reconciliation, 51-row pagination, two shareholders, mismatch/draft exclusion and unchanged financial state 150504717095; 073 upgrade 150504717124; restricted backend 150504716886 (74/74, no skips); PG18 restricted validation 150504797053; exact generated declaration drift 150504716964 (blob ec5a28800cb02c1841a716c8d4544160089f0a79); Investor 150504716984 (164 Flutter tests, two browser-origin contribution tests, web build, fail-closed routes and delayed equity session response); Android 150504717168 and iOS 150504717369 passed. Combined BE-20 contracts and migrations retained. Real browser policy job 150504796841 explicitly deferred PR browser testing; browser 150504888589 skipped, previous browser 150501459918 cancelled. Neither is a pass. Consolidated real-browser acceptance and exact-release browser acceptance remain required, as does staging UAT. No deployed settlement posting producer or payout activation; historical fixture is disposable CI only. Capital valuation, ownership percentages, treasury profit computation, distribution allocation and execution remain policy-dependent and incomplete. No financial gate change.
 
 ### INV-16 — Demo (P1)
 - Main: test fixtures and debug authentication/preview are not a production demo account workflow.

@@ -275,6 +275,11 @@ class InvestorApi {
       {'bankAccountId': bankId, 'bankVersion': bankVersion, 'amountCents': amountCents},
       idempotencyKey: idempotencyKey);
 
+  Future<Map<String,dynamic>> equity() => _client.getJson('/api/v1/me/equity');
+  Future<Map<String,dynamic>> equityStatement({String? before}) =>
+      _client.getJson(before==null?'/api/v1/me/equity/treasury':
+        Uri(path:'/api/v1/me/equity/treasury',queryParameters:{'before':before}).toString());
+
   Future<Map<String, dynamic>> topUpHistory() =>
       _client.getJson('/api/v1/me/wallet/top-ups');
 

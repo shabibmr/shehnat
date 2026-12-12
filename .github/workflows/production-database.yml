@@ -56,3 +56,19 @@ jobs:
         run: bash database/tests/070_withdrawal_upgrade.sh
       - if: always()
         uses: ./.github/actions/local-postgres-stop
+
+  equity-upgrade:
+    # Late migration and synthetic historical reconciliation, dedicated disposable cluster only.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/local-postgres
+        with:
+          version: '18'
+          database: equity_upgrade_ci
+      - name: Verify migration 072 and posted shareholder read reconciliation
+        run: bash database/tests/072_equity_upgrade.sh
+      - if: always()
+        uses: ./.github/actions/local-postgres-stop

@@ -125,11 +125,11 @@ const investorEndpoints = <ApiEndpoint>[
     EndpointStatus.proposed,
     'Register',
   ),
-  ApiEndpoint('GET', '/api/v1/me/equity', EndpointStatus.proposed, 'Equity'),
+  ApiEndpoint('GET', '/api/v1/me/equity', EndpointStatus.live, 'Equity'),
   ApiEndpoint(
     'GET',
     '/api/v1/me/equity/treasury',
-    EndpointStatus.proposed,
+    EndpointStatus.live,
     'Treasury profit',
   ),
 ];

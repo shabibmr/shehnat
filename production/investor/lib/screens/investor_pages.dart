@@ -1,8 +1,8 @@
-export 'package:shehnat_investor/participation/pages.dart';
 export 'package:shehnat_investor/features/withdrawal/presentation/withdrawal_page.dart';
+export 'package:shehnat_investor/participation/pages.dart';
 export 'package:shehnat_investor/features/top_up/presentation/top_up_page.dart';
 export 'package:shehnat_investor/features/notifications/presentation/notifications_page.dart';
-import 'package:flutter/foundation.dart';
+export 'package:shehnat_investor/features/equity/presentation/equity_pages.dart';
 import 'package:shehnat_investor/features/profile/presentation/profile_details.dart';
 import 'package:shehnat_investor/features/access/presentation/bloc/access_bloc.dart';
 import 'package:shehnat_investor/features/access/presentation/bloc/access_event.dart';
@@ -83,7 +83,7 @@ class ProfilePage extends StatelessWidget {
   Widget build(BuildContext context) => BlocBuilder<AuthBloc, AuthState>(
     builder: (context, state) {
     final screen = screenById('PROF-01');
-    final preview = state is AuthAuthenticated && state.equityPreview;
+    final equityAccess = context.watch<AccessBloc>().state.canAccessEquity;
     return ScaffoldPage(
       screenId: screen.id,
       title: screen.title,
@@ -105,16 +105,7 @@ class ProfilePage extends StatelessWidget {
           label: 'KYC status',
           onPressed: () => context.push('/kyc/status'),
         ),
-        if (kDebugMode)
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Preview equity screens'),
-            value: preview,
-            onChanged: (value) {
-              BlocProvider.of<AuthBloc>(context).add(AuthEquityPreviewChanged(value));
-            },
-          ),
-        if (preview)
+        if (equityAccess)
           ScreenButton(
             label: 'Equity dashboard',
             onPressed: () => context.push('/profile/equity'),
@@ -131,38 +122,3 @@ class ProfilePage extends StatelessWidget {
   );
 }
 
-class EquityPage extends StatelessWidget {
-  const EquityPage({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final screen = screenById('EQ-01');
-    return ScaffoldPage(
-      screenId: screen.id,
-      title: screen.title,
-      purpose: screen.purpose,
-      children: [
-        const Text('This preview is local. The server has no equity flag yet.'),
-        const SizedBox(height: 12),
-        ScreenButton(
-          label: 'Treasury profit',
-          onPressed: () => context.push('/profile/equity/treasury'),
-        ),
-      ],
-    );
-  }
-}
-
-class TreasuryProfitPage extends StatelessWidget {
-  const TreasuryProfitPage({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final screen = screenById('EQ-07');
-    return ScaffoldPage(
-      screenId: screen.id,
-      title: screen.title,
-      purpose: screen.purpose,
-    );
-  }
-}
