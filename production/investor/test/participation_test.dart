@@ -99,6 +99,40 @@ Future<void> review(WidgetTester tester, GoRouter router) async {
 }
 
 void main() {
+  testWidgets('holding progress displays authorized revised cycle and server delay', (tester) async {
+    final f = InvestorFixture()..progressScheduleFields = {
+      'originalCycleDays': 30, 'effectiveCycleDays': 45,
+      'schedule': {
+        'originalCycleDays': 30, 'effectiveCycleDays': 45,
+        'fundedAt': '2026-10-01T00:00:00Z',
+        'revisedExpectedAt': '2026-11-15T00:00:00Z', 'late': true,
+      },
+    };
+    final router = await start(tester, f);
+    router.go('/portfolio/$fixtureListingId?versionId=version-1');
+    await tester.pumpAndSettle();
+    await reveal(tester, find.text('Shipment schedule'));
+    expect(find.text('Original planned cycle · 30 days'), findsOneWidget);
+    expect(find.text('Effective planned cycle · 45 days'), findsOneWidget);
+    expect(find.text('Revised expected shipment completion · 2026-11-15T00:00:00Z'), findsOneWidget);
+    expect(find.text('The server reports that the shipment schedule is overdue.'), findsOneWidget);
+    expect(find.text('This is an operational shipment estimate, not a settlement or payment date.'), findsOneWidget);
+  });
+
+  testWidgets('historical holding without schedule shows only available cycles', (tester) async {
+    final f = InvestorFixture()..progressScheduleFields = {
+      'originalCycleDays': 30, 'effectiveCycleDays': 45, 'schedule': null,
+    };
+    final router = await start(tester, f);
+    router.go('/portfolio/$fixtureListingId?versionId=version-1');
+    await tester.pumpAndSettle();
+    await reveal(tester, find.text('Shipment schedule'));
+    expect(find.text('Original planned cycle · 30 days'), findsOneWidget);
+    expect(find.text('Funding-based schedule unavailable for this revision.'), findsOneWidget);
+    expect(find.textContaining('Revised expected shipment completion'), findsNothing);
+    expect(find.textContaining('shipment schedule is overdue'), findsNothing);
+  });
+
   testWidgets('actual portfolio and wallet routes page, retry and render posted records', (tester) async {
     final f=InvestorFixture()..statementJourney=true;
     final router=await start(tester,f);
