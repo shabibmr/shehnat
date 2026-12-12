@@ -52,7 +52,7 @@ Groups 01 and 02 can run in parallel, then Group 03 establishes restricted stagi
 | ID | Status | Work package |
 | --- | --- | --- |
 | STG-01 | Implemented — live evidence pending | Verify VPS, Docker/Compose configuration and deployment environment settings. |
-| STG-02 | Open | Reconcile actual Supabase migration history, full filenames, checksums and applied receipts against main. |
+| STG-02 | Blocked — bootstrap and operator receipts | Reconcile actual Supabase migration history, full filenames, checksums and applied receipts against main. |
 | STG-03 | Open | Prepare and validate outstanding append-only migrations; test fresh and upgrade paths. |
 | STG-04 | Open | Verify restricted runtime database permissions, grants and privileged-operation denials. |
 | STG-05 | Open | Verify TLS, CSP, reverse proxy and same-origin routing. |
@@ -318,3 +318,7 @@ ADM-006, ADM-010 and ADM-011 meet their stated local integration, scoped API gen
 
 ## Group 02 — STG-01 engineering checkpoint
 Baseline `f8440d2727b7d5c5c91d07f505cf2d33914dc37e`. Effective Compose configuration validation added before any build or container change: pinned loopback web port, no backend/scanner publication, restricted staging identity and verified TLS, runtime markers, named evidence/signature volume isolation, matching Firebase build/runtime settings, backend readiness and container privilege checks. Pure JavaScript logic exercised with 1 accepted configuration and 14 rejected mutations; Node unit and actual Compose rendering tests authored, consolidated CI pending. Host-side Node.js is now a prerequisite; verify version and availability before deployment. Dedicated VPS/SSH/host isolation and actual runtime settings remain unverified. STG-01 is implemented, not live-verified; STG-02–10 remain open. No live changes, migrations, deployment, provider configuration, financial activation or tracker checkbox closure.
+
+
+## Group 02 — STG-02 read-only history checkpoint
+2026-12-12 19:30:38.870027+00: staging PG17.12, 51 receipts. 39/39 numbered SQL receipts through 039 exactly match the baseline repository blob identities; 116 repository migration files, 76 unmatched after 039, 1 nonidentical PG17 bootstrap (000), 11 seed/operator receipts not yet independently reconciled. The current UUIDv7 compatibility function exists with security invoker and pinned search_path; this does not establish exact migration identity. See [migration evidence](docs/GROUP-02-MIGRATION-HISTORY.md) and full checksum inventory. Planner must refuse the missing earlier 000 identity; no fabricated receipt, replay, rename, gap bypass, migration, deployment or financial activation. STG-02 and BE-26-R2 remain blocked; canonical ADM count stays 57/102.
