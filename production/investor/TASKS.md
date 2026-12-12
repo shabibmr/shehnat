@@ -1,7 +1,7 @@
 # Investor App delivery roadmap
 
 **Delivery target:** 15 December 2026 — Investor App (iOS, Android, web).  
-**Audit date:** 11 December 2026 (final verification). **Audited main (engineering merge):** `d4bcfc0f80daeb5aa118fdbfc2a97e0b21361793`.  
+**Audit date:** 12 December 2026 (merged-scope reconciliation). **Audited main:** `17871646beae8041da10d0013600eb769c9e4dbb`. Batch 1 candidate not yet accepted.  
 **Release acceptance:** Open. Engineering implementation, CI, integration and staging acceptance are independent.
 
 ## Status definitions
@@ -25,18 +25,18 @@
 | INV-06 | P0 | KYC status and access control | Implemented; resume and foreground revalidation accepted | Passed #50 and #56 (9/9 workflows, 130/130 Investor tests) | Merged d4bcfc0 | Pending live review/revocation and wallet-form journey |
 | INV-07 | P0 | Profile management | Implemented | Passed #51 | Merged | Pending live profile edit/conflict verification |
 | INV-08 | P1 | Dashboard and shipment discovery | Implemented | Passed #53 | Merged | Pending server-backed dashboard/filter journey |
-| INV-09 | P0 | Participation hardening | Partial | Baseline only | Baseline merged | Not ready; funding gate closed |
-| INV-10 | P1 | Portfolio progress, settlements and pagination | Partial | Baseline only | Baseline merged | Not ready |
-| INV-11 | P1 | Wallet statement pagination and filters | Partial | Baseline only | Baseline merged | Not ready |
+| INV-09 | P0 | Participation hardening | Scoped engineering merged | PR #62 | Merged | Funding gate closed; UAT pending |
+| INV-10 | P1 | Portfolio progress, settlements and pagination | Read foundation merged; Batch 1 refinements pending | PR #66/#81 | Merged foundation | Real settlement producer and UAT pending |
+| INV-11 | P1 | Wallet statement pagination and filters | Read foundation merged; Batch 1 refinements pending | PR #66/#81 | Merged foundation | UAT pending |
 | INV-12 | P1 | Add funds | Partial; read-only payment history engineering accepted | 10/10 workflows; fresh + PG18 upgrade; browser and native passed | PR #69, tested e5b65a94 | Provider decision and staging/device UAT blocked |
-| INV-13 | P1 | Bank accounts and withdrawals | Partial; reviewed request, verified bank selection and paginated history candidate | 9d066e12: API drift, PG17/18, restricted HTTP, Admin and Flutter unit/widget passed; native and fresh combined non-browser CI pending; browser deferred | PR #70 candidate only | Bank onboarding, payout policy and staging UAT blocked |
-| INV-14 | P1 | Notifications inbox and delivery | Not implemented | Not applicable yet | Placeholder only | Not ready |
+| INV-13 | P1 | Bank accounts and withdrawals | Reviewed request and verified bank selection merged | PR #70 | Merged foundation | Bank onboarding, payout policy and UAT blocked |
+| INV-14 | P1 | Notifications inbox and delivery | Inbox foundation merged | PR #72 | Merged foundation | Delivery and UAT pending |
 | INV-15 | P2 | Server-authorized equity and treasury | Read-only engineering accepted at f2f0cf35 | Migration 072, restricted own posted projection | Server-authorized; no preview fallback | Partial: financial policy, consolidated real browser and staging UAT outstanding |
-| INV-16 | P1 | Isolated demo account | Standalone interactive web candidate (#74) | 3/3 CI at be5346a8; extended journey verification pending | Candidate only | Release requirements outstanding |
+| INV-16 | P1 | Isolated demo account | Standalone interactive web foundation merged | PR #74 | Merged foundation | Extended journey and release acceptance pending |
 | INV-17 | P0 | Responsive UI, accessibility, localization and design tokens | Partial | Baseline only | Shared UI baseline merged | Not ready for full sign-off |
 | INV-18 | P0 | Staging integration, device builds and release acceptance | Partial (acceptance tooling) | Baseline only | Tooling merged | Not ready; UAT/sign-off outstanding |
 
-**Engineering summary:** 8 implemented (INV-01–08, including deployment tooling), 8 partial (INV-09–13, 15, 17–18), 2 not implemented/gated (INV-14, 16). Zero of 18 has evidenced final staging UAT sign-off in this audit. Do not interpret this as zero working features or a failed live deployment.
+**Engineering summary:** All 18 roadmap modules have merged scoped foundations or tooling. This is not 18/18 release acceptance: policy-dependent scope, deeper engineering requirements, consolidated browser acceptance and staging UAT remain outstanding.
 
 ## Evidence and remaining acceptance by task
 
@@ -277,3 +277,16 @@ Base `17871646beae8041da10d0013600eb769c9e4dbb` includes Backend Batch 2 #88. Re
 
 ### Batch 1 iteration 2 — backend read contracts
 Candidate forward migration 139 reserved after merged #88 reservations 132–138; verify all other applied/candidate inventories before deployment. New scoped version-aware progress and posted-return functions and owned keyset top-up history, no provider or posting. Portfolio summary and per-view deterministic content fingerprints; old offset requests remain compatible but only clients sending the fingerprint have cross-page change detection. Detail aggregate and references are read under one read-only repeatable snapshot. Wallet history projects exact net signed amount per own journal transaction before direction filtering/pagination (same transaction ID contract; not an entry-by-entry audit). Existing ledger canonicalizes same-account lines; true future multiple wallet-entry shape needs additional acceptance. Restricted HTTP/PG regressions authored; generated API declaration and client adoption remain required. No engineering completion claimed without CI. Prior migrations and gates unchanged.
+
+### Batch 1 — core Investor foundation candidate
+
+All 13 work items have candidate implementation on `feat/investor-batch1-core`; no item is marked accepted until exact-head CI and applicable acceptance evidence pass.
+
+| ID | Candidate scope | Residual validation |
+|---|---|---|
+| P01–P03 | Historical holding, progress, posted-return version identity | Restricted ownership, version routing, actual approved settlement production remains gated |
+| P04–P07 | Exact account totals, projection fingerprints, net wallet journal amounts and read-only repeatable holding snapshot | PG17/18, stale page rejection, concurrency and multi-entry regression; full-account scan performance |
+| P08–P11 | Shared refresh, route leases, inbox retention and bounded support references | App journeys, session disposal, delivery/read-state reconciliation |
+| P12–P13 | Owned top-up keyset and withdrawal generation/command exclusion | Restricted HTTP, widget and race tests; provider/payout gates unchanged |
+
+Migration 139 is additive. Legacy unpinned/no-fingerprint reads remain compatible and are not described as snapshot-consistent. No long-lived database snapshot is promised across HTTP pages; changed projections require refresh. Wallet rows are net per journal, not individual ledger-entry audit rows. Staging UAT and consolidated browser acceptance remain mandatory.

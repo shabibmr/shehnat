@@ -24,7 +24,7 @@ class TopUpHistory {
         reqString(json,'unavailableReason'),optString(json,'nextCursor'));
   TopUpHistory._(List<TopUpRequest> rows,this.hasMore,this.initiationEnabled,
     this.currency,this.unavailableReason,this.nextCursor):items=List.unmodifiable(rows){
-    if(currency!='USD'||(nextCursor!=null&&(!hasMore||items.isEmpty||
+    if(currency!='USD'||items.map((row)=>row.id).toSet().length!=items.length||(nextCursor!=null&&(!hasMore||items.isEmpty||
       items.last.id!=nextCursor||!_uuid.hasMatch(nextCursor!)))){
       throw const FormatException('Invalid payment history');
     }
@@ -40,16 +40,12 @@ class TopUpHistory {
     if(!canLoadMore||page.currency!=currency||page.nextCursor==nextCursor){
       throw const FormatException('Invalid payment history continuation');
     }
-    final merged=<String,TopUpRequest>{
-      for(final row in items)row.id:row,
-      for(final row in page.items)row.id:row,
-    };
-    // The cursor belongs to the incoming page, not necessarily to the final
-    // element after overlap deduplication. Validate each server page first.
-    if(page.hasMore&&merged.length==items.length){
-      throw const FormatException('Non-advancing payment history');
+    final existing=items.map((row)=>row.id).toSet();
+    if(page.items.any((row)=>existing.contains(row.id))||
+       (page.hasMore&&(page.items.isEmpty||page.nextCursor==null))){
+      throw const FormatException('Non-advancing payment history; refresh required');
     }
-    return TopUpHistory._(merged.values.toList(),page.hasMore,page.initiationEnabled,
+    return TopUpHistory._([...items,...page.items],page.hasMore,page.initiationEnabled,
       page.currency,page.unavailableReason,page.nextCursor);
   }
 }
