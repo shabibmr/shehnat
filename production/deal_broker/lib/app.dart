@@ -9,6 +9,22 @@ import 'features/access/domain/access_repository.dart';
 import 'features/access/data/broker_access_repository.dart';
 import 'features/onboarding/domain/registration.dart';
 import 'features/listings/data/listings_repository.dart';
+import 'core/data/api_client.dart';
+import 'features/expenses/data/expense_repository.dart';
+import 'features/expenses/data/secure_expense_store.dart';
+import 'features/expenses/presentation/shipment_expenses_page.dart';
+import 'features/sales/data/sales_repository.dart';
+import 'features/sales/data/secure_sales_store.dart';
+import 'features/sales/presentation/shipment_sales_page.dart';
+import 'features/settlement/data/settlement_repository.dart';
+import 'features/settlement/presentation/settlement_pages.dart';
+import 'features/funding/data/funding_repository.dart';
+import 'features/funding/data/secure_deposit_store.dart';
+import 'features/funding/domain/funding.dart';
+import 'features/funding/presentation/listing_funding_page.dart';
+import 'features/operations/data/shipment_repository.dart';
+import 'features/operations/presentation/operations_dashboard.dart';
+import 'features/operations/presentation/shipment_pages.dart';
 import 'features/listings/presentation/broker_overview_page.dart';
 import 'features/listings/presentation/owned_listings_page.dart';
 import 'features/listings/presentation/listing_detail_page.dart';
@@ -105,7 +121,7 @@ class _DealBrokerAppState extends State<DealBrokerApp> {
               await context.push('/listings/$id/saved-revision',extra:_SavedRevisionHandoff(planner,saved));
               return planner.isCurrent;
             },
-            onPlan:()=>context.push('/listings/$id/plan'),onSavedRevision:()async{await context.push('/listings/$id/saved-revision');});
+            onCompletion:()=>context.push('/listings/$id/completion'),onFunding:()=>context.push('/listings/$id/funding'),onPlan:()=>context.push('/listings/$id/plan'),onSavedRevision:()async{await context.push('/listings/$id/saved-revision');});
         }),
         GoRoute(path:'/listings/:id/edit-plan',builder:(context,state){
           final repo=planning,extra=state.extra,id=state.pathParameters['id']!;
@@ -132,6 +148,50 @@ class _DealBrokerAppState extends State<DealBrokerApp> {
             return _SavedPlanningRoute(key:ValueKey((repo,id,preview,extra)),repository:repo,id:id,
               preview:preview,confirmed:extra is _SavedRevisionHandoff?extra.saved:null);
           }),
+        GoRoute(path:'/listings/:id/funding',builder:(context,state){
+          final api=widget.profileRepository?.api,id=state.pathParameters['id']!;
+          if(api==null||!api.session.isCurrent)return const _AccessPage();
+          return Scaffold(appBar:AppBar(title:Text(_label(context,'Funding','التمويل'))),
+            body:_Batch3ReadScope(key:ValueKey((api,id,'funding')),api:api,builder:(actor)=>
+              ListingFundingPage(repository:FundingRepository(api,(_,_,{idempotencyKey})async=>throw StateError('Deposit disabled'),
+                actorId:actor,store:const SecureDepositIntentStore(PlatformDepositStorage()),newKey:secureDepositKey),listingId:id)));
+        }),
+        GoRoute(path:'/listings/:id/shipments/:shipmentId',builder:(context,state){
+          final api=widget.profileRepository?.api,id=state.pathParameters['id']!,shipment=state.pathParameters['shipmentId']!;
+          if(api==null||!api.session.isCurrent)return const _AccessPage();
+          return Scaffold(appBar:AppBar(title:Text(_label(context,'Shipment execution','تنفيذ الشحنة'))),
+            body:_Batch3ReadScope(key:ValueKey((api,id,shipment)),api:api,builder:(actor)=>
+              ShipmentExecutionPage(repository:_readShipments(api,actor),listingId:id,shipmentId:shipment,
+                onExpenses:()=>context.push('/listings/$id/shipments/$shipment/expenses'),onSales:()=>context.push('/listings/$id/shipments/$shipment/sales'))));
+        }),
+        for(final expenses in [true,false])
+          GoRoute(path:expenses?'/listings/:id/shipments/:shipmentId/expenses':'/listings/:id/shipments/:shipmentId/sales',builder:(context,state){
+            final api=widget.profileRepository?.api,id=state.pathParameters['id']!,shipment=state.pathParameters['shipmentId']!;
+            if(api==null||!api.session.isCurrent)return const _AccessPage();
+            return Scaffold(appBar:AppBar(title:Text(expenses?_label(context,'Expenses','المصروفات'):_label(context,'Sales','المبيعات'))),
+              body:_Batch3ReadScope(key:ValueKey((api,id,shipment,expenses)),api:api,builder:(actor)=>expenses
+                ?ShipmentExpensesPage(repository:ExpenseRepository(api,(_,_,{idempotencyKey})async=>throw StateError('Expense commands disabled'),
+                    actorId:actor,store:const SecureExpenseIntentStore(PlatformExpenseStorage()),newKey:()=>throw StateError('Expense commands disabled')),
+                    listingId:id,shipmentId:shipment,plannedBudget:BigInt.zero)
+                :ShipmentSalesPage(repository:SalesRepository(api,post:(_,_,{idempotencyKey})async=>throw StateError('Sales commands disabled'),
+                    patch:(_,_)async=>throw StateError('Sales commands disabled'),actorId:actor,
+                    store:const SecureSalesIntentStore(PlatformSalesStorage()),newKey:()=>throw StateError('Sales commands disabled')),
+                    listingId:id,shipmentId:shipment)));
+          }),
+        GoRoute(path:'/listings/:id/completion',builder:(context,state){
+          final api=widget.profileRepository?.api,id=state.pathParameters['id']!;
+          if(api==null||!api.session.isCurrent)return const _AccessPage();
+          return Scaffold(appBar:AppBar(title:Text(_label(context,'Financial summary','الملخص المالي'))),
+            body:_Batch3ReadScope(key:ValueKey((api,id,'completion')),api:api,builder:(actor)=>
+              ListingCompletionPage(repository:SettlementRepository(api,actorId:actor),listingId:id)));
+        }),
+        GoRoute(path:'/financial-history',builder:(context,state){
+          final api=widget.profileRepository?.api;
+          if(api==null||!api.session.isCurrent)return const _AccessPage();
+          return Scaffold(appBar:AppBar(title:Text(_label(context,'Financial history','السجل المالي'))),
+            body:_Batch3ReadScope(key:ValueKey((api,'financial-history')),api:api,builder:(actor)=>
+              SettlementHistoryPage(repository:SettlementRepository(api,actorId:actor),onOpen:(id)=>context.push('/listings/$id/completion'))));
+        }),
         GoRoute(path: '/listings/:id/review', builder: (context,state) {
           final repo=reviews,id=state.pathParameters['id']!;
           if(repo==null||!repo.isCurrent)return const _AccessPage();
@@ -139,7 +199,7 @@ class _DealBrokerAppState extends State<DealBrokerApp> {
             body:ListingReviewPage(repository:repo,listingId:id,onEdit:()=>context.go('/listings/$id')));
         }),
         for (var i = 0; i < _sections.length; i++)
-          GoRoute(path: _sections[i].path, builder: (context, state) => _WorkspacePage(index: i,onSignOut:widget.onSignOut,showProfile:widget.profileRepository!=null,listings:listings)),
+          GoRoute(path: _sections[i].path, builder: (context, state) => _WorkspacePage(index: i,onSignOut:widget.onSignOut,showProfile:widget.profileRepository!=null,listings:listings,api:widget.profileRepository?.api)),
       ],
     );
     subscription = access.stream.listen((_) => router.refresh());
@@ -227,7 +287,8 @@ const _sections = [
 ];
 
 class _WorkspacePage extends StatelessWidget {
-  const _WorkspacePage({required this.index,this.onSignOut,required this.showProfile,this.listings});
+  const _WorkspacePage({required this.index,this.onSignOut,required this.showProfile,this.listings,this.api});
+  final BrokerApiClient? api;
   final ListingsRepository? listings;
   final bool showProfile;
   final int index;
@@ -237,7 +298,7 @@ class _WorkspacePage extends StatelessWidget {
     final section = _sections[index];
     void select(int next) => context.go(_sections[next].path);
     return Scaffold(
-      appBar: AppBar(title: Text(_label(context, section.en, section.ar)),actions:[if(showProfile) TextButton(onPressed:()=>context.go('/profile'),child:Text(_label(context,'Profile','الملف الشخصي'))),if(onSignOut!=null) TextButton(onPressed:onSignOut,child:Text(_label(context,'Sign out','تسجيل الخروج')))]),
+      appBar: AppBar(title: Text(_label(context, section.en, section.ar)),actions:[if(api!=null&&api!.session.isCurrent)TextButton(onPressed:()=>context.push('/financial-history'),child:Text(_label(context,'Financial history','السجل المالي'))),if(showProfile) TextButton(onPressed:()=>context.go('/profile'),child:Text(_label(context,'Profile','الملف الشخصي'))),if(onSignOut!=null) TextButton(onPressed:onSignOut,child:Text(_label(context,'Sign out','تسجيل الخروج')))]),
       body: LayoutBuilder(builder: (context, constraints) {
         final wide = constraints.maxWidth >= 840;
         final repo=listings;
@@ -245,6 +306,9 @@ class _WorkspacePage extends StatelessWidget {
           ? BrokerOverviewPage(repository:repo,onListings:()=>context.go('/listings'))
           : repo!=null&&repo.isCurrent&&index==1
           ? OwnedListingsPage(repository:repo,onOpen:(listing)=>context.push('/listings/${listing.id}'),canCreate:repo.allowCreate)
+          : index==2&&api!=null&&api!.session.isCurrent
+          ? _Batch3ReadScope(key:ObjectKey(api),api:api!,builder:(actor)=>OperationsDashboard(
+              repository:_readShipments(api!,actor),onOpen:(id,shipment)=>context.push('/listings/$id/shipments/$shipment')))
           : Center(child: Padding(
           padding: const EdgeInsets.all(24),
           child: Text(_label(context, 'Features pending integration', 'الميزات قيد الربط')),
@@ -376,4 +440,30 @@ class _SavedRevisionHandoff {
   const _SavedRevisionHandoff(this.repository,this.saved);
   final PlanningRepository repository;
   final SavedPlan saved;
+}
+
+ShipmentRepository _readShipments(BrokerApiClient api,String actor)=>ShipmentRepository(api,(_,_)async=>throw StateError('Execution disabled'),actorId:actor);
+
+/// Current-session actor is resolved from the server, never route extras.
+class _Batch3ReadScope extends StatefulWidget {
+  const _Batch3ReadScope({super.key,required this.api,required this.builder});
+  final BrokerApiClient api;
+  final Widget Function(String actor) builder;
+  @override State<_Batch3ReadScope> createState()=>_Batch3ReadScopeState();
+}
+class _Batch3ReadScopeState extends State<_Batch3ReadScope>{
+  late final Future<String> actor=_load();
+  Future<String> _load()async{
+    final api=widget.api;
+    if(await resolveAccountAccess(api)!=AccountAccess.approved)throw StateError('Access unavailable');
+    final account=await api.get('/api/v1/me');
+    if(!api.session.isCurrent||account['accountType']!='customer')throw StateError('Session changed');
+    return fundingId(account['id']);
+  }
+  Widget? content;
+  @override Widget build(BuildContext context)=>FutureBuilder<String>(future:actor,builder:(context,s){
+    if(!widget.api.session.isCurrent||s.hasError)return Center(child:Text(_label(context,'Access unavailable','الوصول غير متاح')));
+    if(!s.hasData)return const Center(child:CircularProgressIndicator());
+    return content??=widget.builder(s.data!);
+  });
 }
