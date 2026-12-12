@@ -27,6 +27,7 @@ class ApiClient {
   final http.Client _http;
   final bool _ownsClient;
   bool _closed = false;
+  bool _rejected = false;
   bool Function()? _sessionIsCurrent;
   Future<String>? _credentialInFlight;
 
@@ -40,9 +41,21 @@ class ApiClient {
   void _checkCurrent() {
     // Local lifecycle failure is not a definitive HTTP rejection. An in-flight
     // money command may have committed; preserve durable replay intent.
-    if (_closed || _sessionIsCurrent?.call() == false) {
+    if (_closed || _rejected || _sessionIsCurrent?.call() == false) {
       throw const SessionRevoked();
     }
+  }
+
+  // Only established session clients have a rejection callback. Bootstrap
+  // clients must still be able to check registration eligibility after a 403.
+  void _rejectSession() {
+    final notify = onSessionRejected;
+    if (notify == null || _closed || _rejected ||
+        _sessionIsCurrent?.call() == false) {
+      return;
+    }
+    _rejected = true;
+    notify();
   }
 
   Future<String?> _credential() async {
@@ -57,7 +70,7 @@ class ApiClient {
       return value;
     } on SessionRevoked {
       if (!_closed && _sessionIsCurrent?.call() != false && identical(_credentialInFlight,pending)) {
-        onSessionRejected?.call();
+        _rejectSession();
       }
       rethrow;
     } finally {
@@ -138,7 +151,7 @@ class ApiClient {
     final code = body['code'];
     if (response.statusCode == 401 ||
         (response.statusCode == 403 && code == 'account_not_active')) {
-      onSessionRejected?.call();
+      _rejectSession();
     }
     throw ApiException(
       response.statusCode,
