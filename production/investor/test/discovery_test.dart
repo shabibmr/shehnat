@@ -142,7 +142,7 @@ void main() {
     );
     expect((await latest).data!.listings.single.name, 'Second opportunity');
     response.complete();
-    await bloc.close();
+    await Future<void>.delayed(Duration.zero);
     expect(bloc.state.data!.listings.single.name, 'Second opportunity');
   });
 }

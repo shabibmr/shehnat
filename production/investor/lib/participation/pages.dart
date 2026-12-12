@@ -304,14 +304,9 @@ class _DiscoveryViewState extends State<_DiscoveryView> {
     return JourneyPage(id:'SHP-01',title:'Opportunities',
       refresh:()=>bloc.add(const DiscoveryRefreshRequested()),
       child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-        if(state.loading)const LinearProgressIndicator(),
-        if(state.failed)...[
-          const ShehnatCallout(lead:'Unable to load',message:'Refresh to retry shipment discovery.'),
-          ShehnatButton(label:'Try again',onPressed:()=>bloc.add(const DiscoveryRefreshRequested())),
-        ],
         if(options!=null)
           // Keep the first opportunity visible on compact screens. Filters are expandable.
-          ExpansionTile(title:const Text('Search and filters'),children:[
+          ExpansionTile(key:const Key('discovery-filters'),title:const Text('Search and filters'),children:[
             TextFormField(key:const Key('discovery-search'),controller:_search,
               maxLength:100,
               decoration:const InputDecoration(labelText:'Search opportunities',counterText:''),onChanged:(v)=>change(query:v)),
@@ -320,6 +315,11 @@ class _DiscoveryViewState extends State<_DiscoveryView> {
             filter('Destination country',options.countries,filters.destination,(v)=>change(destination:v)),
             TextButton(onPressed:(){_search.clear();change(clear:true);},child:const Text('Clear filters')),
           ]),
+        if(state.loading)const LinearProgressIndicator(),
+        if(state.failed)...[
+          const ShehnatCallout(lead:'Unable to load',message:'Refresh to retry shipment discovery.'),
+          ShehnatButton(label:'Try again',onPressed:()=>bloc.add(const DiscoveryRefreshRequested())),
+        ],
         if(data!=null)...[
           Text('${data.listings.length} opportunities shown'),
           if(data.hasMore)const Text('More matching opportunities are available.'),
