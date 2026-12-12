@@ -1,0 +1,2 @@
+# Request telemetry diagnostics
+Added separate client/server error counters and maximum observed latency to bounded per-template telemetry snapshots. No raw URLs, identities, request bodies, external telemetry exporter, public metrics route, or alert activation. In-process counters reset at restart; not an SLA or persisted monitoring record. Tests authored, not executed. Production monitoring and alert thresholds require approved operational configuration.

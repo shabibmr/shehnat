@@ -1,0 +1,2 @@
+# External build source preflight
+Inventory covers COPY/ADD --from external images in addition to FROM. Recognized internal stages remain local. Continuation and RUN mount syntax refused conservatively. This is a source scanner, not a complete Dockerfile parser; verified digests, OS dependencies, advisories and build provenance remain separate requirements. No images fetched or versions changed. Tests authored, not executed.

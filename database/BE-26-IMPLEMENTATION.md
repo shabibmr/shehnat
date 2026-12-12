@@ -1,0 +1,2 @@
+# BE-26 iteration 6
+Added synthetic business journal restoration (exact cents above JS safe integer), security metadata fingerprint and real restricted-role probes to the disposable harness. See docs/production/database/BE-26-RESTORE-ACCEPTANCE.md. No execution. Cross-cluster global roles, full RLS row access and default ACLs, live history reconciliation and approved production restoration procedures remain pending.

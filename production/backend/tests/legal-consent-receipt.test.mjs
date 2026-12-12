@@ -1,0 +1,3 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {validateConsentReceipt} from '../dist/legal-consent.js';
+const id='00000000-0000-7000-8000-000000000001',hash='a'.repeat(64),receipt={id,legalDocumentId:id,contentHash:hash,acceptedAt:'2026-01-01T00:00:00Z'};
+test('consent receipt binds requested identity and exact body digest',()=>{assert.deepEqual(validateConsentReceipt({...receipt,internal:'private'},id,hash),receipt);for(const v of [null,{...receipt,id:'bad'},{...receipt,legalDocumentId:'00000000-0000-7000-8000-000000000002'},{...receipt,contentHash:'b'.repeat(64)},{...receipt,acceptedAt:'bad'}])assert.throws(()=>validateConsentReceipt(v,id,hash),/legal_content_unavailable/)});

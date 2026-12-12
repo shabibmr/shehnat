@@ -1,3 +1,7 @@
+import {createReadinessProbe} from './readiness-probe.js';
+import {registerRequestTelemetry} from './request-telemetry.js';
+import {registerLegalConsent} from './legal-consent.js';
+import {registerApplicationComments} from './application-comments.js';
 import {registerSettlementDiagnostics} from './settlement-diagnostic-routes.js';
 import {registerTreasuryExportJobs} from './treasury-export-jobs.js';
 import {registerOperationalActivityReports} from './operational-activity-reports.js';
@@ -47,14 +51,21 @@ const body=(properties:Record<string,unknown>,required:string[])=>({type:'object
 const security=[{bearerAuth:[]}];
 const params={type:'object',required:['id'],properties:{id:uuid}};
 export async function buildApp(config:Config,pool:Pool,verify:Verify=verifier(config)){
- const app=Fastify({genReqId:()=>randomUUID(),requestIdHeader:false,logger:{redact:['req.headers.authorization','req.headers.cookie']},bodyLimit:1024*1024,ajv:{customOptions:{removeAdditional:false,coerceTypes:false}}});
+ const app=Fastify({disableRequestLogging:true,genReqId:()=>randomUUID(),requestIdHeader:false,logger:{redact:['req.headers.authorization','req.headers.cookie']},bodyLimit:1024*1024,ajv:{customOptions:{removeAdditional:false,coerceTypes:false}}});
+ registerRequestTelemetry(app);
  await app.register(helmet);await app.register(rateLimit,{max:100,timeWindow:'1 minute'});
  await app.register(swagger,{openapi:{info:{title:'SHEHNAT API',version:'0.1.0'},components:{securitySchemes:{bearerAuth:{type:'http',scheme:'bearer',bearerFormat:'JWT'}}}}});
  app.addHook('onRequest',async(req,reply)=>{reply.header('X-Request-ID',req.id)});
  if(config.swagger)await app.register(swaggerUi,{routePrefix:'/documentation'});
  app.setErrorHandler((e,req,reply)=>{const status=e instanceof ApiError?e.statusCode:(e as {validation?:unknown})?.validation?400:(e as {statusCode?:number})?.statusCode===429?429:500;if(status===500)req.log.error({code:'internal_error'},'request failed');void reply.code(status).send({code:e instanceof ApiError?e.code:status===400?'invalid_request':status===429?'rate_limited':'internal_error',requestId:req.id})});
  app.get('/health/live',async()=>({status:'ok'}));
- app.get('/health/ready',async()=>{await pool.query('SELECT 1');return {status:'ok'}});
+ const readiness=createReadinessProbe(pool);
+ app.addHook('onClose',async()=>readiness.stop());
+ app.get('/health/ready',async(req,reply)=>{
+  reply.header('Cache-Control','no-store');
+  if(!await readiness.check())throw new ApiError(503,'service_unavailable');
+  return {status:'ok'};
+ });
  app.get('/api/v1/meta/countries',{schema:{response:adminReadResponses.countries}},async()=>({items:(await pool.query('SELECT id,iso2,iso3,name,phone_code FROM countries WHERE is_active ORDER BY name')).rows}));
  app.get('/api/v1/meta/categories',{schema:{response:adminReadResponses.categories}},async()=>({items:(await pool.query('SELECT id,code,name,parent_id FROM product_categories WHERE is_active ORDER BY sort_order,name')).rows}));
  app.post<{Body:{firstName:string;displayName:string}}>('/api/v1/auth/register',{schema:{security,body:body({firstName:str(100),displayName:str(200)},['firstName','displayName'])},config:{rateLimit:{max:10,timeWindow:'1 minute'}}},async(req,reply)=>{
@@ -139,5 +150,7 @@ export async function buildApp(config:Config,pool:Pool,verify:Verify=verifier(co
  registerOperationalActivityReports(app,pool,verify);
  registerTreasuryExportJobs(app,pool,verify);
  // No decisions or monetary endpoints until complete domain adapters are accepted.
+ registerLegalConsent(app,pool,verify);
+ registerApplicationComments(app,pool,verify);
  return app;
 }

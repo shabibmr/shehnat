@@ -17,7 +17,7 @@ jobs:
   postgres:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: ./.github/actions/local-postgres
         with:
           version: '17'
@@ -30,7 +30,7 @@ jobs:
     # Test the late application of migration 073 to a disposable main-equivalent schema.
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
       - uses: ./.github/actions/local-postgres
@@ -45,7 +45,7 @@ jobs:
     # Test late application of migration 070 on a disposable main-equivalent schema.
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
       - uses: ./.github/actions/local-postgres
@@ -61,7 +61,7 @@ jobs:
     # Late migration and synthetic historical reconciliation, dedicated disposable cluster only.
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
       - uses: ./.github/actions/local-postgres
@@ -81,7 +81,7 @@ jobs:
       matrix:
         pg: ['17', '18']
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -91,5 +91,56 @@ jobs:
           database: backend_batch1_upgrade_ci
       - name: Verify coordinated Batch 1 migrations against exact current-main inventory
         run: bash database/tests/backend_batch1_upgrade.sh
+      - if: always()
+        uses: ./.github/actions/local-postgres-stop
+
+  backend-batch2-upgrade:
+    # Preserve every historical row and SQL blob through the merged Batch 1 baseline.
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        pg: ['17', '18']
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/local-postgres
+        with:
+          version: ${{ matrix.pg }}
+          database: backend_batch2_upgrade_ci
+      - name: Verify seven coordinated Batch 2 migrations and historical financial state
+        run: bash database/tests/backend_batch2_upgrade.sh
+      - if: always()
+        uses: ./.github/actions/local-postgres-stop
+
+  backend-batch2-restore:
+    # Separate, empty disposable cluster; never consumes a deployed URL.
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        pg: ['17', '18']
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/local-postgres
+        with:
+          version: ${{ matrix.pg }}
+          database: shehnat_ci_batch2_source
+      - name: Migration tooling unit tests
+        run: cd database && python3 -m unittest discover -p 'test_*.py'
+      - name: Verify append-only history, rollback, backup, restore and restricted roles
+        shell: bash
+        env:
+          PGPASSWORD: ci-only
+        run: |
+          set -euo pipefail
+          [[ "${CI_PG_PORT:-}" =~ ^[0-9]+$ && "${CI_PG_DIR:-}" == "$RUNNER_TEMP"/pg.* && -f "$CI_PG_DIR/PG_VERSION" ]]
+          [[ "$DATABASE_URL" == "postgresql://postgres:ci-only@127.0.0.1:$CI_PG_PORT/shehnat_ci_batch2_source" ]]
+          createdb --host=127.0.0.1 --port="$CI_PG_PORT" --username=postgres --no-password shehnat_ci_batch2_restore
+          python3 database/disposable_upgrade_acceptance.py --source shehnat_ci_batch2_source --restore shehnat_ci_batch2_restore --port "$CI_PG_PORT" --user postgres --cutoff 131 --confirm-isolated-disposable-cluster
       - if: always()
         uses: ./.github/actions/local-postgres-stop

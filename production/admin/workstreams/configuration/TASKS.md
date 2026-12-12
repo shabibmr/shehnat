@@ -43,3 +43,6 @@ Coordinate financial rules with ADM-065 policy approval and Treasury; preserve i
 
 ## Read-only configuration catalogue candidate — 2026-12-12
 - ADM-072/073: migration 080 adds bounded owner-only financial rule/workflow/Step template metadata catalogue; no raw financial parameter projection, write or publication privileges. HTTP no-store, explicit response schema and defensive client decoder; read-only shared design-system display. SQL denial and client decoder tests authored, not run. Exact combined schema.d.ts generation required from CI; no fabricated declarations. Publication, proposal/approval policy and immutable edit commands remain open. Browser temporarily deferred on named candidates only.
+
+## Integration checkpoint — 2026-12-12
+Migration 080 retains its exact SQL blob `beeba82e20e2481d201c99f414be055389270ef1`. Main through 138 does not contain this identity; operator receipts have not established its applied status. Do not renumber or bypass append-only history until evidence is reconciled. Owner-only read-only scope and publication/financial policy blockers remain. Combined API regeneration and fresh CI pending.
