@@ -128,7 +128,8 @@ export interface Decision {
 }
 
 export type RejectedRegistration = ReadResponse<'/api/v1/staff/registrations/rejected'>['items'][number];
-export type MasterKind = 'country-restrictions' | 'prohibited-goods' | 'product-categories';
+export type CategoryKind = 'product-categories' | 'expense-categories';
+export type MasterKind = 'country-restrictions' | 'prohibited-goods' | CategoryKind;
 export interface MasterRow {id:string;version:number;name?:string;code?:string;parent_id?:string|null;is_active?:boolean;sort_order?:number;country_id?:string;restriction_type?:string;reason?:string;revoked_at?:string|null;effective_to?:string|null}
 export interface MasterEdit {id?:string;version?:number;name:string;active:boolean;reason:string}
 export interface ShareholderCandidate {id:string;display_name:string|null;shareholder_status:string;version:number;eligible:boolean}
@@ -140,7 +141,7 @@ export const api = {
   saveShareholderReview:(id:string,body:PostBody<'/api/v1/staff/listing-reviews/{id}/shareholder'>)=>request<PostResponse<'/api/v1/staff/listing-reviews/{id}/shareholder'>>('POST',`/api/v1/staff/listing-reviews/${id}/shareholder`,body),
   masterData: (kind:MasterKind,offset:number) => request<ReadResponse<'/api/v1/staff/master-data/{kind}'>>('GET',`/api/v1/staff/master-data/${kind}?offset=${offset}`),
   saveGoods: (body:PostBody<'/api/v1/staff/master-data/prohibited-goods'>):Promise<MasterRow> => request<PostResponse<'/api/v1/staff/master-data/prohibited-goods'>>('POST','/api/v1/staff/master-data/prohibited-goods',body),
-  saveCategory: (body:PostBody<'/api/v1/staff/master-data/{kind}/categories'>):Promise<MasterRow> => request<PostResponse<'/api/v1/staff/master-data/{kind}/categories'>>('POST','/api/v1/staff/master-data/product-categories/categories',body),
+  saveCategory: (body:PostBody<'/api/v1/staff/master-data/{kind}/categories'>,kind:CategoryKind='product-categories'):Promise<MasterRow> => request<PostResponse<'/api/v1/staff/master-data/{kind}/categories'>>('POST',`/api/v1/staff/master-data/${kind}/categories`,body),
   blockCountry: (body:PostBody<'/api/v1/staff/master-data/country-restrictions'>):Promise<MasterRow> => request<PostResponse<'/api/v1/staff/master-data/country-restrictions'>>('POST','/api/v1/staff/master-data/country-restrictions',body),
   revokeCountry: (id:string,version:number,reason:string):Promise<MasterRow> => request<PostResponse<'/api/v1/staff/master-data/country-restrictions/{id}/revoke'>>('POST',`/api/v1/staff/master-data/country-restrictions/${id}/revoke`,{version,reason}),
   saveDefaultExposure: (version:number,exposureLimitCents:string,reason:string) => request<ExposureResponse>('PATCH','/api/v1/staff/settings/manager-default-exposure',{version,exposureLimitCents,reason}),

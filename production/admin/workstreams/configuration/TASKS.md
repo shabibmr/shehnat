@@ -35,3 +35,8 @@ Coordinate financial rules with ADM-065 policy approval and Treasury; preserve i
 - Update this scoped tracker and the corresponding canonical Admin tracker entries without replacing or reformatting unrelated tasks. Coordinate canonical tracker updates during PR integration.
 - Commit, push and open a pull request when implementation is ready; do not merge without required review/CI.
 - Staging UAT and business, financial and Sharia approvals remain separate. No deployment, live migration, financial activation or gate changes without explicit authorization.
+
+## ADM-073 expense category implementation candidate — 2026-12-12
+
+- Reuses existing owner-only master-data read/write commands (045) and generated category request/response contract. Expense category editor supports separate pagination, create/edit, immutable code, parent hierarchy, sort, active status, version and required audit reason. Product category default routing preserved. No new backend grants, financial-rule activation or migration.
+- API routing and stale-version denial regression authored; execution pending. Workflow/Step plan publication and ADM-072 remain open. Relevant Admin and backend contract files were verified identical to main at implementation start; branch synchronization and integration CI remain required. Browser acceptance is not claimed.

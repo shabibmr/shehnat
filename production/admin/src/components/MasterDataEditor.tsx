@@ -12,7 +12,7 @@ function Editor({kind}:{kind:MasterKind}){
  const countries=useQuery({queryKey:['master-countries'],queryFn:api.countries,enabled:kind==='country-restrictions'});
  const [edit,setEdit]=useState<MasterRow|null>(null),[name,setName]=useState(''),[code,setCode]=useState(''),[parent,setParent]=useState(''),[sort,setSort]=useState('0'),[active,setActive]=useState(true),[country,setCountry]=useState(''),[restriction,setRestriction]=useState<RestrictionType>('all'),[reason,setReason]=useState('');
  const reset=(row:MasterRow|null=null)=>{setEdit(row);setName(row?.name??'');setCode(row?.code??'');setParent(row?.parent_id??'');setSort(String(row?.sort_order??0));setActive(row?.is_active??true);setCountry('');setRestriction('all');setReason('');};
- const category=kind==='product-categories',blocked=kind==='country-restrictions';
+ const category=kind==='product-categories'||kind==='expense-categories',blocked=kind==='country-restrictions';
  const current=edit?q.data?.items.find(r=>r.id===edit.id):undefined;
  const stale=!!edit&&(!current||current.version!==edit.version);
  const valid=validReason(reason)&&(!edit||validVersion(edit.version))&&!stale&&(blocked?(edit? !edit.revoked_at:!!country&&restrictionTypes.some(x=>x===restriction)):category?validCategory(code,name,sort,parent,edit?.id):validName(name,200));
@@ -20,7 +20,7 @@ function Editor({kind}:{kind:MasterKind}){
   if(!valid)throw new Error('Check the current version and required fields.');
   if(blocked)return edit?api.revokeCountry(edit.id,edit.version,reason.trim()):api.blockCountry({countryId:country,restrictionType:restriction,reason:reason.trim()});
   const body={...(edit?{id:edit.id,version:edit.version}:{}),name:name.trim(),active,reason:reason.trim()};
-  return category?api.saveCategory({...body,code,sortOrder:Number(sort),...(parent?{parentId:parent}:{})}):api.saveGoods(body);
+  return category?api.saveCategory({...body,code,sortOrder:Number(sort),...(parent?{parentId:parent}:{})},kind):api.saveGoods(body);
  },onSuccess:()=>reset(),onSettled:async()=>{await qc.invalidateQueries({queryKey:['master-data',kind]});await qc.invalidateQueries({queryKey:['categories']});}});
  const busy=q.isFetching||mutation.isPending;
  return <Card title={humanize(kind)}>
@@ -65,4 +65,4 @@ function ExposureEditor({setting}:{setting:Setting|undefined}){
  <button type="submit" className="btn btn-primary" disabled={!cents||!validReason(reason)||stale||mutation.isPending}>Save exposure</button>
  </form>}{mutation.error&&<ErrorNote error={mutation.error}/>}</Card>;
 }
-export function MasterDataEditor({setting}:{setting:Setting|undefined}){return <><ExposureEditor setting={setting}/><Editor kind="country-restrictions"/><Editor kind="prohibited-goods"/><Editor kind="product-categories"/></>;}
+export function MasterDataEditor({setting}:{setting:Setting|undefined}){return <><ExposureEditor setting={setting}/><Editor kind="country-restrictions"/><Editor kind="prohibited-goods"/><Editor kind="product-categories"/><Editor kind="expense-categories"/></>;}
