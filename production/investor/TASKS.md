@@ -163,9 +163,13 @@ Investor source audited against main at `8090742` (20 incoming commits during re
 - Main baseline: shared `production/packages/shehnat_ui`, `shehnatTheme()`, reusable widgets, scrollable constrained layouts, navigation shell, compact 390×844 widget navigation and capture tests.
 - Remaining: responsive phone/tablet/desktop and browser/keyboard coverage, focus and semantics/screen reader, contrast and text scaling, localization extraction/readiness and RTL check, shared token consistency and regression screenshots. Do not equate a 17-screen navigation test with full accessibility or device sign-off.
 
+**INV-17 candidate (11 December 2026):** adaptive navigation rail at wide widths, retained compact tabs, constrained safe-area scaffold content, wrapping financial rows for large text and narrow viewports, loading/status semantics and extracted common navigation/loading strings. English remains the only supported language; RTL is layout-tested, not released as a translated locale. Targeted responsive/keyboard/contrast tests added; CI, full screenshot suite, screen-reader/device checks, complete localization and financial/legal translation review outstanding. No financial logic or policy change.
+
 ### INV-18 — Release acceptance (P0)
 - Main baseline: staging security and investor acceptance tooling, web release CI and route tests; iOS/Android source scaffolds.
 - Remaining: release checklist against exact revision, reviewed migrations/configuration, real Firebase login and cross-module KYC/approval flows, staging feature tests, signed iOS/Android builds and device verification, security/dependency review, financial reconciliation, defects closed and authorized stakeholder UAT sign-off. Record deployment SHA, evidence, tester/date, scope and approvals. Keep internal ledger/external payment distinctions and financial release gates. No release sign-off inferred from this audit.
+
+**INV-18 acceptance checkpoint (11 December 2026):** audited exact independent INV-10–17 PR heads and CI; corrected failures on INV-13/15/16/17 branches and requested fresh CI via commits. See [release acceptance record](docs/RELEASE_ACCEPTANCE.md) for observed workflow evidence, integration sequence and mandatory acceptance criteria. Release remains blocked: no integrated revision, staging/device UAT, financial reconciliation or authorized stakeholder sign-off. No deployment or gate changes.
 
 ## Verified merged CI history
 
@@ -233,3 +237,6 @@ WS-01 follow-up: add real draft allocation exclusion under `SET LOCAL ROLE shehn
 
 ### WS-01 CI recovery and synchronization (12 December 2026)
 Previous candidate a09dee86 and compatibility 5d8556af had 29 failed runs with missing execution evidence. Main now 2634354b (PR #66 merged), self-hosted macOS ARM64 shehnat runner; main Investor 48832886264 and native 48832887156 passed, and PR #68 head 33098e17 Investor 48849673688/native 48849673629 passed. Preserve all main workflow/local PostgreSQL changes, every #66 implementation, latest #68 session-revocation/filter/view regressions, and WS-01 version/settlement/ledger/actual-route safeguards. Integrated engineering acceptance, BE-20 combined acceptance and staging UAT remain pending. Do not activate financial gates. Positive posted settlement remains backend-dependent. Wallet deduplication assumes one wallet entry per transaction for a party; revisit if multi-entry same-wallet postings are introduced. No obsolete reruns.
+
+### Investor accessibility and release evidence consolidation — 12 December 2026
+Preserve PR #75 at 465c72ffee2602c0039f37530e64d38327671561 and PR #76 at 8be056f5ecd2e5fb4a6be1caab2b5dd0084cfad4 as parents of the combined candidate. Accessibility and acceptance documentation remain partial engineering scope; require fresh combined CI, physical device/screen-reader checks, full localization and staging/release sign-off. Historical evidence is not current integrated acceptance. No gate activation or deployment.
