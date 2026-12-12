@@ -1,15 +1,21 @@
 name: Financial reference calculator
 on:
   push:
-    paths: ['production/financial-rules/**', '.github/workflows/financial-rules.yml']
+    branches: [main]
+    paths: ['production/financial-rules/**', 'production/backend/**', '.github/workflows/financial-rules.yml']
   pull_request:
-    paths: ['production/financial-rules/**', '.github/workflows/financial-rules.yml']
+    branches: [main]
+    paths: ['production/financial-rules/**', 'production/backend/**', '.github/workflows/financial-rules.yml']
   workflow_dispatch:
 permissions:
   contents: read
+# One run per PR: a new push cancels that PR's older run. Runs on main finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   calculator:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

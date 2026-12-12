@@ -2,6 +2,9 @@
 // through as strings, so accept string, number or bigint and never use floats.
 export function usd(cents: string | number | bigint | null | undefined): string {
   if (cents === null || cents === undefined || cents === '') return '—';
+  // A numeric value beyond the safe-integer range has already lost precision.
+  if (typeof cents === 'number' && !Number.isSafeInteger(cents)) return '—';
+  if (typeof cents === 'string' && !/^-?[0-9]+$/.test(cents)) return '—';
   let v: bigint;
   try {
     v = BigInt(cents);
@@ -18,7 +21,9 @@ export function usd(cents: string | number | bigint | null | undefined): string 
 // Converts a dollar amount typed by staff ("12,500.5") to a cents string.
 // Returns null for anything that is not a non-negative amount with at most 2 decimals.
 export function usdToCents(input: string): string | null {
-  const s = input.trim().replace(/,/g, '');
+  const raw = input.trim();
+  if (!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?$/.test(raw)) return null;
+  const s = raw.replace(/,/g, '');
   const m = /^(\d{1,16})(?:\.(\d{1,2}))?$/.exec(s);
   if (!m) return null;
   const cents = BigInt(m[1]!) * 100n + BigInt((m[2] ?? '').padEnd(2, '0'));

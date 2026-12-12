@@ -1,4 +1,5 @@
 import {useState,useRef} from 'react';
+import {captureApiSession} from '../api/client';
 import {useQuery,useQueryClient} from '@tanstack/react-query';
 import {useMe} from '../auth/auth';
 import {overrun,uuid,allowedActions,type OverrunItem,type OverrunAction,type OverrunQuote,type Proposal} from '../api/overrun';
@@ -10,9 +11,30 @@ export function QuoteAmounts({quote}:{quote:OverrunQuote}){
  return <dl className="details">{[['Expense',quote.amountCents],['Budget excess',quote.budgetExcessCents],['Reserved proceeds',quote.proceedsCents],['Available capital',quote.availableCapitalCents],['Treasury shortfall',quote.shortfallCents]].map(([label,value])=><div className="details-row" key={label}><dt>{label}</dt><dd>{usd(value)}</dd></div>)}</dl>
 }
 type Intent={key:string;expense:string;payload:Proposal};
+const isRecord=(v:unknown):v is Record<string,unknown>=>v!==null&&typeof v==='object'&&!Array.isArray(v);
+const validKey=(v:unknown):v is string=>typeof v==='string'&&/^[A-Za-z0-9_.:-]{1,100}$/.test(v);
+const validVersion=(v:unknown):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=1&&v<=2147483647;
+const validReason=(v:unknown):v is string=>typeof v==='string'&&v.trim().length>0&&v.length<=1000;
+export function decodeProposalIntent(v:unknown,expense:string):Intent{
+ if(!isRecord(v)||!validKey(v.key)||v.expense!==expense||!isRecord(v.payload))throw Error('Invalid saved overrun proposal');
+ const p=v.payload;
+ if(typeof p.quoteDigest!=='string'||!/^[0-9a-f]{64}$/.test(p.quoteDigest)||!validVersion(p.expenseVersion)||!validReason(p.reason)||typeof p.documentVersionId!=='string'||!uuid(p.documentVersionId))throw Error('Invalid saved overrun proposal');
+ return {key:v.key,expense,payload:{quoteDigest:p.quoteDigest,expenseVersion:p.expenseVersion,reason:p.reason,documentVersionId:p.documentVersionId}};
+}
+type DecisionIntent={key:string;version:number;action:OverrunAction;reason:string};
+export function decodeDecisionIntent(v:unknown):DecisionIntent{
+ if(!isRecord(v)||!validKey(v.key)||!validVersion(v.version)||!validReason(v.reason)||!(v.action==='approve'||v.action==='reject'||v.action==='cancel'||v.action==='execute'))throw Error('Invalid saved overrun decision');
+ return {key:v.key,version:v.version,action:v.action,reason:v.reason};
+}
+function readIntent<T>(owner:string,key:string,decode:(v:unknown)=>T):{value:T|null;invalid:boolean}{
+ if(!isDraftOwner(sessionStorage,owner))return {value:null,invalid:true};
+ try{const saved=sessionStorage.getItem(key);return {value:saved===null?null:decode(JSON.parse(saved)),invalid:false};}
+ catch{return {value:null,invalid:true};}
+}
 function ProposalForm({shipment,quote,owner,onDone}:{shipment:string;quote:OverrunQuote;owner:string;onDone:()=>void}){
  const key=draftKey(owner,'overrun-intent:'+quote.expenseId);
- const [intent,setIntent]=useState<Intent|null>(()=>{if(!isDraftOwner(sessionStorage,owner))return null;try{return JSON.parse(sessionStorage.getItem(key)??'null') as Intent|null}catch{return null}});
+ const [restored]=useState(()=>readIntent(owner,key,v=>decodeProposalIntent(v,quote.expenseId)));
+ const [intent,setIntent]=useState<Intent|null>(restored.value);
  const [reason,setReason]=useState(intent?.payload.reason??'');
  const [doc,setDoc]=useState(intent?.payload.documentVersionId??'');
  const [file,setFile]=useState<File|null>(null);
@@ -21,32 +43,34 @@ function ProposalForm({shipment,quote,owner,onDone}:{shipment:string;quote:Overr
  const [confirmed,setConfirmed]=useState(false);
  async function run(fn:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setError(null);try{await fn()}catch(e){setError(e)}finally{lock.current=false;setBusy(false)}}
  async function upload(){if(!file||file.size<1||file.size>5242880||!['application/pdf','image/jpeg','image/png'].includes(file.type))throw new Error('Select a PDF, JPEG or PNG of at most 5 MB');
- const bytes=new Uint8Array(await file.arrayBuffer());let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
- const result=await overrun.upload(shipment,{filename:file.name,mimeType:file.type,base64:btoa(binary)});if(result.scanStatus!=='clean'||!uuid(result.documentVersionId))throw new Error('Evidence not verified');setDoc(result.documentVersionId);setConfirmed(false)}
- async function submit(){if(!isDraftOwner(sessionStorage,owner))throw new Error('Session changed');const pending=intent??{key:crypto.randomUUID(),expense:quote.expenseId,payload:{quoteDigest:quote.quoteDigest??'',expenseVersion:quote.expenseVersion,reason:reason.trim(),documentVersionId:doc}};
- sessionStorage.setItem(key,JSON.stringify(pending));setIntent(pending);const prepared=await overrun.prepare(pending.key,'proposal',pending.expense,pending.payload);await overrun.run(prepared.id);
+ const ensureSession=captureApiSession();const bytes=new Uint8Array(await file.arrayBuffer());ensureSession();let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+ ensureSession();const result=await overrun.upload(shipment,{filename:file.name,mimeType:file.type,base64:btoa(binary)});if(result.scanStatus!=='clean'||!uuid(result.documentVersionId))throw new Error('Evidence not verified');setDoc(result.documentVersionId);setConfirmed(false)}
+ async function submit(){if(restored.invalid||!isDraftOwner(sessionStorage,owner))throw new Error('Resolve saved command recovery before submitting');const pending=intent??{key:crypto.randomUUID(),expense:quote.expenseId,payload:{quoteDigest:quote.quoteDigest??'',expenseVersion:quote.expenseVersion,reason:reason.trim(),documentVersionId:doc}};
+ sessionStorage.setItem(key,JSON.stringify(pending));setIntent(pending);const ensureSession=captureApiSession();const prepared=await overrun.prepare(pending.key,'proposal',pending.expense,pending.payload);ensureSession();await overrun.run(prepared.id);
  if(isDraftOwner(sessionStorage,owner))sessionStorage.removeItem(key);setIntent(null);setReason('');setDoc('');setConfirmed(false);onDone()}
  return <Card title="Operations request"><QuoteAmounts quote={quote}/><p>{quote.executionEnabled?'Release gates enabled':'Financial approval and execution disabled'}. Proposal does not transfer funds.</p>
+ {restored.invalid&&<p role="alert">Saved proposal cannot be verified. Resolve the original command in recovery before creating another submission.</p>}
  {intent&&<p role="status">Unresolved submission. Retry the exact original request; do not create another request until resolved. Original expense version: {intent.payload.expenseVersion}.</p>}
- <label className="field">Supporting evidence (PDF/JPEG/PNG)<input type="file" accept="application/pdf,image/jpeg,image/png" disabled={busy||!!intent} onChange={e=>setFile(e.target.files?.[0]??null)}/></label>
- <button className="btn btn-secondary" disabled={busy||!!intent||!file} onClick={()=>void run(upload)}>Upload and scan</button>
+ <label className="field">Supporting evidence (PDF/JPEG/PNG)<input type="file" accept="application/pdf,image/jpeg,image/png" disabled={busy||!!intent||restored.invalid} onChange={e=>setFile(e.target.files?.[0]??null)}/></label>
+ <button className="btn btn-secondary" disabled={busy||!!intent||restored.invalid||!file} onClick={()=>void run(upload)}>Upload and scan</button>
  <label className="field">Clean evidence version ID<input value={doc} readOnly={!!intent} disabled={busy} onChange={e=>{setDoc(e.target.value);setConfirmed(false)}}/></label>
  <label className="field">Reason<textarea maxLength={1000} disabled={busy||!!intent} value={reason} onChange={e=>{setReason(e.target.value);setConfirmed(false)}}/></label>
  <label><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/> Confirm the exact server quote and evidence</label>
  {error!=null&&<ErrorNote error={error}/>}
- <button className="btn btn-primary" disabled={busy||!confirmed||(!intent&&(!quote.quoteDigest||!uuid(doc)||!reason.trim()||!([quote.shortfallCents,quote.budgetExcessCents].some(v=>/^[1-9][0-9]*$/.test(v)))))} onClick={()=>void run(submit)}>{intent?'Retry original proposal':'Submit overrun request'}</button></Card>
+ <button className="btn btn-primary" disabled={busy||restored.invalid||!confirmed||(!intent&&(!quote.quoteDigest||!uuid(doc)||!reason.trim()||!([quote.shortfallCents,quote.budgetExcessCents].some(v=>/^[1-9][0-9]*$/.test(v)))))} onClick={()=>void run(submit)}>{intent?'Retry original proposal':'Submit overrun request'}</button></Card>
 }
 function Review({item,gate,finance,shipment,owner,onDone}:{item:OverrunItem;gate:boolean;finance:boolean;shipment:string;owner:string;onDone:()=>void}){
  const storageKey=draftKey(owner,'overrun-decision:'+item.id);
- type DecisionIntent={key:string;version:number;action:OverrunAction;reason:string};
- const [pending,setPending]=useState<DecisionIntent|null>(()=>{try{return isDraftOwner(sessionStorage,owner)?JSON.parse(sessionStorage.getItem(storageKey)??'null'):null}catch{return null}});
+ const [restored]=useState(()=>readIntent(owner,storageKey,decodeDecisionIntent));
+ const [pending,setPending]=useState<DecisionIntent|null>(restored.value);
  const [action,setAction]=useState<OverrunAction|''>(pending?.action??'');const [reason,setReason]=useState(pending?.reason??'');const [error,setError]=useState<unknown>(null);const [busy,setBusy]=useState(false);const lock=useRef(false);
  const actions=allowedActions(item.status,gate,finance);
  async function run(fn:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setError(null);try{await fn()}catch(e){setError(e);onDone()}finally{lock.current=false;setBusy(false)}}
  return <Card title={'Request '+item.id}><Status value={item.status}/><p>Expense {item.expense_id} · version {item.version}</p><p>Expense {usd(item.amount_cents)} · Budget excess {usd(item.budget_excess_cents)} · Reserved proceeds {usd(item.proceeds_cents)} · Treasury shortfall {usd(item.shortfall_cents)}</p><p>{item.reason}</p><p>{item.decision_reason}</p><p>Evidence: {item.evidence_version_id}</p>
  <button className="btn btn-secondary" disabled={busy||!uuid(shipment)} onClick={()=>void run(async()=>{const blob=await overrun.evidence(shipment,item.evidence_version_id);const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='overrun-evidence';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)})}>Download request evidence</button>
  {item.journal_id&&<p>Journal: {item.journal_id} · Contribution: {item.contribution_id}</p>}
- {(actions.length>0||(pending&&finance))&&<><p>Independent Finance or Owner only. The server rejects self-approval and stale snapshots.</p><label className="field">Decision<select value={action} disabled={busy||!!pending} onChange={e=>setAction(e.target.value as OverrunAction)}><option value="">Select</option>{(pending?[pending.action]:actions).map(a=><option key={a}>{a}</option>)}</select></label><label className="field">Decision reason<textarea maxLength={1000} value={reason} disabled={busy||!!pending} onChange={e=>setReason(e.target.value)}/></label><button className="btn btn-primary" disabled={busy||!action||(!pending&&!actions.includes(action))||!reason.trim()} onClick={()=>void run(async()=>{if(!action||!isDraftOwner(sessionStorage,owner))return;const original=pending??{key:crypto.randomUUID(),version:item.version,action,reason:reason.trim()};sessionStorage.setItem(storageKey,JSON.stringify(original));setPending(original);const prepared=await overrun.prepare(original.key,'decision',item.id,{version:original.version,action:original.action,reason:original.reason});await overrun.run(prepared.id);if(isDraftOwner(sessionStorage,owner))sessionStorage.removeItem(storageKey);setPending(null);setAction('');setReason('');onDone()})}>{pending?'Retry original decision':('Confirm '+(action||'decision'))}</button></>}
+ {restored.invalid&&<p role="alert">Saved decision cannot be verified. Resolve the original command in recovery before submitting another decision.</p>}
+ {(actions.length>0||(pending&&finance))&&<><p>Independent Finance or Owner only. The server rejects self-approval and stale snapshots.</p><label className="field">Decision<select value={action} disabled={busy||!!pending} onChange={e=>setAction(e.target.value as OverrunAction)}><option value="">Select</option>{(pending?[pending.action]:actions).map(a=><option key={a}>{a}</option>)}</select></label><label className="field">Decision reason<textarea maxLength={1000} value={reason} disabled={busy||!!pending} onChange={e=>setReason(e.target.value)}/></label><button className="btn btn-primary" disabled={busy||restored.invalid||!action||(!pending&&!actions.includes(action))||!reason.trim()} onClick={()=>void run(async()=>{if(restored.invalid||!action||!isDraftOwner(sessionStorage,owner))return;const original=pending??{key:crypto.randomUUID(),version:item.version,action,reason:reason.trim()};sessionStorage.setItem(storageKey,JSON.stringify(original));setPending(original);const ensureSession=captureApiSession();const prepared=await overrun.prepare(original.key,'decision',item.id,{version:original.version,action:original.action,reason:original.reason});ensureSession();await overrun.run(prepared.id);if(isDraftOwner(sessionStorage,owner))sessionStorage.removeItem(storageKey);setPending(null);setAction('');setReason('');onDone()})}>{pending?'Retry original decision':('Confirm '+(action||'decision'))}</button></>}
  {error!=null&&<ErrorNote error={error}/>}</Card>
 }
 export function OverrunPage(){

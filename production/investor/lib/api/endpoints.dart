@@ -109,9 +109,10 @@ const investorEndpoints = <ApiEndpoint>[
   ApiEndpoint(
     'GET',
     '/api/v1/me/notifications',
-    EndpointStatus.proposed,
+    EndpointStatus.live,
     'Profile',
   ),
+  ApiEndpoint('POST','/api/v1/me/notifications/:id/read',EndpointStatus.live,'Notifications'),
   ApiEndpoint(
     'GET',
     '/api/v1/me/bank-accounts',

@@ -202,6 +202,12 @@ class InvestorFixture {
           'unavailableReason':'payment_provider_not_configured','items':topUps, 'hasMore':topUpHasMore};
       } else if (path == '/api/v1/me/wallet/transactions') {
         body = {'items': [], 'nextCursor': null};
+      } else if (path == '/api/v1/me/returns') {
+        body = {'items': [], 'hasMore': false};
+      } else if (path == '/api/v1/listings/$fixtureListingId/progress') {
+        body = {'listingId': fixtureListingId, 'stage': 1,
+          'expectedCostCents': '100000', 'expectedSaleCents': '120000',
+          'paidExpenseCents': '1000', 'receivedSaleCents': '0', 'shipments': []};
       } else if (path == '/api/v1/me/portfolio') {
         body = {
           'items': [holdingFixture()],
