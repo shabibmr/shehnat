@@ -29,6 +29,25 @@ final class RegistrationApplication {
   bool get finalRejection => status == 'rejected';
 }
 
+/// An authoritative, own-account KYC approval snapshot for the listed version.
+final class IdentityReview {
+  IdentityReview.fromJson(RegistrationApplication application, Json json)
+      : revision = json['revision'] as int?,
+        approvalStatus = json['approvalStatus'] as String?,
+        decisionReason = json['decisionReason'] as String?,
+        submittedAt = json['submittedAt'] == null
+            ? null : DateTime.parse(json['submittedAt'] as String) {
+    if (application.type != 'identity_kyc' || json['id'] != application.id ||
+        json['version'] != application.version || json['status'] != application.status ||
+        decisionReason != application.reason || (revision != null && revision! < 0)) {
+      throw StateError('Application changed; refresh');
+    }
+  }
+  final int? revision;
+  final String? approvalStatus, decisionReason;
+  final DateTime? submittedAt;
+}
+
 final class ScannedEvidence {
   ScannedEvidence.fromJson(this.type, Json result)
       : versionId = requireUuid(result['documentVersionId']) {
@@ -119,7 +138,8 @@ bool adultAt(DateTime birth,DateTime now){
   return age>=18;
 }
 final class OnboardingSnapshot {
-  OnboardingSnapshot(this.apps,this.profile,this.identity,this.legal,this.countries,this.recovered);
+  OnboardingSnapshot(this.apps,this.profile,this.identity,this.legal,this.countries,this.recovered,{this.identityReview});
+  final IdentityReview? identityReview;
   final List<RegistrationApplication> apps;
   final Json profile,identity,legal;
   final List<Json> countries,recovered;

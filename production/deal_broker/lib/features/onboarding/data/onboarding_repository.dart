@@ -18,6 +18,14 @@ final class OnboardingRepository {
         RegistrationApplication.fromJson(Map<String, dynamic>.from(e as Map))).toList();
   }
 
+  Future<IdentityReview> identityReview(RegistrationApplication application) async {
+    if (application.type != 'identity_kyc') {
+      throw ArgumentError('Identity application required');
+    }
+    final detail = await api.get('/api/v1/me/kyc/applications/${application.id}');
+    return IdentityReview.fromJson(application, detail);
+  }
+
   Future<Json> profile() => api.get('/api/v1/me/manager-profile');
   Future<Json> identityProfile() => api.get('/api/v1/me/kyc/profile');
   Future<Json> legalDocuments() => api.get('/api/v1/me/kyc/legal-documents');
@@ -31,9 +39,12 @@ final class OnboardingRepository {
     final legal=await legalDocuments();
     final countriesResult=await countries();
     final recovered=await recoverEvidence();
-    return OnboardingSnapshot(apps,manager,identity,legal,
-      (countriesResult['items'] as List).map((e)=>Map<String,dynamic>.from(e as Map)).toList(),
-      (recovered['items'] as List).map((e)=>Map<String,dynamic>.from(e as Map)).toList());
+    final countries=(countriesResult['items'] as List).map((e)=>Map<String,dynamic>.from(e as Map)).toList();
+    final evidence=(recovered['items'] as List).map((e)=>Map<String,dynamic>.from(e as Map)).toList();
+    final snapshot=OnboardingSnapshot(apps,manager,identity,legal,countries,evidence);
+    final application=snapshot.application('identity_kyc');
+    final review=application==null?null:await identityReview(application);
+    return OnboardingSnapshot(apps,manager,identity,legal,countries,evidence,identityReview:review);
   }
 
   Future<List<RegistrationApplication>> create(String type) async {

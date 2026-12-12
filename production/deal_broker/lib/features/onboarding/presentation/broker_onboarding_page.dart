@@ -96,6 +96,14 @@ class _OnboardingFormState extends State<_OnboardingForm>{
       for(final a in [identity,manager].whereType<RegistrationApplication>())
         ShehnatPanel(title:a.type.replaceAll('_',' '),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Text(a.status),if(a.reason!=null)Text(a.reason!),
+          if(a.type=='identity_kyc'&&snap.identityReview!=null)...[
+            if(snap.identityReview!.revision!=null)
+              Text(tr('Revision: ${snap.identityReview!.revision}','النسخة: ${snap.identityReview!.revision}')),
+            if(snap.identityReview!.approvalStatus!=null)
+              Text(tr('Review status: ${snap.identityReview!.approvalStatus}','حالة المراجعة: ${snap.identityReview!.approvalStatus}')),
+            if(snap.identityReview!.submittedAt!=null)
+              Text(tr('Submitted: ${snap.identityReview!.submittedAt!.toUtc().toIso8601String()}','تاريخ الإرسال: ${snap.identityReview!.submittedAt!.toUtc().toIso8601String()}')),
+          ],
           if(a.finalRejection)Text(tr('Only the owner can reopen a rejected application.','يمكن للمالك فقط إعادة فتح الطلب المرفوض.')),
         ])),
       if(snap.identityExpired)ShehnatCallout(message:tr('KYC expired. Renewal requires an authorized workflow.','انتهت صلاحية التحقق. يلزم إجراء تجديد معتمد.')),
