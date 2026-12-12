@@ -31,7 +31,8 @@ exit 0
 SCAN
 chmod 700 "$STATE/scanner"
 pids=()
-cleanup(){ for pid in "${pids[@]}"; do kill "$pid" 2>/dev/null || true; done; for pid in "${pids[@]}"; do wait "$pid" 2>/dev/null || true; done; }
+# ${pids[@]+...} keeps an empty array safe under set -u on macOS bash 3.2.
+cleanup(){ for pid in ${pids[@]+"${pids[@]}"}; do kill "$pid" 2>/dev/null || true; done; for pid in ${pids[@]+"${pids[@]}"}; do wait "$pid" 2>/dev/null || true; done; }
 trap cleanup EXIT
 trap 'exit 130' INT TERM
 node "$LOCAL_DIR/identity.mjs" serve > "$STATE/identity.log" 2>&1 & pids+=("$!")
@@ -51,4 +52,15 @@ sql -Atc "select json_object_agg(scenario,request_id) from adm006_listing_fixtur
 wait_url http://127.0.0.1:55173/health/ready
 touch "$STATE/ready"
 echo 'ADM006 ready: http://127.0.0.1:55173'
-wait -n "${pids[@]}"
+# Supervise until any child exits. macOS ships bash 3.2, which has no `wait -n`,
+# so poll the children instead; a TERM/INT still exits 130 within a second.
+while :; do
+  for pid in "${pids[@]}"; do
+    if ! kill -0 "$pid" 2>/dev/null; then
+      status=0; wait "$pid" || status=$?
+      echo "Local stack process $pid exited with status $status" >&2
+      exit "$status"
+    fi
+  done
+  sleep 1
+done

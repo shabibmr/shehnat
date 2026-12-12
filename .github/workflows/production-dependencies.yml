@@ -1,14 +1,21 @@
 name: Production dependency reproducibility
 on:
+  workflow_dispatch:
   push:
+    branches: [main]
     paths: ['production/admin/package*.json','production/backend/package*.json','production/backend/Dockerfile*','production/staging/Admin.Dockerfile','.github/workflows/production-dependencies.yml']
   pull_request:
+    branches: [main]
     paths: ['production/admin/package*.json','production/backend/package*.json','production/backend/Dockerfile*','production/staging/Admin.Dockerfile','.github/workflows/production-dependencies.yml']
 permissions:
   contents: read
+# One run per PR: a new push cancels that PR's older run. Runs on main finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   reproducible-install:
-    runs-on: [self-hosted, macOS, ARM64, shehnat]
+    runs-on: ubuntu-24.04
     strategy:
       matrix:
         app: [admin, backend]
@@ -35,11 +42,7 @@ jobs:
           cmp "$RUNNER_TEMP/tree-first.json" "$RUNNER_TEMP/tree-second.json"
           git diff --exit-code -- package.json package-lock.json
   container-builds:
-    # Fixed tags shehnat-backend-ci, shehnat-backend-staging-ci, and shehnat-admin-ci.
-    concurrency:
-      group: shehnat-ci-image-builds
-      queue: max
-    runs-on: [self-hosted, macOS, ARM64, shehnat]
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
