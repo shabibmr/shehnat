@@ -46,3 +46,8 @@ Coordinate financial rules with ADM-065 policy approval and Treasury; preserve i
 
 ## Integration checkpoint — 2026-12-12
 Migration 080 retains its exact SQL blob `beeba82e20e2481d201c99f414be055389270ef1`. Main through 138 does not contain this identity; operator receipts have not established its applied status. Do not renumber or bypass append-only history until evidence is reconciled. Owner-only read-only scope and publication/financial policy blockers remain. Combined API regeneration and fresh CI pending.
+
+
+## PR #87 engineering checkpoint — 2026-12-12
+At synchronized head `158801e80461a0410c89853291b4952d7f139433`, API workflow 48946245849 (job 150542643893) passed generator repeatability, mandatory checked-in drift, contract tests and typecheck. Database 48946245791, backend 48946245832, PG18 48946245798, Admin build 48946245806, dependency evidence 48946245995, security 48946245866, adapters 48946245796 and calculator 48946245795 passed. Investor 48946245813 was still running at this checkpoint. New code requires fresh acceptance. No browser or UAT pass claimed.
+ADM-072 financial version proposal/independent approval and ADM-073 workflow/Step publication remain open. Catalogue/expense categories candidate only. Migration 080 operator receipts unavailable; original identity and SQL unchanged.

@@ -52,3 +52,8 @@ Complete treasury queue before decision/execution and related reconciliation. Us
 - ADM-077: generated review, execute and cancellation wrappers; maker/assignment/version/amount checks, explicit confirmation, gate-aware execution, server-owned replay identity, no automatic retries. Tests authored, not executed. Existing command remains authoritative; no live invocation.
 - ADM-076: align proposal cap with SQL (1,000,000,000 cents). ADM-080: restrict displayed withdrawal decisions to valid request states. Listing cancellation/refunds remain separate.
 - Temporary browser deferral is scoped to named Admin candidates. Non-browser checks retained. No release acceptance.
+
+
+## PR #87 engineering checkpoint — 2026-12-12
+At synchronized head `158801e80461a0410c89853291b4952d7f139433`, API workflow 48946245849 (job 150542643893) passed generator repeatability, mandatory checked-in drift, contract tests and typecheck. Database 48946245791, backend 48946245832, PG18 48946245798, Admin build 48946245806, dependency evidence 48946245995, security 48946245866, adapters 48946245796 and calculator 48946245795 passed. Investor 48946245813 was still running at this checkpoint. New code requires fresh acceptance. No browser or UAT pass claimed.
+ADM-076/077/079/080 candidate queue, commands, request detail and withdrawal review retained. Aggregate reconciliation, cancellation/refunds, command journeys and ADM-081 independent settlement review remain open. No financial activation or approval claim.

@@ -44,3 +44,8 @@ Confirm the supported revised-term scope; coordinate with Broker client and Oper
 ## Counterparty review foundation — 2026-12-12
 - ADM-059: read-only buyer/supplier projection and listing evidence index, restricted to matching current review revision. No attestation or verification status inferred from names or files. Regression authored, not run. Actual scoped verification command, approved evidence requirements and approval integration remain open.
 - ADM-058: revised-terms offer panel retained; Broker accept/decline client remains a cross-workstream dependency. ADM-066: independent shareholder resale approval not implemented. Browser temporarily deferred only on named Admin candidates. No live changes.
+
+
+## PR #87 engineering checkpoint — 2026-12-12
+At synchronized head `158801e80461a0410c89853291b4952d7f139433`, API workflow 48946245849 (job 150542643893) passed generator repeatability, mandatory checked-in drift, contract tests and typecheck. Database 48946245791, backend 48946245832, PG18 48946245798, Admin build 48946245806, dependency evidence 48946245995, security 48946245866, adapters 48946245796 and calculator 48946245795 passed. Investor 48946245813 was still running at this checkpoint. New code requires fresh acceptance. No browser or UAT pass claimed.
+ADM-058 revised terms UI and ADM-059 read-only projection remain candidate slices; actual Broker response and buyer/supplier verification remain outstanding. ADM-066 owner/market-price resale workflow remains policy-dependent. No completion claim.
