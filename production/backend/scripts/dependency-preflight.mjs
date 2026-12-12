@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import {readFileSync} from 'node:fs';
+import {readFileSync,readdirSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
 import {spawnSync} from 'node:child_process';
@@ -41,6 +41,30 @@ export function inspectContainerBases(source){
  if(!bases.length)throw Error('missing container base');
  return bases;
 }
+/** Conservative source scanner for the repository's block-style YAML uses entries.
+ * Not a general YAML parser; unsupported/indirect references are unresolved.
+ */
+export function inspectActionReferences(source){
+ const references=[];
+ for(const [index,line] of source.split(/\r?\n/).entries()){
+  const m=line.match(/^\s*(?:-\s*)?uses:\s*(.*?)\s*$/);
+  if(!m)continue;
+  const ref=m[1].replace(/\s+#.*$/,'').replace(/^(['"])(.*)\1$/,'$2');
+  const local=/^\.\/[A-Za-z0-9_./-]+$/.test(ref)&&!ref.split('/').includes('..');
+  const pinned=/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_./-]+)?@[0-9a-f]{40}$/.test(ref);
+  references.push({line:index+1,reference:/^[A-Za-z0-9_./:@-]{1,300}$/.test(ref)?ref:'unresolved',local,pinned});
+ }
+ return references;
+}
+export function inspectRepositoryActions(root){
+ const paths=[];
+ for(const name of readdirSync(resolve(root,'.github/workflows')).sort())if(/\.ya?ml$/.test(name))paths.push('.github/workflows/'+name);
+ for(const entry of readdirSync(resolve(root,'.github/actions'),{withFileTypes:true})){
+  if(!entry.isDirectory())continue;
+  for(const name of readdirSync(resolve(root,'.github/actions',entry.name)).sort())if(/^action\.ya?ml$/.test(name))paths.push('.github/actions/'+entry.name+'/'+name);
+ }
+ return paths.sort().map(path=>({path,references:inspectActionReferences(readFileSync(resolve(root,path),'utf8'))}));
+}
 export function inspectAuditResult(document,exitCode){
  if(!object(document)||document.error||document.auditReportVersion!==2||!object(document.metadata)||!object(document.metadata.vulnerabilities)||!object(document.vulnerabilities)||![0,1].includes(exitCode))throw Error('audit unavailable or malformed');
  const counts=document.metadata.vulnerabilities,keys=['info','low','moderate','high','critical','total'];
@@ -63,9 +87,11 @@ export function preflight({root=resolve(dirname(fileURLToPath(import.meta.url)),
  const integrity=inspectLockfile(manifest,JSON.parse(lockBytes.toString('utf8')));
  const containerBases=['Dockerfile','Dockerfile.staging'].map(path=>({path,bases:inspectContainerBases(readFileSync(resolve(directory,path),'utf8'))}));
  const unpinned=containerBases.some(x=>x.bases.some(b=>!b.pinned));
+ const actionReferences=inspectRepositoryActions(root);
+ const unpinnedActions=actionReferences.flatMap(f=>f.references.filter(r=>!r.local&&!r.pinned).map(r=>({path:f.path,...r})));
  const advisories=audit?auditBackend(directory):null;
  // Advisory check and verified digest selection are independent release prerequisites.
- return {lockSha256:sha(lockBytes),...integrity,containerBases,audit:advisories,releaseCertified:false,passed:integrity.errors.length===0&&(!requirePinned||!unpinned)&&(!audit||advisories?.passed===true)};
+ return {lockSha256:sha(lockBytes),...integrity,containerBases,actionReferences,unpinnedActions,audit:advisories,releaseCertified:false,passed:integrity.errors.length===0&&(!requirePinned||(!unpinned&&unpinnedActions.length===0))&&(!audit||advisories?.passed===true)};
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
  const args=process.argv.slice(2);
