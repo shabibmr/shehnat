@@ -26,6 +26,7 @@ class InvestorStrings {
   String get olderRecordsFailed => 'Unable to load more records. Existing records are retained. Retry or refresh.';
   String get verification => 'View verification status';
   String get timestampUnavailable => 'Server timestamp not supplied';
+  String get amountUnavailable => 'Amount unavailable';
 }
 
 class _InvestorStringsDelegate extends LocalizationsDelegate<InvestorStrings> {
