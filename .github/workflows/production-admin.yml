@@ -1,11 +1,18 @@
 name: Production admin build
 on:
+  workflow_dispatch:
   push:
+    branches: [main]
     paths: ['production/admin/**', '.github/workflows/production-admin.yml']
   pull_request:
+    branches: [main]
     paths: ['production/admin/**', '.github/workflows/production-admin.yml']
 permissions:
   contents: read
+# One run per PR: a new push cancels that PR's older run. Runs on main finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   admin:
     runs-on: [self-hosted, macOS, ARM64, shehnat]

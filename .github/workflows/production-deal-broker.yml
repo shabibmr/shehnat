@@ -1,17 +1,13 @@
 name: Production Deal Broker validation
 on:
   push:
-    branches:
-      - main
-      - feat/deal-broker-app
+    branches: [main]
     paths:
       - 'production/deal_broker/**'
       - 'production/packages/shehnat_ui/**'
       - '.github/workflows/production-deal-broker.yml'
   pull_request:
-    branches:
-      - main
-      - feat/deal-broker-app
+    branches: [main]
     paths:
       - 'production/deal_broker/**'
       - 'production/packages/shehnat_ui/**'
@@ -26,7 +22,7 @@ permissions:
   contents: read
 concurrency:
   group: deal-broker-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   validation:
     runs-on: [self-hosted, macOS, ARM64, shehnat]
