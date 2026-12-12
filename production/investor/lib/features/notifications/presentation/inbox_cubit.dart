@@ -20,6 +20,7 @@ final class InboxCubit extends Cubit<InboxState> {
   final InvestorApi api;
   final bool Function() current;
   int _generation=0;
+  int _loadedPages=0;
   bool _retired=false;
   bool get _active=>!_retired&&!isClosed&&current();
   @override
@@ -27,13 +28,14 @@ final class InboxCubit extends Cubit<InboxState> {
   bool _denied(Object error)=>error is SessionRevoked ||
     (error is ApiException && (error.status==401||error.status==403));
 
-  Future<void> refresh({bool? unread})=>_load(false,unread??state.unreadOnly);
+  Future<void> refresh({bool? unread})=>_load(false,unread??state.unreadOnly,
+    pages:unread==null&&_loadedPages>0?_loadedPages:1);
   Future<void> more() async {
     if(state.loading||state.busy||state.cursor==null)return;
     await _load(true,state.unreadOnly);
   }
 
-  Future<void> _load(bool more,bool unread) async {
+  Future<void> _load(bool more,bool unread,{int pages=1}) async {
     if(!_active)return;
     final prior=state;
     final gen=++_generation;
@@ -41,17 +43,40 @@ final class InboxCubit extends Cubit<InboxState> {
     emit(InboxState(items:more?prior.items:const [],cursor:cursor,unreadOnly:unread,
       unreadCount:more?prior.unreadCount:'0',loading:!more,busy:more));
     try{
-      final page=InboxPage.fromJson(await api.notifications(before:cursor,unread:unread));
-      if(!_active||gen!=_generation)return;
-      if(cursor!=null&&page.nextCursor!=null&&page.nextCursor!.compareTo(cursor)>=0){
-        throw const FormatException('Non-advancing cursor');
-      }
-      if(unread&&page.items.any((i)=>i.readAt!=null))throw const FormatException('Unexpected read item');
-      final merged=<String,InboxItem>{if(more)for(final i in prior.items)i.id:i,for(final i in page.items)i.id:i};
-      emit(InboxState(items:merged.values.toList(),cursor:page.nextCursor,unreadOnly:unread,unreadCount:page.unreadCount));
+      // Explicit refresh rebuilds the loaded depth rather than mixing old
+      // read markers with a fresh first page. Each page is an authoritative
+      // read, not a cross-page snapshot; the final cursor allows continuation.
+      final merged=<String,InboxItem>{if(more)for(final i in prior.items)i.id:i};
+      var before=cursor;
+      var loaded=0;
+      var count='0';
+      do {
+        final page=InboxPage.fromJson(await api.notifications(before:before,unread:unread));
+        if(!_active||gen!=_generation)return;
+        var previous=before?.toLowerCase();
+        for(final item in page.items){
+          final key=item.id.toLowerCase();
+          if(previous!=null&&key.compareTo(previous)>=0){
+            throw const FormatException('Non-advancing notification page');
+          }
+          if(unread&&item.readAt!=null)throw const FormatException('Unexpected read item');
+          if(!more&&merged.containsKey(item.id))throw const FormatException('Repeated notification');
+          merged[item.id]=item;
+          previous=key;
+        }
+        if(before!=null&&page.nextCursor!=null&&page.nextCursor!.toLowerCase().compareTo(before.toLowerCase())>=0){
+          throw const FormatException('Non-advancing cursor');
+        }
+        before=page.nextCursor;
+        count=page.unreadCount;
+        loaded++;
+      } while(!more&&loaded<pages&&before!=null);
+      _loadedPages=more?_loadedPages+loaded:loaded;
+      emit(InboxState(items:merged.values.toList(),cursor:before,unreadOnly:unread,unreadCount:count));
     }catch(error){
       if(!_active||gen!=_generation)return;
       final retain=more&&!_denied(error);
+      if(!retain)_loadedPages=0;
       emit(InboxState(items:retain?prior.items:const [],cursor:retain?cursor:null,
         unreadOnly:unread,unreadCount:retain?prior.unreadCount:'0',error:'Unable to load notifications. Try again.${safeSupportReference(error)}'));
     }
@@ -94,6 +119,7 @@ final class InboxCubit extends Cubit<InboxState> {
     }catch(error){
       if(!_active||gen!=_generation)return;
       final retain=!_denied(error);
+      if(!retain)_loadedPages=0;
       emit(InboxState(items:retain?prior.items:const [],cursor:retain?prior.cursor:null,
         unreadOnly:prior.unreadOnly,unreadCount:retain?prior.unreadCount:'0',error:'Read status not confirmed. Refresh or retry.${safeSupportReference(error)}'));
     }

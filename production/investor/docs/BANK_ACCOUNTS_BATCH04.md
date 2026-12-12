@@ -24,3 +24,6 @@ Migration 070 and `wallet.ts` expose owned, active, verified, country-eligible b
 | B04-14 | Partial | Existing version-pinned withdrawal selection preserved; registration and funding dependencies remain. |
 
 Audit IDs DEF-11, GAP-015 and GAP-052–056 are retained; B03-13 remains blocked. No new financial commands, raw beneficiary fields, policy or legacy migration changes. Additive migration 148 reserved after scanning 132 retained heads (two contain no migrations); 146/147 preserved. API declarations require exact generator/drift verification. POL-01–03, POL-06 and all unresolved policies retained, as are 134 findings and 25 backend residuals. Candidate tests cover masked/default presentation with disabled withdrawal gate, failure clearing, pending-access denial and navigation. Exact-head CI, mandatory consolidated browser acceptance and staging UAT remain required.
+
+
+Merged PR #109 at `7fef865d08f60ff7fd244d9ac3b8d2e34c18ddde`; exact head `3235193fefc1d04d6ceff13dcaf609c6fb1fe61b` passed all 11 workflows, including Investor 49020743511, native 49020743517, restricted backend 49020743526, database 49020743498, API drift 49020743558 and PG18 49020743509. B04-13 is engineering verified; all blocked or partial lifecycle items and staging UAT remain.
