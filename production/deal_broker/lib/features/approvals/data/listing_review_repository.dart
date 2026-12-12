@@ -26,7 +26,22 @@ final class ListingReviewRepository {
     final lifecycle=await history(id);
     final result=await api.get('${_path(id)}/terms-offers');
     final offers=(result['items'] as List).map((e)=>RevisedOffer.fromJson(Map<String,dynamic>.from(e as Map))).toList();
-    return ReviewSnapshot(lifecycle,offers,await api.get(_path(id)));
+    final snapshot=ReviewSnapshot(lifecycle,offers,await api.get(_path(id)));
+    if(!isCurrent)throw StateError('Session changed');
+    if(lifecycle.status!='approved')return snapshot;
+    ApprovedDeposit? deposit;
+    try{
+      final result=await api.get('/api/v1/listings/${reviewId(id)}/funding');
+      deposit=ApprovedDeposit.fromJson(snapshot,result);
+    }catch(_){
+      // Missing or invalid disclosure is unavailable, never zero.
+    }
+    if(!isCurrent)throw StateError('Session changed');
+    final current=await history(id);
+    if(!isCurrent||!sameLifecycle(lifecycle,current)){
+      throw StateError('Approved listing changed; refresh');
+    }
+    return ReviewSnapshot(lifecycle,offers,snapshot.detail,approvedDeposit:deposit);
   }
   Future<ReviewSnapshot> respond(ReviewSnapshot reviewed,RevisedOffer offer,{required bool accept}) async {
     if(!allowTerms)throw StateError('Terms response unavailable');

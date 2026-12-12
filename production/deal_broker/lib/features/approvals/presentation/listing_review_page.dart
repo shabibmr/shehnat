@@ -56,6 +56,7 @@ class _ReviewBodyState extends State<_ReviewBody>{
    if(s.edit&&c.read<ReviewBloc>().repo.isCurrent)widget.onEdit();
  },builder:(c,state){
    final bloc=c.read<ReviewBloc>(),s=state.snapshot;
+   if(!bloc.repo.isCurrent)return Center(child:ShehnatEmptyState(title:tr('Review unavailable','المراجعة غير متاحة')));
    if(s==null){return Center(child:state.busy?const CircularProgressIndicator():ShehnatEmptyState(
      title:tr('Review unavailable','المراجعة غير متاحة'),action:ShehnatButton(label:tr('Refresh','تحديث'),onPressed:()=>bloc.add(const ReviewLoad()))));}
    final l=s.lifecycle,now=DateTime.now().toUtc(),enabled=state.canWrite&&!state.busy&&!state.requiresRefresh&&!confirming&&bloc.repo.isCurrent;
@@ -74,6 +75,13 @@ class _ReviewBodyState extends State<_ReviewBody>{
        Text('${tr('Investor profit share','حصة أرباح المستثمر')}: ${plan['investor_profit_pct']}%'),
        for(final e in {tr('Minimum investment','الحد الأدنى'):plan['minimum_investment_cents'],tr('Funding target','هدف التمويل'):plan['funding_target_cents'],tr('Expected sales','المبيعات المتوقعة'):plan['expected_sale_cents']}.entries)
          ShehnatMoneyRow(label:e.key,amount:reviewMoney(reviewCents(e.value)),currency:'USD',asOf:'Revision ${l.revision}',source:'Approved plan'),
+       if(l.status=='approved')...[
+         if(s.approvedDeposit case final deposit?)
+           ShehnatMoneyRow(label:deposit.waived?tr('Approved manager deposit (waived)','إيداع المدير المعتمد (معفى)'):tr('Approved manager deposit requirement','متطلب إيداع المدير المعتمد'),
+             amount:reviewMoney(deposit.cents),currency:'USD',asOf:'Revision ${l.revision}',source:'Server funding disclosure')
+         else ShehnatCallout(message:tr('Approved deposit disclosure unavailable. No amount is inferred.','بيانات الإيداع المعتمد غير متاحة. لا يتم افتراض أي مبلغ.')),
+         ShehnatCallout(message:tr('Deposit requirement is not a payment instruction or withdrawal eligibility.','متطلب الإيداع ليس تعليمات دفع أو إثبات أهلية السحب.')),
+       ],
        if(l.deadline!=null)Text('${tr('Deposit deadline UTC','موعد الإيداع UTC')}: ${l.deadline!.toIso8601String()}'),
        if(l.deadline!=null&&!l.deadline!.isAfter(now))ShehnatCallout(message:tr('Deadline reached. Refresh authoritative funding status.','انتهى الموعد. حدّث حالة التمويل.')),
        for(final party in (s.detail['parties'] as List).whereType<Map>())if(party['counterparty_name']!=null)Text('${party['role_code']}: ${party['counterparty_name']}'),

@@ -77,8 +77,29 @@ final class RevisedOffer {
   bool actionable(ListingLifecycle l,DateTime now)=>l.returned&&listingStatus=='returned'&&
     l.revision==revision&&l.version==listingVersion&&decision==null&&expires.isAfter(now.toUtc());
 }
+/// Server deposit for the owned approved revision. Not withdrawal eligibility.
+final class ApprovedDeposit {
+  ApprovedDeposit.fromJson(ReviewSnapshot snapshot,ReviewJson json){
+    final l=snapshot.lifecycle,row=snapshot.detail['listing'],plan=snapshot.detail['plan'];
+    if(l.status!='approved'||row is! Map||plan is! Map||
+        reviewId(plan['id'])!=row['approved_version_id']||plan['revision']!=l.revision||
+        json['id']!=l.id||json['status']!=l.status||
+        reviewCents(json['target_cents'])!=reviewCents(plan['funding_target_cents'])||
+        json['deposit_waived'] is! bool){
+      throw StateError('Approved funding unavailable');
+    }
+    cents=reviewCents(json['manager_deposit_cents']);
+    waived=json['deposit_waived'] as bool;
+    final amount=BigInt.parse(cents),target=BigInt.parse(reviewCents(json['target_cents']));
+    if(target<=BigInt.zero||amount>target||(waived?amount!=BigInt.zero:amount<=BigInt.zero)){
+      throw StateError('Invalid deposit disclosure');
+    }
+  }
+  late final String cents;
+  late final bool waived;
+}
 final class ReviewSnapshot {
-  ReviewSnapshot(this.lifecycle,List<RevisedOffer> offers,ReviewJson detail):
+  ReviewSnapshot(this.lifecycle,List<RevisedOffer> offers,ReviewJson detail,{this.approvedDeposit}):
     offers=List.unmodifiable(offers),detail=Map.unmodifiable(detail) {
     final listing=detail['listing'];
     if(listing is! Map||listing['id']!=lifecycle.id||listing['version']!=lifecycle.version||
@@ -90,6 +111,7 @@ final class ReviewSnapshot {
   final ListingLifecycle lifecycle;
   final List<RevisedOffer> offers;
   final ReviewJson detail;
+  final ApprovedDeposit? approvedDeposit;
   bool hasPendingOffer(DateTime now)=>offers.any((o)=>o.actionable(lifecycle,now));
 }
 

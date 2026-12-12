@@ -269,6 +269,45 @@ void main(){
       expect(posts,const ['missing permission','bad filename','oversized'].contains(mode)?0:1);
     });
   }
+  for(final mode in ['deposit','waived','unavailable','wrong identity','wrong target','invalid waiver','changed revision','revoked session']){
+    test('approved deposit disclosure: $mode',()async{
+      final lease=SessionLease(()async=>'synthetic');
+      var reads=0,fundingReads=0;
+      final api=BrokerApiClient('https://example.test',lease,MockClient((request)async{
+        expect(request.method,'GET');
+        final path=request.url.path;
+        if(path=='$root/lifecycle'){
+          reads++;
+          return json(lifecycle('approved',mode=='changed revision'&&reads>1?4:3));
+        }
+        if(path=='$root/terms-offers')return json({'items':[]});
+        if(path==root){return json({'listing':{'id':id,'status':'approved','version':3,'current_revision':1,'approved_version_id':approval},
+          'plan':{'id':approval,'revision':1,'funding_target_cents':'105000'}});}
+        expect(path,'/api/v1/listings/$id/funding');fundingReads++;
+        if(mode=='unavailable')return http.Response('{}',404);
+        if(mode=='revoked session')lease.revoke();
+        return json({'id':mode=='wrong identity'?approval:id,'status':'approved',
+          'target_cents':mode=='wrong target'?'105001':'105000',
+          'manager_deposit_cents':mode=='waived'?'0':'21000',
+          'deposit_waived':mode=='waived'||mode=='invalid waiver'});
+      }));
+      addTearDown(api.invalidate);
+      final repo=ListingReviewRepository(api,(p,b)=>api.post(p,b),allowWithdraw:false);
+      if(mode=='changed revision'||mode=='revoked session'){
+        await expectLater(repo.load(id),throwsA(anything));
+      }else{
+        final result=await repo.load(id);
+        if(mode=='deposit'||mode=='waived'){
+          expect(result.approvedDeposit?.cents,mode=='waived'?'0':'21000');
+          expect(result.approvedDeposit?.waived,mode=='waived');
+        }else{
+          expect(result.approvedDeposit,isNull);
+        }
+      }
+      expect(fundingReads,1);
+      expect(reads,mode=='revoked session'?1:2);
+    });
+  }
   test('read-only planning and review repositories refuse commands before network',()async{
     final api=BrokerApiClient('https://example.test',SessionLease(()async=>'synthetic'),MockClient((_)async{
       fail('Read-only command must not dispatch');
