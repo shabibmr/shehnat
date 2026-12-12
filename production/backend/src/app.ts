@@ -41,6 +41,7 @@ import {registerProceeds} from './proceeds.js';
 import {registerOverrun} from './overrun.js';
 import {registerAmendments} from './amendments.js';
 import {registerFunding} from './funding.js';
+import {registerAdminBatch2ReadModels} from './admin-batch2-read-models.js';
 import {registerTreasury} from './treasury.js';
 import {registerAdminIam} from './admin-iam.js';
 import {registerAdminQueue} from './admin-queue.js';
@@ -128,6 +129,7 @@ export async function buildApp(config:Config,pool:Pool,verify:Verify=verifier(co
  registerListingReview(app,pool,verify);
  registerWallet(app,pool,verify);
  registerFunding(app,pool,verify);
+ registerAdminBatch2ReadModels(app,pool,verify);
  registerExpenses(app,pool,verify);
  registerSales(app,pool,verify);
  registerProceeds(app,pool,verify);
