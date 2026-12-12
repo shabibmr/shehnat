@@ -17,3 +17,5 @@ CI builds this package independently and does not publish it. For future hosting
 
 ## Candidate isolation and scope
 The local web document has a restrictive CSP limiting network connections to the demo origin. The eventual dedicated origin must serve static demo assets only (no API proxy, cookies or credentials), with a server-side CSP including frame-ancestors 'none'. The additional sample screens are informational previews, not equivalent production workflows. Browser runtime/CSP compatibility, request capture, storage checks, full interaction parity, expiry policy and native distribution remain unverified. Do not publish this candidate.
+
+The CI browser acceptance script serves the built artifact on an ephemeral static-only localhost origin, exercises start/reset/end/reload, records requests, checks policy violations and account storage. This test is not an actual hosting or deployment acceptance; the separate real origin remains a release requirement.

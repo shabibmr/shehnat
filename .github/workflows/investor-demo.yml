@@ -29,6 +29,13 @@ jobs:
       - run: flutter analyze
       - run: flutter test
       - run: flutter build web --release --base-href /investor-demo/ --no-web-resources-cdn
+      - name: Install isolated browser test runner
+        run: |
+          python3 -m venv "$RUNNER_TEMP/investor-demo-browser"
+          "$RUNNER_TEMP/investor-demo-browser/bin/pip" install playwright==1.51.0
+          "$RUNNER_TEMP/investor-demo-browser/bin/python" -m playwright install --with-deps chromium
+      - name: Exercise static demo origin and capture requests
+        run: '"$RUNNER_TEMP/investor-demo-browser/bin/python" scripts/browser_acceptance.py'
       - uses: actions/upload-artifact@v4
         with:
           name: isolated-investor-demo-web
