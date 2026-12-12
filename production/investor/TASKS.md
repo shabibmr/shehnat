@@ -29,14 +29,14 @@
 | INV-10 | P1 | Portfolio progress, settlements and pagination | Partial | Baseline only | Baseline merged | Not ready |
 | INV-11 | P1 | Wallet statement pagination and filters | Partial | Baseline only | Baseline merged | Not ready |
 | INV-12 | P1 | Add funds | Partial; read-only payment history engineering accepted | 10/10 workflows; fresh + PG18 upgrade; browser and native passed | PR #69, tested e5b65a94 | Provider decision and staging/device UAT blocked |
-| INV-13 | P1 | Bank accounts and withdrawals | Not implemented in app; backend withdrawal foundation exists | Not applicable yet | Placeholder only | Blocked |
+| INV-13 | P1 | Bank accounts and withdrawals | Partial; reviewed request, verified bank selection and paginated history candidate | Prior branch 5/5; synchronized fresh acceptance pending | PR #70 candidate only | Bank onboarding, payout policy and staging UAT blocked |
 | INV-14 | P1 | Notifications inbox and delivery | Not implemented | Not applicable yet | Placeholder only | Not ready |
 | INV-15 | P2 | Server-authorized equity and treasury | Gated; debug preview only | Not applicable yet | Preview only | Blocked by rules and authorization |
 | INV-16 | P1 | Isolated demo account | Standalone interactive web candidate (#74) | 3/3 CI at be5346a8; extended journey verification pending | Candidate only | Release requirements outstanding |
 | INV-17 | P0 | Responsive UI, accessibility, localization and design tokens | Partial | Baseline only | Shared UI baseline merged | Not ready for full sign-off |
 | INV-18 | P0 | Staging integration, device builds and release acceptance | Partial (acceptance tooling) | Baseline only | Tooling merged | Not ready; UAT/sign-off outstanding |
 
-**Engineering summary:** 8 implemented (INV-01–08, including deployment tooling), 6 partial (INV-09–12, 17–18), 4 not implemented/gated (INV-13–16). Zero of 18 has evidenced final staging UAT sign-off in this audit. Do not interpret this as zero working features or a failed live deployment.
+**Engineering summary:** 8 implemented (INV-01–08, including deployment tooling), 7 partial (INV-09–13, 17–18), 3 not implemented/gated (INV-14–16). Zero of 18 has evidenced final staging UAT sign-off in this audit. Do not interpret this as zero working features or a failed live deployment.
 
 ## Evidence and remaining acceptance by task
 
@@ -147,7 +147,7 @@ Investor source audited against main at `8090742` (20 incoming commits during re
 - Main: `WithdrawPage` is a non-executing scaffold. Backend `wallet.ts` implements POST /me/withdrawals, GET /me/withdrawals and staff decisions; migration 055 and withdrawal smoke tests cover the backend foundation.
 - Gap: inspect the actual bank account management and verification contracts (do not rely on proposed endpoint catalog); implement permitted owned verified bank selection/management, exact amount validation, restrictions, independently authorized withdrawal request/history and failure/replay handling. Use server-approved finance/owner threshold and approval rules; do not duplicate or invent policy in UI. Confirm payout mechanism, cancellation/reconciliation as applicable and independent withdrawal gate. No implication that a requested withdrawal is a paid external transfer.
 
-**INV-13 candidate (11 December 2026):** migration 070 adds masked eligible bank options and a bank-version-pinned reviewed withdrawal command using existing independent gate, holds and approval rules. Flutter verified bank selection, exact amount review, durable same-key recovery, status/hold history and wallet refresh. Existing legacy command retained for compatibility. No bank onboarding or external payout. Latest 100 requests and banks only, with truncation notice. CI, restricted HTTP and live UAT outstanding; task remains partial pending bank verification/encryption and payout policy.
+**INV-13 candidate (11 December 2026):** migration 070 adds masked eligible bank options and a bank-version-pinned reviewed withdrawal command using existing independent gate, holds and approval rules. Flutter verified bank selection, exact amount review, durable same-key recovery, status/hold history and wallet refresh. Existing legacy command retained for compatibility. No bank onboarding or external payout. Bank options remain bounded to 100; withdrawal history supports offset pagination, overlap deduplication and refresh after confirmed receipt. Response schemas authored; exact declaration generation and drift acceptance pending. Restricted HTTP and late migration upgrade regressions added, not yet accepted. Live UAT and bank verification/encryption and payout policy remain outstanding.
 
 ### INV-14 — Notifications (P1)
 - Main: ProfilePage displays an inbox placeholder; proposed /me/notifications is not an implemented client workflow.
