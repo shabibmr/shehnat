@@ -7,7 +7,7 @@ const visibility={type:'string',enum:['internal','participant']};
 const obj=(properties:Record<string,unknown>)=>({type:'object',additionalProperties:false,required:Object.keys(properties),properties});
 const security=[{bearerAuth:[]}],date={type:'string',format:'date-time'};
 const id=(v:unknown):v is string=>typeof v==='string'&&new RegExp(uuid.pattern).test(v)&&v===v.toLowerCase();
-const dateValue=(v:unknown):v is string=>typeof v==='string'&&Number.isFinite(Date.parse(v));
+const dateValue=(v:unknown):v is string=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/.test(v)&&Number.isFinite(Date.parse(v));
 function mapError(e:unknown):never{
  const code=(e as {code?:string}).code;
  if(code==='42501')throw new ApiError(403,'assigned_reviewer_required');
