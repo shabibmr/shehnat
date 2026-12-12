@@ -21,6 +21,7 @@ variables:
   POSTGRES_PASSWORD: ci-disposable-only
   PG_VERSION: "17"
   FF_NETWORK_PER_BUILD: "true"
+  BACKEND_ACCEPTANCE_SCOPE: "all"
 verify_workstream:
   stage: verify
   parallel:
@@ -35,6 +36,10 @@ verify_workstream:
       - TARGET: "BE-28"
       - TARGET: "CS"
       - TARGET: "BE-27"
+  rules:
+    - if: '$BACKEND_ACCEPTANCE_SCOPE == "batch1" && $TARGET !~ /^(BE-21|BE-22|BE-23|BE-24|BE-30)$/'
+      when: never
+    - when: on_success
   script:
     - bash /tmp/shehnat-acceptance.sh "$TARGET"
 verify_combined:
@@ -43,4 +48,9 @@ verify_combined:
     matrix:
       - PG_VERSION: ["17", "18"]
   script:
-    - bash /tmp/shehnat-acceptance.sh combined
+    - |
+      case "$BACKEND_ACCEPTANCE_SCOPE" in
+        batch1) bash /tmp/shehnat-acceptance.sh combined-batch1 ;;
+        all) bash /tmp/shehnat-acceptance.sh combined ;;
+        *) echo "Invalid BACKEND_ACCEPTANCE_SCOPE"; exit 1 ;;
+      esac
