@@ -157,8 +157,8 @@ Investor source audited against main at `8090742` (20 incoming commits during re
 
 ### INV-16 — Demo (P1)
 - Main: test fixtures and debug authentication/preview are not a production demo account workflow.
-- PR #74 candidate: standalone synthetic web package; exact-cent local practice, reset/end and proposed 30-minute expiry, explicit labels, restricted imports and origin-only CSP. Includes informational previews for registration, KYC, shipment/investment details, funds, profile, inbox and equity/treasury. No production client or live financial capabilities.
-- Remaining: fresh integrated CI, browser runtime/CSP and dedicated-origin network/storage acceptance, full production interaction parity, expiry-policy approval and native distribution. Do not reuse a real investor's identity or wallet.
+- PR #74 candidate: standalone synthetic web package; exact-cent local practice, reset/end and proposed 30-minute expiry, explicit labels, restricted imports and origin-only CSP. Includes interactive local consent/checklist review, sample shipment navigation, immutable local contribution history, review-only funding/withdrawal, sample profile, inbox read marker and treasury example. Uses audited shared shehnat_ui theme and extends static isolation checks and workflow paths to shared UI. No production client or live financial capabilities.
+- Remaining: fresh integrated CI, browser runtime/CSP and dedicated-origin network/storage acceptance, full production interaction parity (real credential/document/provider paths deliberately excluded), expiry-policy approval and native distribution. Do not reuse a real investor's identity or wallet.
 
 ### INV-17 — Design and accessibility (P0)
 - Main baseline: shared `production/packages/shehnat_ui`, `shehnatTheme()`, reusable widgets, scrollable constrained layouts, navigation shell, compact 390×844 widget navigation and capture tests.

@@ -8,6 +8,57 @@ class DemoSession {
   static const opportunityName = 'Sample agricultural shipment';
   static const opportunityRemainingCents = 50000;
   int _participatedCents = 0;
+  final List<int> _contributions = [];
+  bool _sampleConsent = false;
+  bool _sampleKycReviewed = false;
+  bool _noticeRead = false;
+  bool _sampleFundingReviewed = false;
+  bool _sampleWithdrawalReviewed = false;
+  bool _sampleTreasuryViewed = false;
+
+  List<int> get contributions => List.unmodifiable(_contributions);
+  bool get sampleConsent => _sampleConsent;
+  bool get sampleKycReviewed => _sampleKycReviewed;
+  bool get noticeRead => _noticeRead;
+  bool get sampleFundingReviewed => _sampleFundingReviewed;
+  bool get sampleWithdrawalReviewed => _sampleWithdrawalReviewed;
+  bool get sampleTreasuryViewed => _sampleTreasuryViewed;
+
+  void _requireActive(DateTime now) {
+    if (!activeAt(now)) throw StateError('Demo session expired.');
+  }
+
+  void acceptSampleConsent(DateTime now) {
+    _requireActive(now);
+    _sampleConsent = true;
+  }
+
+  void reviewSampleKyc(DateTime now) {
+    _requireActive(now);
+    if (!_sampleConsent) throw StateError('Review sample consent first.');
+    _sampleKycReviewed = true;
+  }
+
+  void readSampleNotice(DateTime now) {
+    _requireActive(now);
+    _noticeRead = true;
+  }
+
+  // Review-only fictional screens. No money movement, bank selection, or provider.
+  void reviewSampleFunding(DateTime now) {
+    _requireActive(now);
+    _sampleFundingReviewed = true;
+  }
+
+  void reviewSampleWithdrawal(DateTime now) {
+    _requireActive(now);
+    _sampleWithdrawalReviewed = true;
+  }
+
+  void viewSampleTreasury(DateTime now) {
+    _requireActive(now);
+    _sampleTreasuryViewed = true;
+  }
 
   int get participatedCents => _participatedCents;
   int get walletCents => initialWalletCents - _participatedCents;
@@ -29,6 +80,7 @@ class DemoSession {
       throw const FormatException('Amount exceeds the fictional balance or capacity.');
     }
     _participatedCents += cents;
+    _contributions.add(cents);
   }
 }
 

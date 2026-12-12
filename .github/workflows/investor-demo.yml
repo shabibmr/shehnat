@@ -3,10 +3,12 @@ on:
   push:
     paths:
       - 'production/investor_demo/**'
+      - 'production/packages/shehnat_ui/**'
       - '.github/workflows/investor-demo.yml'
   pull_request:
     paths:
       - 'production/investor_demo/**'
+      - 'production/packages/shehnat_ui/**'
       - '.github/workflows/investor-demo.yml'
   workflow_dispatch:
 permissions:

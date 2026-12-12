@@ -7,7 +7,9 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  material_ui: ^1.1.0
+  material_ui: ^1.13.0
+  shehnat_ui:
+    path: ../packages/shehnat_ui
 dev_dependencies:
   flutter_test:
     sdk: flutter

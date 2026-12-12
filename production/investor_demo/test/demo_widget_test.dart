@@ -48,6 +48,38 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('notice marker and review-only withdrawal are reset with session', (tester) async {
+    await tester.pumpWidget(InvestorDemoApp(clock: () => DateTime.utc(2026, 12, 11)));
+    await tester.tap(find.text('Start demo session'));
+    await tester.pumpAndSettle();
+    Future<void> open(String name) async {
+      final menu = find.byType(DropdownButton<String>);
+      await tester.ensureVisible(menu);
+      await tester.tap(menu);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(name).last);
+      await tester.pumpAndSettle();
+    }
+    await open('Notifications');
+    await tester.ensureVisible(find.text('Mark sample notice read'));
+    await tester.tap(find.text('Mark sample notice read'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sample notice: read'), findsOneWidget);
+    await open('Withdraw funds');
+    await tester.ensureVisible(find.text('Review fictional withdrawal'));
+    await tester.tap(find.text('Review fictional withdrawal'));
+    await tester.pumpAndSettle();
+    expect(find.text('Example reviewed. Wallet unchanged.'), findsOneWidget);
+    await tester.ensureVisible(find.text('Reset demo'));
+    await tester.tap(find.text('Reset demo'));
+    await tester.pumpAndSettle();
+    await open('Notifications');
+    expect(find.text('Sample notice: unread'), findsOneWidget);
+    await tester.ensureVisible(find.text('End demo session'));
+    await tester.tap(find.text('End demo session'));
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('timer expires the synthetic session', (tester) async {
     await tester.pumpWidget(InvestorDemoApp(
       clock: () => DateTime.utc(2026, 12, 11),

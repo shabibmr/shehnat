@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'demo_session.dart';
+import 'package:shehnat_ui/shehnat_ui.dart';
 
 void main() => runApp(const InvestorDemoApp());
 
@@ -11,7 +12,7 @@ class InvestorDemoApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'SHEHNAT Demo',
-    theme: ThemeData(colorSchemeSeed: const Color(0xff15644c), useMaterial3: true),
+    theme: shehnatTheme(),
     home: _DemoHome(clock: clock ?? DateTime.now, lifetime: lifetime),
   );
 }
@@ -110,6 +111,81 @@ class _DemoHomeState extends State<_DemoHome> with WidgetsBindingObserver {
     }
   }
 
+  void _act(void Function(DemoSession, DateTime) action) {
+    _checkExpiry();
+    final session = _session;
+    if (session == null) return;
+    final now = widget.clock();
+    if (!session.activeAt(now)) {
+      _end(expired: true);
+      return;
+    }
+    setState(() => action(session, now));
+  }
+
+  List<Widget> _sampleActions(DemoSession session) {
+    switch (_preview) {
+      case 'Sign-in and registration':
+        return [
+          const Text('Fixed fictional identity: DEMO-ACCOUNT. No credentials needed.'),
+          FilledButton(
+            onPressed: session.sampleConsent ? null : () => _act((s, now) => s.acceptSampleConsent(now)),
+            child: const Text('Acknowledge sample consent'),
+          ),
+          if (session.sampleConsent) const Text('Sample consent acknowledged locally.'),
+        ];
+      case 'KYC and verification':
+        return [
+          Text(session.sampleKycReviewed ? 'Sample checklist reviewed locally.' : 'Sample checklist: fictional identity and eligibility only.'),
+          FilledButton(
+            onPressed: session.sampleConsent && !session.sampleKycReviewed ? () => _act((s, now) => s.reviewSampleKyc(now)) : null,
+            child: const Text('Review sample checklist'),
+          ),
+          if (!session.sampleConsent) const Text('Acknowledge sample consent on the registration screen first.'),
+        ];
+      case 'Shipment details':
+        return [
+          Text('Remaining sample capacity: ${demoUsd(session.remainingCents)}'),
+          FilledButton(onPressed: () {
+            _checkExpiry();
+            if (_session != null) setState(() { _preview = null; _tab = 1; _message = null; });
+          }, child: const Text('Explore practice contribution')),
+        ];
+      case 'Investment details':
+        return [
+          Text('Total practice contributions: ${demoUsd(session.participatedCents)}'),
+          if (session.contributions.isEmpty) const Text('No practice entries yet.'),
+          for (final cents in session.contributions) Text('Practice entry: ${demoUsd(cents)}'),
+        ];
+      case 'Add funds':
+        return [
+          const Text('Fictional example only: USD 100.00. No provider or payment entry.'),
+          FilledButton(onPressed: session.sampleFundingReviewed ? null : () => _act((s, now) => s.reviewSampleFunding(now)), child: const Text('Review fictional top-up')),
+          if (session.sampleFundingReviewed) const Text('Example reviewed. Wallet unchanged.'),
+        ];
+      case 'Withdraw funds':
+        return [
+          const Text('Fictional example only: USD 25.00. No bank information or payout.'),
+          FilledButton(onPressed: session.sampleWithdrawalReviewed ? null : () => _act((s, now) => s.reviewSampleWithdrawal(now)), child: const Text('Review fictional withdrawal')),
+          if (session.sampleWithdrawalReviewed) const Text('Example reviewed. Wallet unchanged.'),
+        ];
+      case 'Profile':
+        return [Text('Sample consent: ${session.sampleConsent ? 'reviewed' : 'not reviewed'}'), Text('Sample checklist: ${session.sampleKycReviewed ? 'reviewed' : 'not reviewed'}')];
+      case 'Notifications':
+        return [
+          Text(session.noticeRead ? 'Sample notice: read' : 'Sample notice: unread'),
+          FilledButton(onPressed: session.noticeRead ? null : () => _act((s, now) => s.readSampleNotice(now)), child: const Text('Mark sample notice read')),
+        ];
+      case 'Equity and treasury':
+        return [
+          FilledButton(onPressed: session.sampleTreasuryViewed ? null : () => _act((s, now) => s.viewSampleTreasury(now)), child: const Text('View fictional treasury example')),
+          if (session.sampleTreasuryViewed) const Text('Sample distribution history: no entries. No real entitlement.'),
+        ];
+      default:
+        return [];
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final session = _session;
@@ -140,7 +216,11 @@ class _DemoHomeState extends State<_DemoHome> with WidgetsBindingObserver {
                   Text(_preview!, style: Theme.of(context).textTheme.headlineSmall),
                   const SizedBox(height: 12),
                   Text(_previews[_preview!]!),
-                  TextButton(onPressed: () => setState(() => _preview = null), child: const Text('Back to walkthrough')),
+                  ..._sampleActions(session),
+                  TextButton(onPressed: () {
+                    _checkExpiry();
+                    if (_session != null) setState(() => _preview = null);
+                  }, child: const Text('Back to walkthrough')),
                 ] else if (_tab == 0) ...[
                   Text('Sample portfolio', style: Theme.of(context).textTheme.headlineSmall),
                   const SizedBox(height: 16),
@@ -163,6 +243,7 @@ class _DemoHomeState extends State<_DemoHome> with WidgetsBindingObserver {
                   const SizedBox(height: 16),
                   Text('Sample balance: ${demoUsd(session.walletCents)}'),
                   const Text('Deposits, withdrawals and external payments are unavailable.'),
+                  for (final cents in session.contributions) Text('Local practice debit: ${demoUsd(cents)}'),
                 ],
                 const SizedBox(height: 24),
                 DropdownButton<String>(
