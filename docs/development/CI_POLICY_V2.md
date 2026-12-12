@@ -44,10 +44,12 @@ must be registered in the central policy before native deferral is allowed.
 
 ## Integration and operation
 
-Preserve existing named native jobs and pin action/SDK versions. The aggregate
-`native-acceptance` job is the appropriate required check for each mobile
-workflow; ensure repository branch protection requires it before relying on
-deferral. GitHub skipped native jobs alone are not proof of acceptance.
+Preserve existing named native jobs and pin action/SDK versions. Require the two uniquely named aggregate checks in branch protection:
+`Investor native acceptance policy gate` and
+`Deal Broker native acceptance policy gate`. Verify the repository rule before
+relying on deferral. At policy preparation the main branch API reported
+`protected: false`, and the detailed protection endpoint returned 403; the
+connector cannot configure protection. This is an explicit activation blocker. GitHub skipped native jobs alone are not proof of acceptance.
 Do not relax other required checks. All PRs target main and run the inexpensive
 policy planner so GitHub path-filter truncation cannot bypass classification.
 Existing PRs must synchronize with the accepted policy revision before using

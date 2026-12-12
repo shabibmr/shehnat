@@ -5,17 +5,17 @@ import { pathToFileURL } from 'node:url';
 export const PLATFORMS = ['android', 'ios'];
 export const LIMIT = { android: 5, ios: 10 };
 export const APPS = {
-  investor: { root: 'production/investor/', workflow: 'investor-native-smoke.yml',
+  investor: { root: 'production/investor/', workflow: 'investor-native-smoke.yml', gate: 'Investor native acceptance policy gate',
     steps: { android: 'Compile release with disposable CI-only key (no publishing)', ios: 'Compile unsigned iOS release with synthetic public options' } },
-  deal_broker: { root: 'production/deal_broker/', workflow: 'production-deal-broker.yml',
+  deal_broker: { root: 'production/deal_broker/', workflow: 'production-deal-broker.yml', gate: 'Deal Broker native acceptance policy gate',
     steps: { android: 'Compile Deal Broker Android debug', ios: 'Compile Deal Broker iOS simulator' } }
 };
 const shared = 'production/packages/shehnat_ui/';
 const policyPath = p => p.startsWith('.github/scripts/native-acceptance') ||
   p === '.github/workflows/investor-native-smoke.yml' ||
   p === '.github/workflows/production-deal-broker.yml';
-const sensitive = /auth|session|firebase|token|secure.storage|security|biometric|permission|platform|network|http.client|api.client|deep.link|notification|file.selector|file.picker|camera|upload|download|payment.sdk|webview|url.launch|app.lifecycle|connectivity|certificate|keychain|(^|\/)main\.dart$/i;
-const sensitiveCode = /dart:io|dart:ffi|dart:html|dart:js|dart:ui|dart\.library\.|package:(firebase_|flutter_secure_storage|file_selector|file_picker|camera|local_auth|permission_handler|webview_flutter|url_launcher|connectivity_plus|path_provider|shared_preferences)|MethodChannel|EventChannel|BasicMessageChannel|Platform\.|TargetPlatform|defaultTargetPlatform|kIsWeb|WidgetsBindingObserver|AppLifecycleState|HttpClient|SecurityContext|Socket|onTokenRefresh|signInWith|launchUrl|XFile/i;
+const sensitive = /(^|\/)access\/|auth|session|firebase|token|secure.storage|security|biometric|permission|platform|network|http.client|api.client|deep.link|notification|file.selector|file.picker|camera|upload|download|payment.sdk|webview|url.launch|app.lifecycle|connectivity|certificate|keychain|(^|\/)main\.dart$/i;
+const sensitiveCode = /dart:io|dart:ffi|dart:html|dart:js|dart:ui|dart\.library\.|package:(firebase_|flutter_secure_storage|file_selector|file_picker|camera|local_auth|permission_handler|webview_flutter|url_launcher|connectivity_plus|path_provider|shared_preferences)|MethodChannel|EventChannel|BasicMessageChannel|Platform\.|TargetPlatform|defaultTargetPlatform|kIsWeb|WidgetsBindingObserver|AppLifecycleState|HttpClient|SecurityContext|Socket|onTokenRefresh|signInWith|launchUrl|XFile|Authorization|Bearer |accessToken|refreshToken/i;
 
 // Changes outside known non-mobile areas are conservatively significant.
 export function classify(app, changes) {
@@ -136,8 +136,10 @@ export async function evidence(app, runs, jobs, acceptSha) {
       const job = actual.find(j => j.name === p);
       if (successfulJob(job, APPS[app].steps[p], run.head_sha)) {
         result[p].checkpoint = { sha:run.head_sha, runId:run.id, jobId:job.id };
-      } else if ((job && job.conclusion !== 'skipped') ||
-        actual.some(j => j.name === 'native-policy' && j.conclusion !== 'success')) result[p].failed = true;
+      } else if ((job && !['skipped','success'].includes(job.conclusion)) ||
+        actual.some(j => ['native-policy', APPS[app].gate].includes(j.name) && j.conclusion !== 'success') ||
+        (job?.conclusion === 'success' && actual.some(j => j.name === 'native-policy')))
+        result[p].failed = true;
     }
     if (PLATFORMS.every(p => result[p].checkpoint)) break;
   }

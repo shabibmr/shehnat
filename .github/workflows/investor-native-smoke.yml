@@ -130,6 +130,7 @@ jobs:
           assert all(s and "$(" not in s for s in schemes)
           PY
   native-acceptance:
+    name: Investor native acceptance policy gate
     needs: [native-policy, android, ios]
     if: always()
     runs-on: ubuntu-24.04

@@ -56,3 +56,14 @@ test('aggregate gate rejects skipped required, failed and unexpected results',()
  assert.throws(()=>requireResults({ios:false},{ios:'success'}));
  assert.throws(()=>requireResults({ios:'true'},{ios:'success'}));
 });
+
+test('failed aggregate gate with skipped native jobs cannot silently defer a repair',async()=>{
+ const a='deal_broker', runs=[run(2,'b'),run(1,'a')];
+ const data={2:[job(a,'android','b','skipped'),job(a,'ios','b','skipped'),{name:APPS[a].gate,conclusion:'failure'}],1:[job(a,'android','a'),job(a,'ios','a')]};
+ const e=await evidence(a,runs,async id=>data[id],()=>true);
+ for(const p of ['android','ios']) {assert.equal(e[p].failed,true);assert.equal(e[p].checkpoint.sha,'a');}
+});
+test('historical unverified success is not fabricated as either a failure or a checkpoint',async()=>{
+ const a='deal_broker';const e=await evidence(a,[run(1,'a')],async()=>[{name:'ios',head_sha:'a',status:'completed',conclusion:'success',steps:[]}],()=>true);
+ assert.equal(e.ios.checkpoint,null);assert.equal(e.ios.failed,false);
+});

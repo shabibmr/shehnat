@@ -18,7 +18,21 @@ concurrency:
   group: deal-broker-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
+  app-present:
+    runs-on: ubuntu-24.04
+    outputs:
+      present: ${{ steps.check.outputs.present }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          sparse-checkout: production/deal_broker/pubspec.yaml
+          sparse-checkout-cone-mode: false
+      - id: check
+        run: |
+          if test -f production/deal_broker/pubspec.yaml; then echo present=true; else echo present=false; echo 'Required Deal Broker app is missing.' >&2; exit 1; fi >> "$GITHUB_OUTPUT"
   native-policy:
+    needs: app-present
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -35,7 +49,6 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '24'
-      - run: test -f production/deal_broker/pubspec.yaml
       - run: node --test .github/scripts/native-acceptance.test.mjs
       - name: Plan exact-revision native acceptance
         id: plan
@@ -106,6 +119,7 @@ jobs:
       - name: Compile Deal Broker iOS simulator
         run: flutter build ios --simulator --debug --no-codesign --no-pub
   native-acceptance:
+    name: Deal Broker native acceptance policy gate
     needs: [native-policy, android, ios, validation]
     if: always()
     runs-on: ubuntu-24.04
