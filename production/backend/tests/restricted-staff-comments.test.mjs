@@ -21,15 +21,20 @@ test('assigned staff comments are scoped, idempotent, audited and participant-no
   await owner.query("UPDATE approval_workflows SET status='published',published_at=now() WHERE code='identity_kyc' AND status='draft'");
   const workflow=(await owner.query("SELECT w.id,s.id step FROM approval_workflows w JOIN approval_workflow_steps s ON s.workflow_id=w.id WHERE w.code='identity_kyc' AND w.status='published' AND s.sequence_no=1 ORDER BY w.revision DESC LIMIT 1")).rows[0];
   const sub=(await owner.query("INSERT INTO approval_subjects(subject_type,application_version_id) VALUES('identity_kyc',$1) RETURNING id",[av])).rows[0].id;
-  const rid=(await owner.query("INSERT INTO approval_requests(subject_id,subject_type,workflow_id,requested_by,current_step_id,assigned_to) VALUES($1,'identity_kyc',$2,$3,$4,$5) RETURNING id",[sub,workflow.id,userId,workflow.step,staffIds[0]])).rows[0].id;
+  const rid=(await owner.query("INSERT INTO approval_requests(subject_id,subject_type,workflow_id,requested_by,current_step_id) VALUES($1,'identity_kyc',$2,$3,$4) RETURNING id",[sub,workflow.id,userId,workflow.step])).rows[0].id;
+  const assignment=await request('POST','/api/v1/staff/approvals/'+rid+'/actions',assigned,{action:'assign',version:1,assigneeId:staffIds[0],reason:'Synthetic initial assignment'});
+  assert.equal(assignment.statusCode,200,assignment.body);
+  const current=(await owner.query('SELECT version,assigned_to FROM approval_requests WHERE id=$1',[rid])).rows[0];
+  assert.equal(current.assigned_to,staffIds[0]);assert.equal(current.version,2);
+  const version=current.version;
   const url='/api/v1/staff/approvals/'+rid+'/comments',own='/api/v1/applications/'+aid+'/comments';
   assert.equal((await request('GET',url,customer)).statusCode,403);assert.equal((await request('GET',url,unassigned)).statusCode,403);
-  const internal=await request('POST',url,assigned,{version:1,visibility:'internal',body:'private staff note'},randomUUID());assert.equal(internal.statusCode,200,internal.body);
-  const key=randomUUID(),payload={version:1,visibility:'participant',body:'public correction request'};
+  const internal=await request('POST',url,assigned,{version,visibility:'internal',body:'private staff note'},randomUUID());assert.equal(internal.statusCode,200,internal.body);
+  const key=randomUUID(),payload={version,visibility:'participant',body:'public correction request'};
   const [a,b]=await Promise.all([request('POST',url,assigned,payload,key),request('POST',url,assigned,payload,key)]);
   assert.equal(a.statusCode,200,a.body);assert.equal(b.statusCode,200,b.body);assert.deepEqual(a.json(),b.json());
   assert.equal((await request('POST',url,assigned,{...payload,body:'changed'},key)).statusCode,409);
-  assert.equal((await request('POST',url,assigned,{...payload,version:2},randomUUID())).statusCode,409);
+  assert.equal((await request('POST',url,assigned,{...payload,version:version+1},randomUUID())).statusCode,409);
   const page=await request('GET',url,assigned);assert.equal(page.statusCode,200,page.body);assert.equal(page.headers['cache-control'],'no-store');assert.equal(page.json().items.length,2);
   const firstPage=await request('GET',url+'?limit=1',assigned);assert.equal(firstPage.statusCode,200,firstPage.body);assert.ok(firstPage.json().nextBefore);
   const secondPage=await request('GET',url+'?limit=1&before='+firstPage.json().nextBefore,assigned);assert.equal(secondPage.statusCode,200,secondPage.body);assert.equal(secondPage.json().nextBefore,null);
@@ -41,7 +46,9 @@ test('assigned staff comments are scoped, idempotent, audited and participant-no
   const lock=await owner.connect();let pending;
   try{
    await lock.query('BEGIN');
-   await lock.query("UPDATE approval_requests SET assigned_to=$2,version=version+1 WHERE id=$1",[rid,staffIds[1]]);
+   await lock.query("SELECT public.approval_assign_request($1,$2,$3,$4,$5,$6)",[staffIds[0],rid,version,'assign',staffIds[1],'Synthetic reassignment']);
+   const reassigned=(await lock.query('SELECT version,assigned_to FROM approval_requests WHERE id=$1',[rid])).rows[0];
+   assert.equal(reassigned.assigned_to,staffIds[1]);assert.equal(reassigned.version,version+1);
    pending=request('POST',url,assigned,{...payload,body:'stale concurrent note'},randomUUID());
    const deadline=Date.now()+5000;
    let blocked=false;
