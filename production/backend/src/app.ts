@@ -1,7 +1,10 @@
+import {adminRemainingResponses} from './admin-read-contracts.js';
+import {randomUUID} from 'node:crypto';
 import {adminReviewResponses} from './admin-read-contracts.js';
 import {adminReadResponses,adminDomainResponses} from './admin-read-contracts.js';
 import {registerMasterData} from './master-data.js';
 import {registerInvestorRead} from './investor-read.js';
+import {registerNotifications} from './notifications.js';
 import Fastify from 'fastify';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
@@ -25,15 +28,20 @@ import {registerOverrun} from './overrun.js';
 import {registerAmendments} from './amendments.js';
 import {registerFunding} from './funding.js';
 import {registerTreasury} from './treasury.js';
+import {registerAdminIam} from './admin-iam.js';
+import {registerAdminQueue} from './admin-queue.js';
+import {registerAdminDealBrokers} from './admin-deal-brokers.js';
+import {registerAdminAuditInbox} from './admin-audit-inbox.js';
 const uuid={type:'string',pattern:'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'};
 const str=(max:number)=>({type:'string',minLength:1,maxLength:max});
 const body=(properties:Record<string,unknown>,required:string[])=>({type:'object',additionalProperties:false,properties,required});
 const security=[{bearerAuth:[]}];
 const params={type:'object',required:['id'],properties:{id:uuid}};
 export async function buildApp(config:Config,pool:Pool,verify:Verify=verifier(config)){
- const app=Fastify({logger:{redact:['req.headers.authorization','req.headers.cookie']},bodyLimit:1024*1024,ajv:{customOptions:{removeAdditional:false,coerceTypes:false}}});
+ const app=Fastify({genReqId:()=>randomUUID(),requestIdHeader:false,logger:{redact:['req.headers.authorization','req.headers.cookie']},bodyLimit:1024*1024,ajv:{customOptions:{removeAdditional:false,coerceTypes:false}}});
  await app.register(helmet);await app.register(rateLimit,{max:100,timeWindow:'1 minute'});
  await app.register(swagger,{openapi:{info:{title:'SHEHNAT API',version:'0.1.0'},components:{securitySchemes:{bearerAuth:{type:'http',scheme:'bearer',bearerFormat:'JWT'}}}}});
+ app.addHook('onRequest',async(req,reply)=>{reply.header('X-Request-ID',req.id)});
  if(config.swagger)await app.register(swaggerUi,{routePrefix:'/documentation'});
  app.setErrorHandler((e,req,reply)=>{const status=e instanceof ApiError?e.statusCode:(e as {validation?:unknown})?.validation?400:(e as {statusCode?:number})?.statusCode===429?429:500;if(status===500)req.log.error({code:'internal_error'},'request failed');void reply.code(status).send({code:e instanceof ApiError?e.code:status===400?'invalid_request':status===429?'rate_limited':'internal_error',requestId:req.id})});
  app.get('/health/live',async()=>({status:'ok'}));
@@ -90,7 +98,7 @@ export async function buildApp(config:Config,pool:Pool,verify:Verify=verifier(co
  const a=await actor(req,pool,verify);staff(a,'settings.manage');const b=req.body;
  return tx(pool,async c=>{try{return (await c.query('SELECT public.owner_set_shareholder($1,$2,$3,$4,$5) result',[a.id,req.params.id,b.version,b.active,b.reason])).rows[0].result}catch(e){const code=(e as {code?:string}).code;if(code==='42501')throw new ApiError(403,'owner_required');if(code==='40001')throw new ApiError(409,'stale_version');if(code==='P0002')throw new ApiError(404,'not_found');if(code==='22023')throw new ApiError(400,'invalid_shareholder');if(code==='23514')throw new ApiError(422,'shareholder_not_eligible');throw e}});
  });
- app.get('/api/v1/staff/settings',{schema:{security}},async req=>{const a=await actor(req,pool,verify);staff(a,'settings.manage');return {items:(await pool.query('SELECT key,value,value_type,category,is_editable,version FROM system_settings ORDER BY key')).rows}});
+ app.get('/api/v1/staff/settings',{schema:{security,response:adminRemainingResponses.settings}},async req=>{const a=await actor(req,pool,verify);staff(a,'settings.manage');return {items:(await pool.query('SELECT key,value,value_type,category,is_editable,version FROM system_settings ORDER BY key')).rows}});
  registerKycRoutes(app,pool,verify);
  registerKycAdmin(app,pool,verify);
  registerManager(app,pool,verify);
@@ -106,7 +114,12 @@ export async function buildApp(config:Config,pool:Pool,verify:Verify=verifier(co
  registerAmendments(app,pool,verify);
  registerShipmentExecution(app,pool,verify);
  registerInvestorRead(app,pool,verify);
+ registerNotifications(app,pool,verify);
  registerTreasury(app,pool,verify);
+ registerAdminIam(app,pool,verify);
+ registerAdminQueue(app,pool,verify);
+ registerAdminDealBrokers(app,pool,verify);
+ registerAdminAuditInbox(app,pool,verify);
  // No decisions or monetary endpoints until complete domain adapters are accepted.
  return app;
 }
