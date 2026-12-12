@@ -14,3 +14,16 @@ export function renderNotificationTemplate(code:string){
  return {title:'SHEHNAT',body:templates[code as keyof typeof templates]+'. Open the app for current details.'};
 }
 export const notificationTemplateCodes=Object.freeze(Object.keys(templates));
+
+/** In-app only additions. Do not extend the external-provider allowlist implicitly. */
+const inAppOnly={
+ 'shipment.amendment_applied':'Shipment plan amendment applied',
+ 'shipment.delay_reported':'Shipment delay reported',
+ 'shipment.delay_resolved':'Shipment delay resolved',
+ 'application.comment':'Application review comment available'
+} as const;
+export function renderInAppNotificationTemplate(code:string){
+ if(Object.hasOwn(inAppOnly,code))return {title:'SHEHNAT',body:inAppOnly[code as keyof typeof inAppOnly]+'. Open the app for current details.'};
+ return renderNotificationTemplate(code);
+}
+export const inAppNotificationTemplateCodes=Object.freeze([...notificationTemplateCodes,...Object.keys(inAppOnly)]);

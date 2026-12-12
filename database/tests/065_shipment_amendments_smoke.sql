@@ -11,7 +11,7 @@ DECLARE
  second_shipment uuid; finance_user uuid; sale_id_v uuid; receipt_request uuid; invoice_doc uuid; receipt_doc uuid; shortfall_doc uuid; shortfall_id uuid; before_balance bigint; before_journals bigint; receipt_journal uuid; expense_journal uuid; payment_request uuid; exception_request uuid;
  source_receipt uuid; second_receipt uuid; target_a uuid; target_b uuid; target_unplanned uuid; allocation_a uuid; allocation_b uuid; allocation_c uuid; allocation_d uuid; allocation_unused uuid; allocation_doc uuid; target_doc uuid; baseline bigint; paid_id uuid;
  overrun_expense uuid; overrun_id uuid; stale_id uuid; zero_id uuid; budget_expense uuid; budget_id uuid; treasury_id uuid; treasury_before bigint; overrun_baseline bigint; gap bigint; overrun_contribution uuid; reserved_id uuid; approval_journals bigint;
- proof uuid; incident_doc uuid; step2 uuid; step3 uuid; step4 uuid; step5 uuid; extra_step uuid; change_a uuid; change_b uuid; incident_v uuid; delay_v uuid; run_v integer; plan_v integer; original_plan jsonb; financial_before jsonb; financial_after jsonb; notice record; claimed_notice record; notice_count integer;
+ proof uuid; incident_doc uuid; step2 uuid; step3 uuid; step4 uuid; step5 uuid; extra_step uuid; change_a uuid; change_b uuid; incident_v uuid; delay_v uuid; run_v integer; plan_v integer; original_plan jsonb; financial_before jsonb; financial_after jsonb; notice record; claimed_notice record; notice_count integer; inbox_id uuid; inbox_result jsonb;
 BEGIN
  SELECT id INTO origin FROM countries WHERE iso2='IN';
  SELECT id INTO destination FROM countries WHERE iso2='AE';
@@ -519,6 +519,17 @@ BEGIN
   IF public.outbox_dispatch_domain_notice(claimed_notice.id,claimed_notice.lease_token) THEN RAISE EXCEPTION 'shipment notice replayed'; END IF;
   IF NOT EXISTS(SELECT 1 FROM public.notifications n WHERE n.dedupe_key='outbox-domain:'||notice.id::text AND n.recipient_user_id=manager_user AND n.status='delivered' AND n.channel='in_app' AND n.template_code=notice.event_type AND n.payload=jsonb_build_object('entityId',notice.aggregate_id,'eventId',notice.id,'version',(notice.payload->>'version')::integer)) THEN RAISE EXCEPTION 'shipment notice recipient or payload mismatch'; END IF;
  END LOOP;
-
+ -- Existing inbox API must project only owned, delivered metadata.
+ SELECT n.id INTO STRICT inbox_id FROM public.notifications n JOIN public.outbox_events e ON n.dedupe_key='outbox-domain:'||e.id::text JOIN public.shipment_change_events h ON h.id=e.aggregate_id WHERE e.aggregate_type='shipment_change_event' AND h.incident_id=delay_v AND h.action='resolve';
+ inbox_result:=public.investor_inbox(manager_user,NULL,false);
+ IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(inbox_result->'items') x WHERE x->>'id'=inbox_id::text)
+ OR EXISTS(SELECT 1 FROM jsonb_array_elements(inbox_result->'items') x WHERE x ?| ARRAY['payload','template_code','recipient_user_id','reason'])
+ THEN RAISE EXCEPTION 'owned notice inbox projection mismatch'; END IF;
+ inbox_result:=public.investor_inbox(investor_user,NULL,false);
+ IF EXISTS(SELECT 1 FROM jsonb_array_elements(inbox_result->'items') x WHERE x->>'id'=inbox_id::text) THEN RAISE EXCEPTION 'foreign notice leaked'; END IF;
+ denied:=false; BEGIN PERFORM public.investor_notification_read(investor_user,inbox_id); EXCEPTION WHEN no_data_found THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'foreign notice marked read'; END IF;
+ inbox_result:=public.investor_notification_read(manager_user,inbox_id);
+ IF inbox_result->>'id' IS DISTINCT FROM inbox_id::text OR inbox_result->>'readAt' IS NULL THEN RAISE EXCEPTION 'owned notice read marker missing'; END IF;
 END $$;
 ROLLBACK;

@@ -3,10 +3,10 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['production/admin/package*.json','production/backend/package*.json','production/backend/Dockerfile*','production/backend/scripts/installed-artifact-inventory.mjs','production/backend/scripts/dependency-preflight.mjs','production/staging/Admin.Dockerfile','.github/workflows/production-dependencies.yml']
+    paths: ['production/admin/package*.json','production/backend/package*.json','production/backend/Dockerfile*','production/backend/scripts/installed-artifact-inventory.mjs','production/backend/scripts/dependency-preflight.mjs','production/backend/scripts/debian_security_inventory.py','production/backend/scripts/test_debian_security_inventory.py','production/staging/Admin.Dockerfile','.github/workflows/production-dependencies.yml']
   pull_request:
     branches: [main]
-    paths: ['production/admin/package*.json','production/backend/package*.json','production/backend/Dockerfile*','production/backend/scripts/installed-artifact-inventory.mjs','production/backend/scripts/dependency-preflight.mjs','production/staging/Admin.Dockerfile','.github/workflows/production-dependencies.yml']
+    paths: ['production/admin/package*.json','production/backend/package*.json','production/backend/Dockerfile*','production/backend/scripts/installed-artifact-inventory.mjs','production/backend/scripts/dependency-preflight.mjs','production/backend/scripts/debian_security_inventory.py','production/backend/scripts/test_debian_security_inventory.py','production/staging/Admin.Dockerfile','.github/workflows/production-dependencies.yml']
 permissions:
   contents: read
 # One run per PR: a new push cancels that PR's older run. Runs on main finish.
@@ -73,7 +73,23 @@ jobs:
             docker image inspect --format '{{.Id}}' "$image" > "$RUNNER_TEMP/installed-evidence/$image.image-id"
           done
           node --input-type=module -e 'import {readFileSync} from "node:fs"; import assert from "node:assert/strict"; const [a,b]=process.argv.slice(1).map(p=>JSON.parse(readFileSync(p,"utf8"))); assert.deepEqual(a.npm,b.npm,"production and staging npm artifacts differ");' "$RUNNER_TEMP/installed-evidence/shehnat-backend-ci.json" "$RUNNER_TEMP/installed-evidence/shehnat-backend-staging-ci.json"
+          # Read-only exact image source mapping, including Debian binNMU source versions.
+          for image in shehnat-backend-ci shehnat-backend-staging-ci; do
+            docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint dpkg-query "$image" -W '-f=${binary:Package}\t${Version}\t${Architecture}\t${db:Status-Status}\t${source:Package}\t${source:Version}\n' > "$RUNNER_TEMP/installed-evidence/$image.sources.tsv"
+            docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint cat "$image" /etc/os-release > "$RUNNER_TEMP/installed-evidence/$image.os-release"
+          done
           sha256sum "$RUNNER_TEMP/installed-evidence/"*
+      - name: Collect Debian security tracker evidence (not release certification)
+        run: |
+          python3 -m unittest discover -s production/backend/scripts -p 'test_debian_security_inventory.py'
+          evidence="$RUNNER_TEMP/installed-evidence"
+          curl --fail --silent --show-error --proto '=https' --max-time 90 --retry 2 --max-filesize 100000000 'https://security-tracker.debian.org/tracker/data/json' -o "$evidence/debian-tracker.json"
+          date -u +'%Y-%m-%dT%H:%M:%SZ' > "$evidence/debian-tracker.retrieved-at"
+          for image in shehnat-backend-ci shehnat-backend-staging-ci; do
+            python3 production/backend/scripts/debian_security_inventory.py --inventory "$evidence/$image.json" --sources "$evidence/$image.sources.tsv" --os-release "$evidence/$image.os-release" --image-id "$evidence/$image.image-id" --tracker "$evidence/debian-tracker.json" > "$evidence/$image.security.json"
+            python3 -c 'import json,sys; x=json.load(open(sys.argv[1])); print("Source packages:", x["sourcePackageCount"], "unresolved or potentially affected advisories:",len(x["findings"]), "release certified:", x["releaseCertified"])' "$evidence/$image.security.json"
+          done
+          sha256sum "$evidence/"*
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: backend-installed-artifact-evidence
