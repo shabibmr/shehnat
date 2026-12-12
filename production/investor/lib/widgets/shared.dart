@@ -3,6 +3,7 @@ import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/models/records.dart';
 import 'package:shehnat_investor/money.dart';
 import 'package:shehnat_investor/theme/shehnat_theme.dart';
+import 'package:shehnat_investor/l10n/investor_strings.dart';
 
 enum StatusTone { neutral, success, warning, danger }
 
@@ -27,9 +28,12 @@ class StatusLine extends StatelessWidget {
     };
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: Text(
-        label,
-        style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: color),
+      child: Semantics(
+        liveRegion: true,
+        child: Text(
+          label,
+          style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: color),
+        ),
       ),
     );
   }
@@ -66,15 +70,15 @@ class FigureRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 48),
-      child: Row(
-        children: [
-          Expanded(child: Text(label)),
-          MoneyText(
-            cents: cents,
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-        ],
-      ),
+      child: LayoutBuilder(builder: (context, constraints) {
+        final amount = MoneyText(cents: cents, style: Theme.of(context).textTheme.titleMedium);
+        if (constraints.maxWidth < 340 || MediaQuery.textScalerOf(context).scale(16) > 22) {
+          return Column(crossAxisAlignment: CrossAxisAlignment.start,
+            children: [Text(label), const SizedBox(height: 8), amount]);
+        }
+        return Row(children: [Expanded(child: Text(label)), const SizedBox(width: 12),
+          Flexible(child: amount)]);
+      }),
     );
   }
 }
@@ -124,24 +128,20 @@ class TransactionRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 48),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(transaction.kind),
-                Text(
-                  transaction.postedAt,
-                  style: Theme.of(context).textTheme.bodyMedium
-                      ?.copyWith(color: ShehnatColors.muted),
-                ),
-              ],
-            ),
-          ),
-          MoneyText(cents: transaction.amountCents),
-        ],
-      ),
+      child: LayoutBuilder(builder: (context, constraints) {
+        final caption = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(transaction.kind),
+          Text(transaction.postedAt, style: Theme.of(context).textTheme.bodyMedium
+            ?.copyWith(color: ShehnatColors.muted)),
+        ]);
+        final amount = MoneyText(cents: transaction.amountCents);
+        if (constraints.maxWidth < 340 || MediaQuery.textScalerOf(context).scale(16) > 22) {
+          return Column(crossAxisAlignment: CrossAxisAlignment.start,
+            children: [caption, const SizedBox(height: 8), amount]);
+        }
+        return Row(children: [Expanded(child: caption), const SizedBox(width: 12),
+          Flexible(child: amount)]);
+      }),
     );
   }
 }
@@ -166,15 +166,19 @@ class AsyncBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (loading) {
-      return const Padding(
-        padding: EdgeInsets.only(bottom: 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            LinearProgressIndicator(),
-            SizedBox(height: 12),
-            Text('Loading'),
-          ],
+      final loading = InvestorStrings.of(context).loading;
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Semantics(
+          liveRegion: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              LinearProgressIndicator(semanticsLabel: loading),
+              const SizedBox(height: 12),
+              Text(loading),
+            ],
+          ),
         ),
       );
     }

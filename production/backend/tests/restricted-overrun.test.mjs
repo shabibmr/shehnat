@@ -24,6 +24,7 @@ test('BE-19 restricted HTTP: overrun scope, exact quote, replay, closed gate and
   assert.equal((await call('GET','/api/v1/staff/overrun/discovery',investor)).statusCode,403);
   const summary='/api/v1/listings/'+f.listing_id+'/overrun-requests';
   const read=await call('GET',summary,finance);assert.equal(read.statusCode,200,read.body);
+  assert.deepEqual(read.json(),(await runtime.query('SELECT public.overrun_read($1,$2,$3) result',[f.finance_id,f.listing_id,0])).rows[0].result);
   assert.equal(read.json().originalTargetCents,'100001');
   assert.equal(read.json().initialCapitalCents,'100001');
   assert.equal(read.json().overrunCapitalCents,'10999');
@@ -34,6 +35,7 @@ test('BE-19 restricted HTTP: overrun scope, exact quote, replay, closed gate and
   assert.equal((await call('GET',summary,investor)).statusCode,403);
   const quote='/api/v1/expenses/'+f.expense_id+'/overrun-quote';
   const q=await call('GET',quote,finance);assert.equal(q.statusCode,200,q.body);assert.equal(q.json().shortfallCents,'110000');assert.equal(q.json().shipmentId,f.shipment_id);
+  assert.deepEqual(q.json(),(await runtime.query('SELECT public.overrun_quote($1,$2) result',[f.finance_id,f.expense_id])).rows[0].result);
   assert.equal((await call('GET',quote,investor)).statusCode,403);
   const decision='/api/v1/staff/overrun-requests/'+f.request_id+'/decision';
   assert.equal((await call('POST',decision,ops,{version:2,action:'execute',reason:'Self execute'})).statusCode,403);
@@ -74,6 +76,10 @@ test('BE-19 restricted HTTP: overrun scope, exact quote, replay, closed gate and
   const [d1,d2]=await Promise.all([call('POST',commands+'/'+did+'/run',finance),call('POST',commands+'/'+did+'/run',finance)]);
   assert.equal(d1.statusCode,200,d1.body);assert.equal(d2.statusCode,200,d2.body);assert.equal(d1.json().id,d2.json().id);assert.deepEqual([d1.json().replayed,d2.json().replayed].sort(),[false,true]);
   assert.equal(d1.json().status,'cancelled');
+  const recordedOutcome=(await owner.query('SELECT outcome FROM overrun_command_journal WHERE id=$1',[did])).rows[0].outcome;
+  for(const result of [d1.json(),d2.json()])assert.deepEqual(result,{...recordedOutcome,replayed:result.replayed});
+  const journalRead=await call('GET',commands,finance);assert.equal(journalRead.statusCode,200,journalRead.body);
+  assert.deepEqual(journalRead.json(),(await runtime.query('SELECT public.overrun_command_list($1,$2) result',[f.finance_id,0])).rows[0].result);
   for(const fn of ['public.overrun_propose_bound(uuid,uuid,integer,text,uuid,text,text)','public.overrun_decide(uuid,uuid,integer,text,text)'])assert.equal((await runtime.query("SELECT has_function_privilege(current_user,$1,'EXECUTE') allowed",[fn])).rows[0].allowed,false);
   const [a,b]=await Promise.all([call('POST',path,ops,payload,'overrun-http-replay'),call('POST',path,ops,payload,'overrun-http-replay')]);
   assert.deepEqual([a.statusCode,b.statusCode].sort(),[200,201],[a.body,b.body].join('\n'));
