@@ -169,6 +169,52 @@ void main(){
     expect(find.text('Start step'),findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+  testWidgets('protected amendment comparison expands exact historical planned costs and incident decision',(tester)async{
+    tester.view.physicalSize=const Size(400,1600);
+    tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final lease=SessionLease(()async=>'synthetic');
+    final api=BrokerApiClient('https://example.test',lease,MockClient((req)async{
+      expect(req.method,'GET');
+      final value=answer(req.url.path,int.parse(req.url.queryParameters['offset']??'0'));
+      if(req.url.path.endsWith('/amendments')){
+        final change=row(0);
+        change.addAll({'kind':'cost','status':'applied','version':3,'applied_revision':3,
+          'changes_cost':true,'reason':'Synthetic cost comparison','decision_reason':'Independent review completed',
+          'before_snapshot':{'steps':[historical(cost:'1000')]},'after_snapshot':{'steps':[historical(cost:'1250')]}});
+        value['items']=[change];value['hasMore']=false;
+        value['incidents']=[{'id':id,'incident_kind':'lost','proposed_outcome':'write_off','status':'reviewed','version':2,
+          'reason':'Synthetic incident','decision_reason':'Review pending execution','created_at':'2026-12-01T00:00:00Z','evidence_version_id':added}];
+      }
+      return http.Response(jsonEncode(value),200);
+    }));
+    addTearDown(api.invalidate);
+    final access=BrokerAccessRepository(api);
+    await tester.pumpWidget(DealBrokerApp(repository:access,profileRepository:access));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Shipments'));await tester.pumpAndSettle();
+    await tester.tap(find.text('View execution'));await tester.pumpAndSettle();
+    expect(find.byType(ShipmentExecutionPage),findsOneWidget);
+    final tile=find.text('cost · applied · v3');
+    await tester.scrollUntilVisible(tile,400,scrollable:find.byType(Scrollable).first);
+    await tester.tap(tile);await tester.pumpAndSettle();
+    expect(find.text('Base revision: 2'),findsOneWidget);
+    expect(find.text('Applied revision: 3'),findsOneWidget);
+    expect(find.text('Before planned cost: USD 10.00'),findsOneWidget);
+    expect(find.text('Proposed planned cost: USD 12.50'),findsOneWidget);
+    expect(find.text('Planned cost difference: USD 2.50'),findsOneWidget);
+    expect(find.text('Cost-changing amendment. Not an approved payment.'),findsOneWidget);
+    expect(find.text('Independent review completed'),findsOneWidget);
+    expect(find.text('Before: Synthetic step'),findsOneWidget);
+    expect(find.text('Proposed after: Synthetic step'),findsOneWidget);
+    final incident=find.text('lost · reviewed · v2');
+    await tester.scrollUntilVisible(incident,400,scrollable:find.byType(Scrollable).first);
+    expect(find.text('Proposed outcome: write_off'),findsOneWidget);
+    expect(find.text('Review pending execution'),findsOneWidget);
+    expect(find.text('Incident status is not a financial settlement or refund receipt.'),findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
   test('effective added step, authoritative schedule and history',(){
     final raw=execution(),parsed=ShipmentExecution.fromJson(raw),read=EffectiveShipmentRead(raw,amendment(),parsed);
     expect(parsed.steps.single.owner,'operations');expect(parsed.steps.single.ownerUserId,isNull);

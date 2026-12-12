@@ -33,6 +33,8 @@ class WithdrawalHarness {
   Completer<void>? optionsArrived;
   bool loseFirstResponse = false;
   bool failHistory = false;
+  bool hasMoreBanks = false;
+  final laterBankId='00000000-0000-4000-8000-000000000014';
   bool enabled = true;
   String maxAmountCents = '1000000000';
   bool current = true;
@@ -78,7 +80,7 @@ class WithdrawalHarness {
           }
           body = {'id':'request-1','status':'pending','version':1,
             'replayed':replay,if (!replay) 'ownerApprovalRequired':false};
-        } else if (path.endsWith('/options')) {
+        } else if (path.endsWith('/options/page')) {
           final requestedEnabled=enabled;
           final requestedMaximum=maxAmountCents;
           final pendingOptions=nextOptionsResponse;
@@ -87,9 +89,11 @@ class WithdrawalHarness {
             optionsArrived?.complete();
             await pendingOptions.future;
           }
+          final later=request.url.queryParameters['after']!=null;
+          final more=hasMoreBanks&&!later;
           body = {'requestEnabled':requestedEnabled,'externalPayoutEnabled':false,
-            'maxAmountCents':requestedMaximum,'hasMoreBanks':false,'banks':[
-              {'id':bankId,'bank_name':'Synthetic Bank','account_last_four':'4321','version':3,'is_default':false}
+            'maxAmountCents':requestedMaximum,'hasMoreBanks':more,'nextBankCursor':more?bankId:null,'banks':[
+              {'id':later?laterBankId:bankId,'bank_name':'Synthetic Bank','account_last_four':'4321','version':later?4:3,'is_default':false}
             ]};
         } else if (path.endsWith('/wallet')) {
           body = {'currency':'USD','walletBalanceCents':writes==0?'100000':'98999',
@@ -123,6 +127,18 @@ class WithdrawalHarness {
 }
 
 void registerWithdrawalCases() {
+  test('later bank page is selectable with exact version and durable intent', () async {
+    final f=WithdrawalHarness()..hasMoreBanks=true;
+    final c=f.cubit('account-later-bank');
+    await c.load();
+    await c.loadMoreBanks();
+    expect(c.state.data!.options.banks.map((b)=>b.id),[bankId,f.laterBankId]);
+    expect(c.state.data!.options.hasMoreBanks,isFalse);
+    await c.confirm(bank:c.state.data!.options.banks.last,input:'10.01');
+    expect(f.commands.single.bankId,f.laterBankId);
+    expect(f.commands.single.bankVersion,4);
+  });
+
   test('a late options read cannot replace a newer refresh', () async {
     final f=WithdrawalHarness()..nextOptionsResponse=Completer<void>()..optionsArrived=Completer<void>();
     final blocked=f.nextOptionsResponse!;

@@ -66,3 +66,7 @@ Migration 065 and amendments.ts expose amendment/incident proposal APIs, both id
 | DBR-059 | authoritative late flags and paged incidents | typed incident_evidence, incident revision binding and proposal recovery; disabled |
 | DBR-060 | server incident state, proposed outcome and decision reason | authoritative executed resolution/settlement/insurance/salvage evidence, staff-only decisions |
 New history comparisons/incident disclosures and nine tests await fresh CI. All eleven remain unchecked. Offset pages lack immutable snapshot token. No financial release approval.
+
+## Final widget acceptance candidate — 2026-12-13
+49020425242 at 3355a016fdc803e3b794f18b9fb7c23f01a8e441 passed all four latest-attempt jobs: iOS 150782890482 (exact lockfile and Xcode simulator Runner.app), presence 150782891553, validation 150782892371 (151/151 tests, zero analyzer issues, web release), Android 150782942769. Original iOS 150780567414 failed dependency resolution; logs BlobNotFound, retry passed unchanged, exact original cause unconfirmed.
+Positive protected shipment route amendment expansion and incident disclosure widget test authored (expected total 152). Fresh exact-head CI required. All 11 operations residuals and eight funding residuals retained, no task closure.
