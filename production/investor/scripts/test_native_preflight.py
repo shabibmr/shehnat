@@ -1,25 +1,33 @@
 import base64
-import importlib.util
-import sys
-import pathlib
+import hashlib
+import json
+import os
+import plistlib
 import unittest
+from unittest.mock import patch
+from argparse import Namespace
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
-ROOT = pathlib.Path(__file__).resolve().parents[1]
-spec = importlib.util.spec_from_file_location("native_preflight", ROOT / "scripts/native_preflight.py")
-module = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(module)
-sys.path.insert(0, str(ROOT / 'scripts'))
+import native_preflight as module
+from build_investor import release_version, smoke_options, staging_workflow_options, write_manifest
 from verify_ios_build_settings import check_build_settings
+
+ROOT = module.ROOT
+STAGING = {"apiOrigin": "https://investor-staging.example.com", "firebaseProjectId": "investor-staging"}
+PRODUCTION = {"apiOrigin": "https://investor.example.com", "firebaseProjectId": "investor-production"}
 
 
 def options(platform):
-    result = dict(API_BASE_URL="https://staging.algoray.tech", FIREBASE_API_KEY="synthetic-only",
-                  FIREBASE_PROJECT_ID="synthetic", FIREBASE_APP_ID=f"1:123:{platform}:abc123",
-                  FIREBASE_MESSAGING_SENDER_ID="123")
-    if platform == "ios":
-        result.update(FIREBASE_IOS_CLIENT_ID="123-test.apps.googleusercontent.com",
-                      FIREBASE_IOS_BUNDLE_ID="com.shehnat.shehnatInvestor")
-    return result
+    return {
+        **smoke_options(platform),
+        "API_BASE_URL": STAGING["apiOrigin"],
+        "FIREBASE_PROJECT_ID": STAGING["firebaseProjectId"],
+        "FIREBASE_API_KEY": "AIza" + "a" * 35,
+        "INVESTOR_ENVIRONMENT": "staging",
+        "INVESTOR_APPROVED_API_ORIGIN": STAGING["apiOrigin"],
+        "INVESTOR_APPROVED_FIREBASE_PROJECT": STAGING["firebaseProjectId"],
+    }
 
 
 def ios_settings():
@@ -47,12 +55,79 @@ class PreflightTests(unittest.TestCase):
         self.assertTrue(module.validate("android", v))
 
     def test_origin_restrictions(self):
-        for url in ("http://staging.algoray.tech", "https://staging.algoray.tech.evil.test",
-                    "https://user@staging.algoray.tech", "https://staging.algoray.tech/api",
-                    "https://staging.algoray.tech:abc", "https://staging.algoray.tech?x=1"):
+        for url in ("http://investor-staging.example.com", "https://another.example.com",
+                    "https://localhost", "https://127.0.0.1", "https://[::1]",
+                    "https://user@investor-staging.example.com", "https://investor-staging.example.com/api",
+                    "https://investor-staging.example.com:443", "https://investor-staging.example.com?x=1"):
             v = options("android")
             v["API_BASE_URL"] = url
             self.assertTrue(module.validate("android", v), url)
+            if url != "https://another.example.com":
+                v["INVESTOR_APPROVED_API_ORIGIN"] = url
+                self.assertTrue(module.validate("android", v), url)
+
+    def test_environment_registry_requires_isolation(self):
+        v = {key: value for key, value in options("web").items() if key not in module.TARGET}
+        targets = {"staging": STAGING, "production": PRODUCTION}
+        self.assertEqual(module.configure_release("web", "staging", v, targets), options("web"))
+        with self.assertRaisesRegex(ValueError, "differs from the approved"):
+            module.configure_release("web", "production", v, targets)
+        with self.assertRaisesRegex(ValueError, "distinct"):
+            module.configure_release("web", "production", v, {"staging": STAGING, "production": STAGING})
+        with self.assertRaisesRegex(ValueError, "both approved targets"):
+            module.configure_release("web", "production", v, {"production": PRODUCTION})
+
+    def test_testing_artifact_is_disconnected_and_non_distributable(self):
+        v = smoke_options("web")
+        self.assertEqual(module.configure_release("web", "testing", v, None)["API_BASE_URL"],
+                         module.SMOKE_ORIGIN)
+        with self.assertRaisesRegex(ValueError, "disconnected"):
+            module.configure_release("web", "testing", {**v, "API_BASE_URL": STAGING["apiOrigin"]}, None)
+        self.assertTrue(module.validate("web", {**options("web"), "INVESTOR_ENVIRONMENT": "development"}))
+
+    def test_staging_workflow_rejects_missing_origin_and_oidc_mismatch(self):
+        env = dict(
+            INVESTOR_API_ORIGIN=STAGING["apiOrigin"],
+            FIREBASE_PROJECT_ID=STAGING["firebaseProjectId"], FIREBASE_WEB_APP_ID="1:123:web:abc123",
+            FIREBASE_API_KEY="AIza" + "a" * 35, FIREBASE_MESSAGING_SENDER_ID="123",
+            OIDC_AUDIENCE=STAGING["firebaseProjectId"],
+            OIDC_ISSUER="https://securetoken.google.com/investor-staging",
+        )
+        with patch.dict(os.environ, env, clear=True):
+            values, targets = staging_workflow_options()
+            self.assertEqual(module.configure_release("web", "staging", values, targets), options("web"))
+        with patch.dict(os.environ, env | {"OIDC_AUDIENCE": "another-project"}, clear=True):
+            with self.assertRaisesRegex(ValueError, "OIDC configuration mismatch"):
+                staging_workflow_options()
+        with patch.dict(os.environ, env | {"INVESTOR_API_ORIGIN": ""}, clear=True):
+            with self.assertRaisesRegex(ValueError, "INVESTOR_API_ORIGIN"):
+                staging_workflow_options()
+
+    def test_build_number_constraints(self):
+        self.assertEqual(release_version(12)[1], 12)
+        with self.assertRaises(ValueError):
+            release_version(0)
+
+    def test_manifest_binds_files_and_source_revision(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            web = root / "build/web"
+            web.mkdir(parents=True)
+            (web / "index.html").write_bytes(b"test artifact")
+            with patch("build_investor.ROOT", root):
+                write_manifest(
+                    Namespace(environment="testing", platform="web"), "0.1.0", 5, "a" * 40,
+                    {"frameworkVersion": "3.50.2", "dartSdkVersion": "3.14.2"}, [web],
+                )
+            manifest = next((root / "build/investor-manifests").glob("*.json"))
+            value = json.loads(manifest.read_text())
+            self.assertEqual(value["sourceCommit"], "a" * 40)
+            self.assertEqual(value["buildNumber"], 5)
+            self.assertTrue(value["syntheticSmoke"])
+            self.assertEqual(value["files"], [{
+                "path": "build/web/index.html",
+                "sha256": hashlib.sha256(b"test artifact").hexdigest(),
+            }])
 
     def test_ios_callback_and_bundle_mismatch(self):
         v = options("ios")
@@ -83,7 +158,6 @@ class PreflightTests(unittest.TestCase):
         self.assertIn('signingConfig = signingConfigs.getByName("release")', gradle)
         self.assertNotIn('signingConfig = signingConfigs.getByName("debug")', gradle)
         self.assertIn("dependsOn(verifyReleaseSigning)", gradle)
-        import plistlib
         plist = plistlib.loads((ROOT / "ios/Runner/Info.plist").read_bytes())
         schemes = plist["CFBundleURLTypes"][0]["CFBundleURLSchemes"]
         self.assertIn("$(FIREBASE_IOS_ENCODED_APP_ID)", schemes)

@@ -10,7 +10,7 @@ class ApiEndpoint {
 }
 
 /// Investor-app routes on `production/backend`. `proposed` paths are names
-/// for this client only. The server does not implement them yet.
+/// for this client only. The server does not implement the proposed deposit command.
 const investorEndpoints = <ApiEndpoint>[
   ApiEndpoint(
     'GET',
@@ -87,43 +87,78 @@ const investorEndpoints = <ApiEndpoint>[
     EndpointStatus.live,
     'Investment detail',
   ),
-  ApiEndpoint('GET', '/api/v1/me/wallet/top-ups', EndpointStatus.live, 'Add funds history'),
+  ApiEndpoint(
+    'GET',
+    '/api/v1/auth/registration-eligibility',
+    EndpointStatus.live,
+    'Sign-in, register',
+  ),
+  ApiEndpoint(
+    'GET',
+    '/api/v1/me/kyc/evidence',
+    EndpointStatus.live,
+    'Recover submitted KYC evidence',
+  ),
+  ApiEndpoint('GET', '/api/v1/me/kyc/profile', EndpointStatus.live, 'KYC'),
+  ApiEndpoint(
+    'GET',
+    '/api/v1/me/kyc/legal-documents',
+    EndpointStatus.live,
+    'KYC legal documents',
+  ),
+  ApiEndpoint(
+    'GET',
+    '/api/v1/listings/:id/progress',
+    EndpointStatus.live,
+    'Shipment progress',
+  ),
+  ApiEndpoint(
+    'GET',
+    '/api/v1/me/returns',
+    EndpointStatus.live,
+    'Posted returns',
+  ),
+  ApiEndpoint(
+    'GET',
+    '/api/v1/me/wallet/top-ups',
+    EndpointStatus.live,
+    'Add funds history',
+  ),
   ApiEndpoint(
     'POST',
     '/api/v1/me/wallet/top-ups',
     EndpointStatus.proposed,
-    'Add funds',
-  ),
-  ApiEndpoint(
-    'POST',
-    '/api/v1/me/withdrawals',
-    EndpointStatus.proposed,
-    'Withdraw',
+    'Create deposit',
   ),
   ApiEndpoint(
     'GET',
-    '/api/v1/me/withdrawals/:id',
-    EndpointStatus.proposed,
-    'Withdraw',
+    '/api/v1/me/withdrawals/options',
+    EndpointStatus.live,
+    'Verified bank selection',
+  ),
+  ApiEndpoint(
+    'GET',
+    '/api/v1/me/withdrawals',
+    EndpointStatus.live,
+    'Withdrawal history',
+  ),
+  ApiEndpoint(
+    'POST',
+    '/api/v1/me/withdrawals/reviewed',
+    EndpointStatus.live,
+    'Reviewed withdrawal',
   ),
   ApiEndpoint(
     'GET',
     '/api/v1/me/notifications',
     EndpointStatus.live,
-    'Profile',
-  ),
-  ApiEndpoint('POST','/api/v1/me/notifications/:id/read',EndpointStatus.live,'Notifications'),
-  ApiEndpoint(
-    'GET',
-    '/api/v1/me/bank-accounts',
-    EndpointStatus.proposed,
-    'Withdraw',
+    'Notifications',
   ),
   ApiEndpoint(
     'POST',
-    '/api/v1/me/consents',
-    EndpointStatus.proposed,
-    'Register',
+    '/api/v1/me/notifications/:id/read',
+    EndpointStatus.live,
+    'Notifications',
   ),
   ApiEndpoint('GET', '/api/v1/me/equity', EndpointStatus.live, 'Equity'),
   ApiEndpoint(
