@@ -37,11 +37,19 @@ export function inspectLockfile(manifest,lock){
 }
 export function inspectContainerBases(source){
  const bases=[];
+ // Unsupported continuation/directive syntax must not silently evade base inventory.
+ if(/^\s*#\s*escape\s*=/im.test(source)||/^\s*FROM\b[^\r\n]*\\\s*$/im.test(source))return [{image:'unsupported Dockerfile syntax',pinned:false}];
+ const stages=new Set();
  for(const line of source.split(/\r?\n/)){
   if(!/^\s*FROM\s/i.test(line))continue;
-  const image=line.trim().split(/\s+/)[1];
-  if(!image||image.startsWith('--')||!/@sha256:[0-9a-f]{64}$/.test(image))bases.push({image:image??'unrecognized',pinned:false});
-  else bases.push({image,pinned:true});
+  const parts=line.trim().split(/\s+/);let i=1;
+  if(parts[i]?.startsWith('--platform='))i++;
+  const image=parts[i];const rest=parts.slice(i+1);
+  const alias=rest.length===2&&rest[0].toLowerCase()==='as'&&/^[A-Za-z0-9_-]+$/.test(rest[1])?rest[1].toLowerCase():null;
+  const validTail=rest.length===0||alias!==null;
+  const pinned=Boolean(validTail&&image&&(image==='scratch'||stages.has(image.toLowerCase())||/^[A-Za-z0-9_./:-]+@sha256:[0-9a-f]{64}$/.test(image)));
+  bases.push({image:image??'unrecognized',pinned});
+  if(alias&&pinned)stages.add(alias);
  }
  if(!bases.length)throw Error('missing container base');
  return bases;
@@ -53,7 +61,7 @@ export function inspectActionReferences(source){
  const references=[];
  for(const [index,line] of source.split(/\r?\n/).entries()){
   const m=line.match(/^\s*(?:-\s*)?uses:\s*(.*?)\s*$/);
-  if(!m)continue;
+  if(!m){if(/(?:^|[,{]\s*)['\"]?uses['\"]?\s*:/.test(line.trim())&&!line.trim().startsWith('#'))references.push({line:index+1,reference:'unresolved',local:false,pinned:false});continue}
   const ref=m[1].replace(/\s+#.*$/,'').replace(/^(['"])(.*)\1$/,'$2');
   const local=/^\.\/[A-Za-z0-9_./-]+$/.test(ref)&&!ref.split('/').includes('..');
   const pinned=/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_./-]+)?@[0-9a-f]{40}$/.test(ref);
