@@ -1,4 +1,5 @@
 import 'package:shehnat_investor/api/api_client.dart';
+import 'package:shehnat_investor/api/support_reference.dart';
 import 'package:shehnat_investor/models/json_read.dart';
 import 'package:shehnat_investor/models/records.dart';
 import 'package:shehnat_investor/participation/submission.dart';
@@ -179,7 +180,7 @@ class ParticipationContext {
 
 String participationError(Object error) {
   if (error is ApiException) {
-    return switch (error.code) {
+    final message = switch (error.code) {
       'authentication_required' ||
       'invalid_token' => 'Your session has expired. Sign in again.',
       'investor_required' || 'forbidden' || 'customer_required' => 'An approved investor account is required. Check your verification status.',
@@ -195,6 +196,7 @@ String participationError(Object error) {
       'rate_limited' => 'Too many requests. Wait a moment before trying again.',
       _ => 'We could not confirm the request. Please try again.',
     };
+    return message + safeSupportReference(error);
   }
   return 'We could not load or confirm this request. Check your connection and try again.';
 }

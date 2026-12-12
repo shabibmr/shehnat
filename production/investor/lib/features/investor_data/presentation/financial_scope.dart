@@ -105,6 +105,10 @@ final class FinancialScope {
     _wallet?.add(const ReadRequested());
     _transactions?.add(const ReadRequested());
     _statement?.add(const WalletStatementRefreshRequested());
+    // Participation uses its own wallet snapshot; refresh already-open contexts.
+    for(final bloc in _participations.values) {
+      bloc.add(const ReadRequested());
+    }
   }
 
   /// Reload only instantiated views after an authenticated server receipt.
@@ -112,15 +116,12 @@ final class FinancialScope {
     _ensureOpen();
     _listings?.add(const ReadRequested());
     _discovery?.add(const DiscoveryRefreshRequested());
-    _wallet?.add(const ReadRequested());
-    _transactions?.add(const ReadRequested());
-    _statement?.add(const WalletStatementRefreshRequested());
+    refreshWalletReads();
     _portfolio?.add(const ReadRequested());
     _returns?.add(const ReadRequested());
     _progress[listingId]?.add(const ReadRequested());
     _details[listingId]?.add(const ReadRequested());
     _holdings[listingId]?.add(const ReadRequested());
-    _participations[listingId]?.add(const ReadRequested());
   }
 
   Future<void> close() async {
