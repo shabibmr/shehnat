@@ -41,3 +41,9 @@ Complete treasury queue before decision/execution and related reconciliation. Us
 - Update this scoped tracker and the corresponding canonical Admin tracker entries without replacing or reformatting unrelated tasks. Coordinate canonical tracker updates during PR integration.
 - Commit, push and open a pull request when implementation is ready; do not merge without required review/CI.
 - Staging UAT and business, financial and Sharia approvals remain separate. No deployment, live migration, financial activation or gate changes without explicit authorization.
+
+## Candidate — 2026-12-12
+- ADM-076: overdue queue, exact shortfall proposal with reason and confirmation, recent funding requests and detail/history using generated contracts.
+- ADM-079: scoped per-request balance, remaining amount and journal/contribution readout; aggregate reserve/exposure/reconciliation remains unimplemented.
+- ADM-080: paginated withdrawal queue and explicit versioned decision with reason; server enforces role and threshold. Cancellation/refunds and acceptance still open. No payout execution.
+- ADM-077: review/execution controls not yet implemented; no client bypass of gates. ADM-081 remains policy/command dependent. No live changes or test pass claimed.

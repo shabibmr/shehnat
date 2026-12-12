@@ -11,6 +11,7 @@ const nav: { to: string; label: string; permission?: string }[] = [
   { to: '/shareholders', label: 'Shareholders' },
   { to: '/overrun', label: 'Overrun funding' },
   { to: '/sales-proceeds', label: 'Sales and proceeds' },
+  { to: '/treasury', label: 'Treasury and withdrawals', permission: 'treasury.manage' },
   { to: '/settings', label: 'Settings', permission: 'settings.manage' },
 ];
 

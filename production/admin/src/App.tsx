@@ -17,6 +17,7 @@ import { RejectedRegistrationsPage } from './pages/RejectedRegistrationsPage';
 import { ShareholdersPage } from './pages/ShareholdersPage';
 import { SalesProceedsPage } from './pages/SalesProceedsPage';
 import { OverrunPage } from './pages/OverrunPage';
+import { TreasuryPage } from './pages/TreasuryPage';
 import { SettingsPage } from './pages/SettingsPage';
 
 // A fresh cache for each mounted authorized session; never share prior staff data.
@@ -63,6 +64,7 @@ export function App() {
           <Route path="shareholders" element={<ShareholdersPage />} />
           <Route path="sales-proceeds" element={<SalesProceedsPage />} />
           <Route path="overrun" element={<OverrunPage />} />
+          <Route path="treasury" element={<TreasuryPage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="*" element={<NotFound />} />
         </Route>
