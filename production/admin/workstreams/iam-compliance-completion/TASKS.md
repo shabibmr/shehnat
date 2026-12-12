@@ -12,7 +12,7 @@ Canonical plan: [COMPLETION_PLAN.md](../../COMPLETION_PLAN.md), Group 04. Canoni
 |---|---|---|
 | IAM-01 | Complete staff enrollment verification. | Existing audited Firebase-identity provisioning CLI (ADM-074). Verify Firebase subject/issuer binding and operator evidence. Live provisioning and provider checks depend on Group 02. |
 | IAM-02 | Verify staff role assignment and revocation. | Owner directory and versioned management API/UI exist for existing non-owner staff (ADM-075 candidate). Require fresh concurrency, pending-assignment, final-role and audit acceptance. |
-| IAM-03 | Verify server-side permission boundaries for every staff role. | Backend authorization is server-side; perform route/command matrix and explicit denial tests for owner, reviewer, operations and finance. Client navigation is not an authorization boundary. |
+| IAM-03 | Verify server-side permission boundaries for every staff role. | **In progress — focused HTTP denial matrix committed.** Full domain matrix, restricted-runtime and integrated CI acceptance remain open. |
 | IAM-04 | Complete compliance-check validity handling against approved policy. | **Blocked — policy decision.** The proposed 24-hour window is not approved. Do not encode a duration or treat expired/manual checks as provider verification until approved. |
 | IAM-05 | Integrate approved AML and sanctions screening. | **Blocked — provider and compliance policy.** Manual attestations remain explicitly distinct from external screening results. No provider or result may be fabricated. |
 | IAM-06 | Complete trading verification requirements. | **Blocked — evidence policy.** Await approved evidence standard and reviewer authority; do not infer verification from uploaded documents or manual notes. |
@@ -80,3 +80,28 @@ Static source inspection completed on the branch base. This is not runtime or ac
 - Group 03: restricted staging deployment and synthetic staff/account provisioning.
 - Written compliance decisions for IAM-04 and IAM-06.
 - Approved AML/sanctions provider, integration contract and compliance operating procedure for IAM-05.
+
+## IAM-03 engineering checkpoint — 2026-12-12
+
+Candidate test commit: `650300beccb8bacdd5e53ac56f5430bb1f573abd`.
+Test: `production/backend/tests/admin-iam-permission-matrix.test.mjs`, included by the existing backend test glob.
+
+| Route/command family | Owner | Reviewer | Operations | Finance |
+|---|---|---|---|---|
+| Approval queue, assignment, history, comments, KYC and broker evidence/detail | application.review | application.review | HTTP deny | HTTP deny |
+| KYC checks/decision and broker registration decision | application.approve | application.approve | HTTP deny | HTTP deny |
+| Rejected registrations and reopen | owner SQL check after application.approve | owner SQL denies | HTTP deny | HTTP deny |
+| Settings read | settings.manage | HTTP deny | HTTP deny | HTTP deny |
+| Treasury requests read/execute | treasury.manage + domain controls | HTTP deny | HTTP deny | treasury.manage + domain controls |
+| Staff self identity | staff | staff | staff | staff |
+| Staff directory and role mutation | owner SQL check | SQL denies | SQL denies | SQL denies |
+
+Matrix describes the expected boundaries for single-role fixtures on this scoped route inventory, not blanket access to each record. Assignment, maker-checker, current owner membership, financial gates and other domain restrictions remain authoritative. Permission fixtures represent only the permissions exercised by these routes, not complete role grants.
+
+- 22 concrete HTTP method/path combinations. Tests cover no authentication, inactive/missing account, absent required TOTP, customer even with staff permissions, cross-role denial before any domain query or transaction, fresh permission lookup after revocation, and simulated owner SQL denial with rollback.
+- Existing identity/owner SQL checks are unchanged. Simulated SQLSTATE 42501 proves HTTP translation, actor binding and rollback only; it is not proof of actual database role enforcement.
+- Latest main had advanced 21 commits from the workstream base at reconciliation; shared backend app, manager and DB transaction guards used here were inspected on main. The branch is not synchronized or merged yet; recheck current main and integrate without reverting upstream work before consolidated verification.
+- No tests executed in this checkpoint (intermediate commit uses `[skip ci]`; no authenticated local checkout or Node 24 test environment available here). Verify locked backend build/tests and actual restricted-runtime role/assignment tests on synchronized candidate. Full Admin domain route matrix, positive authorization/record isolation and live Firebase/browser acceptance remain open.
+- No application, SQL, financial gates or staging changes. Canonical Admin task completion counts unchanged.
+
+Next: finish IAM-03 residuals and verification before moving to IAM-01/02.
