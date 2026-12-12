@@ -1,0 +1,219 @@
+import 'dart:async';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_localizations/flutter_localizations.dart' show GlobalWidgetsLocalizations;
+import 'package:cupertino_ui/cupertino_ui.dart' as cupertino;
+import 'package:go_router/go_router.dart';
+import 'package:shehnat_ui/shehnat_ui.dart';
+import 'features/access/domain/access_repository.dart';
+import 'features/access/data/broker_access_repository.dart';
+import 'features/onboarding/domain/registration.dart';
+import 'features/access/presentation/bloc/access_bloc.dart';
+import 'features/access/presentation/bloc/access_event.dart';
+import 'features/access/presentation/bloc/access_state.dart';
+
+class DealBrokerApp extends StatefulWidget {
+  const DealBrokerApp({super.key, this.repository = const LockedAccessRepository(), this.initialLocation = '/access', this.onSignOut, this.profileRepository});
+  final AccessRepository repository;
+  final BrokerAccessRepository? profileRepository;
+  final String initialLocation;
+  final VoidCallback? onSignOut;
+  @override
+  State<DealBrokerApp> createState() => _DealBrokerAppState();
+}
+
+class _DealBrokerAppState extends State<DealBrokerApp> {
+  late final AccessBloc access;
+  late final GoRouter router;
+  late final StreamSubscription<AccessState> subscription;
+  Locale locale = const Locale('en');
+  bool _scopeReplaced = false;
+
+  @override
+  void initState() {
+    super.initState();
+    access = AccessBloc(widget.repository);
+    router = GoRouter(
+      initialLocation: widget.initialLocation,
+      redirect: (context, state) {
+        final approved = !_scopeReplaced && access.state is AccessApproved;
+        final locked = state.matchedLocation == '/access';
+        if (!approved && !locked) return '/access';
+        if (approved && locked) return '/overview';
+        return null;
+      },
+      routes: [
+        GoRoute(path: '/access', builder: (context, state) => const _AccessPage()),
+        GoRoute(path: '/profile', builder: (context, state) => _ApprovedProfilePage(repository: widget.profileRepository)),
+        for (var i = 0; i < _sections.length; i++)
+          GoRoute(path: _sections[i].path, builder: (context, state) => _WorkspacePage(index: i,onSignOut:widget.onSignOut,showProfile:widget.profileRepository!=null)),
+      ],
+    );
+    subscription = access.stream.listen((_) => router.refresh());
+    access.add(const AccessRequested());
+  }
+
+  @override
+  void didUpdateWidget(covariant DealBrokerApp oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Repository replacement must use a new app key; otherwise lock old scope.
+    if (!identical(oldWidget.repository, widget.repository) || !identical(oldWidget.profileRepository, widget.profileRepository)) {
+      _scopeReplaced = true;
+      access.add(const AccessInvalidated());
+      router.refresh();
+    }
+  }
+
+  @override
+  void dispose() {
+    unawaited(subscription.cancel());
+    router.dispose();
+    unawaited(access.close());
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => BlocProvider.value(
+    value: access,
+    child: MaterialApp.router(
+      title: 'SHEHNAT',
+      theme: shehnatTheme(arabic: locale.languageCode == 'ar'),
+      locale: locale,
+      supportedLocales: const [Locale('en'), Locale('ar')],
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        cupertino.GlobalCupertinoLocalizations.delegate,
+      ],
+      routerConfig: router,
+      builder: (context, child) => Column(children: [
+        Expanded(child: child ?? const SizedBox.shrink()),
+        Material(
+          child: TextButton(
+            onPressed: () => setState(() => locale = Locale(locale.languageCode == 'en' ? 'ar' : 'en')),
+            child: Text(locale.languageCode == 'en' ? 'العربية' : 'English'),
+          ),
+        ),
+      ]),
+    ),
+  );
+}
+
+String _label(BuildContext context, String en, String ar) =>
+    Localizations.localeOf(context).languageCode == 'ar' ? ar : en;
+
+class _AccessPage extends StatelessWidget {
+  const _AccessPage();
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('SHEHNAT')),
+    body: Center(child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Text(_label(context, 'Deal Broker access unavailable', 'الوصول إلى وسيط الصفقات غير متاح')),
+        Text(_label(context, 'Authentication and approval integration required.', 'يلزم ربط تسجيل الدخول والموافقة.')),
+        BlocBuilder<AccessBloc, AccessState>(builder: (context, state) =>
+          state is AccessLoading ? const CircularProgressIndicator() :
+          FilledButton(onPressed: () => context.read<AccessBloc>().add(const AccessRequested()),
+            child: Text(_label(context, 'Retry', 'إعادة المحاولة')))),
+      ]),
+    )),
+  );
+}
+
+class _Section {
+  const _Section(this.path, this.en, this.ar, this.icon);
+  final String path, en, ar;
+  final IconData icon;
+}
+const _sections = [
+  _Section('/overview', 'Overview', 'نظرة عامة', Icons.dashboard_outlined),
+  _Section('/listings', 'Listings', 'القوائم', Icons.list_alt),
+  _Section('/shipments', 'Shipments', 'الشحنات', Icons.local_shipping_outlined),
+  _Section('/wallet', 'Wallet', 'المحفظة', Icons.account_balance_wallet_outlined),
+];
+
+class _WorkspacePage extends StatelessWidget {
+  const _WorkspacePage({required this.index,this.onSignOut,required this.showProfile});
+  final bool showProfile;
+  final int index;
+  final VoidCallback? onSignOut;
+  @override
+  Widget build(BuildContext context) {
+    final section = _sections[index];
+    void select(int next) => context.go(_sections[next].path);
+    return Scaffold(
+      appBar: AppBar(title: Text(_label(context, section.en, section.ar)),actions:[if(showProfile) TextButton(onPressed:()=>context.go('/profile'),child:Text(_label(context,'Profile','الملف الشخصي'))),if(onSignOut!=null) TextButton(onPressed:onSignOut,child:Text(_label(context,'Sign out','تسجيل الخروج')))]),
+      body: LayoutBuilder(builder: (context, constraints) {
+        final wide = constraints.maxWidth >= 840;
+        final content = Center(child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(_label(context, 'Features pending integration', 'الميزات قيد الربط')),
+        ));
+        if (!wide) {
+          return Column(children: [
+          Expanded(child: content),
+          NavigationBar(selectedIndex: index, onDestinationSelected: select,
+            destinations: [for (final s in _sections)
+              NavigationDestination(icon: Icon(s.icon), label: _label(context, s.en, s.ar))]),
+          ]);
+        }
+        return Row(children: [
+          NavigationRail(selectedIndex: index, onDestinationSelected: select,
+            labelType: NavigationRailLabelType.all,
+            destinations: [for (final s in _sections)
+              NavigationRailDestination(icon: Icon(s.icon), label: Text(_label(context, s.en, s.ar)))]),
+          const VerticalDivider(width: 1),
+          Expanded(child: content),
+        ]);
+      }),
+    );
+  }
+}
+
+class _ApprovedProfilePage extends StatefulWidget {
+  const _ApprovedProfilePage({required this.repository});
+  final BrokerAccessRepository? repository;
+  @override State<_ApprovedProfilePage> createState()=>_ApprovedProfilePageState();
+}
+
+class _ApprovedProfilePageState extends State<_ApprovedProfilePage> {
+  Map<String,dynamic>? profile;
+  bool loading=true;
+  @override void initState(){super.initState();unawaited(load());}
+  Future<void> load() async {
+    final repository=widget.repository;
+    setState((){profile=null;loading=true;});
+    try{
+      final result=await repository?.approvedProfile();
+      if(mounted&&repository!=null&&repository.isCurrent&&identical(repository,widget.repository)){
+        setState(()=>profile=result);
+      }
+    }catch(_){/* Fail closed; never expose raw errors. */}
+    finally{if(mounted)setState(()=>loading=false);}
+  }
+  @override Widget build(BuildContext context){
+    final value=widget.repository?.isCurrent==true?profile:null;
+    return Scaffold(
+      appBar:AppBar(title:Text(_label(context,'Broker profile','الملف التجاري')),
+        leading:IconButton(icon:const Icon(Icons.arrow_back),onPressed:()=>context.go('/overview')),
+        actions:[TextButton(onPressed:loading?null:load,child:Text(_label(context,'Refresh','تحديث')))]),
+      body:loading?const Center(child:CircularProgressIndicator()):value==null?
+        Center(child:Text(_label(context,'Approved profile unavailable','الملف المعتمد غير متاح'))):
+        ListView(padding:const EdgeInsets.all(24),children:[
+          Text(value['trading_name'] as String),
+          Text(_label(context,'Role: active','الدور: نشط')),
+          if(value['registration_number'] is String)Text(_label(context,'Registration number: ${value['registration_number']}','رقم التسجيل: ${value['registration_number']}')),
+          if(value['trading_activities'] is String)Text(_label(context,'Activities: ${value['trading_activities']}','الأنشطة: ${value['trading_activities']}')),
+          if(value['years_of_experience'] is int)Text(_label(context,'Years of experience: ${value['years_of_experience']}','سنوات الخبرة: ${value['years_of_experience']}')),
+          if(value['previous_shipment_count'] is int)Text(_label(context,'Previous shipments: ${value['previous_shipment_count']}','الشحنات السابقة: ${value['previous_shipment_count']}')),
+          if(value['version'] is int)Text(_label(context,'Profile version: ${value['version']}','نسخة الملف: ${value['version']}')),
+          if(approvedExposureUsd(value['exposure_limit']) case final String amount)
+            Text(_label(context,'Approved exposure limit: $amount','حد التعرض المعتمد: $amount'))
+          else Text(_label(context,'Approved exposure limit unavailable','حد التعرض المعتمد غير متاح')),
+          Text(_label(context,'Used and available exposure unavailable','التعرض المستخدم والمتاح غير متاح')),
+          Text(_label(context,'Profile amendments require an authorized workflow.','تعديل الملف يتطلب إجراء معتمداً.')),
+        ]),
+    );
+  }
+}
