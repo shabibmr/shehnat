@@ -8,10 +8,12 @@ import 'package:shehnat_investor/participation/submission.dart';
 class VerifiedBank {
   VerifiedBank.fromJson(Map<String,dynamic> json)
     : id=reqString(json,'id'), name=reqString(json,'bank_name'),
-      lastFour=optString(json,'account_last_four'), version=reqInt(json,'version');
+      lastFour=optString(json,'account_last_four'), version=reqInt(json,'version'),
+      isDefault=json.containsKey('is_default')?reqBool(json,'is_default'):null;
   final String id,name;
   final String? lastFour;
   final int version;
+  final bool? isDefault;
   String get label => '$name${lastFour == null ? '' : ' · •••• $lastFour'}';
 }
 

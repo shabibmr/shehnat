@@ -90,6 +90,10 @@ class InvestorFixture {
   bool listingsFailure=false;
   bool portfolioHasMore=false;
   bool topUpFailure=false;
+  bool bankOptionsFailure=false;
+  bool bankOptionsHasMore=false;
+  List<Map<String,dynamic>> bankOptions=[];
+  int bankOptionsReads=0;
   bool topUpHasMore=false;
   List<Map<String,dynamic>> topUps=[];
   bool statementJourney=false;
@@ -209,7 +213,9 @@ class InvestorFixture {
           'financialExecutionEnabled': enabled,
         };
       } else if (path == '/api/v1/me/withdrawals/options') {
-        body={'requestEnabled':false,'externalPayoutEnabled':false,'maxAmountCents':'1000000000','banks':[],'hasMoreBanks':false};
+        bankOptionsReads++;
+        if(bankOptionsFailure)return http.Response(jsonEncode({'code':'unavailable'}),503);
+        body={'requestEnabled':false,'externalPayoutEnabled':false,'maxAmountCents':'1000000000','banks':bankOptions,'hasMoreBanks':bankOptionsHasMore};
       } else if (path == '/api/v1/me/withdrawals') {
         body={'items':[],'hasMore':false,'externalPayoutEnabled':false};
       } else if (path == '/api/v1/me/wallet/top-ups') {

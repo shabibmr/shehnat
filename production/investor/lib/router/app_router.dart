@@ -144,6 +144,10 @@ GoRouter createInvestorRouter({
                 builder: (context, state) => const ProfilePage(),
                 routes: [
                   GoRoute(
+                    path: 'bank-accounts',
+                    builder: (context, state) => const BankAccountsPage(),
+                  ),
+                  GoRoute(
                     path: 'notifications',
                     builder: (context, state) => const NotificationsPage(),
                   ),
@@ -183,6 +187,7 @@ String? accessRedirect(AccessState? access,String location) {
   // Keep review and recovery reachable for pending investors; do not allow
   // financial command screens to bypass verification via a deep link.
   if(location.startsWith('/profile/equity') && access?.canAccessEquity!=true) return '/profile';
+  if(location=='/profile/bank-accounts' && access?.canOpenWalletCommands!=true) return '/profile';
   if(access==null) return null;
   if(location=='/wallet/add'||location=='/wallet/withdraw') {
     if(!access.canOpenWalletCommands) return '/kyc/status';
