@@ -5,12 +5,12 @@ type Outcome=typeof outcomes[number];
 export function createWorkerTelemetry(now:()=>number=()=>performance.now()){
  const startedAt=now();let lastProgress:number|null=null,lastError:number|null=null,consecutiveErrors=0;
  const mark=(error:boolean)=>{const time=now();if(error){lastError=time;consecutiveErrors=Math.min(Number.MAX_SAFE_INTEGER,consecutiveErrors+1)}else{lastProgress=time;consecutiveErrors=0}};
- const families=['registration','local','financial','domain','batch'] as const;
+ const families=['registration','local','financial','domain','queue','batch'] as const;
  type Family=typeof families[number];
  const familyState=Object.fromEntries(families.map(f=>[f,{lastActivity:null as number|null,lastError:null as number|null,consecutiveErrors:0}])) as Record<Family,{lastActivity:number|null;lastError:number|null;consecutiveErrors:number}>;
  function markFamily(f:Family,error:boolean){const s=familyState[f];s.lastActivity=now();if(error){s.lastError=s.lastActivity;s.consecutiveErrors=Math.min(Number.MAX_SAFE_INTEGER,s.consecutiveErrors+1)}else s.consecutiveErrors=0}
  const registration:Record<Outcome,number>={idle:0,published:0,failed:0,lease_lost:0,worker_error:0};
- const localStages=['registration_delivered','registration_idle','registration_published','registration_failed','registration_lease_lost','local_idle','local_published','local_failed','local_lease_lost','financial_idle','financial_published','financial_failed','financial_lease_lost','domain_idle','domain_published','domain_failed','domain_lease_lost','worker_error'] as const;
+ const localStages=['registration_delivered','registration_idle','registration_published','registration_failed','registration_lease_lost','local_idle','local_published','local_failed','local_lease_lost','financial_idle','financial_published','financial_failed','financial_lease_lost','domain_idle','domain_published','domain_failed','domain_lease_lost','queue_sampled','queue_failed','worker_error'] as const;
  const local:Record<string,number>=Object.fromEntries(localStages.map(key=>[key,0]));
  const batches={attempts:0,completed:0,errors:0,inFlight:0,published:0,failed:0,lost:0,totalDurationMs:0,maxDurationMs:0};
  let unknownReports=0;
