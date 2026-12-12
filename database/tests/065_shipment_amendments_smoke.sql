@@ -11,7 +11,7 @@ DECLARE
  second_shipment uuid; finance_user uuid; sale_id_v uuid; receipt_request uuid; invoice_doc uuid; receipt_doc uuid; shortfall_doc uuid; shortfall_id uuid; before_balance bigint; before_journals bigint; receipt_journal uuid; expense_journal uuid; payment_request uuid; exception_request uuid;
  source_receipt uuid; second_receipt uuid; target_a uuid; target_b uuid; target_unplanned uuid; allocation_a uuid; allocation_b uuid; allocation_c uuid; allocation_d uuid; allocation_unused uuid; allocation_doc uuid; target_doc uuid; baseline bigint; paid_id uuid;
  overrun_expense uuid; overrun_id uuid; stale_id uuid; zero_id uuid; budget_expense uuid; budget_id uuid; treasury_id uuid; treasury_before bigint; overrun_baseline bigint; gap bigint; overrun_contribution uuid; reserved_id uuid; approval_journals bigint;
- proof uuid; incident_doc uuid; step2 uuid; step3 uuid; step4 uuid; step5 uuid; extra_step uuid; change_a uuid; change_b uuid; incident_v uuid; delay_v uuid; run_v integer; plan_v integer; original_plan jsonb; financial_before jsonb; financial_after jsonb;
+ proof uuid; incident_doc uuid; step2 uuid; step3 uuid; step4 uuid; step5 uuid; extra_step uuid; change_a uuid; change_b uuid; incident_v uuid; delay_v uuid; run_v integer; plan_v integer; original_plan jsonb; financial_before jsonb; financial_after jsonb; notice record; claimed_notice record; notice_count integer;
 BEGIN
  SELECT id INTO origin FROM countries WHERE iso2='IN';
  SELECT id INTO destination FROM countries WHERE iso2='AE';
@@ -474,6 +474,26 @@ BEGIN
  IF result->'schedule'->>'revisedExpectedAt' IS NULL OR result::text LIKE '%evidenceVersionId%' OR result::text LIKE '%Synthetic loss%' THEN RAISE EXCEPTION 'investor schedule missing or private data leaked'; END IF;
  denied:=false; BEGIN PERFORM amendment_read(investor_user,second_shipment,0); EXCEPTION WHEN insufficient_privilege THEN denied:=true; END;
  IF NOT denied THEN RAISE EXCEPTION 'investor accessed amendment evidence'; END IF;
+ -- BE-23: actual committed-in-transaction overlay and delay producers, not loss/recovery notices.
+ SELECT count(*) INTO notice_count FROM public.outbox_events e JOIN public.shipment_change_events h ON h.id=e.aggregate_id
+ LEFT JOIN public.shipment_amendment_requests a ON a.change_id=h.amendment_id LEFT JOIN public.shipment_plan_changes c ON c.id=a.change_id
+ LEFT JOIN public.shipment_incident_reports i ON i.id=h.incident_id
+ WHERE e.aggregate_type='shipment_change_event' AND coalesce(c.shipment_id,i.shipment_id)=second_shipment;
+ IF notice_count<>7 THEN RAISE EXCEPTION 'shipment change notice count mismatch %',notice_count; END IF;
+ IF EXISTS(SELECT 1 FROM public.outbox_events e JOIN public.shipment_change_events h ON h.id=e.aggregate_id WHERE e.aggregate_type='shipment_change_event' AND h.incident_id=incident_v) THEN RAISE EXCEPTION 'unapproved loss notice emitted'; END IF;
+ FOR notice IN SELECT e.id,e.event_type,e.aggregate_id,e.payload FROM public.outbox_events e JOIN public.shipment_change_events h ON h.id=e.aggregate_id
+ LEFT JOIN public.shipment_amendment_requests a ON a.change_id=h.amendment_id LEFT JOIN public.shipment_plan_changes c ON c.id=a.change_id
+ LEFT JOIN public.shipment_incident_reports i ON i.id=h.incident_id
+ WHERE e.aggregate_type='shipment_change_event' AND coalesce(c.shipment_id,i.shipment_id)=second_shipment ORDER BY e.id
+ LOOP
+  -- Prioritize only this disposable fixture event through the real restricted claim command.
+  UPDATE public.outbox_events SET available_at='2000-01-01' WHERE id=notice.id;
+  SELECT * INTO claimed_notice FROM public.outbox_claim_domain_notice(60);
+  IF claimed_notice.id IS DISTINCT FROM notice.id THEN RAISE EXCEPTION 'incorrect shipment notice claim'; END IF;
+  IF NOT public.outbox_dispatch_domain_notice(claimed_notice.id,claimed_notice.lease_token) THEN RAISE EXCEPTION 'shipment notice failed'; END IF;
+  IF public.outbox_dispatch_domain_notice(claimed_notice.id,claimed_notice.lease_token) THEN RAISE EXCEPTION 'shipment notice replayed'; END IF;
+  IF NOT EXISTS(SELECT 1 FROM public.notifications n WHERE n.dedupe_key='outbox-domain:'||notice.id::text AND n.recipient_user_id=manager_user AND n.status='delivered' AND n.channel='in_app' AND n.template_code=notice.event_type AND n.payload=jsonb_build_object('entityId',notice.aggregate_id,'eventId',notice.id,'version',(notice.payload->>'version')::integer)) THEN RAISE EXCEPTION 'shipment notice recipient or payload mismatch'; END IF;
+ END LOOP;
 
 END $$;
 ROLLBACK;
