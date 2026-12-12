@@ -430,3 +430,18 @@ PR #64 merged into main at ff3f7fec44be728651b0670bd657678b1a059de1 from validat
 - [ ] P0 Run the script on the developer's macOS machine, fix all failures, and attach the consolidated summary. This repository-side environment cannot execute the user's local Mac test suite.
 - [ ] P0 Audit all production package manifests and add explicit backend, Supabase pgTAP, integration/device and native checks where the corresponding local services and test harness are available. Never run destructive database resets against shared or production environments.
 - [ ] Keep task completion and release acceptance separate: a local green run does not establish live staging UAT, signed-device acceptance or financial policy approval.
+
+## Backend Batch-2 implementation checkpoint (12 December 2026)
+Source-only candidate status; five original branches retained. This records cross-branch work, not merged main or engineering acceptance. No test execution, pipeline invocation, deployment, live migration or financial activation.
+| Workstream | Verified candidate head | Authored scope | Remaining |
+|---|---|---|---|
+| BE-22 | bc6b26f899a85840affa49a522734f29a8f1d28d | Exact posting preview, draft revalidation, BE-21 examined aggregate evidence binding | Durable freeze, full journal/amendment source, approved policy and posting command |
+| BE-25 | 5c799bd5008abde72840ce67dfb30f2a2d7d9630 | Immutable diagnostics, verified-envelope composition, read-only payment lifecycle reconciliation | Real provider and webhook attestation, exact journal reconciliation, approved state transitions |
+| BE-28 | 028e089d64410aa8dc9b1ed2a09791f58e705299 | HTTP/readiness, pool/transaction counters and worker telemetry adapter | Wire BE-23, backlog/age/dead-letter metrics, exporter and alerts |
+| Common services | 6fd56637f43e6576a8bd381066e8fd569c49031d | Legal consent and receipt validation, operator publication candidate, idempotent wrappers and customer-scoped participant comment POST | Staff and read comment APIs, legal administration HTTP and policy, audit/notification integration |
+| BE-27 | 15b125941fcb6ea67a22915ce2a9b0453667acb4 | Strict dependency inventory and CycloneDX 1.5 lockfile projection | Schema validation, actual installed/OS inventory, verified pins, audit and provenance |
+- [ ] P0 Reconcile BE-21 078/083/092 and BE-23 worker contracts; preserve migration history, transaction and runtime privilege safeguards.
+- [ ] P0 Coordinate 096–101 and all other provisional migrations with actual applied inventory; 100 and 101 have no collision in inspected active backend/Admin/Broker branches, not a formal reservation or live verification.
+- [ ] P0 Confirm financial and legal policies, provider, required consent and publication authority. Keep all financial gates closed; legal administration operator-only.
+- [ ] P0 Consolidated candidate source reconciliation, compilation, tests, PostgreSQL 17/18 fresh/upgrade, restricted-role acceptance and generated API contracts; testing separate.
+- [ ] P0 Reconcile branch checkpoints into canonical main tracker only during approved integration; no merge performed.
