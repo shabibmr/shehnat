@@ -19,10 +19,11 @@ final class PlanningRepository {
   Future<void> requireWriter()async{
     final a=await api.get('/api/v1/me'),p=await api.get('/api/v1/me/party'),m=await api.get('/api/v1/me/manager-profile');
     if(!isCurrent||a['accountType']!='customer'||a['partyId']!=p['id']||p['status']!='active'||p['kyc_status']!='approved'||
-      m['role']!='active'||m['profile'] is! Map||a['permissions'] is! List||!(a['permissions'] as List).contains('listing.create'))throw StateError('Permission required');
+      m['role']!='active'||m['profile'] is! Map||a['permissions'] is! List||!(a['permissions'] as List).contains('listing.create')) {throw StateError('Permission required');}
   }
 
   Future<String> uploadEvidence(String filename,Uint8List bytes) async {
+    await requireWriter();
     if (filename.trim().isEmpty||filename.length>200||filename.contains('/')||
         filename.contains('\\')||bytes.isEmpty||bytes.length>5*1024*1024) {
       throw const FormatException('Invalid evidence');
@@ -53,7 +54,7 @@ final class PlanningRepository {
     final d=await detail(saved.id),l=d['listing'] as Map,p=d['plan'];
     if(l['status']!='draft'||l['version']!=saved.version||l['current_revision']!=saved.revision||p is! Map||
       p['revision']!=saved.revision||p['funding_target_cents']!=saved.totals.target.toString()||
-      p['expected_sale_cents']!=saved.totals.sale.toString()||p['cycle_days']!=saved.totals.cycle)throw StateError('Saved revision changed');
+      p['expected_sale_cents']!=saved.totals.sale.toString()||p['cycle_days']!=saved.totals.cycle) {throw StateError('Saved revision changed');}
     return d;
   }
   /// Submit exactly the reviewed server revision. No automatic retry of an
@@ -66,17 +67,11 @@ final class PlanningRepository {
         row['version']!=saved.version||row['current_revision']!=saved.revision) {
       throw StateError('Plan changed; reload and review');
     }
-    final PlanJson result;
-    try{result=await post('/api/v1/me/listings/${saved.id}/submit',{'version':saved.version});}
-    catch(_){
-      final current=await detail(saved.id),l=current['listing'] as Map;
-      if(l['current_revision']==saved.revision&&l['version']==saved.version+1&&l['status']=='in_review'){
-        return {'status':'in_review','version':l['version'],'recoveredStatusOnly':true};
-      }
-      rethrow;
-    }
+    // No success attribution after a lost response. The caller must
+    // explicitly reload; a different device may have submitted this revision.
+    final result=await post('/api/v1/me/listings/${saved.id}/submit',{'version':saved.version});
     if(result['status']!='in_review'||result['version']!=saved.version+1||
-        result['approvalPendingIntegration']!=false)throw StateError('Submission not confirmed');
+        result['approvalPendingIntegration']!=false) {throw StateError('Submission not confirmed');}
     planId(result['approvalRequestId']);
     return result;
   }

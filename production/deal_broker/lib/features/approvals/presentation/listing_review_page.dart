@@ -53,8 +53,8 @@ class _ReviewBodyState extends State<_ReviewBody>{
    if(s.edit&&c.read<ReviewBloc>().repo.isCurrent)widget.onEdit();
  },builder:(c,state){
    final bloc=c.read<ReviewBloc>(),s=state.snapshot;
-   if(s==null)return Center(child:state.busy?const CircularProgressIndicator():ShehnatEmptyState(
-     title:tr('Review unavailable','المراجعة غير متاحة'),action:ShehnatButton(label:tr('Refresh','تحديث'),onPressed:()=>bloc.add(const ReviewLoad()))));
+   if(s==null){return Center(child:state.busy?const CircularProgressIndicator():ShehnatEmptyState(
+     title:tr('Review unavailable','المراجعة غير متاحة'),action:ShehnatButton(label:tr('Refresh','تحديث'),onPressed:()=>bloc.add(const ReviewLoad()))));}
    final l=s.lifecycle,now=DateTime.now().toUtc(),enabled=state.canWrite&&!state.busy&&!state.requiresRefresh&&!confirming&&bloc.repo.isCurrent;
    final plan=s.detail['plan'],row=s.detail['listing'] as Map;
    final locked=const {'approved','live','completed'}.contains(l.status);

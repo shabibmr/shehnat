@@ -63,8 +63,8 @@ class _EditorState extends State<_Editor>{
      }catch(_){error=tr('Saved revision cannot be safely edited. Return to listing.','لا يمكن تحرير النسخة بأمان. عد إلى الصفقة.');}
    }
    final d=draft;
-   if(d==null)return Scaffold(body:Center(child:s.busy?const CircularProgressIndicator():ShehnatEmptyState(title:error??tr('Plan unavailable','الخطة غير متاحة'),
-     action:button(tr('Refresh','تحديث'),()=>bloc.add(const PlanningLoad())))));
+   if(d==null){return Scaffold(body:Center(child:s.busy?const CircularProgressIndicator():ShehnatEmptyState(title:error??tr('Plan unavailable','الخطة غير متاحة'),
+     action:button(tr('Refresh','تحديث'),()=>bloc.add(const PlanningLoad())))));}
    final enabled=!s.busy&&!s.reloadRequired&&!picking;
    PlanTotals? totals;
    try{final p=parseEditor(d);p.toJson();totals=p.estimate();}catch(_){}

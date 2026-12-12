@@ -33,8 +33,8 @@ final class ListingsBloc extends Bloc<ListingsEvent,ListingsState>{
       final canCreate=await repository.canWrite();
       if(created!=null)_beforeUncertain=null;
       final before=_beforeUncertain;
-      if(repository.isCurrent&&!emit.isDone)emit(ListingsReady(snapshot,created:created,canCreate:canCreate,
-        recoveryRequired:before!=null,recoveryCandidates:before==null?const []:draftCandidates(before,snapshot)));
+      if(repository.isCurrent&&!emit.isDone){emit(ListingsReady(snapshot,created:created,canCreate:canCreate,
+        recoveryRequired:before!=null,recoveryCandidates:before==null?const []:draftCandidates(before,snapshot)));}
     }catch(_){
       if(repository.isCurrent&&!emit.isDone)emit(ListingsFailure(uncertainCreate:_beforeUncertain!=null));
     }finally{_busy=false;}

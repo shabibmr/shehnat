@@ -189,8 +189,8 @@ PlanJson hydratePlan(String id,PlanJson detail,PlanJson basics){
   if(l['id']!=id||l['status']!='draft')throw StateError('Draft unavailable');
   final version=planInt(l['version'],1,2147483647),p=detail['plan'];
   final result=<String,dynamic>{'version':version,...basics};
-  if(p==null)return {...result,'managerCapitalPct':'','investorProfitPct':'','minimumInvestmentCents':'',
-    'financialRuleVersionId':null,'shipments':<PlanJson>[],'documentVersionIds':<String>[]};
+  if(p==null){return {...result,'managerCapitalPct':'','investorProfitPct':'','minimumInvestmentCents':'',
+    'financialRuleVersionId':null,'shipments':<PlanJson>[],'documentVersionIds':<String>[]};}
   final shipments=<PlanJson>[];
   for(final sh in (detail['shipments'] as List).cast<Map>()){
     final steps=<PlanJson>[];

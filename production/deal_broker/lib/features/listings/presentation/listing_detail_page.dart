@@ -89,8 +89,8 @@ class _DetailBodyState extends State<_DetailBody>{
     child:Scaffold(appBar:AppBar(title:Text(tr('Listing details','تفاصيل الصفقة')),actions:[if(widget.onReview!=null) TextButton(onPressed:busy?null:widget.onReview,child:Text(tr('Review','المراجعة')))]),
       body:BlocBuilder<ListingEditorBloc,ListingEditorState>(builder:(c,state){
         if(state is ListingEditorLoading)return const Center(child:CircularProgressIndicator());
-        if(state is! ListingEditorReady)return Center(child:ShehnatEmptyState(title:tr('Listing unavailable','الصفقة غير متاحة'),
-          action:ShehnatButton(label:tr('Refresh','تحديث'),onPressed:reload)));
+        if(state is! ListingEditorReady){return Center(child:ShehnatEmptyState(title:tr('Listing unavailable','الصفقة غير متاحة'),
+          action:ShehnatButton(label:tr('Refresh','تحديث'),onPressed:reload)));}
         final s=state.snapshot,d=s.detail,p=d.plan;
         seed(d);
         final edit=d.listing.canEdit&&s.canWrite&&!busy&&!conflict;

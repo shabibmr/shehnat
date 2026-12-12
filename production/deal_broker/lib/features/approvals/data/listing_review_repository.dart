@@ -12,7 +12,7 @@ final class ListingReviewRepository {
     if(!allowWrites)throw StateError('Batch 2 writes unavailable');
     final a=await api.get('/api/v1/me'),p=await api.get('/api/v1/me/party'),m=await api.get('/api/v1/me/manager-profile');
     if(!isCurrent||a['accountType']!='customer'||a['partyId']!=p['id']||p['status']!='active'||p['kyc_status']!='approved'||
-      m['role']!='active'||m['profile'] is! Map||a['permissions'] is! List||!(a['permissions'] as List).contains('listing.create'))throw StateError('Manager permission required');
+      m['role']!='active'||m['profile'] is! Map||a['permissions'] is! List||!(a['permissions'] as List).contains('listing.create')) {throw StateError('Manager permission required');}
   }
   String _path(String id)=>'/api/v1/me/listings/${reviewId(id)}';
 
@@ -35,7 +35,7 @@ final class ListingReviewRepository {
     final fresh=await load(l.id);
     if(fresh.lifecycle.version!=l.version||!fresh.offers.any((o)=>o.id==offer.id&&
         o.actionable(fresh.lifecycle,DateTime.now())&&o.capital==offer.capital&&o.profit==offer.profit&&
-        o.minimum==offer.minimum&&o.reason==offer.reason&&o.expires==offer.expires))throw StateError('Offer changed');
+        o.minimum==offer.minimum&&o.reason==offer.reason&&o.expires==offer.expires)) {throw StateError('Offer changed');}
     final confirmed=await _command(l.id,'terms-response',{'version':l.version,'offerId':offer.id,'decision':accept?'accept':'decline'},
       (s)=>s.lifecycle.version>l.version&&s.offers.any((o)=>o.id==offer.id&&o.decision==(accept?'accept':'decline')));
 
@@ -66,14 +66,26 @@ final class ListingReviewRepository {
     return fresh;
   }
   Future<ReviewSnapshot> _command(String id,String action,ReviewJson body,bool Function(ReviewSnapshot) confirmed)async{
-    try{await post('${_path(id)}/$action',body);}
-    catch(_){
-      // Read after ambiguity; never replay a mutation automatically.
-      final current=await load(id);
-      if(confirmed(current))return current;
-      rethrow;
+    // An uncertain response is not a receipt. Require explicit refresh;
+    // a matching state could have been produced by another session.
+    final receipt=await post('${_path(id)}/$action',body);
+    final expected=(body['version'] as int)+1;
+    if(receipt['version']!=expected)throw StateError('Command receipt not confirmed');
+    if(action=='reopen'||action=='withdraw'){
+      if(receipt['id']!=id||receipt['status']!=(action=='reopen'?'draft':'withdrawn')){
+        throw StateError('Command receipt not confirmed');
+      }
+    }else if(action=='terms-response'){
+      final accept=body['decision']=='accept';
+      if(receipt['status']!=(accept?'in_review':'returned')){
+        throw StateError('Terms receipt not confirmed');
+      }
+      if(accept){reviewId(receipt['listingVersionId']);reviewId(receipt['approvalRequestId']);}
+    }else{
+      throw StateError('Unsupported review command');
     }
     final current=await load(id);
+    if(current.lifecycle.version!=expected)throw StateError('Listing changed; refresh');
     if(!confirmed(current))throw StateError('Command outcome not confirmed');
     return current;
   }

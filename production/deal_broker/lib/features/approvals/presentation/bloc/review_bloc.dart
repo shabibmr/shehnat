@@ -24,7 +24,7 @@ final class ReviewBloc extends Bloc<ReviewEvent,ReviewState>{
            final page=await repo.history(id,offset:old.history.length);
            final rows=appendHistory(old.snapshot!.lifecycle,old.history,page);
            if(repo.isCurrent&&!emit.isDone)emit(ReviewState(snapshot:old.snapshot,history:rows,hasMore:page.hasMore,canWrite:old.canWrite));
-         }else if(!emit.isDone)emit(old);
+         }else if(!emit.isDone){emit(old);}
          return;
        case ReviewRespond():s=await repo.respond(event.snapshot,event.offer,accept:event.accept);
        case ReviewReopen():s=await repo.reopen(event.snapshot);edit=true;
