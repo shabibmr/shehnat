@@ -16,3 +16,6 @@ Job 150531026092 reports @fastify/static high (GHSA-8pvw-jcv7-9cmj, GHSA-83w8-p2
 
 ### Exact generated dependency remediation
 Hosted job 150532144624 generated package.json blob a0f4955314ae88da08d459565d93e61cd0bd9ec9 and package-lock.json blob 0dccfad9fb0257ffa42b0ba2923e9e7a588e08d5; isolated audit found zero vulnerabilities, strict immutable reference step passed. Applied exact generated diffs after full Git blob identity verification: swagger-ui 6.1.5, static 10.1.12, glob 14.0.9, minimatch 11.0.12. Remove one-off generation step, retain mandatory real registry audit, immutable reference gate and SBOM tests. Add Swagger UI enabled/disabled route regression for major upgrade. Fresh exact-head acceptance required. No deployment, financial activation, migrations or original branch modifications.
+
+## Owner-approved residual scope (PR #88)
+Exact-head eb0e6280 dependency job 150532773864 passed with zero known npm advisories, zero unpinned action references, three pinned Dockerfiles and 16/16 preflight tests. Reproducibility workflow 48943180727 passed all three jobs; backend Swagger UI upgrade regression passed. BE-27-R1 installed artifact/OS inventory, provenance and supply-chain certification remain open; no production release certification inferred.

@@ -734,3 +734,19 @@ Job 150531026092 reports @fastify/static high (GHSA-8pvw-jcv7-9cmj, GHSA-83w8-p2
 
 ### Exact generated dependency remediation
 Hosted job 150532144624 generated package.json blob a0f4955314ae88da08d459565d93e61cd0bd9ec9 and package-lock.json blob 0dccfad9fb0257ffa42b0ba2923e9e7a588e08d5; isolated audit found zero vulnerabilities, strict immutable reference step passed. Applied exact generated diffs after full Git blob identity verification: swagger-ui 6.1.5, static 10.1.12, glob 14.0.9, minimatch 11.0.12. Remove one-off generation step, retain mandatory real registry audit, immutable reference gate and SBOM tests. Add Swagger UI enabled/disabled route regression for major upgrade. Fresh exact-head acceptance required. No deployment, financial activation, migrations or original branch modifications.
+
+## Backend Batch 2 — owner-approved engineering scope and residual deliverables (12 December 2026)
+Owner explicitly approves integration of gated engineering foundations in PR #88 and the following ten residual requirements as separate outstanding deliverables. This is not approval of financial or legal policy or production activation. At exact head eb0e6280be578ca363124d39a1395ec46247ab09 all 14 applicable PR workflows passed, including backend 187/187 (48943180722), PG18 187/187 (48943180749), Investor 172/172 (48943180756), API 19/19 and exact drift (48943180721), database 10/10 jobs (48943180736), dependency audit zero findings and all immutable references (48943180723), reproducibility 3/3 (48943180727), Android 150532856450 and iOS 150532856799 (48943180744). Both PG17/18 restore jobs verified 102 historical migrations to 109, security metadata and restricted probes. Browser jobs were deferred, not passed. This checkpoint supersedes older source-only and pending-CI statements; it does not close the parent business tasks. Final tracker-only revision requires applicable exact-head checks before merge.
+
+- [ ] BE-25-R1 — Real payment provider selection/configuration, provider-bound signed webhook attestation, durable event ingestion and replay/recovery acceptance.
+- [ ] BE-25-R2 — Approved wallet credit, external payout, fees, reversals/chargebacks, recovery and exact journal reconciliation; no invented policy or activation.
+- [ ] BE-26-R1 — Cross-cluster backup/restore, role recovery and approved operator procedures with domain/security acceptance.
+- [ ] BE-26-R2 — Operator-verified deployed migration history/inventory before any separately authorized live migration.
+- [ ] BE-27-R1 — Installed artifact/OS package security inventory, reproducibility and provenance; action modernization and supply-chain certification remain separate.
+- [ ] BE-28-R1 — Queue backlog, age and dead-letter metrics and acceptance.
+- [ ] BE-28-R2 — Production exporter, alert delivery, restricted worker supervision and operational acceptance; no launch authorization.
+- [ ] BE-CS-R1 — Legal administration HTTP endpoints and lifecycle acceptance under approved publication authority and content policy.
+- [ ] BE-CS-R2 — Staff comments, audit and notification integration with scoped authorization and concurrency acceptance.
+- [ ] BE-CS-R3 — Approved mandatory consent enforcement, revocation and applicable financial consent rules.
+
+Preserve all ten existing BE-21/22/23/24/30 R1/R2 residuals, BE-20-R1–R5, all 102 historical migration identities and exact candidate 132–138, original branches, closed financial gates, provider/legal policy blockers, consolidated and exact-release browser acceptance and staging UAT. No live migration, deployment or financial activation approved. Scoped checkpoints: BE-25-PROVIDER-DEADLINE.md, BE-26-RESTORE-ACCEPTANCE.md, BE-27-DEPENDENCY-ACCEPTANCE-FINDINGS.md, BE-28-WORKER-HEALTH.md, BATCH-2-LEGAL-LIFECYCLE.md and BATCH-2-COMMENT-PROJECTION.md.

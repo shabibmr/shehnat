@@ -1,2 +1,5 @@
 # Participant history projection boundary
 Validate the exact bounded participant response and strictly descending UUID pagination before serialization. Reject nonparticipant visibility, malformed rows, duplicate/nonadvancing cursors and inconsistent continuation. Return only allowlisted fields (no author ID, internal metadata or arbitrary DB fields). Existing database ownership/status checks remain mandatory; this is defense in depth, not a substitute for scoped SQL. No additional client routes, document publication or notification activation. Tests authored. Full document lifecycle, audit and notification integration remain separate work; current main route compatibility must be verified.
+
+## Owner-approved residual scope (PR #88)
+Restricted participant comment read/write, pagination, replay, isolation and denied raw mutations passed on eb0e6280. BE-CS-R2 staff comment workflows, audit and notifications remain open, with scoped access; BE-CS-R1 and R3 legal publication/consent policies unchanged. No expansion of privileges.
