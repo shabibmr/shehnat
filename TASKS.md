@@ -515,16 +515,16 @@ Original titles BE-01–29 recovered from prior project discussion on 10 Decembe
 | BE-18 | Escrow and proceeds utilization | Merged gated slice | 061 #54 three passed above; #67 workbench |
 | BE-19 | Live shipment plan amendments | Draft / numbering changed | Original scope #58; later BE-19 treasury overrun #57 merged 064 |
 | BE-20 | Incident, loss and write-off management | Partial — authorized scope separation | #58 gated amendment/incident/zero-recovery/preflight candidate requires fresh CI; BE-20-R1–R5 policy and implementation, staging UAT remain open |
-| BE-21 | Settlement calculation and approval | Open | 007 draft guard; reference calculator only |
-| BE-22 | Profit distribution and ledger posting | Open | 007 draft guard; no posting adapter |
-| BE-23 | Notifications and background workers | Partial | 003 outbox schema; #72 inbox only; worker missing |
-| BE-24 | Dashboards and reporting APIs | Partial | investor-read.ts; #66/#67/#73; no full reporting acceptance |
+| BE-21 | Settlement calculation and approval | Partial — authorized scope separation | Gated reference calculation, evidence and diagnostic review integrated in PR #86 candidate; BE-21-R1/R2 outstanding; 007 draft guard retained |
+| BE-22 | Profit distribution and ledger posting | Partial — authorized scope separation | Exact-cent allocation and journal preview/revalidation integrated in PR #86 candidate; BE-22-R1/R2 outstanding; no posting adapter enabled |
+| BE-23 | Notifications and background workers | Partial — authorized scope separation | Scoped in-app worker and withdrawal notice acceptance in PR #86 candidate; BE-23-R1/R2 outstanding; no external provider or production worker activation |
+| BE-24 | Dashboards and reporting APIs | Partial — authorized scope separation | Bounded reporting and export API foundations in PR #86 candidate; BE-24-R1/R2 outstanding; no production processor activation |
 | BE-25 | External payment integration adapters | Open | #69 readiness only; #70 hold only; provider undecided |
 | BE-26 | Database backup, restore and migration management | Open | validate.sh fresh only; upgrade/restore acceptance missing |
 | BE-27 | Dependency security and reproducible builds | Partial | #60 five passed above; vulnerability scans/pinning pending |
 | BE-28 | Monitoring, logging and alerting | Partial | app.ts health endpoints; operations acceptance absent |
 | BE-29 | Performance, concurrency and security testing | Partial | DB explicit race scripts and restricted tests; combined/load/penetration pending |
-| BE-30 | Financial reconciliation and release validation | Open | Combined ledger conservation, reconciliation, financial rule and gate acceptance |
+| BE-30 | Financial reconciliation and release validation | Partial — authorized scope separation | Noncertifying diagnostics and immutable history in PR #86 candidate; BE-30-R1/R2 outstanding; no release certification |
 | BE-31 | Production infrastructure and deployment | Open | Production secrets, network, verified TLS, restricted roles, backup/restore and approved deployment |
 | BE-32 | Final UAT and release acceptance | Open | Actual authorized staging UAT, signed acceptance and release prerequisites |
 
@@ -686,3 +686,19 @@ Integrated candidate based on main bf692100951a647015996fc94d6045f711918004 pres
 
 ## Backend Batch 1 iteration 14 — 2026-12-12
 At 93725193d8754729e7990ae5c7b06d548f41d1de, all 9 PR workflows and isolated demo push passed. Investor job 150517901931: 172 tests passed, analyze clean. Demo job 150517648669: 9 tests and 28 isolated requests passed. PG17/18 138/138 each, 116/116 API operations and mandatory drift, 19/19 contracts, existing 070/072/073 upgrade tests passed. Main bf692100951a647015996fc94d6045f711918004, zero behind. Browser jobs deferred (not passed). Existing upgrade tests did not establish a full 110–131 upgrade from the exact already-applied main inventory. Add dedicated disposable PG17/18 test of historical SQL identity, 22 additive migrations, exact existing row/ledger preservation, closed gates and scoped regressions. Fresh acceptance required for this change. Proposed scope separation: accept nonposting diagnostic/preview foundations BE-21/22, scoped in-app worker engineering BE-23, bounded reporting/export API BE-24 and noncertifying reconciliation foundation BE-30 only. Keep actual settlement persistence/approval/posting, participant projection, compliance hold, zero escrow, source attestation, remaining domain event acceptance/provider consent, restricted worker/report processor real-login lifecycle, amendment-aware reporting and performance/retention, full financial reconciliation and staging UAT open. Business requirements 6.3/11 and draft financial specification conflict on proposed shareholder odd cent (buyer vs UUID); no policy choice made. No merge without owner scope approval; no deployment, live migration or financial activation.
+
+## Backend Batch 1 — owner-approved scope separation (2026-12-12, PR #86)
+Owner explicitly approved these ten outstanding requirements as separate deliverables in iteration 15. This is approval to integrate gated engineering only, subject to applicable exact-head acceptance; it is NOT approval of any unresolved financial rule or production activation. All parent business tasks remain partial. Existing BE-20-R1–R5 remain open and unchanged.
+
+- [ ] BE-21-R1 — Trusted settlement proposal, immutable inputs and independent financial approval.
+- [ ] BE-21-R2 — Amendment-aware settlement preparation and anonymized participant breakdown.
+- [ ] BE-22-R1 — Atomic distribution posting, listing completion, stage 6, audit and outbox; exact replay and rollback.
+- [ ] BE-22-R2 — Compliance hold accounting, zero-escrow completion and correction handling.
+- [ ] BE-23-R1 — Remaining domain notification integration, rollback and concurrency acceptance.
+- [ ] BE-23-R2 — External providers, consent, restricted worker lifecycle and supervision.
+- [ ] BE-24-R1 — Amendment-aware reporting and restricted export processor acceptance (including real restricted login/HTTP lifecycle).
+- [ ] BE-24-R2 — Reporting retention, scheduling and performance acceptance.
+- [ ] BE-30-R1 — Comprehensive source, settlement and journal reconciliation.
+- [ ] BE-30-R2 — External payment reconciliation and financial release validation.
+
+Engineering evidence: 93725193 all nine PR workflows plus isolated demo passed. At 8da69f05, dedicated exact-current-main PG17 job 150521932899 and PG18 job 150521932891 passed: 80 unchanged historical migrations, all 22 candidate migrations 110–131, existing row and ledger preservation, exact cents, closed gates and seven scoped regression fixtures. Database workflow 48939866366 also passed all existing upgrade jobs; API 48939866239 passed; backend 48939866203 and PG18 integration 48939866212 passed. Latest-head checks required after this tracker reconciliation. Preserve all original source branches and migration identities, BE-20-R1–R5, draft-only settlement guard, unresolved fee/rounding/exceptional loss/shareholder/compliance/zero-escrow/correction/provider policies, full consolidated and exact-release browser acceptance, operator inventory verification, staging UAT and financial release gates. No live migration, deployment or financial activation.
