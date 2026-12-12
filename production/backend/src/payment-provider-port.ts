@@ -29,12 +29,13 @@ export function assertPaymentEvidence(event:PaymentEvidence){
  if(!event||event.executionEnabled!==false||typeof event.providerCode!=='string'||!code.test(event.providerCode)||![event.eventId,event.transactionRef,event.merchantReference].every(v=>typeof v==='string'&&reference.test(v))||event.currency!=='USD'||!amount(event.amountCents,true)||(event.feeCents!==null&&!amount(event.feeCents,false))||!['confirmed','failed','pending','unknown'].includes(event.outcome)||typeof event.payloadHash!=='string'||!/^[0-9a-f]{64}$/.test(event.payloadHash))throw Error('invalid payment evidence');
 }
 export type PaymentRequestSnapshot={providerCode:string;merchantReference:string;currency:string;amountCents:string;status:string};
-export function classifyPaymentEvidence(event:PaymentEvidence,request:PaymentRequestSnapshot|null,prior:{providerCode:string;eventId:string;payloadHash:string}|null){
+export function classifyPaymentEvidence(event:PaymentEvidence,request:PaymentRequestSnapshot|null,prior:PaymentEvidence|null){
  assertPaymentEvidence(event);
  let disposition:'replay'|'conflict'|'review'|'confirmed_evidence_only'='review';
  const reasons:string[]=[];
  if(prior){
-  if(prior.providerCode===event.providerCode&&prior.eventId===event.eventId&&prior.payloadHash===event.payloadHash)disposition='replay';
+  assertPaymentEvidence(prior);
+  if(prior.providerCode===event.providerCode&&prior.eventId===event.eventId&&prior.payloadHash===event.payloadHash&&prior.transactionRef===event.transactionRef&&prior.merchantReference===event.merchantReference&&prior.currency===event.currency&&prior.amountCents===event.amountCents&&prior.feeCents===event.feeCents&&prior.outcome===event.outcome)disposition='replay';
   else{disposition='conflict';reasons.push('event_identity_or_payload_conflict')}
  }else if(!request)reasons.push('request_missing');
  else{

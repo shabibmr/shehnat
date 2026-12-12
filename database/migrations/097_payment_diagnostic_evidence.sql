@@ -25,6 +25,8 @@ BEGIN
  PERFORM public.treasury_require_permission(p_actor);
  IF current_setting('transaction_isolation')<>'read committed' THEN RAISE EXCEPTION 'read committed required' USING ERRCODE='25001'; END IF;
  IF p_provider IS NULL OR p_event IS NULL OR p_transaction IS NULL OR p_merchant IS NULL OR p_amount IS NULL OR p_outcome IS NULL OR p_hash IS NULL THEN RAISE EXCEPTION 'invalid evidence' USING ERRCODE='22023'; END IF;
+ -- Serialize evidence imports for the same provider transaction, even across distinct events.
+ PERFORM pg_advisory_xact_lock(hashtextextended('payment-diagnostic:'||p_provider||':'||p_transaction,0));
  INSERT INTO public.payment_diagnostic_evidence(imported_by,provider_code,event_id,transaction_ref,merchant_reference,currency_code,amount_cents,fee_cents,outcome,payload_hash)
  VALUES(p_actor,p_provider,p_event,p_transaction,p_merchant,'USD',p_amount,p_fee,p_outcome,p_hash)
  ON CONFLICT(provider_code,event_id) DO NOTHING RETURNING id INTO saved_id;
@@ -40,6 +42,7 @@ BEGIN
  IF e.outcome<>'confirmed' THEN reasons:=array_append(reasons,'provider_confirmation_missing'); END IF;
  IF e.fee_cents IS DISTINCT FROM 0::bigint THEN reasons:=array_append(reasons,'fee_policy_requires_review'); END IF;
  IF EXISTS(SELECT 1 FROM public.payment_diagnostic_evidence x WHERE x.provider_code=e.provider_code AND x.transaction_ref=e.transaction_ref AND x.id<>e.id AND (x.merchant_reference,x.amount_cents,x.currency_code) IS DISTINCT FROM (e.merchant_reference,e.amount_cents,e.currency_code)) THEN reasons:=array_append(reasons,'transaction_identity_conflict'); END IF;
+ IF EXISTS(SELECT 1 FROM public.payment_transactions t JOIN public.payment_requests r ON r.id=t.payment_request_id WHERE t.provider_code=e.provider_code AND t.provider_transaction_ref=e.transaction_ref AND (r.merchant_reference,t.amount_cents,t.currency_code) IS DISTINCT FROM (e.merchant_reference,e.amount_cents,e.currency_code)) THEN reasons:=array_append(reasons,'existing_payment_transaction_conflict'); END IF;
  RETURN jsonb_build_object('id',e.id,'replayed',saved_id IS NULL,'reasons',to_jsonb(reasons),'sourceAttested',false,'creditEnabled',false,'payoutEnabled',false);
 END $$;
 REVOKE ALL ON FUNCTION public.import_payment_diagnostic(uuid,text,text,text,text,bigint,bigint,text,text) FROM PUBLIC;
