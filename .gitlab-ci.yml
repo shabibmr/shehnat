@@ -1,0 +1,46 @@
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "api" && $CI_COMMIT_BRANCH == "ci/backend-batches-1-2-acceptance-20261212"'
+    - when: never
+stages: [verify]
+default:
+  image: node:24-trixie
+  services:
+    - name: postgres:${PG_VERSION}
+      alias: postgres
+  before_script:
+    - apt-get update -qq
+    - apt-get install -y -qq postgresql-client python3
+    - cp scripts/ci-backend-batches-acceptance.sh /tmp/shehnat-acceptance.sh
+    - cp scripts/ci-backend-batches-refs.tsv /tmp/shehnat-refs.tsv
+  interruptible: true
+variables:
+  GIT_DEPTH: "0"
+  POSTGRES_DB: shehnat_ci
+  POSTGRES_USER: postgres
+  POSTGRES_PASSWORD: ci-disposable-only
+  PG_VERSION: "17"
+  FF_NETWORK_PER_BUILD: "true"
+verify_workstream:
+  stage: verify
+  parallel:
+    matrix:
+      - TARGET: "BE-21"
+      - TARGET: "BE-23"
+      - TARGET: "BE-24"
+      - TARGET: "BE-26"
+      - TARGET: "BE-30"
+      - TARGET: "BE-22"
+      - TARGET: "BE-25"
+      - TARGET: "BE-28"
+      - TARGET: "CS"
+      - TARGET: "BE-27"
+  script:
+    - bash /tmp/shehnat-acceptance.sh "$TARGET"
+verify_combined:
+  stage: verify
+  parallel:
+    matrix:
+      - PG_VERSION: ["17", "18"]
+  script:
+    - bash /tmp/shehnat-acceptance.sh combined
