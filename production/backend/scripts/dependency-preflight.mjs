@@ -25,7 +25,12 @@ export function inspectLockfile(manifest,lock){
   let url;
   try{url=new URL(p.resolved)}catch{}
   if(!url||url.origin!=='https://registry.npmjs.org'||url.username||url.password||url.search||url.hash||!url.pathname.endsWith('.tgz'))errors.push(path+': unapproved tarball origin');
-  if(typeof p.integrity!=='string'||!/^sha512-[A-Za-z0-9+/]{86}==$/.test(p.integrity)||Buffer.from(p.integrity.slice(7),'base64').length!==64)errors.push(path+': missing SHA-512 integrity');
+  // Bind a registry URL to the exact installed package name and version, not just its host.
+  // Alias/workspace packages are intentionally unsupported by this repository-specific policy.
+  const installedName=path.split('node_modules/').at(-1),basename=installedName.split('/').at(-1);
+  if(p.name!==undefined&&p.name!==installedName)errors.push(path+': unsupported package alias');
+  if(p.resolved!=='https://registry.npmjs.org/'+installedName+'/-/'+basename+'-'+p.version+'.tgz')errors.push(path+': tarball identity mismatch');
+  if(typeof p.integrity!=='string'||!/^sha512-[A-Za-z0-9+/]{86}==$/.test(p.integrity)||Buffer.from(p.integrity.slice(7),'base64').length!==64||Buffer.from(p.integrity.slice(7),'base64').toString('base64')!==p.integrity.slice(7))errors.push(path+': missing SHA-512 integrity');
   if(p.hasInstallScript===true)installScripts.push({path,version:p.version});
  }
  return {errors,packageCount,installScripts};
@@ -72,6 +77,12 @@ export function inspectAuditResult(document,exitCode){
  if(!object(document)||document.error||document.auditReportVersion!==2||!object(document.metadata)||!object(document.metadata.vulnerabilities)||!object(document.vulnerabilities)||![0,1].includes(exitCode))throw Error('audit unavailable or malformed');
  const counts=document.metadata.vulnerabilities,keys=['info','low','moderate','high','critical','total'];
  if(keys.some(k=>!Number.isSafeInteger(counts[k])||counts[k]<0)||keys.slice(0,-1).reduce((n,k)=>n+counts[k],0)!==counts.total||Object.keys(document.vulnerabilities).length!==counts.total)throw Error('inconsistent audit counts');
+ const actual=Object.fromEntries(keys.slice(0,-1).map(k=>[k,0]));
+ for(const v of Object.values(document.vulnerabilities)){
+  if(!object(v)||typeof v.severity!=='string'||!Object.hasOwn(actual,v.severity))throw Error('invalid advisory severity');
+  actual[v.severity]++;
+ }
+ if(keys.slice(0,-1).some(k=>actual[k]!==counts[k]))throw Error('inconsistent advisory severity counts');
  if(exitCode===0&&counts.total!==0||exitCode===1&&counts.total===0)throw Error('audit exit mismatch');
  return {counts:Object.fromEntries(keys.map(k=>[k,counts[k]])),passed:counts.total===0};
 }
