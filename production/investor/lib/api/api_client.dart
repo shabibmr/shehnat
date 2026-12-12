@@ -268,10 +268,14 @@ class InvestorApi {
   Future<Map<String, dynamic>> walletTransactions({
     int? limit,
     String? before,
+    String? kind,
+    String? direction,
   }) {
     final query = <String, String>{
       'limit': ?limit?.toString(),
       'before': ?before,
+      'kind': ?kind,
+      'direction': ?direction,
     };
     final path = query.isEmpty
         ? '/api/v1/me/wallet/transactions'

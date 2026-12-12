@@ -133,7 +133,13 @@ class PostedReturn {
       capitalCents = reqCents(json, 'capital_cents'),
       profitLossCents = reqCents(json, 'profit_loss_cents'),
       payoutCents = reqCents(json, 'payout_cents'),
-      postedAt = reqString(json, 'posted_at');
+      postedAt = reqString(json, 'posted_at') {
+    final capital = BigInt.parse(capitalCents), payout = BigInt.parse(payoutCents);
+    if (capital <= BigInt.zero || payout < BigInt.zero ||
+        capital + BigInt.parse(profitLossCents) != payout) {
+      throw const FormatException('Posted allocation does not reconcile');
+    }
+  }
   final String id, listingId, contributionId, capitalCents, profitLossCents, payoutCents, postedAt;
 }
 
@@ -178,6 +184,7 @@ String participationError(Object error) {
       'invalid_token' => 'Your session has expired. Sign in again.',
       'investor_required' || 'forbidden' || 'customer_required' => 'An approved investor account is required. Check your verification status.',
       'not_found' => 'This listing is unavailable or you do not have access.',
+      'portfolio_version_conflict' => 'This holding contains inconsistent historical revisions. Contact support before relying on its totals.',
       'wallet_not_provisioned' => 'Your wallet is not available yet. Complete verification or contact support.',
       'financial_execution_disabled' =>
         'Participation is not available yet. No new confirmation was received.',
@@ -206,14 +213,20 @@ final class InvestorReadRepository {
   Future<WalletSnapshot> wallet() async =>
       WalletSnapshot.fromJson(await _api.wallet());
 
-  Future<WalletTransactions> transactions() async =>
-      WalletTransactions.fromJson(await _api.walletTransactions());
+  Future<WalletTransactions> transactions({
+    int? limit, String? before, String? kind, String? direction,
+  }) async => WalletTransactions.fromJson(await _api.walletTransactions(
+    limit: limit, before: before, kind: kind, direction: direction,
+  ));
 
   Future<PortfolioData> portfolio({int offset = 0}) async =>
       PortfolioData.fromJson(await _api.portfolio(offset: offset));
 
-  Future<HoldingData> holding(String id, {int offset = 0}) async =>
-      HoldingData.fromJson(await _api.holding(id, offset: offset));
+  Future<HoldingData> holding(String id, {int offset = 0}) async {
+    final result = HoldingData.fromJson(await _api.holding(id, offset: offset));
+    if (result.holding.id != id) throw const FormatException('Unexpected holding identity');
+    return result;
+  }
 
   Future<ListingProgress> progress(String id) async {
     final result = ListingProgress.fromJson(await _api.progress(id));
