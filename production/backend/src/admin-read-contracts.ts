@@ -269,3 +269,18 @@ export const adminRemainingResponses={
   version:integer,planned_amount_cents:nullableSignedCents,actual_amount_cents:nullableSignedCents,paid_cents:nullableSignedCents,
   ledger_transaction_id:nullableString,created_at:string})),hasMore:boolean,executionEnabled:boolean,paidCents:nullableSignedCents})),
 };
+
+// Migration 065: original decisions and replay receipts have distinct optional
+// fields. SQL nulls are retained for decisions that do not apply an amendment.
+const amendmentReceiptFields={id:string,status:string,version:integer,replayed:boolean};
+const amendmentRequired=Object.keys(amendmentReceiptFields);
+const amendmentProposalReceipt=object({...amendmentReceiptFields,financeRequired:boolean},amendmentRequired);
+const amendmentDecisionReceipt=object({...amendmentReceiptFields,planRevision:nullableInteger,effectiveCycleDays:nullableInteger},amendmentRequired);
+const incidentDecisionReceipt=object({...amendmentReceiptFields,financialExecutionAuthorized:{type:'boolean',enum:[false]}},amendmentRequired);
+export const adminAmendmentResponses={
+ propose:createdOrReplay(amendmentProposalReceipt),
+ decide:read(amendmentDecisionReceipt),
+ report:createdOrReplay(object(amendmentReceiptFields)),
+ incidentDecision:read(incidentDecisionReceipt),
+ zeroWriteoff:read(object({...amendmentReceiptFields,resolutionId:string,receivedCents:{type:'string',enum:['0']}})),
+};

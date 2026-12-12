@@ -70,6 +70,9 @@ const staffContractedBaseline = new Set([
   "POST /api/v1/staff/sales/{id}/return",
   "POST /api/v1/staff/sales/{id}/shortfalls",
   "POST /api/v1/staff/shareholders/{id}",
+  "POST /api/v1/staff/shipment-amendments/{id}/decision",
+  "POST /api/v1/staff/shipment-incidents/{id}/decision",
+  "POST /api/v1/staff/shipment-incidents/{id}/execute-zero-writeoff",
   "POST /api/v1/staff/shortfalls/{id}/decision",
   "POST /api/v1/staff/treasury/requests",
   "POST /api/v1/staff/treasury/requests/{id}/cancel",
@@ -215,5 +218,28 @@ test('listing and funding contracts preserve original snapshots, nullable values
       items:[],hasMore:false,receipts:[],receiptsHasMore:false,executionEnabled:false}],
   ];
   fixtures.forEach(([schema,status,value],i)=>app.get('/fixture/'+i,{schema:{response:schema}},async(req,reply)=>reply.code(status).send(value)));
+  try{for(const [i,[,status,value]] of fixtures.entries()){const r=await app.inject('/fixture/'+i);assert.equal(r.statusCode,status,r.body);assert.deepEqual(r.json(),value)}}finally{await app.close()}
+});
+
+
+test('amendment and incident command contracts preserve original and replay outcomes',async()=>{
+  const {default:Fastify}=await import('fastify');
+  const {adminAmendmentResponses:s}=await import('../dist/admin-read-contracts.js');
+  const app=Fastify();
+  const id='01900000-0000-7000-8000-000000000001';
+  const base={id,status:'proposed',version:1,replayed:false};
+  const replay={...base,replayed:true};
+  const fixtures=[
+    [s.propose,201,{...base,financeRequired:true}],[s.propose,200,replay],
+    [s.decide,200,{...base,status:'reviewed',version:2,planRevision:null,effectiveCycleDays:null}],
+    [s.decide,200,{...base,status:'applied',version:3,planRevision:1,effectiveCycleDays:15}],
+    [s.decide,200,{...replay,status:'applied',version:3}],
+    [s.report,201,{...base,status:'reported'}],[s.report,200,{...replay,status:'reported'}],
+    [s.incidentDecision,200,{...base,status:'reviewed',version:2,financialExecutionAuthorized:false}],
+    [s.incidentDecision,200,{...replay,status:'reviewed',version:2}],
+    [s.zeroWriteoff,200,{...base,status:'resolved',version:3,resolutionId:id,receivedCents:'0'}],
+    [s.zeroWriteoff,200,{...replay,status:'resolved',version:3,resolutionId:id,receivedCents:'0'}],
+  ];
+  fixtures.forEach(([response,status,value],i)=>app.get('/fixture/'+i,{schema:{response}},async(req,reply)=>reply.code(status).send(value)));
   try{for(const [i,[,status,value]] of fixtures.entries()){const r=await app.inject('/fixture/'+i);assert.equal(r.statusCode,status,r.body);assert.deepEqual(r.json(),value)}}finally{await app.close()}
 });
