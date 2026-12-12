@@ -1417,7 +1417,7 @@ export interface paths {
                     "application/json": {
                         base64: string;
                         /** @enum {string} */
-                        documentType: "photo_id" | "proof_of_address" | "trading_profile" | "listing_evidence";
+                        documentType: "photo_id" | "proof_of_address" | "trading_profile" | "listing_evidence" | "expense_evidence";
                         filename: string;
                         /** @enum {string} */
                         mimeType: "application/pdf" | "image/jpeg" | "image/png";

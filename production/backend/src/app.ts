@@ -48,22 +48,30 @@ import {registerAdminQueue} from './admin-queue.js';
 import {registerAdminDealBrokers} from './admin-deal-brokers.js';
 import {registerAdminAuditInbox} from './admin-audit-inbox.js';
 const uuid={type:'string',pattern:'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'};
-const str=(max:number)=>({type:'string',minLength:1,maxLength:max});
+const str=(max:number)=>({type:'string',minLength:1,maxLength:max,pattern:'\\S'});
 const body=(properties:Record<string,unknown>,required:string[])=>({type:'object',additionalProperties:false,properties,required});
 const security=[{bearerAuth:[]}];
 const params={type:'object',required:['id'],properties:{id:uuid}};
 export async function buildApp(config:Config,pool:Pool,verify:Verify=verifier(config)){
- const app=Fastify({disableRequestLogging:true,genReqId:()=>randomUUID(),requestIdHeader:false,logger:{redact:['req.headers.authorization','req.headers.cookie']},bodyLimit:1024*1024,ajv:{customOptions:{removeAdditional:false,coerceTypes:false}}});
+ const app=Fastify({disableRequestLogging:true,genReqId:()=>randomUUID(),requestIdHeader:false,logger:{redact:['req.headers.authorization','req.headers.cookie']},bodyLimit:1024*1024,trustProxy:(_address:string,hop:number)=>hop<(config.trustProxyHops??0),ajv:{customOptions:{removeAdditional:false,coerceTypes:false}}});
  registerRequestTelemetry(app);
  await app.register(helmet);await app.register(rateLimit,{max:100,timeWindow:'1 minute'});
  await app.register(swagger,{openapi:{info:{title:'SHEHNAT API',version:'0.1.0'},components:{securitySchemes:{bearerAuth:{type:'http',scheme:'bearer',bearerFormat:'JWT'}}}}});
  app.addHook('onRequest',async(req,reply)=>{reply.header('X-Request-ID',req.id)});
  if(config.swagger)await app.register(swaggerUi,{routePrefix:'/documentation'});
- app.setErrorHandler((e,req,reply)=>{const status=e instanceof ApiError?e.statusCode:(e as {validation?:unknown})?.validation?400:(e as {statusCode?:number})?.statusCode===429?429:500;if(status===500)req.log.error({code:'internal_error'},'request failed');void reply.code(status).send({code:e instanceof ApiError?e.code:status===400?'invalid_request':status===429?'rate_limited':'internal_error',requestId:req.id})});
- app.get('/health/live',async()=>({status:'ok'}));
+ app.setErrorHandler((e,req,reply)=>{
+  const {validation,statusCode,code,name,stack}=e as {validation?:unknown;statusCode?:number;code?:string;name?:string;stack?:string};
+  // 22021/22P05: text PostgreSQL cannot store; 22003: number out of range.
+  const status=e instanceof ApiError?e.statusCode:validation||['22021','22P05','22003'].includes(code??'')?400:statusCode&&statusCode>=400&&statusCode<500?statusCode:500;
+  // Stack frames only: database messages can repeat submitted values.
+  if(status===500)req.log.error({code:'internal_error',errorName:name,errorCode:code,stack:stack?.split('\n').filter(l=>l.trimStart().startsWith('at ')).join('\n')},'request failed');
+  const publicCode=e instanceof ApiError?e.code:status===413?'payload_too_large':status===415?'unsupported_media_type':status===429?'rate_limited':status<500?'invalid_request':'internal_error';
+  void reply.code(status).send({code:publicCode,requestId:req.id});
+ });
+ app.get('/health/live',{config:{rateLimit:false}},async()=>({status:'ok'}));
  const readiness=createReadinessProbe(pool);
  app.addHook('onClose',async()=>readiness.stop());
- app.get('/health/ready',async(req,reply)=>{
+ app.get('/health/ready',{config:{rateLimit:false}},async(req,reply)=>{
   reply.header('Cache-Control','no-store');
   if(!await readiness.check())throw new ApiError(503,'service_unavailable');
   return {status:'ok'};
@@ -74,7 +82,7 @@ export async function buildApp(config:Config,pool:Pool,verify:Verify=verifier(co
  const i=await identity(req,verify);if(!i.emailVerified||!i.email||i.email.length>254||!i.email.includes('@'))throw new ApiError(403,'verified_email_required');
  const result=await tx(pool,async c=>{
  try{return (await c.query('SELECT public.iam_register_customer($1,$2,$3,$4,$5) result',[i.issuer,i.subject,i.email,req.body.firstName,req.body.displayName])).rows[0].result}
- catch(e){if((e as {code?:string}).code==='23505')throw new ApiError(409,'identity_conflict');throw e}
+ catch(e){const code=(e as {code?:string}).code;if(code==='23505')throw new ApiError(409,'identity_conflict');if(code==='P0001')throw new ApiError(400,'invalid_request');throw e}
  });return reply.code(201).send(result);
  });
  app.get('/api/v1/auth/registration-eligibility',{schema:{security}},async(req,reply)=>{reply.header('Cache-Control','no-store');return registrationEligibility(req,pool,verify)});
