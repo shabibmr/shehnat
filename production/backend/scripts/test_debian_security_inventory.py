@@ -34,3 +34,15 @@ class DebianEvidenceTests(unittest.TestCase):
         self.assertFalse(result["releaseCertified"])
         with self.assertRaises(ValueError):
             assess({("fixture", "1.0"): ["fixture"]}, tracker, "unknown")
+
+    def test_urgency_not_assigned_is_never_treated_as_low(self):
+        tracker = {"fixture": {
+            "CVE-test-1": {"releases": {"bookworm": {"status": "open", "urgency": "high"}}},
+            "CVE-test-2": {"releases": {"bookworm": {"status": "open", "urgency": "not yet assigned"}}},
+            "CVE-test-3": {"releases": {"bookworm": {"status": "undetermined"}}}}}
+        result = assess({("fixture", "1.0"): ["fixture"], ("other", "1.0"): ["other"]},
+                        tracker, "bookworm")
+        self.assertEqual(result["findingCountsByUrgency"], {"high": 1, "unassigned_or_unknown": 2})
+        self.assertEqual(result["findingCountsByVerdict"], {"open": 2, "undetermined": 1})
+        self.assertEqual(result["sourcePackagesWithoutTrackerEntry"], 1)
+        self.assertFalse(result["releaseCertified"])

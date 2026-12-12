@@ -786,3 +786,8 @@ Preserve all ten existing BE-21/22/23/24/30 R1/R2 residuals, BE-20-R1–R5, all 
 ### Backend Batch 3 iteration 5 checkpoint (2026-12-12)
 
 - Prior candidate 6fb1c5e6e4e42654040135dba0aea56a21f6eb2f passed all 11 workflows; PG17/18 each 203/203, DB 12/12 jobs. Actual Debian assessment identifies 13 fixed-version gaps across five source packages in each image. Targeted upgrades with fail-closed installed-version floors authored; fresh image build and assessment required. Add wrong-lease notice isolation, repeated populated report timing and bounded disposable worker supervision. See [iteration 5 evidence](docs/production/BACKEND-BATCH3-ITERATION5-20261212.md). All 25 residuals, all 113 migration files, browser/staging/financial gates and 139 collision blocker preserved.
+
+
+### Backend Batch 3 iteration 6 checkpoint (2026-12-12)
+
+- Previous head 96a2b02910633395f2e1b89a411694e3ae680b88 all 11 workflows passed, DB 12/12, PG17/18 each 204/204. Rebuilt artifact 16607746362 verifies all thirteen prior fixable advisory records eliminated from both images, no new findings, no remaining known fixed-version gaps in same snapshot. Remaining open/undetermined and missing coverage retained; no release certification. Extend urgency evidence, notification retry/lease recovery, real worker shutdown and service health, concurrent restricted reporting and staff foreign/revoked access regressions. Fresh CI required. All 113 migration files and 25 residual requirements preserved; 139 collision still blocked. See [iteration 6 evidence](docs/production/BACKEND-BATCH3-ITERATION6-20261212.md).

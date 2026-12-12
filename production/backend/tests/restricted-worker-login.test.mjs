@@ -1,4 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {Pool} from 'pg';
+import {runLocalWorker} from '../dist/local-worker-service.js';
 import {assertWorkerRuntime} from '../dist/worker-runtime.js';import {readOutboxQueueHealth,renderQueueMetrics} from '../dist/outbox-queue-health.js';
 const url=process.env.RESTRICTED_WORKER_DATABASE_URL,adminUrl=process.env.DATABASE_URL;
 test('real worker login sees only fixed aggregates and denies mixed capabilities',{skip:!url||!adminUrl},async()=>{
@@ -12,5 +13,10 @@ test('real worker login sees only fixed aggregates and denies mixed capabilities
   await admin.query('GRANT shehnat_report_processor TO shehnat_ci_worker');
   try{await assert.rejects(assertWorkerRuntime(pool),/unsafe worker identity/)}finally{await admin.query('REVOKE shehnat_report_processor FROM shehnat_ci_worker')}
   await assertWorkerRuntime(pool);
+  const abort=new AbortController(),statuses=[],samples=[];
+  await runLocalWorker(pool,abort.signal,status=>statuses.push(status),sample=>{samples.push(sample);abort.abort()},1);
+  assert.deepEqual(statuses,['queue_sampled']);
+  assert.equal(samples.length,1);assert.equal(samples[0].families.length,5);
+  assert.equal(pool.totalCount,pool.idleCount,'supervised shutdown must release the real worker connection');
  }finally{await pool.end();await admin.end()}
 });

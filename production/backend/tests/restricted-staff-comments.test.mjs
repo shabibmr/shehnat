@@ -40,6 +40,10 @@ test('assigned staff comments are scoped, idempotent, audited and participant-no
   const secondPage=await request('GET',url+'?limit=1&before='+firstPage.json().nextBefore,assigned);assert.equal(secondPage.statusCode,200,secondPage.body);assert.equal(secondPage.json().nextBefore,null);
   assert.deepEqual(new Set([firstPage.json().items[0].id,secondPage.json().items[0].id]),new Set(page.json().items.map(x=>x.id)));
   const publicPage=await request('GET',own,customer);assert.equal(publicPage.statusCode,200,publicPage.body);assert.deepEqual(publicPage.json().items.map(x=>x.body),[payload.body]);
+  const otherCustomer=randomUUID();
+  const foreign=await request('POST','/api/v1/auth/register',otherCustomer,{firstName:'CI',displayName:'Other Comment Customer'});assert.equal(foreign.statusCode,201,foreign.body);
+  assert.equal((await request('GET',own,otherCustomer)).statusCode,404);
+  assert.equal((await request('GET',url,otherCustomer)).statusCode,403);
   const count=(await owner.query("SELECT count(*)::int n FROM notifications WHERE recipient_user_id=$1 AND template_code='application.comment' AND payload='{}'::jsonb",[userId])).rows[0].n;assert.equal(count,1);
   const audit=(await owner.query("SELECT count(*)::int n FROM audit_logs WHERE action='staff.application.comment' AND details->>'applicationId'=$1",[aid])).rows[0].n;assert.equal(audit,2);
   // Prove that an in-flight write cannot use a stale assignment after the reassignment commits.
@@ -66,6 +70,11 @@ test('assigned staff comments are scoped, idempotent, audited and participant-no
   assert.equal((await owner.query("SELECT count(*)::int n FROM audit_logs WHERE action='staff.application.comment' AND details->>'applicationId'=$1",[aid])).rows[0].n,2);
   assert.equal((await request('GET',url,assigned)).statusCode,403);assert.equal((await request('POST',url,assigned,payload,key)).statusCode,403);
   assert.equal((await request('GET',url,unassigned)).statusCode,200);
+  await owner.query("UPDATE users SET status='suspended' WHERE id=$1",[staffIds[1]]);
+  const deniedRead=await request('GET',url,unassigned);assert.equal(deniedRead.statusCode,403);
+  const deniedWrite=await request('POST',url,unassigned,{...payload,version:version+1},randomUUID());assert.equal(deniedWrite.statusCode,403);
+  assert.equal((await owner.query("SELECT count(*)::int n FROM comments WHERE application_id=$1",[aid])).rows[0].n,2);
+  assert.equal((await owner.query("SELECT count(*)::int n FROM notifications WHERE recipient_user_id=$1 AND template_code='application.comment'",[userId])).rows[0].n,1);
   await assert.rejects(runtime.query("INSERT INTO public.comments(application_id,author_id,visibility,body) VALUES($1,$2,'participant','bypass')",[aid,staffIds[0]]),e=>e.code==='42501');
  }finally{await app.close();await runtime.end();await owner.end()}
 });

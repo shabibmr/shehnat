@@ -14,6 +14,13 @@ test('actual restricted export login and HTTP requester isolation, cancellation,
    const id=(await owner.query("INSERT INTO users(email,password_hash,account_type,status,oidc_issuer,oidc_subject) VALUES($1,'!ci','staff','active',$2,$3) RETURNING id",[token+'@example.invalid',cfg.issuer,token])).rows[0].id;
    await owner.query("INSERT INTO user_roles(user_id,role_id) SELECT $1,id FROM roles WHERE code='owner'",[id]);ids.push(id);
   }
+  const reportPath='/api/v1/staff/reports/operations-activity?from=2000-01-01&until=2000-12-31';
+  const baseline=await request('GET',reportPath,tokens[0]);assert.equal(baseline.statusCode,200,baseline.body);
+  const projection=value=>{const {asOf,...rest}=value;assert.ok(Number.isFinite(Date.parse(asOf)));return rest};
+  const expected=projection(baseline.json());const started=performance.now();
+  const reports=await Promise.all(Array.from({length:20},()=>request('GET',reportPath,tokens[0])));
+  for(const response of reports){assert.equal(response.statusCode,200,response.body);assert.equal(response.headers['cache-control'],'no-store');assert.deepEqual(projection(response.json()),expected)}
+  console.log('BE-24 concurrent restricted HTTP report fixture 20-call total_ms='+Math.round(performance.now()-started));
   const spec=body(),first=await request('POST',path,tokens[0],spec);assert.equal(first.statusCode,202,first.body);const job=first.json().id;
   const replay=await request('POST',path,tokens[0],spec);assert.equal(replay.statusCode,202,replay.body);assert.equal(replay.json().id,job);
   assert.equal((await request('POST',path,tokens[0],{...spec,until:'2000-01-03'})).statusCode,409);

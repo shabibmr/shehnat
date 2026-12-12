@@ -5,6 +5,7 @@ Tracker snapshot, using dpkg's Debian version ordering. Never treat absent
 coverage, open/undetermined issues or missing fixed versions as certified safe.
 """
 import argparse
+from collections import Counter
 import functools
 import hashlib
 import json
@@ -93,13 +94,20 @@ def assess(grouped, tracker, suite):
                 verdict = "fixed_version_unknown"
             else:
                 raise ValueError("unexpected tracker status")
+            urgency = release.get("urgency")
+            if urgency not in ("unimportant", "low", "medium", "high", "critical"):
+                urgency = "unassigned_or_unknown"
             findings.append({"source": name, "version": version, "binaries": sorted(binaries),
                              "advisory": advisory, "status": status, "fixedVersion": fixed,
-                             "verdict": verdict})
+                             "verdict": verdict, "urgency": urgency})
         coverage.append({"source": name, "version": version, "state": "tracker_entry",
                          "assessed": assessed, "missingSuiteEntries": missing})
     return {"sourcePackageCount": len(grouped), "resolvedOrNotAffected": resolved,
-            "findings": findings, "coverage": coverage, "releaseCertified": False}
+            "findings": findings, "coverage": coverage,
+            "findingCountsByUrgency": dict(sorted(Counter(f["urgency"] for f in findings).items())),
+            "findingCountsByVerdict": dict(sorted(Counter(f["verdict"] for f in findings).items())),
+            "sourcePackagesWithoutTrackerEntry": sum(c["state"] == "no_tracker_entry" for c in coverage),
+            "releaseCertified": False}
 
 def main():
     parser = argparse.ArgumentParser()

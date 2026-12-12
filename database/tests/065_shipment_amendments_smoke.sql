@@ -11,7 +11,7 @@ DECLARE
  second_shipment uuid; finance_user uuid; sale_id_v uuid; receipt_request uuid; invoice_doc uuid; receipt_doc uuid; shortfall_doc uuid; shortfall_id uuid; before_balance bigint; before_journals bigint; receipt_journal uuid; expense_journal uuid; payment_request uuid; exception_request uuid;
  source_receipt uuid; second_receipt uuid; target_a uuid; target_b uuid; target_unplanned uuid; allocation_a uuid; allocation_b uuid; allocation_c uuid; allocation_d uuid; allocation_unused uuid; allocation_doc uuid; target_doc uuid; baseline bigint; paid_id uuid;
  overrun_expense uuid; overrun_id uuid; stale_id uuid; zero_id uuid; budget_expense uuid; budget_id uuid; treasury_id uuid; treasury_before bigint; overrun_baseline bigint; gap bigint; overrun_contribution uuid; reserved_id uuid; approval_journals bigint;
- proof uuid; incident_doc uuid; step2 uuid; step3 uuid; step4 uuid; step5 uuid; extra_step uuid; change_a uuid; change_b uuid; incident_v uuid; delay_v uuid; run_v integer; plan_v integer; original_plan jsonb; financial_before jsonb; financial_after jsonb; notice record; claimed_notice record; notice_count integer; inbox_id uuid; inbox_result jsonb; report_reference jsonb; report_start timestamptz; report_run integer;
+ proof uuid; incident_doc uuid; step2 uuid; step3 uuid; step4 uuid; step5 uuid; extra_step uuid; change_a uuid; change_b uuid; incident_v uuid; delay_v uuid; run_v integer; plan_v integer; original_plan jsonb; financial_before jsonb; financial_after jsonb; notice record; claimed_notice record; notice_count integer; inbox_id uuid; inbox_result jsonb; report_reference jsonb; report_start timestamptz; report_run integer; prior_notice_token uuid;
 BEGIN
  SELECT id INTO origin FROM countries WHERE iso2='IN';
  SELECT id INTO destination FROM countries WHERE iso2='AE';
@@ -524,6 +524,21 @@ BEGIN
   IF claimed_notice.id IS DISTINCT FROM notice.id THEN RAISE EXCEPTION 'incorrect shipment notice claim'; END IF;
   IF public.outbox_dispatch_domain_notice(claimed_notice.id,uuidv7()) THEN RAISE EXCEPTION 'foreign lease dispatched notice'; END IF;
   IF EXISTS(SELECT 1 FROM public.notifications WHERE dedupe_key='outbox-domain:'||notice.id::text) THEN RAISE EXCEPTION 'foreign lease created notification'; END IF;
+  -- Exercise retry and expired lease reclamation against one real delay event.
+  IF notice.event_type='shipment.delay_reported' THEN
+   prior_notice_token:=claimed_notice.lease_token;
+   IF NOT public.outbox_finish(notice.id,prior_notice_token,false,'handler_failed') THEN RAISE EXCEPTION 'notice retry not recorded'; END IF;
+   IF NOT EXISTS(SELECT 1 FROM public.outbox_events WHERE id=notice.id AND status='failed' AND attempt_count=1 AND available_at>clock_timestamp() AND lease_token IS NULL) THEN RAISE EXCEPTION 'notice retry state missing'; END IF;
+   UPDATE public.outbox_events SET available_at='2000-01-01' WHERE id=notice.id;
+   SELECT * INTO claimed_notice FROM public.outbox_claim_domain_notice(60);
+   IF claimed_notice.id IS DISTINCT FROM notice.id OR claimed_notice.lease_token IS NOT DISTINCT FROM prior_notice_token THEN RAISE EXCEPTION 'notice retry not reclaimed'; END IF;
+   prior_notice_token:=claimed_notice.lease_token;
+   UPDATE public.outbox_events SET lease_until=clock_timestamp()-interval '1 second' WHERE id=notice.id;
+   SELECT * INTO claimed_notice FROM public.outbox_claim_domain_notice(60);
+   IF claimed_notice.id IS DISTINCT FROM notice.id OR claimed_notice.lease_token IS NOT DISTINCT FROM prior_notice_token THEN RAISE EXCEPTION 'notice expired lease not reclaimed'; END IF;
+   IF public.outbox_dispatch_domain_notice(notice.id,prior_notice_token) THEN RAISE EXCEPTION 'expired notice lease accepted'; END IF;
+   IF EXISTS(SELECT 1 FROM public.notifications WHERE dedupe_key='outbox-domain:'||notice.id::text) THEN RAISE EXCEPTION 'retry created premature notice'; END IF;
+  END IF;
   IF NOT public.outbox_dispatch_domain_notice(claimed_notice.id,claimed_notice.lease_token) THEN RAISE EXCEPTION 'shipment notice failed'; END IF;
   IF public.outbox_dispatch_domain_notice(claimed_notice.id,claimed_notice.lease_token) THEN RAISE EXCEPTION 'shipment notice replayed'; END IF;
   IF NOT EXISTS(SELECT 1 FROM public.notifications n WHERE n.dedupe_key='outbox-domain:'||notice.id::text AND n.recipient_user_id=manager_user AND n.status='delivered' AND n.channel='in_app' AND n.template_code=notice.event_type AND n.payload=jsonb_build_object('entityId',notice.aggregate_id,'eventId',notice.id,'version',(notice.payload->>'version')::integer)) THEN RAISE EXCEPTION 'shipment notice recipient or payload mismatch'; END IF;

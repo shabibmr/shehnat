@@ -40,5 +40,20 @@ export function createWorkerTelemetry(now:()=>number=()=>performance.now()){
   return {state,lastProgressAgeMs:age,lastErrorAgeMs:lastError===null?null:elapsed(lastError),consecutiveErrors,inFlight:batches.inFlight,processLocal:true as const};
  }
  function familyHealth(staleAfterMs:number){health(staleAfterMs);const time=now();return Object.fromEntries(families.map(f=>{const s=familyState[f];const age=s.lastActivity===null?null:Math.max(0,Math.floor(time-s.lastActivity));return [f,{state:s.consecutiveErrors>0?'degraded':age===null?'unobserved':age>staleAfterMs?'stale':'active',lastActivityAgeMs:age,consecutiveErrors:s.consecutiveErrors}]}))}
- return {reportRegistration,reportLocal,observeBatch,health,familyHealth,snapshot:()=>({registration:{...registration},local:{...local},unknownReports,batches:{...batches}})};
+ /** Required disposable service stages; unused batch path is not a readiness dependency.
+  * A successful unrelated stage cannot mask a stale or degraded required family.
+  * Not a production readiness endpoint or evidence of delivery success.
+  */
+ function localServiceHealth(staleAfterMs:number){
+  const process=health(staleAfterMs),all=familyHealth(staleAfterMs);
+  const required=['registration','local','financial','domain','queue'] as const;
+  const states=Object.fromEntries(required.map(f=>[f,all[f].state]));
+  const values=Object.values(states);
+  const startupExpired=now()-startedAt>staleAfterMs;
+  const state=process.state==='degraded'||values.includes('degraded')?'degraded':
+   process.state==='stale'||values.includes('stale')||(startupExpired&&values.includes('unobserved'))?'stale':
+   values.includes('unobserved')?'starting':'active';
+  return {state,families:states,processLocal:true as const};
+ }
+ return {reportRegistration,reportLocal,observeBatch,health,familyHealth,localServiceHealth,snapshot:()=>({registration:{...registration},local:{...local},unknownReports,batches:{...batches}})};
 }
