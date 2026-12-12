@@ -138,7 +138,7 @@ export function preflight({root=resolve(dirname(fileURLToPath(import.meta.url)),
  const manifest=JSON.parse(readFileSync(resolve(directory,'package.json'),'utf8'));
  const lockBytes=readFileSync(resolve(directory,'package-lock.json'));
  const integrity=inspectLockfile(manifest,JSON.parse(lockBytes.toString('utf8')));
- const containerBases=['Dockerfile','Dockerfile.staging'].map(path=>({path,bases:inspectContainerBases(readFileSync(resolve(directory,path),'utf8'))}));
+ const containerBases=['production/backend/Dockerfile','production/backend/Dockerfile.staging','production/staging/Admin.Dockerfile'].map(path=>({path,bases:inspectContainerBases(readFileSync(resolve(root,path),'utf8'))}));
  const unpinned=containerBases.some(x=>x.bases.some(b=>!b.pinned));
  const actionReferences=inspectRepositoryActions(root);
  const unpinnedActions=actionReferences.flatMap(f=>f.references.filter(r=>!r.local&&!r.pinned).map(r=>({path:f.path,...r})));

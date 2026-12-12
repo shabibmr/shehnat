@@ -31,6 +31,35 @@ jobs:
         run: |
           docker buildx imagetools inspect docker.io/library/node:24-bookworm-slim
           docker buildx imagetools inspect docker.io/library/nginx:stable-alpine
+      - name: Generate exact targeted npm remediation proposal (temporary workspace only)
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          tmp="$(mktemp -d "$RUNNER_TEMP/backend-audit.XXXXXX")"
+          trap 'rm -rf "$tmp"' EXIT
+          cp production/backend/package.json production/backend/package-lock.json "$tmp/"
+          cp "$tmp/package.json" "$tmp/original-package.json"
+          cp "$tmp/package-lock.json" "$tmp/original-lock.json"
+          cd "$tmp"
+          export NPM_CONFIG_REGISTRY=https://registry.npmjs.org
+          export NPM_CONFIG_IGNORE_SCRIPTS=true
+          npm --version
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund --save-exact @fastify/swagger-ui@6.1.5
+          result=0
+          npm audit fix --package-lock-only --ignore-scripts --no-fund --audit-level=info || result=$?
+          [[ "$result" == 0 || "$result" == 1 ]]
+          node -e 'const p=require("./package.json"),o=require("./original-package.json"),l=require("./package-lock.json");o.dependencies["@fastify/swagger-ui"]="6.1.5";if(!require("node:util").isDeepStrictEqual(p,o)||l.lockfileVersion!==3)process.exit(1)'
+          echo 'BEGIN generated package.json diff'
+          git diff --no-index -- original-package.json package.json || [[ "$?" == 1 ]]
+          echo 'END generated package.json diff'
+          echo 'BEGIN generated package-lock.json diff'
+          git diff --no-index -- original-lock.json package-lock.json || [[ "$?" == 1 ]]
+          echo 'END generated package-lock.json diff'
+          git hash-object package.json
+          git hash-object package-lock.json
+          sha256sum package.json package-lock.json
+          npm audit --omit=dev --audit-level=info
       - name: Verify immutable container and workflow references
         if: always()
         run: node production/backend/scripts/dependency-preflight.mjs --require-pinned
