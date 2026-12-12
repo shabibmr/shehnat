@@ -1,9 +1,18 @@
-import {adminTreasuryResponses} from './admin-read-contracts.js';
+import {apiErrorResponse,adminTreasuryResponses} from './admin-read-contracts.js';
 import type {FastifyInstance} from 'fastify';
 import type {Pool} from 'pg';
 import {actor,customer,staff,ApiError,type Verify} from './auth.js';
 import {tx} from './db.js';
 const security=[{bearerAuth:[]}];
+// Exact SQL projections from 070_investor_withdrawal_review and 055_withdrawal_management.
+const string={type:'string'};
+const bool={type:'boolean'};
+const version={type:'integer',minimum:1};
+const object=(properties:Record<string,unknown>)=>({type:'object',required:Object.keys(properties),properties,additionalProperties:false});
+const errors=Object.fromEntries([400,401,403,404,409,422,429,500,503].map(code=>[code,apiErrorResponse]));
+const receipt={id:string,status:{type:'string',enum:['pending','review','approved','rejected']},version,replayed:bool};
+const withdrawalOptionsResponse={200:object({requestEnabled:bool,externalPayoutEnabled:{type:'boolean',enum:[false]},maxAmountCents:{type:'string',pattern:'^[0-9]+$'},banks:{type:'array',items:object({id:string,bank_name:string,account_last_four:{type:'string',nullable:true},version,is_default:bool})},hasMoreBanks:bool}),...errors};
+const reviewedWithdrawalResponse={200:object(receipt),201:object({...receipt,ownerApprovalRequired:bool}),...errors};
 export function registerWallet(app:FastifyInstance,pool:Pool,verify:Verify){
  app.get('/api/v1/me/wallet',{schema:{security}},async(req,reply)=>{
  const a=await actor(req,pool,verify);const p=customer(a);reply.header('Cache-Control','no-store');
@@ -28,6 +37,14 @@ export function registerWallet(app:FastifyInstance,pool:Pool,verify:Verify){
  });
  const uuid={type:'string',pattern:'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'};
  const fail=(e:unknown):never=>{const code=(e as {code?:string}).code;if(code==='42501')throw new ApiError(403,'withdrawal_forbidden');if(code==='P0002')throw new ApiError(404,'not_found');if(code==='55000')throw new ApiError(503,'financial_execution_disabled');if(code==='22023')throw new ApiError(400,'invalid_request');if(['P0001','40001','23505','40P01','55P03'].includes(code??''))throw new ApiError(409,'withdrawal_rejected');throw e};
+ app.get('/api/v1/me/withdrawals/options',{schema:{security,response:withdrawalOptionsResponse}},async(req,reply)=>{
+ const a=await actor(req,pool,verify);customer(a);reply.header('Cache-Control','no-store');
+ try{return (await pool.query('SELECT public.investor_withdrawal_options($1) result',[a.id])).rows[0].result}catch(e){fail(e)}
+ });
+ app.post<{Body:{bankAccountId:string;bankVersion:number;amountCents:string}}>('/api/v1/me/withdrawals/reviewed',{schema:{security,response:reviewedWithdrawalResponse,body:{type:'object',additionalProperties:false,required:['bankAccountId','bankVersion','amountCents'],properties:{bankAccountId:uuid,bankVersion:{type:'integer',minimum:1,maximum:2147483647},amountCents:{type:'string',pattern:'^[1-9][0-9]{0,9}$'}}}}},async(req,reply)=>{
+ const a=await actor(req,pool,verify);customer(a);const key=req.headers['idempotency-key'];if(typeof key!=='string'||!/^[A-Za-z0-9_.:-]{1,100}$/.test(key))throw new ApiError(400,'idempotency_key_required');
+ const result=await tx(pool,async c=>{try{return (await c.query('SELECT public.investor_withdrawal_reviewed($1,$2,$3,$4,$5) result',[a.id,req.body.bankAccountId,req.body.bankVersion,req.body.amountCents,key])).rows[0].result}catch(e){fail(e)}});return reply.code(result.replayed?200:201).send(result);
+ });
  app.post<{Body:{bankAccountId:string;amountCents:string}}>('/api/v1/me/withdrawals',{schema:{security,body:{type:'object',additionalProperties:false,required:['bankAccountId','amountCents'],properties:{bankAccountId:uuid,amountCents:{type:'string',pattern:'^[1-9][0-9]{0,9}$'}}}}},async(req,reply)=>{
  const a=await actor(req,pool,verify);customer(a);const key=req.headers['idempotency-key'];if(typeof key!=='string'||!/^[A-Za-z0-9_.:-]{1,100}$/.test(key))throw new ApiError(400,'idempotency_key_required');
  const result=await tx(pool,async c=>{try{return (await c.query('SELECT public.withdrawal_request($1,$2,$3,$4) result',[a.id,req.body.bankAccountId,req.body.amountCents,key])).rows[0].result}catch(e){fail(e)}});return reply.code(result.replayed?200:201).send(result);

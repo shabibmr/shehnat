@@ -29,7 +29,14 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      # Temporary ten-merge batching: manual dispatch retains all browser tests.
+      - name: Record browser acceptance deferral
+        if: ${{ github.event_name != 'workflow_dispatch' && vars.BROWSER_ACCEPTANCE_MODE != 'per_pr' }}
+        run: echo 'Browser acceptance DEFERRED — consolidated cycle required before release.' >> "$GITHUB_STEP_SUMMARY"
       - run: npm install --no-save --package-lock=false --no-audit --no-fund @playwright/test@1.56.1
+        if: ${{ github.event_name == 'workflow_dispatch' || vars.BROWSER_ACCEPTANCE_MODE == 'per_pr' }}
       - run: npx playwright install --with-deps chromium
+        if: ${{ github.event_name == 'workflow_dispatch' || vars.BROWSER_ACCEPTANCE_MODE == 'per_pr' }}
       - run: npx playwright test
+        if: ${{ github.event_name == 'workflow_dispatch' || vars.BROWSER_ACCEPTANCE_MODE == 'per_pr' }}
       - run: git diff --exit-code -- package.json package-lock.json

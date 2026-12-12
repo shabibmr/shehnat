@@ -133,3 +133,42 @@ jobs:
           path: production/local/test-results/results.json
           if-no-files-found: warn
           retention-days: 7
+  admin-browser:
+    needs: browser-policy
+    if: needs.browser-policy.outputs.run_browser == 'true'
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: production/admin
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --no-audit --no-fund
+      - run: npm install --no-save --package-lock=false --no-audit --no-fund @playwright/test@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - name: Run Admin Playwright acceptance
+        run: npx playwright test
+      - run: git diff --exit-code -- package.json package-lock.json
+  investor-browser:
+    needs: browser-policy
+    if: needs.browser-policy.outputs.run_browser == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: production/investor
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.2'
+          channel: stable
+      - run: flutter pub get --enforce-lockfile
+      - name: Browser-origin contribution locking
+        run: flutter test --platform chrome test/contribution_lock_browser.dart
