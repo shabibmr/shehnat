@@ -35,9 +35,11 @@ class WithdrawalCubit extends Cubit<WithdrawalState> {
       final data=await WithdrawalData.load(api);
       if(_valid)emit(WithdrawalState(data:data,intent:receipt==null?saved:null,receipt:receipt));
     } catch (_) {
-      if(_valid)emit(WithdrawalState(receipt:receipt,error:receipt==null
-        ?'Unable to load withdrawal information. Refresh before continuing.'
-        :'Request recorded; withdrawal history could not be refreshed. Refresh information to view it.'));
+      if(_valid){
+        emit(WithdrawalState(receipt:receipt,error:receipt==null
+          ?'Unable to load withdrawal information. Refresh before continuing.'
+          :'Request recorded; withdrawal history could not be refreshed. Refresh information to view it.'));
+      }
     }
   }
 
@@ -48,11 +50,15 @@ class WithdrawalCubit extends Cubit<WithdrawalState> {
     emit(WithdrawalState(data:data,intent:before.intent,receipt:before.receipt,busy:true));
     try {
       final page=WithdrawalHistory.fromJson(await api.withdrawals(offset:data.history.nextOffset));
-      if(_valid)emit(WithdrawalState(data:WithdrawalData(data.options,data.wallet,data.history.append(page)),
-        intent:before.intent,receipt:before.receipt));
+      if(_valid){
+        emit(WithdrawalState(data:WithdrawalData(data.options,data.wallet,data.history.append(page)),
+          intent:before.intent,receipt:before.receipt));
+      }
     } catch (_) {
-      if(_valid)emit(WithdrawalState(data:data,intent:before.intent,receipt:before.receipt,
-        error:'Unable to load older withdrawals. Retry or refresh.'));
+      if(_valid){
+        emit(WithdrawalState(data:data,intent:before.intent,receipt:before.receipt,
+          error:'Unable to load older withdrawals. Retry or refresh.'));
+      }
     }
   }
 
