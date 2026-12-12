@@ -89,6 +89,7 @@ class InvestorFixture {
   bool? currentVerification;
   bool listingsFailure=false;
   bool portfolioHasMore=false;
+  Map<String, dynamic>? portfolioSummary;
   bool topUpFailure=false;
   bool bankOptionsFailure=false;
   bool bankOptionsHasMore=false;
@@ -302,6 +303,7 @@ class InvestorFixture {
             {...holdingFixture(),'id':'00000000-0000-4000-8000-000000000004','name':'Second shipment'}
             else holdingFixture()],
           'hasMore': statementJourney ? !later : portfolioHasMore,
+          if (portfolioSummary != null) 'summary': portfolioSummary,
         };
       } else if (path == '/api/v1/me/portfolio/$fixtureListingId') {
         body = holdingFixture();

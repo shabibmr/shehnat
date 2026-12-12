@@ -27,6 +27,20 @@ void main(){
   expect(find.text('Partial summary — more holdings are available.'),findsOneWidget);
   expect(find.text('Withdrawal holds · USD 0.00'),findsOneWidget);
  });
+ testWidgets('dashboard uses account-wide status counts with more holdings available',(tester)async{
+  final f=InvestorFixture()
+    ..portfolioHasMore=true
+    ..portfolioSummary={
+      'contributedCents':'15000','refundedCents':'0','holdingCount':'5',
+      'statusCounts':{'live':'2','completed':'2','other':'1'},
+    };
+  await start(tester,f);
+  expect(find.text('Account holdings: 5'),findsOneWidget);
+  expect(find.text('Active holdings: 2'),findsOneWidget);
+  expect(find.text('Completed holdings: 2'),findsOneWidget);
+  expect(find.text('Holdings with other listing statuses: 1'),findsOneWidget);
+  expect(find.text('Holdings shown: 1'),findsOneWidget);
+ });
  testWidgets('dashboard distinguishes posted loss from projected proceeds',(tester)async{
   final f=InvestorFixture()..statementJourney=true;
   await start(tester,f);

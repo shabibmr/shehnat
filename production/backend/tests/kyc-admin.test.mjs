@@ -1,9 +1,10 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {Pool} from 'pg';import {buildApp} from '../dist/app.js';import {syntheticEvidence} from './fixtures/evidence.mjs';import {encryptSnapshot,decryptSnapshot} from '../dist/kyc-evidence.js';
+import {provision} from '../scripts/staff-provision.mjs';
 test('encrypted snapshot roundtrip and tamper rejection',()=>{const env={KYC_ENCRYPTION_KEY_HEX:'ab'.repeat(32),KYC_ENCRYPTION_KEY_ID:'test'};const v=encryptSnapshot({idNumber:'test'},env);assert.deepEqual(decryptSnapshot(v.bytes,v.keyId,v.hash,env),{idNumber:'test'});assert.throws(()=>decryptSnapshot(v.bytes,v.keyId,'bad',env))});
 test('KYC submission to reviewed activation with disposable database and synthetic evidence',{skip:!process.env.DATABASE_URL},async()=>{
  const pool=new Pool({connectionString:process.env.DATABASE_URL});const runtime=process.env.RESTRICTED_ONBOARDING_DATABASE_URL?new Pool({connectionString:process.env.RESTRICTED_ONBOARDING_DATABASE_URL}):pool;const key='ab'.repeat(32);process.env.KYC_ENCRYPTION_KEY_HEX=key;process.env.KYC_ENCRYPTION_KEY_ID='ci';
- const cfg={databaseUrl:process.env.DATABASE_URL,issuer:'https://kyc-ci.invalid/',audience:'ci',jwksUrl:'https://kyc-ci.invalid/jwks',port:8080,swagger:false};
+ const cfg={databaseUrl:process.env.DATABASE_URL,issuer:'https://securetoken.google.com/kyc-ci',audience:'ci',jwksUrl:'https://kyc-ci.invalid/jwks',port:8080,swagger:false};
  const evidence=await syntheticEvidence();const token=crypto.randomUUID(),reviewer=crypto.randomUUID();const app=await buildApp(cfg,runtime,async t=>({issuer:cfg.issuer,subject:t,email:t+'@example.invalid',emailVerified:true}));
  const call=(method,url,t,payload)=>app.inject({method,url,headers:{authorization:'Bearer '+t},...(payload?{payload}:{})});
  try{
@@ -11,7 +12,8 @@ test('KYC submission to reviewed activation with disposable database and synthet
  const u=(await pool.query("INSERT INTO users(email,password_hash,account_type,status,oidc_issuer,oidc_subject) VALUES($1,'test','staff','active',$2,$3) RETURNING id",[reviewer+'@example.invalid',cfg.issuer,reviewer])).rows[0].id;
  await pool.query("INSERT INTO user_roles(user_id,role_id) SELECT $1,id FROM roles WHERE code='reviewer'",[u]);
  await pool.query("UPDATE approval_workflows SET status='published',published_at=now() WHERE code='identity_kyc' AND status='draft'");
- const owner=(await pool.query("INSERT INTO users(email,password_hash,account_type,status) VALUES($1,'test','staff','active') RETURNING id",[crypto.randomUUID()+'@example.invalid'])).rows[0].id;
+ const ownerToken=crypto.randomUUID();
+ const owner=(await pool.query("INSERT INTO users(email,password_hash,account_type,status,oidc_issuer,oidc_subject) VALUES($1,'test','staff','active',$2,$3) RETURNING id",[ownerToken+'@example.invalid',cfg.issuer,ownerToken])).rows[0].id;
  await pool.query("INSERT INTO user_roles(user_id,role_id) SELECT $1,id FROM roles WHERE code='owner'",[owner]);
  const legal=[];for(const code of ['terms_of_service','privacy_notice']){
  const d=(await pool.query("INSERT INTO legal_documents(code,locale,revision,title,body,content_hash,created_by) VALUES($1,'en',1,$1,'Synthetic CI only',encode(sha256(convert_to('Synthetic CI only','UTF8')),'hex'),$2) RETURNING id",[code,owner])).rows[0].id;
@@ -47,12 +49,39 @@ test('KYC submission to reviewed activation with disposable database and synthet
  const missing=await call('POST','/api/v1/me/applications/'+draft.json().id+'/submit',token,{...payload,legalDocumentIds:[crypto.randomUUID(),legal[1]]});assert.equal(missing.statusCode,409,missing.body);
  assert.equal((await pool.query('SELECT count(*)::int n FROM user_consents WHERE user_id=$1',[userId])).rows[0].n,0);
  const deniedEvidence=await call('POST','/api/v1/me/applications/'+draft.json().id+'/submit',token,{...payload,documentVersionIds:[foreignId,docs[1]]});assert.equal(deniedEvidence.statusCode,422,deniedEvidence.body);
- const submitted=await call('POST','/api/v1/me/applications/'+draft.json().id+'/submit',token,payload);assert.equal(submitted.statusCode,200,submitted.body);const id=submitted.json().approvalRequestId;
+ const submitted=await call('POST','/api/v1/me/applications/'+draft.json().id+'/submit',token,payload);assert.equal(submitted.statusCode,200,submitted.body);let id=submitted.json().approvalRequestId;
  const profile=await call('GET','/api/v1/me/kyc/profile',token);assert.equal(profile.statusCode,200,profile.body);assert.equal(profile.json().address.city,'Test city');assert.equal(profile.json().mobile.verified,false);
  assert.equal((await pool.query('SELECT count(*)::int n FROM user_consents WHERE user_id=$1',[userId])).rows[0].n,2);
  const status=await call('GET','/api/v1/me/kyc/applications/'+draft.json().id,token);assert.equal(status.statusCode,200,status.body);assert.equal(status.json().status,'submitted');
  assert.equal((await call('GET','/api/v1/me/kyc/applications/'+draft.json().id,other)).statusCode,404);
 
+ // Exercise the existing return/reject/reopen lifecycle through actual HTTP,
+ // retaining the original immutable revisions and consent receipts.
+ const appId=draft.json().id;
+ const readOwn=async()=>{const r=await call('GET','/api/v1/me/kyc/applications/'+appId,token);assert.equal(r.statusCode,200,r.body);return r.json();};
+ const decide=(requestId,action,reason,who=ownerToken)=>call('POST','/api/v1/staff/kyc/'+requestId+'/decision',who,{version:1,action,...(reason===undefined?{}:{reason})});
+ assert.equal((await decide(id,'return',undefined)).statusCode,400);
+ const firstReturn=await decide(id,'return','Synthetic correction');assert.equal(firstReturn.statusCode,200,firstReturn.body);
+ let ownState=await readOwn();assert.equal(ownState.status,'returned');assert.equal(ownState.revision,1);
+ const resubmit=version=>call('POST','/api/v1/me/applications/'+appId+'/submit',token,{...payload,version});
+ const returnedSubmission=await resubmit(ownState.version);assert.equal(returnedSubmission.statusCode,200,returnedSubmission.body);
+ const firstId=id;id=returnedSubmission.json().approvalRequestId;assert.notEqual(id,firstId);
+ const rejected=await decide(id,'reject','Synthetic final rejection');assert.equal(rejected.statusCode,200,rejected.body);
+ ownState=await readOwn();assert.equal(ownState.status,'rejected');assert.equal(ownState.revision,2);
+ assert.equal((await resubmit(ownState.version)).statusCode,409);
+ const reopenUrl='/api/v1/staff/registrations/'+appId+'/reopen';
+ assert.equal((await call('POST',reopenUrl,reviewer,{version:ownState.version,reason:'Denied'})).statusCode,403);
+ assert.equal((await call('POST',reopenUrl,ownerToken,{version:ownState.version,reason:' '})).statusCode,400);
+ assert.equal((await call('POST',reopenUrl,ownerToken,{version:ownState.version-1,reason:'Stale'})).statusCode,409);
+ const reopened=await call('POST',reopenUrl,ownerToken,{version:ownState.version,reason:'Synthetic owner exception'});assert.equal(reopened.statusCode,200,reopened.body);
+ assert.equal(reopened.json().status,'returned');
+ const replay=await call('POST',reopenUrl,ownerToken,{version:ownState.version,reason:'Synthetic owner exception'});assert.equal(replay.statusCode,409);
+ const finalSubmission=await resubmit(reopened.json().version);assert.equal(finalSubmission.statusCode,200,finalSubmission.body);
+ const rejectedId=id;id=finalSubmission.json().approvalRequestId;assert.notEqual(id,rejectedId);
+ assert.equal((await readOwn()).revision,3);
+ assert.equal((await pool.query('SELECT count(*)::int n FROM application_versions WHERE application_id=$1',[appId])).rows[0].n,3);
+ assert.equal((await pool.query('SELECT count(*)::int n FROM user_consents WHERE user_id=$1',[userId])).rows[0].n,2);
+ assert.equal((await pool.query("SELECT count(*)::int n FROM audit_logs WHERE entity_id=$1 AND action='registration.reopen'",[appId])).rows[0].n,1);
  assert.equal((await call('GET','/api/v1/staff/kyc/'+id,token)).statusCode,403);
  const download='/api/v1/staff/kyc/'+id+'/documents/';
  const history='/api/v1/staff/approvals/'+id+'/history';
@@ -65,6 +94,12 @@ test('KYC submission to reviewed activation with disposable database and synthet
  assert.equal((await call('GET',download+docs[0],reviewer)).statusCode,403);
  assert.equal((await call('GET',download+docs[0],token)).statusCode,403);
  const assigned=await call('POST','/api/v1/staff/approvals/'+id+'/actions',reviewer,{action:'assign',assigneeId:u,version:1});assert.equal(assigned.statusCode,200,assigned.body);let ver=assigned.json().version;
+ // Ordinary operator mutations must not strand a pending assigned review.
+ const staffBefore=(await pool.query('SELECT status,version,token_version FROM users WHERE id=$1',[u])).rows[0];
+ const operatorInput={issuer:cfg.issuer,uid:reviewer,actorId:owner,reason:'Synthetic pending assignment denial',version:staffBefore.version,apply:true};
+ await assert.rejects(provision(pool,{...operatorInput,action:'suspend'}),e=>e.code==='23514');
+ await assert.rejects(provision(pool,{...operatorInput,action:'revoke',role:'reviewer'}),e=>e.code==='23514');
+ assert.deepEqual((await pool.query('SELECT status,version,token_version FROM users WHERE id=$1',[u])).rows[0],staffBefore);
  const detail=await call('GET','/api/v1/staff/kyc/'+id,reviewer);assert.equal(detail.statusCode,200,detail.body);
  const ok=await call('GET',download+docs[0],reviewer);assert.equal(ok.statusCode,200,ok.body);assert.deepEqual(ok.rawPayload,evidence.bytes);assert.equal(ok.headers['cache-control'],'no-store');
  assert.equal(ok.headers['x-content-type-options'],'nosniff');

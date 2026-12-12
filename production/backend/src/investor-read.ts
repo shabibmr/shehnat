@@ -79,7 +79,16 @@ export function registerInvestorRead(app: FastifyInstance, pool: Pool, verify: V
       page AS (SELECT h.id,h.status,h.name,h.listing_version_id,h.stage,h.contributed_cents,h.refunded_cents,h.contribution_count,h.last_contribution_at
         FROM own h ORDER BY h.last_contribution_at DESC,h.id DESC,h.listing_version_id DESC OFFSET $2 LIMIT $3)
       SELECT coalesce((SELECT jsonb_agg(to_jsonb(p) ORDER BY p.last_contribution_at DESC,p.id DESC,p.listing_version_id DESC) FROM page p),'[]'::jsonb) items,
-        (SELECT jsonb_build_object('contributedCents',coalesce(sum(h.contributed_cents::numeric),0)::text,'refundedCents',coalesce(sum(h.refunded_cents::numeric),0)::text,'holdingCount',count(*)::text) FROM own h) summary,
+        (SELECT jsonb_build_object(
+          'contributedCents',coalesce(sum(h.contributed_cents::numeric),0)::text,
+          'refundedCents',coalesce(sum(h.refunded_cents::numeric),0)::text,
+          'holdingCount',count(*)::text,
+          'statusCounts',jsonb_build_object(
+            'live',(count(*) FILTER (WHERE h.status='live'))::text,
+            'completed',(count(*) FILTER (WHERE h.status='completed'))::text,
+            'other',(count(*) FILTER (WHERE h.status NOT IN ('live','completed')))::text
+          )
+        ) FROM own h) summary,
         (SELECT ${digest('h','h.last_contribution_at DESC,h.id DESC,h.listing_version_id DESC')} FROM own h) snapshot`,[party,offset,limit+1]);
     const row=result.rows[0];
     verifySnapshot(req.query.snapshot,row.snapshot);
