@@ -1,0 +1,20 @@
+import type {FastifyInstance} from 'fastify';
+import type {Pool} from 'pg';
+import {actor,customer,ApiError,type Verify} from './auth.js';
+import {tx} from './db.js';
+const uuid={type:'string',pattern:'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'};
+const obj=(properties:Record<string,unknown>)=>({type:'object',additionalProperties:false,required:Object.keys(properties),properties});
+export function registerApplicationComments(app:FastifyInstance,pool:Pool,verify:Verify){
+ app.post<{Params:{id:string};Body:{body:string;visibility:'participant'}}>('/api/v1/applications/:id/comments',{schema:{security:[{bearerAuth:[]}],params:obj({id:uuid}),body:obj({body:{type:'string',minLength:1,maxLength:4000},visibility:{type:'string',enum:['participant']}}),response:{200:obj({id:uuid,applicationId:uuid,visibility:{type:'string',enum:['participant']},createdAt:{type:'string',format:'date-time'}})}}},async(req,reply)=>{
+  reply.header('Cache-Control','no-store');const a=await actor(req,pool,verify);customer(a);
+  const key=req.headers['idempotency-key'];if(typeof key!=='string'||!/^[A-Za-z0-9_.:-]{1,100}$/.test(key))throw new ApiError(400,'idempotency_key_required');
+  try{
+   return await tx(pool,async c=>{
+    const {rows}=await c.query<{result:unknown}>('SELECT public.add_own_application_comment($1,$2,$3,$4,$5) result',[a.id,req.params.id,req.body.body,key,req.id]);
+    const v=rows[0]?.result;
+    if(rows.length!==1||!v||typeof v!=='object'||!('id' in v)||typeof v.id!=='string'||!new RegExp(uuid.pattern).test(v.id)||!('applicationId' in v)||v.applicationId!==req.params.id.toLowerCase()||!('visibility' in v)||v.visibility!=='participant'||!('createdAt' in v)||typeof v.createdAt!=='string'||!Number.isFinite(Date.parse(v.createdAt)))throw new ApiError(503,'comment_unavailable');
+    return {id:v.id,applicationId:v.applicationId,visibility:v.visibility,createdAt:v.createdAt};
+   });
+  }catch(e){const code=(e as {code?:string}).code;if(code==='P0002')throw new ApiError(404,'not_found');if(code==='40001')throw new ApiError(409,'idempotency_conflict');if(code==='22023')throw new ApiError(400,'invalid_request');throw e}
+ });
+}

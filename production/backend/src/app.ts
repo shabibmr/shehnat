@@ -1,4 +1,5 @@
 import {registerLegalConsent} from './legal-consent.js';
+import {registerApplicationComments} from './application-comments.js';
 import {adminReviewResponses} from './admin-read-contracts.js';
 import {adminReadResponses,adminDomainResponses} from './admin-read-contracts.js';
 import {registerMasterData} from './master-data.js';
@@ -107,6 +108,7 @@ export async function buildApp(config:Config,pool:Pool,verify:Verify=verifier(co
  registerInvestorRead(app,pool,verify);
  registerTreasury(app,pool,verify);
  registerLegalConsent(app,pool,verify);
+ registerApplicationComments(app,pool,verify);
  // No decisions or monetary endpoints until complete domain adapters are accepted.
  return app;
 }
