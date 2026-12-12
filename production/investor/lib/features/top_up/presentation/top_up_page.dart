@@ -5,6 +5,11 @@ import 'package:go_router/go_router.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/api/support_reference.dart';
+import 'package:shehnat_investor/features/access/presentation/bloc/access_bloc.dart';
+import 'package:shehnat_investor/features/authentication/domain/repositories/session_repository.dart';
+import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_bloc.dart';
+import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_state.dart';
+import 'package:shehnat_investor/features/investor_data/presentation/financial_scope.dart';
 import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_bloc.dart';
 import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_event.dart';
 import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_state.dart';
@@ -18,28 +23,49 @@ class AddFundsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final api = context.watch<InvestorApi>();
-    return BlocProvider<ReadBloc<TopUpHistory>>(
-      key: ObjectKey(api),
-      create: (_) => ReadBloc<TopUpHistory>(
-        () async => TopUpHistory.fromJson(await api.topUpHistory()),
-        loadMore:(page)async=>page.canLoadMore
-          ? page.append(TopUpHistory.fromJson(await api.topUpHistory(before:page.nextCursor))):page,
-      )..add(const ReadRequested()),
-      child: const _TopUpView(),
+    final auth=context.read<AuthBloc>();
+    final access=context.read<AccessBloc>();
+    final session=context.watch<AuthBloc>().state;
+    final allowed=context.watch<AccessBloc>().state.canOpenWalletCommands;
+    if(session is! AuthAuthenticated||!allowed||!auth.isCurrentSession(session.account)){
+      return const ScaffoldPage(screenId:'WAL-02',title:'Add funds',
+        purpose:'Verified investor access is required.');
+    }
+    final api=context.watch<InvestorApi>();
+    final scope=context.read<FinancialScope>();
+    bool current()=>auth.isCurrentSession(session.account)&&!access.isClosed&&
+        access.state.canOpenWalletCommands&&!scope.isClosed;
+    Future<TopUpHistory> load({String? before}) async {
+      if(!current())throw const SessionRevoked();
+      final page=TopUpHistory.fromJson(await api.topUpHistory(before:before));
+      if(!current())throw const SessionRevoked();
+      return page;
+    }
+    return KeyedSubtree(key:ObjectKey(session.account),child:
+      BlocProvider<ReadBloc<TopUpHistory>>(
+        key:ObjectKey(api),
+        create:(_)=>ReadBloc<TopUpHistory>(()=>load(),loadMore:(page) async =>
+          page.canLoadMore?page.append(await load(before:page.nextCursor)):page
+        )..add(const ReadRequested()),
+        child:_TopUpView(current:current,refreshWallet:(){
+          if(current())scope.refreshWalletReads();
+        }),
+      ),
     );
   }
 }
 
 class _TopUpView extends StatelessWidget {
-  const _TopUpView();
+  const _TopUpView({required this.current,required this.refreshWallet});
+  final bool Function() current;
+  final VoidCallback refreshWallet;
 
   @override
   Widget build(BuildContext context) => ScaffoldPage(
     screenId: 'WAL-02',
     title: 'Add funds',
     purpose: 'Wallet funding is currently unavailable.',
-    children: [
+    children: current() ? [
       const ShehnatCallout(
         lead: 'Payments not available',
         message: 'No approved payment mechanism is connected. Do not send money using this screen or an unverified payment instruction.',
@@ -64,6 +90,7 @@ class _TopUpView extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text('Recorded request status: ${item.status}'),
+                        Text(item.statusExplanation),
                         Text(item.createdAt),
                         if (item.expiresAt != null) Text('Expires: ${item.expiresAt}'),
                         SelectableText('Request: ${item.id}'),
@@ -82,9 +109,16 @@ class _TopUpView extends StatelessWidget {
         },
       ),
       const SizedBox(height: 16),
-      ScreenButton(label: 'Refresh history', onPressed: () =>
-        context.read<ReadBloc<TopUpHistory>>().add(const ReadRequested())),
-      ScreenButton(label: 'Return to wallet', onPressed: () => context.go('/wallet')),
-    ],
+      ScreenButton(label: 'Refresh history', onPressed: () {
+        if(!current())return;
+        context.read<ReadBloc<TopUpHistory>>().add(const ReadRequested());
+        refreshWallet();
+      }),
+      ScreenButton(label: 'Return to wallet', onPressed: () {
+        if(!current())return;
+        refreshWallet();
+        context.go('/wallet');
+      }),
+    ] : const [],
   );
 }
