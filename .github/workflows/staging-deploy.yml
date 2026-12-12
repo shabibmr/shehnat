@@ -10,7 +10,7 @@ jobs:
   deploy:
     if: github.ref == 'refs/heads/main'
     environment: staging
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, macOS, ARM64, shehnat]
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4

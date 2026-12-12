@@ -1,15 +1,15 @@
 name: Financial reference calculator
 on:
   push:
-    paths: ['production/financial-rules/**', '.github/workflows/financial-rules.yml']
+    paths: ['production/financial-rules/**', 'production/backend/**', '.github/workflows/financial-rules.yml']
   pull_request:
-    paths: ['production/financial-rules/**', '.github/workflows/financial-rules.yml']
+    paths: ['production/financial-rules/**', 'production/backend/**', '.github/workflows/financial-rules.yml']
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   calculator:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, macOS, ARM64, shehnat]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

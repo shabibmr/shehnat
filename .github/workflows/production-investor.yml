@@ -3,11 +3,15 @@ on:
   push:
     paths:
       - 'production/investor/**'
+      - 'production/backend/**'
+      - 'database/**'
       - 'production/packages/shehnat_ui/**'
       - '.github/workflows/production-investor.yml'
   pull_request:
     paths:
       - 'production/investor/**'
+      - 'production/backend/**'
+      - 'database/**'
       - 'production/packages/shehnat_ui/**'
       - '.github/workflows/production-investor.yml'
   workflow_dispatch:
@@ -15,7 +19,7 @@ permissions:
   contents: read
 jobs:
   investor:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, macOS, ARM64, shehnat]
     timeout-minutes: 30
     defaults:
       run:

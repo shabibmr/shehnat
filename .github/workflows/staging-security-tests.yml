@@ -1,14 +1,14 @@
 name: Staging security acceptance tests
 on:
   push:
-    paths: ['production/staging/**','production/admin/staging-nginx.conf','.github/workflows/staging-security-tests.yml','.github/workflows/staging-deploy.yml']
+    paths: ['production/staging/**', 'production/backend/**','production/admin/staging-nginx.conf','.github/workflows/staging-security-tests.yml','.github/workflows/staging-deploy.yml']
   pull_request:
-    paths: ['production/staging/**','production/admin/staging-nginx.conf','.github/workflows/staging-security-tests.yml','.github/workflows/staging-deploy.yml']
+    paths: ['production/staging/**', 'production/backend/**','production/admin/staging-nginx.conf','.github/workflows/staging-security-tests.yml','.github/workflows/staging-deploy.yml']
 permissions:
   contents: read
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, macOS, ARM64, shehnat]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
