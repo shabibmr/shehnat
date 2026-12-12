@@ -183,12 +183,42 @@ class HomePage extends StatelessWidget {
           return ShehnatPanel(title:summary==null?(p.hasMore?'Portfolio · loaded page':'Portfolio · loaded records'):'Portfolio summary',child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
             Text('Recorded contributions · USD ${_amount(gross)}'),
             Text('Recorded refunds · USD ${_amount(refunds)}'),
+            Text('Net contributed capital · USD ${_amount((BigInt.parse(gross)-BigInt.parse(refunds)).toString())}'),
+            const Text('Contributions less refunds; not outstanding exposure after settlement.'),
             if(summary!=null)Text('Account holdings: ${summary.holdingCount}'),
             Text('Holdings shown: ${p.items.length}'),
             if(summary==null&&p.hasMore)const Text('Partial summary — more holdings are available.'),
             if(summary==null&&!p.hasMore)const Text('Loaded records only; account-wide totals are unavailable.'),
           ]));
         }),
+        _gap,
+        InvestorReadView(
+          bloc: c.watch<FinancialScope>().postedReturns,
+          hasMore: (returns) => returns.hasMore,
+          builder: (returns) => ShehnatPanel(
+            title: 'Posted settlement summary',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Posted capital · USD ${_amount(returns.loadedCapitalCents)}'),
+                Text('Posted profit / loss · USD ${_amount(returns.loadedProfitLossCents)}'),
+                Text('Recorded payout · USD ${_amount(returns.loadedPayoutCents)}'),
+                if (returns.hasMore)
+                  const Text('Partial posted summary — load more allocations to extend these totals.'),
+                if (returns.isCompleteSnapshot)
+                  const Text('All posted allocations in the verified account snapshot are included.'),
+                if (returns.items.isEmpty && !returns.hasMore)
+                  const Text('No posted settlements'),
+                const Text('Based on loaded posted allocations only. Expected returns are not included; recorded payout is not proof of external payment.'),
+                ShehnatButton(
+                  label: 'View posted settlements',
+                  onPressed: () => c.go('/portfolio'),
+                  variant: ShehnatButtonVariant.secondary,
+                ),
+              ],
+            ),
+          ),
+        ),
         _gap,
         Text('Explore opportunities', style: Theme.of(c).textTheme.titleLarge),
         const SizedBox(height: 16),
@@ -247,7 +277,7 @@ class _DiscoveryViewState extends State<_DiscoveryView> {
   @override
   void initState(){
     super.initState();
-    _search.text=context.read<DiscoveryBloc>().state.query;
+    _search.text=context.read<DiscoveryBloc>().state.filters.query;
   }
   @override
   void dispose(){_search.dispose();super.dispose();}
@@ -255,11 +285,16 @@ class _DiscoveryViewState extends State<_DiscoveryView> {
   Widget build(BuildContext c)=>BlocBuilder<DiscoveryBloc,DiscoveryState>(builder:(c,state){
     final bloc=c.read<DiscoveryBloc>();
     final data=state.data;
+    final options=state.options;
+    final filters=state.filters;
     void change({String? query,String? category,String? origin,String? destination,bool clear=false}){
-      bloc.add(DiscoveryFiltersChanged(query:clear?'':query??state.query,
-        category:clear?null:category==''?null:category??state.category,
-        origin:clear?null:origin==''?null:origin??state.origin,
-        destination:clear?null:destination==''?null:destination??state.destination));
+      final current=bloc.state.filters;
+      bloc.add(DiscoveryFiltersChanged(clear ? allOpportunities : (
+        query: query ?? current.query,
+        category: category == '' ? null : category ?? current.category,
+        origin: origin == '' ? null : origin ?? current.origin,
+        destination: destination == '' ? null : destination ?? current.destination,
+      )));
     }
     Widget filter(String label,Map<String,String> options,String? value,ValueChanged<String?> onChange)=>DropdownButtonFormField<String>(
       key:ValueKey('$label:$value'),initialValue:options.containsKey(value)?value:'',
@@ -269,25 +304,33 @@ class _DiscoveryViewState extends State<_DiscoveryView> {
     return JourneyPage(id:'SHP-01',title:'Opportunities',
       refresh:()=>bloc.add(const DiscoveryRefreshRequested()),
       child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        if(options!=null)
+          // Keep the first opportunity visible on compact screens. Filters are expandable.
+          ExpansionTile(key:const Key('discovery-filters'),title:const Text('Search and filters'),children:[
+            TextFormField(key:const Key('discovery-search'),controller:_search,
+              maxLength:100,
+              decoration:const InputDecoration(labelText:'Search opportunities',counterText:''),onChanged:(v)=>change(query:v)),
+            filter('Category',options.categories,filters.category,(v)=>change(category:v)),
+            filter('Origin country',options.countries,filters.origin,(v)=>change(origin:v)),
+            filter('Destination country',options.countries,filters.destination,(v)=>change(destination:v)),
+            TextButton(onPressed:(){_search.clear();change(clear:true);},child:const Text('Clear filters')),
+          ]),
         if(state.loading)const LinearProgressIndicator(),
         if(state.failed)...[
           const ShehnatCallout(lead:'Unable to load',message:'Refresh to retry shipment discovery.'),
           ShehnatButton(label:'Try again',onPressed:()=>bloc.add(const DiscoveryRefreshRequested())),
         ],
         if(data!=null)...[
-          // Keep the first opportunity visible on compact screens. Filters are expandable.
-          ExpansionTile(title:const Text('Search and filters'),children:[
-            TextFormField(key:const Key('discovery-search'),controller:_search,
-              decoration:const InputDecoration(labelText:'Search opportunities'),onChanged:(v)=>change(query:v)),
-            filter('Category',data.categories,state.category,(v)=>change(category:v)),
-            filter('Origin country',data.countries,state.origin,(v)=>change(origin:v)),
-            filter('Destination country',data.countries,state.destination,(v)=>change(destination:v)),
-            TextButton(onPressed:(){_search.clear();change(clear:true);},child:const Text('Clear filters')),
-          ]),
-          Text('${state.visible.length} opportunities shown'),
-          if(state.visible.isEmpty)ShehnatEmptyState(title:data.listings.isEmpty?'No opportunities available':'No matching opportunities',
-            body:'Check back or change your filters.'),
-          for(final item in state.visible)_ListingTile(item),
+          Text('${data.listings.length} opportunities shown'),
+          if(data.hasMore)const Text('More matching opportunities are available.'),
+          if(data.listings.isEmpty)ShehnatEmptyState(
+            title:filters==allOpportunities?'No opportunities available':'No matching opportunities',
+            body:'Refresh or change your filters.'),
+          for(final item in data.listings)_ListingTile(item),
+          if(state.pageFailed)const InvestorNotice(message:'Unable to load more opportunities. Retry or refresh.'),
+          if(state.loadingMore)const InvestorLoading(more:true,showLabel:false),
+          if(data.hasMore)ShehnatButton(label:state.pageFailed?'Retry more opportunities':'Load more opportunities',
+            onPressed:state.loadingMore?null:()=>bloc.add(const DiscoveryMoreRequested()),variant:ShehnatButtonVariant.secondary),
         ],
       ]));
   });

@@ -128,6 +128,7 @@ final class FinancialScope {
     _wallet?.add(const ReadRequested());
     _listings?.add(const ReadRequested());
     _portfolio?.add(const ReadRequested());
+    _returns?.add(const ReadRequested());
   }
 
   void refreshPortfolioReads(){

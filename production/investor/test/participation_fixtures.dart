@@ -96,13 +96,22 @@ class InvestorFixture {
   List<Map<String,dynamic>> bankOptions=[];
   int bankOptionsReads=0;
   bool topUpHasMore=false;
+  bool topUpInitiationEnabled=false;
+  String? topUpCursor;
   List<Map<String,dynamic>> topUps=[];
+  List<Map<String,dynamic>> olderTopUps=[];
+  final topUpQueries=<Map<String,String>>[];
+  int walletReads=0;
   bool statementJourney=false;
   final statementQueries=<Map<String,String>>[];
   final portfolioQueries=<Map<String,String>>[];
   bool failStatementPage=false;
   bool hideFundedListing=false;
   int listingReads=0;
+  bool discoveryHasMore=false;
+  final discoveryQueries = <Map<String, String>>[];
+  final discoveryResponses = <String, Completer<void>>{};
+  final discoveryRequested = <String, Completer<void>>{};
   bool investmentPermission=true;
   bool profilePermission=true;
   bool equityEligible=false;
@@ -167,9 +176,33 @@ class InvestorFixture {
         };
       } else if (path == '/api/v1/listings') {
         listingReads++;
+        final params = r.url.queryParameters;
+        discoveryQueries.add(params);
+        final query = params['q'] ?? '';
+        final requested = discoveryRequested[query];
+        if (requested != null && !requested.isCompleted) requested.complete();
+        final delayed = discoveryResponses[query];
+        if (delayed != null) await delayed.future;
         if(listingsFailure)return http.Response(jsonEncode({'code':'unavailable'}),503);
+        final unavailable=empty||(hideFundedListing&&committed);
+        final rows = [
+          if (!unavailable) disclosedListing(),
+          if (!unavailable && discoveryHasMore)
+            {...disclosedListing(),'id':'00000000-0000-4000-8000-000000000005','name':'Second opportunity'},
+        ].where((row) {
+          bool matches(String parameter, String field) =>
+              params[parameter] == null || params[parameter] == row[field];
+          return matches('categoryId', 'category_id') &&
+              matches('originCountryId', 'origin_country_id') &&
+              matches('destinationCountryId', 'destination_country_id') &&
+              [row['name'].toString(), 'Food', 'India', 'United Arab Emirates']
+                  .any((value) => value.toLowerCase().contains(query.toLowerCase()));
+        }).toList();
+        final offset = int.parse(params['offset'] ?? '0');
+        final limit = discoveryHasMore ? 1 : 100;
         body = {
-          'items': empty || (hideFundedListing&&committed) ? [] : [disclosedListing()],
+          'items': rows.skip(offset).take(limit).toList(),
+          'hasMore': rows.length > offset + limit,
         };
       } else if (path == '/api/v1/listings/$fixtureListingId') {
         body = disclosedListing();
@@ -205,6 +238,7 @@ class InvestorFixture {
         if (!equityEligible) return http.Response(jsonEncode({'code':'equity_forbidden'}),403);
         body={'currency':'USD','items':[],'nextCursor':null,'financialExecutionEnabled':false,'capitalStatementAvailable':false};
       } else if (path == '/api/v1/me/wallet') {
+        walletReads++;
         body = {
           'currency': 'USD',
           'walletBalanceCents': committed ? '95000' : '100000',
@@ -222,9 +256,12 @@ class InvestorFixture {
       } else if (path == '/api/v1/me/withdrawals') {
         body={'items':[],'hasMore':false,'externalPayoutEnabled':false};
       } else if (path == '/api/v1/me/wallet/top-ups') {
+        topUpQueries.add(r.url.queryParameters);
         if (topUpFailure) return http.Response(jsonEncode({'code':'unavailable'}),503);
-        body = {'currency':'USD','initiationEnabled':false,
-          'unavailableReason':'payment_provider_not_configured','items':topUps, 'hasMore':topUpHasMore};
+        final older=r.url.queryParameters.containsKey('before');
+        body = {'currency':'USD','initiationEnabled':topUpInitiationEnabled,
+          'unavailableReason':'payment_provider_not_configured','items':older?olderTopUps:topUps,
+          'hasMore':!older&&topUpHasMore,'nextCursor':older?null:topUpCursor};
       } else if (path == '/api/v1/me/wallet/transactions') {
         statementQueries.add(r.url.queryParameters);
         if (!statementJourney) {
