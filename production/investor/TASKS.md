@@ -158,6 +158,7 @@ Investor source audited against main at `8090742` (20 incoming commits during re
 ### INV-16 — Demo (P1)
 - Main: test fixtures and debug authentication/preview are not a production demo account workflow.
 - PR #74 candidate: standalone synthetic web package; exact-cent local practice, reset/end and proposed 30-minute expiry, explicit labels, restricted imports and origin-only CSP. Includes interactive local consent/checklist review, sample shipment navigation, immutable local contribution history, review-only funding/withdrawal, sample profile, inbox read marker and treasury example. Uses audited shared shehnat_ui theme and extends static isolation checks and workflow paths to shared UI. No production client or live financial capabilities.
+- Evidence at db07cb87: push 48921118851 and PR 48921122706 passed isolation, analysis, all 6 Flutter tests and release build; both failed before browser execution because Playwright 1.51 cannot install Chromium on Ubuntu 26.04. Candidate pins Ubuntu 24.04; no browser assertions removed.
 - Remaining: fresh integrated CI, browser runtime/CSP and dedicated-origin network/storage acceptance, full production interaction parity (real credential/document/provider paths deliberately excluded), expiry-policy approval and native distribution. Do not reuse a real investor's identity or wallet.
 
 ### INV-17 — Design and accessibility (P0)

@@ -31,8 +31,9 @@ void main() {
     await tester.pumpWidget(InvestorDemoApp(clock: () => DateTime.utc(2026, 12, 11)));
     await tester.tap(find.text('Start demo session'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Explore sample screens'));
-    await tester.tap(find.text('Explore sample screens'));
+    final menu = find.byType(DropdownButton<String>);
+    await tester.ensureVisible(menu);
+    await tester.tap(menu);
     await tester.pumpAndSettle();
     await tester.tap(find.text('KYC and verification').last);
     await tester.pumpAndSettle();
