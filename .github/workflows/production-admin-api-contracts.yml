@@ -1,14 +1,21 @@
 name: Admin API contract generation
 on:
+  workflow_dispatch:
   push:
+    branches: [main]
     paths: ['production/admin/**','production/backend/**','.github/workflows/production-admin-api-contracts.yml']
   pull_request:
+    branches: [main]
     paths: ['production/admin/**','production/backend/**','.github/workflows/production-admin-api-contracts.yml']
 permissions:
   contents: read
+# One run per PR: a new push cancels that PR's older run. Runs on main finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   contracts:
-    runs-on: [self-hosted, macOS, ARM64, shehnat]
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

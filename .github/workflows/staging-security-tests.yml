@@ -1,14 +1,21 @@
 name: Staging security acceptance tests
 on:
+  workflow_dispatch:
   push:
+    branches: [main]
     paths: ['production/staging/**', 'production/backend/**','production/admin/staging-nginx.conf','.github/workflows/staging-security-tests.yml','.github/workflows/staging-deploy.yml']
   pull_request:
+    branches: [main]
     paths: ['production/staging/**', 'production/backend/**','production/admin/staging-nginx.conf','.github/workflows/staging-security-tests.yml','.github/workflows/staging-deploy.yml']
 permissions:
   contents: read
+# One run per PR: a new push cancels that PR's older run. Runs on main finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   test:
-    runs-on: [self-hosted, macOS, ARM64, shehnat]
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
