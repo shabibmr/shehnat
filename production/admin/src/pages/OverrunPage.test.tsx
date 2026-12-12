@@ -2,7 +2,7 @@ import {describe,it,expect,vi} from 'vitest';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {allowedActions,type OverrunQuote} from '../api/overrun';
 import {QueryClient,QueryClientProvider} from '@tanstack/react-query';
-import {QuoteAmounts,RecoveryPanel} from './OverrunPage';
+import {QuoteAmounts,RecoveryPanel,decodeProposalIntent,decodeDecisionIntent} from './OverrunPage';
 vi.mock('../auth/auth',()=>({useMe:vi.fn()}));
 const quote:OverrunQuote={listingId:'listing',listingVersionId:'revision',expenseId:'expense',expenseVersion:2,amountCents:'9007199254740993',budgetExcessCents:'1',proceedsCents:'200',shortfallCents:'100',availableCapitalCents:'0',executionEnabled:false,quoteDigest:'a'.repeat(64),shipmentId:'shipment',canPropose:true};
 describe('overrun safeguards',()=>{
@@ -30,5 +30,25 @@ describe('server command recovery rendering',()=>{
   expect(html).toContain('USD 1.23');
   expect(html).not.toContain('Retry recorded command');
   expect(html).not.toContain('Abandon unresolved command');
+ });
+});
+
+
+describe('saved financial intent validation',()=>{
+ const expense='00000000-0000-0000-0000-000000000001',document='00000000-0000-0000-0000-000000000002';
+ const intent={key:'synthetic-original',expense,payload:{quoteDigest:'a'.repeat(64),expenseVersion:2,reason:'Original reason',documentVersionId:document}};
+ it('restores only the exact original proposal and expense',()=>{
+  expect(decodeProposalIntent(intent,expense)).toEqual(intent);
+  expect(()=>decodeProposalIntent(intent,document)).toThrow();
+  expect(()=>decodeProposalIntent({...intent,payload:null},expense)).toThrow();
+  expect(()=>decodeProposalIntent({...intent,payload:{...intent.payload,expenseVersion:0}},expense)).toThrow();
+  expect(()=>decodeProposalIntent({...intent,payload:{...intent.payload,quoteDigest:'unknown'}},expense)).toThrow();
+  expect(()=>decodeProposalIntent({...intent,payload:{...intent.payload,documentVersionId:'foreign-invalid'}},expense)).toThrow();
+  expect(()=>decodeProposalIntent(null,expense)).toThrow();
+ });
+ it('rejects malformed decisions instead of creating a fresh recovery key',()=>{
+  const decision={key:'synthetic-decision',version:3,action:'approve',reason:'Original decision'};
+  expect(decodeDecisionIntent(decision)).toEqual(decision);
+  for(const invalid of [{...decision,action:'unknown'},{...decision,version:1.5},{...decision,reason:' '},{...decision,key:'not valid'},null])expect(()=>decodeDecisionIntent(invalid)).toThrow();
  });
 });
