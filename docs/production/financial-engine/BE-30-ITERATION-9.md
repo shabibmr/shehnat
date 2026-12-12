@@ -6,3 +6,6 @@ Implement restricted operator metadata pagination client with strict exclusive U
 
 ## Iteration 11
 Positive disposable SQL fixture exercises treasury-authorized import, same-hash replay, original-byte retrieval, exclusive cursor pagination and staff denial. No new grants or financial policy. Prefix 085 collides with main Admin audit migration; coordinated renumbering of unapplied candidate only pending inventory and integration. Fresh SQL acceptance required.
+
+## Iteration 12
+PG17 job 150508895045 and PG18 job 150508895012 reproduced invalid dollar delimiters at line 7. Restore both delimiters and disambiguate finance role variable; preserve all positive lifecycle and denial assertions. Candidate 085/094 become 121/130 with original SQL content; staged inventory through 039 and absent reconciliation history confirmed read-only. Fresh SQL acceptance pending; no posting, certification, live migration or financial activation.

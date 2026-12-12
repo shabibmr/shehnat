@@ -3,15 +3,15 @@ DO $$ BEGIN
  IF has_function_privilege('shehnat_api_trade','public.list_reconciliation_diagnostics(uuid,uuid,integer)','EXECUTE') OR has_function_privilege('shehnat_api_trade','public.read_reconciliation_diagnostic(uuid,uuid)','EXECUTE') THEN RAISE EXCEPTION 'diagnostic history exposed'; END IF;
 END $$;
 -- Positive operator import/replay, exact bytes, exclusive page traversal, and denial.
-DO $
-DECLARE actor uuid; outsider uuid; role_id uuid; first_id uuid; second_id uuid; ordered_ids uuid[];
+DO $$
+DECLARE actor uuid; outsider uuid; finance_role uuid; first_id uuid; second_id uuid; ordered_ids uuid[];
  report_a text:='{ "releaseCertified": false, "note": "first" }'; report_b text:='{ "releaseCertified": false, "note": "second" }';
  hash_a text; hash_b text; page jsonb; retrieved jsonb; denied boolean;
 BEGIN
- SELECT id INTO STRICT role_id FROM public.roles WHERE code='finance' AND is_active;
+ SELECT id INTO STRICT finance_role FROM public.roles WHERE code='finance' AND is_active;
  INSERT INTO public.users(email,password_hash,account_type,status) VALUES(uuidv7()::text||'@example.invalid','!test','staff','active') RETURNING id INTO actor;
  INSERT INTO public.users(email,password_hash,account_type,status) VALUES(uuidv7()::text||'@example.invalid','!test','staff','active') RETURNING id INTO outsider;
- INSERT INTO public.user_roles(user_id,role_id) VALUES(actor,role_id);
+ INSERT INTO public.user_roles(user_id,role_id) VALUES(actor,finance_role);
  hash_a:=encode(sha256(convert_to(report_a,'UTF8')),'hex');hash_b:=encode(sha256(convert_to(report_b,'UTF8')),'hex');
  first_id:=public.import_reconciliation_diagnostic(actor,report_a,hash_a);
  second_id:=public.import_reconciliation_diagnostic(actor,report_b,hash_b);
@@ -29,5 +29,5 @@ BEGIN
  denied:=false;
  BEGIN PERFORM public.list_reconciliation_diagnostics(outsider,NULL,1); EXCEPTION WHEN insufficient_privilege THEN denied:=true; END;
  IF NOT denied THEN RAISE EXCEPTION 'unauthorized metadata listing'; END IF;
-END $;
+END $$;
 ROLLBACK;
