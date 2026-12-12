@@ -12,6 +12,8 @@ Install a verified public SSH key in the deployment account's authorized_keys. O
 location / {
   proxy_pass http://127.0.0.1:18080;
   proxy_set_header Host $host;
+  # Overwrite, never append: the API rate-limits by this address.
+  proxy_set_header X-Forwarded-For $remote_addr;
   proxy_set_header X-Forwarded-Proto https;
   client_max_body_size 8m;
   proxy_read_timeout 60s;

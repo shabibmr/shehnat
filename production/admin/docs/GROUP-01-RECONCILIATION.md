@@ -144,7 +144,7 @@ For previously checked tasks, retain the original scope and historical evidence 
 
 ## Historical branch SHA register — ENG-08
 
-Prior audit found 12 direct ancestry merges, 8 alternative-history merges and 1 superseded branch (#79 via #84). 85 changed branch-file pairs: 32 identical, 53 differing, none absent at that time; targeted semantic checks and PR evidence, not exhaustive line-by-line equivalence. Rechecked both pages of live branch listing (115 total refs) on 2026-12-12: none of the 21 named Admin refs remain. The table archives **prior observed tips**, not present branch heads. No deletion or restoration performed by this checkpoint; no assertion about who removed refs or when. Git commit retention is not guaranteed merely by recording SHA strings.
+Prior audit found 12 direct ancestry merges, 8 alternative-history merges and 1 superseded branch (#79 via #84). 85 changed branch-file pairs: 32 identical, 53 differing, none absent at that time; targeted semantic checks and PR evidence, not exhaustive line-by-line equivalence. Rechecked both pages of live branch listing (115 total refs) on 2026-12-12: none of the 21 named Admin refs remain. The table archives historical commit references: ten ancestry-only commit identities verified as ancestors, eleven matching historical PR heads. The exact final deleted-ref tips are not independently established. No deletion or restoration performed by this checkpoint; no assertion about who removed refs or when. Git commit retention is not guaranteed merely by recording SHA strings.
 
 | Historical ref | Last observed tip | Integration evidence |
 | --- | --- | --- |
@@ -181,7 +181,7 @@ Prior audit found 12 direct ancestry merges, 8 alternative-history merges and 1 
 | ENG-05 | Open | Exact-release browser execution pending. |
 | ENG-06 | Open | No new regression confirmed or fixed in this checkpoint. |
 | ENG-07 | Open | Dependency security review pending. |
-| ENG-08 | Verified (historical SHA register) | All 21 prior SHA strings recorded; refs already absent when rechecked. |
+| ENG-08 | Verified (historical commit register) | All 21 historical commit/PR references verified; exact last deleted-ref tips not independently established. |
 
 No source, migration, environment, release gate, policy, deployment, or branch refs changed except advancing main with these documentation changes. No live or financial activation. Reconcile and run browser acceptance on the selected final main SHA before deployment.
 
@@ -189,3 +189,12 @@ No source, migration, environment, release gate, policy, deployment, or branch r
 ## Subsequent ENG-03/04/06 checkpoint
 
 See [contract and test audit](GROUP-01-CONTRACT-AND-TEST-AUDIT.md). Six shared success-schema gaps recorded; effective Step execution and command receipt defects corrected in source with targeted regression tests authored. ENG-03, ENG-04 and ENG-06 in progress, not verified. Original reconciliation totals unchanged. No fresh CI or live acceptance.
+
+
+## Group 01 — engineering closure (2026-12-12)
+
+**8/8 scoped work packages verified** at integrated Admin engineering baseline `7622786e407d5bf2605f642b11d7cb3df569e290` (PR #97, following PR #92). [Exact-main acceptance run 49009193645](https://github.com/shabibmr/shehnat/actions/runs/49009193645) completed successfully: real stack 17/17 (both previously failing listing tests now passed, including original financial assertions); synthetic Admin Playwright 8/8 (four new amended-Step cases passed); Investor browser contribution locking passed; restricted PG18 and browser-policy jobs passed. [Admin build 49009193522](https://github.com/shabibmr/shehnat/actions/runs/49009193522) and [strict API contracts 49009193632](https://github.com/shabibmr/shehnat/actions/runs/49009193632) passed. Prior exact candidate evidence: 136/136 Admin unit/component tests, 129/129 scoped response contracts, deterministic generated declaration equality, 16 serializer fixtures, reproducible installs and container builds, zero reported Admin runtime/full and backend runtime advisory entries. Scope is engineering reconciliation and focused regression acceptance; not exhaustive testing of every business flow or live policy approval.
+
+ADM-006, ADM-010 and ADM-011 meet their stated local integration, scoped API generation and main review regression engineering requirements. Tracker moves from 54/102 to 57/102 checked; 45 remain open. No staging UAT or cross-browser production acceptance inferred. ENG-08 register: ten ancestry-only archived IDs resolve as ancestors of main, eleven other IDs match historical PR heads. Exact last position of deleted refs cannot independently be reconstructed from current refs; the register is commit/PR evidence, not proof of final deleted branch tips.
+
+**Release caveat:** main has advanced to `a06fdf91749df32a6518dd8eb0b564cb13cc2bbc` through subsequent Investor authentication changes (seven Investor files compared to accepted SHA). Current-main restricted PG18 and Investor validation passed, but browser jobs were deferred at the newer revision. This documentation-only closure records historical exact-SHA engineering acceptance, not release acceptance of the newer main. Before Group 03 test deployment, select the exact release SHA and run all three required browser jobs; no gate relaxation. No staging deployment, migration, production credentials, policy approval or financial activation. Continue Group 02 staging infrastructure/security; residual role/action, live Firebase, cross-browser, financial and business acceptance stay with Groups 02–10.

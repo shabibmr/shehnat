@@ -2,7 +2,7 @@
 
 **Prepared:** 2026-12-12  
 **Audit baseline:** `f761cef1be17684eac7d3b8e3f89b57e5d082540` (main)  
-**Status:** Execution started — Group 01 reconciliation checkpoint; see [evidence matrix](docs/GROUP-01-RECONCILIATION.md).  
+**Status:** Group 01 engineering complete (8/8); exact accepted revision `7622786`; Group 02 next. See [evidence matrix](docs/GROUP-01-RECONCILIATION.md) and closure below.  
 **Scope:** production/admin, required shared backend/database contracts, staging and cross-app acceptance.
 
 ## Objective
@@ -36,11 +36,11 @@ Groups 01 and 02 can run in parallel, then Group 03 establishes restricted stagi
 | ENG-01 | Verified | Reconcile all 102 ADM tasks against current code and acceptance evidence. |
 | ENG-02 | Verified | Update completed, partial and pending classifications while retaining historical evidence. |
 | ENG-03 | Verified | Verify Admin API contracts, generated types and mandatory schema drift checks. |
-| ENG-04 | In progress | Identify missing unit and component tests. |
-| ENG-05 | Open | Execute deferred Admin, Investor and real-stack browser tests on the exact release revision. |
-| ENG-06 | In progress | Fix identified regressions and add focused tests. |
+| ENG-04 | Verified | Identify missing unit and component tests. |
+| ENG-05 | Verified | Execute deferred Admin, Investor and real-stack browser tests on the exact release revision. |
+| ENG-06 | Verified | Fix identified regressions and add focused tests. |
 | ENG-07 | Verified | Verify dependency security and record unresolved findings. |
-| ENG-08 | Verified | Record branch reconciliation and archive all 21 branch HEAD SHAs before separately authorized cleanup. |
+| ENG-08 | Verified | Record branch reconciliation and 21 historical commit/PR references; exact final deleted-ref tips are not independently recoverable. |
 
 ## Group 02 — Staging infrastructure and security
 
@@ -305,3 +305,12 @@ The npm registry successfully generated the exact Firebase 13.5.0 and Vitest 5.1
 ## Dependency acceptance and browser scheduling checkpoint
 
 All eleven workflows passed on candidate `0d9fa96eba71e425b2f0dde5ab01e93116cbc5a4`, including [Admin build and registry audit](https://github.com/shabibmr/shehnat/actions/runs/48998696714), [strict contracts](https://github.com/shabibmr/shehnat/actions/runs/48998696713), [dependency reproducibility](https://github.com/shabibmr/shehnat/actions/runs/48998696721), restricted PG18 and backend integration. Admin runtime and full advisory counts are both zero; 136/136 unit/component tests (38 files), typecheck and production build passed after the locked Firebase 13.5.0/Vitest 5.1.2 upgrade. ENG-07 verified for the audited locked graphs and pinned build references, not a guarantee against unknown vulnerabilities. Added explicit opt-in `Browser-Acceptance: required` main commit trailer and policy unit test. Normal ten-merge batching remains unchanged, manual dispatch still works, PRs still defer, and the exact-main release gate still requires all three actually successful browser jobs. This schedules additional acceptance, never waives it. ENG-04/05/06 remain open for additional browser verification; final merge should use the explicit trailer. No staging deployment, financial gate or migration changes.
+
+
+## Group 01 — engineering closure (2026-12-12)
+
+**8/8 scoped work packages verified** at integrated Admin engineering baseline `7622786e407d5bf2605f642b11d7cb3df569e290` (PR #97, following PR #92). [Exact-main acceptance run 49009193645](https://github.com/shabibmr/shehnat/actions/runs/49009193645) completed successfully: real stack 17/17 (both previously failing listing tests now passed, including original financial assertions); synthetic Admin Playwright 8/8 (four new amended-Step cases passed); Investor browser contribution locking passed; restricted PG18 and browser-policy jobs passed. [Admin build 49009193522](https://github.com/shabibmr/shehnat/actions/runs/49009193522) and [strict API contracts 49009193632](https://github.com/shabibmr/shehnat/actions/runs/49009193632) passed. Prior exact candidate evidence: 136/136 Admin unit/component tests, 129/129 scoped response contracts, deterministic generated declaration equality, 16 serializer fixtures, reproducible installs and container builds, zero reported Admin runtime/full and backend runtime advisory entries. Scope is engineering reconciliation and focused regression acceptance; not exhaustive testing of every business flow or live policy approval.
+
+ADM-006, ADM-010 and ADM-011 meet their stated local integration, scoped API generation and main review regression engineering requirements. Tracker moves from 54/102 to 57/102 checked; 45 remain open. No staging UAT or cross-browser production acceptance inferred. ENG-08 register: ten ancestry-only archived IDs resolve as ancestors of main, eleven other IDs match historical PR heads. Exact last position of deleted refs cannot independently be reconstructed from current refs; the register is commit/PR evidence, not proof of final deleted branch tips.
+
+**Release caveat:** main has advanced to `a06fdf91749df32a6518dd8eb0b564cb13cc2bbc` through subsequent Investor authentication changes (seven Investor files compared to accepted SHA). Current-main restricted PG18 and Investor validation passed, but browser jobs were deferred at the newer revision. This documentation-only closure records historical exact-SHA engineering acceptance, not release acceptance of the newer main. Before Group 03 test deployment, select the exact release SHA and run all three required browser jobs; no gate relaxation. No staging deployment, migration, production credentials, policy approval or financial activation. Continue Group 02 staging infrastructure/security; residual role/action, live Firebase, cross-browser, financial and business acceptance stay with Groups 02–10.
