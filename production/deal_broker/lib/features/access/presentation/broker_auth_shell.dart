@@ -51,7 +51,7 @@ class _BrokerAuthShellState extends State<BrokerAuthShell> with WidgetsBindingOb
   @override Widget build(BuildContext context){
     final i=widget.identity;
     if(i.state==BrokerIdentityState.approved&&access!=null){
-      return DealBrokerApp(key:ValueKey(i.generation),repository:access!,onSignOut:()=>run(i.signOut));
+      return DealBrokerApp(key:ValueKey(i.generation),repository:access!,profileRepository:access!,onSignOut:()=>run(i.signOut));
     }
     final generation=i.generation;
     final repository=onboarding;

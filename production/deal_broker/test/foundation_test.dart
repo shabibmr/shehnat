@@ -73,6 +73,29 @@ void main() {
     }
   });
 
+  test('approved profile read rejects a revoked role before rendering', () async {
+    var profileReads=0;
+    final api=BrokerApiClient('https://example.test',TestSession(),MockClient((request) async {
+      expect(request.method,'GET');
+      return http.Response(switch(request.url.path){
+        '/api/v1/me'=>'{"accountType":"customer","id":"a","partyId":"p","permissions":["listing.create"]}',
+        '/api/v1/me/party'=>'{"id":"p","status":"active","kyc_status":"approved"}',
+        '/api/v1/me/manager-profile'=>++profileReads==3
+          ? '{"role":"revoked","profile":{"trading_name":"Synthetic"}}'
+          : '{"role":"active","profile":{"trading_name":"Synthetic","exposure_limit":"100"}}',
+        _=>throw StateError('Unexpected path'),
+      },200);
+    }));
+    addTearDown(api.invalidate);
+    await expectLater(BrokerAccessRepository(api).approvedProfile(),throwsStateError);
+    expect(profileReads,3);
+  });
+  testWidgets('profile deep link is locked without approval', (tester) async {
+    await tester.pumpWidget(const DealBrokerApp(initialLocation: '/profile'));
+    await tester.pumpAndSettle();
+    expect(find.text('Deal Broker access unavailable'), findsOneWidget);
+    expect(find.text('Broker profile'), findsNothing);
+  });
   testWidgets('protected initial link is denied without approval', (tester) async {
     await tester.pumpWidget(const DealBrokerApp(initialLocation: '/wallet'));
     await tester.pumpAndSettle();

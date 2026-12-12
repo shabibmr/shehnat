@@ -6,13 +6,16 @@ import 'package:cupertino_ui/cupertino_ui.dart' as cupertino;
 import 'package:go_router/go_router.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
 import 'features/access/domain/access_repository.dart';
+import 'features/access/data/broker_access_repository.dart';
+import 'features/onboarding/domain/registration.dart';
 import 'features/access/presentation/bloc/access_bloc.dart';
 import 'features/access/presentation/bloc/access_event.dart';
 import 'features/access/presentation/bloc/access_state.dart';
 
 class DealBrokerApp extends StatefulWidget {
-  const DealBrokerApp({super.key, this.repository = const LockedAccessRepository(), this.initialLocation = '/access', this.onSignOut});
+  const DealBrokerApp({super.key, this.repository = const LockedAccessRepository(), this.initialLocation = '/access', this.onSignOut, this.profileRepository});
   final AccessRepository repository;
+  final BrokerAccessRepository? profileRepository;
   final String initialLocation;
   final VoidCallback? onSignOut;
   @override
@@ -41,8 +44,9 @@ class _DealBrokerAppState extends State<DealBrokerApp> {
       },
       routes: [
         GoRoute(path: '/access', builder: (context, state) => const _AccessPage()),
+        GoRoute(path: '/profile', builder: (context, state) => _ApprovedProfilePage(repository: widget.profileRepository)),
         for (var i = 0; i < _sections.length; i++)
-          GoRoute(path: _sections[i].path, builder: (context, state) => _WorkspacePage(index: i,onSignOut:widget.onSignOut)),
+          GoRoute(path: _sections[i].path, builder: (context, state) => _WorkspacePage(index: i,onSignOut:widget.onSignOut,showProfile:widget.profileRepository!=null)),
       ],
     );
     subscription = access.stream.listen((_) => router.refresh());
@@ -53,7 +57,7 @@ class _DealBrokerAppState extends State<DealBrokerApp> {
   void didUpdateWidget(covariant DealBrokerApp oldWidget) {
     super.didUpdateWidget(oldWidget);
     // Repository replacement must use a new app key; otherwise lock old scope.
-    if (!identical(oldWidget.repository, widget.repository)) {
+    if (!identical(oldWidget.repository, widget.repository) || !identical(oldWidget.profileRepository, widget.profileRepository)) {
       _scopeReplaced = true;
       access.add(const AccessInvalidated());
       router.refresh();
@@ -130,7 +134,8 @@ const _sections = [
 ];
 
 class _WorkspacePage extends StatelessWidget {
-  const _WorkspacePage({required this.index,this.onSignOut});
+  const _WorkspacePage({required this.index,this.onSignOut,required this.showProfile});
+  final bool showProfile;
   final int index;
   final VoidCallback? onSignOut;
   @override
@@ -138,7 +143,7 @@ class _WorkspacePage extends StatelessWidget {
     final section = _sections[index];
     void select(int next) => context.go(_sections[next].path);
     return Scaffold(
-      appBar: AppBar(title: Text(_label(context, section.en, section.ar)),actions:[if(onSignOut!=null) TextButton(onPressed:onSignOut,child:Text(_label(context,'Sign out','تسجيل الخروج')))]),
+      appBar: AppBar(title: Text(_label(context, section.en, section.ar)),actions:[if(showProfile) TextButton(onPressed:()=>context.go('/profile'),child:Text(_label(context,'Profile','الملف الشخصي'))),if(onSignOut!=null) TextButton(onPressed:onSignOut,child:Text(_label(context,'Sign out','تسجيل الخروج')))]),
       body: LayoutBuilder(builder: (context, constraints) {
         final wide = constraints.maxWidth >= 840;
         final content = Center(child: Padding(
@@ -162,6 +167,53 @@ class _WorkspacePage extends StatelessWidget {
           Expanded(child: content),
         ]);
       }),
+    );
+  }
+}
+
+class _ApprovedProfilePage extends StatefulWidget {
+  const _ApprovedProfilePage({required this.repository});
+  final BrokerAccessRepository? repository;
+  @override State<_ApprovedProfilePage> createState()=>_ApprovedProfilePageState();
+}
+
+class _ApprovedProfilePageState extends State<_ApprovedProfilePage> {
+  Map<String,dynamic>? profile;
+  bool loading=true;
+  @override void initState(){super.initState();unawaited(load());}
+  Future<void> load() async {
+    final repository=widget.repository;
+    setState((){profile=null;loading=true;});
+    try{
+      final result=await repository?.approvedProfile();
+      if(mounted&&repository!=null&&repository.isCurrent&&identical(repository,widget.repository)){
+        setState(()=>profile=result);
+      }
+    }catch(_){/* Fail closed; never expose raw errors. */}
+    finally{if(mounted)setState(()=>loading=false);}
+  }
+  @override Widget build(BuildContext context){
+    final value=widget.repository?.isCurrent==true?profile:null;
+    return Scaffold(
+      appBar:AppBar(title:Text(_label(context,'Broker profile','الملف التجاري')),
+        leading:IconButton(icon:const Icon(Icons.arrow_back),onPressed:()=>context.go('/overview')),
+        actions:[TextButton(onPressed:loading?null:load,child:Text(_label(context,'Refresh','تحديث')))]),
+      body:loading?const Center(child:CircularProgressIndicator()):value==null?
+        Center(child:Text(_label(context,'Approved profile unavailable','الملف المعتمد غير متاح'))):
+        ListView(padding:const EdgeInsets.all(24),children:[
+          Text(value['trading_name'] as String),
+          Text(_label(context,'Role: active','الدور: نشط')),
+          if(value['registration_number'] is String)Text(_label(context,'Registration number: ${value['registration_number']}','رقم التسجيل: ${value['registration_number']}')),
+          if(value['trading_activities'] is String)Text(_label(context,'Activities: ${value['trading_activities']}','الأنشطة: ${value['trading_activities']}')),
+          if(value['years_of_experience'] is int)Text(_label(context,'Years of experience: ${value['years_of_experience']}','سنوات الخبرة: ${value['years_of_experience']}')),
+          if(value['previous_shipment_count'] is int)Text(_label(context,'Previous shipments: ${value['previous_shipment_count']}','الشحنات السابقة: ${value['previous_shipment_count']}')),
+          if(value['version'] is int)Text(_label(context,'Profile version: ${value['version']}','نسخة الملف: ${value['version']}')),
+          if(approvedExposureUsd(value['exposure_limit']) case final String amount)
+            Text(_label(context,'Approved exposure limit: $amount','حد التعرض المعتمد: $amount'))
+          else Text(_label(context,'Approved exposure limit unavailable','حد التعرض المعتمد غير متاح')),
+          Text(_label(context,'Used and available exposure unavailable','التعرض المستخدم والمتاح غير متاح')),
+          Text(_label(context,'Profile amendments require an authorized workflow.','تعديل الملف يتطلب إجراء معتمداً.')),
+        ]),
     );
   }
 }

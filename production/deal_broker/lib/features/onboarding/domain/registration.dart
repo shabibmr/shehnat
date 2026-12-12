@@ -148,22 +148,7 @@ String? approvedExposureUsd(Object? value) {
   } else {
     return null;
   }
-  if (!RegExp(r'^[0-9]{1,18}
-  OnboardingSnapshot(this.apps,this.profile,this.identity,this.legal,this.countries,this.recovered,{this.identityReview});
-  final IdentityReview? identityReview;
-  final List<RegistrationApplication> apps;
-  final Json profile,identity,legal;
-  final List<Json> countries,recovered;
-  RegistrationApplication? application(String type){
-    final matching=apps.where((a)=>a.type==type&&a.status!='withdrawn').toList();
-    final active=matching.where((a)=>a.status!='approved').toList();
-    if(active.length>1)throw StateError('Ambiguous application state');
-    return active.isNotEmpty?active.single:matching.firstOrNull;
-  }
-  bool get identityApproved=>identity['kycStatus']=='approved';
-  bool get identityExpired=>identity['kycStatus']=='expired';
-}
-).hasMatch(cents)) {
+  if (!RegExp(r'^[0-9]{1,18}$').hasMatch(cents)) {
     return null;
   }
   final amount = BigInt.parse(cents);
