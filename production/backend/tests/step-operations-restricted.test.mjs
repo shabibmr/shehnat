@@ -104,6 +104,14 @@ test('restricted PostgreSQL HTTP Step evidence: concurrent replay, encrypted sto
   const actual=(await owner.query('SELECT shipment_id,status,evidence_version_id,actual_amount_cents::text AS cents FROM shipment_expenses WHERE id=$1',[proposal.id])).rows[0];
   assert.deepEqual(actual,{shipment_id:f.shipment_id,status:'proposed',evidence_version_id:expenseDoc,cents:'100'});
   await assert.rejects(runtime.query('SELECT * FROM public.shipment_expense_evidence_uploads'),e=>e.code==='42501');
+  // Direct privileged fixture writes still cannot bind this internal proof to
+  // a foreign shipment or Step. The trigger is independent of HTTP checks.
+  const otherShipment=(await owner.query('SELECT id FROM shipments WHERE id<>$1 ORDER BY id LIMIT 1',[f.shipment_id])).rows[0]?.id;
+  assert.ok(otherShipment,'disposable database has a distinct shipment');
+  await assert.rejects(owner.query("INSERT INTO shipment_expenses(shipment_id,category_id,expense_kind,description,planned_amount_cents,actual_amount_cents,status,created_by,evidence_version_id,request_key) VALUES($1,$2,'unplanned','Synthetic foreign proof',0,100,'proposed',$3,$4,$5)",[otherShipment,category,f.owner_id,expenseDoc,randomUUID()]),e=>e.code==='23514'&&e.message.includes('expense evidence belongs to another shipment'));
+  await assert.rejects(owner.query("INSERT INTO shipment_execution_evidence(step_id,document_type,document_version_id,linked_by) VALUES($1,'inspection_report',$2,$3)",[f.second_step,expenseDoc,f.owner_id]),e=>e.code==='23514'&&e.message.includes('expense evidence is not Step evidence'));
+  await assert.rejects(owner.query('UPDATE shipment_expense_evidence_uploads SET shipment_id=$2 WHERE document_version_id=$1',[expenseDoc,otherShipment]));
+  assert.equal((await owner.query('SELECT shipment_id FROM shipment_expense_evidence_uploads WHERE document_version_id=$1',[expenseDoc])).rows[0].shipment_id,f.shipment_id);
   assert.equal((await owner.query('SELECT count(*)::text AS n FROM ledger_transactions')).rows[0].n,baseline);
  }finally{
   if(app)await app.close();

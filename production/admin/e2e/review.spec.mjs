@@ -80,10 +80,12 @@ const addedId='00000000-0000-4000-8000-000000000012';
 const evidenceId='00000000-0000-4000-8000-000000000013';
 const eligibleId='00000000-0000-4000-8000-000000000014';
 const proposalId='00000000-0000-4000-8000-000000000015';
+const expenseProofId='00000000-0000-4000-8000-000000000016';
+const expenseProposalId='00000000-0000-4000-8000-000000000017';
 async function amendedShipment(page,{operations=true,revision=3,invalidReceipt=false,pendingStep=false,assigneeMismatch=false,existingEvidence=false,loseUploadResponse=false,scannerReject=false,trace}={}){
- const commands=[],uploads=[],proposals=[],assigneeReads=[];
- if(trace)Object.assign(trace,{uploads,proposals,assigneeReads});
- let version=2,stepStatus=pendingStep?'pending':'in_progress',stored=existingEvidence;
+ const commands=[],uploads=[],proposals=[],assigneeReads=[],expenseUploads=[],expenseProposals=[];
+ if(trace)Object.assign(trace,{uploads,proposals,assigneeReads,expenseUploads,expenseProposals});
+ let version=2,stepStatus=pendingStep?'pending':'in_progress',stored=existingEvidence,expenseStored=false;
  const listingPath='/listings/'+id,shipmentPath='/api/v1/shipments/'+shipmentId;
  await page.route('**/api/v1/**',async route=>{
   const p=new URL(route.request().url()).pathname;
@@ -144,7 +146,21 @@ async function amendedShipment(page,{operations=true,revision=3,invalidReceipt=f
     {id:addedId,name:'Added inspection',sequenceNo:2,ownerKind:'manager',ownerUserId:null,
      durationDays:1,costCents:'0',requiredDocuments:['inspection_report']}]},
    items:[],incidents:[],hasMore:false,incidentsHasMore:false});
-  if(p===shipmentPath+'/expenses')return reply({items:[],paidCents:'0',hasMore:false,executionEnabled:false});
+  if(p===shipmentPath+'/expense-evidence'){
+   if(route.request().method()==='POST'){
+    expenseUploads.push(route.request().postDataJSON());
+    const replayed=expenseStored;expenseStored=true;
+    return route.fulfill({status:replayed?200:201,json:{shipmentId,documentVersionId:expenseProofId,scanStatus:'clean',replayed}});
+   }
+   return reply({shipmentId,items:expenseStored?[{documentVersionId:expenseProofId,filename:'expense.pdf',mimeType:'application/pdf',sizeBytes:'12',uploadedAt:requestedAt}]:[],hasMore:false});
+  }
+  if(p===shipmentPath+'/expenses'){
+   if(route.request().method()==='POST'){
+    expenseProposals.push({body:route.request().postDataJSON(),key:route.request().headers()['idempotency-key']});
+    return route.fulfill({status:201,json:{id:expenseProposalId,status:'proposed',version:1,replayed:false}});
+   }
+   return reply({items:[],paidCents:'0',hasMore:false,executionEnabled:false});
+  }
   return route.fulfill({status:404,json:{code:'not_found',requestId:'test-unexpected'}});
  });
  await signIn(page,listingPath);
@@ -282,4 +298,24 @@ test('scanner rejection never selects evidence or authorizes a completion',async
  await expect(page.getByLabel('inspection_report (required)',{exact:true})).toHaveValue('');
  await expect(page.getByRole('button',{name:'Confirm transition',exact:true})).toBeDisabled();
  expect(trace.uploads).toHaveLength(1);expect(commands).toEqual([]);
+});
+
+test('scoped expense evidence upload remains nonfinancial until explicit unplanned expense proposal',async({page})=>{
+ const trace={};const commands=await amendedShipment(page,{trace});
+ const form=page.getByRole('region',{name:'Unplanned expense proposal'});
+ const panel=form.getByRole('group',{name:'Shipment-scoped expense evidence'});
+ await panel.getByLabel('Expense evidence file').setInputFiles({name:'expense.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-expense')});
+ await panel.getByRole('button',{name:'Upload and scan expense evidence'}).click();
+ await expect(form.getByLabel('Clean expense evidence version UUID')).toHaveValue(expenseProofId);
+ expect(trace.expenseUploads).toHaveLength(1);expect(trace.expenseProposals).toEqual([]);expect(commands).toEqual([]);
+ await form.getByLabel('Active expense category UUID').fill(id);
+ await form.getByLabel('Description',{exact:true}).fill('Synthetic unplanned cost');
+ await form.getByLabel('Amount (USD)').fill('1.25');
+ await form.getByLabel('Confirm expense proposal, category and evidence').check();
+ await form.getByRole('button',{name:'Submit proposal',exact:true}).click();
+ await expect(form.getByRole('status')).toContainText(expenseProposalId);
+ expect(trace.expenseProposals).toHaveLength(1);
+ expect(trace.expenseProposals[0].body).toEqual({categoryId:id,kind:'unplanned',description:'Synthetic unplanned cost',amountCents:'125',documentVersionId:expenseProofId});
+ expect(trace.expenseProposals[0].key).toMatch(/^[0-9a-f-]{36}$/i);
+ expect(commands).toEqual([]);
 });
