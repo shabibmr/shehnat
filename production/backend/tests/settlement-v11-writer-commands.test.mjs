@@ -116,7 +116,7 @@ test('PostgreSQL scoped settlement barrier excludes real financial domain comman
   const treasuryTemplate=await readFile(new URL('../../../database/tests/treasury_race_fixture.sql',import.meta.url),'utf8');
   const treasuryEnd='END $$;\nCOMMIT;';
   assert.equal(treasuryTemplate.split(treasuryEnd).length,2);
-  await owner.query(treasuryTemplate.replaceAll('ci_funding_race_fixture',names[4]).replace(treasuryEnd,()=>" UPDATE system_settings SET value='false'::jsonb WHERE key IN ('finance.internal_funding_enabled','finance.treasury_funding_enabled');\n"+treasuryEnd));
+  await owner.query(treasuryTemplate.replaceAll('ci_funding_race_fixture',names[4]).replace("'synthetic_funding_test'","'ci_writer_treasury_'||replace(uuidv7()::text,'-','')").replace(treasuryEnd,()=>" UPDATE system_settings SET value='false'::jsonb WHERE key IN ('finance.internal_funding_enabled','finance.treasury_funding_enabled');\n"+treasuryEnd));
   const tr=(await owner.query('SELECT * FROM public.ci_v11_writer_treasury')).rows[0];assert.ok(tr);
   await race({name:'Treasury overdue funding execution',lid:tr.listing_id,sql:"SELECT public.execute_overdue_treasury($1,$2) result",args:[tr.request_id,tr.checker_id],gates:['finance.internal_funding_enabled','finance.treasury_funding_enabled'],check:async(r,c)=>{assert.equal((await c.query('SELECT status FROM public.funding_requests WHERE id=$1',[tr.request_id])).rows[0].status,'executed');assert.equal((await c.query('SELECT balance_cents::text n FROM public.ledger_balances WHERE account_id=$1',[tr.escrow_id])).rows[0].n,'100001')}});
 
