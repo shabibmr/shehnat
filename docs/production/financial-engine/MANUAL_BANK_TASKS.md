@@ -25,8 +25,8 @@ Migration numbers: 149 and 150 are reserved by PR #124. Start at 152 and recheck
 - [x] MB-22 — Migration and commands for Withdrawals: `approved` → `processing` (claimed, then sent recorded) → `paid` or `failed`. Replaces the guard that blocks these states. Holds become `consumed` or `released`; reject is blocked once claimed.
 - [x] MB-23 — Reversal of a posted Top-up, two-person.
 - [x] MB-24 — Staff queue and detail endpoints; regenerate Admin API types.
-- [x] MB-25 — Confirm Top-up and Withdrawal history reads correctly for both Investors and Deal Brokers, including `paid` and `failed`. Checked through the API for both roles and in the Investor app. The Deal Broker app has no Top-up history or Withdrawal screens.
-- [ ] MB-36 — Deal Broker app: Wallet history and Withdrawal request screens.
+- [x] MB-25 — Confirm Top-up and Withdrawal history reads correctly for both Investors and Deal Brokers, including `paid` and `failed`. Checked through the API for both roles and in the Investor app.
+- [x] MB-36 — Deal Broker app: Wallet history and Withdrawal request screens.
 
 ## 3. Admin screens
 

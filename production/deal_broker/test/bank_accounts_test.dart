@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
@@ -75,6 +76,7 @@ void main(){
   });
 
   testWidgets('approved broker opens bank accounts from the wallet and removes one',(tester)async{
+    FlutterSecureStorage.setMockInitialValues({});
     tester.view.physicalSize=const Size(400,1600);
     tester.view.devicePixelRatio=1;
     addTearDown(tester.view.resetPhysicalSize);

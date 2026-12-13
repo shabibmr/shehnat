@@ -22,6 +22,8 @@ import 'features/listings/presentation/owned_listings_page.dart';
 import 'features/listings/presentation/listing_detail_page.dart';
 import 'features/bank_accounts/data/bank_account_repository.dart';
 import 'features/bank_accounts/presentation/bank_accounts_page.dart';
+import 'features/wallet/data/wallet_repository.dart';
+import 'features/wallet/presentation/wallet_page.dart';
 import 'features/approvals/data/listing_review_repository.dart';
 import 'features/approvals/presentation/listing_review_page.dart';
 import 'features/planning/data/planning_repository.dart';
@@ -52,6 +54,7 @@ class _DealBrokerAppState extends State<DealBrokerApp> {
   late final ListingReviewRepository? reviews;
   late final PlanningRepository? planning;
   late final BankAccountRepository? banks;
+  late final WalletRepository? wallet;
 
   @override
   void initState() {
@@ -92,6 +95,11 @@ class _DealBrokerAppState extends State<DealBrokerApp> {
       if(!allowed)throw StateError('Bank command unavailable');
       return api.post(path,body);
     });
+    // Own Wallet; the only command is a reviewed Withdrawal request.
+    wallet=api==null?null:WalletRepository(api,(path,body,{idempotencyKey}) async {
+      if(path!='/api/v1/me/withdrawals/reviewed')throw StateError('Wallet command unavailable');
+      return api.post(path,body,idempotencyKey:idempotencyKey);
+    },storage:const PlatformDepositStorage());
     router = GoRouter(
       initialLocation: widget.initialLocation,
       redirect: (context, state) {
@@ -179,7 +187,7 @@ class _DealBrokerAppState extends State<DealBrokerApp> {
             body:BankAccountsPage(repository:repo));
         }),
         for (var i = 0; i < _sections.length; i++)
-          GoRoute(path: _sections[i].path, builder: (context, state) => _WorkspacePage(index: i,onSignOut:widget.onSignOut,showProfile:widget.profileRepository!=null,listings:listings,api:widget.profileRepository?.api)),
+          GoRoute(path: _sections[i].path, builder: (context, state) => _WorkspacePage(index: i,onSignOut:widget.onSignOut,showProfile:widget.profileRepository!=null,listings:listings,wallet:wallet,api:widget.profileRepository?.api)),
       ],
     );
     subscription = access.stream.listen((_) => router.refresh());
@@ -267,7 +275,8 @@ const _sections = [
 ];
 
 class _WorkspacePage extends StatelessWidget {
-  const _WorkspacePage({required this.index,this.onSignOut,required this.showProfile,this.listings,this.api});
+  const _WorkspacePage({required this.index,this.onSignOut,required this.showProfile,this.listings,this.wallet,this.api});
+  final WalletRepository? wallet;
   final BrokerApiClient? api;
   final ListingsRepository? listings;
   final bool showProfile;
@@ -282,6 +291,7 @@ class _WorkspacePage extends StatelessWidget {
       body: LayoutBuilder(builder: (context, constraints) {
         final wide = constraints.maxWidth >= 840;
         final repo=listings;
+        final money=wallet;
         final Widget content = repo!=null&&repo.isCurrent&&index==0
           ? BrokerOverviewPage(repository:repo,onListings:()=>context.go('/listings'))
           : repo!=null&&repo.isCurrent&&index==1
@@ -289,12 +299,12 @@ class _WorkspacePage extends StatelessWidget {
           : index==2&&api!=null&&api!.session.isCurrent
           ? _Batch3ReadScope(key:ObjectKey(api),api:api!,builder:(actor)=>OperationsDashboard(
               repository:_readShipments(api!,actor),onOpen:(id,shipment)=>context.push('/listings/$id/shipments/$shipment')))
+          : index==3&&money!=null&&money.isCurrent
+          ? WalletPage(repository:money,onBankAccounts:()async{await context.push('/bank-accounts');})
           : Center(child: Padding(
           padding: const EdgeInsets.all(24),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Text(_label(context, 'Features pending integration', 'الميزات قيد الربط')),
-            if(index==3&&api!=null&&api!.session.isCurrent)
-              TextButton(onPressed:()=>context.push('/bank-accounts'),child:Text(_label(context,'Bank accounts','الحسابات المصرفية'))),
           ]),
         ));
         if (!wide) {
