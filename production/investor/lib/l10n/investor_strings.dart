@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/features/portfolio/domain/listing_group.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Common application copy, separated from widgets for future translation.
@@ -9,6 +10,18 @@ class InvestorStrings {
       Localizations.of<InvestorStrings>(context, InvestorStrings) ??
       const InvestorStrings();
   static const delegate = _InvestorStringsDelegate();
+
+  String get listingFilter => 'Filter by listing status';
+  String get loadedHoldingsOnly => 'Filters apply to loaded holdings. Load more to see older positions.';
+  String get noMatchingHoldings => 'No matching holdings in the loaded records.';
+  String listingGroup(ListingGroup group) => switch (group) {
+    ListingGroup.all => 'All',
+    ListingGroup.active => 'Active',
+    ListingGroup.completed => 'Completed',
+    ListingGroup.cancelled => 'Cancelled',
+    ListingGroup.other => 'Other',
+  };
+  String listingStatus(String status) => 'Listing status · ${listingGroup(ListingGroup.fromStatus(status))}';
 
   String get home => 'Home';
   String get shipments => 'Shipments';

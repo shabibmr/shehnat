@@ -106,6 +106,7 @@ class InvestorFixture {
   int walletReads=0;
   bool statementJourney=false;
   final statementQueries=<Map<String,String>>[];
+  List<Map<String, dynamic>>? recentWalletItems;
   final portfolioQueries=<Map<String,String>>[];
   bool failStatementPage=false;
   bool hideFundedListing=false;
@@ -266,7 +267,14 @@ class InvestorFixture {
           'hasMore':!older&&topUpHasMore,'nextCursor':older?null:topUpCursor};
       } else if (path == '/api/v1/me/wallet/transactions') {
         statementQueries.add(r.url.queryParameters);
-        if (!statementJourney) {
+        final recent = recentWalletItems;
+        if (r.url.queryParameters['limit'] == '5' && recent != null) {
+          final items = recent.take(5).toList();
+          body = {
+            'items': items,
+            'nextCursor': recent.length > items.length ? items.last['id'] : null,
+          };
+        } else if (!statementJourney) {
           body = {'items': [], 'nextCursor': null};
         } else {
           const latest = '00000000-0000-4000-8000-000000000003';
