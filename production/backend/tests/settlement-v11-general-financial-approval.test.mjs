@@ -110,6 +110,38 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
   await assert.rejects(runtime.query('SELECT * FROM public.settlement_v11_execution_receipts'),/permission denied/i);
   const enable=async()=>tx.query("UPDATE public.system_settings SET value='true'::jsonb WHERE key=ANY($1)",[[gate,executionGate,'finance.internal_funding_enabled']]);
   const close=async()=>tx.query("UPDATE public.system_settings SET value='false'::jsonb WHERE key=ANY($1)",[[gate,executionGate,'finance.internal_funding_enabled']]);
+
+  // Per-listing writer exclusion: real competing sessions, no sleeps.
+  const scopedGate='finance.v11_scoped_settlement_locking_enabled';
+  assert.equal((await owner.query('SELECT public.v11_scoped_settlement_locking_enabled() enabled')).rows[0].enabled,false);
+  const blocker=await owner.connect(),competitor=await owner.connect();
+  const scopedLock='SELECT public.lock_v11_listing_settlement_sources($1)';
+  try {
+   await blocker.query('BEGIN');await competitor.query('BEGIN');
+   await blocker.query("SET LOCAL statement_timeout='3s'");await competitor.query("SET LOCAL statement_timeout='3s'");
+   // Actual legacy listing DML holds a shared writer barrier until rollback.
+   await blocker.query('UPDATE public.listings SET version=version+1 WHERE id=$1',[n.listing_id]);
+   await competitor.query('SAVEPOINT same_listing');
+   await assert.rejects(competitor.query(scopedLock,[n.listing_id]),e=>e.code==='55P03');
+   await competitor.query('ROLLBACK TO SAVEPOINT same_listing');
+   await competitor.query(scopedLock,[old.listing_id]); // unrelated listing can lock
+   await competitor.query('ROLLBACK');await blocker.query('ROLLBACK');
+   await blocker.query('BEGIN');await blocker.query(scopedLock,[n.listing_id]);
+   await competitor.query('BEGIN');await competitor.query("SET LOCAL statement_timeout='3s'");
+   await competitor.query('SAVEPOINT same_writer');
+   await assert.rejects(competitor.query('UPDATE public.listings SET version=version+1 WHERE id=$1',[n.listing_id]),e=>e.code==='55P03');
+   await competitor.query('ROLLBACK TO SAVEPOINT same_writer');
+   await competitor.query('UPDATE public.listings SET version=version+1 WHERE id=$1',[old.listing_id]);
+   // A generic escrow movement also has to enter the listing barrier.
+   await competitor.query('SAVEPOINT escrow_writer');
+   const ext=(await competitor.query("SELECT id FROM public.ledger_accounts WHERE code='external:clearing'")).rows[0].id;
+   const legs=JSON.stringify([{account_id:ext,amount_cents:'-1'},{account_id:n.escrow_id,amount_cents:'1'}]);
+   await assert.rejects(competitor.query("SELECT public.ledger_post('disposable_writer_probe',$1,$2::jsonb)",['writer-probe:'+randomUUID(),legs]),e=>e.code==='55P03');
+   await competitor.query('ROLLBACK TO SAVEPOINT escrow_writer');
+   await competitor.query('ROLLBACK');await blocker.query('ROLLBACK');
+  } finally {await blocker.query('ROLLBACK').catch(()=>{});await competitor.query('ROLLBACK').catch(()=>{});blocker.release();competitor.release()}
+  await assert.rejects(runtime.query(scopedLock,[n.listing_id]),/permission denied/i);
+  await assert.rejects(runtime.query('SELECT public.v11_resolve_writer_listing($1,$2::jsonb)',['listings',JSON.stringify({id:n.listing_id})]),/permission denied/i);
   const executionBefore=await count();
   await tx.query('BEGIN');await enable();
   await reject(executionSql,[n.maker,...execArgs.slice(1)],/independent settlement executor/);
@@ -121,6 +153,7 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
   assert.equal((await owner.query('SELECT count(*)::text n FROM public.outbox_events WHERE dedupe_key=$1',['settlement-v11:'+p.diagnosticId])).rows[0].n,'0');
   assert.equal((await owner.query('SELECT status FROM public.listings WHERE id=$1',[n.listing_id])).rows[0].status,'live');
   await tx.query('BEGIN');await enable();
+  await tx.query("UPDATE public.system_settings SET value='true'::jsonb WHERE key=$1",[scopedGate]);
   const executed=(await tx.query(executionSql,execArgs)).rows[0].result;
   assert.equal(executed.status,'posted');assert.equal(executed.listingStatus,'completed');assert.equal(executed.stage,6);
   assert.equal(executed.zeroDistribution,false);assert.ok(executed.journalId);
@@ -134,6 +167,11 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
   assert.equal((await tx.query('SELECT derived_stage FROM public.listing_progress WHERE listing_id=$1',[n.listing_id])).rows[0].derived_stage,6);
   assert.equal((await tx.query('SELECT count(*)::text n FROM public.outbox_events WHERE dedupe_key=$1',['settlement-v11:'+p.diagnosticId])).rows[0].n,'1');
   // Force all deferred validation while the transaction is still disposable.
+{
+  const heldGlobal=(await tx.query("SELECT count(*)::int n FROM pg_locks WHERE pid=pg_backend_pid() AND locktype='relation' AND granted AND mode='ShareRowExclusiveLock' AND relation IN ('public.shipments'::regclass,'public.contributions'::regclass,'public.ledger_entries'::regclass)")).rows[0].n;
+  assert.equal(heldGlobal,0);
+}
+  await tx.query("UPDATE public.system_settings SET value='false'::jsonb WHERE key=$1",[scopedGate]);
   await tx.query('SET CONSTRAINTS ALL IMMEDIATE');await close();await tx.query('COMMIT');
   assert.deepEqual((await owner.query(executionSql,execArgs)).rows[0].result,executed);
   assert.equal((await owner.query('SELECT status FROM public.settlements WHERE id=$1',[executed.settlementId])).rows[0].status,'posted');
@@ -197,6 +235,7 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
   const zeroBefore=await count();
   const zargs=[z.finance_id,zp.p.diagnosticId,zp.c.candidateHash,zd.planHash];
   await tx.query('BEGIN');await enable();
+  await tx.query("UPDATE public.system_settings SET value='true'::jsonb WHERE key=$1",[scopedGate]);
   const ze=(await tx.query(executionSql,zargs)).rows[0].result;
   assert.equal(ze.zeroDistribution,true);assert.equal(ze.journalId,null);assert.equal(ze.status,'posted');assert.equal(ze.stage,6);
   assert.deepEqual((await tx.query(executionSql,zargs)).rows[0].result,ze);
@@ -205,6 +244,11 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
   assert.equal((await tx.query('SELECT count(*)::text n FROM public.settlement_distributions WHERE settlement_version_id=$1',[ze.settlementVersionId])).rows[0].n,'0');
   assert.equal((await tx.query('SELECT ledger_transaction_id FROM public.settlements WHERE id=$1',[ze.settlementId])).rows[0].ledger_transaction_id,null);
   assert.equal((await tx.query('SELECT count(*)::text n FROM public.outbox_events WHERE dedupe_key=$1',['settlement-v11:'+zp.p.diagnosticId])).rows[0].n,'1');
+{
+  const heldGlobal=(await tx.query("SELECT count(*)::int n FROM pg_locks WHERE pid=pg_backend_pid() AND locktype='relation' AND granted AND mode='ShareRowExclusiveLock' AND relation IN ('public.shipments'::regclass,'public.contributions'::regclass,'public.ledger_entries'::regclass)")).rows[0].n;
+  assert.equal(heldGlobal,0);
+}
+  await tx.query("UPDATE public.system_settings SET value='false'::jsonb WHERE key=$1",[scopedGate]);
   await tx.query('SET CONSTRAINTS ALL IMMEDIATE');await close();await tx.query('COMMIT');
   const zeroAfter=await count();assert.equal(zeroAfter.journals,zeroBefore.journals);assert.equal(BigInt(zeroAfter.settlements),BigInt(zeroBefore.settlements)+1n);
   assert.deepEqual((await owner.query(executionSql,zargs)).rows[0].result,ze);
