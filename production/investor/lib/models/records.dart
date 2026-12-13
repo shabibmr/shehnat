@@ -1,3 +1,5 @@
+import 'package:shehnat_investor/features/wallet_statement/domain/statement_totals.dart';
+import 'package:shehnat_investor/features/wallet_statement/data/statement_totals_reader.dart';
 import 'package:shehnat_investor/models/json_read.dart';
 
 /// `GET /api/v1/me`. Account state and KYC state stay on [Party].
@@ -316,7 +318,8 @@ class WalletTransaction {
 }
 
 class WalletTransactions {
-  const WalletTransactions({required this.items, required this.nextCursor});
+  const WalletTransactions({required this.items, required this.nextCursor, this.totals});
+  final StatementTotals? totals;
 
   factory WalletTransactions.fromJson(Map<String, dynamic> json) {
     final cursor = json.containsKey('nextCursor') ? json['nextCursor'] : null;
@@ -325,6 +328,7 @@ class WalletTransactions {
     }
     return WalletTransactions(
       items: reqItems(json, WalletTransaction.fromJson),
+      totals: json.containsKey('summary') ? readStatementTotals(asMap(json['summary'])) : null,
       nextCursor: cursor as String?,
     );
   }
