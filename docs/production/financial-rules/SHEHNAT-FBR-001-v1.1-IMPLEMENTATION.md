@@ -57,3 +57,6 @@ PR #133 merged into main, owning 152–156. The eight unmerged Batch 4 migration
 
 ## Cycle 17 prerequisite correction
 167 positive independent financial approval regression failed identically on PG17/18 (272/273) due to PL/pgSQL record/SQL alias collision, SQLSTATE 42703. Rename local source-validator record and balance variables to distinct names, preserving exact source predicates and typed approval checks. No new gate or 007 change. Atomic posting remains pending verified approval prerequisite; all 19 items retained.
+
+## Cycle-to-task traceability (2026-12-14)
+See [Backend cycle-to-task matrix](../BACKEND-BATCH4-CYCLE-TASK-MATRIX.md) for all 19 confirmed policy items, their delivery and acceptance cycles, all 25 residuals and explicit unresolved policies. No new policy, activation or acceptance; all existing requirements preserved.
