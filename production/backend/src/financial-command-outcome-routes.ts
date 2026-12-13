@@ -16,7 +16,7 @@ export function registerFinancialCommandOutcomes(app:FastifyInstance,pool:Pool,v
   type:'object',additionalProperties:false,required:['family','key','kind','targetId','payload'],properties:{
    family:{type:'string',enum:['sales','overrun']},key:{type:'string',pattern:'^[A-Za-z0-9_.:-]{1,100}$'},
    kind:{type:'string',minLength:1,maxLength:40},targetId:uuid,payload:{type:'object',maxProperties:6}
-  }}},async(req,reply)=>{
+  }}}},async(req,reply)=>{
   const a=await actor(req,pool,verify);if(a.account_type!=='staff')throw new ApiError(403,'staff_required');
   const b=req.body,payload=JSON.stringify(b.payload);if(Buffer.byteLength(payload,'utf8')>16384)throw new ApiError(400,'invalid_request');
   reply.header('Cache-Control','no-store');

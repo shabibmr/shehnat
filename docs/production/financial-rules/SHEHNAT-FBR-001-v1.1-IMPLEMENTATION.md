@@ -1,0 +1,26 @@
+# SHEHNAT-FBR-001 v1.1 — implementation register (14 December 2026)
+Owner-confirmed policy items as supplied in current development instruction. This is an implementation reconciliation, not a substitute for the complete signed 22-decision specification. 19 consolidated items available; other three not inferred. No activation, publication, or live execution. Preserve v1.0 historical calculator, pinned terms and rules. Source: business requirements §§5.4,6.3,11, ADRs 0001–0004/0023, v1.0 candidate and explicit owner decisions.
+
+| Owner item | This cycle | Remaining production implementation |
+|---|---|---|
+| 1 Half-up fee, capped | Versioned pure calculation | Bind to trusted immutable rule and source records |
+| 2 Largest remainder all contributors | Existing signed exact allocator reused | Complete source/beneficiary validation |
+| 3 Loss beyond capital | Exceptional review required, no distribution | Typed individual approval/exception lifecycle |
+| 4 Zero distribution | Nonposting plan, separate independent approval required | Durable approval and completion without artificial journal |
+| 5 Suspended participant wallet credit | Wallet destination, restriction remains explicit | Verify existing wallet/withdrawal compliance at posting |
+| 6 Shareholder aggregate floor, remainder reserve | Pure calculation on pinned share bps | Trusted shareholder classification and distribution ledger |
+| 7 Odd cent buyer | Pure split, same beneficiary once | Source-bound buyer/manager identities |
+| 8 Reserve to Treasury | Independent owner-approved transfer plan, balance bound | Actual owner authorization, durable command and journal |
+| 9 Late recovery | Original contributor exact allocation, no fee or manager share | BE-20-R5 trusted source, approval, immutable posting |
+| 10 Treasury late recovery | Verified principal/profit evidence required; split profit only | Accounting classification and receipt evidence |
+| 11 Correction | Version-bound reference adjustment and hash, historical rows unchanged | Immutable adjustment tables, real authorization and atomic journal |
+| 12 Unrecovered overpayment | Recoverable plan, no automatic debit or negative wallet | Receivable ledger, audited recovery workflow; no offsets inferred |
+| 13 Approved unpaid expense | Outstanding recognized as cost, listing-specific retention | Liability records, escrow protection and independent approval |
+| 14 Expense payment | Protected balance and liability decrement, no second cost deduction | Actual payable settlement and reconciliation |
+| 15 Unused retention | Independently reviewed release limit; allocation/fee policy unresolved | Adjustment posting after policy and allocation validation |
+| 16 Excess retained expense | Case-specific review required | Typed case approval and funding treatment |
+| 17 Investor completion separate from closure | Distinct closure candidate, no authority | Persist separate lifecycle, integration and stage semantics |
+| 18 Related-party comparison | Required documented comparison, review separation, no tolerance | Actual document validation and independent reviewer access |
+| 19 Sharia approval | Owner confirmation recorded; documentary verification pending | Compliance evidence verification before release |
+
+Explicit unresolved: expense-adjustment fee treatment, recovery offsets, active-listing transition, provider-specific policies, additional decisions not supplied. All plans are non-executable; actor IDs, approval IDs, evidence flags and classifications are inputs, not verified authority. No changes to migration 007, existing versions, or financial gates. Need authoritative database-backed source validation, exact locked proposal/approval, atomic journals, idempotency/receipts, application contracts and PG17/18/browser/staging acceptance. No residual closed.
