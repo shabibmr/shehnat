@@ -55,6 +55,9 @@ class NewBankAccount {
   // Mirror only the merged bank-accounts.ts transport format checks.
   // Country eligibility and ownership remain server-authoritative.
   void validateDetails() {
+    if ([bankName, holderName].any((value) => value.trim().isEmpty || value.trim().runes.length > 200)) {
+      throw const BankDetailsException('invalid_bank_names');
+    }
     String compact(String value) => value.replaceAll(RegExp(r'[\s-]'), '').toUpperCase();
     final normalizedIban = compact(iban);
     final number = compact(accountNumber);

@@ -11,16 +11,18 @@ class BankAccountsState {
     this.nextCursor,
     this.busy = true,
     this.loadFailed = false,
+    this.submissionUnconfirmed = false,
     this.message,
   });
 
   final List<OwnBankAccount> accounts;
   final List<({String id, String name})> countries;
   final String? nextCursor, message;
-  final bool busy, loadFailed;
+  final bool busy, loadFailed, submissionUnconfirmed;
 }
 
 const _messages = {
+  'invalid_bank_names': 'Enter the bank and account holder names, up to 200 characters each.',
   'invalid_iban': 'The IBAN is not valid. Check it against your statement.',
   'invalid_account_number': 'The account number is not valid.',
   'account_number_or_iban_required': 'Enter an IBAN or an account number.',
@@ -68,7 +70,8 @@ class BankAccountsCubit extends Cubit<BankAccountsState> {
 
   Future<void> _reload({String? message}) async {
     if (!_allowed) return;
-    emit(const BankAccountsState());
+    final recovery = state.submissionUnconfirmed;
+    emit(BankAccountsState(submissionUnconfirmed: recovery));
     try {
       _check();
       final results = await Future.wait([_api.bankAccounts(), _api.countries()]);
@@ -82,19 +85,20 @@ class BankAccountsCubit extends Cubit<BankAccountsState> {
             (id: c['id'] as String, name: c['name'] as String),
         ],
         busy: false,
-        message: message,
+        message: message ?? (recovery ? 'Bank accounts refreshed. Review the list before submitting another account.' : null),
       ));
     } catch (_) {
-      if (!isClosed) emit(const BankAccountsState(busy: false, loadFailed: true));
+      if (!isClosed) emit(BankAccountsState(busy: false, loadFailed: true, submissionUnconfirmed: recovery));
     }
   }
 
-  BankAccountsState _with({required bool busy, String? message, List<OwnBankAccount>? accounts, String? nextCursor}) =>
+  BankAccountsState _with({required bool busy, String? message, List<OwnBankAccount>? accounts, String? nextCursor, bool? submissionUnconfirmed}) =>
       BankAccountsState(
         accounts: accounts ?? state.accounts,
         countries: state.countries,
         nextCursor: accounts == null ? state.nextCursor : nextCursor,
         busy: busy,
+        submissionUnconfirmed: submissionUnconfirmed ?? state.submissionUnconfirmed,
         message: message,
       );
 
@@ -129,15 +133,19 @@ class BankAccountsCubit extends Cubit<BankAccountsState> {
   /// Uploads proof before submitting. An ambiguous outcome is not a receipt;
   /// refresh the owned list before deciding whether another submission is needed.
   Future<bool> add(NewBankAccount account) async {
-    if (_working || !_allowed || state.busy || state.loadFailed) return false;
+    if (_working || !_allowed || state.busy || state.loadFailed || state.submissionUnconfirmed) return false;
     _working = true;
+    var dispatched = false;
     emit(_with(busy: true));
     try {
       _check();
       account.validateDetails();
       final upload = await _api.uploadDocument(account.proofUpload());
       _check();
-      final receipt = await _api.addBankAccount(account.body(reqString(upload, 'documentVersionId')));
+      final proofVersion = reqString(upload, 'documentVersionId');
+      if (proofVersion.isEmpty) throw const FormatException('Invalid proof receipt');
+      dispatched = true;
+      final receipt = await _api.addBankAccount(account.body(proofVersion));
       _check();
       if (reqString(receipt, 'id').isEmpty ||
           reqString(receipt, 'status') != 'pending' ||
@@ -152,7 +160,16 @@ class BankAccountsCubit extends Cubit<BankAccountsState> {
         if (!_allowed || (error is ApiException && (error.status == 401 || error.status == 403))) {
           emit(const BankAccountsState(busy: false, loadFailed: true));
         } else {
-          emit(_with(busy: false, message: _describe(error, 'The account was not confirmed. Check the list, then try again.')));
+          // Only explicitly documented rejections establish a refused request.
+          // A timeout or malformed receipt after dispatch is not a refusal.
+          final refused = error is ApiException && error.status >= 400 && error.status < 500 &&
+              const {'invalid_request', 'invalid_iban', 'invalid_account_number',
+                'account_number_or_iban_required', 'invalid_swift_code', 'bank_country_restricted',
+                'invalid_bank_proof', 'party_not_eligible', 'bank_account_exists'}.contains(error.code);
+          final uncertain = dispatched && !refused;
+          emit(_with(busy: false, submissionUnconfirmed: uncertain,
+            message: uncertain ? 'The account was not confirmed. Refresh bank accounts and review the list before submitting again.'
+                : _describe(error, 'The account was not confirmed. Check the list, then try again.')));
         }
       }
       return false;

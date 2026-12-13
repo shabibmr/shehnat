@@ -65,7 +65,9 @@ class BankAccountsPage extends StatelessWidget {
                         const InvestorNotice(message: 'To correct a rejected account, enter the corrected details and new proof below. Finance must verify the resubmission before it can be used.'),
                       if (state.nextCursor != null)
                         ScreenButton(label: 'Load more accounts', onPressed: state.busy ? null : cubit.more),
-                      if (state.countries.isNotEmpty) _AddAccountForm(countries: state.countries, busy: state.busy),
+                      if (state.submissionUnconfirmed)
+                        const InvestorNotice(message: 'Refresh the bank list before another submission.'),
+                      if (state.countries.isNotEmpty) _AddAccountForm(countries: state.countries, busy: state.busy || state.submissionUnconfirmed),
                       ScreenButton(label: 'Refresh bank accounts', onPressed: state.busy ? null : cubit.load),
                     ]
                   : const [],

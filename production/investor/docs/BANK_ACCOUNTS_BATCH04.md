@@ -39,3 +39,7 @@ Verified migration 152 pending/rejected/verified states, same fingerprint reject
 ### Cycle 3 candidate
 
 B04-04/05/07/12: client mirrors existing server IBAN checksum, account-number and SWIFT format checks before uploading proof; no country rules invented. Rejection guidance points to existing rejected/removed resubmission semantics in 152. Full verification history, default mutation, edit policy and staged acceptance remain open. Regression authored; CI pending.
+
+### Cycle 10 candidate — ambiguous bank submission
+
+B04-02/03/07/11/12 and WAL-11: reject empty or oversized bank/holder names before proof upload using the merged HTTP limits. If the dispatched add request has an uncertain outcome (including a contradictory receipt), prohibit a second proof upload/submission in the current Cubit until a successful owned-list refresh; a failed refresh retains the fence. Known explicit validation/duplicate refusals remain retryable. This is in-memory protection and does not prove the previous command outcome or guarantee full-list reconciliation; no persistence of identifiers or evidence, automatic replay, or new API. Durable cross-session recovery remains dependent on an approved actor-bound outcome contract. One new regression plus expanded receipt regression authored, fresh CI required.

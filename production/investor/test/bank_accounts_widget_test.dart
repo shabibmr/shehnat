@@ -132,6 +132,19 @@ void main(){
       expect(cubit.state.accounts,isEmpty);
       await cubit.close();
     });
+    test('rejects missing bank and holder names before uploading proof',() async{
+      final f=InvestorFixture();
+      final cubit=BankAccountsCubit(InvestorApi(f.client()),isCurrent:()=>true);
+      await cubit.load();
+      final invalid=NewBankAccount(countryId:request.countryId,bankName:' ',holderName:request.holderName,
+        iban:request.iban,accountNumber:request.accountNumber,swiftCode:request.swiftCode,
+        proofName:request.proofName,proofBytes:request.proofBytes);
+      expect(await cubit.add(invalid),isFalse);
+      expect(cubit.state.message,contains('bank and account holder names'));
+      expect(f.bankUploads,isEmpty);
+      expect(f.addedBanks,isEmpty);
+      await cubit.close();
+    });
     test('rejects invalid bank details before proof upload',() async{
       final f=InvestorFixture();
       final cubit=BankAccountsCubit(InvestorApi(f.client()),isCurrent:()=>true);
@@ -164,6 +177,18 @@ void main(){
       await cubit.load();
       expect(await cubit.add(request),isFalse);
       expect(cubit.state.message,contains('not confirmed'));
+      expect(cubit.state.submissionUnconfirmed,isTrue);
+      expect(await cubit.add(request),isFalse);
+      expect(f.bankUploads.length,1);
+      f.ownBanksFailure=true;
+      await cubit.load();
+      expect(cubit.state.submissionUnconfirmed,isTrue);
+      expect(await cubit.add(request),isFalse);
+      f.ownBanksFailure=false;
+      await cubit.load();
+      expect(cubit.state.submissionUnconfirmed,isFalse);
+      expect(cubit.state.message,contains('Review the list'));
+      expect(f.bankUploads.length,1);
       await cubit.close();
     });
     test('duplicate continuation invalidates bank projection and requires refresh',() async{

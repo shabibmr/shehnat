@@ -1079,3 +1079,7 @@ Demo B11-05/07/10 partial: fixed bank and milestone review plus exact local-only
 ### Continuation cycle 9 (PR #135)
 
 Verified 269/269 Investor tests and Web build; Demo 9/11 (two existing widget traversal failures), Android Maven 429; candidate corrects actual Demo test navigation and maps every one of the 71 logical requirements in [screen reconciliation](docs/LOGICAL_SCREEN_RECONCILIATION.md). No acceptance inferred. All policies, findings, staging and browser gates retained.
+
+### Cycle 10 — native evidence and banking recovery
+
+Exact 46a9ce42 iOS 151268095828 completed successfully, actual unsigned Runner.app 24.8 MB; Android 151268095785 Maven HTTP 429, final native gate 151270647258 failed. Prior analysis/269 tests/Web passed, Demo 9/11; cycle 9 widget viewport corrections retained. Candidate adds pre-upload name validation and a session-local uncertain-submission fence until successful owned-list refresh. No authoritative command outcome inferred, no persistent bank details. One additional test and expanded prior receipt regression. Read-only backend #131 0043416b: preceding 2daace33 PG17/18 273/274, sole known fixture rule-code length failure; bounded name correction and posted correction contention test authored, fresh CI pending. No merged settlement read API. All 134 findings (9/59/20/46), 71 preliminary mapping rows (49/8/14), 18 parent tasks, 15 batches, 25 residuals and 35 dependencies retained. No unrelated changes, deployment, live migration, financial activation or manual CI dispatch.
