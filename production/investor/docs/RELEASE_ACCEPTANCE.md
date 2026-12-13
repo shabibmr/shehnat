@@ -19,7 +19,9 @@ Main `ab0c1e1d…` triggered [Deal Broker 48998982081](https://github.com/shabib
 
 ## Browser acceptance
 
-The last accepted batch-counter checkpoint is `5b55a2b62023cd7e763bce2638fae60bd060c212`, [run 48932073573, job 150496514456](https://github.com/shabibmr/shehnat/actions/runs/48932073573/job/150496514456). Nine PRs have merged since that checkpoint (#58, #70, #73, #86, #88, #90, #89, #87 and #91). At `ab0c1e1dac05f14e84365b8d284edb6b4ee465ca`, [run 48998982147](https://github.com/shabibmr/shehnat/actions/runs/48998982147) passed browser-policy job 150710868300 and PG18 job 150710868649. The real local-stack (150710947091), Admin Playwright (150710947146) and Investor Chrome (150710947196) jobs were deferred.
+The consolidated run [49044719160](https://github.com/shabibmr/shehnat/actions/runs/49044719160) passed on main `2bd7e04da817edeb3803fb15ecd8c5c21f1268ca` (#119). Real stack 150859260448 passed 17 tests, Investor Chrome 150859260499 passed 11 and Admin 150859260520 passed 8. Browser policy job 151153462079 confirmed 3/10 after #120, #123 and #127. Subsequent skipped browser jobs provide no new acceptance.
+
+PR #127 merged at `90b5357a1272b88e9b37cc010bc6bf8fb3560c75`. Main Web 49137157261 / 151153507680 passed 234 tests. Native 49137157225 passed Android 151153535561 and iOS 151153535608. PG18 49137157243 / 151153462428 passed 240 tests. Deal Broker 49137157260 was inapplicable, with gate 151153602696 passing.
 
 The ten-merge policy is an engineering scheduling rule. The manual staging workflow requires all three actual browser jobs to pass on the exact main SHA, with the required steps completed. Retain the Chrome command-lock regression cases below. There is no exact-revision browser pass for the audited main in this snapshot.
 
@@ -62,3 +64,7 @@ Merged at `17cae58b20253b10eaba3f4e90ce0c01356dfeab` from exact head `fb7635a834
 ## PR #116 engineering acceptance — 13 December 2026
 
 Merged `fdfc152e13b8d0d49804e5a0153db3dbd6353bf7` from exact synchronized HEAD `0a874cbc10f07ccabd936c9a5ff9334fdbe170e3`. Web 49036509537/job 150832577510: 225/225 tests, strict analysis, exact lockfile and Web release; aggregate 150833415682. Native 49036509493: Android 150832767752 (debug, signing enforcement, disposable-key release), iOS 150832767754, aggregate 150834972719 passed. Deal Broker 49036509500 gate 150832611572 passed unaffected. Evidence 7661667204. No release/browser/staging approval inferred.
+
+### PR #128 · listing lifecycle and continuation recovery
+
+Merged 5dbe0e576e2b4209a04f6b5b988e04e7eeb452eb from d1efc842d71a4c7248cefd36c19022323485ddaa. Final Web 49140194412 / 151163135771 passed 237 tests and build, gate 151164251832. Native 49140194404 passed Android 151163206174 and iOS 151163206126, gate 151165989256. Deal Broker 49140194402 / 151163196484 passed as inapplicable. No release authorization.

@@ -2,6 +2,7 @@ import 'package:shehnat_investor/features/portfolio/presentation/holding_filter.
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/features/access/presentation/bloc/access_bloc.dart';
 import 'dart:async';
+import 'package:shehnat_investor/features/activity/presentation/account_activity_panel.dart';
 import 'package:shehnat_investor/features/discovery/data/discovery_repository.dart';
 import 'package:shehnat_investor/features/discovery/presentation/bloc/discovery_bloc.dart';
 import 'package:shehnat_investor/features/discovery/presentation/bloc/discovery_event.dart';
@@ -233,6 +234,8 @@ class HomePage extends StatelessWidget {
           bloc: c.watch<FinancialScope>().recentWalletActivity,
           onViewStatement: () => c.go('/wallet'),
         ),
+        _gap,
+        const AccountActivityPanel(),
         _gap,
         Text('Explore opportunities', style: Theme.of(c).textTheme.titleLarge),
         const SizedBox(height: 16),

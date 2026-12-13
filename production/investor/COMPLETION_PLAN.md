@@ -1029,3 +1029,9 @@ Planning source: preceding Investor App deployment readiness audit and comprehen
 ### Reconciliation at 90b5357a
 
 The 15 batches retain all Issue #93 numbered requirements. B06-05 lacks an authorized expected settlement schedule. B06-06 has the merged #127 wallet preview only. B07-03–06 now cover stale continuation rejection and filtering by listing lifecycle (see PORTFOLIO_BATCH07.md). PRs #116 and #119 supply operational schedule and collection data only. Browser checkpoint #119 run 49044719160 was followed by #120, #123 and #127. Preserve 25 backend residuals and all release gates.
+
+### Issue #93 engineering checkpoint · PRs #128 and #129
+
+#128 merged at 5dbe0e576e2b4209a04f6b5b988e04e7eeb452eb. B07-03–06 gained listing filters and stale-page detection. Active, completed and cancelled describe listings. Posted allocations remain separate. No expected settlement date or terminal settlement flag is authorized.
+
+#129 candidate covers B06-06 for wallet journals, request creation and inbox deliveries. B10-15 covers inclusive UTC posting dates across cursor pages. B10-16 uses the server journal ID, posted time, exact net direction and ledger code. Opening and closing balances, entry-level detail, receipts and authorized exports remain outstanding. No changes to execution rules or staging acceptance.

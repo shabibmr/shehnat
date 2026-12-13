@@ -1,3 +1,5 @@
+import 'package:shehnat_investor/features/wallet_statement/domain/statement_period.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -37,6 +39,54 @@ Future<WalletStatementState> settled(
 }
 
 void main() {
+  test(
+    'statement periods validate calendar dates and exact UTC boundaries',
+    () {
+      expect(StatementPeriod.parse('2026-02-29', '2026-03-01'), isNull);
+      expect(StatementPeriod.parse('2026-02-10', '2026-02-09'), isNull);
+      final period = StatementPeriod.parse('2024-02-29', '2024-02-29')!;
+      expect(period.contains('2024-02-29T04:00:00+04:00'), isTrue);
+      expect(period.contains('2024-03-01T03:59:59.999+04:00'), isTrue);
+      expect(period.contains('2024-03-01T04:00:00+04:00'), isFalse);
+      expect(period.contains('2024-02-29T01:00:00'), isFalse);
+    },
+  );
+
+  test(
+    'period persists on continuation and refresh, rejects out-of-range pages',
+    () async {
+      final requested = StatementPeriod.parse('2026-12-10', '2026-12-10')!;
+      final observed = <StatementPeriod?>[];
+      final bloc = WalletStatementBloc(({
+        limit,
+        before,
+        kind,
+        direction,
+        period,
+      }) async {
+        observed.add(period);
+        return before == null ? page([row(3)], cursor: id(3)) : page([row(2)]);
+      });
+      addTearDown(bloc.close);
+      await settled(bloc, WalletStatementFilterChanged(period: requested));
+      await settled(bloc, const WalletStatementMoreRequested());
+      await settled(bloc, const WalletStatementRefreshRequested());
+      expect(observed, [requested, requested, requested]);
+      final denied = await settled(
+        bloc,
+        WalletStatementFilterChanged(
+          period: StatementPeriod.parse('2026-12-11', '2026-12-12'),
+        ),
+      );
+      expect(denied.error, isA<FormatException>());
+      expect(denied.items, isEmpty);
+      expect(
+        (await settled(bloc, const WalletStatementFilterChanged())).period,
+        isNull,
+      );
+    },
+  );
+
   test('wallet API sends exact filter and cursor query parameters with bearer token', () async {
     final client = ApiClient(
       baseUrl: 'https://test.invalid',
@@ -50,6 +100,8 @@ void main() {
           'before': id(2),
           'kind': 'funding',
           'direction': 'debit',
+          'from': '2026-01-01',
+          'through': '2026-01-31',
         });
         return http.Response('{"items":[],"nextCursor":null}', 200);
       }),
@@ -60,11 +112,19 @@ void main() {
       before: id(2),
       kind: 'funding',
       direction: 'debit',
+      from: '2026-01-01',
+      through: '2026-01-31',
     );
   });
 
   test('loads cursor pages, deduplicates overlapping ids and preserves signed exact cents', () async {
-    final bloc = WalletStatementBloc(({limit, before, kind, direction}) async {
+    final bloc = WalletStatementBloc(({
+      limit,
+      before,
+      kind,
+      direction,
+      period,
+    }) async {
       expect(limit, 50);
       return before == null
           ? page([row(3, amount: '-9007199254740993'), row(2)], cursor: id(2))
@@ -81,7 +141,13 @@ void main() {
 
   test('filter reset discards stale page response and clears cursor', () async {
     final latePage = Completer<WalletTransactions>();
-    final bloc = WalletStatementBloc(({limit, before, kind, direction}) async {
+    final bloc = WalletStatementBloc(({
+      limit,
+      before,
+      kind,
+      direction,
+      period,
+    }) async {
       if (before != null) return latePage.future;
       if (direction == 'credit') {
         expect(kind, 'deposit');
@@ -110,7 +176,13 @@ void main() {
 
   test('page failure retains records and retry succeeds; authorization failure clears records', () async {
     var attempt = 0;
-    final bloc = WalletStatementBloc(({limit, before, kind, direction}) async {
+    final bloc = WalletStatementBloc(({
+      limit,
+      before,
+      kind,
+      direction,
+      period,
+    }) async {
       if (before == null) return page([row(3)], cursor: id(3));
       switch (++attempt) {
         case 1:
@@ -136,7 +208,8 @@ void main() {
 
   test('non-advancing cursor fails closed instead of looping', () async {
     final bloc = WalletStatementBloc(
-      ({limit, before, kind, direction}) async => page([row(3)], cursor: id(3)),
+      ({limit, before, kind, direction, period}) async =>
+          page([row(3)], cursor: id(3)),
     );
     addTearDown(bloc.close);
     await settled(bloc, const WalletStatementRefreshRequested());
@@ -146,7 +219,13 @@ void main() {
   });
 
   test('session revocation clears records and cursor', () async {
-    final bloc = WalletStatementBloc(({limit, before, kind, direction}) async {
+    final bloc = WalletStatementBloc(({
+      limit,
+      before,
+      kind,
+      direction,
+      period,
+    }) async {
       if (before == null) return page([row(3)], cursor: id(3));
       throw const SessionRevoked();
     });
@@ -160,7 +239,7 @@ void main() {
 
   test('rows that contradict the requested filter are rejected', () async {
     final bloc = WalletStatementBloc(
-      ({limit, before, kind, direction}) async =>
+      ({limit, before, kind, direction, period}) async =>
           page([row(3, kind: 'funding', amount: '-100')]),
     );
     addTearDown(bloc.close);
@@ -182,7 +261,7 @@ void main() {
     tester,
   ) async {
     final bloc = WalletStatementBloc(
-      ({limit, before, kind, direction}) async => direction == 'credit'
+      ({limit, before, kind, direction, period}) async => direction == 'credit'
           ? page([])
           : page([row(3, amount: '-12345')], cursor: id(3)),
     );
@@ -198,9 +277,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Load older transactions'), findsOneWidget);
     expect(find.textContaining('Ledger ${id(3)}'), findsOneWidget);
+    await tester.ensureVisible(find.text('Transaction details'));
+    await tester.tap(find.text('Transaction details'));
+    await tester.pumpAndSettle();
+    expect(find.text('Wallet debit'), findsOneWidget);
+    expect(find.text('Ledger code · funding'), findsOneWidget);
+    expect(find.text('Journal reference · ${id(3)}'), findsOneWidget);
     bloc.add(const WalletStatementFilterChanged(direction: 'credit'));
     await tester.pumpAndSettle();
     expect(find.text('No matching transactions'), findsOneWidget);
+    expect(find.text('Journal reference · ${id(3)}'), findsNothing);
     expect(find.text('Load older transactions'), findsNothing);
   });
 }
