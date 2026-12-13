@@ -52,6 +52,7 @@ class _ExpenseBodyState extends State<_ExpenseBody>{
  }
  @override Widget build(BuildContext context)=>BlocBuilder<ExpenseBloc,ExpenseState>(builder:(c,s){
    final bloc=c.read<ExpenseBloc>(),p=s.plan,e=s.expenses,o=s.overruns;
+   if(!bloc.repo.isCurrent)return Center(child:ShehnatEmptyState(title:tr('Expenses unavailable','المصروفات غير متاحة')));
    if(p==null||e==null||o==null){return Center(child:s.busy?const CircularProgressIndicator():ShehnatEmptyState(title:tr('Expenses unavailable','المصروفات غير متاحة'),
      action:ShehnatButton(label:tr('Refresh','تحديث'),onPressed:()=>bloc.add(const ExpenseLoad()))));}
    final enabled=s.canWrite&&s.storageReady&&!s.busy&&!confirming&&bloc.repo.isCurrent;
@@ -60,13 +61,14 @@ class _ExpenseBodyState extends State<_ExpenseBody>{
      ShehnatDocHeader(title:tr('Shipment expenses','مصروفات الشحنة')),
      if(s.busy)const LinearProgressIndicator(),
      ShehnatPanel(title:tr('Approved budget and payments','الميزانية المعتمدة والمدفوعات'),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-       for(final x in {tr('Goods budget','ميزانية البضاعة'):p.goods,tr('Total planned','إجمالي المخطط'):p.total,tr('Confirmed paid','المدفوع المؤكد'):e.totalPaid,tr('Budget less paid','الميزانية ناقص المدفوع'):p.total-e.totalPaid,tr('Loaded non-rejected proposals','الاقتراحات المحملة غير المرفوضة'):visibleActual}.entries)
+       for(final x in {tr('Goods budget','ميزانية البضاعة'):p.goods,tr('Original approved budget','الميزانية الأصلية المعتمدة'):p.originalTotal,tr('Total planned','إجمالي المخطط'):p.total,tr('Confirmed paid','المدفوع المؤكد'):e.totalPaid,tr('Original budget less paid','الميزانية الأصلية ناقص المدفوع'):p.originalTotal-e.totalPaid,tr('Loaded non-rejected proposals','الاقتراحات المحملة غير المرفوضة'):visibleActual}.entries)
          ShehnatMoneyRow(label:x.key,amount:expenseMoney(x.value),currency:'USD',asOf:'Latest refresh',source:'Approved plan / expense summary'),
        for(final x in p.steps.entries)Text('${p.names[x.key]}: USD ${expenseMoney(x.value)}'),
-       ShehnatCallout(message:tr('Budget less paid is not free escrow. Per-step commitments and full variance are not exposed.','الميزانية ناقص المدفوع ليست رصيد ضمان متاحاً. الالتزامات حسب الخطوة غير متاحة.')),
+       ShehnatCallout(message:tr('Original budget excludes live-added steps. Total planned is recorded step cost, not the effective amended budget. Budget less paid is not free escrow.','الميزانية الأصلية تستثني الخطوات المضافة. الإجمالي المخطط ليس الميزانية المعدلة الفعلية. الفرق ليس رصيد ضمان متاحاً.')),
        if(!e.executionEnabled)ShehnatCallout(message:tr('Payment execution disabled.','تنفيذ الدفع معطل.')),
      ])),
-     if(!s.storageReady)ShehnatCallout(message:tr('Secure proposal storage unavailable; submission disabled.','تخزين الاقتراح الآمن غير متاح؛ الإرسال معطل.')),
+     if(!bloc.repo.allowWrites)ShehnatCallout(message:tr('Read-only expenses. Commands are disabled.','المصروفات للقراءة فقط. الأوامر معطلة.')),
+     if(bloc.repo.allowWrites&&!s.storageReady)ShehnatCallout(message:tr('Secure proposal storage unavailable; submission disabled.','تخزين الاقتراح الآمن غير متاح؛ الإرسال معطل.')),
      if(s.uncertain||s.pending!=null)ShehnatCallout(message:tr('Prior command requires reconciliation. Do not create another proposal.','يتطلب الأمر السابق تسوية. لا تنشئ اقتراحاً آخر.')),
      ShehnatButton(label:s.pending==null?tr('New expense proposal','اقتراح مصروف جديد'):tr('Retry original proposal','إعادة محاولة الاقتراح الأصلي'),
        onPressed:enabled&&(s.pending!=null||(!s.uncertain&&p.listingStatus=='live'&&widget.pickDraft!=null))?()=>propose(s):null),

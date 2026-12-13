@@ -22,7 +22,7 @@ final class ExpenseBloc extends Bloc<ExpenseEvent,ExpenseState>{
    if(_busy||!repo.isCurrent)return;final old=state;
    if(event is ExpenseSubmit&&(!old.canWrite||!old.storageReady||old.uncertain||old.pending!=null||!identical(old.plan,event.plan)))return;
    if(event is ExpenseRetry&&(!old.canWrite||!old.storageReady||old.pending==null||!sameExpenseIntent(old.pending!,event.intent)))return;
-   _busy=true;emit(ExpenseState(plan:old.plan,expenses:old.expenses,overruns:old.overruns,pending:old.pending,receipts:old.receipts,rows:old.rows,hasMore:old.hasMore,busy:true));
+   _busy=true;emit(const ExpenseState(busy:true));
    try{
      switch(event){
        case ExpenseLoad():break;

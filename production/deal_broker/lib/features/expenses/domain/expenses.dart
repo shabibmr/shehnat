@@ -157,13 +157,16 @@ final class ExpensePlan{
    steps=Map.unmodifiable({for(final s in rawSteps)expenseId(s['id']):expenseCents(s['planned_cost_cents'])});
    names=Map.unmodifiable({for(final s in rawSteps)expenseId(s['id']):s['name'] as String});
    if(steps.length!=rawSteps.length){throw StateError('Duplicate approved steps');}
+   amendmentOrigins=Map.unmodifiable({for(final s in rawSteps)expenseId(s['id']):s['amendment_origin_id']==null?null:expenseId(s['amendment_origin_id'])});
  }
  final String listingId,shipmentId,approvedVersionId,listingStatus;
  late final BigInt goods;
  late final Map<String,BigInt> steps;
  late final Map<String,String> names;
+ late final Map<String,String?> amendmentOrigins;
+ BigInt get originalTotal=>steps.entries.where((e)=>amendmentOrigins[e.key]==null).fold(goods,(sum,e)=>sum+e.value);
  BigInt get total=>steps.values.fold(goods,(a,b)=>a+b);
- bool sameBudget(ExpensePlan other)=>listingId==other.listingId&&shipmentId==other.shipmentId&&approvedVersionId==other.approvedVersionId&&listingStatus==other.listingStatus&&goods==other.goods&&steps.length==other.steps.length&&steps.entries.every((e)=>other.steps[e.key]==e.value&&other.names[e.key]==names[e.key]);
+ bool sameBudget(ExpensePlan other)=>listingId==other.listingId&&shipmentId==other.shipmentId&&approvedVersionId==other.approvedVersionId&&listingStatus==other.listingStatus&&goods==other.goods&&steps.length==other.steps.length&&steps.entries.every((e)=>other.steps[e.key]==e.value&&other.names[e.key]==names[e.key]&&other.amendmentOrigins[e.key]==amendmentOrigins[e.key]);
 }
 bool sameExpenseIntent(ExpenseIntent a,ExpenseIntent b)=>a.actorId==b.actorId&&a.shipmentId==b.shipmentId&&a.key==b.key&&
  a.draft.kind==b.draft.kind&&a.draft.categoryId==b.draft.categoryId&&a.draft.stepId==b.draft.stepId&&a.draft.description.trim()==b.draft.description.trim()&&

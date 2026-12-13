@@ -64,13 +64,15 @@ class _SalesBodyState extends State<_SalesBody>{
  }
  @override Widget build(BuildContext context)=>BlocBuilder<SalesBloc,SalesState>(builder:(c,s){
    final bloc=c.read<SalesBloc>(),snap=s.snapshot,p=s.proceeds;
+   if(!bloc.repo.isCurrent)return Center(child:ShehnatEmptyState(title:tr('Sales unavailable','المبيعات غير متاحة')));
    if(snap==null||p==null)return Center(child:s.busy?const CircularProgressIndicator():ShehnatEmptyState(title:tr('Sales unavailable','المبيعات غير متاحة'),action:ShehnatButton(label:tr('Refresh','تحديث'),onPressed:()=>bloc.add(const SalesLoad()))));
    final sale=snap.sale,enabled=s.canWrite&&s.storageReady&&!reviewing&&!s.busy&&bloc.repo.isCurrent;
    final fresh=enabled&&!s.uncertain&&s.shipmentPending==null&&s.listingPending==null;
    return ListView(padding:const EdgeInsets.all(ShehnatSpace.space2),children:[
      ShehnatDocHeader(title:tr('Sales and collections','المبيعات والتحصيل')),
      if(error!=null)ShehnatCallout(message:error!),
-     if(!s.storageReady)ShehnatCallout(message:tr('Secure command storage unavailable; submissions disabled.','تخزين الأوامر الآمن غير متاح؛ الإرسال معطل.')),
+     if(!bloc.repo.allowWrites)ShehnatCallout(message:tr('Read-only sales. Commands are disabled.','المبيعات للقراءة فقط. الأوامر معطلة.')),
+     if(bloc.repo.allowWrites&&!s.storageReady)ShehnatCallout(message:tr('Secure command storage unavailable; submissions disabled.','تخزين الأوامر الآمن غير متاح؛ الإرسال معطل.')),
      if(s.uncertain||s.shipmentPending!=null||s.listingPending!=null)ShehnatCallout(message:tr('Previous command requires reconciliation; do not create another.','الأمر السابق يتطلب تسوية؛ لا تنشئ أمراً جديداً.')),
      for(final pending in [s.shipmentPending,s.listingPending])if(pending!=null)
        ShehnatButton(label:'${tr('Retry saved command','إعادة محاولة الأمر المحفوظ')} · ${pending.kind}',onPressed:enabled?()=>review(s,pending.kind,pending:pending):null),

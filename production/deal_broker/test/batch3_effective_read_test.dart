@@ -198,6 +198,8 @@ void main(){
     expect(find.byType(ShipmentExecutionPage),findsOneWidget);
     final tile=find.text('cost · applied · v3');
     await tester.scrollUntilVisible(tile,400,scrollable:find.byType(Scrollable).first);
+    await tester.ensureVisible(tile);
+    await tester.pumpAndSettle();
     await tester.tap(tile);await tester.pumpAndSettle();
     expect(find.text('Base revision: 2'),findsOneWidget);
     expect(find.text('Applied revision: 3'),findsOneWidget);

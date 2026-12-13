@@ -14,6 +14,16 @@ void main(){
     expect(a.sameBudget(ExpensePlan.fromDetail(id,id,detail('101'))),isFalse);
     expect(()=>ExpensePlan.fromDetail(id,id,detail('100',duplicate:true)),throwsStateError);
   });
+  test('original budget excludes live-added steps and detects changed origin',(){
+    final d=detail('100');
+    final steps=d['shipments'][0]['steps'] as List;
+    steps.add({'id':id,'planned_cost_cents':'20','name':'Added','amendment_origin_id':other});
+    final before=ExpensePlan.fromDetail(id,id,d);
+    expect(before.total,BigInt.from(170));
+    expect(before.originalTotal,BigInt.from(150));
+    steps.last['amendment_origin_id']=null;
+    expect(before.sameBudget(ExpensePlan.fromDetail(id,id,d)),isFalse);
+  });
   test('overrun record comparison detects changed revision',(){
     final a=OverrunRecord.fromJson(row(1));
     expect(a.sameRecord(OverrunRecord.fromJson(row(1))),isTrue);

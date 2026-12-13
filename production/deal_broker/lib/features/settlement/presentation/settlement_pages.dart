@@ -17,7 +17,7 @@ class ListingCompletionPage extends StatelessWidget{
 class _CompletionBody extends StatelessWidget{
  const _CompletionBody();
  @override Widget build(BuildContext context)=>BlocBuilder<SettlementBloc,SettlementState>(builder:(c,s){
-   final v=s.summary;if(v==null)return _unavailable(c,s);
+   final v=s.summary;if(!c.read<SettlementBloc>().repo.isCurrent||v==null)return _unavailable(c,s);
    String tr(String en,String ar)=>_tr(c,en,ar);
    final asOf=v.observedAt.toIso8601String();
    Widget money(String label,BigInt? n)=>n==null?Text('$label: ${tr('Unavailable','غير متاح')}'):ShehnatMoneyRow(label:label,amount:settlementMoney(n),currency:'USD',asOf:asOf,source:'Server summaries / approved plan');
@@ -68,7 +68,7 @@ class _HistoryBody extends StatefulWidget{
 class _HistoryBodyState extends State<_HistoryBody>{
  String filter='all',query='';
  @override Widget build(BuildContext context)=>BlocBuilder<SettlementBloc,SettlementState>(builder:(c,s){
-   final h=s.history;if(h==null)return _unavailable(c,s);
+   final h=s.history;if(!c.read<SettlementBloc>().repo.isCurrent||h==null)return _unavailable(c,s);
    String tr(String en,String ar)=>_tr(c,en,ar);
    final rows=h.items.where((l)=>(filter=='all'||l['status']==filter)&&('${l['name']??''} ${l['listing_number']}').toLowerCase().contains(query.toLowerCase())).toList();
    return ListView(padding:const EdgeInsets.all(ShehnatSpace.space2),children:[
