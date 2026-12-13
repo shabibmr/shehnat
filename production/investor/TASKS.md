@@ -349,3 +349,7 @@ PR #116 merged at `fdfc152e13b8d0d49804e5a0153db3dbd6353bf7` from `0a874cbc10f07
 ### Issue #93 · Investor checkpoint after #127
 
 INV-08 retains the five-journal preview. INV-10 adds listing filters and rejects inconsistent continuation pages (B07-03–06). The posted allocation list remains independent. No parent or finding is closed by this change. Exact-head CI and staging UAT remain separate.
+
+### INV-11 · B10-15 wallet statement reconciliation
+
+The dated read now covers exact opening and closing balances, gross credits and debits by net journal, separate closing holds and a snapshot reference. Filtered pages retain the account totals. Pending acceptance includes live reconciliation, performance at scale and accessible export. B10-17–19 and B10-23–25 remain separate.

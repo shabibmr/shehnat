@@ -1035,3 +1035,7 @@ The 15 batches retain all Issue #93 numbered requirements. B06-05 lacks an autho
 #128 merged at 5dbe0e576e2b4209a04f6b5b988e04e7eeb452eb. B07-03–06 gained listing filters and stale-page detection. Active, completed and cancelled describe listings. Posted allocations remain separate. No expected settlement date or terminal settlement flag is authorized.
 
 #129 candidate covers B06-06 for wallet journals, request creation and inbox deliveries. B10-15 covers inclusive UTC posting dates across cursor pages. B10-16 uses the server journal ID, posted time, exact net direction and ledger code. Opening and closing balances, entry-level detail, receipts and authorized exports remain outstanding. No changes to execution rules or staging acceptance.
+
+### Batch 10 · period balance increment
+
+B10-15 extends the #129 date range with an actor-scoped ledger summary and change detection. Tests cover multi-entry journals, empty periods, posted holds, filtered continuation and exact reconciliation. Statement exports, receipt issuance, policy approvals, consolidated browser acceptance and staging UAT remain outstanding. No new migration or posting command.
