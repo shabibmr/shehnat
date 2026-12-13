@@ -43,7 +43,7 @@ jobs:
   android:
     needs: native-policy
     if: needs.native-policy.outputs.run_android == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(github.event.repository.private == true && vars.SHEHNAT_MAC_MINI_ANDROID == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && '["self-hosted","macOS","ARM64","shehnat-isolated"]' || '["ubuntu-24.04"]') }}
     timeout-minutes: 45
     defaults:
       run:
@@ -53,6 +53,18 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+      - name: Record runner and exact source
+        shell: bash
+        run: |
+          set -euo pipefail
+          expected="${{ github.event.pull_request.head.sha || github.sha }}"
+          test "$(git rev-parse HEAD)" = "$expected"
+          printf 'Source: %s\nRunner: %s (%s/%s)\n' "$expected" "$RUNNER_NAME" "$RUNNER_OS" "$RUNNER_ARCH" >> "$GITHUB_STEP_SUMMARY"
+          if [[ "${{ runner.environment }}" == self-hosted ]]; then
+            test "$RUNNER_OS" = macOS
+            test "$(uname -m)" = arm64
+            xcodebuild -version
+          fi
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
@@ -62,6 +74,8 @@ jobs:
         with:
           flutter-version: '3.50.2'
           channel: stable
+          cache: ${{ runner.environment == 'github-hosted' }}
+          pub-cache: ${{ runner.environment == 'github-hosted' }}
       - run: flutter pub get --enforce-lockfile
       - name: Select JDK 21 for Flutter and Gradle
         run: |
@@ -98,7 +112,7 @@ jobs:
   ios:
     needs: native-policy
     if: needs.native-policy.outputs.run_ios == 'true'
-    runs-on: macos-latest
+    runs-on: ${{ fromJSON(github.event.repository.private == true && vars.SHEHNAT_MAC_MINI_IOS == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && '["self-hosted","macOS","ARM64","shehnat-isolated"]' || '["macos-latest"]') }}
     timeout-minutes: 60
     defaults:
       run:
@@ -108,10 +122,24 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+      - name: Record runner and exact source
+        shell: bash
+        run: |
+          set -euo pipefail
+          expected="${{ github.event.pull_request.head.sha || github.sha }}"
+          test "$(git rev-parse HEAD)" = "$expected"
+          printf 'Source: %s\nRunner: %s (%s/%s)\n' "$expected" "$RUNNER_NAME" "$RUNNER_OS" "$RUNNER_ARCH" >> "$GITHUB_STEP_SUMMARY"
+          if [[ "${{ runner.environment }}" == self-hosted ]]; then
+            test "$RUNNER_OS" = macOS
+            test "$(uname -m)" = arm64
+            xcodebuild -version
+          fi
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
           flutter-version: '3.50.2'
           channel: stable
+          cache: ${{ runner.environment == 'github-hosted' }}
+          pub-cache: ${{ runner.environment == 'github-hosted' }}
       - run: flutter pub get --enforce-lockfile
       - name: Reject missing iOS build options
         run: |
