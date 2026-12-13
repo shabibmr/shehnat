@@ -20,3 +20,7 @@ test('wrong base, broken deep link, missing asset fallback or API bypass fails',
   ['/investor/flutter_bootstrap.js',html]
  ])await assert.rejects(verifyInvestorHosting(url=>new URL(url).pathname===path?response():fixture(url)));
 });
+
+test('investor redirect cannot leave the staging origin or carry query data',async()=>{
+ for(const location of ['https://other.invalid/investor/','http://staging.algoray.tech/investor/','/investor/?unexpected=1','/investor/#unexpected'])await assert.rejects(verifyInvestorHosting(url=>new URL(url).pathname==='/investor'?new Response(null,{status:308,headers:{location}}):fixture(url)));
+});
