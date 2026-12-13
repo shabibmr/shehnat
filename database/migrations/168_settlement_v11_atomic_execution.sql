@@ -320,7 +320,7 @@ CREATE CONSTRAINT TRIGGER check_v11_execution_commit AFTER INSERT ON public.sett
 -- Deferred triggers run in the committing role, including restricted callers.
 -- Only this fixed-path integrity check receives owner rights, not the runtime.
 CREATE FUNCTION public.check_v11_settlement_journal() RETURNS trigger
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 BEGIN
  IF NEW.status='posted' AND NEW.kind='settlement_v11_distribution'
  AND NOT EXISTS(SELECT 1 FROM public.settlement_v11_execution_receipts WHERE journal_id=NEW.id)
