@@ -22,3 +22,11 @@ PR #135 at inspection head ac39facefc0d91b9adea51658392c4374c10d0cd already modi
 ## Acceptance / remaining
 
 No tests or CI passes claimed yet. Draft development under CI Policy V2; exact-head selected build, mandatory checks and final synchronized all-platform acceptance required. MB-02 legal confirmation, MB-03 receiving account/operator assignment, MB-46 staging UAT, unresolved POL decisions, all 25 backend residuals, consolidated browser acceptance and closed financial gates preserved. No migration, deployment, merge or financial activation.
+
+## Cycle 2 — wallet and receipt transport integrity
+
+At prior exact HEAD fa77455360a488d520475660a9cc7e77d046fd77, native workflow 49179592293 gate job 151289125251 explicitly reported final acceptance DEFERRED in iteration mode (Web selected, Android/iOS skipped); no native compile failure and no rerun. Deal Broker 49179592318 passed not-applicable gate only. Investor 49179592311 was still running when inspected. Main unchanged, PR #135 head ded42856c788446510f3ef177a84a0ea74780859 now independently implements bank form validation, uncertain bank submission recovery, manual funding copy, payout/hold status presentation and retry guidance. Do not duplicate those changes.
+
+A02 now rejects non-USD or negative spendable/withdrawal/compliance wallet projections at JSON parsing, following migration 004 account invariants, preserving large exact cent strings and signed journal rows. Both existing reviewed and legacy withdrawal POST handlers now set no-store before authorization/command execution; restricted HTTP regressions assert closed-gate responses and create/replay receipt headers while existing one-hold/balance assertions remain. No new endpoint, schema, permissions, gate or migration. Fresh applicable CI required.
+
+Manual funding pending/rejected staff rows are not payment_requests until approval (153/158); migration 156 exposes posted request and reversal history only. Do not invent unverified external payment status or expose staff evidence; determine approved customer-visible pending/rejection projection and stable cursor identity before extension. Definitive outcome discovery remains coordinated with #131. No requirement closed on the basis of authored tests.

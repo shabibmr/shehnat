@@ -70,8 +70,12 @@ test('reviewed withdrawal HTTP: masked ownership, closed gate, bank review, coun
   await owner.query("SELECT ledger_post('synthetic_test_credit','test:'||uuidv7(),jsonb_build_array(jsonb_build_object('account_id',$1::uuid,'amount_cents','-1000'),jsonb_build_object('account_id',$2::uuid,'amount_cents','1000')))",[external,wallet]);
   const body={bankAccountId:own,bankVersion:1,amountCents:'100'};
   const balance=async()=>(await owner.query("SELECT balance_cents::text FROM ledger_balances WHERE account_id=$1",[wallet])).rows[0].balance_cents;
-  assert.equal((await call(first,'POST',reviewed,body,'closed')).statusCode,503);
-  assert.equal((await call(first,'POST',legacy,{bankAccountId:own,amountCents:'100'},'legacy-closed')).statusCode,503);
+  const deniedReviewed=await call(first,'POST',reviewed,body,'closed');
+  const deniedLegacy=await call(first,'POST',legacy,{bankAccountId:own,amountCents:'100'},'legacy-closed');
+  for(const denied of [deniedReviewed,deniedLegacy]){
+   assert.equal(denied.statusCode,503,denied.body);
+   assert.equal(denied.headers['cache-control'],'no-store');
+  }
   assert.equal(await balance(),'1000');
   await owner.query("UPDATE system_settings SET value='true'::jsonb WHERE key='finance.withdrawal_requests_enabled'");opened=true;
   assert.equal((await call(first,'POST',reviewed,{...body,bankAccountId:foreign},'foreign')).statusCode,409);
@@ -84,6 +88,7 @@ test('reviewed withdrawal HTTP: masked ownership, closed gate, bank review, coun
   const key=crypto.randomUUID();
   const responses=await Promise.all([call(first,'POST',reviewed,body,key),call(first,'POST',reviewed,body,key)]);
   assert.deepEqual(responses.map(x=>x.statusCode).sort(),[200,201],responses.map(x=>x.body).join('\n'));
+  for(const response of responses) assert.equal(response.headers['cache-control'],'no-store');
   const created=responses.find(x=>x.statusCode===201).json(),replay=responses.find(x=>x.statusCode===200).json();
   const activityPath='/api/v1/me/activity';
   assert.equal((await call(staffToken,'GET',activityPath)).statusCode,403);
@@ -106,7 +111,9 @@ test('reviewed withdrawal HTTP: masked ownership, closed gate, bank review, coun
   assert.deepEqual(hold,{amount_cents:'100',status:'held'});
   await owner.query("UPDATE system_settings SET value='false'::jsonb WHERE key='finance.withdrawal_requests_enabled'");opened=false;
   assert.equal((await call(first,'POST',reviewed,body,key)).json().id,created.id);
-  assert.equal((await call(first,'POST',legacy,{bankAccountId:own,amountCents:'100'},key)).json().id,created.id);
+  const legacyReplay=await call(first,'POST',legacy,{bankAccountId:own,amountCents:'100'},key);
+  assert.equal(legacyReplay.json().id,created.id);
+  assert.equal(legacyReplay.headers['cache-control'],'no-store');
   assert.equal((await call(first,'POST',reviewed,{...body,amountCents:'101'},key)).statusCode,409);
   assert.equal(await balance(),'900');
   const history=await call(first,'GET',legacy+'?offset=0');
