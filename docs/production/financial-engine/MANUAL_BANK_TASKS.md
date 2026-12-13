@@ -13,9 +13,9 @@ Migration numbers: 149 and 150 are reserved by PR #124. Start at 152 and recheck
 
 ## 1. Bank accounts (needed first) — in progress on `feat/manual-bank-accounts`
 
-- [ ] MB-10 — Party adds a bank account; numbers stored encrypted, only last four shown. Done when a duplicate or restricted-country account is refused.
-- [ ] MB-11 — Finance verifies or rejects it with proof. Done when only verified accounts can be used and any change clears verification.
-- [ ] MB-12 — Audited operator script to register a company receiving account.
+- [x] MB-10 — Party adds a bank account; numbers stored encrypted, only last four shown. Done when a duplicate or restricted-country account is refused.
+- [x] MB-11 — Finance verifies or rejects it with proof. Done when only verified accounts can be used and any change clears verification.
+- [x] MB-12 — Audited operator script to register a company receiving account.
 - [ ] MB-13 — Screens: add and view in Investor and Deal Broker apps; verification queue in Admin.
 
 ## 2. Database and backend
