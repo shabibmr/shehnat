@@ -48,7 +48,9 @@ BEGIN
  IF newer->'revision'<>'2'::jsonb OR st IS DISTINCT FROM public.configuration_candidate_template_read(owner_id,'step',(st->>'id')::uuid) THEN RAISE EXCEPTION 'original Step draft changed'; END IF;
  IF (SELECT count(*) FROM public.approval_requests)<>initial_requests OR (SELECT count(*) FROM public.shipment_steps)<>initial_shipments THEN RAISE EXCEPTION 'existing execution records changed'; END IF;
  IF (SELECT count(*) FROM public.audit_logs WHERE action='configuration.template.draft')<>initial_audit+4 THEN RAISE EXCEPTION 'draft audit mismatch'; END IF;
- IF has_function_privilege('shehnat_api_staff_review','public.configuration_candidate_template_save(uuid,uuid,text,text,text,text,jsonb,jsonb,text)','EXECUTE')
- OR has_table_privilege('shehnat_api_staff_review','public.configuration_template_draft_receipts','INSERT') THEN RAISE EXCEPTION 'unexpected runtime grant'; END IF;
+ IF NOT has_function_privilege('shehnat_api_staff_review','public.configuration_candidate_template_save(uuid,uuid,text,text,text,text,jsonb,jsonb,text)','EXECUTE')
+ OR NOT has_function_privilege('shehnat_api_staff_review','public.configuration_candidate_template_read(uuid,text,uuid)','EXECUTE')
+ OR has_function_privilege('shehnat_api_staff_review','public.configuration_candidate_template_snapshot(text,uuid)','EXECUTE')
+ OR has_table_privilege('shehnat_api_staff_review','public.configuration_template_draft_receipts','INSERT') THEN RAISE EXCEPTION 'incorrect restricted draft privileges'; END IF;
 END $$;
 ROLLBACK;

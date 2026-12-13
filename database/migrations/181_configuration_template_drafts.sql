@@ -1,5 +1,5 @@
 -- CFG-04/06 restricted draft database foundation, migration 181 after 180.
--- No runtime grants, publication, retirement, or financial activation.
+-- Restricted draft read/save only; no publication, retirement or financial activation.
 BEGIN;
 SET LOCAL search_path=pg_catalog,public,pg_temp;
 CREATE TABLE public.configuration_template_draft_receipts (
@@ -144,4 +144,9 @@ END $$;
 REVOKE ALL ON FUNCTION public.configuration_candidate_template_snapshot(text,uuid),
  public.configuration_candidate_template_read(uuid,text,uuid),
  public.configuration_candidate_template_save(uuid,uuid,text,text,text,text,jsonb,jsonb,text) FROM PUBLIC,shehnat_api_staff_review;
+-- Existing owner/settings.manage guard runs inside both restricted commands.
+ALTER FUNCTION public.configuration_candidate_template_read(uuid,text,uuid) SECURITY DEFINER;
+ALTER FUNCTION public.configuration_candidate_template_save(uuid,uuid,text,text,text,text,jsonb,jsonb,text) SECURITY DEFINER;
+GRANT EXECUTE ON FUNCTION public.configuration_candidate_template_read(uuid,text,uuid),
+ public.configuration_candidate_template_save(uuid,uuid,text,text,text,text,jsonb,jsonb,text) TO shehnat_api_staff_review;
 COMMIT;

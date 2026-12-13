@@ -130,6 +130,26 @@ test('actual restricted runtime enforces single-role Admin IAM boundaries and cu
       await check('customer',url,403);
       await check('owner',url+'?offset=100001',400);
     }
+    const templateRoot=staff+'/configuration/templates';
+    const templateId=(await owner.query("SELECT id FROM public.step_templates WHERE code='standard_export' ORDER BY revision DESC LIMIT 1")).rows[0].id;
+    const templateUrl=templateRoot+'/step/'+templateId;
+    const snapshot=(await check('owner',templateUrl,200)).json();
+    assert.equal(snapshot.id,templateId);assert.equal(snapshot.publicationAuthority,false);
+    for(const role of ['reviewer','operations','finance','customer'])await check(role,templateUrl,403);
+    await check('owner',templateRoot+'/step/'+randomUUID(),404,'not_found');
+    const draft={requestId:randomUUID(),kind:'step',code:'cfg_ci_'+randomUUID().replaceAll('-',''),name:'Synthetic restricted draft',subjectType:null,expected:null,items:snapshot.items,reason:'Synthetic restricted draft fixture'};
+    for(const role of ['reviewer','operations','finance','customer'])await check(role,templateRoot+'/drafts',403,undefined,'POST',draft);
+    const saved=await check('owner',templateRoot+'/drafts',200,undefined,'POST',draft);
+    const first=saved.json();
+    assert.equal(first.status,'draft');assert.equal(first.revision,1);assert.equal(first.publicationAuthority,false);
+    assert.deepEqual((await check('owner',templateRoot+'/drafts',200,undefined,'POST',draft)).json(),first);
+    await check('owner',templateRoot+'/drafts',409,'stale_version','POST',{...draft,requestId:randomUUID()});
+    const next={...draft,requestId:randomUUID(),name:'Synthetic revised draft',expected:first};
+    const revised=await check('owner',templateRoot+'/drafts',200,undefined,'POST',next);
+    assert.equal(revised.json().revision,2);assert.equal(revised.json().status,'draft');
+    assert.deepEqual((await check('owner',templateRoot+'/step/'+first.id,200)).json(),first);
+    assert.deepEqual((await check('owner',templateUrl,200)).json(),snapshot);
+    await check('owner',templateRoot+'/publish',404,undefined,'POST',draft);
     const proposalRoot=staff+'/configuration/proposals';
     const current=await check('owner',proposalRoot+'/baseline',200);
     assert.equal(current.headers['cache-control'],'no-store');
