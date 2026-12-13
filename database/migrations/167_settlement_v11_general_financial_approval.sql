@@ -15,30 +15,30 @@ REVOKE ALL ON FUNCTION public.v11_general_settlement_approval_enabled() FROM PUB
 -- substitute financial rows. Repeatable-read consistency is not writer freeze.
 CREATE FUNCTION public.assert_v11_settlement_approval_source(p_listing uuid,p_version uuid,p_snapshot jsonb) RETURNS void
 LANGUAGE plpgsql STABLE SET search_path=pg_catalog,public,pg_temp AS $$
-DECLARE current_rows jsonb; l public.listings%ROWTYPE; v public.listing_versions%ROWTYPE;
- r public.financial_rule_versions%ROWTYPE; b numeric; shareholder boolean;
+DECLARE current_rows jsonb; listing_row public.listings%ROWTYPE; version_row public.listing_versions%ROWTYPE;
+ rule_row public.financial_rule_versions%ROWTYPE; cash_balance numeric; shareholder boolean;
 BEGIN
  IF jsonb_typeof(p_snapshot) IS DISTINCT FROM 'object' THEN RAISE EXCEPTION 'invalid preparation source'; END IF;
- SELECT * INTO STRICT l FROM public.listings WHERE id=p_listing;
- SELECT * INTO STRICT v FROM public.listing_versions WHERE id=p_version AND listing_id=p_listing;
- SELECT * INTO STRICT r FROM public.financial_rule_versions WHERE id=v.financial_rule_version_id;
- SELECT lb.balance_cents INTO STRICT b FROM public.ledger_accounts a JOIN public.ledger_balances lb ON lb.account_id=a.id
- WHERE a.kind='escrow' AND a.listing_id=l.id;
- shareholder:=EXISTS(SELECT 1 FROM public.listing_parties p WHERE p.listing_version_id=v.id AND p.is_shareholder)
- OR EXISTS(SELECT 1 FROM public.listing_shareholder_approvals sh WHERE sh.listing_version_id=v.id);
- IF l.approved_version_id IS DISTINCT FROM p_version
- OR l.id::text IS DISTINCT FROM p_snapshot#>>'{listing,id}' OR l.status IS DISTINCT FROM p_snapshot#>>'{listing,status}'
- OR l.version::text IS DISTINCT FROM p_snapshot#>>'{listing,version}'
- OR l.approved_version_id::text IS DISTINCT FROM p_snapshot#>>'{listing,approved_version_id}'
- OR l.manager_party_id::text IS DISTINCT FROM p_snapshot#>>'{listing,manager_party_id}'
- OR v.financial_rule_version_id::text IS DISTINCT FROM p_snapshot#>>'{listing,financial_rule_version_id}'
- OR encode(sha256(convert_to(v.terms_snapshot::text,'UTF8')),'hex') IS DISTINCT FROM p_snapshot#>>'{listing,terms_hash}'
- OR encode(sha256(convert_to(r.parameters::text,'UTF8')),'hex') IS DISTINCT FROM p_snapshot#>>'{listing,rule_parameters_hash}'
- OR r.status IS DISTINCT FROM p_snapshot#>>'{listing,rule_status}' OR r.calculation_version IS DISTINCT FROM p_snapshot#>>'{listing,calculation_version}'
- OR (r.effective_from<=transaction_timestamp() AND (r.effective_to IS NULL OR r.effective_to>transaction_timestamp())) IS DISTINCT FROM (p_snapshot#>>'{listing,rule_effective}')::boolean
- OR (v.investor_profit_pct*10000)::bigint::text IS DISTINCT FROM p_snapshot#>>'{listing,pool_pct_millionths}'
+ SELECT * INTO STRICT listing_row FROM public.listings WHERE id=p_listing;
+ SELECT * INTO STRICT version_row FROM public.listing_versions WHERE id=p_version AND listing_id=p_listing;
+ SELECT * INTO STRICT rule_row FROM public.financial_rule_versions WHERE id=version_row.financial_rule_version_id;
+ SELECT lb.balance_cents INTO STRICT cash_balance FROM public.ledger_accounts a JOIN public.ledger_balances lb ON lb.account_id=a.id
+ WHERE a.kind='escrow' AND a.listing_id=listing_row.id;
+ shareholder:=EXISTS(SELECT 1 FROM public.listing_parties p WHERE p.listing_version_id=version_row.id AND p.is_shareholder)
+ OR EXISTS(SELECT 1 FROM public.listing_shareholder_approvals sh WHERE sh.listing_version_id=version_row.id);
+ IF listing_row.approved_version_id IS DISTINCT FROM p_version
+ OR listing_row.id::text IS DISTINCT FROM p_snapshot#>>'{listing,id}' OR listing_row.status IS DISTINCT FROM p_snapshot#>>'{listing,status}'
+ OR listing_row.version::text IS DISTINCT FROM p_snapshot#>>'{listing,version}'
+ OR listing_row.approved_version_id::text IS DISTINCT FROM p_snapshot#>>'{listing,approved_version_id}'
+ OR listing_row.manager_party_id::text IS DISTINCT FROM p_snapshot#>>'{listing,manager_party_id}'
+ OR version_row.financial_rule_version_id::text IS DISTINCT FROM p_snapshot#>>'{listing,financial_rule_version_id}'
+ OR encode(sha256(convert_to(version_row.terms_snapshot::text,'UTF8')),'hex') IS DISTINCT FROM p_snapshot#>>'{listing,terms_hash}'
+ OR encode(sha256(convert_to(rule_row.parameters::text,'UTF8')),'hex') IS DISTINCT FROM p_snapshot#>>'{listing,rule_parameters_hash}'
+ OR rule_row.status IS DISTINCT FROM p_snapshot#>>'{listing,rule_status}' OR rule_row.calculation_version IS DISTINCT FROM p_snapshot#>>'{listing,calculation_version}'
+ OR (rule_row.effective_from<=transaction_timestamp() AND (rule_row.effective_to IS NULL OR rule_row.effective_to>transaction_timestamp())) IS DISTINCT FROM (p_snapshot#>>'{listing,rule_effective}')::boolean
+ OR (version_row.investor_profit_pct*10000)::bigint::text IS DISTINCT FROM p_snapshot#>>'{listing,pool_pct_millionths}'
  OR shareholder IS DISTINCT FROM (p_snapshot#>>'{listing,shareholder_listing}')::boolean
- OR b::text IS DISTINCT FROM p_snapshot#>>'{listing,escrow_cents}'
+ OR cash_balance::text IS DISTINCT FROM p_snapshot#>>'{listing,escrow_cents}'
  THEN RAISE EXCEPTION 'settlement listing source changed' USING ERRCODE='40001'; END IF;
  SELECT coalesce(jsonb_agg(to_jsonb(q) ORDER BY q.id),'[]'::jsonb) INTO current_rows FROM (SELECT s.id,p.derived_stage,public.shipment_plan_revision(s.id) plan_revision,
   coalesce((SELECT x.version FROM public.shipment_execution_runs x WHERE x.shipment_id=s.id),0) execution_version,

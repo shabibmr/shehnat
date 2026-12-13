@@ -54,3 +54,6 @@ PR #133 merged into main, owning 152–156. The eight unmerged Batch 4 migration
 
 ## Cycle 16 typed general settlement financial decision
 167 stores immutable typed approve/return decisions for exact latest source-bound v1.1 candidates, requiring independent source and calculation review and Treasury authority. Ordinary fully collected, fully paid, non-shareholder source only; exact positive destination plan and zero no-journal plan. Separate disabled approval gate; no settlement status or journal mutation, no writer freeze. Historical rules and specialized cases fail closed. Operator adapter rechecks source, fresh CI pending; all 19 items preserved.
+
+## Cycle 17 prerequisite correction
+167 positive independent financial approval regression failed identically on PG17/18 (272/273) due to PL/pgSQL record/SQL alias collision, SQLSTATE 42703. Rename local source-validator record and balance variables to distinct names, preserving exact source predicates and typed approval checks. No new gate or 007 change. Atomic posting remains pending verified approval prerequisite; all 19 items retained.
