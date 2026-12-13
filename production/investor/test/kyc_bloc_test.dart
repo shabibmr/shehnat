@@ -12,11 +12,15 @@ import 'kyc_data_test.dart' as fixture;
 class FakeKycRepository extends KycRepository {
  FakeKycRepository():super(InvestorApi(ApiClient(baseUrl:'https://example.invalid')));
  int submits=0;
+ int uploads=0;
  Map<String,dynamic>? submitted;
  final pending=Completer<void>();
  KycSnapshot data=fixture.snapshot();
  @override Future<KycSnapshot> load() async=>data;
- @override Future<KycEvidence> upload(String type,String filename,Uint8List bytes) async=>fixture.evidence[type]!;
+ @override Future<KycEvidence> upload(String type,String filename,Uint8List bytes) async {
+  uploads++;
+  return fixture.evidence[type]!;
+ }
  @override Future<void> submit(String id,Map<String,dynamic> body){submits++;submitted=body;return pending.future;}
 }
 Future<KycState> next(KycBloc bloc,KycEvent event,bool Function(KycState) predicate) {
@@ -93,6 +97,30 @@ void main(){
   expect(repo.submits,1);
   expect(result.accepted,isEmpty);
   expect(result.requiresReload,true);
+  await bloc.close();
+ });
+ test('late picker events cannot replace reviewed or confirmed evidence',() async{
+  final repo=FakeKycRepository();
+  final bloc=KycBloc(repo,isCurrent:()=>true);
+  await prepare(bloc);
+  await next(bloc,KycReviewRequested(fixture.draft()),(s)=>s.review!=null&&!s.busy);
+  bloc.add(KycUpload('photo_id','late.pdf',Uint8List(1)));
+  bloc.add(const KycRecover('photo'));
+  bloc.add(KycReviewRequested(fixture.draft()));
+  await Future<void>.delayed(Duration.zero);
+  expect(repo.uploads,2);
+  expect(bloc.state.review,isNotNull);
+  expect(bloc.state.evidence['photo_id']?.filename,'id.pdf');
+  await next(bloc,const KycSubmit(),(s)=>s.busy);
+  final confirmed=bloc.stream.firstWhere((s)=>s.confirmed);
+  repo.pending.complete();
+  await confirmed;
+  bloc.add(KycUpload('photo_id','late.pdf',Uint8List(1)));
+  bloc.add(KycReviewRequested(fixture.draft()));
+  await Future<void>.delayed(Duration.zero);
+  expect(repo.uploads,2);
+  expect(repo.submits,1);
+  expect(bloc.state.confirmed,isTrue);
   await bloc.close();
  });
  test('identity switch during submission discards completion',() async{

@@ -1083,3 +1083,7 @@ Verified 269/269 Investor tests and Web build; Demo 9/11 (two existing widget tr
 ### Cycle 10 — native evidence and banking recovery
 
 Exact 46a9ce42 iOS 151268095828 completed successfully, actual unsigned Runner.app 24.8 MB; Android 151268095785 Maven HTTP 429, final native gate 151270647258 failed. Prior analysis/269 tests/Web passed, Demo 9/11; cycle 9 widget viewport corrections retained. Candidate adds pre-upload name validation and a session-local uncertain-submission fence until successful owned-list refresh. No authoritative command outcome inferred, no persistent bank details. One additional test and expanded prior receipt regression. Read-only backend #131 0043416b: preceding 2daace33 PG17/18 273/274, sole known fixture rule-code length failure; bounded name correction and posted correction contention test authored, fresh CI pending. No merged settlement read API. All 134 findings (9/59/20/46), 71 preliminary mapping rows (49/8/14), 18 parent tasks, 15 batches, 25 residuals and 35 dependencies retained. No unrelated changes, deployment, live migration, financial activation or manual CI dispatch.
+
+### Continuation cycle 11 (PR #135)
+
+REG-04/10/11 candidate isolates asynchronous KYC file selection from review and confirmation, preserves validated submission reference/version. One new regression authored; no change to POL-02/03 or approved identity fields. Full 71-screen and 134-finding execution acceptance remains open. Fresh exact-head verification required.

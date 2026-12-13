@@ -44,6 +44,7 @@ class _KycFormState extends State<_KycForm> {
   final _fields={for(final key in KycDraft.limits.keys)key:TextEditingController()};
   String? _nationality,_residence,_idType;
   bool _initialized=false;
+  bool _picking=false;
   @override
   void dispose(){for(final controller in _fields.values){controller.dispose();}super.dispose();}
   void _prefill(KycSnapshot snapshot){
@@ -63,19 +64,32 @@ class _KycFormState extends State<_KycForm> {
     if(ids.contains(profile['residenceId']))_residence=profile['residenceId'] as String;
   }
   Future<void> _pick(String type) async {
+    if (_picking || !widget.isCurrent()) return;
     final bloc=context.read<KycBloc>();
+    final initial=bloc.state;
+    final app=initial.snapshot?.application;
+    if (app?.canSubmit != true || initial.busy || initial.requiresReload ||
+        initial.confirmed || initial.review != null) return;
+    bool stillCurrent() => mounted && !bloc.isClosed && widget.isCurrent() &&
+        identical(bloc.state, initial);
+    setState(()=>_picking=true);
     try {
       final file=await openFile(acceptedTypeGroups:const [
         XTypeGroup(label:'PDF and images',extensions:['pdf','jpg','jpeg','png'],mimeTypes:['application/pdf','image/jpeg','image/png'],uniformTypeIdentifiers:['com.adobe.pdf','public.jpeg','public.png'])
       ]);
-      if(file==null||!mounted||bloc.isClosed)return;
+      if(file==null||!stillCurrent())return;
       final length=await file.length();
-      if(length<=0||length>5*1024*1024)throw ArgumentError('File size');
+      if(!stillCurrent())return;
+      if(length<=0||length>5*1024*1024||file.name.isEmpty||file.name.length>200||
+          !RegExp(r'\.(pdf|jpe?g|png)$',caseSensitive:false).hasMatch(file.name))throw ArgumentError('File size or type');
       final bytes=await file.readAsBytes();
-      if(!mounted||bloc.isClosed)return;
+      if(!stillCurrent())return;
+      if(bytes.length!=length||bytes.isEmpty||bytes.length>5*1024*1024)throw ArgumentError('File changed');
       bloc.add(KycUpload(type,file.name,bytes));
     }catch(_){
-      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Select a PDF, JPEG or PNG file up to 5 MiB.')));
+      if(mounted&&widget.isCurrent())ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Select a PDF, JPEG or PNG file up to 5 MiB.')));
+    }finally{
+      if(mounted)setState(()=>_picking=false);
     }
   }
   Widget _field(String key,String label,bool enabled)=>Padding(
@@ -89,15 +103,20 @@ class _KycFormState extends State<_KycForm> {
       final snapshot=state.snapshot;
       if(snapshot!=null)_prefill(snapshot);
       final app=snapshot?.application;
-      final enabled=!state.busy&&!state.requiresReload&&!state.confirmed;
+      final enabled=!_picking&&!state.busy&&!state.requiresReload&&!state.confirmed&&widget.isCurrent();
       final editable=enabled&&app?.canSubmit==true;
       final review=state.review;
       final countries=snapshot?.countries??const <KycCountry>[];
       final ids=countries.map((c)=>c.id).toSet();
       return ScaffoldPage(screenId:screen.id,title:screen.title,purpose:screen.purpose,children:[
-        if(state.busy)const InvestorLoading(showLabel:false),
+        if(state.busy||_picking)const InvestorLoading(showLabel:false),
         if(state.error!=null)Semantics(liveRegion:true,child:Text(state.error!,key:const Key('kyc-error'))),
-        if(state.confirmed)const Text('Application submitted. Await the review decision.'),
+        if(state.confirmed&&app!=null)...[
+          const Text('Application submitted. Await the review decision.'),
+          SelectableText('Application reference: ${app.id}'),
+          Text('Acknowledged application version: ${app.version+1}'),
+          const Text('Submission is not approval. Refresh verification status for the current decision.'),
+        ],
         if(app!=null)Text('Status: ${state.confirmed?'Submitted':registrationStatusLabel(app.status)}'),
         if(app?.decisionReason!=null)Text(app!.decisionReason!),
         if(app!=null&&!state.requiresReload&&!state.busy)
@@ -163,7 +182,7 @@ class _KycFormState extends State<_KycForm> {
           ScreenButton(label:'Edit application',onPressed:enabled?()=>context.read<KycBloc>().add(const KycReviewCancelled()):null),
           ScreenButton(label:'Submit identity verification',onPressed:enabled?()=>context.read<KycBloc>().add(const KycSubmit()):null),
         ],
-        ScreenButton(label:'Refresh verification status',onPressed:state.busy?null:()=>context.read<KycBloc>().add(const KycLoad())),
+        ScreenButton(label:'Refresh verification status',onPressed:state.busy||_picking||!widget.isCurrent()?null:()=>context.read<KycBloc>().add(const KycLoad())),
       ]);
     });
 }

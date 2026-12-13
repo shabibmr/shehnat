@@ -13,14 +13,14 @@ Source: [product specification](../../../docs/investor-app/navigation-and-screen
 | REG-01 | Individual Investor Registration | P | /register: individual Google-based registration | GAP-001–002,009 |
 | REG-02 | Personal Information | P | /kyc: owned profile fields; full jurisdiction coverage open | GAP-009,012–014 |
 | REG-03 | Identity Verification | P | /kyc: evidence workflow; document issue/expiry fields incomplete | GAP-009–011 |
-| REG-04 | KYC Document Upload | P | /kyc: document upload/review and returned correction | GAP-018 |
+| REG-04 | KYC Document Upload | P | /kyc: document upload/review and returned correction; candidate fences late file selection | GAP-018 |
 | REG-05 | Address Verification | P | /kyc: address evidence; full structured address coverage not verified | GAP-009,018 |
 | REG-06 | Financial Information | B | Required financial field policy not complete | GAP-012–014 |
 | REG-07 | Bank Account Details | O | Bank management exists after approval; onboarding bank step not established | GAP-015 |
 | REG-08 | Investor Terms and Conditions | P | /kyc: versioned consent; approved legal publication open | GAP-017 |
 | REG-09 | Digital Agreement | B | Separate approved agreement/signature workflow missing | GAP-016 |
 | REG-10 | Review and Submit | P | /kyc: reviewed submission; full field completeness open | GAP-009,018 |
-| REG-11 | Submission Confirmation | P | /kyc: submission/status evidence; complete confirmation view not verified | GAP-018 |
+| REG-11 | Submission Confirmation | P | /kyc: validated submission acknowledgement; candidate displays application reference/version, no invented timestamp; full acceptance open | GAP-018 |
 | REG-12 | KYC Status | P | /kyc/status: manual review/status and correction | GAP-011,018 |
 | DASH-01 | Investor Dashboard | P | /home: wallet, listings, portfolio and activity panels | GAP-019–024 |
 | DASH-02 | Portfolio Overview | P | /home: account-wide portfolio summary | GAP-024 |

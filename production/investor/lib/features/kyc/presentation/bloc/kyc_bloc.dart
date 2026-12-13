@@ -15,6 +15,12 @@ final class KycBloc extends Bloc<KycEvent,KycState> {
   @override
   void add(KycEvent event) {
     if(isClosed||_queued||!isCurrent()) return;
+    // Late picker/recovery events cannot replace the evidence behind a review
+    // or mutate a confirmed application while its snapshot is still a draft.
+    if ((event is KycUpload || event is KycRecover || event is KycReviewRequested) &&
+        (state.review != null || state.confirmed || state.requiresReload)) {
+      return;
+    }
     if(event is! KycConsentChanged) _queued=true;
     super.add(event);
   }
