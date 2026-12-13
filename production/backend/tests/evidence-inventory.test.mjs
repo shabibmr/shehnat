@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { mkdtemp, writeFile, utimes, symlink, rm, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { inventoryEvidence } from '../scripts/evidence-inventory.mjs';
+import { inventoryEvidence, selectPriorReview, readPriorReview } from '../scripts/evidence-inventory.mjs';
 
 const key = char => char.repeat(64);
 const fingerprint = value => createHash('sha256').update(value).digest('hex');
@@ -88,4 +88,50 @@ test('rejects malformed, duplicate and oversized review requests before database
     await assert.rejects(inventoryEvidence(client, tmpdir(), { reviewFingerprints }), /Invalid review fingerprints/);
   }
   assert.deepEqual(client.calls, []);
+});
+
+const priorBytes = (candidates, overrides = {}) => Buffer.from(JSON.stringify({
+  readOnly: true, minAgeHours: 24, regularEvidenceFiles: candidates.length,
+  unmatchedCandidateFingerprints: candidates,
+  disposition: 'review-only; not proof of orphanhood or authorization to delete',
+  ...overrides
+}));
+test('binds a selected prior candidate review to exact report bytes without asserting source or scope approval', () => {
+  const candidates = [fingerprint(key('a')), fingerprint(key('b'))];
+  const bytes = priorBytes(candidates);
+  assert.deepEqual(selectPriorReview(bytes).reviewFingerprints, candidates);
+  const selected = selectPriorReview(bytes, [candidates[1]]);
+  assert.deepEqual(selected, { reviewFingerprints: [candidates[1]], priorReport: {
+    sha256: fingerprint(bytes), candidateCount: 2, selectedCount: 1, unreviewedCount: 1,
+    sourceAuthenticated: false, scopeVerified: false
+  } });
+  assert.notEqual(selectPriorReview(Buffer.concat([bytes, Buffer.from('\n')])).priorReport.sha256, selected.priorReport.sha256);
+  assert.throws(() => selectPriorReview(bytes, [fingerprint(key('c'))]), /not in prior/);
+});
+test('rejects malformed reports, contradictory counts, duplicates and unbounded implicit review', () => {
+  const a = fingerprint(key('a'));
+  for (const bytes of [Buffer.from('{'), Buffer.from([255]), priorBytes([a], { readOnly: false }),
+    priorBytes([a], { disposition: 'approved' }), priorBytes([a], { minAgeHours: 0 }),
+    priorBytes([a], { regularEvidenceFiles: 0 }), priorBytes([a, a]), priorBytes(['bad'])]) {
+    assert.throws(() => selectPriorReview(bytes), /Invalid prior/);
+  }
+  assert.throws(() => selectPriorReview(priorBytes([])), /bounded prior/);
+  const large = Array.from({ length: 1001 }, (_, i) => fingerprint(String(i)));
+  assert.throws(() => selectPriorReview(priorBytes(large)), /bounded prior/);
+  assert.equal(selectPriorReview(priorBytes(large), [large[1000]]).priorReport.unreviewedCount, 1000);
+});
+test('reads a bounded regular report without following symlinks or modifying the input', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'prior-evidence-report-'));
+  try {
+    const path = join(root, 'prior.json'), linked = join(root, 'linked.json');
+    const bytes = priorBytes([fingerprint(key('a'))]);
+    await writeFile(path, bytes);
+    await symlink(path, linked);
+    assert.deepEqual(await readPriorReview(path), selectPriorReview(bytes));
+    await assert.rejects(readPriorReview(linked));
+    await assert.rejects(readPriorReview(root));
+    await assert.rejects(readPriorReview('prior.json'), /absolute/);
+    assert.deepEqual(await readPriorReview(path), selectPriorReview(bytes));
+    assert.deepEqual((await readdir(root)).sort(), ['linked.json', 'prior.json']);
+  } finally { await rm(root, { recursive: true, force: true }); }
 });

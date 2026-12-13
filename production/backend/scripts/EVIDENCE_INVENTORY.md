@@ -27,3 +27,15 @@ Each requested fingerprint is classified against the fresh scan:
 - `not-observed-in-scope`: neither the selected directory scan nor either reference snapshot observed a matching fingerprint; this is not proof of deletion or global absence.
 
 This is a read-only repeat-review aid, not a disposition workflow, approval receipt or deletion authorization. Scope equivalence, independent reviewer identity, retention policy, upload log correlation, multi-volume coverage, and any authorized disposition remain separate. No raw storage keys, content, credentials or apply/delete command are emitted.
+
+## Independent review handoff from a saved report
+
+A second authorized operator can consume the exact saved JSON output of the original inventory, rather than manually rebuilding the candidate list. First confirm environment, directory/volume coverage and reference access independently, as above.
+
+```sh
+node scripts/evidence-inventory.mjs --storage-dir /absolute/approved/evidence/directory --min-age-hours 24 --prior-report /absolute/approved/prior-report.json
+```
+
+For a report with more than 1,000 candidates, supply explicit repeated `--review-fingerprint` selections from that report. Selections not in the original unmatched candidate list, duplicate/malformed fingerprints, contradictory candidate counts, empty selections and oversized input fail closed. The original report is opened read-only as a bounded regular file (12 MiB maximum; symlinks rejected). The output correlates the exact input bytes using SHA-256, plus prior, selected and unreviewed candidate counts, alongside fresh observations. Preserve the original and fresh reports separately under approved evidence handling procedures.
+
+The input digest establishes byte correlation only, not report authenticity, reviewer independence or matching environment. Both `sourceAuthenticated` and `scopeVerified` are explicitly false. No approval, custody attestation, disposition, cleanup or database/storage mutation is performed; unresolved cases remain open for independently authorized operator handling.
