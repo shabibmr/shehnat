@@ -1039,3 +1039,7 @@ The 15 batches retain all Issue #93 numbered requirements. B06-05 lacks an autho
 ### Batch 10 · period balance increment
 
 B10-15 extends the #129 date range with an actor-scoped ledger summary and change detection. Tests cover multi-entry journals, empty periods, posted holds, filtered continuation and exact reconciliation. Statement exports, receipt issuance, policy approvals, consolidated browser acceptance and staging UAT remain outstanding. No new migration or posting command.
+
+### Investor continuation cycle 1 (PR #135)
+
+Manual banking #133 and Admin #134 are merged. B04/B05 matrices carry current scoped overlays; B08-07/13 candidate adds explicit refused-replay reconciliation guidance without discarding saved intent. #129/#130 financial reads retained. Actual prior native failures were dependency retrieval/setup (Maven 429 and CocoaPods trunk source); selected prior draft Web build passed 253 tests, final gates deferred. Fresh CI required. See TASKS.md and findings register for targeted 134-ID reconciliation. Full screen/requirement and backend contract audit remains open. No money gates or migration changes.

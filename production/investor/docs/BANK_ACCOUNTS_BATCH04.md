@@ -27,3 +27,7 @@ Audit IDs DEF-11, GAP-015 and GAP-052–056 are retained; B03-13 remains blocked
 
 
 Merged PR #109 at `7fef865d08f60ff7fd244d9ac3b8d2e34c18ddde`; exact head `3235193fefc1d04d6ceff13dcaf609c6fb1fe61b` passed all 11 workflows, including Investor 49020743511, native 49020743517, restricted backend 49020743526, database 49020743498, API drift 49020743558 and PG18 49020743509. B04-13 is engineering verified; all blocked or partial lifecycle items and staging UAT remain.
+
+## Latest merged manual-bank overlay — 14 December 2026
+
+PR #133 supersedes the read-only baseline for B04-01/02/03/04/06/07/09/10/11/12: Investor add/view, country, bank/holder, IBAN or account number, SWIFT, bank proof, remove and status/rejection reason are present; staff verifies/rejects. Retain historical #109 pagination acceptance B04-13. B04-05 country-specific validation remains partial (country eligibility exists; full format policy to reconcile). B04-08 default mutation, B04-09 controlled edit/replacement, B04-11 complete review history, B04-12 return/correction and B04-14 registration integration require further verification. All 14 IDs remain; no complete lifecycle or staging acceptance asserted. See [ADR 0025](../../../docs/adr/0025-manual-bank-money-movement.md), [manual bank tasks](../../../docs/production/financial-engine/MANUAL_BANK_TASKS.md) and [PR #133](https://github.com/shabibmr/shehnat/pull/133). MB-02/03/46 open. POL-06 remaining decisions retained.

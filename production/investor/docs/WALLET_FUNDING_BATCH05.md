@@ -29,3 +29,7 @@ Tests authored for pagination and status transitions, wallet refresh, unexpected
 
 
 Merged PR #110 at `4f00eea5f43c0df02da52133934a47e3d6ebdd0c`; exact head `e07f567c10c1be6e0d83647436beb2987d038dea` passed Investor 49022306465 and native 49022306466. This accepts the scoped read-only changes, not full B05-05/14/18 or any provider or financial execution. Staging UAT remains pending.
+
+## Latest merged manual-bank overlay — 14 December 2026
+
+ADR 0025 approves the interim manual USD bank model; PR #133 implements bank proof, staff-recorded top-ups, independent approval, atomic wallet credit, bank reference uniqueness, reversal, audit and history. B05-01 manual model decided, external provider selection remains open. B05-03/04 staff initiation exists, customer instructions/checkout remain incomplete. B05-09/10/11/12 have merged manual foundation; B05-14/16 reversal and status partial, external chargebacks not implemented. B05-17 daily procedure documented, operator tooling and reconciliation acceptance open. B05-18 history/refresh merged; authoritative receipts remain separate. B05-20 manual money switches disabled. B05-02/06/07/08/13/15/19 external provider/recovery and applicable policy requirements remain. All 20 IDs retained; this overlay supersedes stale blocked descriptions only for the specific manual scope. MB-02/03/46 remain open; #134 Admin claim fix merged. No financial activation or staging acceptance.

@@ -32,6 +32,7 @@ class WithdrawalHarness {
   Completer<void>? nextOptionsResponse;
   Completer<void>? optionsArrived;
   bool loseFirstResponse = false;
+  bool refuseReplay = false;
   bool failHistory = false;
   bool hasMoreBanks = false;
   final laterBankId='00000000-0000-4000-8000-000000000014';
@@ -65,6 +66,9 @@ class WithdrawalHarness {
           }
           commands.add(intent);
           final replay = writes > 0;
+          if (replay && refuseReplay) {
+            return http.Response('{"code":"withdrawal_rejected","requestId":"req-replay123"}',409);
+          }
           if (!replay) {
             writes++;
           }
@@ -213,6 +217,29 @@ void registerWithdrawalCases() {
     expect(f.writes,1);
     expect(second.state.receipt?.replayed,isTrue);
     expect(f.store.entries,isEmpty);
+  });
+
+  test('definitively refused replay shows reconciliation guidance without clearing or replacing the saved request', () async {
+    final f = WithdrawalHarness()..loseFirstResponse=true;
+    final c = f.cubit('account-refused-replay');
+    await c.load();
+    await c.confirm(bank:c.state.data!.options.banks.single,input:'10.01');
+    final saved=f.store.entries['account-refused-replay']!;
+    f.refuseReplay=true;
+    await c.confirm();
+    expect(c.state.error,contains('Contact support'));
+    expect(c.state.error,contains('req-replay123'));
+    expect(c.state.intent?.matches(saved),isTrue);
+    expect(c.state.receipt,isNull);
+    expect(f.store.entries['account-refused-replay']?.matches(saved),isTrue);
+    await c.confirm();
+    expect(f.commands.every((x)=>x.matches(saved)),isTrue);
+    expect(f.writes,1);
+    f.refuseReplay=false;
+    await c.confirm();
+    expect(c.state.receipt?.replayed,isTrue);
+    expect(f.store.entries,isEmpty);
+    expect(f.writes,1);
   });
 
   test('revoked session fences a delayed receipt, isolates another account and preserves recovery', () async {
