@@ -3,7 +3,7 @@ BEGIN;
 DO $$
 DECLARE owner_id uuid; outsider uuid; rid uuid; pid uuid; stage_id uuid; wf_code text:='cfg_wf_'||replace(uuidv7()::text,'-','');
  step_code text:='cfg_step_'||replace(uuidv7()::text,'-',''); key_id uuid:=uuidv7(); items jsonb; step_items jsonb; wf jsonb; newer jsonb; st jsonb;
- denied boolean; initial_audit bigint; initial_requests bigint; initial_shipments bigint;
+ opts jsonb; denied boolean; initial_audit bigint; initial_requests bigint; initial_shipments bigint;
 BEGIN
  INSERT INTO public.users(email,password_hash,account_type,status) VALUES('cfg-tpl-'||uuidv7()||'@example.invalid','synthetic','staff','active') RETURNING id INTO owner_id;
  INSERT INTO public.users(email,password_hash,account_type,status) VALUES('cfg-outsider-'||uuidv7()||'@example.invalid','synthetic','staff','active') RETURNING id INTO outsider;
@@ -11,6 +11,12 @@ BEGIN
  SELECT id INTO STRICT rid FROM public.roles WHERE code='reviewer';
  SELECT id INTO STRICT pid FROM public.permissions WHERE code='application.approve';
  SELECT id INTO STRICT stage_id FROM public.shipment_stages WHERE stage_no=1;
+ opts:=public.configuration_candidate_template_options(owner_id);
+ IF opts->'publicationAuthority' IS DISTINCT FROM 'false'::jsonb OR NOT EXISTS(SELECT 1 FROM jsonb_array_elements(opts->'rolePermissions') x WHERE x->>'roleId'=rid::text AND x->>'permissionId'=pid::text) OR NOT EXISTS(SELECT 1 FROM jsonb_array_elements(opts->'stages') x WHERE x->>'id'=stage_id::text) THEN RAISE EXCEPTION 'editor options invalid'; END IF;
+ denied:=false;
+ BEGIN PERFORM public.configuration_candidate_template_options(outsider); EXCEPTION WHEN insufficient_privilege THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'unauthorized options accepted'; END IF;
+ IF NOT has_function_privilege('shehnat_api_staff_review','public.configuration_candidate_template_options(uuid)','EXECUTE') THEN RAISE EXCEPTION 'options grant missing'; END IF;
  SELECT count(*) INTO initial_audit FROM public.audit_logs WHERE action='configuration.template.draft';
  SELECT count(*) INTO initial_requests FROM public.approval_requests;
  SELECT count(*) INTO initial_shipments FROM public.shipment_steps;

@@ -149,4 +149,25 @@ ALTER FUNCTION public.configuration_candidate_template_read(uuid,text,uuid) SECU
 ALTER FUNCTION public.configuration_candidate_template_save(uuid,uuid,text,text,text,text,jsonb,jsonb,text) SECURITY DEFINER;
 GRANT EXECUTE ON FUNCTION public.configuration_candidate_template_read(uuid,text,uuid),
  public.configuration_candidate_template_save(uuid,uuid,text,text,text,text,jsonb,jsonb,text) TO shehnat_api_staff_review;
+-- Bounded editor lookup; actual save still checks current roles and Stage IDs.
+CREATE FUNCTION public.configuration_candidate_template_options(p_actor uuid) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE pairs jsonb; stages jsonb; subjects jsonb;
+BEGIN
+ PERFORM public.configuration_candidate_owner(p_actor);
+ SELECT coalesce(jsonb_agg(to_jsonb(q) ORDER BY q."roleName",q."permissionName",q."roleId",q."permissionId"),'[]'::jsonb) INTO pairs
+ FROM (SELECT r.id AS "roleId",r.name AS "roleName",p.id AS "permissionId",p.name AS "permissionName"
+ FROM public.roles r JOIN public.role_permissions rp ON rp.role_id=r.id JOIN public.permissions p ON p.id=rp.permission_id
+ WHERE r.is_active ORDER BY r.name,p.name,r.id,p.id LIMIT 5001) q;
+ SELECT coalesce(jsonb_agg(jsonb_build_object('id',s.id,'number',s.stage_no,'name',s.name) ORDER BY s.stage_no),'[]'::jsonb) INTO stages
+ FROM public.shipment_stages s WHERE s.stage_no BETWEEN 1 AND 5;
+ SELECT coalesce(jsonb_agg(q.subject_type ORDER BY q.subject_type),'[]'::jsonb) INTO subjects FROM
+ (SELECT DISTINCT subject_type FROM public.approval_workflows ORDER BY subject_type LIMIT 101) q;
+ IF jsonb_array_length(pairs)>5000 OR jsonb_array_length(stages)>5 OR jsonb_array_length(subjects)>100 THEN
+  RAISE EXCEPTION 'configuration editor options exceed bounds' USING ERRCODE='55000';
+ END IF;
+ RETURN jsonb_build_object('rolePermissions',pairs,'stages',stages,'subjects',subjects,'publicationAuthority',false);
+END $$;
+REVOKE ALL ON FUNCTION public.configuration_candidate_template_options(uuid) FROM PUBLIC,shehnat_api_staff_review;
+GRANT EXECUTE ON FUNCTION public.configuration_candidate_template_options(uuid) TO shehnat_api_staff_review;
 COMMIT;

@@ -12,7 +12,7 @@ function text(v:unknown,max:number,normalize=true){if(typeof v!=='string'||!v.tr
 function code(v:unknown){if(typeof v!=='string'||!/^[a-z][a-z0-9_-]{0,79}$/.test(v))return fail();return v;}
 function integer(v:unknown,min:number,max=2147483647){if(typeof v!=='number'||!Number.isSafeInteger(v)||v<min||v>max)return fail();return v;}
 function bool(v:unknown){if(typeof v!=='boolean')return fail();return v;}
-function kind(v:unknown){if(v!=='workflow'&&v!=='step')return fail();return v;}
+function kind(v:unknown):'workflow'|'step'{if(v!=='workflow'&&v!=='step')return fail();return v;}
 function subject(v:unknown,k:'workflow'|'step'){if(k==='workflow')return text(v,80);if(v!==null)return fail();return null;}
 function items(v:unknown,k:'workflow'|'step',forSave:boolean){
  if(!Array.isArray(v)||v.length>100||(forSave&&v.length===0))return fail();
@@ -44,4 +44,28 @@ export function prepareTemplateDraft(v:unknown){
  if(expected&&(expected.kind!==k||expected.code!==c||expected.subjectType!==s))return fail();
  if(expected&&expected.name===name&&JSON.stringify(expected.items)===JSON.stringify(nextItems))return fail();
  return {requestId:id(r.requestId),kind:k,code:c,name,subjectType:s,expected,items:nextItems,reason:text(r.reason,1000)};
+}
+
+export type TemplateSnapshot=ReturnType<typeof decodeTemplateSnapshot>;
+export type TemplateDraft=ReturnType<typeof prepareTemplateDraft>;
+export type TemplateItem=TemplateSnapshot['items'][number];
+export function decodeTemplateOptions(v:unknown){
+ const r=shape(v,['rolePermissions','stages','subjects','publicationAuthority']);
+ if(r.publicationAuthority!==false||!Array.isArray(r.rolePermissions)||r.rolePermissions.length>5000||!Array.isArray(r.stages)||r.stages.length>5||!Array.isArray(r.subjects)||r.subjects.length>100)return fail();
+ const pairs=new Set<string>(),stageIds=new Set<string>(),stageNumbers=new Set<number>(),subjects=new Set<string>();
+ const rolePermissions=r.rolePermissions.map(v=>{const x=shape(v,['roleId','roleName','permissionId','permissionName']);const roleId=id(x.roleId),permissionId=id(x.permissionId),key=roleId+':'+permissionId;if(pairs.has(key))return fail();pairs.add(key);return {roleId,roleName:text(x.roleName,100,false),permissionId,permissionName:text(x.permissionName,150,false)};});
+ const stages=r.stages.map(v=>{const x=shape(v,['id','number','name']);const stageId=id(x.id),number=integer(x.number,1,5);if(stageIds.has(stageId)||stageNumbers.has(number))return fail();stageIds.add(stageId);stageNumbers.add(number);return {id:stageId,number,name:text(x.name,150,false)};});
+ for(const value of r.subjects){const s=text(value,80,false);if(subjects.has(s))return fail();subjects.add(s);}
+ return {rolePermissions,stages,subjects:[...subjects],publicationAuthority:false as const};
+}
+export type TemplateOptions=ReturnType<typeof decodeTemplateOptions>;
+export function validateTemplateOptions(command:TemplateDraft,options:TemplateOptions){
+ if(command.kind==='workflow'&&(!command.subjectType||!options.subjects.includes(command.subjectType)))return fail();
+ for(const item of command.items){if('roleId' in item){if(!options.rolePermissions.some(p=>p.roleId===item.roleId&&p.permissionId===item.permissionId))return fail();}else if(item.stageId!==null&&!options.stages.some(s=>s.id===item.stageId))return fail();}
+ return command;
+}
+export function bindTemplateReceipt(command:TemplateDraft,raw:unknown){
+ const v=decodeTemplateSnapshot(raw);
+ if(v.kind!==command.kind||v.code!==command.code||v.name!==command.name||v.subjectType!==command.subjectType||v.status!=='draft'||v.revision!==(command.expected?.revision??0)+1||v.id===command.expected?.id||JSON.stringify(v.items)!==JSON.stringify(command.items))return fail();
+ return v;
 }

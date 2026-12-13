@@ -131,6 +131,11 @@ test('actual restricted runtime enforces single-role Admin IAM boundaries and cu
       await check('owner',url+'?offset=100001',400);
     }
     const templateRoot=staff+'/configuration/templates';
+    const editorOptions=await check('owner',templateRoot+'/options',200);
+    assert.equal(editorOptions.headers['cache-control'],'no-store');
+    assert.equal(editorOptions.json().publicationAuthority,false);
+    assert.ok(editorOptions.json().stages.every(s=>s.number>=1&&s.number<=5));
+    for(const role of ['reviewer','operations','finance','customer'])await check(role,templateRoot+'/options',403);
     const templateId=(await owner.query("SELECT id FROM public.step_templates WHERE code='standard_export' ORDER BY revision DESC LIMIT 1")).rows[0].id;
     const templateUrl=templateRoot+'/step/'+templateId;
     const snapshot=(await check('owner',templateUrl,200)).json();
