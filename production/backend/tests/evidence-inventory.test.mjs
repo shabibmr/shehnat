@@ -58,3 +58,34 @@ test('fails closed on incomplete reference discovery and unsafe age settings', a
     assert.deepEqual(notCalled.calls, []);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
+
+test('rechecks prior fingerprints against both reference snapshots and the scoped directory without revealing keys', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'evidence-review-'));
+  try {
+    for (const char of ['a', 'b', 'c', 'd']) await writeFile(join(root, key(char)), 'synthetic');
+    for (const char of ['a', 'b', 'c']) await utimes(join(root, key(char)), new Date(now - 2 * 86400000), new Date(now - 2 * 86400000));
+    const original = (await readdir(root)).sort();
+    const client = connection([[key('a'), key('e')], [key('b'), key('e')]]);
+    const fingerprints = ['a', 'b', 'c', 'd', 'e', 'f'].map(char => fingerprint(key(char)));
+    const report = await inventoryEvidence(client, root, { now, reviewFingerprints: fingerprints });
+    assert.deepEqual(report.reviewedFingerprints, [
+      { fingerprint: fingerprints[0], status: 'reference-observed', observedInDirectory: true, referenceObservedBefore: true, referenceObservedAfter: false },
+      { fingerprint: fingerprints[1], status: 'reference-observed', observedInDirectory: true, referenceObservedBefore: false, referenceObservedAfter: true },
+      { fingerprint: fingerprints[2], status: 'unmatched-candidate', observedInDirectory: true, referenceObservedBefore: false, referenceObservedAfter: false },
+      { fingerprint: fingerprints[3], status: 'within-grace-period', observedInDirectory: true, referenceObservedBefore: false, referenceObservedAfter: false },
+      { fingerprint: fingerprints[4], status: 'reference-observed', observedInDirectory: false, referenceObservedBefore: true, referenceObservedAfter: true },
+      { fingerprint: fingerprints[5], status: 'not-observed-in-scope', observedInDirectory: false, referenceObservedBefore: false, referenceObservedAfter: false },
+    ]);
+    assert.deepEqual(report.unmatchedCandidateFingerprints, [fingerprints[2]]);
+    for (const char of ['a', 'b', 'c', 'd', 'e', 'f']) assert.ok(!JSON.stringify(report).includes(key(char)));
+    assert.equal(client.calls.at(-1), 'ROLLBACK');
+    assert.deepEqual((await readdir(root)).sort(), original);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+test('rejects malformed, duplicate and oversized review requests before database access', async () => {
+  const client = connection([]);
+  for (const reviewFingerprints of ['not-an-array', [null], ['invalid'], [key('a'), key('a')], Array.from({ length: 1001 }, (_, index) => index.toString(16).padStart(64, '0'))]) {
+    await assert.rejects(inventoryEvidence(client, tmpdir(), { reviewFingerprints }), /Invalid review fingerprints/);
+  }
+  assert.deepEqual(client.calls, []);
+});

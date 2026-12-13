@@ -6,14 +6,18 @@ import { parseArgs } from 'node:util';
 
 const keyPattern = /^[a-f0-9]{64}$/;
 const maxItems = 100000;
+const maxReviewFingerprints = 1000;
 const day = 24 * 60 * 60 * 1000;
 const digest = key => createHash('sha256').update(key).digest('hex');
 const referenceSql = `SELECT DISTINCT storage_key FROM public.document_versions
   WHERE storage_key ~ '^[a-f0-9]{64}$' ORDER BY storage_key LIMIT $1`;
 
 // Only compare metadata. A candidate is not proof of an orphan or permission to delete.
-export async function inventoryEvidence(client, root, { minAgeHours = 24, now = Date.now() } = {}) {
+export async function inventoryEvidence(client, root, { minAgeHours = 24, now = Date.now(), reviewFingerprints = [] } = {}) {
   if (!isAbsolute(root ?? '') || !Number.isSafeInteger(minAgeHours) || minAgeHours < 24 || minAgeHours > 8760 || !Number.isFinite(now)) throw Error('Invalid inventory scope');
+  if (!Array.isArray(reviewFingerprints) || reviewFingerprints.length > maxReviewFingerprints ||
+    reviewFingerprints.some(value => typeof value !== 'string' || !keyPattern.test(value)) ||
+    new Set(reviewFingerprints).size !== reviewFingerprints.length) throw Error('Invalid review fingerprints');
   const directory = await lstat(root);
   if (!directory.isDirectory() || directory.isSymbolicLink()) throw Error('Explicit real evidence directory required');
   const readReferences = async () => {
@@ -48,22 +52,43 @@ export async function inventoryEvidence(client, root, { minAgeHours = 24, now = 
       candidates.push(digest(key));
     }
     candidates.sort();
+    // Recheck prior fingerprint-only findings against this scan, never resolve them to raw keys.
+    const requested = new Set(reviewFingerprints);
+    const reviewed = new Map();
+    if (requested.size) {
+      for (const key of new Set([...references, ...files.keys()])) {
+        const fingerprint = digest(key);
+        if (!requested.has(fingerprint)) continue;
+        const observed = files.has(key);
+        const referencedBefore = before.has(key);
+        const referencedAfter = after.has(key);
+        const status = referencedBefore || referencedAfter ? 'reference-observed'
+          : now - files.get(key) < minAgeHours * day / 24 ? 'within-grace-period'
+          : 'unmatched-candidate';
+        reviewed.set(fingerprint, { fingerprint, status, observedInDirectory: observed,
+          referenceObservedBefore: referencedBefore, referenceObservedAfter: referencedAfter });
+      }
+    }
+    const review = reviewFingerprints.map(fingerprint => reviewed.get(fingerprint) ??
+      { fingerprint, status: 'not-observed-in-scope', observedInDirectory: false,
+        referenceObservedBefore: false, referenceObservedAfter: false });
     return { readOnly: true, minAgeHours, scanned, regularEvidenceFiles: files.size,
       unexpectedEntries, referencedKeys: references.size, recentUnmatched,
       unmatchedCandidateFingerprints: candidates,
       referencesNotObservedInDirectory: [...references].filter(key => !files.has(key)).length,
+      ...(review.length ? { reviewedFingerprints: review } : {}),
       disposition: 'review-only; not proof of orphanhood or authorization to delete' };
   } finally { await client.query('ROLLBACK'); }
 }
 
 async function main() {
-  const { values } = parseArgs({ options: { 'storage-dir': { type: 'string' }, 'min-age-hours': { type: 'string', default: '24' } }, strict: true });
+  const { values } = parseArgs({ options: { 'storage-dir': { type: 'string' }, 'min-age-hours': { type: 'string', default: '24' }, 'review-fingerprint': { type: 'string', multiple: true } }, strict: true });
   if (!process.env.EVIDENCE_AUDIT_DATABASE_URL || !values['storage-dir']) throw Error('Explicit operator read-only connection and storage directory required');
   const { Pool } = await import('pg');
   const pool = new Pool({ connectionString: process.env.EVIDENCE_AUDIT_DATABASE_URL, max: 1, connectionTimeoutMillis: 5000 });
   try {
     const client = await pool.connect();
-    try { console.log(JSON.stringify(await inventoryEvidence(client, values['storage-dir'], { minAgeHours: Number(values['min-age-hours']) }), null, 2)); }
+    try { console.log(JSON.stringify(await inventoryEvidence(client, values['storage-dir'], { minAgeHours: Number(values['min-age-hours']), reviewFingerprints: values['review-fingerprint'] ?? [] }), null, 2)); }
     finally { client.release(); }
   } finally { await pool.end(); }
 }
