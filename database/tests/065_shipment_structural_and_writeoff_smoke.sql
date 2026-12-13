@@ -94,6 +94,16 @@ BEGIN
  PERFORM amendment_decide(staff_id,cid,1,'approve','Review cost');
  PERFORM amendment_decide(finance_user,cid,2,'finance_approve','Approve effective cost only');
  IF (SELECT effective_cost_cents FROM shipment_effective_steps WHERE id=step5)<>2000 OR (SELECT planned_cost_cents FROM shipment_steps WHERE id=step5)<>0 THEN RAISE EXCEPTION 'cost overlay failed'; END IF;
+ -- Current role and party eligibility, not UUID shape or broad staff access.
+ IF NOT amendment_assignee_valid(shipment_id_v,'manager',manager_user)
+    OR amendment_assignee_valid(shipment_id_v,'manager',investor_user)
+    OR amendment_assignee_valid(shipment_id_v,'operations',manager_user)
+    OR amendment_assignee_valid(shipment_id_v,'operations',finance_user)
+    OR NOT amendment_assignee_valid(shipment_id_v,'operations',staff_id) THEN RAISE EXCEPTION 'assignee eligibility matrix mismatch'; END IF;
+ denied:=false; BEGIN PERFORM amendment_propose(finance_user,shipment_id_v,step2,2,0,'assigned_user',to_jsonb(manager_user),'Unauthorized maker',proof,'finance-maker'); EXCEPTION WHEN insufficient_privilege THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'finance-only amendment maker accepted'; END IF;
+ denied:=false; BEGIN PERFORM amendment_propose(manager_user,shipment_id_v,step2,2,0,'assigned_user',to_jsonb(investor_user),'Wrong party',proof,'wrong-assignee'); EXCEPTION WHEN check_violation THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'unrelated investor assignment accepted'; END IF;
  result:=amendment_propose(manager_user,shipment_id_v,step2,2,0,'assigned_user',to_jsonb(manager_user),'Assign manager explicitly',proof,'assign-user');
  PERFORM amendment_decide(staff_id,(result->>'id')::uuid,1,'approve','Review assignee');
  IF (SELECT effective_owner_user_id FROM shipment_effective_steps WHERE id=step2) IS DISTINCT FROM manager_user OR (SELECT owner_user_id FROM shipment_steps WHERE id=step2) IS NOT NULL THEN RAISE EXCEPTION 'assignment overlay failed'; END IF;
@@ -133,6 +143,14 @@ BEGIN
  UPDATE system_settings SET value='true'::jsonb WHERE key='trade.shipment_execution_enabled';
  result:=shipment_execute(staff_id,shipment_id_v,NULL,0,'activate','[]');
  IF result->>'version'<>'1' THEN RAISE EXCEPTION 'activation failed'; END IF;
+ -- The synthetic fully funded, activated shipment must still deny unrelated
+ -- investors and finance-only staff before any execution state is changed.
+ SELECT id INTO step_id_v FROM shipment_steps WHERE shipment_id=shipment_id_v AND sequence_no=1;
+ denied:=false; BEGIN PERFORM shipment_execute(investor_user,shipment_id_v,step_id_v,1,'start','[]'); EXCEPTION WHEN insufficient_privilege THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'investor transition accepted'; END IF;
+ denied:=false; BEGIN PERFORM shipment_execute(finance_user,shipment_id_v,step_id_v,1,'start','[]'); EXCEPTION WHEN insufficient_privilege THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'finance-only transition accepted'; END IF;
+ IF (SELECT version FROM shipment_execution_runs WHERE shipment_id=shipment_id_v)<>1 OR (SELECT status FROM shipment_steps WHERE id=step_id_v)<>'pending' THEN RAISE EXCEPTION 'unauthorized transition changed shipment'; END IF;
  SELECT id INTO step_id_v FROM shipment_steps WHERE shipment_id=shipment_id_v AND sequence_no=2;
  denied:=false; BEGIN PERFORM shipment_execute(manager_user,shipment_id_v,step_id_v,1,'start','[]'); EXCEPTION WHEN raise_exception THEN denied:=true; END;
  IF NOT denied THEN RAISE EXCEPTION 'out of sequence accepted'; END IF;

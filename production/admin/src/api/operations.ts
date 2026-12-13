@@ -1,7 +1,8 @@
-import {request} from './client';
+import {captureApiSession,request} from './client';
+import {overrun} from './overrun';
 import type {paths} from './schema';
 import type {ShipmentStep} from './endpoints';
-import type {decodeAmendmentRead} from './amendmentRead';
+import {readShipmentAmendments,type decodeAmendmentRead} from './amendmentRead';
 type Command=paths['/api/v1/shipments/{id}/execution']['post']['requestBody']['content']['application/json'];
 export type Evidence=NonNullable<Command['evidence']>;
 type RecordValue=Record<string,unknown>;
@@ -19,7 +20,15 @@ export function decodeExecution(v:unknown,id:string){
  // assignment or sequence: an explicitly cleared assignment is null.
  const steps=list(o.steps).map(x=>{const s=obj(x);return {id:str(s.id),sequence:int(s.effective_sequence_no),name:str(s.name),owner:str(s.effective_owner_kind),ownerUser:nullable(s.effective_owner_user_id),status:str(s.status),verification:bool(s.verification_required),completedBy:nullable(s.completed_by)};});
  if(new Set(steps.map(s=>s.id)).size!==steps.length||new Set(steps.map(s=>s.sequence)).size!==steps.length)throw Error('Invalid shipment execution steps');
- return {shipmentId:id,version:int(o.version),planRevision:int(o.planRevision),operationsTakeover:bool(o.operationsTakeover),derivedStage:o.derivedStage===null?null:int(o.derivedStage),steps,history:list(o.history).map(x=>{const h=obj(x);return {id:str(h.id),stepId:nullable(h.step_id),actorId:str(h.actor_id),action:str(h.action),version:int(h.version),createdAt:str(h.created_at)};})};
+ const version=int(o.version);
+ const history=list(o.history).map(x=>{const h=obj(x);const event={id:str(h.id),stepId:nullable(h.step_id),actorId:str(h.actor_id),action:str(h.action),version:int(h.version),createdAt:str(h.created_at)};
+  if(!event.id||!event.actorId||!event.action||event.version<1||event.version>version||!Number.isFinite(Date.parse(event.createdAt)))throw Error('Invalid shipment execution history');
+  return event;
+ });
+ // The server orders immutable events by execution version. Keep historical
+ // removed Step IDs, but do not silently accept repeated or reversed events.
+ if(new Set(history.map(h=>h.id)).size!==history.length||history.some((h,i)=>i>0&&h.version<=history[i-1]!.version))throw Error('Invalid shipment execution history');
+ return {shipmentId:id,version,planRevision:int(o.planRevision),operationsTakeover:bool(o.operationsTakeover),derivedStage:o.derivedStage===null?null:int(o.derivedStage),steps,history};
 }
 export function decodeExpenses(v:unknown){const o=obj(v);return {hasMore:bool(o.hasMore),executionEnabled:bool(o.executionEnabled),paidCents:cents(o.paidCents),items:list(o.items).map(x=>{const e=obj(x);return {id:str(e.id),kind:str(e.expense_kind),description:str(e.description),status:str(e.status),version:int(e.version),planned:cents(e.planned_amount_cents),actual:cents(e.actual_amount_cents),paid:cents(e.paid_cents),journal:nullable(e.ledger_transaction_id),createdAt:str(e.created_at)};})};}
 export type Execution=ReturnType<typeof decodeExecution>;
@@ -31,14 +40,17 @@ const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function completionEvidence(requirements:ShipmentStep['requirements']|undefined,values:Record<string,string>):Evidence|null{
  if(!requirements||requirements.length>30||new Set(requirements.map(x=>x.document_type)).size!==requirements.length)return null;
  const out:Evidence=[];
- for(const r of requirements){const id=(values[r.document_type]??'').trim();if(!id){if(r.required)return null;continue;}if(!uuid.test(id))return null;out.push({documentType:r.document_type,documentVersionId:id});}
+ for(const r of requirements){const raw=Object.hasOwn(values,r.document_type)?values[r.document_type]:undefined;if(raw!==undefined&&typeof raw!=='string')return null;const id=(raw??'').trim();if(!id){if(r.required)return null;continue;}if(!uuid.test(id)||out.some(x=>x.documentVersionId.toLowerCase()===id.toLowerCase()))return null;out.push({documentType:r.document_type,documentVersionId:id});}
  return out;
 }
 // Required documents are authoritative in the current effective plan, including
 // Steps introduced after initial approval. Original optional requirements remain
 // available for original Steps; a disagreement in required documents fails closed.
+export function matchingEffectivePlan(d:Execution|undefined,projection:PlanProjection|undefined):boolean{
+ return !!(d&&projection&&projection.planRevision===d.planRevision&&projection.plan.length===d.steps.length&&projection.plan.every(p=>d.steps.some(s=>s.id===p.id&&s.sequence===p.sequence&&s.owner===p.owner&&s.ownerUser===p.assignee)));
+}
 export function effectiveCompletionRequirements(d:Execution|undefined,projection:PlanProjection|undefined,stepId:string|undefined,original:Requirements|undefined):Requirements|undefined{
- if(!d||!projection||!stepId||projection.planRevision!==d.planRevision||!d.steps.some(x=>x.id===stepId))return undefined;
+ if(!d||!projection||!stepId||!matchingEffectivePlan(d,projection)||!d.steps.some(x=>x.id===stepId))return undefined;
  const step=projection.plan.find(x=>x.id===stepId);if(!step)return undefined;
  const required=step.requiredDocuments;
  if(required.length>30||new Set(required).size!==required.length||required.some(x=>!x.trim()||x.length>100))return undefined;
@@ -72,3 +84,18 @@ export const operations={
  expenses:async(id:string)=>decodeExpenses(await request<unknown>('GET',`/api/v1/shipments/${id}/expenses`)),
  act:async(id:string,version:number,action:Action,stepId?:string,evidence?:Evidence)=>{const body:Command={version,action,...(stepId?{stepId}:{}),...(action==='complete'&&evidence?{evidence}:{})};return decodeExecutionReceipt(await request<unknown>('POST',`/api/v1/shipments/${id}/execution`,body),id,version);},
 };
+
+// Re-read current authorization and both projections immediately before the
+// versioned command. SQL remains the authority for funding, evidence, gates
+// and concurrency; never retry a failed or ambiguous transition automatically.
+export async function executeReviewedTransition(shipmentId:string,actorId:string,intent:TransitionIntent,original:Requirements|undefined,values:Record<string,string>,reviewedEvidence:Evidence|null|undefined){
+ if(!uuid.test(shipmentId))throw Error('Invalid shipment');
+ const ensure=captureApiSession();
+ const [execution,plan,capability]=await Promise.all([operations.execution(shipmentId),readShipmentAmendments(shipmentId,0),overrun.capabilities()]);
+ ensure();
+ const freshEvidence=intent.action==='complete'?completionEvidence(effectiveCompletionRequirements(execution,plan,intent.stepId,original),values):undefined;
+ if(!matchingEffectivePlan(execution,plan)||!canConfirmTransition(execution,actorId,intent,capability.operations===true,false,freshEvidence)||JSON.stringify(freshEvidence)!==JSON.stringify(reviewedEvidence))throw Error('Shipment review changed; review the current state before submitting.');
+ const receipt=await operations.act(shipmentId,intent.version,intent.action,intent.stepId,freshEvidence??undefined);
+ ensure();
+ return receipt;
+}

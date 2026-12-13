@@ -3,7 +3,7 @@ import {useQuery,useQueryClient} from '@tanstack/react-query';
 import {useMe} from '../auth/auth';
 import {captureApiSession} from '../api/client';
 import {overrun} from '../api/overrun';
-import {operations} from '../api/operations';
+import {matchingEffectivePlan,operations} from '../api/operations';
 import {readShipmentAmendments} from '../api/amendmentRead';
 import {buildIntent,decodeIntent,submitAmendment,incidentActions,decideIncident,type Intent,type ProposalKind,type IncidentAction,type AddedStep} from '../api/amendmentCommands';
 import {draftKey,isDraftOwner} from '../lib/draftStorage';
@@ -25,11 +25,13 @@ function ProposalForm({shipmentId,projection,execution,refreshing,owner,onDone}:
  const [pending,setPending]=useState<Intent|null>(restored.intent),[stepId,setStepId]=useState(''),[kind,setKind]=useState<ProposalKind>('duration'),[value,setValue]=useState(''),[reason,setReason]=useState(''),[doc,setDoc]=useState(''),[confirmed,setConfirmed]=useState<string|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState<unknown>(null),[receipt,setReceipt]=useState<string|null>(null);
  const [addedId,setAddedId]=useState(''),[addedName,setAddedName]=useState(''),[addedOwner,setAddedOwner]=useState<AddedStep['ownerKind']>('operations'),[addedDuration,setAddedDuration]=useState(''),[addedStage,setAddedStage]=useState(''),[addedCost,setAddedCost]=useState(''),[addedVerification,setAddedVerification]=useState(false),[addedDocuments,setAddedDocuments]=useState('');
  const lock=useRef(false);
- const candidates=projection.plan.filter(s=>execution.steps.some(x=>x.id===s.id&&x.status==='pending'));
+ const coherent=matchingEffectivePlan(execution,projection);
+ const candidates=coherent?projection.plan.filter(s=>execution.steps.some(x=>x.id===s.id&&x.status==='pending')):[];
+ const evidenceChoices=[...new Set(projection.items.map(item=>item.evidenceId))];
  const step=candidates.find(s=>s.id===stepId);
  let draft:Intent|null=null;
  const proposedValue:AddedStep|string=kind==='add'?{id:addedId,name:addedName.trim(),ownerKind:addedOwner,durationDays:/^\d{1,3}$/.test(addedDuration)?Number(addedDuration):NaN,stage:/^[1-5]$/.test(addedStage)?Number(addedStage):NaN,costCents:addedCost.trim(),verificationRequired:addedVerification,requiredDocuments:addedDocuments.split('\n').map(x=>x.trim()).filter(Boolean)}:value;
- if(step&&!refreshing){try{draft=buildIntent(shipmentId,'01900000-0000-7000-8000-000000000001',step.id,projection.planRevision,execution.version,kind,proposedValue,reason,doc);if(kind==='duration'&&draft.body.value===step.duration||kind==='assigned_user'&&draft.body.value===step.assignee||kind==='owner'&&(draft.body.value===step.owner||step.assignee!==null)||kind==='cost'&&draft.body.value===step.costCents||kind==='reorder'&&!candidates.some(x=>x.id!==step.id&&x.sequence===draft?.body.value))draft=null;}catch{/* incomplete */}}
+ if(step&&coherent&&!refreshing){try{draft=buildIntent(shipmentId,'01900000-0000-7000-8000-000000000001',step.id,projection.planRevision,execution.version,kind,proposedValue,reason,doc);if(kind==='duration'&&draft.body.value===step.duration||kind==='assigned_user'&&draft.body.value===step.assignee||kind==='owner'&&(draft.body.value===step.owner||step.assignee!==null)||kind==='cost'&&draft.body.value===step.costCents||kind==='reorder'&&!candidates.some(x=>x.id!==step.id&&x.sequence===draft?.body.value))draft=null;}catch{/* incomplete */}}
  const fingerprint=pending?JSON.stringify(pending):draft?JSON.stringify(draft):null;
  const submit=async()=>{
   if(lock.current||!fingerprint||confirmed!==fingerprint||refreshing||restored.invalid||(!pending&&!draft))return;
@@ -50,6 +52,7 @@ function ProposalForm({shipmentId,projection,execution,refreshing,owner,onDone}:
  {restored.invalid?<p role="alert">Saved proposal or staff session cannot be verified. Submission blocked; reconcile the previous request first.</p>:<>
  {pending?<div><p>Recover the exact saved proposal. No new key is created.</p><p>Step {pending.body.stepId} · {humanize(pending.body.kind)} · Value {pending.body.value===null?'None / clear':JSON.stringify(pending.body.value)} · Plan {pending.body.planRevision} · Execution {pending.body.executionVersion}</p><p>Reason: {pending.body.reason} · Evidence: {pending.body.documentVersionId}</p></div>:<fieldset disabled={busy||refreshing}>
  <legend>Proposal details</legend>
+ {!coherent&&<p role="alert">Effective plan and execution projections disagree. Refresh before creating a new proposal.</p>}
  <label className="field"><span className="label">Pending Step</span><select value={stepId} onChange={e=>{setStepId(e.target.value);setConfirmed(null);}}><option value="">Choose Step</option>{candidates.map(s=><option key={s.id} value={s.id}>{s.sequence}. {s.name}</option>)}</select></label>
  {step&&<p>Current: {step.duration} days · {usd(step.costCents)} · Assignee {step.assignee??'Unassigned'}</p>}
  <label className="field"><span className="label">Change</span><select value={kind} onChange={e=>{const next=e.target.value as ProposalKind;setKind(next);setValue('');setConfirmed(null);if(next==='add'){setAddedId(crypto.randomUUID());setAddedName('');setAddedOwner('operations');setAddedDuration('');setAddedStage('');setAddedCost('');setAddedVerification(false);setAddedDocuments('');}}}>{(['duration','owner','assigned_user','cost','stage','reorder','add','remove','skip'] as const).map(k=><option key={k} value={k}>{humanize(k)}</option>)}</select></label>
@@ -62,7 +65,8 @@ function ProposalForm({shipmentId,projection,execution,refreshing,owner,onDone}:
  <label className="checkbox"><input type="checkbox" checked={addedVerification} onChange={e=>{setAddedVerification(e.target.checked);setConfirmed(null);}}/>Verification required</label>
  <label className="field">Required document types (one per line, maximum 20)<textarea maxLength={2020} value={addedDocuments} onChange={e=>{setAddedDocuments(e.target.value);setConfirmed(null);}}/></label></fieldset>:kind!=='skip'&&kind!=='remove'&&<label className="field"><span className="label">{kind==='duration'?'New duration (whole days, 0–365)':kind==='cost'?'New cost in integer cents':'Eligible assignee UUID (blank clears assignment)'}</span><input value={value} maxLength={kind==='duration'?3:kind==='cost'?10:36} onChange={e=>{setValue(e.target.value);setConfirmed(null);}}/></label>}
  <label className="field"><span className="label">Reason</span><textarea maxLength={1000} value={reason} onChange={e=>{setReason(e.target.value);setConfirmed(null);}}/></label>
- <OperationsEvidenceInput shipmentId={shipmentId} kind="amendment_evidence" value={doc} disabled={busy||refreshing} onChange={v=>{setDoc(v);setConfirmed(null);}}/>
+ {evidenceChoices.length>0&&<label className="field">Previously recorded amendment evidence on this page<select value={evidenceChoices.includes(doc)?doc:''} onChange={e=>{setDoc(e.target.value);setConfirmed(null);}}><option value="">Choose an evidence reference</option>{evidenceChoices.map(id=><option key={id} value={id}>{id}</option>)}</select><span className="muted">The server rechecks current clean status and shipment scope when the proposal is submitted.</span></label>}
+ <OperationsEvidenceInput shipmentId={shipmentId} kind="amendment_evidence" value={doc} disabled={busy||refreshing||!coherent} onChange={v=>{setDoc(v);setConfirmed(null);}}/>
  </fieldset>}
  <label className="checkbox"><input type="checkbox" checked={!!fingerprint&&confirmed===fingerprint} disabled={busy||refreshing||!fingerprint} onChange={e=>setConfirmed(e.target.checked?fingerprint:null)}/>Confirm this proposal and its evidence</label>
  <button type="button" className="btn btn-primary" disabled={busy||refreshing||!fingerprint||confirmed!==fingerprint} onClick={()=>void submit()}>{pending?'Recover same proposal':'Submit proposal'}</button>
