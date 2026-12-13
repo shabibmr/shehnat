@@ -32,7 +32,7 @@ BEGIN
  BEGIN PERFORM manual_topup_record(maker,party,500,'MT-ACCOUNT',' ref-1 ','Manual Party',current_date,proof2,'key-2',NULL);
   RAISE EXCEPTION 'duplicate reference recorded'; EXCEPTION WHEN unique_violation THEN NULL; END;
 
- BEGIN PERFORM manual_topup_decide(maker,id,1,'approve',NULL,NULL);
+ BEGIN PERFORM manual_topup_decide(maker,id,1,'approve',NULL,NULL,true);
   RAISE EXCEPTION 'recorder approved'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  -- Even a direct write cannot name the recorder as approver.
  BEGIN UPDATE manual_topups SET status='rejected',version=2,decided_by=maker,decided_at=now() WHERE manual_topups.id=(r->>'id')::uuid;
@@ -41,8 +41,8 @@ BEGIN
  BEGIN INSERT INTO payment_requests(party_id,provider_code,merchant_reference,amount_cents,status) VALUES(party,'manual_bank','manual_bank:'||id,500,'credited');
   RAISE EXCEPTION 'credit without approval'; EXCEPTION WHEN raise_exception THEN IF sqlerrm<>'payment credit adapter not enabled' THEN RAISE; END IF; END;
 
- IF manual_topup_decide(checker,id,1,'approve',NULL,NULL)->>'status'<>'approved' THEN RAISE EXCEPTION 'not approved'; END IF;
- IF NOT (manual_topup_decide(checker,id,1,'approve',NULL,NULL)->>'replayed')::boolean THEN RAISE EXCEPTION 'approve replay'; END IF;
+ IF manual_topup_decide(checker,id,1,'approve',NULL,NULL,true)->>'status'<>'approved' THEN RAISE EXCEPTION 'not approved'; END IF;
+ IF NOT (manual_topup_decide(checker,id,1,'approve',NULL,NULL,true)->>'replayed')::boolean THEN RAISE EXCEPTION 'approve replay'; END IF;
  SELECT a.id INTO wallet FROM ledger_accounts a WHERE a.party_id=party AND a.kind='wallet';
  SELECT balance_cents INTO balance FROM ledger_balances WHERE account_id=wallet;
  IF balance<>500 THEN RAISE EXCEPTION 'wallet % after approval',balance; END IF;
@@ -53,13 +53,13 @@ BEGIN
 
  -- USD 10,000 and above needs the owner.
  big:=(manual_topup_record(maker,party,1000000,'MT-ACCOUNT','REF-BIG','Manual Party',current_date,proof2,'key-4',NULL)->>'id')::uuid;
- BEGIN PERFORM manual_topup_decide(checker,big,1,'approve',NULL,NULL);
+ BEGIN PERFORM manual_topup_decide(checker,big,1,'approve',NULL,NULL,true);
   RAISE EXCEPTION 'finance approved large'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  INSERT INTO party_restrictions(party_id,restriction_type,reason,effective_from,imposed_by) VALUES(party,'deposit_block','synthetic',now(),owner);
- BEGIN PERFORM manual_topup_decide(owner,big,1,'approve',NULL,NULL);
+ BEGIN PERFORM manual_topup_decide(owner,big,1,'approve',NULL,NULL,true);
   RAISE EXCEPTION 'restricted party credited'; EXCEPTION WHEN check_violation THEN NULL; END;
  UPDATE party_restrictions SET released_at=now(),released_by=owner,release_reason='synthetic' WHERE party_id=party;
- PERFORM manual_topup_decide(owner,big,1,'approve','checked statement',NULL);
+ PERFORM manual_topup_decide(owner,big,1,'approve','checked statement',NULL,true);
  SELECT balance_cents INTO balance FROM ledger_balances WHERE account_id=wallet;
  IF balance<>1000500 THEN RAISE EXCEPTION 'wallet % after owner approval',balance; END IF;
  SELECT sum(e.amount_cents) INTO balance FROM ledger_entries e;

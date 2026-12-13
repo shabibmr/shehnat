@@ -28,7 +28,7 @@ BEGIN
  top:=(manual_topup_record(maker,party,500,'RV-ACCOUNT','RV-REF','Reversal Party',current_date,proof,'rv-1',NULL)->>'id')::uuid;
  BEGIN PERFORM manual_topup_reversal_request(maker,top,'not yet approved',NULL);
   RAISE EXCEPTION 'reversed a pending entry'; EXCEPTION WHEN check_violation THEN NULL; END;
- PERFORM manual_topup_decide(checker,top,1,'approve',NULL,NULL);
+ PERFORM manual_topup_decide(checker,top,1,'approve',NULL,NULL,true);
 
  rev:=(manual_topup_reversal_request(maker,top,'wrong party',NULL)->>'id')::uuid;
  IF NOT (manual_topup_reversal_request(maker,top,'wrong party',NULL)->>'replayed')::boolean THEN RAISE EXCEPTION 'request replay'; END IF;
@@ -54,7 +54,7 @@ BEGIN
  -- The same bank transfer can now be credited to the right party, once.
  proof:=(manual_topup_upload_proof(maker,other,'b.pdf','application/pdf',10,repeat('b',64),'rv-p2','k')->>'documentVersionId')::uuid;
  again:=(manual_topup_record(maker,other,500,'RV-ACCOUNT','RV-REF','Right Party',current_date,proof,'rv-2',NULL)->>'id')::uuid;
- PERFORM manual_topup_decide(checker,again,1,'approve',NULL,NULL);
+ PERFORM manual_topup_decide(checker,again,1,'approve',NULL,NULL,true);
  SELECT b.balance_cents INTO balance FROM ledger_balances b WHERE b.account_id=ensure_party_wallet(other);
  IF balance<>500 THEN RAISE EXCEPTION 'right wallet %',balance; END IF;
  proof:=(manual_topup_upload_proof(maker,party,'c.pdf','application/pdf',10,repeat('c',64),'rv-p3','k')->>'documentVersionId')::uuid;

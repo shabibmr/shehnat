@@ -48,7 +48,7 @@ function ReversalQueue({onOpen}:{onOpen:(id:string)=>void}){
  if(q.error)return <ErrorNote error={q.error}/>;
  if(!q.data?.items.length)return null;
  return <Card title="Reversals waiting for approval"><ul className="list">
-  {q.data.items.map(x=><li key={x.id} className="list-row"><span>{usd(x.amountCents)} · <bdi>{x.partyName}</bdi> · <bdi>{x.bankReference}</bdi>{x.requestedByYou?' · requested by you':''}</span>
+  {q.data.items.map(x=><li key={x.id} className="list-row"><span>{usd(x.amountCents)} · <bdi>{x.partyName}</bdi> · <bdi>{x.bankReference}</bdi>{x.requestedByYou?' · requested by you':''}{x.insufficientFunds?<strong> · Wallet is short: owner to follow up</strong>:null}</span>
    <button type="button" className="btn btn-secondary btn-sm" aria-label={`Open reversal of ${usd(x.amountCents)} for ${x.partyName}`} onClick={()=>onOpen(x.topupId)}>Open</button></li>)}
  </ul></Card>;
 }
@@ -124,8 +124,9 @@ function TopupReview({id,onClose}:{id:string;onClose:()=>void}){
  const q=useQuery({queryKey:['topup',me.id,id],queryFn:()=>topupDetail(id),retry:false,staleTime:0,refetchOnWindowFocus:false});
  const [reason,setReason]=useState('');
  const [action,setAction]=useState<'approve'|'reject'|null>(null);
+ const [payerConfirmed,setPayerConfirmed]=useState(false);
  const save=useMutation({
-  mutationFn:({version,action}:{version:number;action:'approve'|'reject'})=>decideTopup(id,{version,action,reason:reason.trim()}),
+  mutationFn:({version,action}:{version:number;action:'approve'|'reject'})=>decideTopup(id,{version,action,reason:reason.trim(),...(action==='approve'?{payerNameConfirmed:payerConfirmed}:{})}),
   onSuccess:onClose,
   onSettled:()=>Promise.all([qc.invalidateQueries({queryKey:['topups',me.id]}),qc.invalidateQueries({queryKey:['topup',me.id,id]})]),
  });
@@ -137,8 +138,9 @@ function TopupReview({id,onClose}:{id:string;onClose:()=>void}){
    {q.data.status==='approved'&&<TopupReversal topupId={id} amountCents={q.data.amountCents} partyName={q.data.partyName}/>}
    {q.data.canDecide&&<>
     <label className="field"><span className="label">Reason (required to reject)</span><textarea rows={3} maxLength={1000} value={reason} disabled={save.isPending} onChange={e=>setReason(e.target.value)}/></label>
+    {q.data.canApprove&&<label className="checkbox"><input type="checkbox" checked={payerConfirmed} disabled={save.isPending} onChange={e=>{setPayerConfirmed(e.target.checked);setAction(null);}}/><span>I checked the proof: the name on it is the account holder’s own, <bdi>{q.data.partyLegalName}</bdi>.</span></label>}
     {action===null?<>
-     <button type="button" className="btn btn-primary" disabled={!q.data.canApprove||busy} onClick={()=>setAction('approve')}>Approve and credit</button>{' '}
+     <button type="button" className="btn btn-primary" disabled={!q.data.canApprove||!payerConfirmed||busy} onClick={()=>setAction('approve')}>Approve and credit</button>{' '}
      <button type="button" className="btn btn-danger" disabled={!reason.trim()||busy} onClick={()=>setAction('reject')}>Reject</button>
     </>:<div role="group" aria-label="Confirm decision">
      <p>{action==='approve'?`${usd(q.data.amountCents)} will be added to the Wallet of ${q.data.partyName}.`:'No money moves. The entry is closed.'}</p>
