@@ -7,7 +7,7 @@ export function assertTreasuryProposal(value:unknown){const r=record(value);requ
 export function assertTreasuryActionReceipt(action:TreasuryAction,id:string,version:number,actor:string,value:unknown){
  const r=record(value);
  if(action==='execute'){requireReceipt(isId(r.contributionId)&&isId(r.journalId)&&r.contributionId!==r.journalId&&typeof r.replayed==='boolean');return;}
- if(action==='cancel'){requireReceipt(r.id===id&&r.status==='cancelled'&&r.version===version+1);return;}
+ if(action==='cancel'){requireReceipt(r.id===id&&r.status==='cancelled'&&r.version===version);return;}
  const allowed=action==='approve'?['proposed','approved']:action==='reject'||action==='return'?['rejected']:['proposed'];
  requireReceipt(r.version===version+1&&typeof r.status==='string'&&allowed.includes(r.status)&&(r.assigned_to===null||isId(r.assigned_to)));
  if(action==='assign')requireReceipt(r.assigned_to===actor);
