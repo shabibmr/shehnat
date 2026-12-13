@@ -353,3 +353,8 @@ INV-08 retains the five-journal preview. INV-10 adds listing filters and rejects
 ### INV-11 · B10-15 wallet statement reconciliation
 
 The dated read now covers exact opening and closing balances, gross credits and debits by net journal, separate closing holds and a snapshot reference. Filtered pages retain the account totals. Pending acceptance includes live reconciliation, performance at scale and accessible export. B10-17–19 and B10-23–25 remain separate.
+
+
+### Accelerated A03 — initial independent implementation
+
+See [ACCELERATED_A03.md](docs/ACCELERATED_A03.md) for the B06-01–25 reconciliation and A01/A02 coordination. Candidate B06-16/20 rejects malformed discovery continuation and mismatched/invalid approved listing details before presentation or contribution review; four regression tests authored. Exact-head CI pending. All prior requirements, policies and release gates retained.

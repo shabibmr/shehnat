@@ -451,7 +451,20 @@ final class InvestorReadRepository {
       ListingSummary.listFromJson(await _api.listings());
 
   Future<ListingDetail> listing(String id) async =>
-      ListingDetail.fromJson(await _api.listingDetail(id));
+      _ownedListingDetail(id, await _api.listingDetail(id));
+
+  // Bind the server projection to the route before displaying its terms or
+  // loading any durable contribution intent for that listing.
+  ListingDetail _ownedListingDetail(String id, Map<String, dynamic> json) {
+    final detail = ListingDetail.fromJson(json);
+    if (detail.listing.id.toLowerCase() != id.toLowerCase() ||
+        detail.listing.id.trim().isEmpty ||
+        detail.approvedVersionId.trim().isEmpty ||
+        detail.ruleCode.trim().isEmpty || detail.ruleRevision < 1) {
+      throw const FormatException('Invalid approved listing identity');
+    }
+    return detail;
+  }
 
   Future<WalletSnapshot> wallet() async =>
       WalletSnapshot.fromJson(await _api.wallet());
@@ -493,7 +506,7 @@ final class InvestorReadRepository {
       _api.party(),
     ]);
     return ParticipationContext(
-      ListingDetail.fromJson(values[0]),
+      _ownedListingDetail(id, values[0]),
       WalletSnapshot.fromJson(values[1]),
       account,
       Party.fromJson(values[2]),
