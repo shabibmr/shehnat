@@ -1,4 +1,4 @@
-import type {FastifyInstance} from 'fastify';
+import type {FastifyInstance,FastifyReply} from 'fastify';
 import type {Pool} from 'pg';
 import {createHash,createHmac} from 'node:crypto';
 import {actor,customer,staff,ApiError,type Verify} from './auth.js';
@@ -54,6 +54,17 @@ function fail(e:unknown):never{
  throw e;
 }
 
+/** Returns a private document as a download, after checking it is the stored one. */
+export async function sendEvidence(reply:FastifyReply,store:EvidenceStore|undefined,v:{storage_key:string;encryption_key_id:string;sha256:string;mime_type:string;size_bytes:string},name:string){
+ if(!store?.read)throw new ApiError(503,'document_storage_unavailable');
+ let bytes:Buffer;
+ try{bytes=await store.read(v.storage_key,v.encryption_key_id,v.sha256.trim())}catch{throw new ApiError(503,'evidence_unavailable')}
+ if(bytes.length<1||bytes.length>MAX_BYTES||String(bytes.length)!==v.size_bytes)throw new ApiError(503,'evidence_corrupt');
+ const extension=({'application/pdf':'pdf','image/jpeg':'jpg','image/png':'png'} as Record<string,string>)[v.mime_type];
+ if(!extension)throw new ApiError(503,'evidence_corrupt');
+ return reply.header('Content-Disposition','attachment; filename="'+name+'.'+extension+'"').header('X-Content-Type-Options','nosniff').type(v.mime_type).send(bytes);
+}
+
 interface NewAccount{bankCountryId:string;bankName:string;accountHolderName:string;accountNumber?:string;iban?:string;swiftCode:string;proofDocumentVersionId:string}
 
 export function registerBankAccounts(app:FastifyInstance,pool:Pool,verify:Verify,store:EvidenceStore|undefined=evidenceStore()){
@@ -103,13 +114,7 @@ export function registerBankAccounts(app:FastifyInstance,pool:Pool,verify:Verify
  app.get<{Params:{id:string}}>('/api/v1/staff/bank-accounts/:id/proof',{schema:{security,params,response:responses.proof}},async(req,reply)=>{
   const a=await actor(req,pool,verify);staff(a,'bank.verify');reply.header('Cache-Control','no-store');
   const v=await call('SELECT public.bank_account_proof($1,$2,$3) result',[a.id,req.params.id,req.id]);
-  if(!store?.read)throw new ApiError(503,'document_storage_unavailable');
-  let bytes:Buffer;
-  try{bytes=await store.read(v.storage_key,v.encryption_key_id,v.sha256.trim())}catch{throw new ApiError(503,'evidence_unavailable')}
-  if(bytes.length<1||bytes.length>MAX_BYTES||String(bytes.length)!==v.size_bytes)throw new ApiError(503,'evidence_corrupt');
-  const extension=({'application/pdf':'pdf','image/jpeg':'jpg','image/png':'png'} as Record<string,string>)[v.mime_type];
-  if(!extension)throw new ApiError(503,'evidence_corrupt');
-  return reply.header('Content-Disposition','attachment; filename="bank-proof.'+extension+'"').header('X-Content-Type-Options','nosniff').type(v.mime_type).send(bytes);
+  return sendEvidence(reply,store,v,'bank-proof');
  });
 
  app.post<{Params:{id:string};Body:{version:number;action:string;reason:string}}>('/api/v1/staff/bank-accounts/:id/decision',{schema:{security,params,response:responses.decision,body:{type:'object',additionalProperties:false,required:['version','action','reason'],properties:{version,action:{type:'string',enum:['verify','reject']},reason:{type:'string',minLength:1,maxLength:1000,pattern:'\\S'}}}}},async(req,reply)=>{

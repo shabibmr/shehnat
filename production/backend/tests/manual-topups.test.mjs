@@ -1,0 +1,80 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {Pool} from 'pg';
+import {mkdtemp,writeFile,chmod,rm} from 'node:fs/promises';import {tmpdir} from 'node:os';import {join} from 'node:path';
+import {buildApp} from '../dist/app.js';
+
+test('a recorded bank transfer credits the Wallet only after a second person approves it',{skip:!process.env.DATABASE_URL},async()=>{
+ const root=await mkdtemp(join(tmpdir(),'topup-')),scanner=join(root,'scan');
+ await writeFile(scanner,'#!/bin/sh\ncat >/dev/null\nexit 0\n');await chmod(scanner,0o700);
+ Object.assign(process.env,{KYC_STORAGE_DIR:root,KYC_ENCRYPTION_KEY_HEX:'ef'.repeat(32),KYC_ENCRYPTION_KEY_ID:'topup-test',KYC_CLAMSCAN_PATH:scanner});
+ const pool=new Pool({connectionString:process.env.DATABASE_URL});
+ const runtime=process.env.RESTRICTED_ONBOARDING_DATABASE_URL?new Pool({connectionString:process.env.RESTRICTED_ONBOARDING_DATABASE_URL}):pool;
+ const run=crypto.randomUUID(),issuer='https://topup-ci.invalid/';
+ const cfg={databaseUrl:process.env.DATABASE_URL,issuer,audience:'ci',jwksUrl:issuer+'jwks',port:8080,swagger:false};
+ const app=await buildApp(cfg,runtime,async token=>({issuer,subject:token+run,email:token+run+'@example.invalid',emailVerified:true}));
+ const as=who=>(method,url,payload,headers={})=>app.inject({method,url,headers:{authorization:'Bearer '+who,...headers},...(payload?{payload}:{})});
+ const party=as('party'),maker=as('maker'),checker=as('checker'),owner=as('owner'),reviewer=as('reviewer');
+ const base='/api/v1/staff/manual-topups',account='TOPUP-'+run;
+ const enable=on=>pool.query("UPDATE system_settings SET value=$1 WHERE key='finance.manual_bank_enabled'",[JSON.stringify(on)]);
+ try{
+  const country=(await pool.query("SELECT id FROM countries WHERE iso2='AE'")).rows[0].id;
+  const registered=await party('POST','/api/v1/auth/register',{firstName:'Synthetic',displayName:'Topup '+run});
+  assert.equal(registered.statusCode,201,registered.body);const {partyId}=registered.json();
+  await pool.query("UPDATE parties SET kyc_status='approved',kyc_verified_at=now(),date_of_birth='1990-01-01',nationality_id=$1,residence_country_id=$1 WHERE id=$2",[country,partyId]);
+  const staffIds={};
+  for(const [who,role] of [['maker','finance'],['checker','finance'],['owner','owner'],['reviewer','reviewer']]){
+   staffIds[who]=(await pool.query("INSERT INTO users(email,password_hash,account_type,status,oidc_issuer,oidc_subject) VALUES($1,'test','staff','active',$2,$3) RETURNING id",[who+run+'@example.invalid',issuer,who+run])).rows[0].id;
+   await pool.query('INSERT INTO user_roles(user_id,role_id) SELECT $1,id FROM roles WHERE code=$2',[staffIds[who],role]);
+  }
+  await pool.query("INSERT INTO party_roles(party_id,role_code,status,approved_by,approved_at) VALUES($1,'investor','active',$2,now())",[partyId,staffIds.owner]);
+  await pool.query('INSERT INTO sale_receiving_accounts(account_ref) VALUES($1)',[account]);
+
+  assert.equal((await reviewer('GET',base)).statusCode,403);
+  assert.equal((await party('GET',base+'/options')).statusCode,403);
+  const pdf=Buffer.from('%PDF-1.7 synthetic transfer advice');
+  const upload={partyId,filename:'advice.pdf',mimeType:'application/pdf',base64:pdf.toString('base64')};
+  assert.equal((await maker('POST',base+'/proof',upload)).json().code,'financial_execution_disabled');
+  await enable(true);
+  assert.equal((await maker('GET',base+'/options')).json().enabled,true);
+  const found=await maker('GET',base+'/parties?q='+encodeURIComponent('topup '+run));
+  assert.deepEqual(found.json().items.map(x=>[x.id,x.blockedReason]),[[partyId,null]],found.body);
+
+  const proof=await maker('POST',base+'/proof',upload);assert.equal(proof.statusCode,201,proof.body);
+  const entry={partyId,amountCents:'2500000',receivingAccountRef:account,bankReference:'TRX-1',payerName:'Synthetic',receivedOn:'2026-12-01',proofDocumentVersionId:proof.json().documentVersionId};
+  assert.equal((await maker('POST',base,entry)).json().code,'idempotency_key_required');
+  const key={'idempotency-key':'key-'+run};
+  const recorded=await maker('POST',base,entry,key);assert.equal(recorded.statusCode,201,recorded.body);
+  const {id}=recorded.json();
+  assert.equal((await maker('POST',base,entry,key)).statusCode,200);
+  assert.equal((await maker('POST',base,{...entry,amountCents:'1'},key)).json().code,'stale_topup');
+
+  const list=await checker('GET',base);assert.ok(list.json().items.some(x=>x.id===id&&x.amountCents==='2500000'),list.body);
+  const detail=await checker('GET',base+'/'+id);assert.equal(detail.statusCode,200,detail.body);
+  assert.equal(detail.json().ownerApprovalRequired,true);assert.equal(detail.json().canApprove,false);
+  assert.equal((await maker('GET',base+'/'+id)).json().recordedByYou,true);
+  assert.deepEqual((await checker('GET',base+'/'+id+'/proof')).rawPayload,pdf);
+  const balance=async()=>(await party('GET','/api/v1/me/wallet')).json().walletBalanceCents;
+  assert.equal(await balance(),'0');
+
+  const decide=(who,body)=>who('POST',base+'/'+id+'/decision',body);
+  assert.equal((await decide(maker,{version:1,action:'approve'})).json().code,'independent_approval_required');
+  assert.equal((await decide(checker,{version:1,action:'approve'})).json().code,'owner_approval_required');
+  assert.equal((await decide(owner,{version:1,action:'reject'})).json().code,'invalid_request');
+  await enable(false);
+  assert.equal((await decide(owner,{version:1,action:'approve'})).json().code,'financial_execution_disabled');
+  assert.equal(await balance(),'0');
+  await enable(true);
+  // Two approvals at once post once.
+  const both=await Promise.all([decide(owner,{version:1,action:'approve'}),decide(owner,{version:1,action:'approve'})]);
+  assert.deepEqual(both.map(r=>r.statusCode),[200,200],both.map(r=>r.body).join());
+  assert.deepEqual(both.map(r=>r.json().replayed).sort(),[false,true]);
+  assert.equal(await balance(),'2500000');
+
+  const history=await party('GET','/api/v1/me/wallet/top-ups');
+  assert.deepEqual(history.json().items.map(x=>[x.amount_cents,x.status]),[['2500000','credited']],history.body);
+  const inbox=await party('GET','/api/v1/me/notifications');
+  assert.equal(inbox.json().items.length,1,inbox.body);
+  const again=await maker('POST',base+'/proof',upload);
+  const duplicate=await maker('POST',base,{...entry,bankReference:' trx-1 ',proofDocumentVersionId:again.json().documentVersionId},{'idempotency-key':'other-'+run});
+  assert.equal(duplicate.json().code,'duplicate_bank_reference',duplicate.body);
+ }finally{await enable(false);await app.close();if(runtime!==pool)await runtime.end();await pool.end();await rm(root,{recursive:true,force:true})}
+});
