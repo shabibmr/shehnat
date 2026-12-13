@@ -865,3 +865,7 @@ BE-26-R2 remains open: 39 numbered receipts exactly match main through 039; 000 
 
 ## Group 02 — concurrent main synchronization
 Main advanced to `fb53f3b7e55062322ac883d33949c2e02fb0bfa6` during Group 02; two new append-only migration files (146 and 147) increase inventory to 118, of which 78 lack matches against the previously observed staging receipts. The 39 exact numbered receipts and 000 discrepancy remain unchanged in the original snapshot; re-query immediately before any authorized migration. Preserve all concurrent backend and proxy changes, including `TRUST_PROXY_HOPS=2` and host X-Forwarded-For overwrite. The historical 039 upgrade test accepts later appended migrations, not altered historical files. Corrected generated shell quoting and added syntax check before running the upgrade suite. CI for the synchronized candidate is required; no live changes or task closure.
+
+
+## Backend Batch 4 — cycle 1 development checkpoint (2026-12-14)
+Dedicated draft workstream from 174b49daf43d644f2f591adf1506d5f930677170. Initial reconciliation and operator-only settlement source/allocation/journal structural diagnostics (BE-21-R2/BE-30-R1); no trusted proposal, posting, certification or application dependency closure. All 25 residuals remain open. See [scoped register and dependency plan](docs/production/BACKEND-BATCH4-FINANCIAL-COMPLETION.md). Tests authored; fresh acceptance pending. No new migration, API change, privileged grant, financial activation, deployment or live migration.
