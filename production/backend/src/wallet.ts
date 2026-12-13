@@ -45,10 +45,17 @@ export function registerWallet(app:FastifyInstance,pool:Pool,verify:Verify){
  return {currency:'USD',walletBalanceCents:by.get('wallet'),withdrawalHoldCents:by.get('withdrawal_hold')??'0',complianceHoldCents:by.get('compliance_hold')??'0',withdrawalRestricted:restricted,financialExecutionEnabled:fundingEnabled===true};
  });
  });
- app.get<{Querystring:{limit?:string;before?:string;kind?:string;direction?:string}}>('/api/v1/me/wallet/transactions',{schema:{security,querystring:{type:'object',additionalProperties:false,properties:{kind:{type:'string',minLength:1,maxLength:100},direction:{type:'string',enum:['credit','debit']},limit:{type:'string',pattern:'^(?:[1-9]|[1-9][0-9]|100)$'},before:{type:'string',pattern:'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'}}}}},async(req,reply)=>{
+ app.get<{Querystring:{limit?:string;before?:string;kind?:string;direction?:string;from?:string;through?:string}}>('/api/v1/me/wallet/transactions',{schema:{security,querystring:{type:'object',additionalProperties:false,properties:{from:{type:'string',format:'date'},through:{type:'string',format:'date'},kind:{type:'string',minLength:1,maxLength:100},direction:{type:'string',enum:['credit','debit']},limit:{type:'string',pattern:'^(?:[1-9]|[1-9][0-9]|100)$'},before:{type:'string',pattern:'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'}}}}},async(req,reply)=>{
  const a=await actor(req,pool,verify);const p=customer(a);reply.header('Cache-Control','no-store');
  const limit=Number(req.query.limit??50);
- const r=await pool.query("SELECT t.id,t.kind,t.posted_at,sum(e.amount_cents)::text AS amount_cents,la.kind AS account_kind FROM ledger_entries e JOIN ledger_accounts la ON la.id=e.account_id JOIN ledger_transactions t ON t.id=e.transaction_id WHERE la.party_id=$1 AND la.kind='wallet' AND t.status='posted' AND ($2::uuid IS NULL OR t.id<$2::uuid) AND ($4::text IS NULL OR t.kind=$4) GROUP BY t.id,t.kind,t.posted_at,la.kind HAVING ($5::text IS NULL OR ($5='credit' AND sum(e.amount_cents)>0) OR ($5='debit' AND sum(e.amount_cents)<0)) ORDER BY t.id DESC LIMIT $3",[p,req.query.before??null,limit+1,req.query.kind??null,req.query.direction??null]);
+ const {from,through}=req.query;
+ const validDay=(v:string)=>/^\d{4}-\d{2}-\d{2}$/.test(v)&&!v.startsWith('0000')&&
+   Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v;
+ if((from!==undefined||through!==undefined)&&
+    (!from||!through||!validDay(from)||!validDay(through)||from>through)){
+   throw new ApiError(400,'invalid_request');
+ }
+ const r=await pool.query("SELECT t.id,t.kind,t.posted_at,sum(e.amount_cents)::text AS amount_cents,la.kind AS account_kind FROM ledger_entries e JOIN ledger_accounts la ON la.id=e.account_id JOIN ledger_transactions t ON t.id=e.transaction_id WHERE la.party_id=$1 AND la.kind='wallet' AND t.status='posted' AND ($2::uuid IS NULL OR t.id<$2::uuid) AND ($4::text IS NULL OR t.kind=$4) AND ($6::date IS NULL OR t.posted_at>=($6::date::timestamp AT TIME ZONE 'UTC')) AND ($7::date IS NULL OR t.posted_at<(($7::date+1)::timestamp AT TIME ZONE 'UTC')) GROUP BY t.id,t.kind,t.posted_at,la.kind HAVING ($5::text IS NULL OR ($5='credit' AND sum(e.amount_cents)>0) OR ($5='debit' AND sum(e.amount_cents)<0)) ORDER BY t.id DESC LIMIT $3",[p,req.query.before??null,limit+1,req.query.kind??null,req.query.direction??null,from??null,through??null]);
  return {items:r.rows.slice(0,limit),nextCursor:r.rows.length>limit?r.rows[limit-1].id:null};
  });
  app.get<{Querystring:{before?:string}}>('/api/v1/me/wallet/top-ups',{schema:{security,querystring:{type:'object',additionalProperties:false,properties:{before:uuid}}}},async(req,reply)=>{

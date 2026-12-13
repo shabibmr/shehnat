@@ -10,7 +10,7 @@ const event = {
   'amount_cents': '-9007199254740993',
   'occurred_at': '2026-12-13T10:00:00+04:00',
 };
-const notice = {...event, 'kind': 'inbox', 'amount_cents': null};
+final notice = {...event, 'kind': 'inbox', 'amount_cents': null};
 
 void main() {
   test('preserves exact signed cents and normalizes timezone across distinct sources', () {

@@ -19,6 +19,11 @@ const credit=await call('GET','/api/v1/me/wallet/transactions?direction=credit')
 assert.equal(credit.statusCode,200,credit.body);assert.deepEqual(credit.json().items.map(x=>[x.id,x.amount_cents]),[[journal,'1001']]);
 assert.deepEqual((await call('GET','/api/v1/me/wallet/transactions?direction=debit')).json().items,[]);
 assert.equal((await call('GET','/api/v1/me/wallet')).json().walletBalanceCents,'1001');
+const day=new Date(credit.json().items[0].posted_at).toISOString().slice(0,10);
+const next=new Date(Date.parse(day)+86400000).toISOString().slice(0,10);
+const byDay=async d=>{const result=await call('GET','/api/v1/me/wallet/transactions?from='+d+'&through='+d);assert.equal(result.statusCode,200,result.body);return result.json().items};
+assert.deepEqual((await byDay(day)).map(e=>e.id),[journal]);
+assert.deepEqual(await byDay(next),[]);
 const requestId=crypto.randomUUID();
 await pool.query("INSERT INTO payment_requests(id,party_id,provider_code,merchant_reference,amount_cents) VALUES($1,$2,'synthetic',$3,9007199254740993)",[requestId,partyId,crypto.randomUUID()]);
 const recent=await call('GET','/api/v1/me/activity');

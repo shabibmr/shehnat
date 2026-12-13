@@ -20,12 +20,18 @@ test('top-up history isolates authenticated owner; no initiation or payment post
   const p1=await register(first),p2=await register(other);
   const insert=async party=>(await pool.query("INSERT INTO payment_requests(party_id,provider_code,merchant_reference,amount_cents,status) VALUES($1,'synthetic-test',$2,12345,'review') RETURNING id",[party,crypto.randomUUID()])).rows[0].id;
   const own=await insert(p1), foreign=await insert(p2);
+  const notice=await pool.query(`INSERT INTO notifications(recipient_user_id,channel,template_code,payload,dedupe_key,status,delivered_at)
+    SELECT user_id,'in_app','synthetic','{"secret":"private body"}',uuidv7()::text,'delivered',now()
+    FROM parties WHERE id=$1 RETURNING id`,[p1]);
   const activity='/api/v1/me/activity';
   assert.equal((await app.inject({url:activity})).statusCode,401);
   const history=await call(first,'GET',activity+'?partyId='+p2);
   assert.equal(history.statusCode,200,history.body);
   assert.deepEqual(history.json().items.filter(x=>x.kind==='top_up_request').map(x=>x.id),[own]);
   assert.ok(!history.body.includes(foreign));
+  assert.ok(!history.body.includes('private body'));
+  assert.ok(history.json().items.some(e=>e.kind==='inbox'&&e.id===notice.rows[0].id&&e.amount_cents===null));
+  assert.ok(!(await call(other,'GET',activity)).body.includes(notice.rows[0].id));
   assert.ok(history.json().items.every(x=>Object.keys(x).sort().join(',')==='amount_cents,id,kind,occurred_at'));
   const response=await call(first,'GET',path);
   assert.equal(response.statusCode,200,response.body);

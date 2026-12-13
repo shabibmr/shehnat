@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/features/wallet_statement/domain/statement_period.dart';
 import 'package:shehnat_investor/features/activity/domain/account_event.dart';
 import 'package:shehnat_investor/features/activity/data/account_activity.dart';
 import 'package:shehnat_investor/api/api_client.dart';
@@ -125,9 +126,13 @@ class PortfolioData {
     if(summary?.key!=page.summary?.key){
       throw ApiException(409,'financial_snapshot_changed');
     }
-    return PortfolioData._(
-      {...{for(final row in items)row.key:row},for(final row in page.items)row.key:row}.values.toList(),
-      page.hasMore&&page.items.isNotEmpty,offset:nextOffset+page.items.length,
+    final combined = [...items, ...page.items];
+    if (!hasMore || page.items.isEmpty ||
+        combined.map((row) => row.key).toSet().length != combined.length) {
+      throw ApiException(409, 'financial_snapshot_changed');
+    }
+    return PortfolioData._(combined,
+      page.hasMore,offset:nextOffset+page.items.length,
       summary:summary,snapshot:snapshot);
   }
 }
@@ -158,9 +163,13 @@ class HoldingData {
       throw ApiException(409,'portfolio_version_conflict');
     }
     _verifyPageSnapshot(snapshot,page.snapshot);
-    return HoldingData._(page.holding,
-      {...{for(final row in contributions)row.id:row},for(final row in page.contributions)row.id:row}.values.toList(),
-      page.hasMore&&page.contributions.isNotEmpty,offset:nextOffset+page.contributions.length,snapshot:snapshot);
+    final combined = [...contributions, ...page.contributions];
+    if (!hasMore || page.contributions.isEmpty ||
+        combined.map((row) => row.id).toSet().length != combined.length) {
+      throw ApiException(409, 'financial_snapshot_changed');
+    }
+    return HoldingData._(page.holding, combined,
+      page.hasMore,offset:nextOffset+page.contributions.length,snapshot:snapshot);
   }
 }
 
@@ -448,9 +457,10 @@ final class InvestorReadRepository {
       WalletSnapshot.fromJson(await _api.wallet());
 
   Future<WalletTransactions> transactions({
-    int? limit, String? before, String? kind, String? direction,
+    int? limit, String? before, String? kind, String? direction, StatementPeriod? period,
   }) async => WalletTransactions.fromJson(await _api.walletTransactions(
     limit: limit, before: before, kind: kind, direction: direction,
+    from: period?.from, through: period?.through,
   ));
 
   Future<PortfolioData> portfolio({int offset=0,String? snapshot}) async =>

@@ -346,12 +346,16 @@ class InvestorApi {
     String? before,
     String? kind,
     String? direction,
+    String? from,
+    String? through,
   }) {
     final query = <String, String>{
       'limit': ?limit?.toString(),
       'before': ?before,
       'kind': ?kind,
       'direction': ?direction,
+      'from': ?from,
+      'through': ?through,
     };
     final path = query.isEmpty
         ? '/api/v1/me/wallet/transactions'

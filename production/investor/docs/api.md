@@ -27,3 +27,7 @@ The backend remains authoritative for restrictions, command authorization and ex
 ### Recent account activity
 
 GET /api/v1/me/activity returns at most 20 events for the authenticated customer. The server orders by event time, ID and kind descending. Wallet journals are netted per actor and journal. Top-up and withdrawal request timestamps describe creation only. Delivered in-app notifications expose no message, token or payload. No external payment or settlement state is inferred. Requires migration 151. Older deployments must surface an unavailable panel.
+
+### Posted wallet date filter
+
+GET /api/v1/me/wallet/transactions accepts paired from and through dates in YYYY-MM-DD. Both UTC calendar days are inclusive. Filtering occurs before the existing journal grouping and cursor limit. Missing pairs, impossible dates and reversed ranges are invalid. A filtered page contains net journal values only. No opening balance, closing balance or receipt is derived from the page.
