@@ -163,6 +163,18 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
   } finally {await blocker.query('ROLLBACK').catch(()=>{});await competitor.query('ROLLBACK').catch(()=>{});blocker.release();competitor.release()}
   await assert.rejects(runtime.query(scopedLock,[n.listing_id]),/permission denied/i);
   await assert.rejects(runtime.query('SELECT public.v11_resolve_writer_listing($1,$2::jsonb)',['listings',JSON.stringify({id:n.listing_id})]),/permission denied/i);
+
+  // Exercise an actually changed source, not merely a wrong caller hash.
+  // The approved listing version counter changes inside a disposable
+  // transaction. Scoped execution must reject the old immutable approval
+  // before creating any settlement or journal, then rollback restores it.
+  const staleBefore=await count();
+  await tx.query('BEGIN');await enable();
+  await tx.query("UPDATE public.system_settings SET value='true'::jsonb WHERE key=$1",[scopedGate]);
+  await tx.query('UPDATE public.listings SET version=version+1 WHERE id=$1',[n.listing_id]);
+  await reject(executionSql,execArgs,e=>e.code==='40001'&&/source changed|stale .*evidence|stale financial approval candidate/.test(e.message));
+  await tx.query('ROLLBACK');assert.deepEqual(await count(),staleBefore);
+  assert.equal((await owner.query('SELECT count(*)::int n FROM public.settlement_v11_execution_receipts WHERE diagnostic_id=$1',[p.diagnosticId])).rows[0].n,0);
   const executionBefore=await count();
   await tx.query('BEGIN');await enable();
   await reject(executionSql,[n.maker,...execArgs.slice(1)],/independent settlement executor/);
