@@ -27,13 +27,14 @@ The party is any approved Investor or Deal Broker, including one who is a Shareh
 4. The claimant sends the transfer at the bank, then records the bank reference, date sent and proof.
 5. A different finance user or the owner confirms. The held amount leaves the ledger and the Withdrawal becomes `paid`.
 6. If the transfer fails or is returned before confirmation, staff record the failure, a second person confirms, and the held amount returns to the Wallet.
+7. A failure reported by mistake may be dismissed, with a reason, by the owner only, including the owner's own report. The send then stands and still needs confirmation by someone other than the sender. Releasing a claim is not a new approval and is not announced as one.
 
 Claiming, recording and confirming come after approval and do not replace it. A claimed Withdrawal cannot be rejected.
 
 ### Rules
 
 - The person who records an entry can never approve or confirm it. This is enforced in the database, not only in the Admin.
-- A bank reference on a receiving account is credited once, using the existing incoming-payment claim registry shared with Shipment receipts.
+- A bank reference on a receiving account is credited once, using the existing incoming-payment claim registry shared with Shipment receipts. A claim is never changed: when a reversed reference is credited again, the new payment is registered beside the original claim.
 - Posted entries are never edited or deleted. A mistake is corrected by a reversal, itself recorded by one person and approved by another. A reversal cannot make a Wallet negative.
 - Staff cannot debit a Wallet for a Withdrawal the party did not request.
 - Country, KYC, restriction and eligibility checks run when an entry is recorded and again when it is approved. For money out they run at the claim and at confirmation as paid; recording a transfer that has already left is not refused.
@@ -44,9 +45,9 @@ Claiming, recording and confirming come after approval and do not replace it. A 
 
 - A Top-up of USD 10,000 or more needs the owner as approver, matching Withdrawals, so finance records it.
 - The amount that actually arrives in the company account is credited. Bank charges taken before arrival are the party's cost, unlike gateway fees.
-- Only transfers from an account in the party's own name are credited. Third-party transfers are returned.
+- Only transfers from an account in the party's own name are credited. Third-party transfers are returned. The approver confirms from the proof that the name on it is the account holder's own, and the confirmation is stored; there is no automatic name match (2026-12-14, issue #136).
 - Only USD receipts are recorded.
-- If a wrong credit has already been spent, it is escalated to the owner, with no automatic recovery or block.
+- If a wrong credit has already been spent, it is escalated to the owner, with no automatic recovery or block. The reversal stays pending and the reversal list marks it as short; nobody, the owner included, can take a Wallet negative (issue #136).
 
 ## Consequences
 

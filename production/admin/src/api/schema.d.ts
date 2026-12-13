@@ -14338,6 +14338,7 @@ export interface paths {
                             partyName: string;
                             partyNumber: string;
                             payerName: string;
+                            payerNameConfirmed: boolean;
                             proofMimeType: string;
                             receivedOn: string;
                             receivingAccountRef: string;
@@ -14492,6 +14493,7 @@ export interface paths {
                     "application/json": {
                         /** @enum {string} */
                         action: "approve" | "reject";
+                        payerNameConfirmed?: boolean;
                         reason?: string;
                         version: number;
                     };
@@ -15558,6 +15560,7 @@ export interface paths {
                                 amountCents: string;
                                 bankReference: string;
                                 id: string;
+                                insufficientFunds: boolean;
                                 partyName: string;
                                 partyNumber: string;
                                 requestedByYou: boolean;
