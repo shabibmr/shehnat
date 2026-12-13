@@ -251,6 +251,54 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
    await tx.query('ROLLBACK');
    assert.deepEqual(await correctionCounts(),correctionBefore);
   }finally{await tx.query('ROLLBACK').catch(()=>{});await contender.query('ROLLBACK').catch(()=>{});contender.release()}
+
+  // A durable nonfinancial candidate lets a second connection read the
+  // exact identity before competing for the listing row lock. Recognition
+  // itself remains transaction-local and is rolled back, including its gate.
+  const evidence=(await owner.query("SELECT dv.id,dv.sha256::text sha FROM public.shipment_sale_evidence e JOIN public.shipments sh ON sh.id=e.shipment_id JOIN public.document_versions dv ON dv.id=e.document_version_id JOIN public.documents d ON d.id=dv.document_id WHERE sh.listing_version_id=$1 AND dv.scan_status='clean' AND d.status='active' ORDER BY dv.id LIMIT 1",[original.listingVersionId])).rows[0];
+  assert.ok(evidence);assert.match(evidence.sha,/^[0-9a-f]{64}$/);
+  const durableArgs=[n.maker,randomUUID(),executed.settlementId,beneficiary,corrected,evidence.sha,'Disposable listing-bound correction'];
+  const durable=(await owner.query(captureSql,durableArgs)).rows[0].result;
+  const durableReview=[n.finance_id,durable.adjustmentId,durable.candidateHash,'evidence_examined','Disposable recognition examination'];
+  const recognizeSql='SELECT public.approve_settlement_v11_recoverable($1,$2,$3,$4,$5) result';
+  const recognizeArgs=[n.finance_id,durable.adjustmentId,durable.candidateHash,evidence.id,'Disposable exact recognition'];
+  const recognitionGate='finance.v11_correction_recoverable_recognition_enabled';
+  const second=await owner.connect();
+  try{
+   const beforeReview=await correctionCounts();
+   await tx.query('BEGIN');
+   const examined=(await tx.query(reviewSql,durableReview)).rows[0].result;
+   await second.query('BEGIN');await second.query("SET LOCAL lock_timeout='250ms'");
+   await assert.rejects(second.query(reviewSql,durableReview),e=>e.code==='55P03');
+   await second.query('ROLLBACK');
+   assert.deepEqual(await correctionCounts(),beforeReview);
+   await tx.query('COMMIT');
+   assert.deepEqual((await owner.query(reviewSql,durableReview)).rows[0].result,examined);
+   const beforeRecognition=await correctionCounts();
+   await assert.rejects(owner.query(recognizeSql,recognizeArgs),/correction recoverable recognition disabled/);
+   // An existing review and a competing listing lock must not permit
+   // recognition to bypass serialization, even with the disposable gate on.
+   await second.query('BEGIN');await second.query('SELECT id FROM public.listings WHERE id=$1 FOR UPDATE',[n.listing_id]);
+   await tx.query('BEGIN');await tx.query("SET LOCAL lock_timeout='250ms'");
+   await tx.query("UPDATE public.system_settings SET value='true'::jsonb WHERE key=$1",[recognitionGate]);
+   await reject(recognizeSql,recognizeArgs,e=>e.code==='55P03');
+   await tx.query('ROLLBACK');await second.query('ROLLBACK');
+   assert.deepEqual(await correctionCounts(),beforeRecognition);
+   await tx.query('BEGIN');
+   await tx.query("UPDATE public.system_settings SET value='true'::jsonb WHERE key=$1",[recognitionGate]);
+   await reject(recognizeSql,[n.maker,...recognizeArgs.slice(1)],/independent financial approver required/);
+   await reject(recognizeSql,[...recognizeArgs.slice(0,3),randomUUID(),recognizeArgs[4]],/clean listing-bound correction evidence required/);
+   const recognized=(await tx.query(recognizeSql,recognizeArgs)).rows[0].result;
+   assert.equal(recognized.recognizedCents,'1');assert.equal(recognized.receivableRecognized,true);
+   assert.equal(recognized.generalLedgerPosted,false);assert.equal(recognized.collectionAuthorized,false);assert.equal(recognized.postingAuthorized,false);assert.equal(recognized.offsetApplied,false);
+   assert.deepEqual((await tx.query(recognizeSql,recognizeArgs)).rows[0].result,recognized);
+   await reject(recognizeSql,[...recognizeArgs.slice(0,4),'Different recognition reason'],/recoverable approval conflict/);
+   const read=(await tx.query('SELECT public.read_settlement_v11_recoverable($1,$2) result',[n.finance_id,durable.adjustmentId])).rows[0].result;
+   assert.equal(read.recordedRecoveryCents,'0');assert.equal(read.recordedOutstandingCents,'1');
+   await tx.query('ROLLBACK');
+   assert.deepEqual(await correctionCounts(),beforeRecognition);
+   assert.equal((await owner.query('SELECT public.settlement_v11_recoverable_enabled() enabled')).rows[0].enabled,false);
+  }finally{await tx.query('ROLLBACK').catch(()=>{});await second.query('ROLLBACK').catch(()=>{});second.release()}
   // Exercise zero completion through actual independently approved and paid
   // goods expenses, with verified proceeds from the opposite shipment.
   // Original capital 100001 + receipts 130000 - paid costs 230001 = zero.
