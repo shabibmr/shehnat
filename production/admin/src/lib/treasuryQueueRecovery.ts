@@ -36,3 +36,10 @@ export function observedWithdrawal(i:WithdrawalIntent,r:Withdrawal):boolean{
  if(i.action==='owner_approve')return i.finance!==null&&i.finance!==i.actor&&i.owner===null&&r.finance_approved_by===i.finance&&r.owner_approved_by===i.actor&&r.hold_status==='held'&&r.status==='approved';
  return r.status==='rejected'&&r.hold_status==='released'&&r.finance_approved_by===i.finance&&r.owner_approved_by===i.owner;
 }
+
+ // A bounded queue read must identify exactly one row; duplicate identities
+ // cannot authorize a command or reconcile an ambiguous result.
+export function uniqueQueueRow<T extends {id:string}>(rows:readonly T[],id:string):T|null {
+ const matches=rows.filter(row=>row.id===id);
+ return matches.length===1?(matches[0]??null):null;
+}

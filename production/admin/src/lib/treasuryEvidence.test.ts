@@ -26,6 +26,9 @@ it('checks recorded principal arithmetic with exact cents, not settlement certif
  expect(recordedPrincipalDiagnostic({...p,outstandingPrincipalCents:'9007199254740992'})).toBe('inconsistent');
  expect(recordedPrincipalDiagnostic({...p,refundCents:'9007199254740994'})).toBe('inconsistent');
  expect(recordedPrincipalDiagnostic({...p,unmatchedCount:'1',outstandingPrincipalCents:null})).toBe('unmatched');
- expect(recordedPrincipalDiagnostic({...p,outstandingPrincipalCents:null})).toBe('unavailable');
+ expect(recordedPrincipalDiagnostic({...p,outstandingPrincipalCents:null})).toBe('inconsistent');
+ expect(recordedPrincipalDiagnostic({...p,unmatchedCount:'1'})).toBe('inconsistent');
+ expect(recordedPrincipalDiagnostic({...p,grossContributionCents:'1',refundCents:'1',postedSettlementPrincipalCents:'1',outstandingPrincipalCents:null})).toBe('inconsistent');
+ expect(recordedPrincipalDiagnostic({...p,grossContributionCents:'2',refundCents:'1',postedSettlementPrincipalCents:'1',outstandingPrincipalCents:'0'})).toBe('arithmetically_consistent');
  expect(recordedPrincipalDiagnostic({...p,refundCents:'-1'})).toBe('unavailable');
 });

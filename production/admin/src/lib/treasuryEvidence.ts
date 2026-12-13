@@ -38,9 +38,11 @@ export function protectedBalanceDiagnostic(value:string|null|undefined){
 export function recordedPrincipalDiagnostic(evidence:{grossContributionCents:string;refundCents:string;postedSettlementPrincipalCents:string;outstandingPrincipalCents:string|null;unmatchedCount:string}){
  const {grossContributionCents:g,refundCents:r,postedSettlementPrincipalCents:s,outstandingPrincipalCents:o,unmatchedCount:u}=evidence;
  if(![g,r,s,u].every(v=>/^\d+$/.test(v)))return 'unavailable' as const;
- if(BigInt(u)!==0n)return 'unmatched' as const;
+ if(BigInt(u)!==0n)return o===null?'unmatched' as const:'inconsistent' as const;
  const expected=BigInt(g)-BigInt(r)-BigInt(s);
  if(expected<0n)return 'inconsistent' as const;
- if(o===null||!/^\d+$/.test(o))return 'unavailable' as const;
+ // Migration 145 must provide a value when all evidence matches and net is nonnegative.
+ if(o===null)return 'inconsistent' as const;
+ if(!/^\d+$/.test(o))return 'unavailable' as const;
  return BigInt(o)===expected?'arithmetically_consistent' as const:'inconsistent' as const;
 }
