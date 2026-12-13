@@ -5,17 +5,7 @@ import {useMe} from '../auth/auth';
 import {Page,Card,Loading,ErrorNote,Empty,Status} from '../components/ui';
 import {EvidencePreview} from '../components/EvidencePreview';
 import {dateTime,usd,usdToCents} from '../lib/format';
-
-const proofTypes=['application/pdf','image/jpeg','image/png'] as const;
-type ProofType=(typeof proofTypes)[number];
-const isProofType=(v:string):v is ProofType=>(proofTypes as readonly string[]).includes(v);
-
-async function base64(file:File){
- const bytes=new Uint8Array(await file.arrayBuffer());
- let text='';
- for(let i=0;i<bytes.length;i+=0x8000)text+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
- return btoa(text);
-}
+import {base64,isProofType,validProof} from '../lib/proofFile';
 
 export function ManualTopupsPage(){
  const me=useMe();
@@ -63,7 +53,7 @@ function RecordTopup({accounts,ownerAt}:{accounts:string[];ownerAt:string}){
  const parties=useQuery({queryKey:['topup-parties',me.id,submitted],queryFn:()=>topupParties(submitted),enabled:submitted.length>=2,retry:false});
  const changed=(keepProof:boolean)=>{setDone(false);setAttempt(a=>({key:crypto.randomUUID(),proof:keepProof?a.proof:null}));save.reset();};
  const cents=usdToCents(form.amount);
- const fileOk=!!file&&isProofType(file.type)&&file.size>0&&file.size<=5*1024*1024;
+ const fileOk=validProof(file);
  const complete=!!party&&!party.blockedReason&&!!cents&&BigInt(cents)>0n&&fileOk&&!!form.account&&!!form.reference.trim()&&!!form.payer.trim()&&!!form.received;
  const save=useMutation({
   mutationFn:async()=>{

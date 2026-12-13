@@ -294,7 +294,7 @@ Interim route until a payment gateway is ready: two-person approval, off by defa
 - [x] Decision and task list ([ADR 0025](docs/adr/0025-manual-bank-money-movement.md)).
 - [x] P0 MB-10–13 Party bank accounts, verification, receiving account and screens — built and tested locally on `feat/manual-bank-accounts`; not merged or deployed ([plan](docs/production/financial-engine/BANK_ACCOUNTS_PLAN.md)).
 - [x] P0 MB-20–21, 30–31 Manual Top-up (money in) — built and tested locally on `feat/manual-bank-accounts`; switch off, not merged or deployed.
-- [ ] P0 MB-22, 32 Manual Withdrawal payout (money out).
+- [x] P0 MB-22, 32 Manual Withdrawal payout (money out) — built and tested locally on `feat/manual-bank-accounts`; switches off, not merged or deployed.
 - [ ] P1 MB-23, 33 Reversals.
 - [ ] P0 MB-40–46 Acceptance and staging run.
 - [ ] P0 MB-02 Legal confirmation on holding client funds before real money.
