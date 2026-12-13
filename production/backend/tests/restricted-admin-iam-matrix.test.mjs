@@ -112,6 +112,8 @@ test('actual restricted runtime enforces single-role Admin IAM boundaries and cu
       ['/overrun/discovery',['owner','operations','finance']],
       ['/deal-brokers?limit=1',['owner']],
       ...['financial-rules','approval-workflows','step-templates'].map(kind=>['/configuration/'+kind,['owner']]),
+      ['/configuration/proposals/baseline',['owner']],
+      ['/configuration/proposals?limit=1',['owner']],
       ['/audit-log?limit=1',['owner']],
     ];
     for(const [suffix,allowed] of reportMatrix){
@@ -128,6 +130,18 @@ test('actual restricted runtime enforces single-role Admin IAM boundaries and cu
       await check('customer',url,403);
       await check('owner',url+'?offset=100001',400);
     }
+    const proposalRoot=staff+'/configuration/proposals';
+    const current=await check('owner',proposalRoot+'/baseline',200);
+    assert.equal(current.headers['cache-control'],'no-store');
+    assert.equal(current.json().publicationAuthority,false);
+    const proposalPage=await check('owner',proposalRoot+'?limit=1',200);
+    assert.equal(proposalPage.headers['cache-control'],'no-store');
+    assert.ok(proposalPage.json().items.length<=1);
+    await check('owner',proposalRoot+'?limit=101',400);
+    const invalidBase={requestId:randomUUID(),baseId:randomUUID(),baseRevision:1,changes:{shareholderShareBps:7501},reason:'Synthetic stale baseline',supersedesId:null};
+    await check('owner',proposalRoot,409,'stale_version','POST',invalidBase);
+    for(const role of ['reviewer','finance','operations','customer'])await check(role,proposalRoot,403,undefined,'POST',invalidBase);
+    await check('owner',proposalRoot+'/review',404,undefined,'POST',invalidBase);
     for(const role of ['owner','reviewer','operations','finance']){
       const caps=(await check(role,staff+'/overrun/capabilities',200)).json();
       assert.equal(caps.operations,['owner','operations'].includes(role));
@@ -173,7 +187,7 @@ test('actual restricted runtime enforces single-role Admin IAM boundaries and cu
     await check('reviewer',staff+'/approvals',403,'forbidden');
     assert.equal((await check('reviewer','/api/v1/me',200)).json().permissions.includes('application.review'),false);
     // The restricted login cannot bypass domain commands with raw writes.
-    for(const sql of ['UPDATE public.users SET status=status WHERE false','UPDATE public.user_roles SET revoked_at=revoked_at WHERE false','UPDATE public.financial_rule_versions SET status=status WHERE false','UPDATE public.approval_workflows SET status=status WHERE false','UPDATE public.approval_workflow_steps SET name=name WHERE false','UPDATE public.step_templates SET status=status WHERE false','UPDATE public.step_template_items SET name=name WHERE false']){
+    for(const sql of ['UPDATE public.users SET status=status WHERE false','UPDATE public.user_roles SET revoked_at=revoked_at WHERE false','UPDATE public.financial_rule_versions SET status=status WHERE false','UPDATE public.approval_workflows SET status=status WHERE false','UPDATE public.approval_workflow_steps SET name=name WHERE false','UPDATE public.step_templates SET status=status WHERE false','UPDATE public.step_template_items SET name=name WHERE false','UPDATE public.configuration_rule_proposals SET reason=reason WHERE false','DELETE FROM public.configuration_rule_reviews WHERE false']){
       await assert.rejects(runtime.query(sql),e=>e.code==='42501');
     }
   }finally{

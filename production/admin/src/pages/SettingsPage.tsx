@@ -1,4 +1,5 @@
 import { ConfigurationCatalogue } from '../components/ConfigurationCatalogue';
+import { ConfigurationProposals } from '../components/ConfigurationProposals';
 import { useMe } from '../auth/auth';
 import { MasterDataEditor } from '../components/MasterDataEditor';
 import { useQuery } from '@tanstack/react-query';
@@ -30,7 +31,7 @@ export function SettingsPage() {
     <Page title="Settings">
       <p className="muted">Owner-managed lists and exposure settings. Financial rule changes require a separate approval process.</p>
       {owner && q.isSuccess && <MasterDataEditor setting={q.data.items.find(s=>s.key==='manager.default_exposure_limit')}/> }
-      {owner&&<ConfigurationCatalogue/>}
+      {owner&&<><ConfigurationCatalogue/><ConfigurationProposals/></>}
       {q.isPending ? (
         <Loading />
       ) : q.error ? (

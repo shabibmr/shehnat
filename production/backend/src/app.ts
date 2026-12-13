@@ -16,6 +16,7 @@ import {randomUUID} from 'node:crypto';
 import {adminReviewResponses} from './admin-read-contracts.js';
 import {adminReadResponses,adminDomainResponses} from './admin-read-contracts.js';
 import {registerMasterData} from './master-data.js';
+import {registerConfigurationProposals} from './configuration-proposal-routes.js';
 import {registerInvestorRead} from './investor-read.js';
 import {registerEquity} from './equity.js';
 import {registerNotifications} from './notifications.js';
@@ -136,6 +137,7 @@ export async function buildApp(config:Config,pool:Pool,verify:Verify=verifier(co
  registerKycAdmin(app,pool,verify);
  registerManager(app,pool,verify);
  registerMasterData(app,pool,verify);
+ registerConfigurationProposals(app,pool,verify);
  registerListings(app,pool,verify);
  registerListingReview(app,pool,verify);
  registerWallet(app,pool,verify);

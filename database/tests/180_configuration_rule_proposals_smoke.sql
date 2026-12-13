@@ -67,7 +67,7 @@ BEGIN
  IF (SELECT count(*) FROM public.audit_logs WHERE action IN ('configuration.proposal.record','configuration.proposal.review'))<>audit_before+4 THEN RAISE EXCEPTION 'audit evidence count mismatch'; END IF;
  IF has_table_privilege('shehnat_api_staff_review','public.configuration_rule_proposals','INSERT')
  OR has_table_privilege('shehnat_api_staff_review','public.configuration_rule_reviews','SELECT')
- OR has_function_privilege('shehnat_api_staff_review','public.configuration_candidate_propose(uuid,uuid,uuid,integer,jsonb,text,uuid)','EXECUTE')
+ OR NOT has_function_privilege('shehnat_api_staff_review','public.configuration_candidate_propose(uuid,uuid,uuid,integer,jsonb,text,uuid)','EXECUTE')
  OR has_function_privilege('shehnat_api_staff_review','public.configuration_candidate_review(uuid,uuid,uuid,integer,text,text)','EXECUTE') THEN RAISE EXCEPTION 'runtime capability expanded'; END IF;
  -- Historical discovery does not grant a command capability.
  page:=public.configuration_candidate_history(checker,NULL,1);
@@ -83,7 +83,8 @@ BEGIN
  rejected:=false;
  BEGIN PERFORM public.configuration_candidate_history(checker,NULL,101); EXCEPTION WHEN invalid_parameter_value THEN rejected:=true; END;
  IF NOT rejected THEN RAISE EXCEPTION 'unbounded history accepted'; END IF;
- IF has_function_privilege('shehnat_api_staff_review','public.configuration_candidate_history(uuid,uuid,integer)','EXECUTE') THEN RAISE EXCEPTION 'history runtime granted'; END IF;
+ IF NOT has_function_privilege('shehnat_api_staff_review','public.configuration_candidate_history(uuid,uuid,integer)','EXECUTE') OR NOT has_function_privilege('shehnat_api_staff_review','public.configuration_candidate_current(uuid)','EXECUTE') THEN RAISE EXCEPTION 'restricted discovery grant missing'; END IF;
+ IF public.configuration_candidate_current(maker)->'baseline'->>'id' IS DISTINCT FROM rule_id::text THEN RAISE EXCEPTION 'baseline discovery mismatch'; END IF;
  -- Force a stale baseline before independent review; still no live or historical data.
  p:=public.configuration_candidate_propose(maker,uuidv7(),rule_id,1000001,'{"shareholderShareBps":7504}','stale fixture');
  UPDATE public.financial_rule_versions SET status='retired',effective_to=now() WHERE id=rule_id;

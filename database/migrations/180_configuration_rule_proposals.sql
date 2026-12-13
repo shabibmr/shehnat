@@ -1,6 +1,6 @@
 -- CFG-01/02/08 restricted database foundation. Provisional migration 180, PR #121.
 -- Validate through database/validate.sh on disposable PostgreSQL 17/18 only.
--- No publication, rule activation, live execution, runtime grants or bootstrap.
+-- No publication, rule activation, live execution or bootstrap. Restricted proposal and history only.
 BEGIN;
 SET LOCAL search_path=pg_catalog,public,pg_temp;
 
@@ -46,7 +46,7 @@ CREATE TRIGGER configuration_proposal_no_truncate BEFORE TRUNCATE ON public.conf
 CREATE TRIGGER configuration_review_no_truncate BEFORE TRUNCATE ON public.configuration_rule_reviews FOR EACH STATEMENT EXECUTE FUNCTION public.configuration_evidence_immutable();
 
 -- Existing owner/settings.manage permission is the narrow candidate authority.
--- No runtime grants: final independent reviewer role and activation policy require reconciliation.
+-- Review remains ungranted: final independent reviewer role and activation policy require reconciliation.
 CREATE FUNCTION public.configuration_candidate_owner(p_actor uuid) RETURNS void LANGUAGE plpgsql
 SET search_path=pg_catalog,public,pg_temp AS $$
 BEGIN
@@ -201,7 +201,7 @@ REVOKE ALL ON FUNCTION public.configuration_evidence_immutable(),public.configur
 -- Historical read evidence only. No authority to review, publish or execute.
 -- Keyset pagination uses unique UUID identity; no mutable offset.
 CREATE FUNCTION public.configuration_candidate_history(p_actor uuid,p_after uuid,p_limit integer)
-RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path=pg_catalog,public,pg_temp AS $
+RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE items jsonb;
 BEGIN
  IF NOT EXISTS(SELECT 1 FROM public.users u JOIN public.user_roles ur ON ur.user_id=u.id AND ur.revoked_at IS NULL
@@ -223,8 +223,31 @@ BEGIN
  ) q;
  RETURN jsonb_build_object('items',CASE WHEN jsonb_array_length(items)>p_limit THEN items-p_limit ELSE items END,
   'nextCursor',CASE WHEN jsonb_array_length(items)>p_limit THEN items->(p_limit-1)->>'id' ELSE NULL END);
-END $;
+END $$;
 REVOKE ALL ON FUNCTION public.configuration_candidate_history(uuid,uuid,integer) FROM PUBLIC,shehnat_api_staff_review;
 
--- Intentionally no GRANT, SECURITY DEFINER, publication command or update of any existing rule.
+-- Discover only the unique current approved baseline; never expose arbitrary parameters.
+CREATE FUNCTION public.configuration_candidate_current(p_actor uuid) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE r public.financial_rule_versions%ROWTYPE; n bigint; settings jsonb;
+BEGIN
+ PERFORM public.configuration_candidate_owner(p_actor);
+ LOCK TABLE public.financial_rule_versions IN SHARE MODE;
+ SELECT count(*) INTO n FROM public.financial_rule_versions f WHERE f.code='listing_settlement'
+ AND f.status='approved' AND f.effective_from<=statement_timestamp() AND (f.effective_to IS NULL OR f.effective_to>statement_timestamp());
+ IF n<>1 THEN RETURN jsonb_build_object('baseline',NULL,'reason',CASE WHEN n=0 THEN 'no_approved_rule' ELSE 'ambiguous_approved_rule' END,'publicationAuthority',false); END IF;
+ SELECT * INTO r FROM public.financial_rule_versions f WHERE f.code='listing_settlement'
+ AND f.status='approved' AND f.effective_from<=statement_timestamp() AND (f.effective_to IS NULL OR f.effective_to>statement_timestamp());
+ BEGIN settings:=public.configuration_candidate_settings(r.parameters);
+ EXCEPTION WHEN invalid_parameter_value THEN RETURN jsonb_build_object('baseline',NULL,'reason','unsupported_rule_parameters','publicationAuthority',false);
+ END;
+ RETURN jsonb_build_object('baseline',jsonb_build_object('id',r.id,'revision',r.revision,'settings',settings),'reason',NULL,'publicationAuthority',false);
+END $$;
+REVOKE ALL ON FUNCTION public.configuration_candidate_current(uuid) FROM PUBLIC,shehnat_api_staff_review;
+-- Restricted actor-bound proposal/history capabilities only. Independent review
+-- remains ungranted until reviewer policy is reconciled. No publication.
+ALTER FUNCTION public.configuration_candidate_propose(uuid,uuid,uuid,integer,jsonb,text,uuid) SECURITY DEFINER;
+ALTER FUNCTION public.configuration_candidate_history(uuid,uuid,integer) SECURITY DEFINER;
+GRANT EXECUTE ON FUNCTION public.configuration_candidate_current(uuid),public.configuration_candidate_propose(uuid,uuid,uuid,integer,jsonb,text,uuid),public.configuration_candidate_history(uuid,uuid,integer) TO shehnat_api_staff_review;
+-- No review authority, publication command or update of any existing rule.
 COMMIT;
