@@ -4,3 +4,19 @@
 .audit-actions {display:flex;flex-wrap:wrap;gap:var(--space-1);align-items:end;margin-block:var(--space-2);}
 .audit-wrap {overflow-wrap:anywhere;}
 .audit-notice {flex-wrap:wrap;gap:var(--space-1);}
+
+/* Scope keyboard and responsive improvements to the audit/inbox workspace. */
+.audit-table-region:focus-visible {outline-offset:-2px;}
+.audit-actions .btn,.audit-filter-grid .btn,.audit-notice .btn {min-block-size:44px;max-inline-size:100%;white-space:normal;overflow-wrap:anywhere;}
+.audit-notice > div {min-inline-size:0;overflow-wrap:anywhere;}
+.audit-feedback:empty {margin:0;}
+.audit-feedback:focus {outline-offset:2px;}
+
+/* Intrinsic table/input widths must not expand the scoped page grid. */
+.page:has(.audit-filter-grid),.page:has(.audit-feedback),
+.card:has(.audit-filter-grid),.card:has(.audit-table-region),.card:has(.audit-feedback) {
+ min-inline-size:0;grid-template-columns:minmax(0,1fr);
+}
+.audit-filter-grid input,.audit-actions select {min-inline-size:0;max-inline-size:100%;inline-size:100%;}
+.audit-actions > .field {min-inline-size:0;max-inline-size:100%;}
+.audit-table-region {min-inline-size:0;max-inline-size:100%;}
