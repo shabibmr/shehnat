@@ -899,3 +899,6 @@ Dedicated draft workstream from 174b49daf43d644f2f591adf1506d5f930677170. Initia
 
 ### Backend Batch 4 — cycle 14
 - Integrated 01fa8c7f: PG17/18 270/270, DB 16/16, exact API passed; all 125 main migration identities and eight renumbered SQL blobs verified. Provisional 165 implements gated typed late recovery financial approval, classification attestation and atomic posting for isolated already verified receipt cash. Both gates off, no offsets or fee, 007 unchanged; no actual posted fixture, fresh CI pending. General settlement execution and recoverable discharge remain open; all 25 residuals retained.
+
+### Backend Batch 4 — cycle 15
+- 6e20301 PG17/18 271/271, DB 16/16 and API passed. Provisional 166 adds disabled dedicated first post-settlement recovery receipt command, independent confirmation, exact incoming ledger journal and shared bank identity with no change to historical collection. Candidate source integration and FK retained. Positive fixture, evidence upload, cumulative recovery, discharge and general posting remain open; fresh CI pending. All 25 residuals preserved, no live action.
