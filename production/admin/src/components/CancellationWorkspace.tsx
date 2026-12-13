@@ -4,6 +4,7 @@ import {useMe} from '../auth/auth';
 import {captureApiSession} from '../api/client';
 import {readCancellation,readCancellationDiscovery,cancellationFingerprint,submitCancellation,type CancellationAction,type CancellationReview} from '../api/adminReviewModels';
 import {draftKey,isDraftOwner} from '../lib/draftStorage';
+import {hasCompleteRefundEvidence,validateCancellationEvidence} from '../lib/cancellationEvidence';
 import {usd,dateTime,humanize} from '../lib/format';
 import {Card,Empty,ErrorNote,Loading,Status} from './ui';
 type Intent={action:CancellationAction;listingId:string;listingVersion:number;requestId:string|null;requestVersion:number|null;reason:string};
@@ -16,13 +17,13 @@ export function observedCancellation(intent:Intent,review:CancellationReview,own
  const r=review.request;if(!r||review.listingId!==intent.listingId)return false;
  if(intent.action==='propose')return r.requestedBy===owner&&r.listingVersion===intent.listingVersion&&r.reason===intent.reason;
  if(r.id!==intent.requestId||r.version!==(intent.requestVersion??0)+1)return false;
- return intent.action==='approve'?r.status==='approved'&&r.decidedBy===owner&&r.decisionReason===intent.reason:intent.action==='reject'?r.status==='rejected'&&r.decidedBy===owner&&r.decisionReason===intent.reason:r.status==='executed'&&review.refundedCents===review.grossCents&&review.unmatchedCount==='0'&&review.escrowCents==='0';
+ return intent.action==='approve'?r.status==='approved'&&r.decidedBy===owner&&r.decisionReason===intent.reason:intent.action==='reject'?r.status==='rejected'&&r.decidedBy===owner&&r.decisionReason===intent.reason:hasCompleteRefundEvidence(review);
 }
 export function CancellationReviewPanel({listingId}:{listingId:string}){
  const me=useMe(),qc=useQueryClient(),key=draftKey(me.id,'cancellation:'+listingId);
  const [offset,setOffset]=useState(0),[restored]=useState(()=>recover(me.id,key,listingId)),[pending,setPending]=useState<Intent|null>(restored.intent),[action,setAction]=useState<CancellationAction|null>(null),[reason,setReason]=useState(''),[confirm,setConfirm]=useState<string|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState<unknown>(null),[receipt,setReceipt]=useState<string|null>(null);
  const lock=useRef(false);
- const q=useQuery({queryKey:['cancellation-review',listingId,offset],queryFn:()=>readCancellation(listingId,offset),retry:false});
+ const q=useQuery({queryKey:['cancellation-review',listingId,offset,me.id],queryFn:async()=>validateCancellationEvidence(await readCancellation(listingId,offset),offset),retry:false});
  const d=q.error?undefined:q.data,fingerprint=d?cancellationFingerprint(d):null,confirmation=JSON.stringify([me.id,fingerprint,action,reason.trim()]);
  const valid=!!d&&action!==null&&d.actions[action]===true&&reason.trim().length>0&&reason.trim().length<=1000&&!q.isFetching&&!pending&&!restored.invalid;
  async function refresh(){await Promise.all([qc.invalidateQueries({queryKey:['cancellation-review',listingId]}),qc.invalidateQueries({queryKey:['cancellation-discovery']}),qc.invalidateQueries({queryKey:['listing-funding-reconciliation',listingId]}),qc.invalidateQueries({queryKey:['staff-listing',listingId]}),qc.invalidateQueries({queryKey:['treasury-exposure']}),qc.invalidateQueries({queryKey:['treasury-overview']})]);}
@@ -30,7 +31,7 @@ export function CancellationReviewPanel({listingId}:{listingId:string}){
   if(lock.current||!d||!action||!valid||confirm!==confirmation)return;
   lock.current=true;setBusy(true);setError(null);
   try{if(!isDraftOwner(sessionStorage,me.id)||sessionStorage.getItem(key)!==null)throw Error('Unresolved request or changed session');
-   const ensure=captureApiSession(),fresh=await readCancellation(listingId,offset);ensure();
+   const ensure=captureApiSession(),fresh=validateCancellationEvidence(await readCancellation(listingId,offset),offset);ensure();
    if(cancellationFingerprint(fresh)!==fingerprint||!fresh.actions[action])throw Error('Cancellation evidence changed. Refresh and review again.');
    const intent:Intent={action,listingId,listingVersion:fresh.listingVersion,requestId:action==='propose'?null:fresh.request?.id??null,requestVersion:action==='propose'?null:fresh.request?.version??null,reason:reason.trim()};
    sessionStorage.setItem(key,JSON.stringify(intent));setPending(intent);
@@ -58,6 +59,6 @@ export function CancellationReviewPanel({listingId}:{listingId:string}){
 }
 export function CancellationWorkspace(){
  const me=useMe(),[offset,setOffset]=useState(0),[selected,setSelected]=useState<string|null>(null);
- const q=useQuery({queryKey:['cancellation-discovery',offset],queryFn:()=>readCancellationDiscovery(offset),retry:false});
+ const q=useQuery({queryKey:['cancellation-discovery',offset,me.id],queryFn:()=>readCancellationDiscovery(offset),retry:false});
  return <><Card title="Find cancellation listing">{q.isPending?<Loading/>:q.error?<ErrorNote error={q.error}/>:<><label className="field"><span className="label">Listing</span><select value={selected??''} onChange={e=>setSelected(e.target.value||null)}><option value="">Select listing</option>{q.data.items.map(x=><option key={x.listingId} value={x.listingId}>{x.listingNumber} · {x.listingName} · {x.requestStatus??x.listingStatus}</option>)}</select></label><button type="button" className="btn btn-secondary" disabled={offset===0||q.isFetching} onClick={()=>{setSelected(null);setOffset(Math.max(0,offset-100));}}>Previous</button>{' '}<button type="button" className="btn btn-secondary" disabled={!q.data.hasMore||offset>=100000||q.isFetching} onClick={()=>{setSelected(null);setOffset(offset+100);}}>Next</button></>}</Card>{selected&&<CancellationReviewPanel key={me.id+':'+selected} listingId={selected}/>}</>;
 }
