@@ -28,7 +28,8 @@ export function decodeQueueIntent(raw:string,actor:string):QueueIntent{
 // A unique new immutable row is observable evidence, not an HTTP idempotency receipt.
 export function observedProposal(i:ProposalIntent,rows:TreasuryRequest[]):TreasuryRequest|null{
  const matches=rows.filter(r=>isId(r.id)&&isId(r.approval_request_id)&&r.id!==r.approval_request_id&&!i.priorIds.includes(r.id)&&r.listing_id===i.listingId&&r.requested_by===i.actor&&r.amount_cents===i.amountCents&&r.reason===i.reason&&r.request_type==='overdue_fill'&&Number.isFinite(Date.parse(r.created_at))&&(i.latestCreatedAt===null||Date.parse(r.created_at)>i.latestCreatedAt));
- return matches.length===1?(matches[0]??null):null;
+ const match=matches.length===1?matches[0]:undefined;
+ return match?uniqueQueueRow(rows,match.id):null;
 }
 export function observedWithdrawal(i:WithdrawalIntent,r:Withdrawal):boolean{
  if(r.id!==i.id||r.party_id!==i.partyId||r.amount_cents!==i.amountCents||r.version!==i.version+1)return false;

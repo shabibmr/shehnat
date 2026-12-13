@@ -7,6 +7,7 @@ import {treasury,type TreasuryDetail,type TreasuryRequest} from '../api/treasury
 import {treasuryActions,type TreasuryAction} from '../lib/treasuryPolicy';
 import {captureApiSession} from '../api/client';
 import {treasuryFingerprint} from '../lib/treasuryPolicy';
+import {uniqueQueueRow} from '../lib/treasuryQueueRecovery';
 import {ErrorNote} from './ui';
 import {usd} from '../lib/format';
 import {assertTreasuryActionReceipt,assertTreasuryExecutionReadback} from '../lib/treasuryEvidence';
@@ -21,7 +22,7 @@ export function TreasuryRequestActions({row,detail,refreshing}:{row:TreasuryRequ
  const m=useMutation({mutationFn:async()=>{
   if(!valid||confirm!==confirmation||refreshing||!action||detail.version===null)throw Error('Refresh and confirm the current request.');
   if(!isDraftOwner(sessionStorage,me.id)||sessionStorage.getItem(key)!==null)throw Error('Unresolved Treasury command or changed session');
-  const ensure=captureApiSession();const [list,fresh]=await Promise.all([treasury.requests(),treasury.detail(detail.id)]);ensure();const current=list.items.find(x=>x.id===detail.id);
+  const ensure=captureApiSession();const [list,fresh]=await Promise.all([treasury.requests(),treasury.detail(detail.id)]);ensure();const current=uniqueQueueRow(list.items,detail.id);
   if(!current||treasuryFingerprint(current,fresh)!==fingerprint||!treasuryActions(current,fresh,me.id).includes(action))throw Error('Treasury evidence changed. Review again.');
   if(!isDraftOwner(sessionStorage,me.id)||sessionStorage.getItem(key)!==null)throw Error('Unresolved Treasury command or changed session');
   const intent=makeTreasuryIntent(current,fresh,me.id,action,reason);
@@ -35,7 +36,7 @@ export function TreasuryRequestActions({row,detail,refreshing}:{row:TreasuryRequ
  async function reconcile(){
   if(!pending||lock.current||refreshing)return;
   lock.current=true;setRecovering(true);setRecoveryError(null);
-  try{const ensure=captureApiSession();const [list,fresh]=await Promise.all([treasury.requests(),treasury.detail(detail.id)]);ensure();const current=list.items.find(x=>x.id===detail.id);
+  try{const ensure=captureApiSession();const [list,fresh]=await Promise.all([treasury.requests(),treasury.detail(detail.id)]);ensure();const current=uniqueQueueRow(list.items,detail.id);
    if(!isDraftOwner(sessionStorage,me.id)||sessionStorage.getItem(key)!==JSON.stringify(pending)||!current||!observedTreasuryOutcome(pending,current,fresh))throw Error('Outcome not established. Keep this attempt unresolved and seek operator reconciliation.');
    sessionStorage.removeItem(key);setPending(null);setObserved(true);setConfirm(null);setAction(null);setReason('');m.reset();
    await Promise.all([qc.invalidateQueries({queryKey:['treasury-detail',detail.id]}),qc.invalidateQueries({queryKey:['treasury-requests']})]);
