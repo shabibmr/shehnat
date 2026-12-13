@@ -869,3 +869,7 @@ Main advanced to `fb53f3b7e55062322ac883d33949c2e02fb0bfa6` during Group 02; two
 
 ## Backend Batch 4 — cycle 1 development checkpoint (2026-12-14)
 Dedicated draft workstream from 174b49daf43d644f2f591adf1506d5f930677170. Initial reconciliation and operator-only settlement source/allocation/journal structural diagnostics (BE-21-R2/BE-30-R1); no trusted proposal, posting, certification or application dependency closure. All 25 residuals remain open. See [scoped register and dependency plan](docs/production/BACKEND-BATCH4-FINANCIAL-COMPLETION.md). Tests authored; fresh acceptance pending. No new migration, API change, privileged grant, financial activation, deployment or live migration.
+
+### Backend Batch 4 — cycle 10 (2026-12-14)
+- Prior 9390976b28f65a819d7226a805a3ca4fc48874d1: PG17/18 262/262 each, DB 16/16, exact API generation passed; actual migration 156 enforcement and restricted denial passed. Investor Web final gate intentionally deferred; native pending at inspection. No rerun.
+- Provisional migration 157 adds nonfinancial immutable correction candidate, proposed recoverable/additional-credit persistence, original posted journal validation, independent evidence examination and restricted denial; tests authored, CI pending. Actual posted settlement is still blocked by 007; no receivable or journal recognized. BE-20-R5 and BE-22-R2 and all 25 residuals remain open. PR #133 migration 152–156 conflict must be reconciled before integration; #122 no migration changes. See scoped Batch 4 register. No deployment, merge or gate activation.
