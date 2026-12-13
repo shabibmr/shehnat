@@ -1059,3 +1059,5 @@ Prior 23834e08 analysis and 261/261 tests passed; native acceptance unfinished a
 ### Continuation cycle 5 (PR #135)
 
 Extend retained cycle 4 candidate with strict exact discovery category/country projection and inconsistent-page invalidation (two regressions), reconcile B06/B07 trackers against #119/#128/#129. Preserve independent settlement blockers, all 134 findings and 25 backend residuals. One consolidated branch push only after outstanding verification ends; fresh acceptance required.
+
+**Completed checkpoint evidence — 23834e08:** Native workflow 49171300618 Android job 151262541417 passed actual debug APK and release APK compilation (56.4 MB). Final native gate 151264726630 and Web gate 151263224626 explicitly DEFERRED; iOS skipped. This resolves the earlier Maven retrieval failure for that revision only. Investor analysis and 261/261 tests passed. Cycles 4–5 are grouped for one branch advance after all prior runs completed; five new tests authored, no acceptance claimed on the new HEAD. No manual CI dispatch/rerun.
