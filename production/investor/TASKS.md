@@ -345,3 +345,7 @@ PR #115 merged at `17cae58b20253b10eaba3f4e90ce0c01356dfeab`; final head fb7635a
 ## Batch 07 — collection projection iteration
 
 PR #116 merged at `fdfc152e13b8d0d49804e5a0153db3dbd6353bf7` from `0a874cbc10f07ccabd936c9a5ff9334fdbe170e3`: Web 49036509537/150832577510 passed 225 tests, strict analysis, exact lockfile and compile; aggregate 150833415682. Native 49036509493 Android 150832767752, iOS 150832767754 and aggregate 150834972719 passed. Deal Broker gate 150832611572 passed unaffected. Evidence comment 7661667204. Collection candidate consumes existing anonymous authorized migration 060/065/143 projection (B07-07 and GAP-030 partial), strict nonnegative cents, exact reconciliation, separate server closure, awaiting-sale/write-off/legacy absence. Seven new regressions authored; CI pending. No backend or financial changes. Notification delivery, recovery/settlement, authoritative statements and staging UAT remain outstanding. All original findings and residuals retained.
+
+### Issue #93 · Investor checkpoint after #127
+
+INV-08 retains the five-journal preview. INV-10 adds listing filters and rejects inconsistent continuation pages (B07-03–06). The posted allocation list remains independent. No parent or finding is closed by this change. Exact-head CI and staging UAT remain separate.
