@@ -13,7 +13,7 @@ Map<String,dynamic> history({Object amount = '9007199254740993'}) => {
 
 void main() {
   test('recorded status guidance never equates expiry or a request credit with external finality',(){
-    for(final status in ['pending','processing','review','credited','failed','expired']){
+    for(final status in ['pending','processing','review','credited','failed','expired','reversed']){
       final json=history();
       final row=(json['items'] as List).single as Map<String,dynamic>;
       row['status']=status;

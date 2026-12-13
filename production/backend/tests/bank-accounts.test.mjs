@@ -1,0 +1,80 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {Pool} from 'pg';
+import {mkdtemp,writeFile,chmod,rm} from 'node:fs/promises';import {tmpdir} from 'node:os';import {join} from 'node:path';
+import {buildApp} from '../dist/app.js';import {validIban} from '../dist/bank-accounts.js';
+import {assertRestrictedRuntime} from '../dist/db.js';
+
+test('IBAN checksum',()=>{
+ assert.equal(validIban('AE070331234567890123456'),true);
+ assert.equal(validIban('GB82WEST12345698765432'),true);
+ assert.equal(validIban('AE080331234567890123456'),false);
+ assert.equal(validIban('AE07 0331'),false);
+});
+
+test('party submits an account, finance verifies it, numbers stay private',{skip:!process.env.DATABASE_URL},async()=>{
+ const root=await mkdtemp(join(tmpdir(),'bank-')),scanner=join(root,'scan');
+ await writeFile(scanner,'#!/bin/sh\ncat >/dev/null\nexit 0\n');await chmod(scanner,0o700);
+ Object.assign(process.env,{KYC_STORAGE_DIR:root,KYC_ENCRYPTION_KEY_HEX:'cd'.repeat(32),KYC_ENCRYPTION_KEY_ID:'bank-test',KYC_CLAMSCAN_PATH:scanner});
+ const pool=new Pool({connectionString:process.env.DATABASE_URL});
+ const runtime=process.env.RESTRICTED_ONBOARDING_DATABASE_URL?new Pool({connectionString:process.env.RESTRICTED_ONBOARDING_DATABASE_URL}):pool;
+ const run=crypto.randomUUID(),issuer='https://bank-ci.invalid/';
+ const cfg={databaseUrl:process.env.DATABASE_URL,issuer,audience:'ci',jwksUrl:issuer+'jwks',port:8080,swagger:false};
+ const app=await buildApp(cfg,runtime,async token=>({issuer,subject:token+run,email:token+run+'@example.invalid',emailVerified:true}));
+ const as=who=>(method,url,payload)=>app.inject({method,url,headers:{authorization:'Bearer '+who},...(payload?{payload}:{})});
+ const party=as('party'),other=as('other'),finance=as('finance'),reviewer=as('reviewer');
+ try{
+  if(runtime!==pool)await assertRestrictedRuntime(runtime);
+  const country=(await pool.query("SELECT id FROM countries WHERE iso2='AE'")).rows[0].id;
+  for(const call of [party,other]){
+   const r=await call('POST','/api/v1/auth/register',{firstName:'Synthetic',displayName:'Bank'});assert.equal(r.statusCode,201,r.body);
+   await pool.query("UPDATE parties SET kyc_status='approved',kyc_verified_at=now(),date_of_birth='1990-01-01',nationality_id=$1,residence_country_id=$1 WHERE id=$2",[country,r.json().partyId]);
+  }
+  for(const role of ['finance','reviewer']){
+   const id=(await pool.query("INSERT INTO users(email,password_hash,account_type,status,oidc_issuer,oidc_subject) VALUES($1,'test','staff','active',$2,$3) RETURNING id",[role+run+'@example.invalid',issuer,role+run])).rows[0].id;
+   await pool.query('INSERT INTO user_roles(user_id,role_id) SELECT $1,id FROM roles WHERE code=$2',[id,role]);
+  }
+  const pdf=Buffer.from('%PDF-1.7 synthetic statement');
+  const upload=await party('POST','/api/v1/me/documents',{documentType:'bank_proof',mimeType:'application/pdf',filename:'statement.pdf',base64:pdf.toString('base64')});
+  assert.equal(upload.statusCode,201,upload.body);
+  const account={bankCountryId:country,bankName:'Synthetic Bank',accountHolderName:'Synthetic Bank',iban:'AE07 0331 2345 6789 0123 456',swiftCode:'ABCDAEAA',proofDocumentVersionId:upload.json().documentVersionId};
+
+  const bad=await party('POST','/api/v1/me/bank-accounts',{...account,iban:'AE080331234567890123456'});
+  assert.equal(bad.json().code,'invalid_iban',bad.body);
+  const foreign=await other('POST','/api/v1/me/bank-accounts',account);
+  assert.equal(foreign.json().code,'invalid_bank_proof',foreign.body);
+  const added=await party('POST','/api/v1/me/bank-accounts',account);assert.equal(added.statusCode,201,added.body);
+  const {id}=added.json();
+  assert.equal((await party('POST','/api/v1/me/bank-accounts',account)).statusCode,200);
+  const duplicate=await party('POST','/api/v1/me/bank-accounts',{...account,bankName:'Changed'});
+  assert.equal(duplicate.json().code,'bank_account_exists',duplicate.body);
+
+  const own=await party('GET','/api/v1/me/bank-accounts');assert.equal(own.statusCode,200,own.body);
+  assert.equal(own.headers['cache-control'],'no-store');
+  assert.equal(own.json().items[0].lastFour,'3456');
+  assert.doesNotMatch(own.body,/0331234567890123/);
+  assert.deepEqual((await other('GET','/api/v1/me/bank-accounts')).json().items,[]);
+
+  for(const url of ['/api/v1/staff/bank-accounts','/api/v1/staff/bank-accounts/'+id,'/api/v1/staff/bank-accounts/'+id+'/proof']){
+   assert.equal((await reviewer('GET',url)).statusCode,403,url);
+   assert.equal((await party('GET',url)).statusCode,403,url);
+  }
+  const queue=await finance('GET','/api/v1/staff/bank-accounts');assert.equal(queue.statusCode,200,queue.body);
+  assert.ok(queue.json().items.some(x=>x.id===id));assert.doesNotMatch(queue.body,/0331234567890123/);
+  const detail=await finance('GET','/api/v1/staff/bank-accounts/'+id);assert.equal(detail.statusCode,200,detail.body);
+  assert.equal(detail.json().iban,'AE070331234567890123456');assert.equal(detail.json().accountNumber,null);
+  const proof=await finance('GET','/api/v1/staff/bank-accounts/'+id+'/proof');
+  assert.equal(proof.statusCode,200,proof.body);assert.deepEqual(proof.rawPayload,pdf);
+
+  const decide=body=>finance('POST','/api/v1/staff/bank-accounts/'+id+'/decision',body);
+  assert.equal((await decide({version:9,action:'verify',reason:'stale'})).json().code,'stale_bank_account');
+  const verified=await decide({version:1,action:'verify',reason:'Matches statement'});
+  assert.equal(verified.json().status,'verified',verified.body);
+  assert.equal((await party('GET','/api/v1/me/withdrawals/options')).json().banks.length,1);
+
+  assert.equal((await other('POST','/api/v1/me/bank-accounts/'+id+'/remove',{version:2})).statusCode,404);
+  const removed=await party('POST','/api/v1/me/bank-accounts/'+id+'/remove',{version:2});
+  assert.equal(removed.statusCode,200,removed.body);
+  assert.deepEqual((await party('GET','/api/v1/me/bank-accounts')).json().items,[]);
+  const again=await party('POST','/api/v1/me/bank-accounts',account);
+  assert.equal(again.json().status,'pending',again.body);assert.equal(again.json().id,id);
+ }finally{await app.close();if(runtime!==pool)await runtime.end();await pool.end();await rm(root,{recursive:true,force:true})}
+});

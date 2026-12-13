@@ -1,45 +1,114 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shehnat_investor/api/api_client.dart';
+import 'package:shehnat_investor/features/withdrawal/data/bank_account_data.dart';
+import 'package:shehnat_investor/features/withdrawal/presentation/bank_accounts_cubit.dart';
+
 import 'participation_fixtures.dart';
-import 'participation_test.dart' show start;
+import 'participation_test.dart' show reveal, start;
+
+Map<String,dynamic> bank(String id,String name,String last,String status,[String? reason])=>{
+  'id':id,'bankName':name,'bankCountryId':'IN','accountHolderName':'Amina','swiftCode':'ABCDINAA',
+  'lastFour':last,'status':status,'version':1,'decisionReason':reason,'submittedAt':'2026-12-14T00:00:00Z',
+};
+
+final request=NewBankAccount(countryId:'country-1',bankName:' Fixture Bank ',holderName:'Amina',
+  iban:'AE070331234567890123456',accountNumber:'',swiftCode:'ABCDAEAA',proofName:'statement.PDF',
+  proofBytes:Uint8List.fromList([37,80,68,70]));
+
+Future<void> press(WidgetTester tester,Finder target) async {
+  if(target.evaluate().isEmpty)await reveal(tester,target);
+  await tester.ensureVisible(target);await tester.pumpAndSettle();
+  await tester.tap(target);await tester.pumpAndSettle();
+}
 
 void main(){
-  testWidgets('eligible banks are masked and default is read-only even when withdrawals are disabled',(tester) async{
+  testWidgets('own accounts show status, masked number and removal',(tester) async{
     final f=InvestorFixture()
-      ..bankOptions=[{'id':'bank-1','bank_name':'Fixture Bank','account_last_four':'1234','version':1,'is_default':true}]
-      ..bankOptionsHasMore=true
-      ..moreBankOptions=[{'id':'bank-2','bank_name':'Later Bank','account_last_four':'5678','version':2,'is_default':false}];
+      ..ownBanks=[bank('bank-1','Fixture Bank','1234','verified')]
+      ..moreOwnBanks=[bank('bank-2','Later Bank','5678','rejected','Name does not match')];
     final router=await start(tester,f);
     router.go('/profile/bank-accounts');await tester.pumpAndSettle();
     expect(find.byKey(const Key('screen-WAL-04')),findsOneWidget);
+    expect(find.text('•••• 1234 · Verified'),findsOneWidget);
+    final more=find.text('Load more accounts');
+    await press(tester,more);
+    expect(find.text('•••• 5678 · Rejected · Name does not match'),findsOneWidget);
     expect(find.text('Fixture Bank'),findsOneWidget);
-    expect(find.text('•••• 1234'),findsOneWidget);
-    expect(find.text('Default'),findsOneWidget);
-    final more=find.text('Load more verified banks');
-    await tester.ensureVisible(more);await tester.tap(more);await tester.pumpAndSettle();
-    expect(find.text('Later Bank'),findsOneWidget);
-    expect(find.text('Fixture Bank'),findsOneWidget);
-    expect(find.text('Load more verified banks'),findsNothing);
-    expect(find.byType(TextField),findsNothing);
-    expect(f.writes,0);
+    final remove=find.byTooltip('Remove Fixture Bank');
+    await press(tester,remove);
+    expect(f.removedBanks,isEmpty);
+    await tester.tap(find.widgetWithText(TextButton,'Remove'));await tester.pumpAndSettle();
+    expect(f.removedBanks,['/api/v1/me/bank-accounts/bank-1/remove']);
+    await tester.drag(find.byType(ListView).last,const Offset(0,2000));await tester.pumpAndSettle();
+    expect(find.text('Account removed.'),findsOneWidget);
   });
-  testWidgets('failed refresh clears previously displayed banks',(tester) async{
-    final f=InvestorFixture()
-      ..bankOptions=[{'id':'bank-1','bank_name':'Fixture Bank','account_last_four':'1234','version':1,'is_default':false}];
+
+  testWidgets('an incomplete form sends nothing',(tester) async{
+    final f=InvestorFixture();
+    final router=await start(tester,f);
+    router.go('/profile/bank-accounts');await tester.pumpAndSettle();
+    final submit=find.text('Submit for verification');
+    await press(tester,submit);
+    expect(find.textContaining('Fill in the country'),findsOneWidget);
+    expect(f.bankUploads,isEmpty);
+    expect(f.addedBanks,isEmpty);
+  });
+
+  testWidgets('failed refresh clears previously displayed accounts',(tester) async{
+    final f=InvestorFixture()..ownBanks=[bank('bank-1','Fixture Bank','1234','pending')];
     final router=await start(tester,f);
     router.go('/profile/bank-accounts');await tester.pumpAndSettle();
     expect(find.text('Fixture Bank'),findsOneWidget);
-    f.bankOptionsFailure=true;
+    f.ownBanksFailure=true;
     final refresh=find.text('Refresh bank accounts');
-    await tester.ensureVisible(refresh);await tester.tap(refresh);await tester.pumpAndSettle();
+    await press(tester,refresh);
     expect(find.text('Fixture Bank'),findsNothing);
-    expect(find.textContaining('Unable to load verified bank accounts'),findsOneWidget);
+    expect(find.textContaining('Unable to load bank accounts'),findsOneWidget);
   });
-  testWidgets('pending investor cannot deep link to eligible bank list',(tester) async{
+
+  testWidgets('pending investor cannot deep link to bank accounts',(tester) async{
     final f=InvestorFixture(verified:false);
     final router=await start(tester,f);
     router.go('/profile/bank-accounts');await tester.pumpAndSettle();
     expect(find.byKey(const Key('screen-WAL-04')),findsNothing);
-    expect(f.bankOptionsReads,0);
+    expect(f.ownBankReads,0);
+  });
+
+  group('submitting an account',(){
+    test('uploads the proof first, then sends the account that uses it',() async{
+      final f=InvestorFixture();
+      final cubit=BankAccountsCubit(InvestorApi(f.client()),isCurrent:()=>true);
+      await cubit.load();
+      expect(await cubit.add(request),isTrue);
+      expect(f.bankUploads.single['documentType'],'bank_proof');
+      expect(f.bankUploads.single['mimeType'],'application/pdf');
+      expect(f.addedBanks.single,{
+        'bankCountryId':'country-1','bankName':'Fixture Bank','accountHolderName':'Amina',
+        'iban':'AE070331234567890123456','swiftCode':'ABCDAEAA','proofDocumentVersionId':'proof-version-1',
+      });
+      expect(cubit.state.message,startsWith('Account submitted'));
+      await cubit.close();
+    });
+    test('explains a duplicate and reports no success',() async{
+      final f=InvestorFixture()..addBankError='bank_account_exists';
+      final cubit=BankAccountsCubit(InvestorApi(f.client()),isCurrent:()=>true);
+      await cubit.load();
+      expect(await cubit.add(request),isFalse);
+      expect(cubit.state.message,'This account is already on your list.');
+      await cubit.close();
+    });
+    test('sends nothing once access has changed',() async{
+      final f=InvestorFixture();
+      var current=true;
+      final cubit=BankAccountsCubit(InvestorApi(f.client()),isCurrent:()=>current);
+      await cubit.load();
+      current=false;
+      expect(await cubit.add(request),isFalse);
+      expect(f.bankUploads,isEmpty);
+      await cubit.close();
+    });
   });
 }
