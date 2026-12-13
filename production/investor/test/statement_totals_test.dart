@@ -123,6 +123,132 @@ void main() {
       expect(denied.items, isEmpty);
     },
   );
+  test('filtered and partial pages cannot exceed period credit or debit totals', () async {
+    for (final scenario in ['credit', 'debit', 'kind', 'partial']) {
+      final bloc = WalletStatementBloc(({
+        limit,
+        before,
+        kind,
+        direction,
+        period,
+      }) async {
+        final rows = switch (scenario) {
+          'credit' => [row(3, amount: '401')],
+          'debit' => [row(3, amount: '-101')],
+          'kind' => [row(3, amount: '401')],
+          _ => [row(3, amount: '401')],
+        };
+        return WalletTransactions(
+          items: rows,
+          nextCursor: scenario == 'partial' ? id(3) : null,
+          totals: read({}).totals,
+        );
+      });
+      addTearDown(bloc.close);
+      final result = await settled(
+        bloc,
+        WalletStatementFilterChanged(
+          period: period,
+          kind: scenario == 'kind' ? 'funding' : null,
+          direction: scenario == 'credit' || scenario == 'debit'
+              ? scenario
+              : null,
+        ),
+      );
+      expect(result.items, isEmpty, reason: scenario);
+      expect(result.totals, isNull);
+      expect(result.error, isA<ApiException>());
+    }
+  });
+
+  test('filtered accumulation and direction-only completion reconcile exactly', () async {
+    for (final scenario in ['valid', 'exceeds', 'missing']) {
+      final bloc = WalletStatementBloc(({
+        limit,
+        before,
+        kind,
+        direction,
+        period,
+      }) async {
+        if (before == null) {
+          return WalletTransactions(
+            items: [row(3, amount: '200')],
+            nextCursor: id(3),
+            totals: read({}).totals,
+          );
+        }
+        return WalletTransactions(
+          items: [row(2, amount: switch (scenario) {
+            'exceeds' => '201',
+            'missing' => '199',
+            _ => '200',
+          })],
+          nextCursor: null,
+          totals: read({}).totals,
+        );
+      });
+      addTearDown(bloc.close);
+      final first = await settled(
+        bloc,
+        WalletStatementFilterChanged(period: period, direction: 'credit'),
+      );
+      expect(first.items.length, 1);
+      final result = await settled(bloc, const WalletStatementMoreRequested());
+      if (scenario == 'valid') {
+        expect(result.items.length, 2);
+        expect(result.error, isNull);
+      } else {
+        expect(result.items, isEmpty, reason: scenario);
+        expect(result.totals, isNull);
+        expect(result.error, isA<ApiException>());
+      }
+    }
+  });
+
+  test('dated pages reject non-descending ids and overlapping cursor boundaries', () async {
+    for (final scenario in ['unordered', 'overlap', 'above']) {
+      final bloc = WalletStatementBloc(({
+        limit,
+        before,
+        kind,
+        direction,
+        period,
+      }) async {
+        if (scenario == 'unordered') {
+          return WalletTransactions(
+            items: [row(2, amount: '400'), row(3)],
+            nextCursor: null,
+            totals: read({}).totals,
+          );
+        }
+        if (before == null) {
+          return WalletTransactions(
+            items: [row(3)],
+            nextCursor: id(3),
+            totals: read({}).totals,
+          );
+        }
+        return WalletTransactions(
+          items: [row(scenario == 'overlap' ? 3 : 4, amount: '400')],
+          nextCursor: null,
+          totals: read({}).totals,
+        );
+      });
+      addTearDown(bloc.close);
+      final first = await settled(
+        bloc,
+        WalletStatementFilterChanged(period: period),
+      );
+      final result = scenario == 'unordered'
+          ? first
+          : await settled(bloc, const WalletStatementMoreRequested());
+      expect(result.items, isEmpty, reason: scenario);
+      expect(result.nextCursor, isNull);
+      expect(result.totals, isNull);
+      expect(result.error, isA<ApiException>());
+    }
+  });
+
   testWidgets('period panel separates holds and wraps on compact screens', (
     tester,
   ) async {

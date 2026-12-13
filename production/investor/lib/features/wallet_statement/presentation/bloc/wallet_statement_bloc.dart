@@ -77,7 +77,14 @@ final class WalletStatementBloc extends Bloc<WalletStatementEvent, WalletStateme
         throw const FormatException('Invalid wallet page cursor');
       }
       final pageIds=<String>{};
+      var previousId = cursor?.toLowerCase();
       for (final item in page.items) {
+        final normalizedId = item.id.toLowerCase();
+        if (period != null && (!_uuid.hasMatch(item.id) ||
+            (previousId != null && normalizedId.compareTo(previousId) >= 0))) {
+          throw ApiException(409,'financial_snapshot_changed');
+        }
+        previousId = normalizedId;
         if(!pageIds.add(item.id)){
           throw const FormatException('Duplicate wallet transaction in a single page');
         }
@@ -90,8 +97,7 @@ final class WalletStatementBloc extends Bloc<WalletStatementEvent, WalletStateme
           throw const FormatException('Unexpected wallet transaction');
         }
       }
-      if (totals != null && more && (page.items.isEmpty ||
-          page.items.any((item) => item.id.compareTo(cursor!) >= 0))) {
+      if (totals != null && more && page.items.isEmpty) {
         throw ApiException(409,'financial_snapshot_changed');
       }
       final merged = <String, WalletTransaction>{
@@ -104,19 +110,24 @@ final class WalletStatementBloc extends Bloc<WalletStatementEvent, WalletStateme
         if (size > count || (next != null && size >= count)) {
           throw ApiException(409,'financial_snapshot_changed');
         }
-        if (next == null && kind == null && direction == null) {
-          var credits = BigInt.zero, debits = BigInt.zero;
-          for (final row in merged.values) {
-            final amount = BigInt.parse(row.amountCents);
-            if (amount.isNegative) {
-              debits -= amount;
-            } else {
-              credits += amount;
-            }
+        var credits = BigInt.zero, debits = BigInt.zero;
+        for (final row in merged.values) {
+          final amount = BigInt.parse(row.amountCents);
+          if (amount.isNegative) {
+            debits -= amount;
+          } else {
+            credits += amount;
           }
-          if (size != count || credits.toString() != totals.credits || debits.toString() != totals.debits) {
-            throw ApiException(409,'financial_snapshot_changed');
-          }
+        }
+        final totalCredits = BigInt.parse(totals.credits);
+        final totalDebits = BigInt.parse(totals.debits);
+        // Every filtered or partial page is a subset of the period journals.
+        if (credits > totalCredits || debits > totalDebits ||
+            (next == null && kind == null &&
+             ((direction == null && size != count) ||
+              (direction != 'debit' && credits != totalCredits) ||
+              (direction != 'credit' && debits != totalDebits)))) {
+          throw ApiException(409,'financial_snapshot_changed');
         }
       }
       emit(WalletStatementState(kind: kind, direction: direction, period: period,
