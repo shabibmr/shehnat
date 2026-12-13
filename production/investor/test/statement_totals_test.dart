@@ -56,12 +56,13 @@ void main() {
         direction,
         period,
       }) async {
-        if (before == null)
+        if (before == null) {
           return WalletTransactions(
             items: [row(3)],
             nextCursor: id(3),
             totals: read({}).totals,
           );
+        }
         return WalletTransactions(
           items: [
             if (scenario != 'missing')
