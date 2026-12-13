@@ -1,7 +1,7 @@
 import {beforeEach,describe,expect,it,vi} from 'vitest';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {QueryClient,QueryClientProvider} from '@tanstack/react-query';
-import {WithdrawalPayout} from './WithdrawalPayout';
+import {WithdrawalPayout,commandBody} from './WithdrawalPayout';
 import type {PayoutDetail} from '../api/manualPayouts';
 const me={id:'staff',permissions:['treasury.manage','bank.verify']};
 vi.mock('../auth/auth',()=>({useMe:()=>me}));
@@ -38,5 +38,16 @@ describe('withdrawal payout',()=>{
  });
  it('shows nothing without the treasury permission',()=>{
   me.permissions=['bank.verify'];expect(render()).toBe('');
+ });
+});
+
+describe('payout command body',()=>{
+ it('sends no reason to claim or confirm, because the server refuses an empty one',()=>{
+  expect(commandBody(2,'claim','')).toEqual({version:2,action:'claim'});
+  expect(commandBody(4,'confirm','')).toEqual({version:4,action:'confirm'});
+ });
+ it('sends the trimmed reason with the other steps',()=>{
+  for(const action of ['release','failed','dismiss_failure'] as const)
+   expect(commandBody(3,action,' Returned ')).toEqual({version:3,action,reason:'Returned'});
  });
 });
