@@ -114,7 +114,7 @@ const investorScreens = <AppScreen>[
     id: 'WAL-04',
     path: '/profile/bank-accounts',
     title: 'Bank accounts',
-    purpose: 'View masked, eligible verified bank accounts.',
+    purpose: 'Add and manage the bank accounts you can be paid to.',
     group: ScreenGroup.investor,
   ),
   AppScreen(
