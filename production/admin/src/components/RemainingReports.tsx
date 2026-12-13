@@ -1,4 +1,5 @@
 import {useState} from 'react';
+import {Link} from 'react-router';
 import {useQuery} from '@tanstack/react-query';
 import {readExposure,readOperationsOverdue} from '../api/adminReviewModels';
 import {Card,Empty,ErrorNote,Loading} from './ui';
@@ -12,7 +13,7 @@ export function TreasuryExposure(){
 export function OperationsOverdue(){
  const [offset,setOffset]=useState(0),q=useQuery({queryKey:['operations-overdue',offset],queryFn:()=>readOperationsOverdue(offset),retry:false});
  return <Card title="Global overdue shipment queue"><p>Server effective schedule and Step lateness only. No browser-derived deadlines.</p>
- {q.isPending?<Loading/>:q.error?<ErrorNote error={q.error}/>:<><p>As of {dateTime(q.data.asOf)}</p>{q.data.items.length?<ul className="list">{q.data.items.map(x=><li key={x.shipmentId}>{x.listingName} · {x.shipmentName}<p>{x.listingLate?'Listing late':'Listing not flagged late'} · Expected {dateTime(x.listingExpectedAt)} · Late Steps {x.lateStepCount} · Earliest late Step {dateTime(x.earliestLateStepAt)}</p><p>Listing {x.listingId} · Shipment {x.shipmentId}</p></li>)}</ul>:<Empty>No overdue shipments on this page.</Empty>}
+ {q.isPending?<Loading/>:q.error?<ErrorNote error={q.error}/>:<><p>As of {dateTime(q.data.asOf)} · Results {q.data.items.length?offset+1:0}–{offset+q.data.items.length}</p><button type="button" className="btn btn-secondary" disabled={q.isFetching} onClick={()=>{if(offset===0)void q.refetch();else setOffset(0);}}>Refresh overdue queue</button>{q.data.items.length?<ul className="list">{q.data.items.map(x=><li key={x.shipmentId}><Link to={`/listings/${x.listingId}`}>{x.listingName}</Link> · {x.shipmentName}<p>{x.listingLate?'Listing late':'Listing not flagged late'} · Expected {dateTime(x.listingExpectedAt)} · Late Steps {x.lateStepCount} · Earliest late Step {dateTime(x.earliestLateStepAt)}</p><p>Listing {x.listingId} · Shipment {x.shipmentId}</p></li>)}</ul>:<Empty>No overdue shipments on this page.</Empty>}
  <button type="button" className="btn btn-secondary" disabled={offset===0||q.isFetching} onClick={()=>setOffset(Math.max(0,offset-100))}>Previous</button>{' '}<button type="button" className="btn btn-secondary" disabled={!q.data.hasMore||offset>=100000||q.isFetching} onClick={()=>setOffset(offset+100)}>Next</button></>}
  </Card>;
 }

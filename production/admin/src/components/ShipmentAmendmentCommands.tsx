@@ -12,6 +12,7 @@ import {humanize,usd} from '../lib/format';
 import {AmendmentDecision} from './AmendmentDecision';
 import {IncidentProposal} from './IncidentProposal';
 import {ResalePreflight} from './ResalePreflight';
+import {OperationsEvidenceInput} from './OperationsEvidenceInput';
 
 type Projection=Awaited<ReturnType<typeof readShipmentAmendments>>;
 type Execution=Awaited<ReturnType<typeof operations.execution>>;
@@ -61,7 +62,7 @@ function ProposalForm({shipmentId,projection,execution,refreshing,owner,onDone}:
  <label className="checkbox"><input type="checkbox" checked={addedVerification} onChange={e=>{setAddedVerification(e.target.checked);setConfirmed(null);}}/>Verification required</label>
  <label className="field">Required document types (one per line, maximum 20)<textarea maxLength={2020} value={addedDocuments} onChange={e=>{setAddedDocuments(e.target.value);setConfirmed(null);}}/></label></fieldset>:kind!=='skip'&&kind!=='remove'&&<label className="field"><span className="label">{kind==='duration'?'New duration (whole days, 0–365)':kind==='cost'?'New cost in integer cents':'Eligible assignee UUID (blank clears assignment)'}</span><input value={value} maxLength={kind==='duration'?3:kind==='cost'?10:36} onChange={e=>{setValue(e.target.value);setConfirmed(null);}}/></label>}
  <label className="field"><span className="label">Reason</span><textarea maxLength={1000} value={reason} onChange={e=>{setReason(e.target.value);setConfirmed(null);}}/></label>
- <label className="field"><span className="label">Clean amendment evidence document version UUID</span><input maxLength={36} value={doc} onChange={e=>{setDoc(e.target.value);setConfirmed(null);}}/></label>
+ <OperationsEvidenceInput shipmentId={shipmentId} kind="amendment_evidence" value={doc} disabled={busy||refreshing} onChange={v=>{setDoc(v);setConfirmed(null);}}/>
  </fieldset>}
  <label className="checkbox"><input type="checkbox" checked={!!fingerprint&&confirmed===fingerprint} disabled={busy||refreshing||!fingerprint} onChange={e=>setConfirmed(e.target.checked?fingerprint:null)}/>Confirm this proposal and its evidence</label>
  <button type="button" className="btn btn-primary" disabled={busy||refreshing||!fingerprint||confirmed!==fingerprint} onClick={()=>void submit()}>{pending?'Recover same proposal':'Submit proposal'}</button>
