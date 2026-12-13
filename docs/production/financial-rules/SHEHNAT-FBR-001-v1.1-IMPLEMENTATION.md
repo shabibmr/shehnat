@@ -39,3 +39,6 @@ Provisional 157 persists immutable original-source correction candidates and ind
 
 ## Cycle 11 gated recoverable recognition
 158 adds an actual operational recoverable subledger record and explicit typed independent financial approval, distinct from evidence examination. Original posted v1.1 source, exact candidate, current Treasury permission, matching clean listing/shipment-linked document digest and independent attestation are required. One immutable recognition per original version and beneficiary; no duplicate obligations or wallet debit. Gate defaults false. No general-ledger receivable accounting, discharge, offset, fee or additional-credit policy implemented. Positive posted evidence still blocked by 007, fresh CI pending; no release claims. All 19 items retained.
+
+## Cycle 12 late recovery
+159 provides exact original-weight database allocation, independently confirmed receipt source/bank claim and immutable receipt-bound candidate. No fee, manager share or offset. Original posted journal and historical contribution identity required; existing receipt adapter and 007 block positive post-settlement execution. Treasury classification attestation and general Treasury-only original source validator remain open. No financial approval or recovery posting. All 19 items retained, fresh CI pending.

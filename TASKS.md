@@ -877,3 +877,6 @@ Dedicated draft workstream from 174b49daf43d644f2f591adf1506d5f930677170. Initia
 ### Backend Batch 4 — cycle 11 (2026-12-14)
 - Prior 4b378dec: PG17/18 263/263, DB 16/16 and API passed; native final acceptance intentionally deferred. 157 applied in disposable databases only.
 - Provisional 158 adds gated operational recoverable recognition, typed independent financial approval and immutable audit/receipt, with exact original source and listing-linked document validation. No GL posting, collection, offset or discharge. Gate false, positive posted fixture blocked by 007; fresh regression CI pending. #133 migration conflicts retained for coordination. All 25 residuals remain open, no merge, deployment or activation.
+
+### Backend Batch 4 — cycle 12
+- c6b1f2d PG17/18 264/264, DB 16/16 and API passed; Web gate intentionally deferred. Provisional 159 adds BE-20-R5 verified receipt source, exact original-weight arithmetic and immutable candidate, no recovery posting, offset or discharge. CI pending; 007 unchanged. #133 conflicts retained. All 25 residuals remain open.
