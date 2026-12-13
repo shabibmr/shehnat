@@ -288,6 +288,19 @@ The Admin web app (`production/admin`, branch `feat/admin-web-scaffold`) and its
 6. In parallel, review/merge the Admin branch, reconcile its recorded policy decisions and backend dependencies, and integrate Investor/Admin/Deal Broker vertical slices against staging; confirm milestones and UAT.
 7. Complete compliance, security and operational release gates.
 
+## Manual bank Top-up and Withdrawal (ADR 0025, added 2026-12-14)
+Interim route until a payment gateway is ready: two-person approval, off by default. Detail: [task list](docs/production/financial-engine/MANUAL_BANK_TASKS.md).
+
+- [x] Decision and task list ([ADR 0025](docs/adr/0025-manual-bank-money-movement.md)).
+- [x] P0 MB-10–13 Party bank accounts, verification, receiving account and screens — built and tested locally on `feat/manual-bank-accounts`; not merged or deployed ([plan](docs/production/financial-engine/BANK_ACCOUNTS_PLAN.md)).
+- [x] P0 MB-20–21, 30–31 Manual Top-up (money in) — built and tested locally on `feat/manual-bank-accounts`; switch off, not merged or deployed.
+- [x] P0 MB-22, 32 Manual Withdrawal payout (money out) — built and tested locally on `feat/manual-bank-accounts`; switches off, not merged or deployed.
+- [x] P1 MB-23, 33 Reversals — built and tested locally on `feat/manual-bank-accounts`; not merged or deployed.
+- [x] P1 MB-36 Deal Broker Wallet history and Withdrawal screens — built and tested locally on `feat/manual-bank-accounts`; not merged or deployed.
+- [x] P0 MB-40–45 Acceptance tests — pass locally on `feat/manual-bank-accounts`; CI not run.
+- [ ] P0 MB-46 Staging run and daily bank-to-ledger reconciliation.
+- [ ] P0 MB-02 Legal confirmation on holding client funds before real money.
+
 ## Reference
 - [Business requirements](business-req/BUSINESS_REQUIREMENTS.md)
 - [Production documentation](docs/production/README.md)
@@ -880,3 +893,6 @@ Dedicated draft workstream from 174b49daf43d644f2f591adf1506d5f930677170. Initia
 
 ### Backend Batch 4 — cycle 12
 - c6b1f2d PG17/18 264/264, DB 16/16 and API passed; Web gate intentionally deferred. Provisional 159 adds BE-20-R5 verified receipt source, exact original-weight arithmetic and immutable candidate, no recovery posting, offset or discharge. CI pending; 007 unchanged. #133 conflicts retained. All 25 residuals remain open.
+
+### Backend Batch 4 — cycle 13
+- b6a03380 PG17/18 265/265 each, DB 16/16 and API passed. Main #133 merged at 0cd687f1; preserve accepted manual bank 152–156. Reconcile all Batch 4 SQL blobs unchanged under 157–164; preserve old commits and all main changes. Fresh combined CI pending, no live inventory claim. All 25 residuals remain open; no activation or merge into main.

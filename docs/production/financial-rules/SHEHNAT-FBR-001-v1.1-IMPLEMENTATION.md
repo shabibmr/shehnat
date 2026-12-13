@@ -42,3 +42,6 @@ Provisional 157 persists immutable original-source correction candidates and ind
 
 ## Cycle 12 late recovery
 159 provides exact original-weight database allocation, independently confirmed receipt source/bank claim and immutable receipt-bound candidate. No fee, manager share or offset. Original posted journal and historical contribution identity required; existing receipt adapter and 007 block positive post-settlement execution. Treasury classification attestation and general Treasury-only original source validator remain open. No financial approval or recovery posting. All 19 items retained, fresh CI pending.
+
+## Cycle 13 integration
+PR #133 merged into main, owning 152–156. The eight unmerged Batch 4 migrations are moved from provisional 152–159 to 157–164 in the same dependency order, SQL bytes unchanged. Historical evidence above retains original names; see Batch 4 register for exact blob mapping. No policy, financial gate or runtime grant changes. Combined CI and applied-history reconciliation pending; all 19 items retained.

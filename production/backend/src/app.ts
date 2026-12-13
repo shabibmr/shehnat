@@ -34,6 +34,9 @@ import {registerManager} from './manager.js';
 import {registerListings} from './listings.js';
 import {registerListingReview} from './listing-review.js';
 import {registerWallet} from './wallet.js';
+import {registerBankAccounts} from './bank-accounts.js';
+import {registerManualTopups} from './manual-topups.js';
+import {registerManualPayouts} from './manual-payouts.js';
 import {registerShipmentExecution} from './shipment-execution.js';
 import {registerExpenses} from './expenses.js';
 import {registerSales} from './sales.js';
@@ -137,6 +140,8 @@ export async function buildApp(config:Config,pool:Pool,verify:Verify=verifier(co
  registerListings(app,pool,verify);
  registerListingReview(app,pool,verify);
  registerWallet(app,pool,verify);
+ registerBankAccounts(app,pool,verify);
+ registerManualTopups(app,pool,verify);registerManualPayouts(app,pool,verify);
  registerFunding(app,pool,verify);
  registerAdminBatch2ReadModels(app,pool,verify);
  registerExpenses(app,pool,verify);

@@ -12,7 +12,7 @@ const bool={type:'boolean'};
 const version={type:'integer',minimum:1};
 const object=(properties:Record<string,unknown>)=>({type:'object',required:Object.keys(properties),properties,additionalProperties:false});
 const errors=Object.fromEntries([400,401,403,404,409,422,429,500,503].map(code=>[code,apiErrorResponse]));
-const receipt={id:string,status:{type:'string',enum:['pending','review','approved','rejected']},version,replayed:bool};
+const receipt={id:string,status:{type:'string',enum:['pending','review','approved','rejected','processing','paid','failed']},version,replayed:bool};
 const withdrawalOptionsResponse={200:object({requestEnabled:bool,externalPayoutEnabled:{type:'boolean',enum:[false]},maxAmountCents:{type:'string',pattern:'^[0-9]+$'},banks:{type:'array',items:object({id:string,bank_name:string,account_last_four:{type:'string',nullable:true},version,is_default:bool})},hasMoreBanks:bool}),...errors};
 const reviewedWithdrawalResponse={200:object(receipt),201:object({...receipt,ownerApprovalRequired:bool}),...errors};
 const cents={type:'string',pattern:'^-?[0-9]+$'};

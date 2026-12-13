@@ -138,6 +138,9 @@ const investorEndpoints = <ApiEndpoint>[
     EndpointStatus.live,
     'Verified bank selection',
   ),
+  ApiEndpoint('GET', '/api/v1/me/bank-accounts', EndpointStatus.live, 'Own bank accounts'),
+  ApiEndpoint('POST', '/api/v1/me/bank-accounts', EndpointStatus.live, 'Add bank account'),
+  ApiEndpoint('POST', '/api/v1/me/bank-accounts/{id}/remove', EndpointStatus.live, 'Remove bank account'),
   ApiEndpoint(
     'GET',
     '/api/v1/me/withdrawals',

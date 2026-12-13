@@ -9,7 +9,7 @@ class TopUpRequest {
       createdAt = reqString(json, 'created_at'),
       expiresAt = optString(json, 'expires_at') {
     if (currency != 'USD' || BigInt.parse(amountCents) <= BigInt.zero ||
-        !const {'pending','processing','credited','failed','expired','review'}.contains(status)) {
+        !const {'pending','processing','credited','failed','expired','review','reversed'}.contains(status)) {
       throw const FormatException('Unexpected payment request');
     }
   }
@@ -21,6 +21,7 @@ class TopUpRequest {
     'processing'=>'Processing is recorded. Refresh to check for updates; do not send another payment based on this status.',
     'review'=>'Under review. A recorded request is not proof of payment.',
     'credited'=>'Credit is recorded on the request. Check the posted wallet ledger independently.',
+    'reversed'=>'This credit was reversed. Check the posted wallet ledger and contact support if unexpected.',
     'failed'=>'Failure is recorded. This screen cannot establish whether an external transfer occurred.',
     'expired'=>'Expiry is recorded. Do not infer that external funds were returned.',
     _=>throw StateError('Unknown payment request status'),
