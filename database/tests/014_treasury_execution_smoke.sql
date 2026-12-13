@@ -129,5 +129,5 @@ BEGIN
  exposure_after->>'reserveBalanceCents' IS DISTINCT FROM exposure_before->>'reserveBalanceCents' OR
  exposure_after->>'unmatchedCount' IS DISTINCT FROM '0' OR
  (SELECT balance_cents FROM ledger_balances WHERE account_id=escrow_id) IS DISTINCT FROM 0::numeric THEN RAISE EXCEPTION 'treasury exposure after original-source reversal mismatch'; END IF;
-END $;
+END $$;
 ROLLBACK;
