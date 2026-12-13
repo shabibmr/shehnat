@@ -111,12 +111,22 @@ test('actual restricted runtime enforces single-role Admin IAM boundaries and cu
       ['/reports/financial-overview',['owner','finance']],
       ['/overrun/discovery',['owner','operations','finance']],
       ['/deal-brokers?limit=1',['owner']],
+      ...['financial-rules','approval-workflows','step-templates'].map(kind=>['/configuration/'+kind,['owner']]),
       ['/audit-log?limit=1',['owner']],
     ];
     for(const [suffix,allowed] of reportMatrix){
       for(const role of ['owner','reviewer','operations','finance']){
         await check(role,staff+suffix,allowed.includes(role)?200:403,allowed.includes(role)?undefined:'forbidden');
       }
+    }
+    for(const kind of ['financial-rules','approval-workflows','step-templates']){
+      const url=staff+'/configuration/'+kind;
+      const res=await check('owner',url,200);
+      assert.equal(res.headers['cache-control'],'no-store');
+      assert.ok(res.json().items.length<=100);
+      for(const row of res.json().items)assert.deepEqual(Object.keys(row).sort(),['code','context','effective_from','effective_to','id','name','revision','status'].sort());
+      await check('customer',url,403);
+      await check('owner',url+'?offset=100001',400);
     }
     for(const role of ['owner','reviewer','operations','finance']){
       const caps=(await check(role,staff+'/overrun/capabilities',200)).json();
@@ -163,7 +173,7 @@ test('actual restricted runtime enforces single-role Admin IAM boundaries and cu
     await check('reviewer',staff+'/approvals',403,'forbidden');
     assert.equal((await check('reviewer','/api/v1/me',200)).json().permissions.includes('application.review'),false);
     // The restricted login cannot bypass domain commands with raw writes.
-    for(const sql of ['UPDATE public.users SET status=status WHERE false','UPDATE public.user_roles SET revoked_at=revoked_at WHERE false']){
+    for(const sql of ['UPDATE public.users SET status=status WHERE false','UPDATE public.user_roles SET revoked_at=revoked_at WHERE false','UPDATE public.financial_rule_versions SET status=status WHERE false','UPDATE public.approval_workflows SET status=status WHERE false','UPDATE public.approval_workflow_steps SET name=name WHERE false','UPDATE public.step_templates SET status=status WHERE false','UPDATE public.step_template_items SET name=name WHERE false']){
       await assert.rejects(runtime.query(sql),e=>e.code==='42501');
     }
   }finally{
