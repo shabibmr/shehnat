@@ -35,3 +35,7 @@ PR #133 supersedes the read-only baseline for B04-01/02/03/04/06/07/09/10/11/12:
 ### Cycle 2 candidate
 
 Verified migration 152 pending/rejected/verified states, same fingerprint rejected/removed resubmission and versioned remove. Add form captures immutable input before proof read and validates bounded proof; serializes async preparation. Cubit serializes commands and refresh, validates projection/continuation and mutation receipts, fences access and stale removals. Five new tests authored; exact-head CI pending. B04-02/07/09/11/13 partial; no new endpoint or country rule. No UAT closure.
+
+### Cycle 3 candidate
+
+B04-04/05/07/12: client mirrors existing server IBAN checksum, account-number and SWIFT format checks before uploading proof; no country rules invented. Rejection guidance points to existing rejected/removed resubmission semantics in 152. Full verification history, default mutation, edit policy and staged acceptance remain open. Regression authored; CI pending.

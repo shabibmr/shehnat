@@ -53,6 +53,18 @@ class WithdrawalRecord {
       lastFour=optString(json,'bank_last_four_snapshot'), createdAt=reqString(json,'created_at');
   final String id,amountCents,status,holdStatus,createdAt;
   final String? bankName,lastFour;
+
+  // Migration 154 binds payout states to the corresponding ledger hold.
+  // Never infer transfer finality from an inconsistent or unknown pair.
+  String get statusExplanation => switch ((status,holdStatus)) {
+    ('pending','held') || ('review','held') => 'Awaiting approval. Funds are held.',
+    ('approved','held') => 'Approved for payout. Funds remain held; payment is not confirmed.',
+    ('processing','held') => 'Payout processing is recorded. Funds remain held; payment is not confirmed.',
+    ('paid','consumed') => 'Payout confirmed by the server. The withdrawal hold was consumed.',
+    ('failed','released') => 'Payout failure confirmed. The withdrawal hold was released; check the wallet ledger.',
+    ('rejected','released') => 'Request rejected. The withdrawal hold was released; check the wallet ledger.',
+    _ => 'The recorded status and hold cannot establish the payout outcome. Refresh or contact support.',
+  };
 }
 
 class WithdrawalHistory {

@@ -61,6 +61,8 @@ class BankAccountsPage extends StatelessWidget {
                             onPressed: state.busy ? null : () => _confirmRemove(context, cubit, account),
                           ),
                         ),
+                      if (state.accounts.any((account) => account.status == 'rejected'))
+                        const InvestorNotice(message: 'To correct a rejected account, enter the corrected details and new proof below. Finance must verify the resubmission before it can be used.'),
                       if (state.nextCursor != null)
                         ScreenButton(label: 'Load more accounts', onPressed: state.busy ? null : cubit.more),
                       if (state.countries.isNotEmpty) _AddAccountForm(countries: state.countries, busy: state.busy),

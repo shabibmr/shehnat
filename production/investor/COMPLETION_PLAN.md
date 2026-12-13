@@ -1047,3 +1047,7 @@ Manual banking #133 and Admin #134 are merged. B04/B05 matrices carry current sc
 ### Continuation cycle 2 (PR #135)
 
 Prior 7291a08d validation 254/254 including refused-replay regression. Android Maven HTTP 429 recurred; no native acceptance. Bank form/Cubit safety, receipt and page checks plus manual funding notice candidate; fresh CI pending. See TASKS.md and B04/B05 overlays; all 134 findings and 25 backend residuals retained.
+
+### Continuation cycle 3 (PR #135)
+
+Corrected actual previous analysis lint. Batch bank preflight format validation, rejected-account guidance and withdrawal status/hold explanations using merged 152/154; tests authored. One checkpoint push, no manual CI trigger. All 134 findings and release dependencies retained; fresh acceptance pending.

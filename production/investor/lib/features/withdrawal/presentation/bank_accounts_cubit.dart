@@ -134,6 +134,7 @@ class BankAccountsCubit extends Cubit<BankAccountsState> {
     emit(_with(busy: true));
     try {
       _check();
+      account.validateDetails();
       final upload = await _api.uploadDocument(account.proofUpload());
       _check();
       final receipt = await _api.addBankAccount(account.body(reqString(upload, 'documentVersionId')));
@@ -162,7 +163,9 @@ class BankAccountsCubit extends Cubit<BankAccountsState> {
 
   Future<void> remove(OwnBankAccount account) async {
     if (_working || !_allowed || state.busy ||
-        !state.accounts.any((row) => row.id == account.id && row.version == account.version)) return;
+        !state.accounts.any((row) => row.id == account.id && row.version == account.version)) {
+      return;
+    }
     _working = true;
     emit(_with(busy: true));
     try {
@@ -187,5 +190,6 @@ class BankAccountsCubit extends Cubit<BankAccountsState> {
   }
 
   String _describe(Object error, String fallback) =>
-      error is ApiException ? _messages[error.code] ?? fallback : fallback;
+      error is ApiException ? _messages[error.code] ?? fallback :
+      error is BankDetailsException ? _messages[error.code] ?? fallback : fallback;
 }

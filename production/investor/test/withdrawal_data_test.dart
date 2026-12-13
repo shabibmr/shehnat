@@ -26,6 +26,19 @@ void main(){
     expect(last.canLoadMore,isFalse);
     expect(last.items.length,3);
   });
+  test('withdrawal explanations require matching server status and hold',(){
+    WithdrawalRecord record(String status,String hold)=>WithdrawalRecord.fromJson({
+      'id':'w-1','amount_cents':'1001','status':status,'hold_status':hold,
+      'created_at':'2026-01-01T00:00:00Z',
+    });
+    expect(record('approved','held').statusExplanation,contains('payment is not confirmed'));
+    expect(record('processing','held').statusExplanation,contains('payment is not confirmed'));
+    expect(record('paid','consumed').statusExplanation,contains('Payout confirmed by the server'));
+    expect(record('failed','released').statusExplanation,contains('hold was released'));
+    expect(record('rejected','released').statusExplanation,contains('hold was released'));
+    expect(record('paid','held').statusExplanation,contains('cannot establish'));
+    expect(record('unknown','released').statusExplanation,contains('cannot establish'));
+  });
   test('durable request retains exact bank version and amount',(){
     const intent=WithdrawalIntent('00000000-0000-0000-0000-000000000001',3,'1001','saved-key');
     expect(WithdrawalIntent.decode(intent.encode()).matches(intent),isTrue);

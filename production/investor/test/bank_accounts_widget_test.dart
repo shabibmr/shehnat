@@ -38,6 +38,7 @@ void main(){
     await press(tester,more);
     expect(find.text('•••• 5678 · Rejected · Name does not match'),findsOneWidget);
     expect(find.text('Fixture Bank'),findsOneWidget);
+    expect(find.textContaining('To correct a rejected account'),findsOneWidget);
     final remove=find.byTooltip('Remove Fixture Bank');
     await press(tester,remove);
     expect(f.removedBanks,isEmpty);
@@ -129,6 +130,20 @@ void main(){
       expect(await pending,isFalse);
       expect(f.addedBanks,isEmpty);
       expect(cubit.state.accounts,isEmpty);
+      await cubit.close();
+    });
+    test('rejects invalid bank details before proof upload',() async{
+      final f=InvestorFixture();
+      final cubit=BankAccountsCubit(InvestorApi(f.client()),isCurrent:()=>true);
+      await cubit.load();
+      final invalid=NewBankAccount(countryId:request.countryId,bankName:request.bankName,
+        holderName:request.holderName,iban:'AE000000000000000000000',
+        accountNumber:'',swiftCode:request.swiftCode,proofName:request.proofName,
+        proofBytes:request.proofBytes);
+      expect(await cubit.add(invalid),isFalse);
+      expect(cubit.state.message,contains('IBAN is not valid'));
+      expect(f.bankUploads,isEmpty);
+      expect(f.addedBanks,isEmpty);
       await cubit.close();
     });
     test('rejects unsupported proof before upload',() async{

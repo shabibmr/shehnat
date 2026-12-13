@@ -32,6 +32,11 @@ class OwnBankAccount {
   };
 }
 
+class BankDetailsException implements Exception {
+  const BankDetailsException(this.code);
+  final String code;
+}
+
 class NewBankAccount {
   const NewBankAccount({
     required this.countryId,
@@ -46,6 +51,38 @@ class NewBankAccount {
 
   final String countryId, bankName, holderName, iban, accountNumber, swiftCode, proofName;
   final Uint8List proofBytes;
+
+  // Mirror only the merged bank-accounts.ts transport format checks.
+  // Country eligibility and ownership remain server-authoritative.
+  void validateDetails() {
+    String compact(String value) => value.replaceAll(RegExp(r'[\s-]'), '').toUpperCase();
+    final normalizedIban = compact(iban);
+    final number = compact(accountNumber);
+    final swift = compact(swiftCode);
+    if (normalizedIban.isEmpty && number.isEmpty) {
+      throw const BankDetailsException('account_number_or_iban_required');
+    }
+    if (normalizedIban.isNotEmpty) {
+      if (!RegExp(r'^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$').hasMatch(normalizedIban)) {
+        throw const BankDetailsException('invalid_iban');
+      }
+      var remainder = 0;
+      for (final ch in (normalizedIban.substring(4) + normalizedIban.substring(0, 4)).split('')) {
+        for (final digit in int.parse(ch, radix: 36).toString().split('')) {
+          remainder = (remainder * 10 + int.parse(digit)) % 97;
+        }
+      }
+      if (remainder != 1) {
+        throw const BankDetailsException('invalid_iban');
+      }
+    }
+    if (number.isNotEmpty && !RegExp(r'^[A-Z0-9]{4,34}$').hasMatch(number)) {
+      throw const BankDetailsException('invalid_account_number');
+    }
+    if (!RegExp(r'^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$').hasMatch(swift)) {
+      throw const BankDetailsException('invalid_swift_code');
+    }
+  }
 
   Map<String, dynamic> proofUpload() {
     final extension = proofName.contains('.') ? proofName.split('.').last.toLowerCase() : '';
