@@ -908,3 +908,8 @@ Dedicated draft workstream from 174b49daf43d644f2f591adf1506d5f930677170. Initia
 
 ### Backend Batch 4 — cycle 17 prerequisite correction
 - a5f3600 PG17/18 272/273 each; one identical actual failure in positive approval source validator (42703), DB/API passed. Correct unmerged 167 local record alias collisions only; unchanged regression, fresh CI pending. Atomic posting 168 not introduced until positive approval verified. #124 reserves 170. All 25 residuals preserved.
+
+
+## Investor–Backend application dependency traceability (14 December 2026)
+
+- [ ] Reconcile and maintain the [Investor–Backend dependency and acceptance matrix](docs/production/INVESTOR-BACKEND-DEPENDENCIES.md) in Backend Batch 4 (PR #131): map all 30 Investor-facing deliverables to existing backend tasks, exact contracts, database dependencies, responsible PRs, acceptance evidence and blockers. Also track manual banking and cross-cutting release dependencies. These are traceability rows, not additional canonical residuals; preserve all 25 existing backend residuals, 18 Investor parents and 134 audit findings. No requirement closed, policy approved or financial gate changed by this documentation.
