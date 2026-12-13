@@ -17,6 +17,10 @@ function broker(v:unknown){
  return {id:v.party_id,name:v.trading_name,limit:v.exposure_limit_cents,profileVersion:v.profile_version,roleVersion:v.role_version,status:v.role_status};
 }
 export type Broker=ReturnType<typeof broker>;
+// A fresh directory row must match the exact reviewed record, not merely its ID.
+export function sameBrokerSnapshot(reviewed:Broker,current:Broker|undefined):boolean{
+ return !!current&&current.id===reviewed.id&&current.profileVersion===reviewed.profileVersion&&current.roleVersion===reviewed.roleVersion&&current.status===reviewed.status&&current.limit===reviewed.limit;
+}
 function history(v:unknown){
  if(!record(v)||!uuid(v.id)||!uuid(v.actor_id)||typeof v.created_at!=='string'||!Number.isFinite(Date.parse(v.created_at))||!(v.previous_cents===null||cents(v.previous_cents))||!cents(v.new_cents)||!(v.profile_version===null||version(v.profile_version))||!nullableText(v.reason)||!(v.kind==='initial_approval'||v.kind==='amendment')||!(v.exposure_source===null||v.exposure_source==='default'||v.exposure_source==='owner_override'))return invalid();
  if(v.kind==='initial_approval'&&(v.previous_cents!==null||v.profile_version!==null)||v.kind==='amendment'&&(v.profile_version===null||v.reason===null||v.exposure_source!==null))return invalid();

@@ -520,3 +520,7 @@ The existing scanner probe rejected a wrong key identifier, but did not exercise
 
 ### 2026-12-13 Admin reconciliation — Groups 02, 04 and 05
 PR #100 and #108 merged; exact evidence and residuals in [completion plan](COMPLETION_PLAN.md). ADM-017/019/040/075/089/090 remain open for their specified operator/live or remaining engineering evidence. ADM-058: merged Broker client has current revised-offer acceptance/decline; Group 05 candidate coordinates competing Admin review mutations, with fresh CI and cross-app acceptance pending. ADM-049/055/056/059/064/066 remain open. No checkbox closed: 57/102. All original requirements, 25 backend residuals, financial safeguards and exact-main browser/staging UAT retained.
+
+
+### Group 05 iteration 2 — PR #120
+ADM-058 first candidate 140/140 Admin tests, strict API and PG18 passed. ADM-049 fresh-record and same-session amendment guard and restricted exposure audit/race regression authored, CI pending; existing lifecycle policy constraints retained. ADM-055/056/059/064/066 and live/cross-app acceptance remain open. No checkbox closure or financial changes.

@@ -53,3 +53,7 @@ Treat exposure changes and suspension/reactivation as audited, authorized lifecy
 ## Fourth implementation slice — 2026-12-11
 
 - ADM-049: added candidate audited, versioned owner-only suspension/reactivation SQL command, HTTP schema and confirmation UI. Conservatively blocks suspension with nonterminal listings or active shareholder designation; reactivation rechecks current KYC/account/party, exposure and restrictions without changing original approval. No listing, wallet, ledger or financial gate writes. Authored stale, denied, restriction and exact ledger snapshot smoke tests; unexecuted. Policy for active commitments and historical completed/cancelled financial dependencies still requires acceptance. Combined BE-20 concurrency, shareholder and funding compatibility, initial exposure approval history, exact generated declarations and actual browser/HTTP/DB tests pending. No live change. Task unchecked.
+
+
+## LST-06 engineering candidate — 2026-12-13
+Existing merged 076 owner-only command and history use separate profile/role versions, exact cents, initial default/override audit provenance and versioned lifecycle restriction. Add fresh reviewed-row matching, session-aware page-local command exclusion and visible recorded profile version; actual disposable restricted HTTP race, replay, history pagination and actor-isolation regressions authored. Existing SQL unchanged. No policy extension for suspension with active commitments. CI and staging acceptance pending; ADM-049 remains unchecked.

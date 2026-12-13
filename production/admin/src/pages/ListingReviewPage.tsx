@@ -170,6 +170,7 @@ export function ListingReviewPage() {
             <span className="label">Market price in USD</span>
             <input
               inputMode="decimal"
+              disabled={commandBusy}
               value={price}
               onChange={(e) => setPrice(e.target.value)}
               placeholder="48,000.00"
@@ -184,7 +185,7 @@ export function ListingReviewPage() {
           </label>
           <label className="field">
             <span className="label">Outcome</span>
-            <select aria-label="Outcome" value={outcome} onChange={(e) => setOutcome(e.target.value as AssessmentOutcome)}>
+            <select aria-label="Outcome" disabled={commandBusy} value={outcome} onChange={(e) => setOutcome(e.target.value as AssessmentOutcome)}>
               {outcomes.map((o) => (
                 <option key={o.value} value={o.value}>
                   {o.label}
@@ -194,7 +195,7 @@ export function ListingReviewPage() {
           </label>
           <label className="field field-grow">
             <span className="label">Assessment (required)</span>
-            <input value={notes} maxLength={2000} onChange={(e) => setNotes(e.target.value)} placeholder="Sources and reasoning" />
+            <input disabled={commandBusy} value={notes} maxLength={2000} onChange={(e) => setNotes(e.target.value)} placeholder="Sources and reasoning" />
           </label>
           <button type="submit" className="btn btn-secondary" disabled={!priceOk || !notes.trim() || commandBusy}>
             {assess.isPending ? 'Saving…' : 'Record assessment'}
