@@ -39,7 +39,27 @@ class TopUpHistory {
       items.last.id!=nextCursor||!_uuid.hasMatch(nextCursor!)))){
       throw const FormatException('Invalid payment history');
     }
+    for (var i = 0; i < items.length; i++) {
+      if (DateTime.tryParse(items[i].createdAt) == null ||
+          (i > 0 && !_isOlder(items[i], items[i - 1]))) {
+        throw const FormatException('Invalid payment history ordering');
+      }
+    }
   }
+
+  // The SQL cursor orders by created_at DESC, id DESC. Only compare IDs
+  // when the original timestamp is identical: web DateTime precision may
+  // otherwise collapse distinct database microseconds into a single instant.
+  static bool _isOlder(TopUpRequest row, TopUpRequest previous) {
+    final time = DateTime.parse(row.createdAt);
+    final priorTime = DateTime.parse(previous.createdAt);
+    if (time.isAfter(priorTime)) return false;
+    if (row.createdAt == previous.createdAt) {
+      return row.id.compareTo(previous.id) < 0;
+    }
+    return true;
+  }
+
   static final _uuid=RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
   final List<TopUpRequest> items;
   final bool hasMore,initiationEnabled;
@@ -53,7 +73,8 @@ class TopUpHistory {
     }
     final existing=items.map((row)=>row.id).toSet();
     if(page.items.any((row)=>existing.contains(row.id))||
-       (page.hasMore&&(page.items.isEmpty||page.nextCursor==null))){
+       (page.hasMore&&(page.items.isEmpty||page.nextCursor==null))||
+       (page.items.isNotEmpty&&!_isOlder(page.items.first,items.last))){
       throw const FormatException('Non-advancing payment history; refresh required');
     }
     return TopUpHistory._([...items,...page.items],page.hasMore,page.initiationEnabled,

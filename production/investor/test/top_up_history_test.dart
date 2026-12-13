@@ -43,6 +43,30 @@ void main() {
     expect(()=>first.append(TopUpHistory.fromJson(page(newest))),throwsFormatException);
   });
 
+  test('history rejects newer continuations, unordered ties and invalid dates', () {
+    const newest = '00000000-0000-4000-8000-000000000003';
+    const older = '00000000-0000-4000-8000-000000000002';
+    Map<String, dynamic> row(String id, String date) => {
+      'id': id, 'amount_cents': '100', 'currency_code': 'USD',
+      'status': 'reversed', 'created_at': date, 'expires_at': null,
+    };
+    Map<String, dynamic> page(List<Map<String, dynamic>> rows, {bool more = false}) => {
+      ...history(), 'items': rows, 'hasMore': more,
+      'nextCursor': more ? rows.last['id'] : null,
+    };
+    const date = '2026-12-10T00:00:00Z';
+    final first = TopUpHistory.fromJson(page([row(newest, date)], more: true));
+    expect(first.append(TopUpHistory.fromJson(page([row(older, date)]))).items.length, 2);
+    expect(() => first.append(TopUpHistory.fromJson(
+      page([row(older, '2026-12-11T00:00:00Z')]))), throwsFormatException);
+    expect(() => TopUpHistory.fromJson(page([row(older, date), row(newest, date)])),
+      throwsFormatException);
+    expect(() => TopUpHistory.fromJson(page([row(older, 'not-a-date')])),
+      throwsFormatException);
+    expect(first.append(TopUpHistory.fromJson(page([]))).canLoadMore, isFalse);
+    expect(first.items.single.status, 'reversed');
+  });
+
   test('read-only request history preserves exact cents and disabled initiation', () {
     final value = TopUpHistory.fromJson(history());
     expect(value.initiationEnabled,isFalse);
