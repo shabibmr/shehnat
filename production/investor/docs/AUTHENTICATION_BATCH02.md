@@ -41,3 +41,8 @@ Issue #93 B02-01–20. Baseline main `6c331af1dc828d4edb04164f227389c3f533f111`,
 - Old-account rejection cannot immediately fence current account.
 
 Run all applicable CI, preserve exact-revision consolidated browser acceptance, signed-device checks, operator migration history, staging UAT and all financial gates. No live provider configuration changes or deployment authorized. Record final evidence on the PR and do not mark policy-dependent requirements complete.
+
+
+### Accelerated A01 — authentication intent isolation
+
+B02-12/13/15/17/19, B03-10, DEF-13/GAP-008, AUTH-03/REG-01: bind queued registration to the exact eligible UI state and identity generation observed on submission; reject stale intent after restore or session change before any registration command. Always clear queued intent on handler exit, including logout/revocation early returns. Coalesce concurrent Google sign-in requests and reject interactive dispatch while logout is pending. Two regression cases authored in test/auth_bloc_test.dart. Prior d4505347 Demo run 49177348540 passed; strict analysis failure already corrected; iOS selected compilation ongoing at inspection. Fresh exact-head acceptance required. No new provider, policy, contract, migration or financial behavior; existing findings classifications and staging gates retained.

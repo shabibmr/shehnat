@@ -450,3 +450,8 @@ B03-04/09/10/15/21, REG-04/10/11, GAP-018: retain selected evidence after refres
 
 
 A01 CI correction: exact d4505347 Investor run 49177348416/job 151281872862 failed strict analysis on holding_filter.dart:10 use_super_parameters. Replace forwarding constructor with super parameter; no behavior change. Tests not run on failed revision; fresh acceptance required.
+
+
+### Accelerated A01 — authentication intent isolation
+
+B02-12/13/15/17/19, B03-10, DEF-13/GAP-008, AUTH-03/REG-01: bind queued registration to the exact eligible UI state and identity generation observed on submission; reject stale intent after restore or session change before any registration command. Always clear queued intent on handler exit, including logout/revocation early returns. Coalesce concurrent Google sign-in requests and reject interactive dispatch while logout is pending. Two regression cases authored in test/auth_bloc_test.dart. Prior d4505347 Demo run 49177348540 passed; strict analysis failure already corrected; iOS selected compilation ongoing at inspection. Fresh exact-head acceptance required. No new provider, policy, contract, migration or financial behavior; existing findings classifications and staging gates retained.

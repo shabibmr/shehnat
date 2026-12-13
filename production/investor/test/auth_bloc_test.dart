@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shehnat_investor/features/authentication/domain/repositories/session_repository.dart';
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_bloc.dart';
@@ -21,7 +23,64 @@ class FakeSessionRepository implements SessionRepository {
   Future<void> signOut() async { account = null; }
 }
 
+class FakeRegistrationRepository implements InvestorRegistrationRepository {
+  final changes = StreamController<String?>.broadcast();
+  String? uid = 'a';
+  int registrations = 0;
+  int googleCalls = 0;
+  final googleResult = Completer<SessionAccount>();
+
+  @override String? get currentIdentity => uid;
+  @override Stream<String?> get identityChanges => changes.stream;
+  @override Future<SessionAccount?> restore() async => throw RegistrationRequired(uid!);
+  @override Future<SessionAccount> authenticate(String credential) async => throw StateError('Unavailable');
+  @override Future<String> freshCredential(SessionAccount account) async => 'synthetic';
+  @override Future<SessionAccount> signInWithGoogle() {
+    googleCalls++;
+    return googleResult.future;
+  }
+  @override Future<SessionAccount> registerInvestor({required String providerUid, required String firstName, required String displayName}) async {
+    registrations++;
+    return SessionAccount(accountId:'registered',providerUid:providerUid);
+  }
+  @override Future<void> signOut() async { uid=null; changes.add(null); }
+}
+
 void main() {
+  test('registration intent queued before restore cannot register against replacement state', () async {
+    final repo = FakeRegistrationRepository();
+    final bloc = AuthBloc(repo);
+    addTearDown(repo.changes.close);
+    final initial = bloc.stream.firstWhere((s) => s is AuthRegistrationRequired);
+    bloc.add(const AuthRestoreRequested());
+    await initial;
+    final restored = bloc.stream.firstWhere((s) => s is AuthRegistrationRequired);
+    bloc.add(const AuthRestoreRequested());
+    bloc.add(const AuthRegistrationSubmitted(firstName:'Old',displayName:'Old Investor'));
+    await restored;
+    await Future<void>.delayed(Duration.zero);
+    expect(repo.registrations,0);
+    final registered = bloc.stream.firstWhere((s) => s is AuthAuthenticated);
+    bloc.add(const AuthRegistrationSubmitted(firstName:'Current',displayName:'Current Investor'));
+    await registered;
+    expect(repo.registrations,1);
+    await bloc.close();
+  });
+
+  test('duplicate interactive sign-in requests share one provider operation', () async {
+    final repo = FakeRegistrationRepository();
+    final bloc = AuthBloc(repo);
+    addTearDown(repo.changes.close);
+    final authenticated = bloc.stream.firstWhere((s) => s is AuthAuthenticated);
+    bloc.add(const AuthGoogleRequested());
+    bloc.add(const AuthGoogleRequested());
+    repo.googleResult.complete(const SessionAccount(accountId:'a',providerUid:'a'));
+    await authenticated;
+    await Future<void>.delayed(Duration.zero);
+    expect(repo.googleCalls,1);
+    await bloc.close();
+  });
+
   test('restore without account is signed out', () async {
     final bloc = AuthBloc(FakeSessionRepository());
     final expected = expectLater(bloc.stream, emitsInOrder([
