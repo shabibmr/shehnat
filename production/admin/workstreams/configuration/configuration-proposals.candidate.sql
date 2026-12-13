@@ -112,6 +112,7 @@ DECLARE base_row public.financial_rule_versions%ROWTYPE; p public.configuration_
  parent_row public.configuration_rule_proposals%ROWTYPE; next_params jsonb; next_revision integer:=1;
 BEGIN
  PERFORM public.configuration_candidate_owner(p_actor);
+ IF current_setting('transaction_isolation')<>'read committed' THEN RAISE EXCEPTION 'configuration commands require read committed' USING ERRCODE='25001'; END IF;
  IF p_request IS NULL OR p_base IS NULL OR p_base_revision IS NULL OR p_base_revision<1
  OR jsonb_typeof(p_changes) IS DISTINCT FROM 'object' OR p_changes='{}'::jsonb
  OR length(btrim(coalesce(p_reason,''))) NOT BETWEEN 1 AND 1000 THEN
@@ -158,6 +159,7 @@ DECLARE p public.configuration_rule_proposals%ROWTYPE; d public.configuration_ru
  base_row public.financial_rule_versions%ROWTYPE; receipt jsonb;
 BEGIN
  PERFORM public.configuration_candidate_owner(p_actor);
+ IF current_setting('transaction_isolation')<>'read committed' THEN RAISE EXCEPTION 'configuration commands require read committed' USING ERRCODE='25001'; END IF;
  IF p_request IS NULL OR p_proposal IS NULL OR p_revision IS NULL OR p_revision<1 OR p_decision IS NULL
  OR p_decision NOT IN ('approve','reject','return') OR length(btrim(coalesce(p_reason,''))) NOT BETWEEN 1 AND 1000 THEN
   RAISE EXCEPTION 'invalid review command' USING ERRCODE='22023';
@@ -195,5 +197,34 @@ REVOKE ALL ON FUNCTION public.configuration_evidence_immutable(),public.configur
  public.configuration_candidate_proposal_receipt(public.configuration_rule_proposals),
  public.configuration_candidate_propose(uuid,uuid,uuid,integer,jsonb,text,uuid),
  public.configuration_candidate_review(uuid,uuid,uuid,integer,text,text) FROM PUBLIC,shehnat_api_staff_review;
+
+-- Historical read evidence only. No authority to review, publish or execute.
+-- Keyset pagination uses unique UUID identity; no mutable offset.
+CREATE FUNCTION public.configuration_candidate_history(p_actor uuid,p_after uuid,p_limit integer)
+RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path=pg_catalog,public,pg_temp AS $
+DECLARE items jsonb;
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.users u JOIN public.user_roles ur ON ur.user_id=u.id AND ur.revoked_at IS NULL
+ JOIN public.roles r ON r.id=ur.role_id AND r.is_active AND r.code='owner'
+ JOIN public.role_permissions rp ON rp.role_id=r.id JOIN public.permissions pm ON pm.id=rp.permission_id AND pm.code='settings.manage'
+ WHERE u.id=p_actor AND u.status='active' AND u.account_type='staff') THEN
+  RAISE EXCEPTION 'configuration owner required' USING ERRCODE='42501';
+ END IF;
+ IF p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 100 THEN RAISE EXCEPTION 'invalid history page size' USING ERRCODE='22023'; END IF;
+ SELECT coalesce(jsonb_agg(q.item ORDER BY q.id),'[]'::jsonb) INTO items FROM (
+  SELECT p.id,public.configuration_candidate_proposal_receipt(p)||jsonb_build_object(
+    'review',CASE WHEN d.id IS NULL THEN NULL ELSE jsonb_build_object(
+     'id',d.id,'reviewerId',d.reviewer_id,'proposalRevision',d.proposal_revision,'decision',d.decision,'reason',d.reason,'createdAt',d.created_at) END,
+    'correctionId',c.id,'publicationAuthority',false) AS item
+  FROM public.configuration_rule_proposals p
+  LEFT JOIN public.configuration_rule_reviews d ON d.proposal_id=p.id
+  LEFT JOIN public.configuration_rule_proposals c ON c.supersedes_id=p.id
+  WHERE p_after IS NULL OR p.id>p_after ORDER BY p.id LIMIT p_limit+1
+ ) q;
+ RETURN jsonb_build_object('items',CASE WHEN jsonb_array_length(items)>p_limit THEN items-p_limit ELSE items END,
+  'nextCursor',CASE WHEN jsonb_array_length(items)>p_limit THEN items->(p_limit-1)->>'id' ELSE NULL END);
+END $;
+REVOKE ALL ON FUNCTION public.configuration_candidate_history(uuid,uuid,integer) FROM PUBLIC,shehnat_api_staff_review;
+
 -- Intentionally no GRANT, SECURITY DEFINER, publication command or update of any existing rule.
 COMMIT;

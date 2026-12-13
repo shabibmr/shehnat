@@ -4,7 +4,7 @@ BEGIN;
 DO $$
 DECLARE maker uuid; checker uuid; outsider uuid; rule_id uuid; rule_before jsonb;
  proposal_key uuid:=uuidv7(); review_key uuid:=uuidv7(); p jsonb; d jsonb;
- corrected jsonb; corrected_id uuid; p_id uuid; rejected boolean; audit_before bigint;
+ corrected jsonb; corrected_id uuid; p_id uuid; rejected boolean; audit_before bigint; page jsonb; page2 jsonb;
 BEGIN
  INSERT INTO public.users(email,password_hash,account_type,status) VALUES('cfg-maker-'||uuidv7()||'@example.invalid','synthetic','staff','active') RETURNING id INTO maker;
  INSERT INTO public.users(email,password_hash,account_type,status) VALUES('cfg-checker-'||uuidv7()||'@example.invalid','synthetic','staff','active') RETURNING id INTO checker;
@@ -69,6 +69,21 @@ BEGIN
  OR has_table_privilege('shehnat_api_staff_review','public.configuration_rule_reviews','SELECT')
  OR has_function_privilege('shehnat_api_staff_review','public.configuration_candidate_propose(uuid,uuid,uuid,integer,jsonb,text,uuid)','EXECUTE')
  OR has_function_privilege('shehnat_api_staff_review','public.configuration_candidate_review(uuid,uuid,uuid,integer,text,text)','EXECUTE') THEN RAISE EXCEPTION 'runtime capability expanded'; END IF;
+ -- Historical discovery does not grant a command capability.
+ page:=public.configuration_candidate_history(checker,NULL,1);
+ IF jsonb_array_length(page->'items')<>1 OR page->>'nextCursor' IS DISTINCT FROM page->'items'->0->>'id' THEN RAISE EXCEPTION 'invalid first page'; END IF;
+ page2:=public.configuration_candidate_history(checker,(page->>'nextCursor')::uuid,1);
+ IF jsonb_array_length(page2->'items')<>1 OR page2->'nextCursor' IS DISTINCT FROM 'null'::jsonb OR page2->'items'->0->>'id'=page->'items'->0->>'id' THEN RAISE EXCEPTION 'invalid second page'; END IF;
+ page:=public.configuration_candidate_history(checker,NULL,100);
+ IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(page->'items') AS q(item) WHERE q.item->>'id'=p_id::text AND q.item->>'correctionId'=corrected_id::text AND q.item->'review'->>'decision'='return' AND q.item->'publicationAuthority'='false'::jsonb) THEN RAISE EXCEPTION 'missing original review evidence'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(page->'items') AS q(item) WHERE q.item->>'id'=corrected_id::text AND q.item->'review'->>'reviewerId'=checker::text AND q.item->'review'->>'decision'='approve' AND q.item->'executionAuthority'='false'::jsonb) THEN RAISE EXCEPTION 'missing correction review evidence'; END IF;
+ rejected:=false;
+ BEGIN PERFORM public.configuration_candidate_history(outsider,NULL,100); EXCEPTION WHEN insufficient_privilege THEN rejected:=true; END;
+ IF NOT rejected THEN RAISE EXCEPTION 'unauthorized history accepted'; END IF;
+ rejected:=false;
+ BEGIN PERFORM public.configuration_candidate_history(checker,NULL,101); EXCEPTION WHEN invalid_parameter_value THEN rejected:=true; END;
+ IF NOT rejected THEN RAISE EXCEPTION 'unbounded history accepted'; END IF;
+ IF has_function_privilege('shehnat_api_staff_review','public.configuration_candidate_history(uuid,uuid,integer)','EXECUTE') THEN RAISE EXCEPTION 'history runtime granted'; END IF;
  -- Force a stale baseline before independent review; still no live or historical data.
  p:=public.configuration_candidate_propose(maker,uuidv7(),rule_id,1000001,'{"shareholderShareBps":7504}','stale fixture');
  UPDATE public.financial_rule_versions SET status='retired',effective_to=now() WHERE id=rule_id;
