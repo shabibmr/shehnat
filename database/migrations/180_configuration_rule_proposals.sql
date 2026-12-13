@@ -1,5 +1,5 @@
--- CFG-01/02/08 development candidate ONLY. Not in database/migrations.
--- Run only against a disposable database after the normal migrations and seeds.
+-- CFG-01/02/08 restricted database foundation. Provisional migration 180, PR #121.
+-- Validate through database/validate.sh on disposable PostgreSQL 17/18 only.
 -- No publication, rule activation, live execution, runtime grants or bootstrap.
 BEGIN;
 SET LOCAL search_path=pg_catalog,public,pg_temp;

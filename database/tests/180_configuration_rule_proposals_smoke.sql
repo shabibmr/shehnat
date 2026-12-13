@@ -1,4 +1,4 @@
--- Disposable-only test; run after configuration-proposals.candidate.sql.
+-- Disposable-only smoke test for migration 180 after normal migrations and seeds.
 -- Requires clean baseline seeds; all fixtures and commands are rolled back.
 BEGIN;
 DO $$
