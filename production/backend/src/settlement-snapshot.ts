@@ -1,11 +1,20 @@
 import {createHash} from 'node:crypto';
-import type {Pool} from 'pg';
+import type {Pool,PoolClient} from 'pg';
 /** Internal operator-only diagnostics. Never authorizes a proposal or posting. */
 export async function readSettlementSnapshot(pool:Pick<Pool,'connect'>,listingId:string){
  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(listingId))throw Error('invalid listing');
  const c=await pool.connect();let broken=false;
  try{
   await c.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+  const result=await readSettlementSnapshotInTransaction(c,listingId);
+  await c.query('COMMIT');
+  return result;
+ }catch(e){try{await c.query('ROLLBACK')}catch{broken=true}throw e}finally{c.release(broken)}
+}
+
+/** Caller owns the repeatable-read transaction. Never use with a runtime connection. */
+export async function readSettlementSnapshotInTransaction(c:Pick<PoolClient,'query'>,listingId:string){
+ if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(listingId))throw Error('invalid listing');
   const {rows:[listing]}=await c.query(`SELECT l.id,l.status,l.version,l.approved_version_id,v.financial_rule_version_id,l.manager_party_id,encode(sha256(convert_to(v.terms_snapshot::text,'UTF8')),'hex') terms_hash,encode(sha256(convert_to(r.parameters::text,'UTF8')),'hex') rule_parameters_hash,r.status rule_status,r.calculation_version,r.effective_from,r.effective_to,(r.effective_from<=transaction_timestamp() AND (r.effective_to IS NULL OR r.effective_to>transaction_timestamp())) rule_effective,
   (v.investor_profit_pct*10000)::bigint::text pool_pct_millionths,
   (EXISTS(SELECT 1 FROM public.listing_parties p WHERE p.listing_version_id=v.id AND p.is_shareholder) OR EXISTS(SELECT 1 FROM public.listing_shareholder_approvals x WHERE x.listing_version_id=v.id)) shareholder_listing,
@@ -91,9 +100,7 @@ export async function readSettlementSnapshot(pool:Pick<Pool,'connect'>,listingId
   const expected=total(contributions)+total(receipts)-total(payments);
   if(listing.escrow_cents!==expected.toString())blockers.push('escrow_mismatch');
   const snapshot={listing,shipments,contributions,receipts,payments,amendments,effectiveSteps,pending};
-  await c.query('COMMIT');
   return {snapshot,inputHash:createHash('sha256').update(JSON.stringify(snapshot)).digest('hex'),expectedEscrowCents:expected.toString(),blockers,executionEnabled:false,eligibleForApproval:false,limitations:['full_source_and_destination_policy_validation_pending','amendment_overlay_validation_pending','effective_rule_and_policy_validation_pending','settlement_persistence_pending']};
- }catch(e){try{await c.query('ROLLBACK')}catch{broken=true}throw e}finally{c.release(broken)}
 }
 
 /** Re-read the operator snapshot before relying on a previous diagnostic. This comparison
