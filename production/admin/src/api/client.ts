@@ -120,6 +120,8 @@ const messages: Record<string, string> = {
   independent_approval_required: 'A different staff member must approve or reject this entry.',
   owner_approval_required: 'USD 10,000 and above must be approved by the owner.',
   duplicate_bank_reference: 'This bank reference is already recorded for that receiving account.',
+  topup_not_reversible: 'This entry cannot be reversed again.',
+  insufficient_wallet_funds: 'The Wallet no longer holds this amount. Take it to the owner; nothing is recovered automatically.',
   stale_topup: 'This entry changed. Reload and check it again.',
   party_restricted: 'This party has a restriction that blocks deposits.',
   invalid_receiving_account: 'That receiving account is not active.',

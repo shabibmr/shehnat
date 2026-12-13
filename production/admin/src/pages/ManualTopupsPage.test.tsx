@@ -9,13 +9,17 @@ beforeEach(()=>{me.permissions=['treasury.manage'];});
 function render(enabled=true){
  const client=new QueryClient({defaultOptions:{queries:{retry:false,staleTime:Infinity}}});
  client.setQueryData(['topup-options','staff'],{enabled,ownerApprovalCents:'1000000',receivingAccounts:['SYNTHETIC-ACCOUNT']});
- client.setQueryData(['topups','staff','pending',null],{items:[{id:'a',partyNumber:'P-1',partyName:'Synthetic party',amountCents:'2500000',receivingAccountRef:'SYNTHETIC-ACCOUNT',bankReference:'TRX-1',receivedOn:'2026-12-01',status:'pending',version:1,recordedBy:'staff',recordedAt:'2026-12-14T00:00:00Z'}],nextCursor:null});
+ client.setQueryData(['topups','staff','pending',null],{items:[{id:'a',partyNumber:'P-1',partyName:'Synthetic party',amountCents:'2500000',receivingAccountRef:'SYNTHETIC-ACCOUNT',bankReference:'TRX-1',receivedOn:'2026-12-01',status:'pending',version:1,recordedBy:'staff',recordedAt:'2026-12-14T00:00:00Z',reversed:false}],nextCursor:null});
+ client.setQueryData(['topup-reversals','staff'],{items:[{id:'r',topupId:'a',partyName:'Reversal party',partyNumber:'P-2',amountCents:'700',bankReference:'TRX-9',requestedByYou:true}]});
  return renderToStaticMarkup(<QueryClientProvider client={client}><ManualTopupsPage/></QueryClientProvider>);
 }
-const entry:TopupDetail={id:'a',partyNumber:'P-1',partyName:'Synthetic party',partyLegalName:'Synthetic Person',payerName:'Synthetic Person',amountCents:'2500000',receivingAccountRef:'SYNTHETIC-ACCOUNT',bankReference:'TRX-1',receivedOn:'2026-12-01',status:'pending',version:1,recordedBy:'staff',recordedAt:'2026-12-14T00:00:00Z',proofMimeType:'application/pdf',decidedAt:null,decisionReason:null,recordedByYou:false,ownerApprovalRequired:true,canDecide:true,canApprove:false,blockedReason:null};
+const entry:TopupDetail={id:'a',partyNumber:'P-1',partyName:'Synthetic party',partyLegalName:'Synthetic Person',payerName:'Synthetic Person',amountCents:'2500000',receivingAccountRef:'SYNTHETIC-ACCOUNT',bankReference:'TRX-1',receivedOn:'2026-12-01',status:'pending',version:1,recordedBy:'staff',recordedAt:'2026-12-14T00:00:00Z',proofMimeType:'application/pdf',decidedAt:null,decisionReason:null,reversed:false,recordedByYou:false,ownerApprovalRequired:true,canDecide:true,canApprove:false,blockedReason:null};
 describe('bank top-ups',()=>{
  it('lists entries in dollars and offers recording',()=>{
   const html=render();expect(html).toContain('USD 25,000.00');expect(html).toContain('Record a bank transfer');expect(html).toContain('You');
+ });
+ it('lists reversals waiting for approval',()=>{
+  const html=render();expect(html).toContain('Reversals waiting for approval');expect(html).toContain('requested by you');
  });
  it('offers no recording while switched off',()=>{
   const html=render(false);expect(html).toContain('Switched off');expect(html).not.toContain('Record a bank transfer');

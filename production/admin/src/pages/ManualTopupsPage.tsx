@@ -1,11 +1,12 @@
 import {useState} from 'react';
 import {useMutation,useQuery,useQueryClient} from '@tanstack/react-query';
-import {decideTopup,recordTopup,topupDetail,topupList,topupOptions,topupParties,topupProof,uploadTopupProof,type TopupDetail,type TopupParty,type TopupStatus} from '../api/manualTopups';
+import {decideTopup,recordTopup,topupDetail,topupList,topupOptions,topupParties,topupProof,uploadTopupProof,reversalQueue,type TopupDetail,type TopupParty,type TopupStatus} from '../api/manualTopups';
 import {useMe} from '../auth/auth';
 import {Page,Card,Loading,ErrorNote,Empty,Status} from '../components/ui';
 import {EvidencePreview} from '../components/EvidencePreview';
 import {dateTime,usd,usdToCents} from '../lib/format';
 import {base64,isProofType,validProof} from '../lib/proofFile';
+import {TopupReversal} from './TopupReversal';
 
 export function ManualTopupsPage(){
  const me=useMe();
@@ -23,6 +24,7 @@ export function ManualTopupsPage(){
   {options.error&&<ErrorNote error={options.error}/>}
   {options.data&&!options.data.enabled&&<div className="status status-warning" role="status"><span className="status-word">Switched off</span> Recording and approving bank top-ups is not enabled.</div>}
   {options.data?.enabled&&<RecordTopup accounts={options.data.receivingAccounts} ownerAt={options.data.ownerApprovalCents}/>}
+  <ReversalQueue onOpen={setSelected}/>
   <label className="field"><span className="label">Status</span>
    <select value={status} onChange={e=>{const v=e.target.value;if(v==='pending'||v==='approved'||v==='rejected'){setStatus(v);reset([null]);}}}>
     <option value="pending">Waiting for approval</option><option value="approved">Approved</option><option value="rejected">Rejected</option>
@@ -30,7 +32,7 @@ export function ManualTopupsPage(){
   {q.isPending?<Loading/>:q.error?<ErrorNote error={q.error}/>:<Card title="Entries">
    {q.data.items.length===0?<Empty>No entries with this status.</Empty>:<div className="table-wrap"><table className="table">
     <thead><tr><th scope="col">Party</th><th scope="col">Amount</th><th scope="col">Bank reference</th><th scope="col">Received</th><th scope="col">Recorded by</th><th scope="col">Actions</th></tr></thead>
-    <tbody>{q.data.items.map(row=><tr key={row.id}><td><bdi>{row.partyName}</bdi> <span className="muted">{row.partyNumber}</span></td><td>{usd(row.amountCents)}</td><td><bdi>{row.bankReference}</bdi></td><td>{row.receivedOn}</td><td>{row.recordedBy===me.id?'You':'Another staff member'}</td>
+    <tbody>{q.data.items.map(row=><tr key={row.id}><td><bdi>{row.partyName}</bdi> <span className="muted">{row.partyNumber}</span></td><td>{usd(row.amountCents)}{row.reversed&&<span className="muted"> Reversed</span>}</td><td><bdi>{row.bankReference}</bdi></td><td>{row.receivedOn}</td><td>{row.recordedBy===me.id?'You':'Another staff member'}</td>
      <td><button type="button" className="btn btn-secondary btn-sm" aria-label={`Open ${usd(row.amountCents)} from ${row.partyName}`} onClick={()=>setSelected(row.id)}>Open</button></td></tr>)}</tbody>
    </table></div>}
    <button type="button" className="btn btn-secondary" disabled={cursors.length===1} onClick={()=>reset(cursors.slice(0,-1))}>Previous page</button>{' '}
@@ -38,6 +40,17 @@ export function ManualTopupsPage(){
   </Card>}
   {selected&&<TopupReview key={selected} id={selected} onClose={()=>setSelected(null)}/>}
  </Page>;
+}
+
+function ReversalQueue({onOpen}:{onOpen:(id:string)=>void}){
+ const me=useMe();
+ const q=useQuery({queryKey:['topup-reversals',me.id],queryFn:reversalQueue,retry:false});
+ if(q.error)return <ErrorNote error={q.error}/>;
+ if(!q.data?.items.length)return null;
+ return <Card title="Reversals waiting for approval"><ul className="list">
+  {q.data.items.map(x=><li key={x.id} className="list-row"><span>{usd(x.amountCents)} · <bdi>{x.partyName}</bdi> · <bdi>{x.bankReference}</bdi>{x.requestedByYou?' · requested by you':''}</span>
+   <button type="button" className="btn btn-secondary btn-sm" aria-label={`Open reversal of ${usd(x.amountCents)} for ${x.partyName}`} onClick={()=>onOpen(x.topupId)}>Open</button></li>)}
+ </ul></Card>;
 }
 
 function RecordTopup({accounts,ownerAt}:{accounts:string[];ownerAt:string}){
@@ -121,6 +134,7 @@ function TopupReview({id,onClose}:{id:string;onClose:()=>void}){
   {q.isPending?<Loading/>:q.error?<ErrorNote error={q.error}/>:<>
    <TopupFacts entry={q.data}/>
    <EvidencePreview load={()=>topupProof(id)} mime={q.data.proofMimeType} label="Transfer proof"/>
+   {q.data.status==='approved'&&<TopupReversal topupId={id} amountCents={q.data.amountCents} partyName={q.data.partyName}/>}
    {q.data.canDecide&&<>
     <label className="field"><span className="label">Reason (required to reject)</span><textarea rows={3} maxLength={1000} value={reason} disabled={save.isPending} onChange={e=>setReason(e.target.value)}/></label>
     {action===null?<>

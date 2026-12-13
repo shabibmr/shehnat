@@ -19,3 +19,9 @@ export const topupList=(status:TopupStatus,after:string|null)=>request<TopupList
 export const topupDetail=(id:string)=>request<TopupDetail>('GET',path(id));
 export const topupProof=(id:string)=>requestBlob(path(id)+'/proof');
 export const decideTopup=(id:string,body:Decision)=>request<{id:string}>('POST',path(id)+'/decision',body);
+export type ReversalQueue=Json<paths['/api/v1/staff/manual-topups/reversals']['get']>;
+export type ReversalState=Json<paths['/api/v1/staff/manual-topups/{id}/reversal']['get']>;
+export const reversalQueue=()=>request<ReversalQueue>('GET',base+'/reversals');
+export const reversalState=(id:string)=>request<ReversalState>('GET',path(id)+'/reversal');
+export const requestReversal=(id:string,reason:string)=>request<{id:string}>('POST',path(id)+'/reversal',{reason});
+export const decideReversal=(reversalId:string,body:Decision)=>request<{id:string}>('POST',base+'/reversals/'+encodeURIComponent(reversalId)+'/decision',body);
