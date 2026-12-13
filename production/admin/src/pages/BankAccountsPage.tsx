@@ -39,6 +39,7 @@ function BankAccountReview({id,onClose}:{id:string;onClose:()=>void}){
  // Full account numbers are never cached after the panel closes.
  const q=useQuery({queryKey:['bank-account',me.id,id],queryFn:()=>bankDetail(id),retry:false,gcTime:0,staleTime:0,refetchOnWindowFocus:false});
  const [reason,setReason]=useState('');
+ const [action,setAction]=useState<'verify'|'reject'|null>(null);
  const save=useMutation({
   mutationFn:({version,action}:{version:number;action:'verify'|'reject'})=>decideBankAccount(id,{version,action,reason:reason.trim()}),
   onSuccess:onClose,
@@ -50,8 +51,14 @@ function BankAccountReview({id,onClose}:{id:string;onClose:()=>void}){
    {q.data.proofMimeType?<EvidencePreview load={()=>bankProof(id)} mime={q.data.proofMimeType} label="Bank proof document"/>:<p className="muted">No proof document is attached.</p>}
    {q.data.status==='pending'&&q.data.isActive&&<>
     <label className="field"><span className="label">Reason (required)</span><textarea rows={3} maxLength={1000} value={reason} disabled={save.isPending} onChange={e=>setReason(e.target.value)}/></label>
-    <button type="button" className="btn btn-primary" disabled={!reason.trim()||save.isPending||q.isFetching} onClick={()=>save.mutate({version:q.data.version,action:'verify'})}>Verify account</button>{' '}
-    <button type="button" className="btn btn-danger" disabled={!reason.trim()||save.isPending||q.isFetching} onClick={()=>save.mutate({version:q.data.version,action:'reject'})}>Reject account</button>
+    {action===null?<>
+     <button type="button" className="btn btn-primary" disabled={!reason.trim()||q.isFetching} onClick={()=>setAction('verify')}>Verify account</button>{' '}
+     <button type="button" className="btn btn-danger" disabled={!reason.trim()||q.isFetching} onClick={()=>setAction('reject')}>Reject account</button>
+    </>:<div role="group" aria-label="Confirm decision">
+     <p>{action==='verify'?'Money can then be sent to this account.':'The party will see your reason.'}</p>
+     <button type="button" className={`btn ${action==='verify'?'btn-primary':'btn-danger'}`} disabled={!reason.trim()||save.isPending||q.isFetching} onClick={()=>save.mutate({version:q.data.version,action})}>Confirm: {action}</button>{' '}
+     <button type="button" className="btn btn-secondary" disabled={save.isPending} onClick={()=>setAction(null)}>Back</button>
+    </div>}
    </>}
   </>}
   {save.error&&<ErrorNote error={save.error}/>}
