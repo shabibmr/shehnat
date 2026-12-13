@@ -307,7 +307,35 @@ void main() {
     expect(find.textContaining('Enter both dates'),findsNothing);
   });
 
-  testWidgets('view shows rows, load-older and filtered-empty states', (
+  testWidgets('statement identifies applied filters separately from typed input', (tester) async {
+    final bloc=WalletStatementBloc(({limit,before,kind,direction,period}) async => page([]));
+    addTearDown(bloc.close);
+    await tester.pumpWidget(MaterialApp(home:Scaffold(
+      body:SingleChildScrollView(child:WalletStatementView(bloc:bloc)),
+    )));
+    bloc.add(const WalletStatementRefreshRequested());
+    await tester.pumpAndSettle();
+    final summary=find.byKey(const Key('statement-applied-filters'));
+    expect(tester.widget<Text>(summary).data, 'Applied filters: All directions; all transaction types');
+    final kind=find.byKey(const Key('wallet-kind-filter'));
+    await tester.ensureVisible(kind);
+    await tester.enterText(kind,'funding');
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(summary).data, 'Applied filters: All directions; all transaction types');
+    final apply=find.text('Apply filters');
+    await tester.ensureVisible(apply);
+    await tester.tap(apply);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(summary).data, 'Applied filters: All directions; funding');
+    expect(find.text('Transactions are paged by journal reference, not posting date.'),findsOneWidget);
+    final clear=find.text('Clear filters');
+    await tester.ensureVisible(clear);
+    await tester.tap(clear);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(summary).data, 'Applied filters: All directions; all transaction types');
+  });
+
+  testWidgets('view shows rows, load-more and filtered-empty states', (
     tester,
   ) async {
     final bloc = WalletStatementBloc(
@@ -325,7 +353,7 @@ void main() {
     );
     bloc.add(const WalletStatementRefreshRequested());
     await tester.pumpAndSettle();
-    expect(find.text('Load older transactions'), findsOneWidget);
+    expect(find.text('Load more transactions'), findsOneWidget);
     expect(find.textContaining('Ledger ${id(3)}'), findsOneWidget);
     await tester.ensureVisible(find.text('Transaction details'));
     await tester.tap(find.text('Transaction details'));
@@ -337,6 +365,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('No matching transactions'), findsOneWidget);
     expect(find.text('Journal reference · ${id(3)}'), findsNothing);
-    expect(find.text('Load older transactions'), findsNothing);
+    expect(find.text('Load more transactions'), findsNothing);
   });
 }

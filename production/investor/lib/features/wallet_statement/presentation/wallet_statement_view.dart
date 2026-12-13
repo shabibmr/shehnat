@@ -48,7 +48,9 @@ class _WalletStatementViewState extends State<WalletStatementView> {
     builder: (context, state) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        DropdownButton<String>(
+        Semantics(
+          label: InvestorStrings.of(context).transactionDirection,
+          child: DropdownButton<String>(
           key: const Key('wallet-direction-filter'),
           isExpanded: true,
           value: state.direction ?? '',
@@ -58,6 +60,7 @@ class _WalletStatementViewState extends State<WalletStatementView> {
             DropdownMenuItem(value: 'debit', child: Text(InvestorStrings.of(context).postedDebits)),
           ],
           onChanged: (value) => _filter(value == '' ? null : value),
+          ),
         ),
         TextField(
           key: const Key('wallet-kind-filter'),
@@ -95,8 +98,21 @@ class _WalletStatementViewState extends State<WalletStatementView> {
             }, child: Text(InvestorStrings.of(context).clearFilters)),
           ],
         ),
+        Semantics(
+          liveRegion: true,
+          child: Text(InvestorStrings.of(context).appliedStatementFilters(
+            switch (state.direction) {
+              'credit' => InvestorStrings.of(context).postedCredits,
+              'debit' => InvestorStrings.of(context).postedDebits,
+              _ => InvestorStrings.of(context).allDirections,
+            }, state.kind),
+            key: const Key('statement-applied-filters')),
+        ),
         if (state.period case final period?)
-          Text(InvestorStrings.of(context).appliedPeriod(period.from,period.through)),
+          Text(InvestorStrings.of(context).appliedPeriod(period.from,period.through))
+        else
+          Text(InvestorStrings.of(context).allStatementDates),
+        Text(InvestorStrings.of(context).statementOrder),
         if (state.totals case final totals?)
           StatementTotalsPanel(totals: totals)
         else if (state.period != null && !state.loading && state.error == null)

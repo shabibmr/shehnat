@@ -9,3 +9,7 @@ Acceptance still required: 320/390px phones, tablet landscape/portrait, 1024/144
 ### Continuation cycle 7 candidate
 
 Extracted wallet statement/recent activity and notification presentation copy into InvestorStrings, retaining English wording, ledger references and financial-state distinctions. Added widget regression for invalid UTC date input preserving the applied filter and valid correction. English remains the only released locale; no translation, RTL-language or physical-device acceptance claimed. Full 71-screen inventory and device/screen-reader acceptance remain outstanding.
+
+### Continuation cycle 13 candidate
+
+Wallet statement adds an accessible direction label and live-region applied filter summary distinct from unsubmitted field input, explicit all-date scope and UUID/reference-order disclosure. Rename misleading older-page actions to load more; existing server wallet.ts orders by journal UUID, not posting time. One widget regression authored and existing navigation assertions updated. Full device/assistive technology and visual acceptance remain open.

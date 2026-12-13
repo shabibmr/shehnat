@@ -61,7 +61,7 @@ Source: [product specification](../../../docs/investor-app/navigation-and-screen
 | WAL-07 | Wallet Transactions | P | /wallet: exact net posted journal list | DEF-10 |
 | WAL-08 | Transaction Details | P | /wallet: journal detail expansion, not entry-level breakdown | DEF-10 |
 | WAL-09 | Transaction Receipt | O | Authoritative downloadable transaction receipt absent | GAP-050 |
-| WAL-10 | Wallet Statement | P | /wallet: UTC date range, period totals and holds; export missing | GAP-049–051 |
+| WAL-10 | Wallet Statement | P | /wallet: UTC date range, period totals and holds; candidate applied-filter and reference-order disclosure; export missing | GAP-049–051 |
 | WAL-11 | Bank Accounts | P | /profile/bank-accounts: runtime WAL-04, add/proof/remove/status; candidate requires refresh after ambiguous submission; durable recovery/live verification open | GAP-052–056 |
 | EQ-01 | Equity Investor Dashboard | P | /profile/equity: server-authorized overview | GAP-068 |
 | EQ-02 | My Equity Capital | B | Authoritative capital/valuation absent | GAP-069 |

@@ -61,6 +61,11 @@ class InvestorStrings {
   String listingStatus(String status) => 'Listing status · ${listingGroup(ListingGroup.fromStatus(status))}';
 
   String get allDirections => 'All directions';
+  String get transactionDirection => 'Transaction direction';
+  String get statementOrder => 'Transactions are paged by journal reference, not posting date.';
+  String get allStatementDates => 'All available posting dates';
+  String appliedStatementFilters(String direction, String? kind) =>
+      'Applied filters: $direction; ${kind ?? "all transaction types"}';
   String get transactionType => 'Transaction type (exact ledger code)';
   String get allTransactionTypesHint => 'Leave blank for all types.';
   String get applyFilters => 'Apply filters';
@@ -68,9 +73,9 @@ class InvestorStrings {
   String get statementLoadFailed => 'Unable to load statement';
   String get noMatchingTransactions => 'No matching transactions';
   String get noWalletActivity => 'No recorded wallet activity';
-  String get olderTransactionsFailed => 'Unable to load older records';
-  String get loadOlderTransactions => 'Load older transactions';
-  String get retryOlderTransactions => 'Retry loading older transactions';
+  String get olderTransactionsFailed => 'Unable to load more records';
+  String get loadOlderTransactions => 'Load more transactions';
+  String get retryOlderTransactions => 'Retry loading more transactions';
   String get recentWalletActivity => 'Recent wallet activity';
   String get walletActivityFailed => 'Unable to load wallet activity';
   String get retryWalletActivity => 'Retry wallet activity';
