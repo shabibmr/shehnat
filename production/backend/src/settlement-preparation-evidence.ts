@@ -67,3 +67,33 @@ export async function reviewPreparationEvidence(pool:Pick<Pool,'connect'>,actorI
   return {diagnosticId,evidenceHash,disposition,reviewedAt:saved.reviewed_at,sourceFrozen:false as const,executionEnabled:false as const,eligibleForApproval:false as const};
  });
 }
+
+/** The listing lock is acquired before reading live inputs, and no child-row
+ * or ledger locks are added to the mixed-order financial writer graph. */
+async function verifyV11Source(c:PoolClient,diagnosticId:string){
+ const {rows}=await c.query<{listing_id:string;source_hash:string}>(`SELECT p.listing_id,p.source_hash FROM public.settlement_preparation_evidence p
+ JOIN public.listings l ON l.id=p.listing_id WHERE p.diagnostic_id=$1 FOR UPDATE OF l`,[diagnosticId]);
+ if(rows.length!==1)throw Error('preparation not found');
+ const current=await readSettlementSnapshotInTransaction(c,rows[0].listing_id);
+ if(current.inputHash!==rows[0].source_hash)throw Error('settlement source snapshot changed');
+}
+export async function captureV11AllocationCandidate(pool:Pick<Pool,'connect'>,actorId:string,diagnosticId:string,preparationHash:string,liabilityHash:string){
+ if(!uuid.test(actorId)||!uuid.test(diagnosticId)||!hash.test(preparationHash)||!hash.test(liabilityHash))throw Error('invalid allocation candidate identity');
+ return transaction(pool,async c=>{
+  await verifyV11Source(c,diagnosticId);
+  const {rows}=await c.query('SELECT public.capture_settlement_v11_candidate($1,$2,$3,$4) result',[actorId,diagnosticId,preparationHash,liabilityHash]);
+  const result=rows[0]?.result;
+  if(rows.length!==1||result?.diagnosticId!==diagnosticId||!hash.test(result.candidateHash)||result.executionEnabled!==false||result.eligibleForApproval!==false)throw Error('invalid allocation candidate receipt');
+  return result;
+ });
+}
+export async function reviewV11AllocationCandidate(pool:Pick<Pool,'connect'>,actorId:string,diagnosticId:string,candidateHash:string,disposition:'calculation_checked'|'return_for_correction',reason:string){
+ if(!uuid.test(actorId)||!uuid.test(diagnosticId)||!hash.test(candidateHash)||!['calculation_checked','return_for_correction'].includes(disposition)||typeof reason!=='string'||reason.trim().length<1||reason.trim().length>1000)throw Error('invalid allocation candidate review');
+ return transaction(pool,async c=>{
+  await verifyV11Source(c,diagnosticId);
+  const {rows}=await c.query('SELECT public.review_settlement_v11_candidate($1,$2,$3,$4,$5) result',[actorId,diagnosticId,candidateHash,disposition,reason.trim()]);
+  const result=rows[0]?.result;
+  if(rows.length!==1||result?.diagnosticId!==diagnosticId||result.candidateHash!==candidateHash||result.disposition!==disposition||result.financialApproval!==false||result.executionEnabled!==false||result.eligibleForApproval!==false)throw Error('invalid allocation review receipt');
+  return result;
+ });
+}
