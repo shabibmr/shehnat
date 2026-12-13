@@ -138,7 +138,7 @@ function TopupReview({id,onClose}:{id:string;onClose:()=>void}){
    {q.data.status==='approved'&&<TopupReversal topupId={id} amountCents={q.data.amountCents} partyName={q.data.partyName}/>}
    {q.data.canDecide&&<>
     <label className="field"><span className="label">Reason (required to reject)</span><textarea rows={3} maxLength={1000} value={reason} disabled={save.isPending} onChange={e=>setReason(e.target.value)}/></label>
-    {q.data.canApprove&&<label className="field"><input type="checkbox" checked={payerConfirmed} disabled={save.isPending} onChange={e=>{setPayerConfirmed(e.target.checked);setAction(null);}}/> I checked the proof: the name on it is the account holder’s own, <bdi>{q.data.partyLegalName}</bdi>.</label>}
+    {q.data.canApprove&&<label className="checkbox"><input type="checkbox" checked={payerConfirmed} disabled={save.isPending} onChange={e=>{setPayerConfirmed(e.target.checked);setAction(null);}}/><span>I checked the proof: the name on it is the account holder’s own, <bdi>{q.data.partyLegalName}</bdi>.</span></label>}
     {action===null?<>
      <button type="button" className="btn btn-primary" disabled={!q.data.canApprove||!payerConfirmed||busy} onClick={()=>setAction('approve')}>Approve and credit</button>{' '}
      <button type="button" className="btn btn-danger" disabled={!reason.trim()||busy} onClick={()=>setAction('reject')}>Reject</button>
