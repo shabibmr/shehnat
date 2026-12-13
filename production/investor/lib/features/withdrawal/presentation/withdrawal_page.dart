@@ -82,6 +82,7 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
               ScreenButton(label:'Return to wallet',onPressed:()=>context.go('/wallet')),
             ]else if(state.intent!=null)...[
               ShehnatCallout(lead:'Saved withdrawal request',message:'${usdFromCents(state.intent!.amountCents)} · bank reference ${state.intent!.bankId}. Resolve this request before creating another.'),
+              ScreenButton(label:'Check recorded outcome',onPressed:state.busy?null:cubit.recoverRecorded),
               ScreenButton(label:'Retry saved request',onPressed:state.busy?null:()=>cubit.confirm()),
             ]else if(data!=null)...[
               Text('Available balance · ${usdFromCents(data.wallet.walletBalanceCents)}'),

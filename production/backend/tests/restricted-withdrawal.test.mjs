@@ -70,6 +70,15 @@ test('reviewed withdrawal HTTP: masked ownership, closed gate, bank review, coun
   await owner.query("SELECT ledger_post('synthetic_test_credit','test:'||uuidv7(),jsonb_build_array(jsonb_build_object('account_id',$1::uuid,'amount_cents','-1000'),jsonb_build_object('account_id',$2::uuid,'amount_cents','1000')))",[external,wallet]);
   const body={bankAccountId:own,bankVersion:1,amountCents:'100'};
   const balance=async()=>(await owner.query("SELECT balance_cents::text FROM ledger_balances WHERE account_id=$1",[wallet])).rows[0].balance_cents;
+  const outcome='/api/v1/me/withdrawals/outcome';
+  const unresolved={state:'unresolved',receipt:null,executionAuthorized:false};
+  const missing=await call(first,'POST',outcome,body,'closed');
+  assert.equal(missing.statusCode,200,missing.body);
+  assert.deepEqual(missing.json(),unresolved);
+  assert.equal(missing.headers['cache-control'],'no-store');
+  assert.equal((await call(first,'POST',outcome,body)).statusCode,400);
+  assert.equal((await call(staffToken,'POST',outcome,body,'closed')).statusCode,403);
+  assert.equal((await app.inject({method:'POST',url:outcome,payload:body})).statusCode,401);
   const deniedReviewed=await call(first,'POST',reviewed,body,'closed');
   const deniedLegacy=await call(first,'POST',legacy,{bankAccountId:own,amountCents:'100'},'legacy-closed');
   for(const denied of [deniedReviewed,deniedLegacy]){
@@ -111,6 +120,17 @@ test('reviewed withdrawal HTTP: masked ownership, closed gate, bank review, coun
   assert.deepEqual(hold,{amount_cents:'100',status:'held'});
   await owner.query("UPDATE system_settings SET value='false'::jsonb WHERE key='finance.withdrawal_requests_enabled'");opened=false;
   assert.equal((await call(first,'POST',reviewed,body,key)).json().id,created.id);
+  const recovered=await call(first,'POST',outcome,body,key);
+  assert.equal(recovered.statusCode,200,recovered.body);
+  assert.equal(recovered.headers['cache-control'],'no-store');
+  assert.deepEqual(recovered.json(),{state:'recorded',executionAuthorized:false,receipt:{id:created.id,status:created.status,version:created.version}});
+  assert.deepEqual((await call(other,'POST',outcome,body,key)).json(),unresolved);
+  for(const changed of [{...body,amountCents:'101'},{...body,bankVersion:2},{...body,bankAccountId:foreign}]){
+   assert.equal((await call(first,'POST',outcome,changed,key)).statusCode,409);
+  }
+  assert.deepEqual((await call(first,'POST',outcome,body,'unrecorded')).json(),unresolved);
+  assert.equal(await balance(),'900');
+  assert.equal((await owner.query("SELECT count(*)::int n FROM withdrawals WHERE party_id=$1",[p])).rows[0].n,1);
   const legacyReplay=await call(first,'POST',legacy,{bankAccountId:own,amountCents:'100'},key);
   assert.equal(legacyReplay.json().id,created.id);
   assert.equal(legacyReplay.headers['cache-control'],'no-store');
