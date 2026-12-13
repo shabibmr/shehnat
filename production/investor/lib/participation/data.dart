@@ -1,3 +1,6 @@
+import 'package:shehnat_investor/features/wallet_statement/domain/statement_period.dart';
+import 'package:shehnat_investor/features/activity/domain/account_event.dart';
+import 'package:shehnat_investor/features/activity/data/account_activity.dart';
 import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/api/support_reference.dart';
 import 'package:shehnat_investor/models/json_read.dart';
@@ -440,6 +443,7 @@ String participationError(Object error) {
 
 // Typed read boundary; no financial mutation is exposed here.
 final class InvestorReadRepository {
+  Future<List<AccountEvent>> activity() async => readAccountActivity(await _api.accountActivity());
   InvestorReadRepository(this._api);
   final InvestorApi _api;
 
@@ -453,9 +457,10 @@ final class InvestorReadRepository {
       WalletSnapshot.fromJson(await _api.wallet());
 
   Future<WalletTransactions> transactions({
-    int? limit, String? before, String? kind, String? direction,
+    int? limit, String? before, String? kind, String? direction, StatementPeriod? period,
   }) async => WalletTransactions.fromJson(await _api.walletTransactions(
     limit: limit, before: before, kind: kind, direction: direction,
+    from: period?.from, through: period?.through,
   ));
 
   Future<PortfolioData> portfolio({int offset=0,String? snapshot}) async =>

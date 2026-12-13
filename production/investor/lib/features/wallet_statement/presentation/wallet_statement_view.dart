@@ -1,3 +1,5 @@
+import 'package:shehnat_investor/features/wallet_statement/domain/statement_period.dart';
+import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart' show BlocBuilder;
@@ -18,15 +20,26 @@ class WalletStatementView extends StatefulWidget {
 }
 
 class _WalletStatementViewState extends State<WalletStatementView> {
+  late final _from = TextEditingController(text:widget.bloc.state.period?.from);
+  late final _through = TextEditingController(text:widget.bloc.state.period?.through);
+  bool _invalidDates=false;
   late final _kind = TextEditingController(text: widget.bloc.state.kind ?? '');
   @override
   void dispose() {
+    _from.dispose();
+    _through.dispose();
     _kind.dispose();
     super.dispose();
   }
 
-  void _filter(String? direction) => widget.bloc.add(
-    WalletStatementFilterChanged(kind: _kind.text, direction: direction));
+  void _filter(String? direction) {
+    final from = _from.text.trim(), through = _through.text.trim();
+    final period = StatementPeriod.parse(from,through);
+    final invalid = (from.isNotEmpty || through.isNotEmpty) && period == null;
+    if (_invalidDates != invalid) setState(() => _invalidDates = invalid);
+    if (invalid) return;
+    widget.bloc.add(WalletStatementFilterChanged(kind:_kind.text,direction:direction,period:period));
+  }
 
   @override
   Widget build(BuildContext context) => BlocBuilder<WalletStatementBloc, WalletStatementState>(
@@ -55,6 +68,18 @@ class _WalletStatementViewState extends State<WalletStatementView> {
           ),
           onSubmitted: (_) => _filter(state.direction),
         ),
+        TextField(
+          key: const Key('statement-from'),
+          controller: _from,
+          decoration: InputDecoration(labelText: InvestorStrings.of(context).fromDay, hintText:'YYYY-MM-DD'),
+        ),
+        TextField(
+          key: const Key('statement-through'),
+          controller: _through,
+          decoration: InputDecoration(labelText: InvestorStrings.of(context).throughDay, hintText:'YYYY-MM-DD',
+            errorMaxLines: 4, errorText:_invalidDates ? InvestorStrings.of(context).invalidPeriod : null),
+          onSubmitted: (_) => _filter(state.direction),
+        ),
         Wrap(
           spacing: 12,
           runSpacing: 8,
@@ -62,10 +87,15 @@ class _WalletStatementViewState extends State<WalletStatementView> {
             TextButton(onPressed: () => _filter(state.direction), child: const Text('Apply filters')),
             TextButton(onPressed: () {
               _kind.clear();
+              _from.clear();
+              _through.clear();
+              setState(() => _invalidDates = false);
               widget.bloc.add(const WalletStatementFilterChanged());
             }, child: const Text('Clear filters')),
           ],
         ),
+        if (state.period case final period?)
+          Text(InvestorStrings.of(context).appliedPeriod(period.from,period.through)),
         if (state.loading) const InvestorLoading(showLabel:false),
         if (state.error != null) ...[
           InvestorNotice(lead: 'Unable to load statement', message: participationError(state.error!)),
@@ -73,7 +103,10 @@ class _WalletStatementViewState extends State<WalletStatementView> {
         ],
         if (!state.loading && state.error == null && state.items.isEmpty)
           ShehnatEmptyState(title: state.filtered ? 'No matching transactions' : 'No recorded wallet activity'),
-        for (final item in state.items) _PostedWalletRow(item: item),
+        for (final item in state.items) ...[
+          _PostedWalletRow(item: item),
+          _JournalDetails(key: ObjectKey(item), item: item),
+        ],
         if (state.pageError != null)
           InvestorNotice(lead: 'Unable to load older records', message: participationError(state.pageError!)),
         if (state.loadingMore) const InvestorLoading(showLabel:false,more:true),
@@ -148,4 +181,26 @@ class _PostedWalletRow extends StatelessWidget {
     asOf: item.postedAt,
     source: 'Ledger ${item.id}',
   );
+}
+
+/// Remains in the statement subtree so a reset or denial removes details too.
+class _JournalDetails extends StatelessWidget {
+  const _JournalDetails({super.key, required this.item});
+  final WalletTransaction item;
+
+  @override
+  Widget build(BuildContext context) {
+    final copy = InvestorStrings.of(context);
+    return ExpansionTile(
+      title: Text(copy.journalDetails),
+      expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(copy.journalDirection(BigInt.parse(item.amountCents).sign)),
+        Text(copy.journalCode(item.kind)),
+        Text(copy.journalTime(item.postedAt)),
+        SelectableText(copy.journalReference(item.id)),
+        Text(copy.journalScope, style: Theme.of(context).textTheme.bodySmall),
+      ],
+    );
+  }
 }
