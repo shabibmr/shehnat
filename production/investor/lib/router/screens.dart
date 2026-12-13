@@ -107,7 +107,7 @@ const investorScreens = <AppScreen>[
     id: 'WAL-02',
     path: '/wallet/add',
     title: 'Add funds',
-    purpose: 'View payment request history. Funding is unavailable until an approved payment mechanism is connected.',
+    purpose: 'Review recorded funding activity. Payment initiation is unavailable in this screen.',
     group: ScreenGroup.investor,
   ),
   AppScreen(

@@ -68,3 +68,7 @@ Merged `fdfc152e13b8d0d49804e5a0153db3dbd6353bf7` from exact synchronized HEAD `
 ### PR #128 · listing lifecycle and continuation recovery
 
 Merged 5dbe0e576e2b4209a04f6b5b988e04e7eeb452eb from d1efc842d71a4c7248cefd36c19022323485ddaa. Final Web 49140194412 / 151163135771 passed 237 tests and build, gate 151164251832. Native 49140194404 passed Android 151163206174 and iOS 151163206126, gate 151165989256. Deal Broker 49140194402 / 151163196484 passed as inapplicable. No release authorization.
+
+### PR #135 cycle 9 — exact draft evidence
+
+HEAD `46a9ce425f212a1a6297929dece6199bc9dc8888`: Investor 49173027246 / 151268063367 passed strict analysis, 269/269 tests and actual Web compilation; final Web gate deferred. Demo 49173027288 / 151268012693 and 49173020825 / 151267991860 each 9 passed, 2 failed: existing notice/withdrawal and remaining safe journeys widget tests hit obscured/lazy dropdown items after expansion to 12 choices. Both new Demo regressions passed. Candidate corrects test viewport and scroll settling without removing assertions; actual compact-size tests retained, fresh acceptance required. Android 49173027240 / 151268095785 failed before compilation twice at Kotlin BOM 2.2.20 Maven Central HTTP 429. iOS 151268095828 running at initial inspection. No speculative dependencies, reruns, bypass or release claim. Prior b02c29b4 passed all three actual platform builds. Main 7481f055 unchanged, staging deployment unverified.

@@ -18,10 +18,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Practice contribution: USD 10.01'), findsOneWidget);
     await tester.ensureVisible(find.text('Reset demo'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Reset demo'));
     await tester.pumpAndSettle();
     expect(find.text('Practice contribution: USD 0.00'), findsOneWidget);
     await tester.ensureVisible(find.text('End demo session'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('End demo session'));
     await tester.pumpAndSettle();
     expect(find.text('Start demo session'), findsOneWidget);
@@ -33,6 +35,7 @@ void main() {
     await tester.pumpAndSettle();
     final menu = find.byType(DropdownButton<String>);
     await tester.ensureVisible(menu);
+    await tester.pumpAndSettle();
     await tester.tap(menu);
     await tester.pumpAndSettle();
     await tester.tap(find.text('KYC and verification').last);
@@ -40,22 +43,32 @@ void main() {
     expect(find.textContaining('Document upload and identity collection are disabled'), findsOneWidget);
     expect(find.byType(TextField), findsNothing);
     await tester.ensureVisible(find.text('Reset demo'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Reset demo'));
     await tester.pumpAndSettle();
     expect(find.text('Explore sample screens'), findsOneWidget);
     expect(find.textContaining('Document upload and identity collection are disabled'), findsNothing);
     await tester.ensureVisible(find.text('End demo session'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('End demo session'));
     await tester.pumpAndSettle();
   });
 
   testWidgets('notice marker and review-only withdrawal are reset with session', (tester) async {
+    // This walkthrough traverses the expanded 12-item menu. Use a tall
+    // viewport so all options are reachable, and retain the other default-size
+    // tests for the compact layout. Do not invoke callbacks directly.
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(800, 1000);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(InvestorDemoApp(clock: () => DateTime.utc(2026, 12, 11)));
     await tester.tap(find.text('Start demo session'));
     await tester.pumpAndSettle();
     Future<void> open(String name) async {
       final menu = find.byType(DropdownButton<String>);
       await tester.ensureVisible(menu);
+      await tester.pumpAndSettle();
       await tester.tap(menu);
       await tester.pumpAndSettle();
       await tester.tap(find.text(name).last);
@@ -63,35 +76,48 @@ void main() {
     }
     await open('Notifications');
     await tester.ensureVisible(find.text('Mark sample notice read'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Mark sample notice read'));
     await tester.pumpAndSettle();
     expect(find.text('Sample notice: read'), findsOneWidget);
     await open('Withdraw funds');
     await tester.ensureVisible(find.text('Review fictional withdrawal'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Review fictional withdrawal'));
     await tester.pumpAndSettle();
     expect(find.text('Example reviewed. Wallet unchanged.'), findsOneWidget);
     await tester.ensureVisible(find.text('Reset demo'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Reset demo'));
     await tester.pumpAndSettle();
     await open('Notifications');
     expect(find.text('Sample notice: unread'), findsOneWidget);
     await tester.ensureVisible(find.text('End demo session'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('End demo session'));
     await tester.pumpAndSettle();
   });
 
   testWidgets('remaining safe sample journeys share one disposable session', (tester) async {
+    // This walkthrough traverses the expanded 12-item menu. Use a tall
+    // viewport so all options are reachable, and retain the other default-size
+    // tests for the compact layout. Do not invoke callbacks directly.
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(800, 1000);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(InvestorDemoApp(clock: () => DateTime.utc(2026, 12, 11)));
     Future<void> press(String label) async {
       final button = find.widgetWithText(FilledButton, label);
       await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
       await tester.tap(button);
       await tester.pumpAndSettle();
     }
     Future<void> open(String name) async {
       final menu = find.byType(DropdownButton<String>);
       await tester.ensureVisible(menu);
+      await tester.pumpAndSettle();
       await tester.tap(menu);
       await tester.pumpAndSettle();
       await tester.tap(find.text(name).last);
@@ -128,12 +154,14 @@ void main() {
     expect(find.text('Sample balance: USD 989.99'), findsOneWidget);
     expect(find.text('Local practice debit: USD 10.01'), findsOneWidget);
     await tester.ensureVisible(find.text('Reset demo'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Reset demo'));
     await tester.pumpAndSettle();
     await open('Profile');
     expect(find.text('Sample consent: not reviewed'), findsOneWidget);
     expect(find.text('Sample checklist: not reviewed'), findsOneWidget);
     await tester.ensureVisible(find.text('End demo session'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('End demo session'));
     await tester.pumpAndSettle();
     expect(find.text('Start demo session'), findsOneWidget);
@@ -144,12 +172,14 @@ void main() {
     Future<void> press(String label) async {
       final target = find.text(label);
       await tester.ensureVisible(target);
+      await tester.pumpAndSettle();
       await tester.tap(target);
       await tester.pumpAndSettle();
     }
     Future<void> open(String name) async {
       final menu = find.byType(DropdownButton<String>);
       await tester.ensureVisible(menu);
+      await tester.pumpAndSettle();
       await tester.tap(menu);
       await tester.pumpAndSettle();
       await tester.tap(find.text(name).last);
