@@ -30,7 +30,10 @@ export async function capturePreparationEvidence(pool:Pick<Pool,'connect'>,actor
   VALUES($1,$2,$3,$4,$5,$6::jsonb,encode(sha256(convert_to(($6::jsonb)::text,'UTF8')),'hex')) RETURNING evidence_hash`,
   [d.id,d.evidenceHash,listingId,evidence.snapshot.listing.approved_version_id,evidence.inputHash,bytes]);
   if(saved.length!==1||!hash.test(saved[0].evidence_hash))throw Error('invalid preparation receipt');
-  return {diagnosticId:d.id,revision:d.revision,diagnosticHash:d.evidenceHash,evidenceHash:saved[0].evidence_hash,sourceHash:evidence.inputHash,blockers:evidence.blockers,sourceFrozen:false as const,executionEnabled:false as const,eligibleForApproval:false as const};
+  const {rows:liabilities}=await c.query<{result:{diagnosticId:string;liabilityHash:string;executionEnabled:false;retentionEnforced:false}}>('SELECT public.capture_settlement_expense_liability_evidence($1,$2,$3) result',[actorId,d.id,saved[0].evidence_hash]);
+  const liability=liabilities[0]?.result;
+  if(liabilities.length!==1||!liability||liability.diagnosticId!==d.id||!hash.test(liability.liabilityHash)||liability.executionEnabled!==false||liability.retentionEnforced!==false)throw Error('invalid liability evidence receipt');
+  return {diagnosticId:d.id,revision:d.revision,diagnosticHash:d.evidenceHash,evidenceHash:saved[0].evidence_hash,liabilityHash:liability.liabilityHash,sourceHash:evidence.inputHash,blockers:evidence.blockers,sourceFrozen:false as const,executionEnabled:false as const,eligibleForApproval:false as const};
  });
 }
 /** Independent nonfinancial examination of the current detailed evidence revision.
@@ -50,6 +53,12 @@ export async function reviewPreparationEvidence(pool:Pick<Pool,'connect'>,actorI
   if(d.captured_by===actorId)throw Error('independent reviewer required');
   const current=await readSettlementSnapshotInTransaction(c,d.listing_id);
   if(current.inputHash!==d.source_hash)throw Error('settlement source snapshot changed');
+  // Existing pre-154 records remain historical aggregate/detailed diagnostics.
+  // New evidence is independently revalidated, without asserting protected cash or posting permission.
+  const {rows:liabilities}=await c.query<{matched:boolean}>(`SELECT e.evidence_hash=encode(sha256(convert_to(public.settlement_expense_liability_snapshot(p.listing_id,p.listing_version_id)::text,'UTF8')),'hex') matched
+   FROM public.settlement_expense_liability_evidence e JOIN public.settlement_preparation_evidence p ON p.diagnostic_id=e.diagnostic_id
+   WHERE e.diagnostic_id=$1`,[diagnosticId]);
+  if(liabilities.length>1||(liabilities.length===1&&liabilities[0].matched!==true))throw Error('settlement liability evidence changed');
   await c.query(`INSERT INTO public.settlement_preparation_evidence_reviews(diagnostic_id,evidence_hash,reviewed_by,disposition,reason)
    VALUES($1,$2,$3,$4,$5) ON CONFLICT(diagnostic_id) DO NOTHING`,[diagnosticId,evidenceHash,actorId,disposition,reason.trim()]);
   const {rows:reviews}=await c.query<{reviewed_by:string;disposition:string;reason:string;evidence_hash:string;reviewed_at:string}>(`SELECT reviewed_by,disposition,reason,evidence_hash,reviewed_at::text FROM public.settlement_preparation_evidence_reviews WHERE diagnostic_id=$1`,[diagnosticId]);
