@@ -67,8 +67,7 @@ final class SettlementRepository{
    if(net!=initial+extra||net!=settlementCents(funding['raised_cents'],signed:true))throw StateError('Capital reconciliation mismatch');
    final totals=d['totals'] as Map;
    if(originalBudget!=settlementCents(totals['calculated_target_cents'])||originalBudget!=settlementCents(plan['funding_target_cents'])||originalBudget!=settlementCents(overrun['originalTargetCents'])||expected!=settlementCents(totals['calculated_sale_cents'])){throw StateError('Approved original budget inconsistent');}
-   final expectedCash=net+sales-costs,actual=optionalSettlementCents(overrun['actualEscrowCents'],signed:true);
-   if(expectedCash!=settlementCents(overrun['expectedEscrowCents'],signed:true)||expectedCash!=settlementCents(proceeds['expectedEscrowCents'],signed:true)||actual!=optionalSettlementCents(proceeds['actualEscrowCents'],signed:true)||(overrun['reconciliationStatus']=='matched'&&actual!=expectedCash)){throw StateError('Escrow summary inconsistent');}
+   requireServerEscrowMatch(overrunExpected:overrun['expectedEscrowCents'],proceedsExpected:proceeds['expectedEscrowCents'],overrunActual:overrun['actualEscrowCents'],proceedsActual:proceeds['actualEscrowCents'],reconciliation:overrun['reconciliationStatus'] as String);
    if(await requireActor()!=party){throw StateError('Manager scope changed');}
    return CompletionSummary(listingId:listingId,reference:l['listing_number'] as String,status:l['status'] as String,version:l['version'] as int,approvedRevisionId:revision,
      expectedSales:expected,plannedCost:originalBudget,effectivePlannedCost:effectiveBudget,confirmedSales:sales,paidCosts:costs,netCapital:net,reservedProceeds:settlementCents(proceeds['reservedCents']),

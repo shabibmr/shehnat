@@ -8,9 +8,8 @@ import 'bloc/expense_event.dart';
 import 'bloc/expense_state.dart';
 typedef ExpenseDraftPicker=Future<ExpenseDraft?> Function();
 class ShipmentExpensesPage extends StatelessWidget{
- const ShipmentExpensesPage({super.key,required this.repository,required this.listingId,required this.shipmentId,required this.plannedBudget,this.pickDraft});
+ const ShipmentExpensesPage({super.key,required this.repository,required this.listingId,required this.shipmentId,this.pickDraft});
  final ExpenseRepository repository;final String listingId,shipmentId;
- final BigInt plannedBudget; // compatibility only; authoritative budget loaded again.
  final ExpenseDraftPicker? pickDraft;
  @override Widget build(BuildContext context)=>BlocProvider(key:ValueKey((repository,listingId,shipmentId)),
    create:(_)=>ExpenseBloc(repository,listingId,shipmentId)..add(const ExpenseLoad()),child:_ExpenseBody(pickDraft:pickDraft));
@@ -57,15 +56,21 @@ class _ExpenseBodyState extends State<_ExpenseBody>{
      action:ShehnatButton(label:tr('Refresh','تحديث'),onPressed:()=>bloc.add(const ExpenseLoad()))));}
    final enabled=s.canWrite&&s.storageReady&&!s.busy&&!confirming&&bloc.repo.isCurrent;
    final visibleActual=e.items.where((r)=>r.status!='rejected').fold(BigInt.zero,(n,r)=>n+(r.actual??BigInt.zero));
+   Widget row(String label,BigInt amount,String source)=>ShehnatMoneyRow(label:label,amount:expenseMoney(amount),currency:'USD',asOf:'Latest refresh',source:source);
+   const serverSource='Approved plan / expense summary',clientSource='Client comparison of server amounts',pageSource='Loaded expense page, not a server total';
    return ListView(padding:const EdgeInsets.all(ShehnatSpace.space2),children:[
      ShehnatDocHeader(title:tr('Shipment expenses','مصروفات الشحنة')),
      if(s.busy)const LinearProgressIndicator(),
      ShehnatPanel(title:tr('Approved budget and payments','الميزانية المعتمدة والمدفوعات'),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-       for(final x in {tr('Goods budget','ميزانية البضاعة'):p.goods,tr('Original approved budget','الميزانية الأصلية المعتمدة'):p.originalTotal,tr('Total planned','إجمالي المخطط'):p.total,tr('Confirmed paid','المدفوع المؤكد'):e.totalPaid,tr('Original budget less paid','الميزانية الأصلية ناقص المدفوع'):p.originalTotal-e.totalPaid,tr('Loaded non-rejected proposals','الاقتراحات المحملة غير المرفوضة'):visibleActual}.entries)
-         ShehnatMoneyRow(label:x.key,amount:expenseMoney(x.value),currency:'USD',asOf:'Latest refresh',source:'Approved plan / expense summary'),
+       row(tr('Goods budget','ميزانية البضاعة'),p.goods,serverSource),
+       row(tr('Original approved budget','الميزانية الأصلية المعتمدة'),p.originalTotal,serverSource),
+       row(tr('Total planned','إجمالي المخطط'),p.total,serverSource),
+       row(tr('Confirmed paid','المدفوع المؤكد'),e.totalPaid,serverSource),
+       row(tr('Original budget less paid','الميزانية الأصلية ناقص المدفوع'),p.originalTotal-e.totalPaid,clientSource),
+       row(tr('Loaded non-rejected proposals','الاقتراحات المحملة غير المرفوضة'),visibleActual,pageSource),
        if(s.effectiveBudget!=null)...[
          ShehnatMoneyRow(label:tr('Effective amended budget','الميزانية المعدلة الفعلية'),amount:expenseMoney(s.effectiveBudget!),currency:'USD',asOf:'Latest refresh',source:'Verified effective plan projections'),
-         ShehnatMoneyRow(label:tr('Paid vs effective budget','المدفوع مقابل الميزانية الفعلية'),amount:expenseMoney(e.totalPaid-s.effectiveBudget!),currency:'USD',asOf:'Latest refresh',source:'Server expense summary / effective plan'),
+         row(tr('Paid vs effective budget','المدفوع مقابل الميزانية الفعلية'),e.totalPaid-s.effectiveBudget!,clientSource),
        ]else Text(tr('Effective amended budget unavailable','الميزانية المعدلة الفعلية غير متاحة')),
        for(final x in p.steps.entries)Text('${p.names[x.key]}: USD ${expenseMoney(x.value)}'),
        ShehnatCallout(message:tr('Original budget excludes live-added steps. Total planned is recorded step cost, not the effective amended budget. Budget comparisons are not free escrow; the reads are not atomic.','الميزانية الأصلية تستثني الخطوات المضافة. الإجمالي المخطط ليس الميزانية المعدلة الفعلية. المقارنات ليست رصيد ضمان متاحاً؛ القراءات ليست ذرية.')),
@@ -83,7 +88,7 @@ class _ExpenseBodyState extends State<_ExpenseBody>{
        Text('${x.kind} · ${x.status}'),
        Text('${tr('Budget bucket USD','بند الميزانية بالدولار')}: ${expenseMoney(x.planned)}'),
        if(x.actual!=null)Text('${tr('Proposed USD','المقترح بالدولار')}: ${expenseMoney(x.actual!)}'),
-       if(x.paymentConfirmed)...[Text('${tr('Paid USD','المدفوع بالدولار')}: ${expenseMoney(x.paid!)}'),SelectableText(x.journalId!)],
+       if(x.paymentConfirmed)Text('${tr('Paid USD','المدفوع بالدولار')}: ${expenseMoney(x.paid!)}'),
        if(x.status=='proposed')ShehnatButton(label:tr('Overrun assessment','تقييم التجاوز'),variant:ShehnatButtonVariant.secondary,onPressed:s.busy?null:()=>quote(x)),
      ])),
      if(s.receipts.isNotEmpty)ShehnatPanel(title:tr('Saved proposal receipts','إيصالات الاقتراح المحفوظة'),child:Column(children:[
@@ -96,7 +101,6 @@ class _ExpenseBodyState extends State<_ExpenseBody>{
        Text('${tr('Reconciliation','التسوية')}: ${o.reconciliation}'),
        for(final row in s.rows)ShehnatPanel(title:row.status,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
          Text('USD ${expenseMoney(row.shortfall)}'),Text(row.reason),if(row.decisionReason!=null)Text(row.decisionReason!),
-         if(row.contributionRecorded)...[SelectableText(row.contributionId!),SelectableText(row.journalId!)],
        ])),
        if(s.hasMore)ShehnatButton(label:tr('Load more overruns','تحميل المزيد من التجاوزات'),variant:ShehnatButtonVariant.secondary,onPressed:s.busy?null:()=>bloc.add(const ExpenseMore())),
      ])),

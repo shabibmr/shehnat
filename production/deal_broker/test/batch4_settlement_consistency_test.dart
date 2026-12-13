@@ -45,4 +45,20 @@ void main(){
   test('missing payment journal is rejected',(){
     expect(()=>verifiedPaidExpenses({'paidCents':'50','hasMore':false,'items':[{'id':id,'status':'closed','paid_cents':'50','actual_amount_cents':'50','ledger_transaction_id':null}]}),throwsStateError);
   });
+
+  test('written-off collection closes without an invoice',(){
+    final collection={'collectionStatus':'written_off','receivedCents':'0','collectionClosed':true};
+    expect(verifiedCollectionClosed({'sale':null,'collection':collection}),isTrue);
+    final invoice={'status':'confirmed','expectedSaleCents':'100','invoiceAmountCents':'100','receivedCents':'40','approvedShortfallCents':'0','outstandingCents':'60','collectionStatus':'partially_paid'};
+    expect(verifiedCollectionClosed({'sale':invoice,'collection':collection}),isTrue);
+    expect(()=>verifiedCollectionClosed({'sale':null,'collection':{...collection,'collectionClosed':false}}),throwsStateError);
+    expect(()=>verifiedCollectionClosed({'sale':null,'collection':{...collection,'receivedCents':'1'}}),throwsStateError);
+    expect(()=>verifiedCollectionClosed({'sale':null,'collection':{...collection,'invoiceAmountCents':'1'}}),throwsStateError);
+  });
+  test('escrow match uses server fields and rejects a matched mismatch',(){
+    requireServerEscrowMatch(overrunExpected:'90',proceedsExpected:'90',overrunActual:'90',proceedsActual:'90',reconciliation:'matched');
+    requireServerEscrowMatch(overrunExpected:'90',proceedsExpected:'90',overrunActual:null,proceedsActual:null,reconciliation:'mismatch');
+    expect(()=>requireServerEscrowMatch(overrunExpected:'90',proceedsExpected:'100',overrunActual:'90',proceedsActual:'90',reconciliation:'mismatch'),throwsStateError);
+    expect(()=>requireServerEscrowMatch(overrunExpected:'90',proceedsExpected:'90',overrunActual:'80',proceedsActual:'80',reconciliation:'matched'),throwsStateError);
+  });
 }

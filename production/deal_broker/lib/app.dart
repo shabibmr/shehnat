@@ -172,7 +172,7 @@ class _DealBrokerAppState extends State<DealBrokerApp> {
               body:_Batch3ReadScope(key:ValueKey((api,id,shipment,expenses)),api:api,builder:(actor)=>expenses
                 ?ShipmentExpensesPage(repository:ExpenseRepository(api,(_,_,{idempotencyKey})async=>throw StateError('Expense commands disabled'),
                     actorId:actor,store:const SecureExpenseIntentStore(PlatformExpenseStorage()),newKey:()=>throw StateError('Expense commands disabled')),
-                    listingId:id,shipmentId:shipment,plannedBudget:BigInt.zero)
+                    listingId:id,shipmentId:shipment)
                 :ShipmentSalesPage(repository:SalesRepository(api,post:(_,_,{idempotencyKey})async=>throw StateError('Sales commands disabled'),
                     patch:(_,_)async=>throw StateError('Sales commands disabled'),actorId:actor,
                     store:const SecureSalesIntentStore(PlatformSalesStorage()),newKey:()=>throw StateError('Sales commands disabled')),

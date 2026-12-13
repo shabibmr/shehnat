@@ -102,9 +102,17 @@ bool completionStepFinished(Map row)=>row['status']=='verified'||(row['status']=
 
 /// Verify the server's collection projection instead of inferring closure
 /// from invoice labels or the filtered receipt history.
+/// Migration 065 closes a write-off with received cents 0 and no invoice fields.
 bool verifiedCollectionClosed(SettlementJson sale){
   final c=sale['collection'] as Map;
   final closed=c['collectionClosed'] as bool;
+  if(c['collectionStatus']=='written_off'){
+    if(!closed||settlementCents(c['receivedCents'])!=BigInt.zero){throw StateError('Invalid write-off collection');}
+    for(final field in ['expectedSaleCents','invoiceAmountCents','approvedShortfallCents','outstandingCents']){
+      if(c[field]!=null){throw StateError('Invalid write-off collection');}
+    }
+    return true;
+  }
   final invoice=sale['sale'];
   if(invoice is! Map||invoice['status']!='confirmed'){
     if(closed){throw StateError('Unconfirmed invoice cannot close collection');}
@@ -116,6 +124,14 @@ bool verifiedCollectionClosed(SettlementJson sale){
   if(c['collectionStatus']!=invoice['collectionStatus']){throw StateError('Collection status changed');}
   if(closed&&settlementCents(c['invoiceAmountCents'])!=settlementCents(c['receivedCents'])+settlementCents(c['approvedShortfallCents'])){throw StateError('Collection closure inconsistent');}
   return closed;
+}
+
+/// Compare the two server escrow projections. Capital plus receipts minus
+/// expenses omits refunds, so the client must not recompute that identity.
+void requireServerEscrowMatch({required Object? overrunExpected,required Object? proceedsExpected,required Object? overrunActual,required Object? proceedsActual,required String reconciliation}){
+  final expected=settlementCents(overrunExpected,signed:true),other=settlementCents(proceedsExpected,signed:true);
+  final actual=optionalSettlementCents(overrunActual,signed:true),proceeds=optionalSettlementCents(proceedsActual,signed:true);
+  if(expected!=other||actual!=proceeds||(reconciliation=='matched'&&actual!=expected)){throw StateError('Escrow summary inconsistent');}
 }
 
 BigInt verifiedPaidExpenses(SettlementJson data){
