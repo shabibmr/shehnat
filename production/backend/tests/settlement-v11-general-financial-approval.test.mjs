@@ -114,6 +114,10 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
   // Per-listing writer exclusion: real competing sessions, no sleeps.
   const scopedGate='finance.v11_scoped_settlement_locking_enabled';
   assert.equal((await owner.query('SELECT public.v11_scoped_settlement_locking_enabled() enabled')).rows[0].enabled,false);
+  // Verify installed row and truncate guards for every mapped source table.
+  const writerTables=["contribution_refunds","contributions","expense_overrun_requests","expense_payments","external_incoming_payment_claims","funding_requests","ledger_entries","listing_cancellations","listing_expense_retention_commitments","listing_parties","listing_shareholder_approvals","listing_versions","listings","sale_external_payment_registry","sale_payment_exception_verifications","sale_payment_exceptions","sale_proceeds_utilizations","settlement_allocations","settlement_diagnostic_revisions","settlement_distributions","settlement_expense_liability_evidence","settlement_preparation_evidence","settlement_preparation_evidence_reviews","settlement_v11_allocation_candidates","settlement_v11_candidate_reviews","settlement_v11_execution_receipts","settlement_v11_financial_decisions","settlement_v11_recovery_receipt_requests","settlement_v11_recovery_receipts","settlement_versions","settlements","shipment_amendment_requests","shipment_change_events","shipment_execution_runs","shipment_expenses","shipment_incident_reports","shipment_plan_changes","shipment_receipt_requests","shipment_resolutions","shipment_sale_evidence","shipment_sale_receipts","shipment_sale_shortfalls","shipment_sales","shipment_stage_history","shipment_step_requirements","shipment_steps","shipments"];
+  const installed=(await owner.query("SELECT c.relname table_name,t.tgname,t.tgenabled FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid JOIN pg_namespace ns ON ns.oid=c.relnamespace WHERE ns.nspname='public' AND NOT t.tgisinternal AND t.tgname IN ('a_v11_listing_writer','a_v11_writer_truncate') ORDER BY c.relname,t.tgname")).rows;
+  assert.deepEqual(installed,writerTables.flatMap(table_name=>['a_v11_listing_writer','a_v11_writer_truncate'].map(tgname=>({table_name,tgname,tgenabled:'O'}))));
   const blocker=await owner.connect(),competitor=await owner.connect();
   const scopedLock='SELECT public.lock_v11_listing_settlement_sources($1)';
   try {
@@ -138,7 +142,24 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
    const legs=JSON.stringify([{account_id:ext,amount_cents:'-1'},{account_id:n.escrow_id,amount_cents:'1'}]);
    await assert.rejects(competitor.query("SELECT public.ledger_post('disposable_writer_probe',$1,$2::jsonb)",['writer-probe:'+randomUUID(),legs]),e=>e.code==='55P03');
    await competitor.query('ROLLBACK TO SAVEPOINT escrow_writer');
-   await competitor.query('ROLLBACK');await blocker.query('ROLLBACK');
+   // Existing polymorphic bank claims may have no shipment source row.
+   // A synthetic non-escrow journal is not verified shipment evidence;
+   // its unresolved claim must still conflict with scoped execution.
+   const opaqueWallet=(await competitor.query("SELECT id FROM public.ledger_accounts WHERE kind='wallet' ORDER BY id LIMIT 1")).rows[0].id;
+   const opaqueLegs=JSON.stringify([{account_id:ext,amount_cents:'-1'},{account_id:opaqueWallet,amount_cents:'1'}]);
+   const opaqueJournal=(await competitor.query("SELECT public.ledger_post('synthetic_receipt',$1,$2::jsonb) id",['opaque-claim:'+randomUUID(),opaqueLegs])).rows[0].id;
+   const opaqueArgs=['ci-opaque',randomUUID(),randomUUID(),opaqueJournal];
+   const opaqueInsert="INSERT INTO public.external_incoming_payment_claims(account_namespace,normalized_reference,source_kind,source_id,journal_id) VALUES($1,$2,'shipment_receipt',$3,$4)";
+   await competitor.query('SAVEPOINT opaque_claim');
+   await assert.rejects(competitor.query(opaqueInsert,opaqueArgs),e=>e.code==='55P03');
+   await competitor.query('ROLLBACK TO SAVEPOINT opaque_claim');
+   await blocker.query('ROLLBACK');
+   await competitor.query(opaqueInsert,opaqueArgs);
+   // Reverse ordering: an unresolved claim writer excludes scoped settlement.
+   await blocker.query('BEGIN');
+   await assert.rejects(blocker.query(scopedLock,[n.listing_id]),e=>e.code==='55P03');
+   await blocker.query('ROLLBACK');await competitor.query('ROLLBACK');
+   assert.equal((await owner.query('SELECT count(*)::int n FROM public.external_incoming_payment_claims WHERE journal_id=$1',[opaqueJournal])).rows[0].n,0);
   } finally {await blocker.query('ROLLBACK').catch(()=>{});await competitor.query('ROLLBACK').catch(()=>{});blocker.release();competitor.release()}
   await assert.rejects(runtime.query(scopedLock,[n.listing_id]),/permission denied/i);
   await assert.rejects(runtime.query('SELECT public.v11_resolve_writer_listing($1,$2::jsonb)',['listings',JSON.stringify({id:n.listing_id})]),/permission denied/i);

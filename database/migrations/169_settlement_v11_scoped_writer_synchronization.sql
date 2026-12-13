@@ -55,7 +55,12 @@ BEGIN
  ELSIF p_table='external_incoming_payment_claims' THEN
   IF p_row->>'source_kind'='wallet_topup' THEN RETURN NULL;
   ELSIF p_row->>'source_kind'='shipment_receipt' THEN
-   SELECT shipment_id INTO STRICT sid FROM public.shipment_sale_receipts WHERE id=(p_row->>'source_id')::uuid;
+   -- The historical polymorphic claim registry has no source FK. Preserve
+   -- opaque claims (including existing bank-collision fixtures), but never
+   -- interpret one as verified receipt evidence. The trigger takes a global
+   -- maintenance barrier for unresolved claim identity.
+   SELECT shipment_id INTO sid FROM public.shipment_sale_receipts WHERE id=(p_row->>'source_id')::uuid;
+   IF NOT FOUND THEN RETURN NULL; END IF;
   ELSIF p_row->>'source_kind'='settlement_late_recovery_receipt' THEN
    SELECT s.listing_id INTO STRICT lid FROM public.settlement_v11_recovery_receipts r JOIN public.settlements s ON s.id=r.settlement_id WHERE r.id=(p_row->>'source_id')::uuid;
   ELSE RAISE EXCEPTION 'unknown incoming payment writer scope' USING ERRCODE='23514'; END IF;
@@ -95,6 +100,18 @@ BEGIN
  IF TG_TABLE_SCHEMA<>'public' THEN RAISE EXCEPTION 'invalid writer trigger schema'; END IF;
  IF TG_OP<>'INSERT' THEN before_id:=public.v11_resolve_writer_listing(TG_TABLE_NAME,to_jsonb(OLD)); END IF;
  IF TG_OP<>'DELETE' THEN after_id:=public.v11_resolve_writer_listing(TG_TABLE_NAME,to_jsonb(NEW)); END IF;
+ -- Opaque shipment claims have no listing identity. Exclude every scoped
+ -- settlement while such a claim is being written, using the same
+ -- transaction-scoped maintenance barrier as TRUNCATE. This is conservative
+ -- and does not change claim uniqueness, provenance or receipt validation.
+ IF TG_TABLE_NAME='external_incoming_payment_claims' THEN
+  IF (TG_OP<>'INSERT' AND before_id IS NULL AND to_jsonb(OLD)->>'source_kind'='shipment_receipt')
+   OR (TG_OP<>'DELETE' AND after_id IS NULL AND to_jsonb(NEW)->>'source_kind'='shipment_receipt') THEN
+   IF NOT pg_try_advisory_xact_lock(hashtextextended('shehnat:v11:writer-truncate',169)) THEN
+    RAISE EXCEPTION 'unresolved incoming payment writer busy' USING ERRCODE='55P03';
+   END IF;
+  END IF;
+ END IF;
  FOR scope_id IN SELECT DISTINCT x FROM unnest(ARRAY[before_id,after_id]) x WHERE x IS NOT NULL ORDER BY x LOOP
   IF NOT pg_try_advisory_xact_lock_shared(public.v11_listing_writer_key(scope_id)) THEN
    RAISE EXCEPTION 'listing financial writer busy' USING ERRCODE='55P03';
