@@ -15,6 +15,8 @@ class DemoSession {
   bool _sampleFundingReviewed = false;
   bool _sampleWithdrawalReviewed = false;
   bool _sampleTreasuryViewed = false;
+  bool _sampleBankReviewed = false;
+  bool _sampleProgressReviewed = false;
 
   List<int> get contributions => List.unmodifiable(_contributions);
   bool get sampleConsent => _sampleConsent;
@@ -23,6 +25,8 @@ class DemoSession {
   bool get sampleFundingReviewed => _sampleFundingReviewed;
   bool get sampleWithdrawalReviewed => _sampleWithdrawalReviewed;
   bool get sampleTreasuryViewed => _sampleTreasuryViewed;
+  bool get sampleBankReviewed => _sampleBankReviewed;
+  bool get sampleProgressReviewed => _sampleProgressReviewed;
 
   void _requireActive(DateTime now) {
     if (!activeAt(now)) throw StateError('Demo session expired.');
@@ -59,6 +63,21 @@ class DemoSession {
     _requireActive(now);
     _sampleTreasuryViewed = true;
   }
+
+  // Fixed synthetic examples: neither action changes the practice ledger.
+  void reviewSampleBank(DateTime now) {
+    _requireActive(now);
+    _sampleBankReviewed = true;
+  }
+
+  void reviewSampleProgress(DateTime now) {
+    _requireActive(now);
+    _sampleProgressReviewed = true;
+  }
+
+  // The only practice debit is a simulated contribution. Never derive a
+  // settlement, fee, profit, or payout from the fictional remaining capacity.
+  int get practiceDebitCents => _contributions.fold(0, (sum, cents) => sum + cents);
 
   int get participatedCents => _participatedCents;
   int get walletCents => initialWalletCents - _participatedCents;

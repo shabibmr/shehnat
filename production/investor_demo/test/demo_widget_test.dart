@@ -139,6 +139,46 @@ void main() {
     expect(find.text('Start demo session'), findsOneWidget);
   });
 
+  testWidgets('bank, progress and practice statement are local and reset together', (tester) async {
+    await tester.pumpWidget(InvestorDemoApp(clock: () => DateTime.utc(2026, 12, 11)));
+    Future<void> press(String label) async {
+      final target = find.text(label);
+      await tester.ensureVisible(target);
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+    }
+    Future<void> open(String name) async {
+      final menu = find.byType(DropdownButton<String>);
+      await tester.ensureVisible(menu);
+      await tester.tap(menu);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(name).last);
+      await tester.pumpAndSettle();
+    }
+    await press('Start demo session');
+    await press('Opportunities');
+    await tester.ensureVisible(find.byType(TextField));
+    await tester.enterText(find.byType(TextField), '10.01');
+    await press('Simulate contribution');
+    await open('Bank accounts');
+    expect(find.byType(TextField), findsNothing);
+    await press('Review fictional bank');
+    expect(find.textContaining('No bank account added'), findsOneWidget);
+    await open('Shipment progress');
+    await press('Review fictional milestones');
+    expect(find.textContaining('No payout recorded'), findsOneWidget);
+    await open('Wallet statement');
+    expect(find.text('Practice debits: USD 10.01'), findsOneWidget);
+    expect(find.text('Practice closing balance: USD 989.99'), findsOneWidget);
+    await press('Reset demo');
+    await open('Wallet statement');
+    expect(find.text('Practice debits: USD 0.00'), findsOneWidget);
+    expect(find.text('Practice closing balance: USD 1000.00'), findsOneWidget);
+    await open('Bank accounts');
+    expect(find.textContaining('No bank account added'), findsNothing);
+    await press('End demo session');
+  });
+
   testWidgets('timer expires the synthetic session', (tester) async {
     await tester.pumpWidget(InvestorDemoApp(
       clock: () => DateTime.utc(2026, 12, 11),

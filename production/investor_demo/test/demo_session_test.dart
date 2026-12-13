@@ -55,6 +55,24 @@ void main() {
     }
   });
 
+  test('bank and progress reviews never change the exact practice statement', () {
+    final session = DemoSession(startedAt: start);
+    session.simulate('10.01', start);
+    session.reviewSampleBank(start);
+    session.reviewSampleProgress(start);
+    expect(session.sampleBankReviewed, isTrue);
+    expect(session.sampleProgressReviewed, isTrue);
+    expect(session.practiceDebitCents, 1001);
+    expect(session.walletCents, 98999);
+    expect(session.contributions, [1001]);
+    final fresh = DemoSession(startedAt: start);
+    expect(fresh.sampleBankReviewed, isFalse);
+    expect(fresh.sampleProgressReviewed, isFalse);
+    expect(fresh.practiceDebitCents, 0);
+    expect(() => session.reviewSampleBank(session.expiresAt), throwsStateError);
+    expect(() => session.reviewSampleProgress(session.expiresAt), throwsStateError);
+  });
+
   test('expiry denies practice and a new session starts from fictional defaults', () {
     final session = DemoSession(startedAt: start);
     session.simulate('5', start);

@@ -38,6 +38,9 @@ class _DemoHomeState extends State<_DemoHome> with WidgetsBindingObserver {
     'KYC and verification': 'Sample verification status: verified for walkthrough only. Document upload and identity collection are disabled.',
     'Shipment details': 'Sample agricultural shipment. Fictional listing; no real offer or return is represented.',
     'Investment details': 'Practice contributions only. No settlement, claim or live investment record exists.',
+    'Bank accounts': 'Fixed fictional bank reference DEMO-BANK-01. No real bank details, verification documents or account submission.',
+    'Shipment progress': 'Illustrative shipment milestones only. No real shipment, settlement date or investor entitlement.',
+    'Wallet statement': 'Local practice entries only. This is not a financial statement, receipt or payment confirmation.',
     'Add funds': 'Deposits and payment providers are disabled in this demo.',
     'Withdraw funds': 'Bank selection, bank details and payouts are disabled in this demo.',
     'Profile': 'DEMO-ACCOUNT — fictional profile. No personal information is collected.',
@@ -156,6 +159,28 @@ class _DemoHomeState extends State<_DemoHome> with WidgetsBindingObserver {
           Text('Total practice contributions: ${demoUsd(session.participatedCents)}'),
           if (session.contributions.isEmpty) const Text('No practice entries yet.'),
           for (final cents in session.contributions) Text('Practice entry: ${demoUsd(cents)}'),
+        ];
+      case 'Bank accounts':
+        return [
+          const Text('Fictional bank reference: DEMO-BANK-01'),
+          FilledButton(onPressed: session.sampleBankReviewed ? null : () => _act((s, now) => s.reviewSampleBank(now)), child: const Text('Review fictional bank')),
+          if (session.sampleBankReviewed) const Text('Bank example reviewed locally. No bank account added.'),
+        ];
+      case 'Shipment progress':
+        return [
+          const Text('Illustrative milestones: funding, shipment, sale, collection, settlement review.'),
+          const Text('No milestone or payment is confirmed for a real shipment.'),
+          FilledButton(onPressed: session.sampleProgressReviewed ? null : () => _act((s, now) => s.reviewSampleProgress(now)), child: const Text('Review fictional milestones')),
+          if (session.sampleProgressReviewed) const Text('Milestone example reviewed locally. No payout recorded.'),
+        ];
+      case 'Wallet statement':
+        return [
+          Text('Practice opening balance: ${demoUsd(DemoSession.initialWalletCents)}'),
+          Text('Practice debits: ${demoUsd(session.practiceDebitCents)}'),
+          Text('Practice closing balance: ${demoUsd(session.walletCents)}'),
+          if (session.contributions.isEmpty) const Text('No practice entries yet.'),
+          for (final cents in session.contributions) Text('Local practice debit: ${demoUsd(cents)}'),
+          const Text('No external payment or settlement receipt.'),
         ];
       case 'Add funds':
         return [
