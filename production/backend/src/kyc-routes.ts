@@ -27,7 +27,7 @@ export function registerKycRoutes(app:FastifyInstance,pool:Pool,verify:Verify,st
  const a=await actor(req,pool,verify);permission(a,'application.submit');customer(a);reply.header('Cache-Control','no-store');
  try{return (await pool.query('SELECT public.kyc_read_own_application($1,$2) result',[a.id,req.params.id])).rows[0].result}catch(e){if((e as {code?:string}).code==='P0002')throw new ApiError(404,'not_found');throw e}
  });
- app.post<{Body:Upload}>('/api/v1/me/documents',{bodyLimit:7100000,schema:{security,body:body({documentType:{type:'string',enum:['photo_id','proof_of_address','trading_profile','listing_evidence','expense_evidence']},mimeType:{type:'string',enum:['application/pdf','image/jpeg','image/png']},filename:str(200),base64:str(6990508)},['documentType','mimeType','filename','base64'])},config:{rateLimit:{max:8,timeWindow:'1 minute'}}},async(req,reply)=>{
+ app.post<{Body:Upload}>('/api/v1/me/documents',{bodyLimit:7100000,schema:{security,body:body({documentType:{type:'string',enum:['photo_id','proof_of_address','trading_profile','listing_evidence','expense_evidence','bank_proof']},mimeType:{type:'string',enum:['application/pdf','image/jpeg','image/png']},filename:str(200),base64:str(6990508)},['documentType','mimeType','filename','base64'])},config:{rateLimit:{max:8,timeWindow:'1 minute'}}},async(req,reply)=>{
  const a=await actor(req,pool,verify);permission(a,'application.submit');customer(a);
  if(!store)throw new ApiError(503,'document_storage_unavailable');
  const data=decodeEvidence(req.body.base64,req.body.mimeType);

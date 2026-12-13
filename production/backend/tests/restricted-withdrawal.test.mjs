@@ -85,11 +85,24 @@ test('reviewed withdrawal HTTP: masked ownership, closed gate, bank review, coun
   const responses=await Promise.all([call(first,'POST',reviewed,body,key),call(first,'POST',reviewed,body,key)]);
   assert.deepEqual(responses.map(x=>x.statusCode).sort(),[200,201],responses.map(x=>x.body).join('\n'));
   const created=responses.find(x=>x.statusCode===201).json(),replay=responses.find(x=>x.statusCode===200).json();
+  const activityPath='/api/v1/me/activity';
+  assert.equal((await call(staffToken,'GET',activityPath)).statusCode,403);
+  const activity=await call(first,'GET',activityPath);
+  assert.equal(activity.statusCode,200,activity.body);
+  assert.deepEqual(activity.json().items.filter(e=>e.kind==='withdrawal_request').map(e=>e.id),[created.id]);
+  assert.ok(!(await call(other,'GET',activityPath)).body.includes(created.id));
+  assert.ok(!activity.body.includes('Synthetic Bank'));
+
   assert.equal(created.ownerApprovalRequired,false);assert.equal(created.replayed,false);
   assert.deepEqual(replay,{id:created.id,status:created.status,version:created.version,replayed:true});
   assert.equal(await balance(),'900');
   assert.equal((await owner.query("SELECT count(*)::int n FROM withdrawals WHERE party_id=$1",[p])).rows[0].n,1);
   const hold=(await owner.query("SELECT h.amount_cents::text,h.status FROM withdrawals w JOIN fund_holds h ON h.id=w.fund_hold_id WHERE w.id=$1",[created.id])).rows[0];
+  const statement=await call(first,'GET','/api/v1/me/wallet/transactions?from=2000-01-01&through=9999-12-31');
+  assert.equal(statement.statusCode,200,statement.body);
+  assert.equal(statement.json().summary.closingCents,'900');
+  assert.equal(statement.json().summary.withdrawalHoldCents,'100');
+  assert.equal(statement.json().summary.complianceHoldCents,'0');
   assert.deepEqual(hold,{amount_cents:'100',status:'held'});
   await owner.query("UPDATE system_settings SET value='false'::jsonb WHERE key='finance.withdrawal_requests_enabled'");opened=false;
   assert.equal((await call(first,'POST',reviewed,body,key)).json().id,created.id);

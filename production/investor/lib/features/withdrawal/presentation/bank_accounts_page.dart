@@ -1,79 +1,178 @@
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/features/access/presentation/bloc/access_bloc.dart';
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_bloc.dart';
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_state.dart';
-import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_bloc.dart';
-import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_event.dart';
-import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_state.dart';
 import 'package:shehnat_investor/router/screens.dart';
 import 'package:shehnat_investor/screens/scaffold_page.dart';
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
-import '../data/withdrawal_data.dart';
 
-/// Read-only eligible beneficiaries. This is not a full bank register or a
-/// verification service: each request returns a bounded keyset page.
+import '../data/bank_account_data.dart';
+import 'bank_accounts_cubit.dart';
+
+/// The party's own bank accounts. Finance verifies each one before money can
+/// be sent to it.
 class BankAccountsPage extends StatelessWidget {
   const BankAccountsPage({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final auth=context.read<AuthBloc>();
-    final access=context.read<AccessBloc>();
-    final session=context.watch<AuthBloc>().state;
-    final allowed=context.watch<AccessBloc>().state.canOpenWalletCommands;
-    final screen=screenById('WAL-04');
-    if(session is! AuthAuthenticated||!allowed||!auth.isCurrentSession(session.account)){
-      return ScaffoldPage(screenId:screen.id,title:screen.title,
-        purpose:'Verified investor access is required.');
+    final auth = context.read<AuthBloc>();
+    final access = context.read<AccessBloc>();
+    final session = context.watch<AuthBloc>().state;
+    final allowed = context.watch<AccessBloc>().state.canOpenWalletCommands;
+    final screen = screenById('WAL-04');
+    if (session is! AuthAuthenticated || !allowed || !auth.isCurrentSession(session.account)) {
+      return ScaffoldPage(screenId: screen.id, title: screen.title, purpose: 'Verified investor access is required.');
     }
-    final api=context.watch<InvestorApi>();
-    bool current()=>auth.isCurrentSession(session.account)&&!access.isClosed&&access.state.canOpenWalletCommands;
+    final api = context.watch<InvestorApi>();
+    bool current() => auth.isCurrentSession(session.account) && !access.isClosed && access.state.canOpenWalletCommands;
     return KeyedSubtree(
-      key:ObjectKey(session.account),
-      child:BlocProvider<ReadBloc<WithdrawalOptions>>(
-        key:ObjectKey(api),
-        create:(_)=>ReadBloc<WithdrawalOptions>(() async {
-          if(!current())throw StateError('Access changed');
-          final options=WithdrawalOptions.fromJson(await api.withdrawalOptions());
-          if(!current())throw StateError('Access changed');
-          return options;
-        },loadMore:(previous) async {
-          if(!current()||previous.nextBankCursor==null)throw StateError('Access changed');
-          final page=WithdrawalOptions.fromJson(await api.withdrawalOptions(after:previous.nextBankCursor));
-          if(!current())throw StateError('Access changed');
-          return previous.append(page);
-        })..add(const ReadRequested()),
-        child:BlocBuilder<ReadBloc<WithdrawalOptions>,ReadState<WithdrawalOptions>>(
-          builder:(context,state)=>ScaffoldPage(
-            screenId:screen.id,title:screen.title,purpose:screen.purpose,
-            children:current()?[
-              const Text('Only active verified accounts currently eligible for withdrawal are shown. This is not your complete bank account register.'),
-              const Text('Adding, editing and verifying bank accounts is not available here.'),
-              switch(state){
-                ReadLoading<WithdrawalOptions>()=>const InvestorLoading(showLabel:false),
-                ReadFailed<WithdrawalOptions>()=>const InvestorNotice(message:'Unable to load verified bank accounts. Refresh or sign in again.'),
-                ReadReady<WithdrawalOptions>(:final value,:final loadingMore,:final pageError)=>Column(
-                  crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-                    if(value.banks.isEmpty)const Text('No eligible verified bank accounts.'),
-                    for(final bank in value.banks)
-                      ListTile(
-                        title:Text(bank.name),
-                        subtitle:Text(bank.lastFour==null?'Account suffix unavailable':'•••• ${bank.lastFour}'),
-                        trailing:bank.isDefault==true?const Text('Default'):null,
-                      ),
-                    if(pageError!=null)const InvestorNotice(message:'Unable to load more banks. Retry or refresh.'),
-                    if(loadingMore)const InvestorLoading(showLabel:false),
-                    if(value.hasMoreBanks)ScreenButton(label:'Load more verified banks',onPressed:loadingMore?null:()=>context.read<ReadBloc<WithdrawalOptions>>().add(const ReadMoreRequested())),
-                  ],
-                ),
-              },
-              ScreenButton(label:'Refresh bank accounts',onPressed:state is ReadLoading<WithdrawalOptions>?null:()=>context.read<ReadBloc<WithdrawalOptions>>().add(const ReadRequested())),
-            ]:const [],
-          ),
+      key: ObjectKey(session.account),
+      child: BlocProvider(
+        key: ObjectKey(api),
+        create: (_) => BankAccountsCubit(api, isCurrent: current)..load(),
+        child: BlocBuilder<BankAccountsCubit, BankAccountsState>(
+          builder: (context, state) {
+            final cubit = context.read<BankAccountsCubit>();
+            return ScaffoldPage(
+              screenId: screen.id,
+              title: screen.title,
+              purpose: screen.purpose,
+              children: current()
+                  ? [
+                      if (state.busy) const InvestorLoading(showLabel: false),
+                      if (state.message != null) InvestorNotice(message: state.message!),
+                      if (state.loadFailed) const InvestorNotice(message: 'Unable to load bank accounts. Refresh or sign in again.'),
+                      if (!state.busy && !state.loadFailed && state.accounts.isEmpty) const Text('No bank accounts added yet.'),
+                      for (final account in state.accounts)
+                        ListTile(
+                          title: Text(account.bankName),
+                          subtitle: Text([
+                            account.lastFour == null ? 'Account suffix unavailable' : '•••• ${account.lastFour}',
+                            account.statusLabel,
+                            if (account.status == 'rejected') ?account.decisionReason,
+                          ].join(' · ')),
+                          trailing: IconButton(
+                            tooltip: 'Remove ${account.bankName}',
+                            icon: const Icon(Icons.delete_outline),
+                            onPressed: state.busy ? null : () => _confirmRemove(context, cubit, account),
+                          ),
+                        ),
+                      if (state.nextCursor != null)
+                        ScreenButton(label: 'Load more accounts', onPressed: state.busy ? null : cubit.more),
+                      if (state.countries.isNotEmpty) _AddAccountForm(countries: state.countries, busy: state.busy),
+                      ScreenButton(label: 'Refresh bank accounts', onPressed: state.busy ? null : cubit.load),
+                    ]
+                  : const [],
+            );
+          },
         ),
       ),
     );
   }
+
+  Future<void> _confirmRemove(BuildContext context, BankAccountsCubit cubit, OwnBankAccount account) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text('Remove ${account.bankName}?'),
+        content: const Text('You will not be able to withdraw to this account.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('Keep')),
+          TextButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('Remove')),
+        ],
+      ),
+    );
+    if (confirmed == true && !cubit.isClosed) await cubit.remove(account);
+  }
+}
+
+class _AddAccountForm extends StatefulWidget {
+  const _AddAccountForm({required this.countries, required this.busy});
+  final List<({String id, String name})> countries;
+  final bool busy;
+
+  @override
+  State<_AddAccountForm> createState() => _AddAccountFormState();
+}
+
+class _AddAccountFormState extends State<_AddAccountForm> {
+  final _bank = TextEditingController(), _holder = TextEditingController(),
+      _iban = TextEditingController(), _number = TextEditingController(), _swift = TextEditingController();
+  String? _country, _error;
+  XFile? _proof;
+
+  @override
+  void dispose() {
+    for (final c in [_bank, _holder, _iban, _number, _swift]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _pick() async {
+    final file = await openFile(acceptedTypeGroups: const [
+      XTypeGroup(label: 'PDF and images', extensions: ['pdf', 'jpg', 'jpeg', 'png'], mimeTypes: ['application/pdf', 'image/jpeg', 'image/png'], uniformTypeIdentifiers: ['com.adobe.pdf', 'public.jpeg', 'public.png']),
+    ]);
+    if (file != null && mounted) setState(() => _proof = file);
+  }
+
+  Future<void> _submit() async {
+    final proof = _proof;
+    if (_country == null || proof == null ||
+        [_bank, _holder, _swift].any((c) => c.text.trim().isEmpty) ||
+        (_iban.text.trim().isEmpty && _number.text.trim().isEmpty)) {
+      setState(() => _error = 'Fill in the country, bank, holder, SWIFT/BIC, an IBAN or account number, and attach proof.');
+      return;
+    }
+    final cubit = context.read<BankAccountsCubit>();
+    final length = await proof.length();
+    if (length <= 0 || length > 5 * 1024 * 1024) {
+      if (mounted) setState(() => _error = 'Choose a PDF, JPEG or PNG file up to 5 MiB.');
+      return;
+    }
+    final bytes = await proof.readAsBytes();
+    if (!mounted || cubit.isClosed) return;
+    setState(() => _error = null);
+    await cubit.add(NewBankAccount(
+      countryId: _country!, bankName: _bank.text, holderName: _holder.text, iban: _iban.text,
+      accountNumber: _number.text, swiftCode: _swift.text, proofName: proof.name, proofBytes: bytes,
+    ));
+  }
+
+  Widget _field(TextEditingController controller, String label, int limit) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: TextField(controller: controller, enabled: !widget.busy, maxLength: limit,
+      autocorrect: false, enableSuggestions: false,
+      decoration: InputDecoration(labelText: label, counterText: '')),
+  );
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text('Add a bank account', style: Theme.of(context).textTheme.titleMedium),
+      DropdownButtonFormField<String>(
+        initialValue: _country,
+        isExpanded: true,
+        decoration: const InputDecoration(labelText: 'Bank country'),
+        items: [for (final c in widget.countries) DropdownMenuItem(value: c.id, child: Text(c.name))],
+        onChanged: widget.busy ? null : (v) => setState(() => _country = v),
+      ),
+      const SizedBox(height: 12),
+      _field(_bank, 'Bank name', 200),
+      _field(_holder, 'Account holder name', 200),
+      _field(_iban, 'IBAN (if the account has one)', 50),
+      _field(_number, 'Account number (if there is no IBAN)', 50),
+      _field(_swift, 'SWIFT/BIC', 20),
+      if (_proof != null) Text('Proof: ${_proof!.name}'),
+      ScreenButton(label: 'Choose bank proof', onPressed: widget.busy ? null : _pick),
+      const Text('A recent bank statement or bank letter showing your name and the account number.'),
+      if (_error != null) InvestorNotice(message: _error!),
+      ScreenButton(label: 'Submit for verification', onPressed: widget.busy ? null : _submit),
+    ],
+  );
 }

@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/features/activity/domain/account_event.dart';
 import 'dart:async';
 import 'package:shehnat_investor/models/records.dart';
 import 'package:shehnat_investor/features/discovery/presentation/bloc/discovery_bloc.dart';
@@ -27,8 +28,13 @@ final class FinancialScope {
     return _discovery??=create();
   }
   ReadBloc<List<ListingSummary>>? _listings;
+  ReadBloc<List<AccountEvent>>? _activity;
+  ReadBloc<List<AccountEvent>> get activity {
+    _ensureOpen();
+    return _activity ??= _start(_repository.activity);
+  }
   ReadBloc<WalletSnapshot>? _wallet;
-  ReadBloc<WalletTransactions>? _transactions;
+  WalletStatementBloc? _recentWalletActivity;
   WalletStatementBloc? _statement;
   ReadBloc<PortfolioData>? _portfolio;
   ReadBloc<PostedReturns>? _returns;
@@ -55,9 +61,12 @@ final class FinancialScope {
     return _wallet ??= _start(_repository.wallet);
   }
 
-  ReadBloc<WalletTransactions> get transactions {
+  WalletStatementBloc get recentWalletActivity {
     _ensureOpen();
-    return _transactions ??= _start(_repository.transactions);
+    return _recentWalletActivity ??= WalletStatementBloc(
+      _repository.transactions,
+      limit: WalletStatementBloc.recentActivitySize,
+    )..add(const WalletStatementRefreshRequested());
   }
 
   WalletStatementBloc get walletStatement {
@@ -125,6 +134,8 @@ final class FinancialScope {
 
   void refreshDashboardReads(){
     _ensureOpen();
+    _recentWalletActivity?.add(const WalletStatementRefreshRequested());
+    _activity?.add(const ReadRequested());
     _wallet?.add(const ReadRequested());
     _listings?.add(const ReadRequested());
     _portfolio?.add(const ReadRequested());
@@ -146,8 +157,9 @@ final class FinancialScope {
 
   void refreshWalletReads() {
     _ensureOpen();
+    _activity?.add(const ReadRequested());
     _wallet?.add(const ReadRequested());
-    _transactions?.add(const ReadRequested());
+    _recentWalletActivity?.add(const WalletStatementRefreshRequested());
     _statement?.add(const WalletStatementRefreshRequested());
     // Participation uses its own wallet snapshot; refresh already-open contexts.
     for(final bloc in _participations.values) {
@@ -177,8 +189,9 @@ final class FinancialScope {
     await Future.wait<void>([
       if (_discovery != null) _discovery!.close(),
       if (_listings != null) _listings!.close(),
+      if (_activity != null) _activity!.close(),
       if (_wallet != null) _wallet!.close(),
-      if (_transactions != null) _transactions!.close(),
+      if (_recentWalletActivity != null) _recentWalletActivity!.close(),
       if (_statement != null) _statement!.close(),
       if (_portfolio != null) _portfolio!.close(),
       if (_returns != null) _returns!.close(),
@@ -193,8 +206,9 @@ final class FinancialScope {
     _participations.clear();
     _discovery = null;
     _listings = null;
+    _activity = null;
     _wallet = null;
-    _transactions = null;
+    _recentWalletActivity = null;
     _statement = null;
     _portfolio = null;
     _returns = null;

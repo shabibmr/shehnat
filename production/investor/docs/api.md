@@ -23,3 +23,17 @@ The paths below are relative to `/api/v1`. The client inventory is [endpoints.da
 | Equity | GET `/me/equity`, `/me/equity/treasury` | Server-authorized equity and own posted distributions. The app reads posted amounts. |
 
 The backend remains authoritative for restrictions, command authorization and execution gates. See [release acceptance](RELEASE_ACCEPTANCE.md) for exact evidence and remaining operational checks.
+
+### Recent account activity
+
+GET /api/v1/me/activity returns at most 20 events for the authenticated customer. The server orders by event time, ID and kind descending. Wallet journals are netted per actor and journal. Top-up and withdrawal request timestamps describe creation only. Delivered in-app notifications expose no message, token or payload. No external payment or settlement state is inferred. Requires migration 151. Older deployments must surface an unavailable panel.
+
+### Posted wallet date filter
+
+GET /api/v1/me/wallet/transactions accepts paired from and through dates in YYYY-MM-DD. Both UTC calendar days are inclusive. Filtering occurs before the existing journal grouping and cursor limit. Missing pairs, impossible dates and reversed ranges are invalid. A filtered page contains net journal values only. No opening balance, closing balance or receipt is derived from the page.
+
+### Wallet period balances (B10-15)
+
+Dated transaction reads include a USD summary across the authenticated party's posted wallet journals. Opening includes postings before the first UTC day. Closing includes postings through the selected last UTC day, limited to records available at asOf. Credits and debits are positive magnitudes after netting each journal. Withdrawal and compliance hold balances at the cutoff are separate. Type, direction and cursor affect rows only.
+
+The SHA-256 snapshot covers the party, dates, immutable period journal identities and totals. It detects changes between pages. It does not grant access or certify a receipt. The client clears changed pages and checks journal counts and sums on unfiltered completion. Legacy responses without a summary display no inferred totals.

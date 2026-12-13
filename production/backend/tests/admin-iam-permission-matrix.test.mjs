@@ -64,11 +64,31 @@ const routes=[
   read('/withdrawals','treasury.manage'),
   write('POST','/withdrawals/'+target+'/decision','treasury.manage',{version:1,action:'reject',reason:'Synthetic'}),
   write('POST','/expenses/'+target+'/decision','treasury.manage',{version:1,action:'reject',reason:'Synthetic'}),
+  read('/bank-accounts','bank.verify'),
+  read('/bank-accounts/'+target,'bank.verify'),
+  read('/bank-accounts/'+target+'/proof','bank.verify'),
+  write('POST','/bank-accounts/'+target+'/decision','bank.verify',{version:1,action:'reject',reason:'Synthetic'}),
+  read('/manual-topups/options','treasury.manage'),
+  read('/manual-topups/parties?q=synthetic','treasury.manage'),
+  write('POST','/manual-topups/proof','treasury.manage',{partyId:target,filename:'proof.pdf',mimeType:'application/pdf',base64:'JVBERi0='}),
+  write('POST','/manual-topups','treasury.manage',{partyId:target,amountCents:'100',receivingAccountRef:'SYNTHETIC',bankReference:'SYNTHETIC',payerName:'Synthetic',receivedOn:'2026-12-01',proofDocumentVersionId:target}),
+  read('/manual-topups','treasury.manage'),
+  read('/manual-topups/'+target,'treasury.manage'),
+  read('/manual-topups/'+target+'/proof','treasury.manage'),
+  write('POST','/manual-topups/'+target+'/decision','treasury.manage',{version:1,action:'approve'}),
+  read('/withdrawals/'+target+'/payout','treasury.manage'),
+  read('/withdrawals/'+target+'/payout/proof','treasury.manage'),
+  write('POST','/withdrawals/'+target+'/payout/proof','treasury.manage',{filename:'proof.pdf',mimeType:'application/pdf',base64:'JVBERi0='}),
+  write('POST','/withdrawals/'+target+'/payout','treasury.manage',{version:1,action:'confirm'}),
+  read('/manual-topups/reversals','treasury.manage'),
+  read('/manual-topups/'+target+'/reversal','treasury.manage'),
+  write('POST','/manual-topups/'+target+'/reversal','treasury.manage',{reason:'Synthetic'}),
+  write('POST','/manual-topups/reversals/'+target+'/decision','treasury.manage',{version:1,action:'approve'}),
   read('/identity',null),
   read('/directory',null),
   write('PATCH','/directory/'+target,null,{version:1,action:'grant_role',value:'reviewer',reason:'Synthetic reason'}),
 ];
-const owner=['application.review','application.approve','listing.review','listing.approve','settings.manage','treasury.manage'];
+const owner=['application.review','application.approve','listing.review','listing.approve','settings.manage','treasury.manage','bank.verify'];
 const reviewer=['application.review','application.approve','listing.review','listing.approve'];
 const finance=['treasury.manage','bank.verify'];
 const operations=[];

@@ -88,6 +88,7 @@ class InvestorFixture {
   };
   bool? currentVerification;
   bool listingsFailure=false;
+  List<Map<String,dynamic>> accountEvents = [];
   bool portfolioHasMore=false;
   Map<String, dynamic>? portfolioSummary;
   Map<String, dynamic>? progressScheduleFields;
@@ -97,6 +98,14 @@ class InvestorFixture {
   List<Map<String,dynamic>> moreBankOptions=[];
   List<Map<String,dynamic>> bankOptions=[];
   int bankOptionsReads=0;
+  List<Map<String,dynamic>> ownBanks=[];
+  List<Map<String,dynamic>> moreOwnBanks=[];
+  bool ownBanksFailure=false;
+  String? addBankError;
+  int ownBankReads=0;
+  final bankUploads=<Map<String,dynamic>>[];
+  final addedBanks=<Map<String,dynamic>>[];
+  final removedBanks=<String>[];
   bool topUpHasMore=false;
   bool topUpInitiationEnabled=false;
   String? topUpCursor;
@@ -106,6 +115,7 @@ class InvestorFixture {
   int walletReads=0;
   bool statementJourney=false;
   final statementQueries=<Map<String,String>>[];
+  List<Map<String, dynamic>>? recentWalletItems;
   final portfolioQueries=<Map<String,String>>[];
   bool failStatementPage=false;
   bool hideFundedListing=false;
@@ -142,6 +152,22 @@ class InvestorFixture {
         if(!profilePermission)return http.Response(jsonEncode({'code':'forbidden'}),403);
         profileName=profilePatches.last['displayName'] as String;profileVersion++;
         body={'id':'party-1','display_name':profileName,'version':profileVersion};
+      }else if(path=='/api/v1/me/bank-accounts'&&r.method=='GET'){
+        ownBankReads++;
+        if(ownBanksFailure)return http.Response(jsonEncode({'code':'unavailable'}),503);
+        final after=r.url.queryParameters['after'];
+        body={'items':after==null?ownBanks:moreOwnBanks,
+          'nextCursor':after==null&&moreOwnBanks.isNotEmpty&&ownBanks.isNotEmpty?ownBanks.last['id']:null};
+      }else if(path=='/api/v1/me/documents'&&r.method=='POST'){
+        bankUploads.add(Map<String,dynamic>.from(jsonDecode(r.body) as Map));
+        body={'documentVersionId':'proof-version-1'};
+      }else if(path=='/api/v1/me/bank-accounts'&&r.method=='POST'){
+        if(addBankError!=null)return http.Response(jsonEncode({'code':addBankError}),409);
+        addedBanks.add(Map<String,dynamic>.from(jsonDecode(r.body) as Map));
+        body={'id':'bank-new','status':'pending','version':1,'replayed':false};
+      }else if(path.startsWith('/api/v1/me/bank-accounts/')&&path.endsWith('/remove')){
+        removedBanks.add(path);ownBanks=[];
+        body={'id':'bank-1','version':2,'removed':true};
       }else if (r.method == 'POST' && path.endsWith('/contributions')) {
         final key = r.headers['Idempotency-Key']!;
         final amount = (jsonDecode(r.body) as Map)['amountCents'] as String;
@@ -239,6 +265,8 @@ class InvestorFixture {
       } else if (path == '/api/v1/me/equity/treasury') {
         if (!equityEligible) return http.Response(jsonEncode({'code':'equity_forbidden'}),403);
         body={'currency':'USD','items':[],'nextCursor':null,'financialExecutionEnabled':false,'capitalStatementAvailable':false};
+      } else if (path == '/api/v1/me/activity') {
+        body={'items':accountEvents};
       } else if (path == '/api/v1/me/wallet') {
         walletReads++;
         body = {
@@ -266,7 +294,14 @@ class InvestorFixture {
           'hasMore':!older&&topUpHasMore,'nextCursor':older?null:topUpCursor};
       } else if (path == '/api/v1/me/wallet/transactions') {
         statementQueries.add(r.url.queryParameters);
-        if (!statementJourney) {
+        final recent = recentWalletItems;
+        if (r.url.queryParameters['limit'] == '5' && recent != null) {
+          final items = recent.take(5).toList();
+          body = {
+            'items': items,
+            'nextCursor': recent.length > items.length ? items.last['id'] : null,
+          };
+        } else if (!statementJourney) {
           body = {'items': [], 'nextCursor': null};
         } else {
           const latest = '00000000-0000-4000-8000-000000000003';

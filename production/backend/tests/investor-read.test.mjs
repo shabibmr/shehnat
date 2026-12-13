@@ -48,7 +48,7 @@ test('discovery filters are bound and page size is capped',async()=>{
 });
 test('wallet filters remain party scoped',async()=>{
  const queries=[];const app=await buildApp(config,poolFor([[]],queries),verify);
- try{const r=await app.inject({url:'/api/v1/me/wallet/transactions?kind=listing_investor_funding&direction=debit',headers:{authorization:'Bearer a'}});assert.equal(r.statusCode,200,r.body);assert.deepEqual(queries[0].args,[party,null,51,'listing_investor_funding','debit']);assert.match(queries[0].sql,/sum\(e\.amount_cents\)::text/);assert.match(queries[0].sql,/GROUP BY t\.id/);assert.match(queries[0].sql,/HAVING .*sum\(e\.amount_cents\)>0/)}finally{await app.close()}
+ try{const r=await app.inject({url:'/api/v1/me/wallet/transactions?kind=listing_investor_funding&direction=debit',headers:{authorization:'Bearer a'}});assert.equal(r.statusCode,200,r.body);assert.deepEqual(queries[0].args,[party,null,51,'listing_investor_funding','debit',null,null]);assert.match(queries[0].sql,/sum\(e\.amount_cents\)::text/);assert.match(queries[0].sql,/GROUP BY t\.id/);assert.match(queries[0].sql,/HAVING .*sum\(e\.amount_cents\)>0/)}finally{await app.close()}
 });
 
 test('approved shareholder investor projection uses only anonymous disclosure fields',async()=>{
@@ -91,5 +91,24 @@ test('changed portfolio fingerprint fails closed before returning another page',
  try{
   const response=await app.inject({url:'/api/v1/me/portfolio?offset=1&snapshot='+'b'.repeat(64),headers:{authorization:'Bearer a'}});
   assert.equal(response.statusCode,409,response.body);assert.equal(response.json().code,'financial_snapshot_changed');
+ }finally{await app.close()}
+});
+
+test('wallet statement rejects incomplete, reversed and invalid UTC dates before reading entries',async()=>{
+ const queries=[];
+ const app=await buildApp(config,poolFor([[{provisioned:true,items:[],summary:{
+   openingCents:'0',creditsCents:'0',debitsCents:'0',closingCents:'0',journalCount:'0',
+   withdrawalHoldCents:'0',complianceHoldCents:'0',snapshot:fingerprint,asOf:'2024-03-01T00:00:00Z'
+ }}]],queries),verify);
+ const read=q=>app.inject({url:'/api/v1/me/wallet/transactions?'+q,headers:{authorization:'Bearer a'}});
+ try{
+  for(const q of ['from=2026-01-01','through=2026-01-01','from=2026-02-29&through=2026-03-01','from=2026-03-02&through=2026-03-01']){
+   assert.equal((await read(q)).statusCode,400,q);
+  }
+  assert.equal(queries.length,0);
+  const result=await read('from=2024-02-29&through=2024-02-29&direction=credit');
+  assert.equal(result.statusCode,200,result.body);
+  assert.equal(result.json().summary.from,'2024-02-29');
+  assert.deepEqual(queries[0].args,[party,null,51,null,'credit','2024-02-29','2024-02-29']);
  }finally{await app.close()}
 });

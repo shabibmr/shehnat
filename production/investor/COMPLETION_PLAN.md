@@ -1025,3 +1025,17 @@ Batch 02 can continue existing Firebase/session verification once the foundation
 The highest development priority should be the complete commercial journey: verified onboarding, bank accounts, deposits, investments, settlements and withdrawals.
 
 Planning source: preceding Investor App deployment readiness audit and comprehensive completion plan dated 12 December 2026. Branch names, priorities and proposed workflows are subject to verification against existing requirements. This tracking issue does not authorize deployment, live migrations or financial activation.
+
+### Reconciliation at 90b5357a
+
+The 15 batches retain all Issue #93 numbered requirements. B06-05 lacks an authorized expected settlement schedule. B06-06 has the merged #127 wallet preview only. B07-03–06 now cover stale continuation rejection and filtering by listing lifecycle (see PORTFOLIO_BATCH07.md). PRs #116 and #119 supply operational schedule and collection data only. Browser checkpoint #119 run 49044719160 was followed by #120, #123 and #127. Preserve 25 backend residuals and all release gates.
+
+### Issue #93 engineering checkpoint · PRs #128 and #129
+
+#128 merged at 5dbe0e576e2b4209a04f6b5b988e04e7eeb452eb. B07-03–06 gained listing filters and stale-page detection. Active, completed and cancelled describe listings. Posted allocations remain separate. No expected settlement date or terminal settlement flag is authorized.
+
+#129 candidate covers B06-06 for wallet journals, request creation and inbox deliveries. B10-15 covers inclusive UTC posting dates across cursor pages. B10-16 uses the server journal ID, posted time, exact net direction and ledger code. Opening and closing balances, entry-level detail, receipts and authorized exports remain outstanding. No changes to execution rules or staging acceptance.
+
+### Batch 10 · period balance increment
+
+B10-15 extends the #129 date range with an actor-scoped ledger summary and change detection. Tests cover multi-entry journals, empty periods, posted holds, filtered continuation and exact reconciliation. Statement exports, receipt issuance, policy approvals, consolidated browser acceptance and staging UAT remain outstanding. No new migration or posting command.
