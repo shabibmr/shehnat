@@ -28,6 +28,7 @@ import 'package:shehnat_investor/features/investor_data/presentation/financial_s
 import 'package:shehnat_investor/features/wallet_statement/presentation/wallet_statement_view.dart';
 
 import 'submission.dart';
+import 'data.dart' show ShipmentCollection;
 
 String _amount(String cents) => usdAmountFromCents(cents);
 const _gap = SizedBox(height: 24);
@@ -846,6 +847,38 @@ class PortfolioPage extends StatelessWidget {
   );
 }
 
+class ShipmentCollectionView extends StatelessWidget {
+  const ShipmentCollectionView({super.key, required this.collection});
+  final ShipmentCollection? collection;
+
+  @override
+  Widget build(BuildContext context) {
+    final value = collection;
+    if (value == null) return const Text('Collection information unavailable.');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 12),
+        Text('Collection status · ${value.label}'),
+        Text('Collection closed · ${value.closed ? 'Yes' : 'No'}'),
+        if (value.expectedSaleCents != null)
+          Text('Expected shipment sale · USD ${_amount(value.expectedSaleCents!)}'),
+        if (value.invoiceAmountCents != null)
+          Text('Confirmed shipment invoice · USD ${_amount(value.invoiceAmountCents!)}'),
+        if (value.receivedCents != null)
+          Text('Recorded shipment receipts · USD ${_amount(value.receivedCents!)}'),
+        if (value.approvedShortfallCents != null)
+          Text('Approved shipment shortfall · USD ${_amount(value.approvedShortfallCents!)}'),
+        if (value.outstandingCents != null)
+          Text('Outstanding shipment collection · USD ${_amount(value.outstandingCents!)}'),
+        const ShehnatCallout(
+          message: 'Shipment-wide collection only; this is not your settlement or personal return.',
+        ),
+      ],
+    );
+  }
+}
+
 class InvestmentDetailPage extends StatelessWidget {
   const InvestmentDetailPage({super.key,required this.listingId,this.versionId});
   final String listingId;
@@ -970,6 +1003,7 @@ class InvestmentDetailPage extends StatelessWidget {
                   Text('Planned start · day ${shipment.plannedStartDays}'),
                   for (final milestone in shipment.milestones)
                     Text('Stage ${milestone.stage} recorded ${milestone.recordedAt}'),
+                  ShipmentCollectionView(collection: shipment.collection),
                 ],
               ),
             ),

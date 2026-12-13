@@ -1,6 +1,6 @@
 # Investor Batch 07 — portfolio, shipment progress and settlement
 
-Issue #93, baseline main `17cae58b20253b10eaba3f4e90ce0c01356dfeab` after PR #115. This is a read-only candidate for B07-07/08, not settlement completion.
+Issue #93, baseline main `17cae58b20253b10eaba3f4e90ce0c01356dfeab` after PR #115. PR #116 merged engineering scope for B07-07/08 at fdfc152e13b8d0d49804e5a0153db3dbd6353bf7; not settlement completion.
 
 | Requirement | Disposition |
 |---|---|
@@ -9,7 +9,7 @@ Issue #93, baseline main `17cae58b20253b10eaba3f4e90ce0c01356dfeab` after PR #11
 | B07-03–04 | Partial: snapshot fingerprint and stale recovery implemented; concurrency/scale acceptance outstanding. |
 | B07-05 | Historical version identity pinned in existing reads; integrated acceptance pending. |
 | B07-06 | Partial: account-wide active/completed/other counts merged #114; detailed lifecycle and settlement state remain. |
-| B07-07–08 | Candidate: existing migration 065/143 original/effective cycle durations, funding timestamp, revised expected operational completion and server-reported lateness; optional/historical/unfunded schedule handling. Six regression tests authored. No step forecast or external notice inferred. |
+| B07-07–08 | Merged #116: existing migration 065/143 original/effective cycle durations, funding timestamp, revised expected operational completion and server-reported lateness; optional/historical/unfunded schedule handling. Six regression tests authored. No step forecast or external notice inferred. |
 | B07-09 | Open: approved document access scope, ownership and download contracts. |
 | B07-10–20 | Blocked/partial: approved settlement rules, immutable source/approval, exact allocation, atomic posting, replay and receipt. Preserve POL-09/14 and BE-21/22 residuals. |
 | B07-21–23 | Partial: existing own posted allocation/return reads and shared refresh; authoritative complete statement, posted producer and actual reconciliation remain. |
@@ -18,4 +18,4 @@ Issue #93, baseline main `17cae58b20253b10eaba3f4e90ce0c01356dfeab` after PR #11
 
 Contract: `GET /api/v1/listings/:id/progress?versionId=...` retains the exact holding revision. Migration 143 permits a historical holding but migration 065 schedule is nullable when no longer current. Both cycles may still be returned. No client clock, expected settlement payment date or implied on-time status. Legacy responses without these fields remain readable. The server's `late` flag is only displayed when true; no delay policy invented. Invalid schedule fields or contradictory cycles fail closed. Existing monetary amounts unchanged.
 
-Remaining: shipment-level collection projection requires explicit field/visibility review before presentation; detailed operational notices remain POL-15 dependent. Batch 10 date range, receipts and exports need authoritative period/report contracts; no loaded-page completeness or inferred opening balances. No API/migration changes, deployment or financial activation. Exact-head CI, consolidated browser and staging UAT mandatory. All 134 findings and 25 backend residuals retained.
+Collection iteration: reviewed migrations 060/065/143 and SHIPMENT_AMENDMENTS.md (safe investor projection). Candidate consumes known collectionStatus, independent collectionClosed, and exact-cent amounts in confirmed original sale, awaiting-sale and zero-recovery write-off shapes. Historical omitted/null collection stays unavailable. No buyer identities, private evidence, financial entitlement or settlement inference. Seven new regressions authored; CI pending. Remaining: detailed operational notices remain POL-15 dependent. Batch 10 date range, receipts and exports need authoritative period/report contracts; no loaded-page completeness or inferred opening balances. No API/migration changes, deployment or financial activation. Exact-head CI, consolidated browser and staging UAT mandatory. All 134 findings and 25 backend residuals retained.
