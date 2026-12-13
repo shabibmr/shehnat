@@ -83,10 +83,17 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
   const calc=(await owner.query("SELECT public.calculate_settlement_v11_reference($1::jsonb,0,100,0,0,600000,NULL,NULL,NULL) result",[JSON.stringify([{id:randomUUID(),source:'investor',party_id:wallet.party_id,amount_cents:'100'}])])).rows[0].result;
   const zero=(await owner.query('SELECT public.v11_general_settlement_distribution_plan($1::jsonb,$2,$3) result',[JSON.stringify(calc),wallet.party_id,n.escrow_id])).rows[0].result;
   assert.deepEqual(zero.distributions,[]);assert.deepEqual(zero.journalLines,[]);assert.equal(zero.monetaryJournalRequired,false);
-  // Old historical fixture remains pinned to its old rule and cannot be approved under v1.1.
-  const old=(await owner.query('SELECT f.*,r.activated_by maker FROM public.ci_sale_race_fixture f JOIN public.shipment_execution_runs r ON r.shipment_id=f.shipment_id')).rows[0];
-  assert.ok(old);
+  // Independently construct a fully collected historical-rule listing. Do not
+  // depend on another test's transient race fixture or repin an existing rule.
+  const historicalFixture=template.replaceAll('ci_sale_race_fixture','ci_v11_historical_approval_fixture').replace(anchor,extra+anchor);
+  assert.notEqual(historicalFixture,template);
+  await owner.query(historicalFixture);
+  const old=(await owner.query('SELECT f.*,r.activated_by maker FROM public.ci_v11_historical_approval_fixture f JOIN public.shipment_execution_runs r ON r.shipment_id=f.shipment_id')).rows[0];
+  assert.ok(old);assert.notEqual(old.listing_id,n.listing_id);
+  const pinned=(await owner.query('SELECT r.calculation_version,r.parameters FROM public.listings l JOIN public.listing_versions v ON v.id=l.approved_version_id JOIN public.financial_rule_versions r ON r.id=v.financial_rule_version_id WHERE l.id=$1',[old.listing_id])).rows[0];
+  assert.equal(pinned.calculation_version,'test');assert.notEqual(pinned.parameters.policy,'SHEHNAT-FBR-001-v1.1');
   const historical=await prepare(old.listing_id,old.maker,old.finance_id);
+  assert.equal(historical.c.candidate.calculation.distributable,c.candidate.calculation.distributable);
   const oldArgs=[old.finance_id,historical.p.diagnosticId,historical.c.candidateHash,'approve_settlement','Historical rule denial'];
   await tx.query('BEGIN ISOLATION LEVEL REPEATABLE READ');await tx.query("UPDATE public.system_settings SET value='true'::jsonb WHERE key=$1",[gate]);
   await reject(decide,oldArgs,/approved pinned v1.1 rule required/);
@@ -94,7 +101,7 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
   assert.equal(returned.financialApproval,false);assert.equal(returned.postingAuthorized,false);await tx.query('ROLLBACK');
  }finally{
   await tx.query('ROLLBACK').catch(()=>{});tx.release();
-  await owner.query('DROP TABLE IF EXISTS public.ci_v11_approval_fixture');
+  await owner.query('DROP TABLE IF EXISTS public.ci_v11_approval_fixture, public.ci_v11_historical_approval_fixture');
   await runtime.end();await owner.end();
  }
 });
