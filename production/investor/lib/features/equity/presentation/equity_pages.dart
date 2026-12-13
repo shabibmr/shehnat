@@ -11,6 +11,7 @@ import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_b
 import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_event.dart';
 import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_state.dart';
 import 'package:shehnat_investor/money.dart';
+import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/screens/scaffold_page.dart';
 import '../data/equity_statement.dart';
 
@@ -100,11 +101,21 @@ class TreasuryProfitPage extends StatelessWidget {
           if(state.error!=null)Text(state.error!),
           if(state.value!=null)...[
             if(state.value!.items.isEmpty)const Text('No posted shareholder distributions'),
+            if(state.value!.items.isNotEmpty)
+              ShehnatPanel(
+                title:InvestorStrings.of(context).loadedDistributions,
+                child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                  Semantics(liveRegion:true,child:Text(usdFromCents(state.value!.loadedDistributionCents))),
+                  Text(InvestorStrings.of(context).distributionRecordCount(state.value!.items.length)),
+                  Text(InvestorStrings.of(context).equityLoadedScope),
+                  Text(InvestorStrings.of(context).equityOrderScope),
+                ]),
+              ),
             for(final row in state.value!.items)ShehnatPanel(title:usdFromCents(row.amountCents),child:Column(
               crossAxisAlignment:CrossAxisAlignment.start,
               children:[Text(row.postedAt),SelectableText('Distribution: ${row.id}'),SelectableText('Ledger: ${row.journalId}')],
             )),
-            if(state.value!.nextCursor!=null)ScreenButton(label:'Load older distributions',onPressed:state.busy?null:()=>context.read<_StatementCubit>().load(more:true)),
+            if(state.value!.nextCursor!=null)ScreenButton(label:InvestorStrings.of(context).loadMoreDistributions,onPressed:state.busy?null:()=>context.read<_StatementCubit>().load(more:true)),
           ],
           ScreenButton(label:'Refresh statement',onPressed:state.busy?null:()=>context.read<_StatementCubit>().load()),
         ],

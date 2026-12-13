@@ -21,6 +21,14 @@ void main(){
   expect(()=>EquityDistribution.fromJson({...row(1),'amount_cents':100}),throwsFormatException);
   expect(()=>EquityStatement.fromJson(page([row(1)],enabled:true)),throwsFormatException);
  });
+ test('loaded distribution total is exact and remains a loaded-page measure',(){
+  final first=EquityStatement.fromJson(page(List.generate(50,(i)=>row(100-i)),cursor:id(51)));
+  final next=EquityStatement.fromJson(page([row(50),row(49)]));
+  expect(first.loadedDistributionCents,'450359962737049650');
+  expect(first.append(next).loadedDistributionCents,'468374361246531636');
+  expect(first.items.length,50);
+  expect(EquityStatement.fromJson(page([])).loadedDistributionCents,'0');
+ });
  test('cursor order and overlapping pages are rejected',(){
   final first=EquityStatement.fromJson(page(List.generate(50,(i)=>row(100-i)),cursor:id(51)));
   final next=EquityStatement.fromJson(page([row(50),row(49)]));

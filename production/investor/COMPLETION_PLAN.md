@@ -1087,3 +1087,7 @@ Exact 46a9ce42 iOS 151268095828 completed successfully, actual unsigned Runner.a
 ### Continuation cycle 11 (PR #135)
 
 REG-04/10/11 candidate isolates asynchronous KYC file selection from review and confirmation, preserves validated submission reference/version. One new regression authored; no change to POL-02/03 or approved identity fields. Full 71-screen and 134-finding execution acceptance remains open. Fresh exact-head verification required.
+
+### Continuation cycle 12 (PR #135)
+
+Extend retained KYC candidate with exact loaded-only equity distribution subtotal, count and explicit UUID rather than date pagination. One additional regression authored. No financial policy or full account statement change. All remaining screen, finding and dependency acceptance requirements retained.

@@ -48,6 +48,10 @@ class EquityStatement {
   EquityStatement._(List<EquityDistribution> rows,this.nextCursor):items=List.unmodifiable(rows);
   final List<EquityDistribution> items;
   final String? nextCursor;
+  /// Display-only sum of loaded, server-reconciled own posted distributions.
+  /// UUID keyset pages are not a dated or account-wide balance snapshot.
+  String get loadedDistributionCents => items.fold<BigInt>(
+    BigInt.zero, (sum, row) => sum + BigInt.parse(row.amountCents)).toString();
   EquityStatement append(EquityStatement page){
     final cursor=nextCursor;
     if(cursor==null||page.items.any((row)=>row.id.compareTo(cursor)>=0)||

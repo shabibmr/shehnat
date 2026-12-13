@@ -95,6 +95,12 @@ class InvestorStrings {
   String unreadCount(String count) => 'Unread: $count';
   String deliveredAt(String instant) => 'Delivered: $instant';
 
+  String get loadedDistributions => 'Total of loaded posted distributions';
+  String distributionRecordCount(int count) => '$count loaded distribution records';
+  String get equityLoadedScope => 'Loaded records only, not equity capital, spendable balance or an account-wide statement. Records can change during pagination.';
+  String get equityOrderScope => 'Records are paged by reference, not posting date.';
+  String get loadMoreDistributions => 'Load more distributions';
+
   String get home => 'Home';
   String get shipments => 'Shipments';
   String get portfolio => 'Portfolio';
