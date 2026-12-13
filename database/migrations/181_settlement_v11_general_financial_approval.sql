@@ -338,4 +338,118 @@ BEGIN
  RETURN jsonb_build_object('source',body,'sourceHash',encode(sha256(convert_to(body::text,'UTF8')),'hex'));
 END $$;
 REVOKE ALL ON FUNCTION public.v11_approved_shortfall_source(uuid,uuid,uuid) FROM PUBLIC,shehnat_api_trade;
+
+-- Durable, nonfinancial source capture and independent examination. Source
+-- revisions coexist by exact digest; neither evidence nor examination is a
+-- financial decision. No new runtime grant or posting gate.
+CREATE TABLE public.settlement_v11_shortfall_sources(
+ shortfall_id uuid NOT NULL REFERENCES public.shipment_sale_shortfalls(id),
+ source_hash text NOT NULL CHECK(source_hash=encode(sha256(convert_to(source::text,'UTF8')),'hex')),
+ listing_id uuid NOT NULL REFERENCES public.listings(id),
+ listing_version_id uuid NOT NULL,
+ maker_id uuid NOT NULL REFERENCES public.users(id),
+ source jsonb NOT NULL CHECK(jsonb_typeof(source)='object'),
+ captured_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ PRIMARY KEY(shortfall_id,source_hash),
+ FOREIGN KEY(listing_version_id,listing_id) REFERENCES public.listing_versions(id,listing_id),
+ CHECK(source->>'shortfallId' IS NOT DISTINCT FROM shortfall_id::text
+ AND source->>'listingId' IS NOT DISTINCT FROM listing_id::text
+ AND source->>'listingVersionId' IS NOT DISTINCT FROM listing_version_id::text
+ AND source->'financialApproval' IS NOT DISTINCT FROM 'false'::jsonb
+ AND source->'postingAuthorized' IS NOT DISTINCT FROM 'false'::jsonb
+ AND source->'sourceFrozen' IS NOT DISTINCT FROM 'false'::jsonb)
+);
+CREATE TABLE public.settlement_v11_shortfall_source_reviews(
+ shortfall_id uuid NOT NULL, source_hash text NOT NULL,
+ reviewer_id uuid NOT NULL REFERENCES public.users(id),
+ disposition text NOT NULL CHECK(disposition IN ('evidence_examined','return_for_correction')),
+ reason text NOT NULL CHECK(length(btrim(reason)) BETWEEN 1 AND 1000),
+ reviewed_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ PRIMARY KEY(shortfall_id,source_hash),
+ FOREIGN KEY(shortfall_id,source_hash) REFERENCES public.settlement_v11_shortfall_sources(shortfall_id,source_hash)
+);
+ALTER TABLE public.settlement_v11_shortfall_sources ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.settlement_v11_shortfall_source_reviews ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.settlement_v11_shortfall_sources,public.settlement_v11_shortfall_source_reviews FROM PUBLIC,shehnat_api_trade;
+CREATE TRIGGER immutable_v11_shortfall_source BEFORE UPDATE OR DELETE ON public.settlement_v11_shortfall_sources FOR EACH ROW EXECUTE FUNCTION public.common_reject_mutation();
+CREATE TRIGGER immutable_v11_shortfall_source_truncate BEFORE TRUNCATE ON public.settlement_v11_shortfall_sources FOR EACH STATEMENT EXECUTE FUNCTION public.common_reject_mutation();
+CREATE TRIGGER immutable_v11_shortfall_review BEFORE UPDATE OR DELETE ON public.settlement_v11_shortfall_source_reviews FOR EACH ROW EXECUTE FUNCTION public.common_reject_mutation();
+CREATE TRIGGER immutable_v11_shortfall_review_truncate BEFORE TRUNCATE ON public.settlement_v11_shortfall_source_reviews FOR EACH STATEMENT EXECUTE FUNCTION public.common_reject_mutation();
+
+CREATE FUNCTION public.guard_v11_shortfall_source() RETURNS trigger
+LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE fresh jsonb;
+BEGIN
+ PERFORM 1 FROM public.listings WHERE id=NEW.listing_id FOR UPDATE;
+ fresh:=public.v11_approved_shortfall_source(NEW.maker_id,NEW.listing_id,NEW.shortfall_id);
+ IF fresh->>'sourceHash' IS DISTINCT FROM NEW.source_hash OR fresh->'source' IS DISTINCT FROM NEW.source
+ THEN RAISE EXCEPTION 'shortfall source changed' USING ERRCODE='40001'; END IF;
+ RETURN NEW;
+END $$;
+CREATE TRIGGER guard_v11_shortfall_source BEFORE INSERT ON public.settlement_v11_shortfall_sources FOR EACH ROW EXECUTE FUNCTION public.guard_v11_shortfall_source();
+CREATE FUNCTION public.guard_v11_shortfall_source_review() RETURNS trigger
+LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE saved public.settlement_v11_shortfall_sources%ROWTYPE; fresh jsonb;
+BEGIN
+ SELECT * INTO STRICT saved FROM public.settlement_v11_shortfall_sources WHERE shortfall_id=NEW.shortfall_id AND source_hash=NEW.source_hash;
+ IF saved.maker_id=NEW.reviewer_id THEN RAISE EXCEPTION 'independent shortfall reviewer required' USING ERRCODE='42501'; END IF;
+ PERFORM 1 FROM public.listings WHERE id=saved.listing_id FOR UPDATE;
+ fresh:=public.v11_approved_shortfall_source(NEW.reviewer_id,saved.listing_id,saved.shortfall_id);
+ IF fresh->>'sourceHash' IS DISTINCT FROM saved.source_hash OR fresh->'source' IS DISTINCT FROM saved.source
+ THEN RAISE EXCEPTION 'shortfall source changed' USING ERRCODE='40001'; END IF;
+ RETURN NEW;
+END $$;
+CREATE TRIGGER guard_v11_shortfall_source_review BEFORE INSERT ON public.settlement_v11_shortfall_source_reviews FOR EACH ROW EXECUTE FUNCTION public.guard_v11_shortfall_source_review();
+REVOKE ALL ON FUNCTION public.guard_v11_shortfall_source(),public.guard_v11_shortfall_source_review() FROM PUBLIC,shehnat_api_trade;
+
+CREATE FUNCTION public.capture_v11_shortfall_source(p_actor uuid,p_listing uuid,p_shortfall uuid,p_hash text) RETURNS jsonb
+LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE fresh jsonb; saved public.settlement_v11_shortfall_sources%ROWTYPE;
+BEGIN
+ PERFORM public.treasury_require_permission(p_actor);
+ IF p_hash IS NULL OR p_hash !~ '^[0-9a-f]{64}$' THEN RAISE EXCEPTION 'invalid shortfall digest' USING ERRCODE='22023'; END IF;
+ PERFORM 1 FROM public.listings WHERE id=p_listing FOR UPDATE;
+ fresh:=public.v11_approved_shortfall_source(p_actor,p_listing,p_shortfall);
+ IF fresh->>'sourceHash' IS DISTINCT FROM p_hash THEN RAISE EXCEPTION 'shortfall source changed' USING ERRCODE='40001'; END IF;
+ SELECT * INTO saved FROM public.settlement_v11_shortfall_sources WHERE shortfall_id=p_shortfall AND source_hash=p_hash;
+ IF FOUND THEN
+  IF saved.maker_id<>p_actor OR saved.listing_id<>p_listing OR saved.source IS DISTINCT FROM fresh->'source'
+  THEN RAISE EXCEPTION 'shortfall capture conflict' USING ERRCODE='40001'; END IF;
+ ELSE
+  INSERT INTO public.settlement_v11_shortfall_sources(shortfall_id,source_hash,listing_id,listing_version_id,maker_id,source)
+  VALUES(p_shortfall,p_hash,p_listing,(fresh#>>'{source,listingVersionId}')::uuid,p_actor,fresh->'source') RETURNING * INTO saved;
+  INSERT INTO public.audit_logs(actor_id,actor_kind,action,entity_type,entity_id,details)
+  VALUES(p_actor,'user','settlement.v11.shortfall_source_capture','listing',p_listing,jsonb_build_object('shortfallId',p_shortfall,'sourceHash',p_hash));
+ END IF;
+ RETURN jsonb_build_object('shortfallId',saved.shortfall_id,'sourceHash',saved.source_hash,'makerId',saved.maker_id,
+ 'capturedAt',saved.captured_at,'financialApproval',false,'postingAuthorized',false,'sourceFrozen',false);
+END $$;
+CREATE FUNCTION public.review_v11_shortfall_source(p_actor uuid,p_shortfall uuid,p_hash text,p_disposition text,p_reason text) RETURNS jsonb
+LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE source_row public.settlement_v11_shortfall_sources%ROWTYPE; saved public.settlement_v11_shortfall_source_reviews%ROWTYPE; fresh jsonb;
+BEGIN
+ PERFORM public.treasury_require_permission(p_actor);
+ IF p_disposition IS NULL OR p_disposition NOT IN ('evidence_examined','return_for_correction')
+ OR length(btrim(coalesce(p_reason,''))) NOT BETWEEN 1 AND 1000
+ THEN RAISE EXCEPTION 'invalid shortfall review' USING ERRCODE='22023'; END IF;
+ SELECT * INTO STRICT source_row FROM public.settlement_v11_shortfall_sources WHERE shortfall_id=p_shortfall AND source_hash=p_hash;
+ IF source_row.maker_id=p_actor THEN RAISE EXCEPTION 'independent shortfall reviewer required' USING ERRCODE='42501'; END IF;
+ PERFORM 1 FROM public.listings WHERE id=source_row.listing_id FOR UPDATE;
+ fresh:=public.v11_approved_shortfall_source(p_actor,source_row.listing_id,p_shortfall);
+ IF fresh->>'sourceHash' IS DISTINCT FROM p_hash OR fresh->'source' IS DISTINCT FROM source_row.source
+ THEN RAISE EXCEPTION 'shortfall source changed' USING ERRCODE='40001'; END IF;
+ SELECT * INTO saved FROM public.settlement_v11_shortfall_source_reviews WHERE shortfall_id=p_shortfall AND source_hash=p_hash;
+ IF FOUND THEN
+  IF saved.reviewer_id<>p_actor OR saved.disposition<>p_disposition OR saved.reason<>btrim(p_reason)
+  THEN RAISE EXCEPTION 'shortfall review conflict' USING ERRCODE='40001'; END IF;
+ ELSE
+  INSERT INTO public.settlement_v11_shortfall_source_reviews(shortfall_id,source_hash,reviewer_id,disposition,reason)
+  VALUES(p_shortfall,p_hash,p_actor,p_disposition,btrim(p_reason)) RETURNING * INTO saved;
+  INSERT INTO public.audit_logs(actor_id,actor_kind,action,entity_type,entity_id,details)
+  VALUES(p_actor,'user','settlement.v11.shortfall_source_review','listing',source_row.listing_id,jsonb_build_object('shortfallId',p_shortfall,'sourceHash',p_hash,'disposition',p_disposition));
+ END IF;
+ RETURN jsonb_build_object('shortfallId',saved.shortfall_id,'sourceHash',saved.source_hash,'reviewerId',saved.reviewer_id,
+ 'disposition',saved.disposition,'reviewedAt',saved.reviewed_at,'financialApproval',false,'postingAuthorized',false,'sourceFrozen',false);
+END $$;
+REVOKE ALL ON FUNCTION public.capture_v11_shortfall_source(uuid,uuid,uuid,text),public.review_v11_shortfall_source(uuid,uuid,text,text,text) FROM PUBLIC,shehnat_api_trade;
 COMMIT;

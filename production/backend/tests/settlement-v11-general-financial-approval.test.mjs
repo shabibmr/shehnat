@@ -552,6 +552,36 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
   assert.deepEqual((await tx.query(shortfallSql,shortfallArgs)).rows[0].result,verified);
   await reject(shortfallSql,[sf.finance_id,n.listing_id,sf.shortfall_id],/approved original shortfall source required/);
   await tx.query('ROLLBACK');
+
+  const captureShortfall='SELECT public.capture_v11_shortfall_source($1,$2,$3,$4) result';
+  const reviewShortfall='SELECT public.review_v11_shortfall_source($1,$2,$3,$4,$5) result';
+  const captureArgsSf=[sf.maker,sf.listing_id,sf.shortfall_id,verified.sourceHash];
+  const reviewArgsSf=[sf.finance_id,sf.shortfall_id,verified.sourceHash,'evidence_examined','Disposable independent shortfall source examination'];
+  const sourceCounts=async()=>(await owner.query("SELECT (SELECT count(*) FROM public.settlement_v11_shortfall_sources)::text sources,(SELECT count(*) FROM public.settlement_v11_shortfall_source_reviews)::text reviews,(SELECT count(*) FROM public.audit_logs)::text audit")).rows[0];
+  const evidenceBefore=await sourceCounts();
+  await assert.rejects(runtime.query(captureShortfall,captureArgsSf),/permission denied/i);
+  await assert.rejects(runtime.query(reviewShortfall,reviewArgsSf),/permission denied/i);
+  const sfContender=await owner.connect();
+  try{
+   await tx.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+   await reject(captureShortfall,[...captureArgsSf.slice(0,3),'0'.repeat(64)],/shortfall source changed/);
+   const captured=(await tx.query(captureShortfall,captureArgsSf)).rows[0].result;
+   assert.equal(captured.financialApproval,false);assert.equal(captured.postingAuthorized,false);assert.equal(captured.sourceFrozen,false);
+   assert.deepEqual((await tx.query(captureShortfall,captureArgsSf)).rows[0].result,captured);
+   await sfContender.query('BEGIN ISOLATION LEVEL REPEATABLE READ');await sfContender.query("SET LOCAL lock_timeout='250ms'");
+   await assert.rejects(sfContender.query(captureShortfall,captureArgsSf),e=>e.code==='55P03');
+   await sfContender.query('ROLLBACK');
+   await reject(captureShortfall,[sf.finance_id,...captureArgsSf.slice(1)],/shortfall capture conflict/);
+   await reject(reviewShortfall,[sf.maker,...reviewArgsSf.slice(1)],/independent shortfall reviewer required/);
+   const reviewed=(await tx.query(reviewShortfall,reviewArgsSf)).rows[0].result;
+   assert.equal(reviewed.financialApproval,false);assert.equal(reviewed.postingAuthorized,false);assert.equal(reviewed.disposition,'evidence_examined');
+   assert.deepEqual((await tx.query(reviewShortfall,reviewArgsSf)).rows[0].result,reviewed);
+   await reject(reviewShortfall,[...reviewArgsSf.slice(0,4),'Different examination reason'],/shortfall review conflict/);
+   await tx.query("SELECT public.sale_shortfall_decide($1,$2,'reopen','Disposable source changed after review')",[sf.finance_id,sf.shortfall_id]);
+   await reject(reviewShortfall,reviewArgsSf,/approved original shortfall source required/);
+   await tx.query('ROLLBACK');
+   assert.deepEqual(await sourceCounts(),evidenceBefore);assert.deepEqual(await count(),sfBefore);
+  }finally{await tx.query('ROLLBACK').catch(()=>{});await sfContender.query('ROLLBACK').catch(()=>{});sfContender.release()}
   const sfPrep=await prepare(sf.listing_id,sf.maker,sf.finance_id);
   assert.ok(sfPrep.p.blockers.includes('outstanding_obligations'));
   await tx.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
