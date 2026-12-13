@@ -4,6 +4,21 @@ const id='11111111-1111-1111-1111-111111111111';
 const other='22222222-2222-2222-2222-222222222222';
 const journal='33333333-3333-3333-3333-333333333333';
 void main(){
+  test('effective amended budget validates matching revision and exact costs',(){
+    final shipment={'id':id,'expected_goods_cost_cents':'100','steps':[{'id':other,'planned_cost_cents':'50','amendment_origin_id':null}]};
+    final execution={'shipmentId':id,'planRevision':2,'steps':[{'id':other,'shipment_id':id,'status':'pending','effective_cost_cents':75,'amendment_origin_id':null}]};
+    final amendment={'shipmentId':id,'planRevision':2,'effectivePlan':{'steps':[{'id':other,'costCents':'75'}]}};
+    expect(verifiedEffectiveBudget(shipment,execution,amendment),BigInt.from(175));
+    expect(()=>verifiedEffectiveBudget(shipment,execution,{...amendment,'planRevision':3}),throwsStateError);
+    expect(()=>verifiedEffectiveBudget(shipment,execution,{...amendment,'effectivePlan':{'steps':[{'id':other,'costCents':'76'}]}}),throwsStateError);
+  });
+  test('effective budget accepts only zero cost on approved skipped step',(){
+    final shipment={'id':id,'expected_goods_cost_cents':'100','steps':[{'id':other,'planned_cost_cents':'50'}]};
+    final execution={'shipmentId':id,'planRevision':2,'steps':[{'id':other,'shipment_id':id,'status':'skipped','effective_cost_cents':0}]};
+    final amendment={'shipmentId':id,'planRevision':2,'effectivePlan':{'steps':[{'id':other,'costCents':'0'}]}};
+    expect(verifiedEffectiveBudget(shipment,execution,amendment),BigInt.from(100));
+    expect(()=>verifiedEffectiveBudget(shipment,{...execution,'steps':[{'id':other,'shipment_id':id,'status':'skipped','effective_cost_cents':1}]},{...amendment,'effectivePlan':{'steps':[{'id':other,'costCents':'1'}]}}),throwsStateError);
+  });
   test('original approved budget excludes amended added steps',(){
     expect(originalShipmentBudget({'expected_goods_cost_cents':'100','steps':[{'id':id,'planned_cost_cents':'50','amendment_origin_id':null},{'id':other,'planned_cost_cents':'900','amendment_origin_id':id}]}),BigInt.from(150));
   });

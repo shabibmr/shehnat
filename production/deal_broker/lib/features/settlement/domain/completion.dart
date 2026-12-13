@@ -14,15 +14,16 @@ String settlementMoney(BigInt v){
 }
 final class CompletionShipment {
   CompletionShipment({required this.id,required this.name,required this.stage,
-    required this.collectionStatus,required this.allStepsFinished,this.collectionServerClosed,this.openSteps=0,this.pendingExpenses=0,this.pendingReceipts=0,this.incompleteHistory=false,this.collectionHistoryRestricted=false,this.expectedSales,this.plannedCosts,this.paidCosts,this.confirmedSales,this.outstanding}){
+    required this.collectionStatus,required this.allStepsFinished,this.collectionServerClosed,this.openSteps=0,this.pendingExpenses=0,this.pendingReceipts=0,this.incompleteHistory=false,this.collectionHistoryRestricted=false,this.expectedSales,this.plannedCosts,this.effectiveCosts,this.paidCosts,this.confirmedSales,this.outstanding}){
     settlementId(id);
-    if(stage<0||stage>6)throw const FormatException('Invalid stage');
+    if(stage!=null&&(stage!<0||stage!>6))throw const FormatException('Invalid stage');
   }
   final String id,name,collectionStatus;
-  final int stage,openSteps,pendingExpenses,pendingReceipts;
+  final int? stage;
+  final int openSteps,pendingExpenses,pendingReceipts;
   final bool allStepsFinished,incompleteHistory,collectionHistoryRestricted;
   final bool? collectionServerClosed;
-  final BigInt? expectedSales,plannedCosts,paidCosts,confirmedSales,outstanding;
+  final BigInt? expectedSales,plannedCosts,effectiveCosts,paidCosts,confirmedSales,outstanding;
   bool get collectionClosed=>collectionServerClosed==true;
   BigInt? get observedCash=>confirmedSales==null||paidCosts==null?null:confirmedSales!-paidCosts!;
 }
@@ -33,7 +34,7 @@ final class CompletionSummary {
     required this.version,required this.approvedRevisionId,required this.expectedSales,
     required this.plannedCost,required this.confirmedSales,required this.paidCosts,
     required this.netCapital,required this.reservedProceeds,required this.reconciliation,
-    required List<CompletionShipment> shipments,required this.observedAt,this.initialCapital,this.overrunCapital,this.originalTarget,this.expectedEscrow,this.actualEscrow,this.pendingProceeds=0,this.pendingOverruns=0,this.incompleteHistory=false}):
+    required List<CompletionShipment> shipments,required this.observedAt,this.effectivePlannedCost,this.initialCapital,this.overrunCapital,this.originalTarget,this.expectedEscrow,this.actualEscrow,this.pendingProceeds=0,this.pendingOverruns=0,this.incompleteHistory=false}):
     shipments=List.unmodifiable(shipments){
     settlementId(listingId);settlementId(approvedRevisionId);
     if(version<1||[expectedSales,plannedCost,confirmedSales,paidCosts,netCapital,reservedProceeds].any((n)=>n<BigInt.zero))throw const FormatException('Invalid summary');
@@ -43,9 +44,11 @@ final class CompletionSummary {
   final BigInt expectedSales,plannedCost,confirmedSales,paidCosts,netCapital,reservedProceeds;
   final List<CompletionShipment> shipments;
   final DateTime observedAt;
-  final BigInt? initialCapital,overrunCapital,originalTarget,expectedEscrow,actualEscrow;
+  final BigInt? effectivePlannedCost,initialCapital,overrunCapital,originalTarget,expectedEscrow,actualEscrow;
   final int pendingProceeds,pendingOverruns;
   final bool incompleteHistory;
+  BigInt? get amendedBudgetVariance=>effectivePlannedCost==null?null:effectivePlannedCost!-plannedCost;
+  BigInt? get paidVsEffectiveBudget=>effectivePlannedCost==null?null:paidCosts-effectivePlannedCost!;
   BigInt get plannedGross=>expectedSales-plannedCost;
   BigInt get observedGross=>confirmedSales-paidCosts;
   BigInt get grossVariance=>observedGross-plannedGross;
@@ -131,5 +134,36 @@ BigInt verifiedPaidExpenses(SettlementJson data){
     }
   }
   if(observed>total||(!more&&observed!=total)){throw StateError('Expense paid total inconsistent');}
+  return total;
+}
+
+/// Compare the two server projections of the same effective plan revision.
+/// Original goods remain unchanged by step amendments. Effective step cents
+/// are JSON integers in executionRead and decimal strings in amendmentRead.
+BigInt verifiedEffectiveBudget(Map shipment,SettlementJson execution,SettlementJson amendment){
+  final id=settlementId(shipment['id']);
+  final revision=execution['planRevision'];
+  if(execution['shipmentId']!=id||amendment['shipmentId']!=id||revision is! int||revision<0||revision!=amendment['planRevision']){
+    throw StateError('Effective plan revision mismatch');
+  }
+  final raw=(shipment['steps'] as List).cast<Map>();
+  final recorded=<String,Map>{for(final row in raw)settlementId(row['id']):row};
+  final rows=(execution['steps'] as List).cast<Map>();
+  final snapshot=((amendment['effectivePlan'] as Map)['steps'] as List).cast<Map>();
+  final projected=<String,Map>{for(final row in snapshot)settlementId(row['id']):row};
+  if(recorded.length!=raw.length||projected.length!=snapshot.length||rows.length!=projected.length||rows.length!=recorded.length){
+    throw StateError('Effective step identity mismatch');
+  }
+  var total=settlementCents(shipment['expected_goods_cost_cents']);
+  final seen=<String>{};
+  for(final row in rows){
+    final step=settlementId(row['id']),original=recorded[step],projection=projected[step],cents=row['effective_cost_cents'];
+    if(!seen.add(step)||row['shipment_id']!=id||original==null||projection==null||
+      original['amendment_origin_id']!=row['amendment_origin_id']||cents is! int||cents<0||cents>1000000000||
+      BigInt.from(cents)!=settlementCents(projection['costCents'])||(row['status']=='skipped'&&cents!=0)){
+      throw StateError('Effective step cost mismatch');
+    }
+    total+=BigInt.from(cents);
+  }
   return total;
 }

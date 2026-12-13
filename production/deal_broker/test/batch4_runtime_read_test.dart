@@ -31,7 +31,10 @@ class RuntimeFixture{
       '/api/v1/me/manager-profile'=>{'role':'active','profile':{'trading_name':'Synthetic'}},
       '/api/v1/me/listings'=>{'items':[listingRow()]},
       '/api/v1/me/applications'=>{'items':[]},
-      '/api/v1/me/listings/$listing'=>{'listing':listingRow(),'plan':{'id':revision,'funding_target_cents':'100'},'shipments':[{'id':shipment,'expected_goods_cost_cents':'100','steps':[]}]},
+      '/api/v1/me/listings/$listing'=>{'listing':listingRow(),'plan':{'id':revision,'funding_target_cents':'100'},'totals':{'calculated_target_cents':'100','calculated_sale_cents':'180'},'shipments':[{'id':shipment,'name':'Synthetic shipment','expected_goods_cost_cents':'100','expected_sale_cents':'180','steps':[]}]},
+      '/api/v1/listings/$listing/funding'=>financial({'id':listing,'status':'live','target_cents':'100','raised_cents':'100'}),
+      '/api/v1/shipments/$shipment/execution'=>financial({'shipmentId':shipment,'derivedStage':null,'planRevision':0,'steps':[]}),
+      '/api/v1/shipments/$shipment/amendments'=>financial({'shipmentId':shipment,'planRevision':0,'effectivePlan':{'steps':[]},'hasMore':false,'incidentsHasMore':false}),
       '/api/v1/shipments/$shipment/expenses'=>financial({'items':[],'hasMore':false,'executionEnabled':false,'paidCents':'0'}),
       '/api/v1/shipments/$shipment/sales'=>financial({'shipmentId':shipment,'operationalStage':null,'executionEnabled':false,'collection':{'collectionClosed':false,'collectionStatus':'awaiting_sale'},'sale':null}),
       '/api/v1/listings/$listing/overrun-requests'=>financial({'listingId':listing,'originalTargetCents':'100','initialCapitalCents':'100','overrunCapitalCents':'0','totalNetCapitalCents':'100','expectedEscrowCents':'100','actualEscrowCents':'100','reconciliationStatus':'matched','hasMore':false,'items':[]}),
@@ -56,6 +59,19 @@ Future<GoRouter> openWorkspace(WidgetTester tester,RuntimeFixture f)async{
   return GoRouter.of(tester.element(find.text('My listings')));
 }
 void main(){
+  testWidgets('approved completion route shows diagnostic budget without settlement authority',(tester)async{
+    final f=RuntimeFixture(),router=await openWorkspace(tester,f);
+    router.push('/listings/$listing/completion');
+    await tester.pumpAndSettle();
+    expect(find.byType(ListingCompletionPage),findsOneWidget);
+    expect(find.text('Listing completion'),findsOneWidget);
+    expect(find.text('Effective amended goods and step budget'),findsOneWidget);
+    expect(find.text('Financial data unavailable'),findsNothing);
+    await tester.scrollUntilVisible(find.text('Settlement proposal: Unavailable'),350,scrollable:find.byType(Scrollable).first);
+    expect(find.text('Settlement proposal: Unavailable'),findsOneWidget);
+    expect(find.text('No approved broker settlement statement API. No local allocation or PDF settlement statement.'),findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
   testWidgets('approved expense route shows server budget with disabled proposals',(tester)async{
     final f=RuntimeFixture(),router=await openWorkspace(tester,f);
     router.push('/listings/$listing/shipments/$shipment/expenses');

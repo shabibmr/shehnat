@@ -5,7 +5,8 @@ export async function verifyInvestorHosting(fetcher=fetch, origin='https://stagi
  const request=path=>fetcher(origin+path,{redirect:'manual',cache:'no-store',signal:AbortSignal.timeout(15000)});
  const redirect=await request('/investor');
  assert.equal(redirect.status,308);
- assert.equal(new URL(redirect.headers.get('location'),origin).pathname,'/investor/');
+ assert.ok(redirect.headers.get('location'));
+ assert.equal(new URL(redirect.headers.get('location'),origin).href,new URL('/investor/',origin).href);
  await redirect.body?.cancel();
  for(const path of ['/investor/','/investor/login','/investor/wallet','/investor/shipments/example/invest']){
   const r=await request(path);

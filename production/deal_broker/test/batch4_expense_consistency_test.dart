@@ -21,7 +21,8 @@ void main(){
     final before=ExpensePlan.fromDetail(id,id,d);
     expect(before.total,BigInt.from(170));
     expect(before.originalTotal,BigInt.from(150));
-    steps.last['amendment_origin_id']=null;
+    steps.removeLast();
+    steps.add({'id':id,'planned_cost_cents':'20','name':'Added'});
     expect(before.sameBudget(ExpensePlan.fromDetail(id,id,d)),isFalse);
   });
   test('overrun record comparison detects changed revision',(){

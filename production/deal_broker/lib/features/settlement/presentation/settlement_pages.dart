@@ -26,6 +26,7 @@ class _CompletionBody extends StatelessWidget{
      ShehnatPanel(title:tr('Expected versus observed cash result','النتيجة النقدية المتوقعة والفعلية'),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
        money(tr('Expected sales','المبيعات المتوقعة'),v.expectedSales),money(tr('Confirmed sale receipts','مقبوضات المبيعات المؤكدة'),v.confirmedSales),money(tr('Revenue variance','انحراف الإيرادات'),v.revenueVariance),
        money(tr('Approved original goods and step budget','ميزانية البضائع والخطوات الأصلية المعتمدة'),v.plannedCost),money(tr('Posted expense payments','مدفوعات المصروفات المرحلة'),v.paidCosts),money(tr('Paid costs vs original budget','المدفوع مقابل الميزانية الأصلية'),v.paidCostVariance),
+       money(tr('Effective amended goods and step budget','ميزانية البضائع والخطوات المعدلة الفعلية'),v.effectivePlannedCost),money(tr('Amended budget change','تغير الميزانية المعدلة'),v.amendedBudgetVariance),money(tr('Paid costs vs effective budget','المدفوع مقابل الميزانية الفعلية'),v.paidVsEffectiveBudget),
        money(tr('Expected gross proxy','مؤشر الإجمالي المتوقع'),v.plannedGross),money(tr('Observed gross cash result','النتيجة النقدية الإجمالية'),v.observedGross),money(tr('Gross proxy variance','انحراف المؤشر الإجمالي'),v.grossVariance),
        ShehnatCallout(message:tr('Cash diagnostic only; not final net profit. Original approved budget excludes live-added steps and is not total accrued cost. Unpaid obligations and fees remain unresolved.','مؤشر نقدي فقط وليس صافي الربح النهائي. الميزانية الأصلية تستثني الخطوات المضافة ولا تمثل جميع التكاليف المستحقة.')),
      ])),
@@ -40,10 +41,10 @@ class _CompletionBody extends StatelessWidget{
        Text('${tr('Visible unresolved proceeds','العائدات غير المحسومة الظاهرة')}: ${v.pendingProceeds}'),
        Text('${tr('Visible unresolved overruns','التجاوزات غير المحسومة الظاهرة')}: ${v.pendingOverruns}'),
        for(final sh in v.shipments)ShehnatPanel(title:sh.name,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-         Text('${tr('Stage','المرحلة')} ${sh.stage} · ${sh.collectionStatus}'),Text('${tr('Open steps','الخطوات المفتوحة')}: ${sh.openSteps}'),
+         Text('${tr('Stage','المرحلة')} ${sh.stage??tr('Unavailable','غير متاح')} · ${sh.collectionStatus}'),Text('${tr('Open steps','الخطوات المفتوحة')}: ${sh.openSteps}'),
          Text('${tr('Visible unpaid expenses','المصروفات غير المدفوعة الظاهرة')}: ${sh.pendingExpenses}'),
          Text('${tr('Visible unresolved collection requests','طلبات التحصيل غير المحسومة الظاهرة')}: ${sh.pendingReceipts}'),
-         money(tr('Original approved budget','الميزانية الأصلية المعتمدة'),sh.plannedCosts),money(tr('Observed cash result','النتيجة النقدية الفعلية'),sh.observedCash),money(tr('Expected sales','المبيعات المتوقعة'),sh.expectedSales),money(tr('Confirmed receipts','المقبوضات المؤكدة'),sh.confirmedSales),money(tr('Paid expenses','المصروفات المدفوعة'),sh.paidCosts),money(tr('Outstanding','المتبقي'),sh.outstanding),
+         money(tr('Original approved budget','الميزانية الأصلية المعتمدة'),sh.plannedCosts),money(tr('Effective amended budget','الميزانية المعدلة الفعلية'),sh.effectiveCosts),money(tr('Observed cash result','النتيجة النقدية الفعلية'),sh.observedCash),money(tr('Expected sales','المبيعات المتوقعة'),sh.expectedSales),money(tr('Confirmed receipts','المقبوضات المؤكدة'),sh.confirmedSales),money(tr('Paid expenses','المصروفات المدفوعة'),sh.paidCosts),money(tr('Outstanding','المتبقي'),sh.outstanding),
          if(sh.collectionHistoryRestricted)ShehnatCallout(message:tr('Receipt and shortfall history is limited to records visible to this account.','سجل المقبوضات والعجز يقتصر على السجلات المتاحة لهذا الحساب.')),
          if(sh.incompleteHistory)ShehnatCallout(message:tr('History incomplete; not all obligations visible.','السجل غير مكتمل؛ ليست جميع الالتزامات ظاهرة.')),
        ])),
