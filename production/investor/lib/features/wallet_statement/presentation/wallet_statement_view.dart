@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart' show BlocBuilder;
 import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/widgets/investor_financial.dart';
+import 'package:shehnat_investor/models/records.dart';
 import 'package:shehnat_investor/participation/data.dart';
 
 import 'bloc/wallet_statement_bloc.dart';
@@ -72,15 +73,7 @@ class _WalletStatementViewState extends State<WalletStatementView> {
         ],
         if (!state.loading && state.error == null && state.items.isEmpty)
           ShehnatEmptyState(title: state.filtered ? 'No matching transactions' : 'No recorded wallet activity'),
-        for (final item in state.items)
-          InvestorLedgerRow(
-            label: item.kind.replaceAll('_', ' '),
-            cents: item.amountCents,
-            timestampLabel: 'Posted',
-            currency: 'USD',
-            asOf: item.postedAt,
-            source: 'Ledger ${item.id}',
-          ),
+        for (final item in state.items) _PostedWalletRow(item: item),
         if (state.pageError != null)
           InvestorNotice(lead: 'Unable to load older records', message: participationError(state.pageError!)),
         if (state.loadingMore) const InvestorLoading(showLabel:false,more:true),
@@ -92,5 +85,67 @@ class _WalletStatementViewState extends State<WalletStatementView> {
           ),
       ],
     ),
+  );
+}
+
+
+class RecentWalletActivityView extends StatelessWidget {
+  const RecentWalletActivityView({
+    super.key,
+    required this.bloc,
+    required this.onViewStatement,
+  });
+
+  final WalletStatementBloc bloc;
+  final VoidCallback onViewStatement;
+
+  @override
+  Widget build(BuildContext context) =>
+      BlocBuilder<WalletStatementBloc, WalletStatementState>(
+        bloc: bloc,
+        builder: (context, state) => ShehnatPanel(
+          title: 'Recent wallet activity',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (state.loading)
+                const InvestorLoading(showLabel: false)
+              else if (state.error case final error?) ...[
+                InvestorNotice(
+                  lead: 'Unable to load wallet activity',
+                  message: participationError(error),
+                ),
+                ShehnatButton(
+                  label: 'Retry wallet activity',
+                  onPressed: () => bloc.add(const WalletStatementRefreshRequested()),
+                ),
+              ] else if (state.items.isEmpty)
+                const ShehnatEmptyState(title: 'No recorded wallet activity')
+              else
+                for (final item in state.items) _PostedWalletRow(item: item),
+              ShehnatButton(
+                label: 'View wallet statement',
+                variant: ShehnatButtonVariant.secondary,
+                onPressed: onViewStatement,
+              ),
+            ],
+          ),
+        ),
+      );
+}
+
+class _PostedWalletRow extends StatelessWidget {
+  const _PostedWalletRow({required this.item});
+
+  final WalletTransaction item;
+
+  @override
+  Widget build(BuildContext context) => InvestorLedgerRow(
+    label: item.kind.replaceAll('_', ' '),
+    cents: item.amountCents,
+    timestampLabel: 'Posted',
+    currency: 'USD',
+    asOf: item.postedAt,
+    source: 'Ledger ${item.id}',
   );
 }
