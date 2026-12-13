@@ -7,7 +7,7 @@ DECLARE
  origin uuid; destination uuid; category uuid; rule_id uuid;
  listing_id_v uuid; version_id_v uuid; shipment_id_v uuid; workflow_id_v uuid; step_id_v uuid; subject_id_v uuid; request_id_v uuid;
  manager_wallet uuid; investor_wallet uuid; other_wallet uuid; external_id uuid; escrow_id uuid;
- result jsonb; replay jsonb; denied boolean; n int; stage_id_v uuid;
+ result jsonb; replay jsonb; exposure_before jsonb; exposure_after jsonb; denied boolean; n int; stage_id_v uuid;
 BEGIN
  INSERT INTO users(email,password_hash,account_type,status) VALUES('treasury-checker-'||uuidv7()||'@example.invalid','test','staff','active') RETURNING id INTO checker_id;
  INSERT INTO user_roles(user_id,role_id) SELECT checker_id,id FROM roles WHERE code='owner';
@@ -94,6 +94,10 @@ BEGIN
  IF EXISTS(SELECT 1 FROM contributions WHERE funding_request_id=fr_id) THEN RAISE EXCEPTION 'failed execution left contribution'; END IF;
  END IF;
  PERFORM ledger_post('synthetic_test_credit','test:'||uuidv7(),jsonb_build_array(jsonb_build_object('account_id',external_id,'amount_cents','-5000'),jsonb_build_object('account_id',treasury_id,'amount_cents','5000')));
+ exposure_before:=staff_treasury_exposure(checker_id);
+ IF exposure_before->>'unmatchedCount'<>'0' OR exposure_before->>'outstandingPrincipalCents' IS NULL THEN RAISE EXCEPTION 'unexpected initial exposure evidence'; END IF;
+ denied:=false; BEGIN PERFORM staff_treasury_exposure(investor_user); EXCEPTION WHEN insufficient_privilege THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'customer treasury exposure access'; END IF;
  result:=execute_overdue_treasury(fr_id,checker_id);
  replay:=execute_overdue_treasury(fr_id,checker_id);
  IF replay->>'contributionId' IS DISTINCT FROM result->>'contributionId' OR replay->>'journalId' IS DISTINCT FROM result->>'journalId' OR replay->>'replayed' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'treasury replay mismatch'; END IF;
@@ -101,5 +105,29 @@ BEGIN
  IF (SELECT count(*) FROM contributions WHERE funding_request_id=fr_id)<>1 THEN RAISE EXCEPTION 'treasury contribution duplicated'; END IF;
  IF (SELECT balance_cents FROM ledger_balances WHERE account_id=escrow_id) IS DISTINCT FROM 100001::numeric THEN RAISE EXCEPTION 'escrow mismatch'; END IF;
  IF (SELECT balance_cents FROM ledger_balances WHERE account_id=treasury_id) IS DISTINCT FROM before_balance THEN RAISE EXCEPTION 'treasury balance mismatch'; END IF;
-END $$;
+ exposure_after:=staff_treasury_exposure(checker_id);
+ IF (exposure_after->>'grossContributionCents')::numeric IS DISTINCT FROM (exposure_before->>'grossContributionCents')::numeric+5000 OR
+ (exposure_after->>'outstandingPrincipalCents')::numeric IS DISTINCT FROM (exposure_before->>'outstandingPrincipalCents')::numeric+5000 OR
+ (exposure_after->>'treasuryBalanceCents')::numeric IS DISTINCT FROM before_balance OR
+ exposure_after->>'refundCents' IS DISTINCT FROM exposure_before->>'refundCents' OR
+ exposure_after->>'postedSettlementPrincipalCents' IS DISTINCT FROM exposure_before->>'postedSettlementPrincipalCents' OR
+ exposure_after->>'reserveBalanceCents' IS DISTINCT FROM exposure_before->>'reserveBalanceCents' OR
+ exposure_after->>'unmatchedCount' IS DISTINCT FROM '0' THEN RAISE EXCEPTION 'treasury exposure after funding/replay mismatch'; END IF;
+ -- Synthetic original-source cancellation in this rollback-only fixture.
+ result:=cancellation_command(staff_id,listing_id_v,NULL,(SELECT version FROM listings WHERE id=listing_id_v),'propose','Synthetic treasury reversal');
+ result:=cancellation_command(checker_id,listing_id_v,(result->>'id')::uuid,1,'approve','Independent synthetic review');
+ UPDATE system_settings SET value='true'::jsonb WHERE key='finance.cancellation_refunds_enabled';
+ result:=cancellation_command(checker_id,listing_id_v,(result->>'id')::uuid,2,'execute','Synthetic treasury reversal');
+ replay:=cancellation_command(checker_id,listing_id_v,(result->>'id')::uuid,2,'execute','Synthetic replay');
+ IF replay->>'replayed' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'treasury cancellation replay mismatch'; END IF;
+ exposure_after:=staff_treasury_exposure(checker_id);
+ IF (exposure_after->>'grossContributionCents')::numeric IS DISTINCT FROM (exposure_before->>'grossContributionCents')::numeric+5000 OR
+ (exposure_after->>'refundCents')::numeric IS DISTINCT FROM (exposure_before->>'refundCents')::numeric+5000 OR
+ exposure_after->>'outstandingPrincipalCents' IS DISTINCT FROM exposure_before->>'outstandingPrincipalCents' OR
+ exposure_after->>'postedSettlementPrincipalCents' IS DISTINCT FROM exposure_before->>'postedSettlementPrincipalCents' OR
+ (exposure_after->>'treasuryBalanceCents')::numeric IS DISTINCT FROM before_balance+5000 OR
+ exposure_after->>'reserveBalanceCents' IS DISTINCT FROM exposure_before->>'reserveBalanceCents' OR
+ exposure_after->>'unmatchedCount' IS DISTINCT FROM '0' OR
+ (SELECT balance_cents FROM ledger_balances WHERE account_id=escrow_id) IS DISTINCT FROM 0::numeric THEN RAISE EXCEPTION 'treasury exposure after original-source reversal mismatch'; END IF;
+END $;
 ROLLBACK;
