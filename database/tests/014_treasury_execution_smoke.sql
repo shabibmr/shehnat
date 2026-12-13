@@ -7,7 +7,7 @@ DECLARE
  origin uuid; destination uuid; category uuid; rule_id uuid;
  listing_id_v uuid; version_id_v uuid; shipment_id_v uuid; workflow_id_v uuid; step_id_v uuid; subject_id_v uuid; request_id_v uuid;
  manager_wallet uuid; investor_wallet uuid; other_wallet uuid; external_id uuid; escrow_id uuid;
- result jsonb; replay jsonb; exposure_before jsonb; exposure_after jsonb; denied boolean; n int; stage_id_v uuid;
+ result jsonb; replay jsonb; exposure_before jsonb; exposure_after jsonb; draft_id uuid; draft_version uuid; draft_contribution uuid; denied boolean; n int; stage_id_v uuid;
 BEGIN
  INSERT INTO users(email,password_hash,account_type,status) VALUES('treasury-checker-'||uuidv7()||'@example.invalid','test','staff','active') RETURNING id INTO checker_id;
  INSERT INTO user_roles(user_id,role_id) SELECT checker_id,id FROM roles WHERE code='owner';
@@ -113,6 +113,19 @@ BEGIN
  exposure_after->>'postedSettlementPrincipalCents' IS DISTINCT FROM exposure_before->>'postedSettlementPrincipalCents' OR
  exposure_after->>'reserveBalanceCents' IS DISTINCT FROM exposure_before->>'reserveBalanceCents' OR
  exposure_after->>'unmatchedCount' IS DISTINCT FROM '0' THEN RAISE EXCEPTION 'treasury exposure after funding/replay mismatch'; END IF;
+ -- An exact draft allocation is not a posted settlement. Roll back this
+ -- nested fixture before testing cancellation, without disabling any guard.
+ BEGIN
+  SELECT id INTO draft_contribution FROM contributions WHERE funding_request_id=fr_id;
+  INSERT INTO settlements(listing_id,listing_version_id,created_by) VALUES(listing_id_v,version_id_v,staff_id) RETURNING id INTO draft_id;
+  INSERT INTO settlement_versions(settlement_id,listing_id,revision,financial_rule_version_id,calculation_version,capital_cents,paid_cost_cents,received_sale_cents,gross_cents,fee_cents,net_cents,manager_share_cents,pool_cents,escrow_balance_cents,input_snapshot,input_hash,proposed_by)
+  VALUES(draft_id,listing_id_v,1,rule_id,'synthetic',100001,0,0,0,0,0,0,0,100001,'{}',repeat('a',64),staff_id) RETURNING id INTO draft_version;
+  INSERT INTO settlement_allocations(settlement_version_id,listing_id,contribution_id,capital_cents,profit_loss_cents,payout_cents)
+  VALUES(draft_version,listing_id_v,draft_contribution,5000,0,5000);
+  IF staff_treasury_exposure(checker_id)->>'outstandingPrincipalCents' IS DISTINCT FROM exposure_after->>'outstandingPrincipalCents' OR staff_treasury_exposure(checker_id)->>'postedSettlementPrincipalCents' IS DISTINCT FROM exposure_after->>'postedSettlementPrincipalCents' THEN RAISE EXCEPTION 'draft allocation changed recorded principal'; END IF;
+  RAISE EXCEPTION USING ERRCODE='ZX001',MESSAGE='rollback synthetic draft';
+ EXCEPTION WHEN SQLSTATE 'ZX001' THEN NULL;
+ END;
  -- Synthetic original-source cancellation in this rollback-only fixture.
  result:=cancellation_command(staff_id,listing_id_v,NULL,(SELECT version FROM listings WHERE id=listing_id_v),'propose','Synthetic treasury reversal');
  result:=cancellation_command(checker_id,listing_id_v,(result->>'id')::uuid,1,'approve','Independent synthetic review');
