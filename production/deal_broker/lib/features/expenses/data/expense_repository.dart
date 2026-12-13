@@ -1,7 +1,7 @@
 import 'dart:convert';
 import '../../../core/data/api_client.dart';
 import '../domain/expenses.dart';
-import '../../settlement/domain/completion.dart' show verifiedEffectiveBudget;
+import '../../settlement/domain/completion.dart' show verifiedEffectiveBudget, verifiedPaidExpenses;
 
 typedef ExpensePost=Future<ExpenseJson> Function(String path,ExpenseJson body,{String? idempotencyKey});
 abstract interface class ExpenseIntentStore {
@@ -72,7 +72,9 @@ final class ExpenseRepository {
   }
   Future<ExpenseSnapshot> load(String shipmentId)async{
     final party=await _managerParty();
-    final result=ExpenseSnapshot.fromJson(await api.get('/api/v1/shipments/${expenseId(shipmentId)}/expenses'));
+    final raw=await api.get('/api/v1/shipments/${expenseId(shipmentId)}/expenses');
+    verifiedPaidExpenses(raw);
+    final result=ExpenseSnapshot.fromJson(raw);
     await _recheck(party);
     return result;
   }

@@ -116,12 +116,23 @@ final class ProceedsSummary {
     hasMore=j['hasMore'] as bool,items=List.unmodifiable((j['items'] as List).map((e)=>Map<String,dynamic>.unmodifiable(e as Map))),
     receipts=List.unmodifiable((j['receipts'] as List).map((e)=>Map<String,dynamic>.unmodifiable(e as Map))) {
     if(available!=received-reserved-consumed)throw const FormatException('Inconsistent proceeds totals');
+    sourceReceiptPage();
   }
   final String listingId,reconciliation;
   final BigInt received,reserved,consumed,available;
   final bool executionEnabled,hasMore,receiptsHasMore;
   final BigInt? expectedEscrow,actualEscrow,capitalCommitted;
   final List<SalesJson> items,receipts;
+  /// Source receipts have their own offset and continuation, independent of utilization rows.
+  SalesJson sourceReceiptPage(){
+    final page=<String,dynamic>{'items':receipts,'hasMore':receiptsHasMore};
+    for(final r in validateSalesPage(page)){
+      salesId(r['shipment_id']);
+      final amount=salesCents(r['amount_cents']),reserved=salesCents(r['reserved_cents']),consumed=salesCents(r['consumed_cents']);
+      if(salesCents(r['available_cents'],signed:true)!=amount-reserved-consumed){throw StateError('Source receipt totals changed');}
+    }
+    return page;
+  }
   bool sameTotals(ProceedsSummary other)=>listingId==other.listingId&&received==other.received&&reserved==other.reserved&&consumed==other.consumed&&available==other.available&&reconciliation==other.reconciliation&&executionEnabled==other.executionEnabled&&expectedEscrow==other.expectedEscrow&&actualEscrow==other.actualEscrow&&capitalCommitted==other.capitalCommitted;
   bool sameSourcePage(ProceedsSummary other)=>receiptsHasMore==other.receiptsHasMore&&receipts.length==other.receipts.length&&List.generate(receipts.length,(i)=>sameSalesFields(receipts[i],other.receipts[i])).every((v)=>v);
 }

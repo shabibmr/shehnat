@@ -18,7 +18,7 @@ class ForbiddenStorage implements SalesRecordStorage{
   @override Future<void> write(String key,String value)async=>throw StateError('Storage disabled');
 }
 class Fixture{
-  bool active=true,wrongOwner=false,revokeOnRead=false;
+  bool active=true,wrongOwner=false,revokeOnRead=false,changedSource=false,duplicateSource=false;
   int financialReads=0;
   late final repo=SalesRepository(BrokerApiClient('https://example.test',SessionLease(()async=>'synthetic'),MockClient((request)async{
     expect(request.method,'GET');
@@ -28,6 +28,7 @@ class Fixture{
       '/api/v1/me/manager-profile'=>{'role':active?'active':'suspended','profile':{}},
       '/api/v1/me/listings/$listing'=>{'listing':{'id':listing,'manager_party_id':wrongOwner?actor:party,'approved_version_id':revision},'plan':{'id':revision},'shipments':[{'id':shipment}]},
       '/api/v1/shipments/$shipment/sales'=>sale(),
+      '/api/v1/listings/$listing/proceeds-utilizations'=>sources(int.parse(request.url.queryParameters['offset']!),changed:changedSource,duplicate:duplicateSource),
       _=>throw StateError('Unexpected read'),
     };
     return http.Response(jsonEncode(body),200);
@@ -39,7 +40,28 @@ class Fixture{
   }
 }
 SalesJson page(int offset,{bool changed=false,bool duplicate=false})=>{'hasMore':offset==0,'items':List.generate(offset==0?100:1,(i)=>{'id':'00000000-0000-0000-0000-${(offset==0?i:duplicate?0:100).toString().padLeft(12,'0')}','version':changed&&i==0?2:1,'amount_cents':'100'})};
+SalesJson sources(int offset,{bool changed=false,bool duplicate=false})=>{'listingId':listing,'receivedCents':'10100','reservedCents':'0','consumedCents':'0','availableCents':'10100','reconciliationStatus':'matched','executionEnabled':false,'hasMore':false,'items':[],'receiptsHasMore':offset==0,'receipts':List.generate(offset==0?100:1,(i)=>{'id':'00000000-0000-0000-0000-${(offset==0?i:duplicate?0:100).toString().padLeft(12,'0')}','shipment_id':shipment,'amount_cents':'100','reserved_cents':changed&&offset==0&&i==0?'1':'0','consumed_cents':'0','available_cents':changed&&offset==0&&i==0?'99':'100'})};
 void main(){
+  test('source receipts paginate independently of utilization history',()async{
+    final f=Fixture(),base=await f.repo.proceeds(listing);
+    expect(base.hasMore,isFalse);
+    expect(base.receiptsHasMore,isTrue);
+    final next=await f.repo.moreSources(listing,base,base.receipts);
+    expect(validateSalesPage(next).length,1);
+    expect(next['hasMore'],isFalse);
+  });
+  test('source receipt prefix drift and duplicate next page fail closed',()async{
+    final f=Fixture(),base=await f.repo.proceeds(listing);
+    f.changedSource=true;
+    await expectLater(f.repo.moreSources(listing,base,base.receipts),throwsStateError);
+    f.changedSource=false;f.duplicateSource=true;
+    await expectLater(f.repo.moreSources(listing,base,base.receipts),throwsStateError);
+  });
+  test('source receipt arithmetic must match server row',(){
+    final raw=sources(100);
+    (raw['receipts'] as List).single['available_cents']='101';
+    expect(()=>ProceedsSummary.fromJson(raw),throwsStateError);
+  });
   test('suspended manager is denied before financial read',()async{
     final f=Fixture()..active=false;
     await expectLater(f.repo.load(shipment),throwsStateError);

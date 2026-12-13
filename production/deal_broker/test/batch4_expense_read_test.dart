@@ -21,7 +21,7 @@ class ForbiddenStorage implements ExpenseRecordStorage {
   @override Future<void> write(String key,String value)async{accesses++;throw StateError('Storage must remain unused');}
 }
 class Fixture {
-  bool approved=true, revokeAfterRead=false, wrongOwner=false;
+  bool approved=true, revokeAfterRead=false, wrongOwner=false, inconsistentPaid=false;
   int expenseReads=0,historyReads=0;
   bool paged=false,changePrefix=false,duplicateNext=false,amended=false,mismatchedRevision=false;
   ExpenseJson history(int offset){
@@ -55,10 +55,14 @@ class Fixture {
   ExpenseJson expenseData(){
     expenseReads++;
     if(revokeAfterRead){approved=false;}
-    return {'items':[],'hasMore':false,'executionEnabled':false,'paidCents':'0'};
+    return {'items':[],'hasMore':false,'executionEnabled':false,'paidCents':inconsistentPaid?'1':'0'};
   }
 }
 void main(){
+  test('expense read rejects unsupported paid total before rendering',()async{
+    final f=Fixture()..inconsistentPaid=true;
+    await expectLater(f.repo.load(shipment),throwsStateError);
+  });
   test('restricted manager cannot read expenses',()async{
     final f=Fixture()..approved=false;
     await expectLater(f.repo.load(shipment),throwsStateError);

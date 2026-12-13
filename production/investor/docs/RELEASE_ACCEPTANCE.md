@@ -57,3 +57,8 @@ See [repository-wide CI Policy V2](../../../docs/development/CI_POLICY_V2.md). T
 ## PR #115 final engineering acceptance — 13 December 2026
 
 Merged at `17cae58b20253b10eaba3f4e90ce0c01356dfeab` from exact head `fb7635a83458be3a2b7d71c388b6917c76b033fc`. Web [49033587955](https://github.com/shabibmr/shehnat/actions/runs/49033587955) job 150823125085 passed strict analyzer, enforced lockfile, 219/219 Flutter tests and Web smoke; aggregate 150823953157 passed. Native [49033587977](https://github.com/shabibmr/shehnat/actions/runs/49033587977) Android 150823379342, iOS 150823379505 and aggregate 150826062639 passed. Deal Broker aggregate 150823172871 passed with build inapplicable. Evidence comment 7661188825. Previous draft Android HTTP 429 resolved on mandatory final run, no source changes or manual rerun. Main post-merge and staging/browser acceptance separate.
+
+
+## PR #116 engineering acceptance — 13 December 2026
+
+Merged `fdfc152e13b8d0d49804e5a0153db3dbd6353bf7` from exact synchronized HEAD `0a874cbc10f07ccabd936c9a5ff9334fdbe170e3`. Web 49036509537/job 150832577510: 225/225 tests, strict analysis, exact lockfile and Web release; aggregate 150833415682. Native 49036509493: Android 150832767752 (debug, signing enforcement, disposable-key release), iOS 150832767754, aggregate 150834972719 passed. Deal Broker 49036509500 gate 150832611572 passed unaffected. Evidence 7661667204. No release/browser/staging approval inferred.

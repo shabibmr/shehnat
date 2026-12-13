@@ -99,6 +99,54 @@ Future<void> review(WidgetTester tester, GoRouter router) async {
 }
 
 void main() {
+  testWidgets('version-pinned holding displays collection separately from closure and settlement', (tester) async {
+    final f = InvestorFixture()..progressScheduleFields = {
+      'shipments': [{
+        'number': 1, 'name': 'Collection shipment', 'plannedStartDays': 0,
+        'stage': 5, 'milestones': [],
+        'collection': {
+          'collectionStatus': 'fully_paid', 'collectionClosed': false,
+          'expectedSaleCents': '9007199254740993',
+          'invoiceAmountCents': '9007199254740993',
+          'receivedCents': '9007199254740993',
+          'approvedShortfallCents': '0', 'outstandingCents': '0',
+        },
+      }],
+    };
+    final router = await start(tester, f);
+    router.go('/portfolio/$fixtureListingId?versionId=version-1');
+    await tester.pumpAndSettle();
+    await reveal(tester, find.text('Collection status · Fully paid'));
+    expect(find.text('Collection closed · No'), findsOneWidget);
+    expect(find.text('Recorded shipment receipts · USD 90071992547409.93'), findsOneWidget);
+    expect(find.text('Shipment-wide collection only; this is not your settlement or personal return.'), findsOneWidget);
+    expect(f.postedKeys, isEmpty);
+  });
+
+  testWidgets('written off and historical collection shapes do not fabricate amounts', (tester) async {
+    final f = InvestorFixture()..progressScheduleFields = {
+      'shipments': [
+        {'number': 1, 'name': 'Written-off shipment', 'plannedStartDays': 0,
+          'stage': 5, 'milestones': [], 'collection': {
+            'collectionStatus': 'written_off', 'collectionClosed': true, 'receivedCents': '0',
+          }},
+        {'number': 2, 'name': 'Historical shipment', 'plannedStartDays': 1,
+          'stage': 1, 'milestones': []},
+      ],
+    };
+    final router = await start(tester, f);
+    router.go('/portfolio/$fixtureListingId?versionId=version-1');
+    await tester.pumpAndSettle();
+    await reveal(tester, find.text('Collection status · Written off'));
+    expect(find.text('Collection closed · Yes'), findsOneWidget);
+    expect(find.text('Recorded shipment receipts · USD 0.00'), findsOneWidget);
+    expect(find.textContaining('Confirmed shipment invoice'), findsNothing);
+    expect(find.textContaining('Outstanding shipment collection'), findsNothing);
+    await reveal(tester, find.text('Collection information unavailable.'));
+    expect(f.postedKeys, isEmpty);
+  });
+
+
   testWidgets('holding progress displays authorized revised cycle and server delay', (tester) async {
     final f = InvestorFixture()..progressScheduleFields = {
       'originalCycleDays': 30, 'effectiveCycleDays': 45,

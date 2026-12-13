@@ -72,6 +72,14 @@ final class SalesRepository {
     if(s.listingId!=listing)throw StateError('Unexpected listing');
     return s;
   }
+  Future<SalesJson> moreSources(String listing,ProceedsSummary base,List<SalesJson> prefix)async{
+    if(base.listingId!=listing){throw StateError('Listing changed');}
+    return moreHistory((offset)async{
+      final p=await proceeds(listing,offset:offset);
+      if(!base.sameTotals(p)){throw StateError('Proceeds changed');}
+      return p.sourceReceiptPage();
+    },prefix);
+  }
   /// Re-read the previously displayed prefix around an offset request.
   /// This detects observed drift, not a transactional snapshot.
   Future<SalesJson> moreHistory(Future<SalesJson> Function(int) read,List<SalesJson> prefix)async{

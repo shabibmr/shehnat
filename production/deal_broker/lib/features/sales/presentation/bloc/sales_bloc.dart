@@ -17,8 +17,14 @@ final class SalesBloc extends Bloc<SalesEvent,SalesState>{
      try{await repo.requireManager();write=true;}catch(_){}
    }
    final confirmedProceeds=await repo.proceeds(listingId);
+   if(id!=null){
+     for(final pair in [(r,await repo.receipts(id)),(f,await repo.shortfalls(id))]){
+       final before=rows(pair.$1),after=rows(pair.$2);
+       if(pair.$1['hasMore']!=pair.$2['hasMore']||before.length!=after.length||!List.generate(before.length,(i)=>sameSalesFields(before[i],after[i])).every((v)=>v)){throw StateError('Collection history changed');}
+     }
+   }
    if(await repo.approvedScope(listingId,shipmentId)!=revision||!s.sameRead(await repo.load(shipmentId))||!p.sameTotals(confirmedProceeds)||!p.sameSourcePage(confirmedProceeds)){throw StateError('Sales snapshot changed');}
-   return SalesState(approvedRevision:revision,snapshot:s,proceeds:p,receipts:rows(r),shortfalls:rows(f),utilizations:p.items,receiptMore:r['hasMore']==true,shortfallMore:f['hasMore']==true,proceedsMore:p.hasMore,shipmentPending:sp,listingPending:lp,submissions:submissions,storageReady:storage,canWrite:write,uncertain:uncertain);
+   return SalesState(approvedRevision:revision,snapshot:s,proceeds:p,receipts:rows(r),shortfalls:rows(f),utilizations:p.items,sources:p.receipts,sourceMore:p.receiptsHasMore,receiptMore:r['hasMore']==true,shortfallMore:f['hasMore']==true,proceedsMore:p.hasMore,shipmentPending:sp,listingPending:lp,submissions:submissions,storageReady:storage,canWrite:write,uncertain:uncertain);
  }
  Future<void> _handle(SalesEvent event,Emitter<SalesState> emit)async{
    if(_busy||!repo.isCurrent)return;final old=state;
@@ -40,7 +46,7 @@ final class SalesBloc extends Bloc<SalesEvent,SalesState>{
        case SalesProceeds():await repo.proposeProceeds(listingId,shipmentId,event.draft);
        case SalesMore():
          final id=old.snapshot?.sale?.id;
-         var r=old.receipts,f=old.shortfalls,p=old.utilizations,rm=old.receiptMore,fm=old.shortfallMore,pm=old.proceedsMore;
+         var r=old.receipts,f=old.shortfalls,p=old.utilizations,source=old.sources,rm=old.receiptMore,fm=old.shortfallMore,pm=old.proceedsMore,sm=old.sourceMore;
          final revision=await repo.approvedScope(listingId,shipmentId);
          if(old.approvedRevision!=revision||old.snapshot==null||!old.snapshot!.sameRead(await repo.load(shipmentId))){throw StateError('Sale changed');}
          if(event.kind=='receipt'&&id!=null&&rm){final page=await repo.moreHistory((offset)=>repo.receipts(id,offset:offset),r);r=[...r,...rows(page)];rm=page['hasMore']==true;}
@@ -54,9 +60,13 @@ final class SalesBloc extends Bloc<SalesEvent,SalesState>{
            },p);
            p=[...p,...rows(page)];pm=page['hasMore']==true;
          }
+         if(event.kind=='source'&&sm){
+           final page=await repo.moreSources(listingId,old.proceeds!,source);
+           source=[...source,...rows(page)];sm=page['hasMore']==true;
+         }
          final confirmedProceeds=await repo.proceeds(listingId);
          if(await repo.approvedScope(listingId,shipmentId)!=revision||!old.snapshot!.sameRead(await repo.load(shipmentId))||!old.proceeds!.sameTotals(confirmedProceeds)||!old.proceeds!.sameSourcePage(confirmedProceeds)){throw StateError('Sales snapshot changed');}
-         if(repo.isCurrent&&!emit.isDone)emit(SalesState(approvedRevision:revision,snapshot:old.snapshot,proceeds:old.proceeds,receipts:r,shortfalls:f,utilizations:p,receiptMore:rm,shortfallMore:fm,proceedsMore:pm,shipmentPending:old.shipmentPending,listingPending:old.listingPending,submissions:old.submissions,storageReady:old.storageReady,canWrite:old.canWrite,uncertain:old.uncertain));
+         if(repo.isCurrent&&!emit.isDone)emit(SalesState(approvedRevision:revision,snapshot:old.snapshot,proceeds:old.proceeds,receipts:r,shortfalls:f,utilizations:p,sources:source,sourceMore:sm,receiptMore:rm,shortfallMore:fm,proceedsMore:pm,shipmentPending:old.shipmentPending,listingPending:old.listingPending,submissions:old.submissions,storageReady:old.storageReady,canWrite:old.canWrite,uncertain:old.uncertain));
          return;
      }
      final fresh=await load(uncertain:event is SalesLoad?old.uncertain:false);

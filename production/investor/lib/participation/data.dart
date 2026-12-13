@@ -169,16 +169,91 @@ class ShipmentMilestone {
   final String recordedAt;
 }
 
+// Existing anonymous shipment-wide collection projection (migrations 060/065).
+// Closure is independent of payment status and is not investor settlement.
+class ShipmentCollection {
+  ShipmentCollection.fromJson(Map<String, dynamic> json)
+    : status = reqString(json, 'collectionStatus'),
+      closed = reqBool(json, 'collectionClosed'),
+      expectedSaleCents = _amount(json, 'expectedSaleCents'),
+      invoiceAmountCents = _amount(json, 'invoiceAmountCents'),
+      receivedCents = _amount(json, 'receivedCents'),
+      approvedShortfallCents = _amount(json, 'approvedShortfallCents'),
+      outstandingCents = _amount(json, 'outstandingCents') {
+    if (!labels.containsKey(status)) {
+      throw const FormatException('Unknown shipment collection status');
+    }
+    if (status == 'awaiting_sale') {
+      if (closed || expectedSaleCents != null || invoiceAmountCents != null ||
+          receivedCents != null || approvedShortfallCents != null || outstandingCents != null) {
+        throw const FormatException('Invalid awaiting-sale collection');
+      }
+    } else if (status == 'written_off') {
+      if (!closed || receivedCents != '0' || expectedSaleCents != null ||
+          invoiceAmountCents != null || approvedShortfallCents != null || outstandingCents != null) {
+        throw const FormatException('Invalid write-off collection');
+      }
+    } else {
+      // Confirmed original sales return all five monetary fields. Never fill in
+      // a missing value with zero, or infer closure from the status label.
+      if (expectedSaleCents == null || invoiceAmountCents == null ||
+          receivedCents == null || approvedShortfallCents == null ||
+          outstandingCents == null) {
+        throw const FormatException('Incomplete confirmed collection');
+      }
+      final invoice = BigInt.parse(invoiceAmountCents!);
+      final received = BigInt.parse(receivedCents!);
+      final shortfall = BigInt.parse(approvedShortfallCents!);
+      final outstanding = BigInt.parse(outstandingCents!);
+      final remainder = invoice - received - shortfall;
+      if (outstanding != (remainder < BigInt.zero ? BigInt.zero : remainder) ||
+          (closed && remainder != BigInt.zero) ||
+          (status == 'fully_paid' && (received != invoice || shortfall != BigInt.zero)) ||
+          (status == 'closed_with_shortfall' && shortfall == BigInt.zero)) {
+        throw const FormatException('Inconsistent collection projection');
+      }
+    }
+  }
+
+  static const labels = <String, String>{
+    'awaiting_sale': 'Awaiting confirmed sale',
+    'awaiting_payment': 'Awaiting payment',
+    'partially_paid': 'Partially collected',
+    'fully_paid': 'Fully paid',
+    'shortfall_under_review': 'Shortfall under review',
+    'closed_with_shortfall': 'Approved shortfall recorded',
+    'written_off': 'Written off',
+  };
+
+  static String? _amount(Map<String, dynamic> json, String key) {
+    if (!json.containsKey(key) || json[key] == null) return null;
+    final value = reqCents(json, key);
+    if (!RegExp(r'^(0|[1-9][0-9]*)$').hasMatch(value)) {
+      throw FormatException('Invalid nonnegative collection cents', key);
+    }
+    return value;
+  }
+
+  final String status;
+  final bool closed;
+  final String? expectedSaleCents, invoiceAmountCents, receivedCents,
+      approvedShortfallCents, outstandingCents;
+  String get label => labels[status]!;
+}
+
 class ShipmentProgress {
   ShipmentProgress.fromJson(Map<String, dynamic> json)
     : number = reqInt(json, 'number'),
       name = reqString(json, 'name'),
       plannedStartDays = reqInt(json, 'plannedStartDays'),
       stage = reqInt(json, 'stage'),
+      collection = json['collection'] == null ? null :
+        ShipmentCollection.fromJson(asMap(json['collection'])),
       milestones = List.unmodifiable(reqItems({'items': json['milestones']}, ShipmentMilestone.fromJson));
   final int number, plannedStartDays, stage;
   final String name;
   final List<ShipmentMilestone> milestones;
+  final ShipmentCollection? collection;
 }
 
 // The existing progress API returns an optional schedule for the current

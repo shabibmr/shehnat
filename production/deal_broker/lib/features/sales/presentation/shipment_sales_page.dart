@@ -107,6 +107,15 @@ class _SalesBodyState extends State<_SalesBody>{
        Text(p.reconciliation),
        for(final raw in s.utilizations)Text('${raw['status']} · USD ${salesMoney(salesCents(raw['amount_cents']))}'),
        if(s.proceedsMore)ShehnatButton(label:tr('More utilization requests','مزيد من طلبات الاستخدام'),onPressed:reviewing?null:()=>bloc.add(const SalesMore('proceeds'))),
+       ShehnatPanel(title:tr('Posted source receipts','المقبوضات المصدر المرحلة'),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+         for(final raw in s.sources)ShehnatPanel(title:raw['id'] as String,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+           Text('${tr('Shipment','الشحنة')}: ${raw['shipment_id']}'),
+           for(final entry in {tr('Received','المستلم'):'amount_cents',tr('Reserved','المحجوز'):'reserved_cents',tr('Consumed','المستخدم'):'consumed_cents',tr('Available','المتاح'):'available_cents'}.entries)
+             Text('${entry.key}: USD ${salesMoney(salesCents(raw[entry.value],signed:entry.value=='available_cents'))}'),
+         ])),
+         if(s.sourceMore)ShehnatButton(label:tr('More source receipts','مزيد من المقبوضات المصدر'),onPressed:reviewing?null:()=>bloc.add(const SalesMore('source'))),
+         ShehnatCallout(message:tr('Source receipt history is separate from utilization requests. Available proceeds are not withdrawable funds.','سجل المقبوضات المصدر مستقل عن طلبات الاستخدام. العائدات المتاحة ليست أموالاً قابلة للسحب.')),
+       ])),
        ShehnatButton(label:tr('Request proceeds allocation','طلب تخصيص العائدات'),onPressed:fresh&&p.reconciliation=='matched'&&p.available>BigInt.zero?()=>review(s,'proceeds'):null),
        ShehnatCallout(message:tr('Independent authorization required; not withdrawable funds.','يلزم تفويض مستقل؛ ليست أموالاً قابلة للسحب.')),
      ])),
