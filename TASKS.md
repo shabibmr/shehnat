@@ -288,6 +288,17 @@ The Admin web app (`production/admin`, branch `feat/admin-web-scaffold`) and its
 6. In parallel, review/merge the Admin branch, reconcile its recorded policy decisions and backend dependencies, and integrate Investor/Admin/Deal Broker vertical slices against staging; confirm milestones and UAT.
 7. Complete compliance, security and operational release gates.
 
+## Manual bank Top-up and Withdrawal (ADR 0025, added 2026-12-14)
+Interim route until a payment gateway is ready: two-person approval, off by default. Detail: [task list](docs/production/financial-engine/MANUAL_BANK_TASKS.md).
+
+- [x] Decision and task list ([ADR 0025](docs/adr/0025-manual-bank-money-movement.md)).
+- [ ] P0 MB-10–13 Party bank accounts, verification, receiving account and screens — in progress ([plan](docs/production/financial-engine/BANK_ACCOUNTS_PLAN.md)).
+- [ ] P0 MB-20–21, 30–31 Manual Top-up (money in).
+- [ ] P0 MB-22, 32 Manual Withdrawal payout (money out).
+- [ ] P1 MB-23, 33 Reversals.
+- [ ] P0 MB-40–46 Acceptance and staging run.
+- [ ] P0 MB-02 Legal confirmation on holding client funds before real money.
+
 ## Reference
 - [Business requirements](business-req/BUSINESS_REQUIREMENTS.md)
 - [Production documentation](docs/production/README.md)

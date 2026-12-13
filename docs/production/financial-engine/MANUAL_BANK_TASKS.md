@@ -1,0 +1,53 @@
+# Manual bank Top-up and Withdrawal — task list
+
+Decision: [ADR 0025](../../adr/0025-manual-bank-money-movement.md). Created 2026-12-14. Plan for section 1: [BANK_ACCOUNTS_PLAN.md](BANK_ACCOUNTS_PLAN.md).
+
+Migration numbers: 149 and 150 are reserved by PR #124. Start at 152 and recheck open branches before writing SQL.
+
+## 0. Decisions
+
+- [x] MB-01 — Owner threshold, bank charges, third-party payers, currency and spent credits decided (2026-12-14).
+- [ ] MB-02 — Legal confirmation on holding client funds. *Blocks real money, not engineering.*
+- [ ] MB-03 — Name the company receiving account(s) and the staff who record and approve.
+- [ ] MB-04 — Update the Top-up and Withdrawal entries in `GLOSSARY.md`.
+
+## 1. Bank accounts (needed first) — in progress on `feat/manual-bank-accounts`
+
+- [ ] MB-10 — Party adds a bank account; numbers stored encrypted, only last four shown. Done when a duplicate or restricted-country account is refused.
+- [ ] MB-11 — Finance verifies or rejects it with proof. Done when only verified accounts can be used and any change clears verification.
+- [ ] MB-12 — Audited operator script to register a company receiving account.
+- [ ] MB-13 — Screens: add and view in Investor and Deal Broker apps; verification queue in Admin.
+
+## 2. Database and backend
+
+- [ ] MB-20 — Migration: manual entry table, setting `finance.manual_bank_enabled` (false), proof document type, restricted grants.
+- [ ] MB-21 — Record, approve and reject a Top-up. Approval posts `external` → Wallet, writes the payment records (`manual_bank`), claims the bank reference, audits and notifies, all in one transaction.
+- [ ] MB-22 — Migration and commands for Withdrawals: `approved` → `processing` (sent recorded) → `paid` or `failed`. Replaces the guard that blocks these states. Holds become `consumed` or `released`; reject is blocked after `approved`.
+- [ ] MB-23 — Reversal of a posted Top-up, two-person.
+- [ ] MB-24 — Staff queue and detail endpoints; regenerate Admin API types.
+- [ ] MB-25 — Confirm Top-up and Withdrawal history reads correctly for both Investors and Deal Brokers, including `paid` and `failed`.
+
+## 3. Admin screens
+
+- [ ] MB-30 — Record a Top-up: find party, enter details, upload proof.
+- [ ] MB-31 — Approval queue; approve is unavailable to the person who recorded it.
+- [ ] MB-32 — On an approved Withdrawal: record sent or failed, and confirm.
+- [ ] MB-33 — History with reversal request and approval.
+
+## 4. Acceptance
+
+- [ ] MB-40 — The recorder cannot approve or confirm, tested against the database directly.
+- [ ] MB-41 — Same bank reference twice is refused, including against a Shipment receipt.
+- [ ] MB-42 — Concurrent approvals and replayed requests post once.
+- [ ] MB-43 — Restricted, unapproved or blocked-country party is refused at record and at approval.
+- [ ] MB-44 — Switch off means every write is refused.
+- [ ] MB-45 — Ledger sums to zero and no Wallet goes negative after every scenario, including reversal and failed payout.
+- [ ] MB-46 — Staging run with synthetic money and two staff accounts, plus a daily bank-to-ledger reconciliation procedure written down.
+
+## Order
+
+MB-01 → 10–12 → 20–21 → 30–31 (money in usable) → 22, 32 (money out) → 23, 33 → 40–46.
+
+## Not included
+
+Payment gateway, settlement and profit distribution, turning on investing, Treasury or Reserve fund funding, non-USD receipts.
