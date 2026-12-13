@@ -89,8 +89,8 @@ final class DiscoveryRepository {
       throw const FormatException('Discovery page limit exceeded');
     }
     final (rows, more) = await _page(current.filters, current.nextOffset);
-    final ids = current.listings.map((row) => row.id).toSet();
-    if (rows.isEmpty || rows.any((row) => ids.contains(row.id))) {
+    final ids = current.listings.map((row) => row.id.toLowerCase()).toSet();
+    if (rows.isEmpty || rows.any((row) => ids.contains(row.id.toLowerCase()))) {
       throw ApiException(409, 'discovery_page_changed');
     }
     return DiscoveryData(
@@ -114,9 +114,20 @@ final class DiscoveryRepository {
     );
     final rows = ListingSummary.listFromJson(json);
     final more = reqBool(json, 'hasMore');
-    if ((more && rows.isEmpty) ||
-        rows.map((row) => row.id).toSet().length != rows.length) {
-      throw const FormatException('Invalid discovery page');
+    // Match the merged /listings exact category and country predicates.
+    // Free-text matching remains server-owned (it includes metadata names).
+    bool matches(String? selected, String actual) =>
+        selected == null || selected.toLowerCase() == actual.toLowerCase();
+    if (rows.length > 100 ||
+        (more && rows.isEmpty) ||
+        rows.map((row) => row.id.toLowerCase()).toSet().length != rows.length ||
+        rows.any((row) => row.id.isEmpty ||
+            !matches(filters.category, row.categoryId) ||
+            !matches(filters.origin, row.originCountryId) ||
+            !matches(filters.destination, row.destinationCountryId))) {
+      // Invalidate previous results on continuation instead of retaining an
+      // internally inconsistent collection under the selected filters.
+      throw ApiException(409, 'discovery_page_changed');
     }
     return (rows, more);
   }

@@ -46,6 +46,41 @@ void main() {
     ]);
   });
 
+  test('discovery rejects listings contradicting exact server filters', () async {
+    for (final field in ['category_id','origin_country_id','destination_country_id']) {
+      final fixture = InvestorFixture()..discoveryContradictField=field;
+      final client=fixture.client();
+      addTearDown(client.close);
+      final repo=DiscoveryRepository(InvestorApi(client));
+      await expectLater(repo.load(filters:routeFilters),
+        throwsA(isA<ApiException>().having((error)=>error.code,'code','discovery_page_changed')));
+    }
+  });
+
+  test('contradictory continuation clears discovery results and requires refresh', () async {
+    final fixture=InvestorFixture()
+      ..discoveryHasMore=true
+      ..discoveryContradictField='destination_country_id'
+      ..discoveryContradictContinuationOnly=true;
+    final client=fixture.client();
+    final bloc=DiscoveryBloc(DiscoveryRepository(InvestorApi(client)),isCurrent:()=>true);
+    addTearDown(client.close);
+    addTearDown(bloc.close);
+    final first=bloc.stream.firstWhere((s)=>s.data!=null);
+    bloc.add(const DiscoveryFiltersChanged(routeFilters));
+    expect((await first).data!.listings.length,1);
+    final failed=bloc.stream.firstWhere((s)=>s.failed);
+    bloc.add(const DiscoveryMoreRequested());
+    final result=await failed;
+    expect(result.data,isNull);
+    expect(result.pageFailed,isFalse);
+    fixture.discoveryContradictField=null;
+    final refreshed=bloc.stream.firstWhere((s)=>s.data!=null);
+    bloc.add(const DiscoveryRefreshRequested());
+    expect((await refreshed).data!.listings.length,1);
+    expect(bloc.state.filters,routeFilters);
+  });
+
   test('discovery restarts when a promised next page disappears', () async {
     final fixture = InvestorFixture()..discoveryHasMore = true;
     final repo = DiscoveryRepository(InvestorApi(fixture.client()));

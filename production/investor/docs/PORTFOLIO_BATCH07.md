@@ -23,3 +23,7 @@ Collection iteration: reviewed migrations 060/065/143 and SHIPMENT_AMENDMENTS.md
 ### B07-03–06 · listing filters and stale pages
 
 Baseline #127. Use the owner-scoped portfolio response and retain each listing revision. Only live, completed and cancelled map to named listing groups. Other values remain accessible. Filters cover loaded pages and explicitly retain the continuation control. Posted allocations stay in their independent section. No listing status, collection closure or schedule proves final settlement. Overlapping or vanished continuation pages now invoke the existing financial snapshot refresh path for positions and contributions. See holding_filter_test.dart. Restricted concurrency, full settlement lifecycle and integrated acceptance remain open.
+
+### Latest reconciliation — continuation cycle 5
+
+PR #119 merged collection projection and #128 merged listing lifecycle filters and stale-page recovery; prior candidate descriptions are historical. B07-03–08 remain partial where concurrency, scale, complete operational coverage and integrated acceptance are outstanding. #131 draft ordinary and zero settlement execution evidence is not an available Investor settlement read API. Do not close B07-10–28 or infer settlement from listing completion.
