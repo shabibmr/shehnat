@@ -140,10 +140,84 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
   await assert.rejects(owner.query('UPDATE public.settlements SET version=version+1 WHERE id=$1',[executed.settlementId]),/posted settlement immutable/);
   await assert.rejects(owner.query('UPDATE public.listings SET version=version+1 WHERE id=$1',[n.listing_id]),/completed listing immutable/);
   await assert.rejects(owner.query('DELETE FROM public.settlement_v11_execution_receipts WHERE diagnostic_id=$1',[p.diagnosticId]));
+  // Exercise zero completion through actual independently approved and paid
+  // goods expenses, with verified proceeds from the opposite shipment.
+  // Original capital 100001 + receipts 130000 - paid costs 230001 = zero.
+  const zeroCosts=`
+ UPDATE system_settings SET value='true'::jsonb WHERE key IN ('finance.sale_proceeds_enabled','finance.treasury_overrun_enabled','finance.treasury_funding_enabled');
+ DECLARE
+  target_shipment uuid; source_shipment uuid; expense_doc uuid; proceeds_doc uuid; target_expense uuid; overrun_id uuid;
+  source_receipt record; cost bigint; allocated bigint; expense_category uuid; doc_id uuid;
+ BEGIN
+  SELECT id INTO STRICT expense_category FROM expense_categories WHERE id=category;
+  FOR n IN 1..2 LOOP
+   target_shipment:=CASE WHEN n=1 THEN shipment_id_v ELSE second_shipment END;
+   source_shipment:=CASE WHEN n=1 THEN second_shipment ELSE shipment_id_v END;
+   cost:=CASE WHEN n=1 THEN 114001 ELSE 115000 END;
+   INSERT INTO documents(owner_party_id,document_type,created_by) VALUES(manager_party,'expense_evidence',manager_user) RETURNING id INTO doc_id;
+   INSERT INTO document_versions(document_id,revision,original_filename,mime_type,size_bytes,sha256,storage_key,encryption_key_id,scan_status,uploaded_by)
+   VALUES(doc_id,1,'zero-cost.pdf','application/pdf',10,repeat('e',64),uuidv7()::text,'test','clean',manager_user) RETURNING id INTO expense_doc;
+   result:=sale_evidence_upload(manager_user,target_shipment,'proceeds_evidence','zero-proceeds.pdf','application/pdf',10,repeat('f',64),replace(uuidv7()::text,'-','')||replace(uuidv7()::text,'-',''),'test');
+   proceeds_doc:=(result->>'documentVersionId')::uuid;
+   result:=expense_propose(manager_user,target_shipment,NULL,expense_category,'goods','Disposable zero distribution cost',cost,expense_doc,'zero-cost-'||n);
+   target_expense:=(result->>'id')::uuid;
+   allocated:=0;
+   FOR source_receipt IN SELECT id,amount_cents FROM shipment_sale_receipts WHERE shipment_id=source_shipment ORDER BY id LOOP
+    result:=proceeds_propose(manager_user,source_receipt.id,target_expense,source_receipt.amount_cents,'Verified cross-shipment proceeds',proceeds_doc,'zero-proceeds-'||source_receipt.id);
+    PERFORM proceeds_decide(finance_user,(result->>'id')::uuid,1,'approve','Disposable independent proceeds approval');
+    allocated:=allocated+source_receipt.amount_cents;
+   END LOOP;
+   IF allocated<>65000 THEN RAISE EXCEPTION 'zero fixture receipt allocation mismatch'; END IF;
+   result:=overrun_propose(staff_id,target_expense,1,'Documented goods cost overrun',proceeds_doc,'zero-overrun-'||n);
+   overrun_id:=(result->>'id')::uuid;
+   PERFORM overrun_decide(finance_user,overrun_id,1,'approve','Disposable independent overrun approval');
+   result:=overrun_decide(finance_user,overrun_id,2,'execute','Authorize exact cost without extra contribution');
+   IF result->>'shortfallCents' IS DISTINCT FROM '0' OR result->>'contributionId' IS NOT NULL THEN RAISE EXCEPTION 'zero fixture unexpectedly creates additional capital'; END IF;
+   PERFORM expense_decide(finance_user,target_expense,2,'pay','Disposable approved goods payment','zero-payment-'||n);
+  END LOOP;
+ END;
+ IF (SELECT balance_cents FROM ledger_balances WHERE account_id=escrow_id)<>0 THEN RAISE EXCEPTION 'zero fixture escrow not exhausted by paid costs'; END IF;
+ UPDATE system_settings SET value='false'::jsonb WHERE key IN ('finance.sale_proceeds_enabled','finance.treasury_overrun_enabled','finance.treasury_funding_enabled');
+`;
+  const zeroFixture=fixture.replaceAll('ci_v11_approval_fixture','ci_v11_zero_approval_fixture').replace(anchor,zeroCosts+anchor);
+  assert.notEqual(zeroFixture,fixture);
+  await owner.query(zeroFixture);
+  const z=(await owner.query('SELECT f.*,r.activated_by maker FROM public.ci_v11_zero_approval_fixture f JOIN public.shipment_execution_runs r ON r.shipment_id=f.shipment_id')).rows[0];
+  assert.ok(z);
+  const zp=await prepare(z.listing_id,z.maker,z.finance_id);
+  assert.deepEqual(zp.p.blockers,[]);
+  const zcalc=zp.c.candidate.calculation;
+  assert.equal(zcalc.capital,'100001');assert.equal(zcalc.gross,'-100001');assert.equal(zcalc.distributable,'0');
+  assert.equal(zcalc.zeroDistribution,true);assert.equal(zcalc.monetaryJournalRequired,false);
+  await tx.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+  await tx.query("UPDATE public.system_settings SET value='true'::jsonb WHERE key=$1",[gate]);
+  const zd=(await tx.query(decide,[z.finance_id,zp.p.diagnosticId,zp.c.candidateHash,'approve_settlement','Disposable exact zero approval'])).rows[0].result;
+  assert.equal(zd.financialApproval,true);
+  await tx.query("UPDATE public.system_settings SET value='false'::jsonb WHERE key=$1",[gate]);await tx.query('COMMIT');
+  const zeroBefore=await count();
+  const zargs=[z.finance_id,zp.p.diagnosticId,zp.c.candidateHash,zd.planHash];
+  await tx.query('BEGIN');await enable();
+  const ze=(await tx.query(executionSql,zargs)).rows[0].result;
+  assert.equal(ze.zeroDistribution,true);assert.equal(ze.journalId,null);assert.equal(ze.status,'posted');assert.equal(ze.stage,6);
+  assert.deepEqual((await tx.query(executionSql,zargs)).rows[0].result,ze);
+  const za=(await tx.query('SELECT capital_cents::text,profit_loss_cents::text,payout_cents::text FROM public.settlement_allocations WHERE settlement_version_id=$1',[ze.settlementVersionId])).rows;
+  assert.equal(za.length,3);assert.ok(za.every(a=>a.payout_cents==='0'&&BigInt(a.profit_loss_cents)===-BigInt(a.capital_cents)));
+  assert.equal((await tx.query('SELECT count(*)::text n FROM public.settlement_distributions WHERE settlement_version_id=$1',[ze.settlementVersionId])).rows[0].n,'0');
+  assert.equal((await tx.query('SELECT ledger_transaction_id FROM public.settlements WHERE id=$1',[ze.settlementId])).rows[0].ledger_transaction_id,null);
+  assert.equal((await tx.query('SELECT count(*)::text n FROM public.outbox_events WHERE dedupe_key=$1',['settlement-v11:'+zp.p.diagnosticId])).rows[0].n,'1');
+  await tx.query('SET CONSTRAINTS ALL IMMEDIATE');await close();await tx.query('COMMIT');
+  const zeroAfter=await count();assert.equal(zeroAfter.journals,zeroBefore.journals);assert.equal(BigInt(zeroAfter.settlements),BigInt(zeroBefore.settlements)+1n);
+  assert.deepEqual((await owner.query(executionSql,zargs)).rows[0].result,ze);
+  assert.equal((await owner.query('SELECT derived_stage FROM public.listing_progress WHERE listing_id=$1',[z.listing_id])).rows[0].derived_stage,6);
+  // Definer trigger privileges must never expose the protected receipt table
+  // or trigger function to the restricted runtime.
+  const acl=(await runtime.query("SELECT has_table_privilege(current_user,'public.settlement_v11_execution_receipts','SELECT') readable,has_function_privilege(current_user,'public.check_v11_settlement_journal()','EXECUTE') executable")).rows[0];
+  assert.deepEqual(acl,{readable:false,executable:false});
+
 
  }finally{
   await tx.query('ROLLBACK').catch(()=>{});tx.release();
-  await owner.query('DROP TABLE IF EXISTS public.ci_v11_approval_fixture, public.ci_v11_historical_approval_fixture');
+  await owner.query('DROP TABLE IF EXISTS public.ci_v11_approval_fixture, public.ci_v11_historical_approval_fixture, public.ci_v11_zero_approval_fixture');
   await runtime.end();await owner.end();
  }
 });
