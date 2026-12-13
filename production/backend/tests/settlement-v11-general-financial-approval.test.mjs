@@ -394,10 +394,41 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
   // Full execution overlap on two new, independently approved real
   // listings: one monetary and one zero-distribution. The latter has no
   // shared destination account locks with the monetary listing.
-  const concurrentFixture=fixture.replaceAll('ci_v11_approval_fixture','ci_v11_parallel_money_fixture');
+
+  // Reuse the real overdue Treasury approval flow from the existing
+  // disposable race fixture. Replace only the last investor contribution
+  // in the two monetary fixture copies; keep the zero fixture unchanged.
+  const treasuryTemplate=await readFile(new URL('../../../database/tests/treasury_race_fixture.sql',import.meta.url),'utf8');
+  const treasuryStart=' -- Disposable test fixture: simulate elapsed time without changing production guards.';
+  const treasuryEnd=' SELECT coalesce((SELECT balance_cents FROM ledger_balances WHERE account_id=treasury_id),0) INTO before_balance;';
+  assert.equal(treasuryTemplate.split(treasuryStart).length,2);
+  assert.equal(treasuryTemplate.split(treasuryEnd).length,2);
+  const treasurySetup=treasuryStart+treasuryTemplate.split(treasuryStart)[1].split(treasuryEnd)[0];
+  const finalInvestor=" PERFORM fund_listing(listing_id_v,other_user,'investor',5000,'exact-remainder');";
+  const walletCheck="other_wallet) IS DISTINCT FROM 85000::numeric";
+  assert.equal(fixture.split(finalInvestor).length,2);assert.equal(fixture.split(walletCheck).length,2);
+  const treasuryFixture=fixture.replace(finalInvestor,`
+ DECLARE
+  checker_id uuid; treasury_id uuid; fr_id uuid; ar_id uuid;
+  previous_days jsonb; previous_gate jsonb;
+ BEGIN
+  SELECT value INTO STRICT previous_days FROM system_settings WHERE key='funding.overdue_days';
+  SELECT value INTO STRICT previous_gate FROM system_settings WHERE key='finance.treasury_funding_enabled';
+  INSERT INTO users(email,password_hash,account_type,status) VALUES('settlement-treasury-checker-'||uuidv7()||'@example.invalid','test','staff','active') RETURNING id INTO checker_id;
+  INSERT INTO user_roles(user_id,role_id) SELECT checker_id,id FROM roles WHERE code='owner';
+ ${treasurySetup}
+  PERFORM ledger_post('synthetic_test_credit','test:'||uuidv7(),jsonb_build_array(jsonb_build_object('account_id',external_id,'amount_cents','-5000'),jsonb_build_object('account_id',treasury_id,'amount_cents','5000')));
+  PERFORM execute_overdue_treasury(fr_id,checker_id);
+  IF NOT EXISTS(SELECT 1 FROM contributions WHERE listing_id=listing_id_v AND source='treasury' AND funding_request_id=fr_id AND amount_cents=5000)
+  THEN RAISE EXCEPTION 'missing actual Treasury contribution'; END IF;
+  UPDATE system_settings SET value=previous_days WHERE key='funding.overdue_days';
+  UPDATE system_settings SET value=previous_gate WHERE key='finance.treasury_funding_enabled';
+ END;
+ `).replace(walletCheck,"other_wallet) IS DISTINCT FROM 90000::numeric");
+  const concurrentFixture=treasuryFixture.replaceAll('ci_v11_approval_fixture','ci_v11_parallel_money_fixture');
   const concurrentZeroFixture=zeroFixture.replaceAll('ci_v11_zero_approval_fixture','ci_v11_parallel_zero_fixture');
   await owner.query(concurrentFixture);await owner.query(concurrentZeroFixture);
-  const sharedFixture=fixture.replaceAll('ci_v11_approval_fixture','ci_v11_shared_money_fixture');
+  const sharedFixture=treasuryFixture.replaceAll('ci_v11_approval_fixture','ci_v11_shared_money_fixture');
   await owner.query(sharedFixture);
   const moneyParallel=(await owner.query('SELECT f.*,r.activated_by maker FROM public.ci_v11_parallel_money_fixture f JOIN public.shipment_execution_runs r ON r.shipment_id=f.shipment_id')).rows[0];
   const zeroParallel=(await owner.query('SELECT f.*,r.activated_by maker FROM public.ci_v11_parallel_zero_fixture f JOIN public.shipment_execution_runs r ON r.shipment_id=f.shipment_id')).rows[0];
@@ -423,6 +454,12 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
   const planFor=job=>approvedPlans.find(x=>x.diagnostic_id===job.prep.p.diagnosticId).plan;
   const common=planFor(moneyJob).journalLines.filter(x=>BigInt(x.amount_cents)>0n&&planFor(sharedJob).journalLines.some(y=>y.account_id===x.account_id&&BigInt(y.amount_cents)>0n));
   assert.ok(common.length>0,'monetary fixtures must share an actual credit destination');
+  const sharedKinds=(await owner.query('SELECT kind FROM public.ledger_accounts WHERE id=ANY($1)',[common.map(x=>x.account_id)])).rows.map(x=>x.kind).sort();
+  assert.deepEqual(sharedKinds,['revenue','treasury']);
+  for(const job of [moneyJob,sharedJob]){
+   const allocation=job.prep.c.candidate.calculation.allocations.filter(x=>x.source==='treasury');
+   assert.equal(allocation.length,1);assert.equal(allocation[0].capital,'5000');assert.ok(BigInt(allocation[0].payout)>0n);
+  }
   const commonIds=common.map(x=>x.account_id);
   const commonBalances=async()=>Object.fromEntries((await owner.query('SELECT account_id,balance_cents::text n FROM public.ledger_balances WHERE account_id=ANY($1)',[commonIds])).rows.map(x=>[x.account_id,x.n]));
   const commonBefore=await commonBalances();
