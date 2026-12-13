@@ -145,6 +145,39 @@ test('PostgreSQL scoped settlement barrier excludes real financial domain comman
   await writer.query('BEGIN');await writer.query(scoped,[n.listing_id]);
   await settler.query('BEGIN');await settler.query(scoped,[u.listing_id]);
   await settler.query('ROLLBACK');await writer.query('ROLLBACK');
+  // Exercise a bounded concurrent acquisition workload across all six
+  // real fixture listings. Hold every lock until all six have acquired;
+  // serial/global-exclusive behavior cannot pass this test. No posting or
+  // financial configuration changes are needed for this isolated workload.
+  const scopes=[n,u,a,ov,tr,pr].map(x=>x.listing_id);
+  assert.equal(new Set(scopes).size,6);
+  const workers=[],workloadBefore=await counts(owner),start=performance.now();
+  try{
+   for(const lid of scopes)workers.push({lid,client:await owner.connect()});
+   for(let round=0;round<3;round++){
+    const acquired=await Promise.allSettled(workers.map(async({lid,client})=>{
+     await client.query('BEGIN');await client.query("SET LOCAL statement_timeout='5s'");
+     await client.query(scoped,[lid]);
+     const held=(await client.query("SELECT count(*)::int n FROM pg_locks WHERE pid=pg_backend_pid() AND locktype='relation' AND granted AND mode='ShareRowExclusiveLock' AND relation IN ('public.shipments'::regclass,'public.contributions'::regclass,'public.ledger_entries'::regclass)")).rows[0].n;
+     assert.equal(held,0);
+    }));
+    assert.ok(acquired.every(x=>x.status==='fulfilled'),acquired.map(x=>x.status==='rejected'?String(x.reason):x.status).join('; '));
+    for(const lid of scopes){
+     await writer.query('BEGIN');await writer.query("SET LOCAL statement_timeout='3s'");
+     assert.equal((await writer.query(exclusive,[lid])).rows[0].acquired,false);
+     await writer.query('ROLLBACK');
+    }
+    const released=await Promise.allSettled(workers.map(({client})=>client.query('ROLLBACK')));
+    assert.ok(released.every(x=>x.status==='fulfilled'));
+   }
+   for(const lid of scopes){
+    await writer.query('BEGIN');assert.equal((await writer.query(exclusive,[lid])).rows[0].acquired,true);await writer.query('ROLLBACK');
+   }
+  }finally{
+   await Promise.all(workers.map(({client})=>rollback(client)));for(const {client} of workers)client.release();
+  }
+  assert.deepEqual(await counts(owner),workloadBefore);
+  console.log('Scoped acquisition workload: 18 acquisitions, 6 overlapping transactions per round, elapsed ms='+Math.round(performance.now()-start));
   const gates=(await owner.query("SELECT key,value FROM public.system_settings WHERE key IN ('finance.internal_funding_enabled','finance.sale_receipts_enabled','finance.v11_general_settlement_execution_enabled','finance.v11_scoped_settlement_locking_enabled')")).rows;
   assert.equal(gates.length,4);assert.ok(gates.every(g=>g.value===false));
  }finally{

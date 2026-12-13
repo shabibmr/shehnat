@@ -175,6 +175,22 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
   await reject(executionSql,execArgs,e=>e.code==='40001'&&/source changed|stale .*evidence|stale financial approval candidate/.test(e.message));
   await tx.query('ROLLBACK');assert.deepEqual(await count(),staleBefore);
   assert.equal((await owner.query('SELECT count(*)::int n FROM public.settlement_v11_execution_receipts WHERE diagnostic_id=$1',[p.diagnosticId])).rows[0].n,0);
+  // A genuine additional escrow journal changes the approved cash source
+  // without modifying the listing version or forged snapshot data. It must
+  // invalidate the exact financial approval before any settlement write.
+  const cashBefore=await count();
+  const approvedCash=(await owner.query('SELECT balance_cents::text n FROM public.ledger_balances WHERE account_id=$1',[n.escrow_id])).rows[0].n;
+  await tx.query('BEGIN');await enable();
+  await tx.query("UPDATE public.system_settings SET value='true'::jsonb WHERE key=$1",[scopedGate]);
+  const external=(await tx.query("SELECT id FROM public.ledger_accounts WHERE code='external:clearing'")).rows[0].id;
+  const cashLines=JSON.stringify([{account_id:external,amount_cents:'-1'},{account_id:n.escrow_id,amount_cents:'1'}]);
+  const extraJournal=(await tx.query("SELECT public.ledger_post('disposable_writer_probe',$1,$2::jsonb) id",['stale-cash:'+randomUUID(),cashLines])).rows[0].id;
+  assert.ok(extraJournal);
+  assert.equal((await tx.query('SELECT balance_cents::text n FROM public.ledger_balances WHERE account_id=$1',[n.escrow_id])).rows[0].n,String(BigInt(approvedCash)+1n));
+  await reject(executionSql,execArgs,e=>e.code==='40001'&&/source changed|stale .*evidence|stale financial approval candidate/.test(e.message));
+  assert.equal((await tx.query('SELECT count(*)::int n FROM public.settlement_v11_execution_receipts WHERE diagnostic_id=$1',[p.diagnosticId])).rows[0].n,0);
+  await tx.query('ROLLBACK');assert.deepEqual(await count(),cashBefore);
+  assert.equal((await owner.query('SELECT balance_cents::text n FROM public.ledger_balances WHERE account_id=$1',[n.escrow_id])).rows[0].n,approvedCash);
   const executionBefore=await count();
   await tx.query('BEGIN');await enable();
   await reject(executionSql,[n.maker,...execArgs.slice(1)],/independent settlement executor/);
