@@ -21,7 +21,7 @@ const responses={
  add:{200:receipt,201:receipt,...errors},
  remove:{200:object({id:string,version,removed:{type:'boolean'}}),...errors},
  queue:{200:page({id:string,partyNumber:string,partyName:string,bankName:string,bankCountry:string,lastFour:nullable,status,version,submittedAt:string}),...errors},
- detail:{200:object({id:string,partyNumber:string,partyName:string,partyLegalName:string,bankName:string,bankCountry:string,accountHolderName:string,swiftCode:nullable,lastFour:nullable,status,version,isActive:{type:'boolean'},decisionReason:nullable,submittedAt:string,accountNumber:nullable,iban:nullable,hasProof:{type:'boolean'}}),...errors},
+ detail:{200:object({id:string,partyNumber:string,partyName:string,partyLegalName:string,bankName:string,bankCountry:string,accountHolderName:string,swiftCode:nullable,lastFour:nullable,status,version,isActive:{type:'boolean'},decisionReason:nullable,submittedAt:string,accountNumber:nullable,iban:nullable,proofMimeType:nullable}),...errors},
  decision:{200:object({id:string,status,version}),...errors},
  proof:{200:{content:{'application/pdf':{schema:{type:'string',format:'binary'}},'image/jpeg':{schema:{type:'string',format:'binary'}},'image/png':{schema:{type:'string',format:'binary'}}}},...errors},
 };

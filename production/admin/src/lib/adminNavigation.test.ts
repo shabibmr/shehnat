@@ -10,6 +10,10 @@ describe('permission-aware Admin navigation', () => {
     expect(paths(['application.review'])).toEqual(['/approvals']);
     expect(paths(['listing.review'])).toEqual(['/listings']);
   });
+  it('offers bank accounts only with the bank permission', () => {
+    expect(paths(['bank.verify'])).toEqual(['/bank-accounts']);
+    expect(paths(['treasury.manage'])).toEqual(['/treasury']);
+  });
   it('requires both the server owner flag and endpoint permission for owner links', () => {
     expect(paths(['application.approve','settings.manage'])).toEqual(['/settings']);
     expect(paths(['application.approve'],true)).toEqual(['/rejected-registrations']);

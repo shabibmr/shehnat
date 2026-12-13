@@ -153,7 +153,7 @@ BEGIN
   'lastFour',b.account_last_four,'status',b.verification_status,'version',b.version,'isActive',b.is_active,
   'decisionReason',b.decision_reason,'submittedAt',b.submitted_at,
   'accountCiphertext',encode(b.account_number_encrypted,'base64'),'ibanCiphertext',encode(b.iban_encrypted,'base64'),
-  'keyId',b.encryption_key_id,'hasProof',b.proof_document_version_id IS NOT NULL)
+  'keyId',b.encryption_key_id,'proofMimeType',(SELECT v.mime_type FROM public.document_versions v WHERE v.id=b.proof_document_version_id))
  INTO result FROM public.party_bank_accounts b JOIN public.parties p ON p.id=b.party_id JOIN public.countries c ON c.id=b.bank_country_id
  WHERE b.id=p_id;
  IF result IS NULL THEN RAISE EXCEPTION 'not_found' USING ERRCODE='P0002'; END IF;

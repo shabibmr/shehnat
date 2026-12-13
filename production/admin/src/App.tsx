@@ -19,6 +19,7 @@ import { SalesProceedsPage } from './pages/SalesProceedsPage';
 import { OverrunPage } from './pages/OverrunPage';
 import { TreasuryPage } from './pages/TreasuryPage';
 import { SettingsPage } from './pages/SettingsPage';
+import {BankAccountsPage} from './pages/BankAccountsPage';
 import {StaffDirectoryPage} from './pages/StaffDirectoryPage';
 import {DealBrokersPage} from './pages/DealBrokersPage';
 import {AuditLogPage} from './pages/AuditLogPage';
@@ -78,6 +79,7 @@ export function App() {
           <Route path="sales-proceeds" element={<SalesProceedsPage />} />
           <Route path="overrun" element={<OverrunPage />} />
           <Route path="treasury" element={<TreasuryPage />} />
+          <Route path="bank-accounts" element={<BankAccountsPage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="staff-directory" element={<StaffDirectoryPage />} />
           <Route path="deal-brokers" element={<DealBrokersPage />} />
