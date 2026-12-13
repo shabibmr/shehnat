@@ -524,3 +524,7 @@ PR #100 and #108 merged; exact evidence and residuals in [completion plan](COMPL
 
 ### Group 05 iteration 2 — PR #120
 ADM-058 first candidate 140/140 Admin tests, strict API and PG18 passed. ADM-049 fresh-record and same-session amendment guard and restricted exposure audit/race regression authored, CI pending; existing lifecycle policy constraints retained. ADM-055/056/059/064/066 and live/cross-app acceptance remain open. No checkbox closure or financial changes.
+
+
+### Group 05 final scoped engineering checkpoint — 2026-12-13
+ADM-049/058: exact `1254f23a5fa855e7401fd760a8bbe9cb1f0c4f4e` verified PG17/18 240/240 each and Admin 141/141, restricted exposure race/history and listing review command guards passed. Final synchronized PR #120 acceptance pending; no canonical closure (57/102). ADM-055/056/059/064/066 and all policy/operator/live residuals remain open. Main browser checkpoint `2bd7e04da817edeb3803fb15ecd8c5c21f1268ca` passed all three actual jobs; later exact-release acceptance mandatory. See completion plan for exact evidence.

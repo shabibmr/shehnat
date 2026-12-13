@@ -57,3 +57,7 @@ Treat exposure changes and suspension/reactivation as audited, authorized lifecy
 
 ## LST-06 engineering candidate — 2026-12-13
 Existing merged 076 owner-only command and history use separate profile/role versions, exact cents, initial default/override audit provenance and versioned lifecycle restriction. Add fresh reviewed-row matching, session-aware page-local command exclusion and visible recorded profile version; actual disposable restricted HTTP race, replay, history pagination and actor-isolation regressions authored. Existing SQL unchanged. No policy extension for suspension with active commitments. CI and staging acceptance pending; ADM-049 remains unchecked.
+
+
+## LST-06 scoped engineering verified — 2026-12-13
+Exact `1254f23a5fa855e7401fd760a8bbe9cb1f0c4f4e`: actual restricted exposure race/history regression passed on PG17 150858792267 and PG18 150858791691, 240/240 each with zero skipped/failed; Admin 150858792112 141/141. Confirmed one winner, stale/replay denial, exact cents and version, owner-only history and amendment, audited actor/reason, isolated paginated history, role-version change and unchanged financial snapshot. Synthetic approval-history fixtures do not establish business approval. Existing lifecycle limits and policy dependency retained. Final synchronized PR acceptance, browser/UAT outstanding; ADM-049 remains open.
