@@ -7,7 +7,7 @@ import 'package:shehnat_ui/shehnat_ui.dart';
 import '../domain/listing_group.dart';
 
 final class _FilterCubit extends Cubit<ListingGroup> {
-  _FilterCubit(ListingGroup initial) : super(initial);
+  _FilterCubit(super.initialState);
   void select(ListingGroup value) => emit(value);
 }
 
