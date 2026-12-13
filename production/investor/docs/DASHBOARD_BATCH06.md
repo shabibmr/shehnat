@@ -11,7 +11,7 @@ Retained branches codex/investor-dashboard-discovery, codex/investor-participati
 | B06-03 | Candidate adds separate loaded posted settlement capital, signed profit/loss and recorded payout; no inferred expected investor returns or external payout claims. Dashboard can load additional snapshot-bound pages; only terminal, nonoverlapping fingerprinted results are labeled complete for that snapshot. Server aggregate endpoint and approved forecasts remain open. |
 | B06-04 | The account-wide portfolio snapshot groups owned listing-version holdings by current listing status. Active counts live listings and Completed counts completed listings. Other retains all remaining statuses, including cancellations. The dashboard reads these counts separately from posted settlement amounts. Older responses can omit the status breakdown. |
 | B06-05 | Open: authorized settlement schedule and expected dates. |
-| B06-06 | Open: consolidated account-wide recent activity (wallet and inbox history exist). |
+| B06-06 | Partial: the dashboard shows the latest five posted wallet journals through the existing owner-scoped statement endpoint. The preview stays unfiltered, refreshes independently, and links to the full statement. The consolidated feed for non-wallet events remains open. |
 | B06-07 | Open: approved period metrics and performance charts. |
 | B06-08 | Existing authenticated contribution refresh; candidate adds posted returns to manual dashboard refresh. Other financial event refresh coverage remains to be verified. |
 | B06-09–10 | Existing listing name and route/cycle; commodity quantity and complete approved logistics projection remain open. |

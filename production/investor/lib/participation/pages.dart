@@ -227,6 +227,11 @@ class HomePage extends StatelessWidget {
           ),
         ),
         _gap,
+        RecentWalletActivityView(
+          bloc: c.watch<FinancialScope>().recentWalletActivity,
+          onViewStatement: () => c.go('/wallet'),
+        ),
+        _gap,
         Text('Explore opportunities', style: Theme.of(c).textTheme.titleLarge),
         const SizedBox(height: 16),
         InvestorReadView(
