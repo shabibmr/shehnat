@@ -297,7 +297,8 @@ Interim route until a payment gateway is ready: two-person approval, off by defa
 - [x] P0 MB-22, 32 Manual Withdrawal payout (money out) — built and tested locally on `feat/manual-bank-accounts`; switches off, not merged or deployed.
 - [x] P1 MB-23, 33 Reversals — built and tested locally on `feat/manual-bank-accounts`; not merged or deployed.
 - [x] P1 MB-36 Deal Broker Wallet history and Withdrawal screens — built and tested locally on `feat/manual-bank-accounts`; not merged or deployed.
-- [ ] P0 MB-40–46 Acceptance and staging run.
+- [x] P0 MB-40–45 Acceptance tests — pass locally on `feat/manual-bank-accounts`; CI not run.
+- [ ] P0 MB-46 Staging run and daily bank-to-ledger reconciliation.
 - [ ] P0 MB-02 Legal confirmation on holding client funds before real money.
 
 ## Reference

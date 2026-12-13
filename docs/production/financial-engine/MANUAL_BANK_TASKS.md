@@ -37,13 +37,13 @@ Migration numbers: 149 and 150 are reserved by PR #124. Start at 152 and recheck
 
 ## 4. Acceptance
 
-- [ ] MB-40 — The recorder cannot approve or confirm, tested against the database directly.
-- [ ] MB-41 — Same bank reference twice is refused, including against a Shipment receipt.
-- [ ] MB-42 — Concurrent approvals and replayed requests post once.
-- [ ] MB-43 — Restricted, unapproved or blocked-country party is refused at record and at approval.
-- [ ] MB-44 — Switch off means every write is refused.
-- [ ] MB-45 — Ledger sums to zero and no Wallet goes negative after every scenario, including reversal and failed payout.
-- [ ] MB-46 — Staging run with synthetic money and two staff accounts, plus a daily bank-to-ledger reconciliation procedure written down.
+- [x] MB-40 — The recorder cannot approve or confirm, tested against the database directly.
+- [x] MB-41 — Same bank reference twice is refused, including against a Shipment receipt.
+- [x] MB-42 — Concurrent approvals and replayed requests post once.
+- [x] MB-43 — Restricted, unapproved or blocked-country party is refused at record and at approval.
+- [x] MB-44 — Switch off means every write is refused.
+- [x] MB-45 — Ledger sums to zero and no Wallet goes negative after every scenario, including reversal and failed payout.
+- [ ] MB-46 — Staging run with synthetic money and two staff accounts, plus a daily bank-to-ledger reconciliation procedure written down. The procedure is written: [MANUAL_BANK_RECONCILIATION.md](MANUAL_BANK_RECONCILIATION.md). The staging run is outstanding.
 
 ## Order
 
