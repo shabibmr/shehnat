@@ -45,3 +45,6 @@ Provisional 157 persists immutable original-source correction candidates and ind
 
 ## Cycle 13 integration
 PR #133 merged into main, owning 152–156. The eight unmerged Batch 4 migrations are moved from provisional 152–159 to 157–164 in the same dependency order, SQL bytes unchanged. Historical evidence above retains original names; see Batch 4 register for exact blob mapping. No policy, financial gate or runtime grant changes. Combined CI and applied-history reconciliation pending; all 19 items retained.
+
+## Cycle 14 gated late recovery financial approval and execution
+165 adds immutable independent financial approval with explicit Treasury principal/profit attestation of the exact candidate and journal line digest, and an atomic late-recovery posting command for isolated already verified cash. It uses wallet destinations (restrictions remain), Treasury/Reserve, no fee, manager share or offset. Both creation/approval and execution gates false; existing internal funding gate required. Reject intervening cash movements rather than assume cumulative treatment. Actual post-settlement receipt adapter and positive posted-settlement test still blocked; no modification of 007 or live activation. Fresh CI pending. All 19 items retained.

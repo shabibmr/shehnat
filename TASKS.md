@@ -896,3 +896,6 @@ Dedicated draft workstream from 174b49daf43d644f2f591adf1506d5f930677170. Initia
 
 ### Backend Batch 4 — cycle 13
 - b6a03380 PG17/18 265/265 each, DB 16/16 and API passed. Main #133 merged at 0cd687f1; preserve accepted manual bank 152–156. Reconcile all Batch 4 SQL blobs unchanged under 157–164; preserve old commits and all main changes. Fresh combined CI pending, no live inventory claim. All 25 residuals remain open; no activation or merge into main.
+
+### Backend Batch 4 — cycle 14
+- Integrated 01fa8c7f: PG17/18 270/270, DB 16/16, exact API passed; all 125 main migration identities and eight renumbered SQL blobs verified. Provisional 165 implements gated typed late recovery financial approval, classification attestation and atomic posting for isolated already verified receipt cash. Both gates off, no offsets or fee, 007 unchanged; no actual posted fixture, fresh CI pending. General settlement execution and recoverable discharge remain open; all 25 residuals retained.
