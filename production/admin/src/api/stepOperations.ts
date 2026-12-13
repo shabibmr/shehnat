@@ -1,8 +1,15 @@
 import {captureApiSession,request} from './client';
 import {uuid} from './overrun';
 import {evidenceMime} from './operationsEvidence';
+import type {paths} from './schema';
+type AssigneeGet=paths['/api/v1/shipments/{id}/steps/{stepId}/eligible-assignees']['get'];
+type EvidenceGet=paths['/api/v1/shipments/{id}/steps/{stepId}/evidence']['get'];
+type EvidencePost=paths['/api/v1/shipments/{id}/steps/{stepId}/evidence']['post'];
+type UploadBody=EvidencePost['requestBody']['content']['application/json'];
+type UploadReceipt=EvidencePost['responses'][200]['content']['application/json']|EvidencePost['responses'][201]['content']['application/json'];
 
 export type StepScope={shipmentId:string;stepId:string;planRevision:number;executionVersion:number};
+export type SavedStepUpload=StepScope&{documentType:string;requestKey:string;filename:string;mimeType:UploadBody['mimeType'];size:number;sha256:string};
 type Row=Record<string,unknown>;
 const obj=(v:unknown):Row=>{if(!v||typeof v!=='object'||Array.isArray(v))throw Error('Invalid Step response');return v as Row};
 const id=(v:unknown):string=>{if(typeof v!=='string'||!uuid(v))throw Error('Invalid Step ID');return v};
@@ -31,16 +38,30 @@ export function decodeStepEvidence(v:unknown,s:StepScope,after?:string){
  });
  cursor(items.map(x=>x.documentVersionId),hasMore,after);return {requirements,items,hasMore};
 }
-export async function readStepAssignees(s:StepScope,after?:string){return decodeAssignees(await request<unknown>('GET',base(s)+'/eligible-assignees'+query(s,after)),s,after)}
-export async function readStepEvidence(s:StepScope,after?:string){return decodeStepEvidence(await request<unknown>('GET',base(s)+'/evidence'+query(s,after)),s,after)}
+export async function readStepAssignees(s:StepScope,after?:string){return decodeAssignees(await request<AssigneeGet['responses'][200]['content']['application/json']>('GET',base(s)+'/eligible-assignees'+query(s,after)),s,after)}
+export async function readStepEvidence(s:StepScope,after?:string){return decodeStepEvidence(await request<EvidenceGet['responses'][200]['content']['application/json']>('GET',base(s)+'/evidence'+query(s,after)),s,after)}
 export function decodeStepReceipt(v:unknown,s:StepScope,kind:string){
  const o=obj(v);if(o.shipmentId!==s.shipmentId||o.stepId!==s.stepId||o.documentType!==kind||o.scanStatus!=='clean')throw Error('Unrecognized Step evidence receipt');
  return {documentVersionId:id(o.documentVersionId),replayed:flag(o.replayed)};
 }
-export async function uploadStepEvidence(s:StepScope,kind:string,key:string,file:Pick<File,'name'|'size'|'type'|'arrayBuffer'>){
+// Persist only the scoped intent and fingerprint, never plaintext/base64.
+export function decodeSavedStepUpload(v:unknown,s:StepScope):SavedStepUpload{
+ const o=check(v,s),filename=str(o.filename,200),sha256=str(o.sha256,64),mimeType=o.mimeType;
+ if(typeof o.size!=='number'||!Number.isSafeInteger(o.size)||o.size<1||o.size>5242880||!/^([a-f0-9]{64})$/.test(sha256)||(mimeType!=='application/pdf'&&mimeType!=='image/jpeg'&&mimeType!=='image/png'))throw Error('Invalid saved evidence request');
+ return {...s,documentType:str(o.documentType,100),requestKey:id(o.requestKey),filename,mimeType,size:o.size,sha256};
+}
+export function sameStepUpload(a:SavedStepUpload,b:SavedStepUpload){
+ return a.shipmentId===b.shipmentId&&a.stepId===b.stepId&&a.planRevision===b.planRevision&&a.executionVersion===b.executionVersion&&a.documentType===b.documentType&&a.requestKey===b.requestKey&&a.filename===b.filename&&a.mimeType===b.mimeType&&a.size===b.size&&a.sha256===b.sha256;
+}
+export async function uploadStepEvidence(s:StepScope,kind:string,key:string,file:Pick<File,'name'|'size'|'type'|'arrayBuffer'>,beforeSend?:(intent:SavedStepUpload)=>void){
  const url=base(s)+'/evidence',mimeType=evidenceMime(file),ensure=captureApiSession();
- id(key);str(kind,100);const bytes=new Uint8Array(await file.arrayBuffer());ensure();if(bytes.length!==file.size)throw Error('Evidence file length changed');
- let raw='';for(let i=0;i<bytes.length;i+=8192)raw+=String.fromCharCode(...bytes.subarray(i,i+8192));
- const body={planRevision:s.planRevision,executionVersion:s.executionVersion,documentType:kind,requestKey:key,filename:file.name,mimeType,base64:btoa(raw)};
- const result=decodeStepReceipt(await request<unknown>('POST',url,body),s,kind);ensure();return result;
+ id(key);str(kind,100);const buffer=await file.arrayBuffer(),bytes=new Uint8Array(buffer);ensure();if(bytes.length!==file.size)throw Error('Evidence file length changed');
+ if(beforeSend){
+  const digest=await crypto.subtle.digest('SHA-256',buffer);ensure();
+  const sha256=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
+  beforeSend({...s,documentType:kind,requestKey:key,filename:file.name,mimeType,size:bytes.length,sha256});
+ }
+ ensure();let raw='';for(let i=0;i<bytes.length;i+=8192)raw+=String.fromCharCode(...bytes.subarray(i,i+8192));
+ const body:UploadBody={planRevision:s.planRevision,executionVersion:s.executionVersion,documentType:kind,requestKey:key,filename:file.name,mimeType,base64:btoa(raw)};
+ const result=decodeStepReceipt(await request<UploadReceipt>('POST',url,body),s,kind);ensure();return result;
 }
