@@ -33,7 +33,9 @@ class _InboxView extends StatelessWidget {
       return ScaffoldPage(screenId:'PROF-NOTIF',title:'Notifications',
         purpose:'Your delivered in-app account notices.',
         children:[
-          Semantics(liveRegion:true,child:Text('Unread: ${state.unreadCount}')),
+          Semantics(liveRegion:true,child:Text(state.countFresh
+            ? 'Unread: ${state.unreadCount}'
+            : state.loading ? 'Loading unread count' : 'Unread count unavailable')),
           SwitchListTile(title:const Text('Unread only'),value:state.unreadOnly,
             onChanged:state.busy?null:(value)=>cubit.refresh(unread:value)),
           ScreenButton(label:'Refresh notifications',onPressed:state.busy?null:()=>cubit.refresh()),

@@ -1051,3 +1051,7 @@ Prior 7291a08d validation 254/254 including refused-replay regression. Android M
 ### Continuation cycle 3 (PR #135)
 
 Corrected actual previous analysis lint. Batch bank preflight format validation, rejected-account guidance and withdrawal status/hold explanations using merged 152/154; tests authored. One checkpoint push, no manual CI trigger. All 134 findings and release dependencies retained; fresh acceptance pending.
+
+### Continuation cycle 4 (PR #135)
+
+Prior 23834e08 analysis and 261/261 tests passed; native acceptance unfinished at inspection. Candidate preserves notification read receipts independently from count refresh and invalidates contradictory overlapping immutable wallet journals. Three regression tests authored; fresh acceptance pending. DEF-12 and DEF-10 remain partial; all 134 IDs and backend residuals retained.

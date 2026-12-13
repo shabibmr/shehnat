@@ -139,6 +139,21 @@ void main() {
     expect(next.nextCursor, isNull);
   });
 
+  test('contradictory overlapping journal invalidates the entire statement', () async {
+    final bloc = WalletStatementBloc(({
+      limit, before, kind, direction, period,
+    }) async => before == null
+      ? page([row(3), row(2)], cursor: id(2))
+      : page([row(2, amount: '-101'), row(1)]));
+    addTearDown(bloc.close);
+    await settled(bloc, const WalletStatementRefreshRequested());
+    final result = await settled(bloc, const WalletStatementMoreRequested());
+    expect(result.items, isEmpty);
+    expect(result.nextCursor, isNull);
+    expect(result.error, isA<ApiException>());
+    expect((result.error as ApiException).code, 'financial_snapshot_changed');
+  });
+
   test('filter reset discards stale page response and clears cursor', () async {
     final latePage = Completer<WalletTransactions>();
     final bloc = WalletStatementBloc(({

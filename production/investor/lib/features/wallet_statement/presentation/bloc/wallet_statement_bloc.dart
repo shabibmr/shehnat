@@ -102,8 +102,18 @@ final class WalletStatementBloc extends Bloc<WalletStatementEvent, WalletStateme
       }
       final merged = <String, WalletTransaction>{
         for (final item in existing) item.id: item,
-        for (final item in page.items) item.id: item,
       };
+      for (final item in page.items) {
+        final prior = merged[item.id];
+        // A posted journal projection may overlap a page, but its immutable
+        // identity, amount, code, account and posting time cannot change.
+        if (prior != null && (prior.amountCents != item.amountCents ||
+            prior.kind != item.kind || prior.accountKind != item.accountKind ||
+            prior.postedAt != item.postedAt)) {
+          throw ApiException(409,'financial_snapshot_changed');
+        }
+        merged[item.id] = item;
+      }
       if (totals != null) {
         final size = BigInt.from(merged.length);
         final count = BigInt.parse(totals.count);
