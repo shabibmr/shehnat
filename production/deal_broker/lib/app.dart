@@ -20,6 +20,8 @@ import 'features/operations/presentation/shipment_pages.dart';
 import 'features/listings/presentation/broker_overview_page.dart';
 import 'features/listings/presentation/owned_listings_page.dart';
 import 'features/listings/presentation/listing_detail_page.dart';
+import 'features/bank_accounts/data/bank_account_repository.dart';
+import 'features/bank_accounts/presentation/bank_accounts_page.dart';
 import 'features/approvals/data/listing_review_repository.dart';
 import 'features/approvals/presentation/listing_review_page.dart';
 import 'features/planning/data/planning_repository.dart';
@@ -49,6 +51,7 @@ class _DealBrokerAppState extends State<DealBrokerApp> {
   late final ListingsRepository? listings;
   late final ListingReviewRepository? reviews;
   late final PlanningRepository? planning;
+  late final BankAccountRepository? banks;
 
   @override
   void initState() {
@@ -81,6 +84,14 @@ class _DealBrokerAppState extends State<DealBrokerApp> {
         }
         return api.put(path,body);
       },allowUpload:false);
+    // Own bank accounts; the only upload allowed here is a bank proof.
+    banks=api==null?null:BankAccountRepository(api,(path,body) async {
+      final allowed=path=='/api/v1/me/bank-accounts'||
+        (path=='/api/v1/me/documents'&&body['documentType']=='bank_proof')||
+        RegExp(r'^/api/v1/me/bank-accounts/[0-9a-fA-F-]{36}/remove$').hasMatch(path);
+      if(!allowed)throw StateError('Bank command unavailable');
+      return api.post(path,body);
+    });
     router = GoRouter(
       initialLocation: widget.initialLocation,
       redirect: (context, state) {
@@ -160,6 +171,12 @@ class _DealBrokerAppState extends State<DealBrokerApp> {
           if(repo==null||!repo.isCurrent)return const _AccessPage();
           return Scaffold(appBar:AppBar(title:Text(_label(context,'Listing review','مراجعة الصفقة'))),
             body:ListingReviewPage(repository:repo,listingId:id,onEdit:()=>context.go('/listings/$id')));
+        }),
+        GoRoute(path:'/bank-accounts',builder:(context,state){
+          final repo=banks;
+          if(repo==null||!repo.isCurrent)return const _AccessPage();
+          return Scaffold(appBar:AppBar(title:Text(_label(context,'Bank accounts','الحسابات المصرفية'))),
+            body:BankAccountsPage(repository:repo));
         }),
         for (var i = 0; i < _sections.length; i++)
           GoRoute(path: _sections[i].path, builder: (context, state) => _WorkspacePage(index: i,onSignOut:widget.onSignOut,showProfile:widget.profileRepository!=null,listings:listings,api:widget.profileRepository?.api)),
@@ -274,7 +291,11 @@ class _WorkspacePage extends StatelessWidget {
               repository:_readShipments(api!,actor),onOpen:(id,shipment)=>context.push('/listings/$id/shipments/$shipment')))
           : Center(child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Text(_label(context, 'Features pending integration', 'الميزات قيد الربط')),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(_label(context, 'Features pending integration', 'الميزات قيد الربط')),
+            if(index==3&&api!=null&&api!.session.isCurrent)
+              TextButton(onPressed:()=>context.push('/bank-accounts'),child:Text(_label(context,'Bank accounts','الحسابات المصرفية'))),
+          ]),
         ));
         if (!wide) {
           return Column(children: [
