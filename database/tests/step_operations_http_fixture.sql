@@ -1,7 +1,7 @@
 BEGIN;
 SET LOCAL search_path=public,pg_catalog;
 CREATE TEMP TABLE ci_step_operations_http_fixture(shipment_id uuid,first_step uuid,second_step uuid,owner_id uuid,owner_token text,manager_id uuid,manager_token text,finance_id uuid,finance_token text,listing_id uuid) ON COMMIT PRESERVE ROWS;
-DO $
+DO $$
 DECLARE
  staff_id uuid; manager_user uuid; investor_user uuid; other_user uuid; staff_token text; manager_token text; finance_token text; first_step uuid; second_step uuid;
  manager_party uuid; investor_party uuid; other_party uuid;

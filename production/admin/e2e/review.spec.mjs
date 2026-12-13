@@ -78,9 +78,12 @@ test('queue failure exposes a sanitized support reference',async({page})=>{
 const shipmentId='00000000-0000-4000-8000-000000000011';
 const addedId='00000000-0000-4000-8000-000000000012';
 const evidenceId='00000000-0000-4000-8000-000000000013';
-async function amendedShipment(page,{operations=true,revision=3,invalidReceipt=false}={}){
- const commands=[];
- let version=2,stepStatus='in_progress';
+const eligibleId='00000000-0000-4000-8000-000000000014';
+const proposalId='00000000-0000-4000-8000-000000000015';
+async function amendedShipment(page,{operations=true,revision=3,invalidReceipt=false,pendingStep=false,assigneeMismatch=false,existingEvidence=false,loseUploadResponse=false,scannerReject=false,trace}={}){
+ const commands=[],uploads=[],proposals=[],assigneeReads=[];
+ if(trace)Object.assign(trace,{uploads,proposals,assigneeReads});
+ let version=2,stepStatus=pendingStep?'pending':'in_progress',stored=existingEvidence;
  const listingPath='/listings/'+id,shipmentPath='/api/v1/shipments/'+shipmentId;
  await page.route('**/api/v1/**',async route=>{
   const p=new URL(route.request().url()).pathname;
@@ -110,6 +113,29 @@ async function amendedShipment(page,{operations=true,revision=3,invalidReceipt=f
       effective_sequence_no:2,effective_owner_kind:'manager',effective_owner_user_id:null,
       status:stepStatus,verification_required:true,completed_by:stepStatus==='done'?staff:null}
     ]});
+  }
+  const scoped=shipmentPath+'/steps/'+addedId;
+  if(p===scoped+'/eligible-assignees'){
+   const query=new URL(route.request().url()).searchParams;
+   assigneeReads.push(Object.fromEntries(query));expect(query.get('planRevision')).toBe('3');expect(query.get('executionVersion')).toBe(String(version));expect(query.get('limit')).toBe('50');
+   return reply({shipmentId,stepId:assigneeMismatch?step:addedId,planRevision:3,executionVersion:version,ownerKind:'manager',currentAssignee:null,canClear:false,items:[{id:eligibleId,displayName:'Eligible Broker'}],hasMore:false});
+  }
+  if(p===scoped+'/evidence'){
+   if(route.request().method()==='POST'){
+    const body=route.request().postDataJSON();uploads.push(body);
+    expect(body).toMatchObject({planRevision:3,executionVersion:2,documentType:'inspection_report',mimeType:'application/pdf'});
+    if(scannerReject)return route.fulfill({status:422,json:{code:'unsafe_document',requestId:'synthetic-scanner'}});
+    const replayed=stored;stored=true;
+    if(loseUploadResponse&&uploads.length===1)return route.abort('failed');
+    return route.fulfill({status:replayed?200:201,json:{shipmentId,stepId:addedId,documentType:'inspection_report',documentVersionId:evidenceId,scanStatus:'clean',replayed}});
+   }
+   const query=new URL(route.request().url()).searchParams;
+   expect(query.get('planRevision')).toBe('3');expect(query.get('executionVersion')).toBe(String(version));
+   return reply({shipmentId,stepId:addedId,planRevision:3,executionVersion:version,requirements:[{documentType:'inspection_report',required:true}],items:stored?[{documentVersionId:evidenceId,documentType:'inspection_report',filename:'inspection.pdf',mimeType:'application/pdf',sizeBytes:'15',uploadedAt:requestedAt}]:[],hasMore:false});
+  }
+  if(p===shipmentPath+'/amendments'&&route.request().method()==='POST'){
+   proposals.push({body:route.request().postDataJSON(),key:route.request().headers()['idempotency-key']});
+   return route.fulfill({status:201,json:{id:proposalId,status:'proposed',version:1,replayed:false,financeRequired:false}});
   }
   if(p===shipmentPath+'/amendments')return reply({shipmentId,planRevision:revision,effectiveCycleDays:5,
    operationsTakeover:true,schedule:null,stepSchedule:[],executionEnabled:false,
@@ -165,4 +191,95 @@ test('a foreign shipment receipt is not treated as successful completion',async(
  await expect(page.getByRole('button',{name:'Confirm transition',exact:true})).toBeVisible();
  await expect(page.getByText(/Execution version 2 · Effective plan revision 3/)).toBeVisible();
  expect(commands).toHaveLength(1);
+});
+
+test('eligible assignee selection submits only the reviewed scoped candidate',async({page})=>{
+ const trace={};
+ const commands=await amendedShipment(page,{pendingStep:true,trace});
+ const form=page.getByRole('region',{name:'Amendment proposal'});
+ await form.getByLabel('Pending Step').selectOption(addedId);
+ await form.getByLabel('Change',{exact:true}).selectOption('assigned_user');
+ const picker=form.getByLabel('Current eligible assignees');
+ await expect(picker).toBeEnabled();
+ await expect(picker.locator('option')).toHaveCount(2);
+ await expect(picker.locator('option').filter({hasText:'Eligible Broker'})).toHaveAttribute('value',eligibleId);
+ await picker.selectOption(eligibleId);
+ await form.getByLabel('Reason',{exact:true}).fill('Assign eligible Broker');
+ await form.getByLabel('Clean evidence document version UUID').fill(evidenceId);
+ await form.getByLabel('Confirm this proposal and its evidence').check();
+ await form.getByRole('button',{name:'Submit proposal',exact:true}).click();
+ await expect(form.getByRole('status')).toContainText(proposalId);
+ expect(trace.proposals).toHaveLength(1);
+ expect(trace.proposals[0].body).toEqual({stepId:addedId,planRevision:3,executionVersion:2,kind:'assigned_user',value:eligibleId,reason:'Assign eligible Broker',documentVersionId:evidenceId});
+ expect(trace.proposals[0].key).toMatch(/^[0-9a-f-]{36}$/i);
+ expect(commands).toEqual([]);
+});
+
+test('foreign assignee discovery fails closed and never submits a proposal',async({page})=>{
+ const trace={};await amendedShipment(page,{pendingStep:true,assigneeMismatch:true,trace});
+ const form=page.getByRole('region',{name:'Amendment proposal'});
+ await form.getByLabel('Pending Step').selectOption(addedId);
+ await form.getByLabel('Change',{exact:true}).selectOption('assigned_user');
+ await expect(form.getByRole('alert')).toBeVisible();
+ await expect(form.getByLabel('Current eligible assignees')).toBeDisabled();
+ await form.getByLabel('Reason',{exact:true}).fill('No authoritative candidate');
+ await form.getByLabel('Clean evidence document version UUID').fill(evidenceId);
+ await expect(form.getByRole('button',{name:'Submit proposal',exact:true})).toBeDisabled();
+ expect(trace.proposals).toEqual([]);
+});
+
+test('selecting discovered clean Step evidence does not upload or transition until confirmation',async({page})=>{
+ const trace={};const commands=await amendedShipment(page,{existingEvidence:true,trace});
+ await page.getByRole('button',{name:'Review complete',exact:true}).click();
+ const panel=page.getByRole('group',{name:'Step-scoped evidence discovery and upload'});
+ const confirm=page.getByRole('button',{name:'Confirm transition',exact:true});
+ await expect(confirm).toBeDisabled();
+ await panel.getByRole('button',{name:'Use clean evidence'}).click();
+ await expect(page.getByLabel('inspection_report (required)',{exact:true})).toHaveValue(evidenceId);
+ expect(trace.uploads).toEqual([]);expect(commands).toEqual([]);
+ await confirm.click();
+ await expect(page.getByText(/Execution version 3 · Effective plan revision 3/)).toBeVisible();
+ expect(commands).toEqual([{version:2,action:'complete',stepId:addedId,evidence:[{documentType:'inspection_report',documentVersionId:evidenceId}]}]);
+});
+
+test('Step evidence recovery survives reload, rejects changed content, and reuses the same request key',async({page})=>{
+ const trace={};const commands=await amendedShipment(page,{loseUploadResponse:true,trace});
+ await page.getByRole('button',{name:'Review complete',exact:true}).click();
+ const panel=page.getByRole('group',{name:'Step-scoped evidence discovery and upload'});
+ const file={name:'inspection.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-synthetic1')};
+ await panel.getByLabel('Required document type').selectOption('inspection_report');
+ await panel.getByLabel('Step evidence file').setInputFiles(file);
+ await panel.getByRole('button',{name:'Upload and scan',exact:true}).click();
+ await expect(panel.getByRole('alert')).toBeVisible();
+ expect(trace.uploads).toHaveLength(1);
+ const saved=await page.evaluate(()=>Object.entries(sessionStorage).filter(([k])=>k.includes('step-evidence:')).map(([,v])=>JSON.parse(v)));
+ expect(saved).toHaveLength(1);expect(saved[0].requestKey).toBe(trace.uploads[0].requestKey);expect(saved[0].sha256).toMatch(/^[0-9a-f]{64}$/);expect(saved[0]).not.toHaveProperty('base64');
+ await page.reload();
+ await page.getByRole('button',{name:'Load execution and expenses'}).click();
+ await page.getByRole('button',{name:'Review complete',exact:true}).click();
+ await expect(panel.getByText(/Reselect the saved file to recover/)).toBeVisible();
+ await panel.getByLabel('Step evidence file').setInputFiles({...file,buffer:Buffer.from('%PDF-synthetic2')});
+ await panel.getByRole('button',{name:'Recover same upload',exact:true}).click();
+ await expect(panel.getByRole('alert')).toBeVisible();
+ expect(trace.uploads).toHaveLength(1);
+ await panel.getByRole('button',{name:'Clear local file',exact:true}).click();
+ await panel.getByLabel('Step evidence file').setInputFiles(file);
+ await panel.getByRole('button',{name:'Recover same upload',exact:true}).click();
+ await expect(page.getByLabel('inspection_report (required)',{exact:true})).toHaveValue(evidenceId);
+ expect(trace.uploads).toHaveLength(2);expect(trace.uploads[1]).toEqual(trace.uploads[0]);
+ expect(await page.evaluate(()=>Object.keys(sessionStorage).filter(k=>k.includes('step-evidence:')))).toEqual([]);
+ expect(commands).toEqual([]);
+});
+
+test('scanner rejection never selects evidence or authorizes a completion',async({page})=>{
+ const trace={};const commands=await amendedShipment(page,{scannerReject:true,trace});
+ await page.getByRole('button',{name:'Review complete',exact:true}).click();
+ const panel=page.getByRole('group',{name:'Step-scoped evidence discovery and upload'});
+ await panel.getByLabel('Required document type').selectOption('inspection_report');
+ await panel.getByLabel('Step evidence file').setInputFiles({name:'inspection.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-synthetic')});
+ await panel.getByRole('button',{name:'Upload and scan',exact:true}).click();
+ await expect(panel.getByRole('alert')).toContainText('Reference: synthetic-scanner');
+ await expect(page.getByLabel('inspection_report (required)',{exact:true})).toHaveValue('');
+ await expect(page.getByRole('button',{name:'Confirm transition',exact:true})).toBeDisabled();
+ expect(trace.uploads).toHaveLength(1);expect(commands).toEqual([]);
 });
