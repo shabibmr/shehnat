@@ -461,3 +461,8 @@ A01 revision-bound correction form (B03-09/10/15; REG-02/10/12; GAP-018): same a
 
 
 A01 authoritative KYC recovery (B03-09/10/15, REG-10/11/12, GAP-018): preserve server newest-first terminal history from migration 043, prefer the single unresolved identity application under migration 041, fail closed on contradictory unresolved/duplicate IDs, and reject reads behind a confirmed submission receipt. A genuinely newer returned revision can resume corrections with fresh consent. Three regressions authored; exact-head execution pending. No new business policy, endpoint, migration or financial activation.
+
+
+### A01 consolidated integration checkpoint
+
+Exact d4505347: native run 49177348361 iOS job 151281879692 completed successful unsigned compilation; Android skipped; gate 151284350450 explicitly DEFERRED. Investor strict analysis failed (49177348416/job 151281872862; holding_filter.dart super-parameter correction retained); tests skipped. Demo 49177348540 and Deal Broker 49177348393 succeeded. Main 10363c478 advances three commits and 21 paths in manual banking/backend/Admin; no overlap with 59 Investor/Demo paths. Integrate exact main blobs and preserve both parents. ADR 0025 requires own-name transfer proof confirmation, independent approval, and no negative wallet on reversals. No financial activation, migration execution, deployment, or final acceptance. Nine new regressions across retained A01 commits require fresh exact-head CI.

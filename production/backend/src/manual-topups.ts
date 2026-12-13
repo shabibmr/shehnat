@@ -17,7 +17,7 @@ const object=(properties:Record<string,unknown>)=>({type:'object',required:Objec
 const errors=Object.fromEntries([400,401,403,404,409,422,429,500,503].map(code=>[code,apiErrorResponse]));
 const receipt=object({id:string,status,version,replayed:boolean});
 const item={id:string,partyNumber:string,partyName:string,amountCents:string,receivingAccountRef:string,bankReference:string,receivedOn:string,status,version,recordedBy:string,recordedAt:string,reversed:boolean};
-const reversalItem={id:string,topupId:string,partyName:string,partyNumber:string,amountCents:string,bankReference:string,requestedByYou:boolean};
+const reversalItem={id:string,topupId:string,partyName:string,partyNumber:string,amountCents:string,bankReference:string,requestedByYou:boolean,insufficientFunds:boolean};
 const nullableInteger={type:'integer',nullable:true};
 const responses={
  options:{200:object({enabled:boolean,ownerApprovalCents:string,receivingAccounts:{type:'array',items:string}}),...errors},
@@ -25,13 +25,13 @@ const responses={
  proof:{201:object({documentVersionId:string}),...errors},
  record:{200:receipt,201:receipt,...errors},
  list:{200:object({items:{type:'array',items:object(item)},nextCursor:nullable}),...errors},
- detail:{200:object({...item,partyLegalName:string,payerName:string,proofMimeType:string,decidedAt:nullable,decisionReason:nullable,recordedByYou:boolean,ownerApprovalRequired:boolean,canDecide:boolean,canApprove:boolean,blockedReason:nullable}),...errors},
+ detail:{200:object({...item,partyLegalName:string,payerName:string,payerNameConfirmed:boolean,proofMimeType:string,decidedAt:nullable,decisionReason:nullable,recordedByYou:boolean,ownerApprovalRequired:boolean,canDecide:boolean,canApprove:boolean,blockedReason:nullable}),...errors},
  decision:{200:receipt,...errors},
  reversals:{200:object({items:{type:'array',items:object(reversalItem)}}),...errors},
  reversal:{200:object({topupId:string,reversedAt:nullable,id:nullable,status:nullable,version:nullableInteger,reason:nullable,decisionReason:nullable,requestedByYou:boolean,insufficientFunds:boolean,ownerApprovalRequired:boolean,canRequest:boolean,canDecide:boolean,canApprove:boolean}),...errors},
  download:{200:{content:{'application/pdf':{schema:{type:'string',format:'binary'}},'image/jpeg':{schema:{type:'string',format:'binary'}},'image/png':{schema:{type:'string',format:'binary'}}}},...errors},
 };
-const blocked=['party_not_eligible','party_restricted','bank_country_restricted','invalid_receiving_account','invalid_topup_proof','topup_not_reversible','insufficient_wallet_funds'];
+const blocked=['party_not_eligible','party_restricted','bank_country_restricted','invalid_receiving_account','invalid_topup_proof','topup_not_reversible','insufficient_wallet_funds','payer_confirmation_required'];
 
 function fail(e:unknown):never{
  const {code,message}=e as {code?:string;message?:string};
@@ -47,7 +47,7 @@ function fail(e:unknown):never{
 
 interface Proof{partyId:string;filename:string;mimeType:string;base64:string}
 interface Entry{partyId:string;amountCents:string;receivingAccountRef:string;bankReference:string;payerName:string;receivedOn:string;proofDocumentVersionId:string}
-interface Decision{version:number;action:string;reason?:string}
+interface Decision{version:number;action:string;reason?:string;payerNameConfirmed?:boolean}
 
 export function registerManualTopups(app:FastifyInstance,pool:Pool,verify:Verify,store:EvidenceStore|undefined=evidenceStore()){
  const base='/api/v1/staff/manual-topups';
@@ -101,9 +101,9 @@ export function registerManualTopups(app:FastifyInstance,pool:Pool,verify:Verify
   return sendEvidence(reply,store,await call('SELECT public.manual_topup_proof($1,$2,$3) result',[a.id,req.params.id,req.id]),'topup-proof');
  });
 
- app.post<{Params:{id:string};Body:Decision}>(base+'/:id/decision',{schema:{security,params,response:responses.decision,body:{type:'object',additionalProperties:false,required:['version','action'],properties:{version,action:{type:'string',enum:['approve','reject']},reason:{type:'string',maxLength:1000}}}}},async(req,reply)=>{
+ app.post<{Params:{id:string};Body:Decision}>(base+'/:id/decision',{schema:{security,params,response:responses.decision,body:{type:'object',additionalProperties:false,required:['version','action'],properties:{version,action:{type:'string',enum:['approve','reject']},reason:{type:'string',maxLength:1000},payerNameConfirmed:{type:'boolean'}}}}},async(req,reply)=>{
   const a=await finance(req);reply.header('Cache-Control','no-store');
-  return write('SELECT public.manual_topup_decide($1,$2,$3,$4,$5,$6) result',[a.id,req.params.id,req.body.version,req.body.action,req.body.reason??null,req.id]);
+  return write('SELECT public.manual_topup_decide($1,$2,$3,$4,$5,$6,$7) result',[a.id,req.params.id,req.body.version,req.body.action,req.body.reason??null,req.id,req.body.payerNameConfirmed===true]);
  });
 
  app.get(base+'/reversals',{schema:{security,response:responses.reversals}},async(req,reply)=>{

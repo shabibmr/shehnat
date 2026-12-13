@@ -1,6 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {Pool} from 'pg';
 import {mkdtemp,writeFile,chmod,rm} from 'node:fs/promises';import {tmpdir} from 'node:os';import {join} from 'node:path';
 import {buildApp} from '../dist/app.js';
+import {reconcileFinancialLifecycle} from '../dist/financial-lifecycle-reconciliation.js';
 
 test('a recorded bank transfer credits the Wallet only after a second person approves it',{skip:!process.env.DATABASE_URL},async()=>{
  const root=await mkdtemp(join(tmpdir(),'topup-')),scanner=join(root,'scan');
@@ -55,7 +56,8 @@ test('a recorded bank transfer credits the Wallet only after a second person app
   const balance=async()=>(await party('GET','/api/v1/me/wallet')).json().walletBalanceCents;
   assert.equal(await balance(),'0');
 
-  const decide=(who,body)=>who('POST',base+'/'+id+'/decision',body);
+  const decide=(who,body)=>who('POST',base+'/'+id+'/decision',body.action==='approve'?{payerNameConfirmed:true,...body}:body);
+  assert.equal((await owner('POST',base+'/'+id+'/decision',{version:1,action:'approve'})).json().code,'payer_confirmation_required');
   assert.equal((await decide(maker,{version:1,action:'approve'})).json().code,'independent_approval_required');
   assert.equal((await decide(checker,{version:1,action:'approve'})).json().code,'owner_approval_required');
   assert.equal((await decide(owner,{version:1,action:'reject'})).json().code,'invalid_request');
@@ -71,6 +73,12 @@ test('a recorded bank transfer credits the Wallet only after a second person app
 
   const history=await party('GET','/api/v1/me/wallet/top-ups');
   assert.deepEqual(history.json().items.map(x=>[x.amount_cents,x.status]),[['2500000','credited']],history.body);
+  // The worker delivers the notice from the outbox.
+  for(;;){
+   const claim=(await pool.query('SELECT * FROM outbox_claim_domain_notice(60)')).rows[0];
+   if(!claim)break;
+   await pool.query('SELECT outbox_dispatch_domain_notice($1,$2)',[claim.id,claim.lease_token]);
+  }
   const inbox=await party('GET','/api/v1/me/notifications');
   assert.equal(inbox.json().items.length,1,inbox.body);
   const again=await maker('POST',base+'/proof',upload);
@@ -93,7 +101,12 @@ test('a recorded bank transfer credits the Wallet only after a second person app
   assert.equal((await maker('POST',base+'/'+id+'/reversal',{reason:'Again'})).json().code,'topup_not_reversible');
   const redo=await maker('POST',base,{...entry,proofDocumentVersionId:again.json().documentVersionId},{'idempotency-key':'redo-'+run});
   assert.equal(redo.statusCode,201,redo.body);
-  assert.equal((await owner('POST',base+'/'+redo.json().id+'/decision',{version:1,action:'approve'})).statusCode,200);
+  assert.equal((await owner('POST',base+'/'+redo.json().id+'/decision',{version:1,action:'approve',payerNameConfirmed:true})).statusCode,200);
   assert.equal(await balance(),'2500000');
+  // Neither the reversed credit nor the live one is reported as an illegal adapter post.
+  const {exceptions}=await reconcileFinancialLifecycle(pool,200);
+  const mine=(await pool.query(`SELECT r.id request,p.id payment FROM payment_requests r JOIN payment_transactions p ON p.payment_request_id=r.id WHERE r.party_id=$1`,[partyId])).rows.flatMap(x=>[x.request,x.payment]);
+  assert.equal(mine.length,4);
+  assert.deepEqual(exceptions.filter(x=>mine.includes(x.entity_id)||[id,redo.json().id].includes(x.entity_id)),[]);
  }finally{await enable(false);await app.close();if(runtime!==pool)await runtime.end();await pool.end();await rm(root,{recursive:true,force:true})}
 });

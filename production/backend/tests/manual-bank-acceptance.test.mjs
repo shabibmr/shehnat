@@ -50,7 +50,7 @@ test('concurrent manual bank commands post once and never overdraw',{skip:!proce
   const [topup]=ids;
 
   // Two different approvers at once.
-  const approvals=await together(...[checker,owner].map(who=>who('POST',base+'/'+topup+'/decision',{version:1,action:'approve'})));
+  const approvals=await together(...[checker,owner].map(who=>who('POST',base+'/'+topup+'/decision',{version:1,action:'approve',payerNameConfirmed:true})));
   assert.deepEqual(approvals.map(r=>r.statusCode).sort(),[200,409],approvals.map(r=>r.body).join());
   assert.equal(await posted('wallet_topup',topup),1);
   assert.equal(await balance(),'1000');
@@ -58,7 +58,7 @@ test('concurrent manual bank commands post once and never overdraw',{skip:!proce
   // A second credit, so money is left after the Withdrawals below.
   const c=await entry(maker,'c','NEXT-'+run);
   const second=(await maker('POST',base,c.body,c.headers)).json().id;
-  assert.equal((await checker('POST',base+'/'+second+'/decision',{version:1,action:'approve'})).statusCode,200);
+  assert.equal((await checker('POST',base+'/'+second+'/decision',{version:1,action:'approve',payerNameConfirmed:true})).statusCode,200);
 
   const withdrawal=async key=>{
    const res=await party('POST','/api/v1/me/withdrawals/reviewed',{bankAccountId:bank.id,bankVersion:bank.version,amountCents:'600'},{'idempotency-key':key+run});

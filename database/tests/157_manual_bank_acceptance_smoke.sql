@@ -58,15 +58,15 @@ BEGIN
  top:=(manual_topup_record(maker,party,5000,'AC-ACCOUNT','BANK-1','Acceptance Party',current_date,proof,'ac-top',NULL)->>'id')::uuid;
  journal:=ledger_post('synthetic_receipt','ac-receipt-2',jsonb_build_array(jsonb_build_object('account_id',external,'amount_cents','-1'),jsonb_build_object('account_id',wallet,'amount_cents','1')));
  INSERT INTO external_incoming_payment_claims VALUES('AC-ACCOUNT','bank-1','shipment_receipt',uuidv7(),journal);
- PERFORM pg_temp.refused('receipt claimed while pending',format('SELECT manual_topup_decide(%L,%L,1,''approve'',NULL,NULL)',checker,top),'23505');
+ PERFORM pg_temp.refused('receipt claimed while pending',format('SELECT manual_topup_decide(%L,%L,1,''approve'',NULL,NULL,true)',checker,top),'23505');
  PERFORM pg_temp.assert_books('refused duplicate');
- PERFORM manual_topup_decide(checker,top,1,'reject','shipment money',NULL);
+ PERFORM manual_topup_decide(checker,top,1,'reject','shipment money',NULL,true);
  -- A proof stays with the entry it was attached to, even a rejected one.
  proof:=(manual_topup_upload_proof(maker,party,'a2.pdf','application/pdf',10,repeat('7',64),'ac-1b','k')->>'documentVersionId')::uuid;
  top:=(manual_topup_record(maker,party,5000,'AC-ACCOUNT','BANK-2','Acceptance Party',current_date,proof,'ac-top-2',NULL)->>'id')::uuid;
 
  -- MB-40: the recorder is refused by the commands and by the tables themselves.
- PERFORM pg_temp.refused('recorder approves',format('SELECT manual_topup_decide(%L,%L,1,''approve'',NULL,NULL)',maker,top),'42501');
+ PERFORM pg_temp.refused('recorder approves',format('SELECT manual_topup_decide(%L,%L,1,''approve'',NULL,NULL,true)',maker,top),'42501');
  PERFORM pg_temp.refused('recorder stored as approver',format('UPDATE manual_topups SET status=''rejected'',version=2,decided_by=%L,decided_at=now() WHERE id=%L',maker,top),'23514');
 
  -- MB-43 (Top-up): refused when recorded and again when approved.
@@ -75,7 +75,7 @@ BEGIN
   ELSIF block='unapproved' THEN UPDATE parties SET kyc_status='pending' WHERE parties.id=party; expected:='party_not_eligible';
   ELSE INSERT INTO country_restrictions(country_id,restriction_type,reason,effective_from,created_by) VALUES(country,'banking','synthetic',now(),owner) RETURNING country_restrictions.id INTO restriction; expected:='bank_country_restricted'; END IF;
   PERFORM pg_temp.refused(block||' at record',format(record_sql,'BLOCKED-'||block,'ac-'||block),'23514',expected);
-  PERFORM pg_temp.refused(block||' at approval',format('SELECT manual_topup_decide(%L,%L,1,''approve'',NULL,NULL)',checker,top),'23514',expected);
+  PERFORM pg_temp.refused(block||' at approval',format('SELECT manual_topup_decide(%L,%L,1,''approve'',NULL,NULL,true)',checker,top),'23514',expected);
   IF block='restricted' THEN UPDATE party_restrictions SET released_at=now(),released_by=owner,release_reason='synthetic' WHERE party_restrictions.id=restriction;
   ELSIF block='unapproved' THEN UPDATE parties SET kyc_status='approved' WHERE parties.id=party;
   ELSE UPDATE country_restrictions SET revoked_at=now(),revoked_by=owner WHERE country_restrictions.id=restriction; END IF;
@@ -85,10 +85,10 @@ BEGIN
  UPDATE system_settings SET value='false' WHERE key='finance.manual_bank_enabled';
  PERFORM pg_temp.refused('upload while off',format('SELECT manual_topup_upload_proof(%L,%L,''c.pdf'',''application/pdf'',10,%L,''ac-off'',''k'')',maker,party,repeat('3',64)),'55000');
  PERFORM pg_temp.refused('record while off',format(record_sql,'OFF-1','ac-off'),'55000');
- PERFORM pg_temp.refused('approve while off',format('SELECT manual_topup_decide(%L,%L,1,''approve'',NULL,NULL)',checker,top),'55000');
- PERFORM pg_temp.refused('reject while off',format('SELECT manual_topup_decide(%L,%L,1,''reject'',''x'',NULL)',checker,top),'55000');
+ PERFORM pg_temp.refused('approve while off',format('SELECT manual_topup_decide(%L,%L,1,''approve'',NULL,NULL,true)',checker,top),'55000');
+ PERFORM pg_temp.refused('reject while off',format('SELECT manual_topup_decide(%L,%L,1,''reject'',''x'',NULL,true)',checker,top),'55000');
  UPDATE system_settings SET value='true' WHERE key='finance.manual_bank_enabled';
- PERFORM manual_topup_decide(checker,top,1,'approve',NULL,NULL);
+ PERFORM manual_topup_decide(checker,top,1,'approve',NULL,NULL,true);
  PERFORM pg_temp.assert_books('approved');
  PERFORM pg_temp.refused('reference credited, then a receipt',format('INSERT INTO external_incoming_payment_claims VALUES(''AC-ACCOUNT'',''bank-2'',''shipment_receipt'',uuidv7(),%L)',journal),'23505');
 
