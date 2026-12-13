@@ -8,6 +8,7 @@ final class ExpenseBloc extends Bloc<ExpenseEvent,ExpenseState>{
  final ExpenseRepository repo;final String listingId,shipmentId;bool _busy=false;
  Future<ExpenseState> load({bool uncertain=false})async{
    final p=await repo.plan(listingId,shipmentId),e=await repo.load(shipmentId),o=await repo.overruns(listingId);
+   final effective=await repo.effectiveBudget(p);
    ExpenseIntent? pending;List<SavedExpenseReceipt> receipts=[];bool storageReady=false,canWrite=false;
    if(repo.allowWrites){
      try{pending=await repo.pending(shipmentId);receipts=await repo.receipts(shipmentId);storageReady=true;}catch(_){}
@@ -16,7 +17,7 @@ final class ExpenseBloc extends Bloc<ExpenseEvent,ExpenseState>{
    final confirmed=await repo.plan(listingId,shipmentId);
    if(!p.sameBudget(confirmed)){throw StateError('Approved budget changed');}
    await repo.requireManager();
-   return ExpenseState(plan:p,expenses:e,overruns:o,pending:pending,receipts:receipts,rows:o.items,hasMore:o.hasMore,storageReady:storageReady,canWrite:canWrite,uncertain:uncertain);
+   return ExpenseState(plan:p,effectiveBudget:effective,expenses:e,overruns:o,pending:pending,receipts:receipts,rows:o.items,hasMore:o.hasMore,storageReady:storageReady,canWrite:canWrite,uncertain:uncertain);
  }
  Future<void> _handle(ExpenseEvent event,Emitter<ExpenseState> emit)async{
    if(_busy||!repo.isCurrent)return;final old=state;
@@ -32,8 +33,8 @@ final class ExpenseBloc extends Bloc<ExpenseEvent,ExpenseState>{
          if(old.overruns==null||!old.hasMore){if(!emit.isDone)emit(old);return;}
          final base=old.overruns!,p=await repo.moreOverruns(listingId,base,old.rows);
          final confirmed=await repo.plan(listingId,shipmentId);
-         if(old.plan==null||!old.plan!.sameBudget(confirmed)){throw StateError('Approved budget changed');}
-         if(repo.isCurrent&&!emit.isDone)emit(ExpenseState(plan:old.plan,expenses:old.expenses,overruns:base,pending:old.pending,receipts:old.receipts,rows:[...old.rows,...p.items],hasMore:p.hasMore,canWrite:old.canWrite,storageReady:old.storageReady,uncertain:old.uncertain));
+         if(old.plan==null||!old.plan!.sameBudget(confirmed)||await repo.effectiveBudget(confirmed)!=old.effectiveBudget){throw StateError('Approved or effective budget changed');}
+         if(repo.isCurrent&&!emit.isDone)emit(ExpenseState(plan:old.plan,effectiveBudget:old.effectiveBudget,expenses:old.expenses,overruns:base,pending:old.pending,receipts:old.receipts,rows:[...old.rows,...p.items],hasMore:p.hasMore,canWrite:old.canWrite,storageReady:old.storageReady,uncertain:old.uncertain));
          return;
      }
      final fresh=await load(uncertain:event is ExpenseLoad?old.uncertain:false);

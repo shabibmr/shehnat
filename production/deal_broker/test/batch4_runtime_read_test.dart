@@ -79,6 +79,8 @@ void main(){
     expect(find.byType(ShipmentExpensesPage),findsOneWidget);
     expect(find.text('Read-only expenses. Commands are disabled.'),findsOneWidget);
     expect(find.text('Total planned'),findsOneWidget);
+    expect(find.text('Effective amended budget'),findsOneWidget);
+    expect(find.text('Paid vs effective budget'),findsOneWidget);
     final reads=f.financialReads;
     await tester.tap(find.text('New expense proposal'));
     await tester.pumpAndSettle();

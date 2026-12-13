@@ -14,6 +14,7 @@ const party='22222222-2222-2222-2222-222222222222';
 const listing='33333333-3333-3333-3333-333333333333';
 const shipment='44444444-4444-4444-4444-444444444444';
 const revision='55555555-5555-5555-5555-555555555555';
+const addedStep='66666666-6666-6666-6666-666666666666';
 class ForbiddenStorage implements ExpenseRecordStorage {
   int accesses=0;
   @override Future<String?> read(String key)async{accesses++;throw StateError('Storage must remain unused');}
@@ -22,7 +23,7 @@ class ForbiddenStorage implements ExpenseRecordStorage {
 class Fixture {
   bool approved=true, revokeAfterRead=false, wrongOwner=false;
   int expenseReads=0,historyReads=0;
-  bool paged=false,changePrefix=false,duplicateNext=false;
+  bool paged=false,changePrefix=false,duplicateNext=false,amended=false,mismatchedRevision=false;
   ExpenseJson history(int offset){
     historyReads++;
     final items=paged?List.generate(offset==0?100:1,(i){
@@ -41,7 +42,9 @@ class Fixture {
         '/api/v1/me'=>{'id':actor,'accountType':'customer','partyId':party},
         '/api/v1/me/party'=>{'id':party,'status':'active','kyc_status':'approved'},
         '/api/v1/me/manager-profile'=>{'role':approved?'active':'suspended','profile':{}},
-        '/api/v1/me/listings/$listing'=>{'listing':{'id':listing,'manager_party_id':wrongOwner?actor:party,'approved_version_id':revision,'status':'live'},'plan':{'id':revision},'shipments':[{'id':shipment,'expected_goods_cost_cents':'100','steps':[]}]},
+        '/api/v1/me/listings/$listing'=>{'listing':{'id':listing,'manager_party_id':wrongOwner?actor:party,'approved_version_id':revision,'status':'live'},'plan':{'id':revision},'shipments':[{'id':shipment,'expected_goods_cost_cents':'100','steps':amended?[{'id':addedStep,'name':'Added','planned_cost_cents':'30','amendment_origin_id':revision}]:[]}]},
+        '/api/v1/shipments/$shipment/execution'=>{'shipmentId':shipment,'planRevision':amended?1:0,'steps':amended?[{'id':addedStep,'shipment_id':shipment,'amendment_origin_id':revision,'effective_cost_cents':25,'status':'pending'}]:[]},
+        '/api/v1/shipments/$shipment/amendments'=>{'shipmentId':shipment,'planRevision':mismatchedRevision?2:(amended?1:0),'effectivePlan':{'steps':amended?[{'id':addedStep,'costCents':'25'}]:[]}},
         '/api/v1/shipments/$shipment/expenses'=>expenseData(),
         '/api/v1/listings/$listing/overrun-requests'=>history(int.parse(request.url.queryParameters['offset']!)),
         _=>throw StateError('Unexpected read: $path'),
@@ -76,10 +79,27 @@ void main(){
     addTearDown(bloc.close);
     final state=await bloc.load();
     expect(state.plan!.total,BigInt.from(100));
+    expect(state.effectiveBudget,BigInt.from(100));
     expect(state.overruns!.overrunCapital,BigInt.from(-10));
     expect(state.storageReady,isFalse);
     expect(state.canWrite,isFalse);
     expect(f.storage.accesses,0);
+  });
+  test('shipment expenses distinguish effective amended budget from recorded and original costs',()async{
+    final f=Fixture()..amended=true;
+    final bloc=ExpenseBloc(f.repo,listing,shipment);
+    addTearDown(bloc.close);
+    final state=await bloc.load();
+    expect(state.plan!.originalTotal,BigInt.from(100));
+    expect(state.plan!.total,BigInt.from(130));
+    expect(state.effectiveBudget,BigInt.from(125));
+    expect(state.canWrite,isFalse);
+    expect(f.storage.accesses,0);
+  });
+  test('expense effective budget rejects mismatched plan revision',()async{
+    final f=Fixture()..amended=true..mismatchedRevision=true;
+    final plan=await f.repo.plan(listing,shipment);
+    await expectLater(f.repo.effectiveBudget(plan),throwsStateError);
   });
   test('stable overrun history appends only new rows',()async{
     final f=Fixture()..paged=true;

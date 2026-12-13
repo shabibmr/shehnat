@@ -1,6 +1,7 @@
 import 'dart:convert';
 import '../../../core/data/api_client.dart';
 import '../domain/expenses.dart';
+import '../../settlement/domain/completion.dart' show verifiedEffectiveBudget;
 
 typedef ExpensePost=Future<ExpenseJson> Function(String path,ExpenseJson body,{String? idempotencyKey});
 abstract interface class ExpenseIntentStore {
@@ -45,6 +46,29 @@ final class ExpenseRepository {
     final result=ExpensePlan.fromDetail(listingId,shipmentId,detail);
     await _recheck(party);
     return result;
+  }
+  /// Read the same effective-plan projections used by completion diagnostics.
+  /// No settlement authority or new financial write capability is implied.
+  Future<BigInt?> effectiveBudget(ExpensePlan reviewed)async{
+    if(!const {'live','completed'}.contains(reviewed.listingStatus)){return null;}
+    final party=await _managerParty();
+    final before=await plan(reviewed.listingId,reviewed.shipmentId);
+    if(!reviewed.sameBudget(before)){throw StateError('Approved budget changed');}
+    final executionPath='/api/v1/shipments/${reviewed.shipmentId}/execution';
+    final amendmentPath='/api/v1/shipments/${reviewed.shipmentId}/amendments?offset=0';
+    final execution=await api.get(executionPath),amendment=await api.get(amendmentPath);
+    final budget=verifiedEffectiveBudget({
+      'id':reviewed.shipmentId,
+      'expected_goods_cost_cents':reviewed.goods.toString(),
+      'steps':[for(final id in reviewed.steps.keys){'id':id,'amendment_origin_id':reviewed.amendmentOrigins[id]}],
+    },execution,amendment);
+    if(jsonEncode(await api.get(executionPath))!=jsonEncode(execution)||
+       jsonEncode(await api.get(amendmentPath))!=jsonEncode(amendment)||
+       !reviewed.sameBudget(await plan(reviewed.listingId,reviewed.shipmentId))){
+      throw StateError('Effective budget changed');
+    }
+    await _recheck(party);
+    return budget;
   }
   Future<ExpenseSnapshot> load(String shipmentId)async{
     final party=await _managerParty();

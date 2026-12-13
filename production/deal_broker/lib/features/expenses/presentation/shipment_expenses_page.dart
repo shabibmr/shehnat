@@ -63,8 +63,12 @@ class _ExpenseBodyState extends State<_ExpenseBody>{
      ShehnatPanel(title:tr('Approved budget and payments','الميزانية المعتمدة والمدفوعات'),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
        for(final x in {tr('Goods budget','ميزانية البضاعة'):p.goods,tr('Original approved budget','الميزانية الأصلية المعتمدة'):p.originalTotal,tr('Total planned','إجمالي المخطط'):p.total,tr('Confirmed paid','المدفوع المؤكد'):e.totalPaid,tr('Original budget less paid','الميزانية الأصلية ناقص المدفوع'):p.originalTotal-e.totalPaid,tr('Loaded non-rejected proposals','الاقتراحات المحملة غير المرفوضة'):visibleActual}.entries)
          ShehnatMoneyRow(label:x.key,amount:expenseMoney(x.value),currency:'USD',asOf:'Latest refresh',source:'Approved plan / expense summary'),
+       if(s.effectiveBudget!=null)...[
+         ShehnatMoneyRow(label:tr('Effective amended budget','الميزانية المعدلة الفعلية'),amount:expenseMoney(s.effectiveBudget!),currency:'USD',asOf:'Latest refresh',source:'Verified effective plan projections'),
+         ShehnatMoneyRow(label:tr('Paid vs effective budget','المدفوع مقابل الميزانية الفعلية'),amount:expenseMoney(e.totalPaid-s.effectiveBudget!),currency:'USD',asOf:'Latest refresh',source:'Server expense summary / effective plan'),
+       ]else Text(tr('Effective amended budget unavailable','الميزانية المعدلة الفعلية غير متاحة')),
        for(final x in p.steps.entries)Text('${p.names[x.key]}: USD ${expenseMoney(x.value)}'),
-       ShehnatCallout(message:tr('Original budget excludes live-added steps. Total planned is recorded step cost, not the effective amended budget. Budget less paid is not free escrow.','الميزانية الأصلية تستثني الخطوات المضافة. الإجمالي المخطط ليس الميزانية المعدلة الفعلية. الفرق ليس رصيد ضمان متاحاً.')),
+       ShehnatCallout(message:tr('Original budget excludes live-added steps. Total planned is recorded step cost, not the effective amended budget. Budget comparisons are not free escrow; the reads are not atomic.','الميزانية الأصلية تستثني الخطوات المضافة. الإجمالي المخطط ليس الميزانية المعدلة الفعلية. المقارنات ليست رصيد ضمان متاحاً؛ القراءات ليست ذرية.')),
        if(!e.executionEnabled)ShehnatCallout(message:tr('Payment execution disabled.','تنفيذ الدفع معطل.')),
      ])),
      if(!bloc.repo.allowWrites)ShehnatCallout(message:tr('Read-only expenses. Commands are disabled.','المصروفات للقراءة فقط. الأوامر معطلة.')),
