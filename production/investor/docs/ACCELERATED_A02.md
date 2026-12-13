@@ -30,3 +30,66 @@ At prior exact HEAD fa77455360a488d520475660a9cc7e77d046fd77, native workflow 49
 A02 now rejects non-USD or negative spendable/withdrawal/compliance wallet projections at JSON parsing, following migration 004 account invariants, preserving large exact cent strings and signed journal rows. Both existing reviewed and legacy withdrawal POST handlers now set no-store before authorization/command execution; restricted HTTP regressions assert closed-gate responses and create/replay receipt headers while existing one-hold/balance assertions remain. No new endpoint, schema, permissions, gate or migration. Fresh applicable CI required.
 
 Manual funding pending/rejected staff rows are not payment_requests until approval (153/158); migration 156 exposes posted request and reversal history only. Do not invent unverified external payment status or expose staff evidence; determine approved customer-visible pending/rejection projection and stable cursor identity before extension. Definitive outcome discovery remains coordinated with #131. No requirement closed on the basis of authored tests.
+
+## Cycle 3 — customer withdrawal privacy and requirement-level reconciliation
+
+Prior exact HEAD 6b4e224ed5a07ef5e99edfd5833a525a86b0f0ec: Investor 49179910629 job 151290400120 passed strict analysis and Flutter tests (including cursor and wallet invariants); Android 49179910611 job 151290133973 compiled debug and disposable signed release. Web/native final policy gates 151291075784/151293129805 explicitly DEFERRED (Android iteration); iOS and Web compilation not claimed. Backend 49179910613 and PG18 49179910607 each executed 246 tests, including restricted withdrawal HTTP; database 49179910622 passed all 16 jobs. The other seven applicable workflow conclusions were inspected; nine workflows succeeded in total, two intentional draft gate failures, browser deferrals retained. No reruns.
+
+Customer withdrawal list previously returned raw finance/owner approver UUIDs and party ID from migration 055. Explicitly project only customer-safe owned request ID, exact amount, status, version, masked destination, creation time and hold status; staff list and existing SQL permissions unchanged. Restricted HTTP regression verifies exact customer keys, no-store, actor isolation and receipt/hold consistency. Investor and Deal Broker consumers do not use removed internal IDs. Top-up continuation now compares fractional microseconds when parsed times tie (including web truncation) and treats equivalent timezone representations as ties before UUID comparison. New tests unverified until fresh CI.
+
+The following is an engineering reconciliation of every A02 requirement against the source at baseline plus the candidate. **Existing** means present in source, not complete release acceptance. **Partial** means a safe subset exists; **blocked** means an explicit policy, provider, or contract dependency remains. No canonical checkbox is closed.
+
+| ID | Disposition | Evidence / remainder |
+|---|---|---|
+| B04-01 | Existing | Bank screen and profile route; #133, #135 UI hardening pending integration. |
+| B04-02 | Existing | Owned add endpoint and form; proof and receipt checks; #135 candidate. |
+| B04-03 | Partial | Holder, bank, country supported; branch not in current contract. |
+| B04-04 | Existing | Encrypted account/IBAN, SWIFT validation; #135 form parity. |
+| B04-05 | Partial | Country eligibility, generic IBAN/BIC checks; approved country-specific fields still needed. |
+| B04-06 | Existing | Staff verification against owned proof; live evidence/eligibility UAT outstanding. |
+| B04-07 | Existing | Authorized encrypted upload with scanner boundary; scanner/live security acceptance outstanding. |
+| B04-08 | Partial | Default flag read; no approved default mutation contract. |
+| B04-09 | Existing | Remove/add resets verification, open withdrawals prevent removal; no edit-in-place. |
+| B04-10 | Existing | Staff bank.verify, reason/version, restricted endpoints; staging role verification. |
+| B04-11 | Partial | Current status/reason; full review history absent. |
+| B04-12 | Partial | Reject/resubmit pending; distinct return/correction state not specified. |
+| B04-13 | Existing | Keyset own register and verified options; #109 and #133. |
+| B04-14 | Partial | Wallet/withdrawal selection; registration integration requires approved workflow. |
+| B05-01 | Existing | ADR 0025 interim manual USD bank; external provider not selected. |
+| B05-02 | Partial | Verification/lookup ports; real adapter absent. |
+| B05-03 | Partial | Exact-cent staff manual record; no customer initiation or gateway intent. |
+| B05-04 | Blocked | MB-03 verified receiving accounts/instructions; no unverified details displayed. |
+| B05-05 | Partial | Payment history refresh; pending manual records not customer-visible until approved. |
+| B05-06 | Blocked | External provider/webhook transport not selected. |
+| B05-07 | Partial | Verification boundary/replay diagnostics; provider signature acceptance outstanding. |
+| B05-08 | Blocked | No authoritative provider selected. |
+| B05-09 | Existing | Staff proof upload for manual route; not investor upload/confirmation. |
+| B05-10 | Existing | Independent approval and owner threshold; #133/#137. |
+| B05-11 | Existing | Atomic manual wallet credit, audit and outbox; ledger remains authoritative. |
+| B05-12 | Existing | Manual shared reference registry, replay and re-credit fixes; gateway separate. |
+| B05-13 | Partial | Manual replay protection and provider diagnostics; real event ordering pending. |
+| B05-14 | Partial | Manual rejection/reversal and history guidance; customer pending/rejection and gateway cancellation absent. |
+| B05-15 | Blocked | Actual USD amount received approved for manual route; mismatch/partial/excess gateway policy open. |
+| B05-16 | Partial | Independently approved manual reversals; gateway refunds/chargebacks separate. |
+| B05-17 | Partial | Daily bank reconciliation runbook and lifecycle diagnostics; operator/live report acceptance outstanding. |
+| B05-18 | Partial | Owned history, exact-cent wallet statement and refresh; verified linked receipt absent. |
+| B05-19 | Partial | Bounded provider lookup and diagnostics; actual provider/uncertain-result recovery absent. |
+| B05-20 | Existing | Manual and existing payment gates disabled by default; legal and UAT requirements retained. |
+| B08-01 | Existing | ADR 0025 interim manual payout; gateway not selected. |
+| B08-02 | Blocked | External payout adapter/provider not approved. |
+| B08-03 | Existing | Reviewed request binds encrypted destination and verified bank version. |
+| B08-04 | Existing | Independent approval, manual claim/send/confirm; synthetic acceptance only. |
+| B08-05 | Existing | Durable keys, external reference and replay controls; gateway separate. |
+| B08-06 | Blocked | No provider status transport. |
+| B08-07 | Partial | Durable same-key recovery; definitive read-only withdrawal outcome lookup absent. |
+| B08-08 | Existing | Independent payout confirmation and consumed hold. |
+| B08-09 | Existing | Confirmed failure/rejection releases hold; owner-only failure dismissal. |
+| B08-10 | Partial | Existing authorized rejection and claim release; customer cancellation policy not approved. |
+| B08-11 | Blocked | Payout fee handling not approved. |
+| B08-12 | Partial | Manual reconciliation procedure and diagnostics; live bank evidence/acceptance outstanding. |
+| B08-13 | Partial | Owned status/hold and masked receipt read; #135 improved presentation independently. |
+| B08-14 | Partial | Request ID and recorded payout status; independently verified external receipt not exposed. |
+| B08-15 | Partial | Immutable server audit and approval history; customer list intentionally excludes internal actor IDs. |
+| B08-16 | Existing | Independent gates and restricted SQL; final engineering/browser/staging acceptance outstanding. |
+
+Read-only withdrawal outcome lookup needs a dedicated actor/key/payload-bound SQL function: existing #131 outcome route is staff-only sales/overrun, not a withdrawal contract. No safe direct-table read shortcut or assumption that missing history means refusal. Migration reservation full scan attempted but tool call limit prevented completion; no new migration created. Coordinate exact reserved identity before implementing. Continue independent work; do not expose raw bank references, staff proofs or identities. All 50 requirements, POL decisions, 134 findings, 25 residuals and UAT retained.

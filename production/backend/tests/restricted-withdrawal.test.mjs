@@ -118,6 +118,16 @@ test('reviewed withdrawal HTTP: masked ownership, closed gate, bank review, coun
   assert.equal(await balance(),'900');
   const history=await call(first,'GET',legacy+'?offset=0');
   assert.equal(history.statusCode,200,history.body);assert.equal(history.json().items[0].amount_cents,'100');
+  assert.equal(history.headers['cache-control'],'no-store');
+  const historyRow=history.json().items[0];
+  assert.deepEqual(Object.keys(historyRow).sort(),['amount_cents','bank_last_four_snapshot','bank_name_snapshot','created_at','hold_status','id','status','version']);
+  assert.equal(historyRow.id,created.id);
+  assert.equal(historyRow.status,created.status);
+  assert.equal(historyRow.hold_status,'held');
+  assert.equal(historyRow.version,created.version);
+  assert.equal(history.json().externalPayoutEnabled,false);
+  assert.equal((await call(staffToken,'GET',legacy+'?offset=0')).statusCode,403);
+  assert.equal((await app.inject({url:legacy+'?offset=0'})).statusCode,401);
   assert.deepEqual((await call(other,'GET',legacy+'?offset=0')).json().items,[]);
  }finally{
   try{

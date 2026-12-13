@@ -65,6 +65,20 @@ void main() {
       throwsFormatException);
     expect(first.append(TopUpHistory.fromJson(page([]))).canLoadMore, isFalse);
     expect(first.items.single.status, 'reversed');
+
+    const highPrecision = '2026-12-10T00:00:00.123456Z';
+    final microPage = TopUpHistory.fromJson(page([row(older, highPrecision)], more: true));
+    // The older timestamp may have a larger UUID. Do not order by UUID
+    // until the full database timestamp ties.
+    expect(microPage.append(TopUpHistory.fromJson(page([
+      row(newest, '2026-12-10T00:00:00.123455Z'),
+    ]))).items.length, 2);
+    expect(() => microPage.append(TopUpHistory.fromJson(page([
+      row(newest, '2026-12-10T00:00:00.123457Z'),
+    ]))), throwsFormatException);
+    expect(() => microPage.append(TopUpHistory.fromJson(page([
+      row(newest, '2026-12-10T04:00:00.123456+04:00'),
+    ]))), throwsFormatException);
   });
 
   test('read-only request history preserves exact cents and disabled initiation', () {

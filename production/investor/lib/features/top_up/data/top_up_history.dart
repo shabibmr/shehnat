@@ -47,17 +47,46 @@ class TopUpHistory {
     }
   }
 
-  // The SQL cursor orders by created_at DESC, id DESC. Only compare IDs
-  // when the original timestamp is identical: web DateTime precision may
-  // otherwise collapse distinct database microseconds into a single instant.
+  // PostgreSQL timestamptz preserves six fractional digits. On web,
+  // DateTime may collapse distinct microseconds into the same millisecond.
+  // Compare the fractional digits when parsed instants tie, then UUID.
+  static final _fraction = RegExp(r'[.,](\d+)(?:[zZ]|[+-]\d{2}(?::?\d{2})?)?
+
+  static final _uuid=RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
+  final List<TopUpRequest> items;
+  final bool hasMore,initiationEnabled;
+  final String currency,unavailableReason;
+  final String? nextCursor;
+  bool get canLoadMore=>hasMore&&nextCursor!=null;
+
+  TopUpHistory append(TopUpHistory page){
+    if(!canLoadMore||page.currency!=currency||page.nextCursor==nextCursor){
+      throw const FormatException('Invalid payment history continuation');
+    }
+    final existing=items.map((row)=>row.id).toSet();
+    if(page.items.any((row)=>existing.contains(row.id))||
+       (page.hasMore&&(page.items.isEmpty||page.nextCursor==null))||
+       (page.items.isNotEmpty&&!_isOlder(page.items.first,items.last))){
+      throw const FormatException('Non-advancing payment history; refresh required');
+    }
+    return TopUpHistory._([...items,...page.items],page.hasMore,page.initiationEnabled,
+      page.currency,page.unavailableReason,page.nextCursor);
+  }
+}
+);
+  static int _micros(String value) {
+    final digits = _fraction.firstMatch(value)?.group(1) ?? '';
+    return int.parse(digits.padRight(6, '0').substring(0, 6));
+  }
+
   static bool _isOlder(TopUpRequest row, TopUpRequest previous) {
     final time = DateTime.parse(row.createdAt);
     final priorTime = DateTime.parse(previous.createdAt);
-    if (time.isAfter(priorTime)) return false;
-    if (row.createdAt == previous.createdAt) {
-      return row.id.compareTo(previous.id) < 0;
-    }
-    return true;
+    final comparison = time.compareTo(priorTime);
+    if (comparison != 0) return comparison < 0;
+    final fraction = _micros(row.createdAt).compareTo(_micros(previous.createdAt));
+    if (fraction != 0) return fraction < 0;
+    return row.id.compareTo(previous.id) < 0;
   }
 
   static final _uuid=RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
