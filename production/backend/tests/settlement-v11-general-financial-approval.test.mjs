@@ -397,11 +397,15 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
   const concurrentFixture=fixture.replaceAll('ci_v11_approval_fixture','ci_v11_parallel_money_fixture');
   const concurrentZeroFixture=zeroFixture.replaceAll('ci_v11_zero_approval_fixture','ci_v11_parallel_zero_fixture');
   await owner.query(concurrentFixture);await owner.query(concurrentZeroFixture);
+  const sharedFixture=fixture.replaceAll('ci_v11_approval_fixture','ci_v11_shared_money_fixture');
+  await owner.query(sharedFixture);
   const moneyParallel=(await owner.query('SELECT f.*,r.activated_by maker FROM public.ci_v11_parallel_money_fixture f JOIN public.shipment_execution_runs r ON r.shipment_id=f.shipment_id')).rows[0];
   const zeroParallel=(await owner.query('SELECT f.*,r.activated_by maker FROM public.ci_v11_parallel_zero_fixture f JOIN public.shipment_execution_runs r ON r.shipment_id=f.shipment_id')).rows[0];
   assert.ok(moneyParallel&&zeroParallel);assert.notEqual(moneyParallel.listing_id,zeroParallel.listing_id);
+  const sharedMoney=(await owner.query('SELECT f.*,r.activated_by maker FROM public.ci_v11_shared_money_fixture f JOIN public.shipment_execution_runs r ON r.shipment_id=f.shipment_id')).rows[0];
+  assert.ok(sharedMoney);assert.notEqual(sharedMoney.listing_id,moneyParallel.listing_id);
   const preparedParallel=[];
-  for(const f of [moneyParallel,zeroParallel]){
+  for(const f of [moneyParallel,zeroParallel,sharedMoney]){
    const prep=await prepare(f.listing_id,f.maker,f.finance_id);
    assert.deepEqual(prep.p.blockers,[]);
    await tx.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
@@ -411,9 +415,17 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
    await tx.query("UPDATE public.system_settings SET value='false'::jsonb WHERE key=$1",[gate]);await tx.query('COMMIT');
    preparedParallel.push({f,prep,args:[f.finance_id,prep.p.diagnosticId,prep.c.candidateHash,approval.planHash]});
   }
-  const [moneyJob,zeroJob]=preparedParallel;
+  const [moneyJob,zeroJob,sharedJob]=preparedParallel;
   assert.equal(moneyJob.prep.c.candidate.calculation.zeroDistribution,false);
   assert.equal(zeroJob.prep.c.candidate.calculation.zeroDistribution,true);
+  const approvedPlans=(await owner.query("SELECT diagnostic_id,plan FROM public.settlement_v11_financial_decisions WHERE diagnostic_id=ANY($1)",[[moneyJob.prep.p.diagnosticId,sharedJob.prep.p.diagnosticId]])).rows;
+  assert.equal(approvedPlans.length,2);
+  const planFor=job=>approvedPlans.find(x=>x.diagnostic_id===job.prep.p.diagnosticId).plan;
+  const common=planFor(moneyJob).journalLines.filter(x=>BigInt(x.amount_cents)>0n&&planFor(sharedJob).journalLines.some(y=>y.account_id===x.account_id&&BigInt(y.amount_cents)>0n));
+  assert.ok(common.length>0,'monetary fixtures must share an actual credit destination');
+  const commonIds=common.map(x=>x.account_id);
+  const commonBalances=async()=>Object.fromEntries((await owner.query('SELECT account_id,balance_cents::text n FROM public.ledger_balances WHERE account_id=ANY($1)',[commonIds])).rows.map(x=>[x.account_id,x.n]));
+  const commonBefore=await commonBalances();
   const overlapGates=[gate,executionGate,'finance.internal_funding_enabled',scopedGate];
   const settingsBefore=(await owner.query('SELECT key,value FROM public.system_settings WHERE key=ANY($1) ORDER BY key',[overlapGates])).rows;
   assert.equal(settingsBefore.length,4);assert.ok(settingsBefore.every(x=>x.value===false));
@@ -432,6 +444,13 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
    await parallel.query('SAVEPOINT duplicate_execution');
    await assert.rejects(parallel.query(executionSql,moneyJob.args),e=>e.code==='55P03');
    await parallel.query('ROLLBACK TO SAVEPOINT duplicate_execution');await parallel.query('RELEASE SAVEPOINT duplicate_execution');
+   // Distinct listing, shared credit destination: NOWAIT account locking
+   // must fail closed, without producing a receipt or other partial writes.
+   await parallel.query('SAVEPOINT shared_destination');
+   await assert.rejects(parallel.query(executionSql,sharedJob.args),e=>e.code==='55P03');
+   await parallel.query('ROLLBACK TO SAVEPOINT shared_destination');await parallel.query('RELEASE SAVEPOINT shared_destination');
+   assert.equal((await parallel.query('SELECT count(*)::int n FROM public.settlement_v11_execution_receipts WHERE diagnostic_id=$1',[sharedJob.prep.p.diagnosticId])).rows[0].n,0);
+   assert.deepEqual(await commonBalances(),commonBefore);
    const zeroResult=(await parallel.query(executionSql,zeroJob.args)).rows[0].result;
    assert.equal(zeroResult.status,'posted');assert.equal(zeroResult.zeroDistribution,true);assert.equal(zeroResult.journalId,null);
    // Both calls must finish before either transaction commits. Check the
@@ -449,6 +468,19 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
    assert.equal(BigInt(parallelAfter.settlements),BigInt(parallelBefore.settlements)+2n);
    assert.deepEqual((await owner.query(executionSql,moneyJob.args)).rows[0].result,moneyResult);
    assert.deepEqual((await owner.query(executionSql,zeroJob.args)).rows[0].result,zeroResult);
+   // After releasing the shared destination, the exact request must work
+   // and the aggregate credit must equal both independently approved plans.
+   const retryShared=(await owner.query(executionSql,sharedJob.args)).rows[0].result;
+   assert.equal(retryShared.status,'posted');assert.ok(retryShared.journalId);
+   assert.deepEqual((await owner.query(executionSql,sharedJob.args)).rows[0].result,retryShared);
+   const finalCounts=await count();
+   assert.equal(BigInt(finalCounts.journals),BigInt(parallelBefore.journals)+2n);
+   assert.equal(BigInt(finalCounts.settlements),BigInt(parallelBefore.settlements)+3n);
+   const afterShared=await commonBalances();
+   for(const x of common){
+    const secondLine=planFor(sharedJob).journalLines.find(y=>y.account_id===x.account_id);
+    assert.equal(afterShared[x.account_id],String(BigInt(commonBefore[x.account_id])+BigInt(x.amount_cents)+BigInt(secondLine.amount_cents)));
+   }
    console.log('Scoped full execution overlap: one monetary and one zero settlement, elapsed ms='+Math.round(performance.now()-started));
   }finally{
    await tx.query('ROLLBACK').catch(()=>{});await parallel.query('ROLLBACK').catch(()=>{});parallel.release();
@@ -463,7 +495,7 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
 
  }finally{
   await tx.query('ROLLBACK').catch(()=>{});tx.release();
-  await owner.query('DROP TABLE IF EXISTS public.ci_v11_approval_fixture, public.ci_v11_historical_approval_fixture, public.ci_v11_zero_approval_fixture, public.ci_v11_parallel_money_fixture, public.ci_v11_parallel_zero_fixture');
+  await owner.query('DROP TABLE IF EXISTS public.ci_v11_approval_fixture, public.ci_v11_historical_approval_fixture, public.ci_v11_zero_approval_fixture, public.ci_v11_parallel_money_fixture, public.ci_v11_parallel_zero_fixture, public.ci_v11_shared_money_fixture');
   await runtime.end();await owner.end();
  }
 });
