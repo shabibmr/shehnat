@@ -16,7 +16,10 @@ class OwnBankAccount {
       version = reqInt(json, 'version') {
     if (id.isEmpty || version < 1 ||
         !const {'pending', 'verified', 'rejected'}.contains(status) ||
-        (lastFour != null && !RegExp(r'^[A-Z0-9]{1,4}
+        (lastFour != null && !RegExp(r'^[A-Z0-9]{1,4}$').hasMatch(lastFour!))) {
+      throw const FormatException('Invalid bank account projection');
+    }
+  }
 
   final String id, bankName, holderName, status;
   final String? lastFour, decisionReason;
@@ -58,61 +61,6 @@ class NewBankAccount {
     return {
       'documentType': 'bank_proof',
       'mimeType': mime,
-      'filename': proofName,
-      'base64': base64Encode(proofBytes),
-    };
-  }
-
-  Map<String, dynamic> body(String proofDocumentVersionId) => {
-    'bankCountryId': countryId,
-    'bankName': bankName.trim(),
-    'accountHolderName': holderName.trim(),
-    if (iban.trim().isNotEmpty) 'iban': iban.trim(),
-    if (accountNumber.trim().isNotEmpty) 'accountNumber': accountNumber.trim(),
-    'swiftCode': swiftCode.trim(),
-    'proofDocumentVersionId': proofDocumentVersionId,
-  };
-}
-).hasMatch(lastFour!))) {
-      throw const FormatException('Invalid bank account projection');
-    }
-  }
-
-  final String id, bankName, holderName, status;
-  final String? lastFour, decisionReason;
-  final int version;
-
-  String get statusLabel => switch (status) {
-    'verified' => 'Verified',
-    'rejected' => 'Rejected',
-    _ => 'Waiting for verification',
-  };
-}
-
-class NewBankAccount {
-  const NewBankAccount({
-    required this.countryId,
-    required this.bankName,
-    required this.holderName,
-    required this.iban,
-    required this.accountNumber,
-    required this.swiftCode,
-    required this.proofName,
-    required this.proofBytes,
-  });
-
-  final String countryId, bankName, holderName, iban, accountNumber, swiftCode, proofName;
-  final Uint8List proofBytes;
-
-  Map<String, dynamic> proofUpload() {
-    final extension = proofName.split('.').last.toLowerCase();
-    return {
-      'documentType': 'bank_proof',
-      'mimeType': switch (extension) {
-        'pdf' => 'application/pdf',
-        'png' => 'image/png',
-        _ => 'image/jpeg',
-      },
       'filename': proofName,
       'base64': base64Encode(proofBytes),
     };
