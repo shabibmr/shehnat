@@ -1,6 +1,6 @@
 import {expect,it} from 'vitest';
 import type {TreasuryRequest} from '../api/treasury';
-import {makeProposalIntent,makeWithdrawalIntent,decodeQueueIntent,observedProposal,observedWithdrawal,uniqueQueueRow,type Withdrawal} from './treasuryQueueRecovery';
+import {makeProposalIntent,makeWithdrawalIntent,decodeQueueIntent,observedProposal,observedWithdrawal,uniqueQueueRow,assertProposalReadback,assertWithdrawalReadback,type Withdrawal} from './treasuryQueueRecovery';
 const id=(n:number)=>'01900000-0000-7000-8000-'+String(n).padStart(12,'0');
 const actor=id(1),listing=id(2);
 const r:TreasuryRequest={id:id(3),listing_id:listing,listing_version_id:id(4),request_type:'overdue_fill',amount_cents:'5000',reason:'shortfall',requested_by:actor,status:'proposed',approval_request_id:id(5),created_at:'2026-12-13T00:00:00Z',overrun_request_id:null,approval_version:1,current_step_id:id(6),assigned_to:null};
@@ -13,3 +13,6 @@ it('rejects malformed, foreign and invalid persisted commands',()=>{const i=make
 it('requires a unique queue identity for fresh confirmation and recovery',()=>{expect(uniqueQueueRow([w],w.id)).toEqual(w);expect(uniqueQueueRow([w,{...w,version:2}],w.id)).toBeNull();expect(uniqueQueueRow([w,w],w.id)).toBeNull();expect(uniqueQueueRow([w],id(99))).toBeNull();});
 
 it('rejects duplicate Treasury request identities even when only one row matches the expected outcome',()=>{const i=makeProposalIntent(actor,listing,'5000','shortfall',[r]);const n={...r,id:id(9),approval_request_id:id(10),created_at:'2026-12-13T00:00:01Z'};expect(uniqueQueueRow([r,{...r,approval_version:2}],r.id)).toBeNull();expect(uniqueQueueRow([r,n],r.id)).toEqual(r);expect(observedProposal(i,[r,n,{...n,reason:'contradictory'}])).toBeNull();});
+
+it('keeps a successful proposal response unresolved until its exact committed request and approval identities are observed',()=>{const i=makeProposalIntent(actor,listing,'5000','shortfall',[r]);const n={...r,id:id(9),approval_request_id:id(10),created_at:'2026-12-13T00:00:01Z'};const receipt={id:n.id,approvalRequestId:n.approval_request_id,status:'proposed'};expect(()=>assertProposalReadback(i,receipt,[r,n])).not.toThrow();for(const rows of [[r],[n,{...n,reason:'contradictory'}],[{...n,approval_request_id:id(11)}]])expect(()=>assertProposalReadback(i,receipt,rows)).toThrow();expect(()=>assertProposalReadback(i,{...receipt,id:id(11)},[n])).toThrow();expect(()=>makeProposalIntent(actor,listing,'5000','shortfall',[r,r])).toThrow();});
+it('keeps a successful withdrawal response unresolved without a unique exact next committed state',()=>{const i=makeWithdrawalIntent(actor,w,'finance_approve',0),n={...w,version:2,status:'review',finance_approved_by:actor};expect(()=>assertWithdrawalReadback(i,[n])).not.toThrow();for(const rows of [[],[w],[n,n],[{...n,finance_approved_by:id(12)}],[{...n,version:3}]])expect(()=>assertWithdrawalReadback(i,rows)).toThrow();});

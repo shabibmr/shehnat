@@ -9,7 +9,7 @@ const isId=(x:unknown):x is string=>typeof x==='string'&&uuid(x);
 const validAmount=(x:unknown):x is string=>typeof x==='string'&&/^[1-9][0-9]{0,9}$/.test(x)&&BigInt(x)<=1000000000n;
 export function makeProposalIntent(actor:string,listingId:string,amountCents:string,reason:string,rows:TreasuryRequest[]):ProposalIntent{
  const times=rows.map(r=>Date.parse(r.created_at));
- if(rows.length>100||times.some(t=>!Number.isFinite(t))||rows.some(r=>!isId(r.id)))throw Error('Proposal baseline evidence unavailable');
+ if(rows.length>100||times.some(t=>!Number.isFinite(t))||rows.some(r=>!isId(r.id))||new Set(rows.map(r=>r.id)).size!==rows.length)throw Error('Proposal baseline evidence unavailable');
  return {kind:'proposal',actor,listingId,amountCents,reason:reason.trim(),priorIds:rows.map(r=>r.id),latestCreatedAt:times.length?Math.max(...times):null};
 }
 export function makeWithdrawalIntent(actor:string,row:Withdrawal,action:WithdrawalAction,offset:number):WithdrawalIntent{
@@ -43,4 +43,15 @@ export function observedWithdrawal(i:WithdrawalIntent,r:Withdrawal):boolean{
 export function uniqueQueueRow<T extends {id:string}>(rows:readonly T[],id:string):T|null {
  const matches=rows.filter(row=>row.id===id);
  return matches.length===1?(matches[0]??null):null;
+}
+
+// A success response alone must not clear a durable intent. Match it to a fresh
+// committed queue observation; absence or an advanced state remains unresolved.
+export function assertProposalReadback(i:ProposalIntent,receipt:unknown,rows:TreasuryRequest[]):void {
+ const observed=observedProposal(i,rows);
+ if(!receipt||typeof receipt!=='object'||!('id' in receipt)||!('approvalRequestId' in receipt)||!('status' in receipt)||!observed||receipt.id!==observed.id||receipt.approvalRequestId!==observed.approval_request_id||receipt.status!=='proposed')throw Error('Committed proposal outcome could not be verified; keep attempt unresolved');
+}
+export function assertWithdrawalReadback(i:WithdrawalIntent,rows:Withdrawal[]):void {
+ const observed=uniqueQueueRow(rows,i.id);
+ if(!observed||!observedWithdrawal(i,observed))throw Error('Committed withdrawal outcome could not be verified; keep attempt unresolved');
 }
