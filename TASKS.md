@@ -292,7 +292,7 @@ The Admin web app (`production/admin`, branch `feat/admin-web-scaffold`) and its
 Interim route until a payment gateway is ready: two-person approval, off by default. Detail: [task list](docs/production/financial-engine/MANUAL_BANK_TASKS.md).
 
 - [x] Decision and task list ([ADR 0025](docs/adr/0025-manual-bank-money-movement.md)).
-- [ ] P0 MB-10–13 Party bank accounts, verification, receiving account and screens — in progress ([plan](docs/production/financial-engine/BANK_ACCOUNTS_PLAN.md)).
+- [x] P0 MB-10–13 Party bank accounts, verification, receiving account and screens — built and tested locally on `feat/manual-bank-accounts`; not merged or deployed ([plan](docs/production/financial-engine/BANK_ACCOUNTS_PLAN.md)).
 - [ ] P0 MB-20–21, 30–31 Manual Top-up (money in).
 - [ ] P0 MB-22, 32 Manual Withdrawal payout (money out).
 - [ ] P1 MB-23, 33 Reversals.
