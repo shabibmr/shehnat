@@ -99,6 +99,48 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
   await reject(decide,oldArgs,/approved pinned v1.1 rule required/);
   const returned=(await tx.query(decide,[...oldArgs.slice(0,3),'return_for_correction','Historical candidate returned'])).rows[0].result;
   assert.equal(returned.financialApproval,false);assert.equal(returned.postingAuthorized,false);await tx.query('ROLLBACK');
+  // Exercise real ordinary execution using the exact independently approved
+  // candidate. All gates are enabled only inside disposable transactions.
+  const executionGate='finance.v11_general_settlement_execution_enabled';
+  const executionSql='SELECT public.execute_v11_general_settlement($1,$2,$3,$4) result';
+  const execArgs=[n.finance_id,p.diagnosticId,c.candidateHash,decision.planHash];
+  assert.equal((await owner.query('SELECT public.v11_general_settlement_execution_enabled() enabled')).rows[0].enabled,false);
+  await assert.rejects(owner.query(executionSql,execArgs),/settlement execution disabled/);
+  await assert.rejects(runtime.query(executionSql,execArgs),/permission denied/i);
+  await assert.rejects(runtime.query('SELECT * FROM public.settlement_v11_execution_receipts'),/permission denied/i);
+  const enable=async()=>tx.query("UPDATE public.system_settings SET value='true'::jsonb WHERE key=ANY($1)",[[gate,executionGate,'finance.internal_funding_enabled']]);
+  const close=async()=>tx.query("UPDATE public.system_settings SET value='false'::jsonb WHERE key=ANY($1)",[[gate,executionGate,'finance.internal_funding_enabled']]);
+  const executionBefore=await count();
+  await tx.query('BEGIN');await enable();
+  await reject(executionSql,[n.maker,...execArgs.slice(1)],/independent settlement executor/);
+  await reject(executionSql,[...execArgs.slice(0,3),'0'.repeat(64)],/exact independent settlement approval required/);
+  const rolledBack=(await tx.query(executionSql,execArgs)).rows[0].result;
+  assert.ok(rolledBack.journalId);await tx.query('ROLLBACK');
+  assert.deepEqual(await count(),executionBefore);
+  assert.equal((await owner.query('SELECT count(*)::text n FROM public.settlement_v11_execution_receipts WHERE diagnostic_id=$1',[p.diagnosticId])).rows[0].n,'0');
+  assert.equal((await owner.query('SELECT count(*)::text n FROM public.outbox_events WHERE dedupe_key=$1',['settlement-v11:'+p.diagnosticId])).rows[0].n,'0');
+  assert.equal((await owner.query('SELECT status FROM public.listings WHERE id=$1',[n.listing_id])).rows[0].status,'live');
+  await tx.query('BEGIN');await enable();
+  const executed=(await tx.query(executionSql,execArgs)).rows[0].result;
+  assert.equal(executed.status,'posted');assert.equal(executed.listingStatus,'completed');assert.equal(executed.stage,6);
+  assert.equal(executed.zeroDistribution,false);assert.ok(executed.journalId);
+  assert.deepEqual((await tx.query(executionSql,execArgs)).rows[0].result,executed);
+  await reject(executionSql,[...execArgs.slice(0,3),'1'.repeat(64)],/settlement execution replay conflict/);
+  const journal=(await tx.query("SELECT jsonb_agg(jsonb_build_object('account_id',account_id,'amount_cents',amount_cents::text) ORDER BY account_id) lines FROM public.ledger_entries WHERE transaction_id=$1",[executed.journalId])).rows[0].lines;
+  assert.deepEqual(journal,plan.journalLines);
+  const validation=(await tx.query('SELECT * FROM public.settlement_validation WHERE settlement_version_id=$1',[executed.settlementVersionId])).rows[0];
+  assert.ok(validation.allocation_totals_match&&validation.distribution_total_matches&&validation.category_totals_match);
+  assert.equal((await tx.query('SELECT balance_cents::text n FROM public.ledger_balances WHERE account_id=$1',[n.escrow_id])).rows[0].n,'0');
+  assert.equal((await tx.query('SELECT derived_stage FROM public.listing_progress WHERE listing_id=$1',[n.listing_id])).rows[0].derived_stage,6);
+  assert.equal((await tx.query('SELECT count(*)::text n FROM public.outbox_events WHERE dedupe_key=$1',['settlement-v11:'+p.diagnosticId])).rows[0].n,'1');
+  // Force all deferred validation while the transaction is still disposable.
+  await tx.query('SET CONSTRAINTS ALL IMMEDIATE');await close();await tx.query('COMMIT');
+  assert.deepEqual((await owner.query(executionSql,execArgs)).rows[0].result,executed);
+  assert.equal((await owner.query('SELECT status FROM public.settlements WHERE id=$1',[executed.settlementId])).rows[0].status,'posted');
+  await assert.rejects(owner.query('UPDATE public.settlements SET version=version+1 WHERE id=$1',[executed.settlementId]),/posted settlement immutable/);
+  await assert.rejects(owner.query('UPDATE public.listings SET version=version+1 WHERE id=$1',[n.listing_id]),/completed listing immutable/);
+  await assert.rejects(owner.query('DELETE FROM public.settlement_v11_execution_receipts WHERE diagnostic_id=$1',[p.diagnosticId]));
+
  }finally{
   await tx.query('ROLLBACK').catch(()=>{});tx.release();
   await owner.query('DROP TABLE IF EXISTS public.ci_v11_approval_fixture, public.ci_v11_historical_approval_fixture');
