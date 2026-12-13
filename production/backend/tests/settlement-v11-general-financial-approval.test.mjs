@@ -487,6 +487,45 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
    await owner.query("UPDATE public.system_settings SET value='false'::jsonb WHERE key=ANY($1)",[overlapGates]);
   }
   assert.deepEqual((await owner.query('SELECT key,value FROM public.system_settings WHERE key=ANY($1) ORDER BY key',[overlapGates])).rows,settingsBefore);
+
+  // Begin the specialized path with genuine shortfall approval and trusted
+  // receipt evidence. Keep the ordinary approval/posting boundary intact.
+  const remainder=" result:=sale_receipt_submit(manager_user,sale_id_v,25000,now(),account_ref,'ordinary-remainder','Synthetic buyer',receipt_doc,'ordinary-remainder');\n PERFORM sale_receipt_decide(finance_user,(result->>'id')::uuid,1,'confirm','Disposable final receipt');";
+  assert.equal(fixture.split(remainder).length,2);
+  const sfFixture=fixture.replaceAll('ci_v11_approval_fixture','ci_v11_shortfall_fixture').replace(remainder, `
+ result:=sale_evidence_upload(staff_id,shipment_id_v,'sale_shortfall','shortfall.pdf','application/pdf',10,repeat('c',64),replace(uuidv7()::text,'-','')||replace(uuidv7()::text,'-',''),'test');
+ shortfall_doc:=(result->>'documentVersionId')::uuid;
+ result:=sale_shortfall_propose(staff_id,sale_id_v,(SELECT version FROM shipment_sales WHERE id=sale_id_v),'Disposable approved original shortfall',shortfall_doc);
+ shortfall_id:=(result->>'id')::uuid;
+ IF result->>'amountCents' IS DISTINCT FROM '25000' THEN RAISE EXCEPTION 'shortfall fixture mismatch'; END IF;
+ PERFORM sale_shortfall_decide(finance_user,shortfall_id,'approve','Disposable independent shortfall approval');
+ `);
+  await owner.query(sfFixture);
+  const sf=(await owner.query('SELECT f.*,r.activated_by maker,q.id shortfall_id FROM public.ci_v11_shortfall_fixture f JOIN public.shipment_execution_runs r ON r.shipment_id=f.shipment_id JOIN public.shipment_sale_shortfalls q ON q.sale_id=f.sale_id AND q.status=\'approved\'')).rows[0];
+  assert.ok(sf);
+  const shortfallSql='SELECT public.v11_approved_shortfall_source($1,$2,$3) result';
+  const shortfallArgs=[sf.finance_id,sf.listing_id,sf.shortfall_id];
+  const sfBefore=await count();
+  await assert.rejects(runtime.query(shortfallSql,shortfallArgs),/permission denied/i);
+  await assert.rejects(owner.query(shortfallSql,shortfallArgs),/consistent shortfall source transaction required/);
+  await tx.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+  const verified=(await tx.query(shortfallSql,shortfallArgs)).rows[0].result;
+  assert.equal(verified.source.invoiceCents,'65000');assert.equal(verified.source.receivedCents,'40000');assert.equal(verified.source.shortfallCents,'25000');
+  assert.equal(verified.source.receipts.length,1);assert.equal(verified.source.financialApproval,false);assert.equal(verified.source.postingAuthorized,false);assert.match(verified.sourceHash,/^[0-9a-f]{64}$/);
+  assert.deepEqual((await tx.query(shortfallSql,shortfallArgs)).rows[0].result,verified);
+  await reject(shortfallSql,[sf.finance_id,n.listing_id,sf.shortfall_id],/approved original shortfall source required/);
+  await tx.query('ROLLBACK');
+  const sfPrep=await prepare(sf.listing_id,sf.maker,sf.finance_id);
+  assert.ok(sfPrep.p.blockers.includes('outstanding_obligations'));
+  await tx.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+  await tx.query("UPDATE public.system_settings SET value='true'::jsonb WHERE key=$1",[gate]);
+  await reject(decide,[sf.finance_id,sfPrep.p.diagnosticId,sfPrep.c.candidateHash,'approve_settlement','Ordinary shortfall denial'],/specialized case pending/);
+  await tx.query('ROLLBACK');
+  await tx.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+  await tx.query("SELECT public.sale_shortfall_decide($1,$2,'reopen','Disposable stale source regression')",[sf.finance_id,sf.shortfall_id]);
+  await reject(shortfallSql,shortfallArgs,/approved original shortfall source required/);
+  await tx.query('ROLLBACK');
+  assert.deepEqual(await count(),sfBefore);
   // Definer trigger privileges must never expose the protected receipt table
   // or trigger function to the restricted runtime.
   const acl=(await runtime.query("SELECT has_table_privilege(current_user,'public.settlement_v11_execution_receipts','SELECT') readable,has_function_privilege(current_user,'public.check_v11_settlement_journal()','EXECUTE') executable")).rows[0];
@@ -495,7 +534,7 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
 
  }finally{
   await tx.query('ROLLBACK').catch(()=>{});tx.release();
-  await owner.query('DROP TABLE IF EXISTS public.ci_v11_approval_fixture, public.ci_v11_historical_approval_fixture, public.ci_v11_zero_approval_fixture, public.ci_v11_parallel_money_fixture, public.ci_v11_parallel_zero_fixture, public.ci_v11_shared_money_fixture');
+  await owner.query('DROP TABLE IF EXISTS public.ci_v11_approval_fixture, public.ci_v11_historical_approval_fixture, public.ci_v11_zero_approval_fixture, public.ci_v11_parallel_money_fixture, public.ci_v11_parallel_zero_fixture, public.ci_v11_shared_money_fixture, public.ci_v11_shortfall_fixture');
   await runtime.end();await owner.end();
  }
 });

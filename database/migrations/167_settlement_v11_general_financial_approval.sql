@@ -287,4 +287,55 @@ BEGIN
  'sourceFrozen',false,'postingAuthorized',false,'executionEnabled',false,'settlementStateChanged',false);
 END $$;
 REVOKE ALL ON FUNCTION public.decide_v11_general_settlement(uuid,uuid,text,text,text) FROM PUBLIC,shehnat_api_trade;
+
+-- Specialized shortfall source evidence only. This is intentionally separate
+-- from ordinary financial approval. It does not create a settlement, grant
+-- authority, recognize a receivable, or determine subsequent recovery policy.
+CREATE FUNCTION public.v11_approved_shortfall_source(p_actor uuid,p_listing uuid,p_shortfall uuid)
+RETURNS jsonb LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE l public.listings%ROWTYPE; f public.shipment_sale_shortfalls%ROWTYPE;
+ sale public.shipment_sales%ROWTYPE; sh public.shipments%ROWTYPE;
+ doc_hash text; receipts jsonb; cash numeric; recon jsonb; body jsonb;
+BEGIN
+ PERFORM public.treasury_require_permission(p_actor);
+ IF current_setting('transaction_isolation') NOT IN ('repeatable read','serializable')
+ THEN RAISE EXCEPTION 'consistent shortfall source transaction required' USING ERRCODE='25001'; END IF;
+ SELECT * INTO STRICT l FROM public.listings WHERE id=p_listing;
+ SELECT * INTO STRICT f FROM public.shipment_sale_shortfalls WHERE id=p_shortfall;
+ SELECT * INTO STRICT sale FROM public.shipment_sales WHERE id=f.sale_id;
+ SELECT * INTO STRICT sh FROM public.shipments WHERE id=sale.shipment_id;
+ IF l.status<>'live' OR l.approved_version_id IS DISTINCT FROM sh.listing_version_id
+ OR sale.status<>'confirmed' OR sale.sale_kind<>'original'
+ OR f.status<>'approved' OR f.decided_by IS NULL OR f.decided_at IS NULL
+ OR f.decided_by=f.requested_by OR f.sale_version<>sale.version
+ OR f.receipt_snapshot_cents+f.amount_cents<>sale.amount_cents
+ OR EXISTS(SELECT 1 FROM public.shipment_receipt_requests q WHERE q.sale_id=sale.id AND q.status IN ('pending','returned'))
+ THEN RAISE EXCEPTION 'approved original shortfall source required' USING ERRCODE='23514'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.listing_versions v JOIN public.financial_rule_versions r ON r.id=v.financial_rule_version_id
+ WHERE v.id=l.approved_version_id AND r.status='approved' AND r.calculation_version='SHEHNAT-FBR-001-v1.1'
+ AND r.parameters->>'policy'='SHEHNAT-FBR-001-v1.1' AND r.effective_from<=transaction_timestamp()
+ AND (r.effective_to IS NULL OR r.effective_to>transaction_timestamp()))
+ THEN RAISE EXCEPTION 'approved pinned v1.1 rule required' USING ERRCODE='55000'; END IF;
+ SELECT dv.sha256::text INTO doc_hash FROM public.shipment_sale_evidence e
+ JOIN public.document_versions dv ON dv.id=e.document_version_id
+ JOIN public.documents d ON d.id=dv.document_id
+ WHERE e.shipment_id=sh.id AND e.purpose='sale_shortfall' AND dv.id=f.evidence_version_id
+ AND dv.scan_status='clean' AND d.status='active' AND d.document_type='sale_shortfall';
+ IF doc_hash IS NULL THEN RAISE EXCEPTION 'clean scoped shortfall evidence required' USING ERRCODE='23514'; END IF;
+ SELECT coalesce(jsonb_agg(public.v11_legacy_recovery_receipt_source(r.id) ORDER BY r.id),'[]'::jsonb)
+ INTO receipts FROM (SELECT id FROM public.shipment_sale_receipts WHERE sale_id=sale.id ORDER BY id LIMIT 5001) r;
+ SELECT coalesce(sum((x->>'amountCents')::numeric),0) INTO cash FROM jsonb_array_elements(receipts) x;
+ IF jsonb_array_length(receipts) NOT BETWEEN 1 AND 5000 OR cash IS DISTINCT FROM f.receipt_snapshot_cents::numeric
+ THEN RAISE EXCEPTION 'shortfall receipt snapshot mismatch' USING ERRCODE='40001'; END IF;
+ recon:=public.sale_listing_reconciliation(p_actor,l.id);
+ IF recon->'preconditionsSatisfied' IS DISTINCT FROM 'true'::jsonb OR recon->>'reconciliationStatus' IS DISTINCT FROM 'matched'
+ THEN RAISE EXCEPTION 'shortfall listing reconciliation incomplete' USING ERRCODE='23514'; END IF;
+ body:=jsonb_build_object('listingId',l.id,'listingVersionId',l.approved_version_id,'listingVersion',l.version,
+ 'shipmentId',sh.id,'saleId',sale.id,'saleVersion',sale.version,'shortfallId',f.id,'invoiceCents',sale.amount_cents::text,
+ 'receivedCents',cash::text,'shortfallCents',f.amount_cents::text,'requestedBy',f.requested_by,'decidedBy',f.decided_by,
+ 'decidedAt',f.decided_at,'evidenceVersionId',f.evidence_version_id,'evidenceSha256',doc_hash,'receipts',receipts,
+ 'reconciliation',recon,'financialApproval',false,'postingAuthorized',false,'sourceFrozen',false);
+ RETURN jsonb_build_object('source',body,'sourceHash',encode(sha256(convert_to(body::text,'UTF8')),'hex'));
+END $$;
+REVOKE ALL ON FUNCTION public.v11_approved_shortfall_source(uuid,uuid,uuid) FROM PUBLIC,shehnat_api_trade;
 COMMIT;
