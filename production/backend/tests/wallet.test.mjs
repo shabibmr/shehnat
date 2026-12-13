@@ -19,5 +19,14 @@ const credit=await call('GET','/api/v1/me/wallet/transactions?direction=credit')
 assert.equal(credit.statusCode,200,credit.body);assert.deepEqual(credit.json().items.map(x=>[x.id,x.amount_cents]),[[journal,'1001']]);
 assert.deepEqual((await call('GET','/api/v1/me/wallet/transactions?direction=debit')).json().items,[]);
 assert.equal((await call('GET','/api/v1/me/wallet')).json().walletBalanceCents,'1001');
+const requestId=crypto.randomUUID();
+await pool.query("INSERT INTO payment_requests(id,party_id,provider_code,merchant_reference,amount_cents) VALUES($1,$2,'synthetic',$3,9007199254740993)",[requestId,partyId,crypto.randomUUID()]);
+const recent=await call('GET','/api/v1/me/activity');
+assert.equal(recent.statusCode,200,recent.body);
+assert.equal(recent.headers['cache-control'],'no-store');
+const events=recent.json().items;
+assert.deepEqual(events.filter(e=>e.kind==='wallet').map(e=>[e.id,e.amount_cents]),[[journal,'1001']]);
+assert.deepEqual(events.filter(e=>e.kind==='top_up_request').map(e=>[e.id,e.amount_cents]),[[requestId,'9007199254740993']]);
+assert.ok(events.every((e,i)=>!i||Date.parse(e.occurred_at)<=Date.parse(events[i-1].occurred_at)));
 }finally{await app.close();if(runtime!==pool)await runtime.end();await pool.end()}
 });

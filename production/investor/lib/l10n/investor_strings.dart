@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/features/activity/domain/account_event.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Common application copy, separated from widgets for future translation.
@@ -9,6 +10,16 @@ class InvestorStrings {
       Localizations.of<InvestorStrings>(context, InvestorStrings) ??
       const InvestorStrings();
   static const delegate = _InvestorStringsDelegate();
+
+  String get recentAccountActivity => 'Recent account activity';
+  String get emptyActivity => 'No account activity yet';
+  String get activityScope => 'Latest 20 wallet entries, requests and inbox deliveries. Requests do not confirm payment.';
+  String activityLabel(AccountEventKind kind) => switch (kind) {
+    AccountEventKind.wallet => 'Wallet entry posted',
+    AccountEventKind.topUpRequest => 'Top-up requested',
+    AccountEventKind.withdrawalRequest => 'Withdrawal requested',
+    AccountEventKind.inbox => 'Inbox notification delivered',
+  };
 
   String get home => 'Home';
   String get shipments => 'Shipments';

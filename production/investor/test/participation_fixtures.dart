@@ -88,6 +88,7 @@ class InvestorFixture {
   };
   bool? currentVerification;
   bool listingsFailure=false;
+  List<Map<String,dynamic>> accountEvents = [];
   bool portfolioHasMore=false;
   Map<String, dynamic>? portfolioSummary;
   Map<String, dynamic>? progressScheduleFields;
@@ -240,6 +241,8 @@ class InvestorFixture {
       } else if (path == '/api/v1/me/equity/treasury') {
         if (!equityEligible) return http.Response(jsonEncode({'code':'equity_forbidden'}),403);
         body={'currency':'USD','items':[],'nextCursor':null,'financialExecutionEnabled':false,'capitalStatementAvailable':false};
+      } else if (path == '/api/v1/me/activity') {
+        body={'items':accountEvents};
       } else if (path == '/api/v1/me/wallet') {
         walletReads++;
         body = {

@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/features/activity/domain/account_event.dart';
 import 'dart:async';
 import 'package:shehnat_investor/models/records.dart';
 import 'package:shehnat_investor/features/discovery/presentation/bloc/discovery_bloc.dart';
@@ -27,6 +28,11 @@ final class FinancialScope {
     return _discovery??=create();
   }
   ReadBloc<List<ListingSummary>>? _listings;
+  ReadBloc<List<AccountEvent>>? _activity;
+  ReadBloc<List<AccountEvent>> get activity {
+    _ensureOpen();
+    return _activity ??= _start(_repository.activity);
+  }
   ReadBloc<WalletSnapshot>? _wallet;
   WalletStatementBloc? _recentWalletActivity;
   WalletStatementBloc? _statement;
@@ -129,6 +135,7 @@ final class FinancialScope {
   void refreshDashboardReads(){
     _ensureOpen();
     _recentWalletActivity?.add(const WalletStatementRefreshRequested());
+    _activity?.add(const ReadRequested());
     _wallet?.add(const ReadRequested());
     _listings?.add(const ReadRequested());
     _portfolio?.add(const ReadRequested());
@@ -150,6 +157,7 @@ final class FinancialScope {
 
   void refreshWalletReads() {
     _ensureOpen();
+    _activity?.add(const ReadRequested());
     _wallet?.add(const ReadRequested());
     _recentWalletActivity?.add(const WalletStatementRefreshRequested());
     _statement?.add(const WalletStatementRefreshRequested());
@@ -181,6 +189,7 @@ final class FinancialScope {
     await Future.wait<void>([
       if (_discovery != null) _discovery!.close(),
       if (_listings != null) _listings!.close(),
+      if (_activity != null) _activity!.close(),
       if (_wallet != null) _wallet!.close(),
       if (_recentWalletActivity != null) _recentWalletActivity!.close(),
       if (_statement != null) _statement!.close(),
@@ -197,6 +206,7 @@ final class FinancialScope {
     _participations.clear();
     _discovery = null;
     _listings = null;
+    _activity = null;
     _wallet = null;
     _recentWalletActivity = null;
     _statement = null;

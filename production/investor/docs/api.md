@@ -23,3 +23,7 @@ The paths below are relative to `/api/v1`. The client inventory is [endpoints.da
 | Equity | GET `/me/equity`, `/me/equity/treasury` | Server-authorized equity and own posted distributions. The app reads posted amounts. |
 
 The backend remains authoritative for restrictions, command authorization and execution gates. See [release acceptance](RELEASE_ACCEPTANCE.md) for exact evidence and remaining operational checks.
+
+### Recent account activity
+
+GET /api/v1/me/activity returns at most 20 events for the authenticated customer. The server orders by event time, ID and kind descending. Wallet journals are netted per actor and journal. Top-up and withdrawal request timestamps describe creation only. Delivered in-app notifications expose no message, token or payload. No external payment or settlement state is inferred. Requires migration 151. Older deployments must surface an unavailable panel.

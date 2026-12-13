@@ -1,3 +1,5 @@
+import 'package:shehnat_investor/features/activity/domain/account_event.dart';
+import 'package:shehnat_investor/features/activity/data/account_activity.dart';
 import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/api/support_reference.dart';
 import 'package:shehnat_investor/models/json_read.dart';
@@ -432,6 +434,7 @@ String participationError(Object error) {
 
 // Typed read boundary; no financial mutation is exposed here.
 final class InvestorReadRepository {
+  Future<List<AccountEvent>> activity() async => readAccountActivity(await _api.accountActivity());
   InvestorReadRepository(this._api);
   final InvestorApi _api;
 

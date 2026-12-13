@@ -20,6 +20,13 @@ test('top-up history isolates authenticated owner; no initiation or payment post
   const p1=await register(first),p2=await register(other);
   const insert=async party=>(await pool.query("INSERT INTO payment_requests(party_id,provider_code,merchant_reference,amount_cents,status) VALUES($1,'synthetic-test',$2,12345,'review') RETURNING id",[party,crypto.randomUUID()])).rows[0].id;
   const own=await insert(p1), foreign=await insert(p2);
+  const activity='/api/v1/me/activity';
+  assert.equal((await app.inject({url:activity})).statusCode,401);
+  const history=await call(first,'GET',activity+'?partyId='+p2);
+  assert.equal(history.statusCode,200,history.body);
+  assert.deepEqual(history.json().items.filter(x=>x.kind==='top_up_request').map(x=>x.id),[own]);
+  assert.ok(!history.body.includes(foreign));
+  assert.ok(history.json().items.every(x=>Object.keys(x).sort().join(',')==='amount_cents,id,kind,occurred_at'));
   const response=await call(first,'GET',path);
   assert.equal(response.statusCode,200,response.body);
   assert.equal(response.headers['cache-control'],'no-store');
@@ -39,6 +46,9 @@ test('top-up history isolates authenticated owner; no initiation or payment post
   const firstPage=await call(first,'GET',path);
   assert.equal(firstPage.statusCode,200,firstPage.body);
   const page1=firstPage.json();
+  const latest=(await call(first,"GET",activity)).json().items;
+  assert.equal(latest.length,20);
+  assert.deepEqual(latest.map(e=>e.id),page1.items.slice(0,20).map(e=>e.id));
   assert.equal(page1.items.length,50);assert.equal(page1.hasMore,true);assert.equal(page1.nextCursor,page1.items.at(-1).id);
   const secondPage=await call(first,'GET',path+'?before='+page1.nextCursor);
   assert.equal(secondPage.statusCode,200,secondPage.body);

@@ -15,6 +15,25 @@ const receipt={id:string,status:{type:'string',enum:['pending','review','approve
 const withdrawalOptionsResponse={200:object({requestEnabled:bool,externalPayoutEnabled:{type:'boolean',enum:[false]},maxAmountCents:{type:'string',pattern:'^[0-9]+$'},banks:{type:'array',items:object({id:string,bank_name:string,account_last_four:{type:'string',nullable:true},version,is_default:bool})},hasMoreBanks:bool}),...errors};
 const reviewedWithdrawalResponse={200:object(receipt),201:object({...receipt,ownerApprovalRequired:bool}),...errors};
 export function registerWallet(app:FastifyInstance,pool:Pool,verify:Verify){
+ const activityItem=object({
+   id:uuid,kind:{type:'string',enum:['wallet','top_up_request','withdrawal_request','inbox']},
+   occurred_at:{type:'string',format:'date-time'},
+   amount_cents:{type:'string',pattern:'^-?[0-9]+$',nullable:true}
+ });
+ app.get('/api/v1/me/activity',{schema:{security,response:{
+   200:object({items:{type:'array',maxItems:20,items:activityItem}}),...errors
+ }}},async(req,reply)=>{
+   const a=await actor(req,pool,verify);
+   customer(a);
+   reply.header('Cache-Control','no-store');
+   try{
+     const result=await pool.query('SELECT public.investor_recent_activity($1) result',[a.id]);
+     return result.rows[0].result;
+   }catch(e){
+     if((e as {code?:string}).code==='42501')throw new ApiError(403,'customer_required');
+     throw e;
+   }
+ });
  app.get('/api/v1/me/wallet',{schema:{security}},async(req,reply)=>{
  const a=await actor(req,pool,verify);const p=customer(a);reply.header('Cache-Control','no-store');
  return tx(pool,async c=>{
