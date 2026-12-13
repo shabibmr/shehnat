@@ -42,3 +42,8 @@ B03-14 follow-up: read-only comments use the current owned application ID, 50-ro
 ### Cycle 11 candidate — REG-04/10/11
 
 B03-04/09/10/15: serialize file selection and preparation, validate file type/name/length before read and reject changed bytes; require unchanged session and KYC state before dispatch. While preparing, disable form mutations, review and refresh. Bloc rejects late upload/recovery/re-review events against reviewed or confirmed application. After validated atomic submit receipt, expose application reference and acknowledged version (existing repository verifies application ID, submitted status and version+1); no submission timestamp invented or approval inferred. One regression authored. POL-02/03, configurable issue/expiry fields, scanner/storage, registration bank contract and live UAT remain open.
+
+
+### Accelerated A01 — KYC recovery checkpoint
+
+B03-04/09/10/15/21, REG-04/10/11, GAP-018: retain selected evidence after refresh only when its version is unique and its document type still matches; use the fresh server-listed metadata. Unconfirmed uploads require authoritative refresh before retry and clear consent; consent changes require an editable application. Failed refresh preserves an already validated submission acknowledgement without implying approval. Three regression cases authored in test/kyc_bloc_test.dart; fresh exact-head CI required. No policy, backend contract, migration, financial gate or release acceptance change. POL-01/02/03, live provider/scanner, Admin review and staging acceptance remain open. All existing IDs and classifications retained.

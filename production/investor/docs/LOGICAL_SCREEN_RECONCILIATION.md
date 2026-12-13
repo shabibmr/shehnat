@@ -77,3 +77,8 @@ Source: [product specification](../../../docs/investor-app/navigation-and-screen
 | EQ-12 | Equity Account Statement | P | Own posted distributions, not full capital and profit ledger | GAP-078–079 |
 
 Total: 71 (49 partial, 8 open, 14 blocked) in this mapping. Validate each against the actual feature, contract, role, device, browser and staged journey before final acceptance. Demo parity and approved POL-16 remain separate.
+
+
+### Accelerated A01 — KYC recovery checkpoint
+
+B03-04/09/10/15/21, REG-04/10/11, GAP-018: retain selected evidence after refresh only when its version is unique and its document type still matches; use the fresh server-listed metadata. Unconfirmed uploads require authoritative refresh before retry and clear consent; consent changes require an editable application. Failed refresh preserves an already validated submission acknowledgement without implying approval. Three regression cases authored in test/kyc_bloc_test.dart; fresh exact-head CI required. No policy, backend contract, migration, financial gate or release acceptance change. POL-01/02/03, live provider/scanner, Admin review and staging acceptance remain open. All existing IDs and classifications retained.

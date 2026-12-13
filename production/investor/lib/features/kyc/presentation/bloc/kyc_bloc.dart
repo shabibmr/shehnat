@@ -29,7 +29,7 @@ final class KycBloc extends Bloc<KycEvent,KycState> {
     try {
       if(!isCurrent()) return;
       if(event is KycConsentChanged) {
-        if(before.snapshot?.legal.ready!=true||before.requiresReload||before.confirmed||before.review!=null) return;
+        if(before.snapshot?.application?.canSubmit!=true||before.snapshot?.legal.ready!=true||before.requiresReload||before.confirmed||before.review!=null) return;
         if(!before.snapshot!.legal.items.any((d)=>d.id==event.id)) return;
         final accepted={...before.accepted};
         if(event.accepted){accepted.add(event.id);}else{accepted.remove(event.id);}
@@ -45,10 +45,14 @@ final class KycBloc extends Bloc<KycEvent,KycState> {
             final sameDraft=data.application?.id==before.snapshot?.application?.id &&
               data.application?.version==before.snapshot?.application?.version &&
               data.application?.canSubmit==true;
-            final allowed=data.recovered.map((e)=>e.versionId).toSet();
+            // A recovered version must still belong to the same document type.
+            // Duplicate identities are ambiguous and cannot retain a selection.
+            final recovered=data.recovered;
             emit(KycState(snapshot:data,evidence:sameDraft?Map.unmodifiable({
               for(final entry in before.evidence.entries)
-                if(allowed.contains(entry.value.versionId)) entry.key:entry.value
+                if(recovered.where((e)=>e.versionId==entry.value.versionId).length==1 &&
+                    recovered.any((e)=>e.versionId==entry.value.versionId && e.type==entry.key))
+                  entry.key:recovered.singleWhere((e)=>e.versionId==entry.value.versionId)
             }):const {}));
           }
         case KycCreate():
@@ -117,12 +121,12 @@ final class KycBloc extends Bloc<KycEvent,KycState> {
     } catch(error) {
       if(!isCurrent()||emit.isDone) return;
       final code=error is ApiException?error.code:'';
-      final reload=event is KycLoad||event is KycSubmit||event is KycCreate||before.requiresReload;
+      final reload=event is KycLoad||event is KycSubmit||event is KycCreate||event is KycUpload||before.requiresReload;
       emit(KycState(snapshot:before.snapshot,evidence:before.evidence,
-        accepted:reload?const {}:before.accepted,requiresReload:reload,
+        accepted:reload?const {}:before.accepted,requiresReload:reload,confirmed:before.confirmed,
         error:code=='legal_version_changed'?'Legal documents changed. Refresh and accept the current versions.':
         event is KycSubmit?'Submission could not be confirmed. Refresh application status before retrying.':
-        event is KycUpload?'Upload was not confirmed. Check the file and try again.':
+        event is KycUpload?'Upload was not confirmed. Refresh verification status to recover scanned evidence before retrying.':
         'Unable to load or create verification. Refresh before retrying.'));
     } finally { if(event is! KycConsentChanged) _queued=false; }
   }

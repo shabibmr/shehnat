@@ -13,12 +13,18 @@ class FakeKycRepository extends KycRepository {
  FakeKycRepository():super(InvestorApi(ApiClient(baseUrl:'https://example.invalid')));
  int submits=0;
  int uploads=0;
+ bool failUpload=false;
+ bool failLoad=false;
  Map<String,dynamic>? submitted;
  final pending=Completer<void>();
  KycSnapshot data=fixture.snapshot();
- @override Future<KycSnapshot> load() async=>data;
+ @override Future<KycSnapshot> load() async {
+  if(failLoad) throw StateError('Load unavailable');
+  return data;
+ }
  @override Future<KycEvidence> upload(String type,String filename,Uint8List bytes) async {
   uploads++;
+  if(failUpload) throw StateError('Unconfirmed upload');
   return fixture.evidence[type]!;
  }
  @override Future<void> submit(String id,Map<String,dynamic> body){submits++;submitted=body;return pending.future;}
@@ -36,6 +42,53 @@ Future<void> prepare(KycBloc bloc) async{
  await next(bloc,const KycConsentChanged('privacy',true),(s)=>s.accepted.length==2);
 }
 void main(){
+ test('refresh rejects wrong-type or duplicate recovered identities',() async{
+  final repo=FakeKycRepository();
+  final original=fixture.snapshot();
+  final bloc=KycBloc(repo,isCurrent:()=>true);
+  await prepare(bloc);
+  repo.data=KycSnapshot(original.applications,original.countries,original.legal,original.profile,
+    recovered:const [KycEvidence('proof_of_address','photo','wrong.pdf'),
+      KycEvidence('proof_of_address','address','address.pdf'),
+      KycEvidence('proof_of_address','address','duplicate.pdf')]);
+  await next(bloc,const KycLoad(),(s)=>!s.busy);
+  expect(bloc.state.evidence,isEmpty);
+  expect(bloc.state.accepted,isEmpty);
+  await bloc.close();
+ });
+ test('ambiguous upload fences retry until authoritative recovery',() async{
+  final repo=FakeKycRepository();
+  final bloc=KycBloc(repo,isCurrent:()=>true);
+  await prepare(bloc);
+  repo.failUpload=true;
+  await next(bloc,KycUpload('photo_id','replacement.pdf',Uint8List(1)),(s)=>s.requiresReload&&!s.busy);
+  expect(bloc.state.accepted,isEmpty);
+  bloc.add(KycUpload('photo_id','retry.pdf',Uint8List(1)));
+  await Future<void>.delayed(Duration.zero);
+  expect(repo.uploads,3);
+  final original=fixture.snapshot();
+  repo.data=KycSnapshot(original.applications,original.countries,original.legal,original.profile,
+    recovered:fixture.evidence.values.toList());
+  await next(bloc,const KycLoad(),(s)=>!s.busy&&!s.requiresReload);
+  expect(bloc.state.evidence.length,2);
+  expect(bloc.state.accepted,isEmpty);
+  await bloc.close();
+ });
+ test('failed refresh preserves confirmed submission acknowledgement',() async{
+  final repo=FakeKycRepository();
+  final bloc=KycBloc(repo,isCurrent:()=>true);
+  await prepare(bloc);
+  await next(bloc,KycReviewRequested(fixture.draft()),(s)=>s.review!=null&&!s.busy);
+  await next(bloc,const KycSubmit(),(s)=>s.busy);
+  final confirmed=bloc.stream.firstWhere((s)=>s.confirmed);
+  repo.pending.complete();
+  await confirmed;
+  repo.failLoad=true;
+  await next(bloc,const KycLoad(),(s)=>!s.busy&&s.requiresReload);
+  expect(bloc.state.confirmed,isTrue);
+  expect(repo.submits,1);
+  await bloc.close();
+ });
  test('review freezes inputs and does not dispatch until explicit confirmation',() async{
   final repo=FakeKycRepository();
   final bloc=KycBloc(repo,isCurrent:()=>true);
