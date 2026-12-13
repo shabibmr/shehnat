@@ -55,5 +55,5 @@ BEGIN
   IF NOT denied THEN RAISE EXCEPTION 'historical configuration mutation accepted: %',cmd; END IF;
  END LOOP;
  IF before_state IS DISTINCT FROM jsonb_build_object('rule',(SELECT to_jsonb(r) FROM financial_rule_versions r WHERE id=rule_id),'workflow',(SELECT to_jsonb(w) FROM approval_workflows w WHERE id=workflow_id),'step',(SELECT to_jsonb(s) FROM approval_workflow_steps s WHERE id=step_id),'template',(SELECT to_jsonb(t) FROM step_templates t WHERE id=template_id),'item',(SELECT to_jsonb(i) FROM step_template_items i WHERE id=item_id)) THEN RAISE EXCEPTION 'historical configuration changed'; END IF;
-END $;
+END $$;
 ROLLBACK;
