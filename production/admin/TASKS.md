@@ -516,3 +516,7 @@ PR #108 prior HEAD `659727f83d4c9b26df757e83786e307d6ead91ee` passed 10/10 workf
 
 ## Group 02 — STG-09 encryption regression refinement (2026-12-13)
 The existing scanner probe rejected a wrong key identifier, but did not exercise incorrect AES key material under the same identifier. Add exact fail-closed 503 error assertions for both cases, ciphertext tampering, plus disposable backend regression coverage for private file mode, wrong expected digest and successful read with the original key before tampering. Existing scan rejection and no-artifact assertions remain. The implementation and migration SQL are unchanged; no real scanner run, live document, key recovery, provider action or staging acceptance is claimed. Fresh exact-head CI required; live ClamAV and encrypted backup/key recovery remain operator dependencies.
+
+
+### 2026-12-13 Admin reconciliation — Groups 02, 04 and 05
+PR #100 and #108 merged; exact evidence and residuals in [completion plan](COMPLETION_PLAN.md). ADM-017/019/040/075/089/090 remain open for their specified operator/live or remaining engineering evidence. ADM-058: merged Broker client has current revised-offer acceptance/decline; Group 05 candidate coordinates competing Admin review mutations, with fresh CI and cross-app acceptance pending. ADM-049/055/056/059/064/066 remain open. No checkbox closed: 57/102. All original requirements, 25 backend residuals, financial safeguards and exact-main browser/staging UAT retained.
