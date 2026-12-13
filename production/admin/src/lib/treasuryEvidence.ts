@@ -28,3 +28,19 @@ export function assertTreasuryExecutionReadback(before:Pick<TreasuryDetail,'id'|
  assertTreasuryActionReceipt('execute',before.id,before.version??0,'',r);
  requireReceipt(after.id===before.id&&after.listingId===before.listingId&&after.version===before.version&&after.amountCents===before.amountCents&&after.status==='executed'&&after.approvalStatus==='approved'&&after.contributionId===r.contributionId&&after.journalId===r.journalId);
 }
+
+// The signed-transfer ledger permits negative balances only for external clearing.
+// These checks concern one reported protected balance, never the complete ledger.
+export function protectedBalanceDiagnostic(value:string|null|undefined){
+ if(value==null||! /^-?\d+$/.test(value))return 'unavailable' as const;
+ return BigInt(value)<0n?'negative' as const:'nonnegative' as const;
+}
+export function recordedPrincipalDiagnostic(evidence:{grossContributionCents:string;refundCents:string;postedSettlementPrincipalCents:string;outstandingPrincipalCents:string|null;unmatchedCount:string}){
+ const {grossContributionCents:g,refundCents:r,postedSettlementPrincipalCents:s,outstandingPrincipalCents:o,unmatchedCount:u}=evidence;
+ if(![g,r,s,u].every(v=>/^\d+$/.test(v)))return 'unavailable' as const;
+ if(BigInt(u)!==0n)return 'unmatched' as const;
+ const expected=BigInt(g)-BigInt(r)-BigInt(s);
+ if(expected<0n)return 'inconsistent' as const;
+ if(o===null||!/^\d+$/.test(o))return 'unavailable' as const;
+ return BigInt(o)===expected?'arithmetically_consistent' as const:'inconsistent' as const;
+}

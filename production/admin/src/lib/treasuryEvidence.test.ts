@@ -1,5 +1,5 @@
 import {expect,it} from 'vitest';
-import {assertTreasuryProposal,assertTreasuryActionReceipt,compareRecordedAmounts,assertTreasuryExecutionReadback} from './treasuryEvidence';
+import {assertTreasuryProposal,assertTreasuryActionReceipt,compareRecordedAmounts,assertTreasuryExecutionReadback,protectedBalanceDiagnostic,recordedPrincipalDiagnostic} from './treasuryEvidence';
 const id='01900000-0000-7000-8000-000000000001',actor='01900000-0000-7000-8000-000000000002',journal='01900000-0000-7000-8000-000000000003';
 it('validates proposal receipt identity and state',()=>{expect(()=>assertTreasuryProposal({id,approvalRequestId:actor,status:'proposed'})).not.toThrow();expect(()=>assertTreasuryProposal({id,approvalRequestId:id,status:'proposed'})).toThrow();});
 it('verifies both execution identities and replay flag',()=>{for(const replayed of [true,false])expect(()=>assertTreasuryActionReceipt('execute',id,1,actor,{contributionId:id,journalId:journal,replayed})).not.toThrow();expect(()=>assertTreasuryActionReceipt('execute',id,1,actor,{contributionId:id,journalId:id,replayed:false})).toThrow();});
@@ -12,4 +12,20 @@ it('binds execution receipt to the same persisted request, amount, approval and 
  const after={...before,status:'executed',approvalStatus:'approved',remainingCents:'0',treasuryBalanceCents:'0',amountStillMatches:false,hasSufficientBalance:false,executionEnabled:true,contributionId:id,journalId:journal,history:[],hasMore:false,canCancel:false};
  expect(()=>assertTreasuryExecutionReadback(before,receipt,after)).not.toThrow();
  for(const changed of [{id:journal},{listingId:journal},{version:4},{amountCents:'5001'},{status:'approved'},{approvalStatus:'pending'},{contributionId:actor},{journalId:actor}])expect(()=>assertTreasuryExecutionReadback(before,receipt,{...after,...changed})).toThrow();
+});
+
+it('flags negative protected balance exactly and distinguishes absent from zero',()=>{
+ expect(protectedBalanceDiagnostic('-9007199254740993')).toBe('negative');
+ expect(protectedBalanceDiagnostic('0')).toBe('nonnegative');
+ expect(protectedBalanceDiagnostic('9007199254740993')).toBe('nonnegative');
+ for(const value of [null,undefined,'1.5','NaN'])expect(protectedBalanceDiagnostic(value)).toBe('unavailable');
+});
+it('checks recorded principal arithmetic with exact cents, not settlement certification',()=>{
+ const p={grossContributionCents:'9007199254740993',refundCents:'1',postedSettlementPrincipalCents:'1',outstandingPrincipalCents:'9007199254740991',unmatchedCount:'0'};
+ expect(recordedPrincipalDiagnostic(p)).toBe('arithmetically_consistent');
+ expect(recordedPrincipalDiagnostic({...p,outstandingPrincipalCents:'9007199254740992'})).toBe('inconsistent');
+ expect(recordedPrincipalDiagnostic({...p,refundCents:'9007199254740994'})).toBe('inconsistent');
+ expect(recordedPrincipalDiagnostic({...p,unmatchedCount:'1',outstandingPrincipalCents:null})).toBe('unmatched');
+ expect(recordedPrincipalDiagnostic({...p,outstandingPrincipalCents:null})).toBe('unavailable');
+ expect(recordedPrincipalDiagnostic({...p,refundCents:'-1'})).toBe('unavailable');
 });
