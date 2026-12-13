@@ -78,7 +78,7 @@ SELECT a.id, a.kind, b.balance_cents FROM ledger_accounts a JOIN ledger_balances
 WHERE a.kind IN ('wallet', 'withdrawal_hold') AND b.balance_cents < 0;
 ```
 
-Also run the Admin reconciliation report and clear every exception for payments, withdrawals and holds.
+The backend also has wider payment, Withdrawal and hold checks (`production/backend/src/unified-reconciliation.ts`), but no Admin screen or operator command runs them yet, so they are not part of this daily step.
 
 ## 5. Record the result
 
