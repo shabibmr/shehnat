@@ -112,6 +112,7 @@ const messages: Record<string, string> = {
   assigned_reviewer_required: 'Assign this review to yourself before acting on it.',
   stale_version: 'Someone else changed this record. Reload and try again.',
   stale_review: 'This review is out of date. Reload and try again.',
+  review_command_busy: 'Another change to this review is still being reconciled. Wait for it to finish.',
   assignment_rejected: 'This assignment is not allowed by the approval workflow.',
   invalid_assignment: 'The assignment request was incomplete.',
   not_found: 'This record was not found, or it is no longer waiting for review.',

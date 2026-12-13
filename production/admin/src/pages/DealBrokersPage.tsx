@@ -1,6 +1,8 @@
 import {useState} from 'react';
 import {useMutation,useQuery,useQueryClient} from '@tanstack/react-query';
-import {dealBrokers,exposureHistory,changeExposure,changeBrokerStatus,type Broker} from '../api/dealBrokers';
+import {dealBrokers,exposureHistory,changeExposure,changeBrokerStatus,sameBrokerSnapshot,type Broker} from '../api/dealBrokers';
+import {ApiError,captureApiSession} from '../api/client';
+import {createReviewCommandLock} from '../lib/reviewCommandLock';
 import {useMe} from '../auth/auth';
 import {Page,Card,Empty,Loading,ErrorNote,Status} from '../components/ui';
 import {usd,usdToCents,dateTime} from '../lib/format';
@@ -10,7 +12,7 @@ function History({id}:{id:string}){
  const q=useQuery({queryKey:['broker-exposure-history',me.id,id,cursor],queryFn:()=>exposureHistory(id,cursor),retry:false,gcTime:0});
  return <Card title="Exposure history">{q.isPending?<Loading/>:q.error?<ErrorNote error={q.error}/>:<>
  <p className="muted">Recorded initial approvals and exposure amendments. Older approvals may not record a source or reason; missing information is not inferred.</p>
- {!q.data.items.length?<Empty>No recorded exposure history.</Empty>:<div className="table-wrap"><table className="table"><thead><tr><th scope="col">Recorded</th><th scope="col">Event</th><th scope="col">Previous limit</th><th scope="col">New limit</th><th scope="col">Reason</th><th scope="col">Actor</th></tr></thead><tbody>{q.data.items.map(r=><tr key={r.id}><td>{dateTime(r.createdAt)}</td><td>{r.kind==='amendment'?'Amendment':r.source==='default'?'Initial approval · Default':r.source==='owner_override'?'Initial approval · Owner override':'Initial approval'}</td><td><bdi>{usd(r.previous)}</bdi></td><td><bdi>{usd(r.next)}</bdi></td><td className="broker-wrap">{r.reason??"—"}</td><td className="broker-wrap"><bdi>{r.actorId}</bdi></td></tr>)}</tbody></table></div>}
+ {!q.data.items.length?<Empty>No recorded exposure history.</Empty>:<div className="table-wrap"><table className="table"><thead><tr><th scope="col">Recorded</th><th scope="col">Event</th><th scope="col">Previous limit</th><th scope="col">New limit</th><th scope="col">Profile version</th><th scope="col">Reason</th><th scope="col">Actor</th></tr></thead><tbody>{q.data.items.map(r=><tr key={r.id}><td>{dateTime(r.createdAt)}</td><td>{r.kind==='amendment'?'Amendment':r.source==='default'?'Initial approval · Default':r.source==='owner_override'?'Initial approval · Owner override':'Initial approval'}</td><td><bdi>{usd(r.previous)}</bdi></td><td><bdi>{usd(r.next)}</bdi></td><td>{r.profileVersion??'—'}</td><td className="broker-wrap">{r.reason??"—"}</td><td className="broker-wrap"><bdi>{r.actorId}</bdi></td></tr>)}</tbody></table></div>}
  <div className="broker-actions"><button type="button" className="btn btn-secondary" disabled={q.isFetching||cursors.length===1} onClick={()=>setCursors(c=>c.slice(0,-1))}>Previous history page</button><button type="button" className="btn btn-secondary" disabled={q.isFetching||!q.data.nextCursor} onClick={()=>{const next=q.data.nextCursor;if(next)setCursors(c=>[...c,next]);}}>Next history page</button></div>
  </>}</Card>;
 }
@@ -21,13 +23,36 @@ export function DealBrokersPage(){
  const cursor=cursors.at(-1)??null;
  const q=useQuery({queryKey:['deal-brokers',me.id,cursor],queryFn:()=>dealBrokers(cursor),enabled:owner,retry:false});
  const current=q.data?.items.find(r=>r.id===selected?.id);
- const stale=!!selected&&(!current||current.profileVersion!==selected.profileVersion||current.roleVersion!==selected.roleVersion||current.status!==selected.status);
+ const stale=!!selected&&!sameBrokerSnapshot(selected,current);
+ const [commandPending,setCommandPending]=useState(false);
+ const [commandLock]=useState(()=>createReviewCommandLock(setCommandPending));
  const cents=usdToCents(amount);
  const valid=!!selected&&!stale&&(mode==='status'?['active','suspended'].includes(selected.status):!!cents&&cents!=='0'&&cents!==selected.limit&&cents.length<=18)&&reason.trim().length>0&&reason.trim().length<=1000;
  const reset=()=>{setSelected(null);setReason('');setAmount('');};
- const change=useMutation({mutationFn:async():Promise<void>=>{if(!selected||!valid)throw new Error('Select a current record and reason.');if(mode==='status'){await changeBrokerStatus(selected,selected.status==='active'?'suspended':'active',reason.trim());return;}if(!cents)throw new Error('Enter an exact amount.');await changeExposure(selected,cents,reason.trim());},onSuccess:reset,onSettled:async()=>{await qc.invalidateQueries({queryKey:['deal-brokers',me.id]});await qc.invalidateQueries({queryKey:['broker-exposure-history',me.id]});}});
+ const change=useMutation({mutationFn:():Promise<void>=>commandLock.run(async()=>{
+  if(!owner||!selected||!valid||q.isFetching||q.error)throw new ApiError(409,'stale_version');
+  const reviewed=selected,assertSession=captureApiSession();
+  try{
+   const fresh=await dealBrokers(cursor);
+   assertSession();
+   if(!sameBrokerSnapshot(reviewed,fresh.items.find(r=>r.id===reviewed.id)))throw new ApiError(409,'stale_version');
+   if(mode==='status')await changeBrokerStatus(reviewed,reviewed.status==='active'?'suspended':'active',reason.trim());
+   else{
+    if(!cents)throw new ApiError(400,'invalid_request');
+    await changeExposure(reviewed,cents,reason.trim());
+   }
+   assertSession();
+  }finally{
+   let currentSession=true;
+   try{assertSession();}catch{currentSession=false;}
+   if(currentSession){
+    await Promise.all([qc.invalidateQueries({queryKey:['deal-brokers',me.id]}),qc.invalidateQueries({queryKey:['broker-exposure-history',me.id]})]);
+    assertSession();
+   }
+  }
+ }),retry:false,onSuccess:reset});
  if(!owner)return <Page title="Deal Brokers"><Empty>Owner access required.</Empty></Page>;
- const busy=q.isFetching||change.isPending;
+ const busy=q.isFetching||commandPending||change.isPending;
  return <Page title="Deal Brokers">
  <p className="muted">Exposure amendments affect future eligibility checks; this action does not move funds or change existing listing terms. Suspension is blocked while active listings or shareholder designation exist; reactivation requires current eligibility. Existing commitments are not transferred or cancelled.</p>
  {change.error&&<ErrorNote error={change.error}/>}
@@ -40,7 +65,7 @@ export function DealBrokersPage(){
  {mode==='exposure'?<label className="field"><span className="label">New exposure limit (USD)</span><input inputMode="decimal" value={amount} onChange={e=>setAmount(e.target.value)} disabled={busy}/></label>:<p>Proposed status: {selected.status==='active'?'Suspended':'Active'}. No financial posting is performed.</p>}
  <label className="field"><span className="label">Audit reason (required)</span><textarea maxLength={1000} value={reason} onChange={e=>setReason(e.target.value)} disabled={busy}/></label>
  {mode==='exposure'&&cents&&<p>Proposed limit: <bdi>{usd(cents)}</bdi></p>}
- <div className="broker-actions"><button type="button" className="btn btn-primary" disabled={!valid||busy||!!q.error} onClick={()=>change.mutate()}>Confirm change</button><button type="button" className="btn btn-secondary" disabled={change.isPending} onClick={reset}>Cancel</button></div></Card>}
+ <div className="broker-actions"><button type="button" className="btn btn-primary" disabled={!valid||busy||!!q.error} onClick={()=>{if(!busy)change.mutate();}}>Confirm change</button><button type="button" className="btn btn-secondary" disabled={commandPending||change.isPending} onClick={reset}>Cancel</button></div></Card>}
  {historyId&&<><button type="button" className="btn btn-secondary" onClick={()=>setHistoryId(null)}>Close history</button><History key={historyId} id={historyId}/></>}
  </Page>;
 }

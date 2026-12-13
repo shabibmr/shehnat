@@ -53,3 +53,11 @@ Treat exposure changes and suspension/reactivation as audited, authorized lifecy
 ## Fourth implementation slice — 2026-12-11
 
 - ADM-049: added candidate audited, versioned owner-only suspension/reactivation SQL command, HTTP schema and confirmation UI. Conservatively blocks suspension with nonterminal listings or active shareholder designation; reactivation rechecks current KYC/account/party, exposure and restrictions without changing original approval. No listing, wallet, ledger or financial gate writes. Authored stale, denied, restriction and exact ledger snapshot smoke tests; unexecuted. Policy for active commitments and historical completed/cancelled financial dependencies still requires acceptance. Combined BE-20 concurrency, shareholder and funding compatibility, initial exposure approval history, exact generated declarations and actual browser/HTTP/DB tests pending. No live change. Task unchecked.
+
+
+## LST-06 engineering candidate — 2026-12-13
+Existing merged 076 owner-only command and history use separate profile/role versions, exact cents, initial default/override audit provenance and versioned lifecycle restriction. Add fresh reviewed-row matching, session-aware page-local command exclusion and visible recorded profile version; actual disposable restricted HTTP race, replay, history pagination and actor-isolation regressions authored. Existing SQL unchanged. No policy extension for suspension with active commitments. CI and staging acceptance pending; ADM-049 remains unchecked.
+
+
+## LST-06 scoped engineering verified — 2026-12-13
+Exact `1254f23a5fa855e7401fd760a8bbe9cb1f0c4f4e`: actual restricted exposure race/history regression passed on PG17 150858792267 and PG18 150858791691, 240/240 each with zero skipped/failed; Admin 150858792112 141/141. Confirmed one winner, stale/replay denial, exact cents and version, owner-only history and amendment, audited actor/reason, isolated paginated history, role-version change and unchanged financial snapshot. Synthetic approval-history fixtures do not establish business approval. Existing lifecycle limits and policy dependency retained. Final synchronized PR acceptance, browser/UAT outstanding; ADM-049 remains open.
