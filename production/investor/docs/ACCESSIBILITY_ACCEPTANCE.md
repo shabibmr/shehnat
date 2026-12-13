@@ -5,3 +5,7 @@ Candidate adaptive shell: compact navigation below 840 logical pixels, rail for 
 English is the only released locale. Common navigation/loading/retry copy has a typed localization delegate. The RTL widget test exercises directionality, not approved Arabic translation. Extract remaining messages, obtain reviewed translations for financial and legal copy, verify currency/number semantics and add full locale coverage before enabling languages.
 
 Acceptance still required: 320/390px phones, tablet landscape/portrait, 1024/1440px desktops, browser zoom, 200% text scaling, keyboard focus/activation, TalkBack/VoiceOver, contrast of all actual controls and error states, regression screenshots and approved translations. Tests target the shared shell and financial widgets, not every route. CI and physical-device verification pending.
+
+### Continuation cycle 7 candidate
+
+Extracted wallet statement/recent activity and notification presentation copy into InvestorStrings, retaining English wording, ledger references and financial-state distinctions. Added widget regression for invalid UTC date input preserving the applied filter and valid correction. English remains the only released locale; no translation, RTL-language or physical-device acceptance claimed. Full 71-screen inventory and device/screen-reader acceptance remain outstanding.
