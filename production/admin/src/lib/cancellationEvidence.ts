@@ -1,4 +1,4 @@
-import type {CancellationReview} from '../api/adminReviewModels';
+import type {CancellationAction,CancellationReview} from '../api/adminReviewModels';
 
 // The restricted read model returns aggregate and page evidence from one statement.
 // Reject contradictions, without treating a partial page as a complete audit.
@@ -33,4 +33,14 @@ export function hasCompleteRefundEvidence(review:CancellationReview):boolean{
  return review.request?.status==='executed'&&review.request.executedAt!==null&&review.listingStatus==='cancelled'&&
  BigInt(review.refundedCents)===BigInt(review.grossCents)&&BigInt(review.refundCount)===BigInt(review.contributionCount)&&
  BigInt(review.unmatchedCount)===0n&&review.escrowCents!==null&&BigInt(review.escrowCents)===0n;
+}
+
+export type CancellationIntent={action:CancellationAction;listingId:string;listingVersion:number;requestId:string|null;requestVersion:number|null;priorRequestId?:string|null;reason:string};
+// A fresh domain read can establish an exact outcome, not original HTTP or executor attribution.
+export function observedCancellation(intent:CancellationIntent,review:CancellationReview,owner:string):boolean{
+ const r=review.request;if(!r||review.listingId!==intent.listingId||r.listingVersion!==intent.listingVersion)return false;
+ if(intent.action==='propose')return intent.priorRequestId!==undefined&&r.id!==intent.priorRequestId&&r.status==='proposed'&&r.version===1&&r.requestedBy===owner&&r.reason===intent.reason&&review.listingVersion===intent.listingVersion;
+ if(r.id!==intent.requestId||r.version!==(intent.requestVersion??0)+1||r.requestedBy===owner)return false;
+ if(intent.action==='approve'||intent.action==='reject')return r.status===(intent.action==='approve'?'approved':'rejected')&&r.decidedBy===owner&&r.decisionReason===intent.reason;
+ return review.listingVersion===intent.listingVersion+1&&hasCompleteRefundEvidence(review);
 }
