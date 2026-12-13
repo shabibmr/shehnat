@@ -43,7 +43,7 @@ Migration numbers: 149 and 150 are reserved by PR #124. Start at 152 and recheck
 - [x] MB-43 — Restricted, unapproved or blocked-country party is refused at record and at approval.
 - [x] MB-44 — Switch off means every write is refused.
 - [x] MB-45 — Ledger sums to zero and no Wallet goes negative after every scenario, including reversal and failed payout.
-- [ ] MB-46 — Staging run with synthetic money and two staff accounts, plus a daily bank-to-ledger reconciliation procedure written down. The procedure is written: [MANUAL_BANK_RECONCILIATION.md](MANUAL_BANK_RECONCILIATION.md). The staging run is outstanding.
+- [ ] MB-46 — Staging run with synthetic money and two staff accounts, plus a daily bank-to-ledger reconciliation procedure written down. The procedure is written: [MANUAL_BANK_RECONCILIATION.md](MANUAL_BANK_RECONCILIATION.md). The staging run is outstanding. The Admin flows were rehearsed in a browser on the disposable local stack (`production/local`), which is not the staging run.
 
 ## Order
 
