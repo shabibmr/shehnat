@@ -211,6 +211,46 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
   await assert.rejects(owner.query('UPDATE public.settlements SET version=version+1 WHERE id=$1',[executed.settlementId]),/posted settlement immutable/);
   await assert.rejects(owner.query('UPDATE public.listings SET version=version+1 WHERE id=$1',[n.listing_id]),/completed listing immutable/);
   await assert.rejects(owner.query('DELETE FROM public.settlement_v11_execution_receipts WHERE diagnostic_id=$1',[p.diagnosticId]));
+
+  // Actual posted correction source, not a fabricated journal. The existing
+  // listing row lock must serialize concurrent same-listing capture attempts.
+  // All evidence and review writes below are rolled back; no recognition,
+  // correction posting, or financial gate is enabled.
+  const beneficiary=(await owner.query("SELECT beneficiary_party_id party FROM public.settlement_distributions WHERE settlement_version_id=$1 AND beneficiary_party_id IS NOT NULL AND amount_cents>0 ORDER BY id LIMIT 1",[executed.settlementVersionId])).rows[0]?.party;
+  assert.ok(beneficiary);
+  const original=(await owner.query('SELECT public.settlement_correction_v11_source($1,$2) result',[executed.settlementId,beneficiary])).rows[0].result;
+  assert.equal(original.journalId,executed.journalId);
+  const corrected=String(BigInt(original.originalCents)-1n);
+  const adjustment=randomUUID(),captureSql='SELECT public.capture_settlement_v11_correction($1,$2,$3,$4,$5,$6,$7) result';
+  const captureArgs=[n.maker,adjustment,executed.settlementId,beneficiary,corrected,'a'.repeat(64),'Disposable correction contention'];
+  const reviewSql='SELECT public.review_settlement_v11_correction($1,$2,$3,$4,$5) result';
+  const correctionCounts=async()=>(await owner.query("SELECT (SELECT count(*) FROM public.settlement_v11_correction_candidates)::text candidates,(SELECT count(*) FROM public.settlement_v11_correction_reviews)::text reviews,(SELECT count(*) FROM public.settlement_v11_recoverables)::text recoverables,(SELECT count(*) FROM public.ledger_transactions)::text journals,(SELECT count(*) FROM public.audit_logs)::text audit,(SELECT count(*) FROM public.outbox_events)::text outbox")).rows[0];
+  const correctionBefore=await correctionCounts(),contender=await owner.connect();
+  try{
+   await tx.query('BEGIN');
+   const first=(await tx.query(captureSql,captureArgs)).rows[0].result;
+   assert.equal(first.candidate.amounts.proposedRecoverableCents,'1');
+   assert.equal(first.candidate.postingAuthorized,false);
+   await contender.query('BEGIN');await contender.query("SET LOCAL lock_timeout='250ms'");await contender.query("SET LOCAL statement_timeout='3s'");
+   await assert.rejects(contender.query(captureSql,captureArgs),e=>e.code==='55P03');
+   await contender.query('ROLLBACK');
+   assert.deepEqual(await correctionCounts(),correctionBefore);
+   await tx.query('ROLLBACK');
+   await tx.query('BEGIN');
+   const retry=(await tx.query(captureSql,captureArgs)).rows[0].result;
+   assert.equal(retry.candidateHash,first.candidateHash);
+   assert.deepEqual((await tx.query(captureSql,captureArgs)).rows[0].result,retry);
+   await reject(captureSql,[...captureArgs.slice(0,4),String(BigInt(corrected)+2n),...captureArgs.slice(5)],/correction identity conflict/);
+   const reviewArgs=[n.finance_id,adjustment,retry.candidateHash,'evidence_examined','Disposable independent correction review'];
+   await reject(reviewSql,[n.maker,...reviewArgs.slice(1)],/independent reviewer required/);
+   await reject(reviewSql,[n.finance_id,adjustment,'0'.repeat(64),...reviewArgs.slice(3)],/correction source or candidate changed/);
+   const review=(await tx.query(reviewSql,reviewArgs)).rows[0].result;
+   assert.equal(review.financialApproval,false);assert.equal(review.receivableRecognized,false);assert.equal(review.postingAuthorized,false);
+   assert.deepEqual((await tx.query(reviewSql,reviewArgs)).rows[0].result,review);
+   await reject(reviewSql,[...reviewArgs.slice(0,4),'Changed review reason'],/correction already reviewed/);
+   await tx.query('ROLLBACK');
+   assert.deepEqual(await correctionCounts(),correctionBefore);
+  }finally{await tx.query('ROLLBACK').catch(()=>{});await contender.query('ROLLBACK').catch(()=>{});contender.release()}
   // Exercise zero completion through actual independently approved and paid
   // goods expenses, with verified proceeds from the opposite shipment.
   // Original capital 100001 + receipts 130000 - paid costs 230001 = zero.
