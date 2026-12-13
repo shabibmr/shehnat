@@ -52,6 +52,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Payments not available'), findsOneWidget);
     expect(find.text('No payment requests'), findsOneWidget);
+    expect(find.textContaining('Manual bank top-ups are recorded and independently verified'),findsOneWidget);
+    expect(find.textContaining('Do not send money using this screen'),findsOneWidget);
     expect(find.text('Pay now'), findsNothing);
     expect(f.postedKeys, isEmpty);
   });

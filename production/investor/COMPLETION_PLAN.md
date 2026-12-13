@@ -1043,3 +1043,7 @@ B10-15 extends the #129 date range with an actor-scoped ledger summary and chang
 ### Investor continuation cycle 1 (PR #135)
 
 Manual banking #133 and Admin #134 are merged. B04/B05 matrices carry current scoped overlays; B08-07/13 candidate adds explicit refused-replay reconciliation guidance without discarding saved intent. #129/#130 financial reads retained. Actual prior native failures were dependency retrieval/setup (Maven 429 and CocoaPods trunk source); selected prior draft Web build passed 253 tests, final gates deferred. Fresh CI required. See TASKS.md and findings register for targeted 134-ID reconciliation. Full screen/requirement and backend contract audit remains open. No money gates or migration changes.
+
+### Continuation cycle 2 (PR #135)
+
+Prior 7291a08d validation 254/254 including refused-replay regression. Android Maven HTTP 429 recurred; no native acceptance. Bank form/Cubit safety, receipt and page checks plus manual funding notice candidate; fresh CI pending. See TASKS.md and B04/B05 overlays; all 134 findings and 25 backend residuals retained.

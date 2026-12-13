@@ -64,11 +64,11 @@ class _TopUpView extends StatelessWidget {
   Widget build(BuildContext context) => ScaffoldPage(
     screenId: 'WAL-02',
     title: 'Add funds',
-    purpose: 'Wallet funding is currently unavailable.',
+    purpose: 'Review recorded funding activity. This screen cannot initiate payments.',
     children: current() ? [
       const ShehnatCallout(
         lead: 'Payments not available',
-        message: 'No approved payment mechanism is connected. Do not send money using this screen or an unverified payment instruction.',
+        message: 'Payment initiation is not available here. Manual bank top-ups are recorded and independently verified by authorized staff. Do not send money using this screen or an unverified payment instruction.',
       ),
       const SizedBox(height: 16),
       const Text('Payment request history'),

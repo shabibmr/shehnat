@@ -38,17 +38,36 @@ class BankAccountsCubit extends Cubit<BankAccountsState> {
 
   final InvestorApi _api;
   final bool Function() isCurrent;
+  bool _working = false;
+  bool get _allowed => !isClosed && isCurrent();
 
   void _check() {
     if (isClosed || !isCurrent()) throw StateError('Access changed');
   }
 
-  (List<OwnBankAccount>, String?) _page(Map<String, dynamic> json) => (
-    reqItems(json, OwnBankAccount.fromJson),
-    optString(json, 'nextCursor'),
-  );
+  (List<OwnBankAccount>, String?) _page(Map<String, dynamic> json) {
+    final accounts = reqItems(json, OwnBankAccount.fromJson);
+    final next = optString(json, 'nextCursor');
+    if (accounts.length > 50 ||
+        accounts.map((account) => account.id).toSet().length != accounts.length ||
+        (next != null && (accounts.isEmpty || next != accounts.last.id))) {
+      throw const FormatException('Invalid bank account page');
+    }
+    return (accounts, next);
+  }
 
   Future<void> load({String? message}) async {
+    if (_working || !_allowed) return;
+    _working = true;
+    try {
+      await _reload(message: message);
+    } finally {
+      _working = false;
+    }
+  }
+
+  Future<void> _reload({String? message}) async {
+    if (!_allowed) return;
     emit(const BankAccountsState());
     try {
       _check();
@@ -81,47 +100,89 @@ class BankAccountsCubit extends Cubit<BankAccountsState> {
 
   Future<void> more() async {
     final after = state.nextCursor;
-    if (state.busy || after == null) return;
+    if (_working || !_allowed || state.busy || after == null) return;
+    _working = true;
     emit(_with(busy: true));
     try {
       _check();
       final (accounts, next) = _page(await _api.bankAccounts(after: after));
       _check();
+      final seen = state.accounts.map((account) => account.id).toSet();
+      if (next == after || accounts.any((account) => seen.contains(account.id))) {
+        throw const FormatException('Non-advancing bank account page');
+      }
       emit(_with(busy: false, accounts: [...state.accounts, ...accounts], nextCursor: next));
-    } catch (_) {
-      if (!isClosed) emit(_with(busy: false, message: 'Unable to load more accounts. Try again.'));
+    } catch (error) {
+      if (!isClosed) {
+        if (!_allowed || error is FormatException ||
+            (error is ApiException && (error.status == 401 || error.status == 403))) {
+          emit(const BankAccountsState(busy: false, loadFailed: true));
+        } else {
+          emit(_with(busy: false, message: 'Unable to load more accounts. Try again.'));
+        }
+      }
+    } finally {
+      _working = false;
     }
   }
 
-  /// Uploads the proof, then submits the account. Submitting the same details
-  /// again is safe: the server returns the account it already holds.
+  /// Uploads proof before submitting. An ambiguous outcome is not a receipt;
+  /// refresh the owned list before deciding whether another submission is needed.
   Future<bool> add(NewBankAccount account) async {
-    if (state.busy) return false;
+    if (_working || !_allowed || state.busy || state.loadFailed) return false;
+    _working = true;
     emit(_with(busy: true));
     try {
       _check();
       final upload = await _api.uploadDocument(account.proofUpload());
       _check();
-      await _api.addBankAccount(account.body(reqString(upload, 'documentVersionId')));
+      final receipt = await _api.addBankAccount(account.body(reqString(upload, 'documentVersionId')));
       _check();
+      if (reqString(receipt, 'id').isEmpty ||
+          reqString(receipt, 'status') != 'pending' ||
+          reqInt(receipt, 'version') < 1) {
+        throw const FormatException('Invalid bank submission receipt');
+      }
+      reqBool(receipt, 'replayed');
+      await _reload(message: 'Account submitted. It can be used after verification.');
+      return true;
     } catch (error) {
-      if (!isClosed) emit(_with(busy: false, message: _describe(error, 'The account was not confirmed. Check the list, then try again.')));
+      if (!isClosed) {
+        if (!_allowed || (error is ApiException && (error.status == 401 || error.status == 403))) {
+          emit(const BankAccountsState(busy: false, loadFailed: true));
+        } else {
+          emit(_with(busy: false, message: _describe(error, 'The account was not confirmed. Check the list, then try again.')));
+        }
+      }
       return false;
+    } finally {
+      _working = false;
     }
-    await load(message: 'Account submitted. It can be used after verification.');
-    return true;
   }
 
   Future<void> remove(OwnBankAccount account) async {
-    if (state.busy) return;
+    if (_working || !_allowed || state.busy ||
+        !state.accounts.any((row) => row.id == account.id && row.version == account.version)) return;
+    _working = true;
     emit(_with(busy: true));
     try {
       _check();
-      await _api.removeBankAccount(account.id, account.version);
+      final receipt = await _api.removeBankAccount(account.id, account.version);
       _check();
-      await load(message: 'Account removed.');
+      if (reqString(receipt, 'id') != account.id ||
+          !reqBool(receipt, 'removed') ||
+          reqInt(receipt, 'version') != account.version + 1) {
+        throw const FormatException('Invalid bank removal receipt');
+      }
+      await _reload(message: 'Account removed.');
     } catch (error) {
-      if (!isClosed) await load(message: _describe(error, 'The removal was not confirmed. Check the list.'));
+      if (_allowed) {
+        await _reload(message: _describe(error, 'The removal was not confirmed. Check the list.'));
+      } else if (!isClosed) {
+        emit(const BankAccountsState(busy: false, loadFailed: true));
+      }
+    } finally {
+      _working = false;
     }
   }
 

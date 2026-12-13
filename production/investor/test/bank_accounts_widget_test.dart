@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -98,6 +99,66 @@ void main(){
       await cubit.load();
       expect(await cubit.add(request),isFalse);
       expect(cubit.state.message,'This account is already on your list.');
+      await cubit.close();
+    });
+    test('refresh and duplicate submission cannot overtake an in-flight proof upload',() async{
+      final f=InvestorFixture()..bankUploadResponse=Completer<void>();
+      final cubit=BankAccountsCubit(InvestorApi(f.client()),isCurrent:()=>true);
+      await cubit.load();
+      final pending=cubit.add(request);
+      await f.bankUploadArrived.future;
+      final reads=f.ownBankReads;
+      await cubit.load();
+      expect(f.ownBankReads,reads);
+      expect(await cubit.add(request),isFalse);
+      expect(f.bankUploads.length,1);
+      f.bankUploadResponse!.complete();
+      expect(await pending,isTrue);
+      expect(f.addedBanks.length,1);
+      await cubit.close();
+    });
+    test('revocation during proof upload prevents account command',() async{
+      final f=InvestorFixture()..bankUploadResponse=Completer<void>();
+      var current=true;
+      final cubit=BankAccountsCubit(InvestorApi(f.client()),isCurrent:()=>current);
+      await cubit.load();
+      final pending=cubit.add(request);
+      await f.bankUploadArrived.future;
+      current=false;
+      f.bankUploadResponse!.complete();
+      expect(await pending,isFalse);
+      expect(f.addedBanks,isEmpty);
+      expect(cubit.state.accounts,isEmpty);
+      await cubit.close();
+    });
+    test('rejects unsupported proof before upload',() async{
+      final f=InvestorFixture();
+      final cubit=BankAccountsCubit(InvestorApi(f.client()),isCurrent:()=>true);
+      await cubit.load();
+      final invalid=NewBankAccount(countryId:request.countryId,bankName:request.bankName,
+        holderName:request.holderName,iban:request.iban,accountNumber:request.accountNumber,
+        swiftCode:request.swiftCode,proofName:'statement.exe',proofBytes:request.proofBytes);
+      expect(await cubit.add(invalid),isFalse);
+      expect(f.bankUploads,isEmpty);
+      expect(f.addedBanks,isEmpty);
+      await cubit.close();
+    });
+    test('contradictory submission receipt is not reported as success',() async{
+      final f=InvestorFixture()..badBankReceipt=true;
+      final cubit=BankAccountsCubit(InvestorApi(f.client()),isCurrent:()=>true);
+      await cubit.load();
+      expect(await cubit.add(request),isFalse);
+      expect(cubit.state.message,contains('not confirmed'));
+      await cubit.close();
+    });
+    test('duplicate continuation invalidates bank projection and requires refresh',() async{
+      final f=InvestorFixture()..ownBanks=[bank('bank-1','Fixture Bank','1234','pending')]
+        ..moreOwnBanks=[bank('bank-1','Fixture Bank','1234','pending')];
+      final cubit=BankAccountsCubit(InvestorApi(f.client()),isCurrent:()=>true);
+      await cubit.load();
+      await cubit.more();
+      expect(cubit.state.loadFailed,isTrue);
+      expect(cubit.state.accounts,isEmpty);
       await cubit.close();
     });
     test('sends nothing once access has changed',() async{
