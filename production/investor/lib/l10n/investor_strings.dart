@@ -49,6 +49,8 @@ class InvestorStrings {
     AccountEventKind.inbox => 'Inbox notification delivered',
   };
   String get listingFilter => 'Filter by listing status';
+  String get viewActiveHoldings => 'View active holdings';
+  String get viewCompletedHoldings => 'View completed holdings';
   String get loadedHoldingsOnly => 'Filters apply to loaded holdings. Load more to see older positions.';
   String get noMatchingHoldings => 'No matching holdings in the loaded records.';
   String listingGroup(ListingGroup group) => switch (group) {

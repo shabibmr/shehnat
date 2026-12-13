@@ -69,7 +69,9 @@ class _KycFormState extends State<_KycForm> {
     final initial=bloc.state;
     final app=initial.snapshot?.application;
     if (app?.canSubmit != true || initial.busy || initial.requiresReload ||
-        initial.confirmed || initial.review != null) return;
+        initial.confirmed || initial.review != null) {
+      return;
+    }
     bool stillCurrent() => mounted && !bloc.isClosed && widget.isCurrent() &&
         identical(bloc.state, initial);
     setState(()=>_picking=true);
@@ -81,7 +83,9 @@ class _KycFormState extends State<_KycForm> {
       final length=await file.length();
       if(!stillCurrent())return;
       if(length<=0||length>5*1024*1024||file.name.isEmpty||file.name.length>200||
-          !RegExp(r'\.(pdf|jpe?g|png)$',caseSensitive:false).hasMatch(file.name))throw ArgumentError('File size or type');
+          !RegExp(r'\.(pdf|jpe?g|png)$',caseSensitive:false).hasMatch(file.name)) {
+        throw ArgumentError('File size or type');
+      }
       final bytes=await file.readAsBytes();
       if(!stillCurrent())return;
       if(bytes.length!=length||bytes.isEmpty||bytes.length>5*1024*1024)throw ArgumentError('File changed');

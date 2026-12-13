@@ -9,6 +9,7 @@ import 'package:shehnat_investor/screens/auth_pages.dart';
 import 'package:shehnat_investor/screens/investor_pages.dart';
 import 'package:shehnat_investor/screens/shell.dart';
 import 'package:shehnat_investor/session/session.dart';
+import 'package:shehnat_investor/features/portfolio/domain/listing_group.dart';
 
 final class InvestorRouter {
   InvestorRouter(AuthBloc auth,{AccessState Function()? access}) {
@@ -105,7 +106,8 @@ GoRouter createInvestorRouter({
             routes: [
               GoRoute(
                 path: '/portfolio',
-                builder: (context, state) => const PortfolioPage(),
+                builder: (context, state) => PortfolioPage(
+                  initialGroup:ListingGroup.fromQuery(state.uri.queryParameters['group'])),
                 routes: [
                   GoRoute(
                     path: ':id',

@@ -25,8 +25,8 @@ Source: [product specification](../../../docs/investor-app/navigation-and-screen
 | DASH-01 | Investor Dashboard | P | /home: wallet, listings, portfolio and activity panels | GAP-019–024 |
 | DASH-02 | Portfolio Overview | P | /home: account-wide portfolio summary | GAP-024 |
 | DASH-03 | Investment Performance | P | /home: posted allocations, not full analytics or forecasts | GAP-019–020,023 |
-| DASH-04 | Active Investments | P | /home: live count; /portfolio loaded holdings filter | GAP-024 |
-| DASH-05 | Completed Investments | P | /home: completed count; not settlement proof | GAP-024 |
+| DASH-04 | Active Investments | P | /home: live count and candidate shortcut to active loaded holdings filter | GAP-024 |
+| DASH-05 | Completed Investments | P | /home: completed count and candidate shortcut to completed loaded holdings filter; not settlement proof | GAP-024 |
 | DASH-06 | Upcoming Settlements | O | No authoritative upcoming settlement schedule | GAP-021 |
 | DASH-07 | Recent Activities | P | /home: latest 20 four-category events plus wallet preview | GAP-022 |
 | SHP-01 | Investment Opportunities | P | /shipments: authorized live catalogue | GAP-028,031 |

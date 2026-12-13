@@ -41,6 +41,26 @@ void main(){
   expect(find.text('Holdings with other listing statuses: 1'),findsOneWidget);
   expect(find.text('Holdings shown: 1'),findsOneWidget);
  });
+ testWidgets('dashboard completed and active shortcuts select the loaded holding filter',(tester)async{
+  final f=InvestorFixture()
+    ..portfolioHasMore=true
+    ..portfolioSummary={
+      'contributedCents':'15000','refundedCents':'0','holdingCount':'5',
+      'statusCounts':{'live':'2','completed':'2','other':'1'},
+    };
+  final router=await start(tester,f);
+  await click(tester,'View completed holdings');
+  expect(tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip,'Completed')).selected,isTrue);
+  expect(find.textContaining('No matching holdings in the loaded records'),findsOneWidget);
+  expect(find.textContaining('Filters apply to loaded holdings'),findsOneWidget);
+  expect(find.text('Agricultural goods'),findsNothing);
+  router.go('/home');await tester.pumpAndSettle();
+  await click(tester,'View active holdings');
+  expect(tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip,'Active')).selected,isTrue);
+  expect(find.text('Agricultural goods'),findsOneWidget);
+  router.go('/portfolio?group=unrecognized');await tester.pumpAndSettle();
+  expect(tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip,'All')).selected,isTrue);
+ });
  testWidgets('dashboard distinguishes posted loss from projected proceeds',(tester)async{
   final f=InvestorFixture()..statementJourney=true;
   await start(tester,f);

@@ -1,4 +1,5 @@
 import 'package:shehnat_investor/features/portfolio/presentation/holding_filter.dart';
+import 'package:shehnat_investor/features/portfolio/domain/listing_group.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/features/access/presentation/bloc/access_bloc.dart';
 import 'dart:async';
@@ -195,6 +196,10 @@ class HomePage extends StatelessWidget {
               Text('Active holdings: ${statusCounts.live}'),
               Text('Completed holdings: ${statusCounts.completed}'),
               Text('Holdings with other listing statuses: ${statusCounts.other}'),
+              Wrap(spacing:8,runSpacing:4,children:[
+                TextButton(onPressed:()=>c.go('/portfolio?group=active'),child:Text(InvestorStrings.of(c).viewActiveHoldings)),
+                TextButton(onPressed:()=>c.go('/portfolio?group=completed'),child:Text(InvestorStrings.of(c).viewCompletedHoldings)),
+              ]),
             ],
             Text('Holdings shown: ${p.items.length}'),
             if(summary==null&&p.hasMore)const Text('Partial summary — more holdings are available.'),
@@ -762,7 +767,8 @@ class _InvestState extends State<_InvestForm> {
 }
 
 class PortfolioPage extends StatelessWidget {
-  const PortfolioPage({super.key});
+  const PortfolioPage({super.key,this.initialGroup=ListingGroup.all});
+  final ListingGroup initialGroup;
   @override
   Widget build(BuildContext c) => JourneyPage(
     id: 'INV-01',
@@ -786,8 +792,10 @@ class PortfolioPage extends StatelessWidget {
                 ),
               )
             : HoldingFilter(
-                key: ObjectKey(c.read<FinancialScope>()),
+                key: ValueKey((c.read<FinancialScope>(),initialGroup)),
                 portfolio: json,
+                initialGroup: initialGroup,
+                onSelected: (group)=>c.go(group==ListingGroup.all?'/portfolio':'/portfolio?group=${group.name}'),
                 tile: (h) => Padding(
                       padding: const EdgeInsets.only(bottom: 16),
                       child: ShehnatPanel(
