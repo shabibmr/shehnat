@@ -43,13 +43,20 @@ class _KycForm extends StatefulWidget {
 class _KycFormState extends State<_KycForm> {
   final _fields={for(final key in KycDraft.limits.keys)key:TextEditingController()};
   String? _nationality,_residence,_idType;
-  bool _initialized=false;
+  (String?, int?, String?)? _prefilledApplication;
   bool _picking=false;
   @override
   void dispose(){for(final controller in _fields.values){controller.dispose();}super.dispose();}
   void _prefill(KycSnapshot snapshot){
-    if(_initialized)return;
-    _initialized=true;
+    final app=snapshot.application;
+    final scope=(app?.id,app?.version,app?.status);
+    if(_prefilledApplication==scope)return;
+    _prefilledApplication=scope;
+    // Unsaved personal details belong to one application revision only.
+    // On a changed revision, restart from the owned server profile.
+    _nationality=null;
+    _residence=null;
+    _idType=null;
     final profile=snapshot.profile;
     final address=profile['address'];
     final mobile=profile['mobile'];
@@ -57,7 +64,7 @@ class _KycFormState extends State<_KycForm> {
       final key=entry.key;
       final value=key=='mobile'&&mobile is Map?mobile['value']:
         address is Map&&address.containsKey(key)?address[key]:profile[key];
-      if(value is String)entry.value.text=value;
+      entry.value.text=value is String?value:'';
     }
     final ids=snapshot.countries.map((c)=>c.id).toSet();
     if(ids.contains(profile['nationalityId']))_nationality=profile['nationalityId'] as String;
@@ -132,12 +139,12 @@ class _KycFormState extends State<_KycForm> {
         if(snapshot!=null&&app?.canSubmit==true&&!state.confirmed&&review==null)...[
           _field('firstName','First name',editable),_field('lastName','Last name',editable),
           _field('dateOfBirth','Date of birth (YYYY-MM-DD)',editable),_field('mobile','Mobile number (+country code)',editable),
-          DropdownButtonFormField<String>(initialValue:ids.contains(_nationality)?_nationality:null,
+          DropdownButtonFormField<String>(key:ValueKey(('nationality',_prefilledApplication)),initialValue:ids.contains(_nationality)?_nationality:null,
             decoration:const InputDecoration(labelText:'Nationality'),
             items: countries.map((c)=>DropdownMenuItem(value:c.id,child:Text(c.name))).toList(),
             onChanged:editable?(v)=>setState(()=>_nationality=v):null,isExpanded:true),
           const SizedBox(height:12),
-          DropdownButtonFormField<String>(initialValue:ids.contains(_residence)?_residence:null,
+          DropdownButtonFormField<String>(key:ValueKey(('residence',_prefilledApplication)),initialValue:ids.contains(_residence)?_residence:null,
             decoration:const InputDecoration(labelText:'Country of residence'),
             items:countries.map((c)=>DropdownMenuItem(value:c.id,child:Text(c.name))).toList(),
             onChanged:editable?(v)=>setState(()=>_residence=v):null,isExpanded:true),
@@ -146,7 +153,7 @@ class _KycFormState extends State<_KycForm> {
           _field('city','City',editable),_field('region','Region (optional)',editable),
           _field('postalCode','Postal code (optional)',editable),
           _field('occupation','Occupation',editable),_field('sourceOfFunds','Source of funds',editable),
-          DropdownButtonFormField<String>(initialValue:_idType,decoration:const InputDecoration(labelText:'Identity document type'),
+          DropdownButtonFormField<String>(key:ValueKey(('idType',_prefilledApplication)),initialValue:_idType,decoration:const InputDecoration(labelText:'Identity document type'),
             items:const {'passport':'Passport','national_id':'National ID','drivers_licence':'Driving licence','residence_permit':'Residence permit'}.entries.map((e)=>DropdownMenuItem(value:e.key,child:Text(e.value))).toList(),
             onChanged:editable?(v)=>setState(()=>_idType=v):null,isExpanded:true),
           const SizedBox(height:12),_field('idNumber','Identification number',editable),
