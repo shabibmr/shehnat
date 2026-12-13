@@ -27,3 +27,7 @@ Baseline #127. Use the owner-scoped portfolio response and retain each listing r
 ### Latest reconciliation — continuation cycle 5
 
 PR #119 merged collection projection and #128 merged listing lifecycle filters and stale-page recovery; prior candidate descriptions are historical. B07-03–08 remain partial where concurrency, scale, complete operational coverage and integrated acceptance are outstanding. #131 draft ordinary and zero settlement execution evidence is not an available Investor settlement read API. Do not close B07-10–28 or infer settlement from listing completion.
+
+### Continuation cycle 6 candidate
+
+B07-03/04/05/21–23: inspected merged investor-read.ts holding fingerprint (complete holding projection plus own contribution digest) and posted allocation snapshot. Reject changed holding header on continuation even with identical token; reject conflicting legacy allocation overlaps and duplicate identities within a page. Identical legacy overlap remains deduplicated and snapshot-bound overlap remains prohibited. Two regressions authored, fresh acceptance pending. No new settlement rules, producer or endpoint; no scope closure.

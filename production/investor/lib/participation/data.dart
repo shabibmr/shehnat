@@ -50,6 +50,9 @@ class Holding {
   final int count, stage;
   final String? versionId;
   (String, String?) get key => (id, versionId);
+  // These fields are bound by the merged holding snapshot contract.
+  Object get projection => (key, name, status, contributedCents, refundedCents,
+      count, stage, lastContributionAt);
 }
 
 String? _readSnapshot(Map<String,dynamic> json) {
@@ -163,6 +166,9 @@ class HoldingData {
       throw ApiException(409,'portfolio_version_conflict');
     }
     _verifyPageSnapshot(snapshot,page.snapshot);
+    if (holding.projection != page.holding.projection) {
+      throw ApiException(409,'financial_snapshot_changed');
+    }
     final combined = [...contributions, ...page.contributions];
     if (!hasMore || page.contributions.isEmpty ||
         combined.map((row) => row.id).toSet().length != combined.length) {
@@ -356,6 +362,8 @@ class PostedReturn {
   }
   final String id, listingId, contributionId, capitalCents, profitLossCents, payoutCents, postedAt;
   final String? versionId;
+  Object get projection => (id, listingId, versionId, contributionId,
+      capitalCents, profitLossCents, payoutCents, postedAt);
 }
 
 class PostedReturns {
@@ -363,7 +371,8 @@ class PostedReturns {
     : this._(reqItems(json, PostedReturn.fromJson),reqBool(json,'hasMore'),snapshot:_readSnapshot(json));
   PostedReturns._(List<PostedReturn> rows,this.hasMore,{int? offset,this.snapshot})
     : items=List.unmodifiable(rows),nextOffset=offset??rows.length {
-    if(snapshot!=null&&((hasMore&&rows.isEmpty)||rows.map((row)=>row.id).toSet().length!=rows.length)){
+    if ((snapshot!=null&&hasMore&&rows.isEmpty) ||
+        rows.map((row)=>row.id).toSet().length!=rows.length) {
       throw const FormatException('Invalid posted returns page');
     }
   }
@@ -391,8 +400,15 @@ class PostedReturns {
         throw ApiException(409,'financial_snapshot_changed');
       }
     }
-    return PostedReturns._(
-      {...{for(final row in items)row.id:row},for(final row in page.items)row.id:row}.values.toList(),
+    final merged = {for(final row in items) row.id:row};
+    for (final row in page.items) {
+      final prior = merged[row.id];
+      if (prior != null && prior.projection != row.projection) {
+        throw ApiException(409,'financial_snapshot_changed');
+      }
+      merged[row.id] = row;
+    }
+    return PostedReturns._(merged.values.toList(),
       page.hasMore&&page.items.isNotEmpty,offset:nextOffset+page.items.length,snapshot:snapshot);
   }
 }
