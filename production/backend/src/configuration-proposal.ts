@@ -3,7 +3,7 @@
 // This module does not confer permissions, persist decisions, publish rules or activate money flows.
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_INT = 2147483647;
-const keys = ['shareholderShareBps', 'waiverStandInMillionths', 'depositTimeoutDays'] as const;
+const keys = ['shareholderShareBps', 'waiverStandInBps'] as const;
 type Key = typeof keys[number];
 type Settings = Readonly<Record<Key, number>>;
 type Baseline = Readonly<{id: string; code: string; revision: number; calculationVersion: string; status: 'approved'; settings: Settings}>;
@@ -31,13 +31,12 @@ function integer(value: unknown, min: number, max: number): number {
 function setting(key: Key, value: unknown): number {
  switch (key) {
   case 'shareholderShareBps': return integer(value, 0, 10000);
-  case 'waiverStandInMillionths': return integer(value, 1, 1000000);
-  case 'depositTimeoutDays': return integer(value, 1, MAX_INT);
+  case 'waiverStandInBps': return integer(value, 1, 10000);
  }
 }
 function settings(value: unknown): Settings {
  const obj = shape(value, keys);
- return Object.freeze({shareholderShareBps: setting('shareholderShareBps', obj.shareholderShareBps), waiverStandInMillionths: setting('waiverStandInMillionths', obj.waiverStandInMillionths), depositTimeoutDays: setting('depositTimeoutDays', obj.depositTimeoutDays)});
+ return Object.freeze({shareholderShareBps: setting('shareholderShareBps', obj.shareholderShareBps), waiverStandInBps: setting('waiverStandInBps', obj.waiverStandInBps)});
 }
 function baseline(value: unknown): Baseline {
  const obj = shape(value, ['id', 'code', 'revision', 'calculationVersion', 'status', 'settings']);
@@ -47,8 +46,9 @@ function baseline(value: unknown): Baseline {
 function sameBaseline(a: Baseline, b: Baseline): boolean {
  return a.id === b.id && a.code === b.code && a.revision === b.revision && a.calculationVersion === b.calculationVersion && keys.every(k => a.settings[k] === b.settings[k]);
 }
-/** Values are exact integer units: shareholder basis points, waiver millionths, whole days.
+/** Both percentages use the exact persisted integer basis-point contract in migration 063.
  * Reserve is the complement of the shareholder share, not an independently editable value.
+ * Deposit timeout remains a global setting in migration 046; its version-pinned migration is separate.
  * Listing-specific manager contributions, service fee and policy/calculator changes are excluded.
  */
 export function prepareConfigurationProposal(approved: unknown, proposer: unknown, input: unknown) {
