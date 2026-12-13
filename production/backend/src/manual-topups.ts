@@ -16,7 +16,9 @@ const params={type:'object',required:['id'],properties:{id:uuid}};
 const object=(properties:Record<string,unknown>)=>({type:'object',required:Object.keys(properties),properties,additionalProperties:false});
 const errors=Object.fromEntries([400,401,403,404,409,422,429,500,503].map(code=>[code,apiErrorResponse]));
 const receipt=object({id:string,status,version,replayed:boolean});
-const item={id:string,partyNumber:string,partyName:string,amountCents:string,receivingAccountRef:string,bankReference:string,receivedOn:string,status,version,recordedBy:string,recordedAt:string};
+const item={id:string,partyNumber:string,partyName:string,amountCents:string,receivingAccountRef:string,bankReference:string,receivedOn:string,status,version,recordedBy:string,recordedAt:string,reversed:boolean};
+const reversalItem={id:string,topupId:string,partyName:string,partyNumber:string,amountCents:string,bankReference:string,requestedByYou:boolean};
+const nullableInteger={type:'integer',nullable:true};
 const responses={
  options:{200:object({enabled:boolean,ownerApprovalCents:string,receivingAccounts:{type:'array',items:string}}),...errors},
  parties:{200:object({items:{type:'array',items:object({id:string,partyNumber:string,displayName:string,legalName:string,blockedReason:nullable})}}),...errors},
@@ -25,9 +27,11 @@ const responses={
  list:{200:object({items:{type:'array',items:object(item)},nextCursor:nullable}),...errors},
  detail:{200:object({...item,partyLegalName:string,payerName:string,proofMimeType:string,decidedAt:nullable,decisionReason:nullable,recordedByYou:boolean,ownerApprovalRequired:boolean,canDecide:boolean,canApprove:boolean,blockedReason:nullable}),...errors},
  decision:{200:receipt,...errors},
+ reversals:{200:object({items:{type:'array',items:object(reversalItem)}}),...errors},
+ reversal:{200:object({topupId:string,reversedAt:nullable,id:nullable,status:nullable,version:nullableInteger,reason:nullable,decisionReason:nullable,requestedByYou:boolean,insufficientFunds:boolean,ownerApprovalRequired:boolean,canRequest:boolean,canDecide:boolean,canApprove:boolean}),...errors},
  download:{200:{content:{'application/pdf':{schema:{type:'string',format:'binary'}},'image/jpeg':{schema:{type:'string',format:'binary'}},'image/png':{schema:{type:'string',format:'binary'}}}},...errors},
 };
-const blocked=['party_not_eligible','party_restricted','bank_country_restricted','invalid_receiving_account','invalid_topup_proof'];
+const blocked=['party_not_eligible','party_restricted','bank_country_restricted','invalid_receiving_account','invalid_topup_proof','topup_not_reversible','insufficient_wallet_funds'];
 
 function fail(e:unknown):never{
  const {code,message}=e as {code?:string;message?:string};
@@ -100,5 +104,25 @@ export function registerManualTopups(app:FastifyInstance,pool:Pool,verify:Verify
  app.post<{Params:{id:string};Body:Decision}>(base+'/:id/decision',{schema:{security,params,response:responses.decision,body:{type:'object',additionalProperties:false,required:['version','action'],properties:{version,action:{type:'string',enum:['approve','reject']},reason:{type:'string',maxLength:1000}}}}},async(req,reply)=>{
   const a=await finance(req);reply.header('Cache-Control','no-store');
   return write('SELECT public.manual_topup_decide($1,$2,$3,$4,$5,$6) result',[a.id,req.params.id,req.body.version,req.body.action,req.body.reason??null,req.id]);
+ });
+
+ app.get(base+'/reversals',{schema:{security,response:responses.reversals}},async(req,reply)=>{
+  const a=await finance(req);reply.header('Cache-Control','no-store');
+  return call('SELECT public.manual_topup_reversal_list($1) result',[a.id]);
+ });
+
+ app.get<{Params:{id:string}}>(base+'/:id/reversal',{schema:{security,params,response:responses.reversal}},async(req,reply)=>{
+  const a=await finance(req);reply.header('Cache-Control','no-store');
+  return call('SELECT public.manual_topup_reversal_detail($1,$2) result',[a.id,req.params.id]);
+ });
+
+ app.post<{Params:{id:string};Body:{reason:string}}>(base+'/:id/reversal',{schema:{security,params,response:responses.decision,body:{type:'object',additionalProperties:false,required:['reason'],properties:{reason:text(1000)}}}},async(req,reply)=>{
+  const a=await finance(req);reply.header('Cache-Control','no-store');
+  return write('SELECT public.manual_topup_reversal_request($1,$2,$3,$4) result',[a.id,req.params.id,req.body.reason,req.id]);
+ });
+
+ app.post<{Params:{id:string};Body:Decision}>(base+'/reversals/:id/decision',{schema:{security,params,response:responses.decision,body:{type:'object',additionalProperties:false,required:['version','action'],properties:{version,action:{type:'string',enum:['approve','reject']},reason:{type:'string',maxLength:1000}}}}},async(req,reply)=>{
+  const a=await finance(req);reply.header('Cache-Control','no-store');
+  return write('SELECT public.manual_topup_reversal_decide($1,$2,$3,$4,$5,$6) result',[a.id,req.params.id,req.body.version,req.body.action,req.body.reason??null,req.id]);
  });
 }

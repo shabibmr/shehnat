@@ -76,5 +76,23 @@ test('a recorded bank transfer credits the Wallet only after a second person app
   const again=await maker('POST',base+'/proof',upload);
   const duplicate=await maker('POST',base,{...entry,bankReference:' trx-1 ',proofDocumentVersionId:again.json().documentVersionId},{'idempotency-key':'other-'+run});
   assert.equal(duplicate.json().code,'duplicate_bank_reference',duplicate.body);
+
+  // Reversal: a second person approves, and the same transfer may then be recorded again.
+  const asked=await maker('POST',base+'/'+id+'/reversal',{reason:'Synthetic wrong entry'});
+  assert.equal(asked.statusCode,200,asked.body);
+  const reversal=asked.json().id;
+  assert.deepEqual((await checker('GET',base+'/reversals')).json().items.filter(x=>x.topupId===id).map(x=>[x.id,x.requestedByYou]),[[reversal,false]]);
+  assert.equal((await checker('GET',base+'/'+id+'/reversal')).json().canApprove,false);
+  const approve=who=>who('POST',base+'/reversals/'+reversal+'/decision',{version:1,action:'approve'});
+  assert.equal((await approve(maker)).json().code,'independent_approval_required');
+  assert.equal((await approve(checker)).json().code,'owner_approval_required');
+  const reversed=await approve(owner);assert.equal(reversed.json().status,'approved',reversed.body);
+  assert.equal(await balance(),'0');
+  assert.equal((await maker('GET',base+'?status=approved')).json().items.find(x=>x.id===id).reversed,true);
+  assert.equal((await maker('POST',base+'/'+id+'/reversal',{reason:'Again'})).json().code,'topup_not_reversible');
+  const redo=await maker('POST',base,{...entry,proofDocumentVersionId:again.json().documentVersionId},{'idempotency-key':'redo-'+run});
+  assert.equal(redo.statusCode,201,redo.body);
+  assert.equal((await owner('POST',base+'/'+redo.json().id+'/decision',{version:1,action:'approve'})).statusCode,200);
+  assert.equal(await balance(),'2500000');
  }finally{await enable(false);await app.close();if(runtime!==pool)await runtime.end();await pool.end();await rm(root,{recursive:true,force:true})}
 });
