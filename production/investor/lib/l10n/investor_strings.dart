@@ -12,6 +12,18 @@ class InvestorStrings {
       const InvestorStrings();
   static const delegate = _InvestorStringsDelegate();
 
+  String get periodBalances => 'Wallet balances for this period';
+  String allJournals(String count) => 'All posted wallet journals ($count). Type and direction filters only change the list below.';
+  String balanceAsOf(String instant) => 'Records available at $instant';
+  String get openingBalance => 'Opening balance';
+  String get postedCredits => 'Credits';
+  String get postedDebits => 'Debits';
+  String get closingBalance => 'Closing balance to date';
+  String get separateHolds => 'Holds are separate from the wallet balance.';
+  String get withdrawalBalance => 'Withdrawal holds';
+  String get complianceBalance => 'Compliance holds';
+  String get statementIdentity => 'Statement snapshot reference';
+  String get totalsUnavailable => 'Period balances unavailable. Only posted transactions are shown.';
   String get fromDay => 'From date (UTC)';
   String get throughDay => 'Through date (UTC, inclusive)';
   String get invalidPeriod => 'Enter both dates in YYYY-MM-DD order, with the earlier date first, or leave both blank.';
