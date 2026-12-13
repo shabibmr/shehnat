@@ -11,3 +11,12 @@
 .audit-notice > div {min-inline-size:0;overflow-wrap:anywhere;}
 .audit-feedback:empty {margin:0;}
 .audit-feedback:focus {outline-offset:2px;}
+
+/* Intrinsic table/input widths must not expand the scoped page grid. */
+.page:has(.audit-filter-grid),.page:has(.audit-feedback),
+.card:has(.audit-filter-grid),.card:has(.audit-table-region),.card:has(.audit-feedback) {
+ min-inline-size:0;grid-template-columns:minmax(0,1fr);
+}
+.audit-filter-grid input,.audit-actions select {min-inline-size:0;max-inline-size:100%;inline-size:100%;}
+.audit-actions > .field {min-inline-size:0;max-inline-size:100%;}
+.audit-table-region {min-inline-size:0;max-inline-size:100%;}
