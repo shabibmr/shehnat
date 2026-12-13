@@ -96,7 +96,10 @@ test('changed portfolio fingerprint fails closed before returning another page',
 
 test('wallet statement rejects incomplete, reversed and invalid UTC dates before reading entries',async()=>{
  const queries=[];
- const app=await buildApp(config,poolFor([[]],queries),verify);
+ const app=await buildApp(config,poolFor([[{provisioned:true,items:[],summary:{
+   openingCents:'0',creditsCents:'0',debitsCents:'0',closingCents:'0',journalCount:'0',
+   withdrawalHoldCents:'0',complianceHoldCents:'0',snapshot:fingerprint,asOf:'2024-03-01T00:00:00Z'
+ }}]],queries),verify);
  const read=q=>app.inject({url:'/api/v1/me/wallet/transactions?'+q,headers:{authorization:'Bearer a'}});
  try{
   for(const q of ['from=2026-01-01','through=2026-01-01','from=2026-02-29&through=2026-03-01','from=2026-03-02&through=2026-03-01']){
@@ -105,6 +108,7 @@ test('wallet statement rejects incomplete, reversed and invalid UTC dates before
   assert.equal(queries.length,0);
   const result=await read('from=2024-02-29&through=2024-02-29&direction=credit');
   assert.equal(result.statusCode,200,result.body);
+  assert.equal(result.json().summary.from,'2024-02-29');
   assert.deepEqual(queries[0].args,[party,null,51,null,'credit','2024-02-29','2024-02-29']);
  }finally{await app.close()}
 });
