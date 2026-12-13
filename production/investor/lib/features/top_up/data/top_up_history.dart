@@ -50,30 +50,7 @@ class TopUpHistory {
   // PostgreSQL timestamptz preserves six fractional digits. On web,
   // DateTime may collapse distinct microseconds into the same millisecond.
   // Compare the fractional digits when parsed instants tie, then UUID.
-  static final _fraction = RegExp(r'[.,](\d+)(?:[zZ]|[+-]\d{2}(?::?\d{2})?)?
-
-  static final _uuid=RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
-  final List<TopUpRequest> items;
-  final bool hasMore,initiationEnabled;
-  final String currency,unavailableReason;
-  final String? nextCursor;
-  bool get canLoadMore=>hasMore&&nextCursor!=null;
-
-  TopUpHistory append(TopUpHistory page){
-    if(!canLoadMore||page.currency!=currency||page.nextCursor==nextCursor){
-      throw const FormatException('Invalid payment history continuation');
-    }
-    final existing=items.map((row)=>row.id).toSet();
-    if(page.items.any((row)=>existing.contains(row.id))||
-       (page.hasMore&&(page.items.isEmpty||page.nextCursor==null))||
-       (page.items.isNotEmpty&&!_isOlder(page.items.first,items.last))){
-      throw const FormatException('Non-advancing payment history; refresh required');
-    }
-    return TopUpHistory._([...items,...page.items],page.hasMore,page.initiationEnabled,
-      page.currency,page.unavailableReason,page.nextCursor);
-  }
-}
-);
+  static final _fraction = RegExp(r'[.,](\d+)(?:[zZ]|[+-]\d{2}(?::?\d{2})?)?$');
   static int _micros(String value) {
     final digits = _fraction.firstMatch(value)?.group(1) ?? '';
     return int.parse(digits.padRight(6, '0').substring(0, 6));
