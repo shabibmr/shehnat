@@ -390,6 +390,71 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
   const zeroAfter=await count();assert.equal(zeroAfter.journals,zeroBefore.journals);assert.equal(BigInt(zeroAfter.settlements),BigInt(zeroBefore.settlements)+1n);
   assert.deepEqual((await owner.query(executionSql,zargs)).rows[0].result,ze);
   assert.equal((await owner.query('SELECT derived_stage FROM public.listing_progress WHERE listing_id=$1',[z.listing_id])).rows[0].derived_stage,6);
+
+  // Full execution overlap on two new, independently approved real
+  // listings: one monetary and one zero-distribution. The latter has no
+  // shared destination account locks with the monetary listing.
+  const concurrentFixture=fixture.replaceAll('ci_v11_approval_fixture','ci_v11_parallel_money_fixture');
+  const concurrentZeroFixture=zeroFixture.replaceAll('ci_v11_zero_approval_fixture','ci_v11_parallel_zero_fixture');
+  await owner.query(concurrentFixture);await owner.query(concurrentZeroFixture);
+  const moneyParallel=(await owner.query('SELECT f.*,r.activated_by maker FROM public.ci_v11_parallel_money_fixture f JOIN public.shipment_execution_runs r ON r.shipment_id=f.shipment_id')).rows[0];
+  const zeroParallel=(await owner.query('SELECT f.*,r.activated_by maker FROM public.ci_v11_parallel_zero_fixture f JOIN public.shipment_execution_runs r ON r.shipment_id=f.shipment_id')).rows[0];
+  assert.ok(moneyParallel&&zeroParallel);assert.notEqual(moneyParallel.listing_id,zeroParallel.listing_id);
+  const preparedParallel=[];
+  for(const f of [moneyParallel,zeroParallel]){
+   const prep=await prepare(f.listing_id,f.maker,f.finance_id);
+   assert.deepEqual(prep.p.blockers,[]);
+   await tx.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+   await tx.query("UPDATE public.system_settings SET value='true'::jsonb WHERE key=$1",[gate]);
+   const approval=(await tx.query(decide,[f.finance_id,prep.p.diagnosticId,prep.c.candidateHash,'approve_settlement','Disposable overlap approval'])).rows[0].result;
+   assert.equal(approval.financialApproval,true);
+   await tx.query("UPDATE public.system_settings SET value='false'::jsonb WHERE key=$1",[gate]);await tx.query('COMMIT');
+   preparedParallel.push({f,prep,args:[f.finance_id,prep.p.diagnosticId,prep.c.candidateHash,approval.planHash]});
+  }
+  const [moneyJob,zeroJob]=preparedParallel;
+  assert.equal(moneyJob.prep.c.candidate.calculation.zeroDistribution,false);
+  assert.equal(zeroJob.prep.c.candidate.calculation.zeroDistribution,true);
+  const overlapGates=[gate,executionGate,'finance.internal_funding_enabled',scopedGate];
+  const settingsBefore=(await owner.query('SELECT key,value FROM public.system_settings WHERE key=ANY($1) ORDER BY key',[overlapGates])).rows;
+  assert.equal(settingsBefore.length,4);assert.ok(settingsBefore.every(x=>x.value===false));
+  const parallelBefore=await count(),parallel=await owner.connect();
+  const started=performance.now();
+  try{
+   // The test is guarded to loopback disposable CI databases above and
+   // node tests run with concurrency=1. Both sessions must see the same
+   // committed settings; changing them inside either transaction would
+   // itself introduce a global metadata lock. Restore in finally.
+   await owner.query("UPDATE public.system_settings SET value='true'::jsonb WHERE key=ANY($1)",[overlapGates]);
+   await tx.query('BEGIN');await tx.query("SET LOCAL statement_timeout='10s'");
+   const moneyResult=(await tx.query(executionSql,moneyJob.args)).rows[0].result;
+   assert.equal(moneyResult.status,'posted');assert.equal(moneyResult.zeroDistribution,false);assert.ok(moneyResult.journalId);
+   await parallel.query('BEGIN');await parallel.query("SET LOCAL statement_timeout='10s'");
+   await parallel.query('SAVEPOINT duplicate_execution');
+   await assert.rejects(parallel.query(executionSql,moneyJob.args),e=>e.code==='55P03');
+   await parallel.query('ROLLBACK TO SAVEPOINT duplicate_execution');await parallel.query('RELEASE SAVEPOINT duplicate_execution');
+   const zeroResult=(await parallel.query(executionSql,zeroJob.args)).rows[0].result;
+   assert.equal(zeroResult.status,'posted');assert.equal(zeroResult.zeroDistribution,true);assert.equal(zeroResult.journalId,null);
+   // Both calls must finish before either transaction commits. Check the
+   // durable state from a third connection remains unchanged until commit.
+   assert.deepEqual(await count(),parallelBefore);
+   for(const [client,job,result] of [[tx,moneyJob,moneyResult],[parallel,zeroJob,zeroResult]]){
+    assert.equal(result.stage,6);assert.equal(result.listingStatus,'completed');
+    assert.equal((await client.query('SELECT balance_cents::text n FROM public.ledger_balances WHERE account_id=$1',[job.f.escrow_id])).rows[0].n,'0');
+    assert.equal((await client.query('SELECT count(*)::int n FROM public.outbox_events WHERE dedupe_key=$1',['settlement-v11:'+job.prep.p.diagnosticId])).rows[0].n,1);
+    await client.query('SET CONSTRAINTS ALL IMMEDIATE');
+   }
+   await parallel.query('COMMIT');await tx.query('COMMIT');
+   const parallelAfter=await count();
+   assert.equal(BigInt(parallelAfter.journals),BigInt(parallelBefore.journals)+1n);
+   assert.equal(BigInt(parallelAfter.settlements),BigInt(parallelBefore.settlements)+2n);
+   assert.deepEqual((await owner.query(executionSql,moneyJob.args)).rows[0].result,moneyResult);
+   assert.deepEqual((await owner.query(executionSql,zeroJob.args)).rows[0].result,zeroResult);
+   console.log('Scoped full execution overlap: one monetary and one zero settlement, elapsed ms='+Math.round(performance.now()-started));
+  }finally{
+   await tx.query('ROLLBACK').catch(()=>{});await parallel.query('ROLLBACK').catch(()=>{});parallel.release();
+   await owner.query("UPDATE public.system_settings SET value='false'::jsonb WHERE key=ANY($1)",[overlapGates]);
+  }
+  assert.deepEqual((await owner.query('SELECT key,value FROM public.system_settings WHERE key=ANY($1) ORDER BY key',[overlapGates])).rows,settingsBefore);
   // Definer trigger privileges must never expose the protected receipt table
   // or trigger function to the restricted runtime.
   const acl=(await runtime.query("SELECT has_table_privilege(current_user,'public.settlement_v11_execution_receipts','SELECT') readable,has_function_privilege(current_user,'public.check_v11_settlement_journal()','EXECUTE') executable")).rows[0];
@@ -398,7 +463,7 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
 
  }finally{
   await tx.query('ROLLBACK').catch(()=>{});tx.release();
-  await owner.query('DROP TABLE IF EXISTS public.ci_v11_approval_fixture, public.ci_v11_historical_approval_fixture, public.ci_v11_zero_approval_fixture');
+  await owner.query('DROP TABLE IF EXISTS public.ci_v11_approval_fixture, public.ci_v11_historical_approval_fixture, public.ci_v11_zero_approval_fixture, public.ci_v11_parallel_money_fixture, public.ci_v11_parallel_zero_fixture');
   await runtime.end();await owner.end();
  }
 });
