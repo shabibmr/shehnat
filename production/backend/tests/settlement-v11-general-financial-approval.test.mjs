@@ -1,0 +1,100 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {Pool} from 'pg';import {readFile} from 'node:fs/promises';import {randomUUID} from 'node:crypto';
+import {capturePreparationEvidence,captureV11AllocationCandidate,reviewV11AllocationCandidate,reviewPreparationEvidence,decideV11GeneralSettlement} from '../dist/settlement-preparation-evidence.js';
+const db=process.env.DATABASE_URL,restricted=process.env.RESTRICTED_ONBOARDING_DATABASE_URL;
+const gate='finance.v11_general_settlement_approval_enabled';
+test('PostgreSQL typed independent general settlement approval over a fully collected disposable v1.1 listing',{skip:!db||!restricted},async()=>{
+ const address=new URL(db);assert.ok(['localhost','127.0.0.1','[::1]'].includes(address.hostname));assert.ok(['/shehnat_ci','/adm006_validation'].includes(address.pathname));
+ const owner=new Pool({connectionString:db}),runtime=new Pool({connectionString:restricted}),tx=await owner.connect();
+ const decide='SELECT public.decide_v11_general_settlement($1,$2,$3,$4,$5) result';
+ const reject=async(sql,args,pattern)=>{await tx.query('SAVEPOINT denied');try{await assert.rejects(tx.query(sql,args),pattern)}finally{await tx.query('ROLLBACK TO SAVEPOINT denied');await tx.query('RELEASE SAVEPOINT denied')}};
+ const prepare=async(listing,maker,reviewer)=>{
+  const prior=(await owner.query('SELECT coalesce(max(revision),0)::int n FROM public.settlement_diagnostic_revisions WHERE listing_id=$1',[listing])).rows[0].n;
+  const p=await capturePreparationEvidence(owner,maker,listing,prior);
+  await reviewPreparationEvidence(owner,reviewer,p.diagnosticId,p.evidenceHash,'examined','Disposable independent source review');
+  const c=await captureV11AllocationCandidate(owner,maker,p.diagnosticId,p.evidenceHash,p.liabilityHash);
+  await reviewV11AllocationCandidate(owner,reviewer,p.diagnosticId,c.candidateHash,'calculation_checked','Disposable independent arithmetic review');
+  return {p,c};
+ };
+ try{
+  const template=await readFile(new URL('../../../database/tests/sale_receipt_race_fixture.sql',import.meta.url),'utf8');
+  const anchor=' SELECT balance_cents INTO before_balance FROM ledger_balances WHERE account_id=escrow_id;';
+  assert.equal(template.split(anchor).length,2);
+  const extra=`
+ UPDATE system_settings SET value='true'::jsonb WHERE key='finance.sale_receipts_enabled';
+ PERFORM sale_receipt_decide(finance_user,receipt_request,1,'confirm','Disposable first receipt');
+ PERFORM sale_receipt_decide(finance_user,second_request,1,'reject','Disposable unused competing request');
+ result:=sale_receipt_submit(manager_user,sale_id_v,25000,now(),account_ref,'ordinary-remainder','Synthetic buyer',receipt_doc,'ordinary-remainder');
+ PERFORM sale_receipt_decide(finance_user,(result->>'id')::uuid,1,'confirm','Disposable final receipt');
+ FOR n IN 2..5 LOOP
+  SELECT id INTO step_id_v FROM shipment_steps WHERE shipment_id=shipment_id_v AND sequence_no=n;
+  result:=shipment_execute(manager_user,shipment_id_v,step_id_v,(SELECT version FROM shipment_execution_runs WHERE shipment_id=shipment_id_v),'start','[]');
+  result:=shipment_execute(manager_user,shipment_id_v,step_id_v,(result->>'version')::integer,'complete','[]');
+  IF (SELECT verification_required FROM shipment_steps WHERE id=step_id_v) THEN PERFORM shipment_execute(staff_id,shipment_id_v,step_id_v,(result->>'version')::integer,'verify','[]'); END IF;
+ END LOOP;
+ PERFORM shipment_execute(staff_id,second_shipment,NULL,0,'activate','[]');
+ result:=sale_evidence_upload(manager_user,second_shipment,'sale_invoice','second-invoice.pdf','application/pdf',10,repeat('c',64),replace(uuidv7()::text,'-','')||replace(uuidv7()::text,'-',''),'test');
+ invoice_doc:=(result->>'documentVersionId')::uuid;
+ result:=sale_evidence_upload(manager_user,second_shipment,'sale_receipt','second-receipt.pdf','application/pdf',10,repeat('d',64),replace(uuidv7()::text,'-','')||replace(uuidv7()::text,'-',''),'test');
+ shortfall_doc:=(result->>'documentVersionId')::uuid;
+ result:=sale_propose(manager_user,second_shipment,'ordinary-second-invoice',current_date,65000,invoice_doc);
+ PERFORM sale_confirm(finance_user,(result->>'id')::uuid,1,'Disposable second invoice');
+ result:=sale_receipt_submit(manager_user,(result->>'id')::uuid,65000,now(),account_ref,'ordinary-second','Synthetic buyer',shortfall_doc,'ordinary-second');
+ PERFORM sale_receipt_decide(finance_user,(result->>'id')::uuid,1,'confirm','Disposable second shipment receipt');
+ FOR n IN 1..5 LOOP
+  SELECT id INTO step_id_v FROM shipment_steps WHERE shipment_id=second_shipment AND sequence_no=n;
+  result:=shipment_execute(manager_user,second_shipment,step_id_v,(SELECT version FROM shipment_execution_runs WHERE shipment_id=second_shipment),'start','[]');
+  result:=shipment_execute(manager_user,second_shipment,step_id_v,(result->>'version')::integer,'complete','[]');
+  IF (SELECT verification_required FROM shipment_steps WHERE id=step_id_v) THEN PERFORM shipment_execute(staff_id,second_shipment,step_id_v,(result->>'version')::integer,'verify','[]'); END IF;
+ END LOOP;
+ IF (SELECT count(*) FROM shipment_progress WHERE shipment_id IN (shipment_id_v,second_shipment) AND derived_stage=5)<>2 THEN RAISE EXCEPTION 'disposable ordinary shipment closure incomplete'; END IF;
+`;
+  const fixture=template.replaceAll('ci_sale_race_fixture','ci_v11_approval_fixture')
+   .replace("'Synthetic only','{}','test','approved'","'Synthetic v1.1 only','{\"policy\":\"SHEHNAT-FBR-001-v1.1\"}','SHEHNAT-FBR-001-v1.1','approved'")
+   .replace(anchor,extra+anchor);
+  assert.notEqual(fixture,template);await owner.query(fixture);
+  const n=(await owner.query('SELECT f.*,r.activated_by maker FROM public.ci_v11_approval_fixture f JOIN public.shipment_execution_runs r ON r.shipment_id=f.shipment_id')).rows[0];assert.ok(n);
+  const {p,c}=await prepare(n.listing_id,n.maker,n.finance_id);
+  assert.deepEqual(p.blockers,[]);assert.equal(c.candidate.calculation.retained,'0');
+  const count=async()=> (await owner.query("SELECT (SELECT count(*) FROM public.ledger_transactions)::text journals,(SELECT count(*) FROM public.settlements)::text settlements")).rows[0];
+  const before=await count();
+  const args=[n.finance_id,p.diagnosticId,c.candidateHash,'approve_settlement','Disposable exact financial approval'];
+  await assert.rejects(decideV11GeneralSettlement(owner,...args),/general settlement approval disabled/);
+  await assert.rejects(runtime.query(decide,args),/permission denied/i);
+  await tx.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+  await tx.query("UPDATE public.system_settings SET value='true'::jsonb WHERE key=$1",[gate]);
+  await reject(decide,[n.maker,...args.slice(1)],/independent financial approver/);
+  await reject(decide,[n.finance_id,p.diagnosticId,'0'.repeat(64),args[3],args[4]],/candidate mismatch/);
+  const decision=(await tx.query(decide,args)).rows[0].result;
+  assert.equal(decision.financialApproval,true);assert.equal(decision.postingAuthorized,false);assert.equal(decision.settlementStateChanged,false);
+  assert.deepEqual((await tx.query(decide,args)).rows[0].result,decision);
+  await reject(decide,[...args.slice(0,4),'Changed reason'],/financial decision conflict/);
+  await reject(decide,[...args.slice(0,3),'return_for_correction',args[4]],/financial decision conflict/);
+  const plan=(await tx.query('SELECT plan FROM public.settlement_v11_financial_decisions WHERE diagnostic_id=$1',[p.diagnosticId])).rows[0].plan;
+  assert.equal(plan.distributableCents,c.candidate.calculation.distributable);
+  assert.equal(plan.journalLines.reduce((s,x)=>s+BigInt(x.amount_cents),0n),0n);
+  assert.equal(plan.distributions.reduce((s,x)=>s+BigInt(x.amountCents),0n).toString(),plan.distributableCents);
+  await tx.query("UPDATE public.system_settings SET value='false'::jsonb WHERE key=$1",[gate]);await tx.query('COMMIT');
+  assert.deepEqual(await count(),before);
+  assert.equal((await owner.query('SELECT count(*)::text n FROM public.settlement_v11_financial_decisions WHERE diagnostic_id=$1',[p.diagnosticId])).rows[0].n,'1');
+  await assert.rejects(owner.query('DELETE FROM public.settlement_v11_financial_decisions WHERE diagnostic_id=$1',[p.diagnosticId]));
+  await assert.rejects(runtime.query('SELECT * FROM public.settlement_v11_financial_decisions'),/permission denied/i);
+  // Zero distribution must not create an artificial journal.
+  const wallet=(await owner.query("SELECT a.party_id FROM public.ledger_accounts a WHERE a.kind='wallet' ORDER BY id LIMIT 1")).rows[0];
+  const calc=(await owner.query("SELECT public.calculate_settlement_v11_reference($1::jsonb,0,100,0,0,600000,NULL,NULL,NULL) result",[JSON.stringify([{id:randomUUID(),source:'investor',party_id:wallet.party_id,amount_cents:'100'}])])).rows[0].result;
+  const zero=(await owner.query('SELECT public.v11_general_settlement_distribution_plan($1::jsonb,$2,$3) result',[JSON.stringify(calc),wallet.party_id,n.escrow_id])).rows[0].result;
+  assert.deepEqual(zero.distributions,[]);assert.deepEqual(zero.journalLines,[]);assert.equal(zero.monetaryJournalRequired,false);
+  // Old historical fixture remains pinned to its old rule and cannot be approved under v1.1.
+  const old=(await owner.query('SELECT f.*,r.activated_by maker FROM public.ci_sale_race_fixture f JOIN public.shipment_execution_runs r ON r.shipment_id=f.shipment_id')).rows[0];
+  assert.ok(old);
+  const historical=await prepare(old.listing_id,old.maker,old.finance_id);
+  const oldArgs=[old.finance_id,historical.p.diagnosticId,historical.c.candidateHash,'approve_settlement','Historical rule denial'];
+  await tx.query('BEGIN ISOLATION LEVEL REPEATABLE READ');await tx.query("UPDATE public.system_settings SET value='true'::jsonb WHERE key=$1",[gate]);
+  await reject(decide,oldArgs,/approved pinned v1.1 rule required/);
+  const returned=(await tx.query(decide,[...oldArgs.slice(0,3),'return_for_correction','Historical candidate returned'])).rows[0].result;
+  assert.equal(returned.financialApproval,false);assert.equal(returned.postingAuthorized,false);await tx.query('ROLLBACK');
+ }finally{
+  await tx.query('ROLLBACK').catch(()=>{});tx.release();
+  await owner.query('DROP TABLE IF EXISTS public.ci_v11_approval_fixture');
+  await runtime.end();await owner.end();
+ }
+});

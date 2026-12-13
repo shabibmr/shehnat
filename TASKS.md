@@ -902,3 +902,6 @@ Dedicated draft workstream from 174b49daf43d644f2f591adf1506d5f930677170. Initia
 
 ### Backend Batch 4 — cycle 15
 - 6e20301 PG17/18 271/271, DB 16/16 and API passed. Provisional 166 adds disabled dedicated first post-settlement recovery receipt command, independent confirmation, exact incoming ledger journal and shared bank identity with no change to historical collection. Candidate source integration and FK retained. Positive fixture, evidence upload, cumulative recovery, discharge and general posting remain open; fresh CI pending. All 25 residuals preserved, no live action.
+
+### Backend Batch 4 — cycle 16
+- e75455e PG17/18 272/272, DB 16/16 and API passed. Provisional 167 adds immutable typed independent financial decision, exact source validation and ordinary settlement distribution plan, explicit zero no-journal, gate false, no posting or settlement state change. Positive synthetic ordinary approval regression authored, fresh CI pending. Specialized cases and full writer locking remain open; all 25 residuals preserved.

@@ -51,3 +51,6 @@ PR #133 merged into main, owning 152–156. The eight unmerged Batch 4 migration
 
 ## Cycle 15 dedicated late recovery receipt
 166 adds a separately gated first post-settlement receipt for an approved original shortfall, independent Treasury confirmation, exact incoming journal and global bank reference claim; original invoice collection records are not rewritten. Existing clean scoped evidence required; post-settlement upload and cumulative receipt treatment remain unresolved. Candidate identity registry retains referential integrity for both source types, 164/165 consume the verified source. 007 unchanged, all new gates false, no positive posted fixture or live money movement. Fresh CI pending. All 19 items retained.
+
+## Cycle 16 typed general settlement financial decision
+167 stores immutable typed approve/return decisions for exact latest source-bound v1.1 candidates, requiring independent source and calculation review and Treasury authority. Ordinary fully collected, fully paid, non-shareholder source only; exact positive destination plan and zero no-journal plan. Separate disabled approval gate; no settlement status or journal mutation, no writer freeze. Historical rules and specialized cases fail closed. Operator adapter rechecks source, fresh CI pending; all 19 items preserved.

@@ -97,3 +97,17 @@ export async function reviewV11AllocationCandidate(pool:Pick<Pool,'connect'>,act
   return result;
  });
 }
+
+/** Operator-only typed financial decision. The database reconstructs source
+ * rows independently and persists a hash-bound decision. No state transition,
+ * runtime grant, source freeze or posting authorization is exposed. */
+export async function decideV11GeneralSettlement(pool:Pick<Pool,'connect'>,actorId:string,diagnosticId:string,candidateHash:string,decision:'approve_settlement'|'return_for_correction',reason:string){
+ if(!uuid.test(actorId)||!uuid.test(diagnosticId)||!hash.test(candidateHash)||!['approve_settlement','return_for_correction'].includes(decision)||typeof reason!=='string'||reason.trim().length<1||reason.trim().length>1000)throw Error('invalid settlement financial decision');
+ return transaction(pool,async c=>{
+  await verifyV11Source(c,diagnosticId);
+  const {rows}=await c.query('SELECT public.decide_v11_general_settlement($1,$2,$3,$4,$5) result',[actorId,diagnosticId,candidateHash,decision,reason.trim()]);
+  const result=rows[0]?.result;
+  if(rows.length!==1||result?.diagnosticId!==diagnosticId||result.candidateHash!==candidateHash||!hash.test(result.planHash)||result.decision!==decision||result.financialApproval!==(decision==='approve_settlement')||result.postingAuthorized!==false||result.sourceFrozen!==false||result.executionEnabled!==false||result.settlementStateChanged!==false)throw Error('invalid settlement financial decision receipt');
+  return result;
+ });
+}
