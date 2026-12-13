@@ -1,19 +1,20 @@
 import {useState} from 'react';
-import {useMutation,useQuery,useQueryClient} from '@tanstack/react-query';
+import {useMutation,useQuery} from '@tanstack/react-query';
+import type {ReviewCommandRunner} from '../lib/reviewCommandLock';
 import {api} from '../api/endpoints';
 import {usd} from '../lib/format';
 import {Card,ErrorNote,Loading,Status} from './ui';
-export function ShareholderReviewPanel({id,reviewVersion}:{id:string;reviewVersion:number}){
- const qc=useQueryClient(),q=useQuery({queryKey:['shareholder-review',id],queryFn:()=>api.shareholderReview(id),retry:false});
+export function ShareholderReviewPanel({id,reviewVersion,disabled,runCommand}:{id:string;reviewVersion:number;disabled:boolean;runCommand:ReviewCommandRunner}){
+ const q=useQuery({queryKey:['shareholder-review',id],queryFn:()=>api.shareholderReview(id),retry:false});
  const [draft,setDraft]=useState<{version:number;buyer:string;waiver:boolean;reason:string}|null>(null);
  const r=q.data;
  const stale=!!draft&&(draft.version!==r?.version||draft.version!==reviewVersion);
  const valid=!!draft&&!!r&&r.canAuthorizeWaiver&&!stale&&(!draft.waiver||(!!draft.buyer&&(draft.buyer!==r.buyerPartyId||r.buyerEligible)))&&draft.reason.trim().length>0&&draft.reason.trim().length<=1000&&(r.canSelectBuyer?(draft.buyer===''||draft.buyer===r.buyerPartyId||r.candidates.some(c=>c.id===draft.buyer)):draft.buyer===(r.buyerPartyId??''));
- const save=useMutation({mutationFn:()=>{if(!valid||!draft)throw new Error('Review the current version and required fields.');return api.saveShareholderReview(id,{version:draft.version,...(draft.buyer?{buyerPartyId:draft.buyer}:{}),waiverRequested:draft.waiver,reason:draft.reason.trim()});},onSuccess:()=>setDraft(null),onSettled:async()=>{await qc.invalidateQueries({queryKey:['shareholder-review',id]});await qc.invalidateQueries({queryKey:['listing-review',id]});await qc.invalidateQueries({queryKey:['approvals']});await qc.invalidateQueries({queryKey:['staff-listings']});await qc.invalidateQueries({queryKey:['staff-listing']});}});
+ const save=useMutation({mutationFn:()=>runCommand(()=>{if(disabled||q.isFetching||q.error||!valid||!draft)throw new Error('Review the current version and required fields.');return api.saveShareholderReview(id,{version:draft.version,...(draft.buyer?{buyerPartyId:draft.buyer}:{}),waiverRequested:draft.waiver,reason:draft.reason.trim()});}),retry:false,onSuccess:()=>setDraft(null)});
  if(q.isPending)return <Card title="Shareholder review"><Loading/></Card>;
  if(q.error)return <Card title="Shareholder review"><ErrorNote error={q.error}/></Card>;
  if(!r)return null;
- const busy=q.isFetching||save.isPending;
+ const busy=disabled||q.isFetching||save.isPending;
  return <Card title="Shareholder review">
  {r.shareholderListing&&<p><Status value="shareholder_listing"/></p>}
   {r.managerShareholder&&<p>Deal Broker: Shareholder</p>}

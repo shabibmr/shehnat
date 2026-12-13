@@ -1,3 +1,5 @@
+import 'package:shehnat_investor/features/activity/domain/account_event.dart';
+import 'package:shehnat_investor/features/portfolio/domain/listing_group.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Common application copy, separated from widgets for future translation.
@@ -9,6 +11,42 @@ class InvestorStrings {
       Localizations.of<InvestorStrings>(context, InvestorStrings) ??
       const InvestorStrings();
   static const delegate = _InvestorStringsDelegate();
+
+  String get fromDay => 'From date (UTC)';
+  String get throughDay => 'Through date (UTC, inclusive)';
+  String get invalidPeriod => 'Enter both dates in YYYY-MM-DD order, with the earlier date first, or leave both blank.';
+  String appliedPeriod(String from,String through) => 'Posted from $from through $through UTC';
+  String get journalDetails => 'Transaction details';
+  String journalReference(String id) => 'Journal reference · $id';
+  String journalTime(String time) => 'Posted · $time';
+  String journalCode(String code) => 'Ledger code · $code';
+  String journalDirection(int sign) => switch (sign) {
+    -1 => 'Wallet debit',
+    1 => 'Wallet credit',
+    _ => 'No net wallet change',
+  };
+  String get journalScope => 'The amount is the net change to your wallet for this journal. External payment is unconfirmed by this entry.';
+
+  String get recentAccountActivity => 'Recent account activity';
+  String get emptyActivity => 'No account activity yet';
+  String get activityScope => 'Latest 20 wallet entries, requests and inbox deliveries. Requests do not confirm payment.';
+  String activityLabel(AccountEventKind kind) => switch (kind) {
+    AccountEventKind.wallet => 'Wallet entry posted',
+    AccountEventKind.topUpRequest => 'Top-up requested',
+    AccountEventKind.withdrawalRequest => 'Withdrawal requested',
+    AccountEventKind.inbox => 'Inbox notification delivered',
+  };
+  String get listingFilter => 'Filter by listing status';
+  String get loadedHoldingsOnly => 'Filters apply to loaded holdings. Load more to see older positions.';
+  String get noMatchingHoldings => 'No matching holdings in the loaded records.';
+  String listingGroup(ListingGroup group) => switch (group) {
+    ListingGroup.all => 'All',
+    ListingGroup.active => 'Active',
+    ListingGroup.completed => 'Completed',
+    ListingGroup.cancelled => 'Cancelled',
+    ListingGroup.other => 'Other',
+  };
+  String listingStatus(String status) => 'Listing status · ${listingGroup(ListingGroup.fromStatus(status))}';
 
   String get home => 'Home';
   String get shipments => 'Shipments';

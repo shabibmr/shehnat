@@ -1,5 +1,8 @@
+import 'package:shehnat_investor/features/portfolio/presentation/holding_filter.dart';
+import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/features/access/presentation/bloc/access_bloc.dart';
 import 'dart:async';
+import 'package:shehnat_investor/features/activity/presentation/account_activity_panel.dart';
 import 'package:shehnat_investor/features/discovery/data/discovery_repository.dart';
 import 'package:shehnat_investor/features/discovery/presentation/bloc/discovery_bloc.dart';
 import 'package:shehnat_investor/features/discovery/presentation/bloc/discovery_event.dart';
@@ -226,6 +229,13 @@ class HomePage extends StatelessWidget {
             ),
           ),
         ),
+        _gap,
+        RecentWalletActivityView(
+          bloc: c.watch<FinancialScope>().recentWalletActivity,
+          onViewStatement: () => c.go('/wallet'),
+        ),
+        _gap,
+        const AccountActivityPanel(),
         _gap,
         Text('Explore opportunities', style: Theme.of(c).textTheme.titleLarge),
         const SizedBox(height: 16),
@@ -775,15 +785,10 @@ class PortfolioPage extends StatelessWidget {
                   onPressed: () => c.go('/shipments'),
                 ),
               )
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (json.hasMore)
-                    const ShehnatCallout(
-                      message: 'More positions are available. Load more or refresh for the latest records.',
-                    ),
-                  for (final h in items)
-                    Padding(
+            : HoldingFilter(
+                key: ObjectKey(c.read<FinancialScope>()),
+                portfolio: json,
+                tile: (h) => Padding(
                       padding: const EdgeInsets.only(bottom: 16),
                       child: ShehnatPanel(
                         title: h.name,
@@ -794,6 +799,7 @@ class PortfolioPage extends StatelessWidget {
                               'Contributed · USD ${_amount(h.contributedCents)}',
                             ),
                             const SizedBox(height: 8),
+                            Text(InvestorStrings.of(c).listingStatus(h.status)),
                             Text('Shipment stage ${h.stage}'),
                             if(h.versionId!=null)SelectableText('Holding revision: ${h.versionId}'),
                             const SizedBox(height: 16),
@@ -806,7 +812,6 @@ class PortfolioPage extends StatelessWidget {
                         ),
                       ),
                     ),
-                ],
               );
       },
     ),

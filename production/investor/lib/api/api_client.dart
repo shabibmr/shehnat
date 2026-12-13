@@ -328,6 +328,8 @@ class InvestorApi {
       _client.getJson(before==null?'/api/v1/me/equity/treasury':
         Uri(path:'/api/v1/me/equity/treasury',queryParameters:{'before':before}).toString());
 
+  Future<Map<String, dynamic>> accountActivity() => _client.getJson('/api/v1/me/activity');
+
   Future<Map<String, dynamic>> topUpHistory({String? before}) =>
       _client.getJson(before==null?'/api/v1/me/wallet/top-ups':
         Uri(path:'/api/v1/me/wallet/top-ups',queryParameters:{'before':before}).toString());
@@ -344,12 +346,16 @@ class InvestorApi {
     String? before,
     String? kind,
     String? direction,
+    String? from,
+    String? through,
   }) {
     final query = <String, String>{
       'limit': ?limit?.toString(),
       'before': ?before,
       'kind': ?kind,
       'direction': ?direction,
+      'from': ?from,
+      'through': ?through,
     };
     final path = query.isEmpty
         ? '/api/v1/me/wallet/transactions'

@@ -5,10 +5,10 @@ import type {ShareholderReview} from '../api/endpoints';
 import {ShareholderReviewPanel} from './ShareholderReviewPanel';
 vi.mock('../api/endpoints',()=>({api:{shareholderReview:vi.fn(),saveShareholderReview:vi.fn()}}));
 const base:ShareholderReview={buyerPartyId:'buyer',buyerName:'Synthetic buyer',buyerEligible:true,waiverRequested:true,version:2,canSelectBuyer:true,canAuthorizeWaiver:true,candidates:[],hasMore:false,financialExecutionEnabled:false,financialRulesReady:true,standInCents:'20000',standInBps:2000,shareholderListing:true,managerShareholder:true,independentApprover:false};
-function render(data:ShareholderReview,version=2){
+function render(data:ShareholderReview,version=2,disabled=false){
  const client=new QueryClient({defaultOptions:{queries:{retry:false,staleTime:Infinity}}});
  client.setQueryData(['shareholder-review','review'],data);
- return renderToStaticMarkup(<QueryClientProvider client={client}><ShareholderReviewPanel id="review" reviewVersion={version}/></QueryClientProvider>);
+ return renderToStaticMarkup(<QueryClientProvider client={client}><ShareholderReviewPanel id="review" reviewVersion={version} disabled={disabled} runCommand={async command=>command()}/></QueryClientProvider>);
 }
 describe('ShareholderReviewPanel',()=>{
  it('distinguishes authorization from actual funding and displays the closed gate',()=>{
@@ -22,6 +22,9 @@ describe('ShareholderReviewPanel',()=>{
  });
  it('warns about revoked buyer and disables editing stale versions',()=>{
  const html=render({...base,buyerEligible:false},3);expect(html).toContain('no longer eligible');expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Edit shareholder review/);
+ });
+ it('disables changes while another review command is pending',()=>{
+  expect(render(base,2,true)).toMatch(/<button[^>]*disabled=""[^>]*>Edit shareholder review/);
  });
  it('does not fabricate a stand-in amount when approved parameters are missing',()=>{
  expect(render({...base,standInCents:null,financialRulesReady:false})).toContain('Unavailable');
