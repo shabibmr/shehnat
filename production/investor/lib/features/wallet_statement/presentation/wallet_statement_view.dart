@@ -11,6 +11,7 @@ import 'package:shehnat_investor/participation/data.dart';
 import 'bloc/wallet_statement_bloc.dart';
 import 'bloc/wallet_statement_event.dart';
 import 'bloc/wallet_statement_state.dart';
+import 'statement_totals_panel.dart';
 
 class WalletStatementView extends StatefulWidget {
   const WalletStatementView({super.key, required this.bloc});
@@ -96,6 +97,10 @@ class _WalletStatementViewState extends State<WalletStatementView> {
         ),
         if (state.period case final period?)
           Text(InvestorStrings.of(context).appliedPeriod(period.from,period.through)),
+        if (state.totals case final totals?)
+          StatementTotalsPanel(totals: totals)
+        else if (state.period != null && !state.loading && state.error == null)
+          ShehnatCallout(message: InvestorStrings.of(context).totalsUnavailable),
         if (state.loading) const InvestorLoading(showLabel:false),
         if (state.error != null) ...[
           InvestorNotice(lead: 'Unable to load statement', message: participationError(state.error!)),
