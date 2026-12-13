@@ -2969,8 +2969,10 @@ export interface paths {
                 query?: {
                     before?: string;
                     direction?: "credit" | "debit";
+                    from?: string;
                     kind?: string;
                     limit?: string;
+                    through?: string;
                 };
                 header?: never;
                 path?: never;
