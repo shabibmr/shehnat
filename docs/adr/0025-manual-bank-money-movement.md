@@ -23,11 +23,12 @@ The party is any approved Investor or Deal Broker, including one who is a Shareh
 
 1. The party requests; the amount is held at once (built).
 2. Finance approves, and the owner also for USD 10,000 and above (built).
-3. Finance sends the transfer at the bank, then records the bank reference, date sent and proof.
-4. A different finance user or the owner confirms. The held amount leaves the ledger and the Withdrawal becomes `paid`.
-5. If the transfer fails or is returned before confirmation, staff record the failure, a second person confirms, and the held amount returns to the Wallet.
+3. A finance user claims the Withdrawal before sending anything. It becomes `processing`, so nobody else can pay or reject it. The claimant, or the owner, may release the claim if no money was sent.
+4. The claimant sends the transfer at the bank, then records the bank reference, date sent and proof.
+5. A different finance user or the owner confirms. The held amount leaves the ledger and the Withdrawal becomes `paid`.
+6. If the transfer fails or is returned before confirmation, staff record the failure, a second person confirms, and the held amount returns to the Wallet.
 
-Recording and confirming are two more steps after approval, not a replacement for it. Once a transfer is recorded as sent, the Withdrawal cannot be rejected.
+Claiming, recording and confirming come after approval and do not replace it. A claimed Withdrawal cannot be rejected.
 
 ### Rules
 
@@ -35,7 +36,7 @@ Recording and confirming are two more steps after approval, not a replacement fo
 - A bank reference on a receiving account is credited once, using the existing incoming-payment claim registry shared with Shipment receipts.
 - Posted entries are never edited or deleted. A mistake is corrected by a reversal, itself recorded by one person and approved by another. A reversal cannot make a Wallet negative.
 - Staff cannot debit a Wallet for a Withdrawal the party did not request.
-- Country, KYC, restriction and eligibility checks run when an entry is recorded and again when it is approved.
+- Country, KYC, restriction and eligibility checks run when an entry is recorded and again when it is approved. For money out they run at the claim and at confirmation as paid; recording a transfer that has already left is not refused.
 - A new setting, `finance.manual_bank_enabled`, is off by default. Money out also needs the existing `finance.withdrawal_requests_enabled`. Neither switch turns on investing.
 - Manual Top-ups are stored as payment records with provider code `manual_bank`, so history and reconciliation stay the same when a gateway replaces them.
 

@@ -125,6 +125,7 @@ const messages: Record<string, string> = {
   invalid_receiving_account: 'That receiving account is not active.',
   invalid_topup_proof: 'Attach the proof again.',
   financial_execution_disabled: 'This money action is switched off.',
+  payout_claimed_by_another: 'Another staff member has claimed this payout.',
   stale_withdrawal: 'This withdrawal changed. Reload and check it again.',
   destination_changed: 'The destination bank account changed. Do not send money; reject the withdrawal instead.',
   invalid_payout_proof: 'Attach the proof again.',

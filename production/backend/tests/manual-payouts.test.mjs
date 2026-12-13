@@ -44,22 +44,29 @@ test('an approved Withdrawal is paid or returned only after a second person conf
   const pdf=Buffer.from('%PDF-1.7 synthetic transfer advice');
   const send=async(w,reference)=>{
    const up=await maker('POST',w.url+'/proof',{filename:'sent.pdf',mimeType:'application/pdf',base64:pdf.toString('base64')});assert.equal(up.statusCode,201,up.body);
-   return maker('POST',w.url,{version:2,action:'sent',bankReference:reference,sentOn:'2026-12-01',proofDocumentVersionId:up.json().documentVersionId});
+   return maker('POST',w.url,{version:3,action:'sent',bankReference:reference,sentOn:'2026-12-01',proofDocumentVersionId:up.json().documentVersionId});
   };
   assert.equal((await reviewer('GET',paid.url)).statusCode,403);
+  assert.equal((await maker('GET',paid.url)).json().canClaim,true);
+  const claim=(who,w)=>who('POST',w.url,{version:2,action:'claim'});
+  assert.equal((await claim(maker,paid)).json().status,'processing');
+  assert.equal((await claim(checker,paid)).json().code,'stale_withdrawal');
+  const reject=await checker('POST',`/api/v1/staff/withdrawals/${paid.id}/decision`,{version:3,action:'reject',reason:'Synthetic'});
+  assert.equal(reject.statusCode,409,reject.body);
   assert.equal((await maker('GET',paid.url)).json().canRecordSent,true);
   const sent=await send(paid,'OUT-A-'+run);assert.equal(sent.statusCode,200,sent.body);assert.equal(sent.json().status,'processing');
-  assert.equal((await maker('POST',paid.url,{version:3,action:'confirm'})).json().code,'independent_approval_required');
+  assert.equal((await maker('POST',paid.url,{version:4,action:'confirm'})).json().code,'independent_approval_required');
   const seen=(await checker('GET',paid.url)).json();
   assert.equal(seen.canConfirm,true);assert.equal(seen.sentByYou,false);assert.equal(seen.bankReference,'OUT-A-'+run);
   const proof=await checker('GET',paid.url+'/proof');assert.equal(proof.statusCode,200,proof.body);assert.deepEqual(proof.rawPayload,pdf);
-  const done=await checker('POST',paid.url,{version:3,action:'confirm'});assert.equal(done.json().status,'paid',done.body);
+  const done=await checker('POST',paid.url,{version:4,action:'confirm'});assert.equal(done.json().status,'paid',done.body);
   assert.equal((await paid.replay()).json().status,'paid');
 
+  assert.equal((await claim(maker,failed)).statusCode,200);
   assert.equal((await send(failed,'OUT-A-'+run)).json().code,'duplicate_bank_reference');
   assert.equal((await send(failed,'OUT-B-'+run)).statusCode,200);
-  const report=await maker('POST',failed.url,{version:3,action:'failed',reason:'Returned by bank'});assert.equal(report.json().status,'processing',report.body);
-  const returned=await checker('POST',failed.url,{version:4,action:'confirm'});assert.equal(returned.json().status,'failed',returned.body);
+  const report=await maker('POST',failed.url,{version:4,action:'failed',reason:'Returned by bank'});assert.equal(report.json().status,'processing',report.body);
+  const returned=await checker('POST',failed.url,{version:5,action:'confirm'});assert.equal(returned.json().status,'failed',returned.body);
 
   const balance=await party('GET','/api/v1/me/wallet');
   assert.equal(balance.json().walletBalanceCents,'600',balance.body);assert.equal(balance.json().withdrawalHoldCents,'0');

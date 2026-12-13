@@ -24254,10 +24254,14 @@ export interface paths {
                             bankName: string | null;
                             bankReference: string | null;
                             blockedReason: string | null;
+                            canClaim: boolean;
                             canConfirm: boolean;
                             canDismissFailure: boolean;
                             canRecordFailure: boolean;
                             canRecordSent: boolean;
+                            canRelease: boolean;
+                            claimedAt: string | null;
+                            claimedByYou: boolean;
                             confirmedAt: string | null;
                             enabled: boolean;
                             failedByYou: boolean;
@@ -24401,7 +24405,7 @@ export interface paths {
                 content: {
                     "application/json": {
                         /** @enum {string} */
-                        action: "sent" | "failed" | "dismiss_failure" | "confirm";
+                        action: "claim" | "release" | "sent" | "failed" | "dismiss_failure" | "confirm";
                         bankReference?: string;
                         proofDocumentVersionId?: string;
                         reason?: string;

@@ -31,35 +31,57 @@ BEGIN
  BEGIN PERFORM withdrawal_payout_upload_proof(maker,first,'a.pdf','application/pdf',10,repeat('a',64),'wp-off','k');
   RAISE EXCEPTION 'accepted while off'; EXCEPTION WHEN object_not_in_prerequisite_state THEN NULL; END;
  UPDATE system_settings SET value='true' WHERE key='finance.manual_bank_enabled';
- proof:=(withdrawal_payout_upload_proof(maker,first,'a.pdf','application/pdf',10,repeat('a',64),'wp-p1','k')->>'documentVersionId')::uuid;
- proof2:=(withdrawal_payout_upload_proof(maker,second,'b.pdf','application/pdf',10,repeat('b',64),'wp-p2','k')->>'documentVersionId')::uuid;
 
- -- Paid: sent by one person, confirmed by another.
- IF withdrawal_payout_command(maker,first,2,'sent','OUT-1',current_date,proof,NULL,NULL)->>'status'<>'processing' THEN RAISE EXCEPTION 'not processing'; END IF;
- IF NOT (withdrawal_payout_command(maker,first,2,'sent','OUT-1',current_date,proof,NULL,NULL)->>'replayed')::boolean THEN RAISE EXCEPTION 'sent replay'; END IF;
+ -- Claim first: it blocks rejection, and only the claimant records the transfer.
+ BEGIN PERFORM withdrawal_payout_command(maker,first,2,'sent','OUT-1',current_date,proof,NULL,NULL);
+  RAISE EXCEPTION 'sent without claim'; EXCEPTION WHEN serialization_failure THEN NULL; END;
+ PERFORM withdrawal_payout_command(maker,first,2,'claim',NULL,NULL,NULL,NULL,NULL);
+ proof:=(withdrawal_payout_upload_proof(maker,first,'a.pdf','application/pdf',10,repeat('a',64),'wp-p1','k')->>'documentVersionId')::uuid;
+ IF NOT (withdrawal_payout_command(maker,first,2,'claim',NULL,NULL,NULL,NULL,NULL)->>'replayed')::boolean THEN RAISE EXCEPTION 'claim replay'; END IF;
  BEGIN PERFORM withdrawal_decide(owner,first,3,'reject','too late');
-  RAISE EXCEPTION 'rejected after sent'; EXCEPTION WHEN serialization_failure THEN NULL; END;
- BEGIN PERFORM withdrawal_payout_command(maker,first,3,'confirm',NULL,NULL,NULL,NULL,NULL);
+  RAISE EXCEPTION 'rejected while claimed'; EXCEPTION WHEN serialization_failure THEN NULL; END;
+ BEGIN PERFORM withdrawal_payout_command(checker,first,3,'release',NULL,NULL,NULL,'not mine',NULL);
+  RAISE EXCEPTION 'released by another'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ PERFORM withdrawal_payout_command(owner,first,3,'release',NULL,NULL,NULL,'claimant away',NULL);
+ IF (SELECT status FROM withdrawals WHERE id=first)<>'approved' THEN RAISE EXCEPTION 'not released'; END IF;
+ PERFORM withdrawal_payout_command(maker,first,4,'claim',NULL,NULL,NULL,NULL,NULL);
+ BEGIN PERFORM withdrawal_payout_command(checker,first,5,'sent','OUT-1',current_date,proof,NULL,NULL);
+  RAISE EXCEPTION 'sent by another'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+
+ -- Paid: sent by the claimant, confirmed by another.
+ IF withdrawal_payout_command(maker,first,5,'sent','OUT-1',current_date,proof,NULL,NULL)->>'status'<>'processing' THEN RAISE EXCEPTION 'not processing'; END IF;
+ IF NOT (withdrawal_payout_command(maker,first,5,'sent','OUT-1',current_date,proof,NULL,NULL)->>'replayed')::boolean THEN RAISE EXCEPTION 'sent replay'; END IF;
+ BEGIN PERFORM withdrawal_payout_command(maker,first,6,'release',NULL,NULL,NULL,'x',NULL);
+  RAISE EXCEPTION 'released after sent'; EXCEPTION WHEN serialization_failure THEN NULL; END;
+ BEGIN DELETE FROM withdrawal_payouts WHERE withdrawal_id=first;
+  RAISE EXCEPTION 'sent record deleted'; EXCEPTION WHEN check_violation THEN NULL; END;
+ BEGIN PERFORM withdrawal_payout_command(maker,first,6,'confirm',NULL,NULL,NULL,NULL,NULL);
   RAISE EXCEPTION 'sender confirmed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  BEGIN UPDATE withdrawal_payouts SET confirmed_by=maker,confirmed_at=now() WHERE withdrawal_id=first;
   RAISE EXCEPTION 'sender stored as confirmer'; EXCEPTION WHEN check_violation THEN NULL; END;
  BEGIN UPDATE withdrawals SET status='paid',version=version+1 WHERE id=first;
   RAISE EXCEPTION 'paid without confirmation'; EXCEPTION WHEN raise_exception THEN IF sqlerrm NOT IN ('withdrawal hold mismatch','payout record mismatch') THEN RAISE; END IF; END;
- PERFORM withdrawal_payout_command(checker,first,3,'confirm',NULL,NULL,NULL,NULL,NULL);
- IF NOT (withdrawal_payout_command(checker,first,3,'confirm',NULL,NULL,NULL,NULL,NULL)->>'replayed')::boolean THEN RAISE EXCEPTION 'confirm replay'; END IF;
+ PERFORM withdrawal_payout_command(checker,first,6,'confirm',NULL,NULL,NULL,NULL,NULL);
+ IF NOT (withdrawal_payout_command(checker,first,6,'confirm',NULL,NULL,NULL,NULL,NULL)->>'replayed')::boolean THEN RAISE EXCEPTION 'confirm replay'; END IF;
  IF (SELECT status FROM withdrawals WHERE id=first)<>'paid' THEN RAISE EXCEPTION 'not paid'; END IF;
  IF (SELECT h.status FROM fund_holds h JOIN withdrawals w ON w.fund_hold_id=h.id WHERE w.id=first)<>'consumed' THEN RAISE EXCEPTION 'hold not consumed'; END IF;
 
  -- Failed: a mistaken report can be dismissed; a confirmed one returns the money.
- BEGIN PERFORM withdrawal_payout_command(maker,second,2,'sent','out-1',current_date,proof2,NULL,NULL);
+ PERFORM withdrawal_payout_command(maker,second,2,'claim',NULL,NULL,NULL,NULL,NULL);
+ proof2:=(withdrawal_payout_upload_proof(maker,second,'b.pdf','application/pdf',10,repeat('b',64),'wp-p2','k')->>'documentVersionId')::uuid;
+ BEGIN PERFORM withdrawal_payout_command(maker,second,3,'sent','out-1',current_date,proof2,NULL,NULL);
   RAISE EXCEPTION 'reused bank reference'; EXCEPTION WHEN unique_violation THEN NULL; END;
- PERFORM withdrawal_payout_command(maker,second,2,'sent','OUT-2',current_date,proof2,NULL,NULL);
- PERFORM withdrawal_payout_command(maker,second,3,'failed',NULL,NULL,NULL,'bank returned it',NULL);
- BEGIN PERFORM withdrawal_payout_command(maker,second,4,'confirm',NULL,NULL,NULL,NULL,NULL);
+ -- A restriction imposed after the claim does not stop the transfer being recorded, but stops 'paid'.
+ INSERT INTO party_restrictions(party_id,restriction_type,reason,effective_from,imposed_by) VALUES(party,'withdrawal_block','synthetic',now(),owner);
+ PERFORM withdrawal_payout_command(maker,second,3,'sent','OUT-2',current_date,proof2,NULL,NULL);
+ BEGIN PERFORM withdrawal_payout_command(checker,second,4,'confirm',NULL,NULL,NULL,NULL,NULL);
+  RAISE EXCEPTION 'paid while restricted'; EXCEPTION WHEN check_violation THEN NULL; END;
+ PERFORM withdrawal_payout_command(maker,second,4,'failed',NULL,NULL,NULL,'bank returned it',NULL);
+ BEGIN PERFORM withdrawal_payout_command(maker,second,5,'confirm',NULL,NULL,NULL,NULL,NULL);
   RAISE EXCEPTION 'reporter confirmed failure'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
- PERFORM withdrawal_payout_command(checker,second,4,'dismiss_failure',NULL,NULL,NULL,'bank says it arrived',NULL);
- PERFORM withdrawal_payout_command(checker,second,5,'failed',NULL,NULL,NULL,'returned after all',NULL);
- PERFORM withdrawal_payout_command(maker,second,6,'confirm',NULL,NULL,NULL,NULL,NULL);
+ PERFORM withdrawal_payout_command(checker,second,5,'dismiss_failure',NULL,NULL,NULL,'bank says it arrived',NULL);
+ PERFORM withdrawal_payout_command(checker,second,6,'failed',NULL,NULL,NULL,'returned after all',NULL);
+ PERFORM withdrawal_payout_command(maker,second,7,'confirm',NULL,NULL,NULL,NULL,NULL);
  IF (SELECT status FROM withdrawals WHERE id=second)<>'failed' THEN RAISE EXCEPTION 'not failed'; END IF;
 
  SELECT balance_cents INTO balance FROM ledger_balances WHERE account_id=wallet;

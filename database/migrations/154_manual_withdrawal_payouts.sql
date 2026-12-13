@@ -1,14 +1,17 @@
 BEGIN;
--- MB-22 (ADR 0025): after approval, one staff member records the bank transfer
--- and a different one confirms it. Confirmation moves the held amount out of
+-- MB-22 (ADR 0025): after approval, one staff member claims the Withdrawal,
+-- sends the money and records the bank transfer; a different one confirms it.
+-- Claiming blocks rejection, so the hold cannot be freed while money is moving. Confirmation moves the held amount out of
 -- the ledger (paid) or back to the Wallet (failed). Both switches must be on.
 CREATE TABLE public.withdrawal_payouts(
  withdrawal_id uuid PRIMARY KEY REFERENCES public.withdrawals(id),
- bank_reference text NOT NULL CHECK(length(btrim(bank_reference)) BETWEEN 1 AND 200),
- sent_on date NOT NULL,
- proof_document_version_id uuid NOT NULL UNIQUE REFERENCES public.document_versions(id),
- sent_by uuid NOT NULL REFERENCES public.users(id),
- sent_at timestamptz NOT NULL DEFAULT now(),
+ claimed_by uuid NOT NULL REFERENCES public.users(id),
+ claimed_at timestamptz NOT NULL DEFAULT now(),
+ bank_reference text CHECK(length(btrim(bank_reference)) BETWEEN 1 AND 200),
+ sent_on date,
+ proof_document_version_id uuid UNIQUE REFERENCES public.document_versions(id),
+ sent_by uuid REFERENCES public.users(id),
+ sent_at timestamptz,
  failure_reason text CHECK(failure_reason IS NULL OR length(btrim(failure_reason)) BETWEEN 1 AND 1000),
  failed_by uuid REFERENCES public.users(id),
  failed_at timestamptz,
@@ -16,6 +19,8 @@ CREATE TABLE public.withdrawal_payouts(
  confirmed_at timestamptz,
  CHECK((failed_by IS NULL)=(failed_at IS NULL) AND (failed_by IS NULL)=(failure_reason IS NULL)),
  CHECK((confirmed_by IS NULL)=(confirmed_at IS NULL)),
+ CHECK(num_nulls(bank_reference,sent_on,proof_document_version_id,sent_by,sent_at) IN (0,5)),
+ CHECK(sent_by IS NOT NULL OR (failed_by IS NULL AND confirmed_by IS NULL)),
  -- Whoever recorded the outcome being confirmed cannot confirm it.
  CHECK(confirmed_by IS NULL OR confirmed_by<>coalesce(failed_by,sent_by))
 );
@@ -27,14 +32,18 @@ CREATE FUNCTION public.guard_withdrawal_payout() RETURNS trigger
 LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $$
 BEGIN
  IF TG_OP='INSERT' THEN
-  IF NEW.failed_by IS NOT NULL OR NEW.confirmed_by IS NOT NULL THEN RAISE EXCEPTION 'payout starts unconfirmed' USING ERRCODE='23514'; END IF;
+  IF NEW.sent_by IS NOT NULL OR NEW.failed_by IS NOT NULL OR NEW.confirmed_by IS NOT NULL THEN RAISE EXCEPTION 'payout starts as a claim' USING ERRCODE='23514'; END IF;
   RETURN NEW;
+ END IF;
+ -- Only a claim with no transfer recorded can be released.
+ IF TG_OP='DELETE' THEN
+  IF OLD.sent_by IS NOT NULL THEN RAISE EXCEPTION 'recorded transfer cannot be removed' USING ERRCODE='23514'; END IF;
+  RETURN OLD;
  END IF;
  IF OLD.confirmed_by IS NOT NULL OR NEW.withdrawal_id<>OLD.withdrawal_id THEN RAISE EXCEPTION 'confirmed payout immutable' USING ERRCODE='23514'; END IF;
  RETURN NEW;
 END $$;
-CREATE TRIGGER guard_withdrawal_payout BEFORE INSERT OR UPDATE ON public.withdrawal_payouts FOR EACH ROW EXECUTE FUNCTION public.guard_withdrawal_payout();
-CREATE TRIGGER immutable_withdrawal_payout_delete BEFORE DELETE ON public.withdrawal_payouts FOR EACH ROW EXECUTE FUNCTION public.common_reject_mutation();
+CREATE TRIGGER guard_withdrawal_payout BEFORE INSERT OR UPDATE OR DELETE ON public.withdrawal_payouts FOR EACH ROW EXECUTE FUNCTION public.guard_withdrawal_payout();
 
 -- 055 guard, extended with the payout states. Requests and approvals are unchanged.
 CREATE OR REPLACE FUNCTION public.ledger_guard_withdrawal() RETURNS trigger
@@ -52,9 +61,11 @@ BEGIN
  ELSE
   IF (to_jsonb(OLD)-'status'-'version'-'finance_approved_by'-'owner_approved_by'-'decision_reason') IS DISTINCT FROM (to_jsonb(NEW)-'status'-'version'-'finance_approved_by'-'owner_approved_by'-'decision_reason') OR NEW.version<>OLD.version+1 THEN RAISE EXCEPTION 'withdrawal identity immutable'; END IF;
   IF NOT ((OLD.status='pending' AND NEW.status IN ('review','approved','rejected')) OR (OLD.status='review' AND NEW.status IN ('approved','rejected'))
-   OR (OLD.status='approved' AND NEW.status IN ('rejected','processing')) OR (OLD.status='processing' AND NEW.status IN ('processing','paid','failed'))) THEN RAISE EXCEPTION 'invalid withdrawal transition'; END IF;
+   OR (OLD.status='approved' AND NEW.status IN ('rejected','processing')) OR (OLD.status='processing' AND NEW.status IN ('processing','approved','paid','failed'))) THEN RAISE EXCEPTION 'invalid withdrawal transition'; END IF;
   IF OLD.finance_approved_by IS NOT NULL AND NEW.finance_approved_by IS DISTINCT FROM OLD.finance_approved_by THEN RAISE EXCEPTION 'finance decision immutable'; END IF;
   IF OLD.owner_approved_by IS NOT NULL AND NEW.owner_approved_by IS DISTINCT FROM OLD.owner_approved_by THEN RAISE EXCEPTION 'owner decision immutable'; END IF;
+  IF OLD.status='processing' AND NEW.status='approved' AND EXISTS(SELECT 1 FROM public.withdrawal_payouts WHERE withdrawal_id=NEW.id)
+  THEN RAISE EXCEPTION 'payout record mismatch'; END IF;
   IF NEW.status IN ('processing','paid','failed') THEN
    SELECT * INTO p FROM public.withdrawal_payouts WHERE withdrawal_id=NEW.id;
    IF NOT FOUND OR (NEW.status='paid' AND (p.confirmed_by IS NULL OR p.failed_by IS NOT NULL))
@@ -88,7 +99,7 @@ DECLARE party uuid; did uuid; vid uuid;
 BEGIN
  PERFORM public.treasury_require_permission(p_actor);
  IF NOT public.manual_payout_enabled() THEN RAISE EXCEPTION 'manual payout disabled' USING ERRCODE='55000'; END IF;
- SELECT party_id INTO party FROM public.withdrawals WHERE id=p_id AND status IN ('approved','processing');
+ SELECT party_id INTO party FROM public.withdrawals WHERE id=p_id AND status='processing';
  IF NOT FOUND THEN RAISE EXCEPTION 'not_found' USING ERRCODE='P0002'; END IF;
  IF p_mime IS NULL OR p_mime NOT IN ('application/pdf','image/jpeg','image/png') OR length(coalesce(p_filename,'')) NOT BETWEEN 1 AND 200
   OR p_size IS NULL OR p_size NOT BETWEEN 1 AND 5242880 OR coalesce(p_hash,'') !~ '^[0-9a-f]{64}$'
@@ -107,7 +118,7 @@ DECLARE w public.withdrawals%ROWTYPE; p public.withdrawal_payouts%ROWTYPE; h pub
  blocked text; journal uuid; external uuid; recipient uuid; repeated boolean;
 BEGIN
  PERFORM public.treasury_require_permission(p_actor);
- IF p_action IS NULL OR p_action NOT IN ('sent','failed','dismiss_failure','confirm') OR p_version IS NULL OR p_version<1
+ IF p_action IS NULL OR p_action NOT IN ('claim','release','sent','failed','dismiss_failure','confirm') OR p_version IS NULL OR p_version<1
  THEN RAISE EXCEPTION 'invalid payout command' USING ERRCODE='22023'; END IF;
  SELECT * INTO w FROM public.withdrawals WHERE id=p_id FOR UPDATE;
  IF NOT FOUND THEN RAISE EXCEPTION 'not_found' USING ERRCODE='P0002'; END IF;
@@ -115,36 +126,49 @@ BEGIN
  has_payout:=FOUND;
  -- A repeat of the command this person already completed changes nothing.
  repeated:=has_payout AND w.version=p_version+1 AND coalesce(CASE p_action
+   WHEN 'claim' THEN p.claimed_by=p_actor AND p.sent_by IS NULL
    WHEN 'sent' THEN p.sent_by=p_actor AND p.bank_reference=btrim(p_reference) AND p.sent_on=p_sent_on AND p.proof_document_version_id=p_proof
    WHEN 'failed' THEN p.failed_by=p_actor AND p.failure_reason=btrim(p_reason)
    WHEN 'confirm' THEN p.confirmed_by=p_actor END,false);
  IF repeated THEN RETURN jsonb_build_object('id',w.id,'status',w.status,'version',w.version,'replayed',true); END IF;
  IF NOT public.manual_payout_enabled() THEN RAISE EXCEPTION 'manual payout disabled' USING ERRCODE='55000'; END IF;
  IF w.version<>p_version THEN RAISE EXCEPTION 'stale withdrawal' USING ERRCODE='40001'; END IF;
- IF NOT ((p_action='sent' AND w.status='approved') OR (p_action='sent' AND w.status='processing' AND p.failed_by IS NULL)
-  OR (p_action='failed' AND w.status='processing' AND p.failed_by IS NULL)
-  OR (p_action='dismiss_failure' AND w.status='processing' AND p.failed_by IS NOT NULL)
-  OR (p_action='confirm' AND w.status='processing'))
+ IF NOT coalesce(CASE p_action
+   WHEN 'claim' THEN w.status='approved'
+   WHEN 'release' THEN w.status='processing' AND p.sent_by IS NULL
+   WHEN 'sent' THEN w.status='processing' AND p.failed_by IS NULL
+   WHEN 'failed' THEN w.status='processing' AND p.sent_by IS NOT NULL AND p.failed_by IS NULL
+   WHEN 'dismiss_failure' THEN w.status='processing' AND p.failed_by IS NOT NULL
+   WHEN 'confirm' THEN w.status='processing' AND p.sent_by IS NOT NULL END,false)
  THEN RAISE EXCEPTION 'invalid withdrawal state' USING ERRCODE='40001'; END IF;
 
- IF p_action='sent' THEN
-  IF length(btrim(coalesce(p_reference,''))) NOT BETWEEN 1 AND 200 OR p_sent_on IS NULL OR p_sent_on>(now() AT TIME ZONE 'Asia/Dubai')::date
-  THEN RAISE EXCEPTION 'invalid payout' USING ERRCODE='22023'; END IF;
+ IF p_action='claim' THEN
   blocked:=public.withdrawal_payout_block(w);
   IF blocked IS NOT NULL THEN RAISE EXCEPTION '%',blocked USING ERRCODE='23514'; END IF;
+  INSERT INTO public.withdrawal_payouts(withdrawal_id,claimed_by) VALUES(w.id,p_actor);
+  UPDATE public.withdrawals SET status='processing',version=version+1 WHERE id=w.id RETURNING * INTO w;
+ ELSIF p_action='release' THEN
+  IF p_actor<>p.claimed_by AND NOT public.common_is_owner(p_actor) THEN RAISE EXCEPTION 'payout_claimed_by_another' USING ERRCODE='42501'; END IF;
+  IF length(btrim(coalesce(p_reason,''))) NOT BETWEEN 1 AND 1000 THEN RAISE EXCEPTION 'reason required' USING ERRCODE='22023'; END IF;
+  DELETE FROM public.withdrawal_payouts WHERE withdrawal_id=w.id;
+  UPDATE public.withdrawals SET status='approved',version=version+1 WHERE id=w.id RETURNING * INTO w;
+ ELSIF p_action='sent' THEN
+  -- Recording what already left the bank is never refused for eligibility;
+  -- confirming it as paid still is.
+  IF p_actor<>p.claimed_by THEN RAISE EXCEPTION 'payout_claimed_by_another' USING ERRCODE='42501'; END IF;
+  IF length(btrim(coalesce(p_reference,''))) NOT BETWEEN 1 AND 200 OR p_sent_on IS NULL OR p_sent_on>(now() AT TIME ZONE 'Asia/Dubai')::date
+  THEN RAISE EXCEPTION 'invalid payout' USING ERRCODE='22023'; END IF;
   IF NOT EXISTS(SELECT 1 FROM public.document_versions v JOIN public.documents d ON d.id=v.document_id
    WHERE v.id=p_proof AND d.owner_party_id=w.party_id AND d.document_type='payout_proof' AND d.status='active' AND v.scan_status='clean'
     AND (v.uploaded_by=p_actor OR v.id=p.proof_document_version_id))
    OR EXISTS(SELECT 1 FROM public.withdrawal_payouts x WHERE x.proof_document_version_id=p_proof AND x.withdrawal_id<>w.id)
   THEN RAISE EXCEPTION 'invalid_payout_proof' USING ERRCODE='23514'; END IF;
   BEGIN
-   INSERT INTO public.withdrawal_payouts(withdrawal_id,bank_reference,sent_on,proof_document_version_id,sent_by)
-   VALUES(w.id,btrim(p_reference),p_sent_on,p_proof,p_actor)
-   ON CONFLICT(withdrawal_id) DO UPDATE SET bank_reference=excluded.bank_reference,sent_on=excluded.sent_on,
-    proof_document_version_id=excluded.proof_document_version_id,sent_by=excluded.sent_by,sent_at=now();
+   UPDATE public.withdrawal_payouts SET bank_reference=btrim(p_reference),sent_on=p_sent_on,
+    proof_document_version_id=p_proof,sent_by=p_actor,sent_at=now() WHERE withdrawal_id=w.id;
   EXCEPTION WHEN unique_violation THEN RAISE EXCEPTION 'duplicate_bank_reference' USING ERRCODE='23505';
   END;
-  UPDATE public.withdrawals SET status='processing',version=version+1 WHERE id=w.id RETURNING * INTO w;
+  UPDATE public.withdrawals SET version=version+1 WHERE id=w.id RETURNING * INTO w;
  ELSIF p_action='failed' THEN
   IF length(btrim(coalesce(p_reason,''))) NOT BETWEEN 1 AND 1000 THEN RAISE EXCEPTION 'reason required' USING ERRCODE='22023'; END IF;
   UPDATE public.withdrawal_payouts SET failure_reason=btrim(p_reason),failed_by=p_actor,failed_at=now() WHERE withdrawal_id=w.id;
@@ -198,12 +222,14 @@ BEGIN
  RETURN jsonb_build_object('id',w.id,'status',w.status,'version',w.version,'amountCents',w.amount_cents::text,'enabled',on_,
   'partyNumber',party.party_number,'partyName',party.display_name,'partyLegalName',concat_ws(' ',party.first_name,party.middle_name,party.last_name),
   'bankAccountId',w.bank_account_id,'bankName',w.bank_name_snapshot,'lastFour',w.bank_last_four_snapshot,'blockedReason',blocked,
-  'bankReference',p.bank_reference,'sentOn',p.sent_on,'sentAt',p.sent_at,'sentByYou',coalesce(p.sent_by=p_actor,false),'proofMimeType',mime,
+  'bankReference',p.bank_reference,'sentOn',p.sent_on,'sentAt',p.sent_at,'sentByYou',coalesce(p.sent_by=p_actor,false),'claimedAt',p.claimed_at,'claimedByYou',coalesce(p.claimed_by=p_actor,false),'proofMimeType',mime,
   'failureReason',p.failure_reason,'failedByYou',coalesce(p.failed_by=p_actor,false),'confirmedAt',p.confirmed_at,
-  'canRecordSent',on_ AND blocked IS NULL AND (w.status='approved' OR (w.status='processing' AND p.failed_by IS NULL)),
-  'canRecordFailure',on_ AND w.status='processing' AND p.failed_by IS NULL,
+  'canClaim',on_ AND w.status='approved' AND blocked IS NULL,
+  'canRelease',on_ AND w.status='processing' AND p.sent_by IS NULL AND coalesce(p.claimed_by=p_actor OR public.common_is_owner(p_actor),false),
+  'canRecordSent',on_ AND w.status='processing' AND p.failed_by IS NULL AND coalesce(p.claimed_by=p_actor,false),
+  'canRecordFailure',on_ AND w.status='processing' AND p.sent_by IS NOT NULL AND p.failed_by IS NULL,
   'canDismissFailure',on_ AND w.status='processing' AND coalesce(p.failed_by<>p_actor,false),
-  'canConfirm',on_ AND w.status='processing' AND p_actor<>coalesce(p.failed_by,p.sent_by) AND (p.failed_by IS NOT NULL OR blocked IS NULL));
+  'canConfirm',on_ AND w.status='processing' AND coalesce(p_actor<>coalesce(p.failed_by,p.sent_by),false) AND (p.failed_by IS NOT NULL OR blocked IS NULL));
 END $$;
 
 CREATE FUNCTION public.withdrawal_payout_proof(p_actor uuid,p_id uuid,p_request text) RETURNS jsonb

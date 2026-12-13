@@ -19,13 +19,13 @@ const params=object({id:uuid});
 const status={type:'string',enum:['pending','review','approved','rejected','processing','paid','failed','cancelled']};
 const detail=object({id:uuid,status,version:integer,amountCents:cents,enabled:boolean,partyNumber:string,partyName:string,partyLegalName:string,
  bankAccountId:uuid,bankName:nullableString,lastFour:nullableString,blockedReason:nullableString,bankReference:nullableString,
- sentOn:nullableString,sentAt:nullableString,sentByYou:boolean,proofMimeType:nullableString,failureReason:nullableString,failedByYou:boolean,
- confirmedAt:nullableString,canRecordSent:boolean,canRecordFailure:boolean,canDismissFailure:boolean,canConfirm:boolean});
+ sentOn:nullableString,sentAt:nullableString,sentByYou:boolean,claimedAt:nullableString,claimedByYou:boolean,proofMimeType:nullableString,failureReason:nullableString,failedByYou:boolean,
+ confirmedAt:nullableString,canClaim:boolean,canRelease:boolean,canRecordSent:boolean,canRecordFailure:boolean,canDismissFailure:boolean,canConfirm:boolean});
 
 function fail(e:unknown):never{
  if(e instanceof ApiError)throw e;
  const code=(e as {code?:string}).code,message=(e as {message?:string}).message??'';
- if(code==='42501')throw new ApiError(403,message==='independent_approval_required'?message:'withdrawal_forbidden');
+ if(code==='42501')throw new ApiError(403,['independent_approval_required','payout_claimed_by_another'].includes(message)?message:'withdrawal_forbidden');
  if(code==='P0002')throw new ApiError(404,'not_found');
  if(code==='55000')throw new ApiError(503,'financial_execution_disabled');
  if(code==='22023')throw new ApiError(400,'invalid_request');
@@ -69,7 +69,7 @@ export function registerManualPayouts(app:FastifyInstance,pool:Pool,verify:Verif
  });
 
  app.post<{Params:{id:string};Body:{version:number;action:string;bankReference?:string;sentOn?:string;proofDocumentVersionId?:string;reason?:string}}>(base+'/payout',{schema:{security,params,
-  body:object({version,action:{type:'string',enum:['sent','failed','dismiss_failure','confirm']},bankReference:{type:'string',minLength:1,maxLength:200},
+  body:object({version,action:{type:'string',enum:['claim','release','sent','failed','dismiss_failure','confirm']},bankReference:{type:'string',minLength:1,maxLength:200},
    sentOn:{type:'string',format:'date'},proofDocumentVersionId:uuid,reason:{type:'string',minLength:1,maxLength:1000}},['version','action']),
   response:ok(object({id:uuid,status,version:integer,replayed:boolean}))}},async(req,reply)=>{
   const a=await finance(req,reply),b=req.body;

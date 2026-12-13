@@ -11,7 +11,7 @@ import {BankAccountFacts} from './BankAccountsPage';
 
 export const payoutStatuses=['approved','processing','paid','failed'];
 type Action=PayoutCommand['action'];
-const labels:Record<Action,string>={sent:'Record as sent',confirm:'Confirm outcome',failed:'Report failed or returned',dismiss_failure:'Dismiss the failure report'};
+const labels:Record<Action,string>={claim:'Claim to pay',sent:'Record as sent',release:'Release claim',confirm:'Confirm outcome',failed:'Report failed or returned',dismiss_failure:'Dismiss the failure report'};
 
 export function WithdrawalPayout({id}:{id:string}){
  const me=useMe();
@@ -48,12 +48,14 @@ function PayoutBody({payout,busy}:{payout:PayoutDetail;busy:boolean}){
  });
  const disabled=busy||save.isPending;
  const ready:Record<Action,boolean>={
+  claim:payout.canClaim,
+  release:payout.canRelease&&!!reason.trim(),
   sent:payout.canRecordSent&&!!reference.trim()&&!!sentOn&&validProof(file),
   confirm:payout.canConfirm,
   failed:payout.canRecordFailure&&!!reason.trim(),
   dismiss_failure:payout.canDismissFailure&&!!reason.trim(),
  };
- const offered=(Object.keys(labels) as Action[]).filter(a=>({sent:payout.canRecordSent,confirm:payout.canConfirm,failed:payout.canRecordFailure,dismiss_failure:payout.canDismissFailure})[a]);
+ const offered=(Object.keys(labels) as Action[]).filter(a=>({claim:payout.canClaim,release:payout.canRelease,sent:payout.canRecordSent,confirm:payout.canConfirm,failed:payout.canRecordFailure,dismiss_failure:payout.canDismissFailure})[a]);
  return <>
   <PayoutFacts payout={payout}/>
   {payout.proofMimeType&&<EvidencePreview load={()=>payoutProof(payout.id)} mime={payout.proofMimeType} label="Transfer proof"/>}
@@ -64,10 +66,11 @@ function PayoutBody({payout,busy}:{payout:PayoutDetail;busy:boolean}){
    <label className="field"><span className="label">Date sent</span><input type="date" value={sentOn} onChange={e=>{setSentOn(e.target.value);setAction(null);}}/></label>
    <label className="field"><span className="label">Proof (PDF, JPEG or PNG, up to 5 MiB)</span><input type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={e=>{setFile(e.target.files?.[0]??null);setAction(null);}}/></label>
   </fieldset>}
-  {(payout.canRecordFailure||payout.canDismissFailure)&&<label className="field"><span className="label">Reason for a failure report or its dismissal</span><textarea maxLength={1000} value={reason} disabled={disabled} onChange={e=>{setReason(e.target.value);setAction(null);}}/></label>}
+  {payout.canClaim&&<p className="muted">Claim this withdrawal before you send any money.</p>}
+  {(payout.canRelease||payout.canRecordFailure||payout.canDismissFailure)&&<label className="field"><span className="label">{payout.canRelease?'Reason for releasing the claim (only if no money was sent)':'Reason for a failure report or its dismissal'}</span><textarea maxLength={1000} value={reason} disabled={disabled} onChange={e=>{setReason(e.target.value);setAction(null);}}/></label>}
   {action===null?<p>{offered.map(a=><button key={a} type="button" className={`btn ${a==='failed'?'btn-danger':'btn-primary'}`} disabled={!ready[a]||disabled} onClick={()=>setAction(a)}>{labels[a]}</button>)}</p>
   :<div role="group" aria-label="Confirm payout step">
-   <p>{action!=='confirm'?labels[action]+'?':payout.failureReason?`${usd(payout.amountCents)} returns to the Wallet of ${payout.partyName}.`:`Confirm that ${usd(payout.amountCents)} reached ${payout.partyName}. This cannot be undone.`}</p>
+   <p>{action==='release'?'Release only if no money was sent. The withdrawal can then be claimed again or rejected.':action!=='confirm'?labels[action]+'?':payout.failureReason?`${usd(payout.amountCents)} returns to the Wallet of ${payout.partyName}.`:`Confirm that ${usd(payout.amountCents)} reached ${payout.partyName}. This cannot be undone.`}</p>
    <button type="button" className="btn btn-primary" disabled={!ready[action]||disabled} onClick={()=>save.mutate(action)}>Confirm: {labels[action].toLowerCase()}</button>{' '}
    <button type="button" className="btn btn-secondary" disabled={save.isPending} onClick={()=>setAction(null)}>Back</button>
   </div>}
@@ -82,10 +85,13 @@ export function PayoutFacts({payout}:{payout:PayoutDetail}){
   ['Failure reported',payout.failureReason??'—'],['Confirmed',dateTime(payout.confirmedAt)],
  ];
  const open=payout.status==='approved'||payout.status==='processing';
+ const sent=payout.sentOn!==null;
  const note=!open?null:
   !payout.enabled?'Manual payouts are switched off.':
-  payout.blockedReason?'Do not send money. The destination or the party is no longer eligible.':
-  payout.status==='processing'&&!payout.canConfirm&&(payout.failureReason?payout.failedByYou:payout.sentByYou)?'A different staff member must confirm what you recorded.':null;
+  payout.blockedReason?(sent?'The destination or the party is no longer eligible, so this cannot be confirmed as paid.':'Do not send money. The destination or the party is no longer eligible.'):
+  payout.status!=='processing'?null:
+  !sent?(payout.claimedByYou?null:'Another staff member has claimed this payout. Do not send money.'):
+  !payout.canConfirm&&(payout.failureReason?payout.failedByYou:payout.sentByYou)?'A different staff member must confirm what you recorded.':null;
  return <>
   <dl className="details">
    {rows.map(([label,value])=><div key={label} className="details-row"><dt>{label}</dt><dd><bdi>{value}</bdi></dd></div>)}
