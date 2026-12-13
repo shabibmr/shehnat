@@ -7,6 +7,7 @@ import {join} from 'node:path';
 import {Pool} from 'pg';
 import Fastify from 'fastify';
 import {registerStepOperations} from '../dist/step-operations.js';
+import {registerExpenseEvidence} from '../dist/expense-evidence.js';
 import {ApiError} from '../dist/auth.js';
 import {evidenceStore} from '../dist/kyc-evidence.js';
 import {assertRestrictedRuntime} from '../dist/db.js';
@@ -38,6 +39,7 @@ test('restricted PostgreSQL HTTP Step evidence: concurrent replay, encrypted sto
   app=Fastify({ajv:{customOptions:{coerceTypes:false,removeAdditional:false}}});
   app.setErrorHandler((e,req,reply)=>reply.code(e instanceof ApiError?e.statusCode:e.statusCode??500).send({code:e instanceof ApiError?e.code:'internal_error',requestId:req.id}));
   registerStepOperations(app,runtime,async token=>({issuer:'https://step-operations-ci.invalid/',subject:token,emailVerified:true,requireStaffMfa:true,secondFactor:'totp'}),store);
+  registerExpenseEvidence(app,runtime,async token=>({issuer:'https://step-operations-ci.invalid/',subject:token,emailVerified:true,requireStaffMfa:true,secondFactor:'totp'}),store);
   const path=step=>'/api/v1/shipments/'+f.shipment_id+'/steps/'+step;
   const call=(token,method,url,payload)=>app.inject({method,url,headers:{authorization:'Bearer '+token},...(payload?{payload}:{})});
   const check=async(token,method,url,status,payload)=>{const res=await call(token,method,url,payload);assert.equal(res.statusCode,status,res.body);return res};
@@ -78,6 +80,30 @@ test('restricted PostgreSQL HTTP Step evidence: concurrent replay, encrypted sto
   await assert.rejects(transition(f.second_step,4,'complete',[{documentType:'inspection_report',documentVersionId:doc}]),e=>e.code==='P0001');
   await assert.rejects(runtime.query('SELECT * FROM public.shipment_step_evidence_uploads'),e=>e.code==='42501');
   assert.equal((await owner.query('SELECT version FROM shipment_execution_runs WHERE shipment_id=$1',[f.shipment_id])).rows[0].version,4);
+  // New staff expense proof remains nonfinancial, shipment-bound and clean.
+  const expenseUrl='/api/v1/shipments/'+f.shipment_id+'/expense-evidence';
+  await check(f.finance_token,'GET',expenseUrl,403);
+  await check(f.manager_token,'GET',expenseUrl,403);
+  assert.deepEqual((await check(f.owner_token,'GET',expenseUrl,200)).json().items,[]);
+  const expenseBody={requestKey:randomUUID(),filename:'expense.pdf',mimeType:'application/pdf',base64:Buffer.from('%PDF-synthetic expense').toString('base64')};
+  await check(f.finance_token,'POST',expenseUrl,403,expenseBody);
+  await check(f.owner_token,'POST',expenseUrl,422,{...expenseBody,base64:Buffer.from('%PDF-SYNTHETIC_REJECT').toString('base64')});
+  const expenseReplies=await Promise.all([call(f.owner_token,'POST',expenseUrl,expenseBody),call(f.owner_token,'POST',expenseUrl,expenseBody)]);
+  assert.deepEqual(expenseReplies.map(x=>x.statusCode).sort(),[200,201],expenseReplies.map(x=>x.body).join('\n'));
+  const expenseDoc=expenseReplies[0].json().documentVersionId;
+  assert.equal(expenseReplies[1].json().documentVersionId,expenseDoc);
+  const expensePage=(await check(f.owner_token,'GET',expenseUrl,200)).json();
+  assert.deepEqual(expensePage.items.map(x=>x.documentVersionId),[expenseDoc]);
+  assert.equal('storageKey' in expensePage.items[0],false);
+  assert.equal((await check(f.owner_token,'POST',expenseUrl,200,expenseBody)).json().documentVersionId,expenseDoc);
+  await check(f.owner_token,'POST',expenseUrl,409,{...expenseBody,filename:'changed.pdf'});
+  assert.equal((await readdir(storage)).length,2);
+  const category=(await owner.query('SELECT id FROM expense_categories WHERE is_active ORDER BY id LIMIT 1')).rows[0].id;
+  const proposal=(await runtime.query("SELECT public.expense_propose($1,$2,NULL,$3,'unplanned','Synthetic staff evidence',100,$4,$5) result",[f.owner_id,f.shipment_id,category,expenseDoc,randomUUID()])).rows[0].result;
+  assert.equal(proposal.status,'proposed');
+  const actual=(await owner.query('SELECT shipment_id,status,evidence_version_id,actual_amount_cents::text AS cents FROM shipment_expenses WHERE id=$1',[proposal.id])).rows[0];
+  assert.deepEqual(actual,{shipment_id:f.shipment_id,status:'proposed',evidence_version_id:expenseDoc,cents:'100'});
+  await assert.rejects(runtime.query('SELECT * FROM public.shipment_expense_evidence_uploads'),e=>e.code==='42501');
   assert.equal((await owner.query('SELECT count(*)::text AS n FROM ledger_transactions')).rows[0].n,baseline);
  }finally{
   if(app)await app.close();
