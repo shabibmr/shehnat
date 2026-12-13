@@ -1,4 +1,5 @@
 import type {TreasuryAction} from './treasuryPolicy';
+import type {TreasuryDetail} from '../api/treasury';
 import {uuid} from '../api/overrun';
 const isId=(v:unknown):v is string=>typeof v==='string'&&uuid(v);
 function record(value:unknown):Record<string,unknown>{if(!value||typeof value!=='object'||Array.isArray(value))throw Error('Treasury receipt unavailable; refresh server evidence before any further action.');return value as Record<string,unknown>;}
@@ -18,4 +19,12 @@ export function compareRecordedAmounts(left:string|null|undefined,right:string|n
  if(left==null||right==null||! /^-?\d+$/.test(left)||! /^-?\d+$/.test(right))return {state:'unavailable' as const,differenceCents:null};
  const difference=BigInt(left)-BigInt(right);
  return {state:difference===0n?'equal' as const:'different' as const,differenceCents:difference.toString()};
+}
+
+// Readback of the committed domain record, not a second execution request.
+// The existing command retains the approval version on successful execution.
+export function assertTreasuryExecutionReadback(before:Pick<TreasuryDetail,'id'|'listingId'|'version'|'amountCents'>,value:unknown,after:TreasuryDetail){
+ const r=record(value);
+ assertTreasuryActionReceipt('execute',before.id,before.version??0,'',r);
+ requireReceipt(after.id===before.id&&after.listingId===before.listingId&&after.version===before.version&&after.amountCents===before.amountCents&&after.status==='executed'&&after.approvalStatus==='approved'&&after.contributionId===r.contributionId&&after.journalId===r.journalId);
 }
