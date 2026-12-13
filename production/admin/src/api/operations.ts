@@ -79,9 +79,18 @@ export function decodeExecutionReceipt(v:unknown,shipmentId:string,previousVersi
  if(str(o.shipmentId)!==shipmentId||!Number.isSafeInteger(previousVersion)||previousVersion<0||version!==previousVersion+1)throw Error('Unrecognized shipment transition receipt; refresh before retry');
  return {shipmentId,version,derivedStage};
 }
+export function expensePageCursor(page:ReturnType<typeof decodeExpenses>):string|undefined{
+ if(!page.hasMore||page.items.length!==100||new Set(page.items.map(x=>x.id)).size!==page.items.length)return undefined;
+ const last=page.items.at(-1)?.id;return last&&uuid.test(last)?last:undefined;
+}
 export const operations={
  execution:async(id:string)=>decodeExecution(await request<unknown>('GET',`/api/v1/shipments/${id}/execution`),id),
- expenses:async(id:string)=>decodeExpenses(await request<unknown>('GET',`/api/v1/shipments/${id}/expenses`)),
+ expenses:async(id:string,after?:string)=>{
+  if(after!==undefined&&!uuid.test(after))throw Error('Invalid expense cursor');
+  const result=decodeExpenses(await request<unknown>('GET','/api/v1/shipments/'+id+'/expenses'+(after?'?after='+after:'')));
+  if(new Set(result.items.map(x=>x.id)).size!==result.items.length||after&&result.items.some(x=>x.id===after))throw Error('Invalid expense page');
+  return result;
+ },
  act:async(id:string,version:number,action:Action,stepId?:string,evidence?:Evidence)=>{const body:Command={version,action,...(stepId?{stepId}:{}),...(action==='complete'&&evidence?{evidence}:{})};return decodeExecutionReceipt(await request<unknown>('POST',`/api/v1/shipments/${id}/execution`,body),id,version);},
 };
 

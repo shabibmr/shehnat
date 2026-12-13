@@ -21,6 +21,11 @@ const revisions={planRevision:{type:'string',pattern:'^(0|[1-9][0-9]{0,9})$'},ex
 const query=obj({...revisions,after:id,limit:{type:'string',pattern:'^([1-9]|[1-9][0-9]|100)$'}},['planRevision','executionVersion']);
 const security=[{bearerAuth:[]}];
 const base='/api/v1/shipments/:id/steps/:stepId';
+const historyFields={documentVersionId:id,stepId:id,documentType:str(100),planRevision:integer,executionVersion:integer,recordedAt:{type:'string',format:'date-time'},currentlyClean:flag,linked:flag};
+const historicalReceipt=obj({shipmentId:id,requestKey:id,...historyFields});
+const historicalPage=obj({shipmentId:id,items:arr(obj({...historyFields,filename:str(200)})),hasMore:flag});
+const historicalQuery=obj({after:id,limit:{type:'string',pattern:'^([1-9]|[1-9][0-9]|100)$'}},[]);
+type HistoricalLookup={requestKey:string;planRevision:number;executionVersion:number;documentType:string;filename:string;mimeType:string;sizeBytes:number;sha256:string};
 type Params={id:string;stepId:string};
 type Query={planRevision:string;executionVersion:string;after?:string;limit?:string};
 type Upload={planRevision:number;executionVersion:number;documentType:string;requestKey:string;filename:string;mimeType:string;base64:string};
@@ -54,6 +59,19 @@ export function registerStepOperations(app:FastifyInstance,pool:Pool,verify:Veri
  async function read(fn:'ops_step_assignees'|'ops_step_evidence',actorId:string,p:Params,plan:number,run:number,after:string|null,limit:number){
   try{return (await pool.query('SELECT public.'+fn+'($1,$2,$3,$4,$5,$6,$7) result',[actorId,p.id,p.stepId,plan,run,after,limit])).rows[0].result}catch(e){fail(e)}
  }
+ app.post<{Params:Params;Body:HistoricalLookup}>(base+'/evidence/receipt',{bodyLimit:4096,config:{rateLimit:{max:20,timeWindow:'1 minute'}},schema:{security,params,body:obj({requestKey:id,planRevision:integer,executionVersion:integer,documentType:str(100),filename:str(200),mimeType:mime,sizeBytes:{type:'integer',minimum:1,maximum:5242880},sha256:{type:'string',pattern:'^[0-9a-f]{64}$'}}),response:{200:historicalReceipt,...errors}}},async(req,reply)=>{
+  const a=await staffActor(req),p=req.params,b=req.body;reply.header('Cache-Control','no-store');
+  const filename=b.filename.replace(/[\\/\x00-\x1f\x7f]/g,'_');
+  try{
+   const v=(await pool.query('SELECT public.ops_step_evidence_receipt($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) result',[a.id,p.id,p.stepId,b.requestKey,b.planRevision,b.executionVersion,b.documentType,filename,b.mimeType,b.sizeBytes,b.sha256])).rows[0].result;
+   if(!v||!sameId(v.shipmentId,p.id)||!sameId(v.stepId,p.stepId)||!sameId(v.requestKey,b.requestKey)||v.planRevision!==b.planRevision||v.executionVersion!==b.executionVersion||v.documentType!==b.documentType||typeof v.documentVersionId!=='string'||!uuid.test(v.documentVersionId)||typeof v.currentlyClean!=='boolean'||typeof v.linked!=='boolean')throw new ApiError(503,'step_evidence_receipt_unavailable');
+   return v;
+  }catch(e){fail(e)}
+ });
+ app.get<{Params:{id:string};Querystring:{after?:string;limit?:string}}>('/api/v1/shipments/:id/step-evidence-history',{schema:{security,params:obj({id}),querystring:historicalQuery,response:{200:historicalPage,...errors}}},async(req,reply)=>{
+  const a=await staffActor(req);reply.header('Cache-Control','no-store');
+  try{return (await pool.query('SELECT public.ops_step_evidence_history($1,$2,$3,$4) result',[a.id,req.params.id,req.query.after??null,Number(req.query.limit??50)])).rows[0].result}catch(e){fail(e)}
+ });
  app.get<{Params:Params;Querystring:Query}>(base+'/eligible-assignees',{schema:{security,params,querystring:query,response:{200:obj({...scope,ownerKind:{type:'string',enum:['manager','operations']},currentAssignee:nullableId,canClear:flag,items:arr(obj({id,displayName:{type:'string',nullable:true}})),hasMore:flag}),...errors}}},async(req,reply)=>{
   const a=await staffActor(req),q=req.query;reply.header('Cache-Control','no-store');
   return read('ops_step_assignees',a.id,req.params,revision(q.planRevision),revision(q.executionVersion),q.after??null,Number(q.limit??50));

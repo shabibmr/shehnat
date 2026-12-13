@@ -2,6 +2,7 @@ import {captureApiSession,request} from './client';
 import {uuid} from './overrun';
 import {evidenceMime} from './operationsEvidence';
 import type {paths} from './schema';
+import {draftKey,isDraftOwner} from '../lib/draftStorage';
 type AssigneeGet=paths['/api/v1/shipments/{id}/steps/{stepId}/eligible-assignees']['get'];
 type EvidenceGet=paths['/api/v1/shipments/{id}/steps/{stepId}/evidence']['get'];
 type EvidencePost=paths['/api/v1/shipments/{id}/steps/{stepId}/evidence']['post'];
@@ -64,4 +65,46 @@ export async function uploadStepEvidence(s:StepScope,kind:string,key:string,file
  ensure();let raw='';for(let i=0;i<bytes.length;i+=8192)raw+=String.fromCharCode(...bytes.subarray(i,i+8192));
  const body:UploadBody={planRevision:s.planRevision,executionVersion:s.executionVersion,documentType:kind,requestKey:key,filename:file.name,mimeType,base64:btoa(raw)};
  const result=decodeStepReceipt(await request<UploadReceipt>('POST',url,body),s,kind);ensure();return result;
+}
+
+type HistoricalGet=paths['/api/v1/shipments/{id}/step-evidence-history']['get'];
+type HistoricalPost=paths['/api/v1/shipments/{id}/steps/{stepId}/evidence/receipt']['post'];
+function historicalFields(v:unknown){
+ const o=obj(v),recordedAt=str(o.recordedAt,80);
+ if(!Number.isFinite(Date.parse(recordedAt))||typeof o.planRevision!=='number'||!revision(o.planRevision)||typeof o.executionVersion!=='number'||!revision(o.executionVersion)||o.executionVersion<1)throw Error('Invalid historical evidence');
+ return {documentVersionId:id(o.documentVersionId),stepId:id(o.stepId),documentType:str(o.documentType,100),planRevision:o.planRevision,executionVersion:o.executionVersion,recordedAt,currentlyClean:flag(o.currentlyClean),linked:flag(o.linked)};
+}
+export function decodeStepHistory(v:unknown,shipmentId:string,after?:string){
+ const o=obj(v);if(o.shipmentId!==id(shipmentId))throw Error('Unexpected shipment evidence history');
+ const hasMore=flag(o.hasMore),items=rows(o.items,50).map(x=>({...historicalFields(x),filename:str(obj(x).filename,200)}));
+ cursor(items.map(x=>x.documentVersionId),hasMore,after);return {items,hasMore};
+}
+export async function readStepHistory(shipmentId:string,after?:string){
+ const url='/api/v1/shipments/'+id(shipmentId)+'/step-evidence-history?limit=50'+(after?'&after='+id(after):'');
+ return decodeStepHistory(await request<HistoricalGet['responses'][200]['content']['application/json']>('GET',url),shipmentId,after);
+}
+export function decodeHistoricalReceipt(v:unknown,s:SavedStepUpload){
+ const o=check(v,s);if(o.requestKey!==s.requestKey||o.documentType!==s.documentType)throw Error('Unrecognized historical receipt');
+ return {...historicalFields(o),requestKey:id(o.requestKey)};
+}
+export async function lookupStepReceipt(saved:SavedStepUpload){
+ const s=decodeSavedStepUpload(saved,saved),ensure=captureApiSession();
+ const body:HistoricalPost['requestBody']['content']['application/json']={requestKey:s.requestKey,planRevision:s.planRevision,executionVersion:s.executionVersion,documentType:s.documentType,filename:s.filename,mimeType:s.mimeType,sizeBytes:s.size,sha256:s.sha256};
+ const result=decodeHistoricalReceipt(await request<HistoricalPost['responses'][200]['content']['application/json']>('POST',base(s)+'/evidence/receipt',body),s);
+ ensure();return result;
+}
+export function savedStepUploads(storage:Parameters<typeof isDraftOwner>[0],owner:string,shipmentId:string){
+ if(!isDraftOwner(storage,owner))throw Error('Staff session changed');
+ const prefix=draftKey(owner,'step-evidence:'+id(shipmentId)+':'),items:SavedStepUpload[]=[];
+ for(let i=0;i<storage.length;i++){
+  const key=storage.key(i);if(!key?.startsWith(prefix))continue;
+  const [stepId,plan,run,...rest]=key.slice(prefix.length).split(':');
+  if(rest.length||!stepId||!plan||!run||!(/^(0|[1-9][0-9]*)$/).test(plan)||!(/^[1-9][0-9]*$/).test(run)||items.length>=100)throw Error('Invalid saved evidence scope');
+  const s={shipmentId,stepId,planRevision:Number(plan),executionVersion:Number(run)};base(s);
+  const raw=storage.getItem(key);if(raw===null)throw Error('Saved evidence request changed');
+  const saved=decodeSavedStepUpload(JSON.parse(raw),s);
+  if(items.some(x=>x.requestKey===saved.requestKey))throw Error('Duplicate saved evidence request');
+  items.push(saved);
+ }
+ return items;
 }

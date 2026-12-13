@@ -1,6 +1,6 @@
 import {describe,it,expect,vi,afterEach} from 'vitest';
 import {setTokenProvider} from './client';
-import {allowedAction,completionEvidence,decodeExecution,decodeExecutionReceipt,decodeExpenses,effectiveCompletionRequirements,canConfirmTransition,matchingEffectivePlan,executeReviewedTransition} from './operations';
+import {allowedAction,completionEvidence,decodeExecution,decodeExecutionReceipt,decodeExpenses,effectiveCompletionRequirements,canConfirmTransition,matchingEffectivePlan,executeReviewedTransition,expensePageCursor,operations} from './operations';
 const id='shipment',step={id:'step',sequence_no:1,effective_sequence_no:1,name:'Load',owner_kind:'operations',effective_owner_kind:'operations',owner_user_id:null,effective_owner_user_id:null,status:'pending',verification_required:true,completed_by:null};
 const execution=(version:number,steps:unknown[]=[step],operationsTakeover=false)=>decodeExecution({shipmentId:id,version,derivedStage:0,planRevision:2,operationsTakeover,steps,history:[]},id);
 describe('shipment operation guards',()=>{
@@ -112,4 +112,16 @@ describe('fresh shipment transition authorization',()=>{
   expect(f.mock.calls.filter(([,init])=>init?.method==='POST')).toHaveLength(1);
   expect(f).toHaveBeenCalledWith('/api/v1/shipments/'+shipment+'/execution',expect.objectContaining({method:'POST',body:JSON.stringify({version:2,action:'start',stepId})}));
  });
+});
+
+it('uses server cursor only and rejects duplicated or repeated expense page identities',async()=>{
+ const rows=Array.from({length:100},(_,i)=>({id:'01900000-0000-7000-8000-'+String(i).padStart(12,'0'),expense_kind:'unplanned',description:'Synthetic',status:'proposed',version:1,planned_amount_cents:'0',actual_amount_cents:'100',paid_cents:null,ledger_transaction_id:null,created_at:'2026-12-12T00:00:00Z'}));
+ const page={items:rows,hasMore:true,executionEnabled:false,paidCents:'0'};
+ const next=rows[99]!.id;
+ expect(expensePageCursor(decodeExpenses(page))).toBe(next);
+ expect(expensePageCursor(decodeExpenses({...page,items:rows.slice(0,1)}))).toBeUndefined();
+ const f=vi.fn(async()=>Response.json({...page,items:[rows[99]],hasMore:false}));vi.stubGlobal('fetch',f);
+ await expect(operations.expenses('shipment',next)).rejects.toThrow('Invalid expense page');
+ expect(f).toHaveBeenCalledWith('/api/v1/shipments/shipment/expenses?after='+next,expect.objectContaining({method:'GET'}));
+ await expect(operations.expenses('shipment','invalid')).rejects.toThrow('Invalid expense cursor');
 });
