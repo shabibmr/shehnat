@@ -50,6 +50,7 @@ BEGIN
  SELECT balance_cents INTO balance FROM ledger_balances WHERE account_id=wallet;
  IF balance<>0 THEN RAISE EXCEPTION 'wallet %',balance; END IF;
 
+ IF investor_top_up_history_page(u_party,NULL)->'items'->0->>'status'<>'reversed' THEN RAISE EXCEPTION 'history still says credited'; END IF;
  -- The same bank transfer can now be credited to the right party, once.
  proof:=(manual_topup_upload_proof(maker,other,'b.pdf','application/pdf',10,repeat('b',64),'rv-p2','k')->>'documentVersionId')::uuid;
  again:=(manual_topup_record(maker,other,500,'RV-ACCOUNT','RV-REF','Right Party',current_date,proof,'rv-2',NULL)->>'id')::uuid;

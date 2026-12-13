@@ -89,6 +89,7 @@ test('a recorded bank transfer credits the Wallet only after a second person app
   const reversed=await approve(owner);assert.equal(reversed.json().status,'approved',reversed.body);
   assert.equal(await balance(),'0');
   assert.equal((await maker('GET',base+'?status=approved')).json().items.find(x=>x.id===id).reversed,true);
+  assert.deepEqual((await party('GET','/api/v1/me/wallet/top-ups')).json().items.map(x=>x.status),['reversed']);
   assert.equal((await maker('POST',base+'/'+id+'/reversal',{reason:'Again'})).json().code,'topup_not_reversible');
   const redo=await maker('POST',base,{...entry,proofDocumentVersionId:again.json().documentVersionId},{'idempotency-key':'redo-'+run});
   assert.equal(redo.statusCode,201,redo.body);

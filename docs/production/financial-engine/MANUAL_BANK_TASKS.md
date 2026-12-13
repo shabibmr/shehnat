@@ -9,7 +9,7 @@ Migration numbers: 149 and 150 are reserved by PR #124. Start at 152 and recheck
 - [x] MB-01 — Owner threshold, bank charges, third-party payers, currency and spent credits decided (2026-12-14).
 - [ ] MB-02 — Legal confirmation on holding client funds. *Blocks real money, not engineering.*
 - [ ] MB-03 — Name the company receiving account(s) and the staff who record and approve.
-- [ ] MB-04 — Update the Top-up and Withdrawal entries in `GLOSSARY.md`.
+- [x] MB-04 — Update the Top-up and Withdrawal entries in `GLOSSARY.md`.
 
 ## 1. Bank accounts (needed first) — in progress on `feat/manual-bank-accounts`
 
@@ -25,7 +25,8 @@ Migration numbers: 149 and 150 are reserved by PR #124. Start at 152 and recheck
 - [x] MB-22 — Migration and commands for Withdrawals: `approved` → `processing` (claimed, then sent recorded) → `paid` or `failed`. Replaces the guard that blocks these states. Holds become `consumed` or `released`; reject is blocked once claimed.
 - [x] MB-23 — Reversal of a posted Top-up, two-person.
 - [x] MB-24 — Staff queue and detail endpoints; regenerate Admin API types.
-- [ ] MB-25 — Confirm Top-up and Withdrawal history reads correctly for both Investors and Deal Brokers, including `paid` and `failed`.
+- [x] MB-25 — Confirm Top-up and Withdrawal history reads correctly for both Investors and Deal Brokers, including `paid` and `failed`. Checked through the API for both roles and in the Investor app. The Deal Broker app has no Top-up history or Withdrawal screens.
+- [ ] MB-36 — Deal Broker app: Wallet history and Withdrawal request screens.
 
 ## 3. Admin screens
 
