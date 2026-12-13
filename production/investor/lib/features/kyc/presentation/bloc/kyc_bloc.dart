@@ -42,6 +42,16 @@ final class KycBloc extends Bloc<KycEvent,KycState> {
         case KycLoad():
           final data=await repository.load();
           if(isCurrent()) {
+            if(before.confirmed) {
+              final acknowledged=before.snapshot!.application!;
+              final matches=data.applications.where((a)=>a.id==acknowledged.id).toList();
+              // A read behind a validated submission receipt cannot reopen
+              // the old draft. A genuinely newer correction may be edited.
+              if(matches.length!=1 || matches.single.version<=acknowledged.version ||
+                  (matches.single.version==acknowledged.version+1 && matches.single.canSubmit)) {
+                throw StateError('Application read behind acknowledged submission');
+              }
+            }
             final sameDraft=data.application?.id==before.snapshot?.application?.id &&
               data.application?.version==before.snapshot?.application?.version &&
               data.application?.canSubmit==true;

@@ -7,6 +7,7 @@ import 'package:shehnat_investor/features/kyc/domain/kyc_data.dart';
 import 'package:shehnat_investor/features/kyc/presentation/bloc/kyc_bloc.dart';
 import 'package:shehnat_investor/features/kyc/presentation/bloc/kyc_event.dart';
 import 'package:shehnat_investor/features/kyc/presentation/bloc/kyc_state.dart';
+import 'package:shehnat_investor/models/records.dart';
 import 'kyc_data_test.dart' as fixture;
 
 class FakeKycRepository extends KycRepository {
@@ -42,6 +43,30 @@ Future<void> prepare(KycBloc bloc) async{
  await next(bloc,const KycConsentChanged('privacy',true),(s)=>s.accepted.length==2);
 }
 void main(){
+ test('stale read cannot reopen acknowledged draft; newer returned revision can',() async{
+  final repo=FakeKycRepository();
+  final bloc=KycBloc(repo,isCurrent:()=>true);
+  await prepare(bloc);
+  await next(bloc,KycReviewRequested(fixture.draft()),(s)=>s.review!=null&&!s.busy);
+  await next(bloc,const KycSubmit(),(s)=>s.busy);
+  final confirmed=bloc.stream.firstWhere((s)=>s.confirmed);
+  repo.pending.complete();
+  await confirmed;
+  await next(bloc,const KycLoad(),(s)=>!s.busy&&s.requiresReload);
+  expect(bloc.state.confirmed,isTrue);
+  bloc.add(KycUpload('photo_id','duplicate.pdf',Uint8List(1)));
+  await Future<void>.delayed(Duration.zero);
+  expect(repo.uploads,2);
+  final original=fixture.snapshot();
+  repo.data=KycSnapshot(const [KycApplication(id:'app',applicationType:'identity_kyc',
+    status:'returned',currentRevision:1,version:3)],original.countries,original.legal,original.profile);
+  await next(bloc,const KycLoad(),(s)=>!s.busy&&!s.requiresReload);
+  expect(bloc.state.confirmed,isFalse);
+  expect(bloc.state.snapshot?.application?.canSubmit,isTrue);
+  expect(bloc.state.accepted,isEmpty);
+  expect(repo.submits,1);
+  await bloc.close();
+ });
  test('refresh rejects wrong-type or duplicate recovered identities',() async{
   final repo=FakeKycRepository();
   final original=fixture.snapshot();
