@@ -55,7 +55,7 @@ final class WalletStatementBloc extends Bloc<WalletStatementEvent, WalletStateme
     final existing = more ? current.items : <WalletTransaction>[];
     emit(WalletStatementState(
       kind: kind, direction: direction, period: period, items: existing, nextCursor: cursor,
-      loading: !more, loadingMore: more,
+      loading: !more, loadingMore: more, totals: more ? current.totals : null,
     ));
     bool active() => !_retired && !emit.isDone && generation == _generation;
     try {
@@ -65,6 +65,11 @@ final class WalletStatementBloc extends Bloc<WalletStatementEvent, WalletStateme
       if (page.items.length > limit) {
         throw const FormatException('Wallet page exceeds the requested limit');
       }
+      final totals = page.totals;
+      if ((totals != null && !totals.matches(period)) ||
+          (more && current.totals?.identity != totals?.identity)) {
+        throw ApiException(409,'financial_snapshot_changed');
+      }
       final next = page.nextCursor;
       if (next != null && (!_uuid.hasMatch(next) || page.items.isEmpty ||
           next != page.items.last.id ||
@@ -72,7 +77,14 @@ final class WalletStatementBloc extends Bloc<WalletStatementEvent, WalletStateme
         throw const FormatException('Invalid wallet page cursor');
       }
       final pageIds=<String>{};
+      var previousId = cursor?.toLowerCase();
       for (final item in page.items) {
+        final normalizedId = item.id.toLowerCase();
+        if (period != null && (!_uuid.hasMatch(item.id) ||
+            (previousId != null && normalizedId.compareTo(previousId) >= 0))) {
+          throw ApiException(409,'financial_snapshot_changed');
+        }
+        previousId = normalizedId;
         if(!pageIds.add(item.id)){
           throw const FormatException('Duplicate wallet transaction in a single page');
         }
@@ -85,20 +97,52 @@ final class WalletStatementBloc extends Bloc<WalletStatementEvent, WalletStateme
           throw const FormatException('Unexpected wallet transaction');
         }
       }
+      if (totals != null && more && page.items.isEmpty) {
+        throw ApiException(409,'financial_snapshot_changed');
+      }
       final merged = <String, WalletTransaction>{
         for (final item in existing) item.id: item,
         for (final item in page.items) item.id: item,
       };
+      if (totals != null) {
+        final size = BigInt.from(merged.length);
+        final count = BigInt.parse(totals.count);
+        if (size > count || (next != null && size >= count)) {
+          throw ApiException(409,'financial_snapshot_changed');
+        }
+        var credits = BigInt.zero, debits = BigInt.zero;
+        for (final row in merged.values) {
+          final amount = BigInt.parse(row.amountCents);
+          if (amount.isNegative) {
+            debits -= amount;
+          } else {
+            credits += amount;
+          }
+        }
+        final totalCredits = BigInt.parse(totals.credits);
+        final totalDebits = BigInt.parse(totals.debits);
+        // Every filtered or partial page is a subset of the period journals.
+        if (credits > totalCredits || debits > totalDebits ||
+            (next == null && kind == null &&
+             ((direction == null && size != count) ||
+              (direction != 'debit' && credits != totalCredits) ||
+              (direction != 'credit' && debits != totalDebits)))) {
+          throw ApiException(409,'financial_snapshot_changed');
+        }
+      }
       emit(WalletStatementState(kind: kind, direction: direction, period: period,
-        items: merged.values.toList(), nextCursor: next));
+        items: merged.values.toList(), nextCursor: next, totals: more ? current.totals : totals));
     } catch (error) {
       if (!active()) return;
       // Do not retain sensitive records after a session/authorization failure.
       final denied = error is SessionRevoked ||
+          (period != null && error is FormatException) ||
+          (error is ApiException && (error.code == 'financial_snapshot_changed' || error.status == 404 || error.status == 409)) ||
           (error is ApiException && (error.status == 401 || error.status == 403));
       emit(WalletStatementState(kind: kind, direction: direction, period: period,
         items: more && !denied ? existing : const [],
         nextCursor: more && !denied ? cursor : null,
+        totals: more && !denied ? current.totals : null,
         error: !more || denied ? error : null,
         pageError: more && !denied ? error : null,
       ));

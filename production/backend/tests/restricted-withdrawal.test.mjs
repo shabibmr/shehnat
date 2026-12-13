@@ -98,6 +98,11 @@ test('reviewed withdrawal HTTP: masked ownership, closed gate, bank review, coun
   assert.equal(await balance(),'900');
   assert.equal((await owner.query("SELECT count(*)::int n FROM withdrawals WHERE party_id=$1",[p])).rows[0].n,1);
   const hold=(await owner.query("SELECT h.amount_cents::text,h.status FROM withdrawals w JOIN fund_holds h ON h.id=w.fund_hold_id WHERE w.id=$1",[created.id])).rows[0];
+  const statement=await call(first,'GET','/api/v1/me/wallet/transactions?from=2000-01-01&through=9999-12-31');
+  assert.equal(statement.statusCode,200,statement.body);
+  assert.equal(statement.json().summary.closingCents,'900');
+  assert.equal(statement.json().summary.withdrawalHoldCents,'100');
+  assert.equal(statement.json().summary.complianceHoldCents,'0');
   assert.deepEqual(hold,{amount_cents:'100',status:'held'});
   await owner.query("UPDATE system_settings SET value='false'::jsonb WHERE key='finance.withdrawal_requests_enabled'");opened=false;
   assert.equal((await call(first,'POST',reviewed,body,key)).json().id,created.id);

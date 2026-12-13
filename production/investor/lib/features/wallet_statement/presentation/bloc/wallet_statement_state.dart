@@ -1,9 +1,11 @@
+import 'package:shehnat_investor/features/wallet_statement/domain/statement_totals.dart';
 import 'package:shehnat_investor/features/wallet_statement/domain/statement_period.dart';
 import 'package:shehnat_investor/models/records.dart';
 
 final class WalletStatementState {
   WalletStatementState({
     this.period,
+    this.totals,
     this.kind,
     this.direction,
     List<WalletTransaction> items = const [],
@@ -14,6 +16,7 @@ final class WalletStatementState {
     this.pageError,
   }) : items = List.unmodifiable(items);
   final StatementPeriod? period;
+  final StatementTotals? totals;
   final String? kind, direction, nextCursor;
   final List<WalletTransaction> items;
   final bool loading, loadingMore;
