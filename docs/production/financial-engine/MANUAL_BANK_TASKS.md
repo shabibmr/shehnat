@@ -20,8 +20,8 @@ Migration numbers: 149 and 150 are reserved by PR #124. Start at 152 and recheck
 
 ## 2. Database and backend
 
-- [ ] MB-20 — Migration: manual entry table, setting `finance.manual_bank_enabled` (false), proof document type, restricted grants.
-- [ ] MB-21 — Record, approve and reject a Top-up. Approval posts `external` → Wallet, writes the payment records (`manual_bank`), claims the bank reference, audits and notifies, all in one transaction.
+- [x] MB-20 — Migration: manual entry table, setting `finance.manual_bank_enabled` (false), proof document type, restricted grants.
+- [x] MB-21 — Record, approve and reject a Top-up. Approval posts `external` → Wallet, writes the payment records (`manual_bank`), claims the bank reference, audits and notifies, all in one transaction.
 - [ ] MB-22 — Migration and commands for Withdrawals: `approved` → `processing` (sent recorded) → `paid` or `failed`. Replaces the guard that blocks these states. Holds become `consumed` or `released`; reject is blocked after `approved`.
 - [ ] MB-23 — Reversal of a posted Top-up, two-person.
 - [ ] MB-24 — Staff queue and detail endpoints; regenerate Admin API types.
@@ -29,8 +29,8 @@ Migration numbers: 149 and 150 are reserved by PR #124. Start at 152 and recheck
 
 ## 3. Admin screens
 
-- [ ] MB-30 — Record a Top-up: find party, enter details, upload proof.
-- [ ] MB-31 — Approval queue; approve is unavailable to the person who recorded it.
+- [x] MB-30 — Record a Top-up: find party, enter details, upload proof.
+- [x] MB-31 — Approval queue; approve is unavailable to the person who recorded it.
 - [ ] MB-32 — On an approved Withdrawal: record sent or failed, and confirm.
 - [ ] MB-33 — History with reversal request and approval.
 
