@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {projectNotificationInbox,projectNotificationRead} from '../dist/notifications.js';
+import {Pool} from 'pg';
+import {acknowledgeNotification,projectNotificationInbox,projectNotificationRead} from '../dist/notifications.js';
 const id='00000000-0000-7000-8000-000000000002',older='00000000-0000-7000-8000-000000000001',date='2026-12-12T00:00:00.123456+00:00';
 const row={id,created_at:date,delivered_at:date,read_at:null};
 const page={items:[row],nextCursor:null,unreadCount:'9007199254740993'};
@@ -15,4 +16,49 @@ test('customer notification projection refuses invalid cursors, duplicate rows, 
  }
  assert.throws(()=>projectNotificationInbox(page,id),/notification_inbox_unavailable/);
  assert.throws(()=>projectNotificationRead({id:older,readAt:date},id),/notification_inbox_unavailable/);
+});
+
+test('read receipt validation rolls back malformed response before commit',async()=>{
+ const calls=[],releases=[];
+ const pool={async connect(){return {async query(sql,args){calls.push([sql,args]);return {rows:sql.startsWith('SELECT')?[{result:{id:older,readAt:date}}]:[]}},release(discard){releases.push(discard)}}}};
+ await assert.rejects(acknowledgeNotification(pool,older,id),/notification_inbox_unavailable/);
+ assert.deepEqual(calls.map(x=>x[0]),['BEGIN ISOLATION LEVEL READ COMMITTED','SELECT public.investor_notification_read($1,$2) result','ROLLBACK']);
+ assert.deepEqual(releases,[undefined]);
+});
+const runtimeUrl=process.env.RESTRICTED_ONBOARDING_DATABASE_URL,ownerUrl=process.env.DATABASE_URL;
+test('restricted inbox read locks actor, rolls back and replays first receipt across sessions',{skip:!runtimeUrl||!ownerUrl},async()=>{
+ const db=new URL(ownerUrl),restricted=new URL(runtimeUrl);
+ assert.equal(process.env.GITHUB_ACTIONS,'true');assert.equal(db.hostname,'127.0.0.1');assert.equal(restricted.hostname,db.hostname);assert.equal(restricted.port,db.port);assert.equal(db.port,process.env.CI_PG_PORT);assert.equal(restricted.pathname,db.pathname);assert.ok(['/shehnat_ci','/adm006_validation'].includes(db.pathname));
+ const owner=new Pool({connectionString:ownerUrl}),runtime=new Pool({connectionString:runtimeUrl});
+ let u,p,n;let lock,first,second;
+ try{
+  u=(await owner.query("INSERT INTO users(email,password_hash,account_type,status) VALUES(uuidv7()||'@example.invalid','test','customer','active') RETURNING id")).rows[0].id;
+  p=(await owner.query("INSERT INTO parties(user_id,party_number,first_name,display_name,status,kyc_status) VALUES($1,left(uuidv7()::text,30),'Synthetic','Inbox concurrency','active','pending') RETURNING id",[u])).rows[0].id;
+  n=(await owner.query("INSERT INTO notifications(recipient_user_id,channel,template_code,dedupe_key,status,delivered_at) VALUES($1,'in_app','synthetic',uuidv7()::text,'delivered',now()) RETURNING id",[u])).rows[0].id;
+  lock=await owner.connect();first=await runtime.connect();second=await runtime.connect();
+  const read=c=>c.query('SELECT public.investor_notification_read($1,$2) result',[u,n]);
+  const persisted=async()=>(await owner.query('SELECT read_at FROM notifications WHERE id=$1',[n])).rows[0].read_at;
+  for(const [table,key] of [['users',u],['parties',p]]){
+   await lock.query('BEGIN');
+   try{await lock.query('SELECT id FROM '+table+' WHERE id=$1 FOR UPDATE',[key]);await assert.rejects(read(first),e=>e.code==='55P03');assert.equal(await persisted(),null)}finally{await lock.query('ROLLBACK')}
+  }
+  await first.query('BEGIN');
+  await read(first);assert.equal(await persisted(),null);await first.query('ROLLBACK');assert.equal(await persisted(),null);
+  await first.query('BEGIN');
+  const original=(await read(first)).rows[0].result;
+  await second.query("SET lock_timeout='5s'");
+  const waiting=read(second);waiting.catch(()=>{});
+  await first.query('COMMIT');
+  const replay=(await waiting).rows[0].result;
+  assert.deepEqual(replay,original);assert.ok(await persisted());
+  await owner.query("UPDATE users SET status='suspended' WHERE id=$1",[u]);
+  await assert.rejects(read(first),e=>e.code==='42501');
+  await assert.rejects(first.query('SELECT public.investor_inbox($1,NULL,false)',[u]),e=>e.code==='42501');
+ }finally{
+  for(const client of [lock,first,second])if(client){try{await client.query('ROLLBACK')}finally{client.release()}}
+  if(n)await owner.query('DELETE FROM notifications WHERE id=$1',[n]);
+  if(p)await owner.query('DELETE FROM parties WHERE id=$1',[p]);
+  if(u)await owner.query('DELETE FROM users WHERE id=$1',[u]);
+  await runtime.end();await owner.end();
+ }
 });

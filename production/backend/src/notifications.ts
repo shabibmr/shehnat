@@ -45,6 +45,10 @@ export function projectNotificationRead(value:unknown,id:string){
  if(!value||typeof value!=='object'||!('id' in value)||!validId(value.id)||typeof id!=='string'||value.id!==id.toLowerCase()||!('readAt' in value)||!timestamp(value.readAt))throw unavailable();
  return {id:value.id,readAt:value.readAt};
 }
+/** Validate the receipt within the same transaction as the read mutation. */
+export function acknowledgeNotification(pool:Pool,actorId:string,id:string){
+ return tx(pool,async c=>{const {rows}=await c.query('SELECT public.investor_notification_read($1,$2) result',[actorId,id]);if(rows.length!==1)throw unavailable();return projectNotificationRead(rows[0].result,id)});
+}
 export function registerNotifications(app:FastifyInstance,pool:Pool,verify:Verify){
  app.get<{Querystring:{before?:string;unread?:string}}>('/api/v1/me/notifications',{
   schema:{security,querystring:{type:'object',additionalProperties:false,properties:{before:uuid,unread:{type:'string',enum:['true','false']}}}}
@@ -56,6 +60,6 @@ export function registerNotifications(app:FastifyInstance,pool:Pool,verify:Verif
   schema:{security,params:{type:'object',additionalProperties:false,required:['id'],properties:{id:uuid}}}
  },async(req,reply)=>{
   const a=await actor(req,pool,verify);customer(a);reply.header('Cache-Control','no-store');
-  try{return await tx(pool,async c=>{const {rows}=await c.query('SELECT public.investor_notification_read($1,$2) result',[a.id,req.params.id]);if(rows.length!==1)throw unavailable();return projectNotificationRead(rows[0].result,req.params.id)})}catch(e){fail(e)}
+  try{return await acknowledgeNotification(pool,a.id,req.params.id)}catch(e){fail(e)}
  });
 }
