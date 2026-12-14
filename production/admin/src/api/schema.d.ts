@@ -10757,7 +10757,7 @@ export interface paths {
                 content: {
                     "application/json": {
                         /** @enum {string} */
-                        family: "sales" | "overrun";
+                        family: "sales" | "overrun" | "settlement";
                         key: string;
                         kind: string;
                         payload: Record<string, never>;
