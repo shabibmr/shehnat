@@ -13,6 +13,10 @@ export const payoutStatuses=['approved','processing','paid','failed'];
 type Action=PayoutCommand['action'];
 const labels:Record<Action,string>={claim:'Claim to pay',sent:'Record as sent',release:'Release claim',confirm:'Confirm outcome',failed:'Report failed or returned',dismiss_failure:'Dismiss the failure report'};
 
+// The server refuses an empty reason, so claim and confirm send none.
+export const commandBody=(version:number,action:Exclude<Action,'sent'>,reason:string):PayoutCommand=>
+ action==='claim'||action==='confirm'?{version,action}:{version,action,reason:reason.trim()};
+
 export function WithdrawalPayout({id}:{id:string}){
  const me=useMe();
  const allowed=me.permissions.includes('treasury.manage');
@@ -41,7 +45,7 @@ function PayoutBody({payout,busy}:{payout:PayoutDetail;busy:boolean}){
     const proof=await uploadPayoutProof(payout.id,{filename:file.name,mimeType:file.type,base64:await base64(file)});
     return payoutCommand(payout.id,{version,action:chosen,bankReference:reference.trim(),sentOn,proofDocumentVersionId:proof.documentVersionId});
    }
-   return payoutCommand(payout.id,chosen==='confirm'?{version,action:chosen}:{version,action:chosen,reason:reason.trim()});
+   return payoutCommand(payout.id,commandBody(version,chosen,reason));
   },
   retry:false,
   onSettled:()=>Promise.all([qc.invalidateQueries({queryKey:['payout',me.id,payout.id]}),qc.invalidateQueries({queryKey:['treasury-withdrawals']})]),

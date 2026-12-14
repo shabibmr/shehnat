@@ -25,7 +25,7 @@ const detail=object({id:uuid,status,version:integer,amountCents:cents,enabled:bo
 function fail(e:unknown):never{
  if(e instanceof ApiError)throw e;
  const code=(e as {code?:string}).code,message=(e as {message?:string}).message??'';
- if(code==='42501')throw new ApiError(403,['independent_approval_required','payout_claimed_by_another'].includes(message)?message:'withdrawal_forbidden');
+ if(code==='42501')throw new ApiError(403,['independent_approval_required','payout_claimed_by_another','owner_required'].includes(message)?message:'withdrawal_forbidden');
  if(code==='P0002')throw new ApiError(404,'not_found');
  if(code==='55000')throw new ApiError(503,'financial_execution_disabled');
  if(code==='22023')throw new ApiError(400,'invalid_request');

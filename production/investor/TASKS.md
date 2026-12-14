@@ -28,7 +28,7 @@
 | INV-09 | P0 | Participation hardening | Reviewed exact-cent contributions, immutable receipt and durable replay | #62; exact consolidated browser pending | Scoped engineering merged | Funding gate approval, actual browser command locks and investment disclosures |
 | INV-10 | P1 | Portfolio progress, posted returns and pagination | Version-pinned holdings, summaries, progress and returns | #66/#81; #89 11/11 | Merged `2634354`, `5b55a2b`, `71efd6e` | Full-account performance and real settlement posting / statement acceptance |
 | INV-11 | P1 | Wallet history and filters | Own net-per-journal rows, supported filters and shared refresh | #81; #89 11/11 | Merged `5b55a2b`, `71efd6e` | Date range, receipts, exports and UAT |
-| INV-12 | P1 | Add funds | Owned keyset payment history | #69 10/10 at `e5b65a94`; #89 11/11 | Merged `21607d8`, `71efd6e` | Approved provider and verified credit, reconciliation and UAT |
+| INV-12 | P1 | Add funds | Owned payment history/refresh; staff-recorded USD top-ups, independent wallet credit and reversals | Merged #110/#133/#137; draft #138 prior PG17/18 249/249 each | ADR 0025 merged; #138 acceptance pending | MB-02/03/46, BE-25-R1/POL-04/05, customer pending status/instructions, external receipt and UAT |
 | INV-13 | P1 | Bank accounts and withdrawals | Reviewed request, verified bank selection, internal hold, read fencing | #70; #89 11/11 | Merged `0b9548c`, `71efd6e` | Bank onboarding/pagination, external payout provider and rules |
 | INV-14 | P1 | Inbox and delivery | Own paged inbox, mark-read receipt and authoritative unread count | #72; #89 11/11 | Merged `f79db67`, `71efd6e` | Cross-device sync, approved catalogue/channels and worker UAT |
 | INV-15 | P2 | Equity and Treasury | Server-authorized own posted distributions | #73 10/10 at `f2f0cf35` | Merged `bf69210` | Approved valuation, allocation, Reserve and real financial reconciliation |
@@ -130,6 +130,7 @@ Investor source audited against main at `8090742` (20 incoming commits during re
 ### INV-10 — Portfolio (P1)
 - Main baseline: own portfolio and contribution read screens show stage, recorded contributions/refunds and journal references; partial-page warning. Backend `investor-read.ts` already supports limit/offset for portfolio and holdings, GET /listings/:id/progress and GET /me/returns; migration 050 and investor-read regression tests provide a foundation.
 - Portfolio and holding pages consume version-pinned progress, cycle changes (#116), collection projections (#119) and posted allocations. See docs/PORTFOLIO_BATCH07.md for pagination and outstanding statements, concurrency and settlement approval.
+- A04-01 draft #140: portfolio account totals and per-holding gross/refund/net, status-filter navigation, exact-cent reconciliation and duplicate/stale page rejection. Initial HEAD `f6e08bce` passed analysis and 257 tests; one mobile journey failed because its tap was below the expanded summary viewport. Candidate scroll correction and route/repository regressions require fresh CI. Keep INV-10 partial: performance, restricted concurrent data verification and settlement acceptance remain open.
 
 **INV-10 candidate (11 December 2026):** read-only client integration for existing progress and posted-return endpoints, typed exact-cent records, session-owned read BLoCs, paginated portfolio/holdings/returns with deduplication, retained records on page failure and refresh generation fencing. Offset pagination is not a snapshot under concurrent inserts; refresh for current records. Backend aggregation correction is separately in PR #65; verify reconciliation and multiple approved-version grouping against real PostgreSQL before sign-off. No money command or gate change. CI and live UAT not yet verified.
 
@@ -353,3 +354,11 @@ INV-08 retains the five-journal preview. INV-10 adds listing filters and rejects
 ### INV-11 · B10-15 wallet statement reconciliation
 
 The dated read now covers exact opening and closing balances, gross credits and debits by net journal, separate closing holds and a snapshot reference. Filtered pages retain the account totals. Pending acceptance includes live reconciliation, performance at scale and accessible export. B10-17–19 and B10-23–25 remain separate.
+
+### INV-12 — B05 manual-bank reconciliation
+
+All B05-01–20 reconciled in [Batch 05 matrix](docs/WALLET_FUNDING_BATCH05.md). Draft #138 adds exact receipt linkage, evidence/reconciliation safeguards, noncertifying operator command and reconciled read-only funding notice. Prior PG17/18 passed 249/249 each; integrated CI and final acceptance outstanding. INV-11/13 and all other parent tasks retained. No release authorization.
+
+
+### INV-15 — A05 scoped candidate (#141)
+Loaded own posted distribution history: UTC inclusive date filters, exact loaded matching subtotal, typed English copy, reference search and optional posting-date sort limited to loaded rows. No authoritative period statement or account-wide balance claimed. EQ-09/12 and B09-09/20 remain partial; GAP-078/079 remain open. EQ-01/04/07 remain partial; EQ-02/03/08/11 depend on authoritative capital, execution or document contracts; EQ-05/06/10 remain outstanding. IBD-14–21 retained; no policy or financial execution change. Historical financial rule drafts are not substitutes for approved v1.1 or subsequent owner decisions. #135 shared presentation/localization coordination remains required. Prior HEAD a141191789c556bc0394cb026cf473608b480122 strict analysis and Flutter tests passed (151338316510); Web and iOS deferred, Android pending at inspection. New candidate evidence pending; preserve browser acceptance and staging UAT.

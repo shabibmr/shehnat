@@ -216,6 +216,12 @@ test('restricted ordinary manager deposit: permission, exact amount, replay, gat
    assert.equal((await call('GET',detail,manager)).statusCode,404);
   };
   await checkPortfolio(false);
+  const beforeCancellationPortfolio=await call('GET',portfolio+'?limit=1',investor);
+  assert.equal(beforeCancellationPortfolio.statusCode,200,beforeCancellationPortfolio.body);
+  const priorPortfolio=beforeCancellationPortfolio.json();
+  assert.match(priorPortfolio.snapshot,/^[0-9a-f]{64}$/);
+  assert.equal(priorPortfolio.summary.contributedCents,'20000');
+  assert.equal(priorPortfolio.summary.refundedCents,'0');
   // Positive restricted-runtime reads against the actual posted fixture.
   const progress=await call('GET',listing+'/progress',investor);
   assert.equal(progress.statusCode,200,progress.body);
@@ -296,7 +302,39 @@ test('restricted ordinary manager deposit: permission, exact amount, replay, gat
   const proposed=await cancellation(f.maker_id,null,version,'propose');
   const accepted=await cancellation(f.checker_id,proposed.id,proposed.version,'approve');
   await setup.query("UPDATE system_settings SET value='true'::jsonb WHERE key='finance.cancellation_refunds_enabled'");
+  // A restricted HTTP read overlapping the disposable cancellation may see
+  // either committed state, but not a mixture of rows, totals and fingerprint.
+  const overlappingRead=call('GET',portfolio+'?limit=1',investor);
   const executed=await cancellation(f.checker_id,accepted.id,accepted.version,'execute');assert.equal(executed.status,'executed');
+  const overlapping=await overlappingRead;
+  assert.equal(overlapping.statusCode,200,overlapping.body);
+  const concurrentPage=overlapping.json();
+  assert.equal(concurrentPage.items.length,1);
+  assert.equal(concurrentPage.summary.holdingCount,'1');
+  assert.equal(concurrentPage.summary.contributedCents,'20000');
+  assert.equal(concurrentPage.items[0].contributed_cents,'20000');
+  assert.ok(['0','20000'].includes(concurrentPage.summary.refundedCents));
+  assert.equal(concurrentPage.items[0].refunded_cents,concurrentPage.summary.refundedCents);
+  const refundObserved=concurrentPage.summary.refundedCents==='20000';
+  assert.deepEqual(concurrentPage.summary.statusCounts,refundObserved
+    ? {live:'0',completed:'0',other:'1'}
+    : {live:'1',completed:'0',other:'0'});
+  if(!refundObserved)assert.equal(concurrentPage.snapshot,priorPortfolio.snapshot);
+  else assert.notEqual(concurrentPage.snapshot,priorPortfolio.snapshot);
+  const [stalePortfolio,freshPortfolio,foreignPortfolio]=await Promise.all([
+    call('GET',portfolio+'?limit=1&offset=1&snapshot='+priorPortfolio.snapshot,investor),
+    call('GET',portfolio+'?limit=1',investor),
+    call('GET',portfolio+'?limit=1',manager),
+  ]);
+  assert.equal(stalePortfolio.statusCode,409,stalePortfolio.body);
+  assert.equal(stalePortfolio.json().code,'financial_snapshot_changed');
+  assert.equal(freshPortfolio.statusCode,200,freshPortfolio.body);
+  assert.notEqual(freshPortfolio.json().snapshot,priorPortfolio.snapshot);
+  assert.equal(freshPortfolio.json().summary.refundedCents,'20000');
+  assert.equal(freshPortfolio.json().items[0].refunded_cents,'20000');
+  assert.equal(foreignPortfolio.statusCode,200,foreignPortfolio.body);
+  assert.deepEqual(foreignPortfolio.json().items,[]);
+  assert.equal(foreignPortfolio.json().summary.holdingCount,'0');
   await checkPortfolio(true);
   const stale=await call('GET',detail+'?limit=1&offset=1&versionId='+f.version_id+'&snapshot='+first.json().snapshot,investor);
   assert.equal(stale.statusCode,409,stale.body);assert.equal(stale.json().code,'financial_snapshot_changed');

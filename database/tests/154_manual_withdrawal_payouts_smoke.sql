@@ -79,7 +79,7 @@ BEGIN
  PERFORM withdrawal_payout_command(maker,second,4,'failed',NULL,NULL,NULL,'bank returned it',NULL);
  BEGIN PERFORM withdrawal_payout_command(maker,second,5,'confirm',NULL,NULL,NULL,NULL,NULL);
   RAISE EXCEPTION 'reporter confirmed failure'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
- PERFORM withdrawal_payout_command(checker,second,5,'dismiss_failure',NULL,NULL,NULL,'bank says it arrived',NULL);
+ PERFORM withdrawal_payout_command(owner,second,5,'dismiss_failure',NULL,NULL,NULL,'bank says it arrived',NULL);
  PERFORM withdrawal_payout_command(checker,second,6,'failed',NULL,NULL,NULL,'returned after all',NULL);
  PERFORM withdrawal_payout_command(maker,second,7,'confirm',NULL,NULL,NULL,NULL,NULL);
  IF (SELECT status FROM withdrawals WHERE id=second)<>'failed' THEN RAISE EXCEPTION 'not failed'; END IF;
