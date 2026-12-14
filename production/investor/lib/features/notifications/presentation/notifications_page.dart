@@ -33,7 +33,7 @@ class _InboxView extends StatelessWidget {
       return ScaffoldPage(screenId:'PROF-NOTIF',title:'Notifications',
         purpose:'Your delivered in-app account notices.',
         children:[
-          Semantics(liveRegion:true,child:Text('Unread: ${state.unreadCount}')),
+          Semantics(liveRegion:true,child:Text(state.unreadCount==null?'Unread count unavailable':'Unread: ${state.unreadCount}')),
           SwitchListTile(title:const Text('Unread only'),value:state.unreadOnly,
             onChanged:state.busy?null:(value)=>cubit.refresh(unread:value)),
           ScreenButton(label:'Refresh notifications',onPressed:state.busy?null:()=>cubit.refresh()),
@@ -50,7 +50,7 @@ class _InboxView extends StatelessWidget {
                 if(item.readAt==null)TextButton(onPressed:state.busy?null:()=>cubit.markRead(item.id),child:const Text('Mark as read')),
               ]),
             )),
-          if(state.cursor!=null)ScreenButton(label:'Load older notifications',onPressed:state.busy?null:cubit.more),
+          if(state.cursor!=null)ScreenButton(label:'Load more notifications',onPressed:state.busy?null:cubit.more),
           const ShehnatCallout(message:'Detailed notification templates and external delivery are not available yet. Check the relevant account screens for current status.'),
         ]);
     },
