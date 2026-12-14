@@ -446,7 +446,7 @@ REVOKE ALL ON FUNCTION public.execute_v11_shortfall_settlement(uuid,uuid,text,te
 -- LRC-06..10: common writer/maintenance barrier before listing/bank/account
 -- locks. The existing global settlement fallback remains unchanged.
 CREATE FUNCTION public.lock_v11_recovery_receipt_sources(p_settlement uuid) RETURNS void
-LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp SET lock_timeout='1s' AS $
+LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp SET lock_timeout='1s' AS $$
 DECLARE lid uuid;
 BEGIN
  SELECT listing_id INTO STRICT lid FROM public.settlements WHERE id=p_settlement;
@@ -455,20 +455,20 @@ BEGIN
  IF NOT FOUND OR NOT EXISTS(SELECT 1 FROM public.settlements WHERE id=p_settlement AND listing_id=lid) THEN
   RAISE EXCEPTION 'recovery settlement listing changed' USING ERRCODE='40001';
  END IF;
-END $;
+END $$;
 REVOKE ALL ON FUNCTION public.lock_v11_recovery_receipt_sources(uuid) FROM PUBLIC,shehnat_api_trade;
 
 -- Bank row first; confirmation also holds the journal key. Include every
 -- original journal account as well as incoming escrow and external clearing.
 CREATE FUNCTION public.lock_v11_recovery_receipt_accounts(p_settlement uuid) RETURNS void
-LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp SET lock_timeout='1s' AS $
+LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp SET lock_timeout='1s' AS $$
 BEGIN
  PERFORM a.id FROM public.ledger_accounts a WHERE
   (a.kind='escrow' AND a.listing_id=(SELECT listing_id FROM public.settlements WHERE id=p_settlement))
   OR (a.kind='external' AND a.code='external:clearing')
   OR EXISTS(SELECT 1 FROM public.ledger_entries e JOIN public.settlements s ON s.ledger_transaction_id=e.transaction_id WHERE s.id=p_settlement AND e.account_id=a.id)
  ORDER BY a.id FOR UPDATE OF a NOWAIT;
-END $;
+END $$;
 REVOKE ALL ON FUNCTION public.lock_v11_recovery_receipt_accounts(uuid) FROM PUBLIC,shehnat_api_trade;
 
 -- Group 01: validate the original *posted* typed decision and the exact
