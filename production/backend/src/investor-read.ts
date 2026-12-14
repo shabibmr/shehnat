@@ -22,6 +22,50 @@ function verifySnapshot(expected:string|undefined,actual:string){
   if(expected!==undefined&&expected!==actual)throw new ApiError(409,'financial_snapshot_changed');
 }
 
+const uuidPattern=new RegExp(params.properties.id.pattern);
+const unsignedCents=/^(?:0|[1-9][0-9]{0,18})$/;
+const signedCents=/^(?:0|-?[1-9][0-9]{0,18})$/;
+const maxBigint=9223372036854775807n,minBigint=-9223372036854775808n;
+function projectionRecord(value:unknown):Record<string,unknown>{
+  if(!value||typeof value!=='object'||Array.isArray(value))throw Error('invalid posted returns projection');
+  return value as Record<string,unknown>;
+}
+function projectionUuid(value:unknown):string{
+  if(typeof value!=='string'||!uuidPattern.test(value))throw Error('invalid posted returns projection');
+  return value;
+}
+function projectionCents(value:unknown,signed=false):string{
+  if(typeof value!=='string'||!(signed?signedCents:unsignedCents).test(value))throw Error('invalid posted returns projection');
+  const n=BigInt(value);
+  if(n>maxBigint||n<minBigint)throw Error('invalid posted returns projection');
+  return value;
+}
+// Enforce the already-published v1 response contract at the HTTP boundary.
+// Do not coerce money through Number, infer a missing allocation, or expose
+// additional internal database fields. A broken producer response fails closed.
+export function validatePostedReturnsPage(value:unknown,limit:number){
+  const page=projectionRecord(value);
+  if(!Number.isInteger(limit)||limit<1||limit>100||!Array.isArray(page.items)||page.items.length>limit||
+    typeof page.hasMore!=='boolean'||(page.hasMore&&page.items.length!==limit)||
+    typeof page.snapshot!=='string'||!/^[0-9a-f]{64}$/.test(page.snapshot))throw Error('invalid posted returns projection');
+  const seen=new Set<string>();
+  const items=page.items.map((value:unknown)=>{
+    const row=projectionRecord(value);
+    const allocation_id=projectionUuid(row.allocation_id),listing_id=projectionUuid(row.listing_id),
+      listing_version_id=projectionUuid(row.listing_version_id),contribution_id=projectionUuid(row.contribution_id);
+    const capital_cents=projectionCents(row.capital_cents),profit_loss_cents=projectionCents(row.profit_loss_cents,true),
+      payout_cents=projectionCents(row.payout_cents);
+    const posted_at=row.posted_at;
+    if(seen.has(allocation_id.toLowerCase())||BigInt(capital_cents)<=0n||
+      BigInt(capital_cents)+BigInt(profit_loss_cents)!==BigInt(payout_cents)||
+      typeof posted_at!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(posted_at)||
+      !Number.isFinite(Date.parse(posted_at)))throw Error('invalid posted returns projection');
+    seen.add(allocation_id.toLowerCase());
+    return {allocation_id,listing_id,listing_version_id,contribution_id,capital_cents,profit_loss_cents,payout_cents,posted_at};
+  });
+  return {items,hasMore:page.hasMore,snapshot:page.snapshot};
+}
+
 // Every holdings query binds the authenticated party, never a request party id.
 const holdings = `SELECT l.id,l.status,v.name,v.id AS listing_version_id,
   coalesce(pr.derived_stage,0)::int AS stage,
@@ -130,7 +174,9 @@ export function registerInvestorRead(app: FastifyInstance, pool: Pool, verify: V
   app.get<{Querystring:Page}>('/api/v1/me/returns',{schema:{security,querystring:pagination}},async(req,reply)=>{
     const a=await actor(req,pool,verify);customer(a);reply.header('Cache-Control','no-store');
     try{
-      const result=(await pool.query('SELECT public.investor_posted_returns_page($1,$2,$3) result',[a.id,Number(req.query.offset??0),Number(req.query.limit??100)])).rows[0].result;
+      const limit=Number(req.query.limit??100);
+      const raw=(await pool.query('SELECT public.investor_posted_returns_page($1,$2,$3) result',[a.id,Number(req.query.offset??0),limit])).rows[0]?.result;
+      const result=validatePostedReturnsPage(raw,limit);
       verifySnapshot(req.query.snapshot,result.snapshot);
       return result;
     }catch(e){const code=(e as {code?:string}).code;if(code==='42501')throw new ApiError(403,'forbidden');if(code==='22023')throw new ApiError(400,'invalid_request');throw e}

@@ -1,5 +1,6 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';import {Pool} from 'pg';import {readFile} from 'node:fs/promises';import {randomUUID} from 'node:crypto';
 import {capturePreparationEvidence,captureV11AllocationCandidate,reviewV11AllocationCandidate,reviewPreparationEvidence,decideV11GeneralSettlement} from '../dist/settlement-preparation-evidence.js';
+import {validatePostedReturnsPage} from '../dist/investor-read.js';
 const db=process.env.DATABASE_URL,restricted=process.env.RESTRICTED_ONBOARDING_DATABASE_URL;
 const gate='finance.v11_general_settlement_approval_enabled';
 test('PostgreSQL typed independent general settlement approval over a fully collected disposable v1.1 listing',{skip:!db||!restricted},async()=>{
@@ -275,6 +276,42 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
   await assert.rejects(owner.query('UPDATE public.settlements SET version=version+1 WHERE id=$1',[executed.settlementId]),/posted settlement immutable/);
   await assert.rejects(owner.query('UPDATE public.listings SET version=version+1 WHERE id=$1',[n.listing_id]),/completed listing immutable/);
   await assert.rejects(owner.query('DELETE FROM public.settlement_v11_execution_receipts WHERE diagnostic_id=$1',[p.diagnosticId]));
+  // Consumer-only assertions over the real committed settlement; the runtime
+  // function is the subject under test, owner SQL is only the independent oracle.
+  const readOwnReturns=async(user,offset=0,limit=100)=>validatePostedReturnsPage((await runtime.query('SELECT public.investor_posted_returns_page($1,$2,$3) result',[user,offset,limit])).rows[0].result,limit);
+  const assertOwnPosted=async(listingId,settlementVersionId)=>{
+   const own=(await owner.query("SELECT DISTINCT p.user_id FROM public.contributions c JOIN public.parties p ON p.id=c.party_id WHERE c.listing_id=$1 AND c.source='investor'",[listingId])).rows;
+   assert.ok(own.length>0);
+   const all=[];
+   for(const investor of own){
+    const expected=(await owner.query(`SELECT coalesce(jsonb_agg(to_jsonb(q) ORDER BY q.posted_at DESC,q.allocation_id DESC),'[]'::jsonb) items FROM (
+      SELECT a.id allocation_id,c.listing_id,c.listing_version_id,c.id contribution_id,a.capital_cents::text,a.profit_loss_cents::text,a.payout_cents::text,s.posted_at
+      FROM public.settlement_allocations a JOIN public.contributions c ON c.id=a.contribution_id
+      JOIN public.settlements s ON s.approved_version_id=a.settlement_version_id
+      JOIN public.parties p ON p.id=c.party_id
+      WHERE a.settlement_version_id=$1 AND c.listing_id=$2 AND p.user_id=$3 AND c.source='investor' AND s.status='posted') q`,[settlementVersionId,listingId,investor.user_id])).rows[0].items;
+    assert.ok(expected.length>0);
+    const page=await readOwnReturns(investor.user_id);
+    assert.equal(page.hasMore,false);
+    assert.deepEqual(page.items.filter(x=>x.listing_id===listingId),expected);
+    const gathered=[];
+    for(let offset=0;offset<=page.items.length;offset++){
+     const single=await readOwnReturns(investor.user_id,offset,1);
+     assert.equal(single.snapshot,page.snapshot);
+     assert.equal(single.hasMore,offset+1<page.items.length);
+     gathered.push(...single.items);
+    }
+    assert.deepEqual(gathered,page.items);
+    all.push(...expected);
+   }
+   return all;
+  };
+  const ordinaryOwn=await assertOwnPosted(n.listing_id,executed.settlementVersionId);
+  assert.ok(ordinaryOwn.some(x=>BigInt(x.payout_cents)>0n));
+  assert.ok(ordinaryOwn.some(x=>BigInt(x.profit_loss_cents)>0n),'ordinary fixture must prove a positive realized allocation');
+  await assert.rejects(runtime.query('SELECT public.investor_posted_returns_page($1,0,100)',[n.finance_id]),e=>e.code==='42501');
+  await assert.rejects(runtime.query('SELECT public.investor_posted_returns_page($1,0,101)',[n.investor_id]),e=>e.code==='22023');
+
 
   // Actual posted correction source, not a fabricated journal. The existing
   // listing row lock must serialize concurrent same-listing capture attempts.
@@ -466,6 +503,8 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
    assert.notEqual(page.snapshot,notPosted[k].snapshot);
    assert.deepEqual((await zeroReturns(i.user_id,0,1)).items,page.items.slice(0,1));
   }
+  const zeroOwn=await assertOwnPosted(z.listing_id,ze.settlementVersionId);
+  assert.ok(zeroOwn.every(x=>x.payout_cents==='0'&&BigInt(x.profit_loss_cents)===-BigInt(x.capital_cents)));
   const outsider=(await owner.query("SELECT u.id FROM public.users u JOIN public.parties p ON p.user_id=u.id WHERE u.account_type='customer' AND u.status='active' AND NOT EXISTS(SELECT 1 FROM public.contributions c WHERE c.party_id=p.id AND c.listing_id=$1) LIMIT 1",[z.listing_id])).rows[0];
   assert.ok(outsider);
   assert.ok(!(await zeroReturns(outsider.id)).items.some(x=>x.listing_id===z.listing_id));
