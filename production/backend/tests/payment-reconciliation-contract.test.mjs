@@ -88,6 +88,11 @@ test('manual top-up negative reconciliation fixtures detect missing links and in
   await checkPayment('incoming_claim_missing');
   await originalClaim(originalPayment,originalJournal);
   assert.deepEqual((await check([])).exceptions,[]);
+  // The original claim must be a wallet top-up, not a shipment receipt.
+  await c.query("UPDATE pg_temp.external_incoming_payment_claims SET source_kind='shipment_receipt'");
+  await checkPayment('incoming_claim_missing');
+  await c.query("UPDATE pg_temp.external_incoming_payment_claims SET source_kind='wallet_topup'");
+  assert.deepEqual((await check([])).exceptions,[]);
   // Credit legs must match exact cents and the USD wallet/clearing accounts.
   await c.query('UPDATE pg_temp.ledger_entries SET account_id=$1 WHERE transaction_id=$2 AND account_id=$3',[wrongExternal,credit,external]);
   await checkPayment('credit_present_while_adapter_gated');
