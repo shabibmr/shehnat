@@ -375,6 +375,7 @@ class ShipmentDetailPage extends StatelessWidget {
       final scope = c.read<FinancialScope>();
       scope.listing(listingId).add(const ReadRequested());
       scope.fundingAllocation(listingId).add(const ReadRequested());
+      scope.progress(listingId).add(const ReadRequested());
     },
     child: InvestorReadView(
           bloc: c.watch<FinancialScope>().listing(listingId),
@@ -479,6 +480,8 @@ class ShipmentDetailPage extends StatelessWidget {
               ),
             ),
           ),
+          _gap,
+          _CurrentOpportunityPlan(listingId: listingId),
         ],
       ),
     ),
@@ -486,6 +489,68 @@ class ShipmentDetailPage extends StatelessWidget {
   Widget _line(String label, String cents) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 8),
     child: Text('$label · USD ${_amount(cents)}'),
+  );
+}
+
+/// Independent current operational projection, not a pinned investment review.
+class _CurrentOpportunityPlan extends StatelessWidget {
+  const _CurrentOpportunityPlan({required this.listingId});
+  final String listingId;
+
+  @override
+  Widget build(BuildContext context) => ShehnatPanel(
+    title: 'Current operational shipment plan',
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text('Current operational information is read separately from the investment review. It does not establish the reviewed terms revision or a settlement date.'),
+        const SizedBox(height: 12),
+        InvestorReadView(
+          bloc: context.watch<FinancialScope>().progress(listingId),
+          builder: (progress) {
+            final schedule = progress.schedule;
+            final original = progress.originalCycleDays ?? schedule?.originalCycleDays;
+            final effective = progress.effectiveCycleDays ?? schedule?.effectiveCycleDays;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Current operational stage · ${progress.stage}'),
+                if (original != null)
+                  Text('Original planned cycle · $original days'),
+                if (effective != null)
+                  Text('Effective planned cycle · $effective days'),
+                if (schedule == null || schedule.fundedAt == null)
+                  const Text('Funding-based shipment forecast unavailable.')
+                else ...[
+                  Text('Recorded funding time · ${schedule.fundedAt}'),
+                  Text('Expected operational completion · ${schedule.revisedExpectedAt}'),
+                  if (schedule.late)
+                    const ShehnatCallout(message: 'The server reports the operational schedule is overdue.'),
+                ],
+                if (progress.shipments.isEmpty)
+                  const Text('No shipment milestones returned.'),
+                for (final shipment in progress.shipments)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(shipment.name),
+                        Text('Shipment ${shipment.number} · stage ${shipment.stage}'),
+                        Text('Planned start · day ${shipment.plannedStartDays}'),
+                        if (shipment.milestones.isEmpty)
+                          const Text('No recorded milestones for this shipment.'),
+                        for (final milestone in shipment.milestones)
+                          Text('Stage ${milestone.stage} recorded ${milestone.recordedAt}'),
+                      ],
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+      ],
+    ),
   );
 }
 
