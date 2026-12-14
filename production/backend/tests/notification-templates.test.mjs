@@ -22,3 +22,5 @@ test('provider outcome is validated and private adapter fields never escape',asy
  const result=await deliverThroughProvider(request,new Map([['email',{channel:'email',async send(){return {status:'accepted',reference:'receipt',private:'secret'}}}]]),signal);
  assert.deepEqual(result,{status:'accepted',reference:'receipt'});
 });
+
+test('ambiguous adapter transport errors are sanitized and never converted into delivery receipts',async()=>{const request={notificationId:id,channel:'email',destinationRef:'opaque:1',templateCode:'withdrawal.approved'};let calls=0;const providers=new Map([['email',{channel:'email',async send(){calls++;throw Error('private destination and credentials')}}]]);await assert.rejects(deliverThroughProvider(request,providers,new AbortController().signal),e=>e.message==='provider outcome unavailable');assert.equal(calls,1)});

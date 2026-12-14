@@ -20,7 +20,9 @@ export async function deliverThroughProvider(request:DeliveryRequest,providers:R
  const provider=providers.get(request.channel);
  if(!provider||provider.channel!==request.channel)throw Error('provider not configured');
  signal.throwIfAborted();
- const result=await provider.send({idempotencyKey:'shehnat-notification:'+request.notificationId,destinationRef:request.destinationRef,...copy},signal);
+ let result:ProviderResult;
+ try{result=await provider.send({idempotencyKey:'shehnat-notification:'+request.notificationId,destinationRef:request.destinationRef,...copy},signal)}catch{throw Error('provider outcome unavailable')}
+ // An ambiguous transport outcome must remain unresolved, never a synthetic rejection or success.
  if(!result||typeof result!=='object')throw Error('invalid provider outcome');
  if(result.status==='accepted'){
   if(typeof result.reference!=='string'||!/^[A-Za-z0-9:_.-]{1,200}$/.test(result.reference))throw Error('invalid provider receipt');
