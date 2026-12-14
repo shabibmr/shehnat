@@ -497,8 +497,16 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
   assert.ok(moneyParallel&&zeroParallel);assert.notEqual(moneyParallel.listing_id,zeroParallel.listing_id);
   const sharedMoney=(await owner.query('SELECT f.*,r.activated_by maker FROM public.ci_v11_shared_money_fixture f JOIN public.shipment_execution_runs r ON r.shipment_id=f.shipment_id')).rows[0];
   assert.ok(sharedMoney);assert.notEqual(sharedMoney.listing_id,moneyParallel.listing_id);
+  // Three more independent, genuinely paid zero-distribution listings.
+  const scaleZeroNames=['ci_v11_scale_zero_a','ci_v11_scale_zero_b','ci_v11_scale_zero_c'];
+  const scaleZeroFixtures=[];
+  for(const name of scaleZeroNames){
+   await owner.query(zeroFixture.replaceAll('ci_v11_zero_approval_fixture',name));
+   const f=(await owner.query('SELECT f.*,r.activated_by maker FROM public.'+name+' f JOIN public.shipment_execution_runs r ON r.shipment_id=f.shipment_id')).rows[0];
+   assert.ok(f);scaleZeroFixtures.push(f);
+  }
   const preparedParallel=[];
-  for(const f of [moneyParallel,zeroParallel,sharedMoney]){
+  for(const f of [moneyParallel,zeroParallel,sharedMoney,...scaleZeroFixtures]){
    const prep=await prepare(f.listing_id,f.maker,f.finance_id);
    assert.deepEqual(prep.p.blockers,[]);
    await tx.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
@@ -508,7 +516,10 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
    await tx.query("UPDATE public.system_settings SET value='false'::jsonb WHERE key=$1",[gate]);await tx.query('COMMIT');
    preparedParallel.push({f,prep,args:[f.finance_id,prep.p.diagnosticId,prep.c.candidateHash,approval.planHash]});
   }
-  const [moneyJob,zeroJob,sharedJob]=preparedParallel;
+  const [moneyJob,zeroJob,sharedJob,...scaleZeroJobs]=preparedParallel;
+  assert.equal(new Set(preparedParallel.map(j=>j.f.listing_id)).size,6);
+  assert.equal(scaleZeroJobs.length,3);
+  for(const job of scaleZeroJobs)assert.equal(job.prep.c.candidate.calculation.zeroDistribution,true);
   assert.equal(moneyJob.prep.c.candidate.calculation.zeroDistribution,false);
   assert.equal(zeroJob.prep.c.candidate.calculation.zeroDistribution,true);
   const approvedPlans=(await owner.query("SELECT diagnostic_id,plan FROM public.settlement_v11_financial_decisions WHERE diagnostic_id=ANY($1)",[[moneyJob.prep.p.diagnosticId,sharedJob.prep.p.diagnosticId]])).rows;
@@ -528,7 +539,7 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
   const overlapGates=[gate,executionGate,'finance.internal_funding_enabled',scopedGate];
   const settingsBefore=(await owner.query('SELECT key,value FROM public.system_settings WHERE key=ANY($1) ORDER BY key',[overlapGates])).rows;
   assert.equal(settingsBefore.length,4);assert.ok(settingsBefore.every(x=>x.value===false));
-  const parallelBefore=await count(),parallel=await owner.connect();
+  const parallelBefore=await count(),parallel=await owner.connect(),scaleWorkers=[];
   const started=performance.now();
   try{
    // The test is guarded to loopback disposable CI databases above and
@@ -552,21 +563,32 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
    assert.deepEqual(await commonBalances(),commonBefore);
    const zeroResult=(await parallel.query(executionSql,zeroJob.args)).rows[0].result;
    assert.equal(zeroResult.status,'posted');assert.equal(zeroResult.zeroDistribution,true);assert.equal(zeroResult.journalId,null);
-   // Both calls must finish before either transaction commits. Check the
-   // durable state from a third connection remains unchanged until commit.
+   // All five independent executions must finish before any commit. Run
+   // the additional three actual zero commands concurrently while the
+   // first monetary and zero transactions remain open.
+   for(const job of scaleZeroJobs)scaleWorkers.push({job,client:await owner.connect()});
+   const scaleResults=await Promise.allSettled(scaleWorkers.map(async worker=>{
+    await worker.client.query('BEGIN');await worker.client.query("SET LOCAL statement_timeout='10s'");
+    worker.result=(await worker.client.query(executionSql,worker.job.args)).rows[0].result;
+    assert.equal(worker.result.status,'posted');assert.equal(worker.result.zeroDistribution,true);assert.equal(worker.result.journalId,null);
+   }));
+   assert.ok(scaleResults.every(x=>x.status==='fulfilled'),scaleResults.map(x=>x.status==='rejected'?String(x.reason):x.status).join('; '));
+   // No result may be visible outside the uncommitted transactions.
    assert.deepEqual(await count(),parallelBefore);
-   for(const [client,job,result] of [[tx,moneyJob,moneyResult],[parallel,zeroJob,zeroResult]]){
+   for(const [client,job,result] of [[tx,moneyJob,moneyResult],[parallel,zeroJob,zeroResult],...scaleWorkers.map(x=>[x.client,x.job,x.result])]){
     assert.equal(result.stage,6);assert.equal(result.listingStatus,'completed');
     assert.equal((await client.query('SELECT balance_cents::text n FROM public.ledger_balances WHERE account_id=$1',[job.f.escrow_id])).rows[0].n,'0');
     assert.equal((await client.query('SELECT count(*)::int n FROM public.outbox_events WHERE dedupe_key=$1',['settlement-v11:'+job.prep.p.diagnosticId])).rows[0].n,1);
     await client.query('SET CONSTRAINTS ALL IMMEDIATE');
    }
+   for(const worker of scaleWorkers)await worker.client.query('COMMIT');
    await parallel.query('COMMIT');await tx.query('COMMIT');
    const parallelAfter=await count();
    assert.equal(BigInt(parallelAfter.journals),BigInt(parallelBefore.journals)+1n);
-   assert.equal(BigInt(parallelAfter.settlements),BigInt(parallelBefore.settlements)+2n);
+   assert.equal(BigInt(parallelAfter.settlements),BigInt(parallelBefore.settlements)+5n);
    assert.deepEqual((await owner.query(executionSql,moneyJob.args)).rows[0].result,moneyResult);
    assert.deepEqual((await owner.query(executionSql,zeroJob.args)).rows[0].result,zeroResult);
+   for(const worker of scaleWorkers)assert.deepEqual((await owner.query(executionSql,worker.job.args)).rows[0].result,worker.result);
    // After releasing the shared destination, the exact request must work
    // and the aggregate credit must equal both independently approved plans.
    const retryShared=(await owner.query(executionSql,sharedJob.args)).rows[0].result;
@@ -574,14 +596,15 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
    assert.deepEqual((await owner.query(executionSql,sharedJob.args)).rows[0].result,retryShared);
    const finalCounts=await count();
    assert.equal(BigInt(finalCounts.journals),BigInt(parallelBefore.journals)+2n);
-   assert.equal(BigInt(finalCounts.settlements),BigInt(parallelBefore.settlements)+3n);
+   assert.equal(BigInt(finalCounts.settlements),BigInt(parallelBefore.settlements)+6n);
    const afterShared=await commonBalances();
    for(const x of common){
     const secondLine=planFor(sharedJob).journalLines.find(y=>y.account_id===x.account_id);
     assert.equal(afterShared[x.account_id],String(BigInt(commonBefore[x.account_id])+BigInt(x.amount_cents)+BigInt(secondLine.amount_cents)));
    }
-   console.log('Scoped full execution overlap: one monetary and one zero settlement, elapsed ms='+Math.round(performance.now()-started));
+   console.log('Scoped full execution overlap: one monetary and four zero settlements, five overlapping transactions, shared monetary retry, elapsed ms='+Math.round(performance.now()-started));
   }finally{
+   await Promise.all(scaleWorkers.map(x=>x.client.query('ROLLBACK').catch(()=>{})));for(const worker of scaleWorkers)worker.client.release();
    await tx.query('ROLLBACK').catch(()=>{});await parallel.query('ROLLBACK').catch(()=>{});parallel.release();
    await owner.query("UPDATE public.system_settings SET value='false'::jsonb WHERE key=ANY($1)",[overlapGates]);
   }
@@ -736,7 +759,7 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
 
  }finally{
   await tx.query('ROLLBACK').catch(()=>{});tx.release();
-  await owner.query('DROP TABLE IF EXISTS public.ci_v11_approval_fixture, public.ci_v11_historical_approval_fixture, public.ci_v11_zero_approval_fixture, public.ci_v11_parallel_money_fixture, public.ci_v11_parallel_zero_fixture, public.ci_v11_shared_money_fixture, public.ci_v11_shortfall_fixture');
+  await owner.query('DROP TABLE IF EXISTS public.ci_v11_approval_fixture, public.ci_v11_historical_approval_fixture, public.ci_v11_zero_approval_fixture, public.ci_v11_parallel_money_fixture, public.ci_v11_parallel_zero_fixture, public.ci_v11_shared_money_fixture, public.ci_v11_shortfall_fixture, public.ci_v11_scale_zero_a, public.ci_v11_scale_zero_b, public.ci_v11_scale_zero_c');
   await runtime.end();await owner.end();
  }
 });

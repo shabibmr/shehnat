@@ -154,7 +154,7 @@ test('PostgreSQL scoped settlement barrier excludes real financial domain comman
   const workers=[],workloadBefore=await counts(owner),start=performance.now();
   try{
    for(const lid of scopes)workers.push({lid,client:await owner.connect()});
-   for(let round=0;round<3;round++){
+   for(let round=0;round<20;round++){
     const acquired=await Promise.allSettled(workers.map(async({lid,client})=>{
      await client.query('BEGIN');await client.query("SET LOCAL statement_timeout='5s'");
      await client.query(scoped,[lid]);
@@ -177,7 +177,7 @@ test('PostgreSQL scoped settlement barrier excludes real financial domain comman
    await Promise.all(workers.map(({client})=>rollback(client)));for(const {client} of workers)client.release();
   }
   assert.deepEqual(await counts(owner),workloadBefore);
-  console.log('Scoped acquisition workload: 18 acquisitions, 6 overlapping transactions per round, elapsed ms='+Math.round(performance.now()-start));
+  console.log('Scoped acquisition workload: 120 acquisitions, 6 overlapping transactions per round, elapsed ms='+Math.round(performance.now()-start));
   const gates=(await owner.query("SELECT key,value FROM public.system_settings WHERE key IN ('finance.internal_funding_enabled','finance.sale_receipts_enabled','finance.v11_general_settlement_execution_enabled','finance.v11_scoped_settlement_locking_enabled')")).rows;
   assert.equal(gates.length,4);assert.ok(gates.every(g=>g.value===false));
  }finally{
