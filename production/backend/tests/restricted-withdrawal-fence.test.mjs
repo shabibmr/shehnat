@@ -123,6 +123,57 @@ test('214 restricted withdrawal fence: immutable exact identity, both command ra
    }
    assert.fail('second transaction did not wait on first party lock');
   };
+  // A01 review 7712131851: test real user-row contention in both orders.
+  // The owner connection models IAM's user-row update; the fence uses the
+  // actual restricted trade login. No IAM policy or SQL signature changes.
+  const suspensionRace=async(fenceFirst,commitFirst)=>{
+   const x=args(randomUUID()),before=await state();
+   const iam=await owner.connect();
+   let pending;
+   try{
+    await iam.query('BEGIN');await iam.query("SET LOCAL statement_timeout='10s'");
+    await a.query('BEGIN');await a.query("SET LOCAL statement_timeout='10s'");
+    if(!fenceFirst){
+     await iam.query("UPDATE users SET status='suspended' WHERE id=$1",[actor]);
+     await rejects(exec(a,fence,x),'55P03');
+     await rollback(a);
+     assert.deepEqual(await count(x[4]),{fences:0,withdrawals:0});
+     await iam.query(commitFirst?'COMMIT':'ROLLBACK');
+     if(commitFirst){
+      await rejects(exec(runtime,fence,x),'42501');
+      assert.deepEqual(await count(x[4]),{fences:0,withdrawals:0});
+      await owner.query("UPDATE users SET status='active' WHERE id=$1",[actor]);
+     }
+     assert.deepEqual(await exec(runtime,fence,x),fenced);
+    }else{
+     assert.deepEqual(await exec(a,fence,x),fenced);
+     const pid=(await iam.query('SELECT pg_backend_pid() pid')).rows[0].pid;
+     pending=iam.query("UPDATE users SET status='suspended' WHERE id=$1",[actor]).then(value=>({value}),error=>({error}));
+     await waitForBlock(a,pid);
+     assert.deepEqual(await count(x[4]),{fences:0,withdrawals:0});
+     await a.query(commitFirst?'COMMIT':'ROLLBACK');
+     const result=await pending;
+     assert.ifError(result.error);
+     await iam.query('COMMIT');
+     assert.deepEqual(await count(x[4]),{fences:commitFirst?1:0,withdrawals:0});
+     await rejects(exec(runtime,fence,x),'42501');
+     await owner.query("UPDATE users SET status='active' WHERE id=$1",[actor]);
+     assert.deepEqual(await exec(runtime,fence,x),fenced);
+    }
+    assert.deepEqual(await count(x[4]),{fences:1,withdrawals:0});
+    assert.deepEqual(await exec(runtime,fence,x),fenced);
+    assert.deepEqual(await state(),before);
+   }finally{
+    await rollback(a);
+    if(pending)await pending;
+    await rollback(iam);iam.release();
+    await owner.query("UPDATE users SET status='active' WHERE id=$1",[actor]);
+   }
+  };
+  // Keep financial switches off for the suspension/fence cases.
+  await owner.query("UPDATE system_settings SET value='false'::jsonb WHERE key='finance.withdrawal_requests_enabled'");opened=false;
+  for(const fenceFirst of [false,true])for(const commitFirst of [false,true])await suspensionRace(fenceFirst,commitFirst);
+  await owner.query("UPDATE system_settings SET value='true'::jsonb WHERE key='finance.withdrawal_requests_enabled'");opened=true;
   const race=async(command,fenceFirst,rollbackFirst=false)=>{
    const x=args(randomUUID()),before=await state();
    const params=command===legacy?legacyArgs(x):x;
