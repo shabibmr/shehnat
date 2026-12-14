@@ -2,7 +2,7 @@ import {readOutboxQueueHealth,type QueueHealth} from './outbox-queue-health.js';
 import {dispatchDomainNotice,dispatchClaimedNotice} from './domain-notice-worker.js';
 import {dispatchFinancialNotice} from './financial-notice-worker.js';
 import {setTimeout as sleep} from 'node:timers/promises';
-import type {Pool} from 'pg';
+import type {Pool,PoolClient} from 'pg';
 import {assertWorkerRuntime,deliverRegistrationInApp} from './worker-runtime.js';
 import {reconcileRegistrationEvent} from './outbox-loop.js';
 type WorkStatus='idle'|'published'|'failed'|'lease_lost';
@@ -13,7 +13,16 @@ export async function runLocalWorker(pool:Pick<Pool,'connect'>,signal:AbortSigna
  let nextQueueSample=0,failedCycles=0;
  while(!signal.aborted){
   let delay=0,discard=false,failed=false;
-  const client=await pool.connect();
+  let client:PoolClient;
+  try{client=await pool.connect()}catch{
+   if(signal.aborted)break;
+   failedCycles++;
+   report('worker_error');
+   if(signal.aborted)break;
+   if(maxFailedCycles===undefined||failedCycles>=maxFailedCycles)throw Error('worker supervision budget exhausted');
+   try{await sleep(2000,undefined,{signal})}catch(e){if(!signal.aborted)throw e}
+   continue;
+  }
   try{
    if(signal.aborted)break;
    await assertWorkerRuntime(client);
