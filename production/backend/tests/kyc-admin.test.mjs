@@ -110,7 +110,7 @@ test('KYC submission to reviewed activation with disposable database and synthet
    AND (has_table_privilege(r.oid,c.oid,'INSERT,UPDATE,DELETE,TRUNCATE') OR has_any_column_privilege(r.oid,c.oid,'INSERT,UPDATE'))`,
    [['users','parties','user_roles','roles','role_permissions','permissions','applications','application_versions','approval_requests','documents','document_versions','document_links','user_consents','compliance_checks','party_addresses','party_contacts']])).rows;
   assert.deepEqual(direct,[]);
-  for(const sig of ['public.iam_provision_staff(uuid,text,text,text,text,text)','public.iam_set_staff_status(uuid,uuid,integer,text,text)','public.iam_provision_named_staff(uuid,text,text,text,text,text)','public.iam_change_staff_role(uuid,uuid,integer,text,boolean,text)']){
+  for(const sig of ['public.iam_provision_staff(uuid,text,text,text,text,text)','public.iam_set_staff_status(uuid,uuid,integer,text,text)','public.iam_provision_named_staff(uuid,text,text,text,text,text,text)','public.iam_change_staff_role(uuid,uuid,integer,text,boolean,text)']){
    const row=(await runtime.query("SELECT has_function_privilege(current_user,$1::regprocedure,'EXECUTE') allowed",[sig])).rows[0];
    assert.equal(row.allowed,false,sig);
   }
@@ -249,4 +249,83 @@ test('KYC submission to reviewed activation with disposable database and synthet
  assert.deepEqual([...current.json().permissions].sort(),expectedPermissions);
  assert.equal((await pool.query("SELECT count(*)::int n FROM user_roles ur JOIN roles r ON r.id=ur.role_id WHERE ur.user_id=$1 AND r.code='reviewer' AND ur.revoked_at IS NULL",[u])).rows[0].n,0);
  }finally{await app.close();if(runtime!==pool)await runtime.end();await pool.end();await evidence.close();delete process.env.KYC_ENCRYPTION_KEY_HEX;delete process.env.KYC_ENCRYPTION_KEY_ID;}
+});
+
+test('restricted evidence history page is bounded, complete and owner-only',{skip:!process.env.DATABASE_URL},async()=>{
+ const pool=new Pool({connectionString:process.env.DATABASE_URL});
+ const runtime=process.env.RESTRICTED_ONBOARDING_DATABASE_URL?new Pool({connectionString:process.env.RESTRICTED_ONBOARDING_DATABASE_URL}):pool;
+ const previousHex=process.env.KYC_ENCRYPTION_KEY_HEX,previousId=process.env.KYC_ENCRYPTION_KEY_ID;
+ process.env.KYC_ENCRYPTION_KEY_HEX='ab'.repeat(32);process.env.KYC_ENCRYPTION_KEY_ID='pagination-ci';
+ const evidence=await syntheticEvidence();
+ try{
+  const issuer='https://securetoken.google.com/kyc-pagination-ci';
+  const register=async()=>{const uid=crypto.randomUUID();return (await runtime.query('SELECT public.iam_register_customer($1,$2,$3,$4,$5) result',[issuer,uid,uid+'@example.invalid','Synthetic','Evidence history'])).rows[0].result};
+  const owner=await register(),other=await register(),empty=await register();
+  const upload=async(actor,type,filename)=>{
+   const saved=await evidence.store.save(evidence.bytes,'application/pdf');
+   return (await runtime.query('SELECT public.kyc_upload_evidence($1,$2,$3,$4,$5,$6,$7,$8) result',[actor,type,filename,'application/pdf',evidence.bytes.length,saved.sha256,saved.storageKey,saved.keyId])).rows[0].result;
+  };
+  // Use the actual restricted upload command with encrypted synthetic bytes,
+  // not fake posted receipts. More than the legacy 100-item cap.
+  const ids=[];
+  for(let n=0;n<103;n++){
+   const v=await upload(owner.userId,n%2?'photo_id':'proof_of_address','history-'+n+'.pdf');
+   ids.push(v.documentVersionId);
+  }
+  const foreign=await upload(other.userId,'photo_id','foreign.pdf');
+  const unrelated=await upload(owner.userId,'trading_profile','trading.pdf');
+  const archived=await upload(owner.userId,'photo_id','archived.pdf');
+  await pool.query("UPDATE public.documents SET status='archived' WHERE id=$1",[archived.documentId]);
+  // Non-clean versions are seeded only in this disposable database; the
+  // encrypted synthetic object exists, but no clean receipt is fabricated.
+  const nonclean=[];
+  for(const status of ['pending','rejected']){
+   const saved=await evidence.store.save(evidence.bytes,'application/pdf');
+   const doc=(await pool.query("INSERT INTO public.documents(owner_party_id,document_type,created_by) VALUES($1,'photo_id',$2) RETURNING id",[owner.partyId,owner.userId])).rows[0].id;
+   const v=(await pool.query("INSERT INTO public.document_versions(document_id,revision,original_filename,mime_type,size_bytes,sha256,storage_key,encryption_key_id,scan_status,uploaded_by) VALUES($1,1,'non-clean.pdf','application/pdf',$2,$3,$4,$5,$6,$7) RETURNING id",[doc,evidence.bytes.length,saved.sha256,saved.storageKey,saved.keyId,status,owner.userId])).rows[0];
+   nonclean.push(v.id);
+  }
+  const page=async(actor,cursor,limit)=>(await runtime.query('SELECT public.kyc_recover_own_evidence_page($1,$2,$3) result',[actor,cursor,limit])).rows[0].result;
+  const expected=[...ids].sort().reverse();
+  const counts=async()=> (await pool.query("SELECT (SELECT count(*)::int FROM public.document_versions v JOIN public.documents d ON d.id=v.document_id WHERE d.owner_party_id=$1) versions,(SELECT count(*)::int FROM public.audit_logs WHERE actor_id=$2) audits",[owner.partyId,owner.userId])).rows[0];
+  const before=await counts();
+  const first=await page(owner.userId,null,100);
+  assert.deepEqual(first.items.map(x=>x.documentVersionId),expected.slice(0,100));
+  assert.equal(first.hasMore,true);assert.equal(first.nextCursor,expected[99]);
+  const last=await page(owner.userId,first.nextCursor,100);
+  assert.deepEqual(last.items.map(x=>x.documentVersionId),expected.slice(100));
+  assert.equal(last.hasMore,false);assert.equal(last.nextCursor,null);
+  assert.deepEqual([...first.items,...last.items].map(x=>x.documentVersionId),expected);
+  for(const item of [...first.items,...last.items]){
+   assert.deepEqual(Object.keys(item).sort(),['documentType','documentVersionId','filename','scanStatus']);
+   assert.equal(item.scanStatus,'clean');assert.ok(['photo_id','proof_of_address'].includes(item.documentType));
+  }
+  assert.deepEqual(await page(owner.userId,expected.at(-1),1),{items:[],hasMore:false,nextCursor:null});
+  const small=await page(owner.userId,null,1);assert.equal(small.items[0].documentVersionId,expected[0]);assert.equal(small.nextCursor,expected[0]);
+  assert.deepEqual((await page(other.userId,null,100)).items.map(x=>x.documentVersionId),[foreign.documentVersionId]);
+  assert.deepEqual(await page(empty.userId,null,100),{items:[],hasMore:false,nextCursor:null});
+  for(const cursor of [foreign.documentVersionId,unrelated.documentVersionId,archived.documentVersionId,...nonclean,crypto.randomUUID()]){
+   await assert.rejects(page(owner.userId,cursor,100),e=>e.code==='22023'&&e.message==='invalid pagination');
+  }
+  for(const limit of [0,101,null])await assert.rejects(page(owner.userId,null,limit),e=>e.code==='22023');
+  const legacy=(await runtime.query('SELECT public.kyc_recover_own_evidence($1) result',[owner.userId])).rows[0].result;
+  assert.deepEqual(Object.keys(legacy),['items']);
+  assert.deepEqual(legacy.items.map(x=>x.documentVersionId),expected.slice(0,100).reverse());
+  assert.deepEqual(await counts(),before);
+  if(runtime!==pool){
+   const sig='public.kyc_recover_own_evidence_page(uuid,uuid,integer)';
+   const acl=(await runtime.query("SELECT p.prosecdef,p.provolatile,p.proconfig,has_function_privilege(current_user,p.oid,'EXECUTE') allowed,pg_has_role(current_user,p.proowner,'MEMBER') owner_member FROM pg_proc p WHERE p.oid=$1::regprocedure",[sig])).rows[0];
+   assert.equal(acl.prosecdef,true);assert.equal(acl.provolatile,'s');assert.equal(acl.allowed,true);assert.equal(acl.owner_member,false);
+   assert.deepEqual(acl.proconfig.find(x=>x.startsWith('search_path=')).slice(12).split(',').map(x=>x.trim()),['pg_catalog','public','pg_temp']);
+   const grants=(await runtime.query("SELECT coalesce(r.rolname,'PUBLIC') role, a.is_grantable FROM pg_proc p CROSS JOIN LATERAL aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a LEFT JOIN pg_roles r ON r.oid=a.grantee WHERE p.oid=$1::regprocedure AND a.grantee<>p.proowner AND a.privilege_type='EXECUTE'",[sig])).rows;
+   assert.deepEqual(grants,[{role:'shehnat_api_onboarding',is_grantable:false}]);
+  }
+  await pool.query('UPDATE public.user_roles SET revoked_at=now() WHERE user_id=$1',[owner.userId]);
+  await assert.rejects(page(owner.userId,null,100),e=>e.code==='42501');
+  await assert.rejects(page(crypto.randomUUID(),null,100),e=>e.code==='42501');
+ }finally{
+  if(runtime!==pool)await runtime.end();await pool.end();await evidence.close();
+  if(previousHex===undefined)delete process.env.KYC_ENCRYPTION_KEY_HEX;else process.env.KYC_ENCRYPTION_KEY_HEX=previousHex;
+  if(previousId===undefined)delete process.env.KYC_ENCRYPTION_KEY_ID;else process.env.KYC_ENCRYPTION_KEY_ID=previousId;
+ }
 });
