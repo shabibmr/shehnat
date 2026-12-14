@@ -459,3 +459,7 @@ Imported verbatim from #147 planning HEAD `dc123604959fc50a2cacac37933fe82c21689
 ## B01 third coordination overlay — 2026-12-14
 
 Draft #152: 177 verified branch heads (172 scanned plus 5 newly activated from same exact main), 151 main SQL files, max retained ID 210, fresh staging 51 receipts/39 exact numbered. Reserved new additive IDs 211 A04 #151 and 212 A05 #147, 26 cumulative exact SQL ownership intents, no new live migration. Existing 51 file reservations preserved; B01 exclusive integration guard/test adds two shared paths. A06–A10 branches created at exact main, no draft PRs yet. [Ledger](workstreams/MIGRATION-RESERVATIONS.md) controls scope, handoffs, shared-write decisions, bootstrap blocker and prior CI. No canonical requirement or acceptance count changed.
+
+## B01 coordination overlay — 2026-12-15
+
+Current owner mandate supersedes individual domain-file leases; shared coordination remains B01. See [tenth ledger checkpoint](workstreams/MIGRATION-RESERVATIONS.md). A01 confirmed fixture correction assigned #148; IBD-24 A03/A07 producer-consumer contract assigned, IBD-12 additive review pending. B01 shared runtime guard now includes three merged immutable settlement/Reserve relations with real restricted-grant regression authored; fresh exact-head acceptance required. Existing 211–216 preserved. No canonical parent, residual, financial policy or staging acceptance count changed. Prior B01 main synchronized at `0be2f5ab36c241908fae6ffb8e8f771539ead5d6`.
