@@ -275,10 +275,12 @@ BEGIN
  IF current_setting('transaction_isolation')<>'read committed' THEN RAISE EXCEPTION 'recovery requires READ COMMITTED'; END IF;
  IF (public.overrun_staff_capabilities(p_actor)->>'operations')::boolean IS DISTINCT FROM true THEN RAISE EXCEPTION 'forbidden' USING ERRCODE='42501'; END IF;
  SELECT * INTO STRICT s FROM public.settlements WHERE id=p_settlement;
- PERFORM 1 FROM public.listings WHERE id=s.listing_id FOR UPDATE;
+ PERFORM public.lock_v11_recovery_receipt_sources(s.id);
+ IF (public.overrun_staff_capabilities(p_actor)->>'operations')::boolean IS DISTINCT FROM true THEN RAISE EXCEPTION 'forbidden' USING ERRCODE='42501'; END IF;
+ IF NOT pg_try_advisory_xact_lock(hashtextextended('settlement-late-recovery:'||p_receipt::text,0)) THEN RAISE EXCEPTION 'recovery journal key busy' USING ERRCODE='55P03'; END IF;
  PERFORM a.id FROM public.ledger_accounts a WHERE EXISTS(SELECT 1 FROM public.ledger_entries e
  WHERE e.account_id=a.id AND (e.transaction_id=s.ledger_transaction_id OR e.transaction_id=coalesce((SELECT journal_id FROM public.settlement_v11_recovery_receipts WHERE id=p_receipt),(SELECT ledger_transaction_id FROM public.shipment_sale_receipts WHERE id=p_receipt))))
- ORDER BY a.id FOR UPDATE OF a;
+ ORDER BY a.id FOR UPDATE OF a NOWAIT;
  candidate:=public.build_v11_late_recovery(p_settlement,p_receipt,p_principal,p_profit,p_doc);
  digest:=encode(sha256(convert_to(candidate::text,'UTF8')),'hex');
  INSERT INTO public.settlement_v11_recovery_receipt_identities(id,legacy_receipt_id,recovery_receipt_id)

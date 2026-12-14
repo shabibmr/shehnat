@@ -105,14 +105,16 @@ BEGIN
  SELECT * INTO STRICT c FROM public.settlement_v11_late_recovery_candidates WHERE receipt_id=p_receipt;
  IF c.candidate_hash IS DISTINCT FROM p_hash THEN RAISE EXCEPTION 'recovery candidate mismatch' USING ERRCODE='40001'; END IF;
  SELECT * INTO STRICT s FROM public.settlements WHERE id=c.settlement_id;
- PERFORM 1 FROM public.listings WHERE id=s.listing_id FOR UPDATE;
- PERFORM pg_advisory_xact_lock(hashtextextended('settlement-late-recovery:'||p_receipt::text,0));
+ PERFORM public.lock_v11_recovery_receipt_sources(s.id);
+ IF NOT pg_try_advisory_xact_lock(hashtextextended('settlement-late-recovery:'||p_receipt::text,0)) THEN
+  RAISE EXCEPTION 'recovery journal key busy' USING ERRCODE='55P03';
+ END IF;
  escrow:=(c.candidate#>>'{receipt,escrowAccountId}')::uuid;
  lines:=public.v11_late_recovery_lines(c.candidate->'calculation',escrow);
  PERFORM a.id FROM public.ledger_accounts a WHERE EXISTS(SELECT 1 FROM jsonb_array_elements(lines) x WHERE a.id=(x->>'account_id')::uuid)
  OR EXISTS(SELECT 1 FROM public.ledger_entries e WHERE e.account_id=a.id AND e.transaction_id IN
  (s.ledger_transaction_id,(c.candidate#>>'{receipt,journalId}')::uuid))
- ORDER BY a.id FOR UPDATE OF a;
+ ORDER BY a.id FOR UPDATE OF a NOWAIT;
  fresh:=public.build_v11_late_recovery(s.id,p_receipt,(c.candidate#>>'{classification,assertedPrincipalCents}')::bigint,
  (c.candidate#>>'{classification,assertedProfitCents}')::bigint,(c.candidate#>>'{classification,documentVersionId}')::uuid);
  IF encode(sha256(convert_to(fresh::text,'UTF8')),'hex') IS DISTINCT FROM p_hash
@@ -146,6 +148,8 @@ BEGIN
  SELECT * INTO STRICT c FROM public.settlement_v11_late_recovery_candidates WHERE receipt_id=NEW.receipt_id;
  IF c.maker_id=NEW.approved_by THEN RAISE EXCEPTION 'independent financial approver required' USING ERRCODE='42501'; END IF;
  plan:=public.prepare_v11_late_recovery_execution(NEW.receipt_id,NEW.candidate_hash);
+ PERFORM public.treasury_require_permission(NEW.approved_by);
+ IF NOT public.v11_late_recovery_gate('finance.v11_late_recovery_approval_enabled') THEN RAISE EXCEPTION 'late recovery approval disabled' USING ERRCODE='55000'; END IF;
  IF NEW.lines_hash IS DISTINCT FROM plan->>'linesHash'
  OR NEW.classification_attested IS DISTINCT FROM (plan->>'classificationAttestationRequired')::boolean
  THEN RAISE EXCEPTION 'exact recovery financial approval required' USING ERRCODE='23514'; END IF;
@@ -165,7 +169,9 @@ BEGIN
  THEN RAISE EXCEPTION 'late recovery approval disabled' USING ERRCODE='55000'; END IF;
  SELECT * INTO STRICT c FROM public.settlement_v11_late_recovery_candidates WHERE receipt_id=p_receipt;
  IF c.maker_id=p_actor THEN RAISE EXCEPTION 'independent financial approver required' USING ERRCODE='42501'; END IF;
- PERFORM 1 FROM public.listings WHERE id=(c.candidate#>>'{receipt,listingId}')::uuid FOR UPDATE;
+ PERFORM public.lock_v11_recovery_receipt_sources(c.settlement_id);
+ PERFORM public.treasury_require_permission(p_actor);
+ IF NOT public.v11_late_recovery_gate('finance.v11_late_recovery_approval_enabled') THEN RAISE EXCEPTION 'late recovery approval disabled' USING ERRCODE='55000'; END IF;
  SELECT * INTO a FROM public.settlement_v11_late_recovery_approvals WHERE receipt_id=p_receipt;
  IF FOUND THEN
   IF a.candidate_hash<>p_hash OR a.approved_by<>p_actor OR a.classification_attested<>p_attest_classification OR a.reason<>btrim(p_reason)
@@ -219,18 +225,25 @@ BEGIN
  IF NOT public.v11_late_recovery_gate('finance.v11_late_recovery_execution_enabled') OR NOT public.internal_funding_enabled()
  THEN RAISE EXCEPTION 'late recovery execution disabled' USING ERRCODE='55000'; END IF;
  SELECT * INTO STRICT c FROM public.settlement_v11_late_recovery_candidates WHERE receipt_id=p_receipt;
- PERFORM 1 FROM public.listings WHERE id=(c.candidate#>>'{receipt,listingId}')::uuid FOR UPDATE;
+ PERFORM public.lock_v11_recovery_receipt_sources(c.settlement_id);
+ PERFORM public.treasury_require_permission(p_actor);
+ IF NOT public.v11_late_recovery_gate('finance.v11_late_recovery_execution_enabled') OR NOT public.internal_funding_enabled() THEN RAISE EXCEPTION 'late recovery execution disabled' USING ERRCODE='55000'; END IF;
  SELECT * INTO STRICT a FROM public.settlement_v11_late_recovery_approvals WHERE receipt_id=p_receipt;
  IF c.maker_id=p_actor OR c.maker_id=a.approved_by THEN RAISE EXCEPTION 'independent recovery approval required' USING ERRCODE='42501'; END IF;
  PERFORM public.treasury_require_permission(a.approved_by);
  IF a.candidate_hash IS DISTINCT FROM p_hash THEN RAISE EXCEPTION 'recovery approval mismatch' USING ERRCODE='40001'; END IF;
  SELECT * INTO x FROM public.settlement_v11_late_recovery_executions WHERE receipt_id=p_receipt;
  IF FOUND THEN
+  -- Durable replay validates immutable journal linkage without requiring unspent escrow.
+  IF NOT EXISTS(SELECT 1 FROM public.ledger_transactions j WHERE j.id=x.journal_id AND j.status='posted' AND j.kind='settlement_late_recovery' AND j.created_by=x.executed_by) OR x.candidate_hash IS DISTINCT FROM a.candidate_hash OR x.lines_hash IS DISTINCT FROM a.lines_hash THEN RAISE EXCEPTION 'recovery execution record mismatch' USING ERRCODE='23514'; END IF;
   IF x.executed_by<>p_actor THEN RAISE EXCEPTION 'recovery execution actor mismatch' USING ERRCODE='40001'; END IF;
  ELSE
   plan:=public.prepare_v11_late_recovery_execution(p_receipt,p_hash);
   IF plan->>'linesHash' IS DISTINCT FROM a.lines_hash OR (plan->>'classificationAttestationRequired')::boolean IS DISTINCT FROM a.classification_attested
   THEN RAISE EXCEPTION 'recovery approval stale' USING ERRCODE='40001'; END IF;
+  PERFORM public.treasury_require_permission(p_actor);
+  PERFORM public.treasury_require_permission(a.approved_by);
+  IF NOT public.v11_late_recovery_gate('finance.v11_late_recovery_execution_enabled') OR NOT public.internal_funding_enabled() THEN RAISE EXCEPTION 'late recovery execution disabled' USING ERRCODE='55000'; END IF;
   j:=public.ledger_post('settlement_late_recovery','settlement-late-recovery:'||p_receipt::text,plan->'lines',p_receipt::text,NULL,p_actor);
   INSERT INTO public.settlement_v11_late_recovery_executions(receipt_id,candidate_hash,lines_hash,journal_id,executed_by)
   VALUES(p_receipt,p_hash,a.lines_hash,j,p_actor) RETURNING * INTO x;

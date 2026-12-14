@@ -1216,6 +1216,12 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
    const lateCounts=async()=>(await owner.query("SELECT (SELECT count(*) FROM public.settlement_v11_late_recovery_candidates)::text candidates,(SELECT count(*) FROM public.settlement_v11_late_recovery_approvals)::text approvals,(SELECT count(*) FROM public.settlement_v11_late_recovery_executions)::text executions,(SELECT count(*) FROM public.ledger_transactions)::text journals,(SELECT count(*) FROM public.audit_logs)::text audit")).rows[0];
    const lateBefore=await lateCounts();
    await assert.rejects(runtime.query(captureLate,captureArgs),/permission denied/i);
+   await race.query('BEGIN');
+   try{
+    await race.query(exclusiveWriter,[sf.listing_id]);
+    await assert.rejects(owner.query(captureLate,captureArgs),busy);
+   }finally{await race.query('ROLLBACK')}
+   assert.deepEqual(await lateCounts(),lateBefore);
    const candidate=(await owner.query(captureLate,captureArgs)).rows[0].result;
    assert.equal(candidate.receiptId,receiptId);
    assert.equal(candidate.candidate.originalSettlementId,durableShortfall.settlementId);
@@ -1249,6 +1255,12 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
      await race.query("SET LOCAL lock_timeout='250ms'");
      await assert.rejects(race.query(approveLate,approveArgs),busy);
     }finally{await race.query('ROLLBACK');await tx.query('ROLLBACK')}
+    assert.deepEqual(await lateCounts(),captured);
+    await race.query('BEGIN');
+    try{
+     await race.query('LOCK TABLE public.user_roles IN ROW EXCLUSIVE MODE');
+     await assert.rejects(owner.query(approveLate,approveArgs),busy);
+    }finally{await race.query('ROLLBACK')}
     assert.deepEqual(await lateCounts(),captured);
     const approval=(await owner.query(approveLate,approveArgs)).rows[0].result;
     assert.deepEqual((await owner.query(approveLate,approveArgs)).rows[0].result,approval);
@@ -1290,6 +1302,12 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
     }finally{await race.query('ROLLBACK');await tx.query('ROLLBACK')}
     assert.deepEqual(await lateCounts(),approved);
     assert.deepEqual(await readDistributionBalances(owner),distributionBefore);
+    await race.query('BEGIN');
+    try{
+     await race.query("SELECT pg_advisory_xact_lock(hashtextextended('settlement-late-recovery:'||$1::text,0))",[receiptId]);
+     await assert.rejects(owner.query(executeLate,executeArgs),busy);
+    }finally{await race.query('ROLLBACK')}
+    assert.deepEqual(await lateCounts(),approved);
     const finalExecution=(await owner.query(executeLate,executeArgs)).rows[0].result;
     assert.deepEqual((await owner.query(executeLate,executeArgs)).rows[0].result,finalExecution);
     const finalCounts=await lateCounts();
