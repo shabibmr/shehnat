@@ -290,7 +290,7 @@ REVOKE ALL ON FUNCTION public.configuration_candidate_template_publish(uuid,uuid
 -- CREATE OR REPLACE preserves its established ACL and actor checks. No template
 -- publication authority, table privileges or additional runtime role is granted.
 CREATE OR REPLACE FUNCTION public.trade_save_listing_plan(p_actor uuid,p_listing uuid,p_plan jsonb)
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE pid uuid; l public.listings%ROWTYPE; v uuid; sid uuid; stid uuid; stageid uuid; rev integer; sh jsonb; st jsonb; item jsonb; doc jsonb; req jsonb; i integer:=0; j integer; duration integer; cycle integer:=0; target bigint:=0; sale bigint:=0; minval bigint; tags integer[]; origin uuid; dest uuid; buyer uuid; cat uuid; ruleid uuid; totals record; pin_id uuid; pin record; previous_pin public.shipment_steps%ROWTYPE;
 BEGIN
  SELECT p.id INTO pid FROM public.parties p JOIN public.users u ON u.id=p.user_id JOIN public.manager_profiles m ON m.party_id=p.id JOIN public.party_roles pr ON pr.party_id=p.id AND pr.role_code='manager' AND pr.status='active'
@@ -302,9 +302,9 @@ BEGIN
 
  SELECT * INTO l FROM public.listings WHERE id=p_listing AND manager_party_id=pid FOR UPDATE;
  IF NOT FOUND THEN RAISE EXCEPTION 'not_found' USING ERRCODE='P0002'; END IF;
- IF jsonb_typeof(p_plan) IS DISTINCT FROM 'object' OR octet_length(p_plan::text)>1048576 OR coalesce(p_plan->>'version','') !~ '^[0-9]{1,10} THEN RAISE EXCEPTION 'invalid_plan' USING ERRCODE='22023'; END IF;
+ IF jsonb_typeof(p_plan) IS DISTINCT FROM 'object' OR octet_length(p_plan::text)>1048576 OR coalesce(p_plan->>'version','') !~ '^[0-9]{1,10}$' THEN RAISE EXCEPTION 'invalid_plan' USING ERRCODE='22023'; END IF;
  IF l.status<>'draft' OR l.version IS DISTINCT FROM (p_plan->>'version')::bigint THEN RAISE EXCEPTION 'stale_draft' USING ERRCODE='40001'; END IF;
- IF coalesce(length(btrim(p_plan->>'name')),0) NOT BETWEEN 1 AND 200 OR coalesce(length(btrim(p_plan->>'buyerName')),0) NOT BETWEEN 1 AND 200 OR coalesce(p_plan->>'managerCapitalPct','') !~ '^[0-9]{1,2} OR coalesce(p_plan->>'investorProfitPct','') !~ '^[0-9]{1,2} OR coalesce(p_plan->>'minimumInvestmentCents','') !~ '^(0|[1-9][0-9]{0,11}) THEN RAISE EXCEPTION 'invalid_plan' USING ERRCODE='22023'; END IF;
+ IF coalesce(length(btrim(p_plan->>'name')),0) NOT BETWEEN 1 AND 200 OR coalesce(length(btrim(p_plan->>'buyerName')),0) NOT BETWEEN 1 AND 200 OR coalesce(p_plan->>'managerCapitalPct','') !~ '^[0-9]{1,2}$' OR coalesce(p_plan->>'investorProfitPct','') !~ '^[0-9]{1,2}$' OR coalesce(p_plan->>'minimumInvestmentCents','') !~ '^(0|[1-9][0-9]{0,11})$' THEN RAISE EXCEPTION 'invalid_plan' USING ERRCODE='22023'; END IF;
  origin:=(p_plan->>'originCountryId')::uuid; dest:=(p_plan->>'destinationCountryId')::uuid; buyer:=(p_plan->>'buyerCountryId')::uuid; cat:=(p_plan->>'categoryId')::uuid; ruleid:=(p_plan->>'financialRuleVersionId')::uuid;
  IF origin=dest THEN RAISE EXCEPTION 'same_country' USING ERRCODE='23514'; END IF;
  IF EXISTS(SELECT 1 FROM unnest(ARRAY[origin,dest,buyer]) x(id) WHERE NOT EXISTS(SELECT 1 FROM public.countries c WHERE c.id=x.id AND c.is_active)) THEN RAISE EXCEPTION 'invalid_country' USING ERRCODE='23514'; END IF;
@@ -313,18 +313,18 @@ BEGIN
  IF jsonb_typeof(p_plan->'shipments') IS DISTINCT FROM 'array' OR jsonb_typeof(p_plan->'documentVersionIds') IS DISTINCT FROM 'array' THEN RAISE EXCEPTION 'invalid_plan' USING ERRCODE='22023'; END IF;
  IF jsonb_array_length(p_plan->'shipments') NOT BETWEEN 1 AND 20 OR jsonb_array_length(p_plan->'documentVersionIds')>20 THEN RAISE EXCEPTION 'invalid_plan' USING ERRCODE='22023'; END IF;
  FOR sh IN SELECT value FROM jsonb_array_elements(p_plan->'shipments') LOOP
- IF coalesce(length(btrim(sh->>'name')),0) NOT BETWEEN 1 AND 200 OR length(sh->>'containerDescription')>200 OR coalesce(sh->>'startDays','') !~ '^[0-9]{1,3} OR coalesce(sh->>'goodsCostCents','') !~ '^[1-9][0-9]{0,11} OR coalesce(sh->>'saleCents','') !~ '^[1-9][0-9]{0,11} OR jsonb_typeof(sh->'items') IS DISTINCT FROM 'array' OR jsonb_typeof(sh->'steps') IS DISTINCT FROM 'array' THEN RAISE EXCEPTION 'invalid_shipment_amount' USING ERRCODE='22023'; END IF;
+ IF coalesce(length(btrim(sh->>'name')),0) NOT BETWEEN 1 AND 200 OR length(sh->>'containerDescription')>200 OR coalesce(sh->>'startDays','') !~ '^[0-9]{1,3}$' OR coalesce(sh->>'goodsCostCents','') !~ '^[1-9][0-9]{0,11}$' OR coalesce(sh->>'saleCents','') !~ '^[1-9][0-9]{0,11}$' OR jsonb_typeof(sh->'items') IS DISTINCT FROM 'array' OR jsonb_typeof(sh->'steps') IS DISTINCT FROM 'array' THEN RAISE EXCEPTION 'invalid_shipment_amount' USING ERRCODE='22023'; END IF;
  IF jsonb_array_length(sh->'items') NOT BETWEEN 1 AND 100 OR jsonb_array_length(sh->'steps') NOT BETWEEN 5 AND 100 OR (sh->>'startDays')::integer>365 THEN RAISE EXCEPTION 'invalid_plan' USING ERRCODE='22023'; END IF;
  target:=target+(sh->>'goodsCostCents')::bigint; sale:=sale+(sh->>'saleCents')::bigint; duration:=(sh->>'startDays')::integer; tags:=ARRAY[]::integer[];
  FOR item IN SELECT value FROM jsonb_array_elements(sh->'items') LOOP
- IF coalesce(length(btrim(item->>'description')),0) NOT BETWEEN 1 AND 300 OR coalesce(length(btrim(item->>'unit')),0) NOT BETWEEN 1 AND 40 OR coalesce(item->>'quantity','') !~ '^[0-9]{1,12}([.][0-9]{1,6})? THEN RAISE EXCEPTION 'invalid_plan' USING ERRCODE='22023'; END IF;
+ IF coalesce(length(btrim(item->>'description')),0) NOT BETWEEN 1 AND 300 OR coalesce(length(btrim(item->>'unit')),0) NOT BETWEEN 1 AND 40 OR coalesce(item->>'quantity','') !~ '^[0-9]{1,12}([.][0-9]{1,6})?$' THEN RAISE EXCEPTION 'invalid_plan' USING ERRCODE='22023'; END IF;
  IF (item->>'quantity')::numeric<=0 THEN RAISE EXCEPTION 'invalid_shipment_amount' USING ERRCODE='23514'; END IF;
  END LOOP;
  FOR st IN SELECT value FROM jsonb_array_elements(sh->'steps') LOOP
- IF coalesce(length(btrim(st->>'name')),0) NOT BETWEEN 1 AND 200 OR coalesce(st->>'ownerKind','') NOT IN ('manager','operations') OR coalesce(st->>'durationDays','') !~ '^[0-9]{1,3} OR coalesce(st->>'costCents','') !~ '^(0|[1-9][0-9]{0,11}) OR jsonb_typeof(st->'verificationRequired') IS DISTINCT FROM 'boolean' OR jsonb_typeof(st->'requiredDocuments') IS DISTINCT FROM 'array' THEN RAISE EXCEPTION 'invalid_plan' USING ERRCODE='22023'; END IF;
+ IF coalesce(length(btrim(st->>'name')),0) NOT BETWEEN 1 AND 200 OR coalesce(st->>'ownerKind','') NOT IN ('manager','operations') OR coalesce(st->>'durationDays','') !~ '^[0-9]{1,3}$' OR coalesce(st->>'costCents','') !~ '^(0|[1-9][0-9]{0,11})$' OR jsonb_typeof(st->'verificationRequired') IS DISTINCT FROM 'boolean' OR jsonb_typeof(st->'requiredDocuments') IS DISTINCT FROM 'array' THEN RAISE EXCEPTION 'invalid_plan' USING ERRCODE='22023'; END IF;
  IF (st->>'durationDays')::integer>365 OR jsonb_array_length(st->'requiredDocuments')>20 THEN RAISE EXCEPTION 'invalid_plan' USING ERRCODE='22023'; END IF;
  IF st ? 'stageNo' THEN
- IF coalesce(st->>'stageNo','') !~ '^[1-5] THEN RAISE EXCEPTION 'missing_stage_tags' USING ERRCODE='23514'; END IF;
+ IF coalesce(st->>'stageNo','') !~ '^[1-5]$' THEN RAISE EXCEPTION 'missing_stage_tags' USING ERRCODE='23514'; END IF;
  tags:=array_append(tags,(st->>'stageNo')::integer);
  END IF;
  FOR req IN SELECT value FROM jsonb_array_elements(st->'requiredDocuments') LOOP
@@ -401,12 +401,12 @@ BEGIN
  IF totals.calculated_target_cents<>target OR totals.calculated_sale_cents<>sale OR totals.calculated_cycle_days<>cycle THEN RAISE EXCEPTION 'plan totals mismatch'; END IF;
  INSERT INTO public.audit_logs(actor_id,actor_kind,action,entity_type,entity_id,details) VALUES(p_actor,'user','listing.plan_saved','listing',l.id,jsonb_build_object('revision',rev));
  RETURN jsonb_build_object('id',l.id,'revision',rev,'version',l.version+1,'totals',jsonb_build_object('target',target::text,'sale',sale::text,'cycle',cycle,'gross',(sale-target)::text));
-END $;
+END $$;
 -- Published and listing-compatible Step options only. Reuse the exact existing
 -- approved-manager/listing.create predicate; never expose drafts or retired options.
 -- This read capability is not a publication or financial authority.
 CREATE FUNCTION public.configuration_published_step_items(p_actor uuid,p_offset integer)
-RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE items jsonb;
 BEGIN
  IF p_offset IS NULL OR p_offset NOT BETWEEN 0 AND 100000 THEN RAISE EXCEPTION 'invalid template offset' USING ERRCODE='22023'; END IF;
@@ -425,11 +425,12 @@ BEGIN
  LEFT JOIN public.shipment_stages s ON s.id=i.stage_id
  WHERE t.status='published' AND i.planned_duration_days BETWEEN 0 AND 365
  AND length(i.name) BETWEEN 1 AND 200 AND i.name=btrim(i.name)
+ AND length(btrim(t.code)) BETWEEN 1 AND 200 AND length(btrim(t.name)) BETWEEN 1 AND 200
  AND (i.stage_id IS NULL OR s.stage_no BETWEEN 1 AND 5)
  ORDER BY t.code,t.revision,i.sequence_no,i.id OFFSET p_offset LIMIT 101) q;
  RETURN jsonb_build_object('items',CASE WHEN jsonb_array_length(items)>100 THEN items-100 ELSE items END,
  'offset',p_offset,'hasMore',jsonb_array_length(items)>100 AND p_offset<100000,'publicationAuthority',false);
-END $;
+END $$;
 REVOKE ALL ON FUNCTION public.configuration_published_step_items(uuid,integer) FROM PUBLIC,shehnat_api_staff_review;
 GRANT EXECUTE ON FUNCTION public.configuration_published_step_items(uuid,integer) TO shehnat_api_trade;
 COMMIT;
