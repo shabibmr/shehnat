@@ -36,16 +36,23 @@ PortfolioData _page(List<Map<String, dynamic>> rows, bool more,
 void main() {
   test('verified portfolio prefix rejects contradictory summary or rows', () {
     final row = holdingFixture();
-    _page([row], true).verifyAccountPrefix();
-    for (final page in [
-      _page([], true),
-      _page([row], true, gross: '4999'),
-      _page([row], true, count: '1'),
-      _page([row, row], false),
-      _page([{...row, 'refunded_cents': '5001'}], true),
-      _page([row], false),
+    _page([row], true).validatePage(offset: 0);
+    final invalid = anyOf(
+      throwsFormatException,
+      throwsA(isA<ApiException>().having(
+        (error) => error.code, 'code', 'financial_snapshot_changed')),
+    );
+    // Construct inside the callback: canonical holding/duplicate checks
+    // can reject malformed input before page validation.
+    for (final build in <PortfolioData Function()>[
+      () => _page([], true),
+      () => _page([row], true, gross: '4999'),
+      () => _page([row], true, count: '1'),
+      () => _page([row, row], false),
+      () => _page([{...row, 'refunded_cents': '5001'}], true),
+      () => _page([row], false),
     ]) {
-      expect(page.verifyAccountPrefix, throwsFormatException);
+      expect(() => build().validatePage(offset: 0), invalid);
     }
   });
 
@@ -57,7 +64,8 @@ void main() {
     expect(complete.summary!.contributedCents, '10000');
     expect(() => first.append(_page([
       {...second, 'contributed_cents': '4999'},
-    ], false)), throwsFormatException);
+    ], false)), throwsA(isA<ApiException>().having(
+      (error) => error.code, 'code', 'financial_snapshot_changed')));
   });
 
   test('malformed financial continuation clears previously loaded records',
