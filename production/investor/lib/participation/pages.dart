@@ -129,8 +129,9 @@ class JourneyPage extends StatelessWidget {
 }
 
 class _ListingTile extends StatelessWidget {
-  const _ListingTile(this.listing);
+  const _ListingTile(this.listing, {this.categoryName});
   final ListingSummary listing;
+  final String? categoryName;
   @override
   Widget build(BuildContext c) => Padding(
     padding: const EdgeInsets.only(bottom: 16),
@@ -139,6 +140,8 @@ class _ListingTile extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (categoryName case final name? when name.trim().isNotEmpty)
+            Text('Product category · $name'),
           if (listing.shareholder.isShareholderListing) const Text('Shareholder Listing'),
           if (listing.shareholder.depositWaived) const Text('Deposit waived'),
           Text('Funding target · USD ${_amount(listing.fundingTargetCents)}'),
@@ -354,7 +357,8 @@ class _DiscoveryViewState extends State<_DiscoveryView> {
           if(data.listings.isEmpty)ShehnatEmptyState(
             title:filters==allOpportunities?'No opportunities available':'No matching opportunities',
             body:'Refresh or change your filters.'),
-          for(final item in data.listings)_ListingTile(item),
+          for(final item in data.listings)
+            _ListingTile(item, categoryName: data.options.categories[item.categoryId]),
           if(state.pageFailed)const InvestorNotice(message:'Unable to load more opportunities. Retry or refresh.'),
           if(state.loadingMore)const InvestorLoading(more:true,showLabel:false),
           if(data.hasMore)ShehnatButton(label:state.pageFailed?'Retry more opportunities':'Load more opportunities',
@@ -479,6 +483,11 @@ class ShipmentDetailPage extends StatelessWidget {
                 ],
               ),
             ),
+          ),
+          _gap,
+          const ShehnatPanel(
+            title: 'Commodity details',
+            child: Text('Approved item descriptions, quantities and measurement units are not available in the current investor disclosure.'),
           ),
           _gap,
           _CurrentOpportunityPlan(listingId: listingId),
