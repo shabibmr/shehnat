@@ -1,6 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {Pool} from 'pg';import Fastify from 'fastify';import {registerKycRoutes} from '../dist/kyc-routes.js';import {buildApp} from '../dist/app.js';import {syntheticEvidence} from './fixtures/evidence.mjs';import {encryptSnapshot,decryptSnapshot} from '../dist/kyc-evidence.js';
 import {provision} from '../scripts/staff-provision.mjs';
+import {recoverRegistrationOutcome} from '../dist/auth.js';
 import {decryptReviewSnapshot,kycDecisionSnapshot} from '../dist/kyc-admin.js';
 test('encrypted snapshot roundtrip and tamper rejection',()=>{const env={KYC_ENCRYPTION_KEY_HEX:'ab'.repeat(32),KYC_ENCRYPTION_KEY_ID:'test'};const v=encryptSnapshot({idNumber:'test'},env);assert.deepEqual(decryptSnapshot(v.bytes,v.keyId,v.hash,env),{idNumber:'test'});assert.throws(()=>decryptSnapshot(v.bytes,v.keyId,'bad',env))});
 test('review snapshot rejects corrupt envelopes and invalid decision projections',()=>{
@@ -30,6 +31,16 @@ test('KYC submission to reviewed activation with disposable database and synthet
  const registration=await Promise.all(Array.from({length:2},()=>call('POST','/api/v1/auth/register',token,{firstName:'Synthetic',displayName:'Synthetic'})));
  assert.deepEqual(registration.map(r=>r.statusCode).sort(),[201,409]);
  const reg=registration.find(r=>r.statusCode===201);const {partyId,userId}=reg.json();
+ // Recover committed binding via the restricted login, without replaying registration.
+ const recover=subject=>recoverRegistrationOutcome({headers:{authorization:'Bearer '+subject}},runtime,async t=>({issuer:cfg.issuer,subject:t,email:t+'@example.invalid',emailVerified:true}));
+ assert.deepEqual(await recover(token),{userId,partyId});
+ assert.deepEqual(await recover(token),{userId,partyId});
+ await assert.rejects(recover(crypto.randomUUID()),e=>e.statusCode===403);
+ await pool.query("UPDATE users SET status='suspended' WHERE id=$1",[userId]);
+ try{await assert.rejects(recover(token),e=>e.statusCode===403);}
+ finally{await pool.query("UPDATE users SET status='active' WHERE id=$1",[userId]);}
+ assert.deepEqual(await recover(token),{userId,partyId});
+
  assert.equal((await pool.query('SELECT count(*)::int n FROM users WHERE oidc_issuer=$1 AND oidc_subject=$2',[cfg.issuer,token])).rows[0].n,1);
  assert.equal((await pool.query('SELECT count(*)::int n FROM parties WHERE user_id=$1',[userId])).rows[0].n,1);
  assert.equal((await pool.query("SELECT count(*)::int n FROM audit_logs WHERE entity_id=$1 AND action='registration'",[partyId])).rows[0].n,1);

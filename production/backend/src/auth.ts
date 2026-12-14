@@ -59,3 +59,21 @@ export async function registrationEligibility(req:FastifyRequest,pool:Pool,verif
  const r=await pool.query('SELECT 1 FROM users WHERE oidc_issuer=$1 AND oidc_subject=$2 LIMIT 1',[i.issuer,i.subject]);
  return {eligible:!r.rowCount};
 }
+
+/** Current eligible identity binding after an ambiguous registration response.
+ * Not a historical receipt or financial authorization. HTTP exposure is coordinated separately.
+ */
+export async function recoverRegistrationOutcome(req:FastifyRequest,pool:Pool,verify:Verify):Promise<{userId:string;partyId:string}>{
+ const i=await identity(req,verify);
+ if(!i.emailVerified||!i.email||i.email.length>254||!i.email.includes('@'))throw new ApiError(403,'verified_email_required');
+ const r=await pool.query(`SELECT u.id AS "userId",p.id AS "partyId" FROM public.users u
+ JOIN public.parties p ON p.user_id=u.id
+ WHERE u.oidc_issuer=$1 AND u.oidc_subject=$2 AND u.account_type='customer'
+ AND u.status='active' AND p.status='active' LIMIT 2`,[i.issuer,i.subject]);
+ if(r.rowCount===0&&r.rows.length===0)throw new ApiError(403,'account_not_active');
+ if(r.rowCount!==1||r.rows.length!==1)throw new ApiError(503,'authentication_unavailable');
+ const row=r.rows[0];
+ const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+ if(typeof row.userId!=='string'||!uuid.test(row.userId)||typeof row.partyId!=='string'||!uuid.test(row.partyId))throw new ApiError(503,'authentication_unavailable');
+ return {userId:row.userId,partyId:row.partyId};
+}

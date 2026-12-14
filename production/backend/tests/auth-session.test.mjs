@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {generateKeyPair,exportJWK,SignJWT} from 'jose';
-import {verifier,actor,staff,identity,registrationEligibility} from '../dist/auth.js';
+import {verifier,actor,staff,identity,registrationEligibility,recoverRegistrationOutcome} from '../dist/auth.js';
 
 test('signed JWT verifier rejects stale, future, expired, foreign and tampered tokens',async()=>{
  const {publicKey,privateKey}=await generateKeyPair('RS256');
@@ -94,4 +94,17 @@ test('inconsistent actor lookup cannot be interpreted as an inactive account or 
   await assert.rejects(actor(req,{query:async()=>result},verify),e=>e.statusCode===503&&e.code==='authentication_unavailable');
  }
  await assert.rejects(actor(req,{query:async()=>({rowCount:0,rows:[]})},verify),e=>e.statusCode===403&&e.code==='account_not_active');
+});
+
+test('registration recovery binds verified identity, returns only exact IDs and fails closed',async()=>{
+ const req={headers:{authorization:'Bearer synthetic'},body:{issuer:'foreign',subject:'foreign'},query:{userId:'foreign'}};
+ const verify=async()=>({issuer:'issuer',subject:'uid',email:'test@example.invalid',emailVerified:true});
+ const row={userId:'01900000-0000-7000-8000-000000000001',partyId:'01900000-0000-7000-8000-000000000002'};
+ const pool={query:async(sql,args)=>{assert.deepEqual(args,['issuer','uid']);assert.match(sql,/u\.account_type='customer'/);assert.match(sql,/u\.status='active'/);assert.match(sql,/p\.status='active'/);assert.match(sql,/p\.user_id=u\.id/);assert.doesNotMatch(sql,/email|INSERT|UPDATE|DELETE/i);return {rowCount:1,rows:[{...row,secret:'excluded'}]}}};
+ assert.deepEqual(await recoverRegistrationOutcome(req,pool,verify),row);
+ for(const result of [{rowCount:0,rows:[row]},{rowCount:1,rows:[]},{rowCount:2,rows:[row,row]},{rowCount:null,rows:[]},{rowCount:1,rows:[{...row,partyId:null}]}]){
+  await assert.rejects(recoverRegistrationOutcome(req,{query:async()=>result},verify),e=>e.statusCode===503);
+ }
+ await assert.rejects(recoverRegistrationOutcome(req,{query:async()=>({rowCount:0,rows:[]})},verify),e=>e.statusCode===403);
+ await assert.rejects(recoverRegistrationOutcome(req,{query:async()=>{throw Error('must not query')}},async()=>({...await verify(),emailVerified:false})),e=>e.code==='verified_email_required');
 });
