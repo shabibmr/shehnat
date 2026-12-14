@@ -20,7 +20,7 @@ Issue #93. Independent main baseline `10363c478b0dd785a2b9127741aeb5f219bfac00`.
 | B06-12 | Existing anonymous terms; additional approved risk/fee terms | POL-03/14 | Partial / blocked |
 | B06-13 | Preserve anonymous counterparty data | Approved disclosure policy | Policy blocked |
 | B06-14 | Secure authorized shipment document projection | IBD-26/POL-03 | Contract/policy blocked |
-| B06-15 | Existing version-aware operational schedule and milestones | Additional approved projection | Partial |
+| B06-15 | Current authorized and historical version-aware milestones and schedule | Additional approved projection retained | Supported engineering complete |
 | B06-16 | Global server search/filter + offset pages; invalidate malformed continuation and reject mismatched detail identity | A01 filter validation; stable snapshot contract remains open | Candidate; accelerated_a03_test.dart |
 | B06-17 | Existing reviewed approved revision; no new legal wording | IBD-28/POL-03 | Policy blocked |
 | B06-18 | Existing immutable review receipt; legal revision binding still absent | IBD-28 | Partial / blocked |
@@ -83,7 +83,7 @@ Iteration 07: exact 10e894966fdbef25b09b79f3bfc2b9823bba114a Investor 4918445944
 | B06-12 | Partial / policy | Approved risk, compliance and fee terms POL-03/14 |
 | B06-13 | Blocked / policy | Authorized counterparty disclosure |
 | B06-14 | Blocked / backend and policy | Authorized shipment documents IBD-26/POL-03 |
-| B06-15 | Partial / backend | Complete approved milestone and timeline projection; no settlement inference |
+| B06-15 | Supported engineering complete | Authorized current milestones and timeline verified; additional approved projection and IBD-11 retained |
 | B06-16 | Partial / integration | A01 filter predicates, stable concurrent discovery snapshot, final acceptance |
 | B06-17 | Blocked / policy | Approved investment legal disclosure content |
 | B06-18 | Partial / backend and policy | Legal revision binding to contribution receipt IBD-28 |
@@ -170,3 +170,8 @@ B06-24 engineering closure: exact implementation HEAD bc316c3ab9c39d4fbd3de5376b
 ### B06-15 sequential implementation candidate
 
 Selectively reused only current operational plan from ab6de87f; B06-05 and B06-25 portions excluded. Current /listings/:id/progress (SQL 065) independently authorizes live eligible investors or own contributors, projects stage, original/effective cycles, nullable funded/revised completion, server late flag, shipment and recorded milestones; no current listingVersionId guarantee. Existing repository validates listing identity; historical holding version-specific endpoint and parser untouched. Opportunity refresh includes progress alongside listing and allocation. No inferred settlement date, no review binding or financial mutation; IBD-11 retained. Two focused widget regressions authored; exact-head CI pending. B06-15 remains active; eight supported scopes complete. No next task started.
+
+
+### B06-15 engineering closure — 2026-12-14
+
+B06-15 supported engineering closure: exact implementation HEAD d20cb4810a2e73a81ef691273c1edecaf5729e38; Investor 49202093508/job 151361859266 passed strict analysis, 309/309 tests, both operational plan regressions, both existing historical holding schedule regressions and actual Web compilation. PG18 49202093608/job 151361806981 and backend 49202093476/job 151361805739 passed 251/251 each, zero failures/skips; database 49202093424 passed 16/16 jobs. Eight workflows successful, three final draft gates explicitly deferred (151362978921, 151361856792, 151363052624). Current authorized operational projection separate from approved review; historical revision binding preserved; no invented dates/milestones. IBD-11 investor settlement schedule and any additional approved projection requirements retained; no finding closed, GAP-030 classification preserved. Nine supported scopes complete (02/11/15/16/20/21/22/24/25). Native, consolidated browser, staging UAT and final integrated acceptance outstanding. No financial activation, deployment, live migration or merge. No next task started.
