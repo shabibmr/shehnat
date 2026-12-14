@@ -1055,7 +1055,7 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
    for(const table of ['ledger_transactions','settlement_v11_recovery_receipts','external_incoming_payment_claims','audit_logs']){
     await tx.query('BEGIN');
     try{
-     await tx.query("CREATE FUNCTION public.ci_v11_recovery_injected_failure() RETURNS trigger LANGUAGE plpgsql AS $ BEGIN RAISE EXCEPTION 'disposable recovery stage failure' USING ERRCODE='P0001'; END $");
+     await tx.query("CREATE FUNCTION public.ci_v11_recovery_injected_failure() RETURNS trigger LANGUAGE plpgsql AS $ci_fault$ BEGIN RAISE EXCEPTION 'disposable recovery stage failure' USING ERRCODE='P0001'; END $ci_fault$");
      await tx.query('CREATE TRIGGER zz_ci_v11_recovery_failure AFTER INSERT ON public.'+table+' FOR EACH ROW EXECUTE FUNCTION public.ci_v11_recovery_injected_failure()');
      await reject(confirmRecovery,confirmArgs,e=>e.code==='P0001'&&/disposable recovery stage failure/.test(e.message));
      assert.deepEqual(await balances(tx),atomicBalances);
