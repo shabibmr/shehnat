@@ -1437,6 +1437,13 @@ export interface paths {
                                 status: "pending" | "verified" | "rejected";
                                 submittedAt: string;
                                 swiftCode: string | null;
+                                verificationHistory: {
+                                    /** @enum {string} */
+                                    event: "bank_account.add" | "bank_account.resubmit" | "bank_account.verify" | "bank_account.reject" | "bank_account.remove";
+                                    recordedAt: string;
+                                    version: number;
+                                }[];
+                                verificationHistoryHasMore: boolean;
                                 version: number;
                             }[];
                             nextCursor: string | null;

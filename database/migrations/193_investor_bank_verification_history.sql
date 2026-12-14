@@ -20,14 +20,7 @@ BEGIN
     SELECT e.action AS event,e.created_at AS "recordedAt",v.version
     FROM public.audit_logs e
     CROSS JOIN LATERAL (SELECT CASE WHEN jsonb_typeof(e.details->'version')='number'
-     AND (e.details->>'version') ~ '^[1-9][0-9]{0,9} b.party_id=pt AND b.is_active AND (p_after IS NULL OR b.id>p_after)
-  ORDER BY b.id LIMIT 51) q;
- more:=jsonb_array_length(items)>50;
- IF more THEN items:=items-50; END IF;
- RETURN jsonb_build_object('items',items,'nextCursor',CASE WHEN more THEN items->49->>'id' ELSE NULL END);
-END $$;
-
-
+     AND (e.details->>'version') ~ '^[1-9][0-9]{0,9}$'
      THEN (e.details->>'version')::bigint END AS version) v
     WHERE e.entity_type='party_bank_account' AND e.entity_id=b.id
      AND e.action IN ('bank_account.add','bank_account.resubmit','bank_account.verify','bank_account.reject','bank_account.remove')
