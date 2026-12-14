@@ -27,16 +27,7 @@ final class InboxPage {
   InboxPage.fromJson(Map<String,dynamic> json)
     : items=List.unmodifiable(reqItems(json,InboxItem.fromJson)),
       nextCursor=optString(json,'nextCursor'),unreadCount=reqString(json,'unreadCount'){
-    if(!RegExp(r'^(0|[1-9][0-9]*)
-        (nextCursor!=null && (!InboxItem.validId(nextCursor!) || items.isEmpty || items.last.id!=nextCursor))){
-      throw const FormatException('Invalid notification page');
-    }
-  }
-  final List<InboxItem> items;
-  final String? nextCursor;
-  final String unreadCount;
-}
-).hasMatch(unreadCount) ||
+    if(!RegExp(r'^(0|[1-9][0-9]*)$').hasMatch(unreadCount) ||
         items.map((item)=>item.id.toLowerCase()).toSet().length!=items.length ||
         items.asMap().entries.any((entry)=>entry.key>0 &&
           items[entry.key-1].id.toLowerCase().compareTo(entry.value.id.toLowerCase())<=0) ||
