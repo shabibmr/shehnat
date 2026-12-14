@@ -165,3 +165,17 @@ Cycle 18 pending acceptance checklist (iteration control, not canonical new BE I
 - [ ] Final integrated engineering CI acceptance.
 - [ ] Reconcile four registers and close Cycle 18 only against agreed exit criteria.
 All 25 residual IDs and 19 confirmed policies preserved; no SQL change, new migration, merge, deployment, live migration, financial activation or CI bypass.
+
+
+## Cycle 18 — verified bounded scalability and Reserve account-lock probe (2026-12-14)
+Exact HEAD 989b6388131a218000c8f29bf8ffd3cce0d46d1c: PG17 49184699398/151305500604 and PG18 49184699469/151305501987 each 274/274 zero failures/skips; database 49184699440 all 16 pass; all ten engineering workflows pass. Five overlapping full executions (one monetary/four zero), shared monetary retry and six completed settlements with two journals passed; elapsed 350ms/265ms. 120 acquisitions across 20 rounds of six concurrent scopes passed in 81ms/82ms. These are bounded disposable test timings, not a production throughput SLA. Investor validation 151305803856 passed, Web gate 151306649882 intentionally deferred; Android 151305692986 failed twice due to Maven Central HTTP 429, native gate 151306352316 failed, iOS skipped; external dependency failure, no speculative dependency change or rerun. Reserve item 8 confirms independent owner-approved transfer plan, but actual authorization/durable command/journal remain outstanding in policy register; ordinary settlement does not support Reserve distributions, and positive specialized late recovery still requires approved original posting. Add rollback-only actual ledger Reserve lock contention, timeout, exact retry/replay, two-sided exclusion and external/Reserve balance restoration; restrict test to approved loopback CI databases. This is a generic ledger primitive probe, not financial execution or a substitute for positive Reserve distribution/transfer acceptance. Fresh CI required.
+
+Cycle 18 remaining acceptance (8 -> 7; bounded scalability verified):
+- [ ] Specialized shortfall posting: policy dependency (Cycle 20).
+- [ ] Positive late-recovery receipt concurrency: requires genuine approved original shortfall posting.
+- [ ] Positive late-recovery approval/execution concurrency: same prerequisite.
+- [ ] Reserve-specific contention: ledger primitive probe authored; positive domain-command acceptance outstanding (Cycles 20/21).
+- [ ] Global fallback removal: blocked until equivalent required protection proven or authorized scope decision.
+- [ ] Final integrated engineering CI acceptance.
+- [ ] Reconcile four registers and close Cycle 18 against agreed criteria.
+All 19 policies and 25 residuals retained. No SQL/migration change, merge, deployment, live migration, activation or bypass.
