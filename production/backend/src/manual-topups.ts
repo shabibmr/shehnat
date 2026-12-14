@@ -104,6 +104,7 @@ export function registerManualTopups(app:FastifyInstance,pool:Pool,verify:Verify
 
  app.post<{Params:{id:string};Body:Decision}>(base+'/:id/decision',{schema:{security,params,response:responses.decision,body:{type:'object',additionalProperties:false,required:['version','action'],properties:{version,action:{type:'string',enum:['approve','reject']},reason:{type:'string',maxLength:1000},payerNameConfirmed:{type:'boolean'}}}}},async(req,reply)=>{
   const a=await finance(req);reply.header('Cache-Control','no-store');
+  validateBankingInput([req.body.reason],undefined,req.body.version);
   return write('SELECT public.manual_topup_decide($1,$2,$3,$4,$5,$6,$7) result',[a.id,req.params.id,req.body.version,req.body.action,req.body.reason??null,req.id,req.body.payerNameConfirmed===true],req.params.id,true);
  });
 
@@ -119,11 +120,13 @@ export function registerManualTopups(app:FastifyInstance,pool:Pool,verify:Verify
 
  app.post<{Params:{id:string};Body:{reason:string}}>(base+'/:id/reversal',{schema:{security,params,response:responses.decision,body:{type:'object',additionalProperties:false,required:['reason'],properties:{reason:text(1000)}}}},async(req,reply)=>{
   const a=await finance(req);reply.header('Cache-Control','no-store');
+  validateBankingInput([req.body.reason]);
   return write('SELECT public.manual_topup_reversal_request($1,$2,$3,$4) result',[a.id,req.params.id,req.body.reason,req.id],undefined,true);
  });
 
  app.post<{Params:{id:string};Body:Decision}>(base+'/reversals/:id/decision',{schema:{security,params,response:responses.decision,body:{type:'object',additionalProperties:false,required:['version','action'],properties:{version,action:{type:'string',enum:['approve','reject']},reason:{type:'string',maxLength:1000}}}}},async(req,reply)=>{
   const a=await finance(req);reply.header('Cache-Control','no-store');
+  validateBankingInput([req.body.reason],undefined,req.body.version);
   return write('SELECT public.manual_topup_reversal_decide($1,$2,$3,$4,$5,$6) result',[a.id,req.params.id,req.body.version,req.body.action,req.body.reason??null,req.id],req.params.id,true);
  });
 }

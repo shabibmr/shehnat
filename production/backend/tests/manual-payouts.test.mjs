@@ -138,3 +138,11 @@ test('banking receipt validation rejects malformed results and rolls back before
   assert.deepEqual(statements,['BEGIN ISOLATION LEVEL READ COMMITTED','synthetic command','ROLLBACK']);
  }
 });
+
+ test('banking input validation rejects PostgreSQL-invalid text and out-of-range versions',async()=>{
+ const {validateBankingInput}=await import('../dist/bank-accounts.js');
+ for(const text of ['a\u0000b','\ud800','\udc00']) assert.throws(()=>validateBankingInput([text]));
+ for(const version of [0,-1,1.5,2147483648]) assert.throws(()=>validateBankingInput([],undefined,version));
+ assert.doesNotThrow(()=>validateBankingInput(['valid 😀',undefined],'2024-02-29',2147483647));
+ assert.throws(()=>validateBankingInput([],'2025-02-29'));
+});

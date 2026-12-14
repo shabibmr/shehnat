@@ -182,6 +182,7 @@ export function registerBankAccounts(app:FastifyInstance,pool:Pool,verify:Verify
 
  app.post<{Params:{id:string};Body:{version:number;action:string;reason:string}}>('/api/v1/staff/bank-accounts/:id/decision',{schema:{security,params,response:responses.decision,body:{type:'object',additionalProperties:false,required:['version','action','reason'],properties:{version,action:{type:'string',enum:['verify','reject','return']},reason:{type:'string',minLength:1,maxLength:1000,pattern:'\\S'}}}}},async(req,reply)=>{
   const a=await actor(req,pool,verify);staff(a,'bank.verify');reply.header('Cache-Control','no-store');
+  validateBankingInput([req.body.reason],undefined,req.body.version);
   return tx(pool,async c=>{try{return validateBankingReceipt((await c.query('SELECT public.bank_account_decide($1,$2,$3,$4,$5) result',[a.id,req.params.id,req.body.version,req.body.action,req.body.reason])).rows[0].result,['verified','rejected','returned'],req.params.id,false)}catch(e){fail(e)}});
  });
 }
