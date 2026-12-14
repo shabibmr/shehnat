@@ -431,6 +431,12 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
   const zd=(await tx.query(decide,[z.finance_id,zp.p.diagnosticId,zp.c.candidateHash,'approve_settlement','Disposable exact zero approval'])).rows[0].result;
   assert.equal(zd.financialApproval,true);
   await tx.query("UPDATE public.system_settings SET value='false'::jsonb WHERE key=$1",[gate]);await tx.query('COMMIT');
+  // A zero payout posts without a journal but must still appear in the investor's own returns.
+  const zeroInvestors=(await owner.query("SELECT p.user_id,count(*)::int n FROM public.contributions c JOIN public.parties p ON p.id=c.party_id WHERE c.listing_id=$1 AND c.source='investor' GROUP BY p.user_id",[z.listing_id])).rows;
+  assert.ok(zeroInvestors.length>0);
+  const zeroReturns=async(user,offset=0,limit=100)=>(await runtime.query('SELECT public.investor_posted_returns_page($1,$2,$3) result',[user,offset,limit])).rows[0].result;
+  const notPosted=[];
+  for(const i of zeroInvestors){const page=await zeroReturns(i.user_id);assert.ok(!page.items.some(x=>x.listing_id===z.listing_id));notPosted.push(page)}
   const zeroBefore=await count();
   const zargs=[z.finance_id,zp.p.diagnosticId,zp.c.candidateHash,zd.planHash];
   await tx.query('BEGIN');await enable();
@@ -452,6 +458,17 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
   const zeroAfter=await count();assert.equal(zeroAfter.journals,zeroBefore.journals);assert.equal(BigInt(zeroAfter.settlements),BigInt(zeroBefore.settlements)+1n);
   assert.deepEqual((await owner.query(executionSql,zargs)).rows[0].result,ze);
   assert.equal((await owner.query('SELECT derived_stage FROM public.listing_progress WHERE listing_id=$1',[z.listing_id])).rows[0].derived_stage,6);
+  for(const [k,i] of zeroInvestors.entries()){
+   const page=await zeroReturns(i.user_id),mine=page.items.filter(x=>x.listing_id===z.listing_id);
+   assert.equal(mine.length,i.n);
+   assert.ok(mine.every(x=>x.payout_cents==='0'&&BigInt(x.profit_loss_cents)===-BigInt(x.capital_cents)&&x.posted_at));
+   assert.equal(page.items.length,notPosted[k].items.length+i.n);
+   assert.notEqual(page.snapshot,notPosted[k].snapshot);
+   assert.deepEqual((await zeroReturns(i.user_id,0,1)).items,page.items.slice(0,1));
+  }
+  const outsider=(await owner.query("SELECT u.id FROM public.users u JOIN public.parties p ON p.user_id=u.id WHERE u.account_type='customer' AND u.status='active' AND NOT EXISTS(SELECT 1 FROM public.contributions c WHERE c.party_id=p.id AND c.listing_id=$1) LIMIT 1",[z.listing_id])).rows[0];
+  assert.ok(outsider);
+  assert.ok(!(await zeroReturns(outsider.id)).items.some(x=>x.listing_id===z.listing_id));
 
   // Full execution overlap on two new, independently approved real
   // listings: one monetary and one zero-distribution. The latter has no
