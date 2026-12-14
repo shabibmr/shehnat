@@ -111,6 +111,19 @@ test('BE-20 restricted HTTP: scoped revisions, independent decisions, idempotenc
   const classified=await call('POST',resalePath,reviewer,{...namedInput,buyerPartyId:buyer});
   assert.equal(classified.statusCode,200,classified.body);
   assert.deepEqual(classified.json(),{...preflight.json(),knownShareholderBuyer:true,ownerReviewRequired:true,marketPriceReviewRequired:true});
+  // Suspended shareholder status still requires related-party review: no silent ordinary resale.
+  const designation=(await owner.query("SELECT version FROM party_roles WHERE party_id=$1 AND role_code='shareholder'",[buyer])).rows[0];
+  await owner.query("SELECT public.owner_shareholder_save($1,$2,$3,'suspended','Synthetic suspension')",[ownerActor.id,buyer,designation.version]);
+  const suspended=await call('POST',resalePath,reviewer,{...namedInput,buyerPartyId:buyer});
+  assert.equal(suspended.statusCode,200,suspended.body);
+  assert.deepEqual(suspended.json(),classified.json());
+  // A financial incident cannot be resolved by the ordinary decision endpoint.
+  const resaleDecision='/api/v1/staff/shipment-incidents/'+resale.json().id+'/decision';
+  assert.equal((await call('POST',resaleDecision,reviewer,{version:1,action:'review',reason:'Self review'})).statusCode,403);
+  assert.equal((await call('POST',resaleDecision,fin,{version:1,action:'resolve',reason:'No dedicated financial resolution'})).statusCode,422);
+  const changedReplay=await call('POST',ip,reviewer,{kind:'rejected',proposedOutcome:'resale',reason:'Changed evidence intent',documentVersionId:proof},'amendment-http-resale');
+  assert.equal(changedReplay.statusCode,409,changedReplay.body);
+  assert.deepEqual(await snapshot(),original,'denied incident decisions must preserve historical source');
   // Restriction is synthetic and revoked immediately, even if the assertion fails.
   const restriction=(await owner.query("INSERT INTO country_restrictions(country_id,restriction_type,reason,effective_from,created_by) VALUES($1,'shipment_destination','Synthetic resale regression',now(),$2) RETURNING id",[country.id,ownerActor.id])).rows[0].id;
   try {
