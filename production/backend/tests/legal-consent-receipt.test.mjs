@@ -142,3 +142,103 @@ test('consent receipt uses canonical persisted UUIDs and digest while permitting
  assert.deepEqual(validateConsentReceipt(valid,valid.legalDocumentId.toUpperCase(),digest),valid);
  for(const bad of [{...valid,id:valid.id.toUpperCase()},{...valid,legalDocumentId:valid.legalDocumentId.toUpperCase()},{...valid,contentHash:'invalid'}])assert.throws(()=>validateConsentReceipt(bad,valid.legalDocumentId,bad.contentHash),/legal_content_unavailable/);
 });
+
+test('restricted legal publication and acceptance serialize against retirement and actor suspension',{skip:!runtimeUrl||!ownerUrl},async()=>{
+ const owner=new Pool({connectionString:ownerUrl}),runtime=new Pool({connectionString:runtimeUrl});
+ let operator,customer,pending;
+ const family='synthetic-race-'+randomUUID();
+ const digest=body=>createHash('sha256').update(body,'utf8').digest('hex');
+ const command=async(client,actor,operation,payload,key=randomUUID())=>(await client.query(
+  'SELECT public.legal_admin_command($1,$2,$3::jsonb,$4,$5) result',
+  [actor,operation,JSON.stringify(payload),key,randomUUID()])).rows[0].result;
+ const accept=async(client,actor,document,key)=>(await client.query(
+  'SELECT public.accept_effective_legal_document($1,$2,$3,$4,$5) result',
+  [actor,document.id,document.hash,key,randomUUID()])).rows[0].result;
+ const settle=promise=>promise.then(value=>({value}),error=>({error}));
+ const begin=async client=>{await client.query('BEGIN ISOLATION LEVEL READ COMMITTED');await client.query("SET LOCAL lock_timeout='8s'");await client.query("SET LOCAL statement_timeout='12s'")};
+ const blockedBy=async(waiter,holder)=>{
+  const deadline=Date.now()+4000;
+  while(Date.now()<deadline){
+   const {rows}=await owner.query('SELECT $2::integer=ANY(pg_blocking_pids($1::integer)) blocked',[waiter,holder]);
+   if(rows[0].blocked)return;
+   await new Promise(resolve=>setTimeout(resolve,25));
+  }
+  assert.fail('expected actual PostgreSQL lock wait between isolated fixture sessions');
+ };
+ try{
+  operator=await owner.connect();customer=await runtime.connect();
+  const operatorPid=(await operator.query('SELECT pg_backend_pid() pid')).rows[0].pid;
+  const customerPid=(await customer.query('SELECT pg_backend_pid() pid')).rows[0].pid;
+  const createUser=async type=>(await owner.query("INSERT INTO public.users(email,password_hash,account_type,status) VALUES($1,'!ci',$2,'active') RETURNING id",[randomUUID()+'@example.invalid',type])).rows[0].id;
+  const publisher=await createUser('staff'),actorId=await createUser('customer'),nonowner=await createUser('staff');
+  await owner.query("INSERT INTO public.user_roles(user_id,role_id) SELECT $1,id FROM public.roles WHERE code='owner'",[publisher]);
+  const draft=async body=>{
+   const payload={code:family,locale:'en',title:'Synthetic CI concurrency',body};
+   const result=await command(owner,publisher,'legal.draft',payload);
+   return {id:result.id,hash:digest(body)};
+  };
+  // Actual concurrent draft creation must serialize revision allocation, not assume promise order.
+  const candidates=await Promise.all([draft('Synthetic concurrent draft A'),draft('Synthetic concurrent draft B')]);
+  const revisions=(await owner.query('SELECT id,revision FROM public.legal_documents WHERE code=$1 ORDER BY revision',[family])).rows;
+  assert.deepEqual(revisions.map(r=>r.revision),[1,2]);
+  const [first,second]=revisions.map(r=>candidates.find(d=>d.id===r.id));
+  const third=await draft('Synthetic successor');
+  const publication=document=>({documentId:document.id,contentHash:document.hash});
+  const publish=(client,document)=>command(client,publisher,'legal.publish',publication(document));
+  await assert.rejects(command(owner,nonowner,'legal.publish',publication(first)),e=>e.code==='42501');
+  await publish(owner,first);
+  const counts=async()=>(await owner.query(
+   "SELECT (SELECT count(*)::int FROM public.user_consents WHERE user_id=$1) consents,(SELECT count(*)::int FROM public.audit_logs WHERE actor_id=$1 AND action='legal.accept') audits,(SELECT count(*)::int FROM public.idempotency_keys WHERE actor_id=$1 AND operation='legal.accept') receipts",[actorId])).rows[0];
+  const zero={consents:0,audits:0,receipts:0},one={consents:1,audits:1,receipts:1};
+  assert.deepEqual(await counts(),zero);
+  // Publication wins: acceptance must wait for retirement, then fail without persistent effects.
+  await begin(operator);
+  await publish(operator,second);
+  await begin(customer);
+  pending=settle(accept(customer,actorId,first,randomUUID()));
+  await blockedBy(customerPid,operatorPid);
+  await operator.query('COMMIT');
+  const stale=await pending;pending=undefined;
+  assert.equal(stale.error?.code,'40001');
+  await customer.query('ROLLBACK');
+  assert.deepEqual(await counts(),zero);
+  // Acceptance wins: publication must wait until the historical receipt is durably committed.
+  const acceptedKey=randomUUID();
+  await begin(customer);
+  const accepted=await accept(customer,actorId,second,acceptedKey);
+  assert.equal(accepted.legalDocumentId,second.id);
+  await begin(operator);
+  pending=settle(publish(operator,third));
+  await blockedBy(operatorPid,customerPid);
+  await customer.query('COMMIT');
+  const publicationResult=await pending;pending=undefined;
+  if(publicationResult.error)throw publicationResult.error;
+  assert.deepEqual(publicationResult.value,{id:third.id,operation:'legal.publish'});
+  await operator.query('COMMIT');
+  assert.deepEqual(await counts(),one);
+  assert.deepEqual(await accept(customer,actorId,second,acceptedKey),accepted);
+  await assert.rejects(accept(customer,actorId,second,randomUUID()),e=>e.code==='40001');
+  const current=(await customer.query('SELECT public.read_own_effective_consent($1,$2,$3) result',[actorId,family,'en'])).rows[0].result;
+  assert.equal(current.legalDocumentId,third.id);assert.equal(current.accepted,false);assert.equal(current.acceptedAt,null);
+  assert.deepEqual(await counts(),one);
+  // Suspension wins: actual active-user recheck after the lock wait rejects even a valid revision.
+  await begin(operator);
+  await operator.query("UPDATE public.users SET status='suspended' WHERE id=$1",[actorId]);
+  await begin(customer);
+  pending=settle(accept(customer,actorId,third,randomUUID()));
+  await blockedBy(customerPid,operatorPid);
+  await operator.query('COMMIT');
+  const suspended=await pending;pending=undefined;
+  assert.equal(suspended.error?.code,'42501');
+  await customer.query('ROLLBACK');
+  await assert.rejects(accept(customer,actorId,second,acceptedKey),e=>e.code==='42501');
+  assert.deepEqual(await counts(),one);
+  assert.deepEqual((await owner.query('SELECT revision,status FROM public.legal_documents WHERE code=$1 ORDER BY revision',[family])).rows,[{revision:1,status:'retired'},{revision:2,status:'retired'},{revision:3,status:'published'}]);
+ }finally{
+  // Roll back the lock holder first if a race assertion fails, then settle both transactions.
+  await Promise.allSettled([operator?.query('ROLLBACK'),customer?.query('ROLLBACK')]);
+  if(pending)await pending;
+  operator?.release();customer?.release();
+  await Promise.all([owner.end(),runtime.end()]);
+ }
+});
