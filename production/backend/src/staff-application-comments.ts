@@ -43,6 +43,7 @@ export function registerStaffApplicationComments(app:FastifyInstance,pool:Pool,v
  app.post<{Params:{id:string};Body:{version:number;body:string;visibility:'internal'|'participant'}}>(path,{schema:{security,params:obj({id:uuid}),body:obj({version:{type:'integer',minimum:1,maximum:2147483647},body:{type:'string',minLength:1,maxLength:4000},visibility}),response:{200:obj({id:uuid,applicationId:uuid,visibility,createdAt:date})}}},async(req,reply)=>{
   reply.header('Cache-Control','no-store');const a=await actor(req,pool,verify);staff(a,'application.review');
   const key=req.headers['idempotency-key'];if(typeof key!=='string'||!/^[A-Za-z0-9_.:-]{1,100}$/.test(key))throw new ApiError(400,'idempotency_key_required');
+  if(!req.body.body.trim())throw new ApiError(400,'invalid_request');
   try{return await tx(pool,async c=>{
    const {rows}=await c.query('SELECT public.add_staff_application_comment($1,$2,$3,$4,$5,$6,$7) result',[a.id,req.params.id,req.body.version,req.body.visibility,req.body.body,key,req.id]);
    const v=rows[0]?.result;
