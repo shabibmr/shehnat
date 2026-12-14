@@ -7,14 +7,23 @@ class TopUpRequest {
       currency = reqString(json, 'currency_code'),
       status = reqString(json, 'status'),
       createdAt = reqString(json, 'created_at'),
-      expiresAt = optString(json, 'expires_at') {
+      expiresAt = optString(json, 'expires_at'),
+      creditJournalId = optString(json, 'credit_journal_id'),
+      reversalJournalId = optString(json, 'reversal_journal_id') {
     if (currency != 'USD' || BigInt.parse(amountCents) <= BigInt.zero ||
         !const {'pending','processing','credited','failed','expired','review','reversed'}.contains(status)) {
       throw const FormatException('Unexpected payment request');
     }
+    if ((creditJournalId != null && (!_journalId.hasMatch(creditJournalId!) ||
+        !const {'credited','reversed'}.contains(status))) ||
+        (reversalJournalId != null && (!_journalId.hasMatch(reversalJournalId!) ||
+        status != 'reversed' || creditJournalId == null || reversalJournalId == creditJournalId))) {
+      throw const FormatException('Invalid payment ledger reference');
+    }
   }
   final String id, amountCents, currency, status, createdAt;
-  final String? expiresAt;
+  final String? expiresAt, creditJournalId, reversalJournalId;
+  static final _journalId = RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
   // Describes only the recorded server state, never provider finality or a credit command.
   String get statusExplanation => switch(status){
     'pending'=>'Awaiting recorded payment confirmation. No payment is initiated here.',

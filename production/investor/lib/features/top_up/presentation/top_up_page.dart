@@ -94,6 +94,10 @@ class _TopUpView extends StatelessWidget {
                         Text(item.createdAt),
                         if (item.expiresAt != null) Text('Expires: ${item.expiresAt}'),
                         SelectableText('Request: ${item.id}'),
+                        if (item.creditJournalId != null)
+                          SelectableText('Posted credit journal: ${item.creditJournalId}'),
+                        if (item.reversalJournalId != null)
+                          SelectableText('Posted reversal journal: ${item.reversalJournalId}'),
                       ],
                     ),
                   ),

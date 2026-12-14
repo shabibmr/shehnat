@@ -73,6 +73,18 @@ test('a recorded bank transfer credits the Wallet only after a second person app
 
   const history=await party('GET','/api/v1/me/wallet/top-ups');
   assert.deepEqual(history.json().items.map(x=>[x.amount_cents,x.status]),[['2500000','credited']],history.body);
+  const posted=(await pool.query('SELECT ledger_transaction_id FROM manual_topups WHERE id=$1',[id])).rows[0].ledger_transaction_id;
+  const creditRow=history.json().items[0];
+  assert.equal(creditRow.credit_journal_id,posted);
+  assert.equal(creditRow.reversal_journal_id,null);
+  assert.deepEqual(Object.keys(creditRow).sort(),['amount_cents','created_at','credit_journal_id','currency_code','expires_at','id','reversal_journal_id','status']);
+  const statement=await party('GET','/api/v1/me/wallet/transactions');
+  assert.ok(statement.json().items.some(x=>x.id===posted&&x.amount_cents==='2500000'),statement.body);
+  assert.equal((await maker('GET','/api/v1/me/wallet/top-ups')).statusCode,403);
+  const other=as('other');
+  assert.equal((await other('POST','/api/v1/auth/register',{firstName:'Other',displayName:'Other topup '+run})).statusCode,201);
+  assert.deepEqual((await other('GET','/api/v1/me/wallet/top-ups')).json().items,[]);
+  assert.equal((await other('GET','/api/v1/me/wallet/top-ups?before='+creditRow.id)).statusCode,404);
   // The worker delivers the notice from the outbox.
   for(;;){
    const claim=(await pool.query('SELECT * FROM outbox_claim_domain_notice(60)')).rows[0];
@@ -97,7 +109,13 @@ test('a recorded bank transfer credits the Wallet only after a second person app
   const reversed=await approve(owner);assert.equal(reversed.json().status,'approved',reversed.body);
   assert.equal(await balance(),'0');
   assert.equal((await maker('GET',base+'?status=approved')).json().items.find(x=>x.id===id).reversed,true);
-  assert.deepEqual((await party('GET','/api/v1/me/wallet/top-ups')).json().items.map(x=>x.status),['reversed']);
+  const reversedHistory=(await party('GET','/api/v1/me/wallet/top-ups')).json().items;
+  assert.deepEqual(reversedHistory.map(x=>x.status),['reversed']);
+  const reversalJournal=(await pool.query('SELECT ledger_transaction_id FROM manual_topup_reversals WHERE id=$1',[reversal])).rows[0].ledger_transaction_id;
+  assert.equal(reversedHistory[0].credit_journal_id,posted);
+  assert.equal(reversedHistory[0].reversal_journal_id,reversalJournal);
+  const reversedStatement=await party('GET','/api/v1/me/wallet/transactions');
+  assert.ok(reversedStatement.json().items.some(x=>x.id===reversalJournal&&x.amount_cents==='-2500000'),reversedStatement.body);
   assert.equal((await maker('POST',base+'/'+id+'/reversal',{reason:'Again'})).json().code,'topup_not_reversible');
   const redo=await maker('POST',base,{...entry,proofDocumentVersionId:again.json().documentVersionId},{'idempotency-key':'redo-'+run});
   assert.equal(redo.statusCode,201,redo.body);

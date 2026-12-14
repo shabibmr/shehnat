@@ -90,6 +90,25 @@ void main() {
     expect(() => TopUpHistory.fromJson(history(amount: '-100')),throwsFormatException);
   });
 
+  test('only consistent posted journal references are accepted', () {
+    const credit='00000000-0000-4000-8000-000000000001';
+    const reversal='00000000-0000-4000-8000-000000000002';
+    Map<String,dynamic> receipt(String status, Object? c, Object? r) {
+      final json=history();
+      final row=(json['items'] as List).single as Map<String,dynamic>;
+      row.addAll({'status':status,'credit_journal_id':c,'reversal_journal_id':r});
+      return json;
+    }
+    expect(TopUpHistory.fromJson(receipt('credited',credit,null)).items.single.creditJournalId,credit);
+    expect(TopUpHistory.fromJson(receipt('reversed',credit,reversal)).items.single.reversalJournalId,reversal);
+    expect(TopUpHistory.fromJson(receipt('review',null,null)).items.single.creditJournalId,isNull);
+    expect(()=>TopUpHistory.fromJson(receipt('review',credit,null)),throwsFormatException);
+    expect(()=>TopUpHistory.fromJson(receipt('credited',credit,reversal)),throwsFormatException);
+    expect(()=>TopUpHistory.fromJson(receipt('reversed',null,reversal)),throwsFormatException);
+    expect(()=>TopUpHistory.fromJson(receipt('reversed',credit,credit)),throwsFormatException);
+    expect(()=>TopUpHistory.fromJson(receipt('credited','bad',null)),throwsFormatException);
+  });
+
   test('top-up history is a bearer-authenticated GET only', () async {
     final client = ApiClient(baseUrl:'https://test.invalid',token:'token',
       httpClient:MockClient((request) async {
