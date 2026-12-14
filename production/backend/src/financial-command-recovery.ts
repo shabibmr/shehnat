@@ -256,3 +256,42 @@ export async function recoverLateRecoveryExecution(pool:Pick<Pool,'query'>,inten
  out.executionRecorded!==true||out.offsetApplied!==false)throw Error('late recovery outcome evidence conflict');
  return {state:'recorded' as const,commandId:out.receiptId,outcome:out,executionAuthorized:false as const};
 }
+
+type RetentionIntent={actorId:string;diagnosticId:string;candidateHash:string;reason:string};
+type RetentionOutcome={listingId:string;diagnosticId:string;candidateHash:string;initialCents:string;authorizedAt:string;settlementApproved:false;postingAuthorized:false};
+/** Historical authorization, not a current cash floor or permission to pay/release. */
+export async function recoverRetentionAuthorization(pool:Pick<Pool,'query'>,intent:RetentionIntent){
+ if(!intent||![intent.actorId,intent.diagnosticId].every(x=>typeof x==='string'&&uuid.test(x))||
+ typeof intent.candidateHash!=='string'||!/^[0-9a-f]{64}$/.test(intent.candidateHash)||typeof intent.reason!=='string'||
+ intent.reason.includes('\u0000')||[...intent.reason.replace(/^ +| +$/g,'')].length<1||[...intent.reason.replace(/^ +| +$/g,'')].length>1000)
+ throw Error('invalid retention outcome identity');
+ const {rows}=await pool.query<{evidence_matches:boolean;outcome:RetentionOutcome}>(`SELECT
+ (c.candidate_hash=$3::text AND c.reason=btrim($4::text)
+ AND d.listing_id=c.listing_id AND d.listing_version_id=c.listing_version_id
+ AND x.candidate_hash=c.candidate_hash AND x.maker_id<>c.authorized_by
+ AND x.candidate_hash=encode(sha256(convert_to(x.candidate::text,'UTF8')),'hex')
+ AND e.evidence_hash=encode(sha256(convert_to(e.evidence::text,'UTF8')),'hex')
+ AND e.evidence->>'escrowAccountId'=c.escrow_account_id::text
+ AND e.evidence->>'unpaidCostCents'=c.initial_cents::text
+ AND e.evidence->>'invalidEvidenceCount'='0'
+ AND EXISTS(SELECT 1 FROM public.settlement_v11_candidate_reviews v WHERE v.diagnostic_id=c.diagnostic_id AND v.candidate_hash=c.candidate_hash AND v.disposition='calculation_checked' AND v.reviewer_id=c.authorized_by)
+ AND (SELECT count(*) FROM public.audit_logs l WHERE l.actor_id=c.authorized_by AND l.action='settlement.retention.authorize' AND l.entity_type='listing' AND l.entity_id=c.listing_id
+ AND l.details=jsonb_build_object('diagnosticId',c.diagnostic_id,'candidateHash',c.candidate_hash,'initialCents',c.initial_cents::text))=1) evidence_matches,
+ jsonb_build_object('listingId',c.listing_id,'diagnosticId',c.diagnostic_id,'candidateHash',c.candidate_hash,'initialCents',c.initial_cents::text,'authorizedAt',c.created_at,'settlementApproved',false,'postingAuthorized',false) outcome
+ FROM public.listing_expense_retention_commitments c
+ LEFT JOIN public.settlement_diagnostic_revisions d ON d.id=c.diagnostic_id
+ LEFT JOIN public.settlement_v11_allocation_candidates x ON x.diagnostic_id=c.diagnostic_id
+ LEFT JOIN public.settlement_expense_liability_evidence e ON e.diagnostic_id=c.diagnostic_id
+ WHERE c.diagnostic_id=$2 AND c.authorized_by=$1 AND public.treasury_staff($1)
+ AND EXISTS(SELECT 1 FROM public.user_roles ur JOIN public.roles ro ON ro.id=ur.role_id AND ro.is_active
+ JOIN public.role_permissions rp ON rp.role_id=ro.id JOIN public.permissions pm ON pm.id=rp.permission_id
+ WHERE ur.user_id=$1 AND ur.revoked_at IS NULL AND pm.code='treasury.manage')`,
+ [intent.actorId,intent.diagnosticId,intent.candidateHash,intent.reason]);
+ if(!rows.length)return {state:'unresolved' as const,commandId:null,outcome:null,executionAuthorized:false as const};
+ const row=rows[0],out=row?.outcome;
+ if(rows.length!==1||row.evidence_matches!==true||!out||out.diagnosticId!==intent.diagnosticId||out.candidateHash!==intent.candidateHash||
+ typeof out.listingId!=='string'||!uuid.test(out.listingId)||typeof out.initialCents!=='string'||!/^[1-9][0-9]{0,18}$/.test(out.initialCents)||
+ BigInt(out.initialCents)>9223372036854775807n||typeof out.authorizedAt!=='string'||!Number.isFinite(Date.parse(out.authorizedAt))||
+ out.settlementApproved!==false||out.postingAuthorized!==false)throw Error('retention outcome evidence conflict');
+ return {state:'recorded' as const,commandId:out.diagnosticId,outcome:out,executionAuthorized:false as const};
+}
