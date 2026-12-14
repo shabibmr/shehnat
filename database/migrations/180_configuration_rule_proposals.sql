@@ -250,4 +250,27 @@ ALTER FUNCTION public.configuration_candidate_propose(uuid,uuid,uuid,integer,jso
 ALTER FUNCTION public.configuration_candidate_history(uuid,uuid,integer) SECURITY DEFINER;
 GRANT EXECUTE ON FUNCTION public.configuration_candidate_current(uuid),public.configuration_candidate_propose(uuid,uuid,uuid,integer,jsonb,text,uuid),public.configuration_candidate_history(uuid,uuid,integer) TO shehnat_api_staff_review;
 -- No review authority, publication command or update of any existing rule.
+
+-- Read-only exact-command reconciliation. No row is not evidence of failure.
+CREATE FUNCTION public.configuration_candidate_proposal_outcome(p_actor uuid,p_request uuid,p_base uuid,p_base_revision integer,p_changes jsonb,p_reason text,p_supersedes uuid)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE p public.configuration_rule_proposals%ROWTYPE;
+BEGIN
+ PERFORM public.configuration_candidate_owner(p_actor);
+ IF p_request IS NULL OR p_base IS NULL OR p_base_revision IS NULL OR p_base_revision<1
+ OR jsonb_typeof(p_changes) IS DISTINCT FROM 'object' OR p_changes='{}'::jsonb
+ OR length(btrim(coalesce(p_reason,''))) NOT BETWEEN 1 AND 1000 THEN RAISE EXCEPTION 'invalid proposal outcome query' USING ERRCODE='22023'; END IF;
+ IF EXISTS(SELECT 1 FROM jsonb_object_keys(p_changes) k(key) WHERE k.key NOT IN ('shareholderShareBps','waiverStandInBps')) THEN
+  RAISE EXCEPTION 'invalid proposal outcome parameters' USING ERRCODE='22023';
+ END IF;
+ SELECT * INTO p FROM public.configuration_rule_proposals q WHERE q.proposer_id=p_actor AND q.request_id=p_request;
+ IF NOT FOUND THEN RETURN jsonb_build_object('state','not_observed','receipt',NULL,'publicationAuthority',false); END IF;
+ IF p.base_rule_id IS DISTINCT FROM p_base OR p.base_rule_revision IS DISTINCT FROM p_base_revision
+ OR p.changes IS DISTINCT FROM p_changes OR p.reason IS DISTINCT FROM btrim(p_reason) OR p.supersedes_id IS DISTINCT FROM p_supersedes THEN
+  RAISE EXCEPTION 'proposal request conflict' USING ERRCODE='23505';
+ END IF;
+ RETURN jsonb_build_object('state','recorded','receipt',public.configuration_candidate_proposal_receipt(p),'publicationAuthority',false);
+END $$;
+REVOKE ALL ON FUNCTION public.configuration_candidate_proposal_outcome(uuid,uuid,uuid,integer,jsonb,text,uuid) FROM PUBLIC,shehnat_api_staff_review;
+GRANT EXECUTE ON FUNCTION public.configuration_candidate_proposal_outcome(uuid,uuid,uuid,integer,jsonb,text,uuid) TO shehnat_api_staff_review;
 COMMIT;

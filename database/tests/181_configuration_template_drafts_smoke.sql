@@ -28,7 +28,15 @@ BEGIN
  denied:=false;
  BEGIN PERFORM public.configuration_candidate_template_save(owner_id,key_id,'workflow',wf_code,'Draft','identity_kyc',NULL,jsonb_set(items,'{0,makerChecker}','false'),'test'); EXCEPTION WHEN invalid_parameter_value THEN denied:=true; END;
  IF NOT denied THEN RAISE EXCEPTION 'maker-checker weakening accepted'; END IF;
+ IF public.configuration_candidate_template_outcome(owner_id,key_id,'workflow',wf_code,'Draft','identity_kyc',NULL,items,'test') IS DISTINCT FROM '{"state":"not_observed","receipt":null,"publicationAuthority":false}'::jsonb THEN RAISE EXCEPTION 'missing template outcome should not be observed'; END IF;
  wf:=public.configuration_candidate_template_save(owner_id,key_id,'workflow',wf_code,'Draft','identity_kyc',NULL,items,'test');
+ IF public.configuration_candidate_template_outcome(owner_id,key_id,'workflow',wf_code,'Draft','identity_kyc',NULL,items,'test') IS DISTINCT FROM jsonb_build_object('state','recorded','receipt',wf,'publicationAuthority',false) THEN RAISE EXCEPTION 'recorded template outcome mismatch'; END IF;
+ denied:=false;
+ BEGIN PERFORM public.configuration_candidate_template_outcome(owner_id,key_id,'workflow',wf_code,'Different','identity_kyc',NULL,items,'test'); EXCEPTION WHEN unique_violation THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'conflicting template outcome accepted'; END IF;
+ denied:=false;
+ BEGIN PERFORM public.configuration_candidate_template_outcome(outsider,key_id,'workflow',wf_code,'Draft','identity_kyc',NULL,items,'test'); EXCEPTION WHEN insufficient_privilege THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'unauthorized template outcome accepted'; END IF;
  IF wf->>'status'<>'draft' OR wf->'revision'<>'1'::jsonb OR wf->'publicationAuthority'<>'false'::jsonb OR wf->'items' IS DISTINCT FROM items THEN RAISE EXCEPTION 'incorrect workflow draft'; END IF;
  IF wf IS DISTINCT FROM public.configuration_candidate_template_save(owner_id,key_id,'workflow',wf_code,'Draft','identity_kyc',NULL,items,'test') THEN RAISE EXCEPTION 'draft replay mismatch'; END IF;
  denied:=false;
@@ -56,6 +64,7 @@ BEGIN
  IF (SELECT count(*) FROM public.audit_logs WHERE action='configuration.template.draft')<>initial_audit+4 THEN RAISE EXCEPTION 'draft audit mismatch'; END IF;
  IF NOT has_function_privilege('shehnat_api_staff_review','public.configuration_candidate_template_save(uuid,uuid,text,text,text,text,jsonb,jsonb,text)','EXECUTE')
  OR NOT has_function_privilege('shehnat_api_staff_review','public.configuration_candidate_template_read(uuid,text,uuid)','EXECUTE')
+ OR NOT has_function_privilege('shehnat_api_staff_review','public.configuration_candidate_template_outcome(uuid,uuid,text,text,text,text,jsonb,jsonb,text)','EXECUTE')
  OR has_function_privilege('shehnat_api_staff_review','public.configuration_candidate_template_snapshot(text,uuid)','EXECUTE')
  OR has_table_privilege('shehnat_api_staff_review','public.configuration_template_draft_receipts','INSERT') THEN RAISE EXCEPTION 'incorrect restricted draft privileges'; END IF;
 END $$;

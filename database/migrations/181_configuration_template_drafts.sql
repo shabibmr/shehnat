@@ -170,4 +170,26 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.configuration_candidate_template_options(uuid) FROM PUBLIC,shehnat_api_staff_review;
 GRANT EXECUTE ON FUNCTION public.configuration_candidate_template_options(uuid) TO shehnat_api_staff_review;
+
+-- Read-only actor-scoped reconciliation of the exact immutable command.
+CREATE FUNCTION public.configuration_candidate_template_outcome(p_actor uuid,p_request uuid,p_kind text,p_code text,p_name text,p_subject text,p_expected jsonb,p_items jsonb,p_reason text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE recorded public.configuration_template_draft_receipts%ROWTYPE; command jsonb;
+BEGIN
+ PERFORM public.configuration_candidate_owner(p_actor);
+ IF p_request IS NULL OR p_kind IS NULL OR p_kind NOT IN ('workflow','step') OR p_code IS NULL
+ OR p_code !~ '^[a-z][a-z0-9_-]{0,79}$' OR length(btrim(coalesce(p_name,''))) NOT BETWEEN 1 AND 150
+ OR length(btrim(coalesce(p_reason,''))) NOT BETWEEN 1 AND 1000 OR jsonb_typeof(p_items) IS DISTINCT FROM 'array'
+ OR (p_expected IS NOT NULL AND jsonb_typeof(p_expected) IS DISTINCT FROM 'object')
+ OR (p_kind='workflow' AND length(btrim(coalesce(p_subject,''))) NOT BETWEEN 1 AND 80)
+ OR (p_kind='step' AND p_subject IS NOT NULL) THEN RAISE EXCEPTION 'invalid template outcome query' USING ERRCODE='22023'; END IF;
+ IF jsonb_array_length(p_items) NOT BETWEEN 1 AND 100 THEN RAISE EXCEPTION 'invalid draft item count' USING ERRCODE='22023'; END IF;
+ command:=jsonb_build_object('kind',p_kind,'code',p_code,'name',btrim(p_name),'subjectType',p_subject,'expected',p_expected,'items',p_items,'reason',btrim(p_reason));
+ SELECT * INTO recorded FROM public.configuration_template_draft_receipts q WHERE q.actor_id=p_actor AND q.request_id=p_request;
+ IF NOT FOUND THEN RETURN jsonb_build_object('state','not_observed','receipt',NULL,'publicationAuthority',false); END IF;
+ IF recorded.command IS DISTINCT FROM command THEN RAISE EXCEPTION 'template request conflict' USING ERRCODE='23505'; END IF;
+ RETURN jsonb_build_object('state','recorded','receipt',recorded.result,'publicationAuthority',false);
+END $$;
+REVOKE ALL ON FUNCTION public.configuration_candidate_template_outcome(uuid,uuid,text,text,text,text,jsonb,jsonb,text) FROM PUBLIC,shehnat_api_staff_review;
+GRANT EXECUTE ON FUNCTION public.configuration_candidate_template_outcome(uuid,uuid,text,text,text,text,jsonb,jsonb,text) TO shehnat_api_staff_review;
 COMMIT;

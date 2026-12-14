@@ -1,7 +1,7 @@
 import {useRef,useState} from 'react';
 import {useQuery,useQueryClient} from '@tanstack/react-query';
 import {useMe} from '../auth/auth';
-import {proposalBaseline,proposalHistory,submitProposal} from '../api/configuration-proposals';
+import {proposalBaseline,proposalHistory,submitProposal,reconcileProposal} from '../api/configuration-proposals';
 import {buildProposalIntent,type ProposalBaseline,type ProposalIntent} from '../api/configuration-proposal-model';
 import {captureApiSession} from '../api/client';
 import {loadPendingProposal,savePendingProposal,clearRecordedProposal,type PendingProposal} from '../lib/proposal-recovery';
@@ -11,18 +11,20 @@ const pct=(bps:number)=>(bps/100).toFixed(2)+'%';
 const labels={shareholderShareBps:'Shareholder share',waiverStandInBps:'Treasury stand-in'};
 function ProposalForm({base,stale,ownerId,recovered,onRecorded,onReset}:{base:ProposalBaseline;stale:boolean;ownerId:string;recovered:PendingProposal|null;onRecorded:()=>void;onReset:()=>void}){
  const [share,setShare]=useState(String(recovered?.intent.changes.shareholderShareBps??base.settings.shareholderShareBps)),[waiver,setWaiver]=useState(String(recovered?.intent.changes.waiverStandInBps??base.settings.waiverStandInBps)),[reason,setReason]=useState(recovered?.intent.reason??'');
- const [intent,setIntent]=useState<ProposalIntent|null>(recovered?.intent??null),[error,setError]=useState<unknown>(null),[receipt,setReceipt]=useState<{id:string;revision:number}|null>(null),[busy,setBusy]=useState(false);
+ const [intent,setIntent]=useState<ProposalIntent|null>(recovered?.intent??null),[error,setError]=useState<unknown>(null),[receipt,setReceipt]=useState<{id:string;revision:number}|null>(null),[busy,setBusy]=useState(false),[notObserved,setNotObserved]=useState(false);
  const lock=useRef(false);
  const draft=buildProposalIntent(base,'00000000-0000-4000-8000-000000000000',share,waiver,reason);
- async function send(){
-  if(lock.current||receipt)return;
+ async function send(checkOnly=false){
+  if(lock.current||receipt||(checkOnly&&!intent))return;
   const command=intent??(draft&&!stale?{...draft,requestId:crypto.randomUUID()}:null);
   if(!command)return;
-  lock.current=true;setBusy(true);setError(null);
+  lock.current=true;setBusy(true);setError(null);setNotObserved(false);
   const session=captureApiSession();
   try{
    session();const pending=savePendingProposal(sessionStorage,ownerId,{base,intent:command});setIntent(pending.intent);
-   const result=await submitProposal(pending.intent);session();clearRecordedProposal(sessionStorage,ownerId,pending);setReceipt(result);onRecorded();
+   const outcome=checkOnly?await reconcileProposal(pending.intent):{state:'recorded' as const,receipt:await submitProposal(pending.intent)};
+   session();if(outcome.state==='not_observed'){setNotObserved(true);return;}
+   clearRecordedProposal(sessionStorage,ownerId,pending);setReceipt(outcome.receipt);onRecorded();
   }catch(e){setError(e);}
   finally{lock.current=false;setBusy(false);}
  }
@@ -36,6 +38,8 @@ function ProposalForm({base,stale,ownerId,recovered,onRecorded,onReset}:{base:Pr
   {draft&&<p>Proposed Reserve Fund allocation: {pct(10000-Number(share))}. Deposit timeout remains unchanged.</p>}
   {stale&&!intent&&<p role="alert">The approved baseline changed. Reload this editor before submitting.</p>}
   {intent&&!receipt&&<p role="status">Request {intent.requestId} is retained in this tab across reloads. Retry only the identical request; if it remains unresolved, contact an operator before preparing another proposal. Signing out clears private tab storage, not server records.</p>}
+  {notObserved&&<p role="status">No committed receipt was observed. The request may still be in progress. Keep the original request; no new proposal was submitted by this check.</p>}
+  {intent&&!receipt&&<button type="button" className="btn btn-secondary" disabled={busy} onClick={()=>void send(true)}>Check recorded outcome</button>}
   {error!=null&&<ErrorNote error={error}/>}
   {receipt?<p role="status">Proposal {receipt.id}, revision {receipt.revision}, recorded. No financial rule was activated. <button type="button" className="btn btn-secondary" onClick={onReset}>Prepare another proposal</button></p>:<button type="button" className="btn btn-primary" disabled={busy||(!intent&&(!draft||stale))} onClick={()=>void send()}>{busy?'Submitting…':intent?'Retry identical request':'Confirm and submit proposal'}</button>}
  </Card>;

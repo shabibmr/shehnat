@@ -27,8 +27,17 @@ BEGIN
  rejected:=false;
  BEGIN PERFORM public.configuration_candidate_propose(maker,proposal_key,rule_id,1000001,'{"depositTimeoutDays":15}','test'); EXCEPTION WHEN invalid_parameter_value THEN rejected:=true; END;
  IF NOT rejected THEN RAISE EXCEPTION 'unpinned timeout proposal accepted'; END IF;
+ IF public.configuration_candidate_proposal_outcome(maker,proposal_key,rule_id,1000001,'{"shareholderShareBps":7501,"waiverStandInBps":2001}','test',NULL) IS DISTINCT FROM '{"state":"not_observed","receipt":null,"publicationAuthority":false}'::jsonb THEN RAISE EXCEPTION 'missing outcome should not be observed'; END IF;
  p:=public.configuration_candidate_propose(maker,proposal_key,rule_id,1000001,'{"shareholderShareBps":7501,"waiverStandInBps":2001}','test');
  p_id:=(p->>'id')::uuid;
+ IF public.configuration_candidate_proposal_outcome(maker,proposal_key,rule_id,1000001,'{"shareholderShareBps":7501,"waiverStandInBps":2001}','test',NULL) IS DISTINCT FROM jsonb_build_object('state','recorded','receipt',p,'publicationAuthority',false) THEN RAISE EXCEPTION 'recorded outcome mismatch'; END IF;
+ IF public.configuration_candidate_proposal_outcome(checker,proposal_key,rule_id,1000001,'{"shareholderShareBps":7501,"waiverStandInBps":2001}','test',NULL)->>'state' IS DISTINCT FROM 'not_observed' THEN RAISE EXCEPTION 'cross-owner outcome disclosed'; END IF;
+ rejected:=false;
+ BEGIN PERFORM public.configuration_candidate_proposal_outcome(maker,proposal_key,rule_id,1000001,'{"shareholderShareBps":7501,"waiverStandInBps":2001}','different',NULL); EXCEPTION WHEN unique_violation THEN rejected:=true; END;
+ IF NOT rejected THEN RAISE EXCEPTION 'conflicting outcome accepted'; END IF;
+ rejected:=false;
+ BEGIN PERFORM public.configuration_candidate_proposal_outcome(outsider,proposal_key,rule_id,1000001,'{"shareholderShareBps":7501,"waiverStandInBps":2001}','test',NULL); EXCEPTION WHEN insufficient_privilege THEN rejected:=true; END;
+ IF NOT rejected THEN RAISE EXCEPTION 'unauthorized outcome accepted'; END IF;
  IF p->'after' IS DISTINCT FROM '{"shareholderShareBps":7501,"waiverStandInBps":2001,"reserveShareBps":2499}'::jsonb OR p->'executionAuthority' IS DISTINCT FROM 'false'::jsonb THEN RAISE EXCEPTION 'incorrect proposal receipt'; END IF;
  IF (SELECT proposed_parameters->'unrelated' FROM public.configuration_rule_proposals WHERE id=p_id) IS DISTINCT FROM '{"kept":true}'::jsonb THEN RAISE EXCEPTION 'unrelated rule settings lost'; END IF;
  IF p IS DISTINCT FROM public.configuration_candidate_propose(maker,proposal_key,rule_id,1000001,'{"waiverStandInBps":2001,"shareholderShareBps":7501}','test') THEN RAISE EXCEPTION 'proposal replay mismatch'; END IF;
@@ -68,6 +77,7 @@ BEGIN
  IF has_table_privilege('shehnat_api_staff_review','public.configuration_rule_proposals','INSERT')
  OR has_table_privilege('shehnat_api_staff_review','public.configuration_rule_reviews','SELECT')
  OR NOT has_function_privilege('shehnat_api_staff_review','public.configuration_candidate_propose(uuid,uuid,uuid,integer,jsonb,text,uuid)','EXECUTE')
+ OR NOT has_function_privilege('shehnat_api_staff_review','public.configuration_candidate_proposal_outcome(uuid,uuid,uuid,integer,jsonb,text,uuid)','EXECUTE')
  OR has_function_privilege('shehnat_api_staff_review','public.configuration_candidate_review(uuid,uuid,uuid,integer,text,text)','EXECUTE') THEN RAISE EXCEPTION 'runtime capability expanded'; END IF;
  -- Historical discovery does not grant a command capability.
  page:=public.configuration_candidate_history(checker,NULL,1);

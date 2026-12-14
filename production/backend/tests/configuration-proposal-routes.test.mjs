@@ -18,6 +18,7 @@ async function fixture(){
  },release(){}};
  const pool={connect:async()=>client,query:async(sql,args)=>{
   calls.push({sql,args});
+  if(sql.includes('configuration_candidate_proposal_outcome'))return {rows:[{result:args[1]===key?{state:'recorded',receipt:wrongReceipt?{...raw,proposerId:id(9)}:raw,publicationAuthority:false}:{state:'not_observed',receipt:null,publicationAuthority:false}}]};
   if(sql.includes('configuration_candidate_current'))return {rows:[{result:{baseline:{id:base,revision:2,settings},reason:null,publicationAuthority:false}}]};
   if(sql.includes('configuration_candidate_history'))return {rows:[{result:{items:[{...raw,review:null,correctionId:null,publicationAuthority:false}],nextCursor:null}}]};
   return {rowCount:1,rows:[{id:owner,account_type:'staff',permissions:args?.[1]==='owner'?['settings.manage']:[]}]};
@@ -48,7 +49,17 @@ test('deny non-owner scope, malformed input, SQL denial and unbound receipts',as
 });
 test('OpenAPI exposes proposal operations, not review or publication commands',async()=>{
  const f=await fixture();try{await f.app.ready();const paths=f.app.swagger().paths;
-  for(const [method,path] of [['get',root+'/baseline'],['get',root],['post',root]])assert.ok(paths[path][method].responses['200'].content['application/json'].schema.required.length);
+  for(const [method,path] of [['get',root+'/baseline'],['get',root],['post',root],['post',root+'/reconcile']])assert.ok(paths[path][method].responses['200'].content['application/json'].schema.required.length);
   assert.equal(paths[root+'/review'],undefined);assert.equal(paths[root+'/publish'],undefined);
  }finally{await f.app.close()}
+});
+
+test('read-only exact-command proposal reconciliation does not run mutation',async()=>{
+ const f=await fixture();try{
+  const recorded=await f.call(root+'/reconcile','POST',command);assert.equal(recorded.statusCode,200,recorded.body);assert.deepEqual(recorded.json(),{state:'recorded',receipt:{id:proposal,revision:1,executionAuthority:false},publicationAuthority:false});assert.equal(recorded.headers['cache-control'],'no-store');
+  const missing=await f.call(root+'/reconcile','POST',{...command,requestId:id(8)});assert.equal(missing.statusCode,200,missing.body);assert.deepEqual(missing.json(),{state:'not_observed',receipt:null,publicationAuthority:false});
+  assert.equal((await f.call(root+'/reconcile','POST',command,'reviewer')).statusCode,403);
+  f.setWrong(true);assert.equal((await f.call(root+'/reconcile','POST',command)).statusCode,500);
+  assert.equal(f.calls.filter(x=>x.sql.includes('configuration_candidate_propose(')||x.sql==='BEGIN').length,0);
+ }finally{await f.app.close();}
 });

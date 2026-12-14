@@ -4,6 +4,7 @@ import {actor,staff,ApiError,type Verify} from './auth.js';
 import {tx} from './db.js';
 import {apiErrorResponse} from './admin-read-contracts.js';
 import {decodeConfigurationProposalHistory} from './configuration-proposal-history.js';
+import {decodeCommandOutcome} from './configuration-command-outcome.js';
 const security=[{bearerAuth:[]}];
 const uuid={type:'string',pattern:'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'};
 const version={type:'integer',minimum:1,maximum:2147483647};
@@ -35,6 +36,12 @@ function decodeCurrent(v:unknown){
  if(typeof b.id!=='string'||!new RegExp(uuid.pattern).test(b.id)||!exact(b.revision,1,2147483647)||!s||!exact(s.shareholderShareBps,0,10000)||!exact(s.waiverStandInBps,1,10000)||!exact(s.reserveShareBps,0,10000)||Number(s.shareholderShareBps)+Number(s.reserveShareBps)!==10000)throw Error('invalid configuration baseline');
  return {baseline:{id:b.id,revision:b.revision,settings:{shareholderShareBps:s.shareholderShareBps,waiverStandInBps:s.waiverStandInBps,reserveShareBps:s.reserveShareBps}},reason:null,publicationAuthority:false};
 }
+function bindProposalReceipt(actorId:string,b:Proposal,raw:unknown){
+    const decoded=decodeConfigurationProposalHistory({items:[{...raw as Record<string,unknown>,review:null,correctionId:null,publicationAuthority:false}],nextCursor:null},null,1).items[0];
+    if(!decoded||decoded.proposerId!==actorId.toLowerCase()||decoded.baseId!==b.baseId.toLowerCase()||decoded.baseRevision!==b.baseRevision||decoded.supersedesId!==(b.supersedesId?.toLowerCase()??null)||decoded.reason!==b.reason.trim()||Object.entries(b.changes).some(([key,value])=>decoded.after[key as keyof typeof decoded.after]!==value)||decoded.changes.some(c=>!Object.hasOwn(b.changes,c.key)))throw Error('invalid configuration proposal receipt binding');
+    return {id:decoded.id,revision:decoded.revision,executionAuthority:false};
+}
+const outcomeResponse=obj({state:{type:'string',enum:['recorded','not_observed']},receipt:nullable(receipt),publicationAuthority:noAuthority});
 export function registerConfigurationProposals(app:FastifyInstance,pool:Pool,verify:Verify){
  const root='/api/v1/staff/configuration/proposals';
  app.get(root+'/baseline',{schema:{security,response:responses(currentResponse)}},async(req,reply)=>{
@@ -50,11 +57,16 @@ export function registerConfigurationProposals(app:FastifyInstance,pool:Pool,ver
   return tx(pool,async c=>{
    try{
     const r=(await c.query('SELECT public.configuration_candidate_propose($1,$2,$3,$4,$5,$6,$7) result',[a.id,b.requestId,b.baseId,b.baseRevision,b.changes,b.reason,b.supersedesId])).rows[0].result;
-    const decoded=decodeConfigurationProposalHistory({items:[{...r,review:null,correctionId:null,publicationAuthority:false}],nextCursor:null},null,1).items[0];
-    if(!decoded||decoded.proposerId!==a.id.toLowerCase()||decoded.baseId!==b.baseId.toLowerCase()||decoded.baseRevision!==b.baseRevision||decoded.supersedesId!==(b.supersedesId?.toLowerCase()??null)||decoded.reason!==b.reason.trim()||Object.entries(b.changes).some(([key,value])=>decoded.after[key as keyof typeof decoded.after]!==value)||decoded.changes.some(c=>!Object.hasOwn(b.changes,c.key)))throw Error('invalid configuration proposal receipt binding');
-    return {id:decoded.id,revision:decoded.revision,executionAuthority:false};
+    return bindProposalReceipt(a.id,b,r);
    }catch(e){fail(e)}
   });
+ });
+ // Reconciliation cannot create a proposal. Not observed does not release the request key.
+ app.post<{Body:Proposal}>(root+'/reconcile',{schema:{security,body:proposalBody,response:responses(outcomeResponse)}},async(req,reply)=>{
+  reply.header('Cache-Control','no-store');const a=await actor(req,pool,verify);staff(a,'settings.manage');const b=req.body;
+  try{const raw=(await pool.query('SELECT public.configuration_candidate_proposal_outcome($1,$2,$3,$4,$5,$6,$7) result',[a.id,b.requestId,b.baseId,b.baseRevision,b.changes,b.reason,b.supersedesId])).rows[0].result;
+   return {...decodeCommandOutcome(raw,r=>bindProposalReceipt(a.id,b,r)),publicationAuthority:false};
+  }catch(e){fail(e)}
  });
  // No review or publication endpoint until independent authority is established.
 }

@@ -2,7 +2,7 @@ import {useRef,useState} from 'react';
 import {useQuery,useQueryClient} from '@tanstack/react-query';
 import {useMe} from '../auth/auth';
 import {configurationCatalogue,type CatalogueKind} from '../api/configuration';
-import {templateOptions,templateSnapshot,saveTemplateDraft} from '../api/configuration-templates';
+import {templateOptions,templateSnapshot,saveTemplateDraft,reconcileTemplateDraft} from '../api/configuration-templates';
 import {captureApiSession} from '../api/client';
 import {prepareTemplateDraft,validateTemplateOptions,type TemplateDraft,type TemplateSnapshot,type TemplateItem,type TemplateOptions} from '../lib/configuration-template-draft';
 import {loadTemplateIntent,saveTemplateIntent,clearTemplateIntent} from '../lib/template-recovery';
@@ -17,21 +17,23 @@ function newItem(kind:Kind,sequence:number):TemplateItem{
 }
 function DraftEditor({ownerId,kind,base,recovered,options,optionsReady,onClose,onSaved}:{ownerId:string;kind:Kind;base:TemplateSnapshot|null;recovered:TemplateDraft|null;options:TemplateOptions|undefined;optionsReady:boolean;onClose:()=>void;onSaved:()=>void}){
  const [code,setCode]=useState(recovered?.code??base?.code??''),[name,setName]=useState(recovered?.name??base?.name??''),[subject,setSubject]=useState(recovered?.subjectType??base?.subjectType??''),[items,setItems]=useState<TemplateItem[]>(recovered?.items??base?.items??[newItem(kind,1)]),[reason,setReason]=useState(recovered?.reason??'');
- const [pending,setPending]=useState<TemplateDraft|null>(recovered),[receipt,setReceipt]=useState<TemplateSnapshot|null>(null),[error,setError]=useState<unknown>(null),[busy,setBusy]=useState(false);
+ const [pending,setPending]=useState<TemplateDraft|null>(recovered),[receipt,setReceipt]=useState<TemplateSnapshot|null>(null),[error,setError]=useState<unknown>(null),[busy,setBusy]=useState(false),[notObserved,setNotObserved]=useState(false);
  const lock=useRef(false);
  const frozen=pending!==null||receipt!==null||busy;
  const replace=(i:number,item:TemplateItem)=>setItems(old=>old.map((v,j)=>j===i?item:v));
  const reorder=(i:number,delta:number)=>setItems(old=>{const next=[...old],target=i+delta,a=next[i],b=next[target];if(!a||!b)return old;next[i]=b;next[target]=a;return next.map((v,j)=>({...v,sequence:j+1}));});
  let draft:TemplateDraft|null=null;
  try{if(options&&optionsReady)draft=validateTemplateOptions(prepareTemplateDraft({requestId:placeholder,kind,code,name,subjectType:kind==='workflow'?subject:null,expected:base,items:items.map((v,i)=>({...v,sequence:i+1})),reason}),options);}catch{/* Invalid editor input; no command. */}
- async function send(){
-  if(lock.current||receipt)return;
+ async function send(checkOnly=false){
+  if(lock.current||receipt||(checkOnly&&!pending))return;
   const command=pending??(draft?{...draft,requestId:crypto.randomUUID()}:null);if(!command)return;
-  lock.current=true;setBusy(true);setError(null);
+  lock.current=true;setBusy(true);setError(null);setNotObserved(false);
   const session=captureApiSession();
   try{
    session();const retained=saveTemplateIntent(sessionStorage,ownerId,command);setPending(retained);
-   const result=await saveTemplateDraft(retained);session();setReceipt(clearTemplateIntent(sessionStorage,ownerId,retained,result));onSaved();
+   const outcome=checkOnly?await reconcileTemplateDraft(retained):{state:'recorded' as const,receipt:await saveTemplateDraft(retained)};
+   session();if(outcome.state==='not_observed'){setNotObserved(true);return;}
+   setReceipt(clearTemplateIntent(sessionStorage,ownerId,retained,outcome.receipt));onSaved();
   }catch(e){setError(e);}finally{lock.current=false;setBusy(false);}
  }
  return <Card title={label(kind)+' draft editor'}>
@@ -62,6 +64,8 @@ function DraftEditor({ownerId,kind,base,recovered,options,optionsReady,onClose,o
   <label className="field"><span className="label">Reason (required)</span><textarea value={reason} maxLength={1000} disabled={frozen} onChange={e=>setReason(e.target.value)}/></label>
   {!pending&&!receipt&&!draft&&<p className="muted">Select valid current options, complete required fields and make a change before saving.</p>}
   {pending&&!receipt&&<p role="status">Pending request {pending.requestId}. Retry the exact command only. It is retained across reloads of this tab; sign-out clears private storage, not server records.</p>}
+  {notObserved&&<p role="status">No committed receipt was observed. The request may still be in progress. Keep the original request; this check did not create a draft.</p>}
+  {pending&&!receipt&&<button type="button" className="btn btn-secondary" disabled={busy} onClick={()=>void send(true)}>Check recorded outcome</button>}
   {error!=null&&<ErrorNote error={error}/>}
   {receipt?<><p role="status">Recorded {receipt.code} revision {receipt.revision} as a draft. Not published.</p><button type="button" className="btn btn-secondary" onClick={onClose}>Close editor</button></>:<><button type="button" className="btn btn-primary" disabled={busy||(!pending&&!draft)} onClick={()=>void send()}>{busy?'Saving…':pending?'Retry identical request':'Confirm and save new draft'}</button>{' '}<button type="button" className="btn btn-secondary" disabled={frozen} onClick={onClose}>Cancel</button></>}
  </Card>;

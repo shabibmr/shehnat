@@ -4,6 +4,7 @@ import {actor,staff,ApiError,type Verify} from './auth.js';
 import {tx} from './db.js';
 import {apiErrorResponse} from './admin-read-contracts.js';
 import {decodeTemplateSnapshot,prepareTemplateDraft,decodeTemplateOptions,bindTemplateReceipt} from './configuration-template-draft.js';
+import {decodeCommandOutcome} from './configuration-command-outcome.js';
 const security=[{bearerAuth:[]}];
 const uuid={type:'string',pattern:'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'};
 const ver={type:'integer',minimum:1,maximum:2147483647};
@@ -41,6 +42,15 @@ export function registerConfigurationTemplates(app:FastifyInstance,pool:Pool,ver
    const r=(await db.query('SELECT public.configuration_candidate_template_save($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9) result',[a.id,c.requestId,c.kind,c.code,c.name,c.subjectType,c.expected===null?null:JSON.stringify(c.expected),JSON.stringify(c.items),c.reason])).rows[0].result;
    return bindTemplateReceipt(c,r);
   }catch(e){fail(e)}});
+ });
+ // Read-only exact-command outcome lookup; never creates a draft.
+ app.post<{Body:unknown}>(root+'/reconcile',{schema:{security,body:command,response:{...responses,200:object({state:{type:'string',enum:['recorded','not_observed']},receipt:nullable(snapshot),publicationAuthority:{type:'boolean',enum:[false]}})}}},async(req,reply)=>{
+  reply.header('Cache-Control','no-store');const a=await actor(req,pool,verify);staff(a,'settings.manage');
+  let c:ReturnType<typeof prepareTemplateDraft>;
+  try{c=prepareTemplateDraft(req.body);}catch{throw new ApiError(400,'invalid_request')}
+  try{const raw=(await pool.query('SELECT public.configuration_candidate_template_outcome($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9) result',[a.id,c.requestId,c.kind,c.code,c.name,c.subjectType,c.expected===null?null:JSON.stringify(c.expected),JSON.stringify(c.items),c.reason])).rows[0].result;
+   return {...decodeCommandOutcome(raw,r=>bindTemplateReceipt(c,r)),publicationAuthority:false};
+  }catch(e){fail(e)}
  });
  // No publication, retirement or change of existing execution records.
 }

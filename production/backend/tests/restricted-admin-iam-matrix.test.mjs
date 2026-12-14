@@ -144,8 +144,12 @@ test('actual restricted runtime enforces single-role Admin IAM boundaries and cu
     await check('owner',templateRoot+'/step/'+randomUUID(),404,'not_found');
     const draft={requestId:randomUUID(),kind:'step',code:'cfg_ci_'+randomUUID().replaceAll('-',''),name:'Synthetic restricted draft',subjectType:null,expected:null,items:snapshot.items,reason:'Synthetic restricted draft fixture'};
     for(const role of ['reviewer','operations','finance','customer'])await check(role,templateRoot+'/drafts',403,undefined,'POST',draft);
+    assert.deepEqual((await check('owner',templateRoot+'/reconcile',200,undefined,'POST',draft)).json(),{state:'not_observed',receipt:null,publicationAuthority:false});
+    for(const role of ['reviewer','operations','finance','customer'])await check(role,templateRoot+'/reconcile',403,undefined,'POST',draft);
     const saved=await check('owner',templateRoot+'/drafts',200,undefined,'POST',draft);
     const first=saved.json();
+    assert.deepEqual((await check('owner',templateRoot+'/reconcile',200,undefined,'POST',draft)).json(),{state:'recorded',receipt:first,publicationAuthority:false});
+    await check('owner',templateRoot+'/reconcile',409,'configuration_request_conflict','POST',{...draft,reason:'Conflicting request'});
     assert.equal(first.status,'draft');assert.equal(first.revision,1);assert.equal(first.publicationAuthority,false);
     assert.deepEqual((await check('owner',templateRoot+'/drafts',200,undefined,'POST',draft)).json(),first);
     await check('owner',templateRoot+'/drafts',409,'stale_version','POST',{...draft,requestId:randomUUID()});
@@ -164,7 +168,10 @@ test('actual restricted runtime enforces single-role Admin IAM boundaries and cu
     assert.ok(proposalPage.json().items.length<=1);
     await check('owner',proposalRoot+'?limit=101',400);
     const invalidBase={requestId:randomUUID(),baseId:randomUUID(),baseRevision:1,changes:{shareholderShareBps:7501},reason:'Synthetic stale baseline',supersedesId:null};
+    assert.deepEqual((await check('owner',proposalRoot+'/reconcile',200,undefined,'POST',invalidBase)).json(),{state:'not_observed',receipt:null,publicationAuthority:false});
+    for(const role of ['reviewer','finance','operations','customer'])await check(role,proposalRoot+'/reconcile',403,undefined,'POST',invalidBase);
     await check('owner',proposalRoot,409,'stale_version','POST',invalidBase);
+    assert.deepEqual((await check('owner',proposalRoot+'/reconcile',200,undefined,'POST',invalidBase)).json(),{state:'not_observed',receipt:null,publicationAuthority:false});
     for(const role of ['reviewer','finance','operations','customer'])await check(role,proposalRoot,403,undefined,'POST',invalidBase);
     await check('owner',proposalRoot+'/review',404,undefined,'POST',invalidBase);
     for(const role of ['owner','reviewer','operations','finance']){
