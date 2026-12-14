@@ -5,7 +5,7 @@ import {actor,customer,ApiError,type Verify} from './auth.js';
 const security=[{bearerAuth:[]}];
 const uuid={type:'string',pattern:'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'};
 function fail(error:unknown):never{
- const code=(error as {code?:string}).code;
+ const code=(error as {code?:string}|null)?.code;
  if(code==='42501')throw new ApiError(403,'forbidden');
  if(code==='P0002')throw new ApiError(404,'not_found');
  if(code==='22023')throw new ApiError(400,'invalid_request');
@@ -17,7 +17,7 @@ const unavailable=()=>new ApiError(503,'notification_inbox_unavailable');
 /** SQL remains the ownership authority. Expose only its documented public metadata. */
 export function projectNotificationInbox(value:unknown,before?:string,unread=false){
  if(!value||typeof value!=='object'||!('items' in value)||!Array.isArray(value.items)||value.items.length>50||!('nextCursor' in value)||!('unreadCount' in value)||typeof value.unreadCount!=='string'||!/^(0|[1-9][0-9]{0,18})$/.test(value.unreadCount))throw unavailable();
- if(before!==undefined&&!validId(before.toLowerCase()))throw unavailable();
+ if(before!==undefined&&(typeof before!=='string'||!validId(before.toLowerCase())))throw unavailable();
  let previous=before?.toLowerCase();
  const items:{id:string;created_at:string;delivered_at:string;read_at:string|null}[]=[];
  for(const row of value.items){
@@ -29,8 +29,18 @@ export function projectNotificationInbox(value:unknown,before?:string,unread=fal
  if(next!==null&&(!validId(next)||items.length!==50||next!==items.at(-1)?.id))throw unavailable();
  return {items,nextCursor:next,unreadCount:value.unreadCount};
 }
+/** Staff inbox has the same cursor and metadata contract plus a closed public kind. */
+export function projectStaffNotificationInbox(value:unknown,before?:string,unread=false){
+ const page=projectNotificationInbox(value,before,unread);
+ const rows=(value as {items:{kind?:unknown}[]}).items;
+ return {...page,items:page.items.map((item,index)=>{
+  const kind=rows[index].kind;
+  if(kind!=='approval_assigned'&&kind!=='generic')throw unavailable();
+  return {...item,kind};
+ })};
+}
 export function projectNotificationRead(value:unknown,id:string){
- if(!value||typeof value!=='object'||!('id' in value)||!validId(value.id)||value.id!==id.toLowerCase()||!('readAt' in value)||!timestamp(value.readAt))throw unavailable();
+ if(!value||typeof value!=='object'||!('id' in value)||!validId(value.id)||typeof id!=='string'||value.id!==id.toLowerCase()||!('readAt' in value)||!timestamp(value.readAt))throw unavailable();
  return {id:value.id,readAt:value.readAt};
 }
 export function registerNotifications(app:FastifyInstance,pool:Pool,verify:Verify){
