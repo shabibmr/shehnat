@@ -163,3 +163,6 @@ A03 iteration 02: GAP-020, GAP-031 and B06-16/20–22 scoped improvements; prior
 
 
 A03 iteration 03: scoped GAP-019/020/024/028/031 read reconciliation and receipt recovery improvements; previous 260/260 tests passed; candidate six tests pending. No classification changed. See [A03 matrix](ACCELERATED_A03.md).
+
+
+A03 iteration 04 candidate: scoped GAP-022/028 and B06-08/16 improvements, four tests authored. No closure or classification change. See [A03 matrix](ACCELERATED_A03.md).

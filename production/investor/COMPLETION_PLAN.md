@@ -1045,3 +1045,6 @@ A03 iteration 02: B06-03/16/20–22 scoped candidate and prior 257-test Web evid
 
 
 A03 iteration 03: B06-01–04/11/20–22/25 candidate and prior 260-test evidence in [A03 matrix](docs/ACCELERATED_A03.md). Existing checklist, residuals and release gates unchanged.
+
+
+A03 iteration 04 candidate: B06-06/08/09/10/12/16 implementation recorded in [A03 matrix](docs/ACCELERATED_A03.md). Broader activity producers and authorized commodity/logistics disclosures remain outstanding.

@@ -373,6 +373,8 @@ class ShipmentDetailPage extends StatelessWidget {
           Text(d.listing.name, style: Theme.of(c).textTheme.headlineSmall),
           const SizedBox(height: 8),
           Text('${d.origin} → ${d.destination}'),
+          if (d.listingNumber case final reference?)
+            SelectableText('Listing reference: $reference'),
           _gap,
           ShehnatPanel(
             title: 'Funding overview',

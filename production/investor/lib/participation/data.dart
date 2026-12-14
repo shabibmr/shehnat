@@ -4,6 +4,7 @@ import 'package:shehnat_investor/features/activity/data/account_activity.dart';
 import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/api/support_reference.dart';
 import 'package:shehnat_investor/models/json_read.dart';
+import 'package:shehnat_investor/features/discovery/data/approved_listing_page.dart';
 import 'package:shehnat_investor/models/records.dart';
 import 'package:shehnat_investor/participation/submission.dart';
 
@@ -11,6 +12,7 @@ class ListingDetail {
   ListingDetail.fromJson(Map<String, dynamic> json)
     : listing = ListingSummary.fromJson(json),
       status = reqString(json, 'status'),
+      listingNumber = optString(json, 'listing_number'),
       approvedVersionId = reqString(json, 'approved_version_id'),
       origin = reqString(json, 'origin_name'),
       destination = reqString(json, 'destination_name'),
@@ -27,6 +29,7 @@ class ListingDetail {
       remainingCents,
       ruleCode;
   final int ruleRevision;
+  final String? listingNumber;
   InvestmentReview get review=>InvestmentReview(approvedVersionId,ruleCode,ruleRevision);
 }
 
@@ -496,7 +499,7 @@ final class InvestorReadRepository {
   final InvestorApi _api;
 
   Future<List<ListingSummary>> listings() async =>
-      ListingSummary.listFromJson(await _api.listings());
+      readApprovedListingPage(await _api.listings()).$1;
 
   Future<ListingDetail> listing(String id) async =>
       _ownedListingDetail(id, await _api.listingDetail(id));

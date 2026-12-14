@@ -134,6 +134,7 @@ final class FinancialScope {
 
   void refreshDashboardReads(){
     _ensureOpen();
+    _discovery?.add(const DiscoveryRefreshRequested());
     _recentWalletActivity?.add(const WalletStatementRefreshRequested());
     _activity?.add(const ReadRequested());
     _wallet?.add(const ReadRequested());
