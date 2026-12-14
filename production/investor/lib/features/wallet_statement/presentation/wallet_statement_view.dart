@@ -113,11 +113,11 @@ class _WalletStatementViewState extends State<WalletStatementView> {
           _JournalDetails(key: ObjectKey(item), item: item),
         ],
         if (state.pageError != null)
-          InvestorNotice(lead: 'Unable to load older records', message: participationError(state.pageError!)),
+          InvestorNotice(lead: 'Unable to load more records', message: participationError(state.pageError!)),
         if (state.loadingMore) const InvestorLoading(showLabel:false,more:true),
         if (state.nextCursor != null)
           ShehnatButton(
-            label: state.pageError == null ? 'Load older transactions' : 'Retry loading older transactions',
+            label: state.pageError == null ? 'Load more transactions' : 'Retry loading more transactions',
             variant: ShehnatButtonVariant.secondary,
             onPressed: state.loadingMore ? null : () => widget.bloc.add(const WalletStatementMoreRequested()),
           ),

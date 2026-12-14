@@ -8,3 +8,35 @@ Baseline: de7e4a5f5d3b4db04c23413bf33d9fd214f55728. Development candidate only; 
 - A06-02–15 remain open for full source and requirement reconciliation. No financial, migration, deployment or unrelated PR changes.
 
 Checkpoint 02: corrected confirmed notification parser syntax failure (job 151349211106); dated statement pages now require authoritative totals, with regression; consent receipts reject timezone-less acceptance times. Acceptance pending. No additional closure claimed.
+
+## Checkpoint 04 — requirement-level disposition (development, not acceptance)
+
+| ID | Current scope / residual |
+|---|---|
+| B10-01 | Event catalogue and recipient policy POL-15 remain open. |
+| B10-02 | Approved event-specific templates and publication rules unresolved. |
+| B10-03 | BE-23-R1 producer coverage not accepted. |
+| B10-04 | GET /api/v1/me/notifications exposes metadata only; no approved title/body. |
+| B10-05 | FCM provider configuration and approval outstanding. |
+| B10-06 | No accepted investor device registration/removal contract established. |
+| B10-07 | Email provider consent/configuration outstanding. |
+| B10-08 | No accepted preference read/write contract established. |
+| B10-09 | No approved event destination in inbox projection; no arbitrary links. |
+| B10-10 | BE-23-R2 delivery processing acceptance outstanding. |
+| B10-11 | Inbox correctness candidate; CI pending. |
+| B10-12 | Restricted worker deployment and supervision not accepted. |
+| B10-13 | BE-28 operational monitoring acceptance outstanding. |
+| B10-14 | Metadata-only inbox avoids provider payload; external previews not accepted. |
+| B10-15 | Existing dated exact-cent summary plus missing-summary fail-closed candidate. |
+| B10-16 | Existing journal detail; UUID pagination wording corrected. |
+| B10-17 | No approved investor receipt issuance/download contract established. |
+| B10-18 | No approved investor PDF statement contract established. |
+| B10-19 | No approved investor CSV statement contract established. |
+| B10-20 | Investment agreement publication and authorized retrieval not established. |
+| B10-21 | Posted allocation reads exist; complete authoritative settlement statements/receipts depend on BE-30 and PR #131. |
+| B10-22 | Own Equity distribution reads exist; capital statement and Treasury entitlement contract outstanding. |
+| B10-23 | GET /api/v1/me/documents metadata only; owner-scoped inventory candidate, no bytes or download URL. |
+| B10-24 | Consent revision/hash receipts and timestamp regression; historical legal text unavailable. |
+| B10-25 | Export reconciliation cannot be accepted before authoritative export contracts. |
+
+Document inventory: profile route, owner-scoped metadata, category filtering, possible truncation at 100, refresh and session fencing. No upload or download expansion. Preserve all policy, backend and release requirements.

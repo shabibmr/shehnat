@@ -150,6 +150,10 @@ GoRouter createInvestorRouter({
                     builder: (context, state) => const BankAccountsPage(),
                   ),
                   GoRoute(
+                    path: 'documents',
+                    builder: (context, state) => const DocumentInventoryPage(),
+                  ),
+                  GoRoute(
                     path: 'notifications',
                     builder: (context, state) => const NotificationsPage(),
                   ),
