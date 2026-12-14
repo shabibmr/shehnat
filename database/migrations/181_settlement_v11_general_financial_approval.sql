@@ -270,6 +270,7 @@ BEGIN
  PERFORM 1 FROM public.listings WHERE id=d.listing_id FOR UPDATE;
  SELECT * INTO saved FROM public.settlement_v11_financial_decisions WHERE diagnostic_id=d.id;
  IF FOUND THEN
+  IF saved.plan ? 'settlementScope' THEN RAISE EXCEPTION 'specialized financial decision requires dedicated command' USING ERRCODE='23514'; END IF;
   IF saved.candidate_hash<>p_hash OR saved.decided_by<>p_actor OR saved.decision<>p_decision OR saved.reason<>btrim(p_reason)
   THEN RAISE EXCEPTION 'settlement financial decision conflict' USING ERRCODE='40001'; END IF;
  ELSE
@@ -521,4 +522,93 @@ BEGIN
  RETURN jsonb_build_object('preview',body,'previewHash',encode(sha256(convert_to(body::text,'UTF8')),'hex'));
 END $$;
 REVOKE ALL ON FUNCTION public.preview_v11_shortfall_settlement(uuid,uuid,text,uuid,text) FROM PUBLIC,shehnat_api_trade;
+
+-- Owner instructed development to proceed on the proposed narrow shortfall
+-- policy. This is not rule publication or live activation. A separate
+-- disabled gate and a typed immutable decision are mandatory.
+INSERT INTO public.system_settings(key,value,value_type,category,is_editable)
+ VALUES('finance.v11_shortfall_settlement_approval_enabled','false','boolean','finance',false);
+CREATE FUNCTION public.v11_shortfall_settlement_approval_enabled() RETURNS boolean
+LANGUAGE sql STABLE SET search_path=pg_catalog,public,pg_temp AS $$
+ SELECT coalesce((SELECT value='true'::jsonb FROM public.system_settings WHERE key='finance.v11_shortfall_settlement_approval_enabled'),false)
+$$;
+REVOKE ALL ON FUNCTION public.v11_shortfall_settlement_approval_enabled() FROM PUBLIC,shehnat_api_trade;
+
+CREATE FUNCTION public.prepare_v11_shortfall_financial_decision(p_actor uuid,p_diagnostic uuid,p_candidate_hash text,p_shortfall uuid,p_source_hash text,p_preview_hash text) RETURNS jsonb
+LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE v jsonb; body jsonb; prep public.settlement_preparation_evidence%ROWTYPE;
+BEGIN
+ PERFORM public.treasury_require_permission(p_actor);
+ IF NOT public.v11_shortfall_settlement_approval_enabled() THEN RAISE EXCEPTION 'shortfall settlement approval disabled' USING ERRCODE='55000'; END IF;
+ IF p_preview_hash IS NULL OR p_preview_hash !~ '^[0-9a-f]{64}$' THEN RAISE EXCEPTION 'invalid shortfall preview digest' USING ERRCODE='22023'; END IF;
+ v:=public.preview_v11_shortfall_settlement(p_actor,p_diagnostic,p_candidate_hash,p_shortfall,p_source_hash);
+ IF v->>'previewHash' IS DISTINCT FROM p_preview_hash THEN RAISE EXCEPTION 'shortfall financial preview changed' USING ERRCODE='40001'; END IF;
+ body:=v->'preview';
+ IF EXISTS(SELECT 1 FROM public.settlement_v11_shortfall_sources s WHERE s.shortfall_id=p_shortfall AND s.source_hash=p_source_hash AND s.maker_id=p_actor)
+ THEN RAISE EXCEPTION 'independent shortfall financial approver required' USING ERRCODE='42501'; END IF;
+ SELECT * INTO STRICT prep FROM public.settlement_preparation_evidence WHERE diagnostic_id=p_diagnostic;
+ -- Approve only the exact narrow plan. Retain original preview blockers as
+ -- evidence; the approval itself cannot post, freeze or complete anything.
+ RETURN (body->'referenceDistribution')||jsonb_build_object(
+ 'diagnosticId',p_diagnostic,'candidateHash',p_candidate_hash,'listingId',body->>'listingId','listingVersionId',body->>'listingVersionId',
+ 'sourceHash',prep.source_hash,'preparationHash',body->>'preparationHash','liabilityHash',body->>'liabilityHash',
+ 'financialRuleVersionId',body->>'financialRuleVersionId','decision','approve_settlement','settlementScope','approved_original_partial_shortfall',
+ 'shortfallId',p_shortfall,'shortfallSourceHash',p_source_hash,'previewHash',p_preview_hash,
+ 'referenceBlockers',body->'blockers','financialApproval',true,'sourceFrozen',false,'postingAuthorized',false,
+ 'executionEnabled',false,'receivableRecognized',false,'listingClosureAuthorized',false);
+END $$;
+REVOKE ALL ON FUNCTION public.prepare_v11_shortfall_financial_decision(uuid,uuid,text,uuid,text,text) FROM PUBLIC,shehnat_api_trade;
+
+-- Reuse the immutable financial decision envelope and exact candidate FK,
+-- but discriminate the authorized specialized scope in the insert guard.
+-- Ordinary decisions cannot claim or replay this scope.
+CREATE OR REPLACE FUNCTION public.guard_v11_general_settlement_decision() RETURNS trigger
+LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE expected jsonb;
+BEGIN
+ IF NEW.plan ? 'settlementScope' THEN
+  IF NEW.plan->>'settlementScope' IS DISTINCT FROM 'approved_original_partial_shortfall' OR NEW.decision<>'approve_settlement'
+  THEN RAISE EXCEPTION 'invalid specialized settlement scope' USING ERRCODE='23514'; END IF;
+  expected:=public.prepare_v11_shortfall_financial_decision(NEW.decided_by,NEW.diagnostic_id,NEW.candidate_hash,
+   (NEW.plan->>'shortfallId')::uuid,NEW.plan->>'shortfallSourceHash',NEW.plan->>'previewHash');
+ ELSE
+  expected:=public.prepare_v11_general_settlement_decision(NEW.decided_by,NEW.diagnostic_id,NEW.candidate_hash,NEW.decision);
+ END IF;
+ IF NEW.plan IS DISTINCT FROM expected OR NEW.plan_hash IS DISTINCT FROM encode(sha256(convert_to(expected::text,'UTF8')),'hex')
+ THEN RAISE EXCEPTION 'settlement financial decision plan mismatch' USING ERRCODE='23514'; END IF;
+ RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION public.guard_v11_general_settlement_decision() FROM PUBLIC,shehnat_api_trade;
+
+CREATE FUNCTION public.approve_v11_shortfall_settlement(p_actor uuid,p_diagnostic uuid,p_candidate_hash text,p_shortfall uuid,p_source_hash text,p_preview_hash text,p_reason text) RETURNS jsonb
+LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE d public.settlement_diagnostic_revisions%ROWTYPE; saved public.settlement_v11_financial_decisions%ROWTYPE; plan jsonb;
+BEGIN
+ PERFORM public.treasury_require_permission(p_actor);
+ IF NOT public.v11_shortfall_settlement_approval_enabled() THEN RAISE EXCEPTION 'shortfall settlement approval disabled' USING ERRCODE='55000'; END IF;
+ IF current_setting('transaction_isolation') NOT IN ('repeatable read','serializable') THEN RAISE EXCEPTION 'consistent shortfall approval transaction required' USING ERRCODE='25001'; END IF;
+ IF p_diagnostic IS NULL OR p_shortfall IS NULL OR p_candidate_hash IS NULL OR p_candidate_hash !~ '^[0-9a-f]{64}$'
+ OR p_source_hash IS NULL OR p_source_hash !~ '^[0-9a-f]{64}$' OR p_preview_hash IS NULL OR p_preview_hash !~ '^[0-9a-f]{64}$'
+ OR length(btrim(coalesce(p_reason,''))) NOT BETWEEN 1 AND 1000 THEN RAISE EXCEPTION 'invalid shortfall financial decision' USING ERRCODE='22023'; END IF;
+ SELECT * INTO STRICT d FROM public.settlement_diagnostic_revisions WHERE id=p_diagnostic;
+ PERFORM 1 FROM public.listings WHERE id=d.listing_id FOR UPDATE;
+ -- Revalidate even on replay; a stale original closure cannot be approved.
+ plan:=public.prepare_v11_shortfall_financial_decision(p_actor,p_diagnostic,p_candidate_hash,p_shortfall,p_source_hash,p_preview_hash);
+ SELECT * INTO saved FROM public.settlement_v11_financial_decisions WHERE diagnostic_id=p_diagnostic;
+ IF FOUND THEN
+  IF saved.candidate_hash<>p_candidate_hash OR saved.decided_by<>p_actor OR saved.decision<>'approve_settlement'
+  OR saved.reason<>btrim(p_reason) OR saved.plan IS DISTINCT FROM plan
+  THEN RAISE EXCEPTION 'shortfall financial decision conflict' USING ERRCODE='40001'; END IF;
+ ELSE
+  INSERT INTO public.settlement_v11_financial_decisions(diagnostic_id,candidate_hash,listing_id,listing_version_id,source_hash,decided_by,decision,reason,plan,plan_hash)
+  VALUES(d.id,p_candidate_hash,d.listing_id,d.listing_version_id,plan->>'sourceHash',p_actor,'approve_settlement',btrim(p_reason),plan,encode(sha256(convert_to(plan::text,'UTF8')),'hex')) RETURNING * INTO saved;
+  INSERT INTO public.audit_logs(actor_id,actor_kind,action,entity_type,entity_id,details)
+  VALUES(p_actor,'user','settlement.v11.shortfall_financial_approval','listing',d.listing_id,
+  jsonb_build_object('diagnosticId',d.id,'shortfallId',p_shortfall,'previewHash',p_preview_hash,'planHash',saved.plan_hash));
+ END IF;
+ RETURN jsonb_build_object('diagnosticId',saved.diagnostic_id,'candidateHash',saved.candidate_hash,'planHash',saved.plan_hash,
+ 'shortfallId',p_shortfall,'shortfallSourceHash',p_source_hash,'previewHash',p_preview_hash,'decidedBy',saved.decided_by,'decidedAt',saved.decided_at,
+ 'financialApproval',true,'postingAuthorized',false,'executionEnabled',false,'sourceFrozen',false,'listingClosureAuthorized',false);
+END $$;
+REVOKE ALL ON FUNCTION public.approve_v11_shortfall_settlement(uuid,uuid,text,uuid,text,text,text) FROM PUBLIC,shehnat_api_trade;
 COMMIT;

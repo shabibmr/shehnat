@@ -208,6 +208,8 @@ LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $$
 BEGIN
  IF NOT public.v11_general_settlement_execution_enabled() OR NOT public.v11_general_settlement_approval_enabled() OR NOT public.internal_funding_enabled()
  THEN RAISE EXCEPTION 'settlement execution disabled' USING ERRCODE='55000'; END IF;
+ IF EXISTS(SELECT 1 FROM public.settlement_v11_financial_decisions WHERE diagnostic_id=NEW.diagnostic_id AND plan ? 'settlementScope')
+ THEN RAISE EXCEPTION 'specialized settlement execution requires dedicated adapter' USING ERRCODE='23514'; END IF;
  PERFORM public.treasury_require_permission(NEW.executed_by);
  PERFORM public.treasury_require_permission((SELECT decided_by FROM public.settlement_v11_financial_decisions WHERE diagnostic_id=NEW.diagnostic_id));
  PERFORM public.assert_v11_execution_records(NEW);
@@ -361,6 +363,7 @@ BEGIN
   SELECT * INTO STRICT cand FROM public.settlement_v11_allocation_candidates WHERE diagnostic_id=p_diagnostic;
   SELECT * INTO STRICT li FROM public.settlement_expense_liability_evidence WHERE diagnostic_id=p_diagnostic;
   SELECT * INTO STRICT diag FROM public.settlement_diagnostic_revisions WHERE id=p_diagnostic;
+  IF dec.plan ? 'settlementScope' THEN RAISE EXCEPTION 'specialized settlement execution requires dedicated adapter' USING ERRCODE='23514'; END IF;
   IF dec.decision<>'approve_settlement' OR dec.candidate_hash IS DISTINCT FROM p_candidate_hash OR dec.plan_hash IS DISTINCT FROM p_plan_hash
   THEN RAISE EXCEPTION 'exact independent settlement approval required' USING ERRCODE='40001'; END IF;
   IF cand.maker_id=p_actor OR cand.maker_id=dec.decided_by THEN RAISE EXCEPTION 'independent settlement executor required' USING ERRCODE='42501'; END IF;

@@ -758,6 +758,33 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
   assert.deepEqual(await sourceCounts(),previewBefore);
   assert.deepEqual(await count(),sfBefore);
 
+
+  // Separate independently authorized financial decision, still no posting.
+  const sfApprovalGate='finance.v11_shortfall_settlement_approval_enabled';
+  const sfApprove='SELECT public.approve_v11_shortfall_settlement($1,$2,$3,$4,$5,$6,$7) result';
+  const sfApprovalArgs=[...previewArgs,shortfallPreview.previewHash,'Disposable exact shortfall financial approval'];
+  const approvalCount=async()=>(await owner.query("SELECT count(*)::text n FROM public.settlement_v11_financial_decisions WHERE diagnostic_id=$1",[sfPrep.p.diagnosticId])).rows[0].n;
+  assert.equal(await approvalCount(),'0');
+  assert.equal((await owner.query('SELECT public.v11_shortfall_settlement_approval_enabled() enabled')).rows[0].enabled,false);
+  await assert.rejects(runtime.query(sfApprove,sfApprovalArgs),/permission denied/i);
+  await assert.rejects(owner.query(sfApprove,sfApprovalArgs),/shortfall settlement approval disabled/);
+  await tx.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+  await tx.query("UPDATE public.system_settings SET value='true'::jsonb WHERE key=$1",[sfApprovalGate]);
+  await reject(sfApprove,[sf.maker,...sfApprovalArgs.slice(1)],/independent shortfall preview reviewer required/);
+  await reject(sfApprove,[...sfApprovalArgs.slice(0,5),'0'.repeat(64),sfApprovalArgs[6]],/shortfall financial preview changed/);
+  const shortfallApproval=(await tx.query(sfApprove,sfApprovalArgs)).rows[0].result;
+  assert.equal(shortfallApproval.financialApproval,true);
+  assert.equal(shortfallApproval.postingAuthorized,false);assert.equal(shortfallApproval.listingClosureAuthorized,false);
+  assert.match(shortfallApproval.planHash,/^[0-9a-f]{64}$/);
+  assert.deepEqual((await tx.query(sfApprove,sfApprovalArgs)).rows[0].result,shortfallApproval);
+  await reject(sfApprove,[...sfApprovalArgs.slice(0,6),'Conflicting decision reason'],/shortfall financial decision conflict/);
+  await tx.query("UPDATE public.system_settings SET value='true'::jsonb WHERE key=$1",[gate]);
+  await reject(decide,[sf.finance_id,sfPrep.p.diagnosticId,sfPrep.c.candidateHash,'approve_settlement',sfApprovalArgs[6]],/specialized financial decision requires dedicated command/);
+  await tx.query('ROLLBACK');
+  assert.equal(await approvalCount(),'0');
+  assert.deepEqual(await count(),sfBefore);
+  assert.equal((await owner.query('SELECT public.v11_shortfall_settlement_approval_enabled() enabled')).rows[0].enabled,false);
+
   // No positive specialized posting exists yet. Use actual ordinary and
   // zero posted originals and a genuine independently approved shortfall
   // belonging to a DIFFERENT listing. Reject rather than invent a source.
