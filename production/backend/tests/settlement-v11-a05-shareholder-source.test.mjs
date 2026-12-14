@@ -29,10 +29,18 @@ test('A05 genuine shareholder waiver funding, original weights and blocked v1.1 
   const anchor="'{\"shareholderShareBps\":7500,\"waiverStandInBps\":2000}','test','approved'";
   assert.equal(template.split(anchor).length,2);
   // New synthetic rule is pinned before approval; never repin historical listings.
-  const fixture=template.replaceAll('restricted_waiver_fixture','ci_a05_shareholder_source')
+  for(const separateBuyer of [false,true]){
+  const table=separateBuyer?'ci_a05_shareholder_distinct':'ci_a05_shareholder_source';
+  let fixture=template.replaceAll('restricted_waiver_fixture',table)
    .replace(anchor,()=>"'{"+"\"shareholderShareBps\":7500,\"waiverStandInBps\":2000,\"policy\":\"SHEHNAT-FBR-001-v1.1\"}','SHEHNAT-FBR-001-v1.1','approved'");
+  if(separateBuyer){
+   const review="result:=public.staff_record_shareholder_review(staff_id,request_id_v,1,manager_party,true,'synthetic waiver');";
+   assert.equal(fixture.split(review).length,2);
+   fixture=fixture.replace(review,()=> "PERFORM public.owner_set_shareholder(staff_id,other_party,0,true,'synthetic distinct buyer shareholder');\n  "+review.replace('manager_party','other_party'));
+  }
   await owner.query(fixture);
-  const f=(await owner.query('SELECT * FROM public.ci_a05_shareholder_source')).rows[0];assert.ok(f);
+  const f=(await owner.query('SELECT * FROM public.'+table)).rows[0];assert.ok(f);
+  const buyerParty=separateBuyer?(await owner.query('SELECT id FROM public.parties WHERE user_id=$1',[f.other_user])).rows[0].id:f.manager_party;
   assert.equal((await owner.query("SELECT count(*)::int n FROM public.system_settings WHERE key=ANY($1::text[]) AND value='true'::jsonb",[gates])).rows[0].n,0);
   await tx.query('BEGIN');
   await tx.query("UPDATE public.system_settings SET value='true'::jsonb WHERE key=ANY($1::text[])",[gates.slice(0,5)]);
@@ -85,10 +93,26 @@ test('A05 genuine shareholder waiver funding, original weights and blocked v1.1 
   assert.equal(candidate.financialRuleVersionId,found.receipt.ruleVersionId);assert.equal(candidate.termsHash,found.receipt.termsHash);
   assert.equal(candidate.ruleParametersHash,found.receipt.ruleParametersHash);
   assert.equal(candidate.shareholderShareBps,7500);
-  assert.equal(candidate.buyerPartyId,f.manager_party);assert.equal(candidate.managerShareholderPartyId,f.manager_party);
+  assert.equal(candidate.buyerPartyId,buyerParty);assert.equal(candidate.managerShareholderPartyId,f.manager_party);
   assert.equal(calc.capital,'100000');assert.equal(calc.treasuryProfit,'15444');assert.equal(calc.treasuryPayout,'20000');
   assert.equal(calc.shareholder,'11583');assert.equal(calc.reserve,'3861');
-  assert.deepEqual(calc.shareholderBeneficiaries,[{partyId:f.manager_party,amount:'11583'}]);
+  assert.deepEqual(calc.shareholderBeneficiaries,separateBuyer?[{partyId:buyerParty,amount:'5792'},{partyId:f.manager_party,amount:'5791'}]:[{partyId:f.manager_party,amount:'11583'}]);
+  assert.equal(BigInt(calc.shareholder)+BigInt(calc.reserve),BigInt(calc.treasuryProfit));
+  assert.equal(BigInt(calc.participantPayout)+BigInt(calc.treasuryPayout)+BigInt(calc.shareholder)+BigInt(calc.reserve)+BigInt(calc.manager)+BigInt(calc.fee),BigInt(calc.distributable));
+  // Historical pinned classification must not be silently recomputed from
+  // current roles; this does not grant present eligibility or posting rights.
+  await tx.query('BEGIN');
+  const version=(await tx.query("SELECT version FROM public.party_roles WHERE party_id=$1 AND role_code='shareholder'",[buyerParty])).rows[0].version;
+  await tx.query("SELECT public.owner_set_shareholder($1,$2,$3,false,'Disposable role change after approval')",[f.maker_id,buyerParty,version]);
+  assert.deepEqual((await tx.query('SELECT public.build_settlement_v11_candidate($1) result',[p.diagnosticId])).rows[0].result,candidate);
+  assert.deepEqual(await recoverShareholderWaiverFunding(tx,intent),found);
+  await tx.query('ROLLBACK');
+  // Current staff authorization still governs recovery of the historic receipt.
+  await tx.query('BEGIN');
+  await tx.query("UPDATE public.users SET status='suspended' WHERE id=$1",[f.checker_id]);
+  assert.deepEqual(await recoverShareholderWaiverFunding(tx,intent),{state:'unresolved',receipt:null,executionAuthorized:false});
+  await tx.query('ROLLBACK');
+  assert.deepEqual(await recoverShareholderWaiverFunding(owner,intent),found);
   assert.equal(calc.allocations.find(a=>a.id===found.receipt.contributionId).capital,'20000');
   assert.equal(calc.allocations.filter(a=>a.source==='investor').reduce((n,a)=>n+BigInt(a.capital),0n),80000n);
   assert.ok(candidate.blockers.includes('related_party_and_sharia_documentary_verification_pending'));
@@ -99,5 +123,6 @@ test('A05 genuine shareholder waiver funding, original weights and blocked v1.1 
   await tx.query('ROLLBACK');
   const after=await count();for(const key of ['journals','settlements','receipts','outbox'])assert.equal(after[key],before[key]);
   assert.equal((await owner.query("SELECT count(*)::int n FROM public.system_settings WHERE key=ANY($1::text[]) AND value='true'::jsonb",[gates])).rows[0].n,0);
+  }
  }finally{await tx.query('ROLLBACK').catch(()=>{});tx.release();await runtime.end();await owner.end();}
 });
