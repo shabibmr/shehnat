@@ -307,7 +307,7 @@ Provider fees, settlement timing, refunds, chargebacks and payment finality must
 - [ ] **B06-13** — Expose only authorized counterparty information.
 - [ ] **B06-14** — Implement secure access to approved shipment documents.
 - [ ] **B06-15** — Display approved milestones and expected timelines.
-- [ ] **B06-16** — Verify filters, search, pagination and discovery consistency.
+- [x] **B06-16** — Verify filters, search, pagination and discovery consistency (supported contract engineering verified at 02ee40d4: 300/300 tests, strict analysis, Web build). **Retained blocked requirement:** backend stable snapshot/cursor with concurrent-change detection; full cross-page consistency and release acceptance remain outstanding.
 
 ### Investment participation
 
@@ -1082,3 +1082,8 @@ B06-16 sequential checkpoint. Current main 10363c478b0dd785a2b9127741aeb5f219bfa
 
 
 A03 synchronization: merged latest main e46a855b1f5a92c2bf78a7412cae1ef38c038568 (#140) without discarding either portfolio acceptance or A03 completed checkboxes. B06-16 remains active pending exact synchronized Web CI; backend stable snapshot dependency retained.
+
+
+### A03 B06-16 engineering closure
+
+B06-16 sequential engineering closure for supported discovery scope: exact synchronized implementation HEAD 02ee40d4f38b8e34392694988e7a58864ceda242, main e46a855b1f5a92c2bf78a7412cae1ef38c038568. Investor 49194931767/job 151338587914 passed strict analysis, 300/300 Flutter tests, first-page filter contradiction and continuation refresh regressions, canonical portfolio prefix/terminal snapshot regressions, actual Web build and artifact identity. Draft final Web gate explicitly DEFERRED; native policy passed and Android/iOS skipped per PR #139 draft policy, not accepted native builds. Deal Broker validation job 151338655579 passed; draft native gate deferred. B06-16 verified client/server existing contract scope complete; stable cross-page concurrent listing discovery remains BLOCKED on backend snapshot/cursor contract with change detection and authoritative ordering. Offset pagination cannot guarantee no omissions under concurrent mutations; this dependency remains explicitly open and must be resolved before full discovery acceptance. No new backend semantics, migration, financial approval or release approval. A01 independence, #140 portfolio reconciliation, all findings/residuals/browser/staging safeguards preserved. B06-22 next, not started. Engineering closure of supported scope only, not closure of remaining backend requirement or final integrated acceptance.
