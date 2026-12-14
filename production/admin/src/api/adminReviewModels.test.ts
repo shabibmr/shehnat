@@ -16,3 +16,12 @@ it('accepts only authoritative overdue flags and deadlines',()=>{
  const row={listingId:id,listingName:'Listing',shipmentId:id,shipmentName:'Shipment',listingLate:false,listingExpectedAt:null,lateStepCount:'1',earliestLateStepAt:asOf};
  const v={items:[row],hasMore:false,asOf,basis:'server_effective_schedule'};expect(decodeOverdue(v).items[0]?.lateStepCount).toBe('1');expect(()=>decodeOverdue({...v,basis:'client_estimate'})).toThrow();expect(()=>decodeOverdue({...v,items:[{...row,lateStepCount:'0'}]})).toThrow();
 });
+
+it('rejects duplicate shipments and contradictory late-Step evidence',()=>{
+ const row={listingId:id,listingName:'Listing',shipmentId:id,shipmentName:'Shipment',listingLate:true,listingExpectedAt:asOf,lateStepCount:'0',earliestLateStepAt:null};
+ const v={items:[row],hasMore:false,asOf,basis:'server_effective_schedule'};
+ expect(decodeOverdue(v).items).toHaveLength(1);
+ expect(()=>decodeOverdue({...v,items:[row,row]})).toThrow();
+ expect(()=>decodeOverdue({...v,items:[{...row,earliestLateStepAt:asOf}]})).toThrow();
+ expect(()=>decodeOverdue({...v,items:[{...row,lateStepCount:'1'}]})).toThrow();
+});
