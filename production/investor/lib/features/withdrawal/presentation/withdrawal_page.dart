@@ -117,6 +117,7 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
                 ShehnatPanel(title:usdFromCents(item.amountCents),child:Column(
                   crossAxisAlignment:CrossAxisAlignment.start,
                   children:[Text('Status: ${item.status} · hold: ${item.holdStatus}'),
+                    Text(item.statusExplanation),
                     Text('${item.bankName??'Bank'} ${item.lastFour??''}'),Text(item.createdAt),SelectableText(item.id),
                     if(item.payoutJournalId!=null)...[
                       Text('Bank transfer recorded: ${item.payoutSentOn}'),

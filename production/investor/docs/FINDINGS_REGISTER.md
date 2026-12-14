@@ -4,7 +4,7 @@ The 12 December 2026 Investor App Deployment Readiness Audit reviewed `e5d3268dc
 
 **Engineering verified** — the scoped finding is addressed by merged engineering with verified exact-head CI; staging/release acceptance remains separate. **Candidate** — changes address engineering scope, subject to exact-head checks and integration. **Partial** — main has a foundation and residual work remains. **Open** — the workflow or required evidence remains to be delivered. **Blocked** — a specific policy, provider, environment or acceptance prerequisite remains. Evidence links point to existing source, tests, migrations or historical acceptance. The release record tracks CI against each revision.
 
-Reconciliation against main `e46a855b1f5a92c2bf78a7412cae1ef38c038568` and draft #138 B05 scope: 9 engineering verified (scoped original defects), 53 partial, 22 open, 50 blocked. This is a targeted correction of stale Batch 01/04 candidate states, not a comprehensive re-audit of all rows. DEF-12 explicit loaded-depth refresh is merged (#115); live cross-device synchronization and acceptance remain partial. No staging or release acceptance is inferred.
+Reconciliation against main `de7e4a5f5d3b4db04c23413bf33d9fd214f55728` and draft #138 B05 scope: 9 engineering verified (scoped original defects), 53 partial, 22 open, 50 blocked. This is a targeted correction of stale Batch 01/04 candidate states, not a comprehensive re-audit of all rows. DEF-12 explicit loaded-depth refresh is merged (#115); live cross-device synchronization and acceptance remain partial. No staging or release acceptance is inferred.
 
 ## Architecture and documentation
 
@@ -112,7 +112,7 @@ Reconciliation against main `e46a855b1f5a92c2bf78a7412cae1ef38c038568` and draft
 | GAP-075 | P0 | 09 | Individual equity profit allocation | Blocked | [Equity](../lib/features/equity), [PR #73](https://github.com/shabibmr/shehnat/pull/73) | POL-12 approved allocation, precision and rounding. |
 | GAP-076 | P0 | 09 | Equity distribution execution | Blocked | [Equity](../lib/features/equity), [PR #73](https://github.com/shabibmr/shehnat/pull/73) | POL-12/POL-14 approval, independent execution and journal receipts. |
 | GAP-077 | P1 | 09, 10 | Equity agreements and certificates | Blocked | [Equity](../lib/features/equity), [PR #73](https://github.com/shabibmr/shehnat/pull/73) | POL-03/POL-11 approved content and issuance. |
-| GAP-078 | P1 | 09, 10 | Equity account statement | Partial | [Equity](../lib/features/equity), [PR #73](https://github.com/shabibmr/shehnat/pull/73) | Own posted distributions exist. Complete capital/profit statements and export. |
+| GAP-078 | P1 | 09, 10 | Equity account statement | Partial | [Equity](../lib/features/equity), [PR #73](https://github.com/shabibmr/shehnat/pull/73) | Own posted distributions exist; #141 candidate adds loaded UTC filters, reference search, sorting and exact matching subtotal. Full capital/profit period statements and export remain outstanding (IBD-14/18/21). |
 | GAP-079 | P0 | 09 | Reserve Fund allocation and reconciliation | Blocked | [Equity](../lib/features/equity), [PR #73](https://github.com/shabibmr/shehnat/pull/73) | POL-13 approved allocation/use and exact ledger reconciliation. |
 | GAP-080 | P1 | 11 | Unified Investor App demo entry and account-type journey | Partial | [Demo](../../investor_demo), [PR #74](https://github.com/shabibmr/shehnat/pull/74) | Separate web demo exists. Approved entry and isolation remain open. |
 | GAP-081 | P1 | 11 | Full production-screen feature parity | Partial | [Demo](../../investor_demo), [PR #74](https://github.com/shabibmr/shehnat/pull/74) | Existing synthetic journeys cover part of the app. Reconcile remaining scenarios. |
@@ -160,3 +160,7 @@ See [KYC Batch 03 matrix](KYC_BATCH03.md) for all 23 dispositions, validated pre
 
 
 B05 targeted update: GAP-040–048 reflect merged manual-bank foundation. DEP-09 stays blocked; 134 IDs retained. Preserve unrelated #135 tracker edits at later integration and recompute totals. No new engineering-verified finding.
+
+
+### A05 scoped candidate #141
+All 134 original findings and their statuses retained. GAP-068–079 remain partial/open/blocked as recorded; #141 adds read-only history functionality, not Reserve allocation or reconciliation. IBD-14–21 remain outstanding. Historical rule drafts do not supersede approved owner decisions. No production readiness inferred.

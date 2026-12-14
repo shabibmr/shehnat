@@ -21,6 +21,11 @@ class OwnBankAccount {
         : <BankVerificationEvent>[]),
       verificationHistoryHasMore = json.containsKey('verificationHistoryHasMore')
         ? reqBool(json, 'verificationHistoryHasMore') : false {
+    if (id.isEmpty || version < 1 ||
+        !const {'pending','verified','rejected','returned'}.contains(status) ||
+        (lastFour != null && !RegExp(r'^[A-Z0-9]{1,4}$').hasMatch(lastFour!))) {
+      throw const FormatException('Invalid bank account projection');
+    }
     if (verificationHistory.length > 20 ||
         (verificationHistoryHasMore && verificationHistory.length != 20)) {
       throw const FormatException('Invalid bank verification history');
@@ -71,6 +76,11 @@ class BankVerificationEvent {
   };
 }
 
+class BankDetailsException implements Exception {
+  const BankDetailsException(this.code);
+  final String code;
+}
+
 class NewBankAccount {
   const NewBankAccount({
     required this.countryId,
@@ -87,15 +97,55 @@ class NewBankAccount {
   final String countryId, bankName, holderName, bankBranch, iban, accountNumber, swiftCode, proofName;
   final Uint8List proofBytes;
 
+  // Mirror only the merged bank-accounts.ts transport format checks.
+  // Country eligibility and ownership remain server-authoritative.
+  void validateDetails() {
+    if ([bankName, holderName].any((value) => value.trim().isEmpty || value.trim().runes.length > 200)) {
+      throw const BankDetailsException('invalid_bank_names');
+    }
+    String compact(String value) => value.replaceAll(RegExp(r'[\s-]'), '').toUpperCase();
+    final normalizedIban = compact(iban);
+    final number = compact(accountNumber);
+    final swift = compact(swiftCode);
+    if (normalizedIban.isEmpty && number.isEmpty) {
+      throw const BankDetailsException('account_number_or_iban_required');
+    }
+    if (normalizedIban.isNotEmpty) {
+      if (!RegExp(r'^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$').hasMatch(normalizedIban)) {
+        throw const BankDetailsException('invalid_iban');
+      }
+      var remainder = 0;
+      for (final ch in (normalizedIban.substring(4) + normalizedIban.substring(0, 4)).split('')) {
+        for (final digit in int.parse(ch, radix: 36).toString().split('')) {
+          remainder = (remainder * 10 + int.parse(digit)) % 97;
+        }
+      }
+      if (remainder != 1) {
+        throw const BankDetailsException('invalid_iban');
+      }
+    }
+    if (number.isNotEmpty && !RegExp(r'^[A-Z0-9]{4,34}$').hasMatch(number)) {
+      throw const BankDetailsException('invalid_account_number');
+    }
+    if (!RegExp(r'^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$').hasMatch(swift)) {
+      throw const BankDetailsException('invalid_swift_code');
+    }
+  }
+
   Map<String, dynamic> proofUpload() {
-    final extension = proofName.split('.').last.toLowerCase();
+    final extension = proofName.contains('.') ? proofName.split('.').last.toLowerCase() : '';
+    final mime = switch (extension) {
+      'pdf' => 'application/pdf',
+      'png' => 'image/png',
+      'jpg' || 'jpeg' => 'image/jpeg',
+      _ => throw const FormatException('Unsupported bank proof type'),
+    };
+    if (proofName.length > 200 || proofBytes.isEmpty || proofBytes.length > 5 * 1024 * 1024) {
+      throw const FormatException('Invalid bank proof size or name');
+    }
     return {
       'documentType': 'bank_proof',
-      'mimeType': switch (extension) {
-        'pdf' => 'application/pdf',
-        'png' => 'image/png',
-        _ => 'image/jpeg',
-      },
+      'mimeType': mime,
       'filename': proofName,
       'base64': base64Encode(proofBytes),
     };

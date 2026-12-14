@@ -72,6 +72,15 @@ class WithdrawalRecord {
   static final _day=RegExp(r'^\d{4}-\d{2}-\d{2}$');
   final String id,amountCents,status,holdStatus,createdAt;
   final String? bankName,lastFour,payoutJournalId,payoutSentOn,payoutConfirmedAt;
+  String get statusExplanation => switch ((status,holdStatus)) {
+    ('pending','held') || ('review','held') => 'Awaiting approval. Funds are held.',
+    ('approved','held') => 'Approved for payout. Funds remain held; payment is not confirmed.',
+    ('processing','held') => 'Payout processing is recorded. Funds remain held; payment is not confirmed.',
+    ('paid','consumed') => payoutJournalId == null ? 'Payout recorded as paid; no payout journal is linked here.' : 'Payout confirmed by the server. The withdrawal hold was consumed.',
+    ('failed','released') => 'Payout failure confirmed. The withdrawal hold was released; check the wallet ledger.',
+    ('rejected','released') => 'Request rejected. The withdrawal hold was released; check the wallet ledger.',
+    _ => 'The recorded status and hold cannot establish the payout outcome. Refresh or contact support.',
+  };
 }
 
 class WithdrawalHistory {
