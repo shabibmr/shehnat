@@ -18,11 +18,11 @@ Prior exact HEAD PostgreSQL 17 and 18 both 274/274; DB 16/16. Actual durable spe
 
 | ID | Requirement | Status |
 |---|---|---|
-| LRC-06 | Lock graph audit and canonical order | Implemented; fresh CI pending |
-| LRC-07 | Early scoped writer and maintenance exclusion | Implemented; fresh CI pending |
-| LRC-08 | Receiving account and cross-module claim identity | Hardened; fresh CI pending |
-| LRC-09 | Sorted original journal and incoming ledger accounts | Implemented; fresh CI pending |
-| LRC-10 | Bounded contention, rollback and retry | Implemented; fresh CI pending |
+| LRC-06 | Lock graph audit and canonical order | Verified — Group 02 accepted |
+| LRC-07 | Early scoped writer and maintenance exclusion | Verified — Group 02 accepted |
+| LRC-08 | Receiving account and cross-module claim identity | Verified — Group 02 accepted |
+| LRC-09 | Sorted original journal and incoming ledger accounts | Verified — Group 02 accepted |
+| LRC-10 | Bounded contention, rollback and retry | Verified — Group 02 accepted |
 
 Order: maintenance → listing writer → sorted metadata SHARE → listing row → receiving account → confirmation journal key → sorted ledger accounts → revalidate and write. Claim uniqueness and global settlement fallback unchanged. Actual cross-module command collisions and complete fallback equivalence remain later acceptance work.
 
@@ -42,3 +42,6 @@ Baseline `9394a44e7c1ee626cf7f770d778ff733052aebe5` (Group 01 accepted on 8bda8e
 
 ## Cycle 18 — LRC Group 02 migration delimiter correction (2026-12-14)
 Exact `02983dc45e8276fbe74e6505d66957c84a90e936` PG17 49192986220/151332303578, PG18 49192986204/151332303438 and database 49192986297/151332304407 failed before integration at migration 183 line 450: two new recovery lock functions had malformed single-dollar body delimiters. Correct exactly four delimiters in unmerged 183; inspect 180/183 for remaining malformed standalone delimiters and even double-dollar counts. No financial, lock, test or migration identity change. Database 8/16 jobs passed, eight failed at inspection; six other workflows passed, native final gate deferred, Investor/Deal Broker validation in progress. Fresh exact-HEAD integration required; Group 02 not accepted, Group 03 not started. Group 01 remains 5/5 verified, Group 02 5/5 implementation pending CI, remaining 20 unstarted. Retain global fallback, all gate defaults, 56 writer barriers, 19 policies, 25 residual IDs, native pause and draft PR #131. No merge, release, deployment, live migration, activation or CI bypass.
+
+## Cycle 18 — LRC Group 02 engineering acceptance (2026-12-14)
+Exact implementation HEAD `74113a8c5df5d414df9492dfdf233e67fa13dddf`: PG17 49193424883/151333715491 and PG18 49193425058/151333716589 each 274/274, zero failures/skips; database 49193424891 all 16 jobs pass. The actual typed independent general settlement approval integration including LRC-06–10 lock contention, isolation rejection, rollback and retry/replay passed on both versions. Prior migration delimiter failure resolved. Group 02 accepted for the first-recovery locking scope; LRC-01–10 now 10/30 accepted, LRC-11–30 pending. Nine successful workflows; Investor validation 151333944011 and Deal Broker validation 151333910500 succeeded; three final policy gate jobs 151333791462, 151335048315, 151335067912 explicitly DEFERRED, not passes or implementation failures. Android/iOS skipped under owner instruction. Actual cross-module command collision tests and complete scoped/fallback equivalence remain later groups; no new reservation policy or release acceptance. Six Cycle 18 parent items remain. Next Group 03 LRC-11–15. Preserve 56 writer tables, global fallback, disabled gates, 19 policies and 25 residual IDs. No merge, deployment, live migration, financial activation, native build authorization or CI bypass. Documentation-only reconciliation against verified implementation HEAD.
