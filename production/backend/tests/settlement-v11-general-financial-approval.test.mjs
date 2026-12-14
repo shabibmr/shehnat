@@ -1047,6 +1047,61 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
      assert.deepEqual(await recoveryCounts(),crossBefore);
     }
    }finally{await owner.query("UPDATE public.system_settings SET value='false'::jsonb WHERE key=$1",[manualGate])}
+   // LRC-21..25: disposable transaction-local fault injection at actual
+   // posting stages. DDL and all financial changes are rolled back together.
+   const atomicBefore=await recoveryCounts();
+   const balances=async(client)=>(await client.query('SELECT account_id,balance_cents::text n FROM public.ledger_balances WHERE account_id=ANY($1::uuid[]) ORDER BY account_id',[[sf.escrow_id,external]])).rows;
+   const atomicBalances=await balances(owner);
+   for(const table of ['ledger_transactions','settlement_v11_recovery_receipts','external_incoming_payment_claims','audit_logs']){
+    await tx.query('BEGIN');
+    try{
+     await tx.query("CREATE FUNCTION public.ci_v11_recovery_injected_failure() RETURNS trigger LANGUAGE plpgsql AS $ BEGIN RAISE EXCEPTION 'disposable recovery stage failure' USING ERRCODE='P0001'; END $");
+     await tx.query('CREATE TRIGGER zz_ci_v11_recovery_failure AFTER INSERT ON public.'+table+' FOR EACH ROW EXECUTE FUNCTION public.ci_v11_recovery_injected_failure()');
+     await reject(confirmRecovery,confirmArgs,e=>e.code==='P0001'&&/disposable recovery stage failure/.test(e.message));
+     assert.deepEqual(await balances(tx),atomicBalances);
+    }finally{await tx.query('ROLLBACK')}
+    assert.deepEqual(await recoveryCounts(),atomicBefore);
+    assert.deepEqual(await balances(owner),atomicBalances);
+   }
+   // Actual command rollback and retry, with independently visible balances
+   // and counts, not only a simulated bank claim.
+   await tx.query('BEGIN');
+   try{
+    const provisional=(await tx.query(confirmRecovery,confirmArgs)).rows[0].result;
+    assert.ok(provisional.journalId);
+    assert.deepEqual(await recoveryCounts(),atomicBefore);
+    assert.deepEqual(await balances(owner),atomicBalances);
+    const inside=await balances(tx);
+    for(const row of atomicBalances)assert.equal(BigInt(inside.find(x=>x.account_id===row.account_id).n)-BigInt(row.n),row.account_id===sf.escrow_id?1000n:-1000n);
+    assert.deepEqual((await tx.query(confirmRecovery,confirmArgs)).rows[0].result,provisional);
+    await tx.query('SET CONSTRAINTS ALL IMMEDIATE');
+   }finally{await tx.query('ROLLBACK')}
+   assert.deepEqual(await recoveryCounts(),atomicBefore);
+   assert.deepEqual(await balances(owner),atomicBalances);
+   // Gate/account/role changes in a transaction must not permit a posting.
+   for(const key of receiptGateKeys){
+    await tx.query('BEGIN');
+    try{
+     await tx.query("UPDATE public.system_settings SET value='false'::jsonb WHERE key=$1",[key]);
+     await reject(confirmRecovery,confirmArgs,e=>e.code==='55000');
+    }finally{await tx.query('ROLLBACK')}
+   }
+   await tx.query('BEGIN');
+   try{
+    await tx.query('UPDATE public.sale_receiving_accounts SET is_active=false WHERE account_ref=$1',[sf.account_ref]);
+    await reject(confirmRecovery,confirmArgs,e=>e.code==='23514'&&/receiving account not approved/.test(e.message));
+   }finally{await tx.query('ROLLBACK')}
+   for(const table of ['system_settings','user_roles','document_versions','documents']){
+    await assertRecoveryBusy('LOCK TABLE public.'+table+' IN ROW EXCLUSIVE MODE',[],confirmRecovery,confirmArgs,atomicBefore);
+   }
+   // Restricted role cannot read or mutate the recovery bookkeeping.
+   for(const table of ['settlement_v11_recovery_receipt_requests','settlement_v11_recovery_receipts']){
+    await assert.rejects(runtime.query('SELECT * FROM public.'+table+' LIMIT 1'),/permission denied/i);
+    await assert.rejects(runtime.query('DELETE FROM public.'+table+' WHERE id=$1',[receiptId]),/permission denied/i);
+   }
+   await assert.rejects(runtime.query('SELECT public.v11_recovery_receipt_source($1)',[receiptId]),/permission denied/i);
+   assert.deepEqual(await recoveryCounts(),atomicBefore);
+   assert.deepEqual(await balances(owner),atomicBalances);
    const beforeConfirmation=await recoveryCounts();
    for(const [block,args] of [...commonBlockers,
     ["SELECT pg_advisory_xact_lock(hashtextextended('settlement-recovery-receipt:'||$1::text,0))",[receiptId]]
@@ -1087,6 +1142,16 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
    const claims=(await owner.query('SELECT source_kind,source_id,journal_id FROM public.external_incoming_payment_claims WHERE account_namespace=$1 AND normalized_reference=$2',[sf.account_ref,bankRef])).rows;
    assert.deepEqual(claims,[{source_kind:'settlement_late_recovery_receipt',source_id:receiptId,journal_id:confirmed.journalId}]);
    await assert.rejects(owner.query(confirmRecovery,competingConfirm),e=>e.code==='23514'&&/subsequent recovery requires reconciliation/.test(e.message));
+   // Durable receipt/request rows must remain immutable even to the test owner.
+   await tx.query('BEGIN');
+   try{
+    for(const table of ['settlement_v11_recovery_receipt_requests','settlement_v11_recovery_receipts']){
+     await reject('UPDATE public.'+table+' SET reason=reason WHERE id=$1',[receiptId],/immutable|mutation/i);
+     await reject('DELETE FROM public.'+table+' WHERE id=$1',[receiptId],/immutable|mutation/i);
+    }
+   }finally{await tx.query('ROLLBACK')}
+   assert.deepEqual(await recoveryCounts(),after);
+   assert.equal((await owner.query("SELECT count(*)::text n FROM public.ledger_transactions t WHERE t.kind='settlement_late_recovery_receipt' AND NOT EXISTS(SELECT 1 FROM public.settlement_v11_recovery_receipts r WHERE r.journal_id=t.id)")).rows[0].n,'0');
    const newDoc=await uploadRecovery(sf,'f');
    const subsequent=goodRecovery.map((x,i)=>i===1?randomUUID():i===7?'subsequent-'+bankRef:i===8?newDoc:x);
    const afterEvidence=await recoveryCounts();
