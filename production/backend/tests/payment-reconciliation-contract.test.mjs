@@ -155,6 +155,10 @@ test('manual top-up negative reconciliation fixtures detect missing links and in
   await c.query("UPDATE pg_temp.withdrawal_payout_history SET bank_reference='wrong'");
   await payoutCheck(['manual_payout_history_mismatch']);
   await c.query("UPDATE pg_temp.withdrawal_payout_history SET bank_reference='fixture-payout-ref'");
+  await c.query("UPDATE pg_temp.withdrawal_payout_history SET sent_at=sent_at+interval '1 second'");
+  await payoutCheck(['manual_payout_history_mismatch']);
+  await c.query('UPDATE pg_temp.withdrawal_payout_history SET sent_at=$1',[sentAt]);
+  await payoutCheck([]);
   await c.query('UPDATE pg_temp.withdrawal_payouts SET confirmed_by=$1',[sender]);
   await payoutCheck(['manual_payout_state_mismatch','manual_payout_journal_identity_mismatch']);
   await c.query('UPDATE pg_temp.withdrawal_payouts SET confirmed_by=$1',[confirmer]);

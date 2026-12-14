@@ -48,7 +48,7 @@ export async function reconcileFinancialLifecycleOnClient(c:Pick<PoolClient,'que
        OR (w.status='failed') IS DISTINCT FROM (p.failed_by IS NOT NULL)))))
  UNION ALL SELECT 'withdrawal',p.withdrawal_id,'manual_payout_history_mismatch' FROM public.withdrawal_payouts p
  WHERE p.sent_by IS NOT NULL AND NOT EXISTS(SELECT 1 FROM public.withdrawal_payout_history v WHERE v.withdrawal_id=p.withdrawal_id
-   AND (v.bank_reference,v.sent_on,v.proof_document_version_id,v.sent_by) IS NOT DISTINCT FROM (p.bank_reference,p.sent_on,p.proof_document_version_id,p.sent_by))
+   AND (v.bank_reference,v.sent_on,v.proof_document_version_id,v.sent_by,v.sent_at) IS NOT DISTINCT FROM (p.bank_reference,p.sent_on,p.proof_document_version_id,p.sent_by,p.sent_at))
  UNION ALL SELECT 'withdrawal',w.id,'manual_payout_journal_identity_mismatch' FROM public.withdrawals w
  JOIN public.withdrawal_payouts p ON p.withdrawal_id=w.id JOIN public.fund_holds h ON h.id=w.fund_hold_id
  LEFT JOIN public.ledger_transactions t ON t.id=h.resolution_transaction_id
