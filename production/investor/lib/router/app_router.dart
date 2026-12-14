@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_bloc.dart';
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_state.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shehnat_investor/features/portfolio/domain/listing_group.dart';
 import 'package:shehnat_investor/screens/auth_pages.dart';
 import 'package:shehnat_investor/screens/investor_pages.dart';
 import 'package:shehnat_investor/screens/shell.dart';
@@ -105,7 +106,8 @@ GoRouter createInvestorRouter({
             routes: [
               GoRoute(
                 path: '/portfolio',
-                builder: (context, state) => const PortfolioPage(),
+                builder: (context, state) => PortfolioPage(
+                  initialGroup:ListingGroup.fromQuery(state.uri.queryParameters['group'])),
                 routes: [
                   GoRoute(
                     path: ':id',

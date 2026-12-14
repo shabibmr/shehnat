@@ -13,5 +13,13 @@ enum ListingGroup {
     _ => other,
   };
 
+  static ListingGroup fromQuery(String? value) => switch (value) {
+    'active' => active,
+    'completed' => completed,
+    'cancelled' => cancelled,
+    'other' => other,
+    _ => all,
+  };
+
   bool includes(String status) => this == all || this == fromStatus(status);
 }

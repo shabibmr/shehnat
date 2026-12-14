@@ -86,6 +86,7 @@ void main() {
 
     await _openTab(tester, 'Portfolio');
     expect(find.byKey(const Key('screen-INV-01')), findsOneWidget);
+    await reveal(tester, find.text('View contribution'));
     await tester.tap(find.text('View contribution'));
     await _settle(tester);
     expect(find.byKey(const Key('screen-INV-03')), findsOneWidget);

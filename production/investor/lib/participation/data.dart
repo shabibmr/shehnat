@@ -40,7 +40,16 @@ class Holding {
       refundedCents = reqCents(json, 'refunded_cents'),
       count = reqInt(json, 'contribution_count'),
       stage = reqInt(json, 'stage'),
-      lastContributionAt = reqString(json, 'last_contribution_at');
+      lastContributionAt = reqString(json, 'last_contribution_at') {
+    if (id.isEmpty || (versionId != null && versionId!.isEmpty) || count <= 0 ||
+        BigInt.parse(contributedCents) <= BigInt.zero ||
+        BigInt.parse(refundedCents) < BigInt.zero ||
+        BigInt.parse(refundedCents) > BigInt.parse(contributedCents)) {
+      throw const FormatException('Invalid portfolio holding');
+    }
+  }
+  String get netContributedCents =>
+      (BigInt.parse(contributedCents) - BigInt.parse(refundedCents)).toString();
   final String id,
       name,
       status,
@@ -77,7 +86,8 @@ class PortfolioSummary {
           ? _readStatusCounts(asMap(json['statusCounts']))
           : null {
     if (BigInt.parse(contributedCents) < BigInt.zero ||
-        BigInt.parse(refundedCents) < BigInt.zero) {
+        BigInt.parse(refundedCents) < BigInt.zero ||
+        BigInt.parse(refundedCents) > BigInt.parse(contributedCents)) {
       throw const FormatException('Invalid portfolio summary');
     }
     final counts = statusCounts;
@@ -115,12 +125,59 @@ class PortfolioData {
         summary:json['summary']==null?null:PortfolioSummary.fromJson(asMap(json['summary'])),
         snapshot:_readSnapshot(json));
   PortfolioData._(List<Holding> rows,this.hasMore,{int? offset,this.summary,this.snapshot})
-    : items=List.unmodifiable(rows),nextOffset=offset??rows.length;
+    : items=List.unmodifiable(rows),nextOffset=offset??rows.length {
+    if (items.map((row) => row.key).toSet().length != items.length) {
+      throw ApiException(409, 'financial_snapshot_changed');
+    }
+  }
   final List<Holding> items;
   final bool hasMore;
   final int nextOffset;
   final PortfolioSummary? summary;
   final String? snapshot;
+  String get loadedContributedCents => items.fold(
+      BigInt.zero, (sum, row) => sum + BigInt.parse(row.contributedCents)).toString();
+  String get loadedRefundedCents => items.fold(
+      BigInt.zero, (sum, row) => sum + BigInt.parse(row.refundedCents)).toString();
+
+  // The server summary and page share a statement snapshot. Validate the
+  // observed subset, and require exact equality once all pages are loaded.
+  void validatePage({required int offset}) {
+    if (offset < 0 || (hasMore && items.isEmpty)) {
+      throw ApiException(409, 'financial_snapshot_changed');
+    }
+    final total = summary;
+    if (total == null) return;
+    final end = BigInt.from(offset) + BigInt.from(items.length);
+    final count = BigInt.parse(total.holdingCount);
+    if (end > count || hasMore != (end < count)) {
+      throw ApiException(409, 'financial_snapshot_changed');
+    }
+    _validateTotals(complete: offset == 0 && !hasMore);
+  }
+
+  void _validateTotals({required bool complete}) {
+    final total = summary;
+    if (total == null) return;
+    void check(BigInt observed, String declared) {
+      final expected = BigInt.parse(declared);
+      if (observed > expected || (complete && observed != expected)) {
+        throw ApiException(409, 'financial_snapshot_changed');
+      }
+    }
+    check(BigInt.from(items.length), total.holdingCount);
+    check(BigInt.parse(loadedContributedCents), total.contributedCents);
+    check(BigInt.parse(loadedRefundedCents), total.refundedCents);
+    final counts = total.statusCounts;
+    if (counts != null) {
+      final live = items.where((row) => row.status == 'live').length;
+      final completed = items.where((row) => row.status == 'completed').length;
+      check(BigInt.from(live), counts.live);
+      check(BigInt.from(completed), counts.completed);
+      check(BigInt.from(items.length - live - completed), counts.other);
+    }
+  }
+
   PortfolioData append(PortfolioData page) {
     _verifyPageSnapshot(snapshot,page.snapshot);
     if(summary?.key!=page.summary?.key){
@@ -131,9 +188,11 @@ class PortfolioData {
         combined.map((row) => row.key).toSet().length != combined.length) {
       throw ApiException(409, 'financial_snapshot_changed');
     }
-    return PortfolioData._(combined,
+    final merged = PortfolioData._(combined,
       page.hasMore,offset:nextOffset+page.items.length,
       summary:summary,snapshot:snapshot);
+    merged.validatePage(offset: 0);
+    return merged;
   }
 }
 
@@ -463,8 +522,19 @@ final class InvestorReadRepository {
     from: period?.from, through: period?.through,
   ));
 
-  Future<PortfolioData> portfolio({int offset=0,String? snapshot}) async =>
-      PortfolioData.fromJson(await _api.portfolio(offset:offset,snapshot:snapshot));
+  Future<PortfolioData> portfolio({int offset=0,String? snapshot}) async {
+    final json = await _api.portfolio(offset:offset,snapshot:snapshot);
+    try {
+      final page = PortfolioData.fromJson(json);
+      if (snapshot != null) _verifyPageSnapshot(snapshot, page.snapshot);
+      page.validatePage(offset: offset);
+      return page;
+    } on FormatException {
+      // A malformed continuation must not retain potentially stale holdings.
+      if (offset > 0) throw ApiException(409, 'financial_snapshot_changed');
+      rethrow;
+    }
+  }
 
   Future<HoldingData> holding(String id,{int offset=0,String? versionId,String? snapshot}) async {
     final result=HoldingData.fromJson(await _api.holding(id,offset:offset,versionId:versionId,snapshot:snapshot));

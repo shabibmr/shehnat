@@ -52,6 +52,27 @@ void main() {
     expect(fixture.postedKeys, isEmpty);
   });
 
+  test('portfolio repository rejects contradictory summaries at the read boundary', () async {
+    final fixture = InvestorFixture()..portfolioSummary = {
+      'contributedCents': '4999',
+      'refundedCents': '0',
+      'holdingCount': '1',
+    };
+    final client = fixture.client();
+    addTearDown(client.close);
+    final repo = InvestorReadRepository(InvestorApi(client));
+    await expectLater(repo.portfolio(), throwsA(isA<ApiException>()
+      .having((error) => error.code, 'code', 'financial_snapshot_changed')));
+    fixture.portfolioSummary = {
+      'contributedCents': '5000',
+      'refundedCents': '0',
+      'holdingCount': '1',
+    };
+    final valid = await repo.portfolio();
+    expect(valid.items.single.netContributedCents, '5000');
+    expect(fixture.postedKeys, isEmpty);
+  });
+
   test('repository loads all financial read models', () async {
     final fixture = InvestorFixture();
     final client = fixture.client();
