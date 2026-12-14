@@ -33,6 +33,39 @@ class ListingDetail {
   InvestmentReview get review=>InvestmentReview(approvedVersionId,ruleCode,ruleRevision);
 }
 
+/// Separately authorized current funding projection. Required capital is not
+/// evidence of an actual source payment or a pinned investment revision.
+final class CurrentFundingAllocation {
+  CurrentFundingAllocation.fromJson(Map<String, dynamic> json)
+    : progress = FundingProgress.fromJson(json),
+      depositWaived = reqBool(json, 'deposit_waived'),
+      treasuryStandInCents = optString(json, 'stand_in_cents') {
+    final target = BigInt.parse(progress.targetCents);
+    final raised = BigInt.parse(progress.raisedCents);
+    final remaining = BigInt.parse(progress.remainingCents);
+    final deposit = BigInt.parse(progress.managerDepositCents);
+    final standIn = treasuryStandInCents == null
+        ? null : BigInt.tryParse(treasuryStandInCents!);
+    final difference = target - raised;
+    if (progress.id.trim().isEmpty || progress.status.trim().isEmpty ||
+        target <= BigInt.zero || raised < BigInt.zero ||
+        remaining != (difference < BigInt.zero ? BigInt.zero : difference) ||
+        deposit < BigInt.zero || deposit > target ||
+        (depositWaived && (deposit != BigInt.zero || standIn == null ||
+            standIn <= BigInt.zero || standIn > target)) ||
+        (!depositWaived && (deposit <= BigInt.zero || treasuryStandInCents != null))) {
+      throw const FormatException('Invalid funding allocation');
+    }
+    if (treasuryStandInCents != null) {
+      reqCents(json, 'stand_in_cents');
+    }
+  }
+
+  final FundingProgress progress;
+  final bool depositWaived;
+  final String? treasuryStandInCents;
+}
+
 class Holding {
   Holding.fromJson(Map<String, dynamic> json)
     : id = reqString(json, 'id'),
@@ -521,12 +554,20 @@ final class InvestorReadRepository {
     final remaining = BigInt.parse(detail.remainingCents);
     final minimum = BigInt.parse(detail.listing.minimumInvestmentCents);
     final difference = target - raised;
-    if (target <= BigInt.zero || minimum <= BigInt.zero ||
+    if (target <= BigInt.zero || minimum <= BigInt.zero || minimum > target ||
         raised < BigInt.zero ||
         remaining != (difference < BigInt.zero ? BigInt.zero : difference)) {
       throw const FormatException('Invalid approved listing funding amounts');
     }
     return detail;
+  }
+
+  Future<CurrentFundingAllocation> fundingAllocation(String id) async {
+    final result = CurrentFundingAllocation.fromJson(await _api.funding(id));
+    if (result.progress.id.toLowerCase() != id.toLowerCase()) {
+      throw const FormatException('Funding allocation does not match requested listing');
+    }
+    return result;
   }
 
   Future<WalletSnapshot> wallet() async =>

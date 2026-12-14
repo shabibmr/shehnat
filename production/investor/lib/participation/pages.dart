@@ -364,7 +364,11 @@ class ShipmentDetailPage extends StatelessWidget {
   Widget build(BuildContext c) => JourneyPage(
     id: 'SHP-03',
     title: 'Opportunity details',
-    refresh: () => c.read<FinancialScope>().listing(listingId).add(const ReadRequested()),
+    refresh: () {
+      final scope = c.read<FinancialScope>();
+      scope.listing(listingId).add(const ReadRequested());
+      scope.fundingAllocation(listingId).add(const ReadRequested());
+    },
     child: InvestorReadView(
           bloc: c.watch<FinancialScope>().listing(listingId),
       builder: (d) => Column(
@@ -446,6 +450,27 @@ class ShipmentDetailPage extends StatelessWidget {
                     BigInt.parse(d.remainingCents) > BigInt.zero
                 ? () => c.push('/shipments/$listingId/invest')
                 : null,
+          ),
+          _gap,
+          ShehnatPanel(
+            title: 'Current funding allocation',
+            child: InvestorReadView(
+              bloc: c.watch<FinancialScope>().fundingAllocation(listingId),
+              builder: (allocation) => Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _line('Current target', allocation.progress.targetCents),
+                  _line('Current net raised', allocation.progress.raisedCents),
+                  _line('Current remaining', allocation.progress.remainingCents),
+                  if (allocation.depositWaived) ...[
+                    const Text('Broker deposit requirement waived'),
+                    _line('Required Treasury stand-in', allocation.treasuryStandInCents!),
+                  ] else
+                    _line('Required broker deposit', allocation.progress.managerDepositCents),
+                  const Text('Current funding projection, read separately from the approved review. Required amounts are not evidence of payment or a breakdown of actual contributions.'),
+                ],
+              ),
+            ),
           ),
         ],
       ),

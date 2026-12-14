@@ -96,3 +96,17 @@ Iteration 07: exact 10e894966fdbef25b09b79f3bfc2b9823bba114a Investor 4918445944
 | B06-25 | Partial / acceptance | Confirmed receipt, fresh engineering and staging acceptance |
 
 After each A03 run, publish this full numbered remaining-task list, explicitly distinguish implementation from CI, dependency and release acceptance, and update only with verified evidence. No checklist closure based solely on local or draft engineering progress.
+
+
+## Sequential completion — iteration 09
+
+Sequential completion checkpoint, iteration 09. Exact f93f1a3b36de58eebd11e5a4eb7ca939f6a1c69b: Investor 49185226391/job 151307304375 passed 273/273, strict analysis, lockfile, all 20 A03 tests. Corrected inbox URI and destination screen verified; iOS 49185226398/job 151307262852 built Runner.app 24.8MB; native/Web final policy gates 151309885417/151308040195 explicitly deferred. Deal Broker gate 151307346133 passed inapplicable. B06-06 supported four-source activity feed and navigation engineering complete, broader event producers IBD-29 remain blocked; no scope reduction. B06-02 engineering complete: exact gross/refund/net capital and partial-page labeling, account-wide server summary and contradictory snapshot rejection tested. B06-20 engineering complete: changed approved terms, changed funding capacity and original saved revision regression passed; existing pinned server review enforcement retained. Browser/staging/final integrated release checks remain separate. B06-11 only active task: new candidate consumes existing authorized /listings/:id/funding read, exact required deposit/waiver/Treasury stand-in, independent current projection not actual payments or pinned review, validates identity, exact amounts and minimum <= target. Three B06-11 regressions authored, pending CI. Actual per-source paid allocation breakdown is not exposed by current investor contract (staff reconciliation is restricted); retain that dependency if required. Prior unrelated prepared ab6de87fa6cb76c0e54f73602c5b1dfb72ee4836 preserved as commit object, not integrated out of order; selectively reconcile at B06-25/B06-05/B06-15. No new policy, migration, financial command or approval. Other PRs untouched. Next B06-21 after B06-11 disposition.
+
+| Task | Engineering disposition |
+|---|---|
+| B06-06 | Supported scope verified; remaining producer coverage blocked (IBD-29) |
+| B06-02 | Engineering complete on f93f1a3b |
+| B06-20 | Engineering complete on f93f1a3b |
+| B06-11 | Single active task; candidate validation pending |
+
+Sequential order: B06-06, B06-02, B06-20, B06-11, B06-21, B06-25, B06-16, B06-22; complete or explicitly block before advancing. Other B06 tasks remain in the full register. Final integrated engineering, browser and staging acceptance are separate.

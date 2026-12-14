@@ -86,6 +86,7 @@ class InvestorFixture {
       'stand_in_bps':2000,'shareholder_share_bps':7500,'reserve_share_bps':2500,
     },
   };
+  Map<String,dynamic> fundingOverrides = {};
   bool? currentVerification;
   bool listingsFailure=false;
   List<Map<String,dynamic>> accountEvents = [];
@@ -233,6 +234,15 @@ class InvestorFixture {
         body = {
           'items': rows.skip(offset).take(limit).toList(),
           'hasMore': rows.length > offset + limit,
+        };
+      } else if (path == '/api/v1/listings/$fixtureListingId/funding') {
+        body = {
+          'id': fixtureListingId, 'status': 'live', 'target_cents': '100000',
+          'raised_cents': '20000', 'remaining_cents': '80000',
+          'manager_deposit_cents': shareholderWaived ? '0' : '20000',
+          'deposit_waived': shareholderWaived,
+          'stand_in_cents': shareholderWaived ? '20000' : null,
+          ...fundingOverrides,
         };
       } else if (path == '/api/v1/listings/$fixtureListingId') {
         body = disclosedListing();

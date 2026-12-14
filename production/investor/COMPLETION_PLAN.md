@@ -290,7 +290,7 @@ Provider fees, settlement timing, refunds, chargebacks and payment finality must
 ### Dashboard and analytics
 
 - [ ] **B06-01** — Complete authoritative investment performance summary APIs.
-- [ ] **B06-02** — Display invested, refunded and net invested capital.
+- [x] **B06-02** — Display invested, refunded and net invested capital. Engineering complete at `f93f1a3b` (273/273 tests); release acceptance tracked separately.
 - [ ] **B06-03** — Display expected returns separately from realized returns.
 - [ ] **B06-04** — Add active and completed investment summaries.
 - [ ] **B06-05** — Add expected settlement dates and upcoming settlements.
@@ -314,7 +314,7 @@ Provider fees, settlement timing, refunds, chargebacks and payment finality must
 - [ ] **B06-17** — Reconcile participation screens with the approved investment-specific legal disclosures.
 - [ ] **B06-18** — Bind applicable disclosure and agreement revisions to the server-side contribution review receipt.
 - [ ] **B06-19** — Display approved charges, risk information and expected returns before confirmation.
-- [ ] **B06-20** — Verify stale-term and changed-allocation handling.
+- [x] **B06-20** — Verify stale-term and changed-allocation handling. Engineering complete at `f93f1a3b`; stale revision and refreshed capacity regressions passed; release acceptance separate.
 - [ ] **B06-21** — Revalidate verified balance, minimum contribution, remaining capacity and restrictions.
 - [ ] **B06-22** — Preserve durable same-key submission recovery.
 - [ ] **B06-23** — Complete consolidated Chrome financial command-lock testing.
@@ -1051,3 +1051,6 @@ A03 iteration 04 candidate: B06-06/08/09/10/12/16 implementation recorded in [A0
 
 
 A03 iteration 05 candidate: B06-22/24/25 durable storage proof before dispatch; preserve existing dependency and release acceptance classifications. See [A03 matrix](docs/ACCELERATED_A03.md).
+
+
+Sequential completion checkpoint, iteration 09. Exact f93f1a3b36de58eebd11e5a4eb7ca939f6a1c69b: Investor 49185226391/job 151307304375 passed 273/273, strict analysis, lockfile, all 20 A03 tests. Corrected inbox URI and destination screen verified; iOS 49185226398/job 151307262852 built Runner.app 24.8MB; native/Web final policy gates 151309885417/151308040195 explicitly deferred. Deal Broker gate 151307346133 passed inapplicable. B06-06 supported four-source activity feed and navigation engineering complete, broader event producers IBD-29 remain blocked; no scope reduction. B06-02 engineering complete: exact gross/refund/net capital and partial-page labeling, account-wide server summary and contradictory snapshot rejection tested. B06-20 engineering complete: changed approved terms, changed funding capacity and original saved revision regression passed; existing pinned server review enforcement retained. Browser/staging/final integrated release checks remain separate. B06-11 only active task: new candidate consumes existing authorized /listings/:id/funding read, exact required deposit/waiver/Treasury stand-in, independent current projection not actual payments or pinned review, validates identity, exact amounts and minimum <= target. Three B06-11 regressions authored, pending CI. Actual per-source paid allocation breakdown is not exposed by current investor contract (staff reconciliation is restricted); retain that dependency if required. Prior unrelated prepared ab6de87fa6cb76c0e54f73602c5b1dfb72ee4836 preserved as commit object, not integrated out of order; selectively reconcile at B06-25/B06-05/B06-15. No new policy, migration, financial command or approval. Other PRs untouched. Next B06-21 after B06-11 disposition.
