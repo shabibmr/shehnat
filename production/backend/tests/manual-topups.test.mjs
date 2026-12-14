@@ -161,5 +161,45 @@ test('a recorded bank transfer credits the Wallet only after a second person app
   const mine=(await pool.query(`SELECT r.id request,p.id payment FROM payment_requests r JOIN payment_transactions p ON p.payment_request_id=r.id WHERE r.party_id=$1`,[partyId])).rows.flatMap(x=>[x.request,x.payment]);
   assert.equal(mine.length,4);
   assert.deepEqual(exceptions.filter(x=>mine.includes(x.entity_id)||[id,redo.json().id].includes(x.entity_id)),[]);
+
+  // Audit the exact approved owner boundary, not only an obviously large top-up.
+  // Reuse the existing proof and command workflow with distinct synthetic references.
+  const initialBalance=BigInt(await balance());
+  for(const [amount,ownerRequired] of [['999999',false],['1000000',true]]){
+   const boundaryProof=await maker('POST',base+'/proof',upload);
+   assert.equal(boundaryProof.statusCode,201,boundaryProof.body);
+   const created=await maker('POST',base,{...entry,amountCents:amount,bankReference:'BOUNDARY-'+amount,proofDocumentVersionId:boundaryProof.json().documentVersionId},{'idempotency-key':'boundary-'+amount+'-'+run});
+   assert.equal(created.statusCode,201,created.body);
+   const boundaryId=created.json().id;
+   const read=await checker('GET',base+'/'+boundaryId);
+   assert.equal(read.json().ownerApprovalRequired,ownerRequired);
+   assert.equal(read.json().canApprove,!ownerRequired);
+   assert.equal(await balance(),initialBalance.toString());
+   const decision={version:1,action:'approve',payerNameConfirmed:true};
+   assert.equal((await maker('POST',base+'/'+boundaryId+'/decision',decision)).json().code,'independent_approval_required');
+   if(ownerRequired){
+    assert.equal((await checker('POST',base+'/'+boundaryId+'/decision',decision)).json().code,'owner_approval_required');
+    assert.equal(await balance(),initialBalance.toString());
+   }
+   const approver=ownerRequired?owner:checker;
+   const approverId=ownerRequired?staffIds.owner:staffIds.checker;
+   const accepted=await approver('POST',base+'/'+boundaryId+'/decision',decision);
+   assert.equal(accepted.statusCode,200,accepted.body);
+   assert.equal(await balance(),(initialBalance+BigInt(amount)).toString());
+   const stored=(await pool.query('SELECT recorded_by,decided_by,payer_name_confirmed,status FROM manual_topups WHERE id=$1',[boundaryId])).rows[0];
+   assert.deepEqual(stored,{recorded_by:staffIds.maker,decided_by:approverId,payer_name_confirmed:true,status:'approved'});
+   const actions=(await pool.query("SELECT actor_id,action FROM audit_logs WHERE entity_type='manual_topup' AND entity_id=$1 AND action IN ('manual_topup.record','manual_topup.approve') ORDER BY action",[boundaryId])).rows;
+   assert.deepEqual(actions,[{actor_id:approverId,action:'manual_topup.approve'},{actor_id:staffIds.maker,action:'manual_topup.record'}]);
+   const correction=await maker('POST',base+'/'+boundaryId+'/reversal',{reason:'Synthetic threshold acceptance'});
+   assert.equal(correction.statusCode,200,correction.body);
+   const correctionId=correction.json().id;
+   if(ownerRequired){
+    assert.equal((await checker('POST',base+'/reversals/'+correctionId+'/decision',{version:1,action:'approve'})).json().code,'owner_approval_required');
+    assert.equal(await balance(),(initialBalance+BigInt(amount)).toString());
+   }
+   const corrected=await approver('POST',base+'/reversals/'+correctionId+'/decision',{version:1,action:'approve'});
+   assert.equal(corrected.statusCode,200,corrected.body);
+   assert.equal(await balance(),initialBalance.toString());
+  }
  }finally{await enable(false);await app.close();if(runtime!==pool)await runtime.end();await pool.end();await rm(root,{recursive:true,force:true})}
 });

@@ -17,7 +17,7 @@ class TopUpRequest {
     if ((creditJournalId != null && (!_journalId.hasMatch(creditJournalId!) ||
         !const {'credited','reversed'}.contains(status))) ||
         (reversalJournalId != null && (!_journalId.hasMatch(reversalJournalId!) ||
-        status != 'reversed' || creditJournalId == null || reversalJournalId == creditJournalId))) {
+        status != 'reversed' || creditJournalId == null || reversalJournalId!.toLowerCase() == creditJournalId!.toLowerCase()))) {
       throw const FormatException('Invalid payment ledger reference');
     }
   }
@@ -29,8 +29,12 @@ class TopUpRequest {
     'pending'=>'Awaiting recorded payment confirmation. No payment is initiated here.',
     'processing'=>'Processing is recorded. Refresh to check for updates; do not send another payment based on this status.',
     'review'=>'Under review. A recorded request is not proof of payment.',
-    'credited'=>'Credit is recorded on the request. Check the posted wallet ledger independently.',
-    'reversed'=>'This credit was reversed. Check the posted wallet ledger and contact support if unexpected.',
+    'credited'=>creditJournalId == null
+      ? 'Credit is recorded on the request. Check the posted wallet ledger independently.'
+      : 'A posted credit journal is linked. Check the wallet ledger for your current balance; this is not proof of external payment.',
+    'reversed'=>reversalJournalId == null
+      ? 'A reversal is recorded, but no reversal journal is linked here. Check the wallet ledger and contact support if unexpected.'
+      : 'A posted reversal journal is linked. Check the wallet ledger and contact support if unexpected.',
     'failed'=>'Failure is recorded. This screen cannot establish whether an external transfer occurred.',
     'expired'=>'Expiry is recorded. Do not infer that external funds were returned.',
     _=>throw StateError('Unknown payment request status'),
@@ -48,7 +52,15 @@ class TopUpHistory {
       items.last.id!=nextCursor||!_uuid.hasMatch(nextCursor!)))){
       throw const FormatException('Invalid payment history');
     }
+    final journals = <String>{};
     for (var i = 0; i < items.length; i++) {
+      // The current contract links each manual credit/reversal to its own journal.
+      // Do not display the same posted receipt under multiple request identities.
+      for (final journal in [items[i].creditJournalId, items[i].reversalJournalId]) {
+        if (journal != null && !journals.add(journal.toLowerCase())) {
+          throw const FormatException('Duplicate payment ledger reference');
+        }
+      }
       if (DateTime.tryParse(items[i].createdAt) == null ||
           (i > 0 && !_isOlder(items[i], items[i - 1]))) {
         throw const FormatException('Invalid payment history ordering');

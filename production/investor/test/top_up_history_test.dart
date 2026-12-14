@@ -109,6 +109,33 @@ void main() {
     expect(()=>TopUpHistory.fromJson(receipt('credited','bad',null)),throwsFormatException);
   });
 
+  test('linked journal evidence is unique across requests and pages', () {
+    const newest='00000000-0000-4000-8000-000000000003';
+    const older='00000000-0000-4000-8000-000000000002';
+    const credit='abcdef00-0000-4000-8000-000000000001';
+    const reversal='abcdef00-0000-4000-8000-000000000002';
+    Map<String,dynamic> row(String id, String journal, {String? reversed}) => {
+      'id':id,'amount_cents':'100','currency_code':'USD',
+      'status':reversed == null ? 'credited' : 'reversed',
+      'created_at':'2026-12-10T00:00:00Z','expires_at':null,
+      'credit_journal_id':journal,'reversal_journal_id':reversed,
+    };
+    Map<String,dynamic> page(List<Map<String,dynamic>> rows,{bool more=false}) => {
+      ...history(),'items':rows,'hasMore':more,'nextCursor':more?rows.last['id']:null,
+    };
+    final first=TopUpHistory.fromJson(page([row(newest,credit)],more:true));
+    expect(first.items.single.statusExplanation,contains('not proof of external payment'));
+    final second=TopUpHistory.fromJson(page([row(older,reversal)]));
+    expect(first.append(second).items.length,2);
+    expect(()=>TopUpHistory.fromJson(page([row(newest,credit),row(older,credit.toUpperCase())])),throwsFormatException);
+    expect(()=>first.append(TopUpHistory.fromJson(page([row(older,reversal,reversed:credit.toUpperCase())]))),throwsFormatException);
+    expect(()=>TopUpHistory.fromJson(page([row(newest,credit,reversed:credit.toUpperCase())])),throwsFormatException);
+    final linked=TopUpHistory.fromJson(page([row(newest,credit,reversed:reversal)]));
+    expect(linked.items.single.statusExplanation,contains('posted reversal journal is linked'));
+    final unlinked=TopUpHistory.fromJson(page([ {...row(newest,credit),'status':'reversed','credit_journal_id':null} ]));
+    expect(unlinked.items.single.statusExplanation,contains('no reversal journal is linked'));
+  });
+
   test('top-up history is a bearer-authenticated GET only', () async {
     final client = ApiClient(baseUrl:'https://test.invalid',token:'token',
       httpClient:MockClient((request) async {
