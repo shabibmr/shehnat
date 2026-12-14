@@ -15,7 +15,7 @@ This pull request's own head, filled after the exact-head CI check:
 
 | Head SHA | Production investor validation | Investor native build smoke |
 |---|---|---|
-|  |  |  |
+| `770033e810d0e725aee83510c96d83b9864e68fa` | [49403468157](https://github.com/shabibmr/shehnat/actions/runs/49403468157) passed. Web gate job 152061597748 printed `Final platform acceptance gate PASSED`. | [49403468269](https://github.com/shabibmr/shehnat/actions/runs/49403468269) passed Android job 152059537562, iOS job 152059537695, and native gate job 152069281499. |
 
 Staging UAT: pending. Production release: pending. Release decision remains **blocked**.
 
