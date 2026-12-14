@@ -72,6 +72,8 @@ test('a recorded bank transfer credits the Wallet only after a second person app
   assert.equal(await balance(),'2500000');
 
   const history=await party('GET','/api/v1/me/wallet/top-ups');
+  assert.equal(history.statusCode,200,history.body);
+  assert.equal(history.headers['cache-control'],'no-store');
   assert.deepEqual(history.json().items.map(x=>[x.amount_cents,x.status]),[['2500000','credited']],history.body);
   const posted=(await pool.query('SELECT ledger_transaction_id FROM manual_topups WHERE id=$1',[id])).rows[0].ledger_transaction_id;
   const creditRow=history.json().items[0];
@@ -80,11 +82,18 @@ test('a recorded bank transfer credits the Wallet only after a second person app
   assert.deepEqual(Object.keys(creditRow).sort(),['amount_cents','created_at','credit_journal_id','currency_code','expires_at','id','reversal_journal_id','status']);
   const statement=await party('GET','/api/v1/me/wallet/transactions');
   assert.ok(statement.json().items.some(x=>x.id===posted&&x.amount_cents==='2500000'),statement.body);
-  assert.equal((await maker('GET','/api/v1/me/wallet/top-ups')).statusCode,403);
+  const staffHistory=await maker('GET','/api/v1/me/wallet/top-ups');
+  assert.equal(staffHistory.statusCode,403);
+  assert.equal(staffHistory.headers['cache-control'],'no-store');
+  const anonymousHistory=await app.inject({method:'GET',url:'/api/v1/me/wallet/top-ups'});
+  assert.equal(anonymousHistory.statusCode,401);
+  assert.equal(anonymousHistory.headers['cache-control'],'no-store');
   const other=as('other');
   assert.equal((await other('POST','/api/v1/auth/register',{firstName:'Other',displayName:'Other topup '+run})).statusCode,201);
   assert.deepEqual((await other('GET','/api/v1/me/wallet/top-ups')).json().items,[]);
-  assert.equal((await other('GET','/api/v1/me/wallet/top-ups?before='+creditRow.id)).statusCode,404);
+  const foreignCursor=await other('GET','/api/v1/me/wallet/top-ups?before='+creditRow.id);
+  assert.equal(foreignCursor.statusCode,404);
+  assert.equal(foreignCursor.headers['cache-control'],'no-store');
   // The worker delivers the notice from the outbox.
   for(;;){
    const claim=(await pool.query('SELECT * FROM outbox_claim_domain_notice(60)')).rows[0];

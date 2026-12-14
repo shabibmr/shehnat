@@ -14,3 +14,19 @@ test('reject duplicate case-insensitive headers, unsafe lines and oversized head
 
 test('an aborted verification does not wait for a non-cooperative verifier',async()=>{const controller=new AbortController();let started;const entered=new Promise(r=>{started=r});const map=new Map([['synthetic',{providerCode:'synthetic',async verify(){started();return new Promise(()=>{})}}]]);const work=verifyPaymentEvidence('synthetic',raw,{},map,controller.signal);await entered;controller.abort();await assert.rejects(work,/payment verification failed/)});
 test('an interrupted lookup remains unavailable and never authorizes a retry or credit',async()=>{const e=await verifyPaymentEvidence('synthetic',raw,{},providers,signal);const controller=new AbortController();let started;const entered=new Promise(r=>{started=r});const map=new Map([['synthetic',{providerCode:'synthetic',async lookup(){started();return new Promise(()=>{})}}]]);const work=comparePaymentLookup(e,map,controller.signal);await entered;controller.abort();const r=await work;assert.equal(r.disposition,'unavailable');assert.equal(r.creditEnabled,false);assert.equal(r.payoutEnabled,false);assert.equal(r.externalFinalityVerified,false)});
+
+
+test('lookup compares against the original verified evidence even if caller changes it in flight',async()=>{
+ const evidence=await verifyPaymentEvidence('synthetic',raw,{},providers,signal);
+ const map=new Map([['synthetic',{providerCode:'synthetic',async lookup(identity){
+  assert.equal(identity.transactionRef,'txn_1');
+  // Simulate mutable caller state changing while an external lookup is in flight.
+  await Promise.resolve();
+  evidence.amountCents='1';evidence.transactionRef='txn_other';evidence.feeCents='2';
+  return {status:'found',event:{...event,amountCents:'1',transactionRef:'txn_other',feeCents:'2'}};
+ }}]]);
+ const result=await comparePaymentLookup(evidence,map,signal);
+ assert.equal(result.disposition,'review');
+ assert.deepEqual(result.reasons,['provider_identity_mismatch','provider_amount_mismatch','provider_fee_mismatch']);
+ assert.equal(result.creditEnabled,false);assert.equal(result.payoutEnabled,false);assert.equal(result.externalFinalityVerified,false);
+});

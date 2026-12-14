@@ -81,7 +81,7 @@ export function registerWallet(app:FastifyInstance,pool:Pool,verify:Verify){
  return {items:r.rows.slice(0,limit),nextCursor:r.rows.length>limit?r.rows[limit-1].id:null};
  });
  app.get<{Querystring:{before?:string}}>('/api/v1/me/wallet/top-ups',{schema:{security,querystring:{type:'object',additionalProperties:false,properties:{before:uuid}}}},async(req,reply)=>{
- const a=await actor(req,pool,verify);customer(a);reply.header('Cache-Control','no-store');
+ reply.header('Cache-Control','no-store');const a=await actor(req,pool,verify);customer(a);
  try{return (await pool.query('SELECT public.investor_top_up_history_page($1,$2) result',[a.id,req.query.before??null])).rows[0].result}catch(e){const code=(e as {code?:string}).code;if(code==='42501')throw new ApiError(403,'forbidden');if(code==='P0002')throw new ApiError(404,'not_found');throw e}
  });
  const fail=(e:unknown):never=>{const code=(e as {code?:string}).code;if(code==='42501')throw new ApiError(403,'withdrawal_forbidden');if(code==='P0002')throw new ApiError(404,'not_found');if(code==='55000')throw new ApiError(503,'financial_execution_disabled');if(code==='22023')throw new ApiError(400,'invalid_request');if(['P0001','40001','23505','40P01','55P03'].includes(code??''))throw new ApiError(409,'withdrawal_rejected');throw e};
