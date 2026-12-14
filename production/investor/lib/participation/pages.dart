@@ -389,6 +389,19 @@ class ShipmentDetailPage extends StatelessWidget {
           Text(d.listing.name, style: Theme.of(c).textTheme.headlineSmall),
           const SizedBox(height: 8),
           Text('${d.origin} → ${d.destination}'),
+          _gap,
+          ShehnatPanel(
+            title: 'Route and logistics',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Approved origin country · ${d.origin}'),
+                Text('Approved destination country · ${d.destination}'),
+                const Text('These are the countries recorded in the approved listing, not a confirmed transport itinerary.'),
+                const Text('Detailed route, freight, transport and container information is unavailable in the current investor disclosure.'),
+              ],
+            ),
+          ),
           if (d.listingNumber case final reference?)
             SelectableText('Listing reference: $reference'),
           _gap,
