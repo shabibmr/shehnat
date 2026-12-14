@@ -10,7 +10,7 @@ const uuid={type:'string',pattern:'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}
 const string={type:'string'};
 const nullable={type:'string',nullable:true};
 const version={type:'integer',minimum:1};
-const status={type:'string',enum:['pending','verified','rejected']};
+const status={type:'string',enum:['pending','verified','returned','rejected']};
 const params={type:'object',required:['id'],properties:{id:uuid}};
 const object=(properties:Record<string,unknown>)=>({type:'object',required:Object.keys(properties),properties,additionalProperties:false});
 const page=(item:Record<string,unknown>)=>object({items:{type:'array',items:object(item)},nextCursor:nullable});
@@ -18,10 +18,10 @@ const errors=Object.fromEntries([400,401,403,404,409,422,429,500,503].map(code=>
 const receipt=object({id:string,status,version,replayed:{type:'boolean'}});
 const responses={
  list:{200:page({id:string,bankName:string,bankCountryId:string,accountHolderName:string,bankBranch:nullable,swiftCode:nullable,lastFour:nullable,status,version,decisionReason:nullable,submittedAt:string,
- verificationHistory:{type:'array',maxItems:20,items:object({event:{type:'string',enum:['bank_account.add','bank_account.resubmit','bank_account.verify','bank_account.reject','bank_account.remove']},recordedAt:string,version})},
+ verificationHistory:{type:'array',maxItems:20,items:object({event:{type:'string',enum:['bank_account.add','bank_account.resubmit','bank_account.verify','bank_account.reject','bank_account.return','bank_account.remove']},recordedAt:string,version})},
  verificationHistoryHasMore:{type:'boolean'},isDefault:{type:'boolean'}}),...errors},
  history:{200:page({id:uuid,accountId:uuid,currentBankName:string,currentLastFour:nullable,currentlyActive:{type:'boolean'},
- event:{type:'string',enum:['bank_account.add','bank_account.resubmit','bank_account.verify','bank_account.reject','bank_account.remove']},recordedAt:string,version}),...errors},
+ event:{type:'string',enum:['bank_account.add','bank_account.resubmit','bank_account.verify','bank_account.reject','bank_account.return','bank_account.remove']},recordedAt:string,version}),...errors},
  add:{200:receipt,201:receipt,...errors},
  remove:{200:object({id:string,version,removed:{type:'boolean'}}),...errors},
  setDefault:{200:object({id:string,version,isDefault:{type:'boolean',enum:[true]},replayed:{type:'boolean'}}),...errors},
@@ -31,9 +31,20 @@ const responses={
  proof:{200:{content:{'application/pdf':{schema:{type:'string',format:'binary'}},'image/jpeg':{schema:{type:'string',format:'binary'}},'image/png':{schema:{type:'string',format:'binary'}}}},...errors},
 };
 
-/** ISO 13616 mod-97 check. */
+// D01: maintained initial IBAN national formats. Source: SWIFT ISO 13616 registry,
+// September 2026 release 103; UAE central bank IBAN guidance. Unlisted formats
+// retain generic structural checks and mandatory human proof review, not automatic approval.
+const nationalIban:Readonly<Record<string,RegExp>>=Object.freeze({
+ AE:/^AE[0-9]{21}$/, GB:/^GB[0-9]{2}[A-Z]{4}[0-9]{14}$/,
+ DE:/^DE[0-9]{20}$/, SA:/^SA[0-9]{4}[A-Z0-9]{18}$/,
+ BH:/^BH[0-9]{2}[A-Z]{4}[A-Z0-9]{14}$/, QA:/^QA[0-9]{2}[A-Z]{4}[A-Z0-9]{21}$/,
+ KW:/^KW[0-9]{2}[A-Z]{4}[A-Z0-9]{22}$/, OM:/^OM[0-9]{2}[A-Z0-9]{19}$/,
+});
+/** ISO 13616 mod-97 check, plus known national format where maintained. */
 export function validIban(iban:string):boolean{
  if(!/^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$/.test(iban))return false;
+ const format=nationalIban[iban.slice(0,2)];
+ if(format&&!format.test(iban))return false;
  let rest=0;
  for(const ch of iban.slice(4)+iban.slice(0,4))for(const digit of String(parseInt(ch,36)))rest=(rest*10+Number(digit))%97;
  return rest===1;
@@ -54,7 +65,7 @@ function fail(e:unknown):never{
  if(code==='23505')throw new ApiError(409,'bank_account_exists');
  if(code==='55006')throw new ApiError(409,'withdrawal_open');
  if(['40001','40P01','55P03'].includes(code??''))throw new ApiError(409,'stale_bank_account');
- if(code==='23514'&&['bank_country_restricted','invalid_bank_proof','party_not_eligible','iban_country_mismatch'].includes(message??''))throw new ApiError(422,message!);
+ if(code==='23514'&&['bank_country_restricted','invalid_bank_proof','party_not_eligible','iban_country_mismatch','fresh_bank_proof_required'].includes(message??''))throw new ApiError(422,message!);
  if(code==='22023')throw new ApiError(400,'invalid_request');
  throw e;
 }
@@ -134,7 +145,7 @@ export function registerBankAccounts(app:FastifyInstance,pool:Pool,verify:Verify
   return sendEvidence(reply,store,v,'bank-proof');
  });
 
- app.post<{Params:{id:string};Body:{version:number;action:string;reason:string}}>('/api/v1/staff/bank-accounts/:id/decision',{schema:{security,params,response:responses.decision,body:{type:'object',additionalProperties:false,required:['version','action','reason'],properties:{version,action:{type:'string',enum:['verify','reject']},reason:{type:'string',minLength:1,maxLength:1000,pattern:'\\S'}}}}},async(req,reply)=>{
+ app.post<{Params:{id:string};Body:{version:number;action:string;reason:string}}>('/api/v1/staff/bank-accounts/:id/decision',{schema:{security,params,response:responses.decision,body:{type:'object',additionalProperties:false,required:['version','action','reason'],properties:{version,action:{type:'string',enum:['verify','reject','return']},reason:{type:'string',minLength:1,maxLength:1000,pattern:'\\S'}}}}},async(req,reply)=>{
   const a=await actor(req,pool,verify);staff(a,'bank.verify');reply.header('Cache-Control','no-store');
   return tx(pool,async c=>{try{return (await c.query('SELECT public.bank_account_decide($1,$2,$3,$4,$5) result',[a.id,req.params.id,req.body.version,req.body.action,req.body.reason])).rows[0].result}catch(e){fail(e)}});
  });

@@ -27,6 +27,7 @@ const _messages = {
   'account_number_or_iban_required': 'Enter an IBAN or an account number.',
   'invalid_swift_code': 'The SWIFT/BIC code is not valid.',
   'bank_country_restricted': 'Accounts in this country cannot be accepted.',
+  'fresh_bank_proof_required': 'Choose fresh supporting proof before submitting again.',
   'invalid_bank_proof': 'The proof document could not be used. Choose it again.',
   'bank_account_exists': 'This account is already on your list.',
   'withdrawal_open': 'This account has an open withdrawal and cannot be removed yet.',

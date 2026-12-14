@@ -56,7 +56,7 @@ class BankAccountsPage extends StatelessWidget {
                             account.statusLabel,
                             if(account.bankBranch!=null) account.bankBranch!,
                             if(account.isDefault==true) 'Default bank',
-                            if (account.status == 'rejected') ?account.decisionReason,
+                            if (account.status == 'rejected' || account.status == 'returned') ?account.decisionReason,
                           ].join(' · ')),
                           trailing: IconButton(
                             tooltip: 'Remove ${account.bankName}',
@@ -64,8 +64,10 @@ class BankAccountsPage extends StatelessWidget {
                             onPressed: state.busy ? null : () => _confirmRemove(context, cubit, account),
                           ),
                         ),
+                        if(account.status=='returned')
+                          const Text('Correct the details below and upload fresh proof to resubmit for verification.'),
                         if(account.status=='rejected')
-                          const Text('To correct a rejected account, submit the corrected details below with fresh supporting proof. Verification is required again.'),
+                          const Text('A rejected account requires a new submission with fresh proof. Verification is required again.'),
                         if(account.status=='verified' && account.isDefault==false)
                           ScreenButton(label:'Set ${account.bankName} as default',
                             onPressed:state.busy?null:()=>cubit.setDefault(account)),

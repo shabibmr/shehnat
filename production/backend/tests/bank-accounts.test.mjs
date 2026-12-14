@@ -8,6 +8,12 @@ test('IBAN checksum',()=>{
  assert.equal(validIban('GB82WEST12345698765432'),true);
  assert.equal(validIban('AE080331234567890123456'),false);
  assert.equal(validIban('AE07 0331'),false);
+ assert.equal(validIban('DE89370400440532013000'),true);
+ assert.equal(validIban('SA0380000000608010167519'),true);
+ // A checksum-valid but nationally malformed IBAN must not pass.
+ const bban='123456789012345678';
+ const check=(98n-BigInt(bban+'101400')%97n).toString().padStart(2,'0');
+ assert.equal(validIban('AE'+check+bban),false);
 });
 
 test('party submits an account, finance verifies it, numbers stay private',{skip:!process.env.DATABASE_URL},async()=>{
@@ -113,7 +119,9 @@ test('party submits an account, finance verifies it, numbers stay private',{skip
   const rejected=await decide({version:again.json().version,action:'reject',reason:'Synthetic mismatch'});
   assert.equal(rejected.json().status,'rejected',rejected.body);
   assert.equal((await party('GET','/api/v1/me/withdrawals/options')).json().banks.length,0);
-  const resubmitted=await party('POST','/api/v1/me/bank-accounts',{...account,bankBranch:'Corrected Branch'});
+  const fresh=await party('POST','/api/v1/me/documents',{documentType:'bank_proof',mimeType:'application/pdf',filename:'corrected.pdf',base64:pdf.toString('base64')});
+  assert.equal(fresh.statusCode,201,fresh.body);
+  const resubmitted=await party('POST','/api/v1/me/bank-accounts',{...account,bankBranch:'Corrected Branch',proofDocumentVersionId:fresh.json().documentVersionId});
   assert.equal(resubmitted.json().status,'pending',resubmitted.body);
   const current=await party('GET','/api/v1/me/bank-accounts');
   assert.equal(current.statusCode,200,current.body);
@@ -162,5 +170,25 @@ test('party submits an account, finance verifies it, numbers stay private',{skip
   assert.ok([...page1.items,...page2.items].some(e=>e.event==='bank_account.remove'));
   assert.ok(![...page1.items,...page2.items].some(e=>e.event==='bank_account.set_default'));
   assert.deepEqual((await other('GET','/api/v1/me/bank-accounts')).json().items,[]);
+  const uploadOther=()=>other('POST','/api/v1/me/documents',{documentType:'bank_proof',mimeType:'application/pdf',filename:'return.pdf',base64:pdf.toString('base64')});
+  const proof1=await uploadOther();assert.equal(proof1.statusCode,201,proof1.body);
+  const ownOther={...account,proofDocumentVersionId:proof1.json().documentVersionId};
+  const original=await other('POST','/api/v1/me/bank-accounts',ownOther);assert.equal(original.statusCode,201,original.body);
+  const otherId=original.json().id,decision='/api/v1/staff/bank-accounts/'+otherId+'/decision';
+  assert.equal((await other('POST',decision,{version:1,action:'return',reason:'self'})).statusCode,403);
+  const returned=await finance('POST',decision,{version:1,action:'return',reason:'Provide updated proof'});
+  assert.equal(returned.statusCode,200,returned.body);
+  assert.equal(returned.json().status,'returned');
+  assert.equal((await finance('POST',decision,{version:1,action:'verify',reason:'stale'})).statusCode,409);
+  assert.equal((await other('GET','/api/v1/me/withdrawals/options')).json().banks.length,0);
+  assert.ok((await finance('GET','/api/v1/staff/bank-accounts?status=returned')).json().items.some(x=>x.id===otherId));
+  assert.equal((await other('POST','/api/v1/me/bank-accounts',ownOther)).json().code,'fresh_bank_proof_required');
+  const proof2=await uploadOther();assert.equal(proof2.statusCode,201,proof2.body);
+  const corrected=await other('POST','/api/v1/me/bank-accounts',{...ownOther,proofDocumentVersionId:proof2.json().documentVersionId});
+  assert.deepEqual(corrected.json(),{id:otherId,status:'pending',version:3,replayed:false});
+  assert.deepEqual((await other('GET',archiveUrl)).json().items.map(e=>e.event),['bank_account.resubmit','bank_account.return','bank_account.add']);
+  assert.equal((await other('GET','/api/v1/me/withdrawals/options')).json().banks.length,0);
+  assert.equal((await finance('POST',decision,{version:3,action:'verify',reason:'Corrected proof'})).statusCode,200);
+  assert.equal((await other('GET','/api/v1/me/withdrawals/options')).json().banks.length,1);
  }finally{await app.close();if(runtime!==pool)await runtime.end();await pool.end();await rm(root,{recursive:true,force:true})}
 });

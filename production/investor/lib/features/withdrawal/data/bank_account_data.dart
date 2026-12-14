@@ -43,6 +43,7 @@ class OwnBankAccount {
   String get statusLabel => switch (status) {
     'verified' => 'Verified',
     'rejected' => 'Rejected',
+    'returned' => 'Returned for correction',
     _ => 'Waiting for verification',
   };
 }
@@ -64,6 +65,7 @@ class BankVerificationEvent {
     'bank_account.resubmit'=>'Resubmitted for verification',
     'bank_account.verify'=>'Verified',
     'bank_account.reject'=>'Rejected',
+    'bank_account.return'=>'Returned for correction',
     'bank_account.remove'=>'Removed',
     _=>throw StateError('Unknown bank verification event'),
   };
