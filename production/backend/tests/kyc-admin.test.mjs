@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {Pool} from 'pg';import {buildApp} from '../dist/app.js';import {syntheticEvidence} from './fixtures/evidence.mjs';import {encryptSnapshot,decryptSnapshot} from '../dist/kyc-evidence.js';
+import {Pool} from 'pg';import Fastify from 'fastify';import {registerKycRoutes} from '../dist/kyc-routes.js';import {buildApp} from '../dist/app.js';import {syntheticEvidence} from './fixtures/evidence.mjs';import {encryptSnapshot,decryptSnapshot} from '../dist/kyc-evidence.js';
 import {provision} from '../scripts/staff-provision.mjs';
 import {decryptReviewSnapshot,kycDecisionSnapshot} from '../dist/kyc-admin.js';
 test('encrypted snapshot roundtrip and tamper rejection',()=>{const env={KYC_ENCRYPTION_KEY_HEX:'ab'.repeat(32),KYC_ENCRYPTION_KEY_ID:'test'};const v=encryptSnapshot({idNumber:'test'},env);assert.deepEqual(decryptSnapshot(v.bytes,v.keyId,v.hash,env),{idNumber:'test'});assert.throws(()=>decryptSnapshot(v.bytes,v.keyId,'bad',env))});
@@ -84,6 +84,39 @@ test('KYC submission to reviewed activation with disposable database and synthet
  await pool.query('UPDATE user_roles SET revoked_at=now() WHERE user_id=$1',[deniedReg.json().userId]);
  assert.equal((await call('GET',recovery,deniedActor)).statusCode,403);
 
+ // A broken adapter must never create a trusted clean document receipt.
+ // Use the real restricted login and current actor, replacing only storage.
+ const ownEvidenceCount=async()=>Number((await pool.query('SELECT count(*) n FROM document_versions v JOIN documents d ON d.id=v.document_id WHERE d.owner_party_id=$1',[partyId])).rows[0].n);
+ const beforeAdapterFailure=await ownEvidenceCount();
+ const verifyIdentity=async t=>({issuer:cfg.issuer,subject:t,email:t+'@example.invalid',emailVerified:true});
+ const adapterApp=Fastify();let saved=0,removed=0;
+ let receipt={storageKey:'a'.repeat(64),keyId:'ci',sha256:'0'.repeat(64)};
+ registerKycRoutes(adapterApp,runtime,verifyIdentity,{save:async()=>{saved++;return receipt},remove:async()=>{removed++}});
+ try{
+  const request=()=>adapterApp.inject({method:'POST',url:'/api/v1/me/documents',headers:{authorization:'Bearer '+token},payload:{documentType:'photo_id',mimeType:'application/pdf',filename:'synthetic.pdf',base64:evidence.bytes.toString('base64')}});
+  const mismatch=await request();assert.equal(mismatch.statusCode,503,mismatch.body);assert.equal(mismatch.json().code,'document_storage_unavailable');assert.equal(mismatch.headers['cache-control'],'no-store');
+  receipt={...receipt,storageKey:''};assert.equal((await request()).statusCode,503);
+  receipt={...receipt,storageKey:'a'.repeat(64),keyId:''};assert.equal((await request()).statusCode,503);
+  assert.equal(saved,3);assert.equal(removed,0);assert.equal(await ownEvidenceCount(),beforeAdapterFailure);
+ }finally{await adapterApp.close()}
+ if(runtime!==pool){
+  // Inspect effective writes through every reachable role, including column
+  // grants; the API must mutate identity/evidence only through scoped commands.
+  const direct=(await runtime.query(`SELECT r.rolname,c.relname
+   FROM pg_roles r CROSS JOIN pg_class c
+   WHERE pg_has_role(current_user,r.oid,'MEMBER')
+   AND c.relnamespace='public'::regnamespace
+   AND c.relname=ANY($1::text[]) AND c.relkind IN ('r','p','v','m','f')
+   AND (has_table_privilege(r.oid,c.oid,'INSERT,UPDATE,DELETE,TRUNCATE') OR has_any_column_privilege(r.oid,c.oid,'INSERT,UPDATE'))`,
+   [['users','parties','user_roles','roles','role_permissions','permissions','applications','application_versions','approval_requests','documents','document_versions','document_links','user_consents','compliance_checks','party_addresses','party_contacts']])).rows;
+  assert.deepEqual(direct,[]);
+  for(const sig of ['public.iam_provision_staff(uuid,text,text,text,text,text)','public.iam_set_staff_status(uuid,uuid,integer,text,text)','public.iam_provision_named_staff(uuid,text,text,text,text,text)','public.iam_change_staff_role(uuid,uuid,integer,text,boolean,text)']){
+   const row=(await runtime.query("SELECT has_function_privilege(current_user,$1::regprocedure,'EXECUTE') allowed",[sig])).rows[0];
+   assert.equal(row.allowed,false,sig);
+  }
+  await assert.rejects(runtime.query('SELECT public.kyc_recover_own_evidence($1)',[deniedReg.json().userId]),e=>e.code==='42501');
+  await assert.rejects(runtime.query('SELECT public.kyc_recover_own_evidence($1)',[u]),e=>e.code==='42501');
+ }
  const country=(await pool.query("SELECT id FROM countries WHERE iso2='IN'")).rows[0].id;
  const draft=await call('POST','/api/v1/me/applications',token,{applicationType:'identity_kyc'});assert.equal(draft.statusCode,201,draft.body);
  const payload={firstName:'Synthetic',lastName:'Investor',mobile:'+919999999999',address:{line1:'Synthetic address',city:'Test city'},legalDocumentIds:legal,version:draft.json().version,dateOfBirth:'1990-01-01',nationalityId:country,residenceId:country,occupation:'Test',sourceOfFunds:'Test',idType:'passport',idNumber:'SYNTHETIC',documentVersionIds:docs,acknowledged:true};
@@ -185,7 +218,35 @@ test('KYC submission to reviewed activation with disposable database and synthet
  for(const c of checks){assert.match(c.id,/^[0-9a-f-]{36}$/i);assert.equal(c.notes,'Synthetic manual test');assert.equal(c.result,'pass');assert.ok(Number.isFinite(Date.parse(c.created_at)));assert.equal(c.created_at,c.reviewed_at);}
  assert.equal((await call('GET','/api/v1/staff/kyc/'+id,token)).statusCode,403);
  assert.equal((await call('GET','/api/v1/staff/kyc/'+id,other)).statusCode,403);
- const approved=await call('POST','/api/v1/staff/kyc/'+id+'/decision',reviewer,{version:ver,action:'approve'});assert.equal(approved.statusCode,200,approved.body);assert.equal(approved.json().investorActivated,true);
+ const decisions=await Promise.all(Array.from({length:2},()=>call('POST','/api/v1/staff/kyc/'+id+'/decision',reviewer,{version:ver,action:'approve'})));
+ const approved=decisions.find(r=>r.statusCode===200);assert.ok(approved,decisions.map(r=>r.body).join('; '));assert.equal(approved.json().investorActivated,true);
+ assert.equal(decisions.filter(r=>r.statusCode===200).length,1);
+ assert.ok([403,409].includes(decisions.find(r=>r!==approved).statusCode));
+ assert.equal((await pool.query("SELECT count(*)::int n FROM audit_logs WHERE entity_id=$1 AND action='kyc.approved'",[appId])).rows[0].n,1);
+ assert.equal((await pool.query("SELECT count(*)::int n FROM outbox_events WHERE aggregate_id=$1 AND event_type='kyc.approved'",[appId])).rows[0].n,1);
  assert.equal((await pool.query("SELECT status FROM party_roles WHERE party_id=$1 AND role_code='investor'",[partyId])).rows[0].status,'active');
+ // A completed assignment permits managed staff changes. The same verified
+ // token must observe current local status and roles on every request.
+ const directory='/api/v1/staff/directory/'+u;
+ const beforeStaff=await call('GET','/api/v1/me',reviewer);assert.equal(beforeStaff.statusCode,200,beforeStaff.body);
+ assert.ok(beforeStaff.json().permissions.includes('application.approve'));
+ let staffVersion=(await pool.query('SELECT version FROM users WHERE id=$1',[u])).rows[0].version;
+ const manage=async(action,value)=>{
+  const r=await call('PATCH',directory,ownerToken,{version:staffVersion,action,value,reason:'Synthetic CI staff lifecycle'});
+  assert.equal(r.statusCode,200,r.body);staffVersion=r.json().version;
+ };
+ await manage('status','suspended');
+ const suspended=await call('GET','/api/v1/me',reviewer);assert.equal(suspended.statusCode,403,suspended.body);
+ assert.equal(suspended.json().code,'account_not_active');
+ await manage('status','active');
+ assert.equal((await call('GET','/api/v1/me',reviewer)).statusCode,200);
+ await manage('grant_role','operations');
+ await manage('revoke_role','reviewer');
+ const staffIdentity=await call('GET','/api/v1/staff/identity',reviewer);
+ assert.equal(staffIdentity.statusCode,200,staffIdentity.body);assert.deepEqual(staffIdentity.json().roles,['operations']);
+ const current=await call('GET','/api/v1/me',reviewer);assert.equal(current.statusCode,200,current.body);
+ const expectedPermissions=(await pool.query("SELECT DISTINCT pm.code FROM roles r JOIN role_permissions rp ON rp.role_id=r.id JOIN permissions pm ON pm.id=rp.permission_id WHERE r.code='operations' AND r.is_active")).rows.map(r=>r.code).sort();
+ assert.deepEqual([...current.json().permissions].sort(),expectedPermissions);
+ assert.equal((await pool.query("SELECT count(*)::int n FROM user_roles ur JOIN roles r ON r.id=ur.role_id WHERE ur.user_id=$1 AND r.code='reviewer' AND ur.revoked_at IS NULL",[u])).rows[0].n,0);
  }finally{await app.close();if(runtime!==pool)await runtime.end();await pool.end();await evidence.close();delete process.env.KYC_ENCRYPTION_KEY_HEX;delete process.env.KYC_ENCRYPTION_KEY_ID;}
 });
