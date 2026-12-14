@@ -35,6 +35,21 @@ async function assertSettlementHttpRecovery(owner,runtime,args,kind,expected,for
    const r=await call(executor,conflict);assert.equal(r.statusCode,409,r.body);
   }
   assert.equal((await call(null)).statusCode,401);
+  // Revoke only this disposable actor's currently effective Treasury memberships.
+  // Restore the exact original active memberships even when an assertion fails.
+  const memberships=(await owner.query("SELECT DISTINCT ur.role_id FROM public.user_roles ur JOIN public.roles ro ON ro.id=ur.role_id AND ro.is_active JOIN public.role_permissions rp ON rp.role_id=ro.id JOIN public.permissions pm ON pm.id=rp.permission_id WHERE ur.user_id=$1 AND ur.revoked_at IS NULL AND pm.code='treasury.manage'",[executor])).rows.map(r=>r.role_id);
+  assert.ok(memberships.length>0);
+  const revocation=(await owner.query("SELECT clock_timestamp()::text t")).rows[0].t;
+  try{
+   const changed=await owner.query('UPDATE public.user_roles SET revoked_at=$3 WHERE user_id=$1 AND role_id=ANY($2::uuid[]) AND revoked_at IS NULL',[executor,memberships,revocation]);
+   assert.equal(changed.rowCount,memberships.length);
+   const denied=await call(executor);assert.equal(denied.statusCode,403,denied.body);
+   assert.deepEqual(await count(),before);
+  }finally{
+   await owner.query('UPDATE public.user_roles SET revoked_at=NULL WHERE user_id=$1 AND role_id=ANY($2::uuid[]) AND revoked_at=$3',[executor,memberships,revocation]);
+  }
+  const restored=await call(executor);assert.equal(restored.statusCode,200,restored.body);assert.deepEqual(restored.json(),result);
+
   await assert.rejects(runtime.query('SELECT * FROM public.settlement_v11_execution_receipts LIMIT 1'),/permission denied/i);
   assert.deepEqual(await count(),before);
  }finally{
