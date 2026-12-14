@@ -12,3 +12,11 @@ test('runtime guard rejects disposable migration-owner connection',{skip:!proces
  const pool=new Pool({connectionString:process.env.DATABASE_URL});
  try{await assert.rejects(assertRestrictedRuntime(pool),/Unsafe database runtime identity/)}finally{await pool.end()}
 });
+
+test('runtime guard preserves the union of configuration and shipment evidence protected relations',async()=>{
+ let sql='';
+ await assertRestrictedRuntime({query:async statement=>{sql=statement;return {rows:[safe]}}});
+ for(const relation of ['withdrawal_payout_history','configuration_rule_proposals','configuration_rule_reviews','configuration_template_draft_receipts','configuration_template_publications','shipment_step_evidence_uploads','shipment_expense_evidence_uploads'])assert.ok(sql.includes("'"+relation+"'"),'missing runtime protected relation '+relation);
+ assert.match(sql,/has_table_privilege\(r\.oid,p\.oid,'INSERT,UPDATE,DELETE,TRUNCATE'\)/);
+ assert.match(sql,/has_any_column_privilege\(r\.oid,p\.oid,'INSERT,UPDATE'\)/);
+});
