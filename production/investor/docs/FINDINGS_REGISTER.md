@@ -175,3 +175,8 @@ A03 iteration 05 candidate: GAP-031 storage read-back and uncertain local write 
 
 
 A03 sequential checkpoint: B06-02/20 engineering complete; GAP-019/020/031 remain classified for broader requirements. B06-06 supported scope verified, broader event coverage blocked. B06-11 single active task. No parent or audit finding closed.
+
+
+### B06-24 engineering closure — 2026-12-14
+
+B06-24 engineering closure: exact implementation HEAD bc316c3ab9c39d4fbd3de5376b52b60ba40c0554 on main de7e4a5f. PG18 run 49199216441/job 151352519116 and backend run 49199216520/job 151352519221 each passed 246/246, zero skips/failures, including restricted Shareholder waiver HTTP regression with new distinct-key wallet-limited race (20000 cents opening, two 15000 requests, one 200/one 409, 5000 closing, exact balanced wallet/escrow journal and immutable review), existing same-key replay, capacity race, rejection and reconciliation. Database 49199216475 passed all 16 jobs; Investor 49199216431/job 151352684616 passed strict analysis, Flutter tests and Web build. Eight workflows passed; three final policy gates explicitly deferred with exit 1 on draft; native and browser skipped, not accepted. B06-24 engineering complete; eight supported B06 scopes complete (02/11/16/20/21/22/24/25). GAP-031 remains blocked for live acceptance, legal/financial approval and browser; all dependencies, findings, residuals and staging UAT retained. No production command, migration, deployment, merge or financial activation.
