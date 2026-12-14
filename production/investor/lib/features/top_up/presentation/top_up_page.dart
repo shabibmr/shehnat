@@ -64,14 +64,15 @@ class _TopUpView extends StatelessWidget {
   Widget build(BuildContext context) => ScaffoldPage(
     screenId: 'WAL-02',
     title: 'Add funds',
-    purpose: 'Wallet funding is currently unavailable.',
+    purpose: 'Review recorded funding activity. This screen cannot initiate payments.',
     children: current() ? [
       const ShehnatCallout(
         lead: 'Payments not available',
-        message: 'No approved payment mechanism is connected. Do not send money using this screen or an unverified payment instruction.',
+        message: 'Payment initiation is not available here. Manual bank top-ups are recorded and independently verified by authorized staff. Do not send money using this screen or an unverified payment instruction.',
       ),
       const SizedBox(height: 16),
-      const Text('Manual bank funding requires staff verification of a transfer from an account in your own name. Managing a bank account does not initiate a payment.'),
+      const Text('Manual bank funding requires staff verification of a USD transfer from an account in your own name. Managing a bank account does not initiate a payment.'),
+      const ShehnatCallout(message: 'A staff-recorded transfer may not appear here until it is approved. If a transfer is missing, refresh history and contact support with your existing transfer reference. Do not send another transfer to resolve missing history.'),
       ScreenButton(label: 'Manage bank accounts', onPressed: () {
         if (!current()) return;
         context.go('/profile/bank-accounts');
@@ -111,7 +112,10 @@ class _TopUpView extends StatelessWidget {
               if(pageError!=null)InvestorNotice(message:'Unable to load older payment requests. Retry or refresh.${safeSupportReference(pageError)}'),
               if(loadingMore)const InvestorLoading(showLabel:false,more:true),
               if(value.canLoadMore)ScreenButton(label:pageError==null?'Load older payment requests':'Retry older payment requests',
-                onPressed:loadingMore?null:()=>context.read<ReadBloc<TopUpHistory>>().add(const ReadMoreRequested())),
+                onPressed:loadingMore?null:(){
+                  if(!current())return;
+                  context.read<ReadBloc<TopUpHistory>>().add(const ReadMoreRequested());
+                }),
               const ShehnatCallout(message: 'Request status is not proof of external payment. Refer to the wallet ledger for posted balances.'),
             ],
           ),

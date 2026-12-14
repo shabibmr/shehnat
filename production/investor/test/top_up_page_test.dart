@@ -69,8 +69,31 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Payments not available'), findsOneWidget);
     expect(find.text('No payment requests'), findsOneWidget);
+    expect(find.textContaining('Manual bank top-ups are recorded and independently verified'),findsOneWidget);
+    expect(find.textContaining('Do not send money using this screen'),findsOneWidget);
+    expect(find.textContaining('Do not send another transfer to resolve missing history'),findsOneWidget);
     expect(find.text('Pay now'), findsNothing);
     expect(f.postedKeys, isEmpty);
+  });
+
+  testWidgets('linked credit and reversal receipts remain read-only after refresh', (tester) async {
+    const id='00000000-0000-4000-8000-000000000003';
+    const credit='00000000-0000-4000-8000-000000000001';
+    const reversal='00000000-0000-4000-8000-000000000002';
+    final f=InvestorFixture()
+      ..topUps=[{...request(id,'12345','credited'),'credit_journal_id':credit}];
+    final router=await start(tester,f);
+    router.go('/wallet/add');
+    await tester.pumpAndSettle();
+    expect(find.text('Posted credit journal: $credit'),findsOneWidget);
+    expect(find.textContaining('A posted credit journal is linked'),findsOneWidget);
+    f.topUps=[{...request(id,'12345','reversed'),'credit_journal_id':credit,'reversal_journal_id':reversal}];
+    await click(tester,'Refresh history');
+    expect(find.text('Posted credit journal: $credit'),findsOneWidget);
+    expect(find.text('Posted reversal journal: $reversal'),findsOneWidget);
+    expect(find.textContaining('A posted reversal journal is linked'),findsOneWidget);
+    expect(f.writes,0);
+    expect(f.postedKeys,isEmpty);
   });
 
   testWidgets('add funds lists recorded requests, truncation notice, failure and refresh', (tester) async {

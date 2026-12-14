@@ -279,6 +279,8 @@ Provider fees, settlement timing, refunds, chargebacks and payment finality must
 
 **Audit coverage:** GAP-040–048, DEP-09.
 
+**14 December 2026 — manual-bank overlay:** ADR 0025 and merged #133/#137 establish the approved interim staff-recorded USD route. Draft #138 reconciles all B05-01–20 in [Batch 05 matrix](docs/WALLET_FUNDING_BATCH05.md). Preserve gateway requirements and MB-02/03/46; no parent checkbox or release gate closed.
+
 ---
 
 ## Batch 06 — Dashboard, discovery and investment participation
