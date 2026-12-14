@@ -6,78 +6,94 @@ Status date: 2026-12-14 (IST). Baseline main and Batch 4B: `a9b768bd3acb35f2553d
 
 Owner-directed priority: unblock the entire Investor app first, not just a date-limited release. This is a **priority overlay**, not new canonical tasks, revised financial policy, or a transfer of file/SQL ownership. Read [Investor dependency matrix](../../docs/production/INVESTOR-BACKEND-DEPENDENCIES.md), [Investor roadmap](../investor/TASKS.md) and [completion plan](../investor/COMPLETION_PLAN.md). The IBD register predates merged #131; its draft-era status is historical. Reconcile each row against exact accepted main and current app PRs before adding code. Merged #131 and manual bank #133/#136 are scoped foundations, not missing wholesale. Active Investor #139 (discovery/participation), #144 (communications/statements) and #135 (reconciliation) are coordination references, not authorization to modify those PRs.
 
+### Numbering crosswalk (effective now)
+New A01–A10 are the execution numbers in Investor-first order. Old A identifiers are retired as execution labels but remain stable historical tracker filenames and branch names. Do not infer owner from a legacy filename or rename an existing branch. B01–B03 and canonical BE/IBD/SHS/RDC/Investor IDs are unchanged.
+
+| New number | Previous number | Scope |
+|---|---|---|
+| A01 | A04 | IAM, KYC and runtime security |
+| A02 | A09 | Legal and common services |
+| A03 | A03 | Banking and payment adapters |
+| A04 | A05 | Application API contracts |
+| A05 | A01 | Settlement and financial engine |
+| A06 | A06 | Notifications and workers |
+| A07 | A07 | Reporting and exports |
+| A08 | A02 | Incidents and exceptional recovery |
+| A09 | A08 | Infrastructure and observability |
+| A10 | A10 | Retained-code reconciliation |
+
 ### First-wave scheduling (parallel, not a serial wait list)
 | Priority | Workstream | First deliverable |
 |---|---|---|
-| P0 immediate | A04 | Authentication/KYC/session/eligibility and restricted runtime gaps |
-| P0 immediate | A09 | Legal versions, disclosure and consent dependencies |
+| P0 immediate | A01 | Authentication/KYC/session/eligibility and restricted runtime gaps |
+| P0 immediate | A02 | Legal versions, disclosure and consent dependencies |
 | P0 immediate | A03 | Bank accounts, manual funding, withdrawal and durable own command outcomes |
-| P0 immediate | A05 | Investor API contract/evidence/portfolio read gaps and app integration |
-| P0 immediate | A01 | Verify Batch 4A ordinary settlement producer, close genuinely missing approved settlement, posted allocation, receipt and reconciliation dependencies; continue SHS/RDC in parallel within owned dependency order |
+| P0 immediate | A04 | Investor API contract/evidence/portfolio read gaps and app integration |
+| P0 immediate | A05 | Verify Batch 4A ordinary settlement producer, close genuinely missing approved settlement, posted allocation, receipt and reconciliation dependencies; continue SHS/RDC in parallel within owned dependency order |
 | P0 immediate | A06 | Investor inbox, domain event handoffs and authorized delivery |
 | P0 immediate | A07 | Exact wallet/portfolio statements, ledger details, receipts, exports and approved metrics |
-| P0 support | A02 | Listing/evidence and classification facts needed by Investor and financial producer |
-| P0 support | A08 | Security/restore/monitoring readiness and deployment evidence |
+| P0 support | A08 | Listing/evidence and classification facts needed by Investor and financial producer |
+| P0 support | A09 | Security/restore/monitoring readiness and deployment evidence |
 | P0 support | A10 | Investor-relevant retained-code audit first; then complete all backend comparisons |
 | P0 coordination | B01 | Shared file/migration leases, contract generation and integration; producer before consumer |
 | Progressive acceptance | B02/B03 | Investor journeys first when candidate is ready; preserve Admin/Broker and full release gates |
 
-P0.1 = onboarding/access/money movement prerequisites; P0.2 = portfolio/settlement/communications/statement blockers; both start concurrently where leases and accepted contracts allow. P1 = equity, exceptional financial cases and remaining policy-dependent scope; P1 does not mean excluded. A01 must keep SHS→RDC and required lock/source dependencies intact, but must not defer independently deliverable ordinary Investor posted-return contracts until all equity or exceptional policies are approved. A10 must not block owner-local implementation merely to finish the whole branch audit. All remaining backend obligations continue after Investor-priority slices; no workstream ownership or original group ID is reassigned.
+P0.1 = onboarding/access/money movement prerequisites; P0.2 = portfolio/settlement/communications/statement blockers; both start concurrently where leases and accepted contracts allow. P1 = equity, exceptional financial cases and remaining policy-dependent scope; P1 does not mean excluded. A05 must keep SHS→RDC and required lock/source dependencies intact, but must not defer independently deliverable ordinary Investor posted-return contracts until all equity or exceptional policies are approved. A10 must not block owner-local implementation merely to finish the whole branch audit. All remaining backend obligations continue after Investor-priority slices; no workstream ownership or original group ID is reassigned.
 
 ### All Investor backend dependencies (35/35) — accountable priority map
 One accountable coordinator per IBD row; the listed support streams own their existing file/function implementations. These proposed mappings require source-level confirmation, not evidence of completion. Status remains open for reconciliation/acceptance unless exact scope proven. No new canonical ID.
 | Priority | Dependency | Investor requirement | Contract / required behavior | Accountable | Support |
 |---|---|---|---|---|---|
-| P0.1 | IBD-27 | INV-04–06; B03-01–12; GAP-009–014/018 | Configurable jurisdiction KYC fields, expiry, renewal and restrictions | A04 | A09, A05 |
-| P0.1 | IBD-28 | INV-04/05/09; B03-16–23/B06-17/18; GAP-016/017/025 | Versioned legal publication, consent history/reacceptance and investment disclosure binding | A09 | A04, A01, A05 |
-| P0.1 | IBD-22 | INV-09/12/13; B06-22/B08-05/07 | Durable actor-bound outcome discovery for ambiguous money commands | A03 | A01, A04, A05 |
-| P0.1 | IBD-M1 | MB-02/03/46; BE-25-R2/BE-30-R2; INV-12/13, B04/05/08 | Legal authority to hold funds, actual receiving accounts/authorized staff, synthetic staging acceptance and daily reconciliation. Both existing financial switches remain off. | A03 | A01, A04, A05 |
-| P0.1 | IBD-M2 | PR #133 known gaps; BE-25-R2/BE-30-R2 | Resolve misclassified reversed top-up bank-reference treatment only under approved rule; repeated withdrawal refusal recovery; comprehensive reconciliation operator tooling. Coordinate Admin payout claim fix #134. | A03 | A01, A04, A05 |
-| P0.1 | IBD-26 | INV-08/10; B06-14/B07-09/B10-20/23/24; GAP-027/036 | Secure approved shipment/investment documents and historical versions | A05 | A02, A04, A09 |
-| P0.2 | IBD-01 | INV-10; B07-10–13; GAP-032 | Immutable, amendment-aware settlement inputs; independently reviewed and approved exact version | A01 | A02, A03, A04, A05, A06 |
-| P0.2 | IBD-02 | INV-10; B07-13; GAP-032 | Typed independent financial approval bound to candidate, rule and source revision | A01 | A02, A03, A04, A05, A06 |
-| P0.2 | IBD-03 | INV-10/11; B07-11/18–20; GAP-032/033 | Atomic settlement posting, listing lifecycle, audit/outbox, immutable outcome | A01 | A02, A03, A04, A05, A06 |
-| P0.2 | IBD-04 | INV-10/11; B07-14; GAP-033 | Authoritative capital return per original contributor | A01 | A02, A03, A04, A05, A06 |
-| P0.2 | IBD-05 | INV-10/11; B07-15; GAP-033 | Profit allocation and wallet credit under pinned approved rules | A01 | A02, A03, A04, A05, A06 |
-| P0.2 | IBD-06 | INV-10; B07-15/17; GAP-034/035/038 | Loss, zero, exceptional and compliance-held allocation | A01 | A02, A03, A04, A05, A06 |
-| P0.2 | IBD-07 | INV-10; B07-16; GAP-035 | Approved service fee and manager share calculation and execution | A01 | A02, A03, A04, A05, A06 |
-| P0.2 | IBD-08 | INV-10; B07-20/22; GAP-037 | Immutable settlement execution receipt | A01 | A02, A03, A04, A05, A06 |
-| P0.2 | IBD-09 | INV-10; B07-06/22; GAP-039 | Authoritative investor-visible settlement lifecycle and posted status | A01 | A02, A03, A04, A05, A06 |
-| P0.2 | IBD-21 | INV-09–15; B07-28/B09-22; DEP-09 | Source, settlement, external bank and journal reconciliation | A01 | A02, A03, A04, A05, A06 |
-| P0.2 | IBD-10 | INV-10; B07-21/22; GAP-034/035 | Own-participant capital, profit/loss, fees and posted allocation breakdown | A05 | A01, A02, A07 |
-| P0.2 | IBD-11 | INV-08; B06-05; GAP-021 | Authorized expected settlement date/status projection | A05 | A01, A02, A07 |
-| P0.2 | IBD-12 | INV-08/10; B06-01/03; GAP-019/020 | Account-wide realized return aggregate | A05 | A01, A02, A07 |
-| P0.2 | IBD-13 | INV-08; B06-01/07; GAP-019/023 | Approved performance period metrics and analytics | A07 | A01, A03, A05 |
-| P0.2 | IBD-23 | INV-11; B10-16; DEF-10/GAP-049 | Individual ledger-entry detail under own journal | A07 | A01, A03, A05 |
-| P0.2 | IBD-24 | INV-11/15; B10-15/18/19/22/25; GAP-049/051/078 | Authoritative date-bound statements, PDF/CSV export and verifiable identity | A07 | A01, A03, A05 |
-| P0.2 | IBD-25 | INV-10/11/13; B10-17/21; GAP-037/050/059 | Downloadable authoritative investment, settlement, wallet and payout receipts | A07 | A01, A03, A05 |
-| P0.2 | IBD-29 | INV-14; B10-01–04/09–11; GAP-060/061/066 | Domain notification producers, allowed content and own inbox | A06 | A01, A03, A04, A08, A09 |
-| P0.2 | IBD-30 | INV-14; B10-05–08/12–14; GAP-062–065/067 | Push/email provider, device token/preferences, retries and supervised worker | A06 | A01, A03, A04, A08, A09 |
-| P1 | IBD-14 | INV-15; B09-04/05; GAP-069 | Authoritative equity balances and approved valuation | A01 | A02, A04, A05 |
-| P1 | IBD-16 | INV-15; B09-06/07; GAP-070 | Equity contribution, withdrawal or capital adjustment | A01 | A02, A04, A05 |
-| P1 | IBD-17 | INV-15; B09-13/14; GAP-074 | Authoritative Treasury profit and distributable amount | A01 | A02, A04, A05 |
-| P1 | IBD-18 | INV-15; B09-15–18/20; GAP-075/076 | Shareholder allocation, independent execution and receipts | A01 | A02, A04, A05 |
-| P1 | IBD-19 | INV-15; B09-19/22; GAP-079 | Reserve allocation, approved use/transfer and reconciliation | A01 | A02, A04, A05 |
-| P1 | IBD-15 | INV-15; B09-01/05; GAP-069 | Shareholder eligibility and ownership calculation | A02 | A01, A04, A05 |
-| P1 | IBD-M4 | BE-20-R1–R5, BE-22-R2; B07-24–27 | Resale, reclassification, insurance, salvage, late recovery, corrections, compliance holds and unpaid-expense retention. Use approved pinned v1.1 decisions; remaining policy and positive posting tests explicitly tracked. | A02 | A01, A04, A05 |
-| P1 | IBD-20 | INV-15; B09-10–12; GAP-071–073 | Authorized Treasury-funded listing/detail/exposure reads | A05 | A01, A02, A07 |
-| P1/external | IBD-M3 | BE-25-R1/R2; B05/B08 | Future provider selection, authenticated events, finality, fees, refunds/chargebacks, external payout and reconciliation. Track separately from manual banking; do not assume launch exclusion without approval. | A03 | A01, A04, A06 |
-| P0 parallel / release | IBD-M5 | BE-26-R1/R2, BE-27-R1, BE-28-R1/R2, DEP-01–20 | Verified applied migration inventory, restricted roles, backups/restore, provenance, monitoring, exact-main CI/browser and staging UAT. No live migration or release authorization. | A08 | A04, A10, B01–B03 |
+| P0.1 | IBD-27 | INV-04–06; B03-01–12; GAP-009–014/018 | Configurable jurisdiction KYC fields, expiry, renewal and restrictions | A01 | A02, A04 |
+| P0.1 | IBD-28 | INV-04/05/09; B03-16–23/B06-17/18; GAP-016/017/025 | Versioned legal publication, consent history/reacceptance and investment disclosure binding | A02 | A01, A05, A04 |
+| P0.1 | IBD-22 | INV-09/12/13; B06-22/B08-05/07 | Durable actor-bound outcome discovery for ambiguous money commands | A03 | A05, A01, A04 |
+| P0.1 | IBD-M1 | MB-02/03/46; BE-25-R2/BE-30-R2; INV-12/13, B04/05/08 | Legal authority to hold funds, actual receiving accounts/authorized staff, synthetic staging acceptance and daily reconciliation. Both existing financial switches remain off. | A03 | A05, A01, A04 |
+| P0.1 | IBD-M2 | PR #133 known gaps; BE-25-R2/BE-30-R2 | Resolve misclassified reversed top-up bank-reference treatment only under approved rule; repeated withdrawal refusal recovery; comprehensive reconciliation operator tooling. Coordinate Admin payout claim fix #134. | A03 | A05, A01, A04 |
+| P0.1 | IBD-26 | INV-08/10; B06-14/B07-09/B10-20/23/24; GAP-027/036 | Secure approved shipment/investment documents and historical versions | A04 | A08, A01, A02 |
+| P0.2 | IBD-01 | INV-10; B07-10–13; GAP-032 | Immutable, amendment-aware settlement inputs; independently reviewed and approved exact version | A05 | A08, A03, A01, A04, A06 |
+| P0.2 | IBD-02 | INV-10; B07-13; GAP-032 | Typed independent financial approval bound to candidate, rule and source revision | A05 | A08, A03, A01, A04, A06 |
+| P0.2 | IBD-03 | INV-10/11; B07-11/18–20; GAP-032/033 | Atomic settlement posting, listing lifecycle, audit/outbox, immutable outcome | A05 | A08, A03, A01, A04, A06 |
+| P0.2 | IBD-04 | INV-10/11; B07-14; GAP-033 | Authoritative capital return per original contributor | A05 | A08, A03, A01, A04, A06 |
+| P0.2 | IBD-05 | INV-10/11; B07-15; GAP-033 | Profit allocation and wallet credit under pinned approved rules | A05 | A08, A03, A01, A04, A06 |
+| P0.2 | IBD-06 | INV-10; B07-15/17; GAP-034/035/038 | Loss, zero, exceptional and compliance-held allocation | A05 | A08, A03, A01, A04, A06 |
+| P0.2 | IBD-07 | INV-10; B07-16; GAP-035 | Approved service fee and manager share calculation and execution | A05 | A08, A03, A01, A04, A06 |
+| P0.2 | IBD-08 | INV-10; B07-20/22; GAP-037 | Immutable settlement execution receipt | A05 | A08, A03, A01, A04, A06 |
+| P0.2 | IBD-09 | INV-10; B07-06/22; GAP-039 | Authoritative investor-visible settlement lifecycle and posted status | A05 | A08, A03, A01, A04, A06 |
+| P0.2 | IBD-21 | INV-09–15; B07-28/B09-22; DEP-09 | Source, settlement, external bank and journal reconciliation | A05 | A08, A03, A01, A04, A06 |
+| P0.2 | IBD-10 | INV-10; B07-21/22; GAP-034/035 | Own-participant capital, profit/loss, fees and posted allocation breakdown | A04 | A05, A08, A07 |
+| P0.2 | IBD-11 | INV-08; B06-05; GAP-021 | Authorized expected settlement date/status projection | A04 | A05, A08, A07 |
+| P0.2 | IBD-12 | INV-08/10; B06-01/03; GAP-019/020 | Account-wide realized return aggregate | A04 | A05, A08, A07 |
+| P0.2 | IBD-13 | INV-08; B06-01/07; GAP-019/023 | Approved performance period metrics and analytics | A07 | A05, A03, A04 |
+| P0.2 | IBD-23 | INV-11; B10-16; DEF-10/GAP-049 | Individual ledger-entry detail under own journal | A07 | A05, A03, A04 |
+| P0.2 | IBD-24 | INV-11/15; B10-15/18/19/22/25; GAP-049/051/078 | Authoritative date-bound statements, PDF/CSV export and verifiable identity | A07 | A05, A03, A04 |
+| P0.2 | IBD-25 | INV-10/11/13; B10-17/21; GAP-037/050/059 | Downloadable authoritative investment, settlement, wallet and payout receipts | A07 | A05, A03, A04 |
+| P0.2 | IBD-29 | INV-14; B10-01–04/09–11; GAP-060/061/066 | Domain notification producers, allowed content and own inbox | A06 | A05, A03, A01, A09, A02 |
+| P0.2 | IBD-30 | INV-14; B10-05–08/12–14; GAP-062–065/067 | Push/email provider, device token/preferences, retries and supervised worker | A06 | A05, A03, A01, A09, A02 |
+| P1 | IBD-14 | INV-15; B09-04/05; GAP-069 | Authoritative equity balances and approved valuation | A05 | A08, A01, A04 |
+| P1 | IBD-16 | INV-15; B09-06/07; GAP-070 | Equity contribution, withdrawal or capital adjustment | A05 | A08, A01, A04 |
+| P1 | IBD-17 | INV-15; B09-13/14; GAP-074 | Authoritative Treasury profit and distributable amount | A05 | A08, A01, A04 |
+| P1 | IBD-18 | INV-15; B09-15–18/20; GAP-075/076 | Shareholder allocation, independent execution and receipts | A05 | A08, A01, A04 |
+| P1 | IBD-19 | INV-15; B09-19/22; GAP-079 | Reserve allocation, approved use/transfer and reconciliation | A05 | A08, A01, A04 |
+| P1 | IBD-15 | INV-15; B09-01/05; GAP-069 | Shareholder eligibility and ownership calculation | A08 | A05, A01, A04 |
+| P1 | IBD-M4 | BE-20-R1–R5, BE-22-R2; B07-24–27 | Resale, reclassification, insurance, salvage, late recovery, corrections, compliance holds and unpaid-expense retention. Use approved pinned v1.1 decisions; remaining policy and positive posting tests explicitly tracked. | A08 | A05, A01, A04 |
+| P1 | IBD-20 | INV-15; B09-10–12; GAP-071–073 | Authorized Treasury-funded listing/detail/exposure reads | A04 | A05, A08, A07 |
+| P1/external | IBD-M3 | BE-25-R1/R2; B05/B08 | Future provider selection, authenticated events, finality, fees, refunds/chargebacks, external payout and reconciliation. Track separately from manual banking; do not assume launch exclusion without approval. | A03 | A05, A01, A06 |
+| P0 parallel / release | IBD-M5 | BE-26-R1/R2, BE-27-R1, BE-28-R1/R2, DEP-01–20 | Verified applied migration inventory, restricted roles, backups/restore, provenance, monitoring, exact-main CI/browser and staging UAT. No live migration or release authorization. | A09 | A01, A10, B01–B03 |
 
 ### Implementation boundaries for first-wave handoffs
-- **A04 / IBD-27:** Secure registration/KYC/access first; enforce existing approved rules; retain POL-02 and evidence blockers.
-- **A09 / IBD-28:** Versioned legal disclosure and consent; approved content and mandatory applicability only.
-- **A03 / IBD-22, IBD-M1, IBD-M2:** Investor-owned money-command outcome, verified beneficiaries, top-up and withdrawal recovery. A01 owns settlement/funding command producers; A03 owns bank/payout producers. MB-02/03/46 are external/UAT blockers, not permission to activate.
-- **A05 / IBD-26:** Scoped shipment/investment evidence and historical versions; producer retains source authorization.
-- **A01 / IBD-01, IBD-02, IBD-03, IBD-04, IBD-05, IBD-06, IBD-07, IBD-08, IBD-09, IBD-21:** Verify merged ordinary and specialized nonshareholder Batch 4A producer before adding missing code; deliver own posted outcome and exact settlement reconciliation for INV-10/11; do not wait for all shareholder policies to deliver supported ordinary scope. Preserve SHS/RDC internal dependencies.
-- **A05 / IBD-10, IBD-11, IBD-12:** Own participant breakdown, authoritative settlement status/date and full-account realized returns; explicit unavailable where no approved schedule.
-- **A07 / IBD-13, IBD-23, IBD-24, IBD-25:** Investor ledger entry detail, dated statements/receipts/export and approved analytics; A03 owns wallet route implementation, A05 owns read contract, A01 owns posted financial source. A07 owns reporting/processor, not wallet or ledger mutation.
+- **A01 / IBD-27:** Secure registration/KYC/access first; enforce existing approved rules; retain POL-02 and evidence blockers.
+- **A02 / IBD-28:** Versioned legal disclosure and consent; approved content and mandatory applicability only.
+- **A03 / IBD-22, IBD-M1, IBD-M2:** Investor-owned money-command outcome, verified beneficiaries, top-up and withdrawal recovery. A05 owns settlement/funding command producers; A03 owns bank/payout producers. MB-02/03/46 are external/UAT blockers, not permission to activate.
+- **A04 / IBD-26:** Scoped shipment/investment evidence and historical versions; producer retains source authorization.
+- **A05 / IBD-01, IBD-02, IBD-03, IBD-04, IBD-05, IBD-06, IBD-07, IBD-08, IBD-09, IBD-21:** Verify merged ordinary and specialized nonshareholder Batch 4A producer before adding missing code; deliver own posted outcome and exact settlement reconciliation for INV-10/11; do not wait for all shareholder policies to deliver supported ordinary scope. Preserve SHS/RDC internal dependencies.
+- **A04 / IBD-10, IBD-11, IBD-12:** Own participant breakdown, authoritative settlement status/date and full-account realized returns; explicit unavailable where no approved schedule.
+- **A07 / IBD-13, IBD-23, IBD-24, IBD-25:** Investor ledger entry detail, dated statements/receipts/export and approved analytics; A03 owns wallet route implementation, A04 owns read contract, A05 owns posted financial source. A07 owns reporting/processor, not wallet or ledger mutation.
 - **A06 / IBD-29, IBD-30:** Investor inbox producer handoffs, token/preferences, retry and worker delivery; provider and POL-15 blockers retained. In-app delivery can proceed independently.
-- **A01 / IBD-14, IBD-16, IBD-17, IBD-18, IBD-19:** Equity valuation, adjustments, Treasury profit, shareholder settlement and Reserve; SHS-01–10 then RDC-07/08 as supported. No documentary or valuation policy bypass.
-- **A02 / IBD-15, IBD-M4:** Shareholder classification/consent facts and incidents, resale/insurance/salvage evidence; A01 owns all monetary settlement, correction, retention and recovery commands.
-- **A05 / IBD-20:** Authorized Treasury-funded listing and exposure projection; no new financial mutation.
+- **A05 / IBD-14, IBD-16, IBD-17, IBD-18, IBD-19:** Equity valuation, adjustments, Treasury profit, shareholder settlement and Reserve; SHS-01–10 then RDC-07/08 as supported. No documentary or valuation policy bypass.
+- **A08 / IBD-15, IBD-M4:** Shareholder classification/consent facts and incidents, resale/insurance/salvage evidence; A05 owns all monetary settlement, correction, retention and recovery commands.
+- **A04 / IBD-20:** Authorized Treasury-funded listing and exposure projection; no new financial mutation.
 - **A03 / IBD-M3:** External provider policy, signed events/finality, fees, reversals and payout; not a prerequisite to supported manual bank engineering, not a scope exclusion.
-- **A08 / IBD-M5:** Runtime/restore/provenance/monitoring now; operator applied history and staging acceptance remain separate. B01–B03 own integrated gates.
+- **A09 / IBD-M5:** Runtime/restore/provenance/monitoring now; operator applied history and staging acceptance remain separate. B01–B03 own integrated gates.
 
 ### Investor dependency completion protocol
 - B01 queues exact-path/function leases and additive migration reservations for P0 requests before unrelated backend work, while preserving active PR ownership. No new migration ID is allocated here. Existing shared code remains locked; no duplicate writes.
@@ -108,19 +124,19 @@ One accountable coordinator per IBD row; the listed support streams own their ex
 
 ## 2. Parallel workstreams — exclusive write ownership
 
-A01–A10 can begin concurrent work against pinned accepted interfaces; **not all can finish or merge independently**. A01 keeps internal financial sequencing. B01–B03 are integrated acceptance, not independent feature development. Existing draft #147 is A01; do not create a duplicate. Branch names below are designated, not a claim they have already been created. Each workstream uses its own tracker `production/backend/workstreams/<ID>.md`. Master TASKS.md and common registers are B01-only writes after this restructuring.
+A05–A10 can begin concurrent work against pinned accepted interfaces; **not all can finish or merge independently**. A05 keeps internal financial sequencing. B01–B03 are integrated acceptance, not independent feature development. Existing draft #147 is A05; do not create a duplicate. Branch names below are designated, not a claim they have already been created. Each workstream uses its existing tracker path in the table below; filenames retain original aliases, not revised execution numbers. Master TASKS.md and common registers are B01-only writes after this restructuring.
 
 | Stream | Scope | Original groups | Dedicated branch | Tracker |
 |---|---|---|---|---|
-| A01 | Settlement and financial engine | 01–06 | `feat/backend-batch4b-financial-completion` | [A01](workstreams/A01.md) |
-| A02 | Incidents and exceptional recovery | 09 | `feat/backend-a02-incidents` | [A02](workstreams/A02.md) |
+| A01 | IAM, KYC and runtime security | 07 | `feat/backend-a04-security` | [A01](workstreams/A04.md) |
+| A02 | Legal and common services | 14 | `feat/backend-a09-legal` | [A02](workstreams/A09.md) |
 | A03 | Banking and payment adapters | 12 | `feat/backend-a03-banking` | [A03](workstreams/A03.md) |
-| A04 | IAM, KYC and runtime security | 07 | `feat/backend-a04-security` | [A04](workstreams/A04.md) |
-| A05 | Application API contracts | 08 | `feat/backend-a05-api-contracts` | [A05](workstreams/A05.md) |
+| A04 | Application API contracts | 08 | `feat/backend-a05-api-contracts` | [A04](workstreams/A05.md) |
+| A05 | Settlement and financial engine | 01–06 | `feat/backend-batch4b-financial-completion` | [A05](workstreams/A01.md) |
 | A06 | Notifications and workers | 10 | `feat/backend-a06-notifications` | [A06](workstreams/A06.md) |
 | A07 | Reporting and exports | 11 | `feat/backend-a07-reporting` | [A07](workstreams/A07.md) |
-| A08 | Infrastructure and observability | 13 | `feat/backend-a08-infrastructure` | [A08](workstreams/A08.md) |
-| A09 | Legal and common services | 14 | `feat/backend-a09-legal` | [A09](workstreams/A09.md) |
+| A08 | Incidents and exceptional recovery | 09 | `feat/backend-a02-incidents` | [A08](workstreams/A02.md) |
+| A09 | Infrastructure and observability | 13 | `feat/backend-a08-infrastructure` | [A09](workstreams/A08.md) |
 | A10 | Retained-code reconciliation | 15 | `feat/backend-a10-reconciliation` | [A10](workstreams/A10.md) |
 | B01 | Integrated engineering | 16 | `integration/backend-b01-acceptance` | [B01](workstreams/B01.md) |
 | B02 | Application acceptance | 17 | `integration/backend-b02-app-acceptance` | [B02](workstreams/B02.md) |
@@ -131,39 +147,39 @@ Inspected app.ts imports/inline routes, 42 route/runtime modules and all 13 migr
 
 | Stream | Exclusive module candidates (subject to active locks) | SQL ownership / observed function examples |
 |---|---|---|
-| A01 | settlement-diagnostic-routes, financial-command-outcome-routes, funding, treasury, proceeds, overrun, expenses, sales, equity | settlement_v11_*, v11_*, lock_v11_*, execute_v11_*, calculate_v11_late_recovery, calculate_settlement_v11_reference, listing_retention_remaining, guard_listing_expense_retention, authorize_listing_expense_retention, ledger_assert_listing_retention; staff_financial_command_outcome, staff_settlement_diagnostics; funding/treasury/proceeds/expense/sale/overrun domain commands |
-| A02 | amendments, listings, listing-review, shipment-execution | incident_report, incident_decide, incident_execute_zero_writeoff, incident_resale_preflight, amendment_read/propose/decide, trade_* listing lifecycle, listing_decide_review, shipment_execution_read, shipment_execute |
+| A01 | auth, db, config, server, kyc-routes, kyc-admin, manager, admin-iam, admin-deal-brokers | iam_*, kyc_*, owner_staff_*, staff_self_identity, manager_* registration, owner_set_manager_exposure, owner_deal_broker_*; shared approval role/ACL routines |
+| A02 | legal-consent, staff-application-comments, application-comments | read_effective_legal_document, list_own_legal_consents, read_own_effective_consent, accept_effective_legal_document, list_staff_application_comments, add_staff_application_comment, list_own_application_comments, add_own_application_comment |
 | A03 | wallet, bank-accounts, manual-topups, manual-payouts | manual_topup_*, bank_account_*, withdrawal_*, investor_withdrawal_*, investor_bank_history, investor_top_up_history_page, investor_recent_activity |
-| A04 | auth, db, config, server, kyc-routes, kyc-admin, manager, admin-iam, admin-deal-brokers | iam_*, kyc_*, owner_staff_*, staff_self_identity, manager_* registration, owner_set_manager_exposure, owner_deal_broker_*; shared approval role/ACL routines |
-| A05 | admin-read-contracts, investor-read, admin-batch2-read-models, admin-queue, master-data | investor_listing_progress, investor_holding_progress, investor_posted_returns_page, staff_cancellation_discovery/review, staff_treasury_exposure, staff_operations_overdue, staff_approval_queue_page, master_* and owner_configuration_catalogue |
+| A04 | admin-read-contracts, investor-read, admin-batch2-read-models, admin-queue, master-data | investor_listing_progress, investor_holding_progress, investor_posted_returns_page, staff_cancellation_discovery/review, staff_treasury_exposure, staff_operations_overdue, staff_approval_queue_page, master_* and owner_configuration_catalogue |
+| A05 | settlement-diagnostic-routes, financial-command-outcome-routes, funding, treasury, proceeds, overrun, expenses, sales, equity | settlement_v11_*, v11_*, lock_v11_*, execute_v11_*, calculate_v11_late_recovery, calculate_settlement_v11_reference, listing_retention_remaining, guard_listing_expense_retention, authorize_listing_expense_retention, ledger_assert_listing_retention; staff_financial_command_outcome, staff_settlement_diagnostics; funding/treasury/proceeds/expense/sale/overrun domain commands |
 | A06 | notifications, admin-audit-inbox | investor_inbox, investor_notification_read, staff_notification_inbox, staff_notification_read, owner_audit_search/export; notification worker/outbox delivery functions after reservation |
 | A07 | treasury-export-jobs, operational-activity-reports, financial-activity-report, listing-activity-report, financial-reporting, domain-reporting, management-reporting | list_treasury_export_jobs, enqueue_treasury_export, read_treasury_export_job, cancel_treasury_export_job, staff_operations_activity, staff_compliance_activity, staff_treasury_export, staff_treasury_activity, staff_financial_activity, listing_activity_report, staff_treasury_overview, staff_financial_overview, own_broker_overview, staff_operations_overview, staff_compliance_overview, management_overview |
-| A08 | readiness-probe, request-telemetry | No financial SQL ownership; new metrics/restore tooling only, reserve any database objects with B01 |
-| A09 | legal-consent, staff-application-comments, application-comments | read_effective_legal_document, list_own_legal_consents, read_own_effective_consent, accept_effective_legal_document, list_staff_application_comments, add_staff_application_comment, list_own_application_comments, add_own_application_comment |
+| A08 | amendments, listings, listing-review, shipment-execution | incident_report, incident_decide, incident_execute_zero_writeoff, incident_resale_preflight, amendment_read/propose/decide, trade_* listing lifecycle, listing_decide_review, shipment_execution_read, shipment_execute |
+| A09 | readiness-probe, request-telemetry | No financial SQL ownership; new metrics/restore tooling only, reserve any database objects with B01 |
 | A10 | none: read-only production source; tracker and evidence only | none |
 | B01 | app, shared generated contracts, shared CI, package/config/test harness composition | shared ledger_post, fund_listing, bank claim primitives and unassigned objects: coordinate domain owners, no independent semantic rewrite |
 | B02 | no backend domain writes; integrated browser/device test scope | none |
 | B03 | no production domain writes; release evidence only | none |
 
-**Shared boundary rules:** B01 alone edits app.ts composition/inline handlers, common generated API artifacts, package manifests/lockfiles, shared test fixtures/runner, CI workflows, root/master trackers, migration reservation ledger and global financial primitives. A04 owns db/config/server/auth domain proposals but db.ts, config.ts and server.ts changes require B01 checkout/lease; B01 is sole writer while leased, A04 supplies patch request. A05 owns admin-read-contracts.ts but shared response schema changes are B01 integration-only until relevant consumers approve. A02 owns listing review/classification evidence, A01 owns shareholder settlement economics; A05 owns master configuration HTTP projections, A01 owns pinned financial rule execution. A06 owns delivery and notification inbox, domain owners alone change their own transaction/event producers. A07 consumes financial data, cannot modify ledger. A10 cannot edit production files. All other files (including tests not explicitly assigned) require exact-path reservation; domain-specific new tests in unique workstream-named files can be reserved by B01. Shared SQL objects require exact signature/definition ownership, grants and dependent caller analysis; no competing CREATE OR REPLACE.
+**Shared boundary rules:** B01 alone edits app.ts composition/inline handlers, common generated API artifacts, package manifests/lockfiles, shared test fixtures/runner, CI workflows, root/master trackers, migration reservation ledger and global financial primitives. A01 owns db/config/server/auth domain proposals but db.ts, config.ts and server.ts changes require B01 checkout/lease; B01 is sole writer while leased, A01 supplies patch request. A04 owns admin-read-contracts.ts but shared response schema changes are B01 integration-only until relevant consumers approve. A08 owns listing review/classification evidence, A05 owns shareholder settlement economics; A04 owns master configuration HTTP projections, A05 owns pinned financial rule execution. A06 owns delivery and notification inbox, domain owners alone change their own transaction/event producers. A07 consumes financial data, cannot modify ledger. A10 cannot edit production files. All other files (including tests not explicitly assigned) require exact-path reservation; domain-specific new tests in unique workstream-named files can be reserved by B01. Shared SQL objects require exact signature/definition ownership, grants and dependent caller analysis; no competing CREATE OR REPLACE.
 
 ### Immutable migration inventory and reservation protocol
-- Merged 198–210 remain byte-identical; A01 owns future additive settlement definitions, never old files. 198 preparation; 199 outcome; 200 liability; 201 allocation; 202 retention; 203 correction; 204 recoverables; 205–207 recovery; 208 approval; 209 execution; 210 scoped writer/Reserve. Preserve original 171–183 historical aliases, 56 barriers, 112 triggers, global fallback.
+- Merged 198–210 remain byte-identical; A05 owns future additive settlement definitions, never old files. 198 preparation; 199 outcome; 200 liability; 201 allocation; 202 retention; 203 correction; 204 recoverables; 205–207 recovery; 208 approval; 209 execution; 210 scoped writer/Reserve. Preserve original 171–183 historical aliases, 56 barriers, 112 triggers, global fallback.
 - Known active reservations #124 149/150/170, #121 184/185. At inspection other listed open PRs add no migrations. Prior retained inventory remains partial; deployed inventory unverified. **No numeric range is allocated by this plan.** B01 sole allocator, first refresh main/open PRs/all retained branches and operator-supplied deployed names/checksums/order, then reserve exact ID, filename, function signatures, dependency ordering and owner/PR in [MIGRATION-RESERVATIONS.md](workstreams/MIGRATION-RESERVATIONS.md). No SQL until approved collision-free reservation. No renumbering merged/applied identities. No live migration.
 - Active file leases: #124 db.ts, expenses.ts, shipment-execution.ts, expense-evidence.ts, step-operations.ts and associated SQL/tests/scripts; #121 app.ts, db.ts, listings.ts, configuration proposal/template files and tests; #122 restricted-treasury.test.mjs and 014_treasury_execution_smoke.sql; #139 restricted-waiver.test.mjs and native policy scripts; #132 native workflow files; #142/#143 admin integration workflow and browser installer scripts. Existing PRs retain priority; no A/B stream writes these until released or explicit coordination. Refresh changed-file lists at every iteration.
 
 ### Dependency contracts
 | Owner | Consumers / required dependencies | Deliverable boundary |
 |---|---|---|
-| A01 | A02 incident facts; A03 verified bank claims; A04 actor authorization; A06 transactional event interface | SHS then RDC; corrections and recovery; retention; lifecycle and reconciliation. Preserve old groups 01–06 internal order. |
-| A02 | A01 owns all ledger effects and shareholder economics; A04 eligibility; A05 versioned contracts | Resale, insurance, salvage, reclassification and incident evidence. Only policy-approved decisions; A01 implements monetary execution. |
-| A03 | A01 ledger and shared bank claim contract; A04 actor/eligibility; A06 events | Manual bank MB-02/03/46, reversal/refusal gaps, external provider contracts and authorized sandbox. |
-| A04 | B01 controls edits to common runtime/config composition; all domains consume authenticated actor interface | IAM, KYC, approval, least privilege, security, evidence/scanner and runtime acceptance. |
-| A05 | Read-only consumers of A01–A04, A06–A09; no domain mutation edits; B01 composes app.ts and generated declarations | Authoritative scoped projections, schema/cursor/version and cross-app dependency traceability. |
-| A06 | Domain owners insert events via agreed transaction contract; A09 owns consent rules; A08 operational monitoring | Event producers via owner handoff, delivery worker and preferences; no domain-owned code edits. |
-| A07 | A01 posted journal/read contracts; A03 bank facts; A04 access; A05 API composition | Amendment-aware reports, exports, retention and workload evidence. |
-| A08 | A04 runtime security; A06 worker metrics; B01 CI/config integration | Restore, supply chain, operational monitoring, metrics and operator acceptance. |
-| A09 | A04 actor/eligibility; A06 event delivery; A01 enforces approved financial consent via agreed interface | Legal publication, comments, consent lifecycle and policy. |
+| A01 | B01 controls edits to common runtime/config composition; all domains consume authenticated actor interface | IAM, KYC, approval, least privilege, security, evidence/scanner and runtime acceptance. |
+| A02 | A01 actor/eligibility; A06 event delivery; A05 enforces approved financial consent via agreed interface | Legal publication, comments, consent lifecycle and policy. |
+| A03 | A05 ledger and shared bank claim contract; A01 actor/eligibility; A06 events | Manual bank MB-02/03/46, reversal/refusal gaps, external provider contracts and authorized sandbox. |
+| A04 | Read-only consumers of A05–A01, A06–A02; no domain mutation edits; B01 composes app.ts and generated declarations | Authoritative scoped projections, schema/cursor/version and cross-app dependency traceability. |
+| A05 | A08 incident facts; A03 verified bank claims; A01 actor authorization; A06 transactional event interface | SHS then RDC; corrections and recovery; retention; lifecycle and reconciliation. Preserve old groups 01–06 internal order. |
+| A06 | Domain owners insert events via agreed transaction contract; A02 owns consent rules; A09 operational monitoring | Event producers via owner handoff, delivery worker and preferences; no domain-owned code edits. |
+| A07 | A05 posted journal/read contracts; A03 bank facts; A01 access; A04 API composition | Amendment-aware reports, exports, retention and workload evidence. |
+| A08 | A05 owns all ledger effects and shareholder economics; A01 eligibility; A04 versioned contracts | Resale, insurance, salvage, reclassification and incident evidence. Only policy-approved decisions; A05 implements monetary execution. |
+| A09 | A01 runtime security; A06 worker metrics; B01 CI/config integration | Restore, supply chain, operational monitoring, metrics and operator acceptance. |
 | A10 | Routes verified findings to owning A stream; cannot implement cross-domain fixes independently | All 32 parents, 25 residuals, 19 policies and retained-branch semantic audit. |
 | B01 | Consumes accepted domain changes; resolves cross-domain integration and reservations | Integration, full CI, security, financial race/rollback, performance. |
 | B02 | B01 accepted candidate and app owners | Consolidated browser and actual Web/Android/iOS, signing/device acceptance. |
@@ -171,9 +187,9 @@ Inspected app.ts imports/inline routes, 42 route/runtime modules and all 13 migr
 Contract handoff records producer, consumer, exact route/SQL signature, version, source SHA, actor/permission, input/output schema, errors, idempotency, transaction boundary, lock order, exact cents where relevant, event schema and test evidence. Consumers use existing contracts or local fixtures clearly marked provisional; never infer approved financial rules, invent endpoint contracts or claim fixture-only integration. Producer owns implementation; B01 integrates shared registration/generated artifacts. Breaking changes require producer/consumer approval and compatibility tests.
 
 ### Merge and execution sequencing
-1. B01 publishes current shared baseline and leases; all branches derive from latest accepted main plus reviewed tracker baseline (do not merge unaccepted A01 into other streams). Until plan merges, other branches may reference this tracker by exact commit; no copying A01 source. A01 continues #147.
-2. A10 audit and A08 operational preparation can run alongside A01–A09. A04, A06, A07, A09 can implement bounded owner-local work immediately; A02/A03/A05 dependent financial slices wait for producer contracts, not all financial implementation. No concurrent edits to shared files. One whole safe implementable group per session, no routine approval pauses.
-3. B01 reviews dependency DAG and merges accepted independent PRs individually into main in producer-before-consumer order; A01 financial prerequisites before dependent A02/A03/A05/A07 slices. A06 event interface before dependent producers; A04 authorization contract before dependent routes; A09 consent authority before enforcement. Cycles resolved through versioned additive interfaces, not bypasses. Exact-head synchronized mandatory CI and separate owner merge authorization apply. Do not merge blocked consumers or mark deferred jobs passed.
+1. B01 publishes current shared baseline and leases; all branches derive from latest accepted main plus reviewed tracker baseline (do not merge unaccepted A05 into other streams). Until plan merges, other branches may reference this tracker by exact commit; no copying A05 source. A05 continues #147.
+2. A10 audit and A09 operational preparation can run alongside A05–A02. A01, A06, A07, A02 can implement bounded owner-local work immediately; A08/A03/A04 dependent financial slices wait for producer contracts, not all financial implementation. No concurrent edits to shared files. One whole safe implementable group per session, no routine approval pauses.
+3. B01 reviews dependency DAG and merges accepted independent PRs individually into main in producer-before-consumer order; A05 financial prerequisites before dependent A08/A03/A04/A07 slices. A06 event interface before dependent producers; A01 authorization contract before dependent routes; A02 consent authority before enforcement. Cycles resolved through versioned additive interfaces, not bypasses. Exact-head synchronized mandatory CI and separate owner merge authorization apply. Do not merge blocked consumers or mark deferred jobs passed.
 4. B01 integrates remaining cross-domain patches and runs integrated acceptance, then B02 consolidated real-browser/platform acceptance, then B03 staging UAT/release evidence. No automatic deployment or live migration/financial activation. Browser batch obligations remain mandatory throughout.
 5. Each stream updates only its own tracker with file/function leases, dependency handoffs, blockers, implementation, exact SHA/run/job/test evidence and next action. B01 reconciles root and master requirements; A10 supplies audit findings, not duplicate task IDs. Preserve 32 parents, 25 residuals, 19 policy items and 18 old groups. Review all affected parent/residual mappings before closure.
 
