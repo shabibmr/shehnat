@@ -112,6 +112,17 @@ final class DiscoveryRepository {
       originCountryId: filters.origin,
       destinationCountryId: filters.destination,
     );
-    return readApprovedListingPage(json);
+    final (rows, more) = readApprovedListingPage(json);
+    // Reuse A01's exact server predicates; free-text matching remains
+    // server-owned because the result does not include all metadata names.
+    bool matches(String? selected, String actual) =>
+        selected == null || selected.toLowerCase() == actual.toLowerCase();
+    if (rows.any((row) =>
+        !matches(filters.category, row.categoryId) ||
+        !matches(filters.origin, row.originCountryId) ||
+        !matches(filters.destination, row.destinationCountryId))) {
+      throw ApiException(409, 'discovery_page_changed');
+    }
+    return (rows, more);
   }
 }

@@ -105,7 +105,7 @@ test('owner PR 139 draft exception selects only Web and preserves validation',()
     assert.deepEqual(iterationPlan({...draftPlan,app,prNumber:138,ordinal,cumulative:changed,iteration:changed}).selected,BUILD_PLATFORMS);
     assert.deepEqual(iterationPlan({...draftPlan,app,prNumber:139,draft:false,cumulative:changed,iteration:changed}).selected,BUILD_PLATFORMS);
     for(const event of ['push','workflow_dispatch']) assert.deepEqual(iterationPlan({...draftPlan,app,prNumber:139,event,cumulative:changed,iteration:changed}).selected,BUILD_PLATFORMS);
-    assert.throws(()=>iterationPlan({...draftPlan,app,prNumber:139,draft:false,synchronized:false}));
+    assert.throws(()=>iterationPlan({...draftPlan,app,prNumber:139,draft:false,synchronized:false,cumulative:changed,iteration:changed}));
   }
   assert.equal(iterationPlan({...draftPlan,prNumber:139,cumulative:[c('production/admin/src/a.ts')],iteration:[]}).mode,'not_applicable');
   assert.throws(()=>requirePlatformGate({mode:'iteration',validate:true,expected:{web:true,android:false,ios:false},actual:{web:'success',android:'skipped',ios:'skipped',validation:'success'},finalHeadSynchronized:true}),/DEFERRED/);

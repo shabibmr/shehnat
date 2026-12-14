@@ -125,6 +125,8 @@ class InvestorFixture {
   bool hideFundedListing=false;
   int listingReads=0;
   bool discoveryHasMore=false;
+  String? discoveryContradictField;
+  bool discoveryContradictContinuationOnly=false;
   final discoveryQueries = <Map<String, String>>[];
   final discoveryResponses = <String, Completer<void>>{};
   final discoveryRequested = <String, Completer<void>>{};
@@ -234,8 +236,13 @@ class InvestorFixture {
         }).toList();
         final offset = int.parse(params['offset'] ?? '0');
         final limit = discoveryHasMore ? 1 : 100;
+        final pageRows=rows.skip(offset).take(limit).toList();
+        final field=discoveryContradictField;
+        if(field!=null&&pageRows.isNotEmpty&&(!discoveryContradictContinuationOnly||offset>0)){
+          pageRows[0]={...pageRows.first,field:'different'};
+        }
         body = {
-          'items': rows.skip(offset).take(limit).toList(),
+          'items': pageRows,
           'hasMore': rows.length > offset + limit,
         };
       } else if (path == '/api/v1/listings/$fixtureListingId/funding') {
