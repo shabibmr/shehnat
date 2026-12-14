@@ -459,6 +459,19 @@ class ShipmentDetailPage extends StatelessWidget {
             message: 'Expected figures are projections, not guaranteed outcomes. Capital is at risk. Fees and profit or loss allocation follow the listing’s approved financial rules.',
           ),
           const SizedBox(height: 16),
+          const ShehnatPanel(
+            title: 'Risk and compliance information',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('The general capital-risk warning is not an investment-specific legal disclosure.'),
+                Text('Projected sale proceeds are for the listing, not an individual investor payout.'),
+                Text('Investment-specific risk disclosures, detailed fee terms and compliance approval evidence are not provided by the current listing disclosure.'),
+                Text('A financial rule reference alone does not establish Sharia approval or authorization to execute a financial transaction.'),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
           Text(
             'Approved terms reference: ${d.approvedVersionId}',
             style: Theme.of(c).textTheme.bodySmall,
