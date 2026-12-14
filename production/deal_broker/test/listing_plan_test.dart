@@ -14,6 +14,25 @@ ListingPlan plan(List<PlannedShipment> shipments,{String dest=b})=>ListingPlan(
   financialRuleVersionId:a,buyerName:'Synthetic buyer',buyerCountryId:b,
   shipments:shipments,documentVersionIds:[]);
 void main(){
+  test('published Step options carry exact item and version; no publication authority',(){
+    final item={'id':a,'templateId':b,'templateCode':'export','templateRevision':2,'templateName':'Export','sequence':1,'name':'Purchase','durationDays':2,'stageNo':1,'verificationRequired':true};
+    final page={'items':[item],'offset':0,'hasMore':false,'publicationAuthority':false};
+    final parsed=decodePublishedStepPage(page)!;
+    expect(parsed.items.single.templateRevision,2);
+    final row=parsed.items.single.toEditorStep();
+    expect(row['templateItemId'],a);expect(row['costCents'],'');expect(row['preserveTemplatePin'],false);
+    expect(()=>decodePublishedStepPage({...page,'publicationAuthority':true}),throwsFormatException);
+    expect(()=>decodePublishedStepPage({...page,'items':[item,item]}),throwsFormatException);
+  });
+  test('pinned save read-back rejects silent removal or changed copied fields',(){
+    final payload={'shipments':[{'steps':[{'name':'Purchase','durationDays':2,'stageNo':1,'verificationRequired':true,'templateItemId':a}]}]};
+    final row={'sequence_no':1,'name':'Purchase','planned_duration_days':2,'stage_no':1,'verification_required':true,'template_item_id':a};
+    Map<String,dynamic> detail(Map<String,dynamic> step)=>{'shipments':[{'shipment_number':1,'steps':[step]}]};
+    expect(()=>requireSavedTemplatePins(payload,detail(row)),returnsNormally);
+    expect(()=>requireSavedTemplatePins(payload,detail({...row,'template_item_id':null})),throwsStateError);
+    expect(()=>requireSavedTemplatePins(payload,detail({...row,'template_item_id':b})),throwsStateError);
+    expect(()=>requireSavedTemplatePins(payload,detail({...row,'planned_duration_days':3})),throwsStateError);
+  });
   test('explicit template item survives Step serialization; malformed pin rejected',(){
     final pinned=PlannedStep(name:'Pinned',ownerKind:'manager',durationDays:2,costCents:'1000',verificationRequired:true,stageNo:1,templateItemId:a);
     expect(pinned.toJson()['templateItemId'],a);

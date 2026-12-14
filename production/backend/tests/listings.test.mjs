@@ -28,6 +28,28 @@ assert.deepEqual(observation.finish(),[true],'201 must follow successful transac
  const unlinkedDoc=await call('POST','/api/v1/me/documents',token,{documentType:'listing_evidence',mimeType:'application/pdf',filename:'unlinked.pdf',base64:evidence.bytes.toString('base64')});assert.equal(unlinkedDoc.statusCode,201,unlinkedDoc.body);
  const plan={version:l.json().version,name:'Synthetic trade',categoryId:cat,originCountryId:origin,destinationCountryId:dest,managerCapitalPct:20,investorProfitPct:60,minimumInvestmentCents:'1000',financialRuleVersionId:rule,buyerName:'Synthetic buyer',buyerCountryId:dest,shipments:[shipment,shipment],documentVersionIds:[dv]};
  const saved=await call('PUT','/api/v1/me/listings/'+id+'/plan',token,plan);assert.equal(saved.statusCode,200,saved.body);assert.equal(saved.json().totals.target,'210000');
+ // Separate disposable draft: real restricted HTTP template binding and read-back.
+ const template=(await pool.query("INSERT INTO step_templates(code,revision,name) VALUES($1,1,'Synthetic pin fixture') RETURNING id",['cfg_pin_'+crypto.randomUUID()])).rows[0].id;
+ const pin=(await pool.query("INSERT INTO step_template_items(template_id,sequence_no,name,planned_duration_days,stage_id,verification_required) SELECT $1,1,'Stage 1',1,id,true FROM shipment_stages WHERE stage_no=1 RETURNING id",[template])).rows[0].id;
+ const extra=(await pool.query('SELECT public.trade_create_listing_draft($1) result',[userId])).rows[0].result;
+ const pinShipment={...shipment,steps:shipment.steps.map((st,i)=>i===0?{...st,templateItemId:pin}:st)};
+ const pinPlan={...plan,version:extra.version,shipments:[pinShipment],documentVersionIds:[]};
+ const pinUrl='/api/v1/me/listings/'+extra.id+'/plan';
+ const beforeOptions=await call('GET','/api/v1/meta/listing-options?templateOffset=0',token);assert.equal(beforeOptions.statusCode,200,beforeOptions.body);
+ assert.equal(beforeOptions.json().templatePage.items.some(x=>x.id===pin),false);
+ const draftDenied=await call('PUT',pinUrl,token,pinPlan);assert.equal(draftDenied.statusCode,422,draftDenied.body);
+ await pool.query("UPDATE step_templates SET status='published' WHERE id=$1",[template]);
+ const options=await call('GET','/api/v1/meta/listing-options?templateOffset=0',token);assert.equal(options.statusCode,200,options.body);assert.equal(options.headers['cache-control'],'no-store');
+ assert.equal(options.json().templatePage.publicationAuthority,false);assert.ok(options.json().templatePage.items.some(x=>x.id===pin&&x.templateId===template&&x.templateRevision===1));
+ const foreignOptions=await call('GET','/api/v1/meta/listing-options?templateOffset=0',other);assert.equal(foreignOptions.statusCode,200,foreignOptions.body);assert.equal(foreignOptions.json().templatePage,null);
+ const pinned=await call('PUT',pinUrl,token,pinPlan);assert.equal(pinned.statusCode,200,pinned.body);
+ const pinnedDetail=await call('GET','/api/v1/me/listings/'+extra.id,token);assert.equal(pinnedDetail.statusCode,200,pinnedDetail.body);assert.equal(pinnedDetail.json().shipments[0].steps[0].template_item_id,pin);
+ await pool.query("UPDATE step_templates SET status='retired' WHERE id=$1",[template]);
+ const retiredOptions=await call('GET','/api/v1/meta/listing-options?templateOffset=0',token);assert.equal(retiredOptions.statusCode,200,retiredOptions.body);assert.equal(retiredOptions.json().templatePage.items.some(x=>x.id===pin),false);
+ const unpin=await call('PUT',pinUrl,token,{...pinPlan,version:pinned.json().version,shipments:[shipment]});assert.equal(unpin.statusCode,422,unpin.body);
+ const retained=await call('PUT',pinUrl,token,{...pinPlan,version:pinned.json().version});assert.equal(retained.statusCode,200,retained.body);
+ const retainedDetail=await call('GET','/api/v1/me/listings/'+extra.id,token);assert.equal(retainedDetail.json().shipments[0].steps[0].template_item_id,pin);
+ assert.equal((await pool.query("SELECT has_function_privilege('shehnat_api_trade','public.configuration_candidate_template_publish(uuid,uuid,text,uuid,jsonb,jsonb,text)','EXECUTE') granted")).rows[0].granted,false);
  assert.equal((await call('GET','/api/v1/me/listings/'+id,other)).statusCode,404);
  const workflow=(await pool.query("SELECT id,status FROM approval_workflows WHERE code='listing_review' AND revision=1")).rows[0];
  if(workflow.status==='draft'){

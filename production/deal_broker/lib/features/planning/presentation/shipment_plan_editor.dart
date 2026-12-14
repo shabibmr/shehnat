@@ -74,7 +74,8 @@ class _EditorState extends State<_Editor>{
    PlanTotals? totals;
    try{final p=parseEditor(d);p.toJson();totals=p.estimate();}catch(_){}
    final shipments=rows(d,'shipments'),ids=d['documentVersionIds'] as List;
-   final hasPins=shipments.any((sh)=>rows(sh,'steps').any((st)=>st['templateItemId']!=null));
+   final hasPins=shipments.any((sh)=>rows(sh,'steps').any((st)=>st['preserveTemplatePin']==true));
+   final published=decodePublishedStepPage(s.options?['templatePage']);
    final rules=(s.options?['rules'] as List? ?? []).whereType<Map>().where((r)=>r['status']=='approved'||r['status']=='draft').toList();
    final stages=(s.options?['stages'] as List? ?? []).whereType<Map>().toList();
    return PopScope(canPop:allowPop||(!dirty&&!s.busy&&!picking),onPopInvokedWithResult:(didPop,result)async{
@@ -96,6 +97,14 @@ class _EditorState extends State<_Editor>{
          items:rules.map((r)=>DropdownMenuItem(value:r['id'] as String,child:Text('${r['code']} · ${r['revision']} · ${r['status']}'))).toList(),
          onChanged:enabled?(v)=>change(()=>d['financialRuleVersionId']=v):null),
      ])),
+     if(published!=null)ShehnatPanel(title:tr('Published Step options','خيارات الخطوات المنشورة'),child:Column(children:[
+       Text(tr('Select a published Step below when adding to a shipment. Owner, cost and evidence still require review.','اختر خطوة منشورة أدناه عند إضافتها إلى الشحنة. يجب مراجعة المسؤول والتكلفة والمستندات.')),
+       if(published.items.isEmpty)Text(tr('No compatible published Steps on this page.','لا توجد خطوات منشورة متوافقة في هذه الصفحة.')),
+       Wrap(children:[
+         button(tr('Previous','السابق'),enabled&&published.offset>0?()=>bloc.add(PlanningTemplatePage(published.offset-100)):null),
+         button(tr('Next','التالي'),enabled&&published.hasMore?()=>bloc.add(PlanningTemplatePage(published.offset+100)):null),
+       ]),
+     ])),
      for(final entry in shipments.asMap().entries)...[
        const SizedBox(height:ShehnatSpace.space2),
        ShehnatPanel(key:ObjectKey(entry.value),title:'${tr('Shipment','الشحنة')} ${entry.key+1}',child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
@@ -111,6 +120,10 @@ class _EditorState extends State<_Editor>{
          button(tr('Add product','إضافة منتج'),enabled&&rows(entry.value,'items').length<100?()=>change(()=>rows(entry.value,'items').add(item())):null),
          for(var j=0;j<rows(entry.value,'steps').length;j++)stepPanel(rows(entry.value,'steps'),j,stages,enabled),
          button(tr('Add step','إضافة خطوة'),enabled&&rows(entry.value,'steps').length<100?()=>change(()=>rows(entry.value,'steps').add(step())):null),
+         if(published!=null&&published.items.isNotEmpty)DropdownButton<String>(
+           value:null,isExpanded:true,hint:Text(tr('Add published template Step','إضافة خطوة من قالب منشور')),
+           items:published.items.map((t)=>DropdownMenuItem(value:t.id,child:Text('${t.templateCode} · v${t.templateRevision} · ${t.sequence}. ${t.name}',overflow:TextOverflow.ellipsis))).toList(),
+           onChanged:enabled&&rows(entry.value,'steps').length<100?(id){if(id!=null)change(()=>rows(entry.value,'steps').add(published.items.singleWhere((t)=>t.id==id).toEditorStep()));}:null),
          button(tr('Copy shipment template','نسخ قالب الشحنة'),enabled&&!hasPins&&shipments.length<20?()=>change(()=>shipments.add(Map<String,dynamic>.from(jsonDecode(jsonEncode(entry.value)) as Map))):null),
          button(tr('Remove shipment','حذف الشحنة'),enabled&&!hasPins?()=>change(()=>shipments.remove(entry.value)):null),
        ])),
@@ -136,7 +149,8 @@ class _EditorState extends State<_Editor>{
  Widget stepPanel(List<PlanJson> steps,int j,List<Map> stages,bool enabled){
    final st=steps[j];
    final pinned=st['templateItemId']!=null;
-   final canReorder=enabled&&!steps.any((s)=>s['templateItemId']!=null);
+   final canReorder=enabled&&!steps.any((s)=>s['preserveTemplatePin']==true);
+   final canRemove=enabled&&st['preserveTemplatePin']!=true&&!steps.skip(j+1).any((s)=>s['preserveTemplatePin']==true);
    return ShehnatPanel(key:ObjectKey(st),title:'${tr('Step','الخطوة')} ${j+1}',child:Column(children:[
      if(pinned)Text('${tr('Pinned template item','بند القالب المرتبط')}: ${st['templateItemId']}'),
      field(st,'name',tr('Step name','اسم الخطوة'),enabled&&!pinned),
@@ -153,7 +167,7 @@ class _EditorState extends State<_Editor>{
      Wrap(children:[
        button(tr('Move up','تحريك لأعلى'),canReorder&&j>0?()=>change(()=>steps.insert(j-1,steps.removeAt(j))):null),
        button(tr('Move down','تحريك لأسفل'),canReorder&&j<steps.length-1?()=>change(()=>steps.insert(j+1,steps.removeAt(j))):null),
-       button(tr('Remove step','حذف الخطوة'),canReorder?()=>change(()=>steps.removeAt(j)):null),
+       button(tr('Remove step','حذف الخطوة'),canRemove?()=>change(()=>steps.removeAt(j)):null),
      ]),
    ]));
  }

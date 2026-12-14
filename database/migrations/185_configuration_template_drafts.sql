@@ -402,4 +402,34 @@ BEGIN
  INSERT INTO public.audit_logs(actor_id,actor_kind,action,entity_type,entity_id,details) VALUES(p_actor,'user','listing.plan_saved','listing',l.id,jsonb_build_object('revision',rev));
  RETURN jsonb_build_object('id',l.id,'revision',rev,'version',l.version+1,'totals',jsonb_build_object('target',target::text,'sale',sale::text,'cycle',cycle,'gross',(sale-target)::text));
 END $;
+-- Published and listing-compatible Step options only. Reuse the exact existing
+-- approved-manager/listing.create predicate; never expose drafts or retired options.
+-- This read capability is not a publication or financial authority.
+CREATE FUNCTION public.configuration_published_step_items(p_actor uuid,p_offset integer)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $
+DECLARE items jsonb;
+BEGIN
+ IF p_offset IS NULL OR p_offset NOT BETWEEN 0 AND 100000 THEN RAISE EXCEPTION 'invalid template offset' USING ERRCODE='22023'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.parties p JOIN public.users u ON u.id=p.user_id
+ JOIN public.manager_profiles m ON m.party_id=p.id JOIN public.party_roles pr ON pr.party_id=p.id AND pr.role_code='manager' AND pr.status='active'
+ WHERE u.id=p_actor AND u.account_type='customer' AND u.status='active' AND p.status='active' AND p.kyc_status='approved'
+ AND EXISTS(SELECT 1 FROM public.user_roles ur JOIN public.roles r ON r.id=ur.role_id AND r.is_active JOIN public.role_permissions rp ON rp.role_id=r.id JOIN public.permissions pm ON pm.id=rp.permission_id WHERE ur.user_id=u.id AND ur.revoked_at IS NULL AND pm.code='listing.create')
+ AND NOT EXISTS(SELECT 1 FROM public.party_restrictions x WHERE x.party_id=p.id AND x.restriction_type IN ('listing_block','account_suspension') AND x.effective_from<=statement_timestamp() AND (x.effective_to IS NULL OR x.effective_to>statement_timestamp()) AND x.released_at IS NULL))
+ THEN RAISE EXCEPTION 'manager_required' USING ERRCODE='42501'; END IF;
+ SELECT coalesce(jsonb_agg(q.item ORDER BY q.code,q.revision,q.sequence_no,q.id),'[]'::jsonb) INTO items
+ FROM (SELECT t.code,t.revision,i.sequence_no,i.id,
+ jsonb_build_object('id',i.id,'templateId',t.id,'templateCode',t.code,'templateRevision',t.revision,
+ 'templateName',t.name,'sequence',i.sequence_no,'name',i.name,'durationDays',i.planned_duration_days,
+ 'stageNo',s.stage_no,'verificationRequired',i.verification_required) item
+ FROM public.step_templates t JOIN public.step_template_items i ON i.template_id=t.id
+ LEFT JOIN public.shipment_stages s ON s.id=i.stage_id
+ WHERE t.status='published' AND i.planned_duration_days BETWEEN 0 AND 365
+ AND length(i.name) BETWEEN 1 AND 200 AND i.name=btrim(i.name)
+ AND (i.stage_id IS NULL OR s.stage_no BETWEEN 1 AND 5)
+ ORDER BY t.code,t.revision,i.sequence_no,i.id OFFSET p_offset LIMIT 101) q;
+ RETURN jsonb_build_object('items',CASE WHEN jsonb_array_length(items)>100 THEN items-100 ELSE items END,
+ 'offset',p_offset,'hasMore',jsonb_array_length(items)>100 AND p_offset<100000,'publicationAuthority',false);
+END $;
+REVOKE ALL ON FUNCTION public.configuration_published_step_items(uuid,integer) FROM PUBLIC,shehnat_api_staff_review;
+GRANT EXECUTE ON FUNCTION public.configuration_published_step_items(uuid,integer) TO shehnat_api_trade;
 COMMIT;
