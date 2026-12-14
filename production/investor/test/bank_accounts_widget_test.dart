@@ -77,6 +77,50 @@ void main(){
     expect(f.ownBankReads,0);
   });
 
+  testWidgets('approved investor can continue from KYC status to bank setup',(tester) async {
+    final f=InvestorFixture()
+      ..ownBanks=[{...bank('bank-1','Fixture Bank','1234','verified'),'bankBranch':'Main branch'}];
+    final router=await start(tester,f);
+    router.go('/kyc/status');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('screen-REG-12')),findsOneWidget);
+    await press(tester,find.text('Set up verified bank accounts'));
+    expect(find.byKey(const Key('screen-WAL-04')),findsOneWidget);
+    expect(find.text('•••• 1234 · Verified · Main branch'),findsOneWidget);
+    expect(f.ownBankReads,greaterThan(0));
+  });
+
+  testWidgets('pending KYC status does not offer bank setup',(tester) async {
+    final f=InvestorFixture(verified:false);
+    final router=await start(tester,f);
+    router.go('/kyc/status');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('screen-REG-12')),findsOneWidget);
+    expect(find.text('Set up verified bank accounts'),findsNothing);
+    expect(f.ownBankReads,0);
+  });
+
+  test('branch metadata is optional and trimmed before submission',(){
+    final withBranch=NewBankAccount(countryId:request.countryId,bankName:request.bankName,
+      holderName:request.holderName,bankBranch:' Main branch ',iban:request.iban,
+      accountNumber:request.accountNumber,swiftCode:request.swiftCode,proofName:request.proofName,
+      proofBytes:request.proofBytes);
+    expect(withBranch.body('proof')['bankBranch'],'Main branch');
+    expect(request.body('proof').containsKey('bankBranch'),isFalse);
+    expect(OwnBankAccount.fromJson({...bank('bank-1','Bank','1234','pending'),
+      'bankBranch':'Main branch'}).bankBranch,'Main branch');
+    expect(OwnBankAccount.fromJson(bank('bank-1','Bank','1234','pending')).bankBranch,isNull);
+  });
+
+  test('explains a server-rejected IBAN jurisdiction without reporting success',() async {
+    final f=InvestorFixture()..addBankError='iban_country_mismatch';
+    final cubit=BankAccountsCubit(InvestorApi(f.client()),isCurrent:()=>true);
+    await cubit.load();
+    expect(await cubit.add(request),isFalse);
+    expect(cubit.state.message,'The IBAN country does not match the selected bank country.');
+    await cubit.close();
+  });
+
   group('submitting an account',(){
     test('uploads the proof first, then sends the account that uses it',() async{
       final f=InvestorFixture();

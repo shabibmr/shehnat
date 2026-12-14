@@ -1428,6 +1428,7 @@ export interface paths {
                         "application/json": {
                             items: {
                                 accountHolderName: string;
+                                bankBranch: string | null;
                                 bankCountryId: string;
                                 bankName: string;
                                 decisionReason: string | null;
@@ -1574,6 +1575,7 @@ export interface paths {
                     "application/json": {
                         accountHolderName: string;
                         accountNumber?: string;
+                        bankBranch?: string;
                         bankCountryId: string;
                         bankName: string;
                         iban?: string;
@@ -8700,6 +8702,7 @@ export interface paths {
                         "application/json": {
                             accountHolderName: string;
                             accountNumber: string | null;
+                            bankBranch: string | null;
                             bankCountry: string;
                             bankName: string;
                             decisionReason: string | null;
