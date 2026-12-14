@@ -115,7 +115,7 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
   const scopedGate='finance.v11_scoped_settlement_locking_enabled';
   assert.equal((await owner.query('SELECT public.v11_scoped_settlement_locking_enabled() enabled')).rows[0].enabled,false);
   // Verify installed row and truncate guards for every mapped source table.
-  const writerTables=["contribution_refunds","contributions","expense_overrun_requests","expense_payments","external_incoming_payment_claims","funding_requests","ledger_entries","listing_cancellations","listing_expense_retention_commitments","listing_parties","listing_shareholder_approvals","listing_versions","listings","sale_external_payment_registry","sale_payment_exception_verifications","sale_payment_exceptions","sale_proceeds_utilizations","settlement_allocations","settlement_diagnostic_revisions","settlement_distributions","settlement_expense_liability_evidence","settlement_preparation_evidence","settlement_preparation_evidence_reviews","settlement_v11_allocation_candidates","settlement_v11_candidate_reviews","settlement_v11_execution_receipts","settlement_v11_financial_decisions","settlement_v11_recovery_receipt_requests","settlement_v11_recovery_receipts","settlement_versions","settlements","shipment_amendment_requests","shipment_change_events","shipment_execution_runs","shipment_expenses","shipment_incident_reports","shipment_plan_changes","shipment_receipt_requests","shipment_resolutions","shipment_sale_evidence","shipment_sale_receipts","shipment_sale_shortfalls","shipment_sales","shipment_stage_history","shipment_step_requirements","shipment_steps","shipments"];
+  const writerTables=["contribution_refunds","contributions","expense_overrun_requests","expense_payments","external_incoming_payment_claims","funding_requests","ledger_entries","listing_cancellations","listing_expense_retention_commitments","listing_parties","listing_shareholder_approvals","listing_versions","listings","sale_external_payment_registry","sale_payment_exception_verifications","sale_payment_exceptions","sale_proceeds_utilizations","settlement_allocations","settlement_diagnostic_revisions","settlement_distributions","settlement_expense_liability_evidence","settlement_preparation_evidence","settlement_preparation_evidence_reviews","settlement_v11_allocation_candidates","settlement_v11_candidate_reviews","settlement_v11_correction_candidates","settlement_v11_correction_reviews","settlement_v11_execution_receipts","settlement_v11_financial_decisions","settlement_v11_late_recovery_approvals","settlement_v11_late_recovery_candidates","settlement_v11_late_recovery_executions","settlement_v11_recoverables","settlement_v11_recovery_receipt_identities","settlement_v11_recovery_receipt_requests","settlement_v11_recovery_receipts","settlement_v11_shortfall_source_reviews","settlement_v11_shortfall_sources","settlement_versions","settlements","shipment_amendment_requests","shipment_change_events","shipment_execution_runs","shipment_expenses","shipment_incident_reports","shipment_plan_changes","shipment_receipt_requests","shipment_resolutions","shipment_sale_evidence","shipment_sale_receipts","shipment_sale_shortfalls","shipment_sales","shipment_stage_history","shipment_step_requirements","shipment_steps","shipments"];
   const installed=(await owner.query("SELECT c.relname table_name,t.tgname,t.tgenabled FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid JOIN pg_namespace ns ON ns.oid=c.relnamespace WHERE ns.nspname='public' AND NOT t.tgisinternal AND t.tgname IN ('a_v11_listing_writer','a_v11_writer_truncate') ORDER BY c.relname,t.tgname")).rows;
   assert.deepEqual(installed,writerTables.flatMap(table_name=>['a_v11_listing_writer','a_v11_writer_truncate'].map(tgname=>({table_name,tgname,tgenabled:'O'}))));
   const blocker=await owner.connect(),competitor=await owner.connect();
@@ -274,6 +274,14 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
   const evidence=(await owner.query("SELECT dv.id,dv.sha256::text sha FROM public.shipment_sale_evidence e JOIN public.shipments sh ON sh.id=e.shipment_id JOIN public.document_versions dv ON dv.id=e.document_version_id JOIN public.documents d ON d.id=dv.document_id WHERE sh.listing_version_id=$1 AND dv.scan_status='clean' AND d.status='active' ORDER BY dv.id LIMIT 1",[original.listingVersionId])).rows[0];
   assert.ok(evidence);assert.match(evidence.sha,/^[0-9a-f]{64}$/);
   const durableArgs=[n.maker,randomUUID(),executed.settlementId,beneficiary,corrected,evidence.sha,'Disposable listing-bound correction'];
+  // Hold only the scoped advisory key, not a listing row or global
+  // metadata lock, so the failure proves the new writer barrier.
+  const exclusiveWriter='SELECT pg_advisory_xact_lock(public.v11_listing_writer_key($1))';
+  const correctionBarrier=await owner.connect();
+  try{
+   await correctionBarrier.query('BEGIN');await correctionBarrier.query(exclusiveWriter,[n.listing_id]);
+   await assert.rejects(owner.query(captureSql,durableArgs),e=>e.code==='55P03'&&/listing financial writer busy/.test(e.message));
+  }finally{await correctionBarrier.query('ROLLBACK').catch(()=>{});correctionBarrier.release()}
   const durable=(await owner.query(captureSql,durableArgs)).rows[0].result;
   const durableReview=[n.finance_id,durable.adjustmentId,durable.candidateHash,'evidence_examined','Disposable recognition examination'];
   const recognizeSql='SELECT public.approve_settlement_v11_recoverable($1,$2,$3,$4,$5) result';
@@ -283,6 +291,9 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
   try{
    const beforeReview=await correctionCounts();
    await tx.query('BEGIN');
+   await second.query('BEGIN');await second.query(exclusiveWriter,[n.listing_id]);
+   await reject(reviewSql,durableReview,e=>e.code==='55P03'&&/listing financial writer busy/.test(e.message));
+   await second.query('ROLLBACK');
    const examined=(await tx.query(reviewSql,durableReview)).rows[0].result;
    await second.query('BEGIN');await second.query("SET LOCAL lock_timeout='250ms'");
    await assert.rejects(second.query(reviewSql,durableReview),e=>e.code==='55P03');
@@ -304,6 +315,9 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
    await tx.query("UPDATE public.system_settings SET value='true'::jsonb WHERE key=$1",[recognitionGate]);
    await reject(recognizeSql,[n.maker,...recognizeArgs.slice(1)],/independent financial approver required/);
    await reject(recognizeSql,[...recognizeArgs.slice(0,3),randomUUID(),recognizeArgs[4]],/clean listing-bound correction evidence required/);
+   await second.query('BEGIN');await second.query(exclusiveWriter,[n.listing_id]);
+   await reject(recognizeSql,recognizeArgs,e=>e.code==='55P03'&&/listing financial writer busy/.test(e.message));
+   await second.query('ROLLBACK');
    const recognized=(await tx.query(recognizeSql,recognizeArgs)).rows[0].result;
    assert.equal(recognized.recognizedCents,'1');assert.equal(recognized.receivableRecognized,true);
    assert.equal(recognized.generalLedgerPosted,false);assert.equal(recognized.collectionAuthorized,false);assert.equal(recognized.postingAuthorized,false);assert.equal(recognized.offsetApplied,false);
@@ -602,9 +616,15 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
   let durableSfCapture,durableSfReview;
   try{
    await tx.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+   await reviewRace.query('BEGIN');await reviewRace.query(exclusiveWriter,[sf.listing_id]);
+   await reject(captureShortfall,captureArgsSf,e=>e.code==='55P03'&&/listing financial writer busy/.test(e.message));
+   await reviewRace.query('ROLLBACK');
    durableSfCapture=(await tx.query(captureShortfall,captureArgsSf)).rows[0].result;
    await tx.query('COMMIT');
    await tx.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+   await reviewRace.query('BEGIN');await reviewRace.query(exclusiveWriter,[sf.listing_id]);
+   await reject(reviewShortfall,reviewArgsSf,e=>e.code==='55P03'&&/listing financial writer busy/.test(e.message));
+   await reviewRace.query('ROLLBACK');
    durableSfReview=(await tx.query(reviewShortfall,reviewArgsSf)).rows[0].result;
    await reviewRace.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
    await reviewRace.query("SET LOCAL lock_timeout='250ms'");

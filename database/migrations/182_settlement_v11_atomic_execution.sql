@@ -101,7 +101,8 @@ BEGIN
  'shipment_amendment_requests','shipment_change_events','shipment_execution_runs','shipment_expenses',
  'shipment_incident_reports','shipment_plan_changes','shipment_receipt_requests','shipment_resolutions',
  'shipment_sale_evidence','shipment_sale_receipts','shipment_sale_shortfalls','shipment_sales',
- 'shipment_stage_history','shipment_stages','shipment_steps','shipments','system_settings','user_roles','users'
+ 'shipment_stage_history','shipment_stages','shipment_steps','shipments','system_settings','user_roles','users',
+ 'sale_payment_exception_verifications','settlement_v11_correction_candidates','settlement_v11_correction_reviews','settlement_v11_late_recovery_approvals','settlement_v11_late_recovery_candidates','settlement_v11_late_recovery_executions','settlement_v11_recoverables','settlement_v11_recovery_receipt_identities','settlement_v11_recovery_receipt_requests','settlement_v11_recovery_receipts','settlement_v11_shortfall_source_reviews','settlement_v11_shortfall_sources','shipment_step_requirements'
  ]::text[]) ORDER BY 1 LOOP
   EXECUTE format('LOCK TABLE public.%I IN SHARE ROW EXCLUSIVE MODE NOWAIT',tab);
  END LOOP;

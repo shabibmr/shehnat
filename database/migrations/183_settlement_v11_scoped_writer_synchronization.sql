@@ -23,8 +23,8 @@ $$;
 REVOKE ALL ON FUNCTION public.v11_listing_writer_key(uuid) FROM PUBLIC,shehnat_api_trade;
 
 -- Resolve existing immutable FK paths, not a caller-provided listing claim.
--- Only ordinary source tables and the already-typed late receipt identities
--- are in scope here. Global mutable rule/config/evidence/authority tables are
+-- Ordinary source tables and typed correction, shortfall and recovery records
+-- use the same barrier. Global mutable rule/config/evidence/authority tables are
 -- separately protected by compatible SHARE table locks during execution.
 CREATE FUNCTION public.v11_resolve_writer_listing(p_table text,p_row jsonb) RETURNS uuid
 LANGUAGE plpgsql STABLE SET search_path=pg_catalog,public,pg_temp AS $$
@@ -38,6 +38,29 @@ BEGIN
  ELSIF p_table IN ('shipment_receipt_requests','shipment_sale_shortfalls','sale_payment_exceptions') THEN sale_id_v:=(p_row->>'sale_id')::uuid;
  ELSIF p_table IN ('settlement_v11_recovery_receipt_requests','settlement_v11_recovery_receipts') THEN
   SELECT listing_id INTO STRICT lid FROM public.settlements WHERE id=(p_row->>'settlement_id')::uuid;
+ ELSIF p_table IN ('settlement_v11_correction_candidates','settlement_v11_late_recovery_candidates') THEN
+  SELECT listing_id INTO STRICT lid FROM public.settlements WHERE id=(p_row->>'settlement_id')::uuid;
+ ELSIF p_table IN ('settlement_v11_correction_reviews','settlement_v11_recoverables') THEN
+  SELECT s.listing_id INTO STRICT lid FROM public.settlement_v11_correction_candidates c JOIN public.settlements s ON s.id=c.settlement_id
+  WHERE c.adjustment_id=(p_row->>'adjustment_id')::uuid;
+ ELSIF p_table IN ('settlement_v11_late_recovery_approvals','settlement_v11_late_recovery_executions') THEN
+  SELECT s.listing_id INTO STRICT lid FROM public.settlement_v11_late_recovery_candidates c JOIN public.settlements s ON s.id=c.settlement_id
+  WHERE c.receipt_id=(p_row->>'receipt_id')::uuid;
+ ELSIF p_table='settlement_v11_recovery_receipt_identities' THEN
+  IF p_row->>'legacy_receipt_id' IS NOT NULL THEN
+   SELECT shipment_id INTO STRICT sid FROM public.shipment_sale_receipts WHERE id=(p_row->>'legacy_receipt_id')::uuid;
+  ELSE
+   SELECT s.listing_id INTO STRICT lid FROM public.settlement_v11_recovery_receipts r JOIN public.settlements s ON s.id=r.settlement_id
+   WHERE r.id=(p_row->>'recovery_receipt_id')::uuid;
+  END IF;
+ ELSIF p_table='settlement_v11_shortfall_sources' THEN
+  lid:=(p_row->>'listing_id')::uuid;
+  SELECT sale_id INTO STRICT sale_id_v FROM public.shipment_sale_shortfalls WHERE id=(p_row->>'shortfall_id')::uuid;
+  IF NOT EXISTS(SELECT 1 FROM public.shipment_sales x JOIN public.shipments h ON h.id=x.shipment_id JOIN public.listing_versions v ON v.id=h.listing_version_id
+   WHERE x.id=sale_id_v AND v.listing_id=lid) THEN RAISE EXCEPTION 'shortfall writer listing mismatch' USING ERRCODE='23514'; END IF;
+ ELSIF p_table='settlement_v11_shortfall_source_reviews' THEN
+  SELECT listing_id INTO STRICT lid FROM public.settlement_v11_shortfall_sources
+  WHERE shortfall_id=(p_row->>'shortfall_id')::uuid AND source_hash=p_row->>'source_hash';
  ELSIF p_table='ledger_entries' THEN
   SELECT * INTO STRICT account_row FROM public.ledger_accounts WHERE id=(p_row->>'account_id')::uuid;
   IF account_row.kind<>'escrow' THEN RETURN NULL; END IF;
@@ -136,7 +159,7 @@ REVOKE ALL ON FUNCTION public.v11_guard_writer_truncate() FROM PUBLIC,shehnat_ap
 DO $$
 DECLARE tab text;
 BEGIN
- FOREACH tab IN ARRAY ARRAY['listings','listing_versions','ledger_entries','expense_payments','sale_proceeds_utilizations','sale_external_payment_registry','external_incoming_payment_claims','sale_payment_exception_verifications','shipment_amendment_requests','shipment_change_events','shipment_step_requirements','settlement_distributions','funding_requests','contributions','contribution_refunds','listing_cancellations','expense_overrun_requests','listing_expense_retention_commitments','settlement_diagnostic_revisions','settlement_preparation_evidence','settlement_v11_financial_decisions','settlement_v11_execution_receipts','settlements','settlement_versions','settlement_allocations','listing_parties','listing_shareholder_approvals','shipments','shipment_steps','shipment_stage_history','shipment_execution_runs','shipment_expenses','shipment_sales','shipment_sale_receipts','shipment_sale_evidence','shipment_resolutions','shipment_incident_reports','shipment_plan_changes','settlement_preparation_evidence_reviews','settlement_expense_liability_evidence','settlement_v11_allocation_candidates','settlement_v11_candidate_reviews','shipment_receipt_requests','shipment_sale_shortfalls','sale_payment_exceptions','settlement_v11_recovery_receipt_requests','settlement_v11_recovery_receipts'] LOOP
+ FOREACH tab IN ARRAY ARRAY['listings','listing_versions','ledger_entries','expense_payments','sale_proceeds_utilizations','sale_external_payment_registry','external_incoming_payment_claims','sale_payment_exception_verifications','shipment_amendment_requests','shipment_change_events','shipment_step_requirements','settlement_distributions','funding_requests','contributions','contribution_refunds','listing_cancellations','expense_overrun_requests','listing_expense_retention_commitments','settlement_diagnostic_revisions','settlement_preparation_evidence','settlement_v11_financial_decisions','settlement_v11_execution_receipts','settlements','settlement_versions','settlement_allocations','listing_parties','listing_shareholder_approvals','shipments','shipment_steps','shipment_stage_history','shipment_execution_runs','shipment_expenses','shipment_sales','shipment_sale_receipts','shipment_sale_evidence','shipment_resolutions','shipment_incident_reports','shipment_plan_changes','settlement_preparation_evidence_reviews','settlement_expense_liability_evidence','settlement_v11_allocation_candidates','settlement_v11_candidate_reviews','shipment_receipt_requests','shipment_sale_shortfalls','sale_payment_exceptions','settlement_v11_recovery_receipt_requests','settlement_v11_recovery_receipts','settlement_v11_correction_candidates','settlement_v11_correction_reviews','settlement_v11_recoverables','settlement_v11_late_recovery_candidates','settlement_v11_late_recovery_approvals','settlement_v11_late_recovery_executions','settlement_v11_recovery_receipt_identities','settlement_v11_shortfall_sources','settlement_v11_shortfall_source_reviews'] LOOP
   EXECUTE format('CREATE TRIGGER a_v11_listing_writer BEFORE INSERT OR UPDATE OR DELETE ON public.%I FOR EACH ROW EXECUTE FUNCTION public.v11_guard_listing_writer()',tab);
   EXECUTE format('CREATE TRIGGER a_v11_writer_truncate BEFORE TRUNCATE ON public.%I FOR EACH STATEMENT EXECUTE FUNCTION public.v11_guard_writer_truncate()',tab);
  END LOOP;
