@@ -48,3 +48,10 @@ test('worker recovers acquisition failure and uses a fresh restricted session',a
  await runLocalWorker({async connect(){if(++attempts===1)throw Error('transient private failure');return client}},abort.signal,s=>{reports.push(s);if(s==='registration_idle')abort.abort()},undefined,2);
  assert.equal(attempts,2);assert.equal(calls,3);assert.deepEqual(reports,['worker_error','registration_idle']);assert.deepEqual(releases,[false]);
 });
+
+test('failed queue sample remains due on the next supervised cycle',async()=>{
+ const abort=new AbortController(),reports=[],releases=[];let samples=0;
+ const client={async query(sql){if(sql.includes('outbox_queue_health() result')){samples++;throw Error('private sample failure')}if(sql.includes(' AS safe'))return {rows:[{safe:true}]};return {rows:[Object.fromEntries(['direct','worker','safe_roles','not_database_owner','no_privileged_commands','no_raw_access','commands'].map(k=>[k,true]))]}},release(discard){releases.push(discard)}};
+ await runLocalWorker({async connect(){return client}},abort.signal,s=>{reports.push(s);if(s==='worker_error'&&samples===2)abort.abort();if(s==='registration_idle')abort.abort()},()=>assert.fail('failed sample observed'),3);
+ assert.equal(samples,2);assert.deepEqual(reports,['queue_failed','worker_error','queue_failed','worker_error']);assert.deepEqual(releases,[true,true]);
+});

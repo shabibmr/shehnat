@@ -33,7 +33,7 @@ export async function runLocalWorker(pool:Pick<Pool,'connect'>,signal:AbortSigna
    let stage='registration';
    try{
     if(observeQueue&&performance.now()>=nextQueueSample){
-     nextQueueSample=performance.now()+30000;stage='queue';observeQueue(await readOutboxQueueHealth(client));report('queue_sampled');stage='registration';
+     stage='queue';observeQueue(await readOutboxQueueHealth(client));report('queue_sampled');nextQueueSample=performance.now()+30000;stage='registration';
     }
     if(signal.aborted)break;
     const delivered=await deliverRegistrationInApp(client);report(delivered?'registration_delivered':'registration_idle');
