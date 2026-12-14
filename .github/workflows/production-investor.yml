@@ -104,7 +104,7 @@ jobs:
   web-acceptance:
     name: Investor web acceptance policy gate
     needs: [native-policy, investor]
-    if: always()
+    if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
