@@ -225,7 +225,7 @@ void main() {
     await tester.pumpAndSettle();
     f.failStatementPage=true;
     await click(tester,'Load more transactions');
-    expect(find.text('Unable to load older records'),findsOneWidget);
+    expect(find.text('Unable to load more records'),findsOneWidget);
     f.failStatementPage=false;
     await click(tester,'Retry loading more transactions');
     expect(f.statementQueries.any((q)=>q['before']=='00000000-0000-4000-8000-000000000003'),isTrue);
