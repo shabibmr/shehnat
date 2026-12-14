@@ -192,4 +192,98 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.configuration_candidate_template_outcome(uuid,uuid,text,text,text,text,jsonb,jsonb,text) FROM PUBLIC,shehnat_api_staff_review;
 GRANT EXECUTE ON FUNCTION public.configuration_candidate_template_outcome(uuid,uuid,text,text,text,text,jsonb,jsonb,text) TO shehnat_api_staff_review;
+
+-- Publication lifecycle candidate for disposable verification ONLY.
+-- No application capability is granted until reviewer/publication policy is approved.
+CREATE TABLE public.configuration_template_publications (
+ actor_id uuid NOT NULL REFERENCES public.users(id) ON DELETE RESTRICT,
+ request_id uuid NOT NULL,
+ kind text NOT NULL CHECK(kind IN ('workflow','step')),
+ template_id uuid NOT NULL,
+ maker_id uuid NOT NULL REFERENCES public.users(id) ON DELETE RESTRICT,
+ command jsonb NOT NULL CHECK(jsonb_typeof(command)='object'),
+ result jsonb NOT NULL CHECK(jsonb_typeof(result)='object'),
+ created_at timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY(actor_id,request_id), UNIQUE(kind,template_id), CHECK(actor_id<>maker_id)
+);
+ALTER TABLE public.configuration_template_publications ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.configuration_template_publications FROM PUBLIC,shehnat_api_staff_review;
+CREATE TRIGGER configuration_template_publication_immutable BEFORE UPDATE OR DELETE ON public.configuration_template_publications FOR EACH ROW EXECUTE FUNCTION public.configuration_evidence_immutable();
+CREATE TRIGGER configuration_template_publication_no_truncate BEFORE TRUNCATE ON public.configuration_template_publications FOR EACH STATEMENT EXECUTE FUNCTION public.configuration_evidence_immutable();
+
+CREATE FUNCTION public.configuration_candidate_template_publish(
+ p_actor uuid,p_request uuid,p_kind text,p_id uuid,p_expected jsonb,p_previous jsonb,p_reason text)
+RETURNS jsonb LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE d jsonb; prev jsonb; published jsonb; cmd jsonb; result jsonb;
+ prior public.configuration_template_publications%ROWTYPE;
+ maker uuid; maker_count bigint; previous_id uuid; latest_id uuid; v_code text;
+BEGIN
+ -- Synthetic two-owner candidate; not an approved production authority mapping.
+ PERFORM public.configuration_candidate_owner(p_actor);
+ IF current_setting('transaction_isolation')<>'read committed' THEN RAISE EXCEPTION 'configuration commands require read committed' USING ERRCODE='25001'; END IF;
+ IF p_request IS NULL OR p_id IS NULL OR p_kind IS NULL OR p_kind NOT IN ('workflow','step')
+ OR jsonb_typeof(p_expected) IS DISTINCT FROM 'object'
+ OR (p_previous IS NOT NULL AND jsonb_typeof(p_previous) IS DISTINCT FROM 'object')
+ OR length(btrim(coalesce(p_reason,''))) NOT BETWEEN 1 AND 1000 THEN RAISE EXCEPTION 'invalid publication command' USING ERRCODE='22023'; END IF;
+ cmd:=jsonb_build_object('kind',p_kind,'id',p_id,'expected',p_expected,'previous',p_previous,'reason',btrim(p_reason));
+ PERFORM pg_advisory_xact_lock(hashtextextended('configuration-template-publish:'||p_actor::text||':'||p_request::text,0));
+ SELECT * INTO prior FROM public.configuration_template_publications x WHERE x.actor_id=p_actor AND x.request_id=p_request;
+ IF FOUND THEN
+  IF prior.command IS DISTINCT FROM cmd THEN RAISE EXCEPTION 'publication request conflict' USING ERRCODE='23505'; END IF;
+  RETURN prior.result;
+ END IF;
+ IF p_kind='workflow' THEN LOCK TABLE public.approval_workflows,public.approval_workflow_steps IN SHARE ROW EXCLUSIVE MODE;
+ ELSE LOCK TABLE public.step_templates,public.step_template_items IN SHARE ROW EXCLUSIVE MODE; END IF;
+ d:=public.configuration_candidate_template_snapshot(p_kind,p_id);
+ IF d IS NULL OR d->>'status'<>'draft' OR d IS DISTINCT FROM p_expected THEN RAISE EXCEPTION 'stale publication draft' USING ERRCODE='40001'; END IF;
+ -- Only a draft created by our immutable recorded command may be published.
+ SELECT count(*) INTO maker_count FROM public.configuration_template_draft_receipts x WHERE x.result=d;
+ IF maker_count<>1 THEN RAISE EXCEPTION 'unbound publication draft' USING ERRCODE='40001'; END IF;
+ SELECT x.actor_id INTO maker FROM public.configuration_template_draft_receipts x WHERE x.result=d;
+ IF maker=p_actor THEN RAISE EXCEPTION 'maker cannot publish own draft' USING ERRCODE='42501'; END IF;
+ v_code:=d->>'code';
+ IF jsonb_array_length(d->'items') NOT BETWEEN 1 AND 100 THEN RAISE EXCEPTION 'invalid publication item count' USING ERRCODE='22023'; END IF;
+ IF p_kind='workflow' THEN
+  SELECT w.id INTO latest_id FROM public.approval_workflows w WHERE w.code=v_code ORDER BY w.revision DESC LIMIT 1;
+  SELECT w.id INTO previous_id FROM public.approval_workflows w WHERE w.code=v_code AND w.status='published';
+  -- A second published code for the same subject could change consumer routing.
+  IF EXISTS(SELECT 1 FROM public.approval_workflows w WHERE w.status='published' AND w.subject_type=d->>'subjectType' AND w.code<>v_code) THEN
+   RAISE EXCEPTION 'ambiguous published workflow subject' USING ERRCODE='40001';
+  END IF;
+  LOCK TABLE public.roles,public.role_permissions,public.permissions IN SHARE MODE;
+  IF EXISTS(SELECT 1 FROM public.approval_workflow_steps s WHERE s.workflow_id=p_id AND (NOT s.maker_checker OR NOT EXISTS(
+    SELECT 1 FROM public.roles r JOIN public.role_permissions rp ON rp.role_id=r.id WHERE r.id=s.required_role_id AND r.is_active AND rp.permission_id=s.required_permission_id))) THEN
+   RAISE EXCEPTION 'invalid current workflow authority' USING ERRCODE='22023';
+  END IF;
+ ELSE
+  SELECT t.id INTO latest_id FROM public.step_templates t WHERE t.code=v_code ORDER BY t.revision DESC LIMIT 1;
+  SELECT t.id INTO previous_id FROM public.step_templates t WHERE t.code=v_code AND t.status='published';
+  IF EXISTS(SELECT 1 FROM public.step_template_items i WHERE i.template_id=p_id AND i.stage_id IS NOT NULL AND NOT EXISTS(
+   SELECT 1 FROM public.shipment_stages s WHERE s.id=i.stage_id AND s.stage_no BETWEEN 1 AND 5)) THEN RAISE EXCEPTION 'invalid publication Stage' USING ERRCODE='22023'; END IF;
+ END IF;
+ IF latest_id IS DISTINCT FROM p_id THEN RAISE EXCEPTION 'newer template revision exists' USING ERRCODE='40001'; END IF;
+ IF previous_id IS NOT NULL THEN prev:=public.configuration_candidate_template_snapshot(p_kind,previous_id); END IF;
+ IF prev IS DISTINCT FROM p_previous THEN RAISE EXCEPTION 'stale published predecessor' USING ERRCODE='40001'; END IF;
+ -- Existing requests/shipments keep their version IDs; never rewrite child rows.
+ IF p_kind='workflow' THEN
+  IF previous_id IS NOT NULL THEN UPDATE public.approval_workflows SET status='retired' WHERE id=previous_id; END IF;
+  UPDATE public.approval_workflows SET status='published',published_at=statement_timestamp() WHERE id=p_id;
+ ELSE
+  IF previous_id IS NOT NULL THEN UPDATE public.step_templates SET status='retired' WHERE id=previous_id; END IF;
+  UPDATE public.step_templates SET status='published' WHERE id=p_id;
+ END IF;
+ published:=public.configuration_candidate_template_snapshot(p_kind,p_id);
+ IF published IS DISTINCT FROM jsonb_set(d,'{status}','"published"'::jsonb) THEN RAISE EXCEPTION 'publication snapshot mismatch' USING ERRCODE='55000'; END IF;
+ IF previous_id IS NOT NULL AND public.configuration_candidate_template_snapshot(p_kind,previous_id) IS DISTINCT FROM jsonb_set(prev,'{status}','"retired"'::jsonb) THEN
+  RAISE EXCEPTION 'retirement snapshot mismatch' USING ERRCODE='55000'; END IF;
+ result:=jsonb_build_object('makerId',maker,'reviewerId',p_actor,'before',d,'published',published,'previous',prev,
+  'retired',CASE WHEN previous_id IS NULL THEN NULL ELSE public.configuration_candidate_template_snapshot(p_kind,previous_id) END,'executionAuthority',false);
+ INSERT INTO public.configuration_template_publications(actor_id,request_id,kind,template_id,maker_id,command,result)
+ VALUES(p_actor,p_request,p_kind,p_id,maker,cmd,result);
+ INSERT INTO public.audit_logs(actor_id,actor_kind,action,entity_type,entity_id,details)
+ VALUES(p_actor,'user','configuration.template.publish','configuration_template',p_id,result||jsonb_build_object('reason',btrim(p_reason)));
+ RETURN result;
+END $$;
+REVOKE ALL ON FUNCTION public.configuration_candidate_template_publish(uuid,uuid,text,uuid,jsonb,jsonb,text) FROM PUBLIC,shehnat_api_staff_review;
+-- No SECURITY DEFINER, no GRANT, no application route.
 COMMIT;

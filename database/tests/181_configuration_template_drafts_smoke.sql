@@ -1,13 +1,16 @@
 -- Disposable-only smoke test for migration 181 after all migrations and seeds.
 BEGIN;
 DO $$
-DECLARE owner_id uuid; outsider uuid; rid uuid; pid uuid; stage_id uuid; wf_code text:='cfg_wf_'||replace(uuidv7()::text,'-','');
+DECLARE owner_id uuid; checker_id uuid; outsider uuid; publication_key uuid:=uuidv7(); publication jsonb; prior_snapshot jsonb; revised_snapshot jsonb; publication_audit bigint; rid uuid; pid uuid; stage_id uuid; wf_code text:='cfg_wf_'||replace(uuidv7()::text,'-','');
  step_code text:='cfg_step_'||replace(uuidv7()::text,'-',''); key_id uuid:=uuidv7(); items jsonb; step_items jsonb; wf jsonb; newer jsonb; st jsonb;
  opts jsonb; denied boolean; initial_audit bigint; initial_requests bigint; initial_shipments bigint;
 BEGIN
  INSERT INTO public.users(email,password_hash,account_type,status) VALUES('cfg-tpl-'||uuidv7()||'@example.invalid','synthetic','staff','active') RETURNING id INTO owner_id;
  INSERT INTO public.users(email,password_hash,account_type,status) VALUES('cfg-outsider-'||uuidv7()||'@example.invalid','synthetic','staff','active') RETURNING id INTO outsider;
  INSERT INTO public.user_roles(user_id,role_id) SELECT owner_id,id FROM public.roles WHERE code='owner';
+ INSERT INTO public.users(email,password_hash,account_type,status) VALUES('cfg-publisher-'||uuidv7()||'@example.invalid','synthetic','staff','active') RETURNING id INTO checker_id;
+ INSERT INTO public.user_roles(user_id,role_id) SELECT checker_id,id FROM public.roles WHERE code='owner';
+ SELECT count(*) INTO publication_audit FROM public.audit_logs WHERE action='configuration.template.publish';
  SELECT id INTO STRICT rid FROM public.roles WHERE code='reviewer';
  SELECT id INTO STRICT pid FROM public.permissions WHERE code='application.approve';
  SELECT id INTO STRICT stage_id FROM public.shipment_stages WHERE stage_no=1;
@@ -42,14 +45,36 @@ BEGIN
  denied:=false;
  BEGIN PERFORM public.configuration_candidate_template_save(owner_id,key_id,'workflow',wf_code,'Different','identity_kyc',NULL,items,'test'); EXCEPTION WHEN unique_violation THEN denied:=true; END;
  IF NOT denied THEN RAISE EXCEPTION 'conflicting replay accepted'; END IF;
- -- Publish only a synthetic fixture through existing guards, not a candidate command.
- UPDATE public.approval_workflows SET status='published',published_at=now() WHERE id=(wf->>'id')::uuid;
+ -- Exercise ungranted publication only on synthetic fixture inside this rollback.
+ denied:=false;
+ BEGIN PERFORM public.configuration_candidate_template_publish(owner_id,publication_key,'workflow',(wf->>'id')::uuid,wf,NULL,'synthetic'); EXCEPTION WHEN insufficient_privilege THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'self publication accepted'; END IF;
+ denied:=false;
+ BEGIN PERFORM public.configuration_candidate_template_publish(outsider,publication_key,'workflow',(wf->>'id')::uuid,wf,NULL,'synthetic'); EXCEPTION WHEN insufficient_privilege THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'unauthorized publication accepted'; END IF;
+ prior_snapshot:=wf;
+ publication:=public.configuration_candidate_template_publish(checker_id,publication_key,'workflow',(wf->>'id')::uuid,wf,NULL,'synthetic');
+ IF publication->>'makerId' IS DISTINCT FROM owner_id::text OR publication->>'reviewerId' IS DISTINCT FROM checker_id::text OR publication->'published' IS DISTINCT FROM jsonb_set(wf,'{status}','"published"') OR publication->'executionAuthority' IS DISTINCT FROM 'false'::jsonb THEN RAISE EXCEPTION 'publication evidence mismatch'; END IF;
+ IF publication IS DISTINCT FROM public.configuration_candidate_template_publish(checker_id,publication_key,'workflow',(wf->>'id')::uuid,wf,NULL,'synthetic') THEN RAISE EXCEPTION 'publication replay mismatch'; END IF;
+ denied:=false;
+ BEGIN PERFORM public.configuration_candidate_template_publish(checker_id,publication_key,'workflow',(wf->>'id')::uuid,wf,NULL,'different'); EXCEPTION WHEN unique_violation THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'publication request conflict accepted'; END IF;
  wf:=public.configuration_candidate_template_read(owner_id,'workflow',(wf->>'id')::uuid);
  newer:=public.configuration_candidate_template_save(owner_id,uuidv7(),'workflow',wf_code,'Revision two','identity_kyc',wf,items,'edit');
  IF newer->'revision'<>'2'::jsonb OR newer->>'status'<>'draft' OR wf IS DISTINCT FROM public.configuration_candidate_template_read(owner_id,'workflow',(wf->>'id')::uuid) THEN RAISE EXCEPTION 'published history changed'; END IF;
  denied:=false;
  BEGIN PERFORM public.configuration_candidate_template_save(owner_id,uuidv7(),'workflow',wf_code,'Stale edit','identity_kyc',wf,items,'edit'); EXCEPTION WHEN serialization_failure THEN denied:=true; END;
  IF NOT denied THEN RAISE EXCEPTION 'stale template accepted'; END IF;
+ revised_snapshot:=newer;
+ denied:=false;
+ BEGIN PERFORM public.configuration_candidate_template_publish(checker_id,uuidv7(),'workflow',(newer->>'id')::uuid,newer,NULL,'synthetic'); EXCEPTION WHEN serialization_failure THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'stale published predecessor accepted'; END IF;
+ publication:=public.configuration_candidate_template_publish(checker_id,uuidv7(),'workflow',(newer->>'id')::uuid,newer,wf,'synthetic');
+ IF publication->'retired' IS DISTINCT FROM jsonb_set(wf,'{status}','"retired"') OR publication->'published' IS DISTINCT FROM jsonb_set(revised_snapshot,'{status}','"published"') THEN RAISE EXCEPTION 'atomic supersession mismatch'; END IF;
+ IF public.configuration_candidate_template_read(owner_id,'workflow',(wf->>'id')::uuid)->'items' IS DISTINCT FROM prior_snapshot->'items' THEN RAISE EXCEPTION 'historic workflow items modified'; END IF;
+ denied:=false;
+ BEGIN UPDATE public.approval_workflow_steps SET name='changed' WHERE workflow_id=(wf->>'id')::uuid; EXCEPTION WHEN raise_exception THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'retired workflow mutation accepted'; END IF;
  st:=public.configuration_candidate_template_save(owner_id,uuidv7(),'step',step_code,'Shipment draft',NULL,NULL,step_items,'test');
  IF st->'items' IS DISTINCT FROM step_items OR st->>'status'<>'draft' THEN RAISE EXCEPTION 'incorrect step draft'; END IF;
  denied:=false;
@@ -60,6 +85,19 @@ BEGIN
  IF NOT denied THEN RAISE EXCEPTION 'unordered Step accepted'; END IF;
  newer:=public.configuration_candidate_template_save(owner_id,uuidv7(),'step',step_code,'Shipment revision two',NULL,st,jsonb_set(step_items,'{0,plannedDurationDays}','3'),'edit');
  IF newer->'revision'<>'2'::jsonb OR st IS DISTINCT FROM public.configuration_candidate_template_read(owner_id,'step',(st->>'id')::uuid) THEN RAISE EXCEPTION 'original Step draft changed'; END IF;
+ denied:=false;
+ BEGIN PERFORM public.configuration_candidate_template_publish(checker_id,uuidv7(),'step',(st->>'id')::uuid,st,NULL,'synthetic'); EXCEPTION WHEN serialization_failure THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'older draft publication accepted'; END IF;
+ publication:=public.configuration_candidate_template_publish(checker_id,uuidv7(),'step',(newer->>'id')::uuid,newer,NULL,'synthetic');
+ IF publication->'published' IS DISTINCT FROM jsonb_set(newer,'{status}','"published"') THEN RAISE EXCEPTION 'Step publication mismatch'; END IF;
+ denied:=false;
+ BEGIN UPDATE public.step_template_items SET name='changed' WHERE template_id=(newer->>'id')::uuid; EXCEPTION WHEN raise_exception THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'published Step mutation accepted'; END IF;
+ denied:=false;
+ BEGIN UPDATE public.configuration_template_publications SET result='{}'::jsonb WHERE template_id=(newer->>'id')::uuid; EXCEPTION WHEN object_not_in_prerequisite_state THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'publication evidence mutation accepted'; END IF;
+ IF (SELECT count(*) FROM public.audit_logs WHERE action='configuration.template.publish')<>publication_audit+3 THEN RAISE EXCEPTION 'publication audit count mismatch'; END IF;
+ IF has_function_privilege('shehnat_api_staff_review','public.configuration_candidate_template_publish(uuid,uuid,text,uuid,jsonb,jsonb,text)','EXECUTE') OR has_table_privilege('shehnat_api_staff_review','public.configuration_template_publications','SELECT') OR has_table_privilege('shehnat_api_staff_review','public.configuration_template_publications','INSERT') THEN RAISE EXCEPTION 'publication capability granted'; END IF;
  IF (SELECT count(*) FROM public.approval_requests)<>initial_requests OR (SELECT count(*) FROM public.shipment_steps)<>initial_shipments THEN RAISE EXCEPTION 'existing execution records changed'; END IF;
  IF (SELECT count(*) FROM public.audit_logs WHERE action='configuration.template.draft')<>initial_audit+4 THEN RAISE EXCEPTION 'draft audit mismatch'; END IF;
  IF NOT has_function_privilege('shehnat_api_staff_review','public.configuration_candidate_template_save(uuid,uuid,text,text,text,text,jsonb,jsonb,text)','EXECUTE')
