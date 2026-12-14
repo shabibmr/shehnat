@@ -996,6 +996,20 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
    assert.deepEqual((await race.query(submitRecovery,recoveryB)).rows[0].result,pendingB);
    await race.query('ROLLBACK');
    assert.deepEqual(await recoveryCounts(),submissionCounts);
+   // LRC-16: deny restricted runtime, maker and unprivileged customer.
+   await assert.rejects(runtime.query(confirmRecovery,confirmArgs),/permission denied/i);
+   await assert.rejects(owner.query(confirmRecovery,[sf.maker,...confirmArgs.slice(1)]),e=>e.code==='42501');
+   await assert.rejects(owner.query(confirmRecovery,[sf.investor_id,...confirmArgs.slice(1)]),e=>e.code==='42501');
+   await tx.query('BEGIN');
+   await tx.query('DELETE FROM public.user_roles WHERE user_id=$1',[sf.finance_id]);
+   await reject(confirmRecovery,confirmArgs,e=>e.code==='42501');
+   await tx.query('ROLLBACK');
+   assert.deepEqual(await recoveryCounts(),submissionCounts);
+   // LRC-18: two independently submitted requests against the same original.
+   const competingId=randomUUID();
+   const competing=goodRecovery.map((x,i)=>i===1?competingId:i===7?'competing-'+bankRef:i===8?extraDoc:x);
+   assert.equal((await owner.query(submitRecovery,competing)).rows[0].result.state,'pending');
+   const competingConfirm=[sf.finance_id,competingId,'Independent competing recovery confirmation'];
    const beforeConfirmation=await recoveryCounts();
    for(const [block,args] of [...commonBlockers,
     ["SELECT pg_advisory_xact_lock(hashtextextended('settlement-recovery-receipt:'||$1::text,0))",[receiptId]]
@@ -1013,6 +1027,9 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
    await race.query('BEGIN');await race.query("SET LOCAL lock_timeout='250ms'");
    await assert.rejects(race.query(confirmRecovery,confirmArgs),e=>e.code==='55P03');
    await race.query('ROLLBACK');
+   await race.query('BEGIN');
+   await assert.rejects(race.query(confirmRecovery,competingConfirm),e=>e.code==='55P03');
+   await race.query('ROLLBACK');
    assert.equal((await tx.query('SELECT balance_cents::text n FROM public.ledger_balances WHERE account_id=$1',[sf.escrow_id])).rows[0].n,'1000');
    assert.equal((await owner.query('SELECT balance_cents::text n FROM public.ledger_balances WHERE account_id=$1',[sf.escrow_id])).rows[0].n,'0');
    await tx.query('SET CONSTRAINTS ALL IMMEDIATE');await tx.query('COMMIT');
@@ -1021,12 +1038,27 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
    assert.equal(source.amountCents,'1000');assert.equal(source.journalId,confirmed.journalId);assert.equal(source.listingId,sf.listing_id);
    assert.equal(source.bankReference,bankRef);
    const after=await recoveryCounts();
-   for(const field of ['requests','receipts','claims','journals'])assert.equal(BigInt(after[field]),BigInt(positiveBefore[field])+1n);
-   assert.equal(BigInt(after.audit),BigInt(positiveBefore.audit)+2n);
+   assert.equal(BigInt(after.requests),BigInt(positiveBefore.requests)+2n);
+   for(const field of ['receipts','claims','journals'])assert.equal(BigInt(after[field]),BigInt(positiveBefore[field])+1n);
+   assert.equal(BigInt(after.audit),BigInt(positiveBefore.audit)+3n);
+   // LRC-17/18/20: persisted journal and unique bank claim, loser cannot post.
+   const entries=(await owner.query('SELECT account_id,amount_cents::text amount FROM public.ledger_entries WHERE transaction_id=$1',[confirmed.journalId])).rows;
+   assert.equal(entries.length,2);
+   assert.equal(entries.reduce((sum,e)=>sum+BigInt(e.amount),0n),0n);
+   assert.equal(entries.find(e=>e.account_id===sf.escrow_id)?.amount,'1000');
+   assert.equal(entries.find(e=>e.account_id===external)?.amount,'-1000');
+   const claims=(await owner.query('SELECT source_kind,source_id,journal_id FROM public.external_incoming_payment_claims WHERE account_namespace=$1 AND normalized_reference=$2',[sf.account_ref,bankRef])).rows;
+   assert.deepEqual(claims,[{source_kind:'settlement_late_recovery_receipt',source_id:receiptId,journal_id:confirmed.journalId}]);
+   await assert.rejects(owner.query(confirmRecovery,competingConfirm),e=>e.code==='23514'&&/subsequent recovery requires reconciliation/.test(e.message));
+   const newDoc=await uploadRecovery(sf,'f');
+   const subsequent=goodRecovery.map((x,i)=>i===1?randomUUID():i===7?'subsequent-'+bankRef:i===8?newDoc:x);
+   const afterEvidence=await recoveryCounts();
+   await assert.rejects(owner.query(submitRecovery,subsequent),e=>e.code==='23514'&&/subsequent recovery requires reconciliation/.test(e.message));
+   assert.deepEqual(await recoveryCounts(),afterEvidence);
    assert.equal((await owner.query("SELECT status FROM public.listings WHERE id=$1",[sf.listing_id])).rows[0].status,'live');
    await assert.rejects(owner.query(confirmRecovery,[sf.finance_id,receiptId,'Conflicting confirmation']),/recovery confirmation conflict/);
    await assert.rejects(owner.query(submitRecovery,[...goodRecovery.slice(0,4),'1001',...goodRecovery.slice(5)]),/recovery receipt replay conflict/);
-   assert.deepEqual(await recoveryCounts(),after);
+   assert.deepEqual(await recoveryCounts(),afterEvidence);
   }finally{
    await tx.query('ROLLBACK').catch(()=>{});await race.query('ROLLBACK').catch(()=>{});race.release();
    await owner.query("UPDATE public.system_settings SET value='false'::jsonb WHERE key=ANY($1)",[receiptGateKeys]);
