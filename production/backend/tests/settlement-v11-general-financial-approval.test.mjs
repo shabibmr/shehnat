@@ -1010,6 +1010,43 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
    const competing=goodRecovery.map((x,i)=>i===1?competingId:i===7?'competing-'+bankRef:i===8?extraDoc:x);
    assert.equal((await owner.query(submitRecovery,competing)).rows[0].result.state,'pending');
    const competingConfirm=[sf.finance_id,competingId,'Independent competing recovery confirmation'];
+   // LRC-19: actual shipment and wallet commands contend with a pending
+   // recovery on the same bank identity. Create a separate live sale.
+   const collisionFixture=template.replaceAll('ci_sale_race_fixture','ci_v11_recovery_collision_fixture')
+    .replace("account_ref:='ci-bank:'||listing_id_v;","account_ref:='"+sf.account_ref+"';")
+    .replace(' INSERT INTO sale_receiving_accounts VALUES(account_ref,true);','')
+    .replace("'race-one','Synthetic buyer',receipt_doc,'race-one'","'"+bankRef+"','Synthetic buyer',receipt_doc,'race-one'");
+   // The fixture closes its temporary gates before commit.
+   await owner.query(collisionFixture);
+   await owner.query("UPDATE public.system_settings SET value='true'::jsonb WHERE key=ANY($1)",[receiptGateKeys]);
+   const collision=(await owner.query('SELECT * FROM public.ci_v11_recovery_collision_fixture')).rows[0];
+   const saleConfirm='SELECT public.sale_receipt_decide($1,$2,1,\'confirm\',\'Disposable competing bank receipt\') result';
+   const saleArgs=[collision.finance_id,collision.first_request];
+   // Create a valid pending manual top-up against the very same payment.
+   const manualGate='finance.manual_bank_enabled';
+   const manualSaved=(await owner.query('SELECT value FROM public.system_settings WHERE key=$1',[manualGate])).rows[0].value;
+   assert.equal(manualSaved,false);
+   await owner.query("UPDATE public.system_settings SET value='true'::jsonb WHERE key=$1",[manualGate]);
+   try{
+    const party=(await owner.query('SELECT id,display_name FROM public.parties WHERE user_id=$1',[sf.investor_id])).rows[0];
+    const proof=(await owner.query("SELECT public.manual_topup_upload_proof($1,$2,'collision.pdf','application/pdf',10,$3,$4,'test') result",[sf.finance_id,party.id,'9'.repeat(64),randomUUID().replaceAll('-','')+randomUUID().replaceAll('-','')])).rows[0].result.documentVersionId;
+    const topup=(await owner.query('SELECT public.manual_topup_record($1,$2,500,$3,$4,$5,current_date,$6,$7,NULL) result',[sf.finance_id,party.id,sf.account_ref,bankRef,party.display_name,proof,randomUUID()])).rows[0].result;
+    const topupConfirm="SELECT public.manual_topup_decide($1,$2,1,'approve',NULL,NULL) result";
+    const topupArgs=[sfB.finance_id,topup.id];
+    const crossBefore=await recoveryCounts();
+    // Roll back each possible winner, checking that another actual command
+    // cannot confirm while the bank/ledger transaction is uncommitted.
+    for(const [winner,wargs,loser,largs] of [[saleConfirm,saleArgs,confirmRecovery,confirmArgs],[topupConfirm,topupArgs,confirmRecovery,confirmArgs],[confirmRecovery,confirmArgs,saleConfirm,saleArgs],[confirmRecovery,confirmArgs,topupConfirm,topupArgs]]){
+     await tx.query('BEGIN');await race.query('BEGIN');
+     try{
+      await tx.query(winner,wargs);
+      await race.query("SET LOCAL lock_timeout='250ms'");
+      await assert.rejects(race.query(loser,largs),e=>e.code==='55P03'||e.code==='23505');
+      assert.deepEqual(await recoveryCounts(),crossBefore);
+     }finally{await race.query('ROLLBACK');await tx.query('ROLLBACK')}
+     assert.deepEqual(await recoveryCounts(),crossBefore);
+    }
+   }finally{await owner.query("UPDATE public.system_settings SET value='false'::jsonb WHERE key=$1",[manualGate])}
    const beforeConfirmation=await recoveryCounts();
    for(const [block,args] of [...commonBlockers,
     ["SELECT pg_advisory_xact_lock(hashtextextended('settlement-recovery-receipt:'||$1::text,0))",[receiptId]]
@@ -1038,9 +1075,9 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
    assert.equal(source.amountCents,'1000');assert.equal(source.journalId,confirmed.journalId);assert.equal(source.listingId,sf.listing_id);
    assert.equal(source.bankReference,bankRef);
    const after=await recoveryCounts();
-   assert.equal(BigInt(after.requests),BigInt(positiveBefore.requests)+2n);
-   for(const field of ['receipts','claims','journals'])assert.equal(BigInt(after[field]),BigInt(positiveBefore[field])+1n);
-   assert.equal(BigInt(after.audit),BigInt(positiveBefore.audit)+3n);
+   assert.equal(after.requests,beforeConfirmation.requests);
+   for(const field of ['receipts','claims','journals'])assert.equal(BigInt(after[field]),BigInt(beforeConfirmation[field])+1n);
+   assert.equal(BigInt(after.audit),BigInt(beforeConfirmation.audit)+1n);
    // LRC-17/18/20: persisted journal and unique bank claim, loser cannot post.
    const entries=(await owner.query('SELECT account_id,amount_cents::text amount FROM public.ledger_entries WHERE transaction_id=$1',[confirmed.journalId])).rows;
    assert.equal(entries.length,2);
@@ -1073,7 +1110,7 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
 
  }finally{
   await tx.query('ROLLBACK').catch(()=>{});tx.release();
-  await owner.query('DROP TABLE IF EXISTS public.ci_v11_approval_fixture, public.ci_v11_historical_approval_fixture, public.ci_v11_zero_approval_fixture, public.ci_v11_parallel_money_fixture, public.ci_v11_parallel_zero_fixture, public.ci_v11_shared_money_fixture, public.ci_v11_shortfall_fixture, public.ci_v11_shortfall_fixture_b, public.ci_v11_scale_zero_a, public.ci_v11_scale_zero_b, public.ci_v11_scale_zero_c');
+  await owner.query('DROP TABLE IF EXISTS public.ci_v11_approval_fixture, public.ci_v11_historical_approval_fixture, public.ci_v11_zero_approval_fixture, public.ci_v11_parallel_money_fixture, public.ci_v11_parallel_zero_fixture, public.ci_v11_shared_money_fixture, public.ci_v11_shortfall_fixture, public.ci_v11_shortfall_fixture_b, public.ci_v11_scale_zero_a, public.ci_v11_scale_zero_b, public.ci_v11_scale_zero_c, public.ci_v11_recovery_collision_fixture');
   await runtime.end();await owner.end();
  }
 });
