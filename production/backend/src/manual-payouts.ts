@@ -4,7 +4,7 @@ import {actor,staff,ApiError,type Verify} from './auth.js';
 import {tx} from './db.js';
 import {decodeEvidence,evidenceStore,type EvidenceStore} from './kyc-evidence.js';
 import {apiErrorResponse} from './admin-read-contracts.js';
-import {sendEvidence} from './bank-accounts.js';
+import {sendEvidence,validateBankingReceipt} from './bank-accounts.js';
 
 const uuid={type:'string',pattern:'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'};
 const string={type:'string'},boolean={type:'boolean'},integer={type:'integer'},nullableString={type:'string',nullable:true};
@@ -73,7 +73,7 @@ export function registerManualPayouts(app:FastifyInstance,pool:Pool,verify:Verif
    sentOn:{type:'string',format:'date'},proofDocumentVersionId:uuid,reason:{type:'string',minLength:1,maxLength:1000}},['version','action']),
   response:ok(object({id:uuid,status,version:integer,replayed:boolean}))}},async(req,reply)=>{
   const a=await finance(req,reply),b=req.body;
-  return call(async c=>(await c.query('SELECT public.withdrawal_payout_command($1,$2,$3,$4,$5,$6,$7,$8,$9) result',
-   [a.id,req.params.id,b.version,b.action,b.bankReference??null,b.sentOn??null,b.proofDocumentVersionId??null,b.reason??null,req.id])).rows[0].result);
+  return call(async c=>validateBankingReceipt((await c.query('SELECT public.withdrawal_payout_command($1,$2,$3,$4,$5,$6,$7,$8,$9) result',
+   [a.id,req.params.id,b.version,b.action,b.bankReference??null,b.sentOn??null,b.proofDocumentVersionId??null,b.reason??null,req.id])).rows[0].result,['pending','review','approved','rejected','processing','paid','failed','cancelled'],req.params.id));
  });
 }

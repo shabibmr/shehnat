@@ -118,3 +118,23 @@ test('an approved Withdrawal is paid or returned only after a second person conf
   await app.close();await pool.end();if(runtime!==pool)await runtime.end();await rm(root,{recursive:true,force:true});
  }
 });
+
+ 
+// The actual transaction helper must roll back a command whose returned
+// identity or receipt is invalid, even when the SQL statement succeeded.
+test('banking receipt validation rejects malformed results and rolls back before commit',async()=>{
+ const {validateBankingReceipt}=await import('../dist/bank-accounts.js');
+ const {tx}=await import('../dist/db.js');
+ const id='12345678-1234-1234-1234-123456789abc';
+ const good={id,status:'processing',version:3,replayed:false};
+ assert.equal(validateBankingReceipt(good,['processing'],id),good);
+ const replay={...good,replayed:true};
+ assert.equal(validateBankingReceipt(replay,['processing'],id),replay);
+ for(const bad of [null,[],{}, {...good,id:'87654321-1234-1234-1234-123456789abc'}, {...good,status:'unknown'}, {...good,version:0}, {...good,version:1.5}, {...good,replayed:'false'}]){
+  const statements=[];
+  const client={query:async(sql)=>{statements.push(sql);return {rows:[{result:bad}]}},release(){}};
+  const pool={connect:async()=>client};
+  await assert.rejects(tx(pool,async c=>validateBankingReceipt((await c.query('synthetic command')).rows[0].result,['processing'],id)));
+  assert.deepEqual(statements,['BEGIN ISOLATION LEVEL READ COMMITTED','synthetic command','ROLLBACK']);
+ }
+});

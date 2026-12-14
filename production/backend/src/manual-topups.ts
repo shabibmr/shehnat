@@ -3,7 +3,7 @@ import type {Pool} from 'pg';
 import {actor,staff,ApiError,type Verify} from './auth.js';
 import {tx} from './db.js';
 import {decodeEvidence,evidenceStore,type EvidenceStore} from './kyc-evidence.js';
-import {sendEvidence} from './bank-accounts.js';
+import {sendEvidence,validateBankingReceipt} from './bank-accounts.js';
 import {apiErrorResponse} from './admin-read-contracts.js';
 const security=[{bearerAuth:[]}];
 const uuid={type:'string',pattern:'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'};
@@ -52,7 +52,7 @@ interface Decision{version:number;action:string;reason?:string;payerNameConfirme
 export function registerManualTopups(app:FastifyInstance,pool:Pool,verify:Verify,store:EvidenceStore|undefined=evidenceStore()){
  const base='/api/v1/staff/manual-topups';
  const call=async(sql:string,values:unknown[])=>{try{return (await pool.query(sql,values)).rows[0].result}catch(e){fail(e)}};
- const write=(sql:string,values:unknown[])=>tx(pool,async c=>{try{return (await c.query(sql,values)).rows[0].result}catch(e){fail(e)}});
+ const write=(sql:string,values:unknown[],expectedId?:string,checkReceipt=false)=>tx(pool,async c=>{try{const result=(await c.query(sql,values)).rows[0].result;return checkReceipt?validateBankingReceipt(result,['pending','approved','rejected'],expectedId):result}catch(e){fail(e)}});
  const finance=async(req:Parameters<typeof actor>[0])=>{const a=await actor(req,pool,verify);staff(a,'treasury.manage');return a};
 
  app.get(base+'/options',{schema:{security,response:responses.options}},async(req,reply)=>{
@@ -82,7 +82,7 @@ export function registerManualTopups(app:FastifyInstance,pool:Pool,verify:Verify
   const key=req.headers['idempotency-key'];
   if(typeof key!=='string'||!/^[A-Za-z0-9_.:-]{1,100}$/.test(key))throw new ApiError(400,'idempotency_key_required');
   const b=req.body;
-  const result=await write('SELECT public.manual_topup_record($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) result',[a.id,b.partyId,b.amountCents,b.receivingAccountRef,b.bankReference,b.payerName,b.receivedOn,b.proofDocumentVersionId,key,req.id]);
+  const result=await write('SELECT public.manual_topup_record($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) result',[a.id,b.partyId,b.amountCents,b.receivingAccountRef,b.bankReference,b.payerName,b.receivedOn,b.proofDocumentVersionId,key,req.id],undefined,true);
   return reply.code(result.replayed?200:201).send(result);
  });
 
@@ -103,7 +103,7 @@ export function registerManualTopups(app:FastifyInstance,pool:Pool,verify:Verify
 
  app.post<{Params:{id:string};Body:Decision}>(base+'/:id/decision',{schema:{security,params,response:responses.decision,body:{type:'object',additionalProperties:false,required:['version','action'],properties:{version,action:{type:'string',enum:['approve','reject']},reason:{type:'string',maxLength:1000},payerNameConfirmed:{type:'boolean'}}}}},async(req,reply)=>{
   const a=await finance(req);reply.header('Cache-Control','no-store');
-  return write('SELECT public.manual_topup_decide($1,$2,$3,$4,$5,$6,$7) result',[a.id,req.params.id,req.body.version,req.body.action,req.body.reason??null,req.id,req.body.payerNameConfirmed===true]);
+  return write('SELECT public.manual_topup_decide($1,$2,$3,$4,$5,$6,$7) result',[a.id,req.params.id,req.body.version,req.body.action,req.body.reason??null,req.id,req.body.payerNameConfirmed===true],req.params.id,true);
  });
 
  app.get(base+'/reversals',{schema:{security,response:responses.reversals}},async(req,reply)=>{
@@ -118,11 +118,11 @@ export function registerManualTopups(app:FastifyInstance,pool:Pool,verify:Verify
 
  app.post<{Params:{id:string};Body:{reason:string}}>(base+'/:id/reversal',{schema:{security,params,response:responses.decision,body:{type:'object',additionalProperties:false,required:['reason'],properties:{reason:text(1000)}}}},async(req,reply)=>{
   const a=await finance(req);reply.header('Cache-Control','no-store');
-  return write('SELECT public.manual_topup_reversal_request($1,$2,$3,$4) result',[a.id,req.params.id,req.body.reason,req.id]);
+  return write('SELECT public.manual_topup_reversal_request($1,$2,$3,$4) result',[a.id,req.params.id,req.body.reason,req.id],undefined,true);
  });
 
  app.post<{Params:{id:string};Body:Decision}>(base+'/reversals/:id/decision',{schema:{security,params,response:responses.decision,body:{type:'object',additionalProperties:false,required:['version','action'],properties:{version,action:{type:'string',enum:['approve','reject']},reason:{type:'string',maxLength:1000}}}}},async(req,reply)=>{
   const a=await finance(req);reply.header('Cache-Control','no-store');
-  return write('SELECT public.manual_topup_reversal_decide($1,$2,$3,$4,$5,$6) result',[a.id,req.params.id,req.body.version,req.body.action,req.body.reason??null,req.id]);
+  return write('SELECT public.manual_topup_reversal_decide($1,$2,$3,$4,$5,$6) result',[a.id,req.params.id,req.body.version,req.body.action,req.body.reason??null,req.id],req.params.id,true);
  });
 }
