@@ -489,4 +489,6 @@ Merge base `10363c47`, branch head `ded42856`. Sixteen files conflicted.
 - **Retained both:** appended history in this file, the completion plan, the findings register and the batch and release documents. Status rows here keep the #135 wording plus the #137/#138/#140/#141 merges.
 - **Superseded by `main`, removed:** the loaded distribution subtotal getter, its five strings and its unit test (#141 `EquityHistoryPanel` replaces them). Earlier entries describing that subtotal, the rejected-account notice or the previous refused-replay wording are history, not current behaviour.
 - **Duplicates the merge did not flag:** one repeated import in `app_router.dart` and three repeated fields in `participation_fixtures.dart`.
-- **Not done:** reconciliation with open #139 and #144, per-group review of the changes that merged without conflict, and exact-head CI.
+- **Exact-head CI on `123a10a3`:** Investor analysis/tests, Web, Android, iOS and Demo passed; both final Investor gates deferred because the PR is draft.
+- **Source review of the changes over `main` (G02–G07):** no defect found. KYC rules checked against migrations 029/041/043 and discovery filters against `listings.ts`. This is a code review, not browser, device or staging acceptance.
+- **Not done:** reconciliation with open #139 and #144, consolidated browser acceptance and staging UAT.
