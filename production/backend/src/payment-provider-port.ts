@@ -79,22 +79,25 @@ export interface PaymentLookupProvider{
  * Missing or unavailable results do not imply payment failure or permission to retry a charge.
  */
 export async function comparePaymentLookup(evidence:PaymentEvidence,providers:ReadonlyMap<string,PaymentLookupProvider>,signal:AbortSignal){
- assertPaymentEvidence(evidence);
- const provider=providers.get(evidence.providerCode);
+ // Bind the diagnostic to the verified evidence present when the lookup starts.
+ // A caller may update its own object while the asynchronous adapter is in flight.
+ const baseline=Object.freeze({...evidence});
+ assertPaymentEvidence(baseline);
+ const provider=providers.get(baseline.providerCode);
  const base={creditEnabled:false as const,payoutEnabled:false as const,externalFinalityVerified:false as const};
- if(!provider||provider.providerCode!==evidence.providerCode)return {...base,disposition:'unavailable' as const,reasons:['provider_not_configured']};
+ if(!provider||provider.providerCode!==baseline.providerCode)return {...base,disposition:'unavailable' as const,reasons:['provider_not_configured']};
  signal.throwIfAborted();
  let result:PaymentLookupResult;
- try{result=await boundedProviderCall(signal,active=>provider.lookup({providerCode:evidence.providerCode,transactionRef:evidence.transactionRef,merchantReference:evidence.merchantReference},active))}catch{return {...base,disposition:'unavailable' as const,reasons:['provider_lookup_failed']}};
+ try{result=await boundedProviderCall(signal,active=>provider.lookup({providerCode:baseline.providerCode,transactionRef:baseline.transactionRef,merchantReference:baseline.merchantReference},active))}catch{return {...base,disposition:'unavailable' as const,reasons:['provider_lookup_failed']}};
  signal.throwIfAborted();
  if(result?.status==='not_found'||result?.status==='unknown')return {...base,disposition:'unresolved' as const,reasons:['provider_outcome_unresolved']};
  if(result?.status!=='found'||!result.event)return {...base,disposition:'unresolved' as const,reasons:['invalid_provider_lookup']};
  const e=result.event;
- try{assertPaymentEvidence({...e,payloadHash:evidence.payloadHash,executionEnabled:false})}catch{return {...base,disposition:'unresolved' as const,reasons:['invalid_provider_lookup']}};
+ try{assertPaymentEvidence({...e,payloadHash:baseline.payloadHash,executionEnabled:false})}catch{return {...base,disposition:'unresolved' as const,reasons:['invalid_provider_lookup']}};
  const reasons:string[]=[];
- if(e.providerCode!==evidence.providerCode||e.transactionRef!==evidence.transactionRef||e.merchantReference!==evidence.merchantReference||e.currency!==evidence.currency)reasons.push('provider_identity_mismatch');
- if(e.amountCents!==evidence.amountCents)reasons.push('provider_amount_mismatch');
- if(e.feeCents!==evidence.feeCents)reasons.push('provider_fee_mismatch');
- if(e.outcome!==evidence.outcome||e.outcome!=='confirmed')reasons.push('provider_outcome_requires_review');
+ if(e.providerCode!==baseline.providerCode||e.transactionRef!==baseline.transactionRef||e.merchantReference!==baseline.merchantReference||e.currency!==baseline.currency)reasons.push('provider_identity_mismatch');
+ if(e.amountCents!==baseline.amountCents)reasons.push('provider_amount_mismatch');
+ if(e.feeCents!==baseline.feeCents)reasons.push('provider_fee_mismatch');
+ if(e.outcome!==baseline.outcome||e.outcome!=='confirmed')reasons.push('provider_outcome_requires_review');
  return {...base,disposition:reasons.length?'review' as const:'matched_evidence_only' as const,reasons};
 }

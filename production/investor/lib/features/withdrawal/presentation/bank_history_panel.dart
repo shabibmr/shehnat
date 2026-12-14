@@ -1,0 +1,64 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shehnat_investor/api/api_client.dart';
+import 'package:shehnat_investor/features/authentication/domain/repositories/session_repository.dart';
+import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_bloc.dart';
+import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_event.dart';
+import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_state.dart';
+import 'package:shehnat_investor/screens/scaffold_page.dart';
+import 'package:shehnat_investor/widgets/investor_feedback.dart';
+import '../data/bank_history.dart';
+
+class BankHistoryPanel extends StatefulWidget {
+  const BankHistoryPanel({super.key,required this.api,required this.current});
+  final InvestorApi api;
+  final bool Function() current;
+  @override
+  State<BankHistoryPanel> createState()=>_BankHistoryPanelState();
+}
+
+class _BankHistoryPanelState extends State<BankHistoryPanel> {
+  bool _open=false;
+  Future<BankHistoryPage> _read({String? before}) async {
+    if(!widget.current())throw const SessionRevoked();
+    final api=widget.api;
+    final page=BankHistoryPage.fromJson(await api.bankHistory(before:before));
+    if(!mounted||!widget.current()||!identical(api,widget.api))throw const SessionRevoked();
+    return page;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if(!widget.current())return const SizedBox.shrink();
+    return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      ScreenButton(label:_open?'Close account history':'View full account history',
+        onPressed:()=>setState(()=>_open=!_open)),
+      if(_open)BlocProvider<ReadBloc<BankHistoryPage>>(
+        key:ObjectKey(widget.api),
+        create:(_)=>ReadBloc<BankHistoryPage>(()=>_read(),
+          loadMore:(page) async=>page.nextCursor==null?page:page.append(await _read(before:page.nextCursor)))..add(const ReadRequested()),
+        child:BlocBuilder<ReadBloc<BankHistoryPage>,ReadState<BankHistoryPage>>(
+          builder:(context,state){
+            if(!widget.current())return const SizedBox.shrink();
+            final bloc=context.read<ReadBloc<BankHistoryPage>>();
+            return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+              const Text('Recorded review events, including removed accounts. Bank labels reflect current stored details, not historical snapshots.'),
+              if(state is ReadLoading<BankHistoryPage>)const InvestorLoading(showLabel:false),
+              if(state is ReadFailed<BankHistoryPage>)const InvestorNotice(message:'Unable to load account history. Refresh to try again.'),
+              if(state is ReadReady<BankHistoryPage>)...[
+                if(state.value.items.isEmpty)const Text('No recorded account history'),
+                for(final row in state.value.items)ListTile(
+                  title:Text(row.event.label),
+                  subtitle:Text('${row.currentBankName} · ${row.currentLastFour??'Suffix unavailable'} · ${row.currentlyActive?'Active account':'Inactive account'}\n${row.event.recordedAt} · version ${row.event.version}')),
+                if(state.pageError!=null)const InvestorNotice(message:'Unable to load older events. Retry or refresh.'),
+                if(state.value.nextCursor!=null)ScreenButton(label:'Load older account events',
+                  onPressed:state.loadingMore?null:()=>bloc.add(const ReadMoreRequested())),
+              ],
+              ScreenButton(label:'Refresh account history',onPressed:()=>bloc.add(const ReadRequested())),
+            ]);
+          },
+        ),
+      ),
+    ]);
+  }
+}

@@ -317,8 +317,13 @@ class InvestorApi {
   Future<Map<String, dynamic>> bankAccounts({String? after}) => _client.getJson(
       after==null?'/api/v1/me/bank-accounts':
         Uri(path:'/api/v1/me/bank-accounts',queryParameters:{'after':after}).toString());
+  Future<Map<String, dynamic>> bankHistory({String? before}) => _client.getJson(
+      before==null?'/api/v1/me/bank-accounts/history':
+        Uri(path:'/api/v1/me/bank-accounts/history',queryParameters:{'before':before}).toString());
   Future<Map<String, dynamic>> addBankAccount(Map<String, dynamic> body) =>
       _client.sendJson('POST', '/api/v1/me/bank-accounts', body);
+  Future<Map<String, dynamic>> setDefaultBankAccount(String id, int version) =>
+      _client.sendJson('POST', '/api/v1/me/bank-accounts/${Uri.encodeComponent(id)}/default', {'version': version});
   Future<Map<String, dynamic>> removeBankAccount(String id, int version) =>
       _client.sendJson('POST', '/api/v1/me/bank-accounts/${Uri.encodeComponent(id)}/remove', {'version': version});
 
@@ -328,6 +333,14 @@ class InvestorApi {
     required String bankId, required int bankVersion, required String amountCents,
     required String idempotencyKey,
   }) => _client.sendJson('POST', '/api/v1/me/withdrawals/reviewed',
+      {'bankAccountId': bankId, 'bankVersion': bankVersion, 'amountCents': amountCents},
+      idempotencyKey: idempotencyKey);
+
+  /// Reads an existing receipt using the original payload; cannot submit money.
+  Future<Map<String, dynamic>> withdrawalOutcome({
+    required String bankId, required int bankVersion, required String amountCents,
+    required String idempotencyKey,
+  }) => _client.sendJson('POST', '/api/v1/me/withdrawals/outcome',
       {'bankAccountId': bankId, 'bankVersion': bankVersion, 'amountCents': amountCents},
       idempotencyKey: idempotencyKey);
 
