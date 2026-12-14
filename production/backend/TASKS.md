@@ -1,4 +1,4 @@
-# Backend — remaining implementation and acceptance tasks
+# Backend — parallel development and integrated acceptance tracker
 
 Status date: 2026-12-14 (IST). Baseline main and Batch 4B: `a9b768bd3acb35f2553dc9e1a5be38d0cefd53eb`. This is the consolidated **remaining-work execution tracker**, not a replacement for the root canonical requirements or signed policy. All IDs retain their original meaning. Do not count a parent, residual, cycle, and its subtask as four separate deliverables. No release authorization.
 
@@ -22,9 +22,80 @@ Status date: 2026-12-14 (IST). Baseline main and Batch 4B: `a9b768bd3acb35f2553d
 - [PR #146 supplemental partial reconciliation](https://github.com/shabibmr/shehnat/blob/03756ebd3796c13677a782ad9fa73bb449173e36/docs/production/BACKEND-RECONCILIATION-20261214.md)
 - [CI Policy V2](../../docs/development/CI_POLICY_V2.md)
 
-## 2. Whole-group execution sequence
+## 2. Parallel workstreams — exclusive write ownership
 
-Group labels below are execution aliases, not new canonical BE IDs. Groups can be split into independent draft PRs only with explicit scope and dependency traceability. Complete one whole safe implementable group per iteration; retain blocked items and never fabricate documentary evidence. Independent engineering can proceed while an external decision is pending.
+A01–A10 can begin concurrent work against pinned accepted interfaces; **not all can finish or merge independently**. A01 keeps internal financial sequencing. B01–B03 are integrated acceptance, not independent feature development. Existing draft #147 is A01; do not create a duplicate. Branch names below are designated, not a claim they have already been created. Each workstream uses its own tracker `production/backend/workstreams/<ID>.md`. Master TASKS.md and common registers are B01-only writes after this restructuring.
+
+| Stream | Scope | Original groups | Dedicated branch | Tracker |
+|---|---|---|---|---|
+| A01 | Settlement and financial engine | 01–06 | `feat/backend-batch4b-financial-completion` | [A01](workstreams/A01.md) |
+| A02 | Incidents and exceptional recovery | 09 | `feat/backend-a02-incidents` | [A02](workstreams/A02.md) |
+| A03 | Banking and payment adapters | 12 | `feat/backend-a03-banking` | [A03](workstreams/A03.md) |
+| A04 | IAM, KYC and runtime security | 07 | `feat/backend-a04-security` | [A04](workstreams/A04.md) |
+| A05 | Application API contracts | 08 | `feat/backend-a05-api-contracts` | [A05](workstreams/A05.md) |
+| A06 | Notifications and workers | 10 | `feat/backend-a06-notifications` | [A06](workstreams/A06.md) |
+| A07 | Reporting and exports | 11 | `feat/backend-a07-reporting` | [A07](workstreams/A07.md) |
+| A08 | Infrastructure and observability | 13 | `feat/backend-a08-infrastructure` | [A08](workstreams/A08.md) |
+| A09 | Legal and common services | 14 | `feat/backend-a09-legal` | [A09](workstreams/A09.md) |
+| A10 | Retained-code reconciliation | 15 | `feat/backend-a10-reconciliation` | [A10](workstreams/A10.md) |
+| B01 | Integrated engineering | 16 | `integration/backend-b01-acceptance` | [B01](workstreams/B01.md) |
+| B02 | Application acceptance | 17 | `integration/backend-b02-app-acceptance` | [B02](workstreams/B02.md) |
+| B03 | Staging and release readiness | 18 | `integration/backend-b03-release-readiness` | [B03](workstreams/B03.md) |
+
+### Source and SQL ownership audit (pinned main a9b768bd3acb35f2553dc9e1a5be38d0cefd53eb)
+Inspected app.ts imports/inline routes, 42 route/runtime modules and all 13 migrations 198–210 at exact main, plus changed-file lists for open PRs #118, #121, #122, #124, #126, #132, #135, #139, #142, #143, #144, #146, #147. Module names below are under production/backend/src/ with .ts extension unless stated. Function names denote public SQL objects; wildcards are proposed ownership namespaces, not a claim all matching functions exist or were audited. SQL caller inventory is not a complete definition/dependency graph. Unlisted paths/functions and all shared artifacts are locked to B01 until individually assigned in the reservation ledger; no implicit ownership by filename prefix. This fail-closed rule makes write sets mutually exclusive without claiming the code is physically decoupled.
+
+| Stream | Exclusive module candidates (subject to active locks) | SQL ownership / observed function examples |
+|---|---|---|
+| A01 | settlement-diagnostic-routes, financial-command-outcome-routes, funding, treasury, proceeds, overrun, expenses, sales, equity | settlement_v11_*, v11_*, lock_v11_*, execute_v11_*, calculate_v11_late_recovery, calculate_settlement_v11_reference, listing_retention_remaining, guard_listing_expense_retention, authorize_listing_expense_retention, ledger_assert_listing_retention; staff_financial_command_outcome, staff_settlement_diagnostics; funding/treasury/proceeds/expense/sale/overrun domain commands |
+| A02 | amendments, listings, listing-review, shipment-execution | incident_report, incident_decide, incident_execute_zero_writeoff, incident_resale_preflight, amendment_read/propose/decide, trade_* listing lifecycle, listing_decide_review, shipment_execution_read, shipment_execute |
+| A03 | wallet, bank-accounts, manual-topups, manual-payouts | manual_topup_*, bank_account_*, withdrawal_*, investor_withdrawal_*, investor_bank_history, investor_top_up_history_page, investor_recent_activity |
+| A04 | auth, db, config, server, kyc-routes, kyc-admin, manager, admin-iam, admin-deal-brokers | iam_*, kyc_*, owner_staff_*, staff_self_identity, manager_* registration, owner_set_manager_exposure, owner_deal_broker_*; shared approval role/ACL routines |
+| A05 | admin-read-contracts, investor-read, admin-batch2-read-models, admin-queue, master-data | investor_listing_progress, investor_holding_progress, investor_posted_returns_page, staff_cancellation_discovery/review, staff_treasury_exposure, staff_operations_overdue, staff_approval_queue_page, master_* and owner_configuration_catalogue |
+| A06 | notifications, admin-audit-inbox | investor_inbox, investor_notification_read, staff_notification_inbox, staff_notification_read, owner_audit_search/export; notification worker/outbox delivery functions after reservation |
+| A07 | treasury-export-jobs, operational-activity-reports, financial-activity-report, listing-activity-report, financial-reporting, domain-reporting, management-reporting | list_treasury_export_jobs, enqueue_treasury_export, read_treasury_export_job, cancel_treasury_export_job, staff_operations_activity, staff_compliance_activity, staff_treasury_export, staff_treasury_activity, staff_financial_activity, listing_activity_report, staff_treasury_overview, staff_financial_overview, own_broker_overview, staff_operations_overview, staff_compliance_overview, management_overview |
+| A08 | readiness-probe, request-telemetry | No financial SQL ownership; new metrics/restore tooling only, reserve any database objects with B01 |
+| A09 | legal-consent, staff-application-comments, application-comments | read_effective_legal_document, list_own_legal_consents, read_own_effective_consent, accept_effective_legal_document, list_staff_application_comments, add_staff_application_comment, list_own_application_comments, add_own_application_comment |
+| A10 | none: read-only production source; tracker and evidence only | none |
+| B01 | app, shared generated contracts, shared CI, package/config/test harness composition | shared ledger_post, fund_listing, bank claim primitives and unassigned objects: coordinate domain owners, no independent semantic rewrite |
+| B02 | no backend domain writes; integrated browser/device test scope | none |
+| B03 | no production domain writes; release evidence only | none |
+
+**Shared boundary rules:** B01 alone edits app.ts composition/inline handlers, common generated API artifacts, package manifests/lockfiles, shared test fixtures/runner, CI workflows, root/master trackers, migration reservation ledger and global financial primitives. A04 owns db/config/server/auth domain proposals but db.ts, config.ts and server.ts changes require B01 checkout/lease; B01 is sole writer while leased, A04 supplies patch request. A05 owns admin-read-contracts.ts but shared response schema changes are B01 integration-only until relevant consumers approve. A02 owns listing review/classification evidence, A01 owns shareholder settlement economics; A05 owns master configuration HTTP projections, A01 owns pinned financial rule execution. A06 owns delivery and notification inbox, domain owners alone change their own transaction/event producers. A07 consumes financial data, cannot modify ledger. A10 cannot edit production files. All other files (including tests not explicitly assigned) require exact-path reservation; domain-specific new tests in unique workstream-named files can be reserved by B01. Shared SQL objects require exact signature/definition ownership, grants and dependent caller analysis; no competing CREATE OR REPLACE.
+
+### Immutable migration inventory and reservation protocol
+- Merged 198–210 remain byte-identical; A01 owns future additive settlement definitions, never old files. 198 preparation; 199 outcome; 200 liability; 201 allocation; 202 retention; 203 correction; 204 recoverables; 205–207 recovery; 208 approval; 209 execution; 210 scoped writer/Reserve. Preserve original 171–183 historical aliases, 56 barriers, 112 triggers, global fallback.
+- Known active reservations #124 149/150/170, #121 184/185. At inspection other listed open PRs add no migrations. Prior retained inventory remains partial; deployed inventory unverified. **No numeric range is allocated by this plan.** B01 sole allocator, first refresh main/open PRs/all retained branches and operator-supplied deployed names/checksums/order, then reserve exact ID, filename, function signatures, dependency ordering and owner/PR in [MIGRATION-RESERVATIONS.md](workstreams/MIGRATION-RESERVATIONS.md). No SQL until approved collision-free reservation. No renumbering merged/applied identities. No live migration.
+- Active file leases: #124 db.ts, expenses.ts, shipment-execution.ts, expense-evidence.ts, step-operations.ts and associated SQL/tests/scripts; #121 app.ts, db.ts, listings.ts, configuration proposal/template files and tests; #122 restricted-treasury.test.mjs and 014_treasury_execution_smoke.sql; #139 restricted-waiver.test.mjs and native policy scripts; #132 native workflow files; #142/#143 admin integration workflow and browser installer scripts. Existing PRs retain priority; no A/B stream writes these until released or explicit coordination. Refresh changed-file lists at every iteration.
+
+### Dependency contracts
+| Owner | Consumers / required dependencies | Deliverable boundary |
+|---|---|---|
+| A01 | A02 incident facts; A03 verified bank claims; A04 actor authorization; A06 transactional event interface | SHS then RDC; corrections and recovery; retention; lifecycle and reconciliation. Preserve old groups 01–06 internal order. |
+| A02 | A01 owns all ledger effects and shareholder economics; A04 eligibility; A05 versioned contracts | Resale, insurance, salvage, reclassification and incident evidence. Only policy-approved decisions; A01 implements monetary execution. |
+| A03 | A01 ledger and shared bank claim contract; A04 actor/eligibility; A06 events | Manual bank MB-02/03/46, reversal/refusal gaps, external provider contracts and authorized sandbox. |
+| A04 | B01 controls edits to common runtime/config composition; all domains consume authenticated actor interface | IAM, KYC, approval, least privilege, security, evidence/scanner and runtime acceptance. |
+| A05 | Read-only consumers of A01–A04, A06–A09; no domain mutation edits; B01 composes app.ts and generated declarations | Authoritative scoped projections, schema/cursor/version and cross-app dependency traceability. |
+| A06 | Domain owners insert events via agreed transaction contract; A09 owns consent rules; A08 operational monitoring | Event producers via owner handoff, delivery worker and preferences; no domain-owned code edits. |
+| A07 | A01 posted journal/read contracts; A03 bank facts; A04 access; A05 API composition | Amendment-aware reports, exports, retention and workload evidence. |
+| A08 | A04 runtime security; A06 worker metrics; B01 CI/config integration | Restore, supply chain, operational monitoring, metrics and operator acceptance. |
+| A09 | A04 actor/eligibility; A06 event delivery; A01 enforces approved financial consent via agreed interface | Legal publication, comments, consent lifecycle and policy. |
+| A10 | Routes verified findings to owning A stream; cannot implement cross-domain fixes independently | All 32 parents, 25 residuals, 19 policies and retained-branch semantic audit. |
+| B01 | Consumes accepted domain changes; resolves cross-domain integration and reservations | Integration, full CI, security, financial race/rollback, performance. |
+| B02 | B01 accepted candidate and app owners | Consolidated browser and actual Web/Android/iOS, signing/device acceptance. |
+| B03 | B01/B02 and operator/legal authorization | Applied inventory, UAT, hosting/security and explicit release decision; no activation. |
+Contract handoff records producer, consumer, exact route/SQL signature, version, source SHA, actor/permission, input/output schema, errors, idempotency, transaction boundary, lock order, exact cents where relevant, event schema and test evidence. Consumers use existing contracts or local fixtures clearly marked provisional; never infer approved financial rules, invent endpoint contracts or claim fixture-only integration. Producer owns implementation; B01 integrates shared registration/generated artifacts. Breaking changes require producer/consumer approval and compatibility tests.
+
+### Merge and execution sequencing
+1. B01 publishes current shared baseline and leases; all branches derive from latest accepted main plus reviewed tracker baseline (do not merge unaccepted A01 into other streams). Until plan merges, other branches may reference this tracker by exact commit; no copying A01 source. A01 continues #147.
+2. A10 audit and A08 operational preparation can run alongside A01–A09. A04, A06, A07, A09 can implement bounded owner-local work immediately; A02/A03/A05 dependent financial slices wait for producer contracts, not all financial implementation. No concurrent edits to shared files. One whole safe implementable group per session, no routine approval pauses.
+3. B01 reviews dependency DAG and merges accepted independent PRs individually into main in producer-before-consumer order; A01 financial prerequisites before dependent A02/A03/A05/A07 slices. A06 event interface before dependent producers; A04 authorization contract before dependent routes; A09 consent authority before enforcement. Cycles resolved through versioned additive interfaces, not bypasses. Exact-head synchronized mandatory CI and separate owner merge authorization apply. Do not merge blocked consumers or mark deferred jobs passed.
+4. B01 integrates remaining cross-domain patches and runs integrated acceptance, then B02 consolidated real-browser/platform acceptance, then B03 staging UAT/release evidence. No automatic deployment or live migration/financial activation. Browser batch obligations remain mandatory throughout.
+5. Each stream updates only its own tracker with file/function leases, dependency handoffs, blockers, implementation, exact SHA/run/job/test evidence and next action. B01 reconciles root and master requirements; A10 supplies audit findings, not duplicate task IDs. Preserve 32 parents, 25 residuals, 19 policy items and 18 old groups. Review all affected parent/residual mappings before closure.
+
+## Legacy group requirements — retained traceability (not independent work assignments)
+
+Original 18 groups preserved verbatim below for requirement coverage. Execute only through the assigned A/B owner above; overlapping acceptance is a dependency/handoff, not duplicate implementation authority.
 
 ### Group 01 — Cycle 18.2: shareholder settlement (critical path)
 - [ ] **SHS-01** — Independently approved pinned shareholder classification, eligibility and exact version/terms. Existing status: Pending.
@@ -123,6 +194,7 @@ Group labels below are execution aliases, not new canonical BE IDs. Groups can b
 - [ ] Approved staging synthetic UAT across all three apps, two-person financial flows, bank/provider reconciliation, backup/restore and operational security.
 - [ ] Signed policy and Sharia documentation, legal/compliance, production hosting/data residency/TLS/secrets/scanner/monitoring and explicit release decision.
 - [ ] Deployment, live migration, provider/worker and financial activation each require separate authorization; do not execute as part of this tracker.
+
 
 ## Canonical residuals — all open
 
