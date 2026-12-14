@@ -91,7 +91,7 @@ Iteration 07: exact 10e894966fdbef25b09b79f3bfc2b9823bba114a Investor 4918445944
 | B06-20 | Implemented / acceptance | Stale terms and capacity safeguards; final exact-head acceptance |
 | B06-21 | Partial / acceptance | Integrated balance, eligibility, restrictions and backend acceptance |
 | B06-22 | Engineering verified — supported scope | 302/302 tests and Web; IBD-22 owner authoritative outcome lookup remains blocked |
-| B06-23 | Outstanding / browser | Consolidated Chrome financial command lock |
+| B06-23 | Blocked / browser | Regression authored; static and ordinary CI verified; actual focused Chrome and consolidated browser acceptance outstanding |
 | B06-24 | Partial / backend acceptance | Simultaneous restricted-runtime funding and ledger reconciliation evidence |
 | B06-25 | Partial / acceptance | Confirmed receipt, fresh engineering and staging acceptance |
 
@@ -155,3 +155,8 @@ B06-22 sequential engineering closure (supported durable recovery scope): exact 
 ### B06-23 sequential candidate
 
 B06-22 closure HEAD e0bf0bdb passed Investor 49196430449/job 151343459784 strict analysis, 302/302 tests and actual Web compile; native jobs deferred. Main advanced to de7e4a5f (equity history); synchronized through d48fc28d preserving all main equity files and A03 tracker evidence. Added focused Chrome participation-level regression to existing contribution_lock_browser.dart: commit then lose response, reopen with changed live revision, hold same-origin iframe lock, refuse dispatch, retain exact durable request, release lock, replay original key/amount/review and verify one write. Existing primitive/withdrawal/exception cases retained. Browser execution not yet verified; B06-23 remains active and mandatory consolidated Chrome acceptance remains open. No financial command changes, no native builds or gate relaxation. B06-24 not started; IBD-22 and B06-16 snapshot dependencies retained.
+
+
+### A03 B06-23 engineering disposition — browser blocked
+
+B06-23 supported engineering disposition: exact synchronized implementation HEAD 98e349f2014b002c655d4d244a900cdd2feada9f, main de7e4a5f5d3b4db04c23413bf33d9fd214f55728. Investor 49197426845/job 151346831277 passed strict analysis (zero issues), 307/307 ordinary Flutter tests and actual Web compilation. Web final gate 151347896358 explicitly DEFERRED. Native policy passed, Android/iOS skipped; gate 151346730063 explicitly DEFERRED. Deal Broker 49197426897/job 151346953382 passed strict analysis, 161/161 and actual Web build. New participation-level Chrome contention/replay regression authored and statically analyzed, but not executed: existing production-investor workflow runs Chrome only on workflow_dispatch or per_pr browser mode; current consolidated deferral applies. No dispatch capability in connected tools. B06-23 test-authoring/static engineering scope closed; actual focused Chrome regression and mandatory consolidated browser acceptance explicitly BLOCKED pending real execution. Keep canonical B06-23 checkbox open, do not count as fully engineering complete or claim browser pass. Seven supported engineering scopes remain complete; B06-23 disposed as blocked, B06-24 next, not started. Retain IBD-22, B06-16 snapshot dependency, DEF-14, DEP-01, all findings, residuals, original branches, equity/portfolio main changes, A01 independence, financial safeguards, final integrated acceptance and staging UAT. No production command changes, deployment, merge, live migration or gate activation.
