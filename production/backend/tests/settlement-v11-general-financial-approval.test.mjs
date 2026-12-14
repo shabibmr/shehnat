@@ -1031,7 +1031,7 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
     const party=(await owner.query('SELECT id,display_name FROM public.parties WHERE user_id=$1',[sf.investor_id])).rows[0];
     const proof=(await owner.query("SELECT public.manual_topup_upload_proof($1,$2,'collision.pdf','application/pdf',10,$3,$4,'test') result",[sf.finance_id,party.id,'9'.repeat(64),randomUUID().replaceAll('-','')+randomUUID().replaceAll('-','')])).rows[0].result.documentVersionId;
     const topup=(await owner.query('SELECT public.manual_topup_record($1,$2,500,$3,$4,$5,current_date,$6,$7,NULL) result',[sf.finance_id,party.id,sf.account_ref,bankRef,party.display_name,proof,randomUUID()])).rows[0].result;
-    const topupConfirm="SELECT public.manual_topup_decide($1::uuid,$2::uuid,1::integer,'approve'::text,NULL::text,NULL::text) result";
+    const topupConfirm="SELECT public.manual_topup_decide($1::uuid,$2::uuid,1::integer,'approve'::text,NULL::text,NULL::text,true) result";
     const topupArgs=[sfB.finance_id,topup.id];
     const crossBefore=await recoveryCounts();
     // Roll back each possible winner, checking that another actual command
