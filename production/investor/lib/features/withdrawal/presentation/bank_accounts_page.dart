@@ -11,6 +11,7 @@ import 'package:shehnat_investor/widgets/investor_feedback.dart';
 
 import '../data/bank_account_data.dart';
 import 'bank_accounts_cubit.dart';
+import 'bank_history_panel.dart';
 
 /// The party's own bank accounts. Finance verifies each one before money can
 /// be sent to it.
@@ -47,13 +48,15 @@ class BankAccountsPage extends StatelessWidget {
                       if (state.message != null) InvestorNotice(message: state.message!),
                       if (state.loadFailed) const InvestorNotice(message: 'Unable to load bank accounts. Refresh or sign in again.'),
                       if (!state.busy && !state.loadFailed && state.accounts.isEmpty) const Text('No bank accounts added yet.'),
-                      for (final account in state.accounts)
+                      for (final account in state.accounts)...[
                         ListTile(
                           title: Text(account.bankName),
                           subtitle: Text([
                             account.lastFour == null ? 'Account suffix unavailable' : '•••• ${account.lastFour}',
                             account.statusLabel,
-                            if (account.status == 'rejected') ?account.decisionReason,
+                            if(account.bankBranch!=null) account.bankBranch!,
+                            if(account.isDefault==true) 'Default bank',
+                            if (account.status == 'rejected' || account.status == 'returned') ?account.decisionReason,
                           ].join(' · ')),
                           trailing: IconButton(
                             tooltip: 'Remove ${account.bankName}',
@@ -61,10 +64,27 @@ class BankAccountsPage extends StatelessWidget {
                             onPressed: state.busy ? null : () => _confirmRemove(context, cubit, account),
                           ),
                         ),
-                      if (state.accounts.any((account) => account.status == 'rejected'))
-                        const InvestorNotice(message: 'To correct a rejected account, enter the corrected details and new proof below. Finance must verify the resubmission before it can be used.'),
+                        if(account.status=='returned')
+                          const Text('Correct the details below and upload fresh proof to resubmit for verification.'),
+                        if(account.status=='rejected')
+                          const Text('A rejected account requires a new submission with fresh proof. Verification is required again.'),
+                        if(account.status=='verified' && account.isDefault==false)
+                          ScreenButton(label:'Set ${account.bankName} as default',
+                            onPressed:state.busy?null:()=>cubit.setDefault(account)),
+                        if(account.verificationHistory.isNotEmpty)
+                          ExpansionTile(
+                            title:const Text('Recent verification history'),
+                            children:[
+                              for(final event in account.verificationHistory)
+                                ListTile(title:Text(event.label),subtitle:Text(event.recordedAt)),
+                              if(account.verificationHistoryHasMore)
+                                const Text('Showing the latest 20 recorded events. Older events are not displayed.'),
+                            ],
+                          ),
+                      ],
                       if (state.nextCursor != null)
                         ScreenButton(label: 'Load more accounts', onPressed: state.busy ? null : cubit.more),
+                      BankHistoryPanel(api:api,current:current),
                       if (state.submissionUnconfirmed)
                         const InvestorNotice(message: 'Refresh the bank list before another submission.'),
                       if (state.countries.isNotEmpty) _AddAccountForm(countries: state.countries, busy: state.busy || state.submissionUnconfirmed),
@@ -104,7 +124,7 @@ class _AddAccountForm extends StatefulWidget {
 }
 
 class _AddAccountFormState extends State<_AddAccountForm> {
-  final _bank = TextEditingController(), _holder = TextEditingController(),
+  final _bank = TextEditingController(), _holder = TextEditingController(), _branch = TextEditingController(),
       _iban = TextEditingController(), _number = TextEditingController(), _swift = TextEditingController();
   String? _country, _error;
   XFile? _proof;
@@ -113,7 +133,7 @@ class _AddAccountFormState extends State<_AddAccountForm> {
 
   @override
   void dispose() {
-    for (final c in [_bank, _holder, _iban, _number, _swift]) {
+    for (final c in [_bank, _holder, _branch, _iban, _number, _swift]) {
       c.dispose();
     }
     super.dispose();
@@ -139,7 +159,7 @@ class _AddAccountFormState extends State<_AddAccountForm> {
     final proof = _proof;
     final country = _country;
     final bank = _bank.text, holder = _holder.text, iban = _iban.text,
-        number = _number.text, swift = _swift.text;
+        number = _number.text, swift = _swift.text, branch = _branch.text;
     if (country == null || !widget.countries.any((c) => c.id == country) ||
         proof == null || [bank, holder, swift].any((v) => v.trim().isEmpty) ||
         (iban.trim().isEmpty && number.trim().isEmpty)) {
@@ -163,11 +183,11 @@ class _AddAccountFormState extends State<_AddAccountForm> {
         return;
       }
       final accepted = await cubit.add(NewBankAccount(
-        countryId: country, bankName: bank, holderName: holder, iban: iban,
+        countryId: country, bankName: bank, holderName: holder, bankBranch: branch, iban: iban,
         accountNumber: number, swiftCode: swift, proofName: proof.name, proofBytes: bytes,
       ));
       if (accepted && mounted) {
-        for (final controller in [_bank, _holder, _iban, _number, _swift]) {
+        for (final controller in [_bank, _holder, _branch, _iban, _number, _swift]) {
           controller.clear();
         }
         setState(() { _country = null; _proof = null; });
@@ -200,6 +220,7 @@ class _AddAccountFormState extends State<_AddAccountForm> {
       ),
       const SizedBox(height: 12),
       _field(_bank, 'Bank name', 200),
+      _field(_branch, 'Bank branch name (if applicable)', 200),
       _field(_holder, 'Account holder name', 200),
       _field(_iban, 'IBAN (if the account has one)', 50),
       _field(_number, 'Account number (if there is no IBAN)', 50),

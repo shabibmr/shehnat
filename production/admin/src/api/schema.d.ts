@@ -1428,15 +1428,24 @@ export interface paths {
                         "application/json": {
                             items: {
                                 accountHolderName: string;
+                                bankBranch: string | null;
                                 bankCountryId: string;
                                 bankName: string;
                                 decisionReason: string | null;
                                 id: string;
+                                isDefault: boolean;
                                 lastFour: string | null;
                                 /** @enum {string} */
-                                status: "pending" | "verified" | "rejected";
+                                status: "pending" | "verified" | "returned" | "rejected";
                                 submittedAt: string;
                                 swiftCode: string | null;
+                                verificationHistory: {
+                                    /** @enum {string} */
+                                    event: "bank_account.add" | "bank_account.resubmit" | "bank_account.verify" | "bank_account.reject" | "bank_account.return" | "bank_account.remove";
+                                    recordedAt: string;
+                                    version: number;
+                                }[];
+                                verificationHistoryHasMore: boolean;
                                 version: number;
                             }[];
                             nextCursor: string | null;
@@ -1566,6 +1575,7 @@ export interface paths {
                     "application/json": {
                         accountHolderName: string;
                         accountNumber?: string;
+                        bankBranch?: string;
                         bankCountryId: string;
                         bankName: string;
                         iban?: string;
@@ -1585,7 +1595,7 @@ export interface paths {
                             id: string;
                             replayed: boolean;
                             /** @enum {string} */
-                            status: "pending" | "verified" | "rejected";
+                            status: "pending" | "verified" | "returned" | "rejected";
                             version: number;
                         };
                     };
@@ -1600,7 +1610,164 @@ export interface paths {
                             id: string;
                             replayed: boolean;
                             /** @enum {string} */
-                            status: "pending" | "verified" | "rejected";
+                            status: "pending" | "verified" | "returned" | "rejected";
+                            version: number;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: string;
+                            requestId: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: string;
+                            requestId: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: string;
+                            requestId: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: string;
+                            requestId: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: string;
+                            requestId: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: string;
+                            requestId: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: string;
+                            requestId: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: string;
+                            requestId: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: string;
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/bank-accounts/{id}/default": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        version: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                            /** @enum {boolean} */
+                            isDefault: true;
+                            replayed: boolean;
                             version: number;
                         };
                     };
@@ -1870,6 +2037,164 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/bank-accounts/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    before?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: {
+                                accountId: string;
+                                currentBankName: string;
+                                currentLastFour: string | null;
+                                currentlyActive: boolean;
+                                /** @enum {string} */
+                                event: "bank_account.add" | "bank_account.resubmit" | "bank_account.verify" | "bank_account.reject" | "bank_account.return" | "bank_account.remove";
+                                id: string;
+                                recordedAt: string;
+                                version: number;
+                            }[];
+                            nextCursor: string | null;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: string;
+                            requestId: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: string;
+                            requestId: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: string;
+                            requestId: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: string;
+                            requestId: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: string;
+                            requestId: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: string;
+                            requestId: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: string;
+                            requestId: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: string;
+                            requestId: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: string;
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3979,6 +4304,168 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/withdrawals/outcome": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        amountCents: string;
+                        bankAccountId: string;
+                        bankVersion: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            executionAuthorized: false;
+                            receipt: {
+                                id: string;
+                                /** @enum {string} */
+                                status: "pending" | "review" | "approved" | "rejected" | "processing" | "paid" | "failed";
+                                version: number;
+                            } | null;
+                            /** @enum {string} */
+                            state: "unresolved" | "recorded";
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: string;
+                            requestId: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: string;
+                            requestId: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: string;
+                            requestId: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: string;
+                            requestId: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: string;
+                            requestId: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: string;
+                            requestId: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: string;
+                            requestId: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: string;
+                            requestId: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: string;
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -8039,7 +8526,7 @@ export interface paths {
             parameters: {
                 query?: {
                     after?: string;
-                    status?: "pending" | "verified" | "rejected";
+                    status?: "pending" | "verified" | "returned" | "rejected";
                 };
                 header?: never;
                 path?: never;
@@ -8062,7 +8549,7 @@ export interface paths {
                                 partyName: string;
                                 partyNumber: string;
                                 /** @enum {string} */
-                                status: "pending" | "verified" | "rejected";
+                                status: "pending" | "verified" | "returned" | "rejected";
                                 submittedAt: string;
                                 version: number;
                             }[];
@@ -8215,6 +8702,7 @@ export interface paths {
                         "application/json": {
                             accountHolderName: string;
                             accountNumber: string | null;
+                            bankBranch: string | null;
                             bankCountry: string;
                             bankName: string;
                             decisionReason: string | null;
@@ -8227,7 +8715,7 @@ export interface paths {
                             partyNumber: string;
                             proofMimeType: string | null;
                             /** @enum {string} */
-                            status: "pending" | "verified" | "rejected";
+                            status: "pending" | "verified" | "returned" | "rejected";
                             submittedAt: string;
                             swiftCode: string | null;
                             version: number;
@@ -8374,7 +8862,7 @@ export interface paths {
                 content: {
                     "application/json": {
                         /** @enum {string} */
-                        action: "verify" | "reject";
+                        action: "verify" | "reject" | "return";
                         reason: string;
                         version: number;
                     };
@@ -8390,7 +8878,7 @@ export interface paths {
                         "application/json": {
                             id: string;
                             /** @enum {string} */
-                            status: "pending" | "verified" | "rejected";
+                            status: "pending" | "verified" | "returned" | "rejected";
                             version: number;
                         };
                     };

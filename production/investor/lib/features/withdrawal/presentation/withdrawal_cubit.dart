@@ -4,6 +4,7 @@ import 'package:shehnat_investor/api/support_reference.dart';
 import 'package:shehnat_investor/participation/contribution_lock.dart';
 import 'package:shehnat_investor/participation/submission.dart';
 import '../data/withdrawal_data.dart';
+import '../data/withdrawal_outcome.dart';
 
 class WithdrawalState {
   const WithdrawalState({this.data,this.intent,this.receipt,this.busy=false,this.error});
@@ -96,6 +97,51 @@ class WithdrawalCubit extends Cubit<WithdrawalState> {
     }
   }
 
+  /// Check the saved command without submitting or changing a financial hold.
+  Future<void> recoverRecorded() async {
+    final before=state;
+    final intent=before.intent;
+    if(!_valid||!canDispatch()||_commandInFlight||before.busy||intent==null||before.receipt!=null)return;
+    if(!_active.add(account))return;
+    _commandInFlight=true;
+    _generation++;
+    emit(WithdrawalState(data:before.data,intent:intent,busy:true));
+    try {
+      final acquired=await withContributionLock(account,'withdrawal-request',() async {
+        if(!_valid||!canDispatch())return;
+        final saved=await store.read(account);
+        if(saved==null||!saved.matches(intent))throw StateError('Saved request changed');
+        if(!_valid||!canDispatch())return;
+        final receipt=readWithdrawalOutcome(await api.withdrawalOutcome(
+          bankId:saved.bankId,bankVersion:saved.bankVersion,amountCents:saved.amountCents,idempotencyKey:saved.key));
+        if(!_valid||!canDispatch())return;
+        if(receipt==null){
+          emit(WithdrawalState(data:before.data,intent:intent,
+            error:'No recorded outcome found. The original result is unresolved; keep this saved request.'));
+          return;
+        }
+        // Only an exact recorded receipt can release the matching saved intent.
+        final stored=await store.read(account);
+        if(!_valid||!canDispatch())return;
+        if(stored==null||!stored.matches(intent))throw StateError('Saved request changed');
+        try {await store.clear(account);} catch (_) {}
+        if(_valid&&canDispatch()){
+          emit(WithdrawalState(receipt:receipt,busy:true));
+          await _load();
+        }
+      });
+      if(_valid&&state.busy){
+        emit(WithdrawalState(data:before.data,intent:intent,
+          error:acquired?'Outcome not confirmed. Refresh access and keep the saved request.':'Another window is resolving this request. Refresh before continuing.'));
+      }
+    } catch(error) {
+      if(_valid){
+        emit(WithdrawalState(data:before.data,intent:intent,
+          error:'Unable to confirm the saved request. Do not create another.${safeSupportReference(error)}'));
+      }
+    } finally {_commandInFlight=false;_active.remove(account);}
+  }
+
   Future<void> confirm({VerifiedBank? bank,String? input}) async {
     final before=state;
     if(!_valid||_commandInFlight||!canDispatch()||before.busy||before.data==null||before.receipt!=null)return;
@@ -160,14 +206,11 @@ class WithdrawalCubit extends Cubit<WithdrawalState> {
         error:acquired?'Request not dispatched. Refresh access before continuing.':'Another window is resolving a withdrawal. Refresh before continuing.'));}
     } catch (error) {
       if(_valid){
-        final refusedReplay=retry!=null&&retained!=null&&error is ApiException&&
-            error.status>=400&&error.status<500&&
-            const {'withdrawal_rejected','withdrawal_forbidden','financial_execution_disabled','invalid_request'}.contains(error.code);
-        final message=retained==null
-            ?'Request was not confirmed. Refresh before trying again.'
-            :refusedReplay
-              ?'The server refused this retry. The original outcome remains unresolved. Contact support to reconcile the saved request; do not create another.'
-              :'Result is unresolved. Retry only this saved request; do not create another.';
+        final refusedReplay=retry!=null&&retained!=null&&error is ApiException&&error.status>=400&&error.status<500&&
+          const {'withdrawal_rejected','withdrawal_forbidden','financial_execution_disabled','invalid_request'}.contains(error.code);
+        final message=retained==null?'Request was not confirmed. Refresh before trying again.':refusedReplay
+          ?'The server refused this retry. The original outcome remains unresolved. Check the recorded outcome or contact support; do not create another.'
+          :'Result is unresolved. Retry only this saved request; do not create another.';
         emit(WithdrawalState(data:data,intent:retained,error:'$message${safeSupportReference(error)}'));
       }
     } finally {_commandInFlight=false;_active.remove(account);}

@@ -11,6 +11,7 @@ String _t(BuildContext context, String en, String ar) =>
 String _status(BuildContext context, String status) => switch (status) {
   'verified' => _t(context, 'Verified', 'تم التحقق'),
   'rejected' => _t(context, 'Rejected', 'مرفوض'),
+  'returned' => _t(context, 'Returned for correction', 'معاد للتصحيح'),
   _ => _t(context, 'Waiting for verification', 'بانتظار التحقق'),
 };
 
@@ -21,6 +22,7 @@ String? _message(BuildContext context, BankAccountsState state) {
     'account_number_or_iban_required' => _t(context, 'Enter an IBAN or an account number.', 'أدخل رقم الآيبان أو رقم الحساب.'),
     'invalid_swift_code' => _t(context, 'The SWIFT/BIC code is not valid.', 'رمز السويفت غير صالح.'),
     'bank_country_restricted' => _t(context, 'Accounts in this country cannot be accepted.', 'لا يمكن قبول حسابات من هذا البلد.'),
+    'fresh_bank_proof_required' => _t(context, 'Upload fresh proof before submitting again.', 'أرفق إثباتًا جديدًا قبل إعادة الإرسال.'),
     'invalid_bank_proof' => _t(context, 'The proof document could not be used.', 'تعذر استخدام مستند الإثبات.'),
     'bank_account_exists' => _t(context, 'This account is already on your list.', 'هذا الحساب موجود في قائمتك.'),
     'withdrawal_open' => _t(context, 'This account has an open withdrawal and cannot be removed yet.', 'لا يمكن حذف هذا الحساب لوجود طلب سحب مفتوح.'),
@@ -66,7 +68,7 @@ class BankAccountsPage extends StatelessWidget {
                   subtitle: Text([
                     if (account.lastFour != null) '•••• ${account.lastFour}',
                     _status(context, account.status),
-                    if (account.status == 'rejected') ?account.decisionReason,
+                    if (account.status == 'rejected' || account.status == 'returned') ?account.decisionReason,
                   ].join(' · ')),
                   trailing: IconButton(
                     tooltip: _t(context, 'Remove ${account.bankName}', 'حذف ${account.bankName}'),

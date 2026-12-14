@@ -102,12 +102,6 @@ class InvestorStrings {
   String unreadCount(String count) => 'Unread: $count';
   String deliveredAt(String instant) => 'Delivered: $instant';
 
-  String get loadedDistributions => 'Total of loaded posted distributions';
-  String distributionRecordCount(int count) => '$count loaded distribution records';
-  String get equityLoadedScope => 'Loaded records only, not equity capital, spendable balance or an account-wide statement. Records can change during pagination.';
-  String get equityOrderScope => 'Records are paged by reference, not posting date.';
-  String get loadMoreDistributions => 'Load more distributions';
-
   String get home => 'Home';
   String get shipments => 'Shipments';
   String get portfolio => 'Portfolio';
@@ -125,6 +119,47 @@ class InvestorStrings {
   String get verification => 'View verification status';
   String get timestampUnavailable => 'Server timestamp not supplied';
   String get amountUnavailable => 'Amount unavailable';
+  String get viewAllHoldings => 'View all holdings';
+  String get accountPortfolioTitle => 'Account-wide portfolio summary';
+  String get loadedPortfolioTitle => 'Loaded holdings summary';
+  String portfolioGross(String amount) => 'Recorded contributions · USD $amount';
+  String portfolioRefunded(String amount) => 'Recorded refunds · USD $amount';
+  String portfolioNet(String amount) => 'Net contributed capital · USD $amount';
+  String accountHoldingCount(String count) => 'Account holdings: $count';
+  String loadedHoldingCount(int count) => 'Holdings shown: $count';
+  String activeHoldingCount(String count) => 'Active holdings: $count';
+  String completedHoldingCount(String count) => 'Completed holdings: $count';
+  String remainingStatusCount(String count) => 'Cancelled and other listing statuses: $count';
+  String get portfolioScope => 'Contributions less refunds; not outstanding exposure after settlement. Listing status does not confirm settlement.';
+  String get portfolioLoadedScope => 'Loaded records only; account-wide totals are unavailable.';
+  String get equityHistoryFilterScope => 'Filter loaded distributions by UTC posting date. Results are not a complete period statement.';
+  String get equityHistoryAnyDate => 'Any date';
+  String equityHistoryFrom(String date) => 'From: $date';
+  String equityHistoryThrough(String date) => 'Through: $date';
+  String get equityHistoryClear => 'Clear dates';
+  String equityHistoryCount(int count) => 'Matching loaded records: $count';
+  String equityHistoryAmount(String amount) => 'Matching loaded amount: $amount';
+  String get equityHistoryNoMatches => 'No matching loaded records. Other pages may contain matches.';
+  String equityDistributionReference(String id) => 'Distribution: $id';
+  String equityLedgerReference(String id) => 'Ledger: $id';
+  String get equityTitle => 'Equity';
+  String get equityAccessRequired => 'Shareholder access required.';
+  String get equityAccountPurpose => 'Your shareholder account.';
+  String get equityAccessFailed => 'Unable to verify shareholder access.';
+  String get equityCapitalScope => 'Equity capital statements and distributions require approved financial rules. No ownership percentage or projected return is calculated here.';
+  String get equityPostedDistributions => 'Posted treasury distributions';
+  String get equityRefreshAccess => 'Refresh access';
+  String get equityTreasuryTitle => 'Treasury profit';
+  String get equityTreasuryPurpose => 'Your posted shareholder settlement distributions only.';
+  String get equityTreasuryScope => 'These records are posted internal ledger distributions, not a projection or confirmation of external payment. Platform treasury balances are not disclosed.';
+  String get equityStatementFailed => 'Unable to verify or load the statement. Refresh to retry.';
+  String get equityNoDistributions => 'No posted shareholder distributions';
+  String get equityHistoryLoadMore => 'Load more distributions';
+  String get equityRefreshStatement => 'Refresh statement';
+  String get equityHistoryReferenceSearch => 'Find loaded distribution or ledger reference';
+  String get equityHistorySort => 'Newest posting date first (loaded records only)';
+  String get equityHistoryOrder => 'Records are paginated by reference, not posting date.';
+
 }
 
 class _InvestorStringsDelegate extends LocalizationsDelegate<InvestorStrings> {

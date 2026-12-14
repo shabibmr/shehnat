@@ -227,7 +227,7 @@ void registerWithdrawalCases() {
     final saved=f.store.entries['account-refused-replay']!;
     f.refuseReplay=true;
     await c.confirm();
-    expect(c.state.error,contains('Contact support'));
+    expect(c.state.error,contains('contact support'));
     expect(c.state.error,contains('req-replay123'));
     expect(c.state.intent?.matches(saved),isTrue);
     expect(c.state.receipt,isNull);

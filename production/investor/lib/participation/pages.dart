@@ -1,4 +1,5 @@
 import 'package:shehnat_investor/features/portfolio/presentation/holding_filter.dart';
+import 'package:shehnat_investor/features/portfolio/presentation/portfolio_overview.dart';
 import 'package:shehnat_investor/features/portfolio/domain/listing_group.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/features/access/presentation/bloc/access_bloc.dart';
@@ -202,6 +203,7 @@ class HomePage extends StatelessWidget {
               ]),
             ],
             Text('Holdings shown: ${p.items.length}'),
+            TextButton(onPressed:()=>c.go('/portfolio'),child:Text(InvestorStrings.of(c).viewAllHoldings)),
             if(summary==null&&p.hasMore)const Text('Partial summary — more holdings are available.'),
             if(summary==null&&!p.hasMore)const Text('Loaded records only; account-wide totals are unavailable.'),
           ]));
@@ -782,8 +784,13 @@ class PortfolioPage extends StatelessWidget {
           hasMore: (value) => value.hasMore,
       builder: (json) {
         final items = json.items;
-        return items.isEmpty
-            ? ShehnatEmptyState(
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            PortfolioOverview(portfolio: json),
+            const SizedBox(height: 16),
+            if (items.isEmpty && !json.hasMore)
+              ShehnatEmptyState(
                 title: 'No contributions yet',
                 body: 'Your confirmed contributions will appear here.',
                 action: ShehnatButton(
@@ -791,7 +798,7 @@ class PortfolioPage extends StatelessWidget {
                   onPressed: () => c.go('/shipments'),
                 ),
               )
-            : HoldingFilter(
+            else HoldingFilter(
                 key: ValueKey((c.read<FinancialScope>(),initialGroup)),
                 portfolio: json,
                 initialGroup: initialGroup,
@@ -806,6 +813,8 @@ class PortfolioPage extends StatelessWidget {
                             Text(
                               'Contributed · USD ${_amount(h.contributedCents)}',
                             ),
+                            Text(InvestorStrings.of(c).portfolioRefunded(_amount(h.refundedCents))),
+                            Text(InvestorStrings.of(c).portfolioNet(_amount(h.netContributedCents))),
                             const SizedBox(height: 8),
                             Text(InvestorStrings.of(c).listingStatus(h.status)),
                             Text('Shipment stage ${h.stage}'),
@@ -820,7 +829,9 @@ class PortfolioPage extends StatelessWidget {
                         ),
                       ),
                     ),
-              );
+              ),
+          ],
+        );
       },
     ),
     _gap,

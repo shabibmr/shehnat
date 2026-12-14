@@ -71,7 +71,7 @@ Source: [product specification](../../../docs/investor-app/navigation-and-screen
 | EQ-06 | Treasury Investment Details | O | Treasury investment detail absent | GAP-073 |
 | EQ-07 | Treasury Profit Statement | P | /profile/equity/treasury: own posted distributions; calculation absent | GAP-074 |
 | EQ-08 | Equity Profit Distribution | B | Approved individual allocation/execution absent | GAP-075–076 |
-| EQ-09 | Profit Distribution History | P | /profile/equity/treasury: available posted history; candidate exact loaded-only subtotal and reference-order disclosure | GAP-078 |
+| EQ-09 | Profit Distribution History | P | /profile/equity/treasury: available posted history; #141 loaded UTC date filters, reference search, sorting and exact matching subtotal | GAP-078 |
 | EQ-10 | Company Information | O | Company information screen not established in inspected routes | B09 |
 | EQ-11 | Equity Documents | B | Approved agreement/certificate access absent | GAP-077 |
 | EQ-12 | Equity Account Statement | P | Own posted distributions, not full capital and profit ledger | GAP-078–079 |

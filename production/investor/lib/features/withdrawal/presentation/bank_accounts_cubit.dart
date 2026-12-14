@@ -23,6 +23,8 @@ class BankAccountsState {
 
 const _messages = {
   'invalid_bank_names': 'Enter the bank and account holder names, up to 200 characters each.',
+  'iban_country_mismatch': 'The IBAN country does not match the selected bank country.',
+  'fresh_bank_proof_required': 'Choose fresh supporting proof before submitting again.',
   'invalid_iban': 'The IBAN is not valid. Check it against your statement.',
   'invalid_account_number': 'The account number is not valid.',
   'account_number_or_iban_required': 'Enter an IBAN or an account number.',
@@ -165,7 +167,7 @@ class BankAccountsCubit extends Cubit<BankAccountsState> {
           final refused = error is ApiException && error.status >= 400 && error.status < 500 &&
               const {'invalid_request', 'invalid_iban', 'invalid_account_number',
                 'account_number_or_iban_required', 'invalid_swift_code', 'bank_country_restricted',
-                'invalid_bank_proof', 'party_not_eligible', 'bank_account_exists'}.contains(error.code);
+                'invalid_bank_proof', 'party_not_eligible', 'bank_account_exists', 'iban_country_mismatch', 'fresh_bank_proof_required'}.contains(error.code);
           final uncertain = dispatched && !refused;
           emit(_with(busy: false, submissionUnconfirmed: uncertain,
             message: uncertain ? 'The account was not confirmed. Refresh bank accounts and review the list before submitting again.'
@@ -173,6 +175,37 @@ class BankAccountsCubit extends Cubit<BankAccountsState> {
         }
       }
       return false;
+    } finally {
+      _working = false;
+    }
+  }
+
+  /// An explicit preference only; this cannot submit a withdrawal.
+  Future<void> setDefault(OwnBankAccount account) async {
+    if (_working || !_allowed || state.busy || state.loadFailed || state.submissionUnconfirmed ||
+        account.status != 'verified' || account.isDefault != false ||
+        !state.accounts.any((row) => row.id == account.id && row.version == account.version &&
+          row.status == 'verified' && row.isDefault == false)) {
+      return;
+    }
+    _working = true;
+    emit(_with(busy: true));
+    try {
+      _check();
+      final receipt=await _api.setDefaultBankAccount(account.id,account.version);
+      _check();
+      if (reqString(receipt,'id')!=account.id ||
+          reqInt(receipt,'version')!=account.version || !reqBool(receipt,'isDefault')) {
+        throw const FormatException('Invalid default bank receipt');
+      }
+      reqBool(receipt,'replayed');
+      await _reload(message:'Default bank preference updated.');
+    } catch(error) {
+      if (!isClosed && isCurrent()) {
+        await _reload(message:_describe(error,'Default preference was not confirmed. Review the refreshed list.'));
+      } else if (!isClosed) {
+        emit(const BankAccountsState(busy:false,loadFailed:true));
+      }
     } finally {
       _working = false;
     }

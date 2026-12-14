@@ -78,7 +78,15 @@ SELECT a.id, a.kind, b.balance_cents FROM ledger_accounts a JOIN ledger_balances
 WHERE a.kind IN ('wallet', 'withdrawal_hold') AND b.balance_cents < 0;
 ```
 
-The backend also has wider payment, Withdrawal and hold checks (`production/backend/src/unified-reconciliation.ts`), but no Admin screen or operator command runs them yet, so they are not part of this daily step.
+The existing unified diagnostic can also be run by an authorized operator from the built backend. Use a separately provisioned read-only connection and existing private report directory, not an application runtime credential:
+
+```sh
+cd production/backend
+npm run build
+node scripts/reconcile-financial.mjs /private/operator-reports
+```
+
+Set `SHEHNAT_RECONCILIATION_DATABASE_URL` securely in the operator environment. Exit 0 means no reported exceptions within the bounded diagnostic; exit 2 means exceptions or truncation; exit 1 means usage or generation failed. The local report uses the existing atomic no-overwrite writer and records its SHA-256. It always has partial coverage and `releaseCertified: false`. Do not publish the file to customers. This does not read external statements, prove payment finality, replace signed daily reconciliation or activate financial gates. No staging execution is claimed.
 
 ## 5. Record the result
 

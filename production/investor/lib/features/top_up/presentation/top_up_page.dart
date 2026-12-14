@@ -71,6 +71,12 @@ class _TopUpView extends StatelessWidget {
         message: 'Payment initiation is not available here. Manual bank top-ups are recorded and independently verified by authorized staff. Do not send money using this screen or an unverified payment instruction.',
       ),
       const SizedBox(height: 16),
+      const Text('Manual bank funding requires staff verification of a USD transfer from an account in your own name. Managing a bank account does not initiate a payment.'),
+      const ShehnatCallout(message: 'A staff-recorded transfer may not appear here until it is approved. If a transfer is missing, refresh history and contact support with your existing transfer reference. Do not send another transfer to resolve missing history.'),
+      ScreenButton(label: 'Manage bank accounts', onPressed: () {
+        if (!current()) return;
+        context.go('/profile/bank-accounts');
+      }),
       const Text('Payment request history'),
       const SizedBox(height: 12),
       BlocBuilder<ReadBloc<TopUpHistory>, ReadState<TopUpHistory>>(
@@ -94,6 +100,10 @@ class _TopUpView extends StatelessWidget {
                         Text(item.createdAt),
                         if (item.expiresAt != null) Text('Expires: ${item.expiresAt}'),
                         SelectableText('Request: ${item.id}'),
+                        if (item.creditJournalId != null)
+                          SelectableText('Posted credit journal: ${item.creditJournalId}'),
+                        if (item.reversalJournalId != null)
+                          SelectableText('Posted reversal journal: ${item.reversalJournalId}'),
                       ],
                     ),
                   ),
@@ -102,7 +112,10 @@ class _TopUpView extends StatelessWidget {
               if(pageError!=null)InvestorNotice(message:'Unable to load older payment requests. Retry or refresh.${safeSupportReference(pageError)}'),
               if(loadingMore)const InvestorLoading(showLabel:false,more:true),
               if(value.canLoadMore)ScreenButton(label:pageError==null?'Load older payment requests':'Retry older payment requests',
-                onPressed:loadingMore?null:()=>context.read<ReadBloc<TopUpHistory>>().add(const ReadMoreRequested())),
+                onPressed:loadingMore?null:(){
+                  if(!current())return;
+                  context.read<ReadBloc<TopUpHistory>>().add(const ReadMoreRequested());
+                }),
               const ShehnatCallout(message: 'Request status is not proof of external payment. Refer to the wallet ledger for posted balances.'),
             ],
           ),

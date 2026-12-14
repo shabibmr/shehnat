@@ -70,7 +70,8 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
       builder:(context,state){
         final cubit=context.read<WithdrawalCubit>();
         final data=state.data;
-        final bank=data?.options.banks.where((b)=>b.id==_bank?.id&&b.version==_bank?.version).firstOrNull;
+        final bank=_bank==null?data?.options.preferredBank:
+          data?.options.banks.where((b)=>b.id==_bank?.id&&b.version==_bank?.version).firstOrNull;
         final canRequest=data!=null&&data.canRequest&&context.watch<AccessBloc>().state.canOpenWalletCommands;
         return ScaffoldPage(screenId:'WAL-05',title:'Withdraw',
           purpose:'Request an internal withdrawal hold. Approval is not an external payment.',
@@ -82,17 +83,26 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
               ScreenButton(label:'Return to wallet',onPressed:()=>context.go('/wallet')),
             ]else if(state.intent!=null)...[
               ShehnatCallout(lead:'Saved withdrawal request',message:'${usdFromCents(state.intent!.amountCents)} · bank reference ${state.intent!.bankId}. Resolve this request before creating another.'),
+              ScreenButton(label:'Check recorded outcome',onPressed:state.busy?null:cubit.recoverRecorded),
               ScreenButton(label:'Retry saved request',onPressed:state.busy?null:()=>cubit.confirm()),
             ]else if(data!=null)...[
               Text('Available balance · ${usdFromCents(data.wallet.walletBalanceCents)}'),
               if(!data.options.enabled)const ShehnatCallout(message:'Withdrawal requests are disabled by the server.'),
               if(data.wallet.withdrawalRestricted)const ShehnatCallout(message:'Your account has a withdrawal restriction.'),
-              if(data.options.banks.isEmpty)const ShehnatCallout(message:'No eligible verified bank account. Add a bank account from your Wallet and wait for verification.'),
+              if(data.options.banks.isEmpty)...[
+                const ShehnatCallout(message:'No eligible verified bank account. Add an account and wait for verification, then refresh withdrawal information.'),
+                ScreenButton(label:'Manage bank accounts',
+                  onPressed:state.busy||!context.watch<AccessBloc>().state.canOpenWalletCommands?null:(){
+                    if(context.read<AccessBloc>().state.canOpenWalletCommands&&cubit.current()){
+                      context.go('/profile/bank-accounts');
+                    }
+                  }),
+              ],
               if(data.options.hasMoreBanks)
                 ScreenButton(label:'Load more verified banks',onPressed:state.busy?null:cubit.loadMoreBanks),
               DropdownButton<VerifiedBank>(isExpanded:true,value:bank,
                 hint:const Text('Select verified bank'),
-                items:[for(final b in data.options.banks)DropdownMenuItem(value:b,child:Text(b.label,maxLines:2,overflow:TextOverflow.ellipsis))],
+                items:[for(final b in data.options.banks)DropdownMenuItem(value:b,child:Text(b.isDefault==true?'${b.label} · Default':b.label,maxLines:2,overflow:TextOverflow.ellipsis))],
                 onChanged:canRequest&&!state.busy?(b)=>setState(()=>_bank=b):null),
               TextField(controller:_amount,enabled:canRequest&&!state.busy,
                 keyboardType:const TextInputType.numberWithOptions(decimal:true),
@@ -108,7 +118,13 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
                   crossAxisAlignment:CrossAxisAlignment.start,
                   children:[Text('Status: ${item.status} · hold: ${item.holdStatus}'),
                     Text(item.statusExplanation),
-                    Text('${item.bankName??'Bank'} ${item.lastFour??''}'),Text(item.createdAt),SelectableText(item.id)],
+                    Text('${item.bankName??'Bank'} ${item.lastFour??''}'),Text(item.createdAt),SelectableText(item.id),
+                    if(item.payoutJournalId!=null)...[
+                      Text('Bank transfer recorded: ${item.payoutSentOn}'),
+                      Text('Independently confirmed: ${item.payoutConfirmedAt}'),
+                      SelectableText('Posted payout journal: ${item.payoutJournalId}'),
+                      const Text('Recorded payout confirmation, not an external bank receipt.'),
+                    ]],
                 )),
               if(data.history.canLoadMore)
                 ScreenButton(label:'Load older withdrawals',onPressed:state.busy?null:cubit.loadMore)

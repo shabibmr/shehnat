@@ -26,12 +26,12 @@
 | INV-07 | P0 | Profile management | Owned profile and versioned updates | Historical #51 2/2 | Merged #51 | Live profile edit and conflict handling |
 | INV-08 | P1 | Dashboard and shipment discovery | Approved catalogue search, dashboard summaries, holding counts and four-category activity feed | Merged #112/#113/#114/#127/#129 scoped engineering | Merged through #129 | Authorized settlement schedule, full analytics, disclosure, broader events and UAT |
 | INV-09 | P0 | Participation hardening | Reviewed exact-cent contribution, immutable receipt and durable replay | Historical #62/#89; exact-main browser acceptance outstanding | Merged scoped engineering | Funding authorization, disclosure revisions, real browser locks and financial UAT |
-| INV-10 | P1 | Portfolio progress, posted returns and pagination | Version-pinned holdings, lifecycle filters, stale-page recovery, authorized schedule and collection projection | Merged #116/#119/#128 scoped engineering | Merged through #128 | Authoritative settlement posting/status, own allocations, full-account performance and statements; #131 |
+| INV-10 | P1 | Portfolio progress, posted returns and pagination | Version-pinned holdings, lifecycle filters, stale-page recovery, authorized schedule and collection projection | Merged #116/#119/#128 scoped engineering | Merged through #128; #140 | Authoritative settlement posting/status, own allocations, full-account performance and statements; #131 |
 | INV-11 | P1 | Wallet history and filters | Own net journals, UTC date-range statements, exact opening/closing totals, credits/debits and separate holds | Merged #129/#130 scoped engineering | Merged #130 | Entry detail, receipts, exports, scale, real reconciliation and UAT |
-| INV-12 | P1 | Add funds | Payment history/refresh; independently approved staff-recorded manual USD top-ups, reversals and wallet credit | Merged #110/#133; #133 Web passed, native failed | Merged #133; gates disabled | ADR 0025, MB-02/03/46; manual residuals, reconciliation; external gateway separately tracked |
-| INV-13 | P1 | Bank accounts and withdrawals | Bank add/view, verified beneficiary selection, internal hold, manual payout processing/paid/failed states | Merged #109/#133; #133 Web passed, native failed | Merged #133; Admin fix #134 merged; money gates disabled | Bank policy/lifecycle acceptance, persistent refusal recovery, MB-46 and external payout separately |
+| INV-12 | P1 | Add funds | Payment history/refresh; independently approved staff-recorded manual USD top-ups, reversals and wallet credit | Merged #110/#133; #133 Web passed, native failed | Merged #133; gates disabled; #137, #138 | ADR 0025, MB-02/03/46; manual residuals, reconciliation; external gateway separately tracked |
+| INV-13 | P1 | Bank accounts and withdrawals | Bank add/view, verified beneficiary selection, internal hold, manual payout processing/paid/failed states | Merged #109/#133; #133 Web passed, native failed | Merged #133; Admin fix #134 merged; money gates disabled; #138 | Bank policy/lifecycle acceptance, persistent refusal recovery, MB-46 and external payout separately |
 | INV-14 | P1 | Inbox and delivery | Own paged inbox, authoritative unread count and explicit loaded-depth refresh | Merged #115 Web/native final passed (historical) | Merged #115 | POL-15 event catalogue, channels, worker, deep links and cross-device acceptance |
-| INV-15 | P2 | Equity and Treasury | Server-authorized own posted equity distributions | Historical #73 accepted scoped engineering | Merged #73 foundation | Valuation/ownership, capital adjustment, Treasury/Reserve distribution, #131/#122 and UAT |
+| INV-15 | P2 | Equity and Treasury | Server-authorized own posted equity distributions | Historical #73 accepted scoped engineering | Merged #73 foundation; #141 | Valuation/ownership, capital adjustment, Treasury/Reserve distribution, #131/#122 and UAT |
 | INV-16 | P1 | Isolated demo | Standalone isolated synthetic web demo | Historical #74 | Merged #74 foundation | Unified entry, full journeys, approved demo policy and origin isolation |
 | INV-17 | P0 | Responsive UI, accessibility and localization | Shared design system, responsive foundation and scoped accessibility tests | Merged #94; #133 Web passed, native failed | Merged #94 foundation | 71-screen matrix, accessibility, localization, visual/performance and device checks |
 | INV-18 | P0 | Engineering, staging and release acceptance | Workflow gates, native smoke and acceptance records; release preflight | #133 post-merge 9/11; #134 app compile jobs skipped | Tooling merged; release acceptance open | Correct actual failures, exact-main browser/native acceptance, staging UAT, signed devices and approvals |
@@ -130,6 +130,7 @@ Investor source audited against main at `8090742` (20 incoming commits during re
 ### INV-10 — Portfolio (P1)
 - Main baseline: own portfolio and contribution read screens show stage, recorded contributions/refunds and journal references; partial-page warning. Backend `investor-read.ts` already supports limit/offset for portfolio and holdings, GET /listings/:id/progress and GET /me/returns; migration 050 and investor-read regression tests provide a foundation.
 - Portfolio and holding pages consume version-pinned progress, cycle changes (#116), collection projections (#119) and posted allocations. See docs/PORTFOLIO_BATCH07.md for pagination and outstanding statements, concurrency and settlement approval.
+- A04-01 draft #140: portfolio account totals and per-holding gross/refund/net, status-filter navigation, exact-cent reconciliation and duplicate/stale page rejection. Initial HEAD `f6e08bce` passed analysis and 257 tests; one mobile journey failed because its tap was below the expanded summary viewport. Candidate scroll correction and route/repository regressions require fresh CI. Keep INV-10 partial: performance, restricted concurrent data verification and settlement acceptance remain open.
 
 **INV-10 candidate (11 December 2026):** read-only client integration for existing progress and posted-return endpoints, typed exact-cent records, session-owned read BLoCs, paginated portfolio/holdings/returns with deduplication, retained records on page failure and refresh generation fencing. Offset pagination is not a snapshot under concurrent inserts; refresh for current records. Backend aggregation correction is separately in PR #65; verify reconciliation and multiple approved-version grouping against real PostgreSQL before sign-off. No money command or gate change. CI and live UAT not yet verified.
 
@@ -354,6 +355,14 @@ INV-08 retains the five-journal preview. INV-10 adds listing filters and rejects
 
 The dated read now covers exact opening and closing balances, gross credits and debits by net journal, separate closing holds and a snapshot reference. Filtered pages retain the account totals. Pending acceptance includes live reconciliation, performance at scale and accessible export. B10-17–19 and B10-23–25 remain separate.
 
+### INV-12 — B05 manual-bank reconciliation
+
+All B05-01–20 reconciled in [Batch 05 matrix](docs/WALLET_FUNDING_BATCH05.md). Draft #138 adds exact receipt linkage, evidence/reconciliation safeguards, noncertifying operator command and reconciled read-only funding notice. Prior PG17/18 passed 249/249 each; integrated CI and final acceptance outstanding. INV-11/13 and all other parent tasks retained. No release authorization.
+
+
+### INV-15 — A05 scoped candidate (#141)
+Loaded own posted distribution history: UTC inclusive date filters, exact loaded matching subtotal, typed English copy, reference search and optional posting-date sort limited to loaded rows. No authoritative period statement or account-wide balance claimed. EQ-09/12 and B09-09/20 remain partial; GAP-078/079 remain open. EQ-01/04/07 remain partial; EQ-02/03/08/11 depend on authoritative capital, execution or document contracts; EQ-05/06/10 remain outstanding. IBD-14–21 retained; no policy or financial execution change. Historical financial rule drafts are not substitutes for approved v1.1 or subsequent owner decisions. #135 shared presentation/localization coordination remains required. Prior HEAD a141191789c556bc0394cb026cf473608b480122 strict analysis and Flutter tests passed (151338316510); Web and iOS deferred, Android pending at inspection. New candidate evidence pending; preserve browser acceptance and staging UAT.
+
 
 ## Latest reconciliation — 14 December 2026 (main 7481f055)
 
@@ -471,3 +480,13 @@ Exact d4505347: native run 49177348361 iOS job 151281879692 completed successful
 ### A01 exact-head engineering evidence — ac39face
 
 Investor run 49178298481/job 151284907099: strict analysis passed, 282/283 tests passed, all nine new A01 auth/KYC regressions individually passed (two auth, seven KYC). The sole failure is participation_test.dart:201 expecting the obsolete wallet pagination notice 'Unable to load older records'; runtime deliberately uses 'Unable to load more records' because reference ordering is not chronological. Correct assertion and additionally check retained posted row, exact cursor on failure/retry and cleared error. No production behavior or financial safeguards changed. Demo 49178298486/job 151284857864 passed; Deal Broker 49178298517 succeeded with non-applicable app builds; Android/iOS on 49178298530 pending at inspection. Full suite/Web and exact-head native verification remain open. Findings classifications unchanged; no skipped checks treated as passes.
+
+## Issue #145 — synchronization of PR #135 with `main` `67b95b16`
+
+Merge base `10363c47`, branch head `ded42856`. Sixteen files conflicted.
+
+- **Retained `main`:** all eight conflicted `lib/` files (equity page, six banking/withdrawal files, participation pages) and both conflicted tests now match `main`. Retained `main` findings rows GAP-040–049 and GAP-078.
+- **Retained both:** appended history in this file, the completion plan, the findings register and the batch and release documents. Status rows here keep the #135 wording plus the #137/#138/#140/#141 merges.
+- **Superseded by `main`, removed:** the loaded distribution subtotal getter, its five strings and its unit test (#141 `EquityHistoryPanel` replaces them). Earlier entries describing that subtotal, the rejected-account notice or the previous refused-replay wording are history, not current behaviour.
+- **Duplicates the merge did not flag:** one repeated import in `app_router.dart` and three repeated fields in `participation_fixtures.dart`.
+- **Not done:** reconciliation with open #139 and #144, per-group review of the changes that merged without conflict, and exact-head CI.
