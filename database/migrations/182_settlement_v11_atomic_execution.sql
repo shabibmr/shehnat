@@ -247,6 +247,12 @@ BEGIN
  IF NEW.status='draft' AND NEW.approved_version_id IS NULL AND NEW.ledger_transaction_id IS NULL AND NEW.posted_at IS NULL THEN RETURN NEW; END IF;
  IF TG_OP<>'UPDATE' OR OLD.status<>'draft' OR NEW.status<>'posted' THEN RAISE EXCEPTION 'settlement approval and execution disabled'; END IF;
  SELECT * INTO x FROM public.settlement_v11_execution_receipts WHERE settlement_id=NEW.id;
+ -- Preserve the historical disabled-state denial for untyped attempts.
+ -- An enabled scope never substitutes for the mandatory exact receipt.
+ IF NOT FOUND AND (NOT public.internal_funding_enabled()
+ OR ((NOT public.v11_general_settlement_execution_enabled() OR NOT public.v11_general_settlement_approval_enabled())
+ AND (NOT public.v11_shortfall_settlement_execution_enabled() OR NOT public.v11_shortfall_settlement_approval_enabled())))
+ THEN RAISE EXCEPTION 'settlement approval and execution disabled'; END IF;
  IF NOT FOUND OR NEW.approved_version_id IS DISTINCT FROM x.settlement_version_id OR NEW.ledger_transaction_id IS DISTINCT FROM x.journal_id
  OR NEW.posted_at IS DISTINCT FROM x.executed_at OR NEW.current_revision<>1 OR NEW.version<>OLD.version+1
  THEN RAISE EXCEPTION 'typed exact settlement execution receipt required'; END IF;
