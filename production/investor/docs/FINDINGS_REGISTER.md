@@ -112,7 +112,7 @@ Reconciliation against main `842b5801ed31d0bd4c666606642d28e6aedbb9d9`: 9 engine
 | GAP-075 | P0 | 09 | Individual equity profit allocation | Blocked | [Equity](../lib/features/equity), [PR #73](https://github.com/shabibmr/shehnat/pull/73) | POL-12 approved allocation, precision and rounding. |
 | GAP-076 | P0 | 09 | Equity distribution execution | Blocked | [Equity](../lib/features/equity), [PR #73](https://github.com/shabibmr/shehnat/pull/73) | POL-12/POL-14 approval, independent execution and journal receipts. |
 | GAP-077 | P1 | 09, 10 | Equity agreements and certificates | Blocked | [Equity](../lib/features/equity), [PR #73](https://github.com/shabibmr/shehnat/pull/73) | POL-03/POL-11 approved content and issuance. |
-| GAP-078 | P1 | 09, 10 | Equity account statement | Partial | [Equity](../lib/features/equity), [PR #73](https://github.com/shabibmr/shehnat/pull/73) | Own posted distributions exist. Complete capital/profit statements and export. |
+| GAP-078 | P1 | 09, 10 | Equity account statement | Partial | [Equity](../lib/features/equity), [PR #73](https://github.com/shabibmr/shehnat/pull/73) | Own posted distributions exist; #141 candidate adds loaded UTC filters, reference search, sorting and exact matching subtotal. Full capital/profit period statements and export remain outstanding (IBD-14/18/21). |
 | GAP-079 | P0 | 09 | Reserve Fund allocation and reconciliation | Blocked | [Equity](../lib/features/equity), [PR #73](https://github.com/shabibmr/shehnat/pull/73) | POL-13 approved allocation/use and exact ledger reconciliation. |
 | GAP-080 | P1 | 11 | Unified Investor App demo entry and account-type journey | Partial | [Demo](../../investor_demo), [PR #74](https://github.com/shabibmr/shehnat/pull/74) | Separate web demo exists. Approved entry and isolation remain open. |
 | GAP-081 | P1 | 11 | Full production-screen feature parity | Partial | [Demo](../../investor_demo), [PR #74](https://github.com/shabibmr/shehnat/pull/74) | Existing synthetic journeys cover part of the app. Reconcile remaining scenarios. |
@@ -157,3 +157,6 @@ Reconciliation against main `842b5801ed31d0bd4c666606642d28e6aedbb9d9`: 9 engine
 
 ### Batch 03 candidate evidence
 See [KYC Batch 03 matrix](KYC_BATCH03.md) for all 23 dispositions, validated pre-submission review and read-only consent receipt history. Finding statuses are retained until exact-head acceptance; approved historical content access, policy and live evidence acceptance remain unresolved.
+
+### A05 scoped candidate #141
+All 134 original findings and their statuses retained. GAP-068–079 remain partial/open/blocked as recorded; #141 adds read-only history functionality, not Reserve allocation or reconciliation. IBD-14–21 remain outstanding. Historical rule drafts do not supersede approved owner decisions. No production readiness inferred.
