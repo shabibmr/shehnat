@@ -4,7 +4,7 @@ type Queue=paths['/api/v1/staff/bank-accounts']['get']['responses'][200]['conten
 type Detail=paths['/api/v1/staff/bank-accounts/{id}']['get']['responses'][200]['content']['application/json'];
 type Decision=paths['/api/v1/staff/bank-accounts/{id}/decision']['post'];
 export type BankStatus=Queue['items'][number]['status'];
-export type BankDetail=Detail;
+export type BankDetail=Detail & {bankBranch?:string|null};
 const base='/api/v1/staff/bank-accounts';
 const path=(id:string)=>base+'/'+encodeURIComponent(id);
 export const bankQueue=(status:BankStatus,after:string|null)=>request<Queue>('GET',base+'?'+new URLSearchParams(after?{status,after}:{status}));

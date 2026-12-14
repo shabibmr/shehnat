@@ -69,7 +69,7 @@ function BankAccountReview({id,onClose}:{id:string;onClose:()=>void}){
 export function BankAccountFacts({account}:{account:BankDetail}){
  const rows:[string,string|null][]=[
   ['Party',`${account.partyName} (${account.partyNumber})`],['Legal name',account.partyLegalName],['Account holder',account.accountHolderName],
-  ['Bank',account.bankName],['Bank country',account.bankCountry],['IBAN',account.iban],['Account number',account.accountNumber],
+  ['Bank',account.bankName],['Bank branch',account.bankBranch??null],['Bank country',account.bankCountry],['IBAN',account.iban],['Account number',account.accountNumber],
   ['SWIFT/BIC',account.swiftCode],['Decision reason',account.decisionReason],
  ];
  return <dl className="details">

@@ -22,6 +22,7 @@ class BankAccountsState {
 
 const _messages = {
   'invalid_iban': 'The IBAN is not valid. Check it against your statement.',
+  'iban_country_mismatch': 'The IBAN country does not match the selected bank country.',
   'invalid_account_number': 'The account number is not valid.',
   'account_number_or_iban_required': 'Enter an IBAN or an account number.',
   'invalid_swift_code': 'The SWIFT/BIC code is not valid.',

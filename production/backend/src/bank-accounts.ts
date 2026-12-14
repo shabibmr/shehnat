@@ -17,7 +17,7 @@ const page=(item:Record<string,unknown>)=>object({items:{type:'array',items:obje
 const errors=Object.fromEntries([400,401,403,404,409,422,429,500,503].map(code=>[code,apiErrorResponse]));
 const receipt=object({id:string,status,version,replayed:{type:'boolean'}});
 const responses={
- list:{200:page({id:string,bankName:string,bankCountryId:string,accountHolderName:string,swiftCode:nullable,lastFour:nullable,status,version,decisionReason:nullable,submittedAt:string,
+ list:{200:page({id:string,bankName:string,bankCountryId:string,accountHolderName:string,bankBranch:nullable,swiftCode:nullable,lastFour:nullable,status,version,decisionReason:nullable,submittedAt:string,
  verificationHistory:{type:'array',maxItems:20,items:object({event:{type:'string',enum:['bank_account.add','bank_account.resubmit','bank_account.verify','bank_account.reject','bank_account.remove']},recordedAt:string,version})},
  verificationHistoryHasMore:{type:'boolean'},isDefault:{type:'boolean'}}),...errors},
  history:{200:page({id:uuid,accountId:uuid,currentBankName:string,currentLastFour:nullable,currentlyActive:{type:'boolean'},
@@ -26,7 +26,7 @@ const responses={
  remove:{200:object({id:string,version,removed:{type:'boolean'}}),...errors},
  setDefault:{200:object({id:string,version,isDefault:{type:'boolean',enum:[true]},replayed:{type:'boolean'}}),...errors},
  queue:{200:page({id:string,partyNumber:string,partyName:string,bankName:string,bankCountry:string,lastFour:nullable,status,version,submittedAt:string}),...errors},
- detail:{200:object({id:string,partyNumber:string,partyName:string,partyLegalName:string,bankName:string,bankCountry:string,accountHolderName:string,swiftCode:nullable,lastFour:nullable,status,version,isActive:{type:'boolean'},decisionReason:nullable,submittedAt:string,accountNumber:nullable,iban:nullable,proofMimeType:nullable}),...errors},
+ detail:{200:object({id:string,partyNumber:string,partyName:string,partyLegalName:string,bankName:string,bankCountry:string,accountHolderName:string,bankBranch:nullable,swiftCode:nullable,lastFour:nullable,status,version,isActive:{type:'boolean'},decisionReason:nullable,submittedAt:string,accountNumber:nullable,iban:nullable,proofMimeType:nullable}),...errors},
  decision:{200:object({id:string,status,version}),...errors},
  proof:{200:{content:{'application/pdf':{schema:{type:'string',format:'binary'}},'image/jpeg':{schema:{type:'string',format:'binary'}},'image/png':{schema:{type:'string',format:'binary'}}}},...errors},
 };
@@ -54,7 +54,7 @@ function fail(e:unknown):never{
  if(code==='23505')throw new ApiError(409,'bank_account_exists');
  if(code==='55006')throw new ApiError(409,'withdrawal_open');
  if(['40001','40P01','55P03'].includes(code??''))throw new ApiError(409,'stale_bank_account');
- if(code==='23514'&&['bank_country_restricted','invalid_bank_proof','party_not_eligible'].includes(message??''))throw new ApiError(422,message!);
+ if(code==='23514'&&['bank_country_restricted','invalid_bank_proof','party_not_eligible','iban_country_mismatch'].includes(message??''))throw new ApiError(422,message!);
  if(code==='22023')throw new ApiError(400,'invalid_request');
  throw e;
 }
@@ -70,7 +70,7 @@ export async function sendEvidence(reply:FastifyReply,store:EvidenceStore|undefi
  return reply.header('Content-Disposition','attachment; filename="'+name+'.'+extension+'"').header('X-Content-Type-Options','nosniff').type(v.mime_type).send(bytes);
 }
 
-interface NewAccount{bankCountryId:string;bankName:string;accountHolderName:string;accountNumber?:string;iban?:string;swiftCode:string;proofDocumentVersionId:string}
+interface NewAccount{bankCountryId:string;bankName:string;accountHolderName:string;bankBranch?:string;accountNumber?:string;iban?:string;swiftCode:string;proofDocumentVersionId:string}
 
 export function registerBankAccounts(app:FastifyInstance,pool:Pool,verify:Verify,store:EvidenceStore|undefined=evidenceStore()){
  const call=async(sql:string,values:unknown[])=>{try{return (await pool.query(sql,values)).rows[0].result}catch(e){fail(e)}};
@@ -88,7 +88,7 @@ export function registerBankAccounts(app:FastifyInstance,pool:Pool,verify:Verify
  });
 
  const text=(max:number)=>({type:'string',minLength:1,maxLength:max,pattern:'\\S'});
- app.post<{Body:NewAccount}>('/api/v1/me/bank-accounts',{config:{rateLimit:{max:10,timeWindow:'1 minute'}},schema:{security,response:responses.add,body:{type:'object',additionalProperties:false,required:['bankCountryId','bankName','accountHolderName','swiftCode','proofDocumentVersionId'],properties:{bankCountryId:uuid,bankName:text(200),accountHolderName:text(200),accountNumber:text(50),iban:text(50),swiftCode:text(20),proofDocumentVersionId:uuid}}}},async(req,reply)=>{
+ app.post<{Body:NewAccount}>('/api/v1/me/bank-accounts',{config:{rateLimit:{max:10,timeWindow:'1 minute'}},schema:{security,response:responses.add,body:{type:'object',additionalProperties:false,required:['bankCountryId','bankName','accountHolderName','swiftCode','proofDocumentVersionId'],properties:{bankCountryId:uuid,bankName:text(200),accountHolderName:text(200),bankBranch:text(200),accountNumber:text(50),iban:text(50),swiftCode:text(20),proofDocumentVersionId:uuid}}}},async(req,reply)=>{
   const a=await actor(req,pool,verify);customer(a);reply.header('Cache-Control','no-store');
   const b=req.body,iban=compact(b.iban),number=compact(b.accountNumber),swift=compact(b.swiftCode)??'';
   if(!iban&&!number)throw new ApiError(400,'account_number_or_iban_required');
@@ -97,7 +97,7 @@ export function registerBankAccounts(app:FastifyInstance,pool:Pool,verify:Verify
   if(!/^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$/.test(swift))throw new ApiError(400,'invalid_swift_code');
   const identifier=iban??number!;
   const sealedNumber=number?encryptSnapshot(number):undefined,sealedIban=iban?encryptSnapshot(iban):undefined;
-  const result=await tx(pool,async c=>{try{return (await c.query('SELECT public.bank_account_add($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) result',[a.id,b.bankCountryId,b.bankName,b.accountHolderName,sealedNumber?.bytes??null,sealedIban?.bytes??null,identifier.slice(-4),fingerprint(b.bankCountryId,identifier),(sealedNumber??sealedIban)!.keyId,swift,b.proofDocumentVersionId])).rows[0].result}catch(e){fail(e)}});
+  const result=await tx(pool,async c=>{try{return (await c.query('SELECT public.bank_account_add_with_branch($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) result',[a.id,b.bankCountryId,b.bankName,b.accountHolderName,sealedNumber?.bytes??null,sealedIban?.bytes??null,identifier.slice(-4),fingerprint(b.bankCountryId,identifier),(sealedNumber??sealedIban)!.keyId,swift,b.proofDocumentVersionId,b.bankBranch??null,iban?.slice(0,2)??null])).rows[0].result}catch(e){fail(e)}});
   return reply.code(result.replayed?200:201).send(result);
  });
 

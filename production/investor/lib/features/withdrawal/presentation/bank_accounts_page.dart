@@ -54,6 +54,7 @@ class BankAccountsPage extends StatelessWidget {
                           subtitle: Text([
                             account.lastFour == null ? 'Account suffix unavailable' : '•••• ${account.lastFour}',
                             account.statusLabel,
+                            if(account.bankBranch!=null) account.bankBranch!,
                             if(account.isDefault==true) 'Default bank',
                             if (account.status == 'rejected') ?account.decisionReason,
                           ].join(' · ')),
@@ -63,6 +64,8 @@ class BankAccountsPage extends StatelessWidget {
                             onPressed: state.busy ? null : () => _confirmRemove(context, cubit, account),
                           ),
                         ),
+                        if(account.status=='rejected')
+                          const Text('To correct a rejected account, submit the corrected details below with fresh supporting proof. Verification is required again.'),
                         if(account.status=='verified' && account.isDefault==false)
                           ScreenButton(label:'Set ${account.bankName} as default',
                             onPressed:state.busy?null:()=>cubit.setDefault(account)),
@@ -117,14 +120,14 @@ class _AddAccountForm extends StatefulWidget {
 }
 
 class _AddAccountFormState extends State<_AddAccountForm> {
-  final _bank = TextEditingController(), _holder = TextEditingController(),
+  final _bank = TextEditingController(), _holder = TextEditingController(), _branch = TextEditingController(),
       _iban = TextEditingController(), _number = TextEditingController(), _swift = TextEditingController();
   String? _country, _error;
   XFile? _proof;
 
   @override
   void dispose() {
-    for (final c in [_bank, _holder, _iban, _number, _swift]) {
+    for (final c in [_bank, _holder, _branch, _iban, _number, _swift]) {
       c.dispose();
     }
     super.dispose();
@@ -155,7 +158,7 @@ class _AddAccountFormState extends State<_AddAccountForm> {
     if (!mounted || cubit.isClosed) return;
     setState(() => _error = null);
     await cubit.add(NewBankAccount(
-      countryId: _country!, bankName: _bank.text, holderName: _holder.text, iban: _iban.text,
+      countryId: _country!, bankName: _bank.text, holderName: _holder.text, bankBranch: _branch.text, iban: _iban.text,
       accountNumber: _number.text, swiftCode: _swift.text, proofName: proof.name, proofBytes: bytes,
     ));
   }
@@ -181,6 +184,7 @@ class _AddAccountFormState extends State<_AddAccountForm> {
       ),
       const SizedBox(height: 12),
       _field(_bank, 'Bank name', 200),
+      _field(_branch, 'Bank branch name (if applicable)', 200),
       _field(_holder, 'Account holder name', 200),
       _field(_iban, 'IBAN (if the account has one)', 50),
       _field(_number, 'Account number (if there is no IBAN)', 50),

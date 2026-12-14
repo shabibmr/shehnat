@@ -10,6 +10,7 @@ class OwnBankAccount {
     : id = reqString(json, 'id'),
       bankName = reqString(json, 'bankName'),
       holderName = reqString(json, 'accountHolderName'),
+      bankBranch = optString(json,'bankBranch'),
       lastFour = optString(json, 'lastFour'),
       status = reqString(json, 'status'),
       decisionReason = optString(json, 'decisionReason'),
@@ -33,7 +34,7 @@ class OwnBankAccount {
   }
 
   final String id, bankName, holderName, status;
-  final String? lastFour, decisionReason;
+  final String? lastFour, decisionReason, bankBranch;
   final int version;
   final bool? isDefault;
   final List<BankVerificationEvent> verificationHistory;
@@ -73,6 +74,7 @@ class NewBankAccount {
     required this.countryId,
     required this.bankName,
     required this.holderName,
+    this.bankBranch = '',
     required this.iban,
     required this.accountNumber,
     required this.swiftCode,
@@ -80,7 +82,7 @@ class NewBankAccount {
     required this.proofBytes,
   });
 
-  final String countryId, bankName, holderName, iban, accountNumber, swiftCode, proofName;
+  final String countryId, bankName, holderName, bankBranch, iban, accountNumber, swiftCode, proofName;
   final Uint8List proofBytes;
 
   Map<String, dynamic> proofUpload() {
@@ -101,6 +103,7 @@ class NewBankAccount {
     'bankCountryId': countryId,
     'bankName': bankName.trim(),
     'accountHolderName': holderName.trim(),
+    if (bankBranch.trim().isNotEmpty) 'bankBranch': bankBranch.trim(),
     if (iban.trim().isNotEmpty) 'iban': iban.trim(),
     if (accountNumber.trim().isNotEmpty) 'accountNumber': accountNumber.trim(),
     'swiftCode': swiftCode.trim(),

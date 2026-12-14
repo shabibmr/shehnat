@@ -35,21 +35,27 @@ test('party submits an account, finance verifies it, numbers stay private',{skip
   const pdf=Buffer.from('%PDF-1.7 synthetic statement');
   const upload=await party('POST','/api/v1/me/documents',{documentType:'bank_proof',mimeType:'application/pdf',filename:'statement.pdf',base64:pdf.toString('base64')});
   assert.equal(upload.statusCode,201,upload.body);
-  const account={bankCountryId:country,bankName:'Synthetic Bank',accountHolderName:'Synthetic Bank',iban:'AE07 0331 2345 6789 0123 456',swiftCode:'ABCDAEAA',proofDocumentVersionId:upload.json().documentVersionId};
+  const account={bankCountryId:country,bankName:'Synthetic Bank',accountHolderName:'Synthetic Bank',bankBranch:'Synthetic Main Branch',iban:'AE07 0331 2345 6789 0123 456',swiftCode:'ABCDAEAA',proofDocumentVersionId:upload.json().documentVersionId};
 
   const bad=await party('POST','/api/v1/me/bank-accounts',{...account,iban:'AE080331234567890123456'});
   assert.equal(bad.json().code,'invalid_iban',bad.body);
+  const mismatch=await party('POST','/api/v1/me/bank-accounts',{...account,iban:'GB82WEST12345698765432'});
+  assert.equal(mismatch.statusCode,422,mismatch.body);
+  assert.equal(mismatch.json().code,'iban_country_mismatch');
   const foreign=await other('POST','/api/v1/me/bank-accounts',account);
   assert.equal(foreign.json().code,'invalid_bank_proof',foreign.body);
   const added=await party('POST','/api/v1/me/bank-accounts',account);assert.equal(added.statusCode,201,added.body);
   const {id}=added.json();
   assert.equal((await party('POST','/api/v1/me/bank-accounts',account)).statusCode,200);
+  const branchChange=await party('POST','/api/v1/me/bank-accounts',{...account,bankBranch:'Different Branch'});
+  assert.equal(branchChange.json().code,'bank_account_exists',branchChange.body);
   const duplicate=await party('POST','/api/v1/me/bank-accounts',{...account,bankName:'Changed'});
   assert.equal(duplicate.json().code,'bank_account_exists',duplicate.body);
 
   const own=await party('GET','/api/v1/me/bank-accounts');assert.equal(own.statusCode,200,own.body);
   assert.equal(own.headers['cache-control'],'no-store');
   assert.equal(own.json().items[0].lastFour,'3456');
+  assert.equal(own.json().items[0].bankBranch,'Synthetic Main Branch');
   assert.deepEqual(own.json().items[0].verificationHistory.map(e=>[e.event,e.version]),[['bank_account.add',1]]);
   assert.equal(own.json().items[0].verificationHistoryHasMore,false);
   assert.doesNotMatch(own.body,/0331234567890123/);
@@ -62,7 +68,7 @@ test('party submits an account, finance verifies it, numbers stay private',{skip
   const queue=await finance('GET','/api/v1/staff/bank-accounts');assert.equal(queue.statusCode,200,queue.body);
   assert.ok(queue.json().items.some(x=>x.id===id));assert.doesNotMatch(queue.body,/0331234567890123/);
   const detail=await finance('GET','/api/v1/staff/bank-accounts/'+id);assert.equal(detail.statusCode,200,detail.body);
-  assert.equal(detail.json().iban,'AE070331234567890123456');assert.equal(detail.json().accountNumber,null);
+  assert.equal(detail.json().iban,'AE070331234567890123456');assert.equal(detail.json().accountNumber,null);assert.equal(detail.json().bankBranch,'Synthetic Main Branch');
   const proof=await finance('GET','/api/v1/staff/bank-accounts/'+id+'/proof');
   assert.equal(proof.statusCode,200,proof.body);assert.deepEqual(proof.rawPayload,pdf);
 
@@ -107,7 +113,7 @@ test('party submits an account, finance verifies it, numbers stay private',{skip
   const rejected=await decide({version:again.json().version,action:'reject',reason:'Synthetic mismatch'});
   assert.equal(rejected.json().status,'rejected',rejected.body);
   assert.equal((await party('GET','/api/v1/me/withdrawals/options')).json().banks.length,0);
-  const resubmitted=await party('POST','/api/v1/me/bank-accounts',account);
+  const resubmitted=await party('POST','/api/v1/me/bank-accounts',{...account,bankBranch:'Corrected Branch'});
   assert.equal(resubmitted.json().status,'pending',resubmitted.body);
   const current=await party('GET','/api/v1/me/bank-accounts');
   assert.equal(current.statusCode,200,current.body);
@@ -117,6 +123,7 @@ test('party submits an account, finance verifies it, numbers stay private',{skip
   for(const e of events)assert.deepEqual(Object.keys(e).sort(),['event','recordedAt','version']);
   assert.ok(!JSON.stringify(events).includes('Synthetic mismatch'));
   assert.equal(current.json().items[0].decisionReason,null);
+  assert.equal(current.json().items[0].bankBranch,'Corrected Branch');
   assert.equal(current.json().items[0].verificationHistoryHasMore,false);
   assert.equal(current.json().items[0].isDefault,false);
   assert.equal((await party('POST',preference,{version:6})).json().code,'stale_bank_account');
