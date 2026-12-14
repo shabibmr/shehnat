@@ -104,3 +104,65 @@ A01 requests for iam_register_customer, iam_create_draft_application, kyc_submit
 - Current pre-B01 branch inventory: 171 names (100 + 71, terminal empty page), including main. Historical #146 doc `docs/production/BACKEND-RECONCILIATION-20261214.md` blob 48b506d99a14f0ecde5f07f5f824cf131cfa8a8d at 03756ebd3796c13677a782ad9fa73bb449173e36 covered 165 names, 84 comparisons (52 ancestral, 30 divergent, 2 earlier ahead), 80 inventory only and one baseline; nine legacy equivalence checks. Historical Investor manifest at main describes 117 branch heads and 116 merged SQL files at older ab0c1e1dac05f14e84365b8d284edb6b4ee465ca. Neither is a fresh exhaustive per-head migration path/blob/order inventory. Reconcile all retained branch heads and divergent migration paths before allocating any number.
 - Operator documentary evidence recovered: `production/admin/docs/GROUP-02-MIGRATION-HISTORY.json` blob 54cf8e84b92b6cb4a4bca83680c729396400ef7e, observed 2026-12-12 19:30:38 UTC, PostgreSQL 17.12, repo baseline f8440d2727b7d5c5c91d07f505cf2d33914dc37e. 51 receipt records: 39 exact numbered receipts 001–039, 1 bootstrap mismatch (000_uuidv7_compat.sql vs shehnat_staging_pg17_bootstrap), 11 other operator/seed receipts. 76 unmatched repo files after 039 at original baseline; follow-up 118 files with 78 unmatched and live_receipts_requeried=false. Planner expected to reject out-of-order bootstrap. No live receipt requery or present operator verification in this B01 iteration. Existing database/migration_history_evidence.py is offline documentary comparison, not schema verification or bootstrap authorization.
 - Thus additive ID/path for A04 and A05 remains PENDING, as do all other migration requests. Require fresh read-only operator-provided ordered names/checksums/evidence, reconcile bootstrap mismatch and all retained paths, verify accepted main + active heads + dependency ordering, then explicitly reserve unique full filename and exact signatures. No guessing gaps, renumbering, altering old migrations or live migrations. B03/A09 coordinate operator evidence; A10 completes retained comparison. Source/test work may proceed without a migration only where the existing accepted contracts support it. Do not claim migration-dependent completion.
+
+
+## B01 second reviewed lease set — 2026-12-14
+
+Accepted main `a9b768bd3acb35f2553dc9e1a5be38d0cefd53eb`, previous B01 `0b7bb40e54f181b0af87d27a6c2ea75505ec486b`, #147 `dc123604959fc50a2cacac37933fe82c21689b1f`. Rechecked 18 active PR file inventories (#118, #121, #122, #124, #126, #132, #135, #139, #142, #143, #144, #146, #147, #148, #149, #150, #151, #152). #149 now has eight changed files including all four leased tests. Prior 34 leases preserved. The following existing paths were fetched on accepted main and checked against active write sets; no overlap found. Supersedes prior activation wait for A06–A10. Before first write, revalidate latest main, all active PRs, B01 ledger and branch head; create/reuse designated branch from accepted main, import only respective legacy tracker. A06–A10 branches/PRs not yet verified active. Working reservations only, not independent acceptance.
+
+| Exact path | Sole owner / designated branch | Main blob |
+|---|---|---|
+| `production/backend/src/notifications.ts` | A06 / `feat/backend-a06-notifications` | `e97aa43cef41415344c8196967bd133479dc0c60` |
+| `production/backend/src/admin-audit-inbox.ts` | A06 / `feat/backend-a06-notifications` | `00de04c174dd7d0ddff1194ad439b708b026ada6` |
+| `production/backend/src/treasury-export-jobs.ts` | A07 / `feat/backend-a07-reporting` | `b82fdc4bd7c29d84f457a43047b15e3b1d25e340` |
+| `production/backend/src/operational-activity-reports.ts` | A07 / `feat/backend-a07-reporting` | `a3df22af02f55ec193728b286f1cc5d348cbb809` |
+| `production/backend/src/financial-activity-report.ts` | A07 / `feat/backend-a07-reporting` | `90fbaf930a9bfce1337822b18c25a45ded2de186` |
+| `production/backend/src/listing-activity-report.ts` | A07 / `feat/backend-a07-reporting` | `381ba668c220d89072246a02d57bcf19a7e6f08f` |
+| `production/backend/src/financial-reporting.ts` | A07 / `feat/backend-a07-reporting` | `b983c3d74afd45725ac1b3f10e2f39c5acdb20ef` |
+| `production/backend/src/domain-reporting.ts` | A07 / `feat/backend-a07-reporting` | `b1fd65efdbc928765e4d9a53831e8d11d5c3d7f2` |
+| `production/backend/src/management-reporting.ts` | A07 / `feat/backend-a07-reporting` | `c5bc657463cce9c9db43e048f1fca82c79aef42a` |
+| `production/backend/src/amendments.ts` | A08 / `feat/backend-a02-incidents` | `5e97658bc93f15c8379b163c7200840dd9d644f0` |
+| `production/backend/src/listing-review.ts` | A08 / `feat/backend-a02-incidents` | `0f67dffaec6bd350247d60804044a55d3c08201c` |
+| `production/backend/src/readiness-probe.ts` | A09 / `feat/backend-a08-infrastructure` | `0491a288f6fd1923efb4fe5e33c404341e64f077` |
+| `production/backend/src/request-telemetry.ts` | A09 / `feat/backend-a08-infrastructure` | `b2c5d5f9c8bd14696bd99c0bc592f77636217830` |
+| `database/tests/071_investor_inbox_smoke.sql` | A06 / `feat/backend-a06-notifications` | `b07d9fd8cd207d2a10f9ffbf863e16adc931598c` |
+| `database/tests/080_financial_broker_reporting_smoke.sql` | A07 / `feat/backend-a07-reporting` | `7a0b01f43bb52951dc5905d9c4267a67851acc46` |
+| `production/backend/tests/restricted-amendments.test.mjs` | A08 / `feat/backend-a02-incidents` | `38ed2e0956930ca1f907988bd7d9d3714ea0f76f` |
+| `production/backend/workstreams/A10-RETAINED-EVIDENCE.md` | A10 / `feat/backend-a10-reconciliation` | New evidence only; absent on main and active PR lists |
+
+A06: notification/audit projections, producer code stays domain-owned. A07: report/export projections and existing tests, no invented totals or direct ledger writes. A08: amendment/listing-review, separate regression; listings.ts (#121), shipment-execution.ts, expenses.ts, db.ts and structural smoke (#124) remain locked; A05 owns monetary effects. A09: readiness/telemetry only; shared configuration, CI, deployment, secrets and live probes not authorized. A10: per-head migration path/blob/order and semantic audit in dedicated evidence path; coordinate #146 without editing it. A09/A10 no financial SQL. B01 owns master/ledger and shared artifacts. No wildcard leases; new test paths require exact reservation.
+
+### Additional SQL signature intent reservations (10; no DDL)
+
+| Owner | Exact signature | Definition migration | Dependency/ACL restriction |
+|---|---|---|---|
+| A01 #148 | `public.iam_register_customer(text,text,text,text,text)` | 020/036 | users, parties, user_roles, audit_logs; onboarding; B01 app.ts handoff |
+| A02 #149 | `public.read_effective_legal_document(text,text)` | 132 | legal_documents; onboarding; A01/A05 consumers |
+| A02 #149 | `public.accept_effective_legal_document(uuid,uuid,text,text,text)` | 132 | legal_documents, user_consents, idempotency_keys, users, audit_logs; onboarding; receipt/revision/actor |
+| A03 #150 | `public.investor_withdrawal_outcome(uuid,uuid,integer,bigint,text)` | 190 | withdrawals, parties, users; trade; own read only, no hold release/retry |
+| A06 | `public.investor_inbox(uuid,uuid,boolean)` | 071 | notifications, users, parties; trade; own recipient |
+| A06 | `public.investor_notification_read(uuid,uuid)` | 071 | notifications, users, parties; trade; own recipient/read acknowledgement |
+| A07 | `public.staff_treasury_overview(uuid)` | 116 | ledger_balances, funding_requests, contributions; trade; Treasury permission |
+| A07 | `public.staff_financial_overview(uuid)` | 116 | ledger_balances, withdrawals; trade; scoped read, not reconciliation certification |
+| A07 | `public.own_broker_overview(uuid)` | 116 | users, parties, roles, restrictions, listings, shipment_progress; trade; own Broker |
+| A08 | `public.amendment_read(uuid,uuid,integer)` | 065 | amendment, plan and change history; existing actor scope; A04/A05 consumers; #124 stays locked |
+
+Definition/ACL evidence: 020 blob 2572a6a5d7a735a89df2ec14999195aabb3bdd41; 036 blob 653352f6931f78450415641392187101759d2769; 132 blob 569d72470976a5ae2cd4d49b741fa24c92fe56f4; 190 blob 0fc54910a87dd03b11d75cfb1fefe833de31cb9e; 071 blob a6b64cbd18fe183e7112073a8c3ae98dfa8ff8ee; 116 blob f68531a8a4a95b703b43f081f25e9fc6f1605023; 065 blob 1a1358e013490932998a9d0221ce506edce7c4a8. These are repository definitions/documented ACL, not proof of effective catalog or live grants. Before DDL review all later overrides, active/retained SQL, actual PG17/18 owner/ACL/SECURITY DEFINER/search_path and lock dependencies; agree consumer handoff and unique additive ID. Other requested signatures remain locked. No SQL write, role widening or migration allocation authorized.
+
+### Producer-consumer sequencing and shared infrastructure
+
+| Producer | Consumer | Handoff |
+|---|---|---|
+| A01 | All, A02/A03 first | Current actor/party/eligibility/revocation and approved KYC; no invented expiry |
+| A02 | A01/A05/A06, Investor | Document identity/digest, exact consent receipt and approved applicability; publication and enforcement policy remains open |
+| A03 | A05/A04/A07 | Verified bank claim and beneficiary revision, immutable external identity, uncertain result remains unresolved |
+| A05 | A04/A06/A07 | Real receipt-backed positive/loss/zero distribution, exact cents, null journal only for genuine zero distribution; corrections/recovery separate. A05 producer fixture, A04 separate consumer tests |
+| A08 | A05/A04 | Versioned incident/classification/evidence/amendment facts; monetary effects stay with A05 |
+| A06 | Investor #144, A09 | Authorized recipient, transactional outbox event identity/dedupe, rollback/replay, disabled provider, non-sensitive delivery metrics |
+| A07 | A04 and apps | Authoritative scoped totals, export/pagination, accepted producer facts |
+| A09/A10 | B01/B03 | Current operator receipt history and retained migration path/blob/order comparison, restore/ACL evidence |
+| B01 | All | Compose app.ts, generated declarations, shared harness and CI after domain handoff. Serially reconcile #121/#124 db.ts and #142/#143 admin browser workflow. #132/#139 native ownership preserved. #149 comment 7688572892 reports real Android SDK plugin resolution failure, not draft deferral; coordinate native owner, no bypass/rerun without correction. |
+
+### Planning and migration disposition
+
+B01 imports current #147 master planning text (blob `f756610b1b230a7ee6a42dfac6f4ce2dddbdff9d`) plus coordination overlay only, no financial code or other tracker imported. For #147 add/add on TASKS.md, B01.md and MIGRATION-RESERVATIONS.md, retain B01 working versions and semantically reconcile subsequent unique #147 planning changes before integration. For #148–151 individual tracker add/add preserve owner-local evidence and original planning text; no overwrite or unauthorized merge. Existing migrations 149/150/170 #124, 184/185 #121 and immutable 198–210 #131 preserved. Zero new IDs: fresh applied inventory/order/checksums, bootstrap mismatch and complete retained branch audit remain unresolved. Independent source/test work does not wait for migration gates. All canonical 32 parents, 25 residuals, 35 IBD rows, 134 audit findings, 19 policy items, original branches/migration identities and disabled gates preserved. Exact-head acceptance outstanding.
