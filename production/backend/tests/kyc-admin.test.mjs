@@ -329,3 +329,39 @@ test('restricted evidence history page is bounded, complete and owner-only',{ski
   if(previousId===undefined)delete process.env.KYC_ENCRYPTION_KEY_ID;else process.env.KYC_ENCRYPTION_KEY_ID=previousId;
  }
 });
+
+test('own KYC application read enforces current permission at restricted SQL boundary',{skip:!process.env.DATABASE_URL},async()=>{
+ const pool=new Pool({connectionString:process.env.DATABASE_URL});
+ const runtime=process.env.RESTRICTED_ONBOARDING_DATABASE_URL?new Pool({connectionString:process.env.RESTRICTED_ONBOARDING_DATABASE_URL}):pool;
+ try{
+  const issuer='https://securetoken.google.com/kyc-own-read-ci';
+  const register=async()=>{const sub=crypto.randomUUID();return (await runtime.query('SELECT public.iam_register_customer($1,$2,$3,$4,$5) result',[issuer,sub,sub+'@example.invalid','Synthetic','Own read'])).rows[0].result};
+  const owner=await register(),other=await register();
+  await runtime.query("SELECT public.iam_create_draft_application($1,'identity_kyc') result",[owner.userId]);
+  const id=(await pool.query("SELECT id FROM public.applications WHERE party_id=$1 AND application_type='identity_kyc'",[owner.partyId])).rows[0].id;
+  const read=async(actor,application)=>(await runtime.query('SELECT public.kyc_read_own_application($1,$2) result',[actor,application])).rows[0].result;
+  const result=await read(owner.userId,id);
+  assert.deepEqual(Object.keys(result).sort(),['approvalStatus','decisionReason','id','revision','status','submittedAt','version']);
+  assert.equal(result.id,id);assert.equal(result.status,'draft');assert.equal(result.approvalStatus,null);
+  await assert.rejects(read(other.userId,id),e=>e.code==='P0002');
+  await assert.rejects(read(owner.userId,crypto.randomUUID()),e=>e.code==='P0002');
+  await pool.query("UPDATE public.parties SET status='suspended' WHERE id=$1",[owner.partyId]);
+  await assert.rejects(read(owner.userId,id),e=>e.code==='P0002');
+  await pool.query("UPDATE public.parties SET status='active' WHERE id=$1",[owner.partyId]);
+  await pool.query("UPDATE public.users SET status='suspended' WHERE id=$1",[owner.userId]);
+  await assert.rejects(read(owner.userId,id),e=>e.code==='P0002');
+  await pool.query("UPDATE public.users SET status='active' WHERE id=$1",[owner.userId]);
+  assert.deepEqual(await read(owner.userId,id),result);
+  await pool.query('UPDATE public.user_roles SET revoked_at=now() WHERE user_id=$1',[owner.userId]);
+  await assert.rejects(read(owner.userId,id),e=>e.code==='42501');
+  await assert.rejects(read(owner.userId,crypto.randomUUID()),e=>e.code==='P0002');
+  if(runtime!==pool){
+   const sig='public.kyc_read_own_application(uuid,uuid)';
+   const acl=(await runtime.query("SELECT p.prosecdef,p.provolatile,p.proconfig,has_function_privilege(current_user,p.oid,'EXECUTE') allowed,pg_has_role(current_user,p.proowner,'MEMBER') owner_member FROM pg_proc p WHERE p.oid=$1::regprocedure",[sig])).rows[0];
+   assert.equal(acl.prosecdef,true);assert.equal(acl.provolatile,'s');assert.equal(acl.allowed,true);assert.equal(acl.owner_member,false);
+   assert.deepEqual(acl.proconfig.find(x=>x.startsWith('search_path=')).slice(12).split(',').map(x=>x.trim()),['pg_catalog','public','pg_temp']);
+   const grants=(await runtime.query("SELECT coalesce(r.rolname,'PUBLIC') role,a.is_grantable FROM pg_proc p CROSS JOIN LATERAL aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a LEFT JOIN pg_roles r ON r.oid=a.grantee WHERE p.oid=$1::regprocedure AND a.grantee<>p.proowner AND a.privilege_type='EXECUTE'",[sig])).rows;
+   assert.deepEqual(grants,[{role:'shehnat_api_onboarding',is_grantable:false}]);
+  }
+ }finally{if(runtime!==pool)await runtime.end();await pool.end();}
+});
