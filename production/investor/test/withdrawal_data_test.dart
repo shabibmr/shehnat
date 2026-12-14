@@ -26,6 +26,20 @@ void main(){
     expect(last.canLoadMore,isFalse);
     expect(last.items.length,3);
   });
+  test('paid payout metadata requires consumed hold and complete recorded evidence',(){
+    const journal='00000000-0000-4000-8000-000000000001';
+    final row=<String,dynamic>{'id':'a','amount_cents':'1001','status':'paid',
+      'hold_status':'consumed','created_at':'2026-01-01T00:00:00Z',
+      'payout_journal_id':journal,'payout_sent_on':'2026-12-01',
+      'payout_confirmed_at':'2026-12-02T00:00:00Z'};
+    expect(WithdrawalRecord.fromJson(row).payoutJournalId,journal);
+    expect(WithdrawalRecord.fromJson({...row,'payout_journal_id':null,
+      'payout_sent_on':null,'payout_confirmed_at':null}).payoutJournalId,isNull);
+    expect(()=>WithdrawalRecord.fromJson({...row,'status':'processing'}),throwsFormatException);
+    expect(()=>WithdrawalRecord.fromJson({...row,'hold_status':'released'}),throwsFormatException);
+    expect(()=>WithdrawalRecord.fromJson({...row,'payout_journal_id':'bad'}),throwsFormatException);
+    expect(()=>WithdrawalRecord.fromJson({...row,'payout_confirmed_at':null}),throwsFormatException);
+  });
   test('durable request retains exact bank version and amount',(){
     const intent=WithdrawalIntent('00000000-0000-0000-0000-000000000001',3,'1001','saved-key');
     expect(WithdrawalIntent.decode(intent.encode()).matches(intent),isTrue);

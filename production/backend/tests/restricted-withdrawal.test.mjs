@@ -140,10 +140,13 @@ test('reviewed withdrawal HTTP: masked ownership, closed gate, bank review, coun
   assert.equal(history.statusCode,200,history.body);assert.equal(history.json().items[0].amount_cents,'100');
   assert.equal(history.headers['cache-control'],'no-store');
   const historyRow=history.json().items[0];
-  assert.deepEqual(Object.keys(historyRow).sort(),['amount_cents','bank_last_four_snapshot','bank_name_snapshot','created_at','hold_status','id','status','version']);
+  assert.deepEqual(Object.keys(historyRow).sort(),['amount_cents','bank_last_four_snapshot','bank_name_snapshot','created_at','hold_status','id','payout_confirmed_at','payout_journal_id','payout_sent_on','status','version']);
   assert.equal(historyRow.id,created.id);
   assert.equal(historyRow.status,created.status);
   assert.equal(historyRow.hold_status,'held');
+  assert.equal(historyRow.payout_journal_id,null);
+  assert.equal(historyRow.payout_sent_on,null);
+  assert.equal(historyRow.payout_confirmed_at,null);
   assert.equal(historyRow.version,created.version);
   assert.equal(history.json().externalPayoutEnabled,false);
   assert.equal((await call(staffToken,'GET',legacy+'?offset=0')).statusCode,403);

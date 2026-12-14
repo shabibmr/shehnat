@@ -50,9 +50,24 @@ class WithdrawalRecord {
     : id=reqString(json,'id'), amountCents=reqCents(json,'amount_cents'),
       status=reqString(json,'status'), holdStatus=reqString(json,'hold_status'),
       bankName=optString(json,'bank_name_snapshot'),
-      lastFour=optString(json,'bank_last_four_snapshot'), createdAt=reqString(json,'created_at');
+      lastFour=optString(json,'bank_last_four_snapshot'), createdAt=reqString(json,'created_at'),
+      payoutJournalId=optString(json,'payout_journal_id'),
+      payoutSentOn=optString(json,'payout_sent_on'),
+      payoutConfirmedAt=optString(json,'payout_confirmed_at') {
+    if (payoutJournalId != null || payoutSentOn != null || payoutConfirmedAt != null) {
+      if (status != 'paid' || holdStatus != 'consumed' ||
+          payoutJournalId == null || !_journalId.hasMatch(payoutJournalId!) ||
+          payoutSentOn == null || !_day.hasMatch(payoutSentOn!) ||
+          DateTime.tryParse(payoutSentOn!) == null ||
+          payoutConfirmedAt == null || DateTime.tryParse(payoutConfirmedAt!) == null) {
+        throw const FormatException('Invalid payout confirmation');
+      }
+    }
+  }
+  static final _journalId=RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
+  static final _day=RegExp(r'^\d{4}-\d{2}-\d{2}$');
   final String id,amountCents,status,holdStatus,createdAt;
-  final String? bankName,lastFour;
+  final String? bankName,lastFour,payoutJournalId,payoutSentOn,payoutConfirmedAt;
 }
 
 class WithdrawalHistory {

@@ -108,7 +108,13 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
                 ShehnatPanel(title:usdFromCents(item.amountCents),child:Column(
                   crossAxisAlignment:CrossAxisAlignment.start,
                   children:[Text('Status: ${item.status} · hold: ${item.holdStatus}'),
-                    Text('${item.bankName??'Bank'} ${item.lastFour??''}'),Text(item.createdAt),SelectableText(item.id)],
+                    Text('${item.bankName??'Bank'} ${item.lastFour??''}'),Text(item.createdAt),SelectableText(item.id),
+                    if(item.payoutJournalId!=null)...[
+                      Text('Bank transfer recorded: ${item.payoutSentOn}'),
+                      Text('Independently confirmed: ${item.payoutConfirmedAt}'),
+                      SelectableText('Posted payout journal: ${item.payoutJournalId}'),
+                      const Text('Recorded payout confirmation, not an external bank receipt.'),
+                    ]],
                 )),
               if(data.history.canLoadMore)
                 ScreenButton(label:'Load older withdrawals',onPressed:state.busy?null:cubit.loadMore)
