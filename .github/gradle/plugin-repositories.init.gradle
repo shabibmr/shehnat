@@ -1,0 +1,10 @@
+// Flutter 3.50.2 resolves the included flutter_tools Gradle build through the
+// plugin portal only. kotlin-stdlib 2.3.20 is published on Maven Central, so
+// the portal lookup fails with "Could not find org.jetbrains.kotlin:kotlin-stdlib:2.3.20".
+gradle.beforeSettings { settings ->
+    settings.pluginManagement.repositories {
+        mavenCentral()
+        google()
+        gradlePluginPortal()
+    }
+}
