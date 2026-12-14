@@ -166,3 +166,47 @@ export async function recoverReserveTransferExecution(pool:Pick<Pool,'query'>,in
  throw Error('Reserve transfer outcome evidence conflict');
  return {state:'recorded' as const,commandId:out.requestId,outcome:out,executionAuthorized:false as const};
 }
+
+type CorrectionRecognitionIntent={actorId:string;adjustmentId:string;candidateHash:string;evidenceVersionId:string;approvalReason:string};
+type CorrectionRecognitionOutcome={adjustmentId:string;candidateHash:string;decision:'recognize_recoverable';recognizedCents:string;recognizedAt:string;financialApproval:true;receivableRecognized:true;generalLedgerPosted:false;collectionAuthorized:false;postingAuthorized:false;offsetApplied:false};
+type CorrectionRecognitionRow={evidence_matches:boolean;outcome:CorrectionRecognitionOutcome};
+/** Original recognition receipt only, not a current outstanding balance,
+ * general-ledger receivable, discharge, offset or collection instruction.
+ * Operator read is independent of the recognition gate and never replays it. */
+export async function recoverCorrectionRecognition(pool:Pick<Pool,'query'>,intent:CorrectionRecognitionIntent){
+ if(!intent||![intent.actorId,intent.adjustmentId,intent.evidenceVersionId].every(x=>typeof x==='string'&&uuid.test(x))||
+ typeof intent.candidateHash!=='string'||!/^[0-9a-f]{64}$/.test(intent.candidateHash)||typeof intent.approvalReason!=='string'||
+ intent.approvalReason.includes('\u0000')||[...intent.approvalReason.replace(/^ +| +$/g,'')].length<1||[...intent.approvalReason.replace(/^ +| +$/g,'')].length>1000)
+ throw Error('invalid correction recognition outcome identity');
+ const {rows}=await pool.query<CorrectionRecognitionRow>(`SELECT
+ (r.candidate_hash=$3::text AND r.evidence_version_id=$4::uuid AND r.approval_reason=btrim($5::text)
+ AND c.candidate_hash=r.candidate_hash AND c.settlement_version_id=r.settlement_version_id AND c.beneficiary_party_id=r.beneficiary_party_id
+ AND c.maker_id<>r.approved_by AND c.proposed_recoverable_cents=r.amount_cents AND c.proposed_additional_credit_cents=0
+ AND c.candidate_hash=encode(sha256(convert_to(c.candidate::text,'UTF8')),'hex')
+ AND c.source_hash=encode(sha256(convert_to(c.source::text,'UTF8')),'hex')
+ AND c.candidate->>'assertedEvidenceHash'=r.evidence_sha256
+ AND EXISTS(SELECT 1 FROM public.settlement_v11_correction_reviews v WHERE v.adjustment_id=c.adjustment_id
+ AND v.candidate_hash=c.candidate_hash AND v.disposition='evidence_examined' AND v.reviewer_id<>c.maker_id)
+ AND EXISTS(SELECT 1 FROM public.document_versions d WHERE d.id=r.evidence_version_id AND d.sha256::text=r.evidence_sha256)
+ AND (SELECT count(*) FROM public.audit_logs a WHERE a.actor_id=r.approved_by
+ AND a.action='settlement.correction.recoverable.approve' AND a.entity_type='settlement' AND a.entity_id=c.settlement_id
+ AND a.details=jsonb_build_object('adjustmentId',r.adjustment_id,'candidateHash',r.candidate_hash,'evidenceVersionId',r.evidence_version_id,'amountCents',r.amount_cents::text))=1) evidence_matches,
+ jsonb_build_object('adjustmentId',r.adjustment_id,'candidateHash',r.candidate_hash,'decision','recognize_recoverable',
+ 'recognizedCents',r.amount_cents::text,'recognizedAt',r.recognized_at,'financialApproval',true,
+ 'receivableRecognized',true,'generalLedgerPosted',false,'collectionAuthorized',false,'postingAuthorized',false,'offsetApplied',false) outcome
+ FROM public.settlement_v11_recoverables r
+ JOIN public.settlement_v11_correction_candidates c ON c.adjustment_id=r.adjustment_id
+ WHERE r.adjustment_id=$2 AND r.approved_by=$1 AND public.treasury_staff($1)
+ AND EXISTS(SELECT 1 FROM public.user_roles ur JOIN public.roles ro ON ro.id=ur.role_id AND ro.is_active
+ JOIN public.role_permissions rp ON rp.role_id=ro.id JOIN public.permissions pm ON pm.id=rp.permission_id
+ WHERE ur.user_id=$1 AND ur.revoked_at IS NULL AND pm.code='treasury.manage')`,
+ [intent.actorId,intent.adjustmentId,intent.candidateHash,intent.evidenceVersionId,intent.approvalReason]);
+ if(!rows.length)return {state:'unresolved' as const,commandId:null,outcome:null,executionAuthorized:false as const};
+ const row=rows[0],out=row?.outcome;
+ if(rows.length!==1||row.evidence_matches!==true||!out||out.adjustmentId!==intent.adjustmentId||out.candidateHash!==intent.candidateHash||
+ typeof out.recognizedCents!=='string'||!/^[1-9][0-9]{0,18}$/.test(out.recognizedCents)||BigInt(out.recognizedCents)>9223372036854775807n||
+ typeof out.recognizedAt!=='string'||!Number.isFinite(Date.parse(out.recognizedAt))||out.decision!=='recognize_recoverable'||
+ out.financialApproval!==true||out.receivableRecognized!==true||out.generalLedgerPosted!==false||out.collectionAuthorized!==false||
+ out.postingAuthorized!==false||out.offsetApplied!==false)throw Error('correction recognition outcome evidence conflict');
+ return {state:'recorded' as const,commandId:out.adjustmentId,outcome:out,executionAuthorized:false as const};
+}

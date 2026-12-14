@@ -4,6 +4,7 @@ import {Pool} from 'pg';
 import {readFile} from 'node:fs/promises';
 import {randomUUID} from 'node:crypto';
 import {readSettlementReconciliationDiagnostics} from '../dist/settlement-reconciliation-diagnostics.js';
+import {recoverCorrectionRecognition} from '../dist/financial-command-recovery.js';
 import {capturePreparationEvidence,captureV11AllocationCandidate,reviewV11AllocationCandidate,reviewPreparationEvidence} from '../dist/settlement-preparation-evidence.js';
 
 const db=process.env.DATABASE_URL,restricted=process.env.RESTRICTED_ONBOARDING_DATABASE_URL;
@@ -171,6 +172,45 @@ test('A05 restricted receipt discovery: real ordinary positive, loss, zero and s
    assert.equal(reconciled.postingCertified,false);
    assert.deepEqual(await counts(),after);
    assert.equal((await owner.query("SELECT count(*)::int n FROM public.system_settings WHERE key=ANY($1::text[]) AND value='true'::jsonb",[gates])).rows[0].n,0);
+   if(mode==='positive'){
+    // Actual original posted distribution, genuine independently examined
+    // correction and recognition; keep the entire recognition test disposable.
+    const beneficiary=distributions.find(d=>d.partyId&&BigInt(d.amountCents)>1n).partyId;
+    const source=(await owner.query('SELECT public.settlement_correction_v11_source($1,$2) result',[posted.settlementId,beneficiary])).rows[0].result;
+    const evidence=(await owner.query("SELECT dv.id,dv.sha256::text sha FROM public.shipment_sale_evidence e JOIN public.shipments sh ON sh.id=e.shipment_id JOIN public.document_versions dv ON dv.id=e.document_version_id JOIN public.documents d ON d.id=dv.document_id WHERE sh.listing_version_id=$1 AND dv.scan_status='clean' AND d.status='active' ORDER BY dv.id LIMIT 1",[source.listingVersionId])).rows[0];
+    assert.ok(evidence);
+    const recognitionGate='finance.v11_correction_recoverable_recognition_enabled',adjustmentId=randomUUID();
+    const originalRecords=async(client)=>(await client.query("SELECT (SELECT count(*) FROM public.settlement_v11_correction_candidates)::text candidates,(SELECT count(*) FROM public.settlement_v11_correction_reviews)::text reviews,(SELECT count(*) FROM public.settlement_v11_recoverables)::text recognized,(SELECT count(*) FROM public.ledger_transactions)::text journals,(SELECT count(*) FROM public.outbox_events)::text outbox")).rows[0];
+    const originalBefore=await originalRecords(owner);
+    await tx.query('BEGIN');
+    const candidate=(await tx.query('SELECT public.capture_settlement_v11_correction($1,$2,$3,$4,$5,$6,$7) result',[f.maker,adjustmentId,posted.settlementId,beneficiary,String(BigInt(source.originalCents)-1n),evidence.sha,'Disposable exact correction'])).rows[0].result;
+    const intent={actorId:f.finance_id,adjustmentId,candidateHash:candidate.candidateHash,evidenceVersionId:evidence.id,approvalReason:'Disposable exact recognition'};
+    await tx.query("SELECT public.review_settlement_v11_correction($1,$2,$3,'evidence_examined','Disposable independent examination')",[f.finance_id,adjustmentId,candidate.candidateHash]);
+    assert.deepEqual(await recoverCorrectionRecognition(tx,intent),unresolved);
+    await tx.query("UPDATE public.system_settings SET value='true'::jsonb WHERE key=$1",[recognitionGate]);
+    const recognized=(await tx.query('SELECT public.approve_settlement_v11_recoverable($1,$2,$3,$4,$5) result',[f.finance_id,adjustmentId,candidate.candidateHash,evidence.id,intent.approvalReason])).rows[0].result;
+    const expected={state:'recorded',commandId:adjustmentId,outcome:recognized,executionAuthorized:false};
+    assert.equal(recognized.recognizedCents,'1');assert.equal(recognized.collectionAuthorized,false);assert.equal(recognized.generalLedgerPosted,false);
+    assert.deepEqual(await recoverCorrectionRecognition(tx,intent),expected);
+    assert.deepEqual(await recoverCorrectionRecognition(owner,intent),unresolved);
+    assert.deepEqual(await recoverCorrectionRecognition(tx,{...intent,actorId:f.maker}),unresolved);
+    assert.deepEqual(await recoverCorrectionRecognition(tx,{...intent,actorId:f.investor_id}),unresolved);
+    for(const patch of [{candidateHash:'0'.repeat(64)},{evidenceVersionId:randomUUID()},{approvalReason:'Other approval'}])await assert.rejects(recoverCorrectionRecognition(tx,{...intent,...patch}),/outcome evidence conflict/);
+    await assert.rejects(recoverCorrectionRecognition(runtime,intent),/permission denied/i);
+    await tx.query("UPDATE public.system_settings SET value='false'::jsonb WHERE key=$1",[recognitionGate]);
+    assert.deepEqual(await recoverCorrectionRecognition(tx,intent),expected);
+    await tx.query("UPDATE public.users SET status='suspended' WHERE id=$1",[f.finance_id]);
+    assert.deepEqual(await recoverCorrectionRecognition(tx,intent),unresolved);
+    const provisional=await originalRecords(tx);
+    for(const key of ['candidates','reviews','recognized'])assert.equal(BigInt(provisional[key]),BigInt(originalBefore[key])+1n);
+    for(const key of ['journals','outbox'])assert.equal(provisional[key],originalBefore[key]);
+    await tx.query('ROLLBACK');
+    assert.deepEqual(await recoverCorrectionRecognition(owner,intent),unresolved);
+    assert.deepEqual(await originalRecords(owner),originalBefore);
+    assert.deepEqual(await counts(),after);
+    assert.deepEqual(await lookup(args),found);
+    assert.equal((await owner.query('SELECT public.settlement_v11_recoverable_enabled() enabled')).rows[0].enabled,false);
+   }
   }
 
   // Independently produce the actual approved original partial shortfall.
