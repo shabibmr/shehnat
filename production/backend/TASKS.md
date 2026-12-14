@@ -7,7 +7,7 @@ Status date: 2026-12-14 (IST). Baseline main and Batch 4B: `a9b768bd3acb35f2553d
 Owner-directed priority: unblock the entire Investor app first, not just a date-limited release. This is a **priority overlay**, not new canonical tasks, revised financial policy, or a transfer of file/SQL ownership. Read [Investor dependency matrix](../../docs/production/INVESTOR-BACKEND-DEPENDENCIES.md), [Investor roadmap](../investor/TASKS.md) and [completion plan](../investor/COMPLETION_PLAN.md). The IBD register predates merged #131; its draft-era status is historical. Reconcile each row against exact accepted main and current app PRs before adding code. Merged #131 and manual bank #133/#136 are scoped foundations, not missing wholesale. Active Investor #139 (discovery/participation), #144 (communications/statements) and #135 (reconciliation) are coordination references, not authorization to modify those PRs.
 
 ### Numbering crosswalk (effective now)
-New A01–A10 are the execution numbers in Investor-first order. Old A identifiers are retired as execution labels but remain stable historical tracker filenames and branch names. Do not infer owner from a legacy filename or rename an existing branch. B01–B03 and canonical BE/IBD/SHS/RDC/Investor IDs are unchanged.
+New A01–A10 are the execution numbers in Investor-first order. Old A identifiers are retired as execution labels but remain only in existing branch names; tracker filenames use the new numbers. Do not infer owner from a legacy filename or rename an existing branch. B01–B03 and canonical BE/IBD/SHS/RDC/Investor IDs are unchanged.
 
 | New number | Previous number | Scope |
 |---|---|---|
@@ -128,15 +128,15 @@ A05–A10 can begin concurrent work against pinned accepted interfaces; **not al
 
 | Stream | Scope | Original groups | Dedicated branch | Tracker |
 |---|---|---|---|---|
-| A01 | IAM, KYC and runtime security | 07 | `feat/backend-a04-security` | [A01](workstreams/A04.md) |
-| A02 | Legal and common services | 14 | `feat/backend-a09-legal` | [A02](workstreams/A09.md) |
+| A01 | IAM, KYC and runtime security | 07 | `feat/backend-a04-security` | [A01](workstreams/A01.md) |
+| A02 | Legal and common services | 14 | `feat/backend-a09-legal` | [A02](workstreams/A02.md) |
 | A03 | Banking and payment adapters | 12 | `feat/backend-a03-banking` | [A03](workstreams/A03.md) |
-| A04 | Application API contracts | 08 | `feat/backend-a05-api-contracts` | [A04](workstreams/A05.md) |
-| A05 | Settlement and financial engine | 01–06 | `feat/backend-batch4b-financial-completion` | [A05](workstreams/A01.md) |
+| A04 | Application API contracts | 08 | `feat/backend-a05-api-contracts` | [A04](workstreams/A04.md) |
+| A05 | Settlement and financial engine | 01–06 | `feat/backend-batch4b-financial-completion` | [A05](workstreams/A05.md) |
 | A06 | Notifications and workers | 10 | `feat/backend-a06-notifications` | [A06](workstreams/A06.md) |
 | A07 | Reporting and exports | 11 | `feat/backend-a07-reporting` | [A07](workstreams/A07.md) |
-| A08 | Incidents and exceptional recovery | 09 | `feat/backend-a02-incidents` | [A08](workstreams/A02.md) |
-| A09 | Infrastructure and observability | 13 | `feat/backend-a08-infrastructure` | [A09](workstreams/A08.md) |
+| A08 | Incidents and exceptional recovery | 09 | `feat/backend-a02-incidents` | [A08](workstreams/A08.md) |
+| A09 | Infrastructure and observability | 13 | `feat/backend-a08-infrastructure` | [A09](workstreams/A09.md) |
 | A10 | Retained-code reconciliation | 15 | `feat/backend-a10-reconciliation` | [A10](workstreams/A10.md) |
 | B01 | Integrated engineering | 16 | `integration/backend-b01-acceptance` | [B01](workstreams/B01.md) |
 | B02 | Application acceptance | 17 | `integration/backend-b02-app-acceptance` | [B02](workstreams/B02.md) |
