@@ -117,6 +117,20 @@ test('PostgreSQL owner-authorized Reserve transfer domain contention, conservati
    await assert.rejects(tx.query('SET CONSTRAINTS ALL IMMEDIATE'),e=>e.code==='23514'&&/requires execution receipt/.test(e.message));
   }finally{await rollback(tx)}
   assert.deepEqual(await counts(),completed);await verifyJournal(owner,x);
+  // SHS-09: attempt the exact inverse via the generic ledger command.
+  // The original transfer is funded and posted; this must fail specifically
+  // at the deferred domain reversal guard, not at balance validation.
+  const reversalKey='reserve-transfer-reversal-ci:'+randomUUID();
+  const originalReceipt=(await owner.query('SELECT to_jsonb(e) receipt FROM public.settlement_v11_reserve_transfer_executions e WHERE request_id=$1',[requestId])).rows[0].receipt;
+  await tx.query('BEGIN');
+  try{
+   await tx.query('SELECT public.ledger_post($1,$2,$3::jsonb,$4,NULL,$5,$6)',['generic_reversal',reversalKey,JSON.stringify([{account_id:accounts.reserve,amount_cents:'601'},{account_id:accounts.treasury,amount_cents:'-601'}]),requestId,checker,x.journalId]);
+   await assert.rejects(tx.query('SET CONSTRAINTS ALL IMMEDIATE'),e=>e.code==='23514'&&/Reserve transfer reversal requires approved policy/.test(e.message));
+  }finally{await rollback(tx)}
+  assert.deepEqual(await counts(),completed);
+  assert.deepEqual((await owner.query('SELECT to_jsonb(e) receipt FROM public.settlement_v11_reserve_transfer_executions e WHERE request_id=$1',[requestId])).rows[0].receipt,originalReceipt);
+  assert.equal((await owner.query('SELECT id FROM public.ledger_transactions WHERE reverses_transaction_id=$1',[x.journalId])).rowCount,0);
+  await verifyJournal(owner,x);
   await owner.query("UPDATE public.system_settings SET value='false'::jsonb WHERE key=ANY($1)",[gateKeys]);
   assert.deepEqual(await settings(),originalSettings);
   await assert.rejects(owner.query(execute,execArgs),e=>e.code==='55000');
