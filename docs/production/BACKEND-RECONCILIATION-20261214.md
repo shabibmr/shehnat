@@ -203,14 +203,14 @@ PR #131 fa8b531d3ff18f1391ac4873c9a4b5537f7a869c: 71 ahead / 42 behind main, mer
 ## Inventory and comparison coverage
 | Branch | Inventory HEAD | Disposition |
 |---|---|---|
-| ci/backend-batches-1-2-acceptance-20261212 | 0d6862155360c213ec0ce4a260d897df3528663d | inventory only |
-| ci/inv09-be20-compatibility | ee90deaa632549f237a9b6a648fa1a9d216988c4 | inventory only |
-| ci/investor-ws01-be20 | da1cbac92ecb9999229508fa866a6fa40630c605 | inventory only |
-| ci/native-acceptance-policy-v2 | 08437c6cd249db66799c54dcc9d398b3c8daebdb | inventory only |
-| ci/self-hosted-runner | 7f51d2069522efc3e0e65795429e9b2de5a4e12b | inventory only |
+| ci/backend-batches-1-2-acceptance-20261212 | 0d6862155360c213ec0ce4a260d897df3528663d | diverged; 10 ahead / 668 behind; 4 changed files; no backend/db/rules files in returned diff |
+| ci/inv09-be20-compatibility | ee90deaa632549f237a9b6a648fa1a9d216988c4 | diverged; 39 ahead / 752 behind; 17 changed files; BE-20 migration 065, amendments/sales/app routes and regression changes require semantic comparison |
+| ci/investor-ws01-be20 | da1cbac92ecb9999229508fa866a6fa40630c605 | diverged; 37 ahead / 666 behind; 13 changed files; BE-20 migration 065, amendments/sales/app routes and regression changes require semantic comparison |
+| ci/native-acceptance-policy-v2 | 08437c6cd249db66799c54dcc9d398b3c8daebdb | behind; 0 ahead / 146 behind; 0 changed files; no backend/db/rules files in returned diff |
+| ci/self-hosted-runner | 7f51d2069522efc3e0e65795429e9b2de5a4e12b | diverged; 2 ahead / 678 behind; 12 changed files; no backend/db/rules files in returned diff |
 | ci/trusted-mac-mini-policy-v3 | 004dd4e429bcb66aa17851ca04f6e0659bec0c51 | diverged (previous comparison) |
-| claude/project-thread-7miets | 9539e1e70362ddbd5f3e9aaa392866d3f8f8cb2a | inventory only |
-| claude/project-thread-cb4yu3 | 1e5232e8e4f5ab09b72692b8e5ddaeb60b2f3204 | inventory only |
+| claude/project-thread-7miets | 9539e1e70362ddbd5f3e9aaa392866d3f8f8cb2a | diverged; 1 ahead / 1145 behind; 229 changed files; no backend/db/rules files in returned diff |
+| claude/project-thread-cb4yu3 | 1e5232e8e4f5ab09b72692b8e5ddaeb60b2f3204 | behind; 0 ahead / 664 behind; 0 changed files; no backend/db/rules files in returned diff |
 | codex/backend-acceptance-20261211 | 8735fb5e4cfca8a1dfc6eb9578565292f06dbff7 | diverged (previous comparison) |
 | codex/backend-hardening | 1645b007ad3a7e72df93b3f8fbe87fc619c0fe17 | ancestor (previous comparison) |
 | codex/backend-integration-be02-be07 | 59df67347c514013e3bdd328beb89da34672b042 | ancestor (previous comparison) |
@@ -233,11 +233,11 @@ PR #131 fa8b531d3ff18f1391ac4873c9a4b5537f7a869c: 71 ahead / 42 behind main, mer
 | codex/be-18-proceeds-utilization | 331fbf173ea1ad4b7e79ad5cacc2520a06639f57 | ancestor (previous comparison) |
 | codex/be-19-treasury-overrun | 11408720e61e65ed4f4193d27727b2d31988dd4d | ancestor (previous comparison) |
 | codex/be-20-shipment-amendments | 4b569ec75c9b24e97091bd27bd163638004ad6bc | ancestor (previous comparison) |
-| codex/inv-11-wallet-statements | 33098e1709dd40eb1950f5999ce531d977cdb803 | inventory only |
-| codex/inv-12-top-up-readiness | e21879de6ec0c6c9335d00079fa1fbf1d0d88adc | inventory only |
-| codex/inv-13-withdrawal-requests | 06ee135ed1ad2cb4252b4fd4cea80fa11f282f1e | inventory only |
-| codex/inv-15-equity-read | 7a3447692c2f2bdde4e58c5b093a2c83f28f840c | inventory only |
-| codex/inv-16-isolated-demo | dec3ef314edc0a193a7f92db714b03b5949e4eb4 | inventory only |
+| codex/inv-11-wallet-statements | 33098e1709dd40eb1950f5999ce531d977cdb803 | behind; 0 ahead / 740 behind; 0 changed files; no backend/db/rules files in returned diff |
+| codex/inv-12-top-up-readiness | e21879de6ec0c6c9335d00079fa1fbf1d0d88adc | behind; 0 ahead / 540 behind; 0 changed files; no backend/db/rules files in returned diff |
+| codex/inv-13-withdrawal-requests | 06ee135ed1ad2cb4252b4fd4cea80fa11f282f1e | behind; 0 ahead / 468 behind; 0 changed files; no backend/db/rules files in returned diff |
+| codex/inv-15-equity-read | 7a3447692c2f2bdde4e58c5b093a2c83f28f840c | behind; 0 ahead / 460 behind; 0 changed files; no backend/db/rules files in returned diff |
+| codex/inv-16-isolated-demo | dec3ef314edc0a193a7f92db714b03b5949e4eb4 | behind; 0 ahead / 645 behind; 0 changed files; no backend/db/rules files in returned diff |
 | codex/inv-17-accessibility-responsive | 465c72ffee2602c0039f37530e64d38327671561 | inventory only |
 | codex/inv-18-release-acceptance | 8be056f5ecd2e5fb4a6be1caab2b5dd0084cfad4 | inventory only |
 | codex/investor-auth-acceptance | e5039bd97dc645d03e3c18030439bb668141ac3d | inventory only |
