@@ -1,4 +1,6 @@
 import 'package:shehnat_investor/features/portfolio/presentation/holding_filter.dart';
+import 'package:shehnat_investor/features/portfolio/presentation/portfolio_overview.dart';
+import 'package:shehnat_investor/features/portfolio/domain/listing_group.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/features/access/presentation/bloc/access_bloc.dart';
 import 'dart:async';
@@ -195,8 +197,13 @@ class HomePage extends StatelessWidget {
               Text('Active holdings: ${statusCounts.live}'),
               Text('Completed holdings: ${statusCounts.completed}'),
               Text('Holdings with other listing statuses: ${statusCounts.other}'),
+              Wrap(spacing:8,runSpacing:4,children:[
+                TextButton(onPressed:()=>c.go('/portfolio?group=active'),child:Text(InvestorStrings.of(c).viewActiveHoldings)),
+                TextButton(onPressed:()=>c.go('/portfolio?group=completed'),child:Text(InvestorStrings.of(c).viewCompletedHoldings)),
+              ]),
             ],
             Text('Holdings shown: ${p.items.length}'),
+            TextButton(onPressed:()=>c.go('/portfolio'),child:Text(InvestorStrings.of(c).viewAllHoldings)),
             if(summary==null&&p.hasMore)const Text('Partial summary — more holdings are available.'),
             if(summary==null&&!p.hasMore)const Text('Loaded records only; account-wide totals are unavailable.'),
           ]));
@@ -823,7 +830,8 @@ class _InvestState extends State<_InvestForm> {
 }
 
 class PortfolioPage extends StatelessWidget {
-  const PortfolioPage({super.key});
+  const PortfolioPage({super.key,this.initialGroup=ListingGroup.all});
+  final ListingGroup initialGroup;
   @override
   Widget build(BuildContext c) => JourneyPage(
     id: 'INV-01',
@@ -837,8 +845,13 @@ class PortfolioPage extends StatelessWidget {
           hasMore: (value) => value.hasMore,
       builder: (json) {
         final items = json.items;
-        return items.isEmpty
-            ? ShehnatEmptyState(
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            PortfolioOverview(portfolio: json),
+            const SizedBox(height: 16),
+            if (items.isEmpty && !json.hasMore)
+              ShehnatEmptyState(
                 title: 'No contributions yet',
                 body: 'Your confirmed contributions will appear here.',
                 action: ShehnatButton(
@@ -846,9 +859,11 @@ class PortfolioPage extends StatelessWidget {
                   onPressed: () => c.go('/shipments'),
                 ),
               )
-            : HoldingFilter(
-                key: ObjectKey(c.read<FinancialScope>()),
+            else HoldingFilter(
+                key: ValueKey((c.read<FinancialScope>(),initialGroup)),
                 portfolio: json,
+                initialGroup: initialGroup,
+                onSelected: (group)=>c.go(group==ListingGroup.all?'/portfolio':'/portfolio?group=${group.name}'),
                 tile: (h) => Padding(
                       padding: const EdgeInsets.only(bottom: 16),
                       child: ShehnatPanel(
@@ -859,6 +874,8 @@ class PortfolioPage extends StatelessWidget {
                             Text(
                               'Contributed · USD ${_amount(h.contributedCents)}',
                             ),
+                            Text(InvestorStrings.of(c).portfolioRefunded(_amount(h.refundedCents))),
+                            Text(InvestorStrings.of(c).portfolioNet(_amount(h.netContributedCents))),
                             const SizedBox(height: 8),
                             Text(InvestorStrings.of(c).listingStatus(h.status)),
                             Text('Shipment stage ${h.stage}'),
@@ -873,7 +890,9 @@ class PortfolioPage extends StatelessWidget {
                         ),
                       ),
                     ),
-              );
+              ),
+          ],
+        );
       },
     ),
     _gap,

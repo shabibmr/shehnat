@@ -341,6 +341,8 @@ Existing atomic funding commands, review receipts, replay protections and server
 - [ ] **B07-04** — Improve pagination recovery when financial records change.
 - [ ] **B07-05** — Verify historical listing versions and immutable holding identity.
 - [ ] **B07-06** — Complete active, completed, cancelled and settled investment views.
+
+A04-01 candidate [#140](https://github.com/shabibmr/shehnat/pull/140): reuse B07-01/05 version-aware reads; extend B07-03/04 count, amount and status reconciliation with fail-closed pagination, B07-06 loaded listing-status filters and deep links, and account-wide versus loaded-only summary. B07-02 representative workload and restricted concurrency remain outstanding; settled views depend on authoritative posted evidence. No checkbox closed before acceptance. See [scoped Batch 07 register](docs/PORTFOLIO_BATCH07.md).
 - [ ] **B07-07** — Complete shipment timelines and milestone presentation.
 - [ ] **B07-08** — Display approved schedule changes and delays.
 - [ ] **B07-09** — Implement investment-specific document access.
@@ -1077,3 +1079,6 @@ Sequential B06-25 engineering closure: exact implementation HEAD 6ce96a90dfaf952
 ### B06-16 sequential implementation
 
 B06-16 sequential checkpoint. Current main 10363c478b0dd785a2b9127741aeb5f219bfac00; A01 PR #135 ded42856c788446510f3ef177a84a0ea74780859 remains independent. Reconciled and selectively reused its exact category/origin/destination predicates and two first/continuation mismatch regressions, preserving A03 shared approved-page parser, amounts/identity/page-size checks and generation/session fences. Existing server search spans listing/category/origin/destination names, fixed live_at DESC,id DESC, bounded offset and limit, no synthetic rows; existing search/combined filters/refresh/stale-response/duplicate continuation coverage retained. Concurrent insertions/removals can still omit rows without a server snapshot or cursor contract: offset plus duplicate detection does not establish snapshot consistency. Retain exact backend dependency; do not invent snapshot or claim complete cross-page consistency. New tests awaiting CI, B06-16 only active. CI policy e31208e7 failed 11/12 tests because added ready-unsynchronized assertion reused an inapplicable Investor-only cumulative path for Deal Broker; corrected test fixture to use applicable cumulative/iteration paths, not gate semantics. Native jobs skipped on failed planner, not accepted as successful Web-only policy. Fresh policy and Web CI required. B06-02/11/20/21/25 complete; B06-22 not started. Preserve all findings, residuals, B06-18/IBD-28, financial gates, browser acceptance and staging UAT.
+
+
+A03 synchronization: merged latest main e46a855b1f5a92c2bf78a7412cae1ef38c038568 (#140) without discarding either portfolio acceptance or A03 completed checkboxes. B06-16 remains active pending exact synchronized Web CI; backend stable snapshot dependency retained.

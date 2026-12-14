@@ -99,6 +99,33 @@ Future<void> review(WidgetTester tester, GoRouter router) async {
 }
 
 void main() {
+  testWidgets('dashboard shortcuts open the requested portfolio listing group', (tester) async {
+    final fixture = InvestorFixture()..portfolioSummary = {
+      'contributedCents': '5000',
+      'refundedCents': '0',
+      'holdingCount': '1',
+      'statusCounts': {'live': '1', 'completed': '0', 'other': '0'},
+    };
+    final router = await start(tester, fixture);
+    await click(tester, 'View completed holdings');
+    expect(router.routeInformationProvider.value.uri.path, '/portfolio');
+    expect(router.routeInformationProvider.value.uri.queryParameters['group'], 'completed');
+    expect(find.text('No matching holdings in the loaded records.'), findsOneWidget);
+    expect(find.text('View contribution'), findsNothing);
+    expect(find.text('Account holdings: 1'), findsOneWidget);
+    await click(tester, 'Active');
+    expect(router.routeInformationProvider.value.uri.queryParameters['group'], 'active');
+    expect(find.text('View contribution'), findsOneWidget);
+    router.go('/portfolio?group=cancelled');
+    await tester.pumpAndSettle();
+    expect(find.text('No matching holdings in the loaded records.'), findsOneWidget);
+    expect(find.text('View contribution'), findsNothing);
+    await click(tester, 'All');
+    expect(router.routeInformationProvider.value.uri.queryParameters['group'], isNull);
+    expect(find.text('View contribution'), findsOneWidget);
+    expect(fixture.postedKeys, isEmpty);
+  });
+
   testWidgets('version-pinned holding displays collection separately from closure and settlement', (tester) async {
     final f = InvestorFixture()..progressScheduleFields = {
       'shipments': [{

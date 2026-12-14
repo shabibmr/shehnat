@@ -69,6 +69,10 @@ Merged `fdfc152e13b8d0d49804e5a0153db3dbd6353bf7` from exact synchronized HEAD `
 
 Merged 5dbe0e576e2b4209a04f6b5b988e04e7eeb452eb from d1efc842d71a4c7248cefd36c19022323485ddaa. Final Web 49140194412 / 151163135771 passed 237 tests and build, gate 151164251832. Native 49140194404 passed Android 151163206174 and iOS 151163206126, gate 151165989256. Deal Broker 49140194402 / 151163196484 passed as inapplicable. No release authorization.
 
+### PR #140 — A04-01 draft evidence
+
+HEAD `f6e08bceed3a047b3d958e76c62b3a6213c307a9`: Investor validation 49188022363/job 151316331184 passed exact lockfile and strict analysis, then 257 passed / 1 failed Flutter tests (existing 18-screen mobile journey tapped an offscreen holding button). Web compile skipped after failure. Native 49188022361/gate 151316309439 explicitly DEFERRED; Android/iOS skipped, not accepted. Deal Broker 49188022354/gate 151316396817 passed inapplicable. Candidate corrects the actual tap failure and adds route/repository regressions; exact final HEAD acceptance required. No release or staging acceptance.
+
 
 ### A03 draft verification — 14 December 2026
 
