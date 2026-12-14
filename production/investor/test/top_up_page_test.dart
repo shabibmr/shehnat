@@ -8,6 +8,23 @@ Map<String, dynamic> request(String id, String cents, String status) => {
 };
 
 void main() {
+  testWidgets('funding screen links to bank management without initiating payment',(tester) async {
+    final f=InvestorFixture();
+    final router=await start(tester,f);
+    router.go('/wallet/add');
+    await tester.pumpAndSettle();
+    expect(find.text('Payments not available'),findsOneWidget);
+    expect(find.textContaining('account in your own name'),findsOneWidget);
+    await click(tester,'Manage bank accounts');
+    expect(router.routeInformationProvider.value.uri.path,'/profile/bank-accounts');
+    expect(find.text('No bank accounts added yet.'),findsOneWidget);
+    expect(f.ownBankReads,greaterThan(0));
+    expect(f.addedBanks,isEmpty);
+    expect(f.bankUploads,isEmpty);
+    expect(f.postedKeys,isEmpty);
+    expect(f.writes,0);
+  });
+
   testWidgets('owned payment pages and status refresh remain read-only even with unexpected enabled flag',(tester) async {
     const newest='00000000-0000-4000-8000-000000000003';
     const older='00000000-0000-4000-8000-000000000002';

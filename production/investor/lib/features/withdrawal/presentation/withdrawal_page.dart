@@ -89,7 +89,15 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
               Text('Available balance · ${usdFromCents(data.wallet.walletBalanceCents)}'),
               if(!data.options.enabled)const ShehnatCallout(message:'Withdrawal requests are disabled by the server.'),
               if(data.wallet.withdrawalRestricted)const ShehnatCallout(message:'Your account has a withdrawal restriction.'),
-              if(data.options.banks.isEmpty)const ShehnatCallout(message:'No eligible verified bank account. Add a bank account from your Wallet and wait for verification.'),
+              if(data.options.banks.isEmpty)...[
+                const ShehnatCallout(message:'No eligible verified bank account. Add an account and wait for verification, then refresh withdrawal information.'),
+                ScreenButton(label:'Manage bank accounts',
+                  onPressed:state.busy||!context.watch<AccessBloc>().state.canOpenWalletCommands?null:(){
+                    if(context.read<AccessBloc>().state.canOpenWalletCommands&&cubit.current()){
+                      context.go('/profile/bank-accounts');
+                    }
+                  }),
+              ],
               if(data.options.hasMoreBanks)
                 ScreenButton(label:'Load more verified banks',onPressed:state.busy?null:cubit.loadMoreBanks),
               DropdownButton<VerifiedBank>(isExpanded:true,value:bank,

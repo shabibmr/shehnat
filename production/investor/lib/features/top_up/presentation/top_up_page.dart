@@ -71,6 +71,11 @@ class _TopUpView extends StatelessWidget {
         message: 'No approved payment mechanism is connected. Do not send money using this screen or an unverified payment instruction.',
       ),
       const SizedBox(height: 16),
+      const Text('Manual bank funding requires staff verification of a transfer from an account in your own name. Managing a bank account does not initiate a payment.'),
+      ScreenButton(label: 'Manage bank accounts', onPressed: () {
+        if (!current()) return;
+        context.go('/profile/bank-accounts');
+      }),
       const Text('Payment request history'),
       const SizedBox(height: 12),
       BlocBuilder<ReadBloc<TopUpHistory>, ReadState<TopUpHistory>>(
