@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {Pool} from 'pg';
 import {readFile} from 'node:fs/promises';
 import {randomUUID} from 'node:crypto';
+import {readSettlementReconciliationDiagnostics} from '../dist/settlement-reconciliation-diagnostics.js';
 import {capturePreparationEvidence,captureV11AllocationCandidate,reviewV11AllocationCandidate,reviewPreparationEvidence} from '../dist/settlement-preparation-evidence.js';
 
 const db=process.env.DATABASE_URL,restricted=process.env.RESTRICTED_ONBOARDING_DATABASE_URL;
@@ -163,6 +164,11 @@ test('A05 restricted receipt discovery: real ordinary positive, loss and zero se
    assert.equal((await owner.query('SELECT balance_cents::text n FROM public.ledger_balances WHERE account_id=$1',[f.escrow_id])).rows[0].n,'0');
    await assert.rejects(owner.query('DELETE FROM public.settlement_v11_execution_receipts WHERE diagnostic_id=$1',[p.diagnosticId]));
    await assert.rejects(runtime.query('SELECT * FROM public.settlement_v11_execution_receipts'),/permission denied/i);
+   // A valid posted zero outcome must not be reported as a missing journal.
+   // Use the same bounded keyset contract as the unified operator reconciler.
+   const reconciled=await readSettlementReconciliationDiagnostics(owner,200,{settlement_id:posted.settlementId,settlement_version_id:null,reason:''});
+   assert.deepEqual(reconciled.exceptions.filter(x=>x.settlement_id===posted.settlementId).map(x=>x.reason),['posting_requires_separate_acceptance']);
+   assert.equal(reconciled.postingCertified,false);
    assert.deepEqual(await counts(),after);
    assert.equal((await owner.query("SELECT count(*)::int n FROM public.system_settings WHERE key=ANY($1::text[]) AND value='true'::jsonb",[gates])).rows[0].n,0);
   }

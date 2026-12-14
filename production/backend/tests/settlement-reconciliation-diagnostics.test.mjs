@@ -30,16 +30,18 @@ test('PostgreSQL: missing draft allocation and equal-total wrong-destination jou
  try{
   await c.query('BEGIN');
   await c.query(`
-   CREATE TEMP TABLE settlements(id uuid,listing_id uuid,status text,current_revision int,approved_version_id uuid,ledger_transaction_id uuid);
-   CREATE TEMP TABLE settlement_versions(id uuid,settlement_id uuid,revision int,escrow_balance_cents bigint);
+   CREATE TEMP TABLE settlements(id uuid,listing_id uuid,status text,current_revision int,approved_version_id uuid,ledger_transaction_id uuid,listing_version_id uuid,posted_at timestamptz);
+   CREATE TEMP TABLE settlement_versions(id uuid,settlement_id uuid,revision int,escrow_balance_cents bigint,listing_id uuid);
    CREATE TEMP TABLE settlement_validation(settlement_version_id uuid,allocation_totals_match bool,distribution_total_matches bool,category_totals_match bool);
    CREATE TEMP TABLE contributions(id uuid,listing_id uuid,amount_cents bigint);
    CREATE TEMP TABLE contribution_refunds(contribution_id uuid);
-   CREATE TEMP TABLE settlement_allocations(settlement_version_id uuid,contribution_id uuid,capital_cents bigint);
+   CREATE TEMP TABLE settlement_allocations(settlement_version_id uuid,contribution_id uuid,capital_cents bigint,profit_loss_cents bigint,payout_cents bigint);
    CREATE TEMP TABLE settlement_distributions(settlement_version_id uuid,destination_account_id uuid,amount_cents bigint);
    CREATE TEMP TABLE ledger_accounts(id uuid,listing_id uuid,kind text);
    CREATE TEMP TABLE ledger_entries(transaction_id uuid,account_id uuid,amount_cents bigint);
-   CREATE TEMP TABLE ledger_transactions(id uuid,status text,reverses_transaction_id uuid);
+   CREATE TEMP TABLE ledger_transactions(id uuid,status text,reverses_transaction_id uuid,kind text);
+   CREATE TEMP TABLE settlement_v11_execution_receipts(diagnostic_id uuid,listing_id uuid,settlement_id uuid,settlement_version_id uuid,candidate_hash text,plan_hash text,journal_id uuid,zero_distribution bool,executed_at timestamptz);
+   CREATE TEMP TABLE settlement_v11_financial_decisions(diagnostic_id uuid,listing_id uuid,listing_version_id uuid,candidate_hash text,plan_hash text,decision text,plan jsonb);
   `);
   await c.query("INSERT INTO pg_temp.settlements VALUES($1,$2,'draft',1,NULL,NULL),($3,$4,'posted',1,$5,$6)",[id(1),id(2),id(3),id(4),id(5),id(6)]);
   await c.query("INSERT INTO pg_temp.settlement_versions VALUES($1,$2,1,100),($3,$4,1,9007199254740993)",[id(7),id(1),id(5),id(3)]);
@@ -66,5 +68,29 @@ test('PostgreSQL: missing draft allocation and equal-total wrong-destination jou
   await c.query("INSERT INTO pg_temp.ledger_transactions VALUES($1,'posted',$2)",[id(12),id(6)]);
   const changed=await readSettlementReconciliationDiagnostics(fixture,20);
   assert.deepEqual(changed.exceptions.map(x=>x.reason),['draft_allocation_source_mismatch','posted_journal_reversed','posting_requires_separate_acceptance']);
+  // Isolated query fixture only: genuine execution is tested separately.
+  const postedAt='2026-12-14T00:00:00Z',candidate='a'.repeat(64),plan='b'.repeat(64);
+  await c.query("INSERT INTO pg_temp.settlements VALUES($1,$2,'posted',1,$3,NULL,$4,$5)",[id(20),id(21),id(22),id(23),postedAt]);
+  await c.query("INSERT INTO pg_temp.settlement_versions VALUES($1,$2,1,0,$3)",[id(22),id(20),id(21)]);
+  await c.query("INSERT INTO pg_temp.settlement_validation VALUES($1,true,true,true)",[id(22)]);
+  await c.query("INSERT INTO pg_temp.ledger_accounts VALUES($1,$2,'escrow')",[id(25),id(21)]);
+  await c.query("INSERT INTO pg_temp.settlement_allocations VALUES($1,$2,100,-100,0)",[id(22),id(26)]);
+  await c.query("INSERT INTO pg_temp.settlement_v11_execution_receipts VALUES($1,$2,$3,$4,$5,$6,NULL,true,$7)",[id(24),id(21),id(20),id(22),candidate,plan,postedAt]);
+  await c.query("INSERT INTO pg_temp.settlement_v11_financial_decisions VALUES($1,$2,$3,$4,$5,'approve_settlement',$6::jsonb)",[id(24),id(21),id(23),candidate,plan,JSON.stringify({financialApproval:true,zeroDistribution:true})]);
+  const reasons=async()=>(await readSettlementReconciliationDiagnostics(fixture,100)).exceptions.filter(x=>x.settlement_id===id(20)).map(x=>x.reason);
+  assert.deepEqual(await reasons(),['posting_requires_separate_acceptance']);
+  await c.query("UPDATE pg_temp.settlement_v11_execution_receipts SET plan_hash=$1 WHERE diagnostic_id=$2",['c'.repeat(64),id(24)]);
+  assert.deepEqual(await reasons(),['posted_journal_state_mismatch','posted_receipt_identity_mismatch','posting_requires_separate_acceptance']);
+  await c.query("UPDATE pg_temp.settlement_v11_execution_receipts SET plan_hash=$1 WHERE diagnostic_id=$2",[plan,id(24)]);
+  await c.query("UPDATE pg_temp.settlement_allocations SET payout_cents=1 WHERE settlement_version_id=$1",[id(22)]);
+  assert.deepEqual(await reasons(),['posted_journal_state_mismatch','posted_receipt_identity_mismatch','posting_requires_separate_acceptance']);
+  await c.query("UPDATE pg_temp.settlement_allocations SET payout_cents=0 WHERE settlement_version_id=$1",[id(22)]);
+  await c.query("DELETE FROM pg_temp.settlement_v11_execution_receipts WHERE diagnostic_id=$1",[id(24)]);
+  assert.deepEqual(await reasons(),['posted_journal_state_mismatch','posted_receipt_identity_mismatch','posting_requires_separate_acceptance']);
+  // A v1.1 monetary journal without its immutable receipt is also incomplete.
+  await c.query("UPDATE pg_temp.ledger_transactions SET kind='settlement_v11_distribution' WHERE id=$1",[id(6)]);
+  const monetary=(await readSettlementReconciliationDiagnostics(fixture,100)).exceptions.filter(x=>x.settlement_id===id(3)).map(x=>x.reason);
+  assert.ok(monetary.includes('posted_receipt_identity_mismatch'));
+
  }finally{try{await c.query('ROLLBACK')}finally{c.release();await pool.end()}}
 });

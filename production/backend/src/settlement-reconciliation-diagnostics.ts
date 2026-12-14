@@ -4,8 +4,22 @@ import type {PoolClient} from 'pg';
 export async function readSettlementReconciliationDiagnostics(c:Pick<PoolClient,'query'>,limit:number,after?:{settlement_id:string;settlement_version_id:string|null;reason:string}){
  if(!Number.isInteger(limit)||limit<1||limit>200)throw Error('invalid limit');
  const {rows}=await c.query<{settlement_id:string;settlement_version_id:string|null;status:string;reason:string}>(`WITH posted AS (
- SELECT s.id settlement_id,s.status,s.listing_id,s.ledger_transaction_id,v.id settlement_version_id,v.escrow_balance_cents
+ SELECT s.id settlement_id,s.status,s.listing_id,s.ledger_transaction_id,v.id settlement_version_id,v.escrow_balance_cents,
+ r.diagnostic_id receipt_id,
+ (r.diagnostic_id IS NOT NULL AND r.listing_id=s.listing_id AND r.settlement_version_id=v.id
+ AND v.listing_id=s.listing_id AND r.journal_id IS NOT DISTINCT FROM s.ledger_transaction_id AND r.executed_at=s.posted_at
+ AND r.zero_distribution=(s.ledger_transaction_id IS NULL)
+ AND d.decision='approve_settlement' AND d.listing_id=s.listing_id AND d.listing_version_id=s.listing_version_id
+ AND d.candidate_hash=r.candidate_hash AND d.plan_hash=r.plan_hash
+ AND d.plan->'financialApproval'='true'::jsonb AND d.plan->'zeroDistribution'=to_jsonb(r.zero_distribution)) IS TRUE receipt_matches,
+ (s.ledger_transaction_id IS NULL AND r.zero_distribution IS TRUE AND v.escrow_balance_cents=0
+ AND EXISTS(SELECT 1 FROM public.settlement_allocations a WHERE a.settlement_version_id=v.id)
+ AND NOT EXISTS(SELECT 1 FROM public.settlement_allocations a WHERE a.settlement_version_id=v.id
+  AND (a.payout_cents IS DISTINCT FROM 0 OR a.capital_cents::numeric+a.profit_loss_cents::numeric IS DISTINCT FROM 0))
+ AND NOT EXISTS(SELECT 1 FROM public.settlement_distributions a WHERE a.settlement_version_id=v.id)) IS TRUE zero_shape
  FROM public.settlements s JOIN public.settlement_versions v ON v.id=s.approved_version_id AND v.settlement_id=s.id
+ LEFT JOIN public.settlement_v11_execution_receipts r ON r.settlement_id=s.id
+ LEFT JOIN public.settlement_v11_financial_decisions d ON d.diagnostic_id=r.diagnostic_id
  WHERE s.status='posted'
  ), expected_lines AS (
  SELECT p.settlement_id,a.id account_id,-p.escrow_balance_cents::numeric amount_cents
@@ -44,9 +58,17 @@ export async function readSettlementReconciliationDiagnostics(c:Pick<PoolClient,
  WHERE (a.allocation_totals_match AND a.distribution_total_matches AND a.category_totals_match) IS DISTINCT FROM true
  UNION ALL SELECT p.settlement_id,p.settlement_version_id,p.status,'posted_escrow_identity_mismatch'
  FROM posted p WHERE (SELECT count(*) FROM public.ledger_accounts a WHERE a.listing_id=p.listing_id AND a.kind='escrow')<>1
+ UNION ALL SELECT s.id,s.approved_version_id,s.status,'posted_approved_version_missing'
+ FROM public.settlements s WHERE s.status='posted' AND NOT EXISTS(SELECT 1 FROM public.settlement_versions v WHERE v.id=s.approved_version_id AND v.settlement_id=s.id)
+ UNION ALL SELECT p.settlement_id,p.settlement_version_id,p.status,'posted_receipt_identity_mismatch'
+ FROM posted p LEFT JOIN public.ledger_transactions t ON t.id=p.ledger_transaction_id
+ WHERE (p.receipt_id IS NOT NULL OR p.ledger_transaction_id IS NULL OR t.kind='settlement_v11_distribution')
+ AND (NOT p.receipt_matches OR (p.ledger_transaction_id IS NULL AND NOT p.zero_shape)
+  OR (p.ledger_transaction_id IS NOT NULL AND t.kind IS DISTINCT FROM 'settlement_v11_distribution'))
  UNION ALL SELECT p.settlement_id,p.settlement_version_id,p.status,'posted_journal_state_mismatch'
  FROM posted p LEFT JOIN public.ledger_transactions t ON t.id=p.ledger_transaction_id
- WHERE t.status IS DISTINCT FROM 'posted' OR t.reverses_transaction_id IS NOT NULL
+ WHERE NOT (p.receipt_matches AND p.zero_shape)
+ AND (t.status IS DISTINCT FROM 'posted' OR t.reverses_transaction_id IS NOT NULL)
  UNION ALL SELECT p.settlement_id,p.settlement_version_id,p.status,'posted_journal_reversed'
  FROM posted p WHERE EXISTS(SELECT 1 FROM public.ledger_transactions t WHERE t.reverses_transaction_id=p.ledger_transaction_id AND t.status='posted')
  UNION ALL SELECT p.settlement_id,p.settlement_version_id,p.status,'posted_distribution_journal_mismatch'
