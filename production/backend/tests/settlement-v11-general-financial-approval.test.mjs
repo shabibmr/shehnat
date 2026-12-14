@@ -896,6 +896,31 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
    await tx.query('ROLLBACK');
    assert.deepEqual(await recoveryCounts(),baselineSource);
    assert.equal((await owner.query('SELECT balance_cents::text n FROM public.ledger_balances WHERE account_id=$1',[sf.escrow_id])).rows[0].n,'0');
+   // LRC-06..10: real lock contention without durable financial effects.
+   const receiptLockBefore=await recoveryCounts();
+   const busy=e=>e.code==='55P03';
+   const assertRecoveryBusy=async(blockSql,args,command,commandArgs,baseline)=>{
+    await race.query('BEGIN');await tx.query('BEGIN');
+    try{await race.query(blockSql,args);await reject(command,commandArgs,busy)}
+    finally{await tx.query('ROLLBACK');await race.query('ROLLBACK')}
+    assert.deepEqual(await recoveryCounts(),baseline);
+   };
+   await assert.rejects(runtime.query('SELECT public.lock_v11_recovery_receipt_sources($1)',[durableShortfall.settlementId]),/permission denied/i);
+   await assert.rejects(runtime.query('SELECT public.lock_v11_recovery_receipt_accounts($1)',[durableShortfall.settlementId]),/permission denied/i);
+   const commonBlockers=[
+    ['SELECT pg_advisory_xact_lock_shared(public.v11_listing_writer_key($1))',[sf.listing_id]],
+    ["SELECT pg_advisory_xact_lock(hashtextextended('shehnat:v11:writer-truncate',169))",[]],
+    ['SELECT id FROM public.listings WHERE id=$1 FOR UPDATE',[sf.listing_id]],
+    ['LOCK TABLE public.document_versions IN ROW EXCLUSIVE MODE',[]],
+    ['SELECT account_ref FROM public.sale_receiving_accounts WHERE account_ref=$1 FOR SHARE',[sf.account_ref]],
+    ['SELECT id FROM public.ledger_accounts WHERE id=$1 FOR UPDATE',[sf.escrow_id]],
+    ['SELECT id FROM public.ledger_accounts WHERE id=$1 FOR UPDATE',[external]]
+   ];
+   for(const [block,args] of commonBlockers) await assertRecoveryBusy(block,args,submitRecovery,goodRecovery,receiptLockBefore);
+   await tx.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+   await reject(submitRecovery,goodRecovery,e=>e.code==='25001');
+   await tx.query('ROLLBACK');
+   assert.deepEqual(await recoveryCounts(),receiptLockBefore);
    await tx.query('BEGIN');await race.query('BEGIN');await race.query(exclusiveWriter,[sf.listing_id]);
    await reject(submitRecovery,goodRecovery,e=>e.code==='55P03');
    await race.query('ROLLBACK');
@@ -905,6 +930,14 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
    await assert.rejects(race.query(submitRecovery,goodRecovery),e=>e.code==='55P03');
    await race.query('ROLLBACK');await tx.query('COMMIT');
    assert.deepEqual((await owner.query(submitRecovery,goodRecovery)).rows[0].result,pending);
+   const beforeConfirmation=await recoveryCounts();
+   for(const [block,args] of [...commonBlockers,
+    ["SELECT pg_advisory_xact_lock(hashtextextended('settlement-recovery-receipt:'||$1::text,0))",[receiptId]]
+   ]) await assertRecoveryBusy(block,args,confirmRecovery,confirmArgs,beforeConfirmation);
+   await tx.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+   await reject(confirmRecovery,confirmArgs,e=>e.code==='25001');
+   await tx.query('ROLLBACK');
+   assert.deepEqual(await recoveryCounts(),beforeConfirmation);
    await tx.query('BEGIN');await race.query('BEGIN');await race.query(exclusiveWriter,[sf.listing_id]);
    await reject(confirmRecovery,confirmArgs,e=>e.code==='55P03');
    await race.query('ROLLBACK');

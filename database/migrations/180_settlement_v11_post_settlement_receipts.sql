@@ -48,7 +48,7 @@ ALTER TABLE public.external_incoming_payment_claims ADD CONSTRAINT external_inco
 
 CREATE FUNCTION public.validate_v11_recovery_receipt_request(p_settlement uuid,p_shortfall uuid,p_amount bigint,p_received timestamptz,
  p_account text,p_ref text,p_doc uuid) RETURNS jsonb
-LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $$
+LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp SET lock_timeout='1s' AS $$
 DECLARE s public.settlements%ROWTYPE; f public.shipment_sale_shortfalls%ROWTYPE; sale public.shipment_sales%ROWTYPE;
  sh public.shipments%ROWTYPE; beneficiary uuid; original jsonb; escrow uuid; ext uuid; original_at timestamptz; balance numeric; floor_cents numeric;
 BEGIN
@@ -59,8 +59,8 @@ BEGIN
  OR length(btrim(coalesce(p_account,''))) NOT BETWEEN 1 AND 200 OR length(btrim(coalesce(p_ref,''))) NOT BETWEEN 1 AND 200
  OR p_account IS DISTINCT FROM btrim(p_account) OR p_ref IS DISTINCT FROM lower(btrim(p_ref)) OR p_doc IS NULL
  THEN RAISE EXCEPTION 'invalid recovery receipt input' USING ERRCODE='22023'; END IF;
+ PERFORM public.lock_v11_recovery_receipt_sources(p_settlement);
  SELECT * INTO STRICT s FROM public.settlements WHERE id=p_settlement;
- PERFORM 1 FROM public.listings WHERE id=s.listing_id FOR UPDATE;
  IF s.status<>'posted' OR p_received<=s.posted_at THEN RAISE EXCEPTION 'original posted settlement and later receipt required' USING ERRCODE='55000'; END IF;
  SELECT beneficiary_party_id INTO beneficiary FROM public.settlement_distributions
  WHERE settlement_version_id=s.approved_version_id AND beneficiary_party_id IS NOT NULL ORDER BY id LIMIT 1;
@@ -81,7 +81,7 @@ BEGIN
  PERFORM public.sale_evidence_check(sh.id,p_doc,'sale_receipt');
  IF EXISTS(SELECT 1 FROM public.shipment_receipt_requests WHERE evidence_version_id=p_doc)
  THEN RAISE EXCEPTION 'receipt evidence already used for original collection' USING ERRCODE='23505'; END IF;
- PERFORM 1 FROM public.sale_receiving_accounts WHERE account_ref=p_account AND is_active FOR UPDATE;
+ PERFORM 1 FROM public.sale_receiving_accounts WHERE account_ref=p_account AND is_active FOR UPDATE NOWAIT;
  IF NOT FOUND THEN RAISE EXCEPTION 'receiving account not approved' USING ERRCODE='23514'; END IF;
  IF EXISTS(SELECT 1 FROM public.external_incoming_payment_claims WHERE account_namespace=p_account AND normalized_reference=p_ref)
  OR EXISTS(SELECT 1 FROM public.sale_payment_exception_verifications v JOIN public.shipment_receipt_requests q ON q.id=v.request_id
@@ -89,6 +89,7 @@ BEGIN
  THEN RAISE EXCEPTION 'duplicate or reserved external payment' USING ERRCODE='23505'; END IF;
  IF EXISTS(SELECT 1 FROM public.settlement_v11_recovery_receipts WHERE settlement_id=s.id)
  THEN RAISE EXCEPTION 'subsequent recovery requires reconciliation' USING ERRCODE='23514'; END IF;
+ PERFORM public.lock_v11_recovery_receipt_accounts(p_settlement);
  SELECT id INTO STRICT escrow FROM public.ledger_accounts WHERE kind='escrow' AND listing_id=s.listing_id;
  SELECT id INTO STRICT ext FROM public.ledger_accounts WHERE kind='external' AND code='external:clearing';
  SELECT posted_at INTO STRICT original_at FROM public.ledger_transactions WHERE id=s.ledger_transaction_id;
@@ -104,13 +105,15 @@ REVOKE ALL ON FUNCTION public.validate_v11_recovery_receipt_request(uuid,uuid,bi
 
 CREATE FUNCTION public.submit_v11_recovery_receipt(p_actor uuid,p_request uuid,p_settlement uuid,p_shortfall uuid,p_amount bigint,
  p_received timestamptz,p_account text,p_ref text,p_doc uuid,p_reason text) RETURNS jsonb
-LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $$
+LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp SET lock_timeout='1s' AS $$
 DECLARE q public.settlement_v11_recovery_receipt_requests%ROWTYPE;
 BEGIN
  IF (public.overrun_staff_capabilities(p_actor)->>'operations')::boolean IS DISTINCT FROM true THEN RAISE EXCEPTION 'forbidden' USING ERRCODE='42501'; END IF;
  IF NOT public.v11_post_settlement_receipt_enabled() THEN RAISE EXCEPTION 'post-settlement receipt disabled' USING ERRCODE='55000'; END IF;
  IF p_request IS NULL OR length(btrim(coalesce(p_reason,''))) NOT BETWEEN 1 AND 1000 THEN RAISE EXCEPTION 'invalid recovery receipt request' USING ERRCODE='22023'; END IF;
- PERFORM 1 FROM public.listings l JOIN public.settlements s ON s.listing_id=l.id WHERE s.id=p_settlement FOR UPDATE OF l;
+ PERFORM public.lock_v11_recovery_receipt_sources(p_settlement);
+ IF (public.overrun_staff_capabilities(p_actor)->>'operations')::boolean IS DISTINCT FROM true THEN RAISE EXCEPTION 'forbidden' USING ERRCODE='42501'; END IF;
+ IF NOT public.v11_post_settlement_receipt_enabled() THEN RAISE EXCEPTION 'post-settlement receipt disabled' USING ERRCODE='55000'; END IF;
  SELECT * INTO q FROM public.settlement_v11_recovery_receipt_requests WHERE id=p_request;
  IF NOT FOUND THEN
   PERFORM public.validate_v11_recovery_receipt_request(p_settlement,p_shortfall,p_amount,p_received,btrim(p_account),lower(btrim(p_ref)),p_doc);
@@ -163,7 +166,7 @@ REVOKE ALL ON FUNCTION public.claim_v11_recovery_receipt() FROM PUBLIC,shehnat_a
 CREATE TRIGGER claim_v11_recovery_receipt AFTER INSERT ON public.settlement_v11_recovery_receipts FOR EACH ROW EXECUTE FUNCTION public.claim_v11_recovery_receipt();
 
 CREATE FUNCTION public.confirm_v11_recovery_receipt(p_actor uuid,p_request uuid,p_reason text) RETURNS jsonb
-LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $$
+LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp SET lock_timeout='1s' AS $$
 DECLARE q public.settlement_v11_recovery_receipt_requests%ROWTYPE; r public.settlement_v11_recovery_receipts%ROWTYPE; ctx jsonb; j uuid;
 BEGIN
  PERFORM public.treasury_require_permission(p_actor);
@@ -173,19 +176,20 @@ BEGIN
  IF p_request IS NULL OR length(btrim(coalesce(p_reason,''))) NOT BETWEEN 1 AND 1000 THEN RAISE EXCEPTION 'invalid recovery confirmation' USING ERRCODE='22023'; END IF;
  SELECT * INTO STRICT q FROM public.settlement_v11_recovery_receipt_requests WHERE id=p_request;
  IF q.maker_id=p_actor THEN RAISE EXCEPTION 'independent recovery receipt checker required' USING ERRCODE='42501'; END IF;
- PERFORM 1 FROM public.listings l JOIN public.settlements s ON s.listing_id=l.id WHERE s.id=q.settlement_id FOR UPDATE OF l;
+ PERFORM public.lock_v11_recovery_receipt_sources(q.settlement_id);
+ PERFORM public.treasury_require_permission(p_actor);
+ IF NOT public.v11_post_settlement_receipt_enabled() OR NOT public.sale_receipts_enabled() OR NOT public.internal_funding_enabled()
+ THEN RAISE EXCEPTION 'post-settlement receipt disabled' USING ERRCODE='55000'; END IF;
  SELECT * INTO r FROM public.settlement_v11_recovery_receipts WHERE id=q.id;
  IF FOUND THEN
   IF r.checker_id<>p_actor OR r.reason<>btrim(p_reason) THEN RAISE EXCEPTION 'recovery confirmation conflict' USING ERRCODE='40001'; END IF;
  ELSE
   -- Match existing receipt path's bank-account-before-ledger-key order.
-  PERFORM 1 FROM public.sale_receiving_accounts WHERE account_ref=q.account_namespace AND is_active FOR UPDATE;
+  PERFORM 1 FROM public.sale_receiving_accounts WHERE account_ref=q.account_namespace AND is_active FOR UPDATE NOWAIT;
   IF NOT FOUND THEN RAISE EXCEPTION 'receiving account not approved' USING ERRCODE='23514'; END IF;
-  PERFORM pg_advisory_xact_lock(hashtextextended('settlement-recovery-receipt:'||q.id::text,0));
-  PERFORM a.id FROM public.ledger_accounts a WHERE (a.kind='escrow' AND a.listing_id=(SELECT listing_id FROM public.settlements WHERE id=q.settlement_id))
-  OR (a.kind='external' AND a.code='external:clearing')
-  OR EXISTS(SELECT 1 FROM public.ledger_entries e JOIN public.settlements s ON s.ledger_transaction_id=e.transaction_id WHERE s.id=q.settlement_id AND e.account_id=a.id)
-  ORDER BY a.id FOR UPDATE OF a;
+  IF NOT pg_try_advisory_xact_lock(hashtextextended('settlement-recovery-receipt:'||q.id::text,0)) THEN
+   RAISE EXCEPTION 'recovery receipt journal key busy' USING ERRCODE='55P03'; END IF;
+  PERFORM public.lock_v11_recovery_receipt_accounts(q.settlement_id);
   ctx:=public.validate_v11_recovery_receipt_request(q.settlement_id,q.shortfall_id,q.amount_cents,q.received_at,q.account_namespace,q.bank_reference,q.evidence_version_id);
   j:=public.ledger_post('settlement_late_recovery_receipt','settlement-recovery-receipt:'||q.id::text,
    jsonb_build_array(jsonb_build_object('account_id',ctx->>'externalAccountId','amount_cents',(-q.amount_cents)::text),

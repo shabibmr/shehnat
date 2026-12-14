@@ -14,9 +14,19 @@ Scope: draft PR #131 only. Baseline 0f6e5df454ae2f180beb7d2e8c4316cac886d43c. Ac
 
 Prior exact HEAD PostgreSQL 17 and 18 both 274/274; DB 16/16. Actual durable specialized original and first recovery receipt with same-key contention and replay verified. Fresh exact-HEAD integration checks passed; Group 01 is complete for its defined engineering scope. See acceptance evidence below. Reader and submission/confirmation now bind to exact typed execution and shortfall evidence rather than accepting any independently approved shortfall in the same listing. Historical legacy receipt projection unchanged; unsupported historical specialized postings not silently accepted.
 
-## Remaining groups and tasks
+## Group 02 — locking and synchronization
 
-- Group 02 / LRC-06–10: lock graph audit, scoped writer exclusion, receiving account and cross-module identity, sorted ledger locking, bounded retry/deadlock.
+| ID | Requirement | Status |
+|---|---|---|
+| LRC-06 | Lock graph audit and canonical order | Implemented; fresh CI pending |
+| LRC-07 | Early scoped writer and maintenance exclusion | Implemented; fresh CI pending |
+| LRC-08 | Receiving account and cross-module claim identity | Hardened; fresh CI pending |
+| LRC-09 | Sorted original journal and incoming ledger accounts | Implemented; fresh CI pending |
+| LRC-10 | Bounded contention, rollback and retry | Implemented; fresh CI pending |
+
+Order: maintenance → listing writer → sorted metadata SHARE → listing row → receiving account → confirmation journal key → sorted ledger accounts → revalidate and write. Claim uniqueness and global settlement fallback unchanged. Actual cross-module command collisions and complete fallback equivalence remain later acceptance work.
+
+## Remaining groups and tasks
 - Group 03 / LRC-11–15: same-ID, conflicting replay, different-ID same bank payment, evidence reuse and independent listings.
 - Group 04 / LRC-16–20: maker-checker, same receipt confirmation, competing different requests, cross-module claims and subsequent receipt denial.
 - Group 05 / LRC-21–25: atomicity, failure injection, ACL/immutability/orphan journal, evidence/gate/permission/account races, conservation/visibility/replay.
@@ -26,3 +36,6 @@ Preserve global fallback until full Cycle 18 acceptance. No Android/iOS builds f
 
 ## Cycle 18 — LRC Group 01 engineering acceptance (2026-12-14)
 Exact implementation HEAD `8bda8e73f168d0020c0a85734f1c2451560e4014`: PG17 49191276267/151326804514 and PG18 49191276210/151326804682 each 274/274, zero failures/skips; database 49191276085 all 16 jobs pass. Actual typed general settlement approval integration (including durable specialized original, LRC-01–05 source integrity checks, exact source denial, invalid amount/time/account/evidence, original evidence reuse, dirty escrow rollback and receipt replay) passed on both versions. LRC-01–05 accepted for the existing first-recovery USD-cents scope, 5/30 completed; LRC-06–30 pending. All nine successful workflows verified; Investor validation job 151326909138 and Deal Broker validation job 151327023397 passed. Their three unsuccessful workflows are intentional draft final-policy DEFERRED gates (151326928462, 151327862647, 151328114118), not actual implementation failures; both apps' Android/iOS jobs skipped under owner instruction, not passes. No rerun or code correction warranted. This is Group 01 engineering acceptance only, not complete receipt concurrency, final integrated acceptance or release. Six Cycle 18 parent items remain. Next Group 02 LRC-06–10: lock graph, scoped writer exclusion, cross-module identity/account locks, sorted ledger locks and bounded contention/retry. Preserve 56 writer tables, global fallback, all gate defaults, 19 confirmed policies and 25 residual IDs; no merge, deployment, live migration, activation or native build authorization. Documentation-only reconciliation, no financial or executable change.
+
+## Cycle 18 — LRC Group 02 locking and synchronization (2026-12-14)
+Baseline `9394a44e7c1ee626cf7f770d778ff733052aebe5` (Group 01 accepted on 8bda8e73). LRC-06–10 hardened: early common maintenance/listing exclusive barrier and metadata SHARE locks before listing row, READ COMMITTED, post-exclusion permission/gate recheck, receiving account NOWAIT compatible with existing sale receipt FOR UPDATE/manual top-up FOR SHARE, exact confirmation journal key fail-fast, complete sorted original journal/escrow/external accounts NOWAIT, bounded lock timeout. Existing global fallback and shared claim uniqueness preserved; no new reservation policy. Unmerged 180/183 only. Genuine posted fixture expanded for shared/exclusive writer, maintenance, listing row, metadata, bank/share, journal-key and ledger row contention, repeatable-read denial, unchanged counts and existing retry/replay; runtime helper denial. Fresh PG17/18 and full database/CI required. Group 01 5/5 accepted; Group 02 5/5 authored pending CI; LRC-11–30 pending. Positive cross-module command races and full fallback equivalence remain later work. Six Cycle 18 parent items remain. Preserve 56 writer barriers, 19 policies, 25 residual IDs, disabled gates, global fallback and native pause. No merge, deployment, live migration, activation or release approval.
