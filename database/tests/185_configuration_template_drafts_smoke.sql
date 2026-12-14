@@ -1,4 +1,4 @@
--- Disposable-only smoke test for migration 181 after all migrations and seeds.
+-- Disposable-only smoke test for migration 185 after all migrations and seeds.
 BEGIN;
 DO $$
 DECLARE owner_id uuid; checker_id uuid; outsider uuid; publication_key uuid:=uuidv7(); publication jsonb; prior_snapshot jsonb; revised_snapshot jsonb; publication_audit bigint; rid uuid; pid uuid; stage_id uuid; wf_code text:='cfg_wf_'||replace(uuidv7()::text,'-','');

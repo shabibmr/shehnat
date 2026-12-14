@@ -1,4 +1,4 @@
--- Disposable-only smoke test for migration 180 after normal migrations and seeds.
+-- Disposable-only smoke test for migration 184 after normal migrations and seeds.
 -- Requires clean baseline seeds; all fixtures and commands are rolled back.
 BEGIN;
 DO $$

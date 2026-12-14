@@ -1,4 +1,4 @@
--- CFG-01/02/08 restricted database foundation. Provisional migration 180, PR #121.
+-- CFG-01/02/08 restricted database foundation. Owner-approved candidate migration 184, PR #121.
 -- Validate through database/validate.sh on disposable PostgreSQL 17/18 only.
 -- No publication, rule activation, live execution or bootstrap. Restricted proposal and history only.
 BEGIN;

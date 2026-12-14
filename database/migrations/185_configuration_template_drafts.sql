@@ -1,4 +1,4 @@
--- CFG-04/06 restricted draft database foundation, migration 181 after 180.
+-- CFG-04/06 restricted draft database foundation, owner-approved candidate migration 185 after 184.
 -- Restricted draft read/save only; no publication, retirement or financial activation.
 BEGIN;
 SET LOCAL search_path=pg_catalog,public,pg_temp;
