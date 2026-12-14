@@ -77,21 +77,21 @@ These are proposed work packages, not new approved business rules. The existing 
 
 ### Implementation tasks
 
-- [ ] **B01-01** — Reconcile the Investor roadmap with actual merged code and CI evidence.
-- [ ] **B01-02** — Update the Investor README, removing obsolete Riverpod and authentication descriptions.
-- [ ] **B01-03** — Update API documentation, navigation descriptions and release acceptance records.
-- [ ] **B01-04** — Create a canonical completion register containing all 134 audit entries.
-- [ ] **B01-05** — Introduce explicit development, testing, staging and production configurations.
-- [ ] **B01-06** — Restrict localhost API fallback to development builds.
-- [ ] **B01-07** — Require valid HTTPS API configuration for staging and production release builds.
-- [ ] **B01-08** — Validate Firebase configuration before generating distributable artifacts.
-- [ ] **B01-09** — Handle Firebase startup failures with a controlled recovery screen.
-- [ ] **B01-10** — Remove hardcoded staging endpoints from reusable release tooling.
-- [ ] **B01-11** — Implement environment-specific build scripts for web, Android and iOS.
-- [ ] **B01-12** — Add deployment configuration preflight validation.
-- [ ] **B01-13** — Prepare a migration manifest covering merged and reserved migration identities.
-- [ ] **B01-14** — Establish artifact versioning, commit identification and release manifests.
-- [ ] **B01-15** — Reconcile native signing and deployment documentation.
+- [x] **B01-01** — Reconcile the Investor roadmap with actual merged code and CI evidence. Evidence: [TASKS.md](TASKS.md) keeps the 18 parents and remaining device UAT; [README](README.md) matches that code. PR #96 workflows [49003632968](https://github.com/shabibmr/shehnat/actions/runs/49003632968) and [49003632975](https://github.com/shabibmr/shehnat/actions/runs/49003632975).
+- [x] **B01-02** — Update the Investor README, removing obsolete Riverpod and authentication descriptions. Evidence: [README](README.md) describes BLoC and merged Google sign-in, and leaves physical-device UAT open.
+- [x] **B01-03** — Update API documentation, navigation descriptions and release acceptance records. Evidence: [API](docs/api.md), [navigation](docs/NAVIGATION.md), and [acceptance](docs/RELEASE_ACCEPTANCE.md). The Batch 01 baseline names PR #96 head `729714683b506c8c16a9befe620468f7976023a8` and those two workflows. Staging UAT and production release stay open.
+- [x] **B01-04** — Create a canonical completion register containing all 134 audit entries. Evidence: [FINDINGS_REGISTER.md](docs/FINDINGS_REGISTER.md) lists DEF-01–20, GAP-001–094 and DEP-01–20.
+- [x] **B01-05** — Introduce explicit development, testing, staging and production configurations. Evidence: `InvestorEnvironment` in [config.dart](lib/config.dart) and the four rows in [PRODUCTION_RUNBOOK.md](docs/PRODUCTION_RUNBOOK.md).
+- [x] **B01-06** — Restrict localhost API fallback to development builds. Evidence: [config.dart](lib/config.dart) and [config_test.dart](test/config_test.dart). Development debug may use `http://localhost:8080`.
+- [x] **B01-07** — Require valid HTTPS API configuration for staging and production release builds. Evidence: `valid_https_origin` in [native_preflight.py](scripts/native_preflight.py) and `test_origin_restrictions`.
+- [x] **B01-08** — Validate Firebase configuration before generating distributable artifacts. Evidence: [native_preflight.py](scripts/native_preflight.py) `validate` and `test_missing_or_extra_values`. Release preflight rejects a missing Firebase field and an OIDC audience that does not match the project id (`test_staging_workflow_rejects_missing_origin_and_oidc_mismatch`).
+- [x] **B01-09** — Handle Firebase startup failures with a controlled recovery screen. Evidence: [startup.dart](lib/startup.dart), [main.dart](lib/main.dart), and [startup_test.dart](test/startup_test.dart). A startup failure shows retry and does not construct `FirebaseSessionRepository`.
+- [x] **B01-10** — Remove hardcoded staging endpoints from reusable release tooling. Evidence: `staging_workflow_options` in [build_investor.py](scripts/build_investor.py) reads `INVESTOR_API_ORIGIN`. `production/investor/scripts` has no `staging.algoray.tech` host. `test_staging_workflow_rejects_missing_origin_and_oidc_mismatch` fails when that variable is unset.
+- [x] **B01-11** — Implement environment-specific build scripts for web, Android and iOS. Evidence: [build_investor.py](scripts/build_investor.py) accepts `web`, `android`, and `ios`. `python3 scripts/build_investor.py testing web` wrote `build/investor-manifests/investor-testing-web-0.1.0+1-a9b768bd3acb.json`. iOS production preflight refuses a signed build off macOS (`test_deployment_preflight_rejections`).
+- [x] **B01-12** — Add deployment configuration preflight validation. Evidence: `preflight` runs before `flutter pub get` and `flutter build`. `test_deployment_preflight_rejections` and `test_preflight_only_exits_before_flutter_build` cover a missing `android/key.properties`, a production build without an explicit build number, a target outside the approved registry, and `--preflight-only`.
+- [x] **B01-13** — Prepare a migration manifest covering merged and reserved migration identities. Evidence: [MIGRATION_MANIFEST.md](docs/MIGRATION_MANIFEST.md) lists all 151 SQL files on main `a9b768bd3acb35f2553dc9e1a5be38d0cefd53eb`, including both historical 052 files, with SHA-256. The operator-applied staging inventory stays unchecked, so DEP-03 stays partial.
+- [x] **B01-14** — Establish artifact versioning, commit identification and release manifests. Evidence: `write_manifest` in [build_investor.py](scripts/build_investor.py) and `test_manifest_binds_files_and_source_revision`. The testing web manifest records git SHA, version, build number, Flutter version, Dart version, and a SHA-256 for each output file.
+- [x] **B01-15** — Reconcile native signing and deployment documentation. Evidence: [PRODUCTION_RUNBOOK.md](docs/PRODUCTION_RUNBOOK.md) separates unsigned iOS CI smoke from a signed release, which needs an authorized macOS host and untracked `android/key.properties`. No keystore or secret xcconfig is committed.
 
 ### Proposed environment architecture
 
