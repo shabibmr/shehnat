@@ -53,7 +53,7 @@ class BankVerificationEvent {
     : event=reqString(json,'event'), recordedAt=reqString(json,'recordedAt'),
       version=reqInt(json,'version') {
     if (!const {'bank_account.add','bank_account.resubmit','bank_account.verify',
-        'bank_account.reject','bank_account.remove'}.contains(event) ||
+        'bank_account.reject','bank_account.return','bank_account.remove'}.contains(event) ||
         version<1 || DateTime.tryParse(recordedAt)==null) {
       throw const FormatException('Invalid bank verification event');
     }
