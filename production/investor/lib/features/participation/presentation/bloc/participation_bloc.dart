@@ -100,10 +100,13 @@ final class ParticipationBloc
     }
   }
 
+  bool _matches(PendingContribution? stored, PendingContribution intent) =>
+      stored != null && stored.key == intent.key &&
+      stored.amountCents == intent.amountCents && stored.review == intent.review;
+
   Future<void> _clearIfMatching(String accountId, PendingContribution intent) async {
     final saved = await _store.read(accountId, listingId);
-    if (!_closing && _sessionIsCurrent() && saved != null &&
-        saved.key == intent.key && saved.amountCents == intent.amountCents && saved.review == intent.review) {
+    if (!_closing && _sessionIsCurrent() && _matches(saved, intent)) {
       await _store.clear(accountId, listingId);
     }
   }
@@ -120,7 +123,6 @@ final class ParticipationBloc
     final intent = existing ?? PendingContribution(amountCents: amount, key: newContributionKey(),review:current.review);
     emit(ParticipationSubmitting(reviewAmount: amount, pending: intent));
 
-    var durable = existing != null;
     var dispatched = false;
     var savedBeforeDispatch = false;
     PendingContribution? retained = existing;
@@ -132,8 +134,7 @@ final class ParticipationBloc
         emit(const ParticipationDraft(error:'The saved request is no longer present. Refresh before making another contribution.'));
         return;
       }
-      if (saved != null &&
-          (saved.key != intent.key || saved.amountCents != intent.amountCents || saved.review != intent.review)) {
+      if (saved != null && !_matches(saved, intent)) {
         emit(ParticipationDraft(
           pending: saved,
           reviewAmount: saved.amountCents,
@@ -155,11 +156,30 @@ final class ParticipationBloc
           return;
         }
       }
-      durable = durable || saved != null;
-      retained = durable ? intent : null;
-      if (saved == null) await _store.write(data.account.id, listingId, intent);
-      durable = true;
-      retained = intent;
+      retained = saved;
+      if (saved == null) {
+        // A successful platform write alone is not proof that the recovery
+        // record is available. Keep uncertainty local; never dispatch until
+        // a read-back verifies the complete intent under the command lock.
+        retained = intent;
+        try {
+          await _store.write(data.account.id, listingId, intent);
+        } catch (_) {
+          // A storage write can commit before reporting a failure. Reconcile
+          // what is actually saved without dispatching any money command.
+          try {
+            retained = await _store.read(data.account.id, listingId);
+          } catch (_) {
+            // Keep the attempted key if storage cannot be read either.
+          }
+          rethrow;
+        }
+        final persisted = await _store.read(data.account.id, listingId);
+        retained = persisted;
+        if (!_matches(persisted, intent)) {
+          throw const FormatException('Contribution recovery record could not be verified');
+        }
+      }
       if (emit.isDone || _closing || !_sessionIsCurrent()) return;
       if (!_canDispatch()) {
         emit(ParticipationDraft(reviewAmount:amount,pending:intent,error:'Verification or permissions changed. Refresh access before retrying.'));

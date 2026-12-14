@@ -166,3 +166,6 @@ A03 iteration 03: scoped GAP-019/020/024/028/031 read reconciliation and receipt
 
 
 A03 iteration 04 candidate: scoped GAP-022/028 and B06-08/16 improvements, four tests authored. No closure or classification change. See [A03 matrix](ACCELERATED_A03.md).
+
+
+A03 iteration 05 candidate: GAP-031 storage read-back and uncertain local write recovery, three fault-injection regressions authored; no finding closed. See [A03 matrix](ACCELERATED_A03.md).
