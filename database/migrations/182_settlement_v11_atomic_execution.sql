@@ -15,16 +15,16 @@ REVOKE ALL ON FUNCTION public.v11_general_settlement_execution_enabled() FROM PU
 INSERT INTO public.system_settings(key,value,value_type,category,is_editable)
  VALUES('finance.v11_shortfall_settlement_execution_enabled','false','boolean','finance',false);
 CREATE FUNCTION public.v11_shortfall_settlement_execution_enabled() RETURNS boolean
-LANGUAGE sql STABLE SET search_path=pg_catalog,public,pg_temp AS $
+LANGUAGE sql STABLE SET search_path=pg_catalog,public,pg_temp AS $$
  SELECT coalesce((SELECT value='true'::jsonb FROM public.system_settings WHERE key='finance.v11_shortfall_settlement_execution_enabled'),false)
-$;
+$$;
 REVOKE ALL ON FUNCTION public.v11_shortfall_settlement_execution_enabled() FROM PUBLIC,shehnat_api_trade;
 
 CREATE FUNCTION public.v11_specialized_decision(p_diagnostic uuid) RETURNS boolean
-LANGUAGE sql STABLE SET search_path=pg_catalog,public,pg_temp AS $
+LANGUAGE sql STABLE SET search_path=pg_catalog,public,pg_temp AS $$
  SELECT coalesce((SELECT plan->>'settlementScope'='approved_original_partial_shortfall'
  FROM public.settlement_v11_financial_decisions WHERE diagnostic_id=p_diagnostic),false)
-$;
+$$;
 REVOKE ALL ON FUNCTION public.v11_specialized_decision(uuid) FROM PUBLIC,shehnat_api_trade;
 
 -- The approval validator is deliberately separate: approval still requires
