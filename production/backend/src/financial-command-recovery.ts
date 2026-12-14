@@ -71,3 +71,59 @@ export async function recoverTreasuryExecution(pool:Pick<Pool,'query'>,intent:Tr
  if(rows.length!==1||!row||row.evidence_matches!==true||!uuid.test(row.contribution_id)||!uuid.test(row.journal_id))throw Error('treasury execution evidence conflict');
  return {state:'recorded' as const,contributionId:row.contribution_id,journalId:row.journal_id,approvalVersionVerified:false as const,executionAuthorized:false as const};
 }
+
+type WaiverRow=TreasuryRow&{approval_request_id:string;rule_version_id:string;terms_hash:string;rule_parameters_hash:string};
+/** Recover a genuine historical shareholder stand-in funding command. Operator-only,
+ * read-only, exact original executor and pinned approval identity. Not evidence
+ * of settlement authorization, current shareholder eligibility or Reserve income. */
+export async function recoverShareholderWaiverFunding(pool:Pick<Pool,'query'>,intent:TreasuryIntent){
+ if(!intent||![intent.actorId,intent.requestId,intent.listingId,intent.listingVersionId].every(x=>typeof x==='string'&&uuid.test(x))||
+ typeof intent.amountCents!=='string'||!/^[1-9][0-9]{0,9}$/.test(intent.amountCents))throw Error('invalid treasury intent');
+ const {rows}=await pool.query<WaiverRow>(`SELECT c.id contribution_id,t.id journal_id,sh.approval_request_id,sh.rule_version_id,
+ encode(sha256(convert_to(v.terms_snapshot::text,'UTF8')),'hex') terms_hash,
+ encode(sha256(convert_to(r.parameters::text,'UTF8')),'hex') rule_parameters_hash,
+ (f.listing_id=$3::uuid AND f.listing_version_id=$4::uuid AND f.amount_cents=$5::bigint
+ AND c.listing_id=f.listing_id AND c.listing_version_id=f.listing_version_id AND c.source='treasury' AND c.party_id IS NULL
+ AND c.amount_cents=f.amount_cents AND c.created_by=$1::uuid AND t.created_by=$1::uuid
+ AND v.listing_id=f.listing_id AND v.financial_rule_version_id=sh.rule_version_id
+ AND r.approved_at IS NOT NULL AND r.approved_by IS NOT NULL
+ AND r.parameters->'shareholderShareBps'=to_jsonb(sh.shareholder_share_bps)
+ AND r.parameters->'waiverStandInBps'=to_jsonb(sh.stand_in_bps)
+ AND sh.stand_in_cents=f.amount_cents AND v.funding_target_cents::numeric*sh.stand_in_bps=f.amount_cents::numeric*10000
+ AND sh.buyer_party_id IS NOT NULL AND sh.approved_by=$1::uuid AND sh.waiver_authorized_by=f.requested_by
+ AND sh.waiver_authorized_by<>sh.approved_by AND sh.waiver_reason=f.reason
+ AND f.approval_request_id=sh.approval_request_id
+ AND ar.status='approved' AND ar.subject_type='listing_review' AND ar.requested_by<>sh.approved_by
+ AND subj.listing_version_id=v.id AND subj.subject_type='listing_review'
+ AND EXISTS(SELECT 1 FROM public.approval_actions aa WHERE aa.request_id=ar.id AND aa.step_id=ar.current_step_id AND aa.actor_id=sh.approved_by AND aa.action='approve')
+ AND a.code='platform:treasury' AND a.kind='treasury' AND a.party_id IS NULL AND a.listing_id IS NULL AND a.currency_code='USD'
+ AND esc.kind='escrow' AND esc.listing_id=f.listing_id AND esc.party_id IS NULL AND esc.currency_code='USD'
+ AND t.status='posted' AND t.kind='listing_treasury_funding' AND t.reference=f.id::text
+ AND t.idempotency_key='waiver:'||v.id::text AND t.reverses_transaction_id IS NULL
+ AND NOT EXISTS(SELECT 1 FROM public.ledger_transactions x WHERE x.reverses_transaction_id=t.id AND x.status='posted')
+ AND (SELECT count(*) FROM public.ledger_entries e WHERE e.transaction_id=t.id)=2
+ AND EXISTS(SELECT 1 FROM public.ledger_entries e WHERE e.transaction_id=t.id AND e.account_id=a.id AND e.amount_cents=-f.amount_cents)
+ AND EXISTS(SELECT 1 FROM public.ledger_entries e WHERE e.transaction_id=t.id AND e.account_id=esc.id AND e.amount_cents=f.amount_cents)
+ AND (SELECT count(*) FROM public.audit_logs x WHERE x.actor_id=$1 AND x.action='listing.waiver_funded' AND x.entity_type='contribution' AND x.entity_id=c.id
+ AND x.details->>'listingId'=f.listing_id::text AND x.details->>'journalId'=t.id::text AND x.details->>'fundingRequestId'=f.id::text)=1) evidence_matches
+ FROM public.funding_requests f JOIN public.contributions c ON c.funding_request_id=f.id
+ LEFT JOIN public.ledger_transactions t ON t.id=c.ledger_transaction_id
+ LEFT JOIN public.ledger_accounts a ON a.id=c.source_account_id
+ LEFT JOIN public.ledger_accounts esc ON esc.listing_id=f.listing_id AND esc.kind='escrow'
+ LEFT JOIN public.listing_versions v ON v.id=f.listing_version_id
+ LEFT JOIN public.listing_shareholder_approvals sh ON sh.listing_version_id=v.id
+ LEFT JOIN public.financial_rule_versions r ON r.id=sh.rule_version_id
+ LEFT JOIN public.approval_requests ar ON ar.id=sh.approval_request_id
+ LEFT JOIN public.approval_subjects subj ON subj.id=ar.subject_id
+ WHERE f.id=$2 AND f.request_type='waiver_stand_in' AND f.status='executed' AND c.created_by=$1
+ AND public.treasury_staff($1) AND EXISTS(SELECT 1 FROM public.user_roles ur JOIN public.roles ro ON ro.id=ur.role_id AND ro.is_active
+ JOIN public.role_permissions rp ON rp.role_id=ro.id JOIN public.permissions pm ON pm.id=rp.permission_id
+ WHERE ur.user_id=$1 AND ur.revoked_at IS NULL AND pm.code='treasury.manage')`,
+ [intent.actorId,intent.requestId,intent.listingId,intent.listingVersionId,intent.amountCents]);
+ if(!rows.length)return {state:'unresolved' as const,receipt:null,executionAuthorized:false as const};
+ const row=rows[0],hash=/^[0-9a-f]{64}$/;
+ if(rows.length!==1||!row||row.evidence_matches!==true||![row.contribution_id,row.journal_id,row.approval_request_id,row.rule_version_id].every(x=>typeof x==='string'&&uuid.test(x))
+ ||!hash.test(row.terms_hash)||!hash.test(row.rule_parameters_hash))throw Error('shareholder waiver funding evidence conflict');
+ return {state:'recorded' as const,receipt:{contributionId:row.contribution_id,journalId:row.journal_id,approvalRequestId:row.approval_request_id,
+ ruleVersionId:row.rule_version_id,termsHash:row.terms_hash,ruleParametersHash:row.rule_parameters_hash},executionAuthorized:false as const};
+}
