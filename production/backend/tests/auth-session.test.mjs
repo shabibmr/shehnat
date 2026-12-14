@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {generateKeyPair,exportJWK,SignJWT} from 'jose';
-import {verifier,actor,staff,registrationEligibility} from '../dist/auth.js';
+import {verifier,actor,staff,identity,registrationEligibility} from '../dist/auth.js';
 
 test('signed JWT verifier rejects stale, future, expired, foreign and tampered tokens',async()=>{
  const {publicKey,privateKey}=await generateKeyPair('RS256');
@@ -18,9 +18,10 @@ test('signed JWT verifier rejects stale, future, expired, foreign and tampered t
   assert.equal((await verify(valid)).secondFactor,'totp');
   assert.equal((await verify(valid)).requireStaffMfa,true);
   assert.equal((await verify(await signed({iat:now-890}))).subject,'synthetic-uid');
-  for(const overrides of [{iat:now-901},{iat:now+60},{exp:now-1},{iss:'https://other.invalid'},{aud:'other-project'},{sub:''},{iat:undefined}]){
+  for(const overrides of [{iat:now-901},{iat:now+60},{exp:now-1},{iss:'https://other.invalid'},{aud:'other-project'},{sub:''},{iat:undefined},{iat:now+20,exp:now+10},{auth_time:now},{auth_time:'invalid'},{auth_time:-1}]){
    await assert.rejects(verify(await signed(overrides)),e=>e.statusCode===401&&e.code==='invalid_token');
   }
+  assert.equal((await verify(await signed({auth_time:now-86400}))).subject,'synthetic-uid');
   const parts=valid.split('.');parts[2]=(parts[2][0]==='A'?'B':'A')+parts[2].slice(1);
   await assert.rejects(verify(parts.join('.')),e=>e.statusCode===401);
   await assert.rejects(verify('invalid'),e=>e.statusCode===401);
@@ -69,4 +70,18 @@ test('unavailable JWKS denies authorization transiently and recovers without byp
   assert.equal(queries,1);
   await assert.rejects(verify('invalid'),e=>e.statusCode===401&&e.code==='invalid_token');
  }finally{await new Promise(resolve=>server.close(resolve))}
+});
+
+test('malformed bearer framing and ambiguous actor rows fail closed before authorization',async()=>{
+ let verifies=0,queries=0;
+ const verify=async()=>{verifies++;return {issuer:'issuer',subject:'uid',emailVerified:true}};
+ for(const authorization of [undefined,'Bearer ','Bearer  synthetic','Bearer synthetic extra','Bearer synthetic,other','Basic synthetic']){
+  await assert.rejects(identity({headers:{authorization}},verify),e=>e.statusCode===401&&e.code==='authentication_required');
+ }
+ assert.equal(verifies,0);
+ const req={headers:{authorization:'Bearer synthetic'}};
+ const row={id:'synthetic',account_type:'staff',permissions:['application.approve']};
+ await assert.rejects(actor(req,{query:async()=>{queries++;return {rowCount:2,rows:[row,row]}}},verify),e=>e.statusCode===503&&e.code==='authentication_unavailable');
+ assert.equal(queries,1);
+ assert.equal(verifies,1);
 });

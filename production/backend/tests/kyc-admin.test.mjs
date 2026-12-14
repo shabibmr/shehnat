@@ -1,14 +1,55 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {Pool} from 'pg';import {buildApp} from '../dist/app.js';import {syntheticEvidence} from './fixtures/evidence.mjs';import {encryptSnapshot,decryptSnapshot} from '../dist/kyc-evidence.js';
 import {provision} from '../scripts/staff-provision.mjs';
+import {decryptReviewSnapshot,kycDecisionSnapshot} from '../dist/kyc-admin.js';
 test('encrypted snapshot roundtrip and tamper rejection',()=>{const env={KYC_ENCRYPTION_KEY_HEX:'ab'.repeat(32),KYC_ENCRYPTION_KEY_ID:'test'};const v=encryptSnapshot({idNumber:'test'},env);assert.deepEqual(decryptSnapshot(v.bytes,v.keyId,v.hash,env),{idNumber:'test'});assert.throws(()=>decryptSnapshot(v.bytes,v.keyId,'bad',env))});
+test('review snapshot rejects corrupt envelopes and invalid decision projections',()=>{
+ const previousHex=process.env.KYC_ENCRYPTION_KEY_HEX,previousId=process.env.KYC_ENCRYPTION_KEY_ID;
+ process.env.KYC_ENCRYPTION_KEY_HEX='ab'.repeat(32);process.env.KYC_ENCRYPTION_KEY_ID='test';
+ try{
+  const id='01900000-0000-7000-8000-000000000001';
+  const valid={dateOfBirth:'1990-01-01',nationalityId:id,residenceId:id};
+  const read=(f,value)=>{const x=encryptSnapshot(value);return f(x.bytes,x.keyId,x.hash)};
+  assert.deepEqual(read(kycDecisionSnapshot,valid),valid);
+  for(const value of [null,[],42,'invalid'])assert.throws(()=>read(decryptReviewSnapshot,value),e=>e.statusCode===503&&e.code==='kyc_snapshot_corrupt');
+  for(const value of [{...valid,dateOfBirth:'1990-02-30'},{...valid,residenceId:'invalid'},{}])assert.throws(()=>read(kycDecisionSnapshot,value),e=>e.statusCode===503&&e.code==='kyc_snapshot_corrupt');
+  const x=encryptSnapshot(valid);process.env.KYC_ENCRYPTION_KEY_HEX='cd'.repeat(32);
+  assert.throws(()=>decryptReviewSnapshot(x.bytes,x.keyId,x.hash),e=>e.statusCode===503&&e.code==='kyc_snapshot_corrupt');
+ }finally{
+  if(previousHex===undefined)delete process.env.KYC_ENCRYPTION_KEY_HEX;else process.env.KYC_ENCRYPTION_KEY_HEX=previousHex;
+  if(previousId===undefined)delete process.env.KYC_ENCRYPTION_KEY_ID;else process.env.KYC_ENCRYPTION_KEY_ID=previousId;
+ }
+});
 test('KYC submission to reviewed activation with disposable database and synthetic evidence',{skip:!process.env.DATABASE_URL},async()=>{
  const pool=new Pool({connectionString:process.env.DATABASE_URL});const runtime=process.env.RESTRICTED_ONBOARDING_DATABASE_URL?new Pool({connectionString:process.env.RESTRICTED_ONBOARDING_DATABASE_URL}):pool;const key='ab'.repeat(32);process.env.KYC_ENCRYPTION_KEY_HEX=key;process.env.KYC_ENCRYPTION_KEY_ID='ci';
  const cfg={databaseUrl:process.env.DATABASE_URL,issuer:'https://securetoken.google.com/kyc-ci',audience:'ci',jwksUrl:'https://kyc-ci.invalid/jwks',port:8080,swagger:false};
  const evidence=await syntheticEvidence();const token=crypto.randomUUID(),reviewer=crypto.randomUUID();const app=await buildApp(cfg,runtime,async t=>({issuer:cfg.issuer,subject:t,email:t+'@example.invalid',emailVerified:true}));
  const call=(method,url,t,payload)=>app.inject({method,url,headers:{authorization:'Bearer '+t},...(payload?{payload}:{})});
  try{
- const reg=await call('POST','/api/v1/auth/register',token,{firstName:'Synthetic',displayName:'Synthetic'});assert.equal(reg.statusCode,201,reg.body);const {partyId,userId}=reg.json();
+ // Real concurrent commands through the restricted runtime, not mocked SQL.
+ const registration=await Promise.all(Array.from({length:2},()=>call('POST','/api/v1/auth/register',token,{firstName:'Synthetic',displayName:'Synthetic'})));
+ assert.deepEqual(registration.map(r=>r.statusCode).sort(),[201,409]);
+ const reg=registration.find(r=>r.statusCode===201);const {partyId,userId}=reg.json();
+ assert.equal((await pool.query('SELECT count(*)::int n FROM users WHERE oidc_issuer=$1 AND oidc_subject=$2',[cfg.issuer,token])).rows[0].n,1);
+ assert.equal((await pool.query('SELECT count(*)::int n FROM parties WHERE user_id=$1',[userId])).rows[0].n,1);
+ assert.equal((await pool.query("SELECT count(*)::int n FROM audit_logs WHERE entity_id=$1 AND action='registration'",[partyId])).rows[0].n,1);
+ if(runtime!==pool){
+  const signatures=[
+   'public.iam_register_customer(text,text,text,text,text)','public.iam_create_draft_application(uuid,text)',
+   'public.kyc_submit_identity(uuid,uuid,integer,date,uuid,uuid,text,text,uuid[],boolean,bytea,text,text)',
+   'public.kyc_submit_complete(uuid,uuid,integer,date,uuid,uuid,text,text,uuid[],boolean,bytea,text,text,text,text,text,jsonb,uuid[],text)',
+   'public.kyc_read_own_application(uuid,uuid)','public.kyc_decide_identity(uuid,uuid,integer,text,text,date,uuid,uuid)',
+   'public.kyc_record_check(uuid,uuid,integer,text,text,text)','public.kyc_recover_own_evidence(uuid)'
+  ];
+  for(const signature of signatures){
+   const row=(await runtime.query("SELECT p.prosecdef, p.proconfig, has_function_privilege(current_user,p.oid,'EXECUTE') allowed, pg_has_role(current_user,p.proowner,'MEMBER') owner_member, EXISTS(SELECT 1 FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0 AND a.privilege_type='EXECUTE') public_execute FROM pg_proc p WHERE p.oid=$1::regprocedure",[signature])).rows[0];
+   assert.ok(row,signature);assert.equal(row.prosecdef,true,signature);assert.equal(row.owner_member,false,signature);assert.equal(row.public_execute,false,signature);
+   const search=row.proconfig.find(x=>x.startsWith('search_path=')).slice('search_path='.length).split(',').map(x=>x.trim());
+   assert.deepEqual(search,['pg_catalog','public','pg_temp'],signature);
+   assert.equal(row.allowed,!signature.startsWith('public.kyc_submit_identity('),signature);
+  }
+  await assert.rejects(runtime.query('SELECT public.kyc_submit_identity(NULL::uuid,NULL::uuid,NULL::integer,NULL::date,NULL::uuid,NULL::uuid,NULL::text,NULL::text,NULL::uuid[],NULL::boolean,NULL::bytea,NULL::text,NULL::text)'),e=>e.code==='42501');
+ }
  const u=(await pool.query("INSERT INTO users(email,password_hash,account_type,status,oidc_issuer,oidc_subject) VALUES($1,'test','staff','active',$2,$3) RETURNING id",[reviewer+'@example.invalid',cfg.issuer,reviewer])).rows[0].id;
  await pool.query("INSERT INTO user_roles(user_id,role_id) SELECT $1,id FROM roles WHERE code='reviewer'",[u]);
  await pool.query("UPDATE approval_workflows SET status='published',published_at=now() WHERE code='identity_kyc' AND status='draft'");
@@ -49,7 +90,12 @@ test('KYC submission to reviewed activation with disposable database and synthet
  const missing=await call('POST','/api/v1/me/applications/'+draft.json().id+'/submit',token,{...payload,legalDocumentIds:[crypto.randomUUID(),legal[1]]});assert.equal(missing.statusCode,409,missing.body);
  assert.equal((await pool.query('SELECT count(*)::int n FROM user_consents WHERE user_id=$1',[userId])).rows[0].n,0);
  const deniedEvidence=await call('POST','/api/v1/me/applications/'+draft.json().id+'/submit',token,{...payload,documentVersionIds:[foreignId,docs[1]]});assert.equal(deniedEvidence.statusCode,422,deniedEvidence.body);
- const submitted=await call('POST','/api/v1/me/applications/'+draft.json().id+'/submit',token,payload);assert.equal(submitted.statusCode,200,submitted.body);let id=submitted.json().approvalRequestId;
+ const blankId=await call('POST','/api/v1/me/applications/'+draft.json().id+'/submit',token,{...payload,idNumber:'   '});assert.equal(blankId.statusCode,400,blankId.body);
+ assert.equal((await pool.query('SELECT count(*)::int n FROM application_versions WHERE application_id=$1',[draft.json().id])).rows[0].n,0);
+ const submissions=await Promise.all(Array.from({length:2},()=>call('POST','/api/v1/me/applications/'+draft.json().id+'/submit',token,payload)));
+ assert.deepEqual(submissions.map(r=>r.statusCode).sort(),[200,409]);
+ const submitted=submissions.find(r=>r.statusCode===200);assert.equal(submitted.headers['cache-control'],'no-store');let id=submitted.json().approvalRequestId;
+ assert.equal((await pool.query('SELECT count(*)::int n FROM application_versions WHERE application_id=$1',[draft.json().id])).rows[0].n,1);
  const profile=await call('GET','/api/v1/me/kyc/profile',token);assert.equal(profile.statusCode,200,profile.body);assert.equal(profile.json().address.city,'Test city');assert.equal(profile.json().mobile.verified,false);
  assert.equal((await pool.query('SELECT count(*)::int n FROM user_consents WHERE user_id=$1',[userId])).rows[0].n,2);
  const status=await call('GET','/api/v1/me/kyc/applications/'+draft.json().id,token);assert.equal(status.statusCode,200,status.body);assert.equal(status.json().status,'submitted');
@@ -122,7 +168,12 @@ test('KYC submission to reviewed activation with disposable database and synthet
  const access=(await pool.query("SELECT document_version_id,actor_id FROM document_access_logs WHERE document_version_id=ANY($1::uuid[]) AND action='download'",[[...docs,foreignId]])).rows;
  assert.deepEqual(access,[{document_version_id:docs[0],actor_id:u}]);
  const premature=await call('POST','/api/v1/staff/kyc/'+id+'/decision',reviewer,{action:'approve',version:ver});assert.equal(premature.statusCode,422,premature.body);
- for(const checkType of ['identity','address','sanctions']){const r=await call('POST','/api/v1/staff/kyc/'+id+'/checks',reviewer,{version:ver,checkType,result:'pass',notes:'Synthetic manual test'});assert.equal(r.statusCode,200,r.body);ver=r.json().version}
+ const checksUrl='/api/v1/staff/kyc/'+id+'/checks';
+ const checkBody={version:ver,checkType:'identity',result:'pass',notes:'Synthetic manual test'};
+ const concurrentChecks=await Promise.all([call('POST',checksUrl,reviewer,checkBody),call('POST',checksUrl,reviewer,checkBody)]);
+ assert.deepEqual(concurrentChecks.map(r=>r.statusCode).sort(),[200,409]);
+ ver=concurrentChecks.find(r=>r.statusCode===200).json().version;
+ for(const checkType of ['address','sanctions']){const r=await call('POST',checksUrl,reviewer,{version:ver,checkType,result:'pass',notes:'Synthetic manual test'});assert.equal(r.statusCode,200,r.body);ver=r.json().version}
  // Scoped review projection must round-trip actual recorded notes and timestamps.
  const reviewed=await call('GET','/api/v1/staff/kyc/'+id,reviewer);
  assert.equal(reviewed.statusCode,200,reviewed.body);

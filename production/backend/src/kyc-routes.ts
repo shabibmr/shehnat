@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import type {FastifyInstance} from 'fastify';
 import type {Pool} from 'pg';
 import {actor,customer,permission,ApiError,type Verify} from './auth.js';
@@ -25,13 +26,18 @@ export function registerKycRoutes(app:FastifyInstance,pool:Pool,verify:Verify,st
  });
  app.get<{Params:{id:string}}>('/api/v1/me/kyc/applications/:id',{schema:{security,params}},async(req,reply)=>{
  const a=await actor(req,pool,verify);permission(a,'application.submit');customer(a);reply.header('Cache-Control','no-store');
- try{return (await pool.query('SELECT public.kyc_read_own_application($1,$2) result',[a.id,req.params.id])).rows[0].result}catch(e){if((e as {code?:string}).code==='P0002')throw new ApiError(404,'not_found');throw e}
+ try{return (await pool.query('SELECT public.kyc_read_own_application($1,$2) result',[a.id,req.params.id])).rows[0].result}catch(e){const code=(e as {code?:string}).code;if(code==='P0002')throw new ApiError(404,'not_found');if(code==='42501')throw new ApiError(403,'forbidden');throw e}
  });
  app.post<{Body:Upload}>('/api/v1/me/documents',{bodyLimit:7100000,schema:{security,body:body({documentType:{type:'string',enum:['photo_id','proof_of_address','trading_profile','listing_evidence','expense_evidence','bank_proof']},mimeType:{type:'string',enum:['application/pdf','image/jpeg','image/png']},filename:str(200),base64:str(6990508)},['documentType','mimeType','filename','base64'])},config:{rateLimit:{max:8,timeWindow:'1 minute'}}},async(req,reply)=>{
  const a=await actor(req,pool,verify);permission(a,'application.submit');customer(a);
+ reply.header('Cache-Control','no-store');
  if(!store)throw new ApiError(503,'document_storage_unavailable');
  const data=decodeEvidence(req.body.base64,req.body.mimeType);
  const saved=await store.save(data,req.body.mimeType);
+ // A storage adapter must attest to these exact bytes before the trusted
+ // database command can record a clean document version. Do not delete an
+ // object on failed metadata validation; controlled reconciliation owns cleanup.
+ if(!saved.storageKey?.trim()||!saved.keyId?.trim()||saved.sha256!==createHash('sha256').update(data).digest('hex'))throw new ApiError(503,'document_storage_unavailable');
  try{
  const result=await tx(pool,async c=>{
  try{return (await c.query('SELECT public.kyc_upload_evidence($1,$2,$3,$4,$5,$6,$7,$8) result',[a.id,req.body.documentType,req.body.filename.replace(/[\\/\x00-\x1f]/g,'_'),req.body.mimeType,data.length,saved.sha256,saved.storageKey,saved.keyId])).rows[0].result}
@@ -40,8 +46,10 @@ export function registerKycRoutes(app:FastifyInstance,pool:Pool,verify:Verify,st
  });return reply.code(201).send(result);
  }catch(e){/* Orphaned encrypted objects require controlled reconciliation; do not delete on ambiguous commit. */throw e}
  });
- app.post<{Params:{id:string};Body:Submit}>('/api/v1/me/applications/:id/submit',{schema:{security,params,body:body({firstName:str(100),lastName:str(100),mobile:{type:'string',pattern:'^[+][1-9][0-9]{7,14}$'},address:body({line1:str(250),line2:str(250),city:str(100),region:str(100),postalCode:str(20)},['line1','city']),legalDocumentIds:{type:'array',items:uuid,minItems:2,maxItems:2,uniqueItems:true},version:{type:'integer',minimum:1},dateOfBirth:{type:'string',pattern:'^[0-9]{4}-[0-9]{2}-[0-9]{2}$'},nationalityId:uuid,residenceId:uuid,occupation:str(200),sourceOfFunds:str(200),idType:{type:'string',enum:['passport','national_id','drivers_licence','residence_permit']},idNumber:str(200),documentVersionIds:{type:'array',items:uuid,minItems:2,maxItems:2,uniqueItems:true},acknowledged:{type:'boolean',const:true}},['firstName','lastName','mobile','address','legalDocumentIds','version','dateOfBirth','nationalityId','residenceId','occupation','sourceOfFunds','idType','idNumber','documentVersionIds','acknowledged'])}},async req=>{
+ app.post<{Params:{id:string};Body:Submit}>('/api/v1/me/applications/:id/submit',{schema:{security,params,body:body({firstName:str(100),lastName:str(100),mobile:{type:'string',pattern:'^[+][1-9][0-9]{7,14}$'},address:body({line1:str(250),line2:str(250),city:str(100),region:str(100),postalCode:str(20)},['line1','city']),legalDocumentIds:{type:'array',items:uuid,minItems:2,maxItems:2,uniqueItems:true},version:{type:'integer',minimum:1},dateOfBirth:{type:'string',pattern:'^[0-9]{4}-[0-9]{2}-[0-9]{2}$'},nationalityId:uuid,residenceId:uuid,occupation:str(200),sourceOfFunds:str(200),idType:{type:'string',enum:['passport','national_id','drivers_licence','residence_permit']},idNumber:str(200),documentVersionIds:{type:'array',items:uuid,minItems:2,maxItems:2,uniqueItems:true},acknowledged:{type:'boolean',const:true}},['firstName','lastName','mobile','address','legalDocumentIds','version','dateOfBirth','nationalityId','residenceId','occupation','sourceOfFunds','idType','idNumber','documentVersionIds','acknowledged'])}},async(req,reply)=>{
  const a=await actor(req,pool,verify);permission(a,'application.submit');customer(a);const b=req.body;
+ reply.header('Cache-Control','no-store');
+ if(!b.idNumber.trim())throw new ApiError(400,'invalid_submission');
  const dob=new Date(b.dateOfBirth+'T00:00:00Z');if(!Number.isFinite(dob.getTime())||dob.toISOString().slice(0,10)!==b.dateOfBirth)throw new ApiError(400,'invalid_birth_date');
  const encrypted=encryptSnapshot(b);
  return tx(pool,async c=>{

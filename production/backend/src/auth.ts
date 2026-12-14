@@ -21,7 +21,12 @@ export function verifier(c:Config):Verify{
  }});
  return async token=>{try{
  const {payload:p}=await jwtVerify(token,jwks,{issuer:c.issuer,audience:c.audience,algorithms:['RS256','ES256'],requiredClaims:['sub','iat','exp']});
- if(typeof p.sub!=='string'||!p.sub||p.sub.length>255||typeof p.iat!=='number'||p.iat>Date.now()/1000+30||Date.now()/1000-p.iat>900)throw Error('token age');
+ const now=Date.now()/1000;
+ if(typeof p.sub!=='string'||!p.sub||p.sub.length>255||typeof p.iat!=='number'||!Number.isFinite(p.iat)||typeof p.exp!=='number'||!Number.isFinite(p.exp)||p.iat<0||p.exp<=p.iat||p.iat>now+30||now-p.iat>900)throw Error('token age');
+ // auth_time is the provider's authentication instant, not the refreshed
+ // token's issue time. Validate it when supplied without treating freshness
+ // as provider-side revocation or inventing a maximum login session age.
+ if(p.auth_time!==undefined&&(typeof p.auth_time!=='number'||!Number.isFinite(p.auth_time)||p.auth_time<0||p.auth_time>p.iat))throw Error('authentication time');
  const firebase=p.firebase as {sign_in_second_factor?:unknown}|undefined;
  return {requireStaffMfa:c.requireStaffMfa===true,secondFactor:typeof firebase?.sign_in_second_factor==='string'?firebase.sign_in_second_factor:undefined,issuer:c.issuer,subject:p.sub,email:typeof p.email==='string'?p.email:undefined,emailVerified:p.email_verified===true};
  }catch(error){
@@ -30,13 +35,14 @@ export function verifier(c:Config):Verify{
  }};
 }
 export async function identity(req:FastifyRequest,verify:Verify){
- const h=req.headers.authorization;if(!h?.startsWith('Bearer ')||h.length>8192)throw new ApiError(401,'authentication_required');
+ const h=req.headers.authorization;if(typeof h!=='string'||h.length>8192||!/^Bearer [^\s,]+$/.test(h))throw new ApiError(401,'authentication_required');
  return verify(h.slice(7));
 }
 export async function actor(req:FastifyRequest,pool:Pool,verify:Verify):Promise<Actor>{
  const i=await identity(req,verify);
  const r=await pool.query(`SELECT u.id,u.account_type,p.id party_id,coalesce(array_agg(DISTINCT pm.code) FILTER(WHERE pm.code IS NOT NULL),'{}') permissions FROM users u LEFT JOIN parties p ON p.user_id=u.id LEFT JOIN user_roles ur ON ur.user_id=u.id AND ur.revoked_at IS NULL LEFT JOIN roles ro ON ro.id=ur.role_id AND ro.is_active LEFT JOIN role_permissions rp ON rp.role_id=ro.id LEFT JOIN permissions pm ON pm.id=rp.permission_id WHERE u.oidc_issuer=$1 AND u.oidc_subject=$2 AND u.status='active' GROUP BY u.id,p.id`,[i.issuer,i.subject]);
  if(!r.rowCount)throw new ApiError(403,'account_not_active');
+ if(r.rowCount!==1||r.rows.length!==1)throw new ApiError(503,'authentication_unavailable');
  if(r.rows[0].account_type==='staff'&&i.requireStaffMfa&&i.secondFactor!=='totp')throw new ApiError(403,'staff_mfa_required');
  return r.rows[0];
 }
