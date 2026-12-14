@@ -13,7 +13,7 @@ const scopedGate='finance.v11_scoped_settlement_locking_enabled';
 const gates=[gate,executionGate,scopedGate,'finance.internal_funding_enabled'];
 const unresolved={state:'unresolved',commandId:null,outcome:null,executionAuthorized:false};
 
-test('A05 restricted receipt discovery: real ordinary positive, loss and zero settlements; rollback, replay and immutable exact cents',{skip:!db||!restricted},async()=>{
+test('A05 restricted receipt discovery: real ordinary positive, loss, zero and specialized shortfall; rollback, replay and immutable exact cents',{skip:!db||!restricted},async()=>{
  for(const url of [db,restricted]){
   const address=new URL(url);assert.ok(['localhost','127.0.0.1','[::1]'].includes(address.hostname));assert.ok(['/shehnat_ci','/adm006_validation'].includes(address.pathname));
  }
@@ -172,5 +172,84 @@ test('A05 restricted receipt discovery: real ordinary positive, loss and zero se
    assert.deepEqual(await counts(),after);
    assert.equal((await owner.query("SELECT count(*)::int n FROM public.system_settings WHERE key=ANY($1::text[]) AND value='true'::jsonb",[gates])).rows[0].n,0);
   }
+
+  // Independently produce the actual approved original partial shortfall.
+  // Never infer final operational closure from a posted investor distribution.
+  const remainder=" result:=sale_receipt_submit(manager_user,sale_id_v,25000,now(),account_ref,'ordinary-remainder','Synthetic buyer',receipt_doc,'ordinary-remainder');\n PERFORM sale_receipt_decide(finance_user,(result->>'id')::uuid,1,'confirm','Disposable final receipt');";
+  assert.equal(extra.split(remainder).length,2);
+  const specialExtra=extra.replace(remainder,()=>`
+ result:=sale_evidence_upload(staff_id,shipment_id_v,'sale_shortfall','shortfall.pdf','application/pdf',10,repeat('c',64),replace(uuidv7()::text,'-','')||replace(uuidv7()::text,'-',''),'test');
+ shortfall_doc:=(result->>'documentVersionId')::uuid;
+ result:=sale_shortfall_propose(staff_id,sale_id_v,(SELECT version FROM shipment_sales WHERE id=sale_id_v),'Disposable approved original shortfall',shortfall_doc);
+ shortfall_id:=(result->>'id')::uuid;
+ IF result->>'amountCents' IS DISTINCT FROM '25000' THEN RAISE EXCEPTION 'shortfall fixture mismatch'; END IF;
+ PERFORM sale_shortfall_decide(finance_user,shortfall_id,'approve','Disposable independent shortfall approval');
+ `);
+  const sfFixture=template.replaceAll('ci_sale_race_fixture','ci_a05_receipt_shortfall')
+    .replaceAll('invoice-race','a05-shortfall-invoice')
+    .replace("'Synthetic only','{}','test','approved'","'Synthetic v1.1 only','{\"policy\":\"SHEHNAT-FBR-001-v1.1\"}','SHEHNAT-FBR-001-v1.1','approved'")
+    .replace(anchor,specialExtra.replaceAll('ordinary-second-invoice','a05-shortfall-second-invoice')+anchor);
+  await owner.query(sfFixture);
+  const sf=(await owner.query("SELECT f.*,r.activated_by maker,q.id shortfall_id FROM public.ci_a05_receipt_shortfall f JOIN public.shipment_execution_runs r ON r.shipment_id=f.shipment_id JOIN public.shipment_sale_shortfalls q ON q.sale_id=f.sale_id AND q.status='approved'")).rows[0];
+  assert.ok(sf);
+  const sfGates=['finance.v11_shortfall_settlement_approval_enabled','finance.v11_shortfall_settlement_execution_enabled','finance.internal_funding_enabled',scopedGate];
+  const switchSf=async(enabled)=>tx.query("UPDATE public.system_settings SET value=to_jsonb($1::boolean) WHERE key=ANY($2::text[])",[enabled,sfGates]);
+  await tx.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+  const verified=(await tx.query('SELECT public.v11_approved_shortfall_source($1,$2,$3) result',[sf.finance_id,sf.listing_id,sf.shortfall_id])).rows[0].result;
+  assert.equal(verified.source.shortfallCents,'25000');
+  await tx.query('SELECT public.capture_v11_shortfall_source($1,$2,$3,$4)',[sf.maker,sf.listing_id,sf.shortfall_id,verified.sourceHash]);
+  await tx.query('COMMIT');
+  await tx.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+  await tx.query('SELECT public.review_v11_shortfall_source($1,$2,$3,$4,$5)',[sf.finance_id,sf.shortfall_id,verified.sourceHash,'evidence_examined','A05 independent shortfall review']);
+  await tx.query('COMMIT');
+  const sp=await capturePreparationEvidence(owner,sf.maker,sf.listing_id,0);
+  assert.ok(sp.blockers.includes('outstanding_obligations'));
+  await reviewPreparationEvidence(owner,sf.finance_id,sp.diagnosticId,sp.evidenceHash,'examined','A05 independent preparation review');
+  const sc=await captureV11AllocationCandidate(owner,sf.maker,sp.diagnosticId,sp.evidenceHash,sp.liabilityHash);
+  await reviewV11AllocationCandidate(owner,sf.finance_id,sp.diagnosticId,sc.candidateHash,'calculation_checked','A05 independent arithmetic review');
+  const previewArgs=[sf.finance_id,sp.diagnosticId,sc.candidateHash,sf.shortfall_id,verified.sourceHash];
+  await tx.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+  const preview=(await tx.query('SELECT public.preview_v11_shortfall_settlement($1,$2,$3,$4,$5) result',previewArgs)).rows[0].result;
+  assert.equal(preview.preview.postingAuthorized,false);
+  await tx.query("UPDATE public.system_settings SET value='true'::jsonb WHERE key=$1",[sfGates[0]]);
+  const approval=(await tx.query('SELECT public.approve_v11_shortfall_settlement($1,$2,$3,$4,$5,$6,$7) result',[...previewArgs,preview.previewHash,'A05 independent specialized approval'])).rows[0].result;
+  assert.equal(approval.financialApproval,true);assert.equal(approval.listingClosureAuthorized,false);
+  await switchSf(false);await tx.query('COMMIT');
+  const sfPayload={candidateHash:sc.candidateHash,planHash:approval.planHash};
+  const sfArgs=[sf.finance_id,'settlement',sp.diagnosticId,'shortfall_execute',sp.diagnosticId,JSON.stringify(sfPayload)];
+  const sfExec='SELECT public.execute_v11_shortfall_settlement($1,$2,$3,$4) result';
+  const sfExecArgs=[sf.finance_id,sp.diagnosticId,sc.candidateHash,approval.planHash];
+  assert.deepEqual(await lookup(sfArgs),unresolved);
+  const sfBefore=await counts();
+  await tx.query('BEGIN');await switchSf(true);
+  const sfRolled=(await tx.query(sfExec,sfExecArgs)).rows[0].result;
+  assert.equal(sfRolled.listingClosureAuthorized,false);
+  await tx.query('ROLLBACK');
+  assert.deepEqual(await lookup(sfArgs),unresolved);assert.deepEqual(await counts(),sfBefore);
+  await tx.query('BEGIN');await switchSf(true);
+  const sfPosted=(await tx.query(sfExec,sfExecArgs)).rows[0].result;
+  assert.equal(sfPosted.status,'posted');assert.equal(sfPosted.listingStatus,'live');assert.equal(sfPosted.stage,5);
+  assert.equal(sfPosted.listingClosureAuthorized,false);assert.ok(sfPosted.journalId);
+  assert.deepEqual((await tx.query(sfExec,sfExecArgs)).rows[0].result,sfPosted);
+  await switchSf(false);await tx.query('SET CONSTRAINTS ALL IMMEDIATE');await tx.query('COMMIT');
+  const sfAfter=await counts();
+  assert.equal(BigInt(sfAfter.receipts),BigInt(sfBefore.receipts)+1n);
+  assert.equal(BigInt(sfAfter.journals),BigInt(sfBefore.journals)+1n);
+  const sfFound=await lookup(sfArgs);
+  assert.deepEqual(sfFound,{state:'recorded',commandId:sp.diagnosticId,outcome:sfPosted,executionAuthorized:false});
+  assert.deepEqual(await lookup(sfArgs),sfFound);
+  assert.deepEqual(await lookup([sf.maker,...sfArgs.slice(1)]),unresolved);
+  await assert.rejects(lookup([sf.investor_id,...sfArgs.slice(1)]),e=>e.code==='42501');
+  await assert.rejects(lookup([...sfArgs.slice(0,3),'execute',...sfArgs.slice(4)]),e=>e.code==='40001');
+  await assert.rejects(lookup([...sfArgs.slice(0,5),JSON.stringify({...sfPayload,candidateHash:'0'.repeat(64)})]),e=>e.code==='40001');
+  assert.equal((await owner.query('SELECT status FROM public.listings WHERE id=$1',[sf.listing_id])).rows[0].status,'live');
+  const event=(await owner.query("SELECT payload FROM public.outbox_events WHERE aggregate_id=$1 AND event_type='settlement.shortfall_posted' AND dedupe_key=$2",[sfPosted.settlementId,'settlement-v11:'+sp.diagnosticId])).rows;
+  assert.equal(event.length,1);assert.equal(event[0].payload.listingClosureAuthorized,false);
+  assert.equal(event[0].payload.shortfallId,sf.shortfall_id);
+  const sfReconciled=await readSettlementReconciliationDiagnostics(owner,200,{settlement_id:sfPosted.settlementId,settlement_version_id:null,reason:''});
+  assert.deepEqual(sfReconciled.exceptions.filter(x=>x.settlement_id===sfPosted.settlementId).map(x=>x.reason),['posting_requires_separate_acceptance']);
+  assert.equal(sfReconciled.postingCertified,false);
+  assert.deepEqual(await counts(),sfAfter);
+  assert.equal((await owner.query("SELECT count(*)::int n FROM public.system_settings WHERE key=ANY($1::text[]) AND value='true'::jsonb",[sfGates])).rows[0].n,0);
  }finally{await tx.query('ROLLBACK').catch(()=>{});tx.release();await runtime.end();await owner.end();}
 });
