@@ -1102,6 +1102,47 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
    await assert.rejects(runtime.query('SELECT public.v11_recovery_receipt_source($1)',[receiptId]),/permission denied/i);
    assert.deepEqual(await recoveryCounts(),atomicBefore);
    assert.deepEqual(await balances(owner),atomicBalances);
+   // LRC-26..28: exercise the actual first-recovery command under both
+   // configured settlement modes. Recovery itself always takes the scoped
+   // source barrier; the global settlement fallback must remain available.
+   const integrationBefore=await recoveryCounts();
+   const integrationBalances=await balances(owner);
+   const modeResults=[];
+   try{
+    for(const mode of [false,true]){
+     await owner.query("UPDATE public.system_settings SET value=to_jsonb($2::boolean) WHERE key=$1",[scopedGate,mode]);
+     // Both modes must reject a competing writer and restore all counts.
+     await assertRecoveryBusy(exclusiveWriter,[sf.listing_id],confirmRecovery,confirmArgs,integrationBefore);
+     await tx.query('BEGIN');await race.query('BEGIN');
+     try{
+      await tx.query("SET LOCAL statement_timeout='10s'");
+      const provisional=(await tx.query(confirmRecovery,confirmArgs)).rows[0].result;
+      assert.equal(provisional.amountCents,'1000');
+      assert.equal(provisional.distributionAuthorized,false);
+      assert.deepEqual(await recoveryCounts(),integrationBefore);
+      assert.deepEqual(await balances(owner),integrationBalances);
+      const lines=(await tx.query('SELECT account_id,amount_cents::text amount FROM public.ledger_entries WHERE transaction_id=$1 ORDER BY account_id',[provisional.journalId])).rows;
+      const claim=(await tx.query('SELECT source_kind,source_id FROM public.external_incoming_payment_claims WHERE account_namespace=$1 AND normalized_reference=$2',[sf.account_ref,bankRef])).rows;
+      assert.deepEqual(claim,[{source_kind:'settlement_late_recovery_receipt',source_id:receiptId}]);
+      modeResults.push({lines,claim,amount:provisional.amountCents,distribution:provisional.distributionAuthorized});
+      // Bounded competing workload: repeated independent-session attempts
+      // on the same request and a second genuine original sharing clearing.
+      await race.query("SET LOCAL statement_timeout='10s'");
+      for(let i=0;i<3;i++){
+       await race.query('SAVEPOINT lrc_workload');
+       await assert.rejects(race.query(confirmRecovery,confirmArgs),busy);
+       await race.query('ROLLBACK TO SAVEPOINT lrc_workload');await race.query('RELEASE SAVEPOINT lrc_workload');
+       await race.query('SAVEPOINT lrc_workload');
+       await assert.rejects(race.query(submitRecovery,recoveryB),busy);
+       await race.query('ROLLBACK TO SAVEPOINT lrc_workload');await race.query('RELEASE SAVEPOINT lrc_workload');
+      }
+      await tx.query('SET CONSTRAINTS ALL IMMEDIATE');
+     }finally{await race.query('ROLLBACK');await tx.query('ROLLBACK')}
+     assert.deepEqual(await recoveryCounts(),integrationBefore);
+     assert.deepEqual(await balances(owner),integrationBalances);
+    }
+    assert.deepEqual(modeResults[0],modeResults[1]);
+   }finally{await owner.query("UPDATE public.system_settings SET value='false'::jsonb WHERE key=$1",[scopedGate])}
    const beforeConfirmation=await recoveryCounts();
    for(const [block,args] of [...commonBlockers,
     ["SELECT pg_advisory_xact_lock(hashtextextended('settlement-recovery-receipt:'||$1::text,0))",[receiptId]]
