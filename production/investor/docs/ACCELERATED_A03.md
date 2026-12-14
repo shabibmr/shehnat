@@ -14,7 +14,7 @@ Issue #93. Independent main baseline `10363c478b0dd785a2b9127741aeb5f219bfac00`.
 | B06-06 | Wallet preview, own chronological activity endpoint | Existing reads; additional event coverage | Partial |
 | B06-07 | Approved period metrics/charts absent | IBD-13 | Contract/policy dependency |
 | B06-08 | Existing confirmed contribution refresh; other events need coverage | A02 / existing event reads | Partial |
-| B06-09 | Existing name/category; complete approved commodity/quantity fields needed | Authorized contract | Partial |
+| B06-09 | Authorized category and explicit unavailable disclosure verified | Approved revision-bound commodity description, exact quantity and unit contract | Partial / supported scope verified |
 | B06-10 | Existing origin/destination/cycle; complete logistics needed | Authorized contract | Partial |
 | B06-11 | Existing target/raised/remaining; verify exact allocations | Existing backend | Partial |
 | B06-12 | Existing anonymous terms; additional approved risk/fee terms | POL-03/14 | Partial / blocked |
@@ -77,7 +77,7 @@ Iteration 07: exact 10e894966fdbef25b09b79f3bfc2b9823bba114a Investor 4918445944
 | B06-06 | Partial / correction | Inbox navigation regression; wider account events IBD-29 |
 | B06-07 | Blocked / backend and policy | Approved period metrics/charts IBD-13 |
 | B06-08 | Partial / integration | Confirmed financial events beyond current refresh paths; A02 |
-| B06-09 | Partial / backend | Authorized commodity and quantity fields |
+| B06-09 | Supported scope verified / full scope blocked | Approved revision-bound commodity description, exact quantity and unit fields; GAP-028/SHP-04 retained |
 | B06-10 | Partial / backend | Complete approved logistics projection |
 | B06-11 | Partial / acceptance | Actual funding allocation evidence; final checks |
 | B06-12 | Partial / policy | Approved risk, compliance and fee terms POL-03/14 |
@@ -180,3 +180,8 @@ B06-15 supported engineering closure: exact implementation HEAD d20cb4810a2e73a8
 ### B06-09 sequential candidate — restricted projection dependency
 
 Reconciled approved listing detail and discovery SQL, shipment_items in migration 005 (positive numeric(18,6), description and unit), broker listing plan schema, existing metadata and backend PR #131 bf7f512d. Neither current Investor detail/progress nor reviewed #131 investor-read exposes approved item descriptions, quantities or units. Existing authorized category metadata is now shown on discovery tiles by exact listing category ID, explicitly a product category rather than commodity description; missing detail disclosure is explicitly identified on the opportunity. Two focused widget regressions authored, fresh CI required. Do not access privileged broker plan or infer item quantities. Full SHP-04 remains blocked on an authorized revision-bound investor commodity projection and exact decimal/unit contract; GAP-028 and canonical B06-09 checkbox remain open. No next task started. Nine supported engineering scopes remain complete.
+
+
+### B06-09 supported-scope disposition — 2026-12-14
+
+B06-09 supported-scope engineering disposition: synchronized implementation HEAD 12a19de8584c722763e3b0efc5191a538a7146aa, main 67b95b1614e17571d1515af1156a52a76ef47afa. Investor 49205267979/job 151372066625 passed strict analysis, enforced lockfile, 338/338 Flutter tests including both commodity regressions and merged A02 banking/funding/withdrawal regressions; actual Web build passed. Deal Broker 49205267919/job 151372186225 passed 161/161, analysis and actual Web build. PG18 49205267886/job 151371964918 and backend 49205268010/job 151371964795 each passed 251/251, zero failures/skips; database 49205267928 passed 16/16. Eight workflows succeeded; three final draft gates explicitly deferred (151373221554, 151373149299, 151372025021). Authorized category display and explicit unavailable commodity disclosure verified; no financial command on viewing. Full B06-09 remains PARTIAL/BLOCKED on approved revision-bound Investor shipment item description, exact quantity and unit projection. Preserve unchecked canonical B06-09 requirement, GAP-028 partial, SHP-04 dependency, all 134 findings and 25 backend residuals. Nine previously completed task scopes remain counted; B06-09 verified subset is not an additional full task closure. Native, consolidated browser, staging UAT and final integrated acceptance outstanding. No deployment, financial activation, live migration or PR merge. No next task started.
