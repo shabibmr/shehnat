@@ -355,6 +355,8 @@ BEGIN
   PERFORM public.lock_v11_general_settlement_sources();
   -- Recheck under exclusion, including role and gate changes.
   PERFORM public.treasury_require_permission(p_actor);
+  IF NOT public.v11_general_settlement_execution_enabled() OR NOT public.v11_general_settlement_approval_enabled() OR NOT public.internal_funding_enabled()
+  THEN RAISE EXCEPTION 'settlement execution disabled' USING ERRCODE='55000'; END IF;
   SELECT * INTO STRICT dec FROM public.settlement_v11_financial_decisions WHERE diagnostic_id=p_diagnostic;
   SELECT * INTO STRICT cand FROM public.settlement_v11_allocation_candidates WHERE diagnostic_id=p_diagnostic;
   SELECT * INTO STRICT li FROM public.settlement_expense_liability_evidence WHERE diagnostic_id=p_diagnostic;

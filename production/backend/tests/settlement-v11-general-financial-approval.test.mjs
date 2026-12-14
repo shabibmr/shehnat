@@ -164,6 +164,54 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
   await assert.rejects(runtime.query(scopedLock,[n.listing_id]),/permission denied/i);
   await assert.rejects(runtime.query('SELECT public.v11_resolve_writer_listing($1,$2::jsonb)',['listings',JSON.stringify({id:n.listing_id})]),/permission denied/i);
 
+
+  // Enumerate actual relation locks, rather than assuming equivalent
+  // exclusion from migration text. Both modes must retain every shared
+  // authority table, and the fallback must cover all mapped writers.
+  const metadataTables=['approval_requests','approval_subjects','document_versions','documents','financial_rule_versions','ledger_accounts','permissions','role_permissions','roles','shipment_stages','system_settings','user_roles','users'];
+  const relationLocks=async(client,mode)=>(await client.query("SELECT c.relname table_name FROM pg_locks l JOIN pg_class c ON c.oid=l.relation JOIN pg_namespace ns ON ns.oid=c.relnamespace WHERE l.pid=pg_backend_pid() AND l.granted AND l.mode=$1 AND ns.nspname='public' ORDER BY c.relname",[mode])).rows.map(x=>x.table_name);
+  const lockAudit=await owner.connect(),metadataWriter=await owner.connect();
+  try{
+   await lockAudit.query('BEGIN');
+   await lockAudit.query('SELECT public.lock_v11_general_settlement_sources()');
+   assert.deepEqual(await relationLocks(lockAudit,'ShareRowExclusiveLock'),[...new Set([...writerTables,...metadataTables,'ledger_transactions'])].sort());
+   await lockAudit.query('ROLLBACK');
+   await lockAudit.query('BEGIN');await lockAudit.query(scopedLock,[n.listing_id]);
+   assert.deepEqual(await relationLocks(lockAudit,'ShareLock'),metadataTables);
+   assert.deepEqual(await relationLocks(lockAudit,'ShareRowExclusiveLock'),[]);
+   // Every metadata relation is protected in both acquisition orders.
+   // The actual PostgreSQL lock matrix is exercised, not a mocked writer.
+   for(const table of metadataTables){
+    await metadataWriter.query('BEGIN');
+    await assert.rejects(metadataWriter.query('LOCK TABLE public.'+table+' IN ROW EXCLUSIVE MODE NOWAIT'),e=>e.code==='55P03');
+    await metadataWriter.query('ROLLBACK');
+   }
+   await lockAudit.query('ROLLBACK');
+   for(const table of metadataTables){
+    await metadataWriter.query('BEGIN');
+    await metadataWriter.query('LOCK TABLE public.'+table+' IN ROW EXCLUSIVE MODE NOWAIT');
+    await lockAudit.query('BEGIN');
+    await assert.rejects(lockAudit.query(scopedLock,[n.listing_id]),e=>e.code==='55P03');
+    await lockAudit.query('ROLLBACK');
+    await metadataWriter.query('ROLLBACK');
+   }
+   await lockAudit.query('BEGIN');await lockAudit.query(scopedLock,[n.listing_id]);await lockAudit.query('ROLLBACK');
+  }finally{await lockAudit.query('ROLLBACK').catch(()=>{});await metadataWriter.query('ROLLBACK').catch(()=>{});lockAudit.release();metadataWriter.release()}
+  // Each execution gate is independently necessary in both modes; no
+  // disabled path can leave a partial posting or receipt.
+  const gateCheckBefore=await count();
+  for(const scoped of [false,true]){
+   for(const disabled of [gate,executionGate,'finance.internal_funding_enabled']){
+    await tx.query('BEGIN');await enable();
+    await tx.query("UPDATE public.system_settings SET value=to_jsonb($2::boolean) WHERE key=$1",[scopedGate,scoped]);
+    await tx.query("UPDATE public.system_settings SET value='false'::jsonb WHERE key=$1",[disabled]);
+    await reject(executionSql,execArgs,e=>e.code==='55000'&&/settlement execution disabled/.test(e.message));
+    assert.equal((await tx.query('SELECT count(*)::int n FROM public.settlement_v11_execution_receipts WHERE diagnostic_id=$1',[p.diagnosticId])).rows[0].n,0);
+    await tx.query('ROLLBACK');
+    assert.deepEqual(await count(),gateCheckBefore);
+   }
+  }
+
   // Exercise an actually changed source, not merely a wrong caller hash.
   // The approved listing version counter changes inside a disposable
   // transaction. Scoped execution must reject the old immutable approval
