@@ -24,6 +24,15 @@ void main() {
     expect(EquityHistorySelection(statement, from: DateTime(2027)).totalCents, '0');
     expect(EquityHistorySelection(statement).totalCents, '27021597764222979');
   });
+  test('reference search and date sorting only affect loaded rows', () {
+    final sorted = EquityHistorySelection(statement, newestFirst: true);
+    expect(sorted.rows.map((r) => r.id), [id(1), id(3), id(2)]);
+    final match = EquityHistorySelection(statement, reference: id(2));
+    expect(match.rows.map((r) => r.id), [id(2)]);
+    expect(match.totalCents, '9007199254740993');
+    expect(EquityHistorySelection(statement, reference: 'missing').rows, isEmpty);
+    expect(EquityHistorySelection(statement, reference: id(99)).rows.length, 3);
+  });
   test('reversed range rejected', () {
     expect(() => EquityHistorySelection(statement, from: DateTime(2027), through: DateTime(2026)), throwsArgumentError);
   });

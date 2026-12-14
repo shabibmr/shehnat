@@ -16,6 +16,14 @@ class EquityHistoryPanel extends StatefulWidget {
 class _EquityHistoryPanelState extends State<EquityHistoryPanel> {
   DateTime? _from;
   DateTime? _through;
+  final _reference = TextEditingController();
+  bool _newestFirst = false;
+
+  @override
+  void dispose() {
+    _reference.dispose();
+    super.dispose();
+  }
 
   Future<void> _choose(bool start) async {
     final now = DateTime.now().toUtc();
@@ -47,11 +55,15 @@ class _EquityHistoryPanelState extends State<EquityHistoryPanel> {
   @override
   Widget build(BuildContext context) {
     final strings = InvestorStrings.of(context);
-    final selection = EquityHistorySelection(widget.statement, from: _from, through: _through);
+    final selection = EquityHistorySelection(widget.statement, from: _from, through: _through, reference: _reference.text, newestFirst: _newestFirst);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(strings.equityHistoryFilterScope),
+        TextField(controller: _reference, onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(labelText: strings.equityHistoryReferenceSearch)),
+        SwitchListTile(title: Text(strings.equityHistorySort), value: _newestFirst,
+          onChanged: (value) => setState(() => _newestFirst = value)),
         Wrap(
           spacing: 8,
           children: [
@@ -60,7 +72,7 @@ class _EquityHistoryPanelState extends State<EquityHistoryPanel> {
             TextButton(onPressed: () => setState(() { _from = null; _through = null; }), child: Text(strings.equityHistoryClear)),
           ],
         ),
-        if (_from != null || _through != null) ...[
+        if (_from != null || _through != null || _reference.text.trim().isNotEmpty) ...[
           Text(strings.equityHistoryCount(selection.rows.length)),
           Text(strings.equityHistoryAmount(usdFromCents(selection.totalCents))),
           if (selection.rows.isEmpty) Text(strings.equityHistoryNoMatches),

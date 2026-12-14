@@ -116,6 +116,8 @@ class InvestorStrings {
   String get equityNoDistributions => 'No posted shareholder distributions';
   String get equityHistoryLoadMore => 'Load more distributions';
   String get equityRefreshStatement => 'Refresh statement';
+  String get equityHistoryReferenceSearch => 'Find loaded distribution or ledger reference';
+  String get equityHistorySort => 'Newest posting date first (loaded records only)';
   String get equityHistoryOrder => 'Records are paginated by reference, not posting date.';
 
 }
