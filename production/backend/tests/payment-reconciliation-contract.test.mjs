@@ -23,7 +23,7 @@ test('manual top-up negative reconciliation fixtures detect missing links and in
  const pool=new Pool({connectionString:process.env.DATABASE_URL});
  const c=await pool.connect();
  const tables=['funding_requests','contributions','ledger_accounts','withdrawals','fund_holds','ledger_transactions','ledger_entries','shipment_expenses','sale_proceeds_utilizations','contribution_refunds','payment_requests','manual_topups','payment_transactions','external_incoming_payment_claims','external_incoming_payment_recredits','manual_topup_reversals','payment_webhook_events'];
- const [party,other,topup,request,payment,credit,reversal,reverseJournal,wallet,external,foreignWallet]=Array.from({length:11},()=>randomUUID());
+ const [party,other,topup,request,payment,credit,reversal,reverseJournal,wallet,external,foreignWallet,wrongExternal,originalPayment,originalJournal]=Array.from({length:14},()=>randomUUID());
  const amount='2500000';
  try{
   await c.query('BEGIN');
@@ -42,16 +42,18 @@ test('manual top-up negative reconciliation fixtures detect missing links and in
   await account(wallet,party,'wallet','fixture-wallet');
   await account(foreignWallet,other,'wallet','fixture-foreign');
   await account(external,null,'external','external:clearing');
+  await account(wrongExternal,null,'external','external:other');
   await insert('ledger_transactions',['id','kind','status'],[credit,'wallet_topup','posted']);
   await insert('ledger_transactions',['id','kind','status','reverses_transaction_id'],[reverseJournal,'wallet_topup_reversal','posted',credit]);
   const leg=async(journal,accountId,cents)=>insert('ledger_entries',['transaction_id','account_id','amount_cents'],[journal,accountId,cents]);
   await leg(credit,wallet,amount);await leg(credit,external,'-'+amount);
   await leg(reverseJournal,wallet,'-'+amount);await leg(reverseJournal,external,amount);
-  await insert('manual_topups',['id','party_id','amount_cents','status','ledger_transaction_id','receiving_account_ref','bank_reference','reversed_at'],[topup,party,amount,'approved',credit,'fixture-account','fixture-reference','2026-12-14T00:00:00Z']);
+  await insert('manual_topups',['id','party_id','amount_cents','status','ledger_transaction_id','receiving_account_ref','bank_reference','reversed_at'],[topup,party,amount,'approved',credit,'fixture-account',' Fixture-Reference ','2026-12-14T00:00:00Z']);
   const insertRequest=()=>insert('payment_requests',['id','party_id','provider_code','merchant_reference','amount_cents','currency_code','status'],[request,party,'manual_bank','manual_bank:'+topup,amount,'USD','credited']);
   await insertRequest();
-  await insert('payment_transactions',['id','payment_request_id','provider_code','amount_cents','fee_cents','currency_code','status','ledger_transaction_id','receiving_account_ref','verified_external_reference'],[payment,request,'manual_bank',amount,'0','USD','credited',credit,'fixture-account','fixture-reference']);
-  await insert('external_incoming_payment_claims',['source_kind','source_id','journal_id'],['wallet_topup',payment,credit]);
+  await insert('payment_transactions',['id','payment_request_id','provider_code','amount_cents','fee_cents','currency_code','status','ledger_transaction_id','receiving_account_ref','verified_external_reference'],[payment,request,'manual_bank',amount,'0','USD','credited',credit,'fixture-account',' Fixture-Reference ']);
+  const originalClaim=(sourceId=payment,journalId=credit)=>insert('external_incoming_payment_claims',['source_kind','source_id','journal_id','account_namespace','normalized_reference'],['wallet_topup',sourceId,journalId,'fixture-account','fixture-reference']);
+  await originalClaim();
   await insert('manual_topup_reversals',['id','topup_id','status','ledger_transaction_id'],[reversal,topup,'approved',reverseJournal]);
   const check=async(expected)=>{
    const result=await reconcileFinancialLifecycleOnClient(diagnostic,200);
@@ -60,6 +62,47 @@ test('manual top-up negative reconciliation fixtures detect missing links and in
    assert.deepEqual(result.exceptions.filter(x=>x.entity_id===topup).map(x=>x.reason).sort(),[...expected].sort());
    return result;
   };
+  assert.deepEqual((await check([])).exceptions,[]);
+  // Original claim identity must match both normalized reference and account namespace.
+  const checkPayment=async(reason)=>{
+   const result=await check([]);
+   assert.deepEqual(result.exceptions,[{domain:'payment_transaction',entity_id:payment,reason}]);
+  };
+  await c.query("UPDATE pg_temp.external_incoming_payment_claims SET account_namespace='wrong-account'");
+  await checkPayment('incoming_claim_missing');
+  await c.query("UPDATE pg_temp.external_incoming_payment_claims SET account_namespace='fixture-account', normalized_reference='wrong-reference'");
+  await checkPayment('incoming_claim_missing');
+  await c.query("UPDATE pg_temp.external_incoming_payment_claims SET normalized_reference='fixture-reference'");
+  assert.deepEqual((await check([])).exceptions,[]);
+  // A successor must match the same account/reference and an original claim.
+  await c.query('DELETE FROM pg_temp.external_incoming_payment_claims');
+  await originalClaim(originalPayment,originalJournal);
+  await insert('external_incoming_payment_recredits',['source_id','journal_id','account_namespace','normalized_reference'],[payment,credit,'fixture-account','fixture-reference']);
+  assert.deepEqual((await check([])).exceptions,[]);
+  await c.query("UPDATE pg_temp.external_incoming_payment_recredits SET account_namespace='wrong-account'");
+  await checkPayment('incoming_claim_missing');
+  await c.query("UPDATE pg_temp.external_incoming_payment_recredits SET account_namespace='fixture-account', normalized_reference='wrong-reference'");
+  await checkPayment('incoming_claim_missing');
+  await c.query("UPDATE pg_temp.external_incoming_payment_recredits SET normalized_reference='fixture-reference'");
+  await c.query('DELETE FROM pg_temp.external_incoming_payment_claims');
+  await checkPayment('incoming_claim_missing');
+  await originalClaim(originalPayment,originalJournal);
+  assert.deepEqual((await check([])).exceptions,[]);
+  // Credit legs must match exact cents and the USD wallet/clearing accounts.
+  await c.query('UPDATE pg_temp.ledger_entries SET account_id=$1 WHERE transaction_id=$2 AND account_id=$3',[wrongExternal,credit,external]);
+  await checkPayment('credit_present_while_adapter_gated');
+  await c.query('UPDATE pg_temp.ledger_entries SET account_id=$1 WHERE transaction_id=$2 AND account_id=$3',[external,credit,wrongExternal]);
+  await c.query("UPDATE pg_temp.ledger_accounts SET currency_code='EUR' WHERE id=$1",[external]);
+  // The same clearing account is also used in the reversal.
+  await check(['reversal_journal_mismatch']);
+  assert.ok((await check(['reversal_journal_mismatch'])).exceptions.some(x=>x.entity_id===payment&&x.reason==='credit_present_while_adapter_gated'));
+  await c.query("UPDATE pg_temp.ledger_accounts SET currency_code='USD' WHERE id=$1",[external]);
+  await c.query("UPDATE pg_temp.ledger_accounts SET currency_code='EUR' WHERE id=$1",[wallet]);
+  assert.ok((await check(['reversal_journal_mismatch'])).exceptions.some(x=>x.entity_id===payment&&x.reason==='credit_present_while_adapter_gated'));
+  await c.query("UPDATE pg_temp.ledger_accounts SET currency_code='USD' WHERE id=$1",[wallet]);
+  await c.query('UPDATE pg_temp.ledger_entries SET amount_cents=-1 WHERE transaction_id=$1 AND account_id=$2',[credit,external]);
+  await checkPayment('credit_present_while_adapter_gated');
+  await c.query('UPDATE pg_temp.ledger_entries SET amount_cents=$1 WHERE transaction_id=$2 AND account_id=$3',['-'+amount,credit,external]);
   assert.deepEqual((await check([])).exceptions,[]);
   // Missing linked request: reverse-side diagnostics must discover the approved deposit.
   await c.query('DELETE FROM pg_temp.payment_requests WHERE id=$1',[request]);
