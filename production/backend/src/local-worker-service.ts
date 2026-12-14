@@ -1,19 +1,12 @@
 import {readOutboxQueueHealth,type QueueHealth} from './outbox-queue-health.js';
-import {dispatchDomainNotice} from './domain-notice-worker.js';
+import {dispatchDomainNotice,dispatchClaimedNotice} from './domain-notice-worker.js';
 import {dispatchFinancialNotice} from './financial-notice-worker.js';
 import {setTimeout as sleep} from 'node:timers/promises';
 import type {Pool} from 'pg';
 import {assertWorkerRuntime,deliverRegistrationInApp} from './worker-runtime.js';
 import {reconcileRegistrationEvent} from './outbox-loop.js';
 type WorkStatus='idle'|'published'|'failed'|'lease_lost';
-export async function dispatchLocalEvent(pool:Pick<Pool,'query'>):Promise<WorkStatus>{
- const {rows:[event]}=await pool.query<{id:string;lease_token:string}>('SELECT * FROM public.outbox_claim_local_dispatch($1)',[60]);
- if(!event)return 'idle';
- const result=await pool.query<{ok:boolean}>('SELECT public.outbox_dispatch_local($1,$2) ok',[event.id,event.lease_token]);
- if(result.rows[0]?.ok===true)return 'published';
- const failed=await pool.query<{ok:boolean}>('SELECT public.outbox_finish($1,$2,false,$3) ok',[event.id,event.lease_token,'handler_failed']);
- return failed.rows[0]?.ok===true?'failed':'lease_lost';
-}
+export function dispatchLocalEvent(pool:Pick<Pool,'query'>,signal?:AbortSignal):Promise<WorkStatus>{return dispatchClaimedNotice(pool,'local',signal)}
 /** Explicit service entry function; caller provisions an isolated restricted pool. No automatic launch. */
 export async function runLocalWorker(pool:Pick<Pool,'connect'>,signal:AbortSignal,report:(status:string)=>void,observeQueue?:(sample:QueueHealth)=>void,maxFailedCycles?:number){
  if(maxFailedCycles!==undefined&&(!Number.isInteger(maxFailedCycles)||maxFailedCycles<1||maxFailedCycles>100))throw Error('invalid worker supervision budget');
@@ -24,8 +17,8 @@ export async function runLocalWorker(pool:Pick<Pool,'connect'>,signal:AbortSigna
   try{
    if(signal.aborted)break;
    await assertWorkerRuntime(client);
- const {rows:[checks]}=await client.query(`SELECT has_function_privilege(current_user,'public.outbox_claim_local_dispatch(integer)','EXECUTE') AND has_function_privilege(current_user,'public.outbox_dispatch_local(uuid,uuid)','EXECUTE') AND has_function_privilege(current_user,'public.outbox_claim_financial_notice(integer)','EXECUTE') AND has_function_privilege(current_user,'public.outbox_dispatch_financial_notice(uuid,uuid)','EXECUTE') AND has_function_privilege(current_user,'public.outbox_claim_domain_notice(integer)','EXECUTE') AND has_function_privilege(current_user,'public.outbox_dispatch_domain_notice(uuid,uuid)','EXECUTE') AND NOT has_function_privilege(current_user,'public.outbox_claim(integer,integer)','EXECUTE') AND (NOT $1::boolean OR has_function_privilege(current_user,'public.outbox_queue_health()','EXECUTE')) AS safe`,[Boolean(observeQueue)]);
- if(checks?.safe!==true)throw Error('unsafe local dispatch grants');
+ const {rows:grantRows}=await client.query(`SELECT has_function_privilege(current_user,'public.outbox_claim_local_dispatch(integer)','EXECUTE') AND has_function_privilege(current_user,'public.outbox_dispatch_local(uuid,uuid)','EXECUTE') AND has_function_privilege(current_user,'public.outbox_claim_financial_notice(integer)','EXECUTE') AND has_function_privilege(current_user,'public.outbox_dispatch_financial_notice(uuid,uuid)','EXECUTE') AND has_function_privilege(current_user,'public.outbox_claim_domain_notice(integer)','EXECUTE') AND has_function_privilege(current_user,'public.outbox_dispatch_domain_notice(uuid,uuid)','EXECUTE') AND NOT has_function_privilege(current_user,'public.outbox_claim(integer,integer)','EXECUTE') AND (NOT $1::boolean OR has_function_privilege(current_user,'public.outbox_queue_health()','EXECUTE')) AS safe`,[Boolean(observeQueue)]);
+ if(grantRows.length!==1||grantRows[0]?.safe!==true)throw Error('unsafe local dispatch grants');
 
    if(signal.aborted)break;
    let stage='registration';
@@ -36,13 +29,13 @@ export async function runLocalWorker(pool:Pick<Pool,'connect'>,signal:AbortSigna
     if(signal.aborted)break;
     const delivered=await deliverRegistrationInApp(client);report(delivered?'registration_delivered':'registration_idle');
     if(signal.aborted)break;
-    const registration=await reconcileRegistrationEvent(client);report('registration_'+registration);
+    const registration=await reconcileRegistrationEvent(client,signal);report('registration_'+registration);
     if(signal.aborted)break;
-    stage='local';const local=await dispatchLocalEvent(client);report('local_'+local);
+    stage='local';const local=await dispatchLocalEvent(client,signal);report('local_'+local);
     if(signal.aborted)break;
-    stage='financial';const financial=await dispatchFinancialNotice(client);report('financial_'+financial);
+    stage='financial';const financial=await dispatchFinancialNotice(client,signal);report('financial_'+financial);
     if(signal.aborted)break;
-    stage='domain';const domain=await dispatchDomainNotice(client);report('domain_'+domain);
+    stage='domain';const domain=await dispatchDomainNotice(client,signal);report('domain_'+domain);
     failed=[registration,local,financial,domain].some(s=>s==='failed'||s==='lease_lost');
     if(failed)delay=2000;
     else if(!delivered&&registration==='idle'&&local==='idle'&&financial==='idle'&&domain==='idle')delay=1000;

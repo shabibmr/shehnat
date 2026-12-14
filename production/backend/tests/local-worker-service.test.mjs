@@ -29,3 +29,5 @@ test('bounded disposable supervision releases failed lease before stopping and n
  assert.equal(connects,1);assert.deepEqual(releases,[true]);assert.deepEqual(reports,['registration_failed','worker_error']);
  await assert.rejects(runLocalWorker({async connect(){assert.fail()}},new AbortController().signal,()=>assert.fail(),undefined,0),/invalid worker supervision budget/);
 });
+
+test('local dispatch refuses malformed finish outcome',async()=>{let n=0;const pool={async query(){return {rows:++n===1?[{id:'a',lease_token:'t'}]:n===2?[{ok:false}]:[]}}};await assert.rejects(dispatchLocalEvent(pool),/invalid notice finish outcome/);assert.equal(n,3)});
