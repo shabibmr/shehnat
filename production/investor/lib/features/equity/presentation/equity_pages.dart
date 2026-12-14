@@ -10,9 +10,9 @@ import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_
 import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_bloc.dart';
 import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_event.dart';
 import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_state.dart';
-import 'package:shehnat_investor/money.dart';
 import 'package:shehnat_investor/screens/scaffold_page.dart';
 import '../data/equity_statement.dart';
+import 'equity_history_panel.dart';
 
 class EquityPage extends StatelessWidget {
   const EquityPage({super.key});
@@ -100,10 +100,7 @@ class TreasuryProfitPage extends StatelessWidget {
           if(state.error!=null)Text(state.error!),
           if(state.value!=null)...[
             if(state.value!.items.isEmpty)const Text('No posted shareholder distributions'),
-            for(final row in state.value!.items)ShehnatPanel(title:usdFromCents(row.amountCents),child:Column(
-              crossAxisAlignment:CrossAxisAlignment.start,
-              children:[Text(row.postedAt),SelectableText('Distribution: ${row.id}'),SelectableText('Ledger: ${row.journalId}')],
-            )),
+            EquityHistoryPanel(statement:state.value!),
             if(state.value!.nextCursor!=null)ScreenButton(label:'Load older distributions',onPressed:state.busy?null:()=>context.read<_StatementCubit>().load(more:true)),
           ],
           ScreenButton(label:'Refresh statement',onPressed:state.busy?null:()=>context.read<_StatementCubit>().load()),
