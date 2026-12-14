@@ -47,7 +47,7 @@ class BankAccountsPage extends StatelessWidget {
                       if (state.message != null) InvestorNotice(message: state.message!),
                       if (state.loadFailed) const InvestorNotice(message: 'Unable to load bank accounts. Refresh or sign in again.'),
                       if (!state.busy && !state.loadFailed && state.accounts.isEmpty) const Text('No bank accounts added yet.'),
-                      for (final account in state.accounts)
+                      for (final account in state.accounts)...[
                         ListTile(
                           title: Text(account.bankName),
                           subtitle: Text([
@@ -61,6 +61,17 @@ class BankAccountsPage extends StatelessWidget {
                             onPressed: state.busy ? null : () => _confirmRemove(context, cubit, account),
                           ),
                         ),
+                        if(account.verificationHistory.isNotEmpty)
+                          ExpansionTile(
+                            title:const Text('Recent verification history'),
+                            children:[
+                              for(final event in account.verificationHistory)
+                                ListTile(title:Text(event.label),subtitle:Text(event.recordedAt)),
+                              if(account.verificationHistoryHasMore)
+                                const Text('Showing the latest 20 recorded events. Older events are not displayed.'),
+                            ],
+                          ),
+                      ],
                       if (state.nextCursor != null)
                         ScreenButton(label: 'Load more accounts', onPressed: state.busy ? null : cubit.more),
                       if (state.countries.isNotEmpty) _AddAccountForm(countries: state.countries, busy: state.busy),

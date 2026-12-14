@@ -50,6 +50,8 @@ test('party submits an account, finance verifies it, numbers stay private',{skip
   const own=await party('GET','/api/v1/me/bank-accounts');assert.equal(own.statusCode,200,own.body);
   assert.equal(own.headers['cache-control'],'no-store');
   assert.equal(own.json().items[0].lastFour,'3456');
+  assert.deepEqual(own.json().items[0].verificationHistory.map(e=>[e.event,e.version]),[['bank_account.add',1]]);
+  assert.equal(own.json().items[0].verificationHistoryHasMore,false);
   assert.doesNotMatch(own.body,/0331234567890123/);
   assert.deepEqual((await other('GET','/api/v1/me/bank-accounts')).json().items,[]);
 
@@ -76,5 +78,20 @@ test('party submits an account, finance verifies it, numbers stay private',{skip
   assert.deepEqual((await party('GET','/api/v1/me/bank-accounts')).json().items,[]);
   const again=await party('POST','/api/v1/me/bank-accounts',account);
   assert.equal(again.json().status,'pending',again.body);assert.equal(again.json().id,id);
+  const rejected=await decide({version:again.json().version,action:'reject',reason:'Synthetic mismatch'});
+  assert.equal(rejected.json().status,'rejected',rejected.body);
+  assert.equal((await party('GET','/api/v1/me/withdrawals/options')).json().banks.length,0);
+  const resubmitted=await party('POST','/api/v1/me/bank-accounts',account);
+  assert.equal(resubmitted.json().status,'pending',resubmitted.body);
+  const current=await party('GET','/api/v1/me/bank-accounts');
+  assert.equal(current.statusCode,200,current.body);
+  const events=current.json().items[0].verificationHistory;
+  assert.deepEqual(events.map(e=>e.event),['bank_account.resubmit','bank_account.reject','bank_account.resubmit','bank_account.remove','bank_account.verify','bank_account.add']);
+  assert.deepEqual(events.map(e=>e.version),[6,5,4,3,2,1]);
+  for(const e of events)assert.deepEqual(Object.keys(e).sort(),['event','recordedAt','version']);
+  assert.ok(!JSON.stringify(events).includes('Synthetic mismatch'));
+  assert.equal(current.json().items[0].decisionReason,null);
+  assert.equal(current.json().items[0].verificationHistoryHasMore,false);
+  assert.deepEqual((await other('GET','/api/v1/me/bank-accounts')).json().items,[]);
  }finally{await app.close();if(runtime!==pool)await runtime.end();await pool.end();await rm(root,{recursive:true,force:true})}
 });

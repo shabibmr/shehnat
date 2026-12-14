@@ -13,16 +13,56 @@ class OwnBankAccount {
       lastFour = optString(json, 'lastFour'),
       status = reqString(json, 'status'),
       decisionReason = optString(json, 'decisionReason'),
-      version = reqInt(json, 'version');
+      version = reqInt(json, 'version'),
+      verificationHistory = List.unmodifiable(json.containsKey('verificationHistory')
+        ? reqItems({'items':json['verificationHistory']}, BankVerificationEvent.fromJson)
+        : <BankVerificationEvent>[]),
+      verificationHistoryHasMore = json.containsKey('verificationHistoryHasMore')
+        ? reqBool(json, 'verificationHistoryHasMore') : false {
+    if (verificationHistory.length > 20 ||
+        (verificationHistoryHasMore && verificationHistory.length != 20)) {
+      throw const FormatException('Invalid bank verification history');
+    }
+    for (var i=0;i<verificationHistory.length;i++) {
+      final event=verificationHistory[i];
+      if(event.version>version || (i>0 && event.version>=verificationHistory[i-1].version)) {
+        throw const FormatException('Invalid bank verification history version');
+      }
+    }
+  }
 
   final String id, bankName, holderName, status;
   final String? lastFour, decisionReason;
   final int version;
+  final List<BankVerificationEvent> verificationHistory;
+  final bool verificationHistoryHasMore;
 
   String get statusLabel => switch (status) {
     'verified' => 'Verified',
     'rejected' => 'Rejected',
     _ => 'Waiting for verification',
+  };
+}
+
+class BankVerificationEvent {
+  BankVerificationEvent.fromJson(Map<String,dynamic> json)
+    : event=reqString(json,'event'), recordedAt=reqString(json,'recordedAt'),
+      version=reqInt(json,'version') {
+    if (!const {'bank_account.add','bank_account.resubmit','bank_account.verify',
+        'bank_account.reject','bank_account.remove'}.contains(event) ||
+        version<1 || DateTime.tryParse(recordedAt)==null) {
+      throw const FormatException('Invalid bank verification event');
+    }
+  }
+  final String event,recordedAt;
+  final int version;
+  String get label=>switch(event){
+    'bank_account.add'=>'Submitted for verification',
+    'bank_account.resubmit'=>'Resubmitted for verification',
+    'bank_account.verify'=>'Verified',
+    'bank_account.reject'=>'Rejected',
+    'bank_account.remove'=>'Removed',
+    _=>throw StateError('Unknown bank verification event'),
   };
 }
 

@@ -17,7 +17,9 @@ const page=(item:Record<string,unknown>)=>object({items:{type:'array',items:obje
 const errors=Object.fromEntries([400,401,403,404,409,422,429,500,503].map(code=>[code,apiErrorResponse]));
 const receipt=object({id:string,status,version,replayed:{type:'boolean'}});
 const responses={
- list:{200:page({id:string,bankName:string,bankCountryId:string,accountHolderName:string,swiftCode:nullable,lastFour:nullable,status,version,decisionReason:nullable,submittedAt:string}),...errors},
+ list:{200:page({id:string,bankName:string,bankCountryId:string,accountHolderName:string,swiftCode:nullable,lastFour:nullable,status,version,decisionReason:nullable,submittedAt:string,
+ verificationHistory:{type:'array',maxItems:20,items:object({event:{type:'string',enum:['bank_account.add','bank_account.resubmit','bank_account.verify','bank_account.reject','bank_account.remove']},recordedAt:string,version})},
+ verificationHistoryHasMore:{type:'boolean'}}),...errors},
  add:{200:receipt,201:receipt,...errors},
  remove:{200:object({id:string,version,removed:{type:'boolean'}}),...errors},
  queue:{200:page({id:string,partyNumber:string,partyName:string,bankName:string,bankCountry:string,lastFour:nullable,status,version,submittedAt:string}),...errors},

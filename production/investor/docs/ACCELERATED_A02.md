@@ -117,3 +117,25 @@ Migration 191 replaces only the existing owned top-up history read, preserving p
 Exact prior HEAD 5f531bcfea9d281d09e1f59677aa243e65a02d4a: 10/12 workflows successful; Investor job 151301437128 strict analysis, 259/259 tests and actual Web release smoke compilation passed. Native iteration intentionally skipped Android/iOS, gate 151301549593 explicitly DEFERRED; final Web gate 151302576761 not accepted. PG17 49183331638/151301133844 and PG18 49183331602/151301133691 each 246/246, no skips or failures; actual restricted manual top-up credit/reversal ledger reference tests and Flutter parser regression passed. Exact API drift 49183331715, Admin build 49183331594, database and other applicable checks passed. No confirmed prior implementation failure.
 
 Provisional 192 reservation comment 7683364644. Separate restricted customer history SQL returns the existing masked row and nullable confirmed payout metadata only if paid, consumed, exact amount/currency/party hold, independent recorded sender/confirmation, stored proof identity, posted payout journal and two matching external/hold entries all agree. Customer no-store GET uses this projection; staff list and its API declaration remain unchanged. Pending/failed rows have null confirmation metadata. No raw bank reference, proof content, approver identity, external finality assertion, financial execution or direct table grant. Investor model and history display validate and label the recorded journal and confirmation dates; external bank receipt remains distinct. Actual synthetic restricted HTTP and Flutter regression authored. PR #135 touches the same withdrawal model/page/tests for separate status guidance; reconcile before final integration. All reservations remain provisional pending full retained inventory and staging history. No policy inferred, no live operation or final acceptance claimed.
+
+## Cycle 8 — bounded bank verification history (B04-11)
+
+Prior exact HEAD b3a3f8ef4a7a44579177bcf94c8632ef697b480e: ten non-Investor/native workflows completed successfully, including PG17/PG18, API and database. Investor and native selected builds still running at inspection. Migration 193 provisional reservation comment 7683421442; #131 retains 171–183, #124 149/150/170. Replaces only owned active bank list read; adds latest 20 immutable lifecycle events per account, allowlisted action/version/timestamp only and explicit truncation marker. No raw audit identity/reasons, proof, bank numbers or new grant. Adds masked recent timeline in Investor screen, strict version/allowlist validation and backend reject/resubmit and cross-owner regressions. Older and inactive-account history remains a separate discovery dependency, not a full-history closure. #135 model/page overlaps require reconciliation. API generation must be exact; fresh CI pending. No default mutation or unapproved funding status projection inferred.
+
+### Pending task register (after each run)
+
+| IDs | Pending requirement |
+|---|---|
+| B04-03,05 | Branch/country-specific approved beneficiary fields and validation |
+| B04-08 | Default beneficiary mutation/selection contract |
+| B04-11 | Verify recent history candidate; older/inactive-account history discovery |
+| B04-12,14 | Distinct return/correction contract and approved registration integration |
+| B05-02,03,04,06,07,08,13,15,16,19 | External payment provider selection, adapter, intent/instructions, webhook/security/status, event ordering, mismatch/refund/chargeback and recovery policies |
+| B05-05,14 | Approved customer projection of pending/rejected manual staff records; gateway cancellation policy |
+| B05-09 | Investor-side evidence workflow, if approved; current staff proof path remains |
+| B05-17 | Live operator reconciliation acceptance |
+| B05-18 | Linked manual credit/reversal verified in draft; final acceptance; external receipt policy |
+| B08-02,06,10,11 | Payout adapter/status provider, cancellation and fees |
+| B08-07 | Read-only outcome recovery previously tested; final integration/acceptance |
+| B08-12,13,14,15 | Live reconciliation, combined status UI, confirmed receipt candidate verification, customer-safe audit completeness |
+| All 50 | Canonical reconciliation, full exact-head engineering, consolidated browser and staging UAT; MB-02/03/46, 134 findings and 25 residuals preserved |
