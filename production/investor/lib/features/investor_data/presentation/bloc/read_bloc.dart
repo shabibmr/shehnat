@@ -26,7 +26,7 @@ final class ReadBloc<T> extends Bloc<ReadEvent, ReadState<T>> {
     } catch (error) {
       if (!emit.isDone && generation == _generation) {
         // A denied or no-longer-owned page must not preserve previously visible financial records.
-        if (error is SessionRevoked || (error is ApiException &&
+        if (error is FormatException || error is SessionRevoked || (error is ApiException &&
             (error.status == 401 || error.status == 403 || error.status == 404 ||
              error.code == 'portfolio_version_conflict' || error.code == 'financial_snapshot_changed'))) {
           emit(ReadFailed<T>(error));

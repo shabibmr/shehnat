@@ -139,6 +139,7 @@ class InvestorFixture {
   int writes = 0;
   bool committed = false;
   Completer<void>? contributionResponse;
+  Map<String, dynamic>? contributionReceiptOverride;
   final contributionCommitted=Completer<void>();
   ApiClient client() => ApiClient(
     baseUrl: 'https://test.invalid',
@@ -201,6 +202,7 @@ class InvestorFixture {
           'contributionId': 'contribution-1',
           'journalId': 'journal-1',
           'replayed': postedKeys.length > 1,
+          ...?contributionReceiptOverride,
         };
       } else if (path == '/api/v1/listings') {
         listingReads++;

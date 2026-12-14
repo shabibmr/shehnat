@@ -77,7 +77,8 @@ class PortfolioSummary {
           ? _readStatusCounts(asMap(json['statusCounts']))
           : null {
     if (BigInt.parse(contributedCents) < BigInt.zero ||
-        BigInt.parse(refundedCents) < BigInt.zero) {
+        BigInt.parse(refundedCents) < BigInt.zero ||
+        BigInt.parse(refundedCents) > BigInt.parse(contributedCents)) {
       throw const FormatException('Invalid portfolio summary');
     }
     final counts = statusCounts;
@@ -121,6 +122,53 @@ class PortfolioData {
   final int nextOffset;
   final PortfolioSummary? summary;
   final String? snapshot;
+  // A fingerprinted account prefix must agree with its authoritative summary.
+  // Legacy responses without a fingerprint remain loaded-only evidence.
+  void verifyAccountPrefix() {
+    if (snapshot == null) return;
+    final totals = summary;
+    if (totals == null) {
+      throw const FormatException('Missing portfolio snapshot summary');
+    }
+    final count = BigInt.from(items.length);
+    final expectedCount = BigInt.parse(totals.holdingCount);
+    var gross = BigInt.zero;
+    var refunds = BigInt.zero;
+    var live = 0, completed = 0, other = 0;
+    final keys = <(String, String?)>{};
+    for (final row in items) {
+      final contributed = BigInt.parse(row.contributedCents);
+      final refunded = BigInt.parse(row.refundedCents);
+      if (row.id.trim().isEmpty || !keys.add(row.key) ||
+          contributed < BigInt.zero || refunded < BigInt.zero ||
+          refunded > contributed || row.count < 1) {
+        throw const FormatException('Invalid portfolio holding');
+      }
+      gross += contributed;
+      refunds += refunded;
+      if (row.status == 'live') {
+        live++;
+      } else if (row.status == 'completed') {
+        completed++;
+      } else {
+        other++;
+      }
+    }
+    bool agrees(BigInt loaded, BigInt total) =>
+        hasMore ? loaded <= total : loaded == total;
+    final status = totals.statusCounts;
+    if ((hasMore && (items.isEmpty || count >= expectedCount)) ||
+        !agrees(count, expectedCount) ||
+        !agrees(gross, BigInt.parse(totals.contributedCents)) ||
+        !agrees(refunds, BigInt.parse(totals.refundedCents)) ||
+        (status != null &&
+          (!agrees(BigInt.from(live), BigInt.parse(status.live)) ||
+           !agrees(BigInt.from(completed), BigInt.parse(status.completed)) ||
+           !agrees(BigInt.from(other), BigInt.parse(status.other))))) {
+      throw const FormatException('Portfolio snapshot does not reconcile');
+    }
+  }
+
   PortfolioData append(PortfolioData page) {
     _verifyPageSnapshot(snapshot,page.snapshot);
     if(summary?.key!=page.summary?.key){
@@ -133,7 +181,7 @@ class PortfolioData {
     }
     return PortfolioData._(combined,
       page.hasMore,offset:nextOffset+page.items.length,
-      summary:summary,snapshot:snapshot);
+      summary:summary,snapshot:snapshot)..verifyAccountPrefix();
   }
 }
 
@@ -463,6 +511,18 @@ final class InvestorReadRepository {
         detail.ruleCode.trim().isEmpty || detail.ruleRevision < 1) {
       throw const FormatException('Invalid approved listing identity');
     }
+    // The merged detail contract returns net raised capital and
+    // greatest(target - raised, 0). Do not present contradictory limits.
+    final target = BigInt.parse(detail.listing.fundingTargetCents);
+    final raised = BigInt.parse(detail.raisedCents);
+    final remaining = BigInt.parse(detail.remainingCents);
+    final minimum = BigInt.parse(detail.listing.minimumInvestmentCents);
+    final difference = target - raised;
+    if (target <= BigInt.zero || minimum <= BigInt.zero ||
+        raised < BigInt.zero ||
+        remaining != (difference < BigInt.zero ? BigInt.zero : difference)) {
+      throw const FormatException('Invalid approved listing funding amounts');
+    }
     return detail;
   }
 
@@ -476,8 +536,11 @@ final class InvestorReadRepository {
     from: period?.from, through: period?.through,
   ));
 
-  Future<PortfolioData> portfolio({int offset=0,String? snapshot}) async =>
-      PortfolioData.fromJson(await _api.portfolio(offset:offset,snapshot:snapshot));
+  Future<PortfolioData> portfolio({int offset=0,String? snapshot}) async {
+    final page = PortfolioData.fromJson(await _api.portfolio(offset:offset,snapshot:snapshot));
+    if (offset == 0) page.verifyAccountPrefix();
+    return page;
+  }
 
   Future<HoldingData> holding(String id,{int offset=0,String? versionId,String? snapshot}) async {
     final result=HoldingData.fromJson(await _api.holding(id,offset:offset,versionId:versionId,snapshot:snapshot));

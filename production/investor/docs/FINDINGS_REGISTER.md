@@ -160,3 +160,6 @@ See [KYC Batch 03 matrix](KYC_BATCH03.md) for all 23 dispositions, validated pre
 
 
 A03 iteration 02: GAP-020, GAP-031 and B06-16/20–22 scoped improvements; prior exact-head four regressions verified, 257 total tests and Web build. New candidate regression execution outstanding; no finding closed or classification changed. See [A03 matrix](ACCELERATED_A03.md).
+
+
+A03 iteration 03: scoped GAP-019/020/024/028/031 read reconciliation and receipt recovery improvements; previous 260/260 tests passed; candidate six tests pending. No classification changed. See [A03 matrix](ACCELERATED_A03.md).

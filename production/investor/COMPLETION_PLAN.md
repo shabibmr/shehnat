@@ -1042,3 +1042,6 @@ B10-15 extends the #129 date range with an actor-scoped ledger summary and chang
 
 
 A03 iteration 02: B06-03/16/20–22 scoped candidate and prior 257-test Web evidence recorded in [A03 matrix](docs/ACCELERATED_A03.md). Original checklist and policy, browser, staging and backend dependencies remain unchanged.
+
+
+A03 iteration 03: B06-01–04/11/20–22/25 candidate and prior 260-test evidence in [A03 matrix](docs/ACCELERATED_A03.md). Existing checklist, residuals and release gates unchanged.

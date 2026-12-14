@@ -102,7 +102,8 @@ final class ParticipationBloc
 
   Future<void> _clearIfMatching(String accountId, PendingContribution intent) async {
     final saved = await _store.read(accountId, listingId);
-    if (saved != null && saved.key == intent.key && saved.amountCents == intent.amountCents && saved.review == intent.review) {
+    if (!_closing && _sessionIsCurrent() && saved != null &&
+        saved.key == intent.key && saved.amountCents == intent.amountCents && saved.review == intent.review) {
       await _store.clear(accountId, listingId);
     }
   }
@@ -172,6 +173,9 @@ final class ParticipationBloc
           receipt.journalId.trim().isEmpty) {
         throw const FormatException('Incomplete contribution receipt');
       }
+      // A response arriving after the route/session has retired was not
+      // presented to the investor. Preserve the durable key for recovery.
+      if (emit.isDone || _closing || !_sessionIsCurrent()) return;
       // Cleanup failure cannot invalidate a confirmed server receipt.
       try {
         await _clearIfMatching(data.account.id, intent);
