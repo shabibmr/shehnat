@@ -355,6 +355,9 @@ INV-08 retains the five-journal preview. INV-10 adds listing filters and rejects
 
 The dated read now covers exact opening and closing balances, gross credits and debits by net journal, separate closing holds and a snapshot reference. Filtered pages retain the account totals. Pending acceptance includes live reconciliation, performance at scale and accessible export. B10-17–19 and B10-23–25 remain separate.
 
+### INV-15 — A05 scoped candidate (#141)
+Loaded own posted distribution history: UTC inclusive date filters, exact loaded matching subtotal, typed English copy, reference search and optional posting-date sort limited to loaded rows. No authoritative period statement or account-wide balance claimed. EQ-09/12 and B09-09/20 remain partial; GAP-078/079 remain open. EQ-01/04/07 remain partial; EQ-02/03/08/11 depend on authoritative capital, execution or document contracts; EQ-05/06/10 remain outstanding. IBD-14–21 retained; no policy or financial execution change. Historical financial rule drafts are not substitutes for approved v1.1 or subsequent owner decisions. #135 shared presentation/localization coordination remains required. Prior HEAD a141191789c556bc0394cb026cf473608b480122 strict analysis and Flutter tests passed (151338316510); Web and iOS deferred, Android pending at inspection. New candidate evidence pending; preserve browser acceptance and staging UAT.
+
 
 ### Accelerated A03 — initial independent implementation
 

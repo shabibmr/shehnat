@@ -73,6 +73,9 @@ Merged 5dbe0e576e2b4209a04f6b5b988e04e7eeb452eb from d1efc842d71a4c7248cefd36c19
 
 HEAD `f6e08bceed3a047b3d958e76c62b3a6213c307a9`: Investor validation 49188022363/job 151316331184 passed exact lockfile and strict analysis, then 257 passed / 1 failed Flutter tests (existing 18-screen mobile journey tapped an offscreen holding button). Web compile skipped after failure. Native 49188022361/gate 151316309439 explicitly DEFERRED; Android/iOS skipped, not accepted. Deal Broker 49188022354/gate 151316396817 passed inapplicable. Candidate corrects the actual tap failure and adds route/repository regressions; exact final HEAD acceptance required. No release or staging acceptance.
 
+### PR #141 — A05 scoped pre-final evidence
+HEAD a141191789c556bc0394cb026cf473608b480122: Investor job 151338316510 strict analysis and Flutter tests passed; Web skipped, Android 151338197252 cancelled, iOS skipped. HEAD fd3ea78f57eed1acca05c6f5787c0c8ad2e499e7: Investor 49195371514/job 151340023241 strict analysis passed, tests running at inspection; native 49195371518/iOS 151340154643 running, Android 151340156325 skipped; Deal Broker 49195371574/gate 151340118570 passed inapplicable. Main e46a855b1f5a92c2bf78a7412cae1ef38c038568 at inspection. Final exact-head three-platform acceptance still required after tracker commit. All IBD-14–21, browser acceptance and staging UAT retained; no deployment or financial activation.
+
 
 ### A03 draft verification — 14 December 2026
 
