@@ -4,13 +4,13 @@ Draft PR #131; existing first recovery only. FBR-001 v1.1 items 9–10: original
 
 | ID | Acceptance | Status |
 |---|---|---|
-| LRA-01 | Genuine original, verified receipt, source and candidate digest | Authored |
-| LRA-02 | Independent approval, gates and ACL | Authored |
-| LRA-03 | Approval contention, rollback, replay/conflict | Authored |
-| LRA-04 | Execution contention, shared destination lock, exact journal, balances | Authored |
-| LRA-05 | Durable execution, replay, immutability and gate restoration | Authored |
-| LRA-06 | Source/gate revalidation and common lock ordering audit, additional gaps | Pending review |
-| LRA-07 | PG17/18, upgrades, applicable CI, four registers and parent acceptance | Pending |
+| LRA-01 | Genuine original, verified receipt, source and candidate digest | Accepted — defined scope |
+| LRA-02 | Independent approval, gates and ACL | Accepted — defined scope |
+| LRA-03 | Approval contention, rollback, replay/conflict | Accepted — defined scope |
+| LRA-04 | Execution contention, shared destination lock, exact journal, balances | Accepted — defined scope |
+| LRA-05 | Durable execution, replay, immutability and gate restoration | Accepted — defined scope |
+| LRA-06 | Source/gate revalidation and common lock ordering audit, additional gaps | Accepted — defined scope |
+| LRA-07 | PG17/18, upgrades, applicable CI, four registers and parent acceptance | Accepted — defined scope |
 
 
 ## Cycle 18 — positive late-recovery approval/execution candidate (2026-12-14)
@@ -18,3 +18,6 @@ Baseline `0375c837c4f7c18b66b13058368fcb93d29466a2` retains LRC 30/30 accepted, 
 
 ## Cycle 18 — LRA-06 common lock hardening candidate (2026-12-14)
 Baseline `bf7f512d67af0e6dd2c8a32ce85c69133fa8a845`: PG17 151355200450 274/274; PG18 151355092522 273/274, 55P03 user_roles at existing zero settlement line 438 before positive LRA; database 49200000126 16/16, application validation passed, final policy gates deferred. Both CI workflows provision separate local databases and npm test uses concurrency=1. Exact competing metadata writer remains unidentified; do not weaken NOWAIT or claim root cause fixed. Extend unmerged 179/180 to reuse existing 183 common maintenance/listing/metadata barrier before listing row and recovery journal key, NOWAIT sorted account locks, post-exclusion actor/gate checks and immutable execution replay journal identity check. Add independent-session actual capture writer, approval metadata and execution journal key contention regressions. No migration identity or gate default change. Fresh PG17/18 and database evidence required; LRA-06 candidate authored, LRA-07 pending; LRA 0/7 formally accepted, LRC 30/30 and five Cycle 18 parents preserved. All 19 policies, 25 residual IDs, 56 barriers/112 triggers and global fallback retained. Draft/native pause, no merge, deployment, live migration, activation or CI bypass.
+
+## Cycle 18 — LRA engineering acceptance and positive approval/execution parent closure (2026-12-14)
+Exact implementation HEAD `1e2561dcf82ce0ccd96d8a4c21e02f04ade41cff`: PG17 49205418451/151372468392 and PG18 49205418396/151372468443 each 279/279 zero failures/skips; database 49205418444 all 16 jobs passed. Genuine posted specialized original and durable first recovery exercised actual capture, independent financial approval and execution, exact source/digest, zero fee/manager share/offset, competing writer/metadata/journal/destination locks, rollback and invisible provisional records, exact-cent journal and balances, durable execution and replay, conflict denial, immutable records, restricted ACL and gate restoration. LRA-01–07 accepted for defined nonshareholder first-recovery engineering scope. Close positive late-recovery approval/execution concurrency parent only; five Cycle 18 parents become four. Remaining: Reserve-specific domain command contention, global fallback disposition, final integrated engineering acceptance, and Cycle 18 reconciliation/closure. Qualifying Treasury profit classification and Reserve domain coverage are not established by this test. Prior user_roles contention did not recur on this HEAD; original competing writer remains unidentified. Investor validation 151372572463 and Deal Broker validation 151372717889 passed. Native gate 151372564369 and Deal Broker gate 151373587989 explicitly DEFERRED; Investor web final gate 151373642754 running at inspection. Preserve LRC 30/30, 19 policies, 25 residual IDs, 56 barriers/112 triggers, global fallback, disabled gates, draft PR #131 and native pause. No new financial rules, merge, deployment, live migration, activation, CI bypass or manual rerun. Documentation-only acceptance against verified implementation HEAD.
