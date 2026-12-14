@@ -145,7 +145,7 @@ export function requireResults(expected, actual) {
 // The current owner policy supersedes the former 5/10-merge scheduling rule.
 // The old evidence reader is retained for exact-main staging release checks.
 export const BUILD_PLATFORMS = ['web', 'android', 'ios'];
-export function iterationPlan({ app, event, draft, cumulative, iteration, ordinal, synchronized, prNumber }) {
+export function iterationPlan({ app, event, draft, cumulative, iteration, ordinal, synchronized, prNumber, headRef }) {
   if (!APPS[app] || !['pull_request','push','workflow_dispatch'].includes(event)) throw Error('Invalid platform planning context');
   if (!Array.isArray(cumulative) || !Array.isArray(iteration)) throw Error('Missing change evidence');
   if (event === 'pull_request' && typeof draft !== 'boolean') throw Error('Missing PR draft state');
@@ -159,6 +159,10 @@ export function iterationPlan({ app, event, draft, cumulative, iteration, ordina
   const final = event !== 'pull_request' || !draft;
   if (final && event === 'pull_request' && !synchronized) throw Error('Final acceptance requires a synchronized PR HEAD');
   if (final) return { mode:'final', selected:[...BUILD_PLATFORMS], deferred:[], validate:true };
+  // Owner-directed temporary draft exception for backend Batch 4 PR #131.
+  // Never suppress final/ready, main, manual, or unrelated PR acceptance.
+  if (prNumber === 131 && headRef === 'feat/backend-batch4-financial-completion')
+    return { mode:'iteration', selected:['web'], deferred:['android','ios'], validate:true };
   if (!Number.isSafeInteger(ordinal) || ordinal < 1) throw Error('Invalid first-parent iteration ordinal');
   // Owner-authorized, PR-scoped acceleration. Never applies to ready PRs,
   // main pushes, manual dispatch or other PRs. Final gates remain fail-closed.
@@ -242,7 +246,8 @@ async function main() {
     cumulative=ancestor(payload.before,sha)?changes(payload.before,sha):[{path:'.github/scripts/native-acceptance.mjs'}];
     iteration=cumulative;
   }
-  const result=iterationPlan({app,event,draft:payload.pull_request?.draft,cumulative,iteration,ordinal,synchronized,prNumber:payload.number});
+  const result=iterationPlan({app,event,draft:payload.pull_request?.draft,cumulative,iteration,ordinal,synchronized,
+    prNumber:payload.pull_request?.number,headRef:payload.pull_request?.head?.ref});
   for (const p of BUILD_PLATFORMS) output('run_'+p,result.selected.includes(p));
   output('run_validation',result.validate);
   output('mode',result.mode);
