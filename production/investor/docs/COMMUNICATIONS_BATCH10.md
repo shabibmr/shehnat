@@ -40,3 +40,5 @@ Checkpoint 02: corrected confirmed notification parser syntax failure (job 15134
 | B10-25 | Export reconciliation cannot be accepted before authoritative export contracts. |
 
 Document inventory: profile route, owner-scoped metadata, category filtering, possible truncation at 100, refresh and session fencing. No upload or download expansion. Preserve all policy, backend and release requirements.
+
+Checkpoint 05: job 151351481976 strict analysis passed; 270 tests passed, 3 failed. All three document inventory tests and consent timezone regression passed. Corrected stale dated wallet fixture to provide exact authoritative totals, asserted successful continuation before waiting, and updated two confirmed stale pagination-label assertions (wallet and participation). Added document route redirect assertions. Production financial validation unchanged. Fresh CI required.

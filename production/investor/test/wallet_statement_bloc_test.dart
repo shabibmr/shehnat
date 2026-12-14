@@ -1,4 +1,5 @@
 import 'package:shehnat_investor/features/wallet_statement/domain/statement_period.dart';
+import 'package:shehnat_investor/features/wallet_statement/domain/statement_totals.dart';
 
 import 'dart:async';
 
@@ -65,11 +66,27 @@ void main() {
         period,
       }) async {
         observed.add(period);
-        return before == null ? page([row(3)], cursor: id(3)) : page([row(2)]);
+        return WalletTransactions(
+          items: [before == null ? row(3) : row(2)],
+          nextCursor: before == null ? id(3) : null,
+          totals: period == null ? null : StatementTotals(
+            period: period,
+            asOf: DateTime.utc(2026,12,13),
+            snapshot: 'a' * 64,
+            opening: '200', credits: '0', debits: '200', closing: '0',
+            withdrawal: '0', compliance: '0', count: '2',
+          ),
+        );
       });
       addTearDown(bloc.close);
-      await settled(bloc, WalletStatementFilterChanged(period: requested));
-      await settled(bloc, const WalletStatementMoreRequested());
+      final first = await settled(bloc, WalletStatementFilterChanged(period: requested));
+      expect(first.error, isNull);
+      expect(first.nextCursor, id(3));
+      expect(first.totals!.count, '2');
+      final continued = await settled(bloc, const WalletStatementMoreRequested());
+      expect(continued.error, isNull);
+      expect(continued.items.length, 2);
+      expect(continued.totals!.closing, '0');
       await settled(bloc, const WalletStatementRefreshRequested());
       expect(observed, [requested, requested, requested]);
       final denied = await settled(
@@ -275,7 +292,7 @@ void main() {
     );
     bloc.add(const WalletStatementRefreshRequested());
     await tester.pumpAndSettle();
-    expect(find.text('Load older transactions'), findsOneWidget);
+    expect(find.text('Load more transactions'), findsOneWidget);
     expect(find.textContaining('Ledger ${id(3)}'), findsOneWidget);
     await tester.ensureVisible(find.text('Transaction details'));
     await tester.tap(find.text('Transaction details'));
@@ -287,6 +304,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('No matching transactions'), findsOneWidget);
     expect(find.text('Journal reference · ${id(3)}'), findsNothing);
-    expect(find.text('Load older transactions'), findsNothing);
+    expect(find.text('Load more transactions'), findsNothing);
   });
 }
