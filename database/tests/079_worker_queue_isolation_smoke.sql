@@ -17,5 +17,5 @@ BEGIN
  PERFORM public.outbox_claim_registration(60);
  IF NOT EXISTS(SELECT 1 FROM public.outbox_events WHERE id=known AND status='dead' AND last_error_code='lease_exhausted' AND lease_token IS NULL AND lease_until IS NULL) THEN RAISE EXCEPTION 'registration exhausted lease not recovered'; END IF;
  IF NOT EXISTS(SELECT 1 FROM public.outbox_events WHERE id=target AND status='pending' AND attempt_count=0) THEN RAISE EXCEPTION 'recovery crossed event family'; END IF;
-END $;
+END $$;
 ROLLBACK;

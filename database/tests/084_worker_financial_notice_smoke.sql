@@ -13,5 +13,5 @@ BEGIN
  IF EXISTS(SELECT 1 FROM public.notifications WHERE dedupe_key='outbox-financial:'||f::text) THEN RAISE EXCEPTION 'malformed financial notice created'; END IF;
  IF NOT public.outbox_finish(f,token,false,'handler_failed') THEN RAISE EXCEPTION 'financial retry rejected'; END IF;
  IF NOT EXISTS(SELECT 1 FROM public.outbox_events WHERE id=f AND status='failed' AND published_at IS NULL) THEN RAISE EXCEPTION 'financial failure not persisted'; END IF;
-END $;
+END $$;
 ROLLBACK;

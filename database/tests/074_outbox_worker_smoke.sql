@@ -44,5 +44,5 @@ BEGIN
   END IF;
  END LOOP;
  IF EXISTS(SELECT 1 FROM public.outbox_claim(50,60) x WHERE x.id=target) THEN RAISE EXCEPTION 'dead event reclaimed'; END IF;
-END $;
+END $$;
 ROLLBACK;
