@@ -593,6 +593,73 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
   await reject(shortfallSql,shortfallArgs,/approved original shortfall source required/);
   await tx.query('ROLLBACK');
   assert.deepEqual(await count(),sfBefore);
+
+  // Prove the review race against an already committed source, not merely
+  // capture and review within the same transaction. A genuine reopen writer
+  // must also be excluded while the independent reviewer holds the listing.
+  const durableSfBefore=await sourceCounts();
+  const reviewRace=await owner.connect();
+  let durableSfCapture,durableSfReview;
+  try{
+   await tx.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+   durableSfCapture=(await tx.query(captureShortfall,captureArgsSf)).rows[0].result;
+   await tx.query('COMMIT');
+   await tx.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+   durableSfReview=(await tx.query(reviewShortfall,reviewArgsSf)).rows[0].result;
+   await reviewRace.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+   await reviewRace.query("SET LOCAL lock_timeout='250ms'");
+   await assert.rejects(reviewRace.query(reviewShortfall,reviewArgsSf),e=>e.code==='55P03');
+   await reviewRace.query('ROLLBACK');
+   await reviewRace.query('BEGIN');
+   await reviewRace.query("SET LOCAL lock_timeout='250ms'");
+   await assert.rejects(reviewRace.query("SELECT public.sale_shortfall_decide($1,$2,'reopen','Disposable conflicting reopen')",[sf.finance_id,sf.shortfall_id]),e=>e.code==='55P03');
+   await reviewRace.query('ROLLBACK');
+   await tx.query('COMMIT');
+   const durableSfAfter=await sourceCounts();
+   assert.equal(BigInt(durableSfAfter.sources),BigInt(durableSfBefore.sources)+1n);
+   assert.equal(BigInt(durableSfAfter.reviews),BigInt(durableSfBefore.reviews)+1n);
+   assert.equal(BigInt(durableSfAfter.audit),BigInt(durableSfBefore.audit)+2n);
+   await reviewRace.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+   assert.deepEqual((await reviewRace.query(captureShortfall,captureArgsSf)).rows[0].result,durableSfCapture);
+   assert.deepEqual((await reviewRace.query(reviewShortfall,reviewArgsSf)).rows[0].result,durableSfReview);
+   await reviewRace.query('COMMIT');
+   assert.deepEqual(await sourceCounts(),durableSfAfter);
+   await tx.query('BEGIN');
+   await tx.query("SELECT public.sale_shortfall_decide($1,$2,'reopen','Disposable reopen after review commit')",[sf.finance_id,sf.shortfall_id]);
+   await tx.query('ROLLBACK');
+   assert.deepEqual(await sourceCounts(),durableSfAfter);
+   await assert.rejects(owner.query('UPDATE public.settlement_v11_shortfall_sources SET source_hash=source_hash WHERE shortfall_id=$1',[sf.shortfall_id]),/immutable|mutation/i);
+   await assert.rejects(owner.query('DELETE FROM public.settlement_v11_shortfall_source_reviews WHERE shortfall_id=$1',[sf.shortfall_id]),/immutable|mutation/i);
+   await assert.rejects(runtime.query('SELECT * FROM public.settlement_v11_shortfall_sources'),/permission denied/i);
+   await assert.rejects(runtime.query('SELECT * FROM public.settlement_v11_shortfall_source_reviews'),/permission denied/i);
+  }finally{await tx.query('ROLLBACK').catch(()=>{});await reviewRace.query('ROLLBACK').catch(()=>{});reviewRace.release()}
+  assert.deepEqual(await count(),sfBefore);
+
+  // No positive specialized posting exists yet. Use actual ordinary and
+  // zero posted originals and a genuine independently approved shortfall
+  // belonging to a DIFFERENT listing. Reject rather than invent a source.
+  const receiptGateKeys=['finance.v11_post_settlement_receipt_enabled','finance.sale_receipts_enabled','finance.internal_funding_enabled'];
+  const readReceiptGates=async()=>(await owner.query('SELECT key,value FROM public.system_settings WHERE key=ANY($1) ORDER BY key',[receiptGateKeys])).rows;
+  const savedReceiptGates=await readReceiptGates();
+  assert.equal(savedReceiptGates.length,3);assert.ok(savedReceiptGates.every(x=>x.value===false));
+  const recoveryCounts=async()=>(await owner.query("SELECT (SELECT count(*) FROM public.settlement_v11_recovery_receipt_requests)::text requests,(SELECT count(*) FROM public.settlement_v11_recovery_receipts)::text receipts,(SELECT count(*) FROM public.external_incoming_payment_claims)::text claims,(SELECT count(*) FROM public.ledger_transactions)::text journals,(SELECT count(*) FROM public.audit_logs)::text audit")).rows[0];
+  const recoveryBefore=await recoveryCounts();
+  const submitRecovery='SELECT public.submit_v11_recovery_receipt($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) result';
+  const later=(await owner.query('SELECT clock_timestamp()::text t')).rows[0].t;
+  const badRecovery=[n.maker,randomUUID(),executed.settlementId,sf.shortfall_id,'1',later,n.account_ref,'cross-listing-recovery',n.evidence_id,'Disposable unrelated shortfall denial'];
+  await assert.rejects(runtime.query(submitRecovery,badRecovery),/permission denied/i);
+  await tx.query('BEGIN');
+  await reject(submitRecovery,badRecovery,/post-settlement receipt disabled/);
+  await tx.query("UPDATE public.system_settings SET value='true'::jsonb WHERE key=ANY($1)",[receiptGateKeys]);
+  await reject(submitRecovery,badRecovery,/approved original shortfall recovery source required/);
+  await reject(submitRecovery,[...badRecovery.slice(0,2),ze.settlementId,...badRecovery.slice(3)],/original settlement journal validation unavailable/);
+  const preSettlementTime=(await tx.query("SELECT (posted_at-interval '1 second')::text t FROM public.settlements WHERE id=$1",[executed.settlementId])).rows[0].t;
+  await reject(submitRecovery,[...badRecovery.slice(0,5),preSettlementTime,...badRecovery.slice(6)],/original posted settlement and later receipt required/);
+  await tx.query('ROLLBACK');
+  assert.deepEqual(await recoveryCounts(),recoveryBefore);
+  assert.deepEqual(await readReceiptGates(),savedReceiptGates);
+  assert.deepEqual(await count(),sfBefore);
+
   // Definer trigger privileges must never expose the protected receipt table
   // or trigger function to the restricted runtime.
   const acl=(await runtime.query("SELECT has_table_privilege(current_user,'public.settlement_v11_execution_receipts','SELECT') readable,has_function_privilege(current_user,'public.check_v11_settlement_journal()','EXECUTE') executable")).rows[0];
