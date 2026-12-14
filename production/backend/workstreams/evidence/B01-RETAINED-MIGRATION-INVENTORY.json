@@ -1,6 +1,6 @@
 {
   "mode": "read-only retained branch head inventory",
-  "source": "Exact GitHub branch head enumeration; 168 unchanged retained heads reused from prior verified inventory; 11 changed/new migration directories refreshed; historical sets retained",
+  "source": "Exact retained branch enumeration; reused 176 unchanged prior verified heads; refreshed three changed migration directories; historical sets retained",
   "refs": [
     {
       "branch": "ci/backend-batches-1-2-acceptance-20261212",
@@ -326,8 +326,8 @@
     },
     {
       "branch": "feat/backend-a03-banking",
-      "head": "401da782a298642559f6100e1b680ef5dbf7d9e4",
-      "inventory": 39
+      "head": "118c270209cee9d750d5605de7b107af4030935f",
+      "inventory": 67
     },
     {
       "branch": "feat/backend-a04-security",
@@ -644,8 +644,8 @@
     },
     {
       "branch": "feat/investor-continuation-reconciliation",
-      "head": "811343f3b1a63d73bd00a08ba2f1e40f02b122ed",
-      "inventory": 35
+      "head": "138ab83291c51609b5582e47f3c07df71f279fa4",
+      "inventory": 39
     },
     {
       "branch": "feat/investor-holding-lifecycle",
@@ -829,7 +829,7 @@
     },
     {
       "branch": "integration/backend-b01-acceptance",
-      "head": "69d988165e18e06ba5e57f6d4eb2a4c5362d9c72",
+      "head": "fdfb3a60b59fe1915c13fa6b558e136ee5352e9e",
       "inventory": 39
     },
     {
@@ -21733,81 +21733,643 @@
         "211_investor_posted_returns_receipt_projection.sql",
         "1729d452ea725b4ac75cb9dae090e9d94c1a1e8c"
       ]
+    ],
+    [
+      [
+        "000_uuidv7_compat.sql",
+        "503de67cd9e685a2f91472690bffd337289dad53"
+      ],
+      [
+        "001_foundation.sql",
+        "4dad841c2e07806dc76859626af07ec633d73671"
+      ],
+      [
+        "002_party_management.sql",
+        "af1b762ecaf9722a943f8207e19562cb5fe08a19"
+      ],
+      [
+        "003_common_services.sql",
+        "35ba42db11c5c0cda702e8d056aba56c0e52a454"
+      ],
+      [
+        "004_financial_engine.sql",
+        "0a143817bdd0a8b4b436970580eef81f8b3900ef"
+      ],
+      [
+        "005_trade_management.sql",
+        "5077b4d47869992357d5adad6f6106549cff16aa"
+      ],
+      [
+        "006_trade_finance.sql",
+        "a7c2a4f04c7259bccc4e178d15066a96e54c2c1a"
+      ],
+      [
+        "007_settlement.sql",
+        "cbf137e1632d1f21c7da2423d86072d1e90ab3a3"
+      ],
+      [
+        "008_integrity_hardening.sql",
+        "69c50b737b2bbd5f23b5d5081ec4efe57d4e5d7e"
+      ],
+      [
+        "009_typed_adapter_foundation.sql",
+        "62f206043ad5cc7962cb6707a770379e9c204a0b"
+      ],
+      [
+        "010_oidc_identity_binding.sql",
+        "c7961d369ec4b89edbe91ab71046d0c0137e15fa"
+      ],
+      [
+        "011_listing_review.sql",
+        "b298720c5f5a7949257367ee9964a045a775be4c"
+      ],
+      [
+        "012_listing_review_alias_fix.sql",
+        "ac52e9905d518f31581e931b342c8791288aacf6"
+      ],
+      [
+        "013_wallet_foundation.sql",
+        "e1f8691f687f5565c18683d209a70e4f1eba3c3f"
+      ],
+      [
+        "014_internal_funding.sql",
+        "b44175b3f5a0abd9eb9631f87d63968bdf45c1fa"
+      ],
+      [
+        "015_treasury_overdue_funding.sql",
+        "beeb4ee81fdacc61fd6838731973c0d7f4923f7e"
+      ],
+      [
+        "016_listing_terms_offers.sql",
+        "e6c2f1dc6dee3374388d0308e86240b8fd3e0c98"
+      ],
+      [
+        "017_listing_review_permissions.sql",
+        "56aaed650c3cdf1210e701c6a6d592622b35318a"
+      ],
+      [
+        "018_listing_final_approval.sql",
+        "e138a47b4e99e6d6c482d6b06f0462d714fb5a10"
+      ],
+      [
+        "019_financial_capability_roles.sql",
+        "24351f20791f3c151ae344e66f496ab80b53d164"
+      ],
+      [
+        "020_iam_registration_command.sql",
+        "2572a6a5d7a735a89df2ec14999195aabb3bdd41"
+      ],
+      [
+        "021_profile_assignment_commands.sql",
+        "bb8279f8c7d509b7925e14aaaa444d68c1d8bb18"
+      ],
+      [
+        "022_listing_decision_command.sql",
+        "fdc2feffd0f50a0c4fef5a328571d932e94bd2e9"
+      ],
+      [
+        "023_kyc_decision_command.sql",
+        "cccda38a0be6e98e3760f18a0c60781a47ec14d4"
+      ],
+      [
+        "024_manager_decision_command.sql",
+        "1b88c8c03606ba11b527daf3119f501ca8b9a35b"
+      ],
+      [
+        "025_kyc_check_command.sql",
+        "987d6c1047253e1505dde2a3a453623d3656f9d9"
+      ],
+      [
+        "026_treasury_review_commands.sql",
+        "df2454288147f7f54df91d2a3522c77cae1cb493"
+      ],
+      [
+        "027_kyc_submission_commands.sql",
+        "fc99ecb8628c12b9359720cff4e4c7ece8683835"
+      ],
+      [
+        "028_manager_submission_command.sql",
+        "1a0146c54c129c30ab2362d839a9dbe8253aabcf"
+      ],
+      [
+        "029_draft_application_command.sql",
+        "e6103ad28232e0d62312a70b2d62020a715b980d"
+      ],
+      [
+        "030_listing_draft_command.sql",
+        "ec14d528aaf9fd30f22f3d74f45ec10338546c3c"
+      ],
+      [
+        "031_listing_plan_command.sql",
+        "521499b5e212ff891b47caed96a84b1c06d82df5"
+      ],
+      [
+        "032_listing_submission_command.sql",
+        "968738d1096a1dc6b5cca6198123b286876260ee"
+      ],
+      [
+        "033_listing_recovery_commands.sql",
+        "d2cd11cf94cdbccf95c2de663eb39aa3bfaad8eb"
+      ],
+      [
+        "034_market_assessment_command.sql",
+        "25d5a1d42b574ad801edbbafb11e82f59d56f830"
+      ],
+      [
+        "035_listing_terms_commands.sql",
+        "a3cfad0b36dd149f1716040cf376057f90ff1778"
+      ],
+      [
+        "036_onboarding_runtime_capability.sql",
+        "653352f6931f78450415641392187101759d2769"
+      ],
+      [
+        "037_staff_review_runtime_capability.sql",
+        "2fb46e383380f1be7c112f759b11a00aff97467b"
+      ],
+      [
+        "038_trade_runtime_capability.sql",
+        "7802b5584ba9d1a1fb278b97f9ecd37933ea7e2c"
+      ],
+      [
+        "039_deferred_ledger_trigger_context.sql",
+        "d4d1bf65125bec962f76098e1da7e0d8860ca9fe"
+      ],
+      [
+        "040_investor_read_capability.sql",
+        "c146d0df288d9c2828f486a90466a96e14afc59f"
+      ],
+      [
+        "041_registration_lifecycle.sql",
+        "538ff5f734298e2ae72a90bc847641a5a7240911"
+      ],
+      [
+        "042_listing_return_lifecycle.sql",
+        "5e3ee1ed011111a8222b64f7ea7fe6657cefa290"
+      ],
+      [
+        "043_registration_review_read.sql",
+        "955e0c5fbca873db1eceaf6a99748425aa4cff07"
+      ],
+      [
+        "044_deal_broker_exposure.sql",
+        "000723a3952811e8ac62db78b6d49575a2d4fd3d"
+      ],
+      [
+        "045_master_data.sql",
+        "9eb648d2d472d60b7adc30f6e29e31f31a0d464a"
+      ],
+      [
+        "046_listing_lifecycle.sql",
+        "980ca3d44df702f5157177b106f36deffe414d87"
+      ],
+      [
+        "047_staff_iam.sql",
+        "f0e94755b2bb7938cc75f51dcfea1a5d9b064d49"
+      ],
+      [
+        "048_investor_kyc_profile_consent.sql",
+        "c4bb98ab28d67c9d91abfc4122d74b841f22c6bd"
+      ],
+      [
+        "049_approval_history.sql",
+        "a5f223c484c4eaee061e88599493b6794cab9370"
+      ],
+      [
+        "050_investor_read_completion.sql",
+        "b77a5b283d7a5a8c246ae17b07642b79b54d54d3"
+      ],
+      [
+        "051_wallet_funding_validation.sql",
+        "c0c3b89b8bd468deeb7fad1dc89f2144db19fb8b"
+      ],
+      [
+        "052_listing_evidence_access.sql",
+        "5e35617ff1dc91dba925fcac1293d9236f6e7a05"
+      ],
+      [
+        "052_treasury_management.sql",
+        "130408996c1a3dfc7f6097e4bda14fbe1365206c"
+      ],
+      [
+        "053_shareholder_administration.sql",
+        "b76407c9e7f3cb68b8c78fdad226e3908e9f0d7d"
+      ],
+      [
+        "054_listing_cancellation_refunds.sql",
+        "9a33792e3ead3af534c21801b0423abef28e52d8"
+      ],
+      [
+        "055_withdrawal_management.sql",
+        "4c2e34e7af22101e88a80cac2e3ac950bd303f1f"
+      ],
+      [
+        "056_shipment_execution.sql",
+        "6264bfe850133fb26d5c844ca9f67561e35752f6"
+      ],
+      [
+        "057_shipment_expenses.sql",
+        "9ab3d04a58147bba11b169db552a609e9b64015e"
+      ],
+      [
+        "058_kyc_evidence_recovery.sql",
+        "bb8dc1b5e632a9e880df42a59ff2e01a0c351618"
+      ],
+      [
+        "059_shareholder_review_controls.sql",
+        "4ee0aa830c4631c1a6c6fc903075410f6abf2d37"
+      ],
+      [
+        "060_shipment_sales_foundation.sql",
+        "c9fc83cf776bb84ab6dcb7003e96212ddf99dc7b"
+      ],
+      [
+        "061_sale_proceeds_utilization.sql",
+        "d8ee3317beaf9ea30fda2975c302fea7d0037199"
+      ],
+      [
+        "062_shareholder_classification.sql",
+        "ba33fad7696ccf82bbc662f1d70b55e23bc09373"
+      ],
+      [
+        "063_shareholder_waiver_funding.sql",
+        "7a3a225ce5fea4c401cd08bce545c2c456ddd175"
+      ],
+      [
+        "064_treasury_overrun_funding.sql",
+        "c010f3316538e34bdd92dbbb4563a24c1c21d10e"
+      ],
+      [
+        "065_shipment_amendments.sql",
+        "1a1358e013490932998a9d0221ce506edce7c4a8"
+      ],
+      [
+        "066_investment_review_binding.sql",
+        "d13818f0d7df4fa7a0f4f52aa43af416d10b7c51"
+      ],
+      [
+        "067_admin_overrun_workbench.sql",
+        "033c01cde589b16c9a097971971cd341dcf2f8bc"
+      ],
+      [
+        "068_admin_sales_commands.sql",
+        "8f5f7f82eef5c6f411f3a3424075a23b265d0ef1"
+      ],
+      [
+        "069_staff_kyc_check_read_model.sql",
+        "f4821fbcfd8ffffb46205c48683967b41524596b"
+      ],
+      [
+        "070_investor_withdrawal_review.sql",
+        "5e55664b43801b668d9ad4409261b6f704688cd6"
+      ],
+      [
+        "071_investor_notification_inbox.sql",
+        "a6b64cbd18fe183e7112073a8c3ae98dfa8ff8ee"
+      ],
+      [
+        "072_investor_equity_read.sql",
+        "cf0836b95c43afba2d213ac5fa4c70c075a15ec6"
+      ],
+      [
+        "073_investor_top_up_history.sql",
+        "2080e3d2dfd8391d2b3f27e815ad52efdbe02568"
+      ],
+      [
+        "074_admin_staff_iam.sql",
+        "6b235ecaed6dcd05ab34f9bfcfcf70e6dc81c14d"
+      ],
+      [
+        "075_admin_review_queue_page.sql",
+        "b1ed1481d82c6a3b1ff453132ae1ed814b006adc"
+      ],
+      [
+        "076_admin_deal_broker_lifecycle.sql",
+        "31bd5b587764013ae9834a4c9e256c5a56cbda80"
+      ],
+      [
+        "085_admin_audit_search.sql",
+        "12ba44866cec7728dac43831cf1155c96ae3a541"
+      ],
+      [
+        "086_admin_staff_notification_inbox.sql",
+        "aedc9e73a5567f77de936f01262d1e6f764dbc75"
+      ],
+      [
+        "110_outbox_worker.sql",
+        "e8bdc18aa376cc66e9a13ed3a9490fffb08f7f64"
+      ],
+      [
+        "111_management_reporting.sql",
+        "525b169b883256e9e255307b2187db2ea775d858"
+      ],
+      [
+        "112_outbox_registration_notifications.sql",
+        "9f6a19e2b70e2f0cd173ced6c1a956b92b393daa"
+      ],
+      [
+        "113_domain_reporting.sql",
+        "97201fa2a252bb96d820420251af28d32da98ab5"
+      ],
+      [
+        "114_settlement_diagnostic_revisions.sql",
+        "19ba141e2ca479a3b44975c65f040c267de862d4"
+      ],
+      [
+        "115_worker_queue_isolation.sql",
+        "2dd7bbc126009b002ece016f89facb1697516b56"
+      ],
+      [
+        "116_financial_broker_reporting.sql",
+        "f68531a8a4a95b703b43f081f25e9fc6f1605023"
+      ],
+      [
+        "117_worker_local_dispatch.sql",
+        "2c215c6e5ff012cbf49bc1cfd483d9a67fda31e6"
+      ],
+      [
+        "118_listing_activity_reporting.sql",
+        "7078db9df50de2d322f750c14c17ad47741694cd"
+      ],
+      [
+        "119_settlement_diagnostic_review.sql",
+        "34f58523bb5cfc010bac4eab3884bb26e016ec23"
+      ],
+      [
+        "120_worker_financial_event_dispatch.sql",
+        "677ed003a60bece61bea38f46fb7b475e5fe782f"
+      ],
+      [
+        "121_reconciliation_diagnostic_history.sql",
+        "31174676ce555e67933ae876b47235dd77ffc620"
+      ],
+      [
+        "122_financial_activity_reporting.sql",
+        "23fc8e47a9b3058b3816cc4b30b6578aa3276a08"
+      ],
+      [
+        "123_domain_notice_events.sql",
+        "6a85140a6690679d071cf9dbcc89a3157de103c9"
+      ],
+      [
+        "124_operational_activity_reporting.sql",
+        "582abe0f02423060cea08c4ce02abed2db71dfd9"
+      ],
+      [
+        "125_settlement_preparation_check.sql",
+        "f12c7781ba498d2f7c82b3a389bfc632468cae68"
+      ],
+      [
+        "126_treasury_export_jobs.sql",
+        "8b96120b5eb7352241d16f1537b98274a42bd159"
+      ],
+      [
+        "127_treasury_export_job_discovery.sql",
+        "0842cf48826eb04f919f7e98ac9db6b314ded92a"
+      ],
+      [
+        "128_settlement_diagnostic_integrity.sql",
+        "6cf9ffbfb11f409950ba11cb0a634e7409c9eca7"
+      ],
+      [
+        "129_external_delivery_evidence.sql",
+        "61cc4944858bc143454c642129794548caf7d0b5"
+      ],
+      [
+        "130_reconciliation_diagnostic_retrieval.sql",
+        "4f655ee42aa7f56e42efbf3df2b5fa1845282181"
+      ],
+      [
+        "131_treasury_export_processor_capability.sql",
+        "547524929f14772329f03d085ce4c2affb1f57d9"
+      ],
+      [
+        "132_legal_consent_commands.sql",
+        "569d72470976a5ae2cd4d49b741fa24c92fe56f4"
+      ],
+      [
+        "133_payment_diagnostic_evidence.sql",
+        "d5dbcb88890849edee46c2f200a473a00c8a7212"
+      ],
+      [
+        "134_own_effective_legal_consent.sql",
+        "2fcadb2746e186d1d6c3e4304d64d55392f3da80"
+      ],
+      [
+        "135_own_legal_consent_history.sql",
+        "56000304149fbed18f3437fac5d8d228e00050b4"
+      ],
+      [
+        "136_legal_document_lifecycle.sql",
+        "e3a6c64a4b13dcd7f4123e98d020218f96aada01"
+      ],
+      [
+        "137_common_service_command_receipts.sql",
+        "4652cda0731e7eea44a531612ed2069cb56a77d8"
+      ],
+      [
+        "138_own_application_comment_history.sql",
+        "f19cc864db34710ed4473a700c395b2c34d14186"
+      ],
+      [
+        "139_outbox_queue_health.sql",
+        "f5eedc5f312ff5fe1d5e82c7f5c13f627fb7c907"
+      ],
+      [
+        "140_staff_application_comments.sql",
+        "1fef8ab609f30708859088efcfe1ad609601ddcc"
+      ],
+      [
+        "141_amendment_aware_operations_reporting.sql",
+        "40ec2d6b98f06bacd159bfacf3e57b4bb723639c"
+      ],
+      [
+        "142_shipment_change_notices.sql",
+        "80edfbfce6eb2ed0fbffd71cdc12752ad84b86f6"
+      ],
+      [
+        "143_investor_core_read_models.sql",
+        "23806ccac834af9b310c755b3d6e06d869638ec2"
+      ],
+      [
+        "144_owner_configuration_catalogue.sql",
+        "beeba82e20e2481d201c99f414be055389270ef1"
+      ],
+      [
+        "145_admin_batch2_review_models.sql",
+        "d31590329480580dcc7b3c4f48dba3bcdacb334d"
+      ],
+      [
+        "146_definer_search_path_hardening.sql",
+        "1ba7cf8a5ba593381d0a54d7bcf5768832550663"
+      ],
+      [
+        "147_expense_evidence_upload.sql",
+        "b5fd8f85bb99617b987e31e74734cc06901da252"
+      ],
+      [
+        "148_investor_verified_bank_pagination.sql",
+        "4b826519881b21802820f3d6a3742b3444dbfaa6"
+      ],
+      [
+        "151_investor_recent_activity.sql",
+        "a3344c1a4e1613486a754ed813c6cd291a7ed460"
+      ],
+      [
+        "152_party_bank_accounts.sql",
+        "52d09c95ace4ff45acd2a6d71f3d43a009efb6e2"
+      ],
+      [
+        "153_manual_topups.sql",
+        "fa4335fa0b6ce735d799cb1ea71bf8a05690e658"
+      ],
+      [
+        "154_manual_withdrawal_payouts.sql",
+        "afae3ab82a7234509802e46c64b5824cd2c66648"
+      ],
+      [
+        "155_manual_topup_reversals.sql",
+        "f475e6dd087aed46559b7f312764c843f00825bc"
+      ],
+      [
+        "156_manual_topup_history.sql",
+        "10f32a93cf899499fd1f6794452f60d33d284b6d"
+      ],
+      [
+        "157_manual_bank_notices.sql",
+        "f3a9a907f7486e2ff9a49208018f32c1f58babd0"
+      ],
+      [
+        "158_manual_topup_review.sql",
+        "2e0b0c083146df9de86547e4b0f571548f14a415"
+      ],
+      [
+        "159_manual_payout_review.sql",
+        "6a6ce9c2d556a0608927970948f29a494a4e6d51"
+      ],
+      [
+        "160_manual_bank_access_log.sql",
+        "61b26a158dc782d39d4d6e48aadfbe9eadb3e397"
+      ],
+      [
+        "161_manual_bank_updated_at.sql",
+        "679623180f59697b73d1c3f28ae164127b05fbaf"
+      ],
+      [
+        "190_investor_withdrawal_outcome.sql",
+        "0fc54910a87dd03b11d75cfb1fefe833de31cb9e"
+      ],
+      [
+        "191_investor_topup_ledger_receipts.sql",
+        "fd7690f1e6e839d8fb96f2f6aa1a8112c88cf564"
+      ],
+      [
+        "192_investor_withdrawal_payout_receipts.sql",
+        "6d929d2925ff2b6ea466b04867ee15878ea333fb"
+      ],
+      [
+        "193_investor_bank_verification_history.sql",
+        "684d0ae2e4c85578751ed68b0e162a82b76d99b5"
+      ],
+      [
+        "194_investor_default_bank_preference.sql",
+        "c3110ee13fc16258fb0bfda20fe8b298ea8c247b"
+      ],
+      [
+        "195_investor_bank_history_archive.sql",
+        "f0a3282af3161e3c866e2cadca6c416451a52e61"
+      ],
+      [
+        "196_investor_bank_branch_and_country.sql",
+        "3e36f7571b46f97d0642ef714ce784699fac6a1f"
+      ],
+      [
+        "197_investor_bank_return_and_correction.sql",
+        "21801b059fa8e265e34b00fc2f00ce26b7f02fd9"
+      ],
+      [
+        "198_settlement_preparation_evidence.sql",
+        "975389b6421d9b6f828238288145e8457120c587"
+      ],
+      [
+        "199_financial_command_outcome_discovery.sql",
+        "4bf8a7003a34716914fcb40dce25afd0d0b610a1"
+      ],
+      [
+        "200_settlement_expense_liability_evidence.sql",
+        "a3d110521caa453f97d7283ec32b1b124986c675"
+      ],
+      [
+        "201_settlement_v11_allocation_candidates.sql",
+        "3a310973eac9b180ae34097f1a48b287e7cba55e"
+      ],
+      [
+        "202_listing_expense_retention_guard.sql",
+        "01aca86fab81a5cf5fd512afe7a19115294c038b"
+      ],
+      [
+        "203_settlement_v11_correction_evidence.sql",
+        "b4eaa6703f0bad37899cfff59260adecfd270e53"
+      ],
+      [
+        "204_settlement_v11_recoverable_recognition.sql",
+        "36a210d9606bc301218c96cb2801a650547b9ad7"
+      ],
+      [
+        "205_settlement_v11_late_recovery.sql",
+        "9c5351efba8e55feef03cf7d5f23182e2aa9376d"
+      ],
+      [
+        "206_settlement_v11_late_recovery_execution.sql",
+        "604edbb747b277a76beeefe0ed2eb2589451fd92"
+      ],
+      [
+        "207_settlement_v11_post_settlement_receipts.sql",
+        "6d76e6e3e8b83922c51039c377db07b8f62dbe80"
+      ],
+      [
+        "208_settlement_v11_general_financial_approval.sql",
+        "1fe5c4d36acec5bb33b30d71c63df93b85b647fa"
+      ],
+      [
+        "209_settlement_v11_atomic_execution.sql",
+        "6e6572b509da791a8f7d9952f925286f720eafa1"
+      ],
+      [
+        "210_settlement_v11_scoped_writer_synchronization.sql",
+        "89a95064b1f926eb17ea1c4d57f0b8b7db767e4d"
+      ],
+      [
+        "214_investor_withdrawal_command_fence.sql",
+        "74237971013befccee8162ef8e9009e6238446cf"
+      ]
     ]
   ],
   "coverage": {
     "branchCount": 179,
     "changedSinceScan": [
       {
-        "branch": "docs/full-platform-target",
-        "head": "ce1d696cd3241be572e8bfa908237f7b59a85d44",
-        "files": 151,
-        "maxNumericId": 210
-      },
-      {
-        "branch": "feat/admin-configuration-completion",
-        "head": "aa2c40e139d86c9ee62406dae1c12c00023a6abe",
-        "files": 153,
-        "maxNumericId": 210
-      },
-      {
         "branch": "feat/backend-a03-banking",
-        "head": "401da782a298642559f6100e1b680ef5dbf7d9e4",
-        "files": 151,
-        "maxNumericId": 210
-      },
-      {
-        "branch": "feat/backend-a04-security",
-        "head": "8276b655443773fa12e5fbdee7a9fec181f64ac8",
+        "head": "118c270209cee9d750d5605de7b107af4030935f",
         "files": 152,
-        "maxNumericId": 213
+        "maxNumericId": 214
       },
       {
-        "branch": "feat/backend-a05-api-contracts",
-        "head": "c32425a81a07139f4dc804574e884a3373fea9b8",
-        "files": 152,
-        "maxNumericId": 211
-      },
-      {
-        "branch": "feat/backend-a06-notifications",
-        "head": "1a94556bce66bcae67e8431feb9aa5a63c418a21",
-        "files": 151,
-        "maxNumericId": 210
-      },
-      {
-        "branch": "feat/backend-a09-legal",
-        "head": "394e5f3e50f4d78df35dfd40d38b18b82b6acc51",
-        "files": 151,
-        "maxNumericId": 210
-      },
-      {
-        "branch": "feat/backend-batch4b-financial-completion",
-        "head": "2b64eb54f13057ed14e0b43aee27a3326ab7549c",
-        "files": 151,
-        "maxNumericId": 210
-      },
-      {
-        "branch": "feat/investor-accelerated-a03",
-        "head": "5e9707b9161adf8afaba37094fe00353dc1f1ca5",
+        "branch": "feat/investor-continuation-reconciliation",
+        "head": "138ab83291c51609b5582e47f3c07df71f279fa4",
         "files": 151,
         "maxNumericId": 210
       },
       {
         "branch": "integration/backend-b01-acceptance",
-        "head": "69d988165e18e06ba5e57f6d4eb2a4c5362d9c72",
-        "files": 151,
-        "maxNumericId": 210
-      },
-      {
-        "branch": "phase1/local-investor-journey",
-        "head": "3506db7a723c53aac17fcacce3332fe8e183ef4c",
+        "head": "fdfb3a60b59fe1915c13fa6b558e136ee5352e9e",
         "files": 151,
         "maxNumericId": 210
       }
     ],
     "unresolved": [],
-    "maxNumericId": 213,
-    "uniqueSets": 66,
+    "maxNumericId": 214,
+    "uniqueSets": 67,
     "mainHead": "a9b768bd3acb35f2553dc9e1a5be38d0cefd53eb",
     "mainFiles": 151,
     "historicalNumberVariants": [
@@ -21840,7 +22402,7 @@
     "legacyStandaloneSchemaBranches": 2,
     "initialScanCount": 172,
     "activatedSameMainBranches": 5,
-    "priorInventoryBlob": "9a412649f39900890c21db932bea49ed9c132ac1",
+    "priorInventoryBlob": "996a94c6af774c620740fc9d09ccfba426be794c",
     "observedAt": "2026-12-15T00:50:02+05:30"
   }
 }

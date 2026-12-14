@@ -266,3 +266,57 @@ Owner-directed B01 review of #150 request 7710691627. Accepted main a9b768bd3acb
 ## Seventh coordination checkpoint — 2026-12-15, A03 protected registry
 
 A03 request 7711447889 reviewed at exact A03 HEAD 118c270209cee9d750d5605de7b107af4030935f, migration 214 blob 74237971013befccee8162ef8e9009e6238446cf. Actual PG17/18 281/281, 16 database jobs and 20 API tests passed; no generated drift; late 070/214 financial-state preservation passed. B01 adds withdrawal_command_fences to the existing protected relation union without removing prior configuration/evidence paths. Shared db.ts and runtime-privileges.test.mjs remain B01 owned; all 20 other active PR changed-path inventories inspected. Existing #121/#124 db.ts overlap remains coordinated under previous sole-writer union decision. Regression checks the query and real restricted-login rejection of table/column write grants in disposable CI, restoring grants afterward; if migration 214 is absent, uses only a catalog fixture and drops it. Actual combined producer/guard integration still requires the integrated candidate. No migration imports or HTTP exposure. Owner explicit abandonment/gate-off UX decision and A01/A04/A05/A06/Investor/Broker independent reviews remain outstanding. Preserve all staging/provider/legal/policy residuals. Fresh CI required.
+
+
+## Eighth B01 coordination decision — 2026-12-15, A06 inbox and worker reservations
+
+Owner-directed review #155 request 7710927152. B01 prior fdfb3a60b59fe1915c13fa6b558e136ee5352e9e; main a9b768bd3acb35f2553dc9e1a5be38d0cefd53eb; A06 exact 1a94556bce66bcae67e8431feb9aa5a63c418a21. All 21 active PR file inventories inspected: no competing backend writer on the 29 existing paths below; #147 historical A06 tracker copy must retain current #155 evidence at integration. Investor #144/#135 both edit inbox_cubit.dart, notifications_page.dart and notification_inbox_test.dart: freeze overlapping changes until explicit single-writer handoff; no Investor changes in B01. #144 data/inbox.dart remains separate. A09 existing readiness-probe/request-telemetry paths stay A09; no A09 activation or shared configuration changes implied.
+
+| Exact additional path | Sole writer | Main blob |
+|---|---|---|
+| `production/backend/src/notification-templates.ts` | A06 #155 | `a67f7bed1b55aaee39e96d148f653fdae464b67c` |
+| `production/backend/src/external-notification-port.ts` | A06 #155 | `830d9889733c7fc3be3503acdac2914e11a19976` |
+| `production/backend/src/domain-notice-worker.ts` | A06 #155 | `f9a8eb3115ef3bc1f4679028ea9aff670195d550` |
+| `production/backend/src/financial-notice-worker.ts` | A06 #155 | `db6ea3a4a4333c78aad6115544d281cd864ee0a4` |
+| `production/backend/src/local-worker-service.ts` | A06 #155 | `cc026978239ae3b0ebfafd600d05d493b24032a6` |
+| `production/backend/src/outbox-loop.ts` | A06 #155 | `76401716290b2fefbd6fcf353d9d3252e0e96234` |
+| `production/backend/src/outbox-queue-health.ts` | A06 #155 | `f1aac5d4c7791be6b781d4e0238989c71b33eb24` |
+| `production/backend/src/outbox-worker.ts` | A06 #155 | `9710ae2a86189af0e1829e3174774896587ecc60` |
+| `production/backend/src/worker-entry.ts` | A06 #155 | `4c01a8236b60a50a132e974d0001d72334e4d3b7` |
+| `production/backend/src/worker-main.ts` | A06 #155 | `f9187e3d913d7b0a2f2839436a3c8587db9b5fd7` |
+| `production/backend/src/worker-runtime.ts` | A06 #155 | `1a04db5456ea35bf04114ecb964716e532eec6fe` |
+| `production/backend/src/worker-telemetry.ts` | A06 #155 | `08c49a267ee364d12612b4456c306e86d80bff32` |
+| `production/backend/tests/notification-inbox-projection.test.mjs` | A06 #155 | `bbb49080c3243cf14151ef55a3b66d066ae54ea0` |
+| `production/backend/tests/notification-templates.test.mjs` | A06 #155 | `d8699408ca7656f7ec0131da61dbb8fff58adb1b` |
+| `production/backend/tests/domain-notice-worker.test.mjs` | A06 #155 | `e18ff1d86ad0a5fab7d65662531a28d9a69aba7a` |
+| `production/backend/tests/financial-notice-worker.test.mjs` | A06 #155 | `76b9a287d3bd76c5f6d3a4c5feb012150b2a0be3` |
+| `production/backend/tests/local-worker-service.test.mjs` | A06 #155 | `6689a1fb674413c9d24f5cb2998bd1f927b338c7` |
+| `production/backend/tests/outbox-loop.test.mjs` | A06 #155 | `4b8993540ee3c3a821157f24fec74acf9d29f77c` |
+| `production/backend/tests/outbox-queue-health.test.mjs` | A06 #155 | `cc2cdaa27faca095677a39e976fcdb8f828b8772` |
+| `production/backend/tests/outbox-worker.test.mjs` | A06 #155 | `b0032b2f4e20f685ef0a97c9c6b979ca5be27aa3` |
+| `production/backend/tests/restricted-worker-login.test.mjs` | A06 #155 | `782579e34a3d45539cfbca131af61fb3f4022cc6` |
+| `production/backend/tests/worker-runtime.test.mjs` | A06 #155 | `c2febca22f8a132691a01c9f7445e4dafbefc61a` |
+| `production/backend/tests/worker-telemetry.test.mjs` | A06 #155 | `d92cfb67e8ddf1eeeaf2e3540c64b1a42a2f9954` |
+| `database/tests/074_outbox_worker_smoke.sql` | A06 #155 | `94c4a28aac8739f66a5fb574c2cc450ef715c84f` |
+| `database/tests/079_worker_queue_isolation_smoke.sql` | A06 #155 | `a8fee86fa50dd44da584940bab835e7a92dd7ea1` |
+| `database/tests/081_worker_local_dispatch_smoke.sql` | A06 #155 | `e58496551948a224bf2826e5fd1bd6710c7346af` |
+| `database/tests/084_worker_financial_notice_smoke.sql` | A06 #155 | `f4d9f8e0fc1dbeff16cbdda0fc8ed5b4a3958912` |
+| `database/tests/086_admin_staff_notification_smoke.sql` | A06 #155 | `50f7061f90a2edb8528ca4f88a2eccca6c4d78b2` |
+| `database/tests/139_outbox_queue_health_smoke.sql` | A06 #155 | `7a6da944b2a45b9d20203f9b9585c90674f209b8` |
+| `production/backend/tests/staff-notification-inbox-projection.test.mjs` | A06 #155 | New dedicated test path, absent on main and active PR lists |
+
+Grant all 29 existing paths and one new dedicated test path, in addition to prior A06 leases. Limit worker-telemetry/outbox-queue-health to existing non-sensitive worker metrics, fixed family semantics, no new exporter/alert/SLO policy; coordinate A09 before changing shared metric contracts. Worker entry/main/runtime/local service changes only existing restricted capabilities, bounded polling, rollback/retry and shutdown, no deployment/config/secret changes. External notification port/templates may implement fail-closed validation/disabled or approved synthetic test adapters only; no real provider activation, consent rule or preference invention. Domain producers remain A01/A02/A03/A05/A08-owned; A06 verifies event/dedupe/recipient interfaces and does not rewrite domain code. Shared app.ts, db.ts, package/CI, schemas remain B01 or existing coordinated owners. No wildcard grant.
+
+### Additive migration reservation 215
+
+179 current retained refs, 176 unchanged from prior complete 179-head inventory; three moved (#150, #135, #152), no removals. Re-read all three migration directories; max authored 214, only A03 214 added (74237971013befccee8162ef8e9009e6238446cf). 211/212/213/214 reserved as before. No 215 issue/PR migration matches. Fresh staging read-only receipt comparison 51/51 identical in version/name/count/hash both directions vs 89183ad2982e3645dba7bb771d0d01f81eee3b9f; historical 39 exact numbered 001–039 and bootstrap discrepancy remain. No schema equivalence or live migration authority. Full updated retained inventory committed.
+
+| Exact additive path | Sole writer | Exact existing signatures |
+|---|---|---|
+| `database/migrations/215_investor_notification_inbox_consistency.sql` | A06 #155 | `public.investor_inbox(uuid,uuid,boolean)`, `public.investor_notification_read(uuid,uuid)` |
+
+B01 grants 215 as bounded internal additive CREATE OR REPLACE candidate only. 071 remains immutable. Actual 071 inbox counts unread then selects page in separate statements of VOLATILE function (possible different snapshots); use one statement snapshot or STABLE read implementation with same exact own-recipient, delivered in_app, unread filtering, UUID descending exclusive cursor, 50+1, string unreadCount and four existing metadata fields. Preserve null/invalid filter behavior, cursor compatibility and no new kinds/data. Read acknowledgement currently checks active customer before separate UPDATE; serialize active actor authorization with mutation using reviewed compatible user/party lock order, fail closed on revoked/contended actor; do not widen eligibility or invent new party-status requirement. Preserve own delivered in_app only, not-found behavior, original first readAt, exact replay, no new delivery/audit/outbox effects or raw table grants. Existing HTTP shape unchanged. A06 own notifications.ts may wrap read acknowledgement and validated projection in existing tx helper so malformed receipt cannot commit; preserve error mapping and no shared db changes. Coordinate A01 on lock ordering and Investor #144 on contract; A04/B01 generated API changes not authorized. SECURITY DEFINER fixed pg_catalog,public,pg_temp, current owner and trade EXECUTE only; verify effective ACL including PUBLIC/other capabilities, no provider or financial gate changes. Actual PG17/18 restricted-login tests for actor revocation/contention, count/page snapshot, concurrent read replay, cross-actor denied, malformed response rollback, no notification side effects beyond intended readAt. Review all late-upgrade fixtures for dependencies; no original migration edits. Staff inbox SQL, bulk read, preferences, device tokens, provider consent and new signatures remain separately pending. This is B01 candidate authorization, not independent acceptance.
+
+### Exact-head evidence and handoffs
+
+B01 fdfb3a60b59fe1915c13fa6b558e136ee5352e9e PG17 49374932543 job 151957537809 and PG18 49374932429 job 151957537329 both 282/282, actual real restricted-login table/column grant rejection passed, no skipped. Standalone fixture only, actual 214+guard integrated acceptance remains open. DB 49374932498 16/16 and API workflow 49374932552 success. Nine workflows success, Investor Web gate failure pending log verification here; selected iOS 151957800537 queued at inspection, not passed. No confirmed B01 failure corrected. A06 PG18 prior 49370487564 job 151941641100 279/280, sole failure unchanged settlement-v11-reserve-transfer.test.mjs:47 could not obtain lock on public.user_roles. Do not weaken settlement test or assume A06 causation; investigate/retest via next substantive candidate and coordinate A05/B01 if reproducible. A03 owner explicit abandonment/gate-off UX and independent A01/A04/A05/A06/Investor/Broker approvals remain unresolved; no HTTP fence exposure. All canonical A01–A10 requirements, POL-15, provider/operational/legal/staging/financial blockers and original branches preserved. No live SQL or financial changes, no skip CI or merge.
