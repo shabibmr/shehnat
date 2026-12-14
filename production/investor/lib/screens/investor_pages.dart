@@ -69,6 +69,8 @@ class _KycStatusView extends StatelessWidget {
           },
         ),
         const SizedBox(height: 12),
+        if(context.watch<AccessBloc>().state.canOpenWalletCommands)
+          ScreenButton(label:'Set up verified bank accounts',onPressed:()=>context.push('/profile/bank-accounts')),
         ScreenButton(label: 'Refresh status', onPressed: () {
           context.read<ReadBloc<RegistrationStates>>().add(const ReadRequested());
           context.read<AccessBloc>().add(const AccessRefreshRequested());

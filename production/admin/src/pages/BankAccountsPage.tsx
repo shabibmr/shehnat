@@ -18,8 +18,8 @@ export function BankAccountsPage(){
  return <Page title="Bank accounts">
   <p className="muted">Check each account against its proof document. Money can be sent only to a verified account. Opening an account is recorded in the audit log.</p>
   <label className="field"><span className="label">Status</span>
-   <select value={status} onChange={e=>{const v=e.target.value;if(v==='pending'||v==='verified'||v==='rejected'){setStatus(v);reset([null]);}}}>
-    <option value="pending">Waiting for verification</option><option value="verified">Verified</option><option value="rejected">Rejected</option>
+   <select value={status} onChange={e=>{const v=e.target.value;if(v==='pending'||v==='verified'||v==='rejected'||v==='returned'){setStatus(v);reset([null]);}}}>
+    <option value="pending">Waiting for verification</option><option value="verified">Verified</option><option value="returned">Returned for correction</option><option value="rejected">Rejected</option>
    </select></label>
   {q.isPending?<Loading/>:q.error?<ErrorNote error={q.error}/>:<Card title="Accounts">
    {q.data.items.length===0?<Empty>No accounts with this status.</Empty>:<div className="table-wrap"><table className="table">
@@ -39,9 +39,9 @@ function BankAccountReview({id,onClose}:{id:string;onClose:()=>void}){
  // Full account numbers are never cached after the panel closes.
  const q=useQuery({queryKey:['bank-account',me.id,id],queryFn:()=>bankDetail(id),retry:false,gcTime:0,staleTime:0,refetchOnWindowFocus:false});
  const [reason,setReason]=useState('');
- const [action,setAction]=useState<'verify'|'reject'|null>(null);
+ const [action,setAction]=useState<'verify'|'reject'|'return'|null>(null);
  const save=useMutation({
-  mutationFn:({version,action}:{version:number;action:'verify'|'reject'})=>decideBankAccount(id,{version,action,reason:reason.trim()}),
+  mutationFn:({version,action}:{version:number;action:'verify'|'reject'|'return'})=>decideBankAccount(id,{version,action,reason:reason.trim()}),
   onSuccess:onClose,
   onSettled:()=>Promise.all([qc.invalidateQueries({queryKey:['bank-accounts',me.id]}),qc.invalidateQueries({queryKey:['bank-account',me.id,id]})]),
  });
@@ -53,6 +53,7 @@ function BankAccountReview({id,onClose}:{id:string;onClose:()=>void}){
     <label className="field"><span className="label">Reason (required)</span><textarea rows={3} maxLength={1000} value={reason} disabled={save.isPending} onChange={e=>setReason(e.target.value)}/></label>
     {action===null?<>
      <button type="button" className="btn btn-primary" disabled={!reason.trim()||q.isFetching} onClick={()=>setAction('verify')}>Verify account</button>{' '}
+     <button type="button" className="btn btn-secondary" disabled={!reason.trim()||q.isFetching} onClick={()=>setAction('return')}>Return for correction</button>{' '}
      <button type="button" className="btn btn-danger" disabled={!reason.trim()||q.isFetching} onClick={()=>setAction('reject')}>Reject account</button>
     </>:<div role="group" aria-label="Confirm decision">
      <p>{action==='verify'?'Money can then be sent to this account.':'The party will see your reason.'}</p>
@@ -69,7 +70,7 @@ function BankAccountReview({id,onClose}:{id:string;onClose:()=>void}){
 export function BankAccountFacts({account}:{account:BankDetail}){
  const rows:[string,string|null][]=[
   ['Party',`${account.partyName} (${account.partyNumber})`],['Legal name',account.partyLegalName],['Account holder',account.accountHolderName],
-  ['Bank',account.bankName],['Bank country',account.bankCountry],['IBAN',account.iban],['Account number',account.accountNumber],
+  ['Bank',account.bankName],['Bank branch',account.bankBranch??null],['Bank country',account.bankCountry],['IBAN',account.iban],['Account number',account.accountNumber],
   ['SWIFT/BIC',account.swiftCode],['Decision reason',account.decisionReason],
  ];
  return <dl className="details">

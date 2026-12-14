@@ -279,6 +279,8 @@ Provider fees, settlement timing, refunds, chargebacks and payment finality must
 
 **Audit coverage:** GAP-040–048, DEP-09.
 
+**14 December 2026 — manual-bank overlay:** ADR 0025 and merged #133/#137 establish the approved interim staff-recorded USD route. Draft #138 reconciles all B05-01–20 in [Batch 05 matrix](docs/WALLET_FUNDING_BATCH05.md). Preserve gateway requirements and MB-02/03/46; no parent checkbox or release gate closed.
+
 ---
 
 ## Batch 06 — Dashboard, discovery and investment participation
@@ -1041,6 +1043,7 @@ The 15 batches retain all Issue #93 numbered requirements. B06-05 lacks an autho
 ### Batch 10 · period balance increment
 
 B10-15 extends the #129 date range with an actor-scoped ledger summary and change detection. Tests cover multi-entry journals, empty periods, posted holds, filtered continuation and exact reconciliation. Statement exports, receipt issuance, policy approvals, consolidated browser acceptance and staging UAT remain outstanding. No new migration or posting command.
+
 
 ### Batch 09 — PR #141 scoped engineering closure
 B09-09/20 partial: own posted distributions support UTC date filters, distribution/ledger reference search, optional loaded-date sorting, exact matching subtotal and typed English presentation. B09-01/03/10/21 partial on existing server-authorized read scope. B09-02/04–08/11–19/22 remain outstanding; no checklist item closed. IBD-14–21 retained pending authoritative contracts and approved policy reconciliation. EQ-01/04/07/09/12 partial; EQ-02/03/08/11 blocked; EQ-05/06/10 outstanding. No complete period statement, capital, Treasury exposure, Reserve allocation or execution claim. #135 overlaps TASKS.md, equity_pages.dart and investor_strings.dart: preserve both tracker histories, loaded-all subtotal and reference-order disclosure, integrate filter panel instead of duplicate row rendering; retain both sets of typed strings. #135 remains untouched. No financial activation or release acceptance.
