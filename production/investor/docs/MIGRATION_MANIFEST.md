@@ -1,10 +1,10 @@
 # Investor deployment migration manifest
 
-Source snapshot `ab0c1e1dac05f14e84365b8d284edb6b4ee465ca` on main, verified 12 December 2026. Scanned 117 branch heads including main. The inventory identifies repository SQL files. The operator must separately verify actual applied history and schema before any authorized staging upgrade.
+Source snapshot `a9b768bd3acb35f2553dc9e1a5be38d0cefd53eb` on main, refreshed 15 December 2026 from the SQL files in `database/migrations`. The inventory identifies repository files only. The operator-applied staging inventory is still unchecked, so DEP-03 stays partial. Comparing applied identities, checksums and schema with this manifest is Batch 14.
 
 ## Merged identities
 
-116 SQL files ordered by full identity. Both historical 052 files are intentional. Preserve full filenames, ordering and content. Dependency order at the tip is Backend 139–142, Investor 143, then Admin 144–145.
+151 SQL files ordered by full filename. Both historical 052 files are intentional. Preserve full filenames, ordering and content. Do not renumber. Highest numeric prefix on this snapshot is 210.
 
 | Full file identity | SHA-256 |
 |---|---|
@@ -124,16 +124,48 @@ Source snapshot `ab0c1e1dac05f14e84365b8d284edb6b4ee465ca` on main, verified 12 
 | `143_investor_core_read_models.sql` | `ec73952b4c67a0c5c9f380557271638b690818f1aad7d5318f9232214e3a8ad3` |
 | `144_owner_configuration_catalogue.sql` | `cce80eb84178f09b755432de85fe7c526a2c4d6350ff9208ef54489bfb279743` |
 | `145_admin_batch2_review_models.sql` | `55f773a6e46acaeb006bfa35abb6290b5ef9c7c9cf5e397ca822689087b9fc8d` |
+| `146_definer_search_path_hardening.sql` | `f942bcd305159ceac295a8133f2469986ed1a1e3ed5f2e1b442d16cf34069f2a` |
+| `147_expense_evidence_upload.sql` | `9db24ed667942a0ce955eb856f28f9553461045613d73e17c043f195b76078cc` |
+| `148_investor_verified_bank_pagination.sql` | `dcb1e94d760b28d503300f0b2de3c01b8b804ec3ddef059e24f94ba6ea7e173a` |
+| `151_investor_recent_activity.sql` | `5a075dd11e54118866497837689224a1e18961364ed37db74544f6f4e17d0776` |
+| `152_party_bank_accounts.sql` | `1cd5af3bc8000e0720b7a3bc266612afb4a688afecf0af44b1554b12701a6221` |
+| `153_manual_topups.sql` | `4f1dba6b4a361bdb2a8c61654cce5d01576c9d275f26c178eb56efd08a4271af` |
+| `154_manual_withdrawal_payouts.sql` | `c2805202201efc54c1b79e4b03f6d3ea7e6fe0cb48a62251c04117d3345b8fa0` |
+| `155_manual_topup_reversals.sql` | `788d90a14cf479e61bef399be98537a87c0832413f1437cc0f7c351dd265cc66` |
+| `156_manual_topup_history.sql` | `c34c5302adfe1d4a7cfea48a164ce8576fd0b32346f980753baaea182db2a726` |
+| `157_manual_bank_notices.sql` | `94e498fee260af91c6837e94e267b4c4f0af491e2c4e6ffb152bc24b9c3939f7` |
+| `158_manual_topup_review.sql` | `a4e01b0dc851f4f69c53f117650f368ee6368b6c28c04c59de830db6d1da2155` |
+| `159_manual_payout_review.sql` | `b5d759ea8adbeba79eed90f4be34fdb82ccc79ddfacb98065f58c3bca4574855` |
+| `160_manual_bank_access_log.sql` | `d63b11f4d4221cf763fa00f4ab417c263c72925ab499034907870e013b8aa5c3` |
+| `161_manual_bank_updated_at.sql` | `b59da7e2ff10719e35c39558adfa96be6600858e350b7911552295938b080867` |
+| `190_investor_withdrawal_outcome.sql` | `5b702bcdcbf1c92ea2ff504d6e6e6a757212238f9ef2d28b4cf51c052e286e85` |
+| `191_investor_topup_ledger_receipts.sql` | `19deb35421f94eb322b5f8895de42b484de91e32f55ee89f5fe5a7b611d67535` |
+| `192_investor_withdrawal_payout_receipts.sql` | `58a0fe65a7d060a9f4a8b61c533cc808b5703537e275b3ce1f65f1140582b0f9` |
+| `193_investor_bank_verification_history.sql` | `cac6b4901605666ef8a0efda21befac22c9fae8cfc1c4d7e19ffa494601eedcb` |
+| `194_investor_default_bank_preference.sql` | `97354391ff7dedc033f3f689a3c9ba75696f4d137bdf0b3a096fd0481ad5be58` |
+| `195_investor_bank_history_archive.sql` | `f04a8d770dfb249266fe06122caa160519865d8282a01262ebaa8cd31e153c93` |
+| `196_investor_bank_branch_and_country.sql` | `62cb372129170ffb1bf9c871e8232a1c1493c6928bb8a7b7e43048e0db9bbd31` |
+| `197_investor_bank_return_and_correction.sql` | `9376654b168a8533bffb18d1948970ee47401f2ea212136a2eec82182cb52ecc` |
+| `198_settlement_preparation_evidence.sql` | `69deab8b50b973b8096fc7004b22500588ffd808fb4473d20765242922d521d5` |
+| `199_financial_command_outcome_discovery.sql` | `9f266a81c13681c57ceb8aa235d7c65e225a304f573a5ccb12636d98743b0b1c` |
+| `200_settlement_expense_liability_evidence.sql` | `656777624fe155207ed540700a52536e16dfdea4b7f5d95b8138a63d1d37340c` |
+| `201_settlement_v11_allocation_candidates.sql` | `34fb22c15825457dbbdee54f48d87ee44c5ad246f54221cbfeaa392253c31f83` |
+| `202_listing_expense_retention_guard.sql` | `66d66f87cd9f9bce672bfd7a19741b861f206e14d2ced21bcf88b0712dfbc36b` |
+| `203_settlement_v11_correction_evidence.sql` | `de5dfb2578a330440d02c766061c0d0f55508c5d1d7e7ef4b6384eeb6f814922` |
+| `204_settlement_v11_recoverable_recognition.sql` | `77fad08de73dc68801e1ae541162d5877dba971e3600524e98ec329c61cfbe1e` |
+| `205_settlement_v11_late_recovery.sql` | `6e7172d5547d735ec7a0c15276ee92cc8fa0f39b852e5b30449da0bbf90ebe3a` |
+| `206_settlement_v11_late_recovery_execution.sql` | `ac170351159f09ccb40052b758b3fc9ccb73a00c17aaf2c63eeabe9db003d05e` |
+| `207_settlement_v11_post_settlement_receipts.sql` | `2516ddc5611bd14ad519ee21d0c9c6d06c14ae65758a028d94bc920be0ce70b0` |
+| `208_settlement_v11_general_financial_approval.sql` | `ce6e353d28257da3c91878e024b84e27a541851f2c31d56b91a02fe444ddf3b6` |
+| `209_settlement_v11_atomic_execution.sql` | `672260255141b6dbb340d94fe24772759bcb064ae35a5d68e129601be7bf09b7` |
+| `210_settlement_v11_scoped_writer_synchronization.sql` | `e4dbf8e867fc1efdf0359075ab04596f62ebcd8e628d5dd8c2fe1375bf3421f3` |
 
 ## Candidate identities and retained history
 
-Accepted current allocations are listed above. Retained candidate identities include old Batch 2 numbers 096–102 (merged as 132–138), Investor's original candidate 139 (merged as 143), and Admin's original candidate 080 (merged as 144). See the [Backend reservations](../../../docs/production/database/BE-BATCH2-MIGRATION-RESERVATIONS.md), [Admin reservations](../../../docs/production/database/ADMIN-BATCH2-MIGRATION-RESERVATIONS.md), and [PR #89](https://github.com/shabibmr/shehnat/pull/89). Treat older branch-only filenames as evidence for reconciliation. Reserve any new identity against the latest main and current workstreams.
+Accepted current allocations are the files above. Both historical `052` files stay. The 12 December 2026 audit recorded old Batch 2 numbers 096–102 (merged as 132–138), Investor's original candidate 139 (merged as 143), and Admin's original candidate 080 (merged as 144). See the [Backend reservations](../../../docs/production/database/BE-BATCH2-MIGRATION-RESERVATIONS.md), [Admin reservations](../../../docs/production/database/ADMIN-BATCH2-MIGRATION-RESERVATIONS.md), and [PR #89](https://github.com/shabibmr/shehnat/pull/89). This refresh does not renumber files and does not re-scan other branches.
 
-Highest merged numeric prefix: 145. Branch-only content at or above that prefix: 0 distinct filename and blob pairs. Earlier historical or divergent pairs: 12.
+Highest merged numeric prefix on this snapshot: 210.
 
-| Open PR at audit | Head | Head branch | SQL paths differing from main on the candidate head |
-|---|---|---|---|
-| [#92](https://github.com/shabibmr/shehnat/pull/92) | `0d9fa96eba71e425b2f0dde5ab01e93116cbc5a4` | `fix/admin-engineering-closure` | None |
-| [#94](https://github.com/shabibmr/shehnat/pull/94) | `43fd8c25c261da19c961105bdc1eb2f7dc86748d` | `integration/investor-reconciliation` | None |
+The operator-applied staging inventory is still unchecked. DEP-03 stays partial until Batch 14 compares this manifest with the live database.
 
 Before staging, follow [database identity reconciliation](../../../database/MIGRATION_IDENTITIES.md) and the [acceptance record](RELEASE_ACCEPTANCE.md). Compare applied full identities, checksums and schema. Rehearse the append-only plan on disposable PostgreSQL and record backup/restore results.
