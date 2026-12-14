@@ -2,7 +2,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {Pool} from 'pg';
 import {randomUUID} from 'node:crypto';
-import {assertRestrictedRuntime} from '../dist/db.js';
+import {assertRestrictedRuntime,tx} from '../dist/db.js';
+import {validateBankingReceipt} from '../dist/bank-accounts.js';
 
 const db=process.env.DATABASE_URL, restricted=process.env.RESTRICTED_ONBOARDING_DATABASE_URL;
 test('214 restricted withdrawal fence: immutable exact identity, both command races, rollback and no financial effects',{skip:!db||!restricted},async()=>{
@@ -161,6 +162,14 @@ test('214 restricted withdrawal fence: immutable exact identity, both command ra
   for(const command of [reviewed,legacy]){
    await race(command,true);await race(command,false);await race(command,true,true);await race(command,false,true);
   }
+  const beforeMalformed=await state();
+  await assert.rejects(tx(runtime,async c=>{
+   const receipt=await exec(c,reviewed,rolled);
+   assert.equal(receipt.replayed,false);
+   return validateBankingReceipt({...receipt,id:randomUUID()},['pending'],receipt.id);
+  }));
+  assert.deepEqual(await state(),beforeMalformed);
+  assert.deepEqual(await count(rolled[4]),{fences:0,withdrawals:0});
   const recorded=await exec(runtime,reviewed,rolled);
   assert.equal(recorded.replayed,false);
   await owner.query("UPDATE system_settings SET value='false'::jsonb WHERE key='finance.withdrawal_requests_enabled'");opened=false;

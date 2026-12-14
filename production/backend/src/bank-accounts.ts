@@ -93,6 +93,26 @@ export function validateBankingReceipt<T>(value:T,states:readonly string[],expec
  return value;
 }
 
+export function validateBankPreference(value:unknown,id:string,version:number,remove:boolean){
+ const v=value as Record<string,unknown>|null;
+ if(!v||typeof v.id!=='string'||v.id.toLowerCase()!==id.toLowerCase()||
+ typeof v.version!=='number'||!Number.isInteger(v.version)||v.version<1||v.version>2147483647||
+ (remove?(v.removed!==true||v.version!==version+1):(v.isDefault!==true||typeof v.replayed!=='boolean'||v.version!==version)))
+ throw new ApiError(503,'invalid_banking_receipt');
+ return value;
+}
+export function validateProofReceipt<T>(value:T):T{
+ const v=value as unknown as Record<string,unknown>|null;
+ if(!v||typeof v.documentVersionId!=='string'||!new RegExp(uuid.pattern).test(v.documentVersionId))
+ throw new ApiError(503,'invalid_banking_receipt');
+ return value;
+}
+export function validateBankingInput(texts:(string|undefined)[],day?:string,version?:number){
+ if(texts.some(s=>s!==undefined&&/\u0000|[\uD800-\uDFFF]/u.test(s))||
+ (day!==undefined&&(!/^\d{4}-\d{2}-\d{2}$/.test(day)||day.startsWith('0000')||!Number.isFinite(Date.parse(day))||new Date(day).toISOString().slice(0,10)!==day))||
+ (version!==undefined&&(!Number.isInteger(version)||version<1||version>2147483647)))
+ throw new ApiError(400,'invalid_request');
+}
 interface NewAccount{bankCountryId:string;bankName:string;accountHolderName:string;bankBranch?:string;accountNumber?:string;iban?:string;swiftCode:string;proofDocumentVersionId:string}
 
 export function registerBankAccounts(app:FastifyInstance,pool:Pool,verify:Verify,store:EvidenceStore|undefined=evidenceStore()){
@@ -113,6 +133,7 @@ export function registerBankAccounts(app:FastifyInstance,pool:Pool,verify:Verify
  const text=(max:number)=>({type:'string',minLength:1,maxLength:max,pattern:'\\S'});
  app.post<{Body:NewAccount}>('/api/v1/me/bank-accounts',{config:{rateLimit:{max:10,timeWindow:'1 minute'}},schema:{security,response:responses.add,body:{type:'object',additionalProperties:false,required:['bankCountryId','bankName','accountHolderName','swiftCode','proofDocumentVersionId'],properties:{bankCountryId:uuid,bankName:text(200),accountHolderName:text(200),bankBranch:text(200),accountNumber:text(50),iban:text(50),swiftCode:text(20),proofDocumentVersionId:uuid}}}},async(req,reply)=>{
   const a=await actor(req,pool,verify);customer(a);reply.header('Cache-Control','no-store');
+  validateBankingInput([req.body.bankName,req.body.accountHolderName,req.body.bankBranch,req.body.accountNumber,req.body.iban,req.body.swiftCode]);
   const b=req.body,iban=compact(b.iban),number=compact(b.accountNumber),swift=compact(b.swiftCode)??'';
   if(!iban&&!number)throw new ApiError(400,'account_number_or_iban_required');
   if(iban&&!validIban(iban))throw new ApiError(400,'invalid_iban');
@@ -126,13 +147,15 @@ export function registerBankAccounts(app:FastifyInstance,pool:Pool,verify:Verify
 
  app.post<{Params:{id:string};Body:{version:number}}>('/api/v1/me/bank-accounts/:id/remove',{schema:{security,params,response:responses.remove,body:{type:'object',additionalProperties:false,required:['version'],properties:{version}}}},async(req,reply)=>{
   const a=await actor(req,pool,verify);customer(a);reply.header('Cache-Control','no-store');
-  return call('SELECT public.bank_account_remove($1,$2,$3) result',[a.id,req.params.id,req.body.version]);
+  validateBankingInput([],undefined,req.body.version);
+  return tx(pool,async c=>{try{return validateBankPreference((await c.query('SELECT public.bank_account_remove($1,$2,$3) result',[a.id,req.params.id,req.body.version])).rows[0].result,req.params.id,req.body.version,true)}catch(e){fail(e)}});
  });
 
  app.post<{Params:{id:string};Body:{version:number}}>('/api/v1/me/bank-accounts/:id/default',{schema:{security,params,response:responses.setDefault,body:{type:'object',additionalProperties:false,required:['version'],properties:{version:{...version,maximum:2147483647}}}}},async(req,reply)=>{
   reply.header('Cache-Control','no-store');
   const a=await actor(req,pool,verify);customer(a);
-  return call('SELECT public.bank_account_set_default($1,$2,$3) result',[a.id,req.params.id,req.body.version]);
+  validateBankingInput([],undefined,req.body.version);
+  return tx(pool,async c=>{try{return validateBankPreference((await c.query('SELECT public.bank_account_set_default($1,$2,$3) result',[a.id,req.params.id,req.body.version])).rows[0].result,req.params.id,req.body.version,false)}catch(e){fail(e)}});
  });
 
  app.get<{Querystring:{status?:string;after?:string}}>('/api/v1/staff/bank-accounts',{schema:{security,response:responses.queue,querystring:{type:'object',additionalProperties:false,properties:{status,after:uuid}}}},async(req,reply)=>{

@@ -3,7 +3,7 @@ import type {Pool} from 'pg';
 import {actor,staff,ApiError,type Verify} from './auth.js';
 import {tx} from './db.js';
 import {decodeEvidence,evidenceStore,type EvidenceStore} from './kyc-evidence.js';
-import {sendEvidence,validateBankingReceipt} from './bank-accounts.js';
+import {sendEvidence,validateBankingReceipt,validateProofReceipt,validateBankingInput} from './bank-accounts.js';
 import {apiErrorResponse} from './admin-read-contracts.js';
 const security=[{bearerAuth:[]}];
 const uuid={type:'string',pattern:'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'};
@@ -52,7 +52,7 @@ interface Decision{version:number;action:string;reason?:string;payerNameConfirme
 export function registerManualTopups(app:FastifyInstance,pool:Pool,verify:Verify,store:EvidenceStore|undefined=evidenceStore()){
  const base='/api/v1/staff/manual-topups';
  const call=async(sql:string,values:unknown[])=>{try{return (await pool.query(sql,values)).rows[0].result}catch(e){fail(e)}};
- const write=(sql:string,values:unknown[],expectedId?:string,checkReceipt=false)=>tx(pool,async c=>{try{const result=(await c.query(sql,values)).rows[0].result;return checkReceipt?validateBankingReceipt(result,['pending','approved','rejected'],expectedId):result}catch(e){fail(e)}});
+ const write=(sql:string,values:unknown[],expectedId?:string,checkReceipt=false)=>tx(pool,async c=>{try{const result=(await c.query(sql,values)).rows[0].result;return checkReceipt?validateBankingReceipt(result,['pending','approved','rejected'],expectedId):validateProofReceipt(result)}catch(e){fail(e)}});
  const finance=async(req:Parameters<typeof actor>[0])=>{const a=await actor(req,pool,verify);staff(a,'treasury.manage');return a};
 
  app.get(base+'/options',{schema:{security,response:responses.options}},async(req,reply)=>{
@@ -82,6 +82,7 @@ export function registerManualTopups(app:FastifyInstance,pool:Pool,verify:Verify
   const key=req.headers['idempotency-key'];
   if(typeof key!=='string'||!/^[A-Za-z0-9_.:-]{1,100}$/.test(key))throw new ApiError(400,'idempotency_key_required');
   const b=req.body;
+  validateBankingInput([b.receivingAccountRef,b.bankReference,b.payerName],b.receivedOn);
   const result=await write('SELECT public.manual_topup_record($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) result',[a.id,b.partyId,b.amountCents,b.receivingAccountRef,b.bankReference,b.payerName,b.receivedOn,b.proofDocumentVersionId,key,req.id],undefined,true);
   return reply.code(result.replayed?200:201).send(result);
  });
