@@ -85,3 +85,13 @@ test('malformed bearer framing and ambiguous actor rows fail closed before autho
  assert.equal(queries,1);
  assert.equal(verifies,1);
 });
+
+
+test('inconsistent actor lookup cannot be interpreted as an inactive account or a valid actor',async()=>{
+ const req={headers:{authorization:'Bearer synthetic'}};
+ const verify=async()=>({issuer:'issuer',subject:'uid',emailVerified:true});
+ for(const result of [{rowCount:0,rows:[{account_type:'staff',permissions:[]}]},{rowCount:null,rows:[]},{rowCount:1,rows:[]},{rowCount:2,rows:[]}]){
+  await assert.rejects(actor(req,{query:async()=>result},verify),e=>e.statusCode===503&&e.code==='authentication_unavailable');
+ }
+ await assert.rejects(actor(req,{query:async()=>({rowCount:0,rows:[]})},verify),e=>e.statusCode===403&&e.code==='account_not_active');
+});

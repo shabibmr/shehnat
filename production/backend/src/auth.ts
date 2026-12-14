@@ -41,7 +41,8 @@ export async function identity(req:FastifyRequest,verify:Verify){
 export async function actor(req:FastifyRequest,pool:Pool,verify:Verify):Promise<Actor>{
  const i=await identity(req,verify);
  const r=await pool.query(`SELECT u.id,u.account_type,p.id party_id,coalesce(array_agg(DISTINCT pm.code) FILTER(WHERE pm.code IS NOT NULL),'{}') permissions FROM users u LEFT JOIN parties p ON p.user_id=u.id LEFT JOIN user_roles ur ON ur.user_id=u.id AND ur.revoked_at IS NULL LEFT JOIN roles ro ON ro.id=ur.role_id AND ro.is_active LEFT JOIN role_permissions rp ON rp.role_id=ro.id LEFT JOIN permissions pm ON pm.id=rp.permission_id WHERE u.oidc_issuer=$1 AND u.oidc_subject=$2 AND u.status='active' GROUP BY u.id,p.id`,[i.issuer,i.subject]);
- if(!r.rowCount)throw new ApiError(403,'account_not_active');
+ // Reject inconsistent adapter results before interpreting absence or permissions.
+ if(r.rowCount===0&&r.rows.length===0)throw new ApiError(403,'account_not_active');
  if(r.rowCount!==1||r.rows.length!==1)throw new ApiError(503,'authentication_unavailable');
  if(r.rows[0].account_type==='staff'&&i.requireStaffMfa&&i.secondFactor!=='totp')throw new ApiError(403,'staff_mfa_required');
  return r.rows[0];
