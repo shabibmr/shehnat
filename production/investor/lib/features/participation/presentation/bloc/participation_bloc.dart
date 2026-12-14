@@ -73,7 +73,7 @@ final class ParticipationBloc
     if (!_canDispatch() || !current.accepted ||
         !data.eligible ||
         !data.wallet.financialExecutionEnabled ||
-        data.wallet.currency != 'USD' ||
+        !data.validWallet ||
         data.detail.listing.id != listingId) {
       return;
     }
@@ -143,16 +143,33 @@ final class ParticipationBloc
         return;
       }
       if (existing == null && saved == null) {
-        if (data.detail.status != 'live' ||
-            !RegExp(r'^[1-9][0-9]{0,9}$').hasMatch(amount) ||
-            validateContribution(amount, data.wallet.walletBalanceCents,
-                data.detail.remainingCents,
-                data.detail.listing.minimumInvestmentCents) != null) {
-          emit(ParticipationDraft(
-            reviewAmount: amount,
-            review: intent.review,
-            error: 'Review the current funding limits before confirming.',
-          ));
+        // Refresh server-owned constraints inside the command lock before a
+        // new durable intent. The server transaction still owns final checks.
+        final fresh = await InvestorReadRepository(_api).participation(listingId, _store);
+        if (emit.isDone || _closing || !_sessionIsCurrent()) return;
+        if (fresh.account.id != data.account.id ||
+            fresh.party.id != data.party.id ||
+            !_canDispatch() || !fresh.eligible ||
+            !fresh.validWallet || !fresh.wallet.financialExecutionEnabled) {
+          emit(ParticipationDraft(reviewAmount: amount, review: intent.review,
+            error: 'Verification, permissions or funding availability changed. Refresh before confirming.'));
+          return;
+        }
+        if (fresh.pending case final savedDuringRefresh?) {
+          emit(ParticipationDraft(reviewAmount: savedDuringRefresh.amountCents,
+            review: savedDuringRefresh.review, pending: savedDuringRefresh,
+            error: 'An existing contribution must be reviewed before retrying.'));
+          return;
+        }
+        if (fresh.detail.review != intent.review) {
+          emit(const ParticipationDraft(error: 'Approved terms changed. Review the contribution again.'));
+          return;
+        }
+        final limitError = validateContribution(amount, fresh.wallet.walletBalanceCents,
+            fresh.detail.remainingCents, fresh.detail.listing.minimumInvestmentCents);
+        if (fresh.detail.status != 'live' || limitError != null) {
+          emit(ParticipationDraft(reviewAmount: amount, review: intent.review,
+            error: limitError ?? 'Funding is no longer open. Refresh before confirming.'));
           return;
         }
       }

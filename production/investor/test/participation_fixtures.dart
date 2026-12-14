@@ -87,6 +87,9 @@ class InvestorFixture {
     },
   };
   Map<String,dynamic> fundingOverrides = {};
+  Map<String,dynamic> participationWalletOverrides = {};
+  Map<String,dynamic> participationListingOverrides = {};
+  bool participationDetailDenied = false;
   bool? currentVerification;
   bool listingsFailure=false;
   List<Map<String,dynamic>> accountEvents = [];
@@ -245,7 +248,8 @@ class InvestorFixture {
           ...fundingOverrides,
         };
       } else if (path == '/api/v1/listings/$fixtureListingId') {
-        body = disclosedListing();
+        if (participationDetailDenied) return http.Response(jsonEncode({'code':'forbidden'}),403);
+        body = {...disclosedListing(), ...participationListingOverrides};
       } else if (path == '/api/v1/meta/categories') {
         body={'items':[{'id':'food','name':'Food'}]};
       } else if (path == '/api/v1/me') {
@@ -288,6 +292,7 @@ class InvestorFixture {
           'complianceHoldCents': '0',
           'withdrawalRestricted': false,
           'financialExecutionEnabled': enabled,
+          ...participationWalletOverrides,
         };
       } else if (path == '/api/v1/me/withdrawals/options/page') {
         bankOptionsReads++;

@@ -632,7 +632,7 @@ class _InvestState extends State<_InvestForm> {
             final termsChanged=pending==null && pinned!=null && pinned!=data.detail.review;
             final canReview =
                 access.canInvest && data.eligible &&
-                data.wallet.currency == 'USD' &&
+                data.validWallet &&
                 data.detail.status == 'live' &&
                 BigInt.parse(data.detail.remainingCents) > BigInt.zero;
             final currentLimitError = pending == null && reviewAmount != null
@@ -662,6 +662,9 @@ class _InvestState extends State<_InvestForm> {
                     lead: 'Verification required',
                     message: 'An active, approved investor account is required to participate.',
                   ),
+                if (!data.validWallet)
+                  const ShehnatCallout(lead: 'Wallet unavailable for participation',
+                    message: 'Refresh to obtain a valid USD wallet balance before confirming.'),
                 if (!data.wallet.financialExecutionEnabled) ...[
                   const ShehnatCallout(
                     lead: 'Participation is not available yet',
@@ -784,7 +787,7 @@ class _InvestState extends State<_InvestForm> {
                             (pending != null || newReviewValid) &&
                             access.canInvest && data.eligible &&
                             data.wallet.financialExecutionEnabled &&
-                            data.wallet.currency == 'USD'
+                            data.validWallet
                         ? () {
                             if(c.read<AccessBloc>().state.canInvest) _bloc.add(ContributionConfirmed(data));
                           }
