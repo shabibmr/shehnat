@@ -22,7 +22,7 @@ test('manual top-up diagnostics check missing payment linkage and both exact rev
 test('manual top-up negative reconciliation fixtures detect missing links and invalid reversal legs',{skip:!process.env.DATABASE_URL},async()=>{
  const pool=new Pool({connectionString:process.env.DATABASE_URL});
  const c=await pool.connect();
- const tables=['funding_requests','contributions','ledger_accounts','withdrawals','fund_holds','ledger_transactions','ledger_entries','shipment_expenses','sale_proceeds_utilizations','contribution_refunds','payment_requests','manual_topups','payment_transactions','external_incoming_payment_claims','external_incoming_payment_recredits','manual_topup_reversals','payment_webhook_events'];
+ const tables=['funding_requests','contributions','ledger_accounts','withdrawals','fund_holds','ledger_transactions','ledger_entries','shipment_expenses','sale_proceeds_utilizations','contribution_refunds','payment_requests','manual_topups','payment_transactions','external_incoming_payment_claims','external_incoming_payment_recredits','manual_topup_reversals','payment_webhook_events','withdrawal_payouts','withdrawal_payout_history'];
  const [party,other,topup,request,payment,credit,reversal,reverseJournal,wallet,external,foreignWallet,wrongExternal,originalPayment,originalJournal]=Array.from({length:14},()=>randomUUID());
  const amount='2500000';
  try{
@@ -131,5 +131,39 @@ test('manual top-up negative reconciliation fixtures detect missing links and in
   await check(['reversal_journal_mismatch']);
   await leg(reverseJournal,external,amount);
   assert.deepEqual((await check([])).exceptions,[]);
+  // Exercise payout diagnostics on the same isolated relation shapes and actual query.
+  const [withdrawal,hold,heldAccount,holdJournal,payoutJournal,requester,sender,confirmer,proof]=Array.from({length:9},()=>randomUUID());
+  await account(heldAccount,party,'withdrawal_hold','fixture-hold');
+  await insert('ledger_transactions',['id','kind','status','created_by'],[holdJournal,'withdrawal_hold','posted',requester]);
+  await insert('ledger_transactions',['id','kind','status','reference','created_by'],[payoutJournal,'withdrawal_payout','posted',withdrawal,confirmer]);
+  await insert('fund_holds',['id','party_id','hold_type','amount_cents','hold_account_id','wallet_account_id','hold_transaction_id','resolution_transaction_id','status'],[hold,party,'withdrawal',amount,heldAccount,wallet,holdJournal,payoutJournal,'consumed']);
+  await insert('withdrawals',['id','party_id','amount_cents','fund_hold_id','status','requested_by','finance_approved_by','owner_approved_by'],[withdrawal,party,amount,hold,'paid',requester,sender,confirmer]);
+  await leg(payoutJournal,heldAccount,'-'+amount);await leg(payoutJournal,external,amount);
+  const sentOn='2026-12-01',sentAt='2026-12-01T12:00:00Z';
+  const addPayout=()=>insert('withdrawal_payouts',['withdrawal_id','claimed_by','bank_reference','sent_on','proof_document_version_id','sent_by','sent_at','confirmed_by','confirmed_at'],[withdrawal,sender,'fixture-payout-ref',sentOn,proof,sender,sentAt,confirmer,sentAt]);
+  const addHistory=()=>insert('withdrawal_payout_history',['withdrawal_id','bank_reference','sent_on','proof_document_version_id','sent_by','sent_at'],[withdrawal,'fixture-payout-ref',sentOn,proof,sender,sentAt]);
+  const payoutCheck=async(expected)=>{
+   const result=await check([]);
+   assert.deepEqual(result.exceptions.map(x=>x.reason).sort(),[...expected].sort());
+   assert.ok(result.exceptions.every(x=>x.entity_id===withdrawal||x.entity_id===hold));
+  };
+  await payoutCheck(['manual_payout_state_mismatch']);
+  await addPayout();
+  await payoutCheck(['manual_payout_history_mismatch']);
+  await addHistory();
+  await payoutCheck([]);
+  await c.query("UPDATE pg_temp.withdrawal_payout_history SET bank_reference='wrong'");
+  await payoutCheck(['manual_payout_history_mismatch']);
+  await c.query("UPDATE pg_temp.withdrawal_payout_history SET bank_reference='fixture-payout-ref'");
+  await c.query('UPDATE pg_temp.withdrawal_payouts SET confirmed_by=$1',[sender]);
+  await payoutCheck(['manual_payout_state_mismatch','manual_payout_journal_identity_mismatch']);
+  await c.query('UPDATE pg_temp.withdrawal_payouts SET confirmed_by=$1',[confirmer]);
+  await c.query("UPDATE pg_temp.ledger_transactions SET reference='wrong' WHERE id=$1",[payoutJournal]);
+  await payoutCheck(['manual_payout_journal_identity_mismatch']);
+  await c.query('UPDATE pg_temp.ledger_transactions SET reference=$1 WHERE id=$2',[withdrawal,payoutJournal]);
+  await c.query('UPDATE pg_temp.ledger_entries SET account_id=$1 WHERE transaction_id=$2 AND account_id=$3',[wrongExternal,payoutJournal,external]);
+  await payoutCheck(['consumed_journal_mismatch']);
+  await c.query('UPDATE pg_temp.ledger_entries SET account_id=$1 WHERE transaction_id=$2 AND account_id=$3',[external,payoutJournal,wrongExternal]);
+  await payoutCheck([]);
  }finally{try{await c.query('ROLLBACK')}finally{c.release();await pool.end()}}
 });

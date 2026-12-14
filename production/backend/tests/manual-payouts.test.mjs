@@ -38,9 +38,16 @@ test('an approved Withdrawal is paid or returned only after a second person conf
    const res=await party('POST','/api/v1/me/withdrawals/reviewed',body,headers);assert.equal(res.statusCode,201,res.body);
    const approved=await maker('POST',`/api/v1/staff/withdrawals/${res.json().id}/decision`,{version:1,action:'finance_approve',reason:'Synthetic'});
    assert.equal(approved.statusCode,200,approved.body);
-   return {id:res.json().id,url:`/api/v1/staff/withdrawals/${res.json().id}/payout`,replay:()=>party('POST','/api/v1/me/withdrawals/reviewed',body,headers)};
+   return {id:res.json().id,url:`/api/v1/staff/withdrawals/${res.json().id}/payout`,replay:()=>party('POST','/api/v1/me/withdrawals/reviewed',body,headers),outcome:()=>party('POST','/api/v1/me/withdrawals/outcome',body,headers)};
   };
   const paid=await ask('400','a'),failed=await ask('300','b');
+  const recover=async(w,status,version)=>{
+   const response=await w.outcome();
+   assert.equal(response.statusCode,200,response.body);
+   assert.equal(response.headers['cache-control'],'no-store');
+   assert.deepEqual(response.json(),{state:'recorded',executionAuthorized:false,receipt:{id:w.id,status,version}});
+  };
+  await recover(paid,'approved',2);
   const pdf=Buffer.from('%PDF-1.7 synthetic transfer advice');
   const send=async(w,reference)=>{
    const up=await maker('POST',w.url+'/proof',{filename:'sent.pdf',mimeType:'application/pdf',base64:pdf.toString('base64')});assert.equal(up.statusCode,201,up.body);
@@ -50,6 +57,7 @@ test('an approved Withdrawal is paid or returned only after a second person conf
   assert.equal((await maker('GET',paid.url)).json().canClaim,true);
   const claim=(who,w)=>who('POST',w.url,{version:2,action:'claim'});
   assert.equal((await claim(maker,paid)).json().status,'processing');
+  await recover(paid,'processing',3);
   assert.equal((await claim(checker,paid)).json().code,'stale_withdrawal');
   const reject=await checker('POST',`/api/v1/staff/withdrawals/${paid.id}/decision`,{version:3,action:'reject',reason:'Synthetic'});
   assert.equal(reject.statusCode,409,reject.body);
@@ -67,6 +75,7 @@ test('an approved Withdrawal is paid or returned only after a second person conf
   assert.equal(processingRow.payout_confirmed_at,null);
   const done=await checker('POST',paid.url,{version:4,action:'confirm'});assert.equal(done.json().status,'paid',done.body);
   assert.equal((await paid.replay()).json().status,'paid');
+  await recover(paid,'paid',done.json().version);
 
   assert.equal((await claim(maker,failed)).statusCode,200);
   assert.equal((await send(failed,'OUT-A-'+run)).json().code,'duplicate_bank_reference');
@@ -77,6 +86,10 @@ test('an approved Withdrawal is paid or returned only after a second person conf
   const balance=await party('GET','/api/v1/me/wallet');
   assert.equal(balance.json().walletBalanceCents,'600',balance.body);assert.equal(balance.json().withdrawalHoldCents,'0');
   await enable(false);
+  await recover(paid,'paid',done.json().version);
+  await recover(failed,'failed',returned.json().version);
+  assert.equal((await failed.replay()).json().id,failed.id);
+  assert.equal((await party('GET','/api/v1/me/wallet')).json().walletBalanceCents,'600');
   const historyResponse=await party('GET','/api/v1/me/withdrawals');
   assert.equal(historyResponse.statusCode,200,historyResponse.body);
   assert.equal(historyResponse.headers['cache-control'],'no-store');
