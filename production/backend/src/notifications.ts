@@ -29,6 +29,12 @@ export function projectNotificationInbox(value:unknown,before?:string,unread=fal
  }
  const next=value.nextCursor;
  if(next!==null&&(!validId(next)||items.length!==50||next!==items.at(-1)?.id))throw unavailable();
+ // Both inbox functions use one STABLE snapshot. The total must include every
+ // unread item on this page, even when the cursor excludes newer items.
+ const total=BigInt(value.unreadCount),pageUnread=BigInt(items.filter(item=>item.read_at===null).length);
+ if(total>9223372036854775807n||total<pageUnread||
+    (before===undefined&&next===null&&total!==pageUnread)||
+    (unread&&next!==null&&total<=pageUnread))throw unavailable();
  return {items,nextCursor:next,unreadCount:value.unreadCount};
 }
 /** Staff inbox has the same cursor and metadata contract plus a closed public kind. */

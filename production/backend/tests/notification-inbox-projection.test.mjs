@@ -4,10 +4,12 @@ import {Pool} from 'pg';
 import {acknowledgeNotification,projectNotificationInbox,projectNotificationRead} from '../dist/notifications.js';
 const id='00000000-0000-7000-8000-000000000002',older='00000000-0000-7000-8000-000000000001',date='2026-12-12T00:00:00.123456+00:00';
 const row={id,created_at:date,delivered_at:date,read_at:null};
-const page={items:[row],nextCursor:null,unreadCount:'9007199254740993'};
+const page={items:[row],nextCursor:null,unreadCount:'1'};
 test('customer notification projection strips all private DB fields and preserves exact count',()=>{
  const result=projectNotificationInbox({...page,items:[{...row,payload:{secret:'private'},recipient_user_id:older,template_code:'private',lease_token:older}],private:'secret'});
  assert.deepEqual(result,page);
+ const before='00000000-0000-7000-8000-000000000003';
+ assert.deepEqual(projectNotificationInbox({...page,unreadCount:'9007199254740993'},before),{...page,unreadCount:'9007199254740993'});
  assert.deepEqual(projectNotificationRead({id,readAt:date,provider_reference:'secret'},id),{id,readAt:date});
 });
 test('customer notification projection refuses invalid cursors, duplicate rows, unread violations and mismatched receipts',()=>{
@@ -90,4 +92,18 @@ test('restricted inbox read locks actor, rolls back and replays first receipt ac
   if(u)await owner.query('DELETE FROM users WHERE id=$1',[u]);
   await runtime.end();await owner.end();
  }
+});
+
+test('snapshot total and page metadata must agree without losing bigint precision',()=>{
+ const before='00000000-0000-7000-8000-000000000003';
+ for(const total of ['0','2','9223372036854775808'])assert.throws(()=>projectNotificationInbox({...page,unreadCount:total}),/notification_inbox_unavailable/);
+ assert.throws(()=>projectNotificationInbox({...page,unreadCount:'0'},before),/notification_inbox_unavailable/);
+ assert.throws(()=>projectNotificationInbox({...page,unreadCount:'9223372036854775808'},before),/notification_inbox_unavailable/);
+ assert.equal(projectNotificationInbox({...page,unreadCount:'9223372036854775807'},before).unreadCount,'9223372036854775807');
+ assert.deepEqual(projectNotificationInbox({items:[],nextCursor:null,unreadCount:'0'}),{items:[],nextCursor:null,unreadCount:'0'});
+ const items=Array.from({length:50},(_,i)=>({...row,id:'00000000-0000-7000-8000-'+String(100-i).padStart(12,'0')}));
+ const full={items,nextCursor:items.at(-1).id,unreadCount:'50'};
+ assert.throws(()=>projectNotificationInbox(full,undefined,true),/notification_inbox_unavailable/);
+ assert.deepEqual(projectNotificationInbox({...full,unreadCount:'51'},undefined,true),{...full,unreadCount:'51'});
+ assert.deepEqual(projectNotificationInbox(full),full);
 });
