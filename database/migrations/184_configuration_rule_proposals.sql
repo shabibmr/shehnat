@@ -84,15 +84,18 @@ END $$;
 -- on financial_rule_versions so simultaneous inserts/retirements cannot race this read.
 CREATE FUNCTION public.configuration_candidate_base(p_id uuid,p_revision integer) RETURNS public.financial_rule_versions LANGUAGE plpgsql
 SET search_path=pg_catalog,public,pg_temp AS $$
-DECLARE base_row public.financial_rule_versions%ROWTYPE; n bigint;
+DECLARE base_row public.financial_rule_versions%ROWTYPE; n bigint; v_as_of timestamptz;
 BEGIN
+ -- Caller has already acquired the rule-table lock. Capture one fresh instant
+ -- after waiting, and use it for both uniqueness and identity checks.
+ v_as_of:=clock_timestamp();
  SELECT count(*) INTO n FROM public.financial_rule_versions r
- WHERE r.code='listing_settlement' AND r.status='approved' AND r.effective_from<=statement_timestamp()
- AND (r.effective_to IS NULL OR r.effective_to>statement_timestamp());
+ WHERE r.code='listing_settlement' AND r.status='approved' AND r.effective_from<=v_as_of
+ AND (r.effective_to IS NULL OR r.effective_to>v_as_of);
  IF n<>1 THEN RAISE EXCEPTION 'unique effective approved rule required' USING ERRCODE='40001'; END IF;
  SELECT * INTO base_row FROM public.financial_rule_versions r
  WHERE r.id=p_id AND r.revision=p_revision AND r.code='listing_settlement' AND r.status='approved'
- AND r.effective_from<=statement_timestamp() AND (r.effective_to IS NULL OR r.effective_to>statement_timestamp());
+ AND r.effective_from<=v_as_of AND (r.effective_to IS NULL OR r.effective_to>v_as_of);
  IF NOT FOUND THEN RAISE EXCEPTION 'stale rule baseline' USING ERRCODE='40001'; END IF;
  PERFORM public.configuration_candidate_settings(base_row.parameters);
  RETURN base_row;
@@ -229,15 +232,16 @@ REVOKE ALL ON FUNCTION public.configuration_candidate_history(uuid,uuid,integer)
 -- Discover only the unique current approved baseline; never expose arbitrary parameters.
 CREATE FUNCTION public.configuration_candidate_current(p_actor uuid) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
-DECLARE r public.financial_rule_versions%ROWTYPE; n bigint; settings jsonb;
+DECLARE r public.financial_rule_versions%ROWTYPE; n bigint; settings jsonb; v_as_of timestamptz;
 BEGIN
  PERFORM public.configuration_candidate_owner(p_actor);
  LOCK TABLE public.financial_rule_versions IN SHARE MODE;
+ v_as_of:=clock_timestamp();
  SELECT count(*) INTO n FROM public.financial_rule_versions f WHERE f.code='listing_settlement'
- AND f.status='approved' AND f.effective_from<=statement_timestamp() AND (f.effective_to IS NULL OR f.effective_to>statement_timestamp());
+ AND f.status='approved' AND f.effective_from<=v_as_of AND (f.effective_to IS NULL OR f.effective_to>v_as_of);
  IF n<>1 THEN RETURN jsonb_build_object('baseline',NULL,'reason',CASE WHEN n=0 THEN 'no_approved_rule' ELSE 'ambiguous_approved_rule' END,'publicationAuthority',false); END IF;
  SELECT * INTO r FROM public.financial_rule_versions f WHERE f.code='listing_settlement'
- AND f.status='approved' AND f.effective_from<=statement_timestamp() AND (f.effective_to IS NULL OR f.effective_to>statement_timestamp());
+ AND f.status='approved' AND f.effective_from<=v_as_of AND (f.effective_to IS NULL OR f.effective_to>v_as_of);
  BEGIN settings:=public.configuration_candidate_settings(r.parameters);
  EXCEPTION WHEN invalid_parameter_value THEN RETURN jsonb_build_object('baseline',NULL,'reason','unsupported_rule_parameters','publicationAuthority',false);
  END;

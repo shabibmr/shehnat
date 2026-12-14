@@ -58,7 +58,7 @@ DECLARE maker uuid; checker uuid; manager uuid; manager_party uuid; stage_v uuid
  listing_id_v uuid; listing_version_id_v uuid; shipment_step_id_v uuid; template_item_id_v uuid;
  code_v text:='cfg_pin_'||replace(uuidv7()::text,'-',''); k text:=uuidv7()::text;
  items jsonb; draft jsonb; first_published jsonb; replacement jsonb; result jsonb; plan jsonb;
- step_before jsonb; item_before jsonb;
+ step_before jsonb; item_before jsonb; denied boolean; new_version_id uuid; new_step_id uuid;
 BEGIN
  INSERT INTO users(email,password_hash,account_type,status) VALUES('cfg-step-maker-'||uuidv7()||'@example.invalid','synthetic','staff','active') RETURNING id INTO maker;
  INSERT INTO users(email,password_hash,account_type,status) VALUES('cfg-step-checker-'||uuidv7()||'@example.invalid','synthetic','staff','active') RETURNING id INTO checker;
@@ -79,12 +79,11 @@ BEGIN
  INSERT INTO party_roles(party_id,role_code,status,approved_by,approved_at) VALUES(manager_party,'manager','active',maker,now());
  result:=trade_create_listing_draft(manager); listing_id_v:=(result->>'id')::uuid;
  plan:=jsonb_build_object('version',1,'name','Template pinning fixture','categoryId',(SELECT id FROM product_categories WHERE code='food'),'originCountryId',(SELECT id FROM countries WHERE iso2='IN'),'destinationCountryId',(SELECT id FROM countries WHERE iso2='AE'),'buyerCountryId',(SELECT id FROM countries WHERE iso2='AE'),'buyerName','Synthetic buyer','managerCapitalPct',20,'investorProfitPct',60,'minimumInvestmentCents','100','financialRuleVersionId',(SELECT id FROM financial_rule_versions WHERE code='listing_settlement' AND revision=1),'documentVersionIds','[]'::jsonb,'shipments',jsonb_build_array(jsonb_build_object('name','Test shipment','startDays',0,'goodsCostCents','100000','saleCents','120000','items',jsonb_build_array(jsonb_build_object('description','Test item','quantity','1','unit','kg')),'steps',(SELECT jsonb_agg(jsonb_build_object('name',name,'ownerKind','operations','durationDays',1,'costCents','100','stageNo',stage_no,'verificationRequired',false,'requiredDocuments','[]'::jsonb) ORDER BY stage_no) FROM shipment_stages WHERE stage_no BETWEEN 1 AND 5))));
+ plan:=jsonb_set(plan,'{shipments,0,steps,0,templateItemId}',to_jsonb(template_item_id_v));
  PERFORM trade_save_listing_plan(manager,listing_id_v,plan);
  SELECT id INTO STRICT listing_version_id_v FROM listing_versions WHERE listing_id=listing_id_v AND revision=1;
  SELECT st.id INTO STRICT shipment_step_id_v FROM shipment_steps st JOIN shipments sh ON sh.id=st.shipment_id WHERE sh.listing_version_id=listing_version_id_v AND st.sequence_no=1;
- -- Fixture-only explicit FK: the listing plan command does not currently set it.
- -- This proves database-level preservation, not Broker template-selection support.
- UPDATE shipment_steps SET template_item_id=template_item_id_v WHERE id=shipment_step_id_v;
+ IF NOT EXISTS(SELECT 1 FROM shipment_steps WHERE id=shipment_step_id_v AND template_item_id=template_item_id_v) THEN RAISE EXCEPTION 'plan save did not bind template item'; END IF;
  SELECT to_jsonb(st) INTO STRICT step_before FROM shipment_steps st WHERE st.id=shipment_step_id_v;
  replacement:=configuration_candidate_template_save(maker,uuidv7(),'step',code_v,'Synthetic replacement Step',NULL,first_published,jsonb_set(items,'{0,plannedDurationDays}','2'::jsonb),'disposable fixture');
  result:=configuration_candidate_template_publish(checker,uuidv7(),'step',(replacement->>'id')::uuid,replacement,first_published,'disposable fixture');
@@ -94,5 +93,23 @@ BEGIN
  OR NOT EXISTS(SELECT 1 FROM shipment_steps st JOIN step_template_items i ON i.id=st.template_item_id WHERE st.id=shipment_step_id_v AND i.template_id=(first_published->>'id')::uuid AND i.planned_duration_days=1)
  THEN RAISE EXCEPTION 'historical shipment Step changed during template publication'; END IF;
  IF NOT EXISTS(SELECT 1 FROM step_template_items WHERE template_id=(replacement->>'id')::uuid AND sequence_no=1 AND planned_duration_days=2) THEN RAISE EXCEPTION 'replacement Step fixture mismatch'; END IF;
+ plan:=jsonb_set(plan,'{version}','2'::jsonb);
+ denied:=false;
+ BEGIN PERFORM trade_save_listing_plan(manager,listing_id_v,plan #- '{shipments,0,steps,0,templateItemId}'); EXCEPTION WHEN check_violation THEN IF SQLERRM<>'template_pin_changed' THEN RAISE; END IF; denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'silent pin removal accepted'; END IF;
+ denied:=false;
+ BEGIN PERFORM trade_save_listing_plan(manager,listing_id_v,jsonb_set(plan,'{shipments,0,steps,0,durationDays}','2'::jsonb)); EXCEPTION WHEN check_violation THEN IF SQLERRM<>'template_pin_changed' THEN RAISE; END IF; denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'pinned fields changed'; END IF;
+ IF (SELECT current_revision FROM listings WHERE id=listing_id_v)<>1 THEN RAISE EXCEPTION 'rejected save created revision'; END IF;
+ PERFORM trade_save_listing_plan(manager,listing_id_v,plan);
+ SELECT id INTO STRICT new_version_id FROM listing_versions WHERE listing_id=listing_id_v AND revision=2;
+ SELECT st.id INTO STRICT new_step_id FROM shipment_steps st JOIN shipments sh ON sh.id=st.shipment_id WHERE sh.listing_version_id=new_version_id AND st.sequence_no=1;
+ IF NOT EXISTS(SELECT 1 FROM shipment_steps WHERE id=new_step_id AND template_item_id=template_item_id_v AND planned_duration_days=1) THEN RAISE EXCEPTION 'retired pin was not preserved in new revision'; END IF;
+ IF (SELECT to_jsonb(st) FROM shipment_steps st WHERE st.id=shipment_step_id_v) IS DISTINCT FROM step_before THEN RAISE EXCEPTION 'old listing revision changed'; END IF;
+ -- The same retired item cannot be assigned to a different listing as a new pin.
+ result:=trade_create_listing_draft(manager);
+ denied:=false;
+ BEGIN PERFORM trade_save_listing_plan(manager,(result->>'id')::uuid,jsonb_set(plan,'{version}','1'::jsonb)); EXCEPTION WHEN check_violation THEN IF SQLERRM<>'invalid_template_pin' THEN RAISE; END IF; denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'new retired pin accepted'; END IF;
 END $$;
 ROLLBACK;

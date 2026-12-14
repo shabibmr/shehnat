@@ -14,6 +14,12 @@ ListingPlan plan(List<PlannedShipment> shipments,{String dest=b})=>ListingPlan(
   financialRuleVersionId:a,buyerName:'Synthetic buyer',buyerCountryId:b,
   shipments:shipments,documentVersionIds:[]);
 void main(){
+  test('explicit template item survives Step serialization; malformed pin rejected',(){
+    final pinned=PlannedStep(name:'Pinned',ownerKind:'manager',durationDays:2,costCents:'1000',verificationRequired:true,stageNo:1,templateItemId:a);
+    expect(pinned.toJson()['templateItemId'],a);
+    expect(shipment(0).steps.first.toJson().containsKey('templateItemId'),isFalse);
+    expect(()=>PlannedStep(name:'Pinned',ownerKind:'manager',durationDays:2,costCents:'1000',verificationRequired:true,stageNo:1,templateItemId:'invalid').toJson(),throwsFormatException);
+  });
   test('multi-shipment totals sum amounts but use longest cycle',(){
     final t=plan([shipment(0),shipment(3)]).estimate();
     expect(t.target,BigInt.from(210000));expect(t.sale,BigInt.from(300000));

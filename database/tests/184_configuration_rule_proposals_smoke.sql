@@ -3,7 +3,7 @@
 BEGIN;
 DO $$
 DECLARE maker uuid; checker uuid; outsider uuid; rule_id uuid; rule_before jsonb;
- proposal_key uuid:=uuidv7(); review_key uuid:=uuidv7(); p jsonb; d jsonb;
+ proposal_key uuid:=uuidv7(); review_key uuid:=uuidv7(); p jsonb; d jsonb; ambiguous_id uuid;
  corrected jsonb; corrected_id uuid; p_id uuid; rejected boolean; audit_before bigint; page jsonb; page2 jsonb;
 BEGIN
  INSERT INTO public.users(email,password_hash,account_type,status) VALUES('cfg-maker-'||uuidv7()||'@example.invalid','synthetic','staff','active') RETURNING id INTO maker;
@@ -14,8 +14,21 @@ BEGIN
  IF EXISTS(SELECT 1 FROM public.financial_rule_versions WHERE code='listing_settlement' AND status='approved' AND effective_from<=now() AND (effective_to IS NULL OR effective_to>now())) THEN
   RAISE EXCEPTION 'test requires clean financial rule seed';
  END IF;
+ IF public.configuration_candidate_current(maker)->>'reason' IS DISTINCT FROM 'no_approved_rule' THEN RAISE EXCEPTION 'draft seed treated as effective'; END IF;
+ -- A future approved record and an expired approved record are not current.
+ INSERT INTO public.financial_rule_versions(code,revision,name,parameters,calculation_version,status,created_by,approved_by,approved_at,effective_from,effective_to)
+ VALUES('listing_settlement',1000002,'Synthetic future','{"shareholderShareBps":7500,"waiverStandInBps":2000}','ci-only','approved',maker,checker,now(),now()+interval '1 day',NULL),
+ ('listing_settlement',1000003,'Synthetic expired','{"shareholderShareBps":7500,"waiverStandInBps":2000}','ci-only','approved',maker,checker,now(),now()-interval '2 days',now()-interval '1 day');
+ IF public.configuration_candidate_current(maker)->>'reason' IS DISTINCT FROM 'no_approved_rule' THEN RAISE EXCEPTION 'inactive interval accepted'; END IF;
  INSERT INTO public.financial_rule_versions(code,revision,name,parameters,calculation_version,status,created_by,approved_by,approved_at,effective_from)
  VALUES('listing_settlement',1000001,'Synthetic only','{"shareholderShareBps":7500,"waiverStandInBps":2000,"unrelated":{"kept":true}}','ci-only','approved',maker,checker,now(),now()-interval '1 day') RETURNING id INTO rule_id;
+ INSERT INTO public.financial_rule_versions(code,revision,name,parameters,calculation_version,status,created_by,approved_by,approved_at,effective_from)
+ VALUES('listing_settlement',1000004,'Synthetic overlap','{"shareholderShareBps":7500,"waiverStandInBps":2000}','ci-only','approved',maker,checker,now(),now()-interval '1 hour') RETURNING id INTO ambiguous_id;
+ IF public.configuration_candidate_current(maker)->>'reason' IS DISTINCT FROM 'ambiguous_approved_rule' THEN RAISE EXCEPTION 'overlapping approval accepted'; END IF;
+ rejected:=false;
+ BEGIN PERFORM public.configuration_candidate_propose(maker,uuidv7(),rule_id,1000001,'{"shareholderShareBps":7501}','overlap'); EXCEPTION WHEN serialization_failure THEN rejected:=true; END;
+ IF NOT rejected THEN RAISE EXCEPTION 'proposal accepted ambiguous baseline'; END IF;
+ UPDATE public.financial_rule_versions SET status='retired',effective_to=clock_timestamp() WHERE id=ambiguous_id;
  SELECT to_jsonb(r) INTO rule_before FROM public.financial_rule_versions r WHERE id=rule_id;
  SELECT count(*) INTO audit_before FROM public.audit_logs WHERE action IN ('configuration.proposal.record','configuration.proposal.review');
  rejected:=false;
