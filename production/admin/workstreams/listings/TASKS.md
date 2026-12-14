@@ -10,11 +10,11 @@ Canonical tracker: [Admin TASKS.md](../../TASKS.md). This file is a scoped execu
 
 ## Assigned tasks
 
-- [ ] **ADM-058** — P0 · 31 Dec — Revised terms UI and Broker acceptance/decline; backend supports three financial terms, not arbitrary term edits. Confirm remaining scope. **[DEV-PARTIAL]** — *Development:* partial; *CI:* workflow pass B31; partial slice only; *Main:* supporting slice merged; task incomplete; *Staging UAT:* not accepted / live evidence outstanding.
+- [ ] **ADM-058** — P0 — Revised terms UI and Broker acceptance/decline; backend supports three financial terms, not arbitrary term edits. Confirm remaining scope. **[DEV-PARTIAL]** — *Development:* partial; *CI:* workflow pass B31; partial slice only; *Main:* supporting slice merged; task incomplete; *Staging UAT:* not accepted / live evidence outstanding.
 
-- [ ] **ADM-059** — P0 · 31 Dec — Buyer and supplier verification. Backend: missing. **[DEV]** — *Development:* pending; *CI:* no task-level passing evidence identified; *Main:* task not integrated; *Staging UAT:* not accepted / live evidence outstanding.
+- [ ] **ADM-059** — P0 — Buyer and supplier verification. Backend: missing. **[DEV]** — *Development:* pending; *CI:* no task-level passing evidence identified; *Main:* task not integrated; *Staging UAT:* not accepted / live evidence outstanding.
 
-- [ ] **ADM-066** — P1 · 31 Dec — Resale to a Shareholder: owner approval with market-price check. Backend: missing. **[DEV]** — *Development:* pending; *CI:* no task-level passing evidence identified; *Main:* task not integrated; *Staging UAT:* not accepted / live evidence outstanding.
+- [ ] **ADM-066** — P1 — Resale to a Shareholder: owner approval with market-price check. Backend: missing. **[DEV]** — *Development:* pending; *CI:* no task-level passing evidence identified; *Main:* task not integrated; *Staging UAT:* not accepted / live evidence outstanding.
 
 ## Implementation sequence and coordination
 

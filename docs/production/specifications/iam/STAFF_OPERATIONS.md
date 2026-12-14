@@ -1,4 +1,4 @@
-# BE-02 December 15 IAM slice
+# BE-02 IAM slice
 
 Apply migration 041 using the reviewed migration owner before deploying the new backend. No new runtime role membership is required: the reviewer picker is granted to the existing staff-review capability only.
 

@@ -19,10 +19,10 @@ Own the feature module or test scope for `listings` under the Deal Broker app. C
 
 ## Applicable legacy requirements (cross-reference only)
 
-- **DB-015 — Home and exposure** → DBR-019. (P0; 15 Dec). Server-authoritative used/remaining exposure, actions due, pending applications and listing summary.
-- **DB-016 — My listings** → DBR-020. (P0; 15 Dec). Owned listings with pagination, statuses, search/filter and server-authorized actions.
-- **DB-017 — Listing basics** → DBR-021,023–024. (P0; 15 Dec). Private draft; category, product, buyer/supplier, countries, prohibited goods; live master data.
-- **DB-022 — Draft persistence and deletion** → DBR-021–022. (P0; 15 Dec). Save/reload, conflicts, unsaved-change guard, ownership and draft-only deletion if supported.
+- **DB-015 — Home and exposure** → DBR-019. (P0). Server-authoritative used/remaining exposure, actions due, pending applications and listing summary.
+- **DB-016 — My listings** → DBR-020. (P0). Owned listings with pagination, statuses, search/filter and server-authorized actions.
+- **DB-017 — Listing basics** → DBR-021,023–024. (P0). Private draft; category, product, buyer/supplier, countries, prohibited goods; live master data.
+- **DB-022 — Draft persistence and deletion** → DBR-021–022. (P0). Save/reload, conflicts, unsaved-change guard, ownership and draft-only deletion if supported.
 
 ## Completion evidence
 

@@ -16,10 +16,10 @@ Own the feature module or test scope for `access/auth` under the Deal Broker app
 
 ## Applicable legacy requirements (cross-reference only)
 
-- **DB-005 — Session security** → DBR-006,009,103. (P0; 15 Dec). Firebase Google login, token freshness, logout/revocation, account switching, secure cache and request isolation.
-- **DB-006 — Account and role selection** → DBR-010,017–018. (P0; 15 Dec). Shared party identity, distinct broker permissions, registration eligibility and suspension gates.
-- **DB-013 — Broker profile** → DBR-017–018. (P0; 15 Dec). Business and compliance data, exposure, eligibility, version conflicts and approved amendment flows.
-- **DB-049 — Account settings and support** → DBR-017–018,099,103,106. (P1; 31 Dec). Profile, consent history, locale, accessibility, session/security actions and support; no sensitive logs.
+- **DB-005 — Session security** → DBR-006,009,103. (P0). Firebase Google login, token freshness, logout/revocation, account switching, secure cache and request isolation.
+- **DB-006 — Account and role selection** → DBR-010,017–018. (P0). Shared party identity, distinct broker permissions, registration eligibility and suspension gates.
+- **DB-013 — Broker profile** → DBR-017–018. (P0). Business and compliance data, exposure, eligibility, version conflicts and approved amendment flows.
+- **DB-049 — Account settings and support** → DBR-017–018,099,103,106. (P1). Profile, consent history, locale, accessibility, session/security actions and support; no sensitive logs.
 
 ## Completion evidence
 
