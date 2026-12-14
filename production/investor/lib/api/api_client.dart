@@ -317,6 +317,9 @@ class InvestorApi {
   Future<Map<String, dynamic>> bankAccounts({String? after}) => _client.getJson(
       after==null?'/api/v1/me/bank-accounts':
         Uri(path:'/api/v1/me/bank-accounts',queryParameters:{'after':after}).toString());
+  Future<Map<String, dynamic>> bankHistory({String? before}) => _client.getJson(
+      before==null?'/api/v1/me/bank-accounts/history':
+        Uri(path:'/api/v1/me/bank-accounts/history',queryParameters:{'before':before}).toString());
   Future<Map<String, dynamic>> addBankAccount(Map<String, dynamic> body) =>
       _client.sendJson('POST', '/api/v1/me/bank-accounts', body);
   Future<Map<String, dynamic>> setDefaultBankAccount(String id, int version) =>

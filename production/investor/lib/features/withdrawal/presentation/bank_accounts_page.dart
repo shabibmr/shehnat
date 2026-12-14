@@ -11,6 +11,7 @@ import 'package:shehnat_investor/widgets/investor_feedback.dart';
 
 import '../data/bank_account_data.dart';
 import 'bank_accounts_cubit.dart';
+import 'bank_history_panel.dart';
 
 /// The party's own bank accounts. Finance verifies each one before money can
 /// be sent to it.
@@ -78,6 +79,7 @@ class BankAccountsPage extends StatelessWidget {
                       ],
                       if (state.nextCursor != null)
                         ScreenButton(label: 'Load more accounts', onPressed: state.busy ? null : cubit.more),
+                      BankHistoryPanel(api:api,current:current),
                       if (state.countries.isNotEmpty) _AddAccountForm(countries: state.countries, busy: state.busy),
                       ScreenButton(label: 'Refresh bank accounts', onPressed: state.busy ? null : cubit.load),
                     ]

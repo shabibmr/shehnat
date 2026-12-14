@@ -90,6 +90,18 @@ test('party submits an account, finance verifies it, numbers stay private',{skip
   const removed=await party('POST','/api/v1/me/bank-accounts/'+id+'/remove',{version:2});
   assert.equal(removed.statusCode,200,removed.body);
   assert.deepEqual((await party('GET','/api/v1/me/bank-accounts')).json().items,[]);
+  const archiveUrl='/api/v1/me/bank-accounts/history';
+  const archive=await party('GET',archiveUrl);
+  assert.equal(archive.statusCode,200,archive.body);
+  assert.equal(archive.headers['cache-control'],'no-store');
+  const archived=archive.json().items;
+  assert.deepEqual(archived.map(e=>e.event),['bank_account.remove','bank_account.verify','bank_account.add']);
+  assert.ok(archived.every(e=>e.accountId===id&&!e.currentlyActive));
+  assert.deepEqual(Object.keys(archived[0]).sort(),['accountId','currentBankName','currentLastFour','currentlyActive','event','id','recordedAt','version']);
+  assert.equal((await other('GET',archiveUrl+'?before='+archived[0].id)).statusCode,404);
+  assert.deepEqual((await other('GET',archiveUrl)).json().items,[]);
+  assert.equal((await finance('GET',archiveUrl)).statusCode,403);
+  assert.equal((await party('GET',archiveUrl+'?before=invalid')).statusCode,400);
   const again=await party('POST','/api/v1/me/bank-accounts',account);
   assert.equal(again.json().status,'pending',again.body);assert.equal(again.json().id,id);
   const rejected=await decide({version:again.json().version,action:'reject',reason:'Synthetic mismatch'});
@@ -124,6 +136,24 @@ test('party submits an account, finance verifies it, numbers stay private',{skip
   assert.deepEqual(defaults.filter(x=>x.isDefault).map(x=>x.id),[nextId]);
   assert.equal(defaults.find(x=>x.id===id).version,7);
   assert.equal(defaults.find(x=>x.id===nextId).version,2);
+  // Synthetic archive-only fixtures in this isolated test party; no financial postings.
+  await pool.query(`WITH added AS (
+   INSERT INTO party_bank_accounts(party_id,bank_country_id,bank_name,account_holder_name,account_number_encrypted,account_fingerprint,account_last_four,encryption_key_id,verification_status,is_active)
+   SELECT b.party_id,b.bank_country_id,'Archive fixture','Synthetic',b.account_number_encrypted,md5(b.id::text||s::text),'9876',b.encryption_key_id,'pending',false
+   FROM party_bank_accounts b CROSS JOIN generate_series(1,51) s WHERE b.id=$1 RETURNING id
+  )
+  INSERT INTO audit_logs(actor_id,actor_kind,action,entity_type,entity_id,details)
+  SELECT p.user_id,'user','bank_account.add','party_bank_account',a.id,jsonb_build_object('version',1)
+  FROM added a JOIN party_bank_accounts b ON b.id=$1 JOIN parties p ON p.id=b.party_id`,[id]);
+  const page1=(await party('GET',archiveUrl)).json();
+  assert.equal(page1.items.length,50);
+  assert.equal(page1.nextCursor,page1.items[49].id);
+  const page2=(await party('GET',archiveUrl+'?before='+page1.nextCursor)).json();
+  assert.ok(page2.items.length>0&&page2.items.length<50);
+  assert.equal(page2.nextCursor,null);
+  assert.equal(new Set([...page1.items,...page2.items].map(e=>e.id)).size,page1.items.length+page2.items.length);
+  assert.ok([...page1.items,...page2.items].some(e=>e.event==='bank_account.remove'));
+  assert.ok(![...page1.items,...page2.items].some(e=>e.event==='bank_account.set_default'));
   assert.deepEqual((await other('GET','/api/v1/me/bank-accounts')).json().items,[]);
  }finally{await app.close();if(runtime!==pool)await runtime.end();await pool.end();await rm(root,{recursive:true,force:true})}
 });

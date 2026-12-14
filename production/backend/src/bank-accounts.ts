@@ -20,6 +20,8 @@ const responses={
  list:{200:page({id:string,bankName:string,bankCountryId:string,accountHolderName:string,swiftCode:nullable,lastFour:nullable,status,version,decisionReason:nullable,submittedAt:string,
  verificationHistory:{type:'array',maxItems:20,items:object({event:{type:'string',enum:['bank_account.add','bank_account.resubmit','bank_account.verify','bank_account.reject','bank_account.remove']},recordedAt:string,version})},
  verificationHistoryHasMore:{type:'boolean'},isDefault:{type:'boolean'}}),...errors},
+ history:{200:page({id:uuid,accountId:uuid,currentBankName:string,currentLastFour:nullable,currentlyActive:{type:'boolean'},
+ event:{type:'string',enum:['bank_account.add','bank_account.resubmit','bank_account.verify','bank_account.reject','bank_account.remove']},recordedAt:string,version}),...errors},
  add:{200:receipt,201:receipt,...errors},
  remove:{200:object({id:string,version,removed:{type:'boolean'}}),...errors},
  setDefault:{200:object({id:string,version,isDefault:{type:'boolean',enum:[true]},replayed:{type:'boolean'}}),...errors},
@@ -77,6 +79,12 @@ export function registerBankAccounts(app:FastifyInstance,pool:Pool,verify:Verify
  app.get<{Querystring:{after?:string}}>('/api/v1/me/bank-accounts',{schema:{security,querystring:after,response:responses.list}},async(req,reply)=>{
   const a=await actor(req,pool,verify);customer(a);reply.header('Cache-Control','no-store');
   return call('SELECT public.bank_account_list($1,$2) result',[a.id,req.query.after??null]);
+ });
+
+ app.get<{Querystring:{before?:string}}>('/api/v1/me/bank-accounts/history',{schema:{security,querystring:{type:'object',additionalProperties:false,properties:{before:uuid}},response:responses.history}},async(req,reply)=>{
+  reply.header('Cache-Control','no-store');
+  const a=await actor(req,pool,verify);customer(a);
+  return call('SELECT public.investor_bank_history($1,$2) result',[a.id,req.query.before??null]);
  });
 
  const text=(max:number)=>({type:'string',minLength:1,maxLength:max,pattern:'\\S'});
