@@ -76,6 +76,18 @@ test('a recorded bank transfer credits the Wallet only after a second person app
   assert.deepEqual(both.map(r=>r.json().replayed).sort(),[false,true]);
   assert.equal(await balance(),'2500000');
 
+  // Recover a committed outcome using the existing authorized detail read, even
+  // after financial execution is disabled. Do not replay a write to discover it.
+  await enable(false);
+  const recovered=await owner('GET',base+'/'+id);
+  assert.equal(recovered.statusCode,200,recovered.body);
+  assert.equal(recovered.headers['cache-control'],'no-store');
+  assert.equal(recovered.json().id,id);
+  assert.equal(recovered.json().status,'approved');
+  assert.equal(recovered.json().canApprove,false);
+  assert.equal(await balance(),'2500000');
+  await enable(true);
+
   const history=await party('GET','/api/v1/me/wallet/top-ups');
   assert.equal(history.statusCode,200,history.body);
   assert.equal(history.headers['cache-control'],'no-store');
