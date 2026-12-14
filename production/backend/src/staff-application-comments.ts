@@ -2,12 +2,12 @@ import type {FastifyInstance} from 'fastify';
 import type {Pool} from 'pg';
 import {actor,staff,ApiError,type Verify} from './auth.js';
 import {tx} from './db.js';
+import {validDatabaseText,validDatabaseTimestamp as dateValue} from './common-service-projection.js';
 const uuid={type:'string',pattern:'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'};
 const visibility={type:'string',enum:['internal','participant']};
 const obj=(properties:Record<string,unknown>)=>({type:'object',additionalProperties:false,required:Object.keys(properties),properties});
 const security=[{bearerAuth:[]}],date={type:'string',format:'date-time'};
 const id=(v:unknown):v is string=>typeof v==='string'&&new RegExp(uuid.pattern).test(v)&&v===v.toLowerCase();
-const dateValue=(v:unknown):v is string=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/.test(v)&&Number.isFinite(Date.parse(v));
 function mapError(e:unknown):never{
  const code=(e as {code?:string}).code;
  if(code==='42501')throw new ApiError(403,'assigned_reviewer_required');
@@ -23,7 +23,7 @@ export function validateStaffCommentPage(value:unknown,limit:number,before?:stri
  const items:{id:string;body:string;visibility:'internal'|'participant';authoredByMe:boolean;createdAt:string}[]=[];
  let previous=before?.toLowerCase();
  for(const row of value.items){
-  if(!row||typeof row!=='object'||!id(row.id)||(previous!==undefined&&row.id>=previous)||!['internal','participant'].includes(row.visibility)||typeof row.body!=='string'||!row.body.trim()||[...row.body].length>4000||typeof row.authoredByMe!=='boolean'||!dateValue(row.createdAt))return fail();
+  if(!row||typeof row!=='object'||!id(row.id)||(previous!==undefined&&row.id>=previous)||!['internal','participant'].includes(row.visibility)||!validDatabaseText(row.body)||!row.body.trim()||[...row.body].length>4000||typeof row.authoredByMe!=='boolean'||!dateValue(row.createdAt))return fail();
   items.push({id:row.id,body:row.body,visibility:row.visibility,authoredByMe:row.authoredByMe,createdAt:row.createdAt});previous=row.id;
  }
  const next=value.nextBefore;
@@ -43,7 +43,7 @@ export function registerStaffApplicationComments(app:FastifyInstance,pool:Pool,v
  app.post<{Params:{id:string};Body:{version:number;body:string;visibility:'internal'|'participant'}}>(path,{schema:{security,params:obj({id:uuid}),body:obj({version:{type:'integer',minimum:1,maximum:2147483647},body:{type:'string',minLength:1,maxLength:4000},visibility}),response:{200:obj({id:uuid,applicationId:uuid,visibility,createdAt:date})}}},async(req,reply)=>{
   reply.header('Cache-Control','no-store');const a=await actor(req,pool,verify);staff(a,'application.review');
   const key=req.headers['idempotency-key'];if(typeof key!=='string'||!/^[A-Za-z0-9_.:-]{1,100}$/.test(key))throw new ApiError(400,'idempotency_key_required');
-  if(!req.body.body.trim())throw new ApiError(400,'invalid_request');
+  if(!validDatabaseText(req.body.body)||!req.body.body.trim())throw new ApiError(400,'invalid_request');
   try{return await tx(pool,async c=>{
    const {rows}=await c.query('SELECT public.add_staff_application_comment($1,$2,$3,$4,$5,$6,$7) result',[a.id,req.params.id,req.body.version,req.body.visibility,req.body.body,key,req.id]);
    const v=rows[0]?.result;

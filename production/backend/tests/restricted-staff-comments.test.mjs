@@ -55,7 +55,7 @@ test('assigned staff comments are scoped, idempotent, audited and participant-no
    (SELECT count(*)::int FROM outbox_events WHERE aggregate_id=$1 OR aggregate_id IN (SELECT id FROM comments WHERE application_id=$1)) outbox,
    (SELECT count(*)::int FROM idempotency_keys WHERE actor_id IN ($2,$3) AND operation IN ('staff.application.comment','application.comment')) receipts`,[aid,userId,staffIds[0]])).rows[0];
   const before=await persisted();
-  for(const body of [' ','\t\n','\u00a0']){
+  for(const body of [' ','\t\n','\u00a0','prefix\u0000suffix','prefix\ud800suffix','prefix\udc00suffix']){
    assert.equal((await request('POST',url,assigned,{version,visibility:'participant',body},randomUUID())).statusCode,400);
    assert.equal((await request('POST',own,customer,{visibility:'participant',body},randomUUID())).statusCode,400);
   }

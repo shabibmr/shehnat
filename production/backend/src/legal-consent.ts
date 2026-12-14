@@ -3,6 +3,7 @@ import type {FastifyInstance} from 'fastify';
 import type {Pool} from 'pg';
 import {actor,ApiError,type Verify} from './auth.js';
 import {tx} from './db.js';
+import {validDatabaseText,validDatabaseTimestamp as validTime} from './common-service-projection.js';
 const uuid={type:'string',pattern:'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'},hash={type:'string',pattern:'^[0-9a-f]{64}$'},time={type:'string',format:'date-time'};
 const code={type:'string',pattern:'^[A-Za-z0-9_.-]{1,80}$'},locale={type:'string',pattern:'^[A-Za-z0-9-]{1,35}$'};
 const obj=(properties:Record<string,unknown>)=>({type:'object',additionalProperties:false,properties,required:Object.keys(properties)});
@@ -10,7 +11,6 @@ function fail(e:unknown):never{const code=(e as {code?:string})?.code;if(code===
 
 const validUuid=(v:unknown):v is string=>typeof v==='string'&&new RegExp(uuid.pattern).test(v)&&v===v.toLowerCase();
 const validHash=(v:unknown):v is string=>typeof v==='string'&&new RegExp(hash.pattern).test(v);
-const validTime=(v:unknown):v is string=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/.test(v)&&Number.isFinite(Date.parse(v));
 const unavailable=():never=>{throw new ApiError(503,'legal_content_unavailable')};
 function record(value:unknown):Record<string,unknown>{
  if(!value||typeof value!=='object'||Array.isArray(value))return unavailable();
@@ -23,7 +23,7 @@ function legalIdentity(v:Record<string,unknown>,expectedCode?:string,expectedLoc
 /** Validate the exact published document and body digest before returning the existing public contract. */
 export function validateEffectiveLegalDocument(value:unknown,expectedCode:string,expectedLocale:string){
  const v=record(value);const identity=legalIdentity(v,expectedCode,expectedLocale);
- if(!validUuid(v.id)||typeof v.title!=='string'||!v.title.trim()||typeof v.body!=='string'||!v.body.trim()||Buffer.byteLength(v.body,'utf8')>524288||createHash('sha256').update(v.body,'utf8').digest('hex')!==identity.contentHash||!validTime(v.effectiveFrom))return unavailable();
+ if(!validUuid(v.id)||!validDatabaseText(v.title)||!v.title.trim()||!validDatabaseText(v.body)||!v.body.trim()||Buffer.byteLength(v.body,'utf8')>524288||createHash('sha256').update(v.body,'utf8').digest('hex')!==identity.contentHash||!validTime(v.effectiveFrom))return unavailable();
  return {id:v.id,...identity,title:v.title,body:v.body,effectiveFrom:v.effectiveFrom};
 }
 /** Reject inconsistent current consent projections rather than serializing false acceptance. */
