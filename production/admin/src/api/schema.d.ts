@@ -1436,12 +1436,12 @@ export interface paths {
                                 isDefault: boolean;
                                 lastFour: string | null;
                                 /** @enum {string} */
-                                status: "pending" | "verified" | "rejected";
+                                status: "pending" | "verified" | "returned" | "rejected";
                                 submittedAt: string;
                                 swiftCode: string | null;
                                 verificationHistory: {
                                     /** @enum {string} */
-                                    event: "bank_account.add" | "bank_account.resubmit" | "bank_account.verify" | "bank_account.reject" | "bank_account.remove";
+                                    event: "bank_account.add" | "bank_account.resubmit" | "bank_account.verify" | "bank_account.reject" | "bank_account.return" | "bank_account.remove";
                                     recordedAt: string;
                                     version: number;
                                 }[];
@@ -1595,7 +1595,7 @@ export interface paths {
                             id: string;
                             replayed: boolean;
                             /** @enum {string} */
-                            status: "pending" | "verified" | "rejected";
+                            status: "pending" | "verified" | "returned" | "rejected";
                             version: number;
                         };
                     };
@@ -1610,7 +1610,7 @@ export interface paths {
                             id: string;
                             replayed: boolean;
                             /** @enum {string} */
-                            status: "pending" | "verified" | "rejected";
+                            status: "pending" | "verified" | "returned" | "rejected";
                             version: number;
                         };
                     };
@@ -2074,7 +2074,7 @@ export interface paths {
                                 currentLastFour: string | null;
                                 currentlyActive: boolean;
                                 /** @enum {string} */
-                                event: "bank_account.add" | "bank_account.resubmit" | "bank_account.verify" | "bank_account.reject" | "bank_account.remove";
+                                event: "bank_account.add" | "bank_account.resubmit" | "bank_account.verify" | "bank_account.reject" | "bank_account.return" | "bank_account.remove";
                                 id: string;
                                 recordedAt: string;
                                 version: number;
@@ -8526,7 +8526,7 @@ export interface paths {
             parameters: {
                 query?: {
                     after?: string;
-                    status?: "pending" | "verified" | "rejected";
+                    status?: "pending" | "verified" | "returned" | "rejected";
                 };
                 header?: never;
                 path?: never;
@@ -8549,7 +8549,7 @@ export interface paths {
                                 partyName: string;
                                 partyNumber: string;
                                 /** @enum {string} */
-                                status: "pending" | "verified" | "rejected";
+                                status: "pending" | "verified" | "returned" | "rejected";
                                 submittedAt: string;
                                 version: number;
                             }[];
@@ -8715,7 +8715,7 @@ export interface paths {
                             partyNumber: string;
                             proofMimeType: string | null;
                             /** @enum {string} */
-                            status: "pending" | "verified" | "rejected";
+                            status: "pending" | "verified" | "returned" | "rejected";
                             submittedAt: string;
                             swiftCode: string | null;
                             version: number;
@@ -8862,7 +8862,7 @@ export interface paths {
                 content: {
                     "application/json": {
                         /** @enum {string} */
-                        action: "verify" | "reject";
+                        action: "verify" | "reject" | "return";
                         reason: string;
                         version: number;
                     };
@@ -8878,7 +8878,7 @@ export interface paths {
                         "application/json": {
                             id: string;
                             /** @enum {string} */
-                            status: "pending" | "verified" | "rejected";
+                            status: "pending" | "verified" | "returned" | "rejected";
                             version: number;
                         };
                     };

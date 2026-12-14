@@ -25,7 +25,9 @@ test('party submits an account, finance verifies it, numbers stay private',{skip
  const run=crypto.randomUUID(),issuer='https://bank-ci.invalid/';
  const cfg={databaseUrl:process.env.DATABASE_URL,issuer,audience:'ci',jwksUrl:issuer+'jwks',port:8080,swagger:false};
  const app=await buildApp(cfg,runtime,async token=>({issuer,subject:token+run,email:token+run+'@example.invalid',emailVerified:true}));
- const as=who=>(method,url,payload)=>app.inject({method,url,headers:{authorization:'Bearer '+who},...(payload?{payload}:{})});
+ // Distinct synthetic clients exercise the real per-IP limiter without sharing one request budget.
+ const testIps={party:'192.0.2.10',other:'192.0.2.11',finance:'192.0.2.12',reviewer:'192.0.2.13'};
+ const as=who=>(method,url,payload)=>app.inject({method,url,remoteAddress:testIps[who],headers:{authorization:'Bearer '+who},...(payload?{payload}:{})});
  const party=as('party'),other=as('other'),finance=as('finance'),reviewer=as('reviewer');
  try{
   if(runtime!==pool)await assertRestrictedRuntime(runtime);
@@ -119,6 +121,7 @@ test('party submits an account, finance verifies it, numbers stay private',{skip
   const rejected=await decide({version:again.json().version,action:'reject',reason:'Synthetic mismatch'});
   assert.equal(rejected.json().status,'rejected',rejected.body);
   assert.equal((await party('GET','/api/v1/me/withdrawals/options')).json().banks.length,0);
+  assert.equal((await party('POST','/api/v1/me/bank-accounts',account)).json().code,'fresh_bank_proof_required');
   const fresh=await party('POST','/api/v1/me/documents',{documentType:'bank_proof',mimeType:'application/pdf',filename:'corrected.pdf',base64:pdf.toString('base64')});
   assert.equal(fresh.statusCode,201,fresh.body);
   const resubmitted=await party('POST','/api/v1/me/bank-accounts',{...account,bankBranch:'Corrected Branch',proofDocumentVersionId:fresh.json().documentVersionId});
