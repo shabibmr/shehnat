@@ -1,7 +1,7 @@
+BEGIN;
 -- CFG-01/02/08 restricted database foundation. Owner-approved candidate migration 184, PR #121.
 -- Validate through database/validate.sh on disposable PostgreSQL 17/18 only.
 -- No publication, rule activation, live execution or bootstrap. Restricted proposal and history only.
-BEGIN;
 SET LOCAL search_path=pg_catalog,public,pg_temp;
 
 CREATE TABLE public.configuration_rule_proposals (

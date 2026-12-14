@@ -320,7 +320,9 @@ void requireSavedTemplatePins(PlanJson payload,PlanJson detail){
       if(pin==null){if(a['template_item_id']!=null)throw StateError('Unexpected template pin');continue;}
       if(a['template_item_id']==null||planId(a['template_item_id']).toLowerCase()!=planId(pin).toLowerCase()||
          a['name']!=w['name']||a['planned_duration_days']!=w['durationDays']||
-         a['stage_no']!=w['stageNo']||a['verification_required']!=w['verificationRequired'])throw StateError('Template pin read-back mismatch');
+         a['stage_no']!=w['stageNo']||a['verification_required']!=w['verificationRequired']){
+        throw StateError('Template pin read-back mismatch');
+      }
     }
   }
 }
