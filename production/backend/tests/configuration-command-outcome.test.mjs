@@ -12,3 +12,9 @@ test('reject unsupported terminal failure and retry authority',()=>{for(const st
 test('reject publication claims and missing authority',()=>{assert.throws(()=>decode({...present,publicationAuthority:true},bind));const {publicationAuthority,...rest}=present;assert.throws(()=>decode(rest,bind));});
 test('reject missing or inconsistent receipt',()=>{for(const v of [{...present,receipt:null},{...present,receipt:undefined},{...absent,receipt}, {state:'recorded',publicationAuthority:false}])assert.throws(()=>decode(v,bind));});
 test('reject unexpected shapes and inherited properties',()=>{for(const v of [null,[],false,{},Object.create(present),{...present,extra:1}])assert.throws(()=>decode(v,bind));});
+test('reject inherited publication authority even with three own keys',()=>{
+ const prior=Object.getOwnPropertyDescriptor(Object.prototype,'publicationAuthority');
+ Object.defineProperty(Object.prototype,'publicationAuthority',{value:false,configurable:true});
+ try {assert.throws(()=>decode({state:'not_observed',receipt:null,unexpected:true},bind));}
+ finally {if(prior)Object.defineProperty(Object.prototype,'publicationAuthority',prior);else delete Object.prototype.publicationAuthority;}
+});
