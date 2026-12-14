@@ -589,6 +589,14 @@ class _InvestState extends State<_InvestForm> {
             SelectableText('Contribution reference: ${receipt.contributionId}'),
             const SizedBox(height: 12),
             SelectableText('Ledger reference: ${receipt.journalId}'),
+            const SizedBox(height: 12),
+            SelectableText('Listing reference: ${widget.listingId}'),
+            if (state.pending?.review case final reviewed?) ...[
+              SelectableText('Submitted review revision: ${reviewed.listingVersionId}'),
+              SelectableText('Submitted rule: ${reviewed.ruleCode} · revision ${reviewed.ruleRevision}'),
+              const Text('These are the references sent with the saved request, not a separate server-issued legal agreement receipt.'),
+            ] else
+              const Text('Original review reference unavailable for this recovered request.'),
             if (receipt.replayed) ...[
               const SizedBox(height: 12),
               const Text(
@@ -602,7 +610,13 @@ class _InvestState extends State<_InvestForm> {
             _gap,
             ShehnatButton(
               label: 'View in portfolio',
-              onPressed: () => c.go(_holdingLocation(widget.listingId,versionId:state.pending?.review?.listingVersionId)),
+              onPressed: () {
+                final review = state.pending?.review;
+                // Legacy recoveries do not identify an exact historical
+                // version. Do not guess a holding or substitute live terms.
+                c.go(review == null ? '/portfolio' :
+                    _holdingLocation(widget.listingId, versionId: review.listingVersionId));
+              },
             ),
             const SizedBox(height: 16),
             ShehnatButton(
