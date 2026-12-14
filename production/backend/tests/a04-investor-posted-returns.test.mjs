@@ -37,3 +37,12 @@ test('A04 posted returns accepts real leap days without normalizing the producer
  const leap={...row,posted_at:'2000-02-29T05:00:00.123456+00:00'};
  assert.deepEqual(validatePostedReturnsPage(page([leap]),1),page([leap]));
 });
+
+import {validateTreasuryExposure} from '../dist/admin-batch2-read-models.js';
+test('A04 treasury exposure rejects contradictory principal and preserves exact unknowns',()=>{
+ const good={grossContributionCents:'9007199254740993',refundCents:'1',postedSettlementPrincipalCents:'2',outstandingPrincipalCents:'9007199254740990',unmatchedCount:'0',treasuryBalanceCents:'-1',reserveBalanceCents:null,coverage:'recorded_principal_only_not_certified',asOf:'2026-12-14T05:00:00Z'};
+ assert.deepEqual(validateTreasuryExposure(good),good);
+ const unknown={...good,unmatchedCount:'1',outstandingPrincipalCents:null};assert.deepEqual(validateTreasuryExposure(unknown),unknown);
+ assert.doesNotThrow(()=>validateTreasuryExposure({...good,grossContributionCents:'0',outstandingPrincipalCents:null}));
+ for(const bad of [{...good,outstandingPrincipalCents:'9007199254740991'},{...good,outstandingPrincipalCents:null},{...good,unmatchedCount:'1'},{...good,refundCents:1},{...good,treasuryBalanceCents:0},{...good,coverage:'certified'}])assert.throws(()=>validateTreasuryExposure(bad),/invalid treasury exposure projection/);
+});

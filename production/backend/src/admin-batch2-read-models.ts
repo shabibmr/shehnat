@@ -17,6 +17,22 @@ export const adminBatch2ReadResponses={
  exposure:response(obj({grossContributionCents:count,refundCents:count,postedSettlementPrincipalCents:count,outstandingPrincipalCents:nullable(count),unmatchedCount:count,treasuryBalanceCents:nullable(signed),reserveBalanceCents:nullable(signed),coverage:{type:'string',enum:['recorded_principal_only_not_certified']},asOf:date})),
  overdue:response(obj({items:arr(obj({listingId:uuid,listingName:string,shipmentId:uuid,shipmentName:string,listingLate:bool,listingExpectedAt:nullable(date),lateStepCount:count,earliestLateStepAt:nullable(date)})),hasMore:bool,asOf:date,basis:{type:'string',enum:['server_effective_schedule']}})),
 };
+// Validate the existing migration 145 projection before serialization can coerce values.
+export function validateTreasuryExposure(value:unknown){
+ if(!value||typeof value!=='object'||Array.isArray(value))throw Error('invalid treasury exposure projection');
+ const x=value as Record<string,unknown>;
+ const cents=(v:unknown,allowSigned=false):bigint=>{
+  if(typeof v!=='string'||!(allowSigned?/^(?:0|-?[1-9][0-9]*)$/:/^(?:0|[1-9][0-9]*)$/).test(v))throw Error('invalid treasury exposure projection');
+  return BigInt(v);
+ };
+ const gross=cents(x.grossContributionCents),refund=cents(x.refundCents),settled=cents(x.postedSettlementPrincipalCents),bad=cents(x.unmatchedCount);
+ const available=bad===0n&&gross>=refund+settled;
+ if(available?(x.outstandingPrincipalCents===null||cents(x.outstandingPrincipalCents)!==gross-refund-settled):x.outstandingPrincipalCents!==null)
+  throw Error('invalid treasury exposure projection');
+ for(const balance of [x.treasuryBalanceCents,x.reserveBalanceCents])if(balance!==null)cents(balance,true);
+ if(x.coverage!=='recorded_principal_only_not_certified'||typeof x.asOf!=='string'||!Number.isFinite(Date.parse(x.asOf)))throw Error('invalid treasury exposure projection');
+ return x;
+}
 export function registerAdminBatch2ReadModels(app:FastifyInstance,pool:Pool,verify:Verify){
  const routes=[
  {path:'/api/v1/staff/cancellations',schema:{security,querystring,response:adminBatch2ReadResponses.discovery},query:'SELECT public.staff_cancellation_discovery($1,$2) result',treasury:true,listing:false,offset:true},
@@ -27,6 +43,6 @@ export function registerAdminBatch2ReadModels(app:FastifyInstance,pool:Pool,veri
   const a=await actor(req,pool,verify);if(d.treasury)staff(a,'treasury.manage');else if(a.account_type!=='staff')throw new ApiError(403,'staff_required');
   reply.header('Cache-Control','no-store');
   const args=[a.id,...(d.listing?[req.params.id]:[]),...(d.offset?[Number(req.query.offset??0)]:[])];
-  try{return (await pool.query(d.query,args)).rows[0].result}catch(e){const code=(e as {code?:string}).code;if(code==='42501')throw new ApiError(403,'forbidden');if(code==='P0002')throw new ApiError(404,'not_found');if(code==='22023')throw new ApiError(400,'invalid_request');throw e}
+  try{const result=(await pool.query(d.query,args)).rows[0]?.result;return d.path==='/api/v1/staff/reports/treasury-exposure'?validateTreasuryExposure(result):result}catch(e){const code=(e as {code?:string}).code;if(code==='42501')throw new ApiError(403,'forbidden');if(code==='P0002')throw new ApiError(404,'not_found');if(code==='22023')throw new ApiError(400,'invalid_request');throw e}
  });
 }
