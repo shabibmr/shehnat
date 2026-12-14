@@ -127,3 +127,42 @@ export async function recoverShareholderWaiverFunding(pool:Pick<Pool,'query'>,in
  return {state:'recorded' as const,receipt:{contributionId:row.contribution_id,journalId:row.journal_id,approvalRequestId:row.approval_request_id,
  ruleVersionId:row.rule_version_id,termsHash:row.terms_hash,ruleParametersHash:row.rule_parameters_hash},executionAuthorized:false as const};
 }
+
+type ReserveTransferIntent={actorId:string;requestId:string;planHash:string;approvalReason:string};
+type ReserveTransferOutcome={requestId:string;planHash:string;amountCents:string;approvedBy:string;journalId:string;executedAt:string;executionRecorded:true};
+type ReserveTransferRow={evidence_matches:boolean;outcome:ReserveTransferOutcome};
+/** Historical operator-only discovery, independent of the execution gate.
+ * Absence or lack of current owner authority is unresolved, never failure,
+ * abandonment or permission to replay. Reuse the original receipt validator. */
+export async function recoverReserveTransferExecution(pool:Pick<Pool,'query'>,intent:ReserveTransferIntent){
+ if(!intent||typeof intent.actorId!=='string'||!uuid.test(intent.actorId)||typeof intent.requestId!=='string'||!uuid.test(intent.requestId)||
+ typeof intent.planHash!=='string'||!/^[0-9a-f]{64}$/.test(intent.planHash)||typeof intent.approvalReason!=='string'||
+ intent.approvalReason.includes('\u0000')||[...intent.approvalReason.replace(/^ +| +$/g,'')].length<1||[...intent.approvalReason.replace(/^ +| +$/g,'')].length>1000)
+ throw Error('invalid Reserve transfer outcome identity');
+ const {rows}=await pool.query<ReserveTransferRow>(`SELECT
+ (e.plan_hash=$3::text AND e.approval_reason=btrim($4::text)
+ AND req.plan_hash=public.v11_reserve_transfer_hash(req.id,req.maker_id,req.source_account_id,req.destination_account_id,req.amount_cents,req.reason)
+ AND EXISTS(SELECT 1 FROM public.ledger_accounts a WHERE a.id=req.source_account_id AND a.code='platform:reserve' AND a.kind='reserve' AND a.party_id IS NULL AND a.listing_id IS NULL AND a.currency_code='USD')
+ AND EXISTS(SELECT 1 FROM public.ledger_accounts a WHERE a.id=req.destination_account_id AND a.code='platform:treasury' AND a.kind='treasury' AND a.party_id IS NULL AND a.listing_id IS NULL AND a.currency_code='USD')
+ AND (SELECT count(*) FROM public.audit_logs a WHERE a.actor_id=e.approved_by AND a.action='reserve_transfer.approve_execute' AND a.entity_type='reserve_transfer' AND a.entity_id=req.id
+ AND a.details=jsonb_build_object('planHash',req.plan_hash,'makerId',req.maker_id,'amountCents',req.amount_cents::text,'journalId',e.journal_id,'reason',e.approval_reason))=1) evidence_matches,
+ public.assert_v11_reserve_transfer_execution(e) journal_verified,
+ jsonb_build_object('requestId',req.id,'planHash',req.plan_hash,'amountCents',req.amount_cents::text,
+ 'approvedBy',e.approved_by,'journalId',e.journal_id,'executedAt',e.executed_at,'executionRecorded',true) outcome
+ FROM public.settlement_v11_reserve_transfer_executions e
+ JOIN public.settlement_v11_reserve_transfer_requests req ON req.id=e.request_id
+ WHERE e.request_id=$2 AND e.approved_by=$1
+ AND public.common_is_owner($1) AND public.treasury_staff($1)
+ AND EXISTS(SELECT 1 FROM public.user_roles ur JOIN public.roles ro ON ro.id=ur.role_id AND ro.is_active
+ JOIN public.role_permissions rp ON rp.role_id=ro.id JOIN public.permissions pm ON pm.id=rp.permission_id
+ WHERE ur.user_id=$1 AND ur.revoked_at IS NULL AND pm.code='treasury.manage')`,
+ [intent.actorId,intent.requestId,intent.planHash,intent.approvalReason]);
+ if(!rows.length)return {state:'unresolved' as const,commandId:null,outcome:null,executionAuthorized:false as const};
+ const row=rows[0],out=row?.outcome;
+ if(rows.length!==1||row.evidence_matches!==true||!out||out.requestId!==intent.requestId||out.planHash!==intent.planHash||
+ out.approvedBy!==intent.actorId||typeof out.journalId!=='string'||!uuid.test(out.journalId)||
+ typeof out.amountCents!=='string'||!/^[1-9][0-9]{0,18}$/.test(out.amountCents)||BigInt(out.amountCents)>9223372036854775807n||
+ typeof out.executedAt!=='string'||!Number.isFinite(Date.parse(out.executedAt))||out.executionRecorded!==true)
+ throw Error('Reserve transfer outcome evidence conflict');
+ return {state:'recorded' as const,commandId:out.requestId,outcome:out,executionAuthorized:false as const};
+}
