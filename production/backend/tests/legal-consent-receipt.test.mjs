@@ -1,4 +1,4 @@
-import {test} from 'node:test';import assert from 'node:assert/strict';import {createHash} from 'node:crypto';import Fastify from 'fastify';import {registerLegalConsent,validateConsentReceipt,validateEffectiveLegalDocument,validateEffectiveConsent,validateConsentHistory} from '../dist/legal-consent.js';
+import {test} from 'node:test';import assert from 'node:assert/strict';import {createHash,randomUUID} from 'node:crypto';import {Pool} from 'pg';import Fastify from 'fastify';import {registerLegalConsent,validateConsentReceipt,validateEffectiveLegalDocument,validateEffectiveConsent,validateConsentHistory} from '../dist/legal-consent.js';
 const id='00000000-0000-7000-8000-000000000001',hash='a'.repeat(64),receipt={id,legalDocumentId:id,contentHash:hash,acceptedAt:'2026-01-01T00:00:00Z'};
 test('consent receipt binds requested identity and exact body digest',()=>{assert.deepEqual(validateConsentReceipt({...receipt,internal:'private'},id,hash),receipt);for(const v of [null,{...receipt,id:'bad'},{...receipt,legalDocumentId:'00000000-0000-7000-8000-000000000002'},{...receipt,contentHash:'b'.repeat(64)},{...receipt,acceptedAt:'bad'}])assert.throws(()=>validateConsentReceipt(v,id,hash),/legal_content_unavailable/)});
 
@@ -50,4 +50,70 @@ test('legal read handlers fail closed on missing or multiple rows and preserve n
    }
   }
  }finally{await app.close()}
+});
+
+const runtimeUrl=process.env.RESTRICTED_ONBOARDING_DATABASE_URL,ownerUrl=process.env.DATABASE_URL;
+test('restricted legal HTTP lifecycle preserves immutable receipts, actor isolation and rollback',{skip:!runtimeUrl||!ownerUrl},async()=>{
+ const owner=new Pool({connectionString:ownerUrl}),runtime=new Pool({connectionString:runtimeUrl});
+ const app=Fastify(),issuer='https://legal-lifecycle-ci.invalid/',subject=randomUUID(),other=randomUUID();
+ let corrupt=false,rollbacks=0;
+ const wrapped=new Proxy(runtime,{get(target,key){
+  if(key==='connect')return async()=>{const client=await target.connect();return new Proxy(client,{get(c,k){
+   if(k==='query')return async(sql,...args)=>{
+    const r=await c.query(sql,...args);
+    if(sql==='ROLLBACK')rollbacks++;
+    if(corrupt&&typeof sql==='string'&&sql.includes('accept_effective_legal_document')){
+     corrupt=false;return {...r,rows:[{result:{...r.rows[0].result,legalDocumentId:randomUUID()}}]};
+    }
+    return r;
+   };
+   const v=Reflect.get(c,k,c);return typeof v==='function'?v.bind(c):v;
+  }})};
+  const v=Reflect.get(target,key,target);return typeof v==='function'?v.bind(target):v;
+ }});
+ registerLegalConsent(app,wrapped,async token=>({issuer,subject:token,emailVerified:true}));
+ const code='synthetic-'+randomUUID(),key=randomUUID();
+ const request=(method,url,token,payload,idempotency)=>app.inject({method,url,headers:{...(token?{authorization:'Bearer '+token}:{}),...(idempotency?{'idempotency-key':idempotency}:{})},...(payload?{payload}:{})});
+ try{
+  const createUser=async(token,type)=>(await owner.query("INSERT INTO public.users(email,password_hash,account_type,status,oidc_issuer,oidc_subject) VALUES($1,'!ci',$2,'active',$3,$4) RETURNING id",[token+'@example.invalid',type,issuer,token])).rows[0].id;
+  const publisher=await createUser(randomUUID(),'staff'),actorId=await createUser(subject,'customer'),otherId=await createUser(other,'customer');
+  await owner.query("INSERT INTO public.user_roles(user_id,role_id) SELECT $1,id FROM public.roles WHERE code='owner'",[publisher]);
+  const makeRevision=async(revision,body)=>{
+   const contentHash=createHash('sha256').update(body,'utf8').digest('hex');
+   const id=(await owner.query("INSERT INTO public.legal_documents(code,locale,revision,title,body,content_hash,created_by) VALUES($1,'en',$2,'Synthetic CI only',$3,$4,$5) RETURNING id",[code,revision,body,contentHash,publisher])).rows[0].id;
+   await owner.query("UPDATE public.legal_documents SET status='published',published_by=$2,effective_from=now()-interval '1 day' WHERE id=$1",[id,publisher]);
+   return {legalDocumentId:id,contentHash};
+  };
+  const first=await makeRevision(1,'Synthetic disposable consent revision one — café');
+  const effective='/api/v1/legal/'+code+'?locale=en',current='/api/v1/me/consents/'+code+'?locale=en',history='/api/v1/me/consents',accept='/api/v1/me/consents';
+  const published=await request('GET',effective);assert.equal(published.statusCode,200,published.body);assert.equal(published.json().id,first.legalDocumentId);assert.equal(published.json().contentHash,first.contentHash);
+  const before=await request('GET',current,subject);assert.equal(before.statusCode,200,before.body);assert.equal(before.json().accepted,false);assert.equal(before.json().acceptedAt,null);
+  const counts=async()=>(await owner.query("SELECT (SELECT count(*)::int FROM public.user_consents WHERE user_id=$1) consents,(SELECT count(*)::int FROM public.audit_logs WHERE actor_id=$1 AND action='legal.accept') audits,(SELECT count(*)::int FROM public.idempotency_keys WHERE actor_id=$1 AND operation='legal.accept') receipts",[actorId])).rows[0];
+  assert.deepEqual(await counts(),{consents:0,audits:0,receipts:0});
+  corrupt=true;
+  const denied=await request('POST',accept,subject,first,key);assert.equal(denied.statusCode,503,denied.body);assert.equal(rollbacks,1);assert.deepEqual(await counts(),{consents:0,audits:0,receipts:0});
+  const [a,b]=await Promise.all([request('POST',accept,subject,first,key),request('POST',accept,subject,first,key)]);
+  assert.equal(a.statusCode,200,a.body);assert.equal(b.statusCode,200,b.body);assert.deepEqual(a.json(),b.json());assert.equal(a.json().legalDocumentId,first.legalDocumentId);
+  assert.deepEqual(await counts(),{consents:1,audits:1,receipts:1});
+  const conflict=await request('POST',accept,subject,{...first,contentHash:'0'.repeat(64)},key);assert.equal(conflict.statusCode,409,conflict.body);
+  const otherCurrent=await request('GET',current,other);assert.equal(otherCurrent.statusCode,200,otherCurrent.body);assert.equal(otherCurrent.json().accepted,false);
+  const otherHistory=await request('GET',history,other);assert.equal(otherHistory.statusCode,200,otherHistory.body);assert.deepEqual(otherHistory.json(),{items:[],nextBefore:null});
+  await owner.query("UPDATE public.legal_documents SET status='retired',retired_at=now() WHERE id=$1",[first.legalDocumentId]);
+  const second=await makeRevision(2,'Synthetic disposable consent revision two');
+  const newCurrent=await request('GET',current,subject);assert.equal(newCurrent.statusCode,200,newCurrent.body);assert.equal(newCurrent.json().legalDocumentId,second.legalDocumentId);assert.equal(newCurrent.json().accepted,false);
+  const retired=await request('POST',accept,subject,first,randomUUID());assert.equal(retired.statusCode,409,retired.body);
+  const replay=await request('POST',accept,subject,first,key);assert.equal(replay.statusCode,200,replay.body);assert.deepEqual(replay.json(),a.json());
+  const accepted=await request('POST',accept,subject,second,randomUUID());assert.equal(accepted.statusCode,200,accepted.body);assert.equal(accepted.json().legalDocumentId,second.legalDocumentId);
+  assert.deepEqual(await counts(),{consents:2,audits:2,receipts:2});
+  const page1=await request('GET',history+'?limit=1',subject);assert.equal(page1.statusCode,200,page1.body);assert.equal(page1.json().items.length,1);assert.ok(page1.json().nextBefore);
+  const page2=await request('GET',history+'?limit=1&before='+page1.json().nextBefore,subject);assert.equal(page2.statusCode,200,page2.body);assert.equal(page2.json().nextBefore,null);
+  assert.deepEqual(new Set([page1.json().items[0].legalDocumentId,page2.json().items[0].legalDocumentId]),new Set([first.legalDocumentId,second.legalDocumentId]));
+  assert.equal('body' in page2.json().items[0],false);
+  await owner.query("UPDATE public.users SET status='suspended' WHERE id=$1",[actorId]);
+  assert.equal((await request('GET',history,subject)).statusCode,403);
+  assert.equal((await request('POST',accept,subject,first,key)).statusCode,403);
+  assert.equal((await request('GET',history,other)).statusCode,200);
+  assert.equal((await owner.query('SELECT count(*)::int n FROM public.user_consents WHERE user_id=$1',[otherId])).rows[0].n,0);
+  await assert.rejects(runtime.query("INSERT INTO public.user_consents(user_id,legal_document_id,request_id) VALUES($1,$2,'bypass')",[otherId,second.legalDocumentId]),e=>e.code==='42501');
+ }finally{await app.close();await runtime.end();await owner.end()}
 });
