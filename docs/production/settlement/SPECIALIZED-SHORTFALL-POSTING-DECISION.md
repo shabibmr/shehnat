@@ -15,3 +15,6 @@ Owner responded “Proceed” to the six-point policy proposal on 14 December 20
 ## Implementation boundary
 
 The new operator-only preview verifies the actual reviewed shortfall source digest, latest independently reviewed calculation, current source, one-shortfall scope, verified receipts and paid expenses, exact cash reconciliation and reference destination totals. It returns a hash-bound nonposting preview; no financial decision, journal, receivable, source freeze or lifecycle transition is produced. A dedicated disabled financial-approval adapter now accepts the exact preview and persists an independent immutable financial decision. Positive posting still requires a separate execution adapter and a lifecycle/closure design that cannot bypass existing guards.
+
+
+Atomic dedicated posting and separate closure guard authored in 182/183. No final listing closure, stage 6, or receivable recognition. Fresh integration acceptance required; positive late recovery remains pending.

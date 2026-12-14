@@ -785,6 +785,44 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
   assert.deepEqual(await count(),sfBefore);
   assert.equal((await owner.query('SELECT public.v11_shortfall_settlement_approval_enabled() enabled')).rows[0].enabled,false);
 
+  // Dedicated posting against a genuine approved shortfall. First persist
+  // the approval in a disposable CI transaction, leaving its gate disabled.
+  await tx.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+  await tx.query("UPDATE public.system_settings SET value='true'::jsonb WHERE key=$1",[sfApprovalGate]);
+  const committedSfApproval=(await tx.query(sfApprove,sfApprovalArgs)).rows[0].result;
+  await tx.query("UPDATE public.system_settings SET value='false'::jsonb WHERE key=$1",[sfApprovalGate]);
+  await tx.query('COMMIT');
+  assert.equal(await approvalCount(),'1');
+  const sfExecute='SELECT public.execute_v11_shortfall_settlement($1,$2,$3,$4) result';
+  const sfExecGate='finance.v11_shortfall_settlement_execution_enabled';
+  const sfExecArgs=[sf.finance_id,sfPrep.p.diagnosticId,sfPrep.c.candidateHash,committedSfApproval.planHash];
+  const sfExecutionBefore=await count();
+  await assert.rejects(runtime.query(sfExecute,sfExecArgs),/permission denied/i);
+  await assert.rejects(owner.query(sfExecute,sfExecArgs),/settlement execution disabled/);
+  for(const mode of [false,true]){
+   await tx.query('BEGIN');
+   await tx.query("UPDATE public.system_settings SET value='true'::jsonb WHERE key=ANY($1)",[[sfApprovalGate,sfExecGate,'finance.internal_funding_enabled']]);
+   await tx.query("UPDATE public.system_settings SET value=to_jsonb($2::boolean) WHERE key=$1",[scopedGate,mode]);
+   await reject(sfExecute,[sf.maker,...sfExecArgs.slice(1)],/independent settlement executor required/);
+   await reject(sfExecute,[...sfExecArgs.slice(0,3),'0'.repeat(64)],/exact independent settlement approval required/);
+   const originalShortfall=(await tx.query('SELECT to_jsonb(f) source FROM public.shipment_sale_shortfalls f WHERE id=$1',[sf.shortfall_id])).rows[0].source;
+   const sfPosted=(await tx.query(sfExecute,sfExecArgs)).rows[0].result;
+   assert.equal(sfPosted.status,'posted');assert.equal(sfPosted.listingStatus,'live');assert.equal(sfPosted.stage,5);
+   assert.equal(sfPosted.listingClosureAuthorized,false);assert.ok(sfPosted.journalId);
+   assert.deepEqual((await tx.query(sfExecute,sfExecArgs)).rows[0].result,sfPosted);
+   assert.equal((await tx.query('SELECT status FROM public.listings WHERE id=$1',[sf.listing_id])).rows[0].status,'live');
+   assert.deepEqual((await tx.query('SELECT to_jsonb(f) source FROM public.shipment_sale_shortfalls f WHERE id=$1',[sf.shortfall_id])).rows[0].source,originalShortfall);
+   assert.equal((await tx.query('SELECT balance_cents::text cents FROM public.ledger_balances WHERE account_id=$1',[sf.escrow_id])).rows[0].cents,'0');
+   assert.equal((await tx.query("SELECT count(*)::int n FROM public.outbox_events WHERE aggregate_id=$1 AND event_type='settlement.shortfall_posted'",[sfPosted.settlementId])).rows[0].n,1);
+   await reject('UPDATE public.listings SET version=version+1 WHERE id=$1',[sf.listing_id],/specialized settled listing requires dedicated lifecycle command/);
+   await reject(executionSql,sfExecArgs,/specialized settlement execution requires dedicated adapter/);
+   await tx.query('SET CONSTRAINTS ALL IMMEDIATE');
+   await tx.query('ROLLBACK');
+   assert.deepEqual(await count(),sfExecutionBefore);
+  }
+  assert.equal((await owner.query('SELECT public.v11_shortfall_settlement_execution_enabled() enabled')).rows[0].enabled,false);
+  assert.equal((await owner.query('SELECT public.v11_shortfall_settlement_approval_enabled() enabled')).rows[0].enabled,false);
+
   // No positive specialized posting exists yet. Use actual ordinary and
   // zero posted originals and a genuine independently approved shortfall
   // belonging to a DIFFERENT listing. Reject rather than invent a source.
@@ -808,7 +846,7 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
   await tx.query('ROLLBACK');
   assert.deepEqual(await recoveryCounts(),recoveryBefore);
   assert.deepEqual(await readReceiptGates(),savedReceiptGates);
-  assert.deepEqual(await count(),sfBefore);
+  assert.deepEqual(await count(),sfExecutionBefore);
 
   // Definer trigger privileges must never expose the protected receipt table
   // or trigger function to the restricted runtime.

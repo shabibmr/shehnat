@@ -11,6 +11,22 @@ LANGUAGE sql STABLE SET search_path=pg_catalog,public,pg_temp AS $$
 $$;
 REVOKE ALL ON FUNCTION public.v11_general_settlement_execution_enabled() FROM PUBLIC,shehnat_api_trade;
 
+
+INSERT INTO public.system_settings(key,value,value_type,category,is_editable)
+ VALUES('finance.v11_shortfall_settlement_execution_enabled','false','boolean','finance',false);
+CREATE FUNCTION public.v11_shortfall_settlement_execution_enabled() RETURNS boolean
+LANGUAGE sql STABLE SET search_path=pg_catalog,public,pg_temp AS $
+ SELECT coalesce((SELECT value='true'::jsonb FROM public.system_settings WHERE key='finance.v11_shortfall_settlement_execution_enabled'),false)
+$;
+REVOKE ALL ON FUNCTION public.v11_shortfall_settlement_execution_enabled() FROM PUBLIC,shehnat_api_trade;
+
+CREATE FUNCTION public.v11_specialized_decision(p_diagnostic uuid) RETURNS boolean
+LANGUAGE sql STABLE SET search_path=pg_catalog,public,pg_temp AS $
+ SELECT coalesce((SELECT plan->>'settlementScope'='approved_original_partial_shortfall'
+ FROM public.settlement_v11_financial_decisions WHERE diagnostic_id=p_diagnostic),false)
+$;
+REVOKE ALL ON FUNCTION public.v11_specialized_decision(uuid) FROM PUBLIC,shehnat_api_trade;
+
 -- The approval validator is deliberately separate: approval still requires
 -- repeatable read; ledger_post requires READ COMMITTED. This copy of the
 -- verified source checks is used only after the executor's write exclusion.
@@ -206,10 +222,13 @@ REVOKE ALL ON FUNCTION public.assert_v11_execution_records(public.settlement_v11
 CREATE FUNCTION public.guard_v11_execution_receipt() RETURNS trigger
 LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $$
 BEGIN
- IF NOT public.v11_general_settlement_execution_enabled() OR NOT public.v11_general_settlement_approval_enabled() OR NOT public.internal_funding_enabled()
- THEN RAISE EXCEPTION 'settlement execution disabled' USING ERRCODE='55000'; END IF;
- IF EXISTS(SELECT 1 FROM public.settlement_v11_financial_decisions WHERE diagnostic_id=NEW.diagnostic_id AND plan ? 'settlementScope')
- THEN RAISE EXCEPTION 'specialized settlement execution requires dedicated adapter' USING ERRCODE='23514'; END IF;
+ IF public.v11_specialized_decision(NEW.diagnostic_id) THEN
+  IF NOT public.v11_shortfall_settlement_execution_enabled() OR NOT public.v11_shortfall_settlement_approval_enabled() OR NOT public.internal_funding_enabled()
+  THEN RAISE EXCEPTION 'shortfall settlement execution disabled' USING ERRCODE='55000'; END IF;
+ ELSE
+  IF NOT public.v11_general_settlement_execution_enabled() OR NOT public.v11_general_settlement_approval_enabled() OR NOT public.internal_funding_enabled()
+  THEN RAISE EXCEPTION 'settlement execution disabled' USING ERRCODE='55000'; END IF;
+ END IF;
  PERFORM public.treasury_require_permission(NEW.executed_by);
  PERFORM public.treasury_require_permission((SELECT decided_by FROM public.settlement_v11_financial_decisions WHERE diagnostic_id=NEW.diagnostic_id));
  PERFORM public.assert_v11_execution_records(NEW);
@@ -226,13 +245,18 @@ BEGIN
  THEN RAISE EXCEPTION 'settlement identity immutable'; END IF;
  IF TG_OP='UPDATE' AND OLD.status='posted' THEN RAISE EXCEPTION 'posted settlement immutable'; END IF;
  IF NEW.status='draft' AND NEW.approved_version_id IS NULL AND NEW.ledger_transaction_id IS NULL AND NEW.posted_at IS NULL THEN RETURN NEW; END IF;
- IF NOT public.v11_general_settlement_execution_enabled() OR NOT public.v11_general_settlement_approval_enabled() OR NOT public.internal_funding_enabled()
- THEN RAISE EXCEPTION 'settlement approval and execution disabled'; END IF;
  IF TG_OP<>'UPDATE' OR OLD.status<>'draft' OR NEW.status<>'posted' THEN RAISE EXCEPTION 'settlement approval and execution disabled'; END IF;
  SELECT * INTO x FROM public.settlement_v11_execution_receipts WHERE settlement_id=NEW.id;
  IF NOT FOUND OR NEW.approved_version_id IS DISTINCT FROM x.settlement_version_id OR NEW.ledger_transaction_id IS DISTINCT FROM x.journal_id
  OR NEW.posted_at IS DISTINCT FROM x.executed_at OR NEW.current_revision<>1 OR NEW.version<>OLD.version+1
  THEN RAISE EXCEPTION 'typed exact settlement execution receipt required'; END IF;
+ IF public.v11_specialized_decision(x.diagnostic_id) THEN
+  IF NOT public.v11_shortfall_settlement_execution_enabled() OR NOT public.v11_shortfall_settlement_approval_enabled() OR NOT public.internal_funding_enabled()
+  THEN RAISE EXCEPTION 'shortfall settlement execution disabled' USING ERRCODE='55000'; END IF;
+ ELSE
+  IF NOT public.v11_general_settlement_execution_enabled() OR NOT public.v11_general_settlement_approval_enabled() OR NOT public.internal_funding_enabled()
+  THEN RAISE EXCEPTION 'settlement approval and execution disabled'; END IF;
+ END IF;
  PERFORM public.assert_v11_execution_records(x);
  RETURN NEW;
 END $$;
@@ -275,6 +299,13 @@ BEGIN
   IF to_jsonb(NEW) IS DISTINCT FROM to_jsonb(OLD) THEN RAISE EXCEPTION 'completed listing immutable'; END IF;
   RETURN NEW;
  END IF;
+ IF TG_OP='UPDATE' AND EXISTS(SELECT 1 FROM public.settlement_v11_execution_receipts x
+ JOIN public.settlement_v11_financial_decisions d ON d.diagnostic_id=x.diagnostic_id
+ WHERE x.listing_id=OLD.id AND d.plan->>'settlementScope'='approved_original_partial_shortfall')
+ THEN
+  IF to_jsonb(NEW) IS DISTINCT FROM to_jsonb(OLD) THEN RAISE EXCEPTION 'specialized settled listing requires dedicated lifecycle command'; END IF;
+  RETURN NEW;
+ END IF;
  IF NEW.status='completed' THEN
   IF TG_OP<>'UPDATE' OR OLD.status<>'live' OR NOT public.v11_general_settlement_execution_enabled()
   OR NOT public.v11_general_settlement_approval_enabled() OR NOT public.internal_funding_enabled()
@@ -302,6 +333,26 @@ CREATE FUNCTION public.check_v11_execution_commit() RETURNS trigger
 LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $$
 BEGIN
  PERFORM public.assert_v11_execution_records(NEW);
+ IF public.v11_specialized_decision(NEW.diagnostic_id) THEN
+  IF NOT EXISTS(SELECT 1 FROM public.settlements s JOIN public.listings l ON l.id=s.listing_id
+   JOIN public.settlement_v11_financial_decisions d ON d.diagnostic_id=NEW.diagnostic_id
+   JOIN public.shipment_sale_shortfalls f ON f.id=(d.plan->>'shortfallId')::uuid
+   JOIN public.shipment_sales a ON a.id=f.sale_id JOIN public.shipments h ON h.id=a.shipment_id
+   WHERE s.id=NEW.settlement_id AND s.status='posted' AND s.approved_version_id=NEW.settlement_version_id
+   AND s.ledger_transaction_id IS NOT DISTINCT FROM NEW.journal_id AND s.posted_at=NEW.executed_at
+   AND l.status='live' AND l.completed_at IS NULL AND h.listing_version_id=s.listing_version_id
+   AND f.status='approved' AND f.sale_version=a.version AND f.receipt_snapshot_cents+f.amount_cents=a.amount_cents)
+  OR NOT EXISTS(SELECT 1 FROM public.outbox_events e WHERE e.dedupe_key='settlement-v11:'||NEW.diagnostic_id::text
+   AND e.event_type='settlement.shortfall_posted' AND e.aggregate_id=NEW.settlement_id
+   AND e.payload->>'settlementVersionId'=NEW.settlement_version_id::text
+   AND e.payload->'journalId' IS NOT DISTINCT FROM coalesce(to_jsonb(NEW.journal_id),'null'::jsonb)
+   AND e.payload->'listingClosureAuthorized'='false'::jsonb)
+  OR EXISTS(SELECT 1 FROM public.shipments sh JOIN public.settlements st ON st.listing_version_id=sh.listing_version_id
+   JOIN public.shipment_stage_history h ON h.shipment_id=sh.id JOIN public.shipment_stages g ON g.id=h.stage_id
+   WHERE st.id=NEW.settlement_id AND g.stage_no=6)
+  THEN RAISE EXCEPTION 'incomplete specialized settlement execution' USING ERRCODE='23514'; END IF;
+  RETURN NULL;
+ END IF;
  IF NOT EXISTS(SELECT 1 FROM public.settlements s JOIN public.listings l ON l.id=s.listing_id
  WHERE s.id=NEW.settlement_id AND s.status='posted' AND s.approved_version_id=NEW.settlement_version_id
  AND s.ledger_transaction_id IS NOT DISTINCT FROM NEW.journal_id AND s.posted_at=NEW.executed_at
@@ -349,6 +400,7 @@ BEGIN
  THEN RAISE EXCEPTION 'invalid settlement execution identity' USING ERRCODE='22023'; END IF;
  SELECT * INTO saved FROM public.settlement_v11_execution_receipts WHERE diagnostic_id=p_diagnostic;
  IF FOUND THEN
+  IF public.v11_specialized_decision(saved.diagnostic_id) THEN RAISE EXCEPTION 'specialized settlement execution requires dedicated adapter' USING ERRCODE='23514'; END IF;
   IF saved.executed_by<>p_actor OR saved.candidate_hash<>p_candidate_hash OR saved.plan_hash<>p_plan_hash
   THEN RAISE EXCEPTION 'settlement execution replay conflict' USING ERRCODE='40001'; END IF;
  ELSE
