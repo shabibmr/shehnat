@@ -29,6 +29,23 @@ test('PostgreSQL v1.1 allocation independently agrees with reference BigInt calc
   for(const k of keys)if(Object.hasOwn(expected,k))assert.deepEqual(actual[k],expected[k],k+' case '+JSON.stringify(args));
   assert.equal(actual.executionEnabled,false);assert.equal(actual.eligibleForApproval,false);
  }
+ // SHS-03: exact positive Treasury profit, odd-cent buyer allocation,
+ // principal protection, loss and same-beneficiary handling. Arithmetic only;
+ // these fixtures do not establish genuine shareholder eligibility or posting.
+ const shareholderRows=[c(1,'treasury','10000',null)];
+ const check=async(receipts,paid,escrow,buyer,manager)=>(await owner.query(sql,[JSON.stringify(shareholderRows),receipts,paid,'0',escrow,'950000',7500,buyer,manager])).rows[0].result;
+ const positive=await check('107','0','10107',id(11),id(12));
+ assert.equal(positive.treasuryProfit,'101');
+ assert.equal(positive.treasuryPayout,'10000');
+ assert.equal(positive.shareholder,'75');
+ assert.equal(positive.reserve,'26');
+ assert.deepEqual(positive.shareholderBeneficiaries,[{partyId:id(11),amount:'38'},{partyId:id(12),amount:'37'}]);
+ assert.equal(BigInt(positive.treasuryPayout)+BigInt(positive.shareholder)+BigInt(positive.reserve)+BigInt(positive.manager)+BigInt(positive.fee),BigInt(positive.distributable));
+ const same=await check('107','0','10107',id(11),id(11));
+ assert.deepEqual(same.shareholderBeneficiaries,[{partyId:id(11),amount:'75'}]);
+ const loss=await check('0','101','9899',id(11),id(12));
+ assert.equal(loss.treasuryProfit,'-101');assert.equal(loss.treasuryPayout,'9899');
+ assert.equal(loss.shareholder,'0');assert.equal(loss.reserve,'0');assert.deepEqual(loss.shareholderBeneficiaries,[]);
  const args=[JSON.stringify([rows[0],rows[0]]),'0','0','0','12000','600000',null,null,null];
  await assert.rejects(owner.query(sql,args),/duplicate contribution/);
  await assert.rejects(runtime.query(sql,args),/permission denied/i);
