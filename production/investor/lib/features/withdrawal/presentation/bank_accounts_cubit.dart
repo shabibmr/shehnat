@@ -117,7 +117,9 @@ class BankAccountsCubit extends Cubit<BankAccountsState> {
     if (isClosed || !isCurrent() || state.busy || state.loadFailed ||
         account.status != 'verified' || account.isDefault != false ||
         !state.accounts.any((row) => row.id == account.id && row.version == account.version &&
-          row.status == 'verified' && row.isDefault == false)) return;
+          row.status == 'verified' && row.isDefault == false)) {
+      return;
+    }
     emit(_with(busy: true));
     try {
       _check();
