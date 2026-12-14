@@ -68,3 +68,10 @@ Merged `fdfc152e13b8d0d49804e5a0153db3dbd6353bf7` from exact synchronized HEAD `
 ### PR #128 · listing lifecycle and continuation recovery
 
 Merged 5dbe0e576e2b4209a04f6b5b988e04e7eeb452eb from d1efc842d71a4c7248cefd36c19022323485ddaa. Final Web 49140194412 / 151163135771 passed 237 tests and build, gate 151164251832. Native 49140194404 passed Android 151163206174 and iOS 151163206126, gate 151165989256. Deal Broker 49140194402 / 151163196484 passed as inapplicable. No release authorization.
+
+
+### A03 draft verification — 14 December 2026
+
+Exact prior HEAD `1fb7bc671cc524d3ccb3b8309d78c858e9d35fd7`: Investor run 49181883401/job 151296547248 passed enforced lockfile, strict analysis, 257/257 tests (all four A03 regressions individually passed) and actual Web compilation. Final Web gate 151297338465 and native gate 151296579200 explicitly DEFERRED; Android 151296580050 and iOS 151296580652 skipped. Deal Broker 49181883482/gate 151296631005 passed as inapplicable. No rerun required.
+
+Iteration 02 candidate: B06-03/GAP-020 legacy empty posted returns no longer display account-wide zero; verified empty snapshots may display zero. B06-20/21/22/GAP-031 new confirmation disabled on refreshed insufficient capacity/balance/eligibility while same-key recovery bypasses new-contribution limits (existing gate and permission checks unchanged). Saved or stale review does not substitute current terms; recovery wording distinguishes requested debit from confirmed posting. Three widget regressions authored; fresh CI pending. No new finance policy, endpoint, migration or activation. A01 #135 ded42856 unchanged; review region matched before editing, dashboard edits must reconcile with A01 navigation. A02 #138 now 4217582d; #131 remains 0e438283. All findings remain classified, logical screen mapping on A01 retained for integration. Final exact-HEAD and staging/browser acceptance remain separate.

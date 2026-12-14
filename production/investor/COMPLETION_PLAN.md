@@ -1039,3 +1039,6 @@ The 15 batches retain all Issue #93 numbered requirements. B06-05 lacks an autho
 ### Batch 10 · period balance increment
 
 B10-15 extends the #129 date range with an actor-scoped ledger summary and change detection. Tests cover multi-entry journals, empty periods, posted holds, filtered continuation and exact reconciliation. Statement exports, receipt issuance, policy approvals, consolidated browser acceptance and staging UAT remain outstanding. No new migration or posting command.
+
+
+A03 iteration 02: B06-03/16/20–22 scoped candidate and prior 257-test Web evidence recorded in [A03 matrix](docs/ACCELERATED_A03.md). Original checklist and policy, browser, staging and backend dependencies remain unchanged.

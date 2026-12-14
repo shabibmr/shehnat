@@ -157,3 +157,6 @@ Reconciliation against main `842b5801ed31d0bd4c666606642d28e6aedbb9d9`: 9 engine
 
 ### Batch 03 candidate evidence
 See [KYC Batch 03 matrix](KYC_BATCH03.md) for all 23 dispositions, validated pre-submission review and read-only consent receipt history. Finding statuses are retained until exact-head acceptance; approved historical content access, policy and live evidence acceptance remain unresolved.
+
+
+A03 iteration 02: GAP-020, GAP-031 and B06-16/20–22 scoped improvements; prior exact-head four regressions verified, 257 total tests and Web build. New candidate regression execution outstanding; no finding closed or classification changed. See [A03 matrix](ACCELERATED_A03.md).

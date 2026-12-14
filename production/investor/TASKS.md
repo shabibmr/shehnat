@@ -358,3 +358,10 @@ The dated read now covers exact opening and closing balances, gross credits and 
 ### Accelerated A03 — initial independent implementation
 
 See [ACCELERATED_A03.md](docs/ACCELERATED_A03.md) for the B06-01–25 reconciliation and A01/A02 coordination. Candidate B06-16/20 rejects malformed discovery continuation and mismatched/invalid approved listing details before presentation or contribution review; four regression tests authored. Exact-head CI pending. All prior requirements, policies and release gates retained.
+
+
+### Accelerated A03 — iteration 02
+
+Exact prior HEAD `1fb7bc671cc524d3ccb3b8309d78c858e9d35fd7`: Investor run 49181883401/job 151296547248 passed enforced lockfile, strict analysis, 257/257 tests (all four A03 regressions individually passed) and actual Web compilation. Final Web gate 151297338465 and native gate 151296579200 explicitly DEFERRED; Android 151296580050 and iOS 151296580652 skipped. Deal Broker 49181883482/gate 151296631005 passed as inapplicable. No rerun required.
+
+Iteration 02 candidate: B06-03/GAP-020 legacy empty posted returns no longer display account-wide zero; verified empty snapshots may display zero. B06-20/21/22/GAP-031 new confirmation disabled on refreshed insufficient capacity/balance/eligibility while same-key recovery bypasses new-contribution limits (existing gate and permission checks unchanged). Saved or stale review does not substitute current terms; recovery wording distinguishes requested debit from confirmed posting. Three widget regressions authored; fresh CI pending. No new finance policy, endpoint, migration or activation. A01 #135 ded42856 unchanged; review region matched before editing, dashboard edits must reconcile with A01 navigation. A02 #138 now 4217582d; #131 remains 0e438283. All findings remain classified, logical screen mapping on A01 retained for integration. See docs/ACCELERATED_A03.md.

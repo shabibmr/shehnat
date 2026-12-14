@@ -210,15 +210,19 @@ class HomePage extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Posted capital · USD ${_amount(returns.loadedCapitalCents)}'),
-                Text('Posted profit / loss · USD ${_amount(returns.loadedProfitLossCents)}'),
-                Text('Recorded payout · USD ${_amount(returns.loadedPayoutCents)}'),
+                if (returns.items.isNotEmpty || returns.isCompleteSnapshot) ...[
+                  Text('Posted capital · USD ${_amount(returns.loadedCapitalCents)}'),
+                  Text('Posted profit / loss · USD ${_amount(returns.loadedProfitLossCents)}'),
+                  Text('Recorded payout · USD ${_amount(returns.loadedPayoutCents)}'),
+                ],
                 if (returns.hasMore)
                   const Text('Partial posted summary — load more allocations to extend these totals.'),
                 if (returns.isCompleteSnapshot)
                   const Text('All posted allocations in the verified account snapshot are included.'),
                 if (returns.items.isEmpty && !returns.hasMore)
-                  const Text('No posted settlements'),
+                  Text(returns.isCompleteSnapshot
+                      ? 'No posted settlements in the verified account snapshot'
+                      : 'No posted allocations returned; account-wide totals are unavailable.'),
                 const Text('Based on loaded posted allocations only. Expected returns are not included; recorded payout is not proof of external payment.'),
                 ShehnatButton(
                   label: 'View posted settlements',
@@ -604,6 +608,12 @@ class _InvestState extends State<_InvestForm> {
                 data.wallet.currency == 'USD' &&
                 data.detail.status == 'live' &&
                 BigInt.parse(data.detail.remainingCents) > BigInt.zero;
+            final currentLimitError = pending == null && reviewAmount != null
+                ? validateContribution(reviewAmount, data.wallet.walletBalanceCents,
+                    data.detail.remainingCents, data.detail.listing.minimumInvestmentCents)
+                : null;
+            final showReviewedTerms = pinned != null && pinned == data.detail.review;
+            final newReviewValid = canReview && currentLimitError == null;
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -686,7 +696,10 @@ class _InvestState extends State<_InvestForm> {
                   )
                 else ...[
                   if(termsChanged) const ShehnatCallout(lead:'Approved terms changed',message:'Edit the amount and review the current approved terms again.'),
-                  if(pending!=null) ShehnatCallout(lead:'Saved request',message:pinned==null?'Legacy request: recovery only; no new contribution can be posted.':'Original reviewed revision: ${pinned.listingVersionId}, ${pinned.ruleCode} revision ${pinned.ruleRevision}. Current details below may differ; retry uses only the saved request.'),
+                  if(pending!=null) ShehnatCallout(lead:'Saved request',message:pinned==null?'Legacy request: recovery only; no new contribution can be posted.':'Original reviewed revision: ${pinned.listingVersionId}, ${pinned.ruleCode} revision ${pinned.ruleRevision}. Retry uses only the saved request.'),
+                  if (pending == null && !newReviewValid)
+                    ShehnatCallout(lead: 'Current funding or eligibility changed',
+                      message: currentLimitError ?? 'Refresh and review an eligible opportunity before confirming.'),
                   ShehnatPanel(
                     title: 'Review your contribution',
                     child: Column(
@@ -697,17 +710,20 @@ class _InvestState extends State<_InvestForm> {
                           style: Theme.of(c).textTheme.titleLarge,
                         ),
                         const SizedBox(height: 12),
-                        Text('Wallet debit · USD ${_amount(reviewAmount)}'),
+                        Text('${pending == null ? 'Wallet debit' : 'Requested wallet debit'} · USD ${_amount(reviewAmount)}'),
                         const SizedBox(height: 12),
-                        Text(
-                          'Investor share · ${data.detail.listing.investorProfitPct}% of net profit allocated across contributions',
-                        ),
-                        const SizedBox(height: 12),
-                        if (data.detail.listing.shareholder.isShareholderListing)
-                          _ShareholderTerms(data.detail.listing.shareholder),
-                        Text(
-                          'Financial rules · ${data.detail.ruleCode}, revision ${data.detail.ruleRevision}',
-                        ),
+                        if (showReviewedTerms) ...[
+                          Text(
+                            'Investor share · ${data.detail.listing.investorProfitPct}% of net profit allocated across contributions',
+                          ),
+                          const SizedBox(height: 12),
+                          if (data.detail.listing.shareholder.isShareholderListing)
+                            _ShareholderTerms(data.detail.listing.shareholder),
+                          Text(
+                            'Financial rules · ${data.detail.ruleCode}, revision ${data.detail.ruleRevision}',
+                          ),
+                        ] else
+                          const Text('Original terms are not available in the current response. Current listing terms are not substituted.'),
                         const SizedBox(height: 12),
                         const Text(
                           'No projected payout is promised. Settlement fees and profit or loss follow the approved terms.',
@@ -718,9 +734,9 @@ class _InvestState extends State<_InvestForm> {
                   const SizedBox(height: 16),
                   CheckboxListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text(
-                      'I have reviewed the terms and understand that capital is at risk.',
-                    ),
+                    title: Text(pending == null
+                        ? 'I have reviewed the terms and understand that capital is at risk.'
+                        : 'I want to resolve the saved request using its original amount and terms.'),
                     value: accepted && !termsChanged,
                     onChanged: busy || termsChanged
                         ? null
@@ -738,6 +754,7 @@ class _InvestState extends State<_InvestForm> {
                     onPressed:
                         !busy &&
                             accepted && !termsChanged &&
+                            (pending != null || newReviewValid) &&
                             access.canInvest && data.eligible &&
                             data.wallet.financialExecutionEnabled &&
                             data.wallet.currency == 'USD'

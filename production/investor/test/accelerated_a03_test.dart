@@ -1,4 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_event.dart';
+import 'package:shehnat_investor/features/investor_data/presentation/financial_scope.dart';
+import 'package:shehnat_investor/participation/submission.dart';
 import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/features/discovery/data/discovery_repository.dart';
 import 'package:shehnat_investor/features/discovery/presentation/bloc/discovery_bloc.dart';
@@ -6,6 +11,7 @@ import 'package:shehnat_investor/features/discovery/presentation/bloc/discovery_
 import 'package:shehnat_investor/participation/data.dart';
 
 import 'participation_fixtures.dart';
+import 'participation_test.dart' show start, review, reveal, click;
 
 class _ChangedListingFixture extends InvestorFixture {
   Map<String, dynamic> overrides = {};
@@ -18,6 +24,58 @@ class _ChangedListingFixture extends InvestorFixture {
 }
 
 void main() {
+  testWidgets('legacy empty posted response does not imply account-wide zero',
+      (tester) async {
+    await start(tester, InvestorFixture());
+    expect(find.text('No posted allocations returned; account-wide totals are unavailable.'),
+        findsOneWidget);
+    expect(find.text('Posted profit / loss · USD 0.00'), findsNothing);
+  });
+
+  testWidgets('refreshed funding limits disable a new confirmation',
+      (tester) async {
+    final fixture = _ChangedListingFixture();
+    final router = await start(tester, fixture);
+    await review(tester, router);
+    final scope = tester.element(find.byType(Checkbox)).read<FinancialScope>();
+    fixture.overrides = {'raised_cents': '99000', 'remaining_cents': '1000'};
+    scope.participation(fixtureListingId).add(const ReadRequested());
+    await tester.pumpAndSettle();
+    expect(find.text('Current funding or eligibility changed'), findsOneWidget);
+    expect(find.text('The amount exceeds the remaining funding.'), findsOneWidget);
+    await reveal(tester, find.text('Confirm contribution'));
+    await tester.tap(find.text('Confirm contribution'));
+    await tester.pumpAndSettle();
+    expect(fixture.postedKeys, isEmpty);
+    expect(fixture.store.entries, isEmpty);
+  });
+
+  testWidgets('saved review does not substitute current terms during recovery',
+      (tester) async {
+    final fixture = _ChangedListingFixture()..approvedVersion = 'version-2';
+    const saved = PendingContribution(
+      amountCents: '5000',
+      key: 'saved-a03',
+      review: InvestmentReview('version-1', 'listing_settlement', 1),
+    );
+    await fixture.store.write('account-1', fixtureListingId, saved);
+    final router = await start(tester, fixture);
+    router.go('/shipments/$fixtureListingId/invest');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Original reviewed revision: version-1'),
+        findsOneWidget);
+    expect(find.textContaining('Investor share ·'), findsNothing);
+    expect(find.text('Original terms are not available in the current response. Current listing terms are not substituted.'),
+        findsOneWidget);
+    await reveal(tester, find.byType(Checkbox));
+    await tester.tap(find.byType(Checkbox));
+    await tester.pumpAndSettle();
+    await click(tester, 'Retry same contribution');
+    expect(fixture.postedKeys, [saved.key]);
+    expect(fixture.postedReviews.single, saved.review!.toJson());
+    expect(find.text('Contribution confirmed'), findsOneWidget);
+  });
+
   test('malformed discovery continuation invalidates loaded opportunities',
       () async {
     final fixture = _ChangedListingFixture()..discoveryHasMore = true;

@@ -29,3 +29,10 @@ Regression source: portfolio_pagination_test.dart (exact BigInt aggregate and du
 
 
 PR #114 merged at `842b5801ed31d0bd4c666606642d28e6aedbb9d9` from `dd3f7fefdcd4efcf01c45174df224fd636f2325b`. Exact final Web 49031784944 (217 tests), native 49031785030, restricted backend 49031308331 and PG18 49031308318 (219 tests each), database 49031308386 (14 jobs), and API drift 49031308290 passed. The scoped B06-04 count improvement is merged; other open requirements and real browser/staging acceptance remain.
+
+
+### A03 iteration 02
+
+Exact prior HEAD `1fb7bc671cc524d3ccb3b8309d78c858e9d35fd7`: Investor run 49181883401/job 151296547248 passed enforced lockfile, strict analysis, 257/257 tests (all four A03 regressions individually passed) and actual Web compilation. Final Web gate 151297338465 and native gate 151296579200 explicitly DEFERRED; Android 151296580050 and iOS 151296580652 skipped. Deal Broker 49181883482/gate 151296631005 passed as inapplicable. No rerun required.
+
+Iteration 02 candidate: B06-03/GAP-020 legacy empty posted returns no longer display account-wide zero; verified empty snapshots may display zero. B06-20/21/22/GAP-031 new confirmation disabled on refreshed insufficient capacity/balance/eligibility while same-key recovery bypasses new-contribution limits (existing gate and permission checks unchanged). Saved or stale review does not substitute current terms; recovery wording distinguishes requested debit from confirmed posting. Three widget regressions authored; fresh CI pending. No new finance policy, endpoint, migration or activation. A01 #135 ded42856 unchanged; review region matched before editing, dashboard edits must reconcile with A01 navigation. A02 #138 now 4217582d; #131 remains 0e438283. All findings remain classified, logical screen mapping on A01 retained for integration.
