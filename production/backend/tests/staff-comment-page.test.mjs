@@ -10,3 +10,9 @@ test('staff comment projection is bounded and strips unintended fields',()=>{
  }
  assert.throws(()=>validateStaffCommentPage({items:[item],nextBefore:null},1,id),/comment_history_unavailable/);
 });
+
+test('staff history accepts canonical participant timestamps and rejects unreadable bodies',()=>{
+ const valid={...item,visibility:'participant',createdAt:'2026-12-14T05:00:00.123456+00:00'};
+ assert.deepEqual(validateStaffCommentPage({items:[valid],nextBefore:null},2),{items:[valid],nextBefore:null});
+ for(const patch of [{body:'\t\n'},{body:'😀'.repeat(4001)},{createdAt:'2026-12-14'},{authoredByMe:'true'}])assert.throws(()=>validateStaffCommentPage({items:[{...item,...patch}],nextBefore:null},2),/comment_history_unavailable/);
+});
