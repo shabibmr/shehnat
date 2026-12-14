@@ -20,3 +20,22 @@ Baseline `4680bbd86b38517091cbdef99dbc36534176bb66` retains LRC 30/30 and LRA 7/
 
 ## Cycle 18 — RDC-01–06 scoped transfer engineering acceptance (2026-12-14)
 Exact implementation HEAD `2def4978127a205e021c0d3db5bedc8ffa560967`: PG17 49206729478/151376738081 and PG18 49206729492/151376738312 each 280/280, zero failures/skips, including explicit owner-authorized Reserve transfer domain contention, conservation and immutable replay test; database 49206729463 all 16 passed. Accept RDC-01–06 for operator-only Reserve-to-Treasury transfer scope, including the tested immutable proposal, actual maker/owner roles, bounded account/metadata/journal contention, competing balance requests, rollback, exact journal, durable replay, restricted ACL and orphan denial. Reversal guard implemented but direct reversal regression not separately demonstrated; retain as additional acceptance gap. Opening balance explicitly synthetic disposable seed, not qualifying Reserve income. RDC-07 remains open: migration 181 ordinary and specialized shortfall decisions explicitly reject shareholder listings; migration 183 retains that restriction. Existing 063 pinned shareholder approval/funding and 180 classification evidence do not provide a genuine posted qualifying original without additional typed shareholder settlement implementation. Do not bypass these guards. RDC-08 and all four Cycle 18 parents remain open. Investor/Deal Broker validation running at inspection; native 151376837662 explicitly DEFERRED. Preserve 37 accepted LRC/LRA tasks, 19 policies, 25 residual IDs, 56 barriers/112 writer triggers, global fallback, disabled gates, draft/native pause. No merge, deployment, live migration, activation or CI bypass.
+
+## Cycle 18.2 — SHS implementation and acceptance checklist (2026-12-14)
+
+Dedicated shareholder settlement scope; ordinary and specialized nonshareholder guards retained. No new financial authority, gate activation or documentary evidence fabricated.
+
+| ID | Requirement | Status |
+|---|---|---|
+| SHS-01 | Independently approved pinned shareholder classification, eligibility and exact version/terms | Pending |
+| SHS-02 | Genuine Treasury funding approval, immutable journal and original contribution weights | Pending |
+| SHS-03 | Exact positive profit split, principal/loss treatment, buyer odd cent, destination identity and conservation | Arithmetic regression candidate cb4141a78541bd5a232ab5f97a215b172c4185fc; typed distribution and persisted destination verification pending |
+| SHS-04 | Immutable typed independent approval with source/candidate/plan digest and post-lock authorization | Pending |
+| SHS-05 | Dedicated gated atomic execution, persisted allocations, journals, immutable receipt and closure checks | Pending |
+| SHS-06 | Genuine posted shareholder shortfall through approved domain workflows | Pending |
+| SHS-07 | Verified receipt-bound recovery principal/profit classification and original weights | Pending |
+| SHS-08 | Genuine Reserve income contention, rollback and replay against authorized transfers | Pending |
+| SHS-09 | Direct generic reversal denial and original record preservation | Regression candidate c051258e3b42367070ec22bc063b53a35072e5df; CI acceptance pending |
+| SHS-10 | Fresh exact-HEAD PG17/18, migration and applicable CI evidence and register reconciliation | Pending |
+
+Migration 174 retains related-party and Sharia documentary verification blockers. Do not manufacture evidence, repin rules, weaken existing guards or activate gates. LRC/LRA/RDC 43/45 formally accepted remains unchanged; RDC-07/08 and four Cycle 18 parents remain open. Preserve 19 policies, 25 residuals, 56 barriers/112 triggers, global fallback, original branches, migration identities, native pause, draft and staging UAT. No release, merge, deployment or live migration.
