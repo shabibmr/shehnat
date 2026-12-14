@@ -147,7 +147,8 @@ test('A05 restricted receipt discovery: real ordinary positive, loss and zero se
    assert.equal(receipt.executed_by,f.finance_id);assert.equal(receipt.settlement_version_id,posted.settlementVersionId);assert.equal(receipt.journal_id,posted.journalId);
    const allocations=(await owner.query('SELECT contribution_id id,capital_cents::text capital,profit_loss_cents::text result,payout_cents::text payout FROM public.settlement_allocations WHERE settlement_version_id=$1 ORDER BY contribution_id',[posted.settlementVersionId])).rows;
    assert.deepEqual(allocations,calc.allocations.map(({id,capital,result,payout})=>({id,capital,result,payout})));
-   assert.equal(allocations.reduce((n,a)=>n+BigInt(a.payout),0n).toString(),calc.pool);
+   assert.equal(allocations.reduce((n,a)=>n+BigInt(a.result),0n),BigInt(calc.pool));
+   assert.equal(allocations.reduce((n,a)=>n+BigInt(a.payout),0n),BigInt(calc.capital)+BigInt(calc.pool));
    for(const a of allocations)assert.equal(BigInt(a.capital)+BigInt(a.result),BigInt(a.payout));
    const plan=(await owner.query('SELECT plan FROM public.settlement_v11_financial_decisions WHERE diagnostic_id=$1',[p.diagnosticId])).rows[0].plan;
    const distributions=(await owner.query("SELECT coalesce(jsonb_agg(jsonb_build_object('kind',d.distribution_kind,'contributionId',a.contribution_id,'partyId',d.beneficiary_party_id,'accountId',d.destination_account_id,'amountCents',d.amount_cents::text) ORDER BY d.distribution_kind,a.contribution_id,d.destination_account_id),'[]'::jsonb) result FROM public.settlement_distributions d LEFT JOIN public.settlement_allocations a ON a.id=d.allocation_id WHERE d.settlement_version_id=$1",[posted.settlementVersionId])).rows[0].result;
