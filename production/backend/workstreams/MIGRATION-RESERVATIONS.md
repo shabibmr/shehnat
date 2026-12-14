@@ -42,42 +42,44 @@ Refreshed 17 active PRs and all their changed-file lists: #151 (1), #150 (1), #1
 
 ### Granted exclusive paths (34)
 
+HEAD column refreshed 2026-12-14 after tracker files were renamed to the current workstream numbers (A01.md, A02.md, A04.md and A05.md now match their IDs). This is a commit reference update, not a new source review; leases are unchanged. A02 also moved for its own test commit `6c1aae0b`. Commit IDs in the dated narrative below remain as recorded at the time.
+
 | Exact repository path | Sole writer | Inspected workstream HEAD | State | Scope note |
 |---|---|---|---|---|
-| `production/backend/src/auth.ts` | A01 #148 | 860e44186c7bda25963922ebb789da90600b0091 | Granted — source/test only | Existing exact path |
-| `production/backend/src/kyc-routes.ts` | A01 #148 | 860e44186c7bda25963922ebb789da90600b0091 | Granted — source/test only | Existing exact path |
-| `production/backend/src/kyc-admin.ts` | A01 #148 | 860e44186c7bda25963922ebb789da90600b0091 | Granted — source/test only | Existing exact path |
-| `production/backend/src/manager.ts` | A01 #148 | 860e44186c7bda25963922ebb789da90600b0091 | Granted — source/test only | Existing exact path |
-| `production/backend/src/admin-iam.ts` | A01 #148 | 860e44186c7bda25963922ebb789da90600b0091 | Granted — source/test only | Existing exact path |
-| `production/backend/src/admin-deal-brokers.ts` | A01 #148 | 860e44186c7bda25963922ebb789da90600b0091 | Granted — source/test only | Existing exact path |
-| `production/backend/tests/auth-session.test.mjs` | A01 #148 | 860e44186c7bda25963922ebb789da90600b0091 | Granted — source/test only | Existing exact path |
-| `production/backend/tests/kyc-admin.test.mjs` | A01 #148 | 860e44186c7bda25963922ebb789da90600b0091 | Granted — source/test only | Existing exact path |
-| `production/backend/tests/staff-iam.test.mjs` | A01 #148 | 860e44186c7bda25963922ebb789da90600b0091 | Granted — source/test only | Existing exact path |
-| `production/backend/tests/staff-mfa.test.mjs` | A01 #148 | 860e44186c7bda25963922ebb789da90600b0091 | Granted — source/test only | Existing exact path |
-| `production/backend/tests/scanner-security.test.mjs` | A01 #148 | 860e44186c7bda25963922ebb789da90600b0091 | Granted — source/test only | Existing exact path |
-| `production/backend/src/legal-consent.ts` | A02 #149 | 4cc9f44dcaeff31978d80907e400bb9c1ec7bd2b | Granted — source/test only | Existing exact path |
-| `production/backend/src/application-comments.ts` | A02 #149 | 4cc9f44dcaeff31978d80907e400bb9c1ec7bd2b | Granted — source/test only | Existing exact path |
-| `production/backend/src/staff-application-comments.ts` | A02 #149 | 4cc9f44dcaeff31978d80907e400bb9c1ec7bd2b | Granted — source/test only | Existing exact path |
-| `production/backend/tests/legal-consent-receipt.test.mjs` | A02 #149 | 4cc9f44dcaeff31978d80907e400bb9c1ec7bd2b | Granted — source/test only | Existing exact path |
-| `production/backend/tests/application-comment-page.test.mjs` | A02 #149 | 4cc9f44dcaeff31978d80907e400bb9c1ec7bd2b | Granted — source/test only | Existing exact path |
-| `production/backend/tests/staff-comment-page.test.mjs` | A02 #149 | 4cc9f44dcaeff31978d80907e400bb9c1ec7bd2b | Granted — source/test only | Existing exact path |
-| `production/backend/tests/restricted-staff-comments.test.mjs` | A02 #149 | 4cc9f44dcaeff31978d80907e400bb9c1ec7bd2b | Granted — source/test only | Existing exact path |
-| `production/backend/src/wallet.ts` | A03 #150 | 2fd9126553db53dfe4476c216c0cc3be20cd5ce3 | Granted — source/test only | Existing exact path |
-| `production/backend/src/bank-accounts.ts` | A03 #150 | 2fd9126553db53dfe4476c216c0cc3be20cd5ce3 | Granted — source/test only | Existing exact path |
-| `production/backend/src/manual-topups.ts` | A03 #150 | 2fd9126553db53dfe4476c216c0cc3be20cd5ce3 | Granted — source/test only | Existing exact path |
-| `production/backend/src/manual-payouts.ts` | A03 #150 | 2fd9126553db53dfe4476c216c0cc3be20cd5ce3 | Granted — source/test only | Existing exact path |
-| `production/backend/tests/bank-accounts.test.mjs` | A03 #150 | 2fd9126553db53dfe4476c216c0cc3be20cd5ce3 | Granted — source/test only | Existing exact path |
-| `production/backend/tests/manual-bank-acceptance.test.mjs` | A03 #150 | 2fd9126553db53dfe4476c216c0cc3be20cd5ce3 | Granted — source/test only | Existing exact path |
-| `production/backend/tests/manual-payouts.test.mjs` | A03 #150 | 2fd9126553db53dfe4476c216c0cc3be20cd5ce3 | Granted — source/test only | Existing exact path |
-| `production/backend/src/financial-lifecycle-reconciliation.ts` | A03 #150 | 2fd9126553db53dfe4476c216c0cc3be20cd5ce3 | Granted — source/test only | Existing exact path |
-| `production/backend/tests/payment-reconciliation-contract.test.mjs` | A03 #150 | 2fd9126553db53dfe4476c216c0cc3be20cd5ce3 | Granted — source/test only | Existing exact path |
-| `database/tests/070_investor_withdrawal_review_smoke.sql` | A03 #150 | 2fd9126553db53dfe4476c216c0cc3be20cd5ce3 | Granted — source/test only | Existing exact path |
-| `production/backend/src/investor-read.ts` | A04 #151 | b91d9162ca3ebb57eaa38576e0a6732f13e9758f | Granted — source/test only | Existing exact path |
-| `production/backend/tests/investor-read.postgres.test.mjs` | A04 #151 | b91d9162ca3ebb57eaa38576e0a6732f13e9758f | Granted — source/test only | Existing exact path |
-| `production/backend/tests/a04-investor-posted-returns.test.mjs` | A04 #151 | b91d9162ca3ebb57eaa38576e0a6732f13e9758f | Granted — source/test only | New dedicated file; no shared harness edit |
-| `production/backend/tests/settlement-v11-general-financial-approval.test.mjs` | A05 #147 | dc123604959fc50a2cacac37933fe82c21689b1f | Granted — source/test only | Existing exact path |
-| `production/backend/src/financial-command-outcome-routes.ts` | A05 #147 | dc123604959fc50a2cacac37933fe82c21689b1f | Granted — source/test only | Existing exact path |
-| `production/backend/tests/restricted-financial-command-outcomes.test.mjs` | A05 #147 | dc123604959fc50a2cacac37933fe82c21689b1f | Granted — source/test only | Existing exact path |
+| `production/backend/src/auth.ts` | A01 #148 | 6c1d6758cdaa493305cff27eca3580e5ce9eb309 | Granted — source/test only | Existing exact path |
+| `production/backend/src/kyc-routes.ts` | A01 #148 | 6c1d6758cdaa493305cff27eca3580e5ce9eb309 | Granted — source/test only | Existing exact path |
+| `production/backend/src/kyc-admin.ts` | A01 #148 | 6c1d6758cdaa493305cff27eca3580e5ce9eb309 | Granted — source/test only | Existing exact path |
+| `production/backend/src/manager.ts` | A01 #148 | 6c1d6758cdaa493305cff27eca3580e5ce9eb309 | Granted — source/test only | Existing exact path |
+| `production/backend/src/admin-iam.ts` | A01 #148 | 6c1d6758cdaa493305cff27eca3580e5ce9eb309 | Granted — source/test only | Existing exact path |
+| `production/backend/src/admin-deal-brokers.ts` | A01 #148 | 6c1d6758cdaa493305cff27eca3580e5ce9eb309 | Granted — source/test only | Existing exact path |
+| `production/backend/tests/auth-session.test.mjs` | A01 #148 | 6c1d6758cdaa493305cff27eca3580e5ce9eb309 | Granted — source/test only | Existing exact path |
+| `production/backend/tests/kyc-admin.test.mjs` | A01 #148 | 6c1d6758cdaa493305cff27eca3580e5ce9eb309 | Granted — source/test only | Existing exact path |
+| `production/backend/tests/staff-iam.test.mjs` | A01 #148 | 6c1d6758cdaa493305cff27eca3580e5ce9eb309 | Granted — source/test only | Existing exact path |
+| `production/backend/tests/staff-mfa.test.mjs` | A01 #148 | 6c1d6758cdaa493305cff27eca3580e5ce9eb309 | Granted — source/test only | Existing exact path |
+| `production/backend/tests/scanner-security.test.mjs` | A01 #148 | 6c1d6758cdaa493305cff27eca3580e5ce9eb309 | Granted — source/test only | Existing exact path |
+| `production/backend/src/legal-consent.ts` | A02 #149 | acd2aafcef0f158cc250e433117de908820eb823 | Granted — source/test only | Existing exact path |
+| `production/backend/src/application-comments.ts` | A02 #149 | acd2aafcef0f158cc250e433117de908820eb823 | Granted — source/test only | Existing exact path |
+| `production/backend/src/staff-application-comments.ts` | A02 #149 | acd2aafcef0f158cc250e433117de908820eb823 | Granted — source/test only | Existing exact path |
+| `production/backend/tests/legal-consent-receipt.test.mjs` | A02 #149 | acd2aafcef0f158cc250e433117de908820eb823 | Granted — source/test only | Existing exact path |
+| `production/backend/tests/application-comment-page.test.mjs` | A02 #149 | acd2aafcef0f158cc250e433117de908820eb823 | Granted — source/test only | Existing exact path |
+| `production/backend/tests/staff-comment-page.test.mjs` | A02 #149 | acd2aafcef0f158cc250e433117de908820eb823 | Granted — source/test only | Existing exact path |
+| `production/backend/tests/restricted-staff-comments.test.mjs` | A02 #149 | acd2aafcef0f158cc250e433117de908820eb823 | Granted — source/test only | Existing exact path |
+| `production/backend/src/wallet.ts` | A03 #150 | d8280e3498dac71a789e0ad8ba21c7aeda9aacfa | Granted — source/test only | Existing exact path |
+| `production/backend/src/bank-accounts.ts` | A03 #150 | d8280e3498dac71a789e0ad8ba21c7aeda9aacfa | Granted — source/test only | Existing exact path |
+| `production/backend/src/manual-topups.ts` | A03 #150 | d8280e3498dac71a789e0ad8ba21c7aeda9aacfa | Granted — source/test only | Existing exact path |
+| `production/backend/src/manual-payouts.ts` | A03 #150 | d8280e3498dac71a789e0ad8ba21c7aeda9aacfa | Granted — source/test only | Existing exact path |
+| `production/backend/tests/bank-accounts.test.mjs` | A03 #150 | d8280e3498dac71a789e0ad8ba21c7aeda9aacfa | Granted — source/test only | Existing exact path |
+| `production/backend/tests/manual-bank-acceptance.test.mjs` | A03 #150 | d8280e3498dac71a789e0ad8ba21c7aeda9aacfa | Granted — source/test only | Existing exact path |
+| `production/backend/tests/manual-payouts.test.mjs` | A03 #150 | d8280e3498dac71a789e0ad8ba21c7aeda9aacfa | Granted — source/test only | Existing exact path |
+| `production/backend/src/financial-lifecycle-reconciliation.ts` | A03 #150 | d8280e3498dac71a789e0ad8ba21c7aeda9aacfa | Granted — source/test only | Existing exact path |
+| `production/backend/tests/payment-reconciliation-contract.test.mjs` | A03 #150 | d8280e3498dac71a789e0ad8ba21c7aeda9aacfa | Granted — source/test only | Existing exact path |
+| `database/tests/070_investor_withdrawal_review_smoke.sql` | A03 #150 | d8280e3498dac71a789e0ad8ba21c7aeda9aacfa | Granted — source/test only | Existing exact path |
+| `production/backend/src/investor-read.ts` | A04 #151 | aca86c8878ea15c3d43e697e9374405d440a65a5 | Granted — source/test only | Existing exact path |
+| `production/backend/tests/investor-read.postgres.test.mjs` | A04 #151 | aca86c8878ea15c3d43e697e9374405d440a65a5 | Granted — source/test only | Existing exact path |
+| `production/backend/tests/a04-investor-posted-returns.test.mjs` | A04 #151 | aca86c8878ea15c3d43e697e9374405d440a65a5 | Granted — source/test only | New dedicated file; no shared harness edit |
+| `production/backend/tests/settlement-v11-general-financial-approval.test.mjs` | A05 #147 | 2b64eb54f13057ed14e0b43aee27a3326ab7549c | Granted — source/test only | Existing exact path |
+| `production/backend/src/financial-command-outcome-routes.ts` | A05 #147 | 2b64eb54f13057ed14e0b43aee27a3326ab7549c | Granted — source/test only | Existing exact path |
+| `production/backend/tests/restricted-financial-command-outcomes.test.mjs` | A05 #147 | 2b64eb54f13057ed14e0b43aee27a3326ab7549c | Granted — source/test only | Existing exact path |
 
 ### Scope limits, request evidence and consumers
 
