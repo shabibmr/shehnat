@@ -74,6 +74,28 @@ test('BE-20 restricted HTTP: scoped revisions, independent decisions, idempotenc
   assert.deepEqual(incidentReplay.json(),{id:report.json().id,status:'reviewed',version:2,replayed:true});
   assert.equal((await call('POST',idp+'/execute-zero-writeoff',reviewer,{version:2,reason:'Self'})).statusCode,403);
   assert.equal((await call('POST',idp+'/execute-zero-writeoff',fin,{version:2,reason:'Gate closed'})).statusCode,503);
+  // BE-20-R1: preflight is evidence-only, never a financial execution command.
+  const resale=await call('POST',ip,reviewer,{kind:'rejected',proposedOutcome:'resale',reason:'Synthetic replacement sale',documentVersionId:proof},'amendment-http-resale');
+  assert.equal(resale.statusCode,201,resale.body);
+  const resalePath='/api/v1/staff/shipment-incidents/'+resale.json().id+'/resale-preflight';
+  const invoice=(await owner.query("SELECT sale_evidence_upload($1,$2,'sale_invoice','replacement.pdf','application/pdf',10,repeat('b',64),$3,'test') result",[f.reviewer_id,f.shipment_id,crypto.randomUUID().replaceAll('-','')+crypto.randomUUID().replaceAll('-','')])).rows[0].result.documentVersionId;
+  const country=(await owner.query("SELECT id FROM countries c WHERE is_active AND NOT EXISTS(SELECT 1 FROM country_restrictions r WHERE r.country_id=c.id AND r.restriction_type IN ('shipment_destination','all') AND r.effective_from<=now() AND (r.effective_to IS NULL OR r.effective_to>now()) AND r.revoked_at IS NULL) ORDER BY id LIMIT 1")).rows[0];
+  assert.ok(country,'unrestricted destination fixture required');
+  const input={version:1,buyerName:'Synthetic replacement '+crypto.randomUUID(),buyerCountryId:country.id,amountCents:'12345',documentVersionId:invoice};
+  const snapshot=async()=> (await owner.query("SELECT to_jsonb(i) incident,(SELECT count(*)::text FROM shipment_resolutions WHERE incident_id=i.id) resolutions,(SELECT balance_cents::text FROM ledger_balances WHERE account_id=$2) escrow FROM shipment_incident_reports i WHERE i.id=$1",[resale.json().id,f.escrow_id])).rows[0];
+  const original=await snapshot();
+  const preflight=await call('POST',resalePath,reviewer,input);
+  assert.equal(preflight.statusCode,200,preflight.body);
+  assert.equal(preflight.headers['cache-control'],'no-store');
+  assert.deepEqual(preflight.json(),{incidentId:resale.json().id,version:1,amountCents:'12345',countryScreenPassed:true,saleEvidenceChecked:true,knownShareholderBuyer:false,ownerReviewRequired:false,marketPriceReviewRequired:false,buyerIdentityVerificationRequired:true,financialExecutionAuthorized:false});
+  assert.equal((await call('POST',resalePath,investor,input)).statusCode,403);
+  assert.equal((await call('POST',resalePath,reviewer,{...input,version:2})).statusCode,409);
+  assert.equal((await call('POST',resalePath,reviewer,{...input,documentVersionId:proof})).statusCode,422);
+  assert.equal((await call('POST',resalePath,reviewer,{...input,buyerCountryId:crypto.randomUUID()})).statusCode,422);
+  assert.equal((await call('POST',resalePath,reviewer,{...input,buyerPartyId:crypto.randomUUID()})).statusCode,400);
+  const {buyerName,...namedInput}=input;
+  assert.equal((await call('POST',resalePath,reviewer,{...namedInput,buyerPartyId:crypto.randomUUID()})).statusCode,422);
+  assert.deepEqual(await snapshot(),original,'preflight must preserve incident, resolution and escrow state');
   const progress=await call('GET','/api/v1/listings/'+f.listing_id+'/progress',investor);
   assert.equal(progress.statusCode,200,progress.body);
   assert.ok(progress.json().schedule.revisedExpectedAt);
