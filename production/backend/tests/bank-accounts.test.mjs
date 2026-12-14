@@ -138,8 +138,8 @@ test('party submits an account, finance verifies it, numbers stay private',{skip
   assert.equal(defaults.find(x=>x.id===nextId).version,2);
   // Synthetic archive-only fixtures in this isolated test party; no financial postings.
   await pool.query(`WITH added AS (
-   INSERT INTO party_bank_accounts(party_id,bank_country_id,bank_name,account_holder_name,account_number_encrypted,account_fingerprint,account_last_four,encryption_key_id,verification_status,is_active)
-   SELECT b.party_id,b.bank_country_id,'Archive fixture','Synthetic',b.account_number_encrypted,md5(b.id::text||s::text),'9876',b.encryption_key_id,'pending',false
+   INSERT INTO party_bank_accounts(party_id,bank_country_id,bank_name,account_holder_name,account_number_encrypted,iban_encrypted,account_fingerprint,account_last_four,encryption_key_id,verification_status,is_active)
+   SELECT b.party_id,b.bank_country_id,'Archive fixture','Synthetic',b.account_number_encrypted,b.iban_encrypted,md5(b.id::text||s::text),'9876',b.encryption_key_id,'pending',false
    FROM party_bank_accounts b CROSS JOIN generate_series(1,51) s WHERE b.id=$1 RETURNING id
   )
   INSERT INTO audit_logs(actor_id,actor_kind,action,entity_type,entity_id,details)
