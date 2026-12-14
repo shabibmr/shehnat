@@ -10,6 +10,13 @@ test('PostgreSQL post-settlement recovery receipt gate and preserved legacy rece
   const submit='SELECT public.submit_v11_recovery_receipt($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) result';
   const confirm='SELECT public.confirm_v11_recovery_receipt($1,$2,$3) result';
   const before=(await owner.query('SELECT count(*)::text n FROM public.ledger_transactions')).rows[0].n;
+  // Earlier serial integration creates a real disposable shortfall receipt.
+  // Negative gate/ACL cases must not mutate either existing or empty state.
+  const tables=['settlement_v11_recovery_receipt_requests','settlement_v11_recovery_receipts','settlement_v11_recovery_receipt_identities'];
+  const baseline=Object.fromEntries(await Promise.all(tables.map(async table=>[table,(await owner.query('SELECT count(*)::text n FROM public.'+table)).rows[0].n])));
+  for(const row of (await owner.query('SELECT id FROM public.settlement_v11_recovery_receipts')).rows)
+   assert.ok((await owner.query('SELECT public.v11_recovery_receipt_source($1) result',[row.id])).rows[0].result.journalId);
+
   assert.equal((await owner.query('SELECT public.v11_post_settlement_receipt_enabled() enabled')).rows[0].enabled,false);
   await assert.rejects(owner.query(submit,args),/post-settlement receipt disabled/);
   await assert.rejects(owner.query(confirm,[actor,req,'Disabled']),/post-settlement receipt disabled/);
@@ -24,7 +31,7 @@ test('PostgreSQL post-settlement recovery receipt gate and preserved legacy rece
   for(const table of ['settlement_v11_recovery_receipt_requests','settlement_v11_recovery_receipts','settlement_v11_recovery_receipt_identities']){
    await assert.rejects(runtime.query('SELECT * FROM public.'+table),/permission denied/i);
    await assert.rejects(owner.query('TRUNCATE public.'+table+' CASCADE'));
-   assert.equal((await owner.query('SELECT count(*)::text n FROM public.'+table)).rows[0].n,'0');
+   assert.equal((await owner.query('SELECT count(*)::text n FROM public.'+table)).rows[0].n,baseline[table]);
   }
   assert.equal((await owner.query('SELECT count(*)::text n FROM public.ledger_transactions')).rows[0].n,before);
  }finally{await runtime.end();await owner.end()}

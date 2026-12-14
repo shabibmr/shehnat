@@ -848,6 +848,67 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
   assert.deepEqual(await readReceiptGates(),savedReceiptGates);
   assert.deepEqual(await count(),sfExecutionBefore);
 
+  // Commit the genuine specialized settlement before testing independent
+  // post-settlement receipt transactions. No fabricated posted original.
+  await tx.query('BEGIN');
+  await tx.query("UPDATE public.system_settings SET value='true'::jsonb WHERE key=ANY($1)",[[sfApprovalGate,sfExecGate,'finance.internal_funding_enabled',scopedGate]]);
+  const durableShortfall=(await tx.query(sfExecute,sfExecArgs)).rows[0].result;
+  await tx.query('SET CONSTRAINTS ALL IMMEDIATE');
+  await tx.query("UPDATE public.system_settings SET value='false'::jsonb WHERE key=ANY($1)",[[sfApprovalGate,sfExecGate,'finance.internal_funding_enabled',scopedGate]]);
+  await tx.query('COMMIT');
+  const postedCounts=await count();
+  assert.equal(BigInt(postedCounts.journals),BigInt(sfExecutionBefore.journals)+1n);
+  assert.equal(BigInt(postedCounts.settlements),BigInt(sfExecutionBefore.settlements)+1n);
+  assert.deepEqual((await owner.query(sfExecute,sfExecArgs)).rows[0].result,durableShortfall);
+  const freshDoc=(await owner.query("SELECT public.sale_evidence_upload($1,$2,'sale_receipt','synthetic-recovery.pdf','application/pdf',10,$3,$4,'test') result",[sf.maker,sf.shipment_id,'e'.repeat(64),randomUUID().replaceAll('-','')+randomUUID().replaceAll('-','')])).rows[0].result.documentVersionId;
+  const receiptId=randomUUID(),bankRef='ci-recovery-'+receiptId;
+  const received=(await owner.query('SELECT clock_timestamp()::text t')).rows[0].t;
+  const goodRecovery=[sf.maker,receiptId,durableShortfall.settlementId,sf.shortfall_id,'1000',received,sf.account_ref,bankRef,freshDoc,'Disposable verified late bank credit'];
+  const confirmRecovery='SELECT public.confirm_v11_recovery_receipt($1,$2,$3) result';
+  const confirmArgs=[sf.finance_id,receiptId,'Independent disposable bank verification'];
+  const positiveBefore=await recoveryCounts();
+  const race=await owner.connect();
+  try{
+   // Gates temporarily enabled ONLY in the isolated disposable database.
+   await owner.query("UPDATE public.system_settings SET value='true'::jsonb WHERE key=ANY($1)",[receiptGateKeys]);
+   await tx.query('BEGIN');await race.query('BEGIN');await race.query(exclusiveWriter,[sf.listing_id]);
+   await reject(submitRecovery,goodRecovery,e=>e.code==='55P03');
+   await race.query('ROLLBACK');
+   const pending=(await tx.query(submitRecovery,goodRecovery)).rows[0].result;
+   assert.equal(pending.state,'pending');
+   await race.query('BEGIN');await race.query("SET LOCAL lock_timeout='250ms'");
+   await assert.rejects(race.query(submitRecovery,goodRecovery),e=>e.code==='55P03');
+   await race.query('ROLLBACK');await tx.query('COMMIT');
+   assert.deepEqual((await owner.query(submitRecovery,goodRecovery)).rows[0].result,pending);
+   await tx.query('BEGIN');await race.query('BEGIN');await race.query(exclusiveWriter,[sf.listing_id]);
+   await reject(confirmRecovery,confirmArgs,e=>e.code==='55P03');
+   await race.query('ROLLBACK');
+   const confirmed=(await tx.query(confirmRecovery,confirmArgs)).rows[0].result;
+   assert.equal(confirmed.amountCents,'1000');assert.equal(confirmed.distributionAuthorized,false);
+   assert.ok(confirmed.journalId);
+   await race.query('BEGIN');await race.query("SET LOCAL lock_timeout='250ms'");
+   await assert.rejects(race.query(confirmRecovery,confirmArgs),e=>e.code==='55P03');
+   await race.query('ROLLBACK');
+   assert.equal((await tx.query('SELECT balance_cents::text n FROM public.ledger_balances WHERE account_id=$1',[sf.escrow_id])).rows[0].n,'1000');
+   assert.equal((await owner.query('SELECT balance_cents::text n FROM public.ledger_balances WHERE account_id=$1',[sf.escrow_id])).rows[0].n,'0');
+   await tx.query('SET CONSTRAINTS ALL IMMEDIATE');await tx.query('COMMIT');
+   assert.deepEqual((await owner.query(confirmRecovery,confirmArgs)).rows[0].result,confirmed);
+   const source=(await owner.query('SELECT public.v11_recovery_receipt_source($1) result',[receiptId])).rows[0].result;
+   assert.equal(source.amountCents,'1000');assert.equal(source.journalId,confirmed.journalId);assert.equal(source.listingId,sf.listing_id);
+   assert.equal(source.bankReference,bankRef);
+   const after=await recoveryCounts();
+   for(const field of ['requests','receipts','claims','journals'])assert.equal(BigInt(after[field]),BigInt(positiveBefore[field])+1n);
+   assert.equal(BigInt(after.audit),BigInt(positiveBefore.audit)+2n);
+   assert.equal((await owner.query("SELECT status FROM public.listings WHERE id=$1",[sf.listing_id])).rows[0].status,'live');
+   await assert.rejects(owner.query(confirmRecovery,[sf.finance_id,receiptId,'Conflicting confirmation']),/recovery confirmation conflict/);
+   await assert.rejects(owner.query(submitRecovery,[...goodRecovery.slice(0,4),'1001',...goodRecovery.slice(5)]),/recovery receipt replay conflict/);
+   assert.deepEqual(await recoveryCounts(),after);
+  }finally{
+   await tx.query('ROLLBACK').catch(()=>{});await race.query('ROLLBACK').catch(()=>{});race.release();
+   await owner.query("UPDATE public.system_settings SET value='false'::jsonb WHERE key=ANY($1)",[receiptGateKeys]);
+  }
+  assert.deepEqual(await readReceiptGates(),savedReceiptGates);
+
   // Definer trigger privileges must never expose the protected receipt table
   // or trigger function to the restricted runtime.
   const acl=(await runtime.query("SELECT has_table_privilege(current_user,'public.settlement_v11_execution_receipts','SELECT') readable,has_function_privilege(current_user,'public.check_v11_settlement_journal()','EXECUTE') executable")).rows[0];
