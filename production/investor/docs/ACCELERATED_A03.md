@@ -17,7 +17,7 @@ Issue #93. Independent main baseline `10363c478b0dd785a2b9127741aeb5f219bfac00`.
 | B06-09 | Authorized category and explicit unavailable disclosure verified | Approved revision-bound commodity description, exact quantity and unit contract | Partial / supported scope verified |
 | B06-10 | Approved country labels and unavailable logistics disclosure verified | Authorized revision-bound route/freight/transport/container projection | Partial / supported scope verified |
 | B06-11 | Existing target/raised/remaining; verify exact allocations | Existing backend | Partial |
-| B06-12 | Existing anonymous terms; additional approved risk/fee terms | POL-03/14 | Partial / blocked |
+| B06-12 | Risk warning/reference and missing disclosure distinctions verified | POL-03/14 and approved revision-bound disclosure evidence | Partial / supported scope verified |
 | B06-13 | Preserve anonymous counterparty data | Approved disclosure policy | Policy blocked |
 | B06-14 | Secure authorized shipment document projection | IBD-26/POL-03 | Contract/policy blocked |
 | B06-15 | Current authorized and historical version-aware milestones and schedule | Additional approved projection retained | Supported engineering complete |
@@ -80,7 +80,7 @@ Iteration 07: exact 10e894966fdbef25b09b79f3bfc2b9823bba114a Investor 4918445944
 | B06-09 | Supported scope verified / full scope blocked | Approved revision-bound commodity description, exact quantity and unit fields; GAP-028/SHP-04 retained |
 | B06-10 | Supported scope verified / full scope blocked | Authorized revision-bound route/freight/transport/container projection; GAP-028/SHP-07 retained |
 | B06-11 | Partial / acceptance | Actual funding allocation evidence; final checks |
-| B06-12 | Partial / policy | Approved risk, compliance and fee terms POL-03/14 |
+| B06-12 | Supported scope verified / full scope blocked | Approved risk, compliance and fee terms POL-03/14; GAP-025/026 and IBD-28 retained |
 | B06-13 | Blocked / policy | Authorized counterparty disclosure |
 | B06-14 | Blocked / backend and policy | Authorized shipment documents IBD-26/POL-03 |
 | B06-15 | Supported engineering complete | Authorized current milestones and timeline verified; additional approved projection and IBD-11 retained |
@@ -200,3 +200,8 @@ B06-10 supported-scope engineering disposition: implementation HEAD 619db68896cd
 ### B06-12 sequential implementation candidate
 
 Reconciled SHP-08/09, approved listing detail and #131 fa8b531d, migration 066 immutable review, legal-consent read/accept contract and restricted owner configuration migration 144. Existing listing financial rule code/revision and capital/profit terms remain; no investment-specific legal text, fee schedule, compliance or Sharia approval evidence in current investor listing projection. General warning now explicitly distinguished from investment-specific disclosure; projected sale proceeds identified as listing-level, not investor payout; missing disclosures and limits of rule reference explicit. Focused widget regression rejects presentation of unsolicited unverified fixture fields; no financial command. POL-03/14, GAP-025/026, B06-18/IBD-28 and B06-19 retained. No invented legal/policy/fee/return content, new endpoint, migration or financial gate. Full B06-12 remains open; nine completed scopes retained. Fresh CI required; no next task started.
+
+
+### B06-12 supported-scope disposition — 2026-12-14
+
+B06-12 supported-scope engineering disposition: implementation HEAD 243c07335bb103b6d9ae4dd965c49d25ce5bde61, main 67b95b1614e17571d1515af1156a52a76ef47afa. Investor 49207756527/job 151380098288 passed strict analysis, 340/340 tests including risk/compliance regression distinguishing rule references from unavailable risk and approval evidence, actual Web build. Deal Broker 49207756537/job 151380197202 passed 161/161, strict analysis and actual Web build. PG18 49207756526/job 151380032516 and backend 49207756530/job 151380034509 passed 251/251 each, zero failures/skips; database 49207756559 passed 16/16. Eight workflows succeeded; three draft final acceptance gates explicitly deferred (151381465875,151381083113,151380083229). Verified general risk warning versus approved legal disclosure, listing proceeds versus investor payout, unavailable detailed fee/compliance evidence, rule reference versus Sharia approval, unsolicited unverified fixture fields excluded and no financial command. Full B06-12 remains PARTIAL/BLOCKED on approved investment-specific disclosures, fee/risk policy, financial/Sharia approval and revision-bound evidence; canonical checkbox remains unchecked. Preserve POL-03/14, GAP-025/026/028, B06-18/IBD-28, B06-19, B06-09/10 checkboxes, SHP-04/07, all 134 findings and 25 backend residuals. Nine completed task scopes remain counted; verified subset not additional full task closure. Native, consolidated browser, staging UAT and final integrated acceptance outstanding. No next task started; no financial activation, deployment, migration or PR merge.
