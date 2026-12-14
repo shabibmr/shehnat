@@ -15,7 +15,7 @@ Issue #93. Independent main baseline `10363c478b0dd785a2b9127741aeb5f219bfac00`.
 | B06-07 | Approved period metrics/charts absent | IBD-13 | Contract/policy dependency |
 | B06-08 | Existing confirmed contribution refresh; other events need coverage | A02 / existing event reads | Partial |
 | B06-09 | Authorized category and explicit unavailable disclosure verified | Approved revision-bound commodity description, exact quantity and unit contract | Partial / supported scope verified |
-| B06-10 | Existing origin/destination/cycle; complete logistics needed | Authorized contract | Partial |
+| B06-10 | Approved country labels and unavailable logistics disclosure verified | Authorized revision-bound route/freight/transport/container projection | Partial / supported scope verified |
 | B06-11 | Existing target/raised/remaining; verify exact allocations | Existing backend | Partial |
 | B06-12 | Existing anonymous terms; additional approved risk/fee terms | POL-03/14 | Partial / blocked |
 | B06-13 | Preserve anonymous counterparty data | Approved disclosure policy | Policy blocked |
@@ -78,7 +78,7 @@ Iteration 07: exact 10e894966fdbef25b09b79f3bfc2b9823bba114a Investor 4918445944
 | B06-07 | Blocked / backend and policy | Approved period metrics/charts IBD-13 |
 | B06-08 | Partial / integration | Confirmed financial events beyond current refresh paths; A02 |
 | B06-09 | Supported scope verified / full scope blocked | Approved revision-bound commodity description, exact quantity and unit fields; GAP-028/SHP-04 retained |
-| B06-10 | Partial / backend | Complete approved logistics projection |
+| B06-10 | Supported scope verified / full scope blocked | Authorized revision-bound route/freight/transport/container projection; GAP-028/SHP-07 retained |
 | B06-11 | Partial / acceptance | Actual funding allocation evidence; final checks |
 | B06-12 | Partial / policy | Approved risk, compliance and fee terms POL-03/14 |
 | B06-13 | Blocked / policy | Authorized counterparty disclosure |
@@ -190,3 +190,8 @@ B06-09 supported-scope engineering disposition: synchronized implementation HEAD
 ### B06-10 sequential implementation candidate
 
 Reconciled SHP-07 (freight, containers and milestones), approved listing detail origin/destination names, current SQL 065 progress and broker plan schema/container_description in SQL 005. Reviewed backend #131 4680bbd8; no approved Investor freight, detailed route, transport or container projection. Opportunity now explicitly distinguishes approved origin/destination countries from confirmed itinerary and marks missing logistics disclosure; existing B06-15 current/historical milestones and revision handling unchanged. Focused widget regression includes unsolicited restricted fixture fields and verifies they are not displayed, no financial command. No new endpoint, migration or policy. Full B06-10 remains open on approved revision-bound logistics disclosure; GAP-028/SHP-07 retained, B06-09 checkbox remains open. Exact-head CI pending; nine supported task scopes complete. No next task started.
+
+
+### B06-10 supported-scope disposition — 2026-12-14
+
+B06-10 supported-scope engineering disposition: implementation HEAD 619db68896cde43d3a195de3eec436f66f5e836a, main 67b95b1614e17571d1515af1156a52a76ef47afa. Investor 49206590928/job 151376422241 passed strict analysis, 339/339 tests including approved countries vs unavailable logistics regression (restricted fixture fields excluded and no financial command), actual Web build. Deal Broker 49206590899/job 151376568930 passed 161/161, analysis and actual Web build. PG18 49206590925/job 151376291809 and backend 49206590904/job 151376290807 passed 251/251 each, zero failures/skips; database 49206590897 passed 16/16. Eight workflows succeeded; three final draft gates explicitly deferred (151377630477,151377440642,151376543419). Approved country labels and missing logistics disclosure verified; B06-15 current/historical progress retained. Full B06-10 remains PARTIAL/BLOCKED on authorized revision-bound route/freight/transport/container projection; canonical checkbox remains unchecked. Preserve B06-09 checkbox, GAP-028, SHP-04/SHP-07, all 134 findings and 25 backend residuals. Nine completed task scopes remain counted; verified subset not additional full task closure. Native, consolidated browser, staging UAT and final integrated acceptance outstanding. No next task started; no financial activation, deployment, migration or PR merge.
