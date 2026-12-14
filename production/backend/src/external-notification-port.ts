@@ -16,12 +16,15 @@ export function validateExternalDeliveryRequest(request:DeliveryRequest){
  * No queue claim, recipient resolver, configured provider or external activation is supplied.
  */
 export async function deliverThroughProvider(request:DeliveryRequest,providers:ReadonlyMap<ExternalChannel,NotificationProvider>,signal:AbortSignal):Promise<ProviderResult>{
- const copy=validateExternalDeliveryRequest(request);
- const provider=providers.get(request.channel);
- if(!provider||provider.channel!==request.channel)throw Error('provider not configured');
+ // Capture validated identity once, before consulting the adapter. A mutable
+ // caller object must not change destination or idempotency identity afterward.
+ const identity={notificationId:request?.notificationId,channel:request?.channel,destinationRef:request?.destinationRef,templateCode:request?.templateCode};
+ const copy=validateExternalDeliveryRequest(identity);
+ const provider=providers.get(identity.channel);
+ if(!provider||provider.channel!==identity.channel)throw Error('provider not configured');
  signal.throwIfAborted();
  let result:ProviderResult;
- try{result=await provider.send({idempotencyKey:'shehnat-notification:'+request.notificationId,destinationRef:request.destinationRef,...copy},signal)}catch{throw Error('provider outcome unavailable')}
+ try{result=await provider.send({idempotencyKey:'shehnat-notification:'+identity.notificationId,destinationRef:identity.destinationRef,...copy},signal)}catch{throw Error('provider outcome unavailable')}
  // An ambiguous transport outcome must remain unresolved, never a synthetic rejection or success.
  if(!result||typeof result!=='object')throw Error('invalid provider outcome');
  if(result.status==='accepted'){
