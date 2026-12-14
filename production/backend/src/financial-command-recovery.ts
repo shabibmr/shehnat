@@ -210,3 +210,49 @@ export async function recoverCorrectionRecognition(pool:Pick<Pool,'query'>,inten
  out.postingAuthorized!==false||out.offsetApplied!==false)throw Error('correction recognition outcome evidence conflict');
  return {state:'recorded' as const,commandId:out.adjustmentId,outcome:out,executionAuthorized:false as const};
 }
+
+type LateRecoveryIntent={actorId:string;receiptId:string;candidateHash:string};
+type LateRecoveryOutcome={receiptId:string;candidateHash:string;journalId:string;executedAt:string;executionRecorded:true;offsetApplied:false};
+type LateRecoveryRow={evidence_matches:boolean;outcome:LateRecoveryOutcome};
+/** Operator-only historical execution discovery. Validate the approved
+ * digest and actual journal, not today's escrow balance. Source drift
+ * or reversal fails closed. Never replay the monetary command. */
+export async function recoverLateRecoveryExecution(pool:Pick<Pool,'query'>,intent:LateRecoveryIntent){
+ if(!intent||![intent.actorId,intent.receiptId].every(x=>typeof x==='string'&&uuid.test(x))||
+ typeof intent.candidateHash!=='string'||!/^[0-9a-f]{64}$/.test(intent.candidateHash))throw Error('invalid late recovery outcome identity');
+ const {rows}=await pool.query<LateRecoveryRow>(`SELECT
+ (x.candidate_hash=$3::text AND c.candidate_hash=x.candidate_hash AND a.candidate_hash=x.candidate_hash AND a.lines_hash=x.lines_hash
+ AND c.maker_id<>a.approved_by AND c.maker_id<>x.executed_by
+ AND c.candidate_hash=encode(sha256(convert_to(c.candidate::text,'UTF8')),'hex')
+ AND c.candidate->>'originalSettlementId'=c.settlement_id::text
+ AND c.candidate#>>'{receipt,receiptId}'=x.receipt_id::text
+ AND c.candidate->'receipt'=public.v11_recovery_receipt_source(x.receipt_id)
+ AND a.classification_attested=(jsonb_typeof(c.candidate->'classification')='object')
+ AND j.status='posted' AND j.kind='settlement_late_recovery' AND j.created_by=x.executed_by
+ AND j.reference=x.receipt_id::text AND j.idempotency_key='settlement-late-recovery:'||x.receipt_id::text
+ AND j.reverses_transaction_id IS NULL
+ AND NOT EXISTS(SELECT 1 FROM public.ledger_transactions z WHERE z.reverses_transaction_id=j.id AND z.status='posted')
+ AND (SELECT encode(sha256(convert_to(jsonb_agg(jsonb_build_object('account_id',e.account_id,'amount_cents',e.amount_cents::text) ORDER BY e.account_id)::text,'UTF8')),'hex')
+ FROM public.ledger_entries e WHERE e.transaction_id=j.id)=x.lines_hash
+ AND (SELECT coalesce(sum(e.amount_cents::numeric),0) FROM public.ledger_entries e WHERE e.transaction_id=j.id)=0
+ AND (SELECT count(*) FROM public.audit_logs l WHERE l.actor_id=a.approved_by AND l.action='settlement.late_recovery.approve'
+ AND l.entity_type='settlement' AND l.entity_id=c.settlement_id AND l.details=jsonb_build_object('receiptId',x.receipt_id,'candidateHash',x.candidate_hash,'linesHash',x.lines_hash,'classificationAttested',a.classification_attested))=1
+ AND (SELECT count(*) FROM public.audit_logs l WHERE l.actor_id=x.executed_by AND l.action='settlement.late_recovery.execute'
+ AND l.entity_type='settlement' AND l.entity_id=c.settlement_id AND l.details=jsonb_build_object('receiptId',x.receipt_id,'candidateHash',x.candidate_hash,'journalId',x.journal_id))=1) evidence_matches,
+ jsonb_build_object('receiptId',x.receipt_id,'candidateHash',x.candidate_hash,'journalId',x.journal_id,'executedAt',x.executed_at,'executionRecorded',true,'offsetApplied',false) outcome
+ FROM public.settlement_v11_late_recovery_executions x
+ LEFT JOIN public.settlement_v11_late_recovery_approvals a ON a.receipt_id=x.receipt_id
+ LEFT JOIN public.settlement_v11_late_recovery_candidates c ON c.receipt_id=x.receipt_id
+ LEFT JOIN public.ledger_transactions j ON j.id=x.journal_id
+ WHERE x.receipt_id=$2 AND x.executed_by=$1 AND public.treasury_staff($1)
+ AND EXISTS(SELECT 1 FROM public.user_roles ur JOIN public.roles ro ON ro.id=ur.role_id AND ro.is_active
+ JOIN public.role_permissions rp ON rp.role_id=ro.id JOIN public.permissions pm ON pm.id=rp.permission_id
+ WHERE ur.user_id=$1 AND ur.revoked_at IS NULL AND pm.code='treasury.manage')`,
+ [intent.actorId,intent.receiptId,intent.candidateHash]);
+ if(!rows.length)return {state:'unresolved' as const,commandId:null,outcome:null,executionAuthorized:false as const};
+ const row=rows[0],out=row?.outcome;
+ if(rows.length!==1||row.evidence_matches!==true||!out||out.receiptId!==intent.receiptId||out.candidateHash!==intent.candidateHash||
+ typeof out.journalId!=='string'||!uuid.test(out.journalId)||typeof out.executedAt!=='string'||!Number.isFinite(Date.parse(out.executedAt))||
+ out.executionRecorded!==true||out.offsetApplied!==false)throw Error('late recovery outcome evidence conflict');
+ return {state:'recorded' as const,commandId:out.receiptId,outcome:out,executionAuthorized:false as const};
+}
