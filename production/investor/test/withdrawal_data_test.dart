@@ -40,6 +40,15 @@ void main(){
     expect(()=>WithdrawalRecord.fromJson({...row,'payout_journal_id':'bad'}),throwsFormatException);
     expect(()=>WithdrawalRecord.fromJson({...row,'payout_confirmed_at':null}),throwsFormatException);
   });
+  test('only a unique visible server preference is preselected; review still required',(){
+    Map<String,dynamic> bank(String id,bool selected)=>{'id':id,'bank_name':'Bank',
+      'account_last_four':'1234','version':1,'is_default':selected};
+    WithdrawalOptions options(List<Map<String,dynamic>> banks)=>WithdrawalOptions.fromJson({
+      'requestEnabled':true,'maxAmountCents':'1000000000','banks':banks,'hasMoreBanks':false});
+    expect(options([bank('a',false),bank('b',true)]).preferredBank?.id,'b');
+    expect(options([bank('a',true),bank('b',true)]).preferredBank,isNull);
+    expect(options([bank('a',false)]).preferredBank,isNull);
+  });
   test('durable request retains exact bank version and amount',(){
     const intent=WithdrawalIntent('00000000-0000-0000-0000-000000000001',3,'1001','saved-key');
     expect(WithdrawalIntent.decode(intent.encode()).matches(intent),isTrue);

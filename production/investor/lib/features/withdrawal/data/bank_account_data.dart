@@ -14,6 +14,7 @@ class OwnBankAccount {
       status = reqString(json, 'status'),
       decisionReason = optString(json, 'decisionReason'),
       version = reqInt(json, 'version'),
+      isDefault = json.containsKey('isDefault') ? reqBool(json, 'isDefault') : null,
       verificationHistory = List.unmodifiable(json.containsKey('verificationHistory')
         ? reqItems({'items':json['verificationHistory']}, BankVerificationEvent.fromJson)
         : <BankVerificationEvent>[]),
@@ -34,6 +35,7 @@ class OwnBankAccount {
   final String id, bankName, holderName, status;
   final String? lastFour, decisionReason;
   final int version;
+  final bool? isDefault;
   final List<BankVerificationEvent> verificationHistory;
   final bool verificationHistoryHasMore;
 

@@ -112,6 +112,32 @@ class BankAccountsCubit extends Cubit<BankAccountsState> {
     return true;
   }
 
+  /// An explicit preference only; this cannot submit a withdrawal.
+  Future<void> setDefault(OwnBankAccount account) async {
+    if (isClosed || !isCurrent() || state.busy || state.loadFailed ||
+        account.status != 'verified' || account.isDefault != false ||
+        !state.accounts.any((row) => row.id == account.id && row.version == account.version &&
+          row.status == 'verified' && row.isDefault == false)) return;
+    emit(_with(busy: true));
+    try {
+      _check();
+      final receipt=await _api.setDefaultBankAccount(account.id,account.version);
+      _check();
+      if (reqString(receipt,'id')!=account.id ||
+          reqInt(receipt,'version')!=account.version || !reqBool(receipt,'isDefault')) {
+        throw const FormatException('Invalid default bank receipt');
+      }
+      reqBool(receipt,'replayed');
+      await load(message:'Default bank preference updated.');
+    } catch(error) {
+      if (!isClosed && isCurrent()) {
+        await load(message:_describe(error,'Default preference was not confirmed. Review the refreshed list.'));
+      } else if (!isClosed) {
+        emit(const BankAccountsState(busy:false,loadFailed:true));
+      }
+    }
+  }
+
   Future<void> remove(OwnBankAccount account) async {
     if (state.busy) return;
     emit(_with(busy: true));

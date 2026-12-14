@@ -53,6 +53,7 @@ class BankAccountsPage extends StatelessWidget {
                           subtitle: Text([
                             account.lastFour == null ? 'Account suffix unavailable' : '•••• ${account.lastFour}',
                             account.statusLabel,
+                            if(account.isDefault==true) 'Default bank',
                             if (account.status == 'rejected') ?account.decisionReason,
                           ].join(' · ')),
                           trailing: IconButton(
@@ -61,6 +62,9 @@ class BankAccountsPage extends StatelessWidget {
                             onPressed: state.busy ? null : () => _confirmRemove(context, cubit, account),
                           ),
                         ),
+                        if(account.status=='verified' && account.isDefault==false)
+                          ScreenButton(label:'Set ${account.bankName} as default',
+                            onPressed:state.busy?null:()=>cubit.setDefault(account)),
                         if(account.verificationHistory.isNotEmpty)
                           ExpansionTile(
                             title:const Text('Recent verification history'),

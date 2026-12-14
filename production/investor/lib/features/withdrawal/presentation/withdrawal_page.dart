@@ -70,7 +70,8 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
       builder:(context,state){
         final cubit=context.read<WithdrawalCubit>();
         final data=state.data;
-        final bank=data?.options.banks.where((b)=>b.id==_bank?.id&&b.version==_bank?.version).firstOrNull;
+        final bank=_bank==null?data?.options.preferredBank:
+          data?.options.banks.where((b)=>b.id==_bank?.id&&b.version==_bank?.version).firstOrNull;
         final canRequest=data!=null&&data.canRequest&&context.watch<AccessBloc>().state.canOpenWalletCommands;
         return ScaffoldPage(screenId:'WAL-05',title:'Withdraw',
           purpose:'Request an internal withdrawal hold. Approval is not an external payment.',
@@ -93,7 +94,7 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
                 ScreenButton(label:'Load more verified banks',onPressed:state.busy?null:cubit.loadMoreBanks),
               DropdownButton<VerifiedBank>(isExpanded:true,value:bank,
                 hint:const Text('Select verified bank'),
-                items:[for(final b in data.options.banks)DropdownMenuItem(value:b,child:Text(b.label,maxLines:2,overflow:TextOverflow.ellipsis))],
+                items:[for(final b in data.options.banks)DropdownMenuItem(value:b,child:Text(b.isDefault==true?'${b.label} · Default':b.label,maxLines:2,overflow:TextOverflow.ellipsis))],
                 onChanged:canRequest&&!state.busy?(b)=>setState(()=>_bank=b):null),
               TextField(controller:_amount,enabled:canRequest&&!state.busy,
                 keyboardType:const TextInputType.numberWithOptions(decimal:true),

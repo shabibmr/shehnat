@@ -71,6 +71,20 @@ test('party submits an account, finance verifies it, numbers stay private',{skip
   const verified=await decide({version:1,action:'verify',reason:'Matches statement'});
   assert.equal(verified.json().status,'verified',verified.body);
   assert.equal((await party('GET','/api/v1/me/withdrawals/options')).json().banks.length,1);
+  const preference='/api/v1/me/bank-accounts/'+id+'/default';
+  assert.equal((await other('POST',preference,{version:2})).statusCode,404);
+  assert.equal((await finance('POST',preference,{version:2})).statusCode,403);
+  assert.equal((await party('POST',preference,{version:1})).json().code,'stale_bank_account');
+  const selected=await party('POST',preference,{version:2});
+  assert.equal(selected.statusCode,200,selected.body);
+  assert.equal(selected.headers['cache-control'],'no-store');
+  assert.deepEqual(selected.json(),{id,version:2,isDefault:true,replayed:false});
+  assert.equal((await party('POST',preference,{version:2})).json().replayed,true);
+  assert.equal((await party('GET','/api/v1/me/bank-accounts')).json().items[0].isDefault,true);
+  const options=(await party('GET','/api/v1/me/withdrawals/options')).json().banks;
+  assert.equal(options[0].is_default,true);
+  assert.equal(options[0].version,2);
+  assert.equal((await pool.query("SELECT count(*)::int n FROM audit_logs WHERE entity_id=$1 AND action='bank_account.set_default'",[id])).rows[0].n,1);
 
   assert.equal((await other('POST','/api/v1/me/bank-accounts/'+id+'/remove',{version:2})).statusCode,404);
   const removed=await party('POST','/api/v1/me/bank-accounts/'+id+'/remove',{version:2});
@@ -92,6 +106,24 @@ test('party submits an account, finance verifies it, numbers stay private',{skip
   assert.ok(!JSON.stringify(events).includes('Synthetic mismatch'));
   assert.equal(current.json().items[0].decisionReason,null);
   assert.equal(current.json().items[0].verificationHistoryHasMore,false);
+  assert.equal(current.json().items[0].isDefault,false);
+  assert.equal((await party('POST',preference,{version:6})).json().code,'stale_bank_account');
+  const verifiedAgain=await decide({version:6,action:'verify',reason:'Corrected synthetic statement'});
+  assert.equal(verifiedAgain.statusCode,200,verifiedAgain.body);
+  const firstDefault=await party('POST',preference,{version:7});
+  assert.equal(firstDefault.statusCode,200,firstDefault.body);
+  const next=await party('POST','/api/v1/me/bank-accounts',{...account,iban:undefined,accountNumber:'TEST9876'});
+  assert.equal(next.statusCode,201,next.body);
+  const nextId=next.json().id;
+  assert.equal((await finance('POST','/api/v1/staff/bank-accounts/'+nextId+'/decision',{version:1,action:'verify',reason:'Second synthetic account'})).statusCode,200);
+  const nextPreference='/api/v1/me/bank-accounts/'+nextId+'/default';
+  const both=await Promise.all([party('POST',preference,{version:7}),party('POST',nextPreference,{version:2})]);
+  assert.deepEqual(both.map(x=>x.statusCode),[200,200],both.map(x=>x.body).join());
+  assert.equal((await party('POST',nextPreference,{version:2})).statusCode,200);
+  const defaults=(await party('GET','/api/v1/me/bank-accounts')).json().items;
+  assert.deepEqual(defaults.filter(x=>x.isDefault).map(x=>x.id),[nextId]);
+  assert.equal(defaults.find(x=>x.id===id).version,7);
+  assert.equal(defaults.find(x=>x.id===nextId).version,2);
   assert.deepEqual((await other('GET','/api/v1/me/bank-accounts')).json().items,[]);
  }finally{await app.close();if(runtime!==pool)await runtime.end();await pool.end();await rm(root,{recursive:true,force:true})}
 });

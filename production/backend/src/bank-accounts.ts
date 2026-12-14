@@ -19,9 +19,10 @@ const receipt=object({id:string,status,version,replayed:{type:'boolean'}});
 const responses={
  list:{200:page({id:string,bankName:string,bankCountryId:string,accountHolderName:string,swiftCode:nullable,lastFour:nullable,status,version,decisionReason:nullable,submittedAt:string,
  verificationHistory:{type:'array',maxItems:20,items:object({event:{type:'string',enum:['bank_account.add','bank_account.resubmit','bank_account.verify','bank_account.reject','bank_account.remove']},recordedAt:string,version})},
- verificationHistoryHasMore:{type:'boolean'}}),...errors},
+ verificationHistoryHasMore:{type:'boolean'},isDefault:{type:'boolean'}}),...errors},
  add:{200:receipt,201:receipt,...errors},
  remove:{200:object({id:string,version,removed:{type:'boolean'}}),...errors},
+ setDefault:{200:object({id:string,version,isDefault:{type:'boolean',enum:[true]},replayed:{type:'boolean'}}),...errors},
  queue:{200:page({id:string,partyNumber:string,partyName:string,bankName:string,bankCountry:string,lastFour:nullable,status,version,submittedAt:string}),...errors},
  detail:{200:object({id:string,partyNumber:string,partyName:string,partyLegalName:string,bankName:string,bankCountry:string,accountHolderName:string,swiftCode:nullable,lastFour:nullable,status,version,isActive:{type:'boolean'},decisionReason:nullable,submittedAt:string,accountNumber:nullable,iban:nullable,proofMimeType:nullable}),...errors},
  decision:{200:object({id:string,status,version}),...errors},
@@ -95,6 +96,12 @@ export function registerBankAccounts(app:FastifyInstance,pool:Pool,verify:Verify
  app.post<{Params:{id:string};Body:{version:number}}>('/api/v1/me/bank-accounts/:id/remove',{schema:{security,params,response:responses.remove,body:{type:'object',additionalProperties:false,required:['version'],properties:{version}}}},async(req,reply)=>{
   const a=await actor(req,pool,verify);customer(a);reply.header('Cache-Control','no-store');
   return call('SELECT public.bank_account_remove($1,$2,$3) result',[a.id,req.params.id,req.body.version]);
+ });
+
+ app.post<{Params:{id:string};Body:{version:number}}>('/api/v1/me/bank-accounts/:id/default',{schema:{security,params,response:responses.setDefault,body:{type:'object',additionalProperties:false,required:['version'],properties:{version:{...version,maximum:2147483647}}}}},async(req,reply)=>{
+  reply.header('Cache-Control','no-store');
+  const a=await actor(req,pool,verify);customer(a);
+  return call('SELECT public.bank_account_set_default($1,$2,$3) result',[a.id,req.params.id,req.body.version]);
  });
 
  app.get<{Querystring:{status?:string;after?:string}}>('/api/v1/staff/bank-accounts',{schema:{security,response:responses.queue,querystring:{type:'object',additionalProperties:false,properties:{status,after:uuid}}}},async(req,reply)=>{

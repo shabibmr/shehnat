@@ -35,6 +35,10 @@ class WithdrawalOptions {
   final String maxAmountCents;
   final List<VerifiedBank> banks;
   final String? nextBankCursor;
+  VerifiedBank? get preferredBank {
+    final defaults=banks.where((b)=>b.isDefault==true);
+    return defaults.length==1?defaults.single:null;
+  }
   WithdrawalOptions append(WithdrawalOptions page){
     final after=nextBankCursor;
     if(after==null||page.banks.any((b)=>b.id.compareTo(after)<=0)){
