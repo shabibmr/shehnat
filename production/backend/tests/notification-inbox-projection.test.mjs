@@ -42,8 +42,32 @@ test('restricted inbox read locks actor, rolls back and replays first receipt ac
    await lock.query('BEGIN');
    try{await lock.query('SELECT id FROM '+table+' WHERE id=$1 FOR UPDATE',[key]);await assert.rejects(read(first),e=>e.code==='55P03');assert.equal(await persisted(),null)}finally{await lock.query('ROLLBACK')}
   }
+  // Reverse lock direction: an acknowledgement holds actor locks until commit.
+  // A concurrent suspension must not pass those locks.
+  const effects=async()=> (await owner.query("SELECT count(*)::text AS total FROM outbox_events WHERE aggregate_id=ANY($1::uuid[])",[[u,p,n]])).rows[0].total;
+  const beforeEffects=await effects();
+  await first.query('BEGIN');
+  await read(first);
+  await lock.query('BEGIN');
+  try{
+   await assert.rejects(lock.query('SELECT id FROM users WHERE id=$1 FOR UPDATE NOWAIT',[u]),e=>e.code==='55P03');
+  }finally{await lock.query('ROLLBACK')}
+  await lock.query('BEGIN');
+  try{
+   await assert.rejects(lock.query('SELECT id FROM parties WHERE id=$1 FOR UPDATE NOWAIT',[p]),e=>e.code==='55P03');
+  }finally{await lock.query('ROLLBACK')}
+  assert.equal(await persisted(),null);
+  await first.query('ROLLBACK');
+  assert.equal(await persisted(),null);
+  assert.equal(await effects(),beforeEffects);
+  // Revocation wins the lock race, then rolls back: the same read remains legal.
+  await lock.query('BEGIN');
+  await lock.query("UPDATE users SET status='suspended' WHERE id=$1",[u]);
+  await assert.rejects(read(first),e=>e.code==='55P03');
+  await lock.query('ROLLBACK');
   await first.query('BEGIN');
   await read(first);assert.equal(await persisted(),null);await first.query('ROLLBACK');assert.equal(await persisted(),null);
+  assert.equal(await effects(),beforeEffects);
   await first.query('BEGIN');
   const original=(await read(first)).rows[0].result;
   await second.query("SET lock_timeout='5s'");
@@ -51,9 +75,14 @@ test('restricted inbox read locks actor, rolls back and replays first receipt ac
   await first.query('COMMIT');
   const replay=(await waiting).rows[0].result;
   assert.deepEqual(replay,original);assert.ok(await persisted());
-  await owner.query("UPDATE users SET status='suspended' WHERE id=$1",[u]);
+  assert.equal(await effects(),beforeEffects);
+  await lock.query('BEGIN');
+  await lock.query("UPDATE users SET status='suspended' WHERE id=$1",[u]);
+  await assert.rejects(read(first),e=>e.code==='55P03');
+  await lock.query('COMMIT');
   await assert.rejects(read(first),e=>e.code==='42501');
   await assert.rejects(first.query('SELECT public.investor_inbox($1,NULL,false)',[u]),e=>e.code==='42501');
+  assert.equal(await effects(),beforeEffects);
  }finally{
   for(const client of [lock,first,second])if(client){try{await client.query('ROLLBACK')}finally{client.release()}}
   if(n)await owner.query('DELETE FROM notifications WHERE id=$1',[n]);
