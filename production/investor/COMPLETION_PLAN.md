@@ -341,6 +341,8 @@ Existing atomic funding commands, review receipts, replay protections and server
 - [ ] **B07-04** — Improve pagination recovery when financial records change.
 - [ ] **B07-05** — Verify historical listing versions and immutable holding identity.
 - [ ] **B07-06** — Complete active, completed, cancelled and settled investment views.
+
+A04-01 candidate [#140](https://github.com/shabibmr/shehnat/pull/140): reuse B07-01/05 version-aware reads; extend B07-03/04 count, amount and status reconciliation with fail-closed pagination, B07-06 loaded listing-status filters and deep links, and account-wide versus loaded-only summary. B07-02 representative workload and restricted concurrency remain outstanding; settled views depend on authoritative posted evidence. No checkbox closed before acceptance. See [scoped Batch 07 register](docs/PORTFOLIO_BATCH07.md).
 - [ ] **B07-07** — Complete shipment timelines and milestone presentation.
 - [ ] **B07-08** — Display approved schedule changes and delays.
 - [ ] **B07-09** — Implement investment-specific document access.

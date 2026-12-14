@@ -49,6 +49,8 @@ class InvestorStrings {
     AccountEventKind.inbox => 'Inbox notification delivered',
   };
   String get listingFilter => 'Filter by listing status';
+  String get viewActiveHoldings => 'View active holdings';
+  String get viewCompletedHoldings => 'View completed holdings';
   String get loadedHoldingsOnly => 'Filters apply to loaded holdings. Load more to see older positions.';
   String get noMatchingHoldings => 'No matching holdings in the loaded records.';
   String listingGroup(ListingGroup group) => switch (group) {
@@ -77,6 +79,19 @@ class InvestorStrings {
   String get verification => 'View verification status';
   String get timestampUnavailable => 'Server timestamp not supplied';
   String get amountUnavailable => 'Amount unavailable';
+  String get viewAllHoldings => 'View all holdings';
+  String get accountPortfolioTitle => 'Account-wide portfolio summary';
+  String get loadedPortfolioTitle => 'Loaded holdings summary';
+  String portfolioGross(String amount) => 'Recorded contributions · USD $amount';
+  String portfolioRefunded(String amount) => 'Recorded refunds · USD $amount';
+  String portfolioNet(String amount) => 'Net contributed capital · USD $amount';
+  String accountHoldingCount(String count) => 'Account holdings: $count';
+  String loadedHoldingCount(int count) => 'Holdings shown: $count';
+  String activeHoldingCount(String count) => 'Active holdings: $count';
+  String completedHoldingCount(String count) => 'Completed holdings: $count';
+  String remainingStatusCount(String count) => 'Cancelled and other listing statuses: $count';
+  String get portfolioScope => 'Contributions less refunds; not outstanding exposure after settlement. Listing status does not confirm settlement.';
+  String get portfolioLoadedScope => 'Loaded records only; account-wide totals are unavailable.';
 }
 
 class _InvestorStringsDelegate extends LocalizationsDelegate<InvestorStrings> {

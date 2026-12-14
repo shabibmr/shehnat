@@ -55,6 +55,11 @@ test('a recorded bank transfer credits the Wallet only after a second person app
   assert.deepEqual((await checker('GET',base+'/'+id+'/proof')).rawPayload,pdf);
   const balance=async()=>(await party('GET','/api/v1/me/wallet')).json().walletBalanceCents;
   assert.equal(await balance(),'0');
+  // A pending staff record is not a posted payment request; do not expose proof or infer receipt.
+  const pendingHistory=await party('GET','/api/v1/me/wallet/top-ups');
+  assert.equal(pendingHistory.statusCode,200,pendingHistory.body);
+  assert.deepEqual(pendingHistory.json().items,[]);
+  assert.equal(pendingHistory.json().initiationEnabled,false);
 
   const decide=(who,body)=>who('POST',base+'/'+id+'/decision',body.action==='approve'?{payerNameConfirmed:true,...body}:body);
   assert.equal((await owner('POST',base+'/'+id+'/decision',{version:1,action:'approve'})).json().code,'payer_confirmation_required');
@@ -130,6 +135,15 @@ test('a recorded bank transfer credits the Wallet only after a second person app
   assert.equal(redo.statusCode,201,redo.body);
   assert.equal((await owner('POST',base+'/'+redo.json().id+'/decision',{version:1,action:'approve',payerNameConfirmed:true})).statusCode,200);
   assert.equal(await balance(),'2500000');
+  const redoJournal=(await pool.query('SELECT ledger_transaction_id FROM manual_topups WHERE id=$1',[redo.json().id])).rows[0].ledger_transaction_id;
+  const finalHistory=(await party('GET','/api/v1/me/wallet/top-ups')).json().items;
+  assert.equal(finalHistory.length,2);
+  const originalRow=finalHistory.find(row=>row.id===creditRow.id);
+  const redoRow=finalHistory.find(row=>row.id!==creditRow.id);
+  assert.deepEqual([originalRow.status,originalRow.credit_journal_id,originalRow.reversal_journal_id],['reversed',posted,reversalJournal]);
+  assert.deepEqual([redoRow.status,redoRow.credit_journal_id,redoRow.reversal_journal_id],['credited',redoJournal,null]);
+  assert.notEqual(redoJournal,posted);
+  assert.notEqual(redoJournal,reversalJournal);
   // Neither the reversed credit nor the live one is reported as an illegal adapter post.
   const {exceptions}=await reconcileFinancialLifecycle(pool,200);
   const mine=(await pool.query(`SELECT r.id request,p.id payment FROM payment_requests r JOIN payment_transactions p ON p.payment_request_id=r.id WHERE r.party_id=$1`,[partyId])).rows.flatMap(x=>[x.request,x.payment]);
