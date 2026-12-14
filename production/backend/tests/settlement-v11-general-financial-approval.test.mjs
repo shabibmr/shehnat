@@ -1,6 +1,7 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';import {Pool} from 'pg';import {readFile} from 'node:fs/promises';import {randomUUID} from 'node:crypto';
 import {capturePreparationEvidence,captureV11AllocationCandidate,reviewV11AllocationCandidate,reviewPreparationEvidence,decideV11GeneralSettlement} from '../dist/settlement-preparation-evidence.js';
 import {validatePostedReturnsPage} from '../dist/investor-read.js';
+import {buildApp} from '../dist/app.js';
 const db=process.env.DATABASE_URL,restricted=process.env.RESTRICTED_ONBOARDING_DATABASE_URL;
 const gate='finance.v11_general_settlement_approval_enabled';
 test('PostgreSQL typed independent general settlement approval over a fully collected disposable v1.1 listing',{skip:!db||!restricted},async()=>{
@@ -54,6 +55,44 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
    .replace(anchor,extra+anchor);
   assert.notEqual(fixture,template);await owner.query(fixture);
   const n=(await owner.query('SELECT f.*,r.activated_by maker FROM public.ci_v11_approval_fixture f JOIN public.shipment_execution_runs r ON r.shipment_id=f.shipment_id')).rows[0];assert.ok(n);
+  // A04 consumer-only HTTP authorization parity on the real live listing.
+  // A fresh eligible non-contributor must lose access to both public reads
+  // under an existing residence restriction, while owned history remains readable.
+  const readConfig={databaseUrl:db,issuer:'https://a04-listing-read-ci.invalid/',audience:'ci',jwksUrl:'https://a04-listing-read-ci.invalid/jwks',port:8080,swagger:false};
+  const readApp=await buildApp(readConfig,runtime,async token=>({issuer:readConfig.issuer,subject:token,email:token+'@example.invalid',emailVerified:true}));
+  let restrictionId;
+  try{
+   const token=randomUUID(),headers={authorization:'Bearer '+token};
+   const registration=await readApp.inject({method:'POST',url:'/api/v1/auth/register',headers,payload:{firstName:'Synthetic',displayName:'A04 listing consumer'}});
+   assert.equal(registration.statusCode,201,registration.body);
+   const consumer=registration.json();
+   const residence=(await owner.query('SELECT residence_country_id id FROM public.parties WHERE user_id=$1',[n.investor_id])).rows[0].id;
+   assert.ok(residence);
+   await owner.query("UPDATE public.parties SET residence_country_id=$2,nationality_id=$2,date_of_birth='1990-01-01',kyc_status='approved',kyc_verified_at=now() WHERE id=$1",[consumer.partyId,residence]);
+   await owner.query("INSERT INTO public.party_roles(party_id,role_code,status,approved_by,approved_at) VALUES($1,'investor','active',$2,now())",[consumer.partyId,n.finance_id]);
+   const path='/api/v1/listings/'+n.listing_id;
+   const detail=await readApp.inject({url:path,headers});
+   assert.equal(detail.statusCode,200,detail.body);assert.equal(detail.json().id,n.listing_id);assert.equal(detail.headers['cache-control'],'no-store');
+   const progress=await readApp.inject({url:path+'/progress',headers});
+   assert.equal(progress.statusCode,200,progress.body);
+   const historical=await readApp.inject({url:path+'/progress?versionId='+detail.json().approved_version_id,headers});
+   assert.equal(historical.statusCode,404,historical.body);
+   restrictionId=(await owner.query("INSERT INTO public.country_restrictions(country_id,restriction_type,reason,effective_from,created_by) VALUES($1,'investment','Disposable A04 authorization parity',now()-interval '1 minute',$2) RETURNING id",[residence,n.finance_id])).rows[0].id;
+   for(const url of [path,path+'/progress']){
+    const denied=await readApp.inject({url,headers});
+    assert.equal(denied.statusCode,404,denied.body);assert.equal(denied.json().code,'not_found');assert.equal(denied.headers['cache-control'],'no-store');
+   }
+   const owned=(await runtime.query('SELECT public.investor_holding_progress($1,$2,$3) result',[n.investor_id,n.listing_id,detail.json().approved_version_id])).rows[0].result;
+   assert.equal(owned.listingId,n.listing_id);assert.equal(owned.listingVersionId,detail.json().approved_version_id);
+   const current=(await runtime.query('SELECT public.investor_listing_progress($1,$2) result',[n.investor_id,n.listing_id])).rows[0].result;
+   assert.equal(current.listingId,n.listing_id);
+   await owner.query('UPDATE public.country_restrictions SET revoked_at=now(),revoked_by=$2 WHERE id=$1',[restrictionId,n.finance_id]);
+   restrictionId=undefined;
+   const restored=await readApp.inject({url:path,headers});assert.equal(restored.statusCode,200,restored.body);
+  }finally{
+   if(restrictionId)await owner.query('UPDATE public.country_restrictions SET revoked_at=now(),revoked_by=$2 WHERE id=$1',[restrictionId,n.finance_id]);
+   await readApp.close();
+  }
   const {p,c}=await prepare(n.listing_id,n.maker,n.finance_id);
   assert.deepEqual(p.blockers,[]);assert.equal(c.candidate.calculation.retained,'0');
   const count=async()=> (await owner.query("SELECT (SELECT count(*) FROM public.ledger_transactions)::text journals,(SELECT count(*) FROM public.settlements)::text settlements")).rows[0];

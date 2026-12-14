@@ -81,12 +81,21 @@ const group = ' GROUP BY l.id,l.status,v.id,v.name,pr.derived_stage';
 
 export function registerInvestorRead(app: FastifyInstance, pool: Pool, verify: Verify) {
   app.get<{Params: {id: string}}>('/api/v1/listings/:id', {schema: {security, params}}, async (req, reply) => {
-    const party = customer(await actor(req, pool, verify));
+    const a = await actor(req, pool, verify);
+    const party = customer(a);
     reply.header('Cache-Control', 'no-store');
     // A current eligible investor may inspect a live listing; an existing
     // contributor may still inspect their approved terms after funding closes.
     // No counterpart identity, uploaded evidence or other investor is exposed.
-    const result = await pool.query(`SELECT l.id,l.status,l.listing_number,
+    // Reuse the effective 065 restricted read authorization (including
+    // residence-country investment restrictions), not a new disclosure policy
+    // or a raw country-restriction table grant. Both reads share one snapshot.
+    return tx(pool,async c=>{
+    try{
+      const access=(await c.query('SELECT public.investor_listing_progress($1,$2) result',[a.id,req.params.id])).rows[0]?.result;
+      if(!access)throw new ApiError(404,'not_found');
+    }catch(e){const code=(e as {code?:string}).code;if(code==='P0002')throw new ApiError(404,'not_found');if(code==='42501')throw new ApiError(403,'forbidden');throw e}
+    const result = await c.query(`SELECT l.id,l.status,l.listing_number,
       v.id AS approved_version_id,v.name,v.category_id,v.origin_country_id,v.destination_country_id,
       o.name AS origin_name,d.name AS destination_name,v.funding_target_cents::text,
       v.expected_sale_cents::text,v.minimum_investment_cents::text,
@@ -112,6 +121,7 @@ export function registerInvestorRead(app: FastifyInstance, pool: Pool, verify: V
             AND x.effective_from<=now() AND (x.effective_to IS NULL OR x.effective_to>now()) AND x.released_at IS NULL))))`, [req.params.id, party]);
     if (!result.rowCount) throw new ApiError(404, 'not_found');
     return result.rows[0];
+    },{readOnlySnapshot:true});
   });
 
   app.get<{Querystring:Page}>('/api/v1/me/portfolio', {schema: {security,querystring:pagination}}, async (req, reply) => {
