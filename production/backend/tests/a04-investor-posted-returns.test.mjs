@@ -23,10 +23,17 @@ test('A04 posted returns fails closed on malformed pages and invalid persisted a
   {...row,payout_cents:'-1'},{...row,capital_cents:'9223372036854775808'},
   {...row,profit_loss_cents:'-9223372036854775809'},{...row,allocation_id:'bad'},
   {...row,posted_at:null},{...row,posted_at:'1'},{...row,posted_at:'2026-13-14T05:00:00Z'},
+  {...row,posted_at:'2026-02-30T05:00:00Z'},{...row,posted_at:'2026-04-31T05:00:00Z'},
+  {...row,posted_at:'1900-02-29T05:00:00Z'},{...row,posted_at:'2026-12-14T24:00:00Z'},
   {...row,contribution_id:null},null];
  for(const item of badRows)assert.throws(()=>validatePostedReturnsPage(page([item]),1),/invalid posted returns projection/);
  for(const invalid of [null,{},page([],true),page([row,row]),{...page(),snapshot:'bad'},{...page(),hasMore:'false'}])
   assert.throws(()=>validatePostedReturnsPage(invalid,2),/invalid posted returns projection/);
  assert.throws(()=>validatePostedReturnsPage(page(),0),/invalid posted returns projection/);
  assert.throws(()=>validatePostedReturnsPage(page([row,{...row,allocation_id:uuid(5)}]),1),/invalid posted returns projection/);
+});
+
+test('A04 posted returns accepts real leap days without normalizing the producer timestamp',()=>{
+ const leap={...row,posted_at:'2000-02-29T05:00:00.123456+00:00'};
+ assert.deepEqual(validatePostedReturnsPage(page([leap]),1),page([leap]));
 });

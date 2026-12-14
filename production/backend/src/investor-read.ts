@@ -60,6 +60,12 @@ export function validatePostedReturnsPage(value:unknown,limit:number){
       BigInt(capital_cents)+BigInt(profit_loss_cents)!==BigInt(payout_cents)||
       typeof posted_at!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(posted_at)||
       !Number.isFinite(Date.parse(posted_at)))throw Error('invalid posted returns projection');
+    // Date.parse normalizes impossible calendar dates (e.g. February 30).
+    const year=Number(posted_at.slice(0,4)),month=Number(posted_at.slice(5,7)),day=Number(posted_at.slice(8,10));
+    const leap=year%4===0&&(year%100!==0||year%400===0);
+    const days=[31,leap?29:28,31,30,31,30,31,31,30,31,30,31];
+    if(year===0||month<1||month>12||day<1||day>days[month-1]||Number(posted_at.slice(11,13))>23)
+      throw Error('invalid posted returns projection');
     seen.add(allocation_id.toLowerCase());
     return {allocation_id,listing_id,listing_version_id,contribution_id,capital_cents,profit_loss_cents,payout_cents,posted_at};
   });
