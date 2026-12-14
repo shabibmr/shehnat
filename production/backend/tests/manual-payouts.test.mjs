@@ -163,7 +163,7 @@ test('banking proof and party search reject invalid Unicode before domain SQL or
  },async connect(){return client}};
  const store={async save(...args){saved.push(args);return {sha256:'a'.repeat(64),storageKey:'synthetic',keyId:'test'}}};
  const verify=async()=>({issuer:'https://test.invalid',subject:'finance',emailVerified:true});
- app.setErrorHandler((e,req,reply)=>reply.code(e.statusCode??500).send({code:e.code??'internal_error'}));
+ app.setErrorHandler((e,req,reply)=>reply.code(e.statusCode??500).send({code:e.code??'internal_error',requestId:req.id}));
  registerManualTopups(app,pool,verify,store);
  registerManualPayouts(app,pool,verify,store);
  const headers={authorization:'Bearer test'};
