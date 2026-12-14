@@ -24,5 +24,7 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
    if(req.method!=='GET'||req.url!=='/jwks'){res.writeHead(404).end();return}
    res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify({keys:[{...key,kid:'adm006-local',alg:'RS256',use:'sig'}]}));
   });server.listen(54443,'127.0.0.1');
- }else throw Error('Expected init or serve');
+ }else if(process.argv[2]==='token'){
+  console.log(token(process.argv[3]??'',{exp:Math.floor(Date.now()/1000)+900}));
+ }else throw Error('Expected init, serve or token');
 }
