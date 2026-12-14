@@ -452,4 +452,73 @@ BEGIN
  'disposition',saved.disposition,'reviewedAt',saved.reviewed_at,'financialApproval',false,'postingAuthorized',false,'sourceFrozen',false);
 END $$;
 REVOKE ALL ON FUNCTION public.capture_v11_shortfall_source(uuid,uuid,uuid,text),public.review_v11_shortfall_source(uuid,uuid,text,text,text) FROM PUBLIC,shehnat_api_trade;
+
+-- Source-bound specialized reference preview only. The ordinary approval and
+-- executor remain unchanged. Preserve every blocker and never interpret a
+-- collection shortfall decision as authorization to distribute funds.
+CREATE FUNCTION public.preview_v11_shortfall_settlement(p_actor uuid,p_diagnostic uuid,p_candidate_hash text,p_shortfall uuid,p_source_hash text) RETURNS jsonb
+LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE d public.settlement_diagnostic_revisions%ROWTYPE; x public.settlement_v11_allocation_candidates%ROWTYPE;
+ p public.settlement_preparation_evidence%ROWTYPE; e public.settlement_expense_liability_evidence%ROWTYPE;
+ l public.listings%ROWTYPE; ss public.settlement_v11_shortfall_sources%ROWTYPE; sr public.settlement_v11_shortfall_source_reviews%ROWTYPE;
+ fresh jsonb; live_source jsonb; calc jsonb; plan jsonb; body jsonb; reviewer uuid; prep_reviewer uuid;
+BEGIN
+ PERFORM public.treasury_require_permission(p_actor);
+ IF current_setting('transaction_isolation') NOT IN ('repeatable read','serializable')
+ THEN RAISE EXCEPTION 'consistent shortfall preview transaction required' USING ERRCODE='25001'; END IF;
+ IF p_candidate_hash IS NULL OR p_candidate_hash !~ '^[0-9a-f]{64}$' OR p_source_hash IS NULL OR p_source_hash !~ '^[0-9a-f]{64}$'
+ THEN RAISE EXCEPTION 'invalid shortfall preview digest' USING ERRCODE='22023'; END IF;
+ SELECT * INTO STRICT d FROM public.settlement_diagnostic_revisions WHERE id=p_diagnostic;
+ SELECT * INTO STRICT l FROM public.listings WHERE id=d.listing_id FOR UPDATE;
+ SELECT * INTO STRICT x FROM public.settlement_v11_allocation_candidates WHERE diagnostic_id=d.id;
+ SELECT * INTO STRICT p FROM public.settlement_preparation_evidence WHERE diagnostic_id=d.id;
+ SELECT * INTO STRICT e FROM public.settlement_expense_liability_evidence WHERE diagnostic_id=d.id;
+ IF x.maker_id=p_actor OR x.maker_id<>d.captured_by
+ THEN RAISE EXCEPTION 'independent shortfall preview reviewer required' USING ERRCODE='42501'; END IF;
+ IF x.candidate_hash IS DISTINCT FROM p_candidate_hash THEN RAISE EXCEPTION 'shortfall preview candidate mismatch' USING ERRCODE='40001'; END IF;
+ SELECT * INTO ss FROM public.settlement_v11_shortfall_sources WHERE shortfall_id=p_shortfall AND source_hash=p_source_hash;
+ IF NOT FOUND OR ss.listing_id IS DISTINCT FROM l.id OR ss.listing_version_id IS DISTINCT FROM d.listing_version_id
+ THEN RAISE EXCEPTION 'shortfall preview source mismatch' USING ERRCODE='40001'; END IF;
+ SELECT * INTO sr FROM public.settlement_v11_shortfall_source_reviews WHERE shortfall_id=p_shortfall AND source_hash=p_source_hash;
+ IF NOT FOUND OR sr.disposition<>'evidence_examined' OR sr.reviewer_id=ss.maker_id
+ THEN RAISE EXCEPTION 'independently examined shortfall source required' USING ERRCODE='42501'; END IF;
+ PERFORM public.treasury_require_permission(sr.reviewer_id);
+ live_source:=public.v11_approved_shortfall_source(p_actor,l.id,p_shortfall);
+ IF live_source->>'sourceHash' IS DISTINCT FROM p_source_hash OR live_source->'source' IS DISTINCT FROM ss.source
+ THEN RAISE EXCEPTION 'shortfall preview source changed' USING ERRCODE='40001'; END IF;
+ SELECT reviewer_id INTO reviewer FROM public.settlement_v11_candidate_reviews WHERE diagnostic_id=d.id AND candidate_hash=p_candidate_hash AND disposition='calculation_checked';
+ SELECT reviewed_by INTO prep_reviewer FROM public.settlement_preparation_evidence_reviews WHERE diagnostic_id=d.id AND evidence_hash=p.evidence_hash AND disposition='examined';
+ IF reviewer IS NULL OR prep_reviewer IS NULL OR reviewer=x.maker_id OR prep_reviewer=x.maker_id
+ THEN RAISE EXCEPTION 'independent source and calculation reviews required' USING ERRCODE='42501'; END IF;
+ PERFORM public.treasury_require_permission(reviewer);PERFORM public.treasury_require_permission(prep_reviewer);
+ fresh:=public.build_settlement_v11_candidate(d.id);
+ IF encode(sha256(convert_to(fresh::text,'UTF8')),'hex') IS DISTINCT FROM p_candidate_hash OR fresh IS DISTINCT FROM x.candidate
+ THEN RAISE EXCEPTION 'stale shortfall preview candidate' USING ERRCODE='40001'; END IF;
+ PERFORM public.assert_v11_settlement_approval_source(l.id,d.listing_version_id,p.evidence->'snapshot');
+ calc:=fresh->'calculation';
+ -- Intentionally narrow reference scope: one original approved partial
+ -- shortfall, no unpaid expense, refund, shareholder or exceptional loss.
+ IF l.status<>'live' OR l.approved_version_id IS DISTINCT FROM d.listing_version_id
+ OR (e.evidence->>'pendingExpenseCount')::integer<>0 OR (e.evidence->>'invalidEvidenceCount')::integer<>0
+ OR e.evidence->>'unpaidCostCents' IS DISTINCT FROM '0'
+ OR p.evidence#>'{snapshot,listing,shareholder_listing}' IS DISTINCT FROM 'false'::jsonb
+ OR coalesce(calc->>'state','') NOT IN ('calculated','zero_distribution_independent_approval_required')
+ OR EXISTS(SELECT 1 FROM public.settlements WHERE listing_id=l.id)
+ OR (SELECT count(*) FROM public.shipment_sale_shortfalls f JOIN public.shipment_sales a ON a.id=f.sale_id JOIN public.shipments h ON h.id=a.shipment_id
+ WHERE h.listing_version_id=d.listing_version_id AND f.status IN ('proposed','approved'))<>1
+ OR ss.source#>>'{reconciliation,capitalCents}' IS DISTINCT FROM calc->>'capital'
+ OR ss.source#>>'{reconciliation,actualEscrowCents}' IS DISTINCT FROM calc->>'escrow'
+ OR ss.source#>>'{reconciliation,receivedCents}' IS DISTINCT FROM d.evidence->>'receiptCents'
+ THEN RAISE EXCEPTION 'unsupported shortfall reference scope' USING ERRCODE='23514'; END IF;
+ PERFORM public.v11_legacy_recovery_receipt_source((a->>'id')::uuid) FROM jsonb_array_elements(p.evidence#>'{snapshot,receipts}') a;
+ plan:=public.v11_general_settlement_distribution_plan(calc,l.manager_party_id,(e.evidence->>'escrowAccountId')::uuid);
+ body:=jsonb_build_object('diagnosticId',d.id,'listingId',l.id,'listingVersionId',d.listing_version_id,
+ 'candidateHash',p_candidate_hash,'sourceHash',p_source_hash,'preparationHash',p.evidence_hash,'liabilityHash',e.evidence_hash,
+ 'financialRuleVersionId',x.financial_rule_version_id,'shortfallId',p_shortfall,'shortfallSource',ss.source,
+ 'calculation',calc,'referenceDistribution',plan,'blockers',fresh->'blockers'||jsonb_build_array('specialized_shortfall_posting_policy_required'),
+ 'policyDecisionRequired',true,'financialApproval',false,'postingAuthorized',false,'executionEnabled',false,'sourceFrozen',false,
+ 'receivableRecognized',false,'settlementStateChanged',false);
+ RETURN jsonb_build_object('preview',body,'previewHash',encode(sha256(convert_to(body::text,'UTF8')),'hex'));
+END $$;
+REVOKE ALL ON FUNCTION public.preview_v11_shortfall_settlement(uuid,uuid,text,uuid,text) FROM PUBLIC,shehnat_api_trade;
 COMMIT;

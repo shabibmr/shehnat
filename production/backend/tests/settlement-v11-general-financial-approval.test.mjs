@@ -726,6 +726,38 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
   }finally{await tx.query('ROLLBACK').catch(()=>{});await reviewRace.query('ROLLBACK').catch(()=>{});reviewRace.release()}
   assert.deepEqual(await count(),sfBefore);
 
+
+  // Exact nonposting preview over the already committed reviewed shortfall
+  // and independently examined v1.1 candidate. Never bypass its blockers.
+  const previewSql='SELECT public.preview_v11_shortfall_settlement($1,$2,$3,$4,$5) result';
+  const previewArgs=[sf.finance_id,sfPrep.p.diagnosticId,sfPrep.c.candidateHash,sf.shortfall_id,verified.sourceHash];
+  const previewBefore=await sourceCounts();
+  await assert.rejects(runtime.query(previewSql,previewArgs),/permission denied/i);
+  await assert.rejects(owner.query(previewSql,previewArgs),/consistent shortfall preview transaction required/);
+  await tx.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+  await reject(previewSql,[sf.maker,...previewArgs.slice(1)],/independent shortfall preview reviewer required/);
+  await reject(previewSql,[...previewArgs.slice(0,2),'0'.repeat(64),...previewArgs.slice(3)],/shortfall preview candidate mismatch/);
+  await reject(previewSql,[...previewArgs.slice(0,4),'0'.repeat(64)],/shortfall preview source mismatch/);
+  const shortfallPreview=(await tx.query(previewSql,previewArgs)).rows[0].result;
+  assert.match(shortfallPreview.previewHash,/^[0-9a-f]{64}$/);
+  const sp=shortfallPreview.preview;
+  assert.deepEqual(sp.calculation,sfPrep.c.candidate.calculation);
+  assert.equal(sp.shortfallSource.shortfallCents,'25000');
+  assert.equal(sp.shortfallSource.reconciliation.receivedCents,'105000');
+  assert.equal(sp.policyDecisionRequired,true);
+  for(const key of ['financialApproval','postingAuthorized','executionEnabled','sourceFrozen','receivableRecognized','settlementStateChanged'])assert.equal(sp[key],false);
+  assert.equal(sp.referenceDistribution.postingAuthorized,false);
+  assert.ok(sp.blockers.includes('specialized_shortfall_posting_policy_required'));
+  for(const item of sfPrep.c.candidate.blockers)assert.ok(sp.blockers.includes(item));
+  assert.equal(sp.referenceDistribution.distributableCents,sp.calculation.distributable);
+  assert.equal(sp.referenceDistribution.journalLines.reduce((sum,line)=>sum+BigInt(line.amount_cents),0n),0n);
+  assert.deepEqual((await tx.query(previewSql,previewArgs)).rows[0].result,shortfallPreview);
+  await tx.query("SELECT public.sale_shortfall_decide($1,$2,'reopen','Disposable stale preview source')",[sf.finance_id,sf.shortfall_id]);
+  await reject(previewSql,previewArgs,/approved original shortfall source required/);
+  await tx.query('ROLLBACK');
+  assert.deepEqual(await sourceCounts(),previewBefore);
+  assert.deepEqual(await count(),sfBefore);
+
   // No positive specialized posting exists yet. Use actual ordinary and
   // zero posted originals and a genuine independently approved shortfall
   // belonging to a DIFFERENT listing. Reject rather than invent a source.
