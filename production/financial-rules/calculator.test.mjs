@@ -12,3 +12,5 @@ import './settlement-preview.test.mjs';
 import './settlement-candidate.test.mjs';
 
 import './reference-draft-artifact.test.mjs';
+
+import './calculator-v1.1.test.mjs';

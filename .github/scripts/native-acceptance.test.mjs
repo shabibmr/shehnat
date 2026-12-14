@@ -95,3 +95,21 @@ test('required final gate rejects deferred, failed, skipped, cancelled or invali
   assert.throws(()=>requirePlatformGate({...valid,finalHeadSynchronized:false}));
   assert.doesNotThrow(()=>requirePlatformGate({mode:'not_applicable',validate:false,expected:{web:false,android:false,ios:false},actual:{web:'skipped',validation:'skipped'},finalHeadSynchronized:false}));
 });
+
+
+test('owner-directed PR 131 draft native deferral preserves final acceptance and other PRs',()=>{
+ const exception={prNumber:131,headRef:'feat/backend-batch4-financial-completion'};
+ for(const app of Object.keys(APPS)){
+  const changed=[c('production/backend/src/settlement.ts'),c('.github/scripts/native-acceptance.mjs')];
+  const ctx={...draftPlan,app,cumulative:changed,iteration:changed,ordinal:2};
+  const result=iterationPlan({...ctx,...exception});
+  assert.deepEqual(result,{mode:'iteration',selected:['web'],deferred:['android','ios'],validate:true});
+  assert.deepEqual(iterationPlan({...ctx,...exception,draft:false}).selected,BUILD_PLATFORMS);
+  for(const event of ['push','workflow_dispatch'])assert.deepEqual(iterationPlan({...ctx,...exception,event}).selected,BUILD_PLATFORMS);
+  assert.deepEqual(iterationPlan({...ctx,...exception,prNumber:135}).selected,BUILD_PLATFORMS);
+  assert.deepEqual(iterationPlan({...ctx,...exception,headRef:'other'}).selected,BUILD_PLATFORMS);
+ }
+ const unaffected=iterationPlan({...draftPlan,...exception,app:'deal_broker',cumulative:[c('database/183.sql')],iteration:[c('database/183.sql')]});
+ assert.equal(unaffected.mode,'not_applicable');
+ assert.throws(()=>requirePlatformGate({mode:'iteration',validate:true,expected:{web:true,android:false,ios:false},actual:{web:'success',android:'skipped',ios:'skipped',validation:'success'},finalHeadSynchronized:true}),/DEFERRED/);
+});
