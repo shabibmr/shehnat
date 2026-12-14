@@ -1,0 +1,384 @@
+{
+  "required_ids": [
+    "IBD-27",
+    "IBD-28",
+    "IBD-22",
+    "IBD-M1",
+    "IBD-M2",
+    "IBD-26",
+    "IBD-01",
+    "IBD-02",
+    "IBD-03",
+    "IBD-04",
+    "IBD-05",
+    "IBD-06",
+    "IBD-07",
+    "IBD-08",
+    "IBD-09",
+    "IBD-21",
+    "IBD-10",
+    "IBD-11",
+    "IBD-12",
+    "IBD-13",
+    "IBD-23",
+    "IBD-24",
+    "IBD-25",
+    "IBD-29",
+    "IBD-30",
+    "IBD-14",
+    "IBD-16",
+    "IBD-17",
+    "IBD-18",
+    "IBD-19",
+    "IBD-15",
+    "IBD-M4",
+    "IBD-20",
+    "IBD-M3",
+    "IBD-M5"
+  ],
+  "current_heads": {
+    "main": "0be2f5ab36c241908fae6ffb8e8f771539ead5d6",
+    "be23": "a9eed8fae78fbc60e36d3472a4828b1ffd05b694",
+    "a04": "3d27888f7411e0a479af081db49abacb435630db",
+    "a06": "c26ccd5b839f035082c95c16c00295b0d58ee255",
+    "a07": "c391409e8f5746071ccc97322be1d0e2dd7ecfdb",
+    "a09": "1dc84369b7a0cde37b74d353040691310eda9ac2"
+  },
+  "active_writers": [
+    {
+      "pr": 151,
+      "paths": [
+        "production/backend/src/investor-read.ts"
+      ]
+    },
+    {
+      "pr": 155,
+      "paths": [
+        "production/backend/tests/outbox-loop.test.mjs"
+      ]
+    },
+    {
+      "pr": 159,
+      "paths": [
+        "production/backend/src/readiness-probe.ts"
+      ]
+    },
+    {
+      "pr": 147,
+      "paths": [
+        "production/backend/workstreams/A10.md"
+      ]
+    },
+    {
+      "pr": 161,
+      "paths": [
+        "production/backend/workstreams/A10.md"
+      ]
+    }
+  ],
+  "requirements": [
+    {
+      "id": "IBD-27",
+      "owner": "A01",
+      "requirement": "Configurable jurisdiction KYC fields, expiry, renewal and restrictions",
+      "review": "unverified",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-28",
+      "owner": "A02",
+      "requirement": "Versioned legal publication, consent history/reacceptance and investment disclosure binding",
+      "review": "unverified",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-22",
+      "owner": "A03",
+      "requirement": "Durable actor-bound outcome discovery for ambiguous money commands",
+      "review": "unverified",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-M1",
+      "owner": "A03",
+      "requirement": "Legal authority to hold funds, actual receiving accounts/authorized staff, synthetic staging acceptance and daily reconciliation. Both existing financial switches remain off.",
+      "review": "unverified",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-M2",
+      "owner": "A03",
+      "requirement": "Resolve misclassified reversed top-up bank-reference treatment only under approved rule; repeated withdrawal refusal recovery; comprehensive reconciliation operator tooling. Coordinate Admin payout claim fix #134.",
+      "review": "unverified",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-26",
+      "owner": "A04",
+      "requirement": "Secure approved shipment/investment documents and historical versions",
+      "review": "unverified",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-01",
+      "owner": "A05",
+      "requirement": "Immutable, amendment-aware settlement inputs; independently reviewed and approved exact version",
+      "review": "unverified",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-02",
+      "owner": "A05",
+      "requirement": "Typed independent financial approval bound to candidate, rule and source revision",
+      "review": "unverified",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-03",
+      "owner": "A05",
+      "requirement": "Atomic settlement posting, listing lifecycle, audit/outbox, immutable outcome",
+      "review": "unverified",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-04",
+      "owner": "A05",
+      "requirement": "Authoritative capital return per original contributor",
+      "review": "unverified",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-05",
+      "owner": "A05",
+      "requirement": "Profit allocation and wallet credit under pinned approved rules",
+      "review": "unverified",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-06",
+      "owner": "A05",
+      "requirement": "Loss, zero, exceptional and compliance-held allocation",
+      "review": "unverified",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-07",
+      "owner": "A05",
+      "requirement": "Approved service fee and manager share calculation and execution",
+      "review": "unverified",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-08",
+      "owner": "A05",
+      "requirement": "Immutable settlement execution receipt",
+      "review": "unverified",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-09",
+      "owner": "A05",
+      "requirement": "Authoritative investor-visible settlement lifecycle and posted status",
+      "review": "unverified",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-21",
+      "owner": "A05",
+      "requirement": "Source, settlement, external bank and journal reconciliation",
+      "review": "unverified",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-10",
+      "owner": "A04",
+      "requirement": "Own-participant capital, profit/loss, fees and posted allocation breakdown",
+      "review": "candidate projection and synthetic exact-cent/zero payout assertions inspected; persisted receipt integration pending",
+      "comparisons": [
+        {
+          "path": "production/backend/src/investor-read.ts",
+          "historical": "main",
+          "current": "a04",
+          "historical_head": "0be2f5ab36c241908fae6ffb8e8f771539ead5d6",
+          "current_head": "3d27888f7411e0a479af081db49abacb435630db",
+          "historical_blob": "b7e400159a06763b2ea6e01a0c8369d4b26c08eb",
+          "current_blob": "b52615f373059535a576dd38c5491c0bf80c1707"
+        }
+      ]
+    },
+    {
+      "id": "IBD-11",
+      "owner": "A04",
+      "requirement": "Authorized expected settlement date/status projection",
+      "review": "unverified",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-12",
+      "owner": "A04",
+      "requirement": "Account-wide realized return aggregate",
+      "review": "account aggregate not established by projection validation",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-13",
+      "owner": "A07",
+      "requirement": "Approved performance period metrics and analytics",
+      "review": "unverified",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-23",
+      "owner": "A07",
+      "requirement": "Individual ledger-entry detail under own journal",
+      "review": "unverified",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-24",
+      "owner": "A07",
+      "requirement": "Authoritative date-bound statements, PDF/CSV export and verifiable identity",
+      "review": "A07 internal statement serializer and exact-cent tests inspected; actor-scoped producer/HTTP integration pending, existing B01 handoffs 7717068065/7717068749/7717069465",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-25",
+      "owner": "A07",
+      "requirement": "Downloadable authoritative investment, settlement, wallet and payout receipts",
+      "review": "unverified",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-29",
+      "owner": "A06",
+      "requirement": "Domain notification producers, allowed content and own inbox",
+      "review": "historical registration worker tests identical on main; A06 preserves and extends them; remaining producers open",
+      "comparisons": [
+        {
+          "path": "production/backend/tests/outbox-loop.test.mjs",
+          "historical": "be23",
+          "current": "main",
+          "historical_head": "a9eed8fae78fbc60e36d3472a4828b1ffd05b694",
+          "current_head": "0be2f5ab36c241908fae6ffb8e8f771539ead5d6",
+          "historical_blob": "4b8993540ee3c3a821157f24fec74acf9d29f77c",
+          "current_blob": "4b8993540ee3c3a821157f24fec74acf9d29f77c"
+        },
+        {
+          "path": "production/backend/tests/outbox-loop.test.mjs",
+          "historical": "main",
+          "current": "a06",
+          "historical_head": "0be2f5ab36c241908fae6ffb8e8f771539ead5d6",
+          "current_head": "c26ccd5b839f035082c95c16c00295b0d58ee255",
+          "historical_blob": "4b8993540ee3c3a821157f24fec74acf9d29f77c",
+          "current_blob": "354c354a8f82a02a8b3c180715309ddef9995e56"
+        }
+      ]
+    },
+    {
+      "id": "IBD-30",
+      "owner": "A06",
+      "requirement": "Push/email provider, device token/preferences, retries and supervised worker",
+      "review": "registration shutdown regression present; external provider and restricted supervision pending",
+      "comparisons": [
+        {
+          "path": "production/backend/tests/outbox-loop.test.mjs",
+          "historical": "be23",
+          "current": "main",
+          "historical_head": "a9eed8fae78fbc60e36d3472a4828b1ffd05b694",
+          "current_head": "0be2f5ab36c241908fae6ffb8e8f771539ead5d6",
+          "historical_blob": "4b8993540ee3c3a821157f24fec74acf9d29f77c",
+          "current_blob": "4b8993540ee3c3a821157f24fec74acf9d29f77c"
+        },
+        {
+          "path": "production/backend/tests/outbox-loop.test.mjs",
+          "historical": "main",
+          "current": "a06",
+          "historical_head": "0be2f5ab36c241908fae6ffb8e8f771539ead5d6",
+          "current_head": "c26ccd5b839f035082c95c16c00295b0d58ee255",
+          "historical_blob": "4b8993540ee3c3a821157f24fec74acf9d29f77c",
+          "current_blob": "354c354a8f82a02a8b3c180715309ddef9995e56"
+        }
+      ]
+    },
+    {
+      "id": "IBD-14",
+      "owner": "A05",
+      "requirement": "Authoritative equity balances and approved valuation",
+      "review": "unverified",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-16",
+      "owner": "A05",
+      "requirement": "Equity contribution, withdrawal or capital adjustment",
+      "review": "unverified",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-17",
+      "owner": "A05",
+      "requirement": "Authoritative Treasury profit and distributable amount",
+      "review": "unverified",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-18",
+      "owner": "A05",
+      "requirement": "Shareholder allocation, independent execution and receipts",
+      "review": "unverified",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-19",
+      "owner": "A05",
+      "requirement": "Reserve allocation, approved use/transfer and reconciliation",
+      "review": "unverified",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-15",
+      "owner": "A08",
+      "requirement": "Shareholder eligibility and ownership calculation",
+      "review": "unverified",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-M4",
+      "owner": "A08",
+      "requirement": "Resale, reclassification, insurance, salvage, late recovery, corrections, compliance holds and unpaid-expense retention. Use approved pinned v1.1 decisions; remaining policy and positive posting tests explicitly tracked.",
+      "review": "unverified",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-20",
+      "owner": "A04",
+      "requirement": "Authorized Treasury-funded listing/detail/exposure reads",
+      "review": "candidate Treasury exposure conservation assertions inspected; authorized listing coverage unverified",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-M3",
+      "owner": "A03",
+      "requirement": "Future provider selection, authenticated events, finality, fees, refunds/chargebacks, external payout and reconciliation. Track separately from manual banking; do not assume launch exclusion without approval.",
+      "review": "unverified",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-M5",
+      "owner": "A09",
+      "requirement": "Verified applied migration inventory, restricted roles, backups/restore, provenance, monitoring, exact-main CI/browser and staging UAT. No live migration or release authorization.",
+      "review": "A09 readiness assertions inspected; BE-26-R1 ACL fingerprint orders column ACL by cluster-local role OID; existing A09 request 7717117762; actual two-cluster acceptance open",
+      "comparisons": [
+        {
+          "path": "production/backend/src/readiness-probe.ts",
+          "historical": "main",
+          "current": "a09",
+          "historical_head": "0be2f5ab36c241908fae6ffb8e8f771539ead5d6",
+          "current_head": "1dc84369b7a0cde37b74d353040691310eda9ac2",
+          "historical_blob": "0491a288f6fd1923efb4fe5e33c404341e64f077",
+          "current_blob": "59c8a02343f25278dc9917046e1099898aad6636"
+        }
+      ]
+    }
+  ]
+}
