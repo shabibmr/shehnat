@@ -529,4 +529,227 @@ BEGIN
  THEN RAISE EXCEPTION 'original shortfall receipts changed' USING ERRCODE='40001'; END IF;
 END $$;
 REVOKE ALL ON FUNCTION public.assert_v11_recovery_original_source(uuid,uuid) FROM PUBLIC,shehnat_api_trade;
+
+-- FBR-001 v1.1 item 8: a platform-only, independently owner-authorized
+-- Reserve-to-Treasury transfer. No listing, shareholder activation, new
+-- source of Reserve cash, or discretionary destination is introduced.
+-- This is operator-only development scope; execution defaults disabled.
+INSERT INTO public.system_settings(key,value,value_type,category,is_editable)
+ VALUES('finance.v11_reserve_transfer_enabled','false','boolean','finance',false);
+
+CREATE TABLE public.settlement_v11_reserve_transfer_requests(
+ id uuid PRIMARY KEY,
+ maker_id uuid NOT NULL REFERENCES public.users(id),
+ source_account_id uuid NOT NULL REFERENCES public.ledger_accounts(id),
+ destination_account_id uuid NOT NULL REFERENCES public.ledger_accounts(id),
+ amount_cents bigint NOT NULL CHECK(amount_cents>0),
+ reason text NOT NULL CHECK(length(reason) BETWEEN 1 AND 1000 AND reason=btrim(reason)),
+ plan_hash text NOT NULL CHECK(plan_hash ~ '^[0-9a-f]{64}$'),
+ created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ CHECK(source_account_id<>destination_account_id),
+ UNIQUE(id,plan_hash)
+);
+CREATE TABLE public.settlement_v11_reserve_transfer_executions(
+ request_id uuid PRIMARY KEY,
+ plan_hash text NOT NULL,
+ approved_by uuid NOT NULL REFERENCES public.users(id),
+ approval_reason text NOT NULL CHECK(length(approval_reason) BETWEEN 1 AND 1000 AND approval_reason=btrim(approval_reason)),
+ journal_id uuid NOT NULL UNIQUE REFERENCES public.ledger_transactions(id),
+ executed_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ FOREIGN KEY(request_id,plan_hash) REFERENCES public.settlement_v11_reserve_transfer_requests(id,plan_hash)
+);
+ALTER TABLE public.settlement_v11_reserve_transfer_requests ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.settlement_v11_reserve_transfer_executions ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.settlement_v11_reserve_transfer_requests,public.settlement_v11_reserve_transfer_executions
+ FROM PUBLIC,shehnat_api_trade,shehnat_api_staff_review,shehnat_api_onboarding;
+
+CREATE FUNCTION public.v11_reserve_transfer_enabled() RETURNS boolean
+LANGUAGE sql STABLE SET search_path=pg_catalog,public,pg_temp AS $reserve$
+ SELECT coalesce((SELECT value='true'::jsonb FROM public.system_settings
+ WHERE key='finance.v11_reserve_transfer_enabled'),false) AND public.internal_funding_enabled()
+$reserve$;
+CREATE FUNCTION public.v11_reserve_transfer_hash(p_request uuid,p_maker uuid,p_source uuid,p_destination uuid,p_amount bigint,p_reason text)
+RETURNS text LANGUAGE sql IMMUTABLE SET search_path=pg_catalog,public,pg_temp AS $reserve$
+ SELECT encode(sha256(convert_to(jsonb_build_object('policy','SHEHNAT-FBR-001-v1.1','requestId',p_request,
+ 'makerId',p_maker,'sourceAccountId',p_source,'destinationAccountId',p_destination,
+ 'amountCents',p_amount::text,'reason',p_reason)::text,'UTF8')),'hex')
+$reserve$;
+
+-- Platform-wide account movement has no listing writer key. Reuse common
+-- maintenance exclusion, ordered metadata protection and the ledger journal
+-- key/account order. ROW EXCLUSIVE relation locks conflict with the retained
+-- global fallback without introducing a new listing writer mapping.
+CREATE FUNCTION public.lock_v11_reserve_transfer(p_request uuid) RETURNS void
+LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp SET lock_timeout='1s' AS $reserve$
+DECLARE tab text; n integer;
+BEGIN
+ IF current_setting('transaction_isolation')<>'read committed' OR p_request IS NULL
+ THEN RAISE EXCEPTION 'Reserve transfer requires READ COMMITTED and request identity' USING ERRCODE='25001'; END IF;
+ IF NOT pg_try_advisory_xact_lock_shared(hashtextextended('shehnat:v11:writer-truncate',169))
+ THEN RAISE EXCEPTION 'Reserve transfer maintenance busy' USING ERRCODE='55P03'; END IF;
+ FOR tab IN SELECT unnest(ARRAY['ledger_accounts','ledger_entries','ledger_transactions','permissions',
+ 'role_permissions','roles','system_settings','user_roles','users']::text[]) ORDER BY 1 LOOP
+  EXECUTE format('LOCK TABLE public.%I IN %s MODE NOWAIT',tab,
+   CASE WHEN tab IN ('ledger_entries','ledger_transactions') THEN 'ROW EXCLUSIVE' ELSE 'SHARE' END);
+ END LOOP;
+ IF NOT pg_try_advisory_xact_lock(hashtextextended('reserve-transfer-v11:'||p_request::text,0))
+ THEN RAISE EXCEPTION 'Reserve transfer journal key busy' USING ERRCODE='55P03'; END IF;
+ PERFORM a.id FROM public.ledger_accounts a
+ WHERE (a.code='platform:reserve' AND a.kind='reserve') OR (a.code='platform:treasury' AND a.kind='treasury')
+ ORDER BY a.id FOR UPDATE OF a NOWAIT;
+ GET DIAGNOSTICS n=ROW_COUNT;
+ IF n<>2 THEN RAISE EXCEPTION 'Reserve and Treasury account identities required' USING ERRCODE='23514'; END IF;
+END $reserve$;
+
+CREATE FUNCTION public.guard_v11_reserve_transfer_request() RETURNS trigger
+LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp SET lock_timeout='1s' AS $reserve$
+BEGIN
+ PERFORM public.lock_v11_reserve_transfer(NEW.id);
+ PERFORM public.treasury_require_permission(NEW.maker_id);
+ IF NOT EXISTS(SELECT 1 FROM public.ledger_accounts WHERE id=NEW.source_account_id AND code='platform:reserve' AND kind='reserve')
+ OR NOT EXISTS(SELECT 1 FROM public.ledger_accounts WHERE id=NEW.destination_account_id AND code='platform:treasury' AND kind='treasury')
+ OR NEW.plan_hash IS DISTINCT FROM public.v11_reserve_transfer_hash(NEW.id,NEW.maker_id,NEW.source_account_id,NEW.destination_account_id,NEW.amount_cents,NEW.reason)
+ THEN RAISE EXCEPTION 'Reserve transfer source or plan mismatch' USING ERRCODE='23514'; END IF;
+ IF NEW.amount_cents>coalesce((SELECT balance_cents FROM public.ledger_balances WHERE account_id=NEW.source_account_id),0)
+ THEN RAISE EXCEPTION 'insufficient Reserve balance' USING ERRCODE='23514'; END IF;
+ RETURN NEW;
+END $reserve$;
+CREATE TRIGGER guard_v11_reserve_transfer_request BEFORE INSERT ON public.settlement_v11_reserve_transfer_requests
+ FOR EACH ROW EXECUTE FUNCTION public.guard_v11_reserve_transfer_request();
+CREATE TRIGGER immutable_v11_reserve_transfer_request BEFORE UPDATE OR DELETE ON public.settlement_v11_reserve_transfer_requests
+ FOR EACH ROW EXECUTE FUNCTION public.common_reject_mutation();
+CREATE TRIGGER immutable_v11_reserve_transfer_request_truncate BEFORE TRUNCATE ON public.settlement_v11_reserve_transfer_requests
+ FOR EACH STATEMENT EXECUTE FUNCTION public.common_reject_mutation();
+
+CREATE FUNCTION public.propose_v11_reserve_transfer(p_actor uuid,p_request uuid,p_amount bigint,p_reason text)
+RETURNS jsonb LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp SET lock_timeout='1s' AS $reserve$
+DECLARE req public.settlement_v11_reserve_transfer_requests%ROWTYPE; src uuid; dest uuid; digest text;
+BEGIN
+ PERFORM public.treasury_require_permission(p_actor);
+ IF p_request IS NULL OR p_amount IS NULL OR p_amount<=0 OR length(btrim(coalesce(p_reason,''))) NOT BETWEEN 1 AND 1000
+ THEN RAISE EXCEPTION 'invalid Reserve transfer proposal' USING ERRCODE='22023'; END IF;
+ PERFORM public.lock_v11_reserve_transfer(p_request);
+ PERFORM public.treasury_require_permission(p_actor);
+ SELECT id INTO STRICT src FROM public.ledger_accounts WHERE code='platform:reserve' AND kind='reserve';
+ SELECT id INTO STRICT dest FROM public.ledger_accounts WHERE code='platform:treasury' AND kind='treasury';
+ digest:=public.v11_reserve_transfer_hash(p_request,p_actor,src,dest,p_amount,btrim(p_reason));
+ SELECT * INTO req FROM public.settlement_v11_reserve_transfer_requests WHERE id=p_request;
+ IF FOUND THEN
+  IF req.plan_hash IS DISTINCT FROM digest THEN RAISE EXCEPTION 'Reserve transfer proposal conflict' USING ERRCODE='40001'; END IF;
+ ELSE
+  INSERT INTO public.settlement_v11_reserve_transfer_requests(id,maker_id,source_account_id,destination_account_id,amount_cents,reason,plan_hash)
+  VALUES(p_request,p_actor,src,dest,p_amount,btrim(p_reason),digest) RETURNING * INTO req;
+  INSERT INTO public.audit_logs(actor_id,actor_kind,action,entity_type,entity_id,details)
+  VALUES(p_actor,'user','reserve_transfer.propose','reserve_transfer',req.id,
+   jsonb_build_object('planHash',req.plan_hash,'amountCents',req.amount_cents::text,'sourceAccountId',src,'destinationAccountId',dest,'reason',req.reason));
+ END IF;
+ RETURN jsonb_build_object('requestId',req.id,'planHash',req.plan_hash,'amountCents',req.amount_cents::text,
+ 'sourceAccountId',req.source_account_id,'destinationAccountId',req.destination_account_id,'createdAt',req.created_at,'postingAuthorized',false);
+END $reserve$;
+
+CREATE FUNCTION public.assert_v11_reserve_transfer_execution(p_execution public.settlement_v11_reserve_transfer_executions)
+RETURNS void LANGUAGE plpgsql STABLE SET search_path=pg_catalog,public,pg_temp AS $reserve$
+DECLARE req public.settlement_v11_reserve_transfer_requests%ROWTYPE; jr public.ledger_transactions%ROWTYPE; actual jsonb; expected jsonb;
+BEGIN
+ SELECT * INTO STRICT req FROM public.settlement_v11_reserve_transfer_requests WHERE id=p_execution.request_id;
+ SELECT * INTO STRICT jr FROM public.ledger_transactions WHERE id=p_execution.journal_id;
+ SELECT jsonb_agg(jsonb_build_object('account_id',e.account_id,'amount_cents',e.amount_cents::text) ORDER BY e.account_id)
+ INTO actual FROM public.ledger_entries e WHERE e.transaction_id=jr.id;
+ SELECT jsonb_agg(jsonb_build_object('account_id',v.account_id,'amount_cents',v.amount_cents::text) ORDER BY v.account_id)
+ INTO expected FROM (VALUES(req.source_account_id,-req.amount_cents),(req.destination_account_id,req.amount_cents)) v(account_id,amount_cents);
+ IF p_execution.approved_by=req.maker_id OR p_execution.plan_hash IS DISTINCT FROM req.plan_hash
+ OR jr.status<>'posted' OR jr.kind<>'reserve_transfer_v11' OR jr.created_by IS DISTINCT FROM p_execution.approved_by
+ OR jr.reference IS DISTINCT FROM req.id::text OR jr.idempotency_key IS DISTINCT FROM 'reserve-transfer-v11:'||req.id::text
+ OR jr.memo IS DISTINCT FROM p_execution.approval_reason OR jr.reverses_transaction_id IS NOT NULL
+ OR actual IS DISTINCT FROM expected
+ OR EXISTS(SELECT 1 FROM public.ledger_transactions j WHERE j.reverses_transaction_id=jr.id AND j.status='posted')
+ THEN RAISE EXCEPTION 'Reserve transfer execution journal mismatch' USING ERRCODE='23514'; END IF;
+END $reserve$;
+
+CREATE FUNCTION public.guard_v11_reserve_transfer_execution() RETURNS trigger
+LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp SET lock_timeout='1s' AS $reserve$
+DECLARE req public.settlement_v11_reserve_transfer_requests%ROWTYPE;
+BEGIN
+ PERFORM public.lock_v11_reserve_transfer(NEW.request_id);
+ IF NOT public.v11_reserve_transfer_enabled() THEN RAISE EXCEPTION 'Reserve transfer disabled' USING ERRCODE='55000'; END IF;
+ SELECT * INTO STRICT req FROM public.settlement_v11_reserve_transfer_requests WHERE id=NEW.request_id;
+ PERFORM public.treasury_require_permission(req.maker_id);
+ PERFORM public.treasury_require_permission(NEW.approved_by);
+ IF NOT public.common_is_owner(NEW.approved_by) OR NEW.approved_by=req.maker_id
+ THEN RAISE EXCEPTION 'independent Reserve owner approval required' USING ERRCODE='42501'; END IF;
+ PERFORM public.assert_v11_reserve_transfer_execution(NEW);
+ RETURN NEW;
+END $reserve$;
+CREATE TRIGGER guard_v11_reserve_transfer_execution BEFORE INSERT ON public.settlement_v11_reserve_transfer_executions
+ FOR EACH ROW EXECUTE FUNCTION public.guard_v11_reserve_transfer_execution();
+CREATE TRIGGER immutable_v11_reserve_transfer_execution BEFORE UPDATE OR DELETE ON public.settlement_v11_reserve_transfer_executions
+ FOR EACH ROW EXECUTE FUNCTION public.common_reject_mutation();
+CREATE TRIGGER immutable_v11_reserve_transfer_execution_truncate BEFORE TRUNCATE ON public.settlement_v11_reserve_transfer_executions
+ FOR EACH STATEMENT EXECUTE FUNCTION public.common_reject_mutation();
+
+-- Owner approval and execution are one atomic operation. No extra executor
+-- role, automatic transfer, or standing approval is inferred from item 8.
+CREATE FUNCTION public.approve_execute_v11_reserve_transfer(p_actor uuid,p_request uuid,p_hash text,p_reason text)
+RETURNS jsonb LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp SET lock_timeout='1s' AS $reserve$
+DECLARE req public.settlement_v11_reserve_transfer_requests%ROWTYPE; ex public.settlement_v11_reserve_transfer_executions%ROWTYPE; lines jsonb; journal uuid;
+BEGIN
+ PERFORM public.treasury_require_permission(p_actor);
+ IF p_request IS NULL OR p_hash IS NULL OR p_hash !~ '^[0-9a-f]{64}$' OR length(btrim(coalesce(p_reason,''))) NOT BETWEEN 1 AND 1000
+ THEN RAISE EXCEPTION 'invalid Reserve transfer approval' USING ERRCODE='22023'; END IF;
+ IF NOT public.v11_reserve_transfer_enabled() THEN RAISE EXCEPTION 'Reserve transfer disabled' USING ERRCODE='55000'; END IF;
+ PERFORM public.lock_v11_reserve_transfer(p_request);
+ IF NOT public.v11_reserve_transfer_enabled() THEN RAISE EXCEPTION 'Reserve transfer disabled' USING ERRCODE='55000'; END IF;
+ SELECT * INTO STRICT req FROM public.settlement_v11_reserve_transfer_requests WHERE id=p_request;
+ PERFORM public.treasury_require_permission(req.maker_id);
+ PERFORM public.treasury_require_permission(p_actor);
+ IF NOT public.common_is_owner(p_actor) OR p_actor=req.maker_id
+ THEN RAISE EXCEPTION 'independent Reserve owner approval required' USING ERRCODE='42501'; END IF;
+ IF req.plan_hash IS DISTINCT FROM p_hash THEN RAISE EXCEPTION 'Reserve transfer plan mismatch' USING ERRCODE='40001'; END IF;
+ SELECT * INTO ex FROM public.settlement_v11_reserve_transfer_executions WHERE request_id=p_request;
+ IF FOUND THEN
+  IF ex.approved_by IS DISTINCT FROM p_actor OR ex.approval_reason IS DISTINCT FROM btrim(p_reason)
+  THEN RAISE EXCEPTION 'Reserve transfer approval conflict' USING ERRCODE='40001'; END IF;
+  PERFORM public.assert_v11_reserve_transfer_execution(ex);
+ ELSE
+  IF req.amount_cents>coalesce((SELECT balance_cents FROM public.ledger_balances WHERE account_id=req.source_account_id),0)
+  THEN RAISE EXCEPTION 'insufficient Reserve balance' USING ERRCODE='23514'; END IF;
+  SELECT jsonb_agg(jsonb_build_object('account_id',v.account_id,'amount_cents',v.amount_cents::text) ORDER BY v.account_id)
+  INTO lines FROM (VALUES(req.source_account_id,-req.amount_cents),(req.destination_account_id,req.amount_cents)) v(account_id,amount_cents);
+  journal:=public.ledger_post('reserve_transfer_v11','reserve-transfer-v11:'||req.id::text,lines,req.id::text,btrim(p_reason),p_actor);
+  INSERT INTO public.settlement_v11_reserve_transfer_executions(request_id,plan_hash,approved_by,approval_reason,journal_id)
+  VALUES(req.id,req.plan_hash,p_actor,btrim(p_reason),journal) RETURNING * INTO ex;
+  INSERT INTO public.audit_logs(actor_id,actor_kind,action,entity_type,entity_id,details)
+  VALUES(p_actor,'user','reserve_transfer.approve_execute','reserve_transfer',req.id,
+   jsonb_build_object('planHash',req.plan_hash,'makerId',req.maker_id,'amountCents',req.amount_cents::text,'journalId',journal,'reason',ex.approval_reason));
+ END IF;
+ RETURN jsonb_build_object('requestId',req.id,'planHash',req.plan_hash,'amountCents',req.amount_cents::text,
+ 'approvedBy',ex.approved_by,'journalId',ex.journal_id,'executedAt',ex.executed_at,'executionRecorded',true);
+END $reserve$;
+
+-- Even a journal posted via an internal primitive must have a matching
+-- immutable owner-authorized domain receipt before commit. No generic
+-- reversal policy is inferred. This read-only deferred check is definer
+-- scoped because existing unrelated restricted writers also commit journals.
+CREATE FUNCTION public.check_v11_reserve_transfer_journal() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $reserve$
+BEGIN
+ IF NEW.status='posted' AND NEW.kind='reserve_transfer_v11'
+ AND NOT EXISTS(SELECT 1 FROM public.settlement_v11_reserve_transfer_executions WHERE journal_id=NEW.id)
+ THEN RAISE EXCEPTION 'Reserve transfer journal requires execution receipt' USING ERRCODE='23514'; END IF;
+ IF NEW.status='posted' AND NEW.reverses_transaction_id IS NOT NULL
+ AND EXISTS(SELECT 1 FROM public.settlement_v11_reserve_transfer_executions WHERE journal_id=NEW.reverses_transaction_id)
+ THEN RAISE EXCEPTION 'Reserve transfer reversal requires approved policy' USING ERRCODE='23514'; END IF;
+ RETURN NULL;
+END $reserve$;
+CREATE CONSTRAINT TRIGGER check_v11_reserve_transfer_journal AFTER INSERT OR UPDATE ON public.ledger_transactions
+ DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.check_v11_reserve_transfer_journal();
+REVOKE ALL ON FUNCTION public.v11_reserve_transfer_enabled(),
+ public.v11_reserve_transfer_hash(uuid,uuid,uuid,uuid,bigint,text),
+ public.lock_v11_reserve_transfer(uuid),public.guard_v11_reserve_transfer_request(),
+ public.propose_v11_reserve_transfer(uuid,uuid,bigint,text),
+ public.assert_v11_reserve_transfer_execution(public.settlement_v11_reserve_transfer_executions),
+ public.guard_v11_reserve_transfer_execution(),public.approve_execute_v11_reserve_transfer(uuid,uuid,text,text),
+ public.check_v11_reserve_transfer_journal()
+ FROM PUBLIC,shehnat_api_trade,shehnat_api_staff_review,shehnat_api_onboarding;
+
 COMMIT;
