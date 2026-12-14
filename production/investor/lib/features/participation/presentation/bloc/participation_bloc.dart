@@ -104,11 +104,14 @@ final class ParticipationBloc
       stored != null && stored.key == intent.key &&
       stored.amountCents == intent.amountCents && stored.review == intent.review;
 
-  Future<void> _clearIfMatching(String accountId, PendingContribution intent) async {
+  Future<PendingContribution?> _clearIfMatching(String accountId, PendingContribution intent) async {
     final saved = await _store.read(accountId, listingId);
-    if (!_closing && _sessionIsCurrent() && _matches(saved, intent)) {
-      await _store.clear(accountId, listingId);
+    if (_closing || !_sessionIsCurrent() || !_matches(saved, intent)) {
+      return saved;
     }
+    await _store.clear(accountId, listingId);
+    // A successful delete is not proof that the recovery record is absent.
+    return _store.read(accountId, listingId);
   }
 
   Future<void> _confirmLocked(ParticipationContext data, ParticipationState current, Emitter<ParticipationState> emit) async {
@@ -225,14 +228,13 @@ final class ParticipationBloc
           const {'funding_rejected','insufficient_funds','investment_review_changed','financial_execution_disabled'}.contains(error.code);
       if (definitive) {
         try {
-          await _clearIfMatching(data.account.id, intent);
-          retained = null;
+          retained = await _clearIfMatching(data.account.id, intent);
         } catch (_) {}
       }
       if (!emit.isDone && !_closing && _sessionIsCurrent()) {
         emit(ParticipationDraft(
-          reviewAmount: amount,
-          review: intent.review,
+          reviewAmount: retained?.amountCents ?? amount,
+          review: retained == null ? intent.review : retained.review,
           pending: retained,
           error: participationError(error),
           accepted: false,
