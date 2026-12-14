@@ -95,6 +95,30 @@ test('BE-20 restricted HTTP: scoped revisions, independent decisions, idempotenc
   assert.equal((await call('POST',resalePath,reviewer,{...input,buyerPartyId:crypto.randomUUID()})).statusCode,400);
   const {buyerName,...namedInput}=input;
   assert.equal((await call('POST',resalePath,reviewer,{...namedInput,buyerPartyId:crypto.randomUUID()})).statusCode,422);
+  // Use actual pinned buyer identity, not a guessed counterparty name.
+  const oldBuyer=(await owner.query("SELECT lp.party_id,coalesce(p.display_name,lp.counterparty_name) name FROM listings l JOIN listing_parties lp ON lp.listing_version_id=l.approved_version_id LEFT JOIN parties p ON p.id=lp.party_id WHERE l.id=$1 AND lp.role_code='buyer' ORDER BY lp.id LIMIT 1",[f.listing_id])).rows[0];
+  assert.ok(oldBuyer?.name,'original buyer fixture required');
+  assert.equal((await call('POST',resalePath,reviewer,{...input,buyerName:oldBuyer.name})).statusCode,422);
+  const ownerActor=(await owner.query("SELECT u.id FROM users u WHERE public.common_is_owner(u.id) ORDER BY u.id LIMIT 1")).rows[0];
+  assert.ok(ownerActor,'disposable owner fixture required');
+  // Create an isolated eligible shareholder, leaving existing contributors untouched.
+  const buyerUser=(await owner.query("INSERT INTO users(email,password_hash,account_type,status) VALUES($1,'test','customer','active') RETURNING id",[crypto.randomUUID()+'@example.invalid'])).rows[0].id;
+  const buyer=(await owner.query("INSERT INTO parties(user_id,party_number,first_name,display_name,date_of_birth,nationality_id,residence_country_id,status,kyc_status,kyc_verified_at) VALUES($1,left(uuidv7()::text,30),'Synthetic',$2,'1990-01-01',$3,$3,'active','approved',now()) RETURNING id",[buyerUser,'Resale shareholder '+crypto.randomUUID(),country.id])).rows[0].id;
+  await owner.query("INSERT INTO party_roles(party_id,role_code,status,approved_by,approved_at) VALUES($1,'investor','active',$2,now())",[buyer,ownerActor.id]);
+  await owner.query("SELECT public.owner_set_shareholder($1,$2,0,true,'Synthetic resale classification')",[ownerActor.id,buyer]);
+  const journalSnapshot=async()=> (await owner.query("SELECT coalesce(jsonb_agg(to_jsonb(j) ORDER BY j.id),'[]'::jsonb) journals FROM ledger_transactions j WHERE EXISTS(SELECT 1 FROM ledger_entries e WHERE e.transaction_id=j.id AND e.account_id=$1)",[f.escrow_id])).rows[0].journals;
+  const journalsBefore=await journalSnapshot();
+  const classified=await call('POST',resalePath,reviewer,{...namedInput,buyerPartyId:buyer});
+  assert.equal(classified.statusCode,200,classified.body);
+  assert.deepEqual(classified.json(),{...preflight.json(),knownShareholderBuyer:true,ownerReviewRequired:true,marketPriceReviewRequired:true});
+  // Restriction is synthetic and revoked immediately, even if the assertion fails.
+  const restriction=(await owner.query("INSERT INTO country_restrictions(country_id,restriction_type,reason,effective_from,created_by) VALUES($1,'shipment_destination','Synthetic resale regression',now(),$2) RETURNING id",[country.id,ownerActor.id])).rows[0].id;
+  try {
+    assert.equal((await call('POST',resalePath,reviewer,input)).statusCode,422);
+  } finally {
+    await owner.query("UPDATE country_restrictions SET revoked_at=now(),revoked_by=$2,version=version+1 WHERE id=$1",[restriction,ownerActor.id]);
+  }
+  assert.deepEqual(await journalSnapshot(),journalsBefore,'resale screening must not create or alter escrow journals');
   assert.deepEqual(await snapshot(),original,'preflight must preserve incident, resolution and escrow state');
   const progress=await call('GET','/api/v1/listings/'+f.listing_id+'/progress',investor);
   assert.equal(progress.statusCode,200,progress.body);
