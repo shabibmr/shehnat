@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/money.dart';
+import 'package:shehnat_investor/l10n/investor_strings.dart';
 import '../data/equity_statement.dart';
 import '../data/equity_history_selection.dart';
 
@@ -39,34 +40,35 @@ class _EquityHistoryPanelState extends State<EquityHistoryPanel> {
     });
   }
 
-  String _label(DateTime? date) => date == null
-      ? 'Any date'
+  String _label(DateTime? date, InvestorStrings strings) => date == null
+      ? strings.equityHistoryAnyDate
       : '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 
   @override
   Widget build(BuildContext context) {
+    final strings = InvestorStrings.of(context);
     final selection = EquityHistorySelection(widget.statement, from: _from, through: _through);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('Filter loaded distributions by UTC posting date. Results are not a complete period statement.'),
+        Text(strings.equityHistoryFilterScope),
         Wrap(
           spacing: 8,
           children: [
-            TextButton(onPressed: () => _choose(true), child: Text('From: ${_label(_from)}')),
-            TextButton(onPressed: () => _choose(false), child: Text('Through: ${_label(_through)}')),
-            TextButton(onPressed: () => setState(() { _from = null; _through = null; }), child: const Text('Clear dates')),
+            TextButton(onPressed: () => _choose(true), child: Text(strings.equityHistoryFrom(_label(_from, strings)))),
+            TextButton(onPressed: () => _choose(false), child: Text(strings.equityHistoryThrough(_label(_through, strings)))),
+            TextButton(onPressed: () => setState(() { _from = null; _through = null; }), child: Text(strings.equityHistoryClear)),
           ],
         ),
         if (_from != null || _through != null) ...[
-          Text('Matching loaded records: ${selection.rows.length}'),
-          Text('Matching loaded amount: ${usdFromCents(selection.totalCents)}'),
-          if (selection.rows.isEmpty) const Text('No matching loaded records. Other pages may contain matches.'),
+          Text(strings.equityHistoryCount(selection.rows.length)),
+          Text(strings.equityHistoryAmount(usdFromCents(selection.totalCents))),
+          if (selection.rows.isEmpty) Text(strings.equityHistoryNoMatches),
         ],
         for (final row in selection.rows)
           ShehnatPanel(title: usdFromCents(row.amountCents), child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: [Text(row.postedAt), SelectableText('Distribution: ${row.id}'), SelectableText('Ledger: ${row.journalId}')],
+            children: [Text(row.postedAt), SelectableText(strings.equityDistributionReference(row.id)), SelectableText(strings.equityLedgerReference(row.journalId))],
           )),
       ],
     );

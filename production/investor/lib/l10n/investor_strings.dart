@@ -92,6 +92,32 @@ class InvestorStrings {
   String remainingStatusCount(String count) => 'Cancelled and other listing statuses: $count';
   String get portfolioScope => 'Contributions less refunds; not outstanding exposure after settlement. Listing status does not confirm settlement.';
   String get portfolioLoadedScope => 'Loaded records only; account-wide totals are unavailable.';
+  String get equityHistoryFilterScope => 'Filter loaded distributions by UTC posting date. Results are not a complete period statement.';
+  String get equityHistoryAnyDate => 'Any date';
+  String equityHistoryFrom(String date) => 'From: $date';
+  String equityHistoryThrough(String date) => 'Through: $date';
+  String get equityHistoryClear => 'Clear dates';
+  String equityHistoryCount(int count) => 'Matching loaded records: $count';
+  String equityHistoryAmount(String amount) => 'Matching loaded amount: $amount';
+  String get equityHistoryNoMatches => 'No matching loaded records. Other pages may contain matches.';
+  String equityDistributionReference(String id) => 'Distribution: $id';
+  String equityLedgerReference(String id) => 'Ledger: $id';
+  String get equityTitle => 'Equity';
+  String get equityAccessRequired => 'Shareholder access required.';
+  String get equityAccountPurpose => 'Your shareholder account.';
+  String get equityAccessFailed => 'Unable to verify shareholder access.';
+  String get equityCapitalScope => 'Equity capital statements and distributions require approved financial rules. No ownership percentage or projected return is calculated here.';
+  String get equityPostedDistributions => 'Posted treasury distributions';
+  String get equityRefreshAccess => 'Refresh access';
+  String get equityTreasuryTitle => 'Treasury profit';
+  String get equityTreasuryPurpose => 'Your posted shareholder settlement distributions only.';
+  String get equityTreasuryScope => 'These records are posted internal ledger distributions, not a projection or confirmation of external payment. Platform treasury balances are not disclosed.';
+  String get equityStatementFailed => 'Unable to verify or load the statement. Refresh to retry.';
+  String get equityNoDistributions => 'No posted shareholder distributions';
+  String get equityHistoryLoadMore => 'Load more distributions';
+  String get equityRefreshStatement => 'Refresh statement';
+  String get equityHistoryOrder => 'Records are paginated by reference, not posting date.';
+
 }
 
 class _InvestorStringsDelegate extends LocalizationsDelegate<InvestorStrings> {
