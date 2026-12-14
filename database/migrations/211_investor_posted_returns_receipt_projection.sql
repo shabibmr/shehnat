@@ -1,7 +1,7 @@
+BEGIN;
 -- A zero payout settles without a journal (migration 209), so migration 143 hid it from the
 -- investor's own returns. Accept it only with its matching zero-distribution execution receipt.
 -- Same signature and result shape; CREATE OR REPLACE keeps the existing grants.
-BEGIN;
 CREATE OR REPLACE FUNCTION public.investor_posted_returns_page(p_actor uuid,p_offset integer,p_limit integer)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE p_id uuid; items jsonb; fingerprint text;
