@@ -107,3 +107,11 @@ test('snapshot total and page metadata must agree without losing bigint precisio
  assert.deepEqual(projectNotificationInbox({...full,unreadCount:'51'},undefined,true),{...full,unreadCount:'51'});
  assert.deepEqual(projectNotificationInbox(full),full);
 });
+
+test('notification metadata rejects normalized impossible dates without losing valid microseconds',()=>{
+ for(const bad of ['2026-02-29T00:00:00Z','2026-04-31T00:00:00Z','2026-12-12T24:00:00Z','0000-01-01T00:00:00Z']){
+  assert.throws(()=>projectNotificationInbox({...page,items:[{...row,created_at:bad}]}),/notification_inbox_unavailable/);
+  assert.throws(()=>projectNotificationRead({id,readAt:bad},id),/notification_inbox_unavailable/);
+ }
+ const leap='2024-02-29T23:59:59.123456+05:30';assert.deepEqual(projectNotificationRead({id,readAt:leap},id),{id,readAt:leap});
+});

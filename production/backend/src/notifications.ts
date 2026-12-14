@@ -14,7 +14,15 @@ function fail(error:unknown):never{
  throw error;
 }
 const validId=(v:unknown):v is string=>typeof v==='string'&&new RegExp(uuid.pattern).test(v)&&v===v.toLowerCase();
-const timestamp=(v:unknown):v is string=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/.test(v)&&Number.isFinite(Date.parse(v));
+const timestamp=(v:unknown):v is string=>{
+ if(typeof v!=='string')return false;
+ const m=/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/.exec(v);
+ if(!m||!Number.isFinite(Date.parse(v)))return false;
+ const [year,month,day,hour,minute,second]=m.slice(1).map(Number);
+ const leap=year%4===0&&(year%100!==0||year%400===0);
+ const days=[31,leap?29:28,31,30,31,30,31,31,30,31,30,31];
+ return year>0&&month>=1&&month<=12&&day>=1&&day<=days[month-1]&&hour<24&&minute<60&&second<60;
+};
 const unavailable=()=>new ApiError(503,'notification_inbox_unavailable');
 /** SQL remains the ownership authority. Expose only its documented public metadata. */
 export function projectNotificationInbox(value:unknown,before?:string,unread=false){
