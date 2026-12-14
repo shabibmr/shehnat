@@ -59,6 +59,12 @@ test('an approved Withdrawal is paid or returned only after a second person conf
   const seen=(await checker('GET',paid.url)).json();
   assert.equal(seen.canConfirm,true);assert.equal(seen.sentByYou,false);assert.equal(seen.bankReference,'OUT-A-'+run);
   const proof=await checker('GET',paid.url+'/proof');assert.equal(proof.statusCode,200,proof.body);assert.deepEqual(proof.rawPayload,pdf);
+  const processingHistory=await party('GET','/api/v1/me/withdrawals');
+  assert.equal(processingHistory.statusCode,200,processingHistory.body);
+  const processingRow=processingHistory.json().items.find(x=>x.id===paid.id);
+  assert.equal(processingRow.payout_journal_id,null);
+  assert.equal(processingRow.payout_sent_on,null);
+  assert.equal(processingRow.payout_confirmed_at,null);
   const done=await checker('POST',paid.url,{version:4,action:'confirm'});assert.equal(done.json().status,'paid',done.body);
   assert.equal((await paid.replay()).json().status,'paid');
 
@@ -70,8 +76,28 @@ test('an approved Withdrawal is paid or returned only after a second person conf
 
   const balance=await party('GET','/api/v1/me/wallet');
   assert.equal(balance.json().walletBalanceCents,'600',balance.body);assert.equal(balance.json().withdrawalHoldCents,'0');
-  const history=(await party('GET','/api/v1/me/withdrawals')).json().items.map(x=>[x.status,x.hold_status]).sort();
-  assert.deepEqual(history,[['failed','released'],['paid','consumed']]);
+  await enable(false);
+  const historyResponse=await party('GET','/api/v1/me/withdrawals');
+  assert.equal(historyResponse.statusCode,200,historyResponse.body);
+  assert.equal(historyResponse.headers['cache-control'],'no-store');
+  const history=historyResponse.json().items;
+  assert.deepEqual(history.map(x=>[x.status,x.hold_status]).sort(),[['failed','released'],['paid','consumed']]);
+  const paidRow=history.find(x=>x.id===paid.id),failedRow=history.find(x=>x.id===failed.id);
+  const journal=(await pool.query('SELECT h.resolution_transaction_id FROM withdrawals w JOIN fund_holds h ON h.id=w.fund_hold_id WHERE w.id=$1',[paid.id])).rows[0].resolution_transaction_id;
+  const confirmation=(await pool.query('SELECT confirmed_at FROM withdrawal_payouts WHERE withdrawal_id=$1',[paid.id])).rows[0].confirmed_at;
+  assert.equal(paidRow.payout_journal_id,journal);
+  assert.equal(paidRow.payout_sent_on,'2026-12-01');
+  assert.equal(new Date(paidRow.payout_confirmed_at).toISOString(),confirmation.toISOString());
+  assert.equal(failedRow.payout_journal_id,null);
+  assert.equal(failedRow.payout_sent_on,null);
+  assert.equal(failedRow.payout_confirmed_at,null);
+  assert.ok(!historyResponse.body.includes('OUT-A-'+run));
+  assert.ok(!historyResponse.body.includes(staffIds.maker));
+  assert.ok(!historyResponse.body.includes(staffIds.checker));
+  const other=as('other');
+  assert.equal((await other('POST','/api/v1/auth/register',{firstName:'Other',displayName:'Other payout '+run})).statusCode,201);
+  assert.deepEqual((await other('GET','/api/v1/me/withdrawals')).json().items,[]);
+  assert.equal((await maker('GET','/api/v1/me/withdrawals')).statusCode,403);
   const {exceptions}=await reconcileFinancialLifecycle(pool,100);
   assert.deepEqual(exceptions.filter(x=>x.entity_id===paid.id||x.entity_id===failed.id),[]);
  }finally{

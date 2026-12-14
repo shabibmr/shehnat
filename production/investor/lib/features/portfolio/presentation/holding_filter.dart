@@ -7,12 +7,15 @@ import 'package:shehnat_ui/shehnat_ui.dart';
 import '../domain/listing_group.dart';
 
 final class _FilterCubit extends Cubit<ListingGroup> {
-  _FilterCubit() : super(ListingGroup.all);
+  _FilterCubit(super.initialState);
   void select(ListingGroup value) => emit(value);
 }
 
 class HoldingFilter extends StatelessWidget {
-  const HoldingFilter({super.key, required this.portfolio, required this.tile});
+  const HoldingFilter({super.key, required this.portfolio, required this.tile,
+    this.initialGroup = ListingGroup.all, this.onSelected});
+  final ListingGroup initialGroup;
+  final ValueChanged<ListingGroup>? onSelected;
   final PortfolioData portfolio;
   final Widget Function(Holding) tile;
 
@@ -20,7 +23,7 @@ class HoldingFilter extends StatelessWidget {
   Widget build(BuildContext context) {
     final copy = InvestorStrings.of(context);
     return BlocProvider(
-      create: (_) => _FilterCubit(),
+      create: (_) => _FilterCubit(initialGroup),
       child: BlocBuilder<_FilterCubit, ListingGroup>(
         builder: (context, group) {
           final visible = portfolio.items
@@ -41,8 +44,10 @@ class HoldingFilter extends StatelessWidget {
                     ChoiceChip(
                       label: Text(copy.listingGroup(option)),
                       selected: group == option,
-                      onSelected: (_) =>
-                          context.read<_FilterCubit>().select(option),
+                      onSelected: (_) {
+                        context.read<_FilterCubit>().select(option);
+                        onSelected?.call(option);
+                      },
                     ),
                 ],
               ),
