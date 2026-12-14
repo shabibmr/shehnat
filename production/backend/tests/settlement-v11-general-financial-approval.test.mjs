@@ -1202,6 +1202,108 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
    await assert.rejects(owner.query(confirmRecovery,[sf.finance_id,receiptId,'Conflicting confirmation']),/recovery confirmation conflict/);
    await assert.rejects(owner.query(submitRecovery,[...goodRecovery.slice(0,4),'1001',...goodRecovery.slice(5)]),/recovery receipt replay conflict/);
    assert.deepEqual(await recoveryCounts(),afterEvidence);
+   // Positive domain commands against the actual durable first recovery.
+   // Capture and approval are committed in disposable CI so independent
+   // sessions can race the same immutable source and approved digest.
+   const captureLate='SELECT public.capture_v11_late_recovery($1,$2,$3,$4,$5,$6) result';
+   const approveLate='SELECT public.approve_v11_late_recovery($1,$2,$3,$4,$5) result';
+   const executeLate='SELECT public.execute_v11_late_recovery($1,$2,$3) result';
+   const captureArgs=[sf.maker,durableShortfall.settlementId,receiptId,null,null,null];
+   const lateGates=['finance.v11_late_recovery_approval_enabled','finance.v11_late_recovery_execution_enabled'];
+   const readLateGates=async()=>(await owner.query('SELECT key,value FROM public.system_settings WHERE key=ANY($1) ORDER BY key',[lateGates])).rows;
+   const originalLateGates=await readLateGates();
+   assert.equal(originalLateGates.length,2);assert.ok(originalLateGates.every(x=>x.value===false));
+   const lateCounts=async()=>(await owner.query("SELECT (SELECT count(*) FROM public.settlement_v11_late_recovery_candidates)::text candidates,(SELECT count(*) FROM public.settlement_v11_late_recovery_approvals)::text approvals,(SELECT count(*) FROM public.settlement_v11_late_recovery_executions)::text executions,(SELECT count(*) FROM public.ledger_transactions)::text journals,(SELECT count(*) FROM public.audit_logs)::text audit")).rows[0];
+   const lateBefore=await lateCounts();
+   await assert.rejects(runtime.query(captureLate,captureArgs),/permission denied/i);
+   const candidate=(await owner.query(captureLate,captureArgs)).rows[0].result;
+   assert.equal(candidate.receiptId,receiptId);
+   assert.equal(candidate.candidate.originalSettlementId,durableShortfall.settlementId);
+   assert.equal(candidate.candidate.receipt.journalId,confirmed.journalId);
+   assert.equal(candidate.candidate.calculation.amount,'1000');
+   for(const key of ['fee','managerShare'])assert.equal(candidate.candidate.calculation[key],'0');
+   assert.equal(candidate.candidate.calculation.offsetApplied,false);
+   assert.equal(candidate.candidate.postingAuthorized,false);
+   assert.deepEqual((await owner.query(captureLate,captureArgs)).rows[0].result,candidate);
+   const captured=await lateCounts();
+   assert.equal(BigInt(captured.candidates),BigInt(lateBefore.candidates)+1n);
+   assert.equal(BigInt(captured.audit),BigInt(lateBefore.audit)+1n);
+   assert.equal(captured.journals,lateBefore.journals);
+   const approveArgs=[sf.finance_id,receiptId,candidate.candidateHash,false,'Disposable independent recovery approval'];
+   const executeArgs=[sf.finance_id,receiptId,candidate.candidateHash];
+   await assert.rejects(owner.query(approveLate,approveArgs),/late recovery approval disabled/);
+   await assert.rejects(owner.query(executeLate,executeArgs),/late recovery execution disabled/);
+   await assert.rejects(runtime.query(approveLate,approveArgs),/permission denied/i);
+   await assert.rejects(runtime.query(executeLate,executeArgs),/permission denied/i);
+   try{
+    await owner.query("UPDATE public.system_settings SET value='true'::jsonb WHERE key=ANY($1)",[lateGates]);
+    await assert.rejects(owner.query(approveLate,[sf.maker,...approveArgs.slice(1)]),e=>e.code==='42501');
+    await assert.rejects(owner.query(approveLate,[...approveArgs.slice(0,2),'0'.repeat(64),false,approveArgs[4]]),e=>e.code==='40001');
+    await tx.query('BEGIN');await race.query('BEGIN');
+    try{
+     await tx.query("SET LOCAL statement_timeout='10s'");
+     const provisional=(await tx.query(approveLate,approveArgs)).rows[0].result;
+     assert.equal(provisional.financialApproval,true);
+     assert.equal(provisional.executionRecorded,false);
+     assert.deepEqual(await lateCounts(),captured);
+     await race.query("SET LOCAL lock_timeout='250ms'");
+     await assert.rejects(race.query(approveLate,approveArgs),busy);
+    }finally{await race.query('ROLLBACK');await tx.query('ROLLBACK')}
+    assert.deepEqual(await lateCounts(),captured);
+    const approval=(await owner.query(approveLate,approveArgs)).rows[0].result;
+    assert.deepEqual((await owner.query(approveLate,approveArgs)).rows[0].result,approval);
+    await assert.rejects(owner.query(approveLate,[...approveArgs.slice(0,4),'Conflicting reason']),e=>e.code==='40001');
+    await assert.rejects(owner.query(executeLate,[sf.maker,...executeArgs.slice(1)]),e=>e.code==='42501');
+    const approved=await lateCounts();
+    assert.equal(BigInt(approved.approvals),BigInt(captured.approvals)+1n);
+    assert.equal(approved.journals,captured.journals);
+    const plan=(await owner.query('SELECT public.prepare_v11_late_recovery_execution($1,$2) result',executeArgs.slice(1))).rows[0].result;
+    assert.equal(plan.linesHash,approval.linesHash);
+    assert.equal(plan.lines.reduce((sum,l)=>sum+BigInt(l.amount_cents),0n),0n);
+    assert.equal(plan.lines.find(l=>l.account_id===sf.escrow_id).amount_cents,'-1000');
+    const destination=plan.lines.find(l=>BigInt(l.amount_cents)>0n).account_id;
+    const readDistributionBalances=async(client)=>(await client.query('SELECT account_id,balance_cents::text n FROM public.ledger_balances WHERE account_id=ANY($1::uuid[]) ORDER BY account_id',[plan.lines.map(l=>l.account_id)])).rows;
+    const distributionBefore=await readDistributionBalances(owner);
+    await race.query('BEGIN');await tx.query('BEGIN');
+    try{
+     await race.query('SELECT id FROM public.ledger_accounts WHERE id=$1 FOR UPDATE',[destination]);
+     await tx.query("SET LOCAL lock_timeout='250ms'");
+     await assert.rejects(tx.query(executeLate,executeArgs),busy);
+    }finally{await tx.query('ROLLBACK');await race.query('ROLLBACK')}
+    assert.deepEqual(await lateCounts(),approved);
+    assert.deepEqual(await readDistributionBalances(owner),distributionBefore);
+    await tx.query('BEGIN');await race.query('BEGIN');
+    try{
+     const execution=(await tx.query(executeLate,executeArgs)).rows[0].result;
+     assert.equal(execution.executionRecorded,true);assert.equal(execution.offsetApplied,false);
+     assert.deepEqual((await tx.query(executeLate,executeArgs)).rows[0].result,execution);
+     const postedLines=(await tx.query('SELECT account_id,amount_cents::text amount_cents FROM public.ledger_entries WHERE transaction_id=$1 ORDER BY account_id',[execution.journalId])).rows;
+     assert.deepEqual(postedLines,plan.lines);
+     for(const row of await readDistributionBalances(tx)){
+      assert.equal(BigInt(row.n)-BigInt(distributionBefore.find(b=>b.account_id===row.account_id).n),BigInt(plan.lines.find(l=>l.account_id===row.account_id).amount_cents));
+     }
+     assert.deepEqual(await lateCounts(),approved);
+     assert.deepEqual(await readDistributionBalances(owner),distributionBefore);
+     await race.query("SET LOCAL lock_timeout='250ms'");
+     await assert.rejects(race.query(executeLate,executeArgs),busy);
+     await tx.query('SET CONSTRAINTS ALL IMMEDIATE');
+    }finally{await race.query('ROLLBACK');await tx.query('ROLLBACK')}
+    assert.deepEqual(await lateCounts(),approved);
+    assert.deepEqual(await readDistributionBalances(owner),distributionBefore);
+    const finalExecution=(await owner.query(executeLate,executeArgs)).rows[0].result;
+    assert.deepEqual((await owner.query(executeLate,executeArgs)).rows[0].result,finalExecution);
+    const finalCounts=await lateCounts();
+    for(const key of ['executions','journals','audit'])assert.equal(BigInt(finalCounts[key]),BigInt(approved[key])+1n);
+    assert.equal((await owner.query('SELECT balance_cents::text n FROM public.ledger_balances WHERE account_id=$1',[sf.escrow_id])).rows[0].n,'0');
+    assert.equal((await owner.query('SELECT status FROM public.listings WHERE id=$1',[sf.listing_id])).rows[0].status,'live');
+    await assert.rejects(owner.query(executeLate,[...executeArgs.slice(0,2),'0'.repeat(64)]),e=>e.code==='40001');
+    for(const table of ['settlement_v11_late_recovery_candidates','settlement_v11_late_recovery_approvals','settlement_v11_late_recovery_executions']){
+     await assert.rejects(runtime.query('SELECT * FROM public.'+table),/permission denied/i);
+     await assert.rejects(owner.query('DELETE FROM public.'+table+' WHERE receipt_id=$1',[receiptId]),/immutable|mutation/i);
+    }
+    assert.deepEqual(await lateCounts(),finalCounts);
+   }finally{await owner.query("UPDATE public.system_settings SET value='false'::jsonb WHERE key=ANY($1)",[lateGates])}
+   assert.deepEqual(await readLateGates(),originalLateGates);
   }finally{
    await tx.query('ROLLBACK').catch(()=>{});await race.query('ROLLBACK').catch(()=>{});race.release();
    await owner.query("UPDATE public.system_settings SET value='false'::jsonb WHERE key=ANY($1)",[receiptGateKeys]);

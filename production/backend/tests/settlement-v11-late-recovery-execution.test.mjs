@@ -71,9 +71,10 @@ test('PostgreSQL late recovery exact wallet and Reserve destinations, independen
   await assert.rejects(runtime.query(execute,args),/permission denied/i);
   await assert.rejects(runtime.query(build,[JSON.stringify(calc),escrow.id]),/permission denied/i);
   for(const table of ['settlement_v11_late_recovery_approvals','settlement_v11_late_recovery_executions']){
+   const initial=(await owner.query('SELECT count(*)::text n FROM public.'+table)).rows[0].n;
    await assert.rejects(runtime.query('SELECT * FROM public.'+table),/permission denied/i);
    await assert.rejects(owner.query('TRUNCATE public.'+table+' CASCADE'));
-   assert.equal((await owner.query('SELECT count(*)::text n FROM public.'+table)).rows[0].n,'0');
+   assert.equal((await owner.query('SELECT count(*)::text n FROM public.'+table)).rows[0].n,initial);
   }
   assert.equal((await owner.query('SELECT count(*)::text n FROM public.ledger_transactions')).rows[0].n,before);
  }finally{await runtime.end();await owner.end()}
