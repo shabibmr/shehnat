@@ -62,6 +62,7 @@ export function registerManualTopups(app:FastifyInstance,pool:Pool,verify:Verify
 
  app.get<{Querystring:{q:string}}>(base+'/parties',{schema:{security,response:responses.parties,querystring:{type:'object',additionalProperties:false,required:['q'],properties:{q:{type:'string',minLength:2,maxLength:100}}}}},async(req,reply)=>{
   const a=await finance(req);reply.header('Cache-Control','no-store');
+  validateBankingInput([req.query.q]);
   return call('SELECT public.manual_topup_parties($1,$2) result',[a.id,req.query.q]);
  });
 
@@ -69,11 +70,13 @@ export function registerManualTopups(app:FastifyInstance,pool:Pool,verify:Verify
  app.post<{Body:Proof}>(base+'/proof',{bodyLimit:7100000,config:{rateLimit:{max:8,timeWindow:'1 minute'}},schema:{security,response:responses.proof,body:{type:'object',additionalProperties:false,required:['partyId','filename','mimeType','base64'],properties:{partyId:uuid,filename:text(200),mimeType:{type:'string',enum:['application/pdf','image/jpeg','image/png']},base64:{type:'string',minLength:1,maxLength:6990508}}}}},async(req,reply)=>{
   const a=await finance(req);reply.header('Cache-Control','no-store');
   if(!store)throw new ApiError(503,'document_storage_unavailable');
+  const b=req.body,filename=b.filename.replace(/[\\/\x00-\x1f]/g,'_');
+  validateBankingInput([filename]);
   // Nothing is stored for a party that cannot be credited, or while the switch is off.
   if(!(await call('SELECT public.manual_topup_options($1) result',[a.id])).enabled)throw new ApiError(503,'financial_execution_disabled');
-  const b=req.body,data=decodeEvidence(b.base64,b.mimeType);
+  const data=decodeEvidence(b.base64,b.mimeType);
   const saved=await store.save(data,b.mimeType);
-  const result=await write('SELECT public.manual_topup_upload_proof($1,$2,$3,$4,$5,$6,$7,$8) result',[a.id,b.partyId,b.filename.replace(/[\\/\x00-\x1f]/g,'_'),b.mimeType,data.length,saved.sha256,saved.storageKey,saved.keyId]);
+  const result=await write('SELECT public.manual_topup_upload_proof($1,$2,$3,$4,$5,$6,$7,$8) result',[a.id,b.partyId,filename,b.mimeType,data.length,saved.sha256,saved.storageKey,saved.keyId]);
   return reply.code(201).send(result);
  });
 

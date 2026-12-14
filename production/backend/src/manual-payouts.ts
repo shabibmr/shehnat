@@ -60,11 +60,13 @@ export function registerManualPayouts(app:FastifyInstance,pool:Pool,verify:Verif
   response:{201:object({documentVersionId:uuid}),...errors}}},async(req,reply)=>{
   const a=await finance(req,reply);
   if(!store)throw new ApiError(503,'document_storage_unavailable');
-  const b=req.body,data=decodeEvidence(b.base64,b.mimeType);
+  const b=req.body,filename=b.filename.replace(/[\\/\x00-\x1f]/g,'_');
+  validateBankingInput([filename]);
+  const data=decodeEvidence(b.base64,b.mimeType);
   const saved=await store.save(data,b.mimeType);
   // Like every evidence route, leave the stored object if the commit outcome is unknown.
   const result=await call(async c=>validateProofReceipt((await c.query('SELECT public.withdrawal_payout_upload_proof($1,$2,$3,$4,$5,$6,$7,$8) result',
-   [a.id,req.params.id,b.filename.replace(/[\\/\x00-\x1f]/g,'_'),b.mimeType,data.length,saved.sha256,saved.storageKey,saved.keyId])).rows[0].result));
+   [a.id,req.params.id,filename,b.mimeType,data.length,saved.sha256,saved.storageKey,saved.keyId])).rows[0].result));
   return reply.code(201).send(result);
  });
 

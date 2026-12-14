@@ -146,3 +146,49 @@ test('banking receipt validation rejects malformed results and rolls back before
  assert.doesNotThrow(()=>validateBankingInput(['valid 😀',undefined],'2024-02-29',2147483647));
  assert.throws(()=>validateBankingInput([],'2025-02-29'));
 });
+
+
+test('banking proof and party search reject invalid Unicode before domain SQL or storage',async()=>{
+ const {default:Fastify}=await import('fastify');
+ const {registerManualTopups}=await import('../dist/manual-topups.js');
+ const {registerManualPayouts}=await import('../dist/manual-payouts.js');
+ const app=Fastify();
+ const id='12345678-1234-1234-1234-123456789abc';
+ const domain=[],saved=[];
+ const client={async query(sql,args){if(/^(BEGIN|COMMIT|ROLLBACK)/.test(sql))return {rows:[]};domain.push([sql,args]);return {rows:[{result:{documentVersionId:id}}]}},release(){}};
+ const pool={async query(sql,args){
+  if(sql.includes('FROM users u'))return {rowCount:1,rows:[{id,account_type:'staff',party_id:null,permissions:['treasury.manage']}]};
+  domain.push([sql,args]);
+  return {rows:[{result:sql.includes('manual_topup_options')?{enabled:true}:{items:[]}}]};
+ },async connect(){return client}};
+ const store={async save(...args){saved.push(args);return {sha256:'a'.repeat(64),storageKey:'synthetic',keyId:'test'}}};
+ const verify=async()=>({issuer:'https://test.invalid',subject:'finance',emailVerified:true});
+ app.setErrorHandler((e,req,reply)=>reply.code(e.statusCode??500).send({code:e.code??'internal_error'}));
+ registerManualTopups(app,pool,verify,store);
+ registerManualPayouts(app,pool,verify,store);
+ const headers={authorization:'Bearer test'};
+ const base='/api/v1/staff/manual-topups';
+ const proof={mimeType:'application/pdf',base64:Buffer.from('%PDF-1.7 synthetic').toString('base64')};
+ try{
+  for(const [url,extra] of [[base+'/proof',{partyId:id}],['/api/v1/staff/withdrawals/'+id+'/payout/proof',{}]]){
+   for(const filename of ['bad\ud800.pdf','bad\udc00.pdf']){
+    const result=await app.inject({method:'POST',url,headers,payload:{...proof,...extra,filename}});
+    assert.equal(result.statusCode,400,result.body);
+    assert.equal(result.json().code,'invalid_request');
+    assert.equal(domain.length,0);assert.equal(saved.length,0);
+   }
+  }
+  const badSearch=await app.inject({method:'GET',url:base+'/parties?q=ab%00cd',headers});
+  assert.equal(badSearch.statusCode,400,badSearch.body);
+  assert.equal(badSearch.json().code,'invalid_request');assert.equal(domain.length,0);
+  const search='മലയാളം 😀';
+  const goodSearch=await app.inject({method:'GET',url:base+'/parties?q='+encodeURIComponent(search),headers});
+  assert.equal(goodSearch.statusCode,200,goodSearch.body);assert.equal(domain.at(-1)[1][1],search);
+  const filename='كشف/😀\u0000.pdf',sanitized='كشف_😀_.pdf';
+  for(const [url,extra] of [[base+'/proof',{partyId:id}],['/api/v1/staff/withdrawals/'+id+'/payout/proof',{}]]){
+   const result=await app.inject({method:'POST',url,headers,payload:{...proof,...extra,filename}});
+   assert.equal(result.statusCode,201,result.body);assert.equal(domain.at(-1)[1][2],sanitized);
+  }
+  assert.equal(saved.length,2);
+ }finally{await app.close()}
+});
