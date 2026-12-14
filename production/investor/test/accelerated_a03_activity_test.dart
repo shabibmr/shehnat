@@ -55,6 +55,8 @@ void main() {
     await tester.tap(link);
     await tester.pumpAndSettle();
     expect(router.routeInformationProvider.value.uri.path, '/profile/notifications');
+    expect(find.byKey(const Key('screen-PROF-NOTIF')), findsOneWidget);
+    expect(find.text('Your delivered in-app account notices.'), findsOneWidget);
     expect(fixture.postedKeys, isEmpty);
   });
 

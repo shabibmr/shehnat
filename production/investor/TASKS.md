@@ -384,3 +384,10 @@ Iteration 04 candidate (not yet tested): B06-06 source filtering over the existi
 ### A03 iteration 05 candidate extension
 
 Iteration 05 candidate extension: B06-22/24/25 requires verified durable storage read-back before new contribution dispatch, including exact key, cents and pinned review. If a platform write silently loses data, reports failure after committing, or returns a different saved request, dispatch is prevented and any observed saved intent retained. Existing actor/session, gate, lock, eligibility and server idempotency checks remain unchanged. Three fault-injection regressions authored; not executed. This extension is a child of the prepared iteration 04 candidate; no new migration, contract, financial policy, requirement closure or activation. Read-only review confirmed IBD-11/12/13/22/26/28/29 remain unresolved; current listing progress SQL 065 does not return listingVersionId, so do not bind it to approved review terms or infer settlement dates. A01 #135, A02 #138 and backend #131 are unchanged by this extension.
+
+
+### A03 iteration 07
+
+Iteration 07: exact 10e894966fdbef25b09b79f3bfc2b9823bba114a Investor 49184459442/job 151304838165 passed strict analysis and lockfile; 272/273 tests passed, one confirmed failing activity inbox navigation assertion (expected /profile/notifications, actual /home). Six of seven new regressions passed including all three durable store fault tests. Deal Broker 49184459437/gate 151304872075 passed inapplicable. Android 49184459451/job 151304778467 active at review. Prior 2ff600cb iOS 151300976306 passed actual unsigned Runner.app 24.8MB; native gate 151303682070 explicitly deferred. Candidate correction uses declarative cross-branch go() consistent with wallet navigation and retains exact URI assertion plus visible destination screen and purpose; no weakened test or access change. Candidate verification pending. A01 #135 ded42856, A02 #138 a88e048a and #131 989b6388 preserved. No requirement closed.
+
+All 25 pending task dispositions and blockers are recorded in [A03 pending task register](docs/ACCELERATED_A03.md#iteration-07--pending-task-register-all-25-retained).

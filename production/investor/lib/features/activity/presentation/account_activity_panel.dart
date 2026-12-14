@@ -90,7 +90,7 @@ class AccountActivityPanel extends StatelessWidget {
                     ),
                   if (source == null || source == AccountEventKind.inbox)
                     TextButton(
-                      onPressed: () => context.push('/profile/notifications'),
+                      onPressed: () => context.go('/profile/notifications'),
                       child: const Text('Open notification inbox'),
                     ),
                 ],

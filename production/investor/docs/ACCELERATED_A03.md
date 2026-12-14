@@ -61,3 +61,38 @@ Iteration 04 candidate (not yet tested): B06-06 source filtering over the existi
 ## Iteration 05 candidate extension
 
 Iteration 05 candidate extension: B06-22/24/25 requires verified durable storage read-back before new contribution dispatch, including exact key, cents and pinned review. If a platform write silently loses data, reports failure after committing, or returns a different saved request, dispatch is prevented and any observed saved intent retained. Existing actor/session, gate, lock, eligibility and server idempotency checks remain unchanged. Three fault-injection regressions authored; not executed. This extension is a child of the prepared iteration 04 candidate; no new migration, contract, financial policy, requirement closure or activation. Read-only review confirmed IBD-11/12/13/22/26/28/29 remain unresolved; current listing progress SQL 065 does not return listingVersionId, so do not bind it to approved review terms or infer settlement dates. A01 #135, A02 #138 and backend #131 are unchanged by this extension.
+
+
+## Iteration 07 — pending task register (all 25 retained)
+
+Iteration 07: exact 10e894966fdbef25b09b79f3bfc2b9823bba114a Investor 49184459442/job 151304838165 passed strict analysis and lockfile; 272/273 tests passed, one confirmed failing activity inbox navigation assertion (expected /profile/notifications, actual /home). Six of seven new regressions passed including all three durable store fault tests. Deal Broker 49184459437/gate 151304872075 passed inapplicable. Android 49184459451/job 151304778467 active at review. Prior 2ff600cb iOS 151300976306 passed actual unsigned Runner.app 24.8MB; native gate 151303682070 explicitly deferred. Candidate correction uses declarative cross-branch go() consistent with wallet navigation and retains exact URI assertion plus visible destination screen and purpose; no weakened test or access change. Candidate verification pending. A01 #135 ded42856, A02 #138 a88e048a and #131 989b6388 preserved. No requirement closed.
+
+| Task | Disposition | Pending scope |
+|---|---|---|
+| B06-01 | Partial / backend | Authoritative performance aggregate IBD-12/13 |
+| B06-02 | Implemented / acceptance | Gross, refunds and net capital display; final integrated acceptance |
+| B06-03 | Partial / backend | Approved investor forecast and account-wide realized aggregate |
+| B06-04 | Partial / integration | Detailed lifecycle summary, A01 navigation and integrated acceptance |
+| B06-05 | Blocked / backend | Authorized settlement dates IBD-11 |
+| B06-06 | Partial / correction | Inbox navigation regression; wider account events IBD-29 |
+| B06-07 | Blocked / backend and policy | Approved period metrics/charts IBD-13 |
+| B06-08 | Partial / integration | Confirmed financial events beyond current refresh paths; A02 |
+| B06-09 | Partial / backend | Authorized commodity and quantity fields |
+| B06-10 | Partial / backend | Complete approved logistics projection |
+| B06-11 | Partial / acceptance | Actual funding allocation evidence; final checks |
+| B06-12 | Partial / policy | Approved risk, compliance and fee terms POL-03/14 |
+| B06-13 | Blocked / policy | Authorized counterparty disclosure |
+| B06-14 | Blocked / backend and policy | Authorized shipment documents IBD-26/POL-03 |
+| B06-15 | Partial / backend | Complete approved milestone and timeline projection; no settlement inference |
+| B06-16 | Partial / integration | A01 filter predicates, stable concurrent discovery snapshot, final acceptance |
+| B06-17 | Blocked / policy | Approved investment legal disclosure content |
+| B06-18 | Partial / backend and policy | Legal revision binding to contribution receipt IBD-28 |
+| B06-19 | Blocked / policy | Approved charges, risk and expected return disclosures |
+| B06-20 | Implemented / acceptance | Stale terms and capacity safeguards; final exact-head acceptance |
+| B06-21 | Partial / acceptance | Integrated balance, eligibility, restrictions and backend acceptance |
+| B06-22 | Partial / backend | Local same-key recovery tests passed; own authoritative outcome lookup IBD-22 |
+| B06-23 | Outstanding / browser | Consolidated Chrome financial command lock |
+| B06-24 | Partial / backend acceptance | Simultaneous restricted-runtime funding and ledger reconciliation evidence |
+| B06-25 | Partial / acceptance | Confirmed receipt, fresh engineering and staging acceptance |
+
+After each A03 run, publish this full numbered remaining-task list, explicitly distinguish implementation from CI, dependency and release acceptance, and update only with verified evidence. No checklist closure based solely on local or draft engineering progress.
