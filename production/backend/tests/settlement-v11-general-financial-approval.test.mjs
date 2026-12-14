@@ -866,6 +866,36 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
   const goodRecovery=[sf.maker,receiptId,durableShortfall.settlementId,sf.shortfall_id,'1000',received,sf.account_ref,bankRef,freshDoc,'Disposable verified late bank credit'];
   const confirmRecovery='SELECT public.confirm_v11_recovery_receipt($1,$2,$3) result';
   const confirmArgs=[sf.finance_id,receiptId,'Independent disposable bank verification'];
+  // LRC-15: a second genuinely prepared/reviewed/posted original, not a
+  // fabricated settlement. The shared external clearing row intentionally
+  // serializes actual new submissions even across independent listing scopes.
+  await owner.query(sfFixture.replaceAll('ci_v11_shortfall_fixture','ci_v11_shortfall_fixture_b'));
+  const sfB=(await owner.query("SELECT f.*,r.activated_by maker,q.id shortfall_id FROM public.ci_v11_shortfall_fixture_b f JOIN public.shipment_execution_runs r ON r.shipment_id=f.shipment_id JOIN public.shipment_sale_shortfalls q ON q.sale_id=f.sale_id AND q.status='approved'")).rows[0];
+  assert.ok(sfB);assert.notEqual(sfB.listing_id,sf.listing_id);assert.notEqual(sfB.account_ref,sf.account_ref);
+  await tx.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+  const verifiedB=(await tx.query(shortfallSql,[sfB.finance_id,sfB.listing_id,sfB.shortfall_id])).rows[0].result;
+  await tx.query(captureShortfall,[sfB.maker,sfB.listing_id,sfB.shortfall_id,verifiedB.sourceHash]);
+  await tx.query(reviewShortfall,[sfB.finance_id,sfB.shortfall_id,verifiedB.sourceHash,'evidence_examined','Disposable second source examination']);
+  await tx.query('COMMIT');
+  const prepB=await prepare(sfB.listing_id,sfB.maker,sfB.finance_id);
+  const previewArgsB=[sfB.finance_id,prepB.p.diagnosticId,prepB.c.candidateHash,sfB.shortfall_id,verifiedB.sourceHash];
+  await tx.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+  const previewB=(await tx.query(previewSql,previewArgsB)).rows[0].result;
+  await tx.query("UPDATE public.system_settings SET value='true'::jsonb WHERE key=$1",[sfApprovalGate]);
+  const approvalB=(await tx.query(sfApprove,[...previewArgsB,previewB.previewHash,'Disposable second financial approval'])).rows[0].result;
+  await tx.query("UPDATE public.system_settings SET value='false'::jsonb WHERE key=$1",[sfApprovalGate]);
+  await tx.query('COMMIT');
+  await tx.query('BEGIN');
+  await tx.query("UPDATE public.system_settings SET value='true'::jsonb WHERE key=ANY($1)",[[sfApprovalGate,sfExecGate,'finance.internal_funding_enabled',scopedGate]]);
+  const postedB=(await tx.query(sfExecute,[sfB.finance_id,prepB.p.diagnosticId,prepB.c.candidateHash,approvalB.planHash])).rows[0].result;
+  await tx.query('SET CONSTRAINTS ALL IMMEDIATE');
+  await tx.query("UPDATE public.system_settings SET value='false'::jsonb WHERE key=ANY($1)",[[sfApprovalGate,sfExecGate,'finance.internal_funding_enabled',scopedGate]]);
+  await tx.query('COMMIT');
+  const uploadRecovery=async(f,hash)=>(await owner.query("SELECT public.sale_evidence_upload($1,$2,'sale_receipt','synthetic-recovery-extra.pdf','application/pdf',10,$3,$4,'test') result",[f.maker,f.shipment_id,hash.repeat(64),randomUUID().replaceAll('-','')+randomUUID().replaceAll('-','')])).rows[0].result.documentVersionId;
+  const extraDoc=await uploadRecovery(sf,'a');
+  const docB=await uploadRecovery(sfB,'b');
+  const timeB=(await owner.query('SELECT clock_timestamp()::text t')).rows[0].t;
+  const recoveryB=[sfB.maker,randomUUID(),postedB.settlementId,sfB.shortfall_id,'1000',timeB,sfB.account_ref,bankRef,docB,'Disposable independent listing receipt'];
   const positiveBefore=await recoveryCounts();
   const race=await owner.connect();
   try{
@@ -928,8 +958,44 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
    assert.equal(pending.state,'pending');
    await race.query('BEGIN');await race.query("SET LOCAL lock_timeout='250ms'");
    await assert.rejects(race.query(submitRecovery,goodRecovery),e=>e.code==='55P03');
-   await race.query('ROLLBACK');await tx.query('COMMIT');
+   await race.query('ROLLBACK');
+   // LRC-11..15: exact normalized replay, competing pending identities,
+   // independent scope acquisition and real shared-clearing contention.
+   const duplicateBank=goodRecovery.map((x,i)=>i===1?randomUUID():i===7?' '+bankRef.toUpperCase()+' ':i===8?extraDoc:x);
+   const duplicateEvidence=goodRecovery.map((x,i)=>i===1?randomUUID():i===7?'other-'+bankRef:x);
+   await race.query('BEGIN');
+   await assert.rejects(race.query(submitRecovery,duplicateBank),busy);
+   await race.query('ROLLBACK');
+   await race.query('BEGIN');
+   await assert.rejects(race.query(submitRecovery,duplicateEvidence),busy);
+   await race.query('ROLLBACK');
+   // Different listing barrier is independently obtainable. Actual submission
+   // must still respect the common external ledger account held by tx.
+   await race.query('BEGIN');
+   await race.query('SELECT public.lock_v11_recovery_receipt_sources($1)',[postedB.settlementId]);
+   await race.query('SAVEPOINT independent_busy');
+   await assert.rejects(race.query(submitRecovery,recoveryB),busy);
+   await race.query('ROLLBACK TO SAVEPOINT independent_busy');
+   await race.query('ROLLBACK');
+   assert.deepEqual(await recoveryCounts(),positiveBefore);
+   await tx.query('COMMIT');
    assert.deepEqual((await owner.query(submitRecovery,goodRecovery)).rows[0].result,pending);
+   const normalized=goodRecovery.map((x,i)=>i===6?' '+x+' ':i===7?' '+x.toUpperCase()+' ':i===9?' '+x+' ':x);
+   assert.deepEqual((await owner.query(submitRecovery,normalized)).rows[0].result,pending);
+   const submissionCounts=await recoveryCounts();
+   assert.equal(BigInt(submissionCounts.requests),BigInt(positiveBefore.requests)+1n);
+   assert.equal(BigInt(submissionCounts.audit),BigInt(positiveBefore.audit)+1n);
+   for(const field of ['receipts','claims','journals'])assert.equal(submissionCounts[field],positiveBefore[field]);
+   await assert.rejects(owner.query(submitRecovery,duplicateBank),e=>e.code==='23505'&&/duplicate recovery request bank payment/.test(e.message));
+   await assert.rejects(owner.query(submitRecovery,duplicateEvidence),e=>e.code==='23505'&&/duplicate recovery request evidence/.test(e.message));
+   for(const [i,v] of [[3,randomUUID()],[4,'1001'],[5,'2020-01-01T00:00:00Z'],[6,sfB.account_ref],[7,'changed-'+bankRef],[8,extraDoc],[9,'Changed reason']]) await assert.rejects(owner.query(submitRecovery,modified(i,v)),e=>e.code==='40001'&&/replay conflict/.test(e.message));
+   await assert.rejects(owner.query(submitRecovery,recoveryB.map((x,i)=>i===1?receiptId:x)),e=>e.code==='40001'&&/replay conflict/.test(e.message));
+   await race.query('BEGIN');
+   const pendingB=(await race.query(submitRecovery,recoveryB)).rows[0].result;
+   assert.equal(pendingB.state,'pending');assert.equal(pendingB.settlementId,postedB.settlementId);
+   assert.deepEqual((await race.query(submitRecovery,recoveryB)).rows[0].result,pendingB);
+   await race.query('ROLLBACK');
+   assert.deepEqual(await recoveryCounts(),submissionCounts);
    const beforeConfirmation=await recoveryCounts();
    for(const [block,args] of [...commonBlockers,
     ["SELECT pg_advisory_xact_lock(hashtextextended('settlement-recovery-receipt:'||$1::text,0))",[receiptId]]
@@ -975,7 +1041,7 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
 
  }finally{
   await tx.query('ROLLBACK').catch(()=>{});tx.release();
-  await owner.query('DROP TABLE IF EXISTS public.ci_v11_approval_fixture, public.ci_v11_historical_approval_fixture, public.ci_v11_zero_approval_fixture, public.ci_v11_parallel_money_fixture, public.ci_v11_parallel_zero_fixture, public.ci_v11_shared_money_fixture, public.ci_v11_shortfall_fixture, public.ci_v11_scale_zero_a, public.ci_v11_scale_zero_b, public.ci_v11_scale_zero_c');
+  await owner.query('DROP TABLE IF EXISTS public.ci_v11_approval_fixture, public.ci_v11_historical_approval_fixture, public.ci_v11_zero_approval_fixture, public.ci_v11_parallel_money_fixture, public.ci_v11_parallel_zero_fixture, public.ci_v11_shared_money_fixture, public.ci_v11_shortfall_fixture, public.ci_v11_shortfall_fixture_b, public.ci_v11_scale_zero_a, public.ci_v11_scale_zero_b, public.ci_v11_scale_zero_c');
   await runtime.end();await owner.end();
  }
 });

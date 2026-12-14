@@ -22,7 +22,8 @@ CREATE TABLE public.settlement_v11_recovery_receipt_requests(
  evidence_version_id uuid NOT NULL UNIQUE REFERENCES public.document_versions(id),
  maker_id uuid NOT NULL REFERENCES public.users(id),
  reason text NOT NULL CHECK(length(btrim(reason)) BETWEEN 1 AND 1000),
- created_at timestamptz NOT NULL DEFAULT clock_timestamp()
+ created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ CONSTRAINT v11_recovery_request_bank_identity_unique UNIQUE(account_namespace,bank_reference)
 );
 CREATE TABLE public.settlement_v11_recovery_receipts(
  id uuid PRIMARY KEY REFERENCES public.settlement_v11_recovery_receipt_requests(id),
@@ -117,6 +118,11 @@ BEGIN
  SELECT * INTO q FROM public.settlement_v11_recovery_receipt_requests WHERE id=p_request;
  IF NOT FOUND THEN
   PERFORM public.validate_v11_recovery_receipt_request(p_settlement,p_shortfall,p_amount,p_received,btrim(p_account),lower(btrim(p_ref)),p_doc);
+  -- Request-level identity only: this does not reserve cash against other modules.
+  IF EXISTS(SELECT 1 FROM public.settlement_v11_recovery_receipt_requests WHERE account_namespace=btrim(p_account) AND bank_reference=lower(btrim(p_ref))) THEN
+   RAISE EXCEPTION 'duplicate recovery request bank payment' USING ERRCODE='23505'; END IF;
+  IF EXISTS(SELECT 1 FROM public.settlement_v11_recovery_receipt_requests WHERE evidence_version_id=p_doc) THEN
+   RAISE EXCEPTION 'duplicate recovery request evidence' USING ERRCODE='23505'; END IF;
   INSERT INTO public.settlement_v11_recovery_receipt_requests(id,settlement_id,shortfall_id,amount_cents,received_at,account_namespace,bank_reference,evidence_version_id,maker_id,reason)
   VALUES(p_request,p_settlement,p_shortfall,p_amount,p_received,btrim(p_account),lower(btrim(p_ref)),p_doc,p_actor,btrim(p_reason)) RETURNING * INTO q;
   INSERT INTO public.audit_logs(actor_id,actor_kind,action,entity_type,entity_id,details)
