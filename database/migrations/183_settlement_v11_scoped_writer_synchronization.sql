@@ -442,4 +442,63 @@ BEGIN
  'zeroDistribution',saved.zero_distribution,'executedAt',saved.executed_at,'status','posted','listingStatus','live','stage',5,'listingClosureAuthorized',false);
 END $$;
 REVOKE ALL ON FUNCTION public.execute_v11_shortfall_settlement(uuid,uuid,text,text) FROM PUBLIC,shehnat_api_trade;
+
+-- Group 01: validate the original *posted* typed decision and the exact
+-- approved shortfall snapshot. Do not rebuild a pre-posting escrow snapshot
+-- after distribution; it has legitimately changed. Reverify stable evidence.
+CREATE FUNCTION public.assert_v11_recovery_original_source(p_settlement uuid,p_shortfall uuid) RETURNS void
+LANGUAGE plpgsql STABLE SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE st public.settlements%ROWTYPE; x public.settlement_v11_execution_receipts%ROWTYPE;
+ d public.settlement_v11_financial_decisions%ROWTYPE; ss public.settlement_v11_shortfall_sources%ROWTYPE;
+ f public.shipment_sale_shortfalls%ROWTYPE; sale public.shipment_sales%ROWTYPE;
+ sh public.shipments%ROWTYPE; doc_hash text; originals jsonb;
+BEGIN
+ SELECT * INTO STRICT st FROM public.settlements WHERE id=p_settlement;
+ SELECT * INTO x FROM public.settlement_v11_execution_receipts WHERE settlement_id=st.id;
+ IF NOT FOUND OR st.status<>'posted' OR st.approved_version_id IS DISTINCT FROM x.settlement_version_id
+ OR st.ledger_transaction_id IS DISTINCT FROM x.journal_id OR st.posted_at IS DISTINCT FROM x.executed_at
+ OR x.zero_distribution OR x.journal_id IS NULL
+ THEN RAISE EXCEPTION 'exact posted shortfall execution required' USING ERRCODE='23514'; END IF;
+ SELECT * INTO STRICT d FROM public.settlement_v11_financial_decisions WHERE diagnostic_id=x.diagnostic_id;
+ IF d.plan->>'settlementScope' IS DISTINCT FROM 'approved_original_partial_shortfall'
+ OR d.plan->>'shortfallId' IS DISTINCT FROM p_shortfall::text
+ OR d.plan->'listingClosureAuthorized' IS DISTINCT FROM 'false'::jsonb
+ THEN RAISE EXCEPTION 'original shortfall decision mismatch' USING ERRCODE='23514'; END IF;
+ PERFORM public.assert_v11_execution_records(x);
+ SELECT * INTO ss FROM public.settlement_v11_shortfall_sources
+ WHERE shortfall_id=p_shortfall AND source_hash=d.plan->>'shortfallSourceHash';
+ IF NOT FOUND OR ss.listing_id IS DISTINCT FROM st.listing_id OR ss.listing_version_id IS DISTINCT FROM st.listing_version_id
+ OR NOT EXISTS(SELECT 1 FROM public.settlement_v11_shortfall_source_reviews r
+ WHERE r.shortfall_id=ss.shortfall_id AND r.source_hash=ss.source_hash
+ AND r.disposition='evidence_examined' AND r.reviewer_id<>ss.maker_id)
+ THEN RAISE EXCEPTION 'exact reviewed original shortfall source required' USING ERRCODE='23514'; END IF;
+ SELECT * INTO STRICT f FROM public.shipment_sale_shortfalls WHERE id=p_shortfall;
+ SELECT * INTO STRICT sale FROM public.shipment_sales WHERE id=f.sale_id;
+ SELECT * INTO STRICT sh FROM public.shipments WHERE id=sale.shipment_id;
+ IF f.status<>'approved' OR f.decided_by IS NULL OR f.decided_by=f.requested_by
+ OR sale.status<>'confirmed' OR sale.sale_kind<>'original' OR f.sale_version<>sale.version
+ OR sh.listing_version_id IS DISTINCT FROM st.listing_version_id
+ OR f.receipt_snapshot_cents+f.amount_cents<>sale.amount_cents
+ OR ss.source->>'saleId' IS DISTINCT FROM sale.id::text OR ss.source->>'shipmentId' IS DISTINCT FROM sh.id::text
+ OR ss.source->>'saleVersion' IS DISTINCT FROM sale.version::text
+ OR ss.source->>'invoiceCents' IS DISTINCT FROM sale.amount_cents::text
+ OR ss.source->>'receivedCents' IS DISTINCT FROM f.receipt_snapshot_cents::text
+ OR ss.source->>'shortfallCents' IS DISTINCT FROM f.amount_cents::text
+ OR ss.source->>'requestedBy' IS DISTINCT FROM f.requested_by::text
+ OR ss.source->>'decidedBy' IS DISTINCT FROM f.decided_by::text
+ OR (ss.source->>'decidedAt')::timestamptz IS DISTINCT FROM f.decided_at
+ OR ss.source->>'evidenceVersionId' IS DISTINCT FROM f.evidence_version_id::text
+ THEN RAISE EXCEPTION 'original shortfall snapshot changed' USING ERRCODE='40001'; END IF;
+ SELECT dv.sha256::text INTO doc_hash FROM public.shipment_sale_evidence e
+ JOIN public.document_versions dv ON dv.id=e.document_version_id JOIN public.documents doc ON doc.id=dv.document_id
+ WHERE e.shipment_id=sh.id AND e.purpose='sale_shortfall' AND dv.id=f.evidence_version_id
+ AND dv.scan_status='clean' AND doc.status='active' AND doc.document_type='sale_shortfall';
+ IF doc_hash IS NULL OR doc_hash IS DISTINCT FROM ss.source->>'evidenceSha256'
+ THEN RAISE EXCEPTION 'original shortfall evidence changed' USING ERRCODE='40001'; END IF;
+ SELECT coalesce(jsonb_agg(public.v11_legacy_recovery_receipt_source(r.id) ORDER BY r.id),'[]'::jsonb)
+ INTO originals FROM (SELECT id FROM public.shipment_sale_receipts WHERE sale_id=sale.id ORDER BY id LIMIT 5001) r;
+ IF jsonb_array_length(originals) NOT BETWEEN 1 AND 5000 OR originals IS DISTINCT FROM ss.source->'receipts'
+ THEN RAISE EXCEPTION 'original shortfall receipts changed' USING ERRCODE='40001'; END IF;
+END $$;
+REVOKE ALL ON FUNCTION public.assert_v11_recovery_original_source(uuid,uuid) FROM PUBLIC,shehnat_api_trade;
 COMMIT;

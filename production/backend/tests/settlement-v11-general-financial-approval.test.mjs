@@ -871,6 +871,31 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
   try{
    // Gates temporarily enabled ONLY in the isolated disposable database.
    await owner.query("UPDATE public.system_settings SET value='true'::jsonb WHERE key=ANY($1)",[receiptGateKeys]);
+   // LRC-01..05: genuine posted typed source; reject invalid receipt
+   // amounts, unrelated/reused evidence, invalid bank and dirty escrow.
+   const assertOriginal='SELECT public.assert_v11_recovery_original_source($1,$2)';
+   await owner.query(assertOriginal,[durableShortfall.settlementId,sf.shortfall_id]);
+   await assert.rejects(runtime.query(assertOriginal,[durableShortfall.settlementId,sf.shortfall_id]),/permission denied/i);
+   await assert.rejects(owner.query(assertOriginal,[executed.settlementId,sf.shortfall_id]),/original shortfall decision mismatch/);
+   await assert.rejects(owner.query(assertOriginal,[durableShortfall.settlementId,randomUUID()]),/original shortfall decision mismatch/);
+   const baselineSource=await recoveryCounts();
+   await tx.query('BEGIN');
+   const modified=(i,value)=>goodRecovery.map((x,j)=>j===i?value:x);
+   for(const amount of ['0','-1','100000000001']) await reject(submitRecovery,modified(4,amount),e=>e.code==='22023');
+   await reject(submitRecovery,modified(4,'25001'),/approved original shortfall recovery source required/);
+   await reject(submitRecovery,modified(5,'2099-01-01T00:00:00Z'),e=>e.code==='22023');
+   await reject(submitRecovery,modified(5,(await tx.query("SELECT (posted_at-interval '1 second')::text t FROM public.settlements WHERE id=$1",[durableShortfall.settlementId])).rows[0].t),/original posted settlement and later receipt required/);
+   await reject(submitRecovery,modified(6,'ci-missing-'+randomUUID()),/receiving account not approved/);
+   await reject(submitRecovery,modified(8,n.evidence_id),/clean scoped evidence required/);
+   await reject(submitRecovery,modified(8,sf.evidence_id),/receipt evidence already used for original collection/);
+   await tx.query('SAVEPOINT dirty_escrow');
+   const dirtyLines=JSON.stringify([{account_id:external,amount_cents:'-1'},{account_id:sf.escrow_id,amount_cents:'1'}]);
+   await tx.query("SELECT public.ledger_post('disposable_writer_probe',$1,$2::jsonb)",['recovery-dirty:'+randomUUID(),dirtyLines]);
+   await reject(submitRecovery,goodRecovery,/original escrow not isolated for first recovery/);
+   await tx.query('ROLLBACK TO SAVEPOINT dirty_escrow');await tx.query('RELEASE SAVEPOINT dirty_escrow');
+   await tx.query('ROLLBACK');
+   assert.deepEqual(await recoveryCounts(),baselineSource);
+   assert.equal((await owner.query('SELECT balance_cents::text n FROM public.ledger_balances WHERE account_id=$1',[sf.escrow_id])).rows[0].n,'0');
    await tx.query('BEGIN');await race.query('BEGIN');await race.query(exclusiveWriter,[sf.listing_id]);
    await reject(submitRecovery,goodRecovery,e=>e.code==='55P03');
    await race.query('ROLLBACK');

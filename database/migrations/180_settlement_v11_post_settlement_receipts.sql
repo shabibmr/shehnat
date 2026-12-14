@@ -74,6 +74,10 @@ BEGIN
  OR f.receipt_snapshot_cents+f.amount_cents<>sale.amount_cents
  OR (SELECT coalesce(sum(amount_cents),0) FROM public.shipment_sale_receipts WHERE sale_id=sale.id)<>f.receipt_snapshot_cents
  THEN RAISE EXCEPTION 'approved original shortfall recovery source required' USING ERRCODE='23514'; END IF;
+ -- Bind the original posted execution to the exact independently reviewed
+ -- shortfall source. The helper is installed in the final Batch 4 migration.
+ PERFORM public.sale_evidence_check(sh.id,f.evidence_version_id,'sale_shortfall');
+ PERFORM public.assert_v11_recovery_original_source(s.id,f.id);
  PERFORM public.sale_evidence_check(sh.id,p_doc,'sale_receipt');
  IF EXISTS(SELECT 1 FROM public.shipment_receipt_requests WHERE evidence_version_id=p_doc)
  THEN RAISE EXCEPTION 'receipt evidence already used for original collection' USING ERRCODE='23505'; END IF;
@@ -231,6 +235,8 @@ BEGIN
  AND EXISTS(SELECT 1 FROM public.ledger_entries e WHERE e.transaction_id=t.id AND e.account_id=esc.id AND e.amount_cents=q.amount_cents)
  AND EXISTS(SELECT 1 FROM public.ledger_entries e WHERE e.transaction_id=t.id AND e.account_id=ext.id AND e.amount_cents=-q.amount_cents);
  IF result IS NULL THEN RAISE EXCEPTION 'verified recovery receipt required' USING ERRCODE='23514'; END IF;
+ PERFORM public.assert_v11_recovery_original_source(qs.settlement_id,qs.shortfall_id)
+ FROM public.settlement_v11_recovery_receipt_requests qs WHERE qs.id=p_receipt;
  RETURN result;
 END $$;
 REVOKE ALL ON FUNCTION public.v11_recovery_receipt_source(uuid) FROM PUBLIC,shehnat_api_trade;
