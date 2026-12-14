@@ -6,13 +6,13 @@ Scope: draft PR #131 only. Baseline 0f6e5df454ae2f180beb7d2e8c4316cac886d43c. Ac
 
 | ID | Requirement | Status |
 |---|---|---|
-| LRC-01 | Exact posted execution, original journal/version and immutable financial decision | Implemented/hardened, fresh CI pending |
-| LRC-02 | Exact approved reviewed shortfall, invoice/shipment/listing/version and original receipt digest | Implemented/hardened, fresh CI pending |
-| LRC-03 | Amount/time/clean scoped evidence and approved receiving account, existing currency contract | Implemented; expanded negative tests pending CI |
-| LRC-04 | Reject unrelated/stale/reversed/unsupported source and reused evidence | Implemented/hardened; expanded tests pending CI |
-| LRC-05 | First recovery escrow isolation and retention floor | Existing implementation; dirty-escrow regression authored, CI pending |
+| LRC-01 | Exact posted execution, original journal/version and immutable financial decision | Verified — Group 01 accepted |
+| LRC-02 | Exact approved reviewed shortfall, invoice/shipment/listing/version and original receipt digest | Verified — Group 01 accepted |
+| LRC-03 | Amount/time/clean scoped evidence and approved receiving account, existing currency contract | Verified — Group 01 accepted |
+| LRC-04 | Reject unrelated/stale/reversed/unsupported source and reused evidence | Verified — Group 01 accepted |
+| LRC-05 | First recovery escrow isolation and retention floor | Verified — Group 01 accepted |
 
-Prior exact HEAD PostgreSQL 17 and 18 both 274/274; DB 16/16. Actual durable specialized original and first recovery receipt with same-key contention and replay verified. Group 01 must pass fresh integration checks before marking complete. Reader and submission/confirmation now bind to exact typed execution and shortfall evidence rather than accepting any independently approved shortfall in the same listing. Historical legacy receipt projection unchanged; unsupported historical specialized postings not silently accepted.
+Prior exact HEAD PostgreSQL 17 and 18 both 274/274; DB 16/16. Actual durable specialized original and first recovery receipt with same-key contention and replay verified. Fresh exact-HEAD integration checks passed; Group 01 is complete for its defined engineering scope. See acceptance evidence below. Reader and submission/confirmation now bind to exact typed execution and shortfall evidence rather than accepting any independently approved shortfall in the same listing. Historical legacy receipt projection unchanged; unsupported historical specialized postings not silently accepted.
 
 ## Remaining groups and tasks
 
@@ -23,3 +23,6 @@ Prior exact HEAD PostgreSQL 17 and 18 both 274/274; DB 16/16. Actual durable spe
 - Group 06 / LRC-26–30: disposable integration, scoped/fallback equivalence, bounded workload, PG17/18 and upgrades, four registers and closure.
 
 Preserve global fallback until full Cycle 18 acceptance. No Android/iOS builds for draft PR #131. No merge, live migrations, activation, deployment or release approval.
+
+## Cycle 18 — LRC Group 01 engineering acceptance (2026-12-14)
+Exact implementation HEAD `8bda8e73f168d0020c0a85734f1c2451560e4014`: PG17 49191276267/151326804514 and PG18 49191276210/151326804682 each 274/274, zero failures/skips; database 49191276085 all 16 jobs pass. Actual typed general settlement approval integration (including durable specialized original, LRC-01–05 source integrity checks, exact source denial, invalid amount/time/account/evidence, original evidence reuse, dirty escrow rollback and receipt replay) passed on both versions. LRC-01–05 accepted for the existing first-recovery USD-cents scope, 5/30 completed; LRC-06–30 pending. All nine successful workflows verified; Investor validation job 151326909138 and Deal Broker validation job 151327023397 passed. Their three unsuccessful workflows are intentional draft final-policy DEFERRED gates (151326928462, 151327862647, 151328114118), not actual implementation failures; both apps' Android/iOS jobs skipped under owner instruction, not passes. No rerun or code correction warranted. This is Group 01 engineering acceptance only, not complete receipt concurrency, final integrated acceptance or release. Six Cycle 18 parent items remain. Next Group 02 LRC-06–10: lock graph, scoped writer exclusion, cross-module identity/account locks, sorted ledger locks and bounded contention/retry. Preserve 56 writer tables, global fallback, all gate defaults, 19 confirmed policies and 25 residual IDs; no merge, deployment, live migration, activation or native build authorization. Documentation-only reconciliation, no financial or executable change.
