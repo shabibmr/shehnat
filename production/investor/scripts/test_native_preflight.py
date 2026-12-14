@@ -10,7 +10,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import native_preflight as module
-from build_investor import release_version, smoke_options, staging_workflow_options, write_manifest
+from build_investor import main as build_main
+from build_investor import preflight, release_version, smoke_options, staging_workflow_options, write_manifest
 from verify_ios_build_settings import check_build_settings
 
 ROOT = module.ROOT
@@ -65,6 +66,12 @@ class PreflightTests(unittest.TestCase):
             if url != "https://another.example.com":
                 v["INVESTOR_APPROVED_API_ORIGIN"] = url
                 self.assertTrue(module.validate("android", v), url)
+        for environment in ("staging", "production"):
+            for url in ("http://investor.example.com", "https://localhost", "http://localhost:8080", ""):
+                v = options("android")
+                v["INVESTOR_ENVIRONMENT"] = environment
+                v["API_BASE_URL"] = url
+                self.assertTrue(module.validate("android", v), (environment, url))
 
     def test_environment_registry_requires_isolation(self):
         v = {key: value for key, value in options("web").items() if key not in module.TARGET}
@@ -107,6 +114,63 @@ class PreflightTests(unittest.TestCase):
         self.assertEqual(release_version(12)[1], 12)
         with self.assertRaises(ValueError):
             release_version(0)
+
+    def _public(self, platform):
+        return {key: value for key, value in options(platform).items() if key not in module.TARGET}
+
+    def _release_files(self, directory, platform, target):
+        root = Path(directory)
+        public = self._public(platform)
+        public["API_BASE_URL"] = target["apiOrigin"]
+        public["FIREBASE_PROJECT_ID"] = target["firebaseProjectId"]
+        options_path = root / "options.json"
+        targets_path = root / "targets.json"
+        options_path.write_text(json.dumps(public), encoding="utf-8")
+        targets_path.write_text(json.dumps({"staging": STAGING, "production": PRODUCTION}), encoding="utf-8")
+        return options_path, targets_path
+
+    def test_deployment_preflight_rejections(self):
+        self.assertFalse((ROOT / "android/key.properties").is_file())
+        with TemporaryDirectory() as directory:
+            options_path, targets_path = self._release_files(directory, "android", STAGING)
+            staging_android = Namespace(
+                platform="android", environment="staging", staging_workflow=False,
+                options=options_path, targets=targets_path, build_number=2,
+            )
+            with self.assertRaisesRegex(ValueError, "android/key.properties"):
+                preflight(staging_android)
+            options_path, targets_path = self._release_files(directory, "web", PRODUCTION)
+            production_web = Namespace(
+                platform="web", environment="production", staging_workflow=False,
+                options=options_path, targets=targets_path, build_number=None,
+            )
+            with self.assertRaisesRegex(ValueError, "explicit release build number"):
+                preflight(production_web)
+            mismatched = self._public("web")
+            mismatched["API_BASE_URL"] = STAGING["apiOrigin"]
+            mismatched["FIREBASE_PROJECT_ID"] = PRODUCTION["firebaseProjectId"]
+            options_path.write_text(json.dumps(mismatched), encoding="utf-8")
+            production_web.build_number = 3
+            with self.assertRaisesRegex(ValueError, "differs from the approved"):
+                preflight(production_web)
+            options_path, targets_path = self._release_files(directory, "ios", PRODUCTION)
+            ios_production = Namespace(
+                platform="ios", environment="production", staging_workflow=False,
+                options=options_path, targets=targets_path, build_number=4,
+            )
+            with patch("build_investor.sys.platform", "linux"), patch(
+                "build_investor.read_xcconfig", return_value=ios_settings(),
+            ):
+                with self.assertRaisesRegex(ValueError, "authorized macOS"):
+                    preflight(ios_production)
+
+    def test_preflight_only_exits_before_flutter_build(self):
+        with patch("sys.argv", ["build_investor.py", "testing", "web", "--preflight-only"]), patch(
+            "build_investor.build",
+        ) as built, patch("build_investor.subprocess.run") as run:
+            self.assertEqual(build_main(), 0)
+            built.assert_not_called()
+            run.assert_not_called()
 
     def test_manifest_binds_files_and_source_revision(self):
         with TemporaryDirectory() as directory:
