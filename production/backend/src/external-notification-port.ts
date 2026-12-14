@@ -21,8 +21,9 @@ export async function deliverThroughProvider(request:DeliveryRequest,providers:R
  if(!provider||provider.channel!==request.channel)throw Error('provider not configured');
  signal.throwIfAborted();
  const result=await provider.send({idempotencyKey:'shehnat-notification:'+request.notificationId,destinationRef:request.destinationRef,...copy},signal);
+ if(!result||typeof result!=='object')throw Error('invalid provider outcome');
  if(result.status==='accepted'){
   if(typeof result.reference!=='string'||!/^[A-Za-z0-9:_.-]{1,200}$/.test(result.reference))throw Error('invalid provider receipt');
  }else if(!['retryable','rejected'].includes(result.status)||!['provider_unavailable','invalid_destination','provider_rejected'].includes(result.code))throw Error('invalid provider outcome');
- return result;
+ return result.status==='accepted'?{status:'accepted',reference:result.reference}:{status:result.status,code:result.code};
 }

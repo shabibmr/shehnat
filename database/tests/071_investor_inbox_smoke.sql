@@ -36,6 +36,11 @@ BEGIN
  IF public.investor_inbox(u,NULL,true)->>'unreadCount'<>'50' OR jsonb_array_length(public.investor_inbox(u,NULL,true)->'items')<>50 THEN RAISE EXCEPTION 'cross-request read state failed'; END IF;
  denied:=false; BEGIN PERFORM public.investor_inbox(u,NULL,NULL); EXCEPTION WHEN invalid_parameter_value THEN denied:=true; END;
  IF NOT denied THEN RAISE EXCEPTION 'null filter accepted'; END IF;
+ UPDATE users SET status='suspended' WHERE id=u;
+ denied:=false; BEGIN PERFORM public.investor_notification_read(u,a); EXCEPTION WHEN insufficient_privilege THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'suspended recipient read accepted'; END IF;
+ denied:=false; BEGIN PERFORM public.investor_inbox(u,NULL,false); EXCEPTION WHEN insufficient_privilege THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'suspended recipient inbox accepted'; END IF;
  IF has_table_privilege('shehnat_api_trade','public.notifications','INSERT,UPDATE,DELETE,TRUNCATE') THEN RAISE EXCEPTION 'direct notification write granted'; END IF;
 END $$;
 ROLLBACK;

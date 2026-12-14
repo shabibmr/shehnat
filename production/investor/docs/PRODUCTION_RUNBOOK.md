@@ -29,8 +29,8 @@ For the manual staging web workflow, configure the protected `INVESTOR_API_ORIGI
 ## Native signing
 
 - Android currently uses `com.shehnat.shehnat_investor`. Supply an approved upload keystore through ignored `android/key.properties`. Use JDK 21 for Gradle. Match Firebase's app to the package and applicable signer fingerprints. The approved release target is a signed AAB. Verify its signer and test a build installed through the authorized distribution channel.
-- iOS currently uses `com.shehnat.shehnatInvestor`. Register the app in the intended Firebase project, set the Google iOS client and bundle IDs, and populate the two callback schemes in ignored `ios/Flutter/InvestorFirebase.local.xcconfig`. Use the approved Xcode team, certificate and provisioning profile to export the IPA. Verify the built bundle ID, callback schemes and signing, then test a build on a physical device.
-- CI Android signs a smoke APK with a disposable key. CI iOS compiles an unsigned smoke app. Both require configured release options. These checks provide compilation and enforcement evidence. See [Firebase setup](FIREBASE_CONFIGURATION.md) for callback details.
+- iOS currently uses `com.shehnat.shehnatInvestor`. Register the app in the intended Firebase project, set the Google iOS client and bundle IDs, and populate the two callback schemes in ignored `ios/Flutter/InvestorFirebase.local.xcconfig`. A signed iOS artifact requires an authorized macOS host. Use the approved Xcode team, certificate and provisioning profile to export the IPA. Verify the built bundle ID, callback schemes and signing, then test a build on a physical device.
+- CI Android signs a smoke APK with a disposable key and does not use the release keystore. CI iOS compiles an unsigned smoke app. A non-testing Android release requires the untracked `android/key.properties` file. Both smoke paths require configured release options. These checks provide compilation and enforcement evidence. See [Firebase setup](FIREBASE_CONFIGURATION.md) for callback details. Do not commit keystores, `key.properties`, or secret xcconfig files.
 
 ## Artifact record and deployment gates
 

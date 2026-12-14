@@ -1,5 +1,6 @@
 import type {FastifyInstance} from 'fastify';
 import type {Pool} from 'pg';
+import {tx} from './db.js';
 import {actor,customer,ApiError,type Verify} from './auth.js';
 
 const security=[{bearerAuth:[]}];
@@ -8,6 +9,7 @@ function fail(error:unknown):never{
  const code=(error as {code?:string}|null)?.code;
  if(code==='42501')throw new ApiError(403,'forbidden');
  if(code==='P0002')throw new ApiError(404,'not_found');
+ if(code==='55P03')throw new ApiError(503,'notification_inbox_unavailable');
  if(code==='22023')throw new ApiError(400,'invalid_request');
  throw error;
 }
@@ -54,6 +56,6 @@ export function registerNotifications(app:FastifyInstance,pool:Pool,verify:Verif
   schema:{security,params:{type:'object',additionalProperties:false,required:['id'],properties:{id:uuid}}}
  },async(req,reply)=>{
   const a=await actor(req,pool,verify);customer(a);reply.header('Cache-Control','no-store');
-  try{const {rows}=await pool.query('SELECT public.investor_notification_read($1,$2) result',[a.id,req.params.id]);if(rows.length!==1)throw unavailable();return projectNotificationRead(rows[0].result,req.params.id)}catch(e){fail(e)}
+  try{return await tx(pool,async c=>{const {rows}=await c.query('SELECT public.investor_notification_read($1,$2) result',[a.id,req.params.id]);if(rows.length!==1)throw unavailable();return projectNotificationRead(rows[0].result,req.params.id)})}catch(e){fail(e)}
  });
 }

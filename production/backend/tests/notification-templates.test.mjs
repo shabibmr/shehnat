@@ -12,3 +12,13 @@ test('new transactional notices are in-app only and use fixed copy',async()=>{
  }
  assert.throws(()=>renderInAppNotificationTemplate('__proto__'),/unsupported/);
 });
+
+test('provider outcome is validated and private adapter fields never escape',async()=>{
+ const request={notificationId:id,channel:'email',destinationRef:'opaque:1',templateCode:'withdrawal.approved'};
+ const signal=new AbortController().signal;
+ for(const outcome of [null,undefined,{}, {status:'accepted',reference:'bad address@example.invalid'},{status:'retryable',code:'private detail'}]){
+  await assert.rejects(deliverThroughProvider(request,new Map([['email',{channel:'email',async send(){return outcome}}]]),signal),/invalid provider/);
+ }
+ const result=await deliverThroughProvider(request,new Map([['email',{channel:'email',async send(){return {status:'accepted',reference:'receipt',private:'secret'}}}]]),signal);
+ assert.deepEqual(result,{status:'accepted',reference:'receipt'});
+});

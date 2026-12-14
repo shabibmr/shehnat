@@ -2,7 +2,7 @@
 
 The Flutter Investor app targets web, Android and iOS. It uses BLoC and Cubit for session, access and feature state, GoRouter for navigation, and the shared [Shehnat UI package](../packages/shehnat_ui). Authenticated API requests go to `production/backend` under `/api/v1`. The isolated demo is built from [investor_demo](../investor_demo).
 
-Firebase Google sign-in supplies a verified identity. The backend owns account eligibility, KYC restrictions, route capabilities and financial authorization. Local debug development supports a pasted test token. The app tears down its account-scoped API and financial state when the session changes.
+Firebase Google sign-in supplies a verified identity. The backend owns account eligibility, KYC restrictions, route capabilities and financial authorization. Local debug development supports a pasted test token. Signed Android and iOS Google sign-in on a physical device remains outstanding (roadmap 02.17 and 02.18). The app tears down its account-scoped API and financial state when the session changes.
 
 The merged app supports registration and KYC submission, approved shipment discovery, reviewed contributions, versioned portfolio/progress reads, posted returns, wallet and deposit history, reviewed withdrawal requests, an inbox and authorized equity statements. The [roadmap](TASKS.md) records remaining work and acceptance for each of the 18 parent tasks.
 

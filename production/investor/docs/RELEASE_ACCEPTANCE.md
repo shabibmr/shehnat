@@ -2,6 +2,23 @@
 
 Audit date: 12 December 2026. Audited main: `ab0c1e1dac05f14e84365b8d284edb6b4ee465ca`. The source includes merged PRs #90 (Backend 139–142), #89 (Investor 143) and #87 (Admin 144–145). PR #91 adds the Deal Broker foundation. The other two changes since Issue #93's baseline concern Admin. Release decision: **blocked**.
 
+## Batch 01 engineering baseline
+
+PR #96 head `729714683b506c8c16a9befe620468f7976023a8` is the verified Batch 01 engineering baseline. This reconciliation is based on main `a9b768bd3acb35f2553dc9e1a5be38d0cefd53eb`.
+
+| Check | Exact run and result |
+|---|---|
+| Production investor validation | [49003632968](https://github.com/shabibmr/shehnat/actions/runs/49003632968) passed on that head. |
+| Investor native build smoke | [49003632975](https://github.com/shabibmr/shehnat/actions/runs/49003632975) passed on that head. |
+
+This pull request's own head, filled after the exact-head CI check:
+
+| Head SHA | Production investor validation | Investor native build smoke |
+|---|---|---|
+| `770033e810d0e725aee83510c96d83b9864e68fa` | [49403468157](https://github.com/shabibmr/shehnat/actions/runs/49403468157) passed. Web gate job 152061597748 printed `Final platform acceptance gate PASSED`. | [49403468269](https://github.com/shabibmr/shehnat/actions/runs/49403468269) passed Android job 152059537562, iOS job 152059537695, and native gate job 152069281499. |
+
+Staging UAT: pending. Production release: pending. Release decision remains **blocked**.
+
 ## Verified engineering baseline
 
 PR #89 head `e60ade6dee1f21947652a942f2cbde14b0352764` merged at `71efd6e99492855f26648d8bc7c1a7a22af00911`. All 11 pull request workflows passed:
