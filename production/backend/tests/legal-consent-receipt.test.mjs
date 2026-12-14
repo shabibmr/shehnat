@@ -78,10 +78,26 @@ test('restricted legal HTTP lifecycle preserves immutable receipts, actor isolat
   const createUser=async(token,type)=>(await owner.query("INSERT INTO public.users(email,password_hash,account_type,status,oidc_issuer,oidc_subject) VALUES($1,'!ci',$2,'active',$3,$4) RETURNING id",[token+'@example.invalid',type,issuer,token])).rows[0].id;
   const publisher=await createUser(randomUUID(),'staff'),actorId=await createUser(subject,'customer'),otherId=await createUser(other,'customer');
   await owner.query("INSERT INTO public.user_roles(user_id,role_id) SELECT $1,id FROM public.roles WHERE code='owner'",[publisher]);
+  // Exercise the accepted operator-only commands on disposable CI data, not direct document writes.
+  const admin=async(actor,operation,payload,key)=> (await owner.query(
+   'SELECT public.legal_admin_command($1,$2,$3::jsonb,$4,$5) result',
+   [actor,operation,JSON.stringify(payload),key,randomUUID()])).rows[0].result;
   const makeRevision=async(revision,body)=>{
    const contentHash=createHash('sha256').update(body,'utf8').digest('hex');
-   const id=(await owner.query("INSERT INTO public.legal_documents(code,locale,revision,title,body,content_hash,created_by) VALUES($1,'en',$2,'Synthetic CI only',$3,$4,$5) RETURNING id",[code,revision,body,contentHash,publisher])).rows[0].id;
-   await owner.query("UPDATE public.legal_documents SET status='published',published_by=$2,effective_from=now()-interval '1 day' WHERE id=$1",[id,publisher]);
+   const payload={code,locale:'en',title:'Synthetic CI only',body},draftKey=randomUUID();
+   const draft=await admin(publisher,'legal.draft',payload,draftKey);
+   assert.equal(draft.operation,'legal.draft');
+   assert.deepEqual(await admin(publisher,'legal.draft',payload,draftKey),draft);
+   await assert.rejects(admin(publisher,'legal.draft',{...payload,body:body+' changed'},draftKey),e=>e.code==='40001');
+   const id=draft.id,publication={documentId:id,contentHash},publishKey=randomUUID();
+   const unpublished=(await owner.query('SELECT status,revision FROM public.legal_documents WHERE id=$1',[id])).rows[0];
+   assert.deepEqual(unpublished,{status:'draft',revision});
+   await assert.rejects(admin(otherId,'legal.publish',publication,randomUUID()),e=>e.code==='42501');
+   await assert.rejects(admin(publisher,'legal.publish',{...publication,contentHash:'0'.repeat(64)},randomUUID()),e=>e.code==='40001');
+   const published=await admin(publisher,'legal.publish',publication,publishKey);
+   assert.deepEqual(published,{id,operation:'legal.publish'});
+   assert.deepEqual(await admin(publisher,'legal.publish',publication,publishKey),published);
+   assert.equal((await owner.query('SELECT count(*)::int n FROM public.audit_logs WHERE entity_id=$1 AND actor_id=$2 AND action IN (\'legal.draft.create\',\'legal.publish\')',[id,publisher])).rows[0].n,2);
    return {legalDocumentId:id,contentHash};
   };
   const first=await makeRevision(1,'Synthetic disposable consent revision one — café');
@@ -98,8 +114,10 @@ test('restricted legal HTTP lifecycle preserves immutable receipts, actor isolat
   const conflict=await request('POST',accept,subject,{...first,contentHash:'0'.repeat(64)},key);assert.equal(conflict.statusCode,409,conflict.body);
   const otherCurrent=await request('GET',current,other);assert.equal(otherCurrent.statusCode,200,otherCurrent.body);assert.equal(otherCurrent.json().accepted,false);
   const otherHistory=await request('GET',history,other);assert.equal(otherHistory.statusCode,200,otherHistory.body);assert.deepEqual(otherHistory.json(),{items:[],nextBefore:null});
-  await owner.query("UPDATE public.legal_documents SET status='retired',retired_at=now() WHERE id=$1",[first.legalDocumentId]);
   const second=await makeRevision(2,'Synthetic disposable consent revision two');
+  const versions=(await owner.query('SELECT id,revision,status FROM public.legal_documents WHERE code=$1 AND locale=$2 ORDER BY revision',[code,'en'])).rows;
+  assert.deepEqual(versions,[{id:first.legalDocumentId,revision:1,status:'retired'},{id:second.legalDocumentId,revision:2,status:'published'}]);
+  const effectiveSecond=await request('GET',effective);assert.equal(effectiveSecond.statusCode,200,effectiveSecond.body);assert.equal(effectiveSecond.json().id,second.legalDocumentId);assert.equal(effectiveSecond.json().contentHash,second.contentHash);
   const newCurrent=await request('GET',current,subject);assert.equal(newCurrent.statusCode,200,newCurrent.body);assert.equal(newCurrent.json().legalDocumentId,second.legalDocumentId);assert.equal(newCurrent.json().accepted,false);
   const retired=await request('POST',accept,subject,first,randomUUID());assert.equal(retired.statusCode,409,retired.body);
   const replay=await request('POST',accept,subject,first,key);assert.equal(replay.statusCode,200,replay.body);assert.deepEqual(replay.json(),a.json());
@@ -115,5 +133,12 @@ test('restricted legal HTTP lifecycle preserves immutable receipts, actor isolat
   assert.equal((await request('GET',history,other)).statusCode,200);
   assert.equal((await owner.query('SELECT count(*)::int n FROM public.user_consents WHERE user_id=$1',[otherId])).rows[0].n,0);
   await assert.rejects(runtime.query("INSERT INTO public.user_consents(user_id,legal_document_id,request_id) VALUES($1,$2,'bypass')",[otherId,second.legalDocumentId]),e=>e.code==='42501');
+  await assert.rejects(runtime.query("SELECT public.legal_admin_command(NULL,NULL,NULL,NULL,NULL)"),e=>e.code==='42501');
  }finally{await app.close();await runtime.end();await owner.end()}
+});
+
+test('consent receipt uses canonical persisted UUIDs and digest while permitting equivalent request UUID case',()=>{
+ const valid={id:'00000000-0000-7000-8000-00000000000a',legalDocumentId:'00000000-0000-7000-8000-00000000000b',contentHash:digest,acceptedAt:stamp};
+ assert.deepEqual(validateConsentReceipt(valid,valid.legalDocumentId.toUpperCase(),digest),valid);
+ for(const bad of [{...valid,id:valid.id.toUpperCase()},{...valid,legalDocumentId:valid.legalDocumentId.toUpperCase()},{...valid,contentHash:'invalid'}])assert.throws(()=>validateConsentReceipt(bad,valid.legalDocumentId,bad.contentHash),/legal_content_unavailable/);
 });

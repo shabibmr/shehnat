@@ -56,7 +56,7 @@ function singleResult(rows:{result:unknown}[]):unknown{
 
 /** Fail closed on a malformed or misbound DB command result before committing. */
 export function validateConsentReceipt(value:unknown,documentId:string,contentHash:string){
- if(!value||typeof value!=='object'||!('id' in value)||typeof value.id!=='string'||!new RegExp(uuid.pattern).test(value.id)||!('legalDocumentId' in value)||typeof value.legalDocumentId!=='string'||value.legalDocumentId.toLowerCase()!==documentId.toLowerCase()||!('contentHash' in value)||value.contentHash!==contentHash||!('acceptedAt' in value)||!validTime(value.acceptedAt))throw new ApiError(503,'legal_content_unavailable');
+ if(!value||typeof value!=='object'||Array.isArray(value)||!('id' in value)||!validUuid(value.id)||!('legalDocumentId' in value)||!validUuid(value.legalDocumentId)||value.legalDocumentId!==documentId.toLowerCase()||!('contentHash' in value)||!validHash(value.contentHash)||value.contentHash!==contentHash||!('acceptedAt' in value)||!validTime(value.acceptedAt))throw new ApiError(503,'legal_content_unavailable');
  return {id:value.id,legalDocumentId:value.legalDocumentId,contentHash:value.contentHash,acceptedAt:value.acceptedAt};
 }
 export function registerLegalConsent(app:FastifyInstance,pool:Pool,verify:Verify){
