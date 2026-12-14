@@ -16,3 +16,6 @@ test('malformed multi-row claim is not dispatched',async()=>{
  const pool={async query(){return {rows:[event,event]}}};
  await assert.rejects(processOutboxBatch(pool,new Map([['known',async()=>assert.fail('invalid claim dispatched')]]),new AbortController().signal),/invalid outbox claim count/);
 });
+
+test('incomplete durable identity or attempt budget never reaches a handler or finish',async()=>{for(const invalid of [{...event,dedupe_key:''},{...event,lease_token:null},{...event,attempt_count:9},{...event,aggregate_id:''}]){const {pool,calls}=fake([invalid]);await assert.rejects(processOutboxBatch(pool,new Map([['known',async()=>assert.fail('invalid claim dispatched')]]),new AbortController().signal),/invalid outbox claim identity/);assert.equal(calls.length,1)}});
+test('ambiguous finish stops further claiming without speculative completion',async()=>{for(const rows of [[],[{ok:'true'}],[{ok:true},{ok:true}]]){const calls=[];let handled=0;const pool={async query(sql,args){calls.push(args);return {rows:sql.includes('outbox_claim')?[event]:rows}}};await assert.rejects(processOutboxBatch(pool,new Map([['known',async()=>{handled++}]]),new AbortController().signal),/invalid outbox finish outcome/);assert.equal(handled,1);assert.equal(calls.length,2)}});
