@@ -15,16 +15,16 @@ Status: 0/8 accepted at branch creation. Base: a925bd20eb8a1facbf4803882fff325f5
 
 ## Dependencies and ownership
 
-Depends on approved listing and wallet contracts; waiver staging due 15 Dec; financial gates remain closed.
+Depends on approved listing and wallet contracts; waiver staging is required; financial gates remain closed.
 
 Own the feature module or test scope for `funding` under the Deal Broker app. Coordinate shared app/router/config/API changes through the integration branch; do not overwrite other workstreams. Begin independent work against stable contracts and synthetic fixtures; do not bypass dependencies for actual integration or acceptance. Base predates current main: synchronize with main via the integration branch and reverify CI before merging; do not merge directly into main.
 
 ## Applicable legacy requirements (cross-reference only)
 
-- **DB-028 — Deposit payment** → DBR-042–043. (P1; 31 Dec). Exact server amount, balance/shortfall, confirmation, durable idempotency and uncertain-result recovery; gated.
-- **DB-029 — Shareholder deposit waiver** → DBR-044. (P0; 15 Dec staging / 31 Dec complete). Staff-approved locked waiver, treasury stand-in status; no broker override; staging only until authorized.
-- **DB-030 — Funding progress** → DBR-045–048. (P1; 31 Dec). Target, contributions, overdue, funding completion and planned start; no premature purchase.
-- **DB-047 — Cancellation and refund status** → DBR-049. (P1; 31 Dec). Staff cancellation before goods purchased, refund status, holds and reconciliation; no broker cancellation after live.
+- **DB-028 — Deposit payment** → DBR-042–043. (P1). Exact server amount, balance/shortfall, confirmation, durable idempotency and uncertain-result recovery; gated.
+- **DB-029 — Shareholder deposit waiver** → DBR-044. (P0). Staff-approved locked waiver, treasury stand-in status; no broker override; staging only until authorized.
+- **DB-030 — Funding progress** → DBR-045–048. (P1). Target, contributions, overdue, funding completion and planned start; no premature purchase.
+- **DB-047 — Cancellation and refund status** → DBR-049. (P1). Staff cancellation before goods purchased, refund status, holds and reconciliation; no broker cancellation after live.
 
 ## Completion evidence
 

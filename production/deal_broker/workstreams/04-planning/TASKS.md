@@ -22,11 +22,11 @@ Own the feature module or test scope for `planning` under the Deal Broker app. C
 
 ## Applicable legacy requirements (cross-reference only)
 
-- **DB-018 — Shipment editor** → DBR-025,027–030. (P0; 15 Dec). Add/remove shipments before approval, goods costs, expected sales, planned starts, validate amounts and quantities.
-- **DB-019 — Step plan editor** → DBR-026,028. (P0; 15 Dec). Per-shipment ordered steps, owners, durations, costs, stage tags, counterparties, evidence; template copy if supported.
-- **DB-020 — Trade evidence** → DBR-031. (P0; 15 Dec). Buyer purchase order, supplier sales order, certificates and required documents; secure typed evidence.
-- **DB-021 — Terms and server calculations** → DBR-029–032. (P0; 15 Dec). Investor share, deposit, minimum contribution, funding target, expected profit and cycle; authoritative limits and precision.
-- **DB-023 — Preview and submit** → DBR-032–033. (P0; 15 Dec). Immutable revision preview, validation/exposure, duplicate-safe submit and recovery.
+- **DB-018 — Shipment editor** → DBR-025,027–030. (P0). Add/remove shipments before approval, goods costs, expected sales, planned starts, validate amounts and quantities.
+- **DB-019 — Step plan editor** → DBR-026,028. (P0). Per-shipment ordered steps, owners, durations, costs, stage tags, counterparties, evidence; template copy if supported.
+- **DB-020 — Trade evidence** → DBR-031. (P0). Buyer purchase order, supplier sales order, certificates and required documents; secure typed evidence.
+- **DB-021 — Terms and server calculations** → DBR-029–032. (P0). Investor share, deposit, minimum contribution, funding target, expected profit and cycle; authoritative limits and precision.
+- **DB-023 — Preview and submit** → DBR-032–033. (P0). Immutable revision preview, validation/exposure, duplicate-safe submit and recovery.
 
 ## Completion evidence
 

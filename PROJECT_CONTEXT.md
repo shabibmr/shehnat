@@ -18,7 +18,11 @@ Shehnat is a **global** platform that crowd-funds **container export shipments**
 
 ## Status
 
-A working **demo / pilot-stage build**, not production-ready. Not done yet: licences and rules for each market served, real bank integration (USD escrow, payment references, bank feed), KYC/AML screening, tax, currency conversion, PostgreSQL, object storage for documents, notifications, mobile apps, legal text.
+The target is the full Shehnat platform. Every item in the trackers is required; priorities set the order of work only. Do not propose reduced scope or date-based phases. Financial safeguards and approval gates still apply.
+
+A **Demo account** is a type of login: the person uses the app, but no real money is involved.
+
+The platform is being built in `production/` and `database/`. It is not production-ready. The old prototype in `Demo/` does not have: licences and rules for each market served, real bank integration (USD escrow, payment references, bank feed), KYC/AML screening, tax, currency conversion, PostgreSQL, object storage for documents, notifications, mobile apps, legal text.
 
 ## Who uses it
 
@@ -43,9 +47,11 @@ Listing status: `pending_review → awaiting_deposit → live → completed` (or
 - A **blocked list** (`BLOCKED_COUNTRIES`, default `CU,IR,KP,SY`, a placeholder for compliance to replace) stops people and businesses living or registered there, listings sourced from or sold into there, and payouts to banks there.
 - The public `GET /meta` endpoint gives the web app its countries, limits, rules and currency.
 
-## Tech
+## Tech (old prototype in `Demo/`)
 
-- **Location:** everything is in `Demo/`. The repo root is not a git repo.
+This section and "Run it" describe the old prototype only, not `production/`.
+
+- **Location:** `Demo/`.
 - **Backend** (`Demo/backend/`): Node ≥ 22.13, **zero third-party dependencies** (`node:http`, `node:sqlite`, `node:crypto`, `node:test`). Do not add npm packages.
 - **Frontend** (`Demo/frontend/`): plain ES modules, no build step, served by the backend under a strict CSP (no inline scripts or handlers). 18 screens, 3 visual themes, English only.
 - **Backend modules:** `auth`, `applications` (KYC and manager registration, documents), `listings`, `settlement` (pure profit maths), `wallet` (withdrawals, webhook, staff, audit endpoints), `ledger`, `countries`. Supporting files: `server`, `db`, `config`, `perms`, `audit`, `util`, `seed`.

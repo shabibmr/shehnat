@@ -6,15 +6,14 @@ This is the consolidated engineering backlog, not a production release certifica
 ## Status convention
 - [x] means the specifically named deliverable is implemented or authored; where it says tested, the corresponding test result was verified.
 - [ ] means remaining work, including validation of authored features. A checked implementation item does not imply security, policy or production acceptance.
-- Priorities: P0 release blocker / immediate dependency; P1 core functionality; P2 enhancement or later operational work. Priorities are proposed, subject to project owner confirmation.
+- Priorities: P0 release blocker / immediate dependency; P1 core functionality; P2 enhancement and operational work. Priorities set the order of work only: the target is the full Shehnat platform and every item is required. Priorities are proposed, subject to project owner confirmation.
 
 ## Delivery scope and milestones
 - [x] Document management-level scope for Investor App and Deal Broker App (iOS, Android, web), Admin App (web).
 - [x] Document internal ledger wallet/escrow, Sharia-compliant operating context and separate financial rules specification.
 - [ ] P0 Confirm mapping of business Deal Broker to manager role and exact responsibilities.
-- [ ] P0 Deliver and obtain acceptance for Investor App, minimal Admin and minimal Deal Broker by 15 December 2026 (target, not achieved).
-- [ ] P0 Deliver and obtain acceptance for complete Deal Broker and Admin by 31 December 2026 (target, not achieved).
-- [ ] Reconfirm delivery scope and dates against actual readiness; no live financial operation merely to meet schedule.
+- [ ] P0 Deliver and obtain acceptance for the full Shehnat platform: Investor App, Deal Broker App and Admin App.
+- [ ] No live financial operation before its approval gates are met.
 
 ## 1. Requirements, architecture and database
 - [x] Consolidated business requirements, project context, glossary and architecture decisions.
@@ -219,8 +218,8 @@ This is the consolidated engineering backlog, not a production release certifica
 - [ ] P0 Audit existing Demo/ and MockUI/ assets; preserve demo, decide reusable Flutter architecture and actual production client repository.
 - [ ] P0 Flutter responsive app foundation, navigation, auth, environment config, API client, state management, secure token storage, localization and error/loading handling.
 - [ ] P0 Investor App iOS/Android/web: login, profile/KYC, upload, review status, discovery/detail, wallet, investment, portfolio, shipment progress, returns and notifications.
-- [ ] P0 Minimal Admin web: login/MFA, users/KYC review, assignment/checks/decision, manager registration, listing review, master data.
-- [ ] P0 Minimal Deal Broker App iOS/Android/web: registration/profile, listing creation and shipment planning, submission/status.
+- [ ] P0 Admin web: login/MFA, users/KYC review, assignment/checks/decision, manager registration, listing review, master data.
+- [ ] P0 Deal Broker App iOS/Android/web: registration/profile, listing creation and shipment planning, submission/status.
 - [ ] P1 Complete Admin: role/config/workflow management, market assessment, finance/treasury/refund/withdrawal/settlement queues, audit, operations dashboard.
 - [ ] P1 Complete Deal Broker: revised terms acceptance, wallet/deposit, shipment operations, expense/evidence/receipt tracking, incident management, settlement views.
 - [ ] P0 Client integration against staging APIs; accessibility, responsive layouts, localization, device/browser matrix, error recovery.
@@ -234,7 +233,7 @@ Reviewed `feat/admin-web-scaffold` at `c9f6194848a449e69cc35d996dd3a9cb67f1dcbe`
 - [ ] P0 Reconcile branch-recorded workflow decisions with main: final Reject vs resubmittable Return, owner-only registration reopen, assigned-reviewer Deal Broker approval with default exposure and owner override, active reviewer picker.
 - [ ] P0 Reconcile and implement staging shareholder/deposit-waiver scope, owner master-data edits and audited staff provisioning; keep production financial gates closed pending approval. Existing main policy tasks remain open.
 
-## 12b. Backend work the 15 Dec Admin depends on (handoff, 2026-12-10)
+## 12b. Backend work the Admin depends on (handoff, 2026-12-10)
 The Admin web app (`production/admin`, branch `feat/admin-web-scaffold`) and its decisions D1–D14 are tracked in [production/admin/TASKS.md](production/admin/TASKS.md). The Admin session does not change `production/backend` or `database/`; these items are for the backend session. GLOSSARY.md now defines Deal Broker (legacy code name: manager/company), Returned and a final Rejected.
 - [ ] P0 **Reject final / Return resubmittable (D2, D3).** Today both `reject` and `return` set `applications.status='rejected'` (migrations 023, 024) and allow resubmission. Add a distinct returned state: only returned registrations and Listings can be edited and resubmitted; rejected ones are final. Add an owner-only reopen of a rejected registration with a required reason, audited.
 - [ ] P0 **Reviewer approves Deal Broker registrations (D7).** Approval currently requires the owner, `tradingVerified` and an explicit `exposureLimitCents` (`owner_verification_and_exposure_required`). Let any assigned reviewer with `application.approve` approve; default the Exposure limit to setting `manager.default_exposure_limit` (seed it); accept a different value only from the owner; include `defaultExposureLimitCents` in `GET /staff/manager-applications/:id`.

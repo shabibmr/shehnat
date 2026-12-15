@@ -45,7 +45,7 @@ The Admin shows a **Final** warning whenever Reject is selected, and every decis
 1. Check the **Terms**, the **Parties and totals**, and each Shipment's goods and Step plan. If the panel says the plan total does not equal the funding target, Return the Listing unless the difference is explained.
 2. Record a **market assessment**: today's market price for the goods, an outcome, and your reasoning. Approval needs an acceptable assessment and an effective financial rule.
 3. Decide: approve, return or reject. Approval opens the Listing's escrow and waits for the Deal Broker deposit.
-4. **Revised terms** (31 Dec): instead of returning a Listing, you will be able to propose changed terms for the Deal Broker to accept.
+4. **Revised terms** (not yet built): instead of returning a Listing, you will be able to propose changed terms for the Deal Broker to accept.
 
 ## 6. Shareholder Listings **(coming)**
 

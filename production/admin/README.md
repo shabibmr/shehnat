@@ -1,6 +1,6 @@
 # Shehnat Admin (web)
 
-The minimal staff Admin for the production backend: React 19, Vite and strict TypeScript. It covers the 15 December minimal Admin scope, which is reviewing identity KYC, Deal Broker registrations and listings. "Deal Broker" is the product term; the API and database still call it "manager" (see GLOSSARY.md).
+The staff Admin for the production backend: React 19, Vite and strict TypeScript. It currently covers reviewing identity KYC, Deal Broker registrations and listings. "Deal Broker" is the product term; the API and database still call it "manager" (see GLOSSARY.md).
 
 ## Run it
 

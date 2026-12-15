@@ -2,9 +2,17 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Target
+
+The target is the full Shehnat platform. Every item in the trackers is required; priorities set the order of work only. Do not propose reduced scope or date-based phases. Financial safeguards and approval gates still apply.
+
+A **Demo account** is a type of login: the person uses the app, but no real money is involved.
+
 ## Project
 
-Shehnat: a global profit-sharing container-export investment platform, operated from the UAE, with every amount in US dollars. Investors anywhere fund shipments, managers anywhere (a business or an individual trader) list them, and staff (owner / reviewer / ops / finance) review, run and settle them. Goods can be sourced in any country and sold to a buyer in any other. All code lives in `Demo/`:
+Shehnat: a global profit-sharing container-export investment platform, operated from the UAE, with every amount in US dollars. Investors anywhere fund shipments, managers anywhere (a business or an individual trader) list them, and staff (owner / reviewer / ops / finance) review, run and settle them. Goods can be sourced in any country and sold to a buyer in any other. The platform is built in `production/` (apps, backend) and `database/` (PostgreSQL).
+
+`Demo/` is the old prototype. The Commands, Backend architecture, Tests and Frontend architecture sections below describe it only:
 
 - `Demo/backend/` — Node API, **zero third-party dependencies** (built-in `node:http`, `node:sqlite`, `node:crypto`, `node:test`). Requires Node >= 22.13. Do not add npm packages.
 - `Demo/frontend/` — dependency-free web app (plain ES modules, no build step) for all three roles, served by the backend.

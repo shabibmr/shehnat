@@ -21,9 +21,9 @@ Own the feature module or test scope for `approvals` under the Deal Broker app. 
 
 ## Applicable legacy requirements (cross-reference only)
 
-- **DB-024 — Listing review and details** → DBR-034–036,039,041. (P0; 15 Dec). History, return reason, editable returned draft, final rejection, approval and frozen revision.
-- **DB-026 — Revised terms** → DBR-037–038,040. (P1; 31 Dec). Immutable offer and diff, accept/decline with version and recovery; acceptance requires fresh approval, decline returns listing; expiry.
-- **DB-027 — Withdrawal before live** → DBR-040. (P1; 31 Dec). Authorized withdrawal, reason/deadline and final state; no money movement; distinguish staff cancellation.
+- **DB-024 — Listing review and details** → DBR-034–036,039,041. (P0). History, return reason, editable returned draft, final rejection, approval and frozen revision.
+- **DB-026 — Revised terms** → DBR-037–038,040. (P1). Immutable offer and diff, accept/decline with version and recovery; acceptance requires fresh approval, decline returns listing; expiry.
+- **DB-027 — Withdrawal before live** → DBR-040. (P1). Authorized withdrawal, reason/deadline and final state; no money movement; distinguish staff cancellation.
 
 ## Completion evidence
 

@@ -1,6 +1,6 @@
 # Investor App delivery roadmap
 
-**Delivery target:** 15 December 2026 — Investor App (iOS, Android, web).  
+**Delivery target:** the full Shehnat platform, including the Investor App (iOS, Android, web).  
 **Audit date:** 12 December 2026. **Audited main:** `ab0c1e1dac05f14e84365b8d284edb6b4ee465ca`. PR #89 core engineering is merged. Issue #93 Batch 01 is tracked in the [completion plan](COMPLETION_PLAN.md).
 **Release acceptance:** Open. Engineering implementation, CI, integration and staging acceptance are independent.
 
