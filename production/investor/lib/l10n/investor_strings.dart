@@ -96,7 +96,7 @@ class InvestorStrings {
   String get unread => 'Unread';
   String get read => 'Read';
   String get markAsRead => 'Mark as read';
-  String get loadOlderNotifications => 'Load older notifications';
+  String get loadOlderNotifications => 'Load more notifications';
   String get notificationScope => 'Detailed notification templates and external delivery are not available yet. Check the relevant account screens for current status.';
   String ledgerReference(String id) => 'Ledger $id';
   String unreadCount(String count) => 'Unread: $count';

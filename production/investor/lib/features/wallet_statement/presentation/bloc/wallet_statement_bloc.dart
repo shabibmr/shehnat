@@ -66,7 +66,8 @@ final class WalletStatementBloc extends Bloc<WalletStatementEvent, WalletStateme
         throw const FormatException('Wallet page exceeds the requested limit');
       }
       final totals = page.totals;
-      if ((totals != null && !totals.matches(period)) ||
+      if ((period != null && totals == null) ||
+          (totals != null && !totals.matches(period)) ||
           (more && current.totals?.identity != totals?.identity)) {
         throw ApiException(409,'financial_snapshot_changed');
       }

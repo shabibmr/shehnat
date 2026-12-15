@@ -64,7 +64,7 @@ final class InboxCubit extends Cubit<InboxState> {
             throw const FormatException('Non-advancing notification page');
           }
           if(unread&&item.readAt!=null)throw const FormatException('Unexpected read item');
-          if(!more&&merged.containsKey(item.id))throw const FormatException('Repeated notification');
+          if(merged.keys.any((existing)=>existing.toLowerCase()==key))throw const FormatException('Repeated notification');
           merged[item.id]=item;
           previous=key;
         }
@@ -97,7 +97,8 @@ final class InboxCubit extends Cubit<InboxState> {
     try{
       final result=await api.markNotificationRead(id);
       final readAt=reqString(result,'readAt');
-      if(reqString(result,'id')!=id||DateTime.tryParse(readAt)==null){
+      InboxItem.validateTimestamp(readAt);
+      if(reqString(result,'id')!=id){
         throw const FormatException('Invalid read receipt');
       }
       if(!_active||gen!=_generation)return;

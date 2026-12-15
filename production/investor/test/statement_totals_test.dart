@@ -32,6 +32,16 @@ WalletTransactions read(Map<String, dynamic> changes) =>
     });
 
 void main() {
+  test('dated statement without authoritative totals fails closed', () async {
+    final bloc = WalletStatementBloc(({limit, before, kind, direction, period}) async =>
+      WalletTransactions(items: [row(3)], nextCursor: null));
+    addTearDown(bloc.close);
+    final result = await settled(bloc, WalletStatementFilterChanged(period: period));
+    expect(result.items, isEmpty);
+    expect(result.totals, isNull);
+    expect(result.error, isA<ApiException>());
+  });
+
   test('exact cents, date, count, snapshot and hold fields are validated', () {
     expect(read({}).totals!.closing, '9007199254741293');
     for (final invalid in <Map<String, dynamic>>[

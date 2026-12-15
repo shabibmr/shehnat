@@ -37,6 +37,9 @@ void main() {
     expect(accessRedirect(null, '/profile/equity/treasury'), '/profile');
     expect(accessRedirect(null, '/profile/bank-accounts'), '/profile');
     expect(redirectFor(signedOut, '/profile/bank-accounts'), '/welcome');
+    expect(redirectFor(signedOut, '/profile/documents'), '/welcome');
+    expect(redirectFor(restoring, '/profile/documents'), '/welcome');
+    expect(redirectFor(signedIn, '/profile/documents'), isNull);
     expect(redirectFor(signedIn, '/wallet'), isNull);
   });
 
