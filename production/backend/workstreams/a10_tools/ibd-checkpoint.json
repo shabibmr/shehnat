@@ -42,7 +42,9 @@
     "a04": "3d27888f7411e0a479af081db49abacb435630db",
     "a06": "c26ccd5b839f035082c95c16c00295b0d58ee255",
     "a07": "c391409e8f5746071ccc97322be1d0e2dd7ecfdb",
-    "a09": "1dc84369b7a0cde37b74d353040691310eda9ac2"
+    "a09": "1dc84369b7a0cde37b74d353040691310eda9ac2",
+    "secure_listing": "e4d2dd9d633f2c9ffaa581592f70917859615c5c",
+    "clamav": "d46251522e444fa0e23d9aa0af0dfdb9865b87f8"
   },
   "active_writers": [
     {
@@ -116,8 +118,45 @@
       "id": "IBD-26",
       "owner": "A04",
       "requirement": "Secure approved shipment/investment documents and historical versions",
-      "review": "unverified",
-      "comparisons": []
+      "review": "Historical staff listing-review evidence SQL and regression retained identically; HTTP authorization, clean linked evidence, integrity checks and negative regressions retained in inspected main paths. This does not establish Investor-specific approved historical document access.",
+      "comparisons": [
+        {
+          "path": "database/migrations/052_listing_evidence_access.sql",
+          "historical": "secure_listing",
+          "current": "main",
+          "historical_head": "e4d2dd9d633f2c9ffaa581592f70917859615c5c",
+          "current_head": "0be2f5ab36c241908fae6ffb8e8f771539ead5d6",
+          "historical_blob": "5e35617ff1dc91dba925fcac1293d9236f6e7a05",
+          "current_blob": "5e35617ff1dc91dba925fcac1293d9236f6e7a05"
+        },
+        {
+          "path": "database/tests/052_listing_evidence_smoke.sql",
+          "historical": "secure_listing",
+          "current": "main",
+          "historical_head": "e4d2dd9d633f2c9ffaa581592f70917859615c5c",
+          "current_head": "0be2f5ab36c241908fae6ffb8e8f771539ead5d6",
+          "historical_blob": "c27f5917a652e687e79eaf552c1d5ac3c87962b7",
+          "current_blob": "c27f5917a652e687e79eaf552c1d5ac3c87962b7"
+        },
+        {
+          "path": "production/backend/src/listing-review.ts",
+          "historical": "secure_listing",
+          "current": "main",
+          "historical_head": "e4d2dd9d633f2c9ffaa581592f70917859615c5c",
+          "current_head": "0be2f5ab36c241908fae6ffb8e8f771539ead5d6",
+          "historical_blob": "dc8ee8ce1e0bb2940bd9475742d1aa9c2a984dfa",
+          "current_blob": "0f67dffaec6bd350247d60804044a55d3c08201c"
+        },
+        {
+          "path": "production/backend/tests/listings.test.mjs",
+          "historical": "secure_listing",
+          "current": "main",
+          "historical_head": "e4d2dd9d633f2c9ffaa581592f70917859615c5c",
+          "current_head": "0be2f5ab36c241908fae6ffb8e8f771539ead5d6",
+          "historical_blob": "54fa95161cef5715356a388e5b9a74498673d6f6",
+          "current_blob": "4f0054388fac80d552965eb5ef77f20c08b348a1"
+        }
+      ]
     },
     {
       "id": "IBD-01",
@@ -367,7 +406,7 @@
       "id": "IBD-M5",
       "owner": "A09",
       "requirement": "Verified applied migration inventory, restricted roles, backups/restore, provenance, monitoring, exact-main CI/browser and staging UAT. No live migration or release authorization.",
-      "review": "A09 readiness assertions inspected; BE-26-R1 ACL fingerprint orders column ACL by cluster-local role OID; existing A09 request 7717117762; actual two-cluster acceptance open A09 candidate d1a8c91950e66ab871b81df4a6ba5889a28038d5 adds isolated restore harness blob ff99bd74dd3a32e4fdc48f66138d5a626047d51f and guard tests fc40a8aabf17c815c95de7245866f3046371d5c6. Backend job 152145674556 run 49428084648 passed 301/301 zero skipped, including operational healthy sample does not claim readiness or delivery. Real two-cluster execution not established by inspected log. Shared fingerprint and operator restore open. A09 comment 7718393791 reports six local restore guard tests passed against matching blobs; not independently executed by A10. PostgreSQL binaries reportedly absent; real PG17/18 execution and shared restore integration already requested in B01 comment 7718362660.",
+      "review": "A09 readiness assertions inspected; BE-26-R1 ACL fingerprint orders column ACL by cluster-local role OID; existing A09 request 7717117762; actual two-cluster acceptance open A09 candidate d1a8c91950e66ab871b81df4a6ba5889a28038d5 adds isolated restore harness blob ff99bd74dd3a32e4fdc48f66138d5a626047d51f and guard tests fc40a8aabf17c815c95de7245866f3046371d5c6. Backend job 152145674556 run 49428084648 passed 301/301 zero skipped, including operational healthy sample does not claim readiness or delivery. Real two-cluster execution not established by inspected log. Shared fingerprint and operator restore open. A09 comment 7718393791 reports six local restore guard tests passed against matching blobs; not independently executed by A10. PostgreSQL binaries reportedly absent; real PG17/18 execution and shared restore integration already requested in B01 comment 7718362660. Historical ClamAV three-file scope superseded by strengthened main scanner/storage integrity and reproducible build safeguards; operational scanner availability not established.",
       "comparisons": [
         {
           "path": "production/backend/src/readiness-probe.ts",
@@ -377,6 +416,33 @@
           "current_head": "1dc84369b7a0cde37b74d353040691310eda9ac2",
           "historical_blob": "0491a288f6fd1923efb4fe5e33c404341e64f077",
           "current_blob": "59c8a02343f25278dc9917046e1099898aad6636"
+        },
+        {
+          "path": "production/backend/Dockerfile.staging",
+          "historical": "clamav",
+          "current": "main",
+          "historical_head": "d46251522e444fa0e23d9aa0af0dfdb9865b87f8",
+          "current_head": "0be2f5ab36c241908fae6ffb8e8f771539ead5d6",
+          "historical_blob": "ca67bad26cd7032539dd719c6a83ee8821cf7c17",
+          "current_blob": "ea9e52204f5d713f89ebeec153c62783d142025a"
+        },
+        {
+          "path": "production/backend/scripts/scanner-smoke.mjs",
+          "historical": "clamav",
+          "current": "main",
+          "historical_head": "d46251522e444fa0e23d9aa0af0dfdb9865b87f8",
+          "current_head": "0be2f5ab36c241908fae6ffb8e8f771539ead5d6",
+          "historical_blob": "e89c1abe8386ee8d9b23fa536e11326c3f6e66d5",
+          "current_blob": "7830bae858a1ce2971a9d52ad9cb514972253f0e"
+        },
+        {
+          "path": "production/backend/tests/scanner-security.test.mjs",
+          "historical": "clamav",
+          "current": "main",
+          "historical_head": "d46251522e444fa0e23d9aa0af0dfdb9865b87f8",
+          "current_head": "0be2f5ab36c241908fae6ffb8e8f771539ead5d6",
+          "historical_blob": "9d7bcdcea0f46c807674251e3b046c8500addb2e",
+          "current_blob": "e89c63dc9f4b6b18eee03212a2956469d3d222bd"
         }
       ]
     }
