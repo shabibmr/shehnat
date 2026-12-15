@@ -217,7 +217,7 @@
       "id": "IBD-12",
       "owner": "A04",
       "requirement": "Account-wide realized return aggregate",
-      "review": "account aggregate not established by projection validation",
+      "review": "A04 and B01 integrated investor-read.ts identical blob b52615f373059535a576dd38c5491c0bf80c1707; portfolio summary contains no realized aggregate; existing A04 request 7709400404 and B01 response 7717069465 specify exact actor-scoped same-snapshot aggregate; A07 concurrence and contract approval remain open.",
       "comparisons": []
     },
     {
@@ -231,14 +231,14 @@
       "id": "IBD-23",
       "owner": "A07",
       "requirement": "Individual ledger-entry detail under own journal",
-      "review": "unverified",
+      "review": "A03 #150 wallet.ts 9c14a3d0e70469ac3463c90f6ee67f7ddbf43227 provides actor-bound posted wallet journal aggregation, not individual ledger-entry detail under owned journal. Other domain routes and historical tests remain to be inspected.",
       "comparisons": []
     },
     {
       "id": "IBD-24",
       "owner": "A07",
       "requirement": "Authoritative date-bound statements, PDF/CSV export and verifiable identity",
-      "review": "A07 internal statement serializer and exact-cent tests inspected; actor-scoped producer/HTTP integration pending, existing B01 handoffs 7717068065/7717068749/7717069465",
+      "review": "A03 #150 wallet-period.ts c72fa6f4cca5f864b55e864fa83c2055c1ada65c computes actor-party scoped net journal totals and page in one SQL statement; wallet.ts 9c14a3d0e70469ac3463c90f6ee67f7ddbf43227 exposes authenticated date-bound transaction page, not authoritative full statement export. Fingerprint includes IDs/totals not complete row content. A07 serializer/export and B01 existing coordination 7717068065/7717068749/7717069465; full unfiltered snapshot, current eligibility and HTTP export acceptance open.",
       "comparisons": []
     },
     {
