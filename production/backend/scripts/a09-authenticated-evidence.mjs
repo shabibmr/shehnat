@@ -60,7 +60,7 @@ function trustAnchor(anchor){
  * after canonicalization. The policy is not taken from the envelope.
  */
 export function authenticateRecord({kind,record,envelope,anchor}){
- require(kind==='audit'||kind==='reproduction'||kind==='os-advisory'||kind==='artifact-provenance'||kind==='monitoring-observation'||kind==='alert-receipt','EVIDENCE_KIND');
+ require(kind==='audit'||kind==='reproduction'||kind==='os-advisory'||kind==='artifact-provenance'||kind==='monitoring-observation'||kind==='alert-receipt'||kind==='recovery','EVIDENCE_KIND');
  require(obj(record)&&exact(envelope,['payload','signature']),'ENVELOPE');
  const trusted=trustAnchor(anchor);
  const payload=b64(envelope.payload,8*1024*1024);

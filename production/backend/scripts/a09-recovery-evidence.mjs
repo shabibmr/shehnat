@@ -12,9 +12,8 @@ export function verifyRecoveryEvidence({records,envelopes,policy,nowMs,maxAgeMs}
  const authenticate=createConfiguredEvidenceAuthenticator(policy);
  for(let i=0;i<records.length;i++){
   const record=records[i],envelope=envelopes[i];
-  // Recovery reports reuse the reproduction evidence purpose, explicitly scoped
-  // by signed format and script identity. No unsigned evidence is credited.
-  authenticate({kind:'reproduction',record,envelope,keyFingerprint:policy.keyFingerprints?.[i],nowMs});
+  // Recovery has its own signed purpose; reproduction signatures are never accepted.
+  authenticate({kind:'recovery',record,envelope,keyFingerprint:policy.keyFingerprints?.[i],nowMs});
   const r=JSON.parse(Buffer.from(envelope.payload,'base64url').toString('utf8')).record;
   check(r.format==='shehnat-a09-recovery-v1'&&r.revision===policy.revision&&r.scriptSha256===policy.scriptSha256,'RECOVERY_BINDING');
   check(typeof r.runId==='string'&&/^[1-9][0-9]{0,19}$/.test(r.runId)&&!runs.has(r.runId),'RECOVERY_RUN');
