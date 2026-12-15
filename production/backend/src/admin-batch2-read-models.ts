@@ -33,6 +33,42 @@ export function validateTreasuryExposure(value:unknown){
  if(x.coverage!=='recorded_principal_only_not_certified'||typeof x.asOf!=='string'||!Number.isFinite(Date.parse(x.asOf)))throw Error('invalid treasury exposure projection');
  return x;
 }
+// Migration 145 emits a bounded, ordered server-effective schedule projection.
+export function validateOperationsOverdue(value:unknown){
+ const invalid=()=>{throw Error('invalid operations overdue projection')};
+ const record=(v:unknown):Record<string,unknown>=>{
+  if(!v||typeof v!=='object'||Array.isArray(v))return invalid();
+  return v as Record<string,unknown>;
+ };
+ const timestamp=(v:unknown):number=>{
+  if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/.test(v)||!Number.isFinite(Date.parse(v)))return invalid();
+  const y=Number(v.slice(0,4)),m=Number(v.slice(5,7)),d=Number(v.slice(8,10));
+  const days=[31,y%4===0&&(y%100!==0||y%400===0)?29:28,31,30,31,30,31,31,30,31,30,31];
+  if(y===0||m<1||m>12||d<1||d>days[m-1]||Number(v.slice(11,13))>23)return invalid();
+  return Date.parse(v);
+ };
+ const page=record(value);
+ const asOf=timestamp(page.asOf);
+ if(page.basis!=='server_effective_schedule'||!Array.isArray(page.items)||page.items.length>100||
+  typeof page.hasMore!=='boolean'||(page.hasMore&&page.items.length!==100))return invalid();
+ let previous='';
+ for(const item of page.items){
+  const row=record(item);
+  if(typeof row.listingId!=='string'||!new RegExp(uuid.pattern).test(row.listingId)||
+   typeof row.shipmentId!=='string'||!new RegExp(uuid.pattern).test(row.shipmentId)||
+   typeof row.listingName!=='string'||typeof row.shipmentName!=='string'||
+   typeof row.listingLate!=='boolean'||typeof row.lateStepCount!=='string'||!/^(?:0|[1-9][0-9]*)$/.test(row.lateStepCount))return invalid();
+  const key=row.listingId.toLowerCase()+':'+row.shipmentId.toLowerCase();
+  const late=BigInt(row.lateStepCount);
+  if(key<=previous||(!row.listingLate&&late===0n))return invalid();
+  if(row.listingExpectedAt!==null)timestamp(row.listingExpectedAt);
+  // Preserve server-defined late flags; do not infer lateness from client clocks.
+  if(late===0n&&row.earliestLateStepAt!==null)return invalid();
+  if(row.earliestLateStepAt!==null&&timestamp(row.earliestLateStepAt)>asOf)return invalid();
+  previous=key;
+ }
+ return page;
+}
 export function registerAdminBatch2ReadModels(app:FastifyInstance,pool:Pool,verify:Verify){
  const routes=[
  {path:'/api/v1/staff/cancellations',schema:{security,querystring,response:adminBatch2ReadResponses.discovery},query:'SELECT public.staff_cancellation_discovery($1,$2) result',treasury:true,listing:false,offset:true},
@@ -43,6 +79,6 @@ export function registerAdminBatch2ReadModels(app:FastifyInstance,pool:Pool,veri
   const a=await actor(req,pool,verify);if(d.treasury)staff(a,'treasury.manage');else if(a.account_type!=='staff')throw new ApiError(403,'staff_required');
   reply.header('Cache-Control','no-store');
   const args=[a.id,...(d.listing?[req.params.id]:[]),...(d.offset?[Number(req.query.offset??0)]:[])];
-  try{const result=(await pool.query(d.query,args)).rows[0]?.result;return d.path==='/api/v1/staff/reports/treasury-exposure'?validateTreasuryExposure(result):result}catch(e){const code=(e as {code?:string}).code;if(code==='42501')throw new ApiError(403,'forbidden');if(code==='P0002')throw new ApiError(404,'not_found');if(code==='22023')throw new ApiError(400,'invalid_request');throw e}
+  try{const result=(await pool.query(d.query,args)).rows[0]?.result;return d.path==='/api/v1/staff/reports/treasury-exposure'?validateTreasuryExposure(result):d.path==='/api/v1/staff/reports/operations-overdue'?validateOperationsOverdue(result):result}catch(e){const code=(e as {code?:string}).code;if(code==='42501')throw new ApiError(403,'forbidden');if(code==='P0002')throw new ApiError(404,'not_found');if(code==='22023')throw new ApiError(400,'invalid_request');throw e}
  });
 }

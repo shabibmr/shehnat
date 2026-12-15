@@ -56,3 +56,19 @@ test('A04 posted returns enforces descending instant and UUID order at PostgreSQ
   assert.throws(()=>validatePostedReturnsPage(page(items),items.length),/invalid posted returns projection/);
  assert.throws(()=>validatePostedReturnsPage(page([{...row,posted_at:'2026-12-14T05:00:00.1234567Z'}]),1),/invalid posted returns projection/);
 });
+
+import {validateOperationsOverdue} from '../dist/admin-batch2-read-models.js';
+test('A04 operations overdue preserves authoritative schedule flags and rejects inconsistent page evidence',()=>{
+ const stamp='2026-12-14T05:00:00.123456+00:00';
+ const item={listingId:uuid(1),listingName:'Trade',shipmentId:uuid(2),shipmentName:'Shipment',listingLate:false,listingExpectedAt:null,lateStepCount:'1',earliestLateStepAt:stamp};
+ const good={items:[item],hasMore:false,asOf:stamp,basis:'server_effective_schedule'};
+ assert.deepEqual(validateOperationsOverdue(good),good);
+ assert.doesNotThrow(()=>validateOperationsOverdue({...good,items:[{...item,listingLate:true,lateStepCount:'0',earliestLateStepAt:null}]}));
+ assert.doesNotThrow(()=>validateOperationsOverdue({...good,items:[]}));
+ for(const bad of [{...good,hasMore:true},{...good,basis:'client_estimate'},{...good,asOf:'2026-02-30T05:00:00Z'},
+  {...good,items:[item,item]},{...good,items:[{...item,shipmentId:'bad'}]},
+  {...good,items:[{...item,lateStepCount:'0'}]},{...good,items:[{...item,lateStepCount:1}]},
+  {...good,items:[{...item,earliestLateStepAt:'2026-12-15T05:00:00Z'}]},
+  {...good,items:[{...item,listingExpectedAt:'2026-04-31T05:00:00Z'}]}])
+  assert.throws(()=>validateOperationsOverdue(bad),/invalid operations overdue projection/);
+});
