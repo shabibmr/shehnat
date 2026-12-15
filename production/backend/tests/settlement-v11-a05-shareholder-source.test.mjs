@@ -4,6 +4,7 @@ import {Pool} from 'pg';
 import {readFile} from 'node:fs/promises';
 import {randomUUID} from 'node:crypto';
 import {recoverShareholderWaiverFunding} from '../dist/financial-command-recovery.js';
+import {verifyShareholderDistributionDestinations} from '../dist/shareholder-distribution-destinations.js';
 import {capturePreparationEvidence,reviewPreparationEvidence,captureV11AllocationCandidate,reviewV11AllocationCandidate} from '../dist/settlement-preparation-evidence.js';
 
 const db=process.env.DATABASE_URL,restricted=process.env.RESTRICTED_ONBOARDING_DATABASE_URL;
@@ -17,6 +18,32 @@ test('A05 waiver outcome operator lookup rejects ambiguous and conflicting evide
  assert.deepEqual(await recoverShareholderWaiverFunding(mock([]),intent),{state:'unresolved',receipt:null,executionAuthorized:false});
  for(const rows of [[row,row],[{...row,evidence_matches:false}],[{...row,terms_hash:null}]])await assert.rejects(recoverShareholderWaiverFunding(mock(rows),intent),/evidence conflict/);
  await assert.rejects(recoverShareholderWaiverFunding(mock([]),{...intent,amountCents:'01'}),/invalid treasury intent/);
+});
+
+test('A05 typed distribution destinations reject inconsistent candidates without a database',async()=>{
+ const buyer=id(11),manager=id(12),other=id(13);
+ const calc={state:'calculated',zeroDistribution:false,distributable:'910',manager:'100',fee:'10',treasuryPayout:'700',shareholder:'75',reserve:'25',
+  allocations:[{id:id(21),source:'treasury',partyId:null,payout:'700'}],shareholderBeneficiaries:[{partyId:buyer,amount:'38'},{partyId:manager,amount:'37'}]};
+ const wallet=p=>({id:id(100+Number(p.slice(-2))),code:'wallet:'+p,kind:'wallet',party_id:p,listing_id:null,currency_code:'USD',party_status:'active'});
+ const platform=(kind,code)=>({id:id(200+code.length),code,kind,party_id:null,listing_id:null,currency_code:'USD',party_status:null});
+ const accounts=[wallet(buyer),wallet(manager),platform('treasury','platform:treasury'),platform('reserve','platform:reserve'),platform('revenue','platform:revenue')];
+ const pool=(change={},rows=accounts)=>({async query(sql){
+  assert.match(sql,/^\s*SELECT/);assert.doesNotMatch(sql,/FOR UPDATE|INSERT INTO|UPDATE public|DELETE/);
+  if(/settlement_v11_allocation_candidates/.test(sql))return {rows:[{candidate_hash:'a'.repeat(64),manager_party_id:manager,candidate:{executionEnabled:false,eligibleForApproval:false,shareholderShareBps:7500,buyerPartyId:buyer,managerShareholderPartyId:manager,calculation:{...calc,...change}}}]};
+  return {rows};
+ }});
+ const good=await verifyShareholderDistributionDestinations(pool(),id(1));
+ assert.equal(good.state,'verified');assert.equal(good.distribution.totalCents,'910');assert.equal(good.executionAuthorized,false);
+ await assert.rejects(verifyShareholderDistributionDestinations(pool({shareholderBeneficiaries:[{partyId:other,amount:'75'}]}),id(1)),/beneficiary/);
+ await assert.rejects(verifyShareholderDistributionDestinations(pool({shareholderBeneficiaries:[{partyId:buyer,amount:'38'},{partyId:buyer,amount:'37'}]}),id(1)),/beneficiary/);
+ await assert.rejects(verifyShareholderDistributionDestinations(pool({shareholderBeneficiaries:[{partyId:buyer,amount:'40'},{partyId:manager,amount:'37'}]}),id(1)),/beneficiary total/);
+ await assert.rejects(verifyShareholderDistributionDestinations(pool({distributable:'911'}),id(1)),/conservation/);
+ await assert.rejects(verifyShareholderDistributionDestinations(pool({zeroDistribution:true}),id(1)),/candidate/);
+ await assert.rejects(verifyShareholderDistributionDestinations(pool({reserve:'-1'}),id(1)),/reserve/);
+ await assert.rejects(verifyShareholderDistributionDestinations(pool({},accounts.filter(a=>a.party_id!==manager)),id(1)),/wallet missing/);
+ await assert.rejects(verifyShareholderDistributionDestinations(pool({},[...accounts,wallet(buyer)]),id(1)),/wallet/);
+ await assert.rejects(verifyShareholderDistributionDestinations(pool({},accounts.map(a=>a.kind==='reserve'?{...a,currency_code:'EUR'}:a)),id(1)),/currency/);
+ await assert.rejects(verifyShareholderDistributionDestinations(pool({},accounts.filter(a=>a.kind!=='revenue')),id(1)),/platform account/);
 });
 
 test('A05 genuine shareholder waiver funding, original weights and blocked v1.1 settlement candidate',{skip:!db||!restricted},async()=>{
@@ -110,6 +137,41 @@ test('A05 genuine shareholder waiver funding, original weights and blocked v1.1 
   const c=await captureV11AllocationCandidate(owner,f.maker_id,p.diagnosticId,p.evidenceHash,p.liabilityHash);
   await reviewV11AllocationCandidate(owner,f.checker_id,p.diagnosticId,c.candidateHash,'calculation_checked','Disposable independent calculation review');
   const candidate=c.candidate,calc=candidate.calculation;
+  // SHS-03: typed distribution with verified persisted destinations. Read-only, nonfinancial.
+  {
+   const dest=await verifyShareholderDistributionDestinations(owner,p.diagnosticId);
+   assert.equal(dest.state,'verified');assert.equal(dest.executionAuthorized,false);
+   const d=dest.distribution;
+   assert.equal(d.totalCents,calc.distributable);assert.equal(d.candidateHash,c.candidateHash);
+   assert.match(d.destinationDigest,/^[0-9a-f]{64}$/);
+   assert.deepEqual(await verifyShareholderDistributionDestinations(owner,p.diagnosticId),dest);
+   const walletOf=async party=>(await owner.query("SELECT id,code FROM public.ledger_accounts WHERE kind='wallet' AND party_id=$1",[party])).rows[0];
+   assert.deepEqual(d.lines.filter(x=>x.kind==='shareholder_share').map(x=>({partyId:x.partyId,amount:x.amountCents})),calc.shareholderBeneficiaries);
+   for(const line of d.lines.filter(x=>x.partyId)){const w=await walletOf(line.partyId);assert.equal(line.accountId,w.id);assert.equal(line.accountCode,w.code);}
+   const reserveLine=d.lines.find(x=>x.kind==='reserve');
+   assert.equal(reserveLine.amountCents,calc.reserve);assert.equal(reserveLine.accountCode,'platform:reserve');
+   assert.equal(d.lines.find(x=>x.kind==='treasury_payout').accountCode,'platform:treasury');
+   assert.equal(d.lines.reduce((n,x)=>n+BigInt(x.amountCents),0n),BigInt(calc.distributable));
+   assert.deepEqual(await verifyShareholderDistributionDestinations(owner,randomUUID()),{state:'unresolved',distribution:null,executionAuthorized:false});
+   await assert.rejects(verifyShareholderDistributionDestinations(owner,'not-a-uuid'),/invalid diagnostic/);
+   await assert.rejects(verifyShareholderDistributionDestinations(runtime,p.diagnosticId),/permission denied/i);
+   const beneficiary=d.lines.find(x=>x.kind==='shareholder_share').partyId;
+   const destinationTampers=[
+    ['beneficiary wallet missing',"DELETE FROM public.ledger_accounts WHERE kind='wallet' AND party_id=$1",[beneficiary],/wallet missing/],
+    ['reserve account missing',"DELETE FROM public.ledger_accounts WHERE kind='reserve'",[],/platform account/],
+    ['treasury account renamed',"UPDATE public.ledger_accounts SET code='platform:other' WHERE kind='treasury'",[],/platform account/],
+    ['revenue account renamed',"UPDATE public.ledger_accounts SET code='platform:other' WHERE kind='revenue'",[],/platform account/],
+   ];
+   for(const [name,sql,args,pattern] of destinationTampers){
+    await tx.query('BEGIN');
+    try {
+     await tx.query('SET LOCAL session_replication_role=replica');
+     await tx.query(sql,args);
+     await assert.rejects(verifyShareholderDistributionDestinations(tx,p.diagnosticId),pattern,'destination tamper must be rejected: '+name);
+    } finally {await tx.query('ROLLBACK');}
+    assert.deepEqual(await verifyShareholderDistributionDestinations(owner,p.diagnosticId),dest,'rollback restored destinations: '+name);
+   }
+  }
   const readSource=async pool=>(await pool.query('SELECT public.v11_shareholder_settlement_source($1) result',[p.diagnosticId])).rows[0].result;
   const source=await readSource(owner);
   assert.equal(source.approvalRequestId,f.request_id);
