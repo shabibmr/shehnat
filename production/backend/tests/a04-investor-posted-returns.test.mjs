@@ -72,3 +72,25 @@ test('A04 operations overdue preserves authoritative schedule flags and rejects 
   {...good,items:[{...item,listingExpectedAt:'2026-04-31T05:00:00Z'}]}])
   assert.throws(()=>validateOperationsOverdue(bad),/invalid operations overdue projection/);
 });
+
+import {validateCancellationDiscovery,validateCancellationReview} from '../dist/admin-batch2-read-models.js';
+test('A04 cancellation discovery enforces producer ordering and bounded continuation',()=>{
+ const item={listingId:uuid(1),listingNumber:'L1',listingName:'Trade',listingStatus:'live',requestStatus:null};
+ const good={items:[item],hasMore:false};
+ assert.deepEqual(validateCancellationDiscovery(good),good);
+ for(const bad of [{...good,hasMore:true},{...good,items:[item,item]},{...good,items:[{...item,requestStatus:'unknown'}]}])
+  assert.throws(()=>validateCancellationDiscovery(bad),/invalid cancellation projection/);
+});
+test('A04 cancellation review reconciles evidence without hiding unmatched refunds or enabling financial gates',()=>{
+ const item={contributionId:uuid(2),source:'investor',sourceAccountId:uuid(3),amountCents:'9007199254740993',originalJournalId:uuid(4),originalMatched:true,refundId:null,refundCents:null,refundJournalId:null,refundMatched:null};
+ const good={listingId:uuid(1),listingVersion:1,listingStatus:'live',executionEnabled:false,request:null,grossCents:item.amountCents,refundedCents:'0',escrowCents:item.amountCents,contributionCount:'1',unmatchedCount:'0',refundCount:'0',actions:{propose:true,approve:false,reject:false,execute:false},items:[item],hasMore:false,asOf:'2026-12-14T05:00:00Z'};
+ assert.deepEqual(validateCancellationReview(good,uuid(1),0),good);
+ const unmatched={...item,refundId:uuid(5),refundCents:'9007199254740994',refundJournalId:uuid(6),refundMatched:false};
+ const inconsistent={...good,items:[unmatched],refundedCents:unmatched.refundCents,refundCount:'1',unmatchedCount:'1',actions:{...good.actions,propose:false}};
+ assert.deepEqual(validateCancellationReview(inconsistent,uuid(1),0),inconsistent);
+ for(const bad of [{...good,hasMore:true},{...good,grossCents:'1'},{...good,unmatchedCount:'1'},
+  {...good,actions:{...good.actions,execute:true}},{...good,items:[{...item,refundMatched:true}]},
+  {...inconsistent,items:[{...unmatched,refundMatched:true}]}])
+  assert.throws(()=>validateCancellationReview(bad,uuid(1),0),/invalid cancellation projection/);
+ assert.throws(()=>validateCancellationReview(good,uuid(9),0),/invalid cancellation projection/);
+});
