@@ -376,3 +376,23 @@ test('own KYC application read enforces current permission at restricted SQL bou
   }
  }finally{if(runtime!==pool)await runtime.end();await pool.end();}
 });
+
+
+test('own KYC HTTP projection rejects foreign or malformed results and strips extra fields',async()=>{
+ const id='01900000-0000-7000-8000-000000000001',actorId='01900000-0000-7000-8000-000000000002';
+ const valid={id,status:'draft',version:1,revision:0,decisionReason:null,submittedAt:null,approvalStatus:null};
+ let response={rowCount:1,rows:[{result:{...valid,privateSnapshot:'hidden'}}]};
+ const pool={query:async(sql,args)=>{
+  if(sql.includes('FROM users u'))return {rowCount:1,rows:[{id:actorId,account_type:'customer',party_id:actorId,permissions:['application.submit']}]};
+  assert.match(sql,/kyc_read_own_application/);assert.deepEqual(args,[actorId,id]);return response;
+ }};
+ const cfg={databaseUrl:'',issuer:'https://id.example.invalid/',audience:'test',jwksUrl:'https://id.example.invalid/jwks',port:8080,swagger:false};
+ const app=await buildApp(cfg,pool,async()=>({issuer:cfg.issuer,subject:'synthetic',emailVerified:true}));
+ const read=()=>app.inject({url:'/api/v1/me/kyc/applications/'+id,headers:{authorization:'Bearer synthetic'}});
+ try{
+  const good=await read();assert.equal(good.statusCode,200,good.body);assert.deepEqual(good.json(),valid);assert.equal(good.headers['cache-control'],'no-store');
+  for(const bad of [{rowCount:0,rows:[]},{rowCount:2,rows:[{result:valid},{result:valid}]},...([null,{...valid,id:actorId},{...valid,version:0},{...valid,revision:-1},{...valid,decisionReason:{}},{...valid,approvalStatus:undefined}].map(result=>({rowCount:1,rows:[{result}]})))]){
+   response=bad;const res=await read();assert.equal(res.statusCode,503,res.body);assert.equal(res.json().code,'kyc_projection_unavailable');
+  }
+ }finally{await app.close()}
+});

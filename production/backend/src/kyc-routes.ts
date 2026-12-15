@@ -9,6 +9,17 @@ const str=(max:number)=>({type:'string',minLength:1,maxLength:max});
 const body=(properties:Record<string,unknown>,required:string[])=>({type:'object',additionalProperties:false,properties,required});
 const security=[{bearerAuth:[]}];
 const params={type:'object',required:['id'],properties:{id:uuid}};
+// Keep the existing seven-field SQL contract; never disclose unrecognized fields.
+function ownApplicationProjection(r:{rowCount:number|null;rows:{result:unknown}[]},expected:string){
+ const invalid=()=>{throw new ApiError(503,'kyc_projection_unavailable')};
+ if(r.rowCount!==1||r.rows.length!==1)return invalid();
+ const value=r.rows[0].result;
+ if(!value||typeof value!=='object'||Array.isArray(value))return invalid();
+ const {id,status,version,revision,decisionReason,submittedAt,approvalStatus}=value as Record<string,unknown>;
+ const nullableText=(v:unknown)=>v===null||typeof v==='string';
+ if(typeof id!=='string'||id.toLowerCase()!==expected.toLowerCase()||typeof status!=='string'||!status||typeof version!=='number'||!Number.isSafeInteger(version)||version<1||typeof revision!=='number'||!Number.isSafeInteger(revision)||revision<0||!nullableText(decisionReason)||!nullableText(submittedAt)||!nullableText(approvalStatus))return invalid();
+ return {id,status,version,revision,decisionReason,submittedAt,approvalStatus};
+}
 interface Upload{documentType:string;mimeType:string;filename:string;base64:string}
 interface Submit{firstName:string;lastName:string;mobile:string;address:{line1:string;line2?:string;city:string;region?:string;postalCode?:string};legalDocumentIds:string[];version:number;dateOfBirth:string;nationalityId:string;residenceId:string;occupation:string;sourceOfFunds:string;idType:string;idNumber:string;documentVersionIds:string[];acknowledged:boolean}
 export function registerKycRoutes(app:FastifyInstance,pool:Pool,verify:Verify,store:EvidenceStore|undefined=evidenceStore()){
@@ -26,7 +37,7 @@ export function registerKycRoutes(app:FastifyInstance,pool:Pool,verify:Verify,st
  });
  app.get<{Params:{id:string}}>('/api/v1/me/kyc/applications/:id',{schema:{security,params}},async(req,reply)=>{
  const a=await actor(req,pool,verify);permission(a,'application.submit');customer(a);reply.header('Cache-Control','no-store');
- try{return (await pool.query('SELECT public.kyc_read_own_application($1,$2) result',[a.id,req.params.id])).rows[0].result}catch(e){const code=(e as {code?:string}).code;if(code==='P0002')throw new ApiError(404,'not_found');if(code==='42501')throw new ApiError(403,'forbidden');throw e}
+ try{return ownApplicationProjection(await pool.query('SELECT public.kyc_read_own_application($1,$2) result',[a.id,req.params.id]),req.params.id)}catch(e){const code=(e as {code?:string}).code;if(code==='P0002')throw new ApiError(404,'not_found');if(code==='42501')throw new ApiError(403,'forbidden');throw e}
  });
  app.post<{Body:Upload}>('/api/v1/me/documents',{bodyLimit:7100000,schema:{security,body:body({documentType:{type:'string',enum:['photo_id','proof_of_address','trading_profile','listing_evidence','expense_evidence','bank_proof']},mimeType:{type:'string',enum:['application/pdf','image/jpeg','image/png']},filename:str(200),base64:str(6990508)},['documentType','mimeType','filename','base64'])},config:{rateLimit:{max:8,timeWindow:'1 minute'}}},async(req,reply)=>{
  const a=await actor(req,pool,verify);permission(a,'application.submit');customer(a);
