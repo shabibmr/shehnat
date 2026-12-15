@@ -1,6 +1,6 @@
 # Investor Batch 02 — authentication and session security
 
-Issue #93 B02-01–20. Baseline main `6c331af1dc828d4edb04164f227389c3f533f111`, after PR #96. Scope is candidate engineering only; not release acceptance. No policy is inferred from a design proposal. All 134 findings, 25 backend residuals and 116 merged migration identities remain intact.
+Issue #93 B02-01–20. Reviewed against main `0be2f5ab36c241908fae6ffb8e8f771539ead5d6`. Scope is engineering evidence only; not staging UAT or release acceptance. No policy is inferred from a design proposal. All 134 findings remain intact. POL-01 still does not approve email, phone, OTP, password reset, transaction PIN, or biometrics.
 
 ## Existing policy and branch evidence
 
@@ -31,7 +31,7 @@ Issue #93 B02-01–20. Baseline main `6c331af1dc828d4edb04164f227389c3f533f111`,
 | B02-17 | Existing reviewed / UAT pending | Restore validates identity, expired tokens rejected, persistent logout marker retries. Actual restart/expired-session UAT pending. |
 | B02-18 | Partial | Backend global 100/min and registration 10/min, signed JWT denial and JWKS tests; full rate-limit/abuse and configured provider acceptance pending. |
 | B02-19 | Existing reviewed | Registration-required and access restrictions, server permission and customer eligibility; pending/restricted deep-link and staging acceptance pending. |
-| B02-20 | Candidate improvement | Late money success after definitive session rejection produces SessionRevoked (uncertain), never definitive HTTP denial; existing account-scoped idempotent replay retained. Actual browser and staging replay acceptance pending. |
+| B02-20 | Existing reviewed | Late money success after definitive session rejection stays uncertain. A registration command queued against one `AuthRegistrationRequired` state cannot register after restore replaces that state. Browser and staging replay acceptance pending. |
 
 ## New regression evidence (pending exact-head CI)
 
@@ -39,6 +39,7 @@ Issue #93 B02-01–20. Baseline main `6c331af1dc828d4edb04164f227389c3f533f111`,
 - Bootstrap account denial still permits verified registration eligibility lookup.
 - Definitive rejection immediately fences current AuthBloc account and suppresses a previously queued restore; duplicate rejection is coalesced.
 - Old-account rejection cannot immediately fence current account.
+- A registration submitted against the identity state that is then replaced by restore does not call `registerInvestor`. A later submission against the replacement state does.
 
 Run all applicable CI, preserve exact-revision consolidated browser acceptance, signed-device checks, operator migration history, staging UAT and all financial gates. No live provider configuration changes or deployment authorized. Record final evidence on the PR and do not mark policy-dependent requirements complete.
 

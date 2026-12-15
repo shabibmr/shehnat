@@ -77,21 +77,21 @@ These are proposed work packages, not new approved business rules. The existing 
 
 ### Implementation tasks
 
-- [ ] **B01-01** — Reconcile the Investor roadmap with actual merged code and CI evidence.
-- [ ] **B01-02** — Update the Investor README, removing obsolete Riverpod and authentication descriptions.
-- [ ] **B01-03** — Update API documentation, navigation descriptions and release acceptance records.
-- [ ] **B01-04** — Create a canonical completion register containing all 134 audit entries.
-- [ ] **B01-05** — Introduce explicit development, testing, staging and production configurations.
-- [ ] **B01-06** — Restrict localhost API fallback to development builds.
-- [ ] **B01-07** — Require valid HTTPS API configuration for staging and production release builds.
-- [ ] **B01-08** — Validate Firebase configuration before generating distributable artifacts.
-- [ ] **B01-09** — Handle Firebase startup failures with a controlled recovery screen.
-- [ ] **B01-10** — Remove hardcoded staging endpoints from reusable release tooling.
-- [ ] **B01-11** — Implement environment-specific build scripts for web, Android and iOS.
-- [ ] **B01-12** — Add deployment configuration preflight validation.
-- [ ] **B01-13** — Prepare a migration manifest covering merged and reserved migration identities.
-- [ ] **B01-14** — Establish artifact versioning, commit identification and release manifests.
-- [ ] **B01-15** — Reconcile native signing and deployment documentation.
+- [x] **B01-01** — Reconcile the Investor roadmap with actual merged code and CI evidence. Evidence: [TASKS.md](TASKS.md) keeps the 18 parents and remaining device UAT; [README](README.md) matches that code. PR #96 workflows [49003632968](https://github.com/shabibmr/shehnat/actions/runs/49003632968) and [49003632975](https://github.com/shabibmr/shehnat/actions/runs/49003632975).
+- [x] **B01-02** — Update the Investor README, removing obsolete Riverpod and authentication descriptions. Evidence: [README](README.md) describes BLoC and merged Google sign-in, and leaves physical-device UAT open.
+- [x] **B01-03** — Update API documentation, navigation descriptions and release acceptance records. Evidence: [API](docs/api.md), [navigation](docs/NAVIGATION.md), and [acceptance](docs/RELEASE_ACCEPTANCE.md). The Batch 01 baseline names PR #96 head `729714683b506c8c16a9befe620468f7976023a8` and those two workflows. Staging UAT and production release stay open.
+- [x] **B01-04** — Create a canonical completion register containing all 134 audit entries. Evidence: [FINDINGS_REGISTER.md](docs/FINDINGS_REGISTER.md) lists DEF-01–20, GAP-001–094 and DEP-01–20.
+- [x] **B01-05** — Introduce explicit development, testing, staging and production configurations. Evidence: `InvestorEnvironment` in [config.dart](lib/config.dart) and the four rows in [PRODUCTION_RUNBOOK.md](docs/PRODUCTION_RUNBOOK.md).
+- [x] **B01-06** — Restrict localhost API fallback to development builds. Evidence: [config.dart](lib/config.dart) and [config_test.dart](test/config_test.dart). Development debug may use `http://localhost:8080`.
+- [x] **B01-07** — Require valid HTTPS API configuration for staging and production release builds. Evidence: `valid_https_origin` in [native_preflight.py](scripts/native_preflight.py) and `test_origin_restrictions`.
+- [x] **B01-08** — Validate Firebase configuration before generating distributable artifacts. Evidence: [native_preflight.py](scripts/native_preflight.py) `validate` and `test_missing_or_extra_values`. Release preflight rejects a missing Firebase field and an OIDC audience that does not match the project id (`test_staging_workflow_rejects_missing_origin_and_oidc_mismatch`).
+- [x] **B01-09** — Handle Firebase startup failures with a controlled recovery screen. Evidence: [startup.dart](lib/startup.dart), [main.dart](lib/main.dart), and [startup_test.dart](test/startup_test.dart). A startup failure shows retry and does not construct `FirebaseSessionRepository`.
+- [x] **B01-10** — Remove hardcoded staging endpoints from reusable release tooling. Evidence: `staging_workflow_options` in [build_investor.py](scripts/build_investor.py) reads `INVESTOR_API_ORIGIN`. `production/investor/scripts` has no `staging.algoray.tech` host. `test_staging_workflow_rejects_missing_origin_and_oidc_mismatch` fails when that variable is unset.
+- [x] **B01-11** — Implement environment-specific build scripts for web, Android and iOS. Evidence: [build_investor.py](scripts/build_investor.py) accepts `web`, `android`, and `ios`. `python3 scripts/build_investor.py testing web` wrote `build/investor-manifests/investor-testing-web-0.1.0+1-a9b768bd3acb.json`. iOS production preflight refuses a signed build off macOS (`test_deployment_preflight_rejections`).
+- [x] **B01-12** — Add deployment configuration preflight validation. Evidence: `preflight` runs before `flutter pub get` and `flutter build`. `test_deployment_preflight_rejections` and `test_preflight_only_exits_before_flutter_build` cover a missing `android/key.properties`, a production build without an explicit build number, a target outside the approved registry, and `--preflight-only`.
+- [x] **B01-13** — Prepare a migration manifest covering merged and reserved migration identities. Evidence: [MIGRATION_MANIFEST.md](docs/MIGRATION_MANIFEST.md) lists all 151 SQL files on main `a9b768bd3acb35f2553dc9e1a5be38d0cefd53eb`, including both historical 052 files, with SHA-256. The operator-applied staging inventory stays unchecked, so DEP-03 stays partial.
+- [x] **B01-14** — Establish artifact versioning, commit identification and release manifests. Evidence: `write_manifest` in [build_investor.py](scripts/build_investor.py) and `test_manifest_binds_files_and_source_revision`. The testing web manifest records git SHA, version, build number, Flutter version, Dart version, and a SHA-256 for each output file.
+- [x] **B01-15** — Reconcile native signing and deployment documentation. Evidence: [PRODUCTION_RUNBOOK.md](docs/PRODUCTION_RUNBOOK.md) separates unsigned iOS CI smoke from a signed release, which needs an authorized macOS host and untracked `android/key.properties`. No keystore or secret xcconfig is committed.
 
 ### Proposed environment architecture
 
@@ -113,7 +113,7 @@ Release builds must reject missing or insecure configuration. Development authen
 
 ### Authentication functionality
 
-- [ ] **B02-01** — Review existing Firebase authentication and backend token verification.
+- [x] **B02-01** — Review existing Firebase authentication and backend token verification. Evidence: [AUTHENTICATION_BATCH02.md](docs/AUTHENTICATION_BATCH02.md). `FirebaseSessionRepository` and `production/backend/src/auth.ts` still verify signature, issuer, audience, token age, and an active customer account. Staging sign-in is not this check.
 - [ ] **B02-02** — Complete Google authentication configuration for web.
 - [ ] **B02-03** — Complete Android authentication configuration and signing fingerprint validation.
 - [ ] **B02-04** — Complete iOS authentication configuration, bundle identity and callback handling.
@@ -127,15 +127,15 @@ Release builds must reject missing or insecure configuration. Development authen
 
 ### Session hardening
 
-- [ ] **B02-12** — Verify token refresh during active financial requests.
-- [ ] **B02-13** — Complete browser cross-tab logout and account switching.
-- [ ] **B02-14** — Verify concurrent sessions across different devices.
-- [ ] **B02-15** — Strengthen suspended and revoked account handling.
-- [ ] **B02-16** — Verify secure token and sensitive-cache clearance.
-- [ ] **B02-17** — Verify application restart and expired-session recovery.
-- [ ] **B02-18** — Complete rate-limit, invalid-token and authentication-abuse testing.
-- [ ] **B02-19** — Verify that pending or restricted accounts cannot bypass financial access restrictions.
-- [ ] **B02-20** — Revalidate ambiguous financial requests after identity changes without losing replay protection.
+- [x] **B02-12** — Verify token refresh during active financial requests. Evidence: [token_refresh_test.dart](test/token_refresh_test.dart). A fresh token is reused. A ten-minute token is refreshed. An identity change during refresh discards the credential. Live simultaneous traffic past the server age limit remains open.
+- [x] **B02-13** — Complete browser cross-tab logout and account switching. Evidence: [google_auth_bloc_test.dart](test/google_auth_bloc_test.dart) covers logout fencing, A-B-A identity changes, and an external identity switch. Two-browser UAT remains open.
+- [ ] **B02-14** — Verify concurrent sessions across different devices. Engineering clients are generation-scoped. Physical-device sessions stay in Batches 14 and 15.
+- [x] **B02-15** — Strengthen suspended and revoked account handling. Evidence: [session_lifecycle_test.dart](test/session_lifecycle_test.dart) and [api_session_repository_test.dart](test/api_session_repository_test.dart). An inactive account cannot restore. A definitive rejection retires the current client and cannot fence a replacement account.
+- [x] **B02-16** — Verify secure token and sensitive-cache clearance. Evidence: logout clears the stored credential without a network request, and the logout recovery marker blocks restore until provider cleanup finishes. Device-storage inspection remains open.
+- [x] **B02-17** — Verify application restart and expired-session recovery. Evidence: an expired restored credential is cleared, and a failed logout blocks restore until cleanup succeeds. A physical restart remains open.
+- [x] **B02-18** — Complete rate-limit, invalid-token and authentication-abuse testing. Evidence: [auth-session.test.mjs](../backend/tests/auth-session.test.mjs) rejects an invalid token, a token older than 15 minutes, and a JWKS outage. [proxy-rate-limit.test.mjs](../backend/tests/proxy-rate-limit.test.mjs) enforces 100 requests per minute per client. Registration is limited to 10 per minute. Configured-provider abuse UAT remains open.
+- [x] **B02-19** — Verify that pending or restricted accounts cannot bypass financial access restrictions. Evidence: `registration required cannot access financial routes` in [google_auth_bloc_test.dart](test/google_auth_bloc_test.dart). The server still applies customer eligibility. Staging deep-link acceptance remains open.
+- [x] **B02-20** — Revalidate ambiguous financial requests after identity changes without losing replay protection. Evidence: a late money receipt after scope close is uncertain, not an HTTP rejection. A registration queued before restore cannot register against the replacement identity (`auth_bloc_test.dart`). Account-scoped idempotent replay is unchanged. Browser replay acceptance remains open.
 
 ### Acceptance criteria
 

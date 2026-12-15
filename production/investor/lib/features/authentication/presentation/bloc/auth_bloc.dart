@@ -46,6 +46,7 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
     _registrationOrigin = null;
     _registrationGeneration = null;
   }
+
   bool _logoutPending = false;
   bool _logoutRequested = false;
   SessionAccount? _revocationPending;
@@ -98,12 +99,13 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
       if (identical(_revocationPending, event.account)) return;
       _revocationPending = event.account;
     }
-    // Suppress repeated clicks while a registration command is queued or running.
+    // Suppress repeated clicks while a Google sign-in is queued or running.
     if (isClosed) return;
     if (event is AuthGoogleRequested) {
       if (_googleQueued || _logoutRequested || _logoutPending) return;
       _googleQueued = true;
     }
+    // A registration command is bound to the identity state that queued it.
     if (event is AuthRegistrationSubmitted) {
       final origin = state;
       if (_logoutRequested || _logoutPending || _registrationQueued || origin is! AuthRegistrationRequired ||
