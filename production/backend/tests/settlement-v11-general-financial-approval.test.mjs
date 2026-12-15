@@ -1,6 +1,6 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';import {Pool} from 'pg';import {readFile} from 'node:fs/promises';import {randomUUID} from 'node:crypto';
 import {capturePreparationEvidence,captureV11AllocationCandidate,reviewV11AllocationCandidate,reviewPreparationEvidence,decideV11GeneralSettlement} from '../dist/settlement-preparation-evidence.js';
-import {validatePostedReturnsPage} from '../dist/investor-read.js';
+import {validatePostedReturnsPage,validatePostedReturnsSummary} from '../dist/investor-read.js';
 import {buildApp} from '../dist/app.js';
 const db=process.env.DATABASE_URL,restricted=process.env.RESTRICTED_ONBOARDING_DATABASE_URL;
 const gate='finance.v11_general_settlement_approval_enabled';
@@ -396,6 +396,11 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
      assert.equal(single.hasMore,offset+1<page.items.length);
      gathered.push(...single.items);
     }
+    // IBD-12 totals cover exactly the paged own set and share its snapshot.
+    const summary=validatePostedReturnsSummary((await runtime.query('SELECT public.investor_posted_returns_summary($1) result',[investor.user_id])).rows[0].result);
+    const total=k=>page.items.reduce((n,x)=>n+BigInt(x[k]),0n).toString();
+    assert.deepEqual(summary,{allocationCount:String(page.items.length),capitalCents:total('capital_cents'),
+     profitLossCents:total('profit_loss_cents'),payoutCents:total('payout_cents'),snapshot:page.snapshot});
     assert.deepEqual(gathered,page.items);
     all.push(...expected);
    }
@@ -406,6 +411,7 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
   assert.ok(ordinaryOwn.some(x=>BigInt(x.profit_loss_cents)>0n),'ordinary fixture must prove a positive realized allocation');
   await assert.rejects(runtime.query('SELECT public.investor_posted_returns_page($1,0,100)',[n.finance_id]),e=>e.code==='42501');
   await assert.rejects(runtime.query('SELECT public.investor_posted_returns_page($1,0,101)',[n.investor_id]),e=>e.code==='22023');
+  await assert.rejects(runtime.query('SELECT public.investor_posted_returns_summary($1)',[n.finance_id]),e=>e.code==='42501');
 
   // Actual posted correction source, not a fabricated journal. The existing
   // listing row lock must serialize concurrent same-listing capture attempts.

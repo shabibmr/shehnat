@@ -1,10 +1,12 @@
+import {validateBankingReceipt,validateBankingInput} from './bank-accounts.js';
 import {walletPeriodSql} from './wallet-period.js';
+import {renderWalletStatementCsv} from './a07-wallet-statement-export.js';
+import {renderWalletStatementPdf} from './a07-wallet-statement-pdf.js';
 import {apiErrorResponse,adminTreasuryResponses} from './admin-read-contracts.js';
 import type {FastifyInstance} from 'fastify';
 import type {Pool} from 'pg';
 import {actor,customer,staff,ApiError,type Verify} from './auth.js';
 import {tx} from './db.js';
-import {validateBankingReceipt,validateBankingInput} from './bank-accounts.js';
 const security=[{bearerAuth:[]}];
 // Exact SQL projections from 070_investor_withdrawal_review and 055_withdrawal_management.
 const string={type:'string'};
@@ -29,6 +31,9 @@ const transactionsResponse={200:{type:'object',additionalProperties:false,requir
  items:{type:'array',items:object({id:uuid,kind:string,posted_at:timestamp,amount_cents:cents,account_kind:{type:'string',enum:['wallet']}})},
  nextCursor:{...uuid,nullable:true},summary:periodSummary
 }},...errors};
+const STATEMENT_PAGE=100,STATEMENT_MAX_PAGES=50;
+const validStatementDay=(v:string)=>/^\d{4}-\d{2}-\d{2}$/.test(v)&&!v.startsWith('0000')&&
+ Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v;
 export function registerWallet(app:FastifyInstance,pool:Pool,verify:Verify){
  const activityItem=object({
    id:uuid,kind:{type:'string',enum:['wallet','top_up_request','withdrawal_request','inbox']},
@@ -80,6 +85,37 @@ export function registerWallet(app:FastifyInstance,pool:Pool,verify:Verify){
  }
  const r=await pool.query("SELECT t.id,t.kind,t.posted_at,sum(e.amount_cents)::text AS amount_cents,la.kind AS account_kind FROM ledger_entries e JOIN ledger_accounts la ON la.id=e.account_id JOIN ledger_transactions t ON t.id=e.transaction_id WHERE la.party_id=$1 AND la.kind='wallet' AND t.status='posted' AND ($2::uuid IS NULL OR t.id<$2::uuid) AND ($4::text IS NULL OR t.kind=$4) AND ($6::date IS NULL OR t.posted_at>=($6::date::timestamp AT TIME ZONE 'UTC')) AND ($7::date IS NULL OR t.posted_at<(($7::date+1)::timestamp AT TIME ZONE 'UTC')) GROUP BY t.id,t.kind,t.posted_at,la.kind HAVING ($5::text IS NULL OR ($5='credit' AND sum(e.amount_cents)>0) OR ($5='debit' AND sum(e.amount_cents)<0)) ORDER BY t.id DESC LIMIT $3",[p,req.query.before??null,limit+1,req.query.kind??null,req.query.direction??null,from??null,through??null]);
  return {items:r.rows.slice(0,limit),nextCursor:r.rows.length>limit?r.rows[limit-1].id:null};
+ });
+ // Own wallet statement download. Every page is read in one REPEATABLE READ READ ONLY
+ // snapshot from the same actor-scoped, unfiltered period read, and the reconciling
+ // serializer fails closed unless the pages are complete and add up to the summary.
+ // Bounded to STATEMENT_MAX_PAGES pages of 100 journals; larger periods return 422.
+ app.get<{Querystring:{from:string;through:string;format:'csv'|'pdf'}}>('/api/v1/me/wallet/statement',{schema:{security,querystring:{type:'object',additionalProperties:false,required:['from','through','format'],properties:{from:day,through:day,format:{type:'string',enum:['csv','pdf']}}}}},async(req,reply)=>{
+ const a=await actor(req,pool,verify);const p=customer(a);reply.header('Cache-Control','no-store');
+ const {from,through,format}=req.query;
+ if(!validStatementDay(from)||!validStatementDay(through)||from>through)throw new ApiError(400,'invalid_request');
+ const pages=await tx(pool,async c=>{
+  const read:Parameters<typeof renderWalletStatementCsv>[0][number][]=[];let before:string|null=null;
+  for(let n=0;n<STATEMENT_MAX_PAGES;n++){
+   type Period={provisioned:boolean;items:{id:string;kind:string;posted_at:string;amount_cents:string;account_kind:string}[];summary:Record<string,string>};
+   const period:Period|undefined=(await c.query<Period>(walletPeriodSql,[p,before,STATEMENT_PAGE+1,null,null,from,through])).rows[0];
+   if(!period?.provisioned)throw new ApiError(409,'wallet_not_provisioned');
+   if(n===0&&BigInt(period.summary.journalCount)>BigInt(STATEMENT_MAX_PAGES*STATEMENT_PAGE))throw new ApiError(422,'statement_too_large');
+   const items=period.items.slice(0,STATEMENT_PAGE);
+   const nextCursor:string|null=period.items.length>STATEMENT_PAGE?items[STATEMENT_PAGE-1].id:null;
+   read.push({items,nextCursor,summary:{...period.summary,from,through,currency:'USD'} as Parameters<typeof renderWalletStatementCsv>[0][number]['summary']});
+   if(nextCursor===null)return read;
+   before=nextCursor;
+  }
+  throw new ApiError(422,'statement_too_large');
+ },{readOnlySnapshot:true});
+ let rendered:{sha256:string;bytes:string|Buffer};
+ try{rendered=format==='csv'?renderWalletStatementCsv(pages):renderWalletStatementPdf(pages)}
+ catch{throw new ApiError(503,'statement_unavailable')}
+ reply.header('Content-Type',format==='csv'?'text/csv; charset=utf-8':'application/pdf');
+ reply.header('Content-Disposition',`attachment; filename="wallet-statement-${from}-${through}.${format}"`);
+ reply.header('X-Statement-SHA256',rendered.sha256);
+ return reply.send(rendered.bytes);
  });
  app.get<{Querystring:{before?:string}}>('/api/v1/me/wallet/top-ups',{schema:{security,querystring:{type:'object',additionalProperties:false,properties:{before:uuid}}}},async(req,reply)=>{
  reply.header('Cache-Control','no-store');const a=await actor(req,pool,verify);customer(a);

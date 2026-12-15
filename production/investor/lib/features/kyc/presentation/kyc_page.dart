@@ -43,12 +43,20 @@ class _KycForm extends StatefulWidget {
 class _KycFormState extends State<_KycForm> {
   final _fields={for(final key in KycDraft.limits.keys)key:TextEditingController()};
   String? _nationality,_residence,_idType;
-  bool _initialized=false;
+  (String?, int?, String?)? _prefilledApplication;
+  bool _picking=false;
   @override
   void dispose(){for(final controller in _fields.values){controller.dispose();}super.dispose();}
   void _prefill(KycSnapshot snapshot){
-    if(_initialized)return;
-    _initialized=true;
+    final app=snapshot.application;
+    final scope=(app?.id,app?.version,app?.status);
+    if(_prefilledApplication==scope)return;
+    _prefilledApplication=scope;
+    // Unsaved personal details belong to one application revision only.
+    // On a changed revision, restart from the owned server profile.
+    _nationality=null;
+    _residence=null;
+    _idType=null;
     final profile=snapshot.profile;
     final address=profile['address'];
     final mobile=profile['mobile'];
@@ -56,26 +64,43 @@ class _KycFormState extends State<_KycForm> {
       final key=entry.key;
       final value=key=='mobile'&&mobile is Map?mobile['value']:
         address is Map&&address.containsKey(key)?address[key]:profile[key];
-      if(value is String)entry.value.text=value;
+      entry.value.text=value is String?value:'';
     }
     final ids=snapshot.countries.map((c)=>c.id).toSet();
     if(ids.contains(profile['nationalityId']))_nationality=profile['nationalityId'] as String;
     if(ids.contains(profile['residenceId']))_residence=profile['residenceId'] as String;
   }
   Future<void> _pick(String type) async {
+    if (_picking || !widget.isCurrent()) return;
     final bloc=context.read<KycBloc>();
+    final initial=bloc.state;
+    final app=initial.snapshot?.application;
+    if (app?.canSubmit != true || initial.busy || initial.requiresReload ||
+        initial.confirmed || initial.review != null) {
+      return;
+    }
+    bool stillCurrent() => mounted && !bloc.isClosed && widget.isCurrent() &&
+        identical(bloc.state, initial);
+    setState(()=>_picking=true);
     try {
       final file=await openFile(acceptedTypeGroups:const [
         XTypeGroup(label:'PDF and images',extensions:['pdf','jpg','jpeg','png'],mimeTypes:['application/pdf','image/jpeg','image/png'],uniformTypeIdentifiers:['com.adobe.pdf','public.jpeg','public.png'])
       ]);
-      if(file==null||!mounted||bloc.isClosed)return;
+      if(file==null||!stillCurrent())return;
       final length=await file.length();
-      if(length<=0||length>5*1024*1024)throw ArgumentError('File size');
+      if(!stillCurrent())return;
+      if(length<=0||length>5*1024*1024||file.name.isEmpty||file.name.length>200||
+          !RegExp(r'\.(pdf|jpe?g|png)$',caseSensitive:false).hasMatch(file.name)) {
+        throw ArgumentError('File size or type');
+      }
       final bytes=await file.readAsBytes();
-      if(!mounted||bloc.isClosed)return;
+      if(!stillCurrent())return;
+      if(bytes.length!=length||bytes.isEmpty||bytes.length>5*1024*1024)throw ArgumentError('File changed');
       bloc.add(KycUpload(type,file.name,bytes));
     }catch(_){
-      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Select a PDF, JPEG or PNG file up to 5 MiB.')));
+      if(mounted&&widget.isCurrent())ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Select a PDF, JPEG or PNG file up to 5 MiB.')));
+    }finally{
+      if(mounted)setState(()=>_picking=false);
     }
   }
   Widget _field(String key,String label,bool enabled)=>Padding(
@@ -89,15 +114,20 @@ class _KycFormState extends State<_KycForm> {
       final snapshot=state.snapshot;
       if(snapshot!=null)_prefill(snapshot);
       final app=snapshot?.application;
-      final enabled=!state.busy&&!state.requiresReload&&!state.confirmed;
+      final enabled=!_picking&&!state.busy&&!state.requiresReload&&!state.confirmed&&widget.isCurrent();
       final editable=enabled&&app?.canSubmit==true;
       final review=state.review;
       final countries=snapshot?.countries??const <KycCountry>[];
       final ids=countries.map((c)=>c.id).toSet();
       return ScaffoldPage(screenId:screen.id,title:screen.title,purpose:screen.purpose,children:[
-        if(state.busy)const InvestorLoading(showLabel:false),
+        if(state.busy||_picking)const InvestorLoading(showLabel:false),
         if(state.error!=null)Semantics(liveRegion:true,child:Text(state.error!,key:const Key('kyc-error'))),
-        if(state.confirmed)const Text('Application submitted. Await the review decision.'),
+        if(state.confirmed&&app!=null)...[
+          const Text('Application submitted. Await the review decision.'),
+          SelectableText('Application reference: ${app.id}'),
+          Text('Acknowledged application version: ${app.version+1}'),
+          const Text('Submission is not approval. Refresh verification status for the current decision.'),
+        ],
         if(app!=null)Text('Status: ${state.confirmed?'Submitted':registrationStatusLabel(app.status)}'),
         if(app?.decisionReason!=null)Text(app!.decisionReason!),
         if(app!=null&&!state.requiresReload&&!state.busy)
@@ -109,12 +139,12 @@ class _KycFormState extends State<_KycForm> {
         if(snapshot!=null&&app?.canSubmit==true&&!state.confirmed&&review==null)...[
           _field('firstName','First name',editable),_field('lastName','Last name',editable),
           _field('dateOfBirth','Date of birth (YYYY-MM-DD)',editable),_field('mobile','Mobile number (+country code)',editable),
-          DropdownButtonFormField<String>(initialValue:ids.contains(_nationality)?_nationality:null,
+          DropdownButtonFormField<String>(key:ValueKey(('nationality',_prefilledApplication)),initialValue:ids.contains(_nationality)?_nationality:null,
             decoration:const InputDecoration(labelText:'Nationality'),
             items: countries.map((c)=>DropdownMenuItem(value:c.id,child:Text(c.name))).toList(),
             onChanged:editable?(v)=>setState(()=>_nationality=v):null,isExpanded:true),
           const SizedBox(height:12),
-          DropdownButtonFormField<String>(initialValue:ids.contains(_residence)?_residence:null,
+          DropdownButtonFormField<String>(key:ValueKey(('residence',_prefilledApplication)),initialValue:ids.contains(_residence)?_residence:null,
             decoration:const InputDecoration(labelText:'Country of residence'),
             items:countries.map((c)=>DropdownMenuItem(value:c.id,child:Text(c.name))).toList(),
             onChanged:editable?(v)=>setState(()=>_residence=v):null,isExpanded:true),
@@ -123,7 +153,7 @@ class _KycFormState extends State<_KycForm> {
           _field('city','City',editable),_field('region','Region (optional)',editable),
           _field('postalCode','Postal code (optional)',editable),
           _field('occupation','Occupation',editable),_field('sourceOfFunds','Source of funds',editable),
-          DropdownButtonFormField<String>(initialValue:_idType,decoration:const InputDecoration(labelText:'Identity document type'),
+          DropdownButtonFormField<String>(key:ValueKey(('idType',_prefilledApplication)),initialValue:_idType,decoration:const InputDecoration(labelText:'Identity document type'),
             items:const {'passport':'Passport','national_id':'National ID','drivers_licence':'Driving licence','residence_permit':'Residence permit'}.entries.map((e)=>DropdownMenuItem(value:e.key,child:Text(e.value))).toList(),
             onChanged:editable?(v)=>setState(()=>_idType=v):null,isExpanded:true),
           const SizedBox(height:12),_field('idNumber','Identification number',editable),
@@ -163,7 +193,7 @@ class _KycFormState extends State<_KycForm> {
           ScreenButton(label:'Edit application',onPressed:enabled?()=>context.read<KycBloc>().add(const KycReviewCancelled()):null),
           ScreenButton(label:'Submit identity verification',onPressed:enabled?()=>context.read<KycBloc>().add(const KycSubmit()):null),
         ],
-        ScreenButton(label:'Refresh verification status',onPressed:state.busy?null:()=>context.read<KycBloc>().add(const KycLoad())),
+        ScreenButton(label:'Refresh verification status',onPressed:state.busy||_picking||!widget.isCurrent()?null:()=>context.read<KycBloc>().add(const KycLoad())),
       ]);
     });
 }
