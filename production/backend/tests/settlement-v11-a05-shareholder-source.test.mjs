@@ -90,6 +90,25 @@ test('A05 genuine shareholder waiver funding, original weights and blocked v1.1 
   const c=await captureV11AllocationCandidate(owner,f.maker_id,p.diagnosticId,p.evidenceHash,p.liabilityHash);
   await reviewV11AllocationCandidate(owner,f.checker_id,p.diagnosticId,c.candidateHash,'calculation_checked','Disposable independent calculation review');
   const candidate=c.candidate,calc=candidate.calculation;
+  const readSource=async pool=>(await pool.query('SELECT public.v11_shareholder_settlement_source($1) result',[p.diagnosticId])).rows[0].result;
+  const source=await readSource(owner);
+  assert.equal(source.approvalRequestId,f.request_id);
+  assert.equal(source.buyerPartyId,buyerParty);
+  assert.equal(source.capitalCents,'100000');assert.equal(source.treasuryCapitalCents,'20000');
+  assert.equal(source.fundingSources.length,1);
+  assert.deepEqual(source.fundingSources[0],{requestId:funding.id,type:'waiver_stand_in',contributionId:found.receipt.contributionId,journalId:found.receipt.journalId,amountCents:'20000',actorId:f.checker_id});
+  assert.equal(source.executionEnabled,false);assert.equal(source.eligibleForApproval,false);
+  assert.ok(source.blockers.includes('related_party_and_sharia_documentary_verification_pending'));
+  assert.match(source.sourceDigest,/^[0-9a-f]{64}$/);
+  assert.equal((await owner.query("SELECT encode(sha256(convert_to(($1::jsonb-'sourceDigest')::text,'UTF8')),'hex') digest",[JSON.stringify(source)])).rows[0].digest,source.sourceDigest);
+  assert.deepEqual(await readSource(owner),source);
+  await assert.rejects(readSource(runtime),/permission denied/i);
+  await assert.rejects(owner.query('SELECT public.v11_shareholder_settlement_source(NULL)'),e=>e.code==='22023');
+  await assert.rejects(owner.query('SELECT public.v11_shareholder_settlement_source($1)',[randomUUID()]),e=>e.code==='P0002');
+  const acl=(await owner.query("SELECT prosecdef,provolatile,proconfig,has_function_privilege('shehnat_api_trade',oid,'EXECUTE') trade FROM pg_proc WHERE oid='public.v11_shareholder_settlement_source(uuid)'::regprocedure")).rows[0];
+  assert.equal(acl.prosecdef,false);assert.equal(acl.provolatile,'s');assert.equal(acl.trade,false);
+  assert.deepEqual(acl.proconfig,['search_path=pg_catalog, public, pg_temp']);
+
   assert.equal(candidate.financialRuleVersionId,found.receipt.ruleVersionId);assert.equal(candidate.termsHash,found.receipt.termsHash);
   assert.equal(candidate.ruleParametersHash,found.receipt.ruleParametersHash);
   assert.equal(candidate.shareholderShareBps,7500);
@@ -106,6 +125,7 @@ test('A05 genuine shareholder waiver funding, original weights and blocked v1.1 
   await tx.query("SELECT public.owner_set_shareholder($1,$2,$3,false,'Disposable role change after approval')",[f.maker_id,buyerParty,version]);
   assert.deepEqual((await tx.query('SELECT public.build_settlement_v11_candidate($1) result',[p.diagnosticId])).rows[0].result,candidate);
   assert.deepEqual(await recoverShareholderWaiverFunding(tx,intent),found);
+  assert.deepEqual(await readSource(tx),source);
   await tx.query('ROLLBACK');
   // Current staff authorization still governs recovery of the historic receipt.
   await tx.query('BEGIN');
