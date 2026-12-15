@@ -26,6 +26,20 @@ export function validateEffectiveLegalDocument(value:unknown,expectedCode:string
  if(!validUuid(v.id)||!validDatabaseText(v.title)||!v.title.trim()||!validDatabaseText(v.body)||!v.body.trim()||Buffer.byteLength(v.body,'utf8')>524288||createHash('sha256').update(v.body,'utf8').digest('hex')!==identity.contentHash||!validTime(v.effectiveFrom))return unavailable();
  return {id:v.id,...identity,title:v.title,body:v.body,effectiveFrom:v.effectiveFrom};
 }
+
+/** Bind a historical body to trusted, actor-scoped immutable acceptance metadata.
+ * This is projection validation only; callers must establish authorization in SQL.
+ * It must never be used as evidence of current consent eligibility.
+ */
+export function validateHistoricalLegalDocument(value:unknown,acceptance:unknown){
+ const receipt=record(acceptance);
+ const identity=legalIdentity(receipt);
+ if(!validUuid(receipt.id)||!validUuid(receipt.legalDocumentId)||!validTime(receipt.acceptedAt))return unavailable();
+ const document=validateEffectiveLegalDocument(value,identity.code,identity.locale);
+ if(document.id!==receipt.legalDocumentId||document.revision!==identity.revision||document.contentHash!==identity.contentHash)return unavailable();
+ return document;
+}
+
 /** Reject inconsistent current consent projections rather than serializing false acceptance. */
 export function validateEffectiveConsent(value:unknown,expectedCode:string,expectedLocale:string){
  const v=record(value);const identity=legalIdentity(v,expectedCode,expectedLocale);
