@@ -1,0 +1,68 @@
+/** Dedicated local engineering journal. Not a production outbox or delivery proof.
+ * Durable reservation before dispatch; ambiguous reservations are never automatically replayed.
+ * Requires an owner-private directory on a filesystem supporting atomic hard links and fsync.
+ */
+import {openSync,closeSync,writeFileSync,readFileSync,fsyncSync,linkSync,unlinkSync,lstatSync,fstatSync,constants} from 'node:fs';
+import {join} from 'node:path';
+import {randomUUID} from 'node:crypto';
+const check=(ok,code)=>{if(!ok)throw Error(code)};
+const id=v=>typeof v==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(v);
+const hash=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
+export function createLocalAlertJournal(directory){
+ const root=lstatSync(directory);
+ check(root.isDirectory()&&!root.isSymbolicLink()&&(root.mode&0o777)===0o700&&root.uid===process.getuid(),'JOURNAL_DIRECTORY');
+ const verifyRoot=()=>{const s=lstatSync(directory);check(s.isDirectory()&&s.dev===root.dev&&s.ino===root.ino&&(s.mode&0o777)===0o700&&s.uid===root.uid,'JOURNAL_DIRECTORY');};
+ function syncDirectory(){const fd=openSync(directory,constants.O_RDONLY|constants.O_DIRECTORY|constants.O_NOFOLLOW);try{const s=fstatSync(fd);check(s.dev===root.dev&&s.ino===root.ino,'JOURNAL_DIRECTORY');fsyncSync(fd);}finally{closeSync(fd);}}
+ function read(name){
+  verifyRoot();let fd;
+  try{fd=openSync(join(directory,name),constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);}catch(e){if(e.code==='ENOENT')return null;throw Error('JOURNAL_READ');}
+  try{const s=fstatSync(fd);check(s.isFile()&&s.uid===root.uid&&(s.mode&0o777)===0o600&&s.size>0&&s.size<=512,'JOURNAL_RECORD');return JSON.parse(readFileSync(fd,'utf8'));}catch{throw Error('JOURNAL_RECORD');}finally{closeSync(fd);}
+ }
+ function publish(name,record){
+  verifyRoot();const temp=join(directory,'.'+randomUUID()+'.tmp');let fd,created=false;
+  try{fd=openSync(temp,constants.O_WRONLY|constants.O_CREAT|constants.O_EXCL|constants.O_NOFOLLOW,0o600);created=true;writeFileSync(fd,JSON.stringify(record));fsyncSync(fd);closeSync(fd);fd=undefined;
+   try{linkSync(temp,join(directory,name));}catch(e){if(e.code==='EEXIST')return false;throw Error('JOURNAL_WRITE');}
+   syncDirectory();return true;
+  }finally{if(fd!==undefined)closeSync(fd);if(created)unlinkSync(temp);}
+ }
+ function status(alertId,key){
+  check(id(alertId)&&hash(key),'JOURNAL_IDENTITY');
+  const claim=read(alertId+'.claim'),done=read(alertId+'.done');
+  if(!claim){check(!done,'JOURNAL_RECORD');return 'new';}
+  check(claim.format==='a09-local-claim-v1'&&claim.alertId===alertId&&claim.key===key&&Object.keys(claim).length===3,'JOURNAL_BINDING');
+  if(!done)return 'ambiguous';
+  check(done.format==='a09-local-done-v1'&&done.alertId===alertId&&done.key===key&&Object.keys(done).length===3,'JOURNAL_BINDING');
+  return 'recorded_receipt';
+ }
+ return {
+  status,
+  reserve(alertId,key){
+   if(status(alertId,key)!=='new')return false;
+   const won=publish(alertId+'.claim',{format:'a09-local-claim-v1',alertId,key});
+   if(!won)status(alertId,key);
+   return won;
+  },
+  recordVerifiedReceipt(alertId,key){
+   check(status(alertId,key)==='ambiguous','JOURNAL_STATE');
+   check(publish(alertId+'.done',{format:'a09-local-done-v1',alertId,key}),'JOURNAL_STATE');
+  }
+ };
+}
+/** Wrap an existing authenticated delivery adapter. Never replay uncertain dispatches.
+ * Local marker is not independently authenticated receipt evidence.
+ */
+export function withLocalAlertJournal(deliver,journal){
+ return async (alert,options)=>{
+  const result=code=>({code,attempts:0,actualDeliveryVerified:false,productionReady:false});
+  if(options?.signal?.aborted)return result('cancelled');
+  const alertId=alert?.alertId,key=alert?.alertSha256;
+  let state;
+  try{state=journal.status(alertId,key);if(state==='recorded_receipt')return result('journal_receipt_recorded');if(state!=='new'||!journal.reserve(alertId,key))return result('journal_ambiguous');}catch{return result('journal_unavailable');}
+  let evidence;
+  try{evidence=await deliver(alert,options);}catch{return result('journal_ambiguous');}
+  if(evidence?.code==='receipt_verified'&&evidence.receiptSignatureVerified===true){
+   try{journal.recordVerifiedReceipt(alertId,key);}catch{return result('journal_ambiguous');}
+  }
+  return evidence;
+ };
+}
