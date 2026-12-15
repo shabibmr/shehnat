@@ -38,6 +38,7 @@ final class FinancialScope {
   WalletStatementBloc? _statement;
   ReadBloc<PortfolioData>? _portfolio;
   ReadBloc<PostedReturns>? _returns;
+  ReadBloc<PostedReturnsSummary>? _returnsSummary;
   final _progress = <(String,String?), ReadBloc<ListingProgress>>{};
   final _details = <String, ReadBloc<ListingDetail>>{};
   final _funding = <String, ReadBloc<CurrentFundingAllocation>>{};
@@ -86,6 +87,11 @@ final class FinancialScope {
     _ensureOpen();
     return _returns ??= _start(_repository.postedReturns, loadMore: (page) async =>
       page.hasMore ? page.append(await _repository.postedReturns(offset:page.nextOffset,snapshot:page.snapshot)) : page);
+  }
+
+  ReadBloc<PostedReturnsSummary> get postedReturnsSummary {
+    _ensureOpen();
+    return _returnsSummary ??= _start(_repository.postedReturnsSummary);
   }
 
   ReadBloc<ListingProgress> progress(String id,{String? versionId}) {
@@ -149,12 +155,14 @@ final class FinancialScope {
     _listings?.add(const ReadRequested());
     _portfolio?.add(const ReadRequested());
     _returns?.add(const ReadRequested());
+    _returnsSummary?.add(const ReadRequested());
   }
 
   void refreshPortfolioReads(){
     _ensureOpen();
     _portfolio?.add(const ReadRequested());
     _returns?.add(const ReadRequested());
+    _returnsSummary?.add(const ReadRequested());
   }
 
   ReadBloc<ParticipationContext> participation(String id) {
@@ -205,6 +213,7 @@ final class FinancialScope {
       if (_statement != null) _statement!.close(),
       if (_portfolio != null) _portfolio!.close(),
       if (_returns != null) _returns!.close(),
+      if (_returnsSummary != null) _returnsSummary!.close(),
       for (final bloc in _progress.values) bloc.close(),
       for (final bloc in _details.values) bloc.close(),
       for (final bloc in _funding.values) bloc.close(),
@@ -224,6 +233,7 @@ final class FinancialScope {
     _statement = null;
     _portfolio = null;
     _returns = null;
+    _returnsSummary = null;
     _progress.clear();
   }
 }

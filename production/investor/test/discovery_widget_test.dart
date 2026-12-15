@@ -48,6 +48,10 @@ void main(){
   expect(find.text('Posted profit / loss · USD -1.01'),findsOneWidget);
   expect(find.text('Recorded payout · USD 48.99'),findsOneWidget);
   expect(find.text('Based on loaded posted allocations only. Expected returns are not included; recorded payout is not proof of external payment.'),findsOneWidget);
+  expect(find.text('Realized posted capital · USD 50.00'),findsOneWidget);
+  expect(find.text('Realized profit / loss · USD -1.01'),findsOneWidget);
+  expect(find.text('Realized payout · USD 48.99'),findsOneWidget);
+  expect(find.text('Expected returns are not published.'),findsOneWidget);
  });
  testWidgets('discovery search keeps focus, combines filters and clears them',(tester)async{
   final f=InvestorFixture();

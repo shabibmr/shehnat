@@ -291,7 +291,7 @@ Provider fees, settlement timing, refunds, chargebacks and payment finality must
 
 ### Dashboard and analytics
 
-- [ ] **B06-01** — Complete authoritative investment performance summary APIs.
+- [x] **B06-01** — Complete authoritative investment performance summary APIs. Client reads `GET /api/v1/me/returns/summary` (migration 219) as the account-wide realized snapshot. Expected forecasts and period charts stay open under B06-03 and B06-07. Release acceptance is separate.
 - [x] **B06-02** — Display invested, refunded and net invested capital. Engineering complete at `f93f1a3b` (273/273 tests); release acceptance tracked separately.
 - [ ] **B06-03** — Display expected returns separately from realized returns.
 - [ ] **B06-04** — Add active and completed investment summaries.

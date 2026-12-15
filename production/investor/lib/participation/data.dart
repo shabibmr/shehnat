@@ -456,6 +456,44 @@ class PostedReturn {
   final String? versionId;
 }
 
+/// Account-wide realized settlement totals. Expected forecasts are not included.
+final class PostedReturnsSummary {
+  PostedReturnsSummary.fromJson(Map<String, dynamic> json)
+    : allocationCount = _decimal(json, 'allocationCount', signed: false),
+      capitalCents = _decimal(json, 'capitalCents', signed: false),
+      profitLossCents = _decimal(json, 'profitLossCents', signed: true),
+      payoutCents = _decimal(json, 'payoutCents', signed: false),
+      snapshot = _requiredSnapshot(json) {
+    final count = BigInt.parse(allocationCount);
+    final capital = BigInt.parse(capitalCents);
+    final profit = BigInt.parse(profitLossCents);
+    if (capital + profit != BigInt.parse(payoutCents) ||
+        (count == BigInt.zero && (capital != BigInt.zero || profit != BigInt.zero)) ||
+        (count > BigInt.zero && capital < count)) {
+      throw const FormatException('Posted returns summary does not reconcile');
+    }
+  }
+
+  final String allocationCount, capitalCents, profitLossCents, payoutCents, snapshot;
+
+  static String _decimal(Map<String, dynamic> json, String key, {required bool signed}) {
+    final value = reqString(json, key);
+    final pattern = signed ? r'^(?:0|-?[1-9][0-9]*)$' : r'^(?:0|[1-9][0-9]*)$';
+    if (!RegExp(pattern).hasMatch(value)) {
+      throw FormatException('Invalid posted returns summary amount', key);
+    }
+    return value;
+  }
+
+  static String _requiredSnapshot(Map<String, dynamic> json) {
+    final token = _readSnapshot(json);
+    if (token == null) {
+      throw const FormatException('Invalid financial snapshot');
+    }
+    return token;
+  }
+}
+
 class PostedReturns {
   PostedReturns.fromJson(Map<String, dynamic> json)
     : this._(reqItems(json, PostedReturn.fromJson),reqBool(json,'hasMore'),snapshot:_readSnapshot(json));
@@ -632,6 +670,9 @@ final class InvestorReadRepository {
 
   Future<PostedReturns> postedReturns({int offset=0,String? snapshot}) async =>
       PostedReturns.fromJson(await _api.postedReturns(offset:offset,snapshot:snapshot));
+
+  Future<PostedReturnsSummary> postedReturnsSummary({String? snapshot}) async =>
+      PostedReturnsSummary.fromJson(await _api.postedReturnsSummary(snapshot:snapshot));
 
   Future<ParticipationContext> participation(String id, PendingStore store) async {
     final account = Account.fromJson(await _api.me());

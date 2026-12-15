@@ -122,6 +122,7 @@ class InvestorFixture {
   final topUpQueries=<Map<String,String>>[];
   int walletReads=0;
   bool statementJourney=false;
+  Map<String, dynamic>? returnsSummary;
   final statementQueries=<Map<String,String>>[];
   List<Map<String, dynamic>>? recentWalletItems;
   final portfolioQueries=<Map<String,String>>[];
@@ -357,6 +358,14 @@ class InvestorFixture {
             body={'items':[row(latest,'listing_investor_funding','-5001')],'nextCursor':latest};
           }
         }
+      } else if (path == '/api/v1/me/returns/summary') {
+        body = returnsSummary ?? (statementJourney ? {
+          'allocationCount': '1', 'capitalCents': '5000', 'profitLossCents': '-101',
+          'payoutCents': '4899', 'snapshot': 'ab' * 32,
+        } : {
+          'allocationCount': '0', 'capitalCents': '0', 'profitLossCents': '0',
+          'payoutCents': '0', 'snapshot': '00' * 32,
+        });
       } else if (path == '/api/v1/me/returns') {
         body = {'items': [if(statementJourney) {
           'allocation_id':'allocation-1','listing_id':fixtureListingId,'listing_version_id':'version-1',

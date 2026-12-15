@@ -193,6 +193,8 @@ class InvestorApi {
       _client.getJson(_pagePath('/api/v1/listings/$id/progress',0,versionId:versionId));
   Future<Map<String, dynamic>> postedReturns({int offset = 0,String? snapshot}) =>
       _client.getJson(_pagePath('/api/v1/me/returns', offset,snapshot:snapshot));
+  Future<Map<String, dynamic>> postedReturnsSummary({String? snapshot}) =>
+      _client.getJson('/api/v1/me/returns/summary${snapshot==null?'':'?snapshot=$snapshot'}');
 
   Future<Map<String, dynamic>> countries() =>
       _client.getJson('/api/v1/meta/countries');

@@ -213,6 +213,25 @@ class HomePage extends StatelessWidget {
         }),
         _gap,
         InvestorReadView(
+          bloc: c.watch<FinancialScope>().postedReturnsSummary,
+          builder: (summary) => ShehnatPanel(
+            title: 'Realized performance',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Realized posted capital · USD ${_amount(summary.capitalCents)}'),
+                Text('Realized profit / loss · USD ${_amount(summary.profitLossCents)}'),
+                Text('Realized payout · USD ${_amount(summary.payoutCents)}'),
+                Text('Posted allocations in this snapshot: ${summary.allocationCount}'),
+                const Text('These totals are the verified account-wide posted settlement snapshot. They are realized amounts, not expected returns.'),
+                const Text('Expected returns are not published.'),
+                const Text('Recorded payout is not proof of an external payment.'),
+              ],
+            ),
+          ),
+        ),
+        _gap,
+        InvestorReadView(
           bloc: c.watch<FinancialScope>().postedReturns,
           hasMore: (returns) => returns.hasMore,
           builder: (returns) => ShehnatPanel(
