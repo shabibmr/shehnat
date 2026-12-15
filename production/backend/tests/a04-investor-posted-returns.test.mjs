@@ -10,7 +10,7 @@ const page=(items=[row],hasMore=false)=>({items,hasMore,snapshot});
 test('A04 posted returns preserves exact cents beyond JS safe integers, signed loss and genuine zero payout shape',()=>{
  const loss={...row,allocation_id:uuid(5),profit_loss_cents:'-1',payout_cents:'9007199254740992'};
  const zero={...row,allocation_id:uuid(6),profit_loss_cents:'-9007199254740993',payout_cents:'0'};
- assert.deepEqual(validatePostedReturnsPage({...page([row,loss,zero]),private:'not public'},3),page([row,loss,zero]));
+ assert.deepEqual(validatePostedReturnsPage({...page([zero,loss,row]),private:'not public'},3),page([zero,loss,row]));
  assert.deepEqual(validatePostedReturnsPage(page([{...row,private:'not public'}]),1),page());
  assert.deepEqual(validatePostedReturnsPage(page([]),1),page([]));
  assert.deepEqual(validatePostedReturnsPage(page([row],true),1),page([row],true));
@@ -45,4 +45,14 @@ test('A04 treasury exposure rejects contradictory principal and preserves exact 
  const unknown={...good,unmatchedCount:'1',outstandingPrincipalCents:null};assert.deepEqual(validateTreasuryExposure(unknown),unknown);
  assert.doesNotThrow(()=>validateTreasuryExposure({...good,grossContributionCents:'0',outstandingPrincipalCents:null}));
  for(const bad of [{...good,outstandingPrincipalCents:'9007199254740991'},{...good,outstandingPrincipalCents:null},{...good,unmatchedCount:'1'},{...good,refundCents:1},{...good,treasuryBalanceCents:0},{...good,coverage:'certified'}])assert.throws(()=>validateTreasuryExposure(bad),/invalid treasury exposure projection/);
+});
+
+test('A04 posted returns enforces descending instant and UUID order at PostgreSQL microsecond precision',()=>{
+ const newer={...row,allocation_id:uuid(1),posted_at:'2026-12-14T05:00:00.123457Z'};
+ const older={...row,allocation_id:uuid(9),posted_at:'2026-12-14T06:00:00.123456+01:00'};
+ const tie={...older,allocation_id:uuid(8),posted_at:'2026-12-14T05:00:00.123456Z'};
+ assert.deepEqual(validatePostedReturnsPage(page([newer,older,tie]),3),page([newer,older,tie]));
+ for(const items of [[older,newer],[tie,older],[newer,tie,older]])
+  assert.throws(()=>validatePostedReturnsPage(page(items),items.length),/invalid posted returns projection/);
+ assert.throws(()=>validatePostedReturnsPage(page([{...row,posted_at:'2026-12-14T05:00:00.1234567Z'}]),1),/invalid posted returns projection/);
 });

@@ -49,6 +49,7 @@ export function validatePostedReturnsPage(value:unknown,limit:number){
     typeof page.hasMore!=='boolean'||(page.hasMore&&page.items.length!==limit)||
     typeof page.snapshot!=='string'||!/^[0-9a-f]{64}$/.test(page.snapshot))throw Error('invalid posted returns projection');
   const seen=new Set<string>();
+  let previous:{micros:bigint;id:string}|undefined;
   const items=page.items.map((value:unknown)=>{
     const row=projectionRecord(value);
     const allocation_id=projectionUuid(row.allocation_id),listing_id=projectionUuid(row.listing_id),
@@ -66,7 +67,16 @@ export function validatePostedReturnsPage(value:unknown,limit:number){
     const days=[31,leap?29:28,31,30,31,30,31,31,30,31,30,31];
     if(year===0||month<1||month>12||day<1||day>days[month-1]||Number(posted_at.slice(11,13))>23)
       throw Error('invalid posted returns projection');
-    seen.add(allocation_id.toLowerCase());
+    // PostgreSQL orders timestamptz by instant, then UUID by byte order.
+    // Date.parse truncates to milliseconds; retain the remaining microseconds.
+    const fraction=/\.(\d+)(?:Z|[+-]\d{2}:\d{2})$/.exec(posted_at)?.[1]??'';
+    if(fraction.length>6)throw Error('invalid posted returns projection');
+    const micros=BigInt(Date.parse(posted_at))*1000n+BigInt(fraction.padEnd(6,'0').slice(3));
+    const id=allocation_id.toLowerCase();
+    if(previous&&(micros>previous.micros||(micros===previous.micros&&id>=previous.id)))
+      throw Error('invalid posted returns projection');
+    previous={micros,id};
+    seen.add(id);
     return {allocation_id,listing_id,listing_version_id,contribution_id,capital_cents,profit_loss_cents,payout_cents,posted_at};
   });
   return {items,hasMore:page.hasMore,snapshot:page.snapshot};
