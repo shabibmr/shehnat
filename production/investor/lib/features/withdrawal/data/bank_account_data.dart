@@ -81,6 +81,19 @@ class BankDetailsException implements Exception {
   final String code;
 }
 
+// Same maintained set as validIban in production/backend/src/bank-accounts.ts.
+RegExp? _nationalIban(String country) => switch (country) {
+  'AE' => RegExp(r'^AE[0-9]{21}$'),
+  'GB' => RegExp(r'^GB[0-9]{2}[A-Z]{4}[0-9]{14}$'),
+  'DE' => RegExp(r'^DE[0-9]{20}$'),
+  'SA' => RegExp(r'^SA[0-9]{4}[A-Z0-9]{18}$'),
+  'BH' => RegExp(r'^BH[0-9]{2}[A-Z]{4}[A-Z0-9]{14}$'),
+  'QA' => RegExp(r'^QA[0-9]{2}[A-Z]{4}[A-Z0-9]{21}$'),
+  'KW' => RegExp(r'^KW[0-9]{2}[A-Z]{4}[A-Z0-9]{22}$'),
+  'OM' => RegExp(r'^OM[0-9]{2}[A-Z0-9]{19}$'),
+  _ => null,
+};
+
 class NewBankAccount {
   const NewBankAccount({
     required this.countryId,
@@ -97,8 +110,9 @@ class NewBankAccount {
   final String countryId, bankName, holderName, bankBranch, iban, accountNumber, swiftCode, proofName;
   final Uint8List proofBytes;
 
-  // Mirror only the merged bank-accounts.ts transport format checks.
-  // Country eligibility and ownership remain server-authoritative.
+  // Mirror bank-accounts.ts validIban: generic structure, the maintained
+  // national formats, then mod-97. Country eligibility and ownership stay
+  // server-authoritative. Unlisted countries keep the generic checks.
   void validateDetails() {
     if ([bankName, holderName].any((value) => value.trim().isEmpty || value.trim().runes.length > 200)) {
       throw const BankDetailsException('invalid_bank_names');
@@ -112,6 +126,10 @@ class NewBankAccount {
     }
     if (normalizedIban.isNotEmpty) {
       if (!RegExp(r'^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$').hasMatch(normalizedIban)) {
+        throw const BankDetailsException('invalid_iban');
+      }
+      final national = _nationalIban(normalizedIban.substring(0, 2));
+      if (national != null && !national.hasMatch(normalizedIban)) {
         throw const BankDetailsException('invalid_iban');
       }
       var remainder = 0;
