@@ -224,7 +224,7 @@
       "id": "IBD-13",
       "owner": "A07",
       "requirement": "Approved performance period metrics and analytics",
-      "review": "unverified",
+      "review": "A07 c391409e8f5746071ccc97322be1d0e2dd7ecfdb listing-activity-report.ts 5a8879e189d57b47659b680cec704656a29c20f0 and operational-activity-reports.ts 0345eaa9fd837aad25ceea3dc2884a19d21acbcd implement activity counts/current status, not authoritative financial performance metrics. Listing CSV regression 236fe8402eac1d78e061b9682b2d3d89a5c5474a verifies dates and fixed fields. Financial metrics open.",
       "comparisons": []
     },
     {
@@ -252,7 +252,7 @@
       "id": "IBD-29",
       "owner": "A06",
       "requirement": "Domain notification producers, allowed content and own inbox",
-      "review": "historical registration worker tests identical on main; A06 preserves and extends them; remaining producers open A06 candidate f87c6efeb6689a7439f765b4c64d37a84fce3a25 backend job 152123611565 run 49421728684 passed 307/307 zero skipped; actual restricted login capability denial and lease contention/crash recovery tests explicitly passed. Provider and integrated supervision remain open.",
+      "review": "historical registration worker tests identical on main; A06 preserves and extends them; remaining producers open A06 candidate f87c6efeb6689a7439f765b4c64d37a84fce3a25 backend job 152123611565 run 49421728684 passed 307/307 zero skipped; actual restricted login capability denial and lease contention/crash recovery tests explicitly passed. Provider and integrated supervision remain open. PG18 job 152123612767 run 49421728725 independently checked: 307/307, zero skipped, both restricted login and lease recovery assertions passed.",
       "comparisons": [
         {
           "path": "production/backend/tests/outbox-loop.test.mjs",
@@ -278,7 +278,7 @@
       "id": "IBD-30",
       "owner": "A06",
       "requirement": "Push/email provider, device token/preferences, retries and supervised worker",
-      "review": "registration shutdown regression present; external provider and restricted supervision pending A06 candidate f87c6efeb6689a7439f765b4c64d37a84fce3a25 backend job 152123611565 run 49421728684 passed 307/307 zero skipped; actual restricted login capability denial and lease contention/crash recovery tests explicitly passed. Provider and integrated supervision remain open.",
+      "review": "registration shutdown regression present; external provider and restricted supervision pending A06 candidate f87c6efeb6689a7439f765b4c64d37a84fce3a25 backend job 152123611565 run 49421728684 passed 307/307 zero skipped; actual restricted login capability denial and lease contention/crash recovery tests explicitly passed. Provider and integrated supervision remain open. PG18 job 152123612767 run 49421728725 independently checked: 307/307, zero skipped, both restricted login and lease recovery assertions passed.",
       "comparisons": [
         {
           "path": "production/backend/tests/outbox-loop.test.mjs",
@@ -353,7 +353,7 @@
       "id": "IBD-20",
       "owner": "A04",
       "requirement": "Authorized Treasury-funded listing/detail/exposure reads",
-      "review": "candidate Treasury exposure conservation assertions inspected; authorized listing coverage unverified",
+      "review": "candidate Treasury exposure conservation assertions inspected; authorized listing coverage unverified A07 Treasury CSV test 8a6dc066862855285b32e2a84d83776d5664fc0b covers exact cents and dates; export is activity requests, not certified exposure.",
       "comparisons": []
     },
     {
@@ -367,7 +367,7 @@
       "id": "IBD-M5",
       "owner": "A09",
       "requirement": "Verified applied migration inventory, restricted roles, backups/restore, provenance, monitoring, exact-main CI/browser and staging UAT. No live migration or release authorization.",
-      "review": "A09 readiness assertions inspected; BE-26-R1 ACL fingerprint orders column ACL by cluster-local role OID; existing A09 request 7717117762; actual two-cluster acceptance open A09 candidate d1a8c91950e66ab871b81df4a6ba5889a28038d5 adds isolated restore harness blob ff99bd74dd3a32e4fdc48f66138d5a626047d51f and guard tests fc40a8aabf17c815c95de7245866f3046371d5c6. Backend job 152145674556 run 49428084648 passed 301/301 zero skipped, including operational healthy sample does not claim readiness or delivery. Real two-cluster execution not established by inspected log. Shared fingerprint and operator restore open.",
+      "review": "A09 readiness assertions inspected; BE-26-R1 ACL fingerprint orders column ACL by cluster-local role OID; existing A09 request 7717117762; actual two-cluster acceptance open A09 candidate d1a8c91950e66ab871b81df4a6ba5889a28038d5 adds isolated restore harness blob ff99bd74dd3a32e4fdc48f66138d5a626047d51f and guard tests fc40a8aabf17c815c95de7245866f3046371d5c6. Backend job 152145674556 run 49428084648 passed 301/301 zero skipped, including operational healthy sample does not claim readiness or delivery. Real two-cluster execution not established by inspected log. Shared fingerprint and operator restore open. A09 comment 7718393791 reports six local restore guard tests passed against matching blobs; not independently executed by A10. PostgreSQL binaries reportedly absent; real PG17/18 execution and shared restore integration already requested in B01 comment 7718362660.",
       "comparisons": [
         {
           "path": "production/backend/src/readiness-probe.ts",
