@@ -14,6 +14,7 @@ final class PlanningBloc extends Bloc<PlanningEvent,PlanningState>{
     final PlanningState next;
     switch(event){
       case PlanningLoad():next=PlanningState(detail:await repo.detail(id),options:await repo.options());
+      case PlanningTemplatePage():next=PlanningState(detail:old.detail,options:await repo.options(templateOffset:event.offset));
       case PlanningSave():next=PlanningState(detail:old.detail,options:old.options,saved:await repo.save(id,event.plan));
       case PlanningUpload():await repo.requireWriter();next=PlanningState(detail:old.detail,options:old.options,uploaded:await repo.uploadEvidence(event.filename,event.bytes));
     }
