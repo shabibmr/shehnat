@@ -1,4 +1,4 @@
-import {test} from 'node:test';import assert from 'node:assert/strict';import {createHash,randomUUID} from 'node:crypto';import {Pool} from 'pg';import Fastify from 'fastify';import {registerLegalConsent,validateConsentReceipt,validateEffectiveLegalDocument,validateEffectiveConsent,validateConsentHistory,validateHistoricalLegalDocument} from '../dist/legal-consent.js';
+import {test} from 'node:test';import assert from 'node:assert/strict';import {createHash,randomUUID} from 'node:crypto';import {Pool} from 'pg';import Fastify from 'fastify';import {registerLegalConsent,validateConsentReceipt,validateEffectiveLegalDocument,validateEffectiveConsent,validateConsentHistory,validateHistoricalLegalDocument,validateReviewedDisclosure} from '../dist/legal-consent.js';
 const id='00000000-0000-7000-8000-000000000001',hash='a'.repeat(64),receipt={id,legalDocumentId:id,contentHash:hash,acceptedAt:'2026-01-01T00:00:00Z'};
 test('consent receipt binds requested identity and exact body digest',()=>{assert.deepEqual(validateConsentReceipt({...receipt,internal:'private'},id,hash),receipt);for(const v of [null,{...receipt,id:'bad'},{...receipt,legalDocumentId:'00000000-0000-7000-8000-000000000002'},{...receipt,contentHash:'b'.repeat(64)},{...receipt,acceptedAt:'bad'}])assert.throws(()=>validateConsentReceipt(v,id,hash),/legal_content_unavailable/)});
 
@@ -255,4 +255,11 @@ test('historical legal body is bound to immutable acceptance identity, revision 
  for(const bad of [null,[],{...accepted,id:'invalid'},{...accepted,legalDocumentId:'invalid'},
   {...accepted,acceptedAt:'invalid'},{...accepted,contentHash:otherDigest},{...accepted,revision:0}
  ])assert.throws(()=>validateHistoricalLegalDocument(doc,bad),/legal_content_unavailable/);
+});
+
+test('reviewed disclosure requires exact current accepted revision and digest, not historical evidence',()=>{
+ const reviewed={legalDocumentId:documentId,...identity};
+ assert.deepEqual(validateReviewedDisclosure(reviewed,{...status,privateField:'omit'}),{...reviewed,acceptedAt:stamp});
+ for(const bad of [{...status,accepted:false,acceptedAt:null},{...status,revision:3},{...status,legalDocumentId:row(4).id},{...status,contentHash:'b'.repeat(64)},{...status,code:'other'},{...status,locale:'ar'},row(3),null])assert.throws(()=>validateReviewedDisclosure(reviewed,bad),/legal_content_unavailable/);
+ for(const bad of [null,{...reviewed,legalDocumentId:'bad'},{...reviewed,revision:0},{...reviewed,contentHash:'bad'}])assert.throws(()=>validateReviewedDisclosure(bad,status),/legal_content_unavailable/);
 });

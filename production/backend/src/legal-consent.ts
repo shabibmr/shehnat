@@ -47,6 +47,18 @@ export function validateEffectiveConsent(value:unknown,expectedCode:string,expec
  const acceptedAt=v.accepted?(validTime(v.acceptedAt)?v.acceptedAt:unavailable()):(v.acceptedAt===null?null:unavailable());
  return {legalDocumentId:v.legalDocumentId,...identity,accepted:v.accepted,acceptedAt};
 }
+/** Compare trusted current consent evidence with the exact reviewed disclosure.
+ * No applicability rule or financial authorization is established here.
+ * The caller must obtain both projections under its authorized transaction locks.
+ */
+export function validateReviewedDisclosure(reviewed:unknown,current:unknown){
+ const review=record(reviewed);
+ const identity=legalIdentity(review);
+ if(!validUuid(review.legalDocumentId))return unavailable();
+ const consent=validateEffectiveConsent(current,identity.code,identity.locale);
+ if(!consent.accepted||consent.acceptedAt===null||consent.legalDocumentId!==review.legalDocumentId||consent.revision!==identity.revision||consent.contentHash!==identity.contentHash)return unavailable();
+ return {legalDocumentId:consent.legalDocumentId,...identity,acceptedAt:consent.acceptedAt};
+}
 /** Preserve bounded, strictly descending history and allowlist the established fields. */
 export function validateConsentHistory(value:unknown,limit:number,before?:string){
  if(!Number.isInteger(limit)||limit<1||limit>50||(before!==undefined&&!new RegExp(uuid.pattern).test(before)))return unavailable();
