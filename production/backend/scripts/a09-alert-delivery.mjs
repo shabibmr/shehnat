@@ -1,9 +1,10 @@
 import { performance } from 'node:perf_hooks';
 import { createHash } from 'node:crypto';
 
-// Injected transport only. No provider configuration, persistence or production activation.
-export function createAlertDeliveryAdapter({ledger, transport, timeoutMs=5000, maxAttempts=3, monotonicNow=()=>performance.now(), wallNow=Date.now}) {
+// Injected transport and optional local receipt archive; no production activation.
+export function createAlertDeliveryAdapter({ledger, transport, receiptArchive=null, timeoutMs=5000, maxAttempts=3, monotonicNow=()=>performance.now(), wallNow=Date.now}) {
  if (!ledger || typeof ledger.acknowledge!=='function' || typeof transport!=='function' || !Number.isSafeInteger(timeoutMs) || timeoutMs<1 || timeoutMs>60000 || !Number.isSafeInteger(maxAttempts) || maxAttempts<1 || maxAttempts>5) throw Error('ALERT_DELIVERY_POLICY');
+ if(receiptArchive!==null&&typeof receiptArchive.persist!=='function')throw Error('ALERT_ARCHIVE_POLICY');
  const active=new Set();
  const states=new Set(['healthy','degraded','unknown']);
  const families=new Set(['registration','local','financial','domain','unhandled','queue','worker']);
@@ -67,7 +68,14 @@ export function createAlertDeliveryAdapter({ledger, transport, timeoutMs=5000, m
      if(!Number.isSafeInteger(wall)||wall<0)return failure('invalid_clock',attempts);
      const finalStop=stopped();if(finalStop)return failure(finalStop,attempts);
      const evidence=ledger.acknowledge(outcome.receipt,wall);
-     return {...evidence,code:'receipt_verified',attempts,actualDeliveryVerified:false,productionReady:false};
+     if(receiptArchive!==null){
+      try{
+       const archived=receiptArchive.persist(JSON.parse(wire),outcome.receipt,wall);
+       if(archived?.receiptSignatureVerified!==true||archived?.configuredKeyLifecycleVerified!==true)throw Error('archive');
+      }catch{return failure('receipt_persistence_failed',attempts);}
+      const afterPersist=stopped();if(afterPersist)return failure(afterPersist,attempts);
+     }
+     return {...evidence,code:'receipt_verified',attempts,receiptPersisted:receiptArchive!==null,actualDeliveryVerified:false,productionReady:false};
     } catch {last='receipt_rejected';}
    }
    return failure(last,attempts);

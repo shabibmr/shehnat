@@ -26,6 +26,14 @@ export function createAlertReceiptArchive({journal,trustEntries,destinationId,ma
    journal.storeAuthenticatedReceipt(alert.alertId,alert.alertSha256,receipt);
    return result;
   },
+  // Reconciliation is local evidence only: never dispatch or alter financial state.
+  reconcileRecordedReceipt(alert,now){
+   const evidence=this.reverify(alert,now);
+   const state=journal.status(alert.alertId,alert.alertSha256);
+   if(state==='ambiguous')journal.recordVerifiedReceipt(alert.alertId,alert.alertSha256);
+   else check(state==='recorded_receipt','ARCHIVE_STATE');
+   return {...evidence,localReceiptRecorded:true,redispatchAuthorized:false};
+  },
   reverify(alert,now){
    const receipt=journal.readAuthenticatedReceipt(alert.alertId,alert.alertSha256);
    check(receipt,'ARCHIVE_MISSING');
