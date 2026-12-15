@@ -13,6 +13,7 @@ const pagination = {type:'object',additionalProperties:false,properties:{limit:{
 type Page={limit?:string;offset?:string;snapshot?:string};
 type HoldingPage=Page&{versionId?:string};
 const holdingPagination={...pagination,properties:{...pagination.properties,versionId:params.properties.id}};
+const summaryQuery={type:'object',additionalProperties:false,properties:{snapshot:pagination.properties.snapshot}};
 const progressQuery={type:'object',additionalProperties:false,properties:{versionId:params.properties.id}};
 
 // Content fingerprint, not an authorization token. Deterministic hashes over
@@ -39,6 +40,24 @@ function projectionCents(value:unknown,signed=false):string{
   const n=BigInt(value);
   if(n>maxBigint||n<minBigint)throw Error('invalid posted returns projection');
   return value;
+}
+// IBD-12 account totals: sums are unbounded exact decimals (no int64 limit), the
+// count is a non-negative decimal string, and the arithmetic identity of each
+// allocation must survive aggregation. Anything else fails closed.
+const summaryCount=/^(?:0|[1-9][0-9]*)$/,summaryUnsigned=/^(?:0|[1-9][0-9]*)$/,summarySigned=/^(?:0|-?[1-9][0-9]*)$/;
+export function validatePostedReturnsSummary(value:unknown){
+  const row=projectionRecord(value);
+  const {allocationCount,capitalCents,profitLossCents,payoutCents,snapshot}=row;
+  if(typeof allocationCount!=='string'||!summaryCount.test(allocationCount)||
+    typeof capitalCents!=='string'||!summaryUnsigned.test(capitalCents)||
+    typeof profitLossCents!=='string'||!summarySigned.test(profitLossCents)||
+    typeof payoutCents!=='string'||!summaryUnsigned.test(payoutCents)||
+    typeof snapshot!=='string'||!/^[0-9a-f]{64}$/.test(snapshot))throw Error('invalid posted returns projection');
+  const count=BigInt(allocationCount),capital=BigInt(capitalCents);
+  if(capital+BigInt(profitLossCents)!==BigInt(payoutCents)||
+    (count===0n&&(capital!==0n||profitLossCents!=='0'))||(count>0n&&capital<count))
+    throw Error('invalid posted returns projection');
+  return {allocationCount,capitalCents,profitLossCents,payoutCents,snapshot};
 }
 // Enforce the already-published v1 response contract at the HTTP boundary.
 // Do not coerce money through Number, infer a missing allocation, or expose
@@ -282,6 +301,14 @@ export function registerInvestorRead(app: FastifyInstance, pool: Pool, verify: V
     const a=await actor(req,pool,verify);customer(a);reply.header('Cache-Control','no-store');
     const version=req.query.versionId;
     try{return (version===undefined?await pool.query('SELECT public.investor_listing_progress($1,$2) result',[a.id,req.params.id]):await pool.query('SELECT public.investor_holding_progress($1,$2,$3) result',[a.id,req.params.id,version])).rows[0].result}catch(e){const code=(e as {code?:string}).code;if(code==='P0002')throw new ApiError(404,'not_found');if(code==='42501')throw new ApiError(403,'forbidden');throw e}
+  });
+  app.get<{Querystring:{snapshot?:string}}>('/api/v1/me/returns/summary',{schema:{security,querystring:summaryQuery}},async(req,reply)=>{
+    const a=await actor(req,pool,verify);customer(a);reply.header('Cache-Control','no-store');
+    try{
+      const result=validatePostedReturnsSummary((await pool.query('SELECT public.investor_posted_returns_summary($1) result',[a.id])).rows[0]?.result);
+      verifySnapshot(req.query.snapshot,result.snapshot);
+      return result;
+    }catch(e){if((e as {code?:string}).code==='42501')throw new ApiError(403,'forbidden');throw e}
   });
   app.get<{Querystring:Page}>('/api/v1/me/returns',{schema:{security,querystring:pagination}},async(req,reply)=>{
     const a=await actor(req,pool,verify);customer(a);reply.header('Cache-Control','no-store');

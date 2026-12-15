@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {validatePostedReturnsPage} from '../dist/investor-read.js';
+import {validatePostedReturnsPage,validatePostedReturnsSummary} from '../dist/investor-read.js';
 
 const uuid=n=>'00000000-0000-7000-8000-'+String(n).padStart(12,'0');
 const snapshot='a'.repeat(64);
@@ -93,4 +93,18 @@ test('A04 cancellation review reconciles evidence without hiding unmatched refun
   {...inconsistent,items:[{...unmatched,refundMatched:true}]}])
   assert.throws(()=>validateCancellationReview(bad,uuid(1),0),/invalid cancellation projection/);
  assert.throws(()=>validateCancellationReview(good,uuid(9),0),/invalid cancellation projection/);
+});
+
+test('A04 IBD-12 returns summary keeps unbounded exact totals and fails closed on broken aggregates',()=>{
+ const ok={allocationCount:'3',capitalCents:'27021597764222979',profitLossCents:'-9007199254740987',payoutCents:'18014398509481992',snapshot};
+ assert.deepEqual(validatePostedReturnsSummary({...ok,private:'not public'}),ok);
+ const big={allocationCount:'2',capitalCents:'18446744073709551616',profitLossCents:'1',payoutCents:'18446744073709551617',snapshot};
+ assert.deepEqual(validatePostedReturnsSummary(big),big);
+ const empty={allocationCount:'0',capitalCents:'0',profitLossCents:'0',payoutCents:'0',snapshot};
+ assert.deepEqual(validatePostedReturnsSummary(empty),empty);
+ for(const bad of [null,[],{},{...ok,allocationCount:3},{...ok,allocationCount:'-1'},{...ok,allocationCount:'03'},
+  {...ok,capitalCents:'-1',payoutCents:'-9007199254740988'},{...ok,payoutCents:'18014398509481993'},{...ok,profitLossCents:'-0'},
+  {...ok,payoutCents:'1.5'},{...ok,snapshot:'bad'},{...empty,capitalCents:'1',payoutCents:'1'},
+  {...empty,profitLossCents:'5',payoutCents:'5'},{...ok,allocationCount:'4',capitalCents:'3',profitLossCents:'0',payoutCents:'3'}])
+  assert.throws(()=>validatePostedReturnsSummary(bad),/invalid posted returns projection/);
 });

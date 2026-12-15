@@ -27,6 +27,18 @@ test('investor read SQL runs against the migrated PostgreSQL schema',{skip:!proc
     }
     const denied=await app.inject({url:'/api/v1/me/returns'});
     assert.equal(denied.statusCode,401,denied.body);
+    const summary=await app.inject({url:'/api/v1/me/returns/summary',headers});
+    assert.equal(summary.statusCode,200,summary.body);assert.equal(summary.headers['cache-control'],'no-store');
+    assert.deepEqual(summary.json(),{allocationCount:'0',capitalCents:'0',profitLossCents:'0',payoutCents:'0',snapshot:returns.json().snapshot});
+    const bound=await app.inject({url:'/api/v1/me/returns/summary?snapshot='+returns.json().snapshot,headers});
+    assert.equal(bound.statusCode,200,bound.body);assert.deepEqual(bound.json(),summary.json());
+    const staleSummary=await app.inject({url:'/api/v1/me/returns/summary?snapshot='+('0'.repeat(64)),headers});
+    assert.equal(staleSummary.statusCode,409,staleSummary.body);assert.equal(staleSummary.json().code,'financial_snapshot_changed');
+    for(const query of ['snapshot=bad','limit=1','partyId='+crypto.randomUUID()]){
+      const invalid=await app.inject({url:'/api/v1/me/returns/summary?'+query,headers});
+      assert.equal(invalid.statusCode,400,invalid.body);assert.equal(invalid.json().code,'invalid_request');
+    }
+    assert.equal((await app.inject({url:'/api/v1/me/returns/summary'})).statusCode,401);
     const unavailable=crypto.randomUUID();
     assert.equal((await app.inject({url:'/api/v1/listings/'+unavailable+'/progress',headers})).statusCode,404);
     assert.equal((await app.inject({url:'/api/v1/me/portfolio/'+unavailable,headers})).statusCode,404);
