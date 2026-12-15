@@ -36,7 +36,7 @@ test('registration eligibility is bound to verified identity and denies every ex
  const req={headers:{authorization:'Bearer synthetic'}};
  const verify=async()=>({issuer:'issuer',subject:'uid',email:'test@example.invalid',emailVerified:true});
  for(const count of [0,1]){
-  const pool={query:async(sql,args)=>{assert.deepEqual(args,['issuer','uid']);assert.ok(!sql.includes("status='active'"));return {rowCount:count,rows:[]}}};
+  const pool={query:async(sql,args)=>{assert.deepEqual(args,['issuer','uid']);assert.ok(!sql.includes("status='active'"));return {rowCount:count,rows:count?[{'?column?':1}]:[]}}};
   assert.deepEqual(await registrationEligibility(req,pool,verify),{eligible:count===0});
  }
  await assert.rejects(registrationEligibility(req,{query:async()=>{throw Error('must not query')}},async()=>({...await verify(),emailVerified:false})),e=>e.code==='verified_email_required');
@@ -107,4 +107,13 @@ test('registration recovery binds verified identity, returns only exact IDs and 
  }
  await assert.rejects(recoverRegistrationOutcome(req,{query:async()=>({rowCount:0,rows:[]})},verify),e=>e.statusCode===403);
  await assert.rejects(recoverRegistrationOutcome(req,{query:async()=>{throw Error('must not query')}},async()=>({...await verify(),emailVerified:false})),e=>e.code==='verified_email_required');
+});
+
+
+test('registration eligibility fails closed on inconsistent database cardinality',async()=>{
+ const req={headers:{authorization:'Bearer synthetic'}};
+ const verify=async()=>({issuer:'issuer',subject:'uid',email:'test@example.invalid',emailVerified:true});
+ for(const result of [{rowCount:null,rows:[]},{rowCount:0,rows:[{}]},{rowCount:1,rows:[]},{rowCount:2,rows:[{},{}]}]){
+  await assert.rejects(registrationEligibility(req,{query:async()=>result},verify),e=>e.statusCode===503&&e.code==='authentication_unavailable');
+ }
 });

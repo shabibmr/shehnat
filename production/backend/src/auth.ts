@@ -57,7 +57,11 @@ export async function registrationEligibility(req:FastifyRequest,pool:Pool,verif
  const i=await identity(req,verify);
  if(!i.emailVerified||!i.email||i.email.length>254||!i.email.includes('@'))throw new ApiError(403,'verified_email_required');
  const r=await pool.query('SELECT 1 FROM users WHERE oidc_issuer=$1 AND oidc_subject=$2 LIMIT 1',[i.issuer,i.subject]);
- return {eligible:!r.rowCount};
+ // Only a consistent empty result establishes eligibility. Never interpret
+ // an unknown or malformed adapter result as permission to register.
+ if(r.rowCount===0&&r.rows.length===0)return {eligible:true};
+ if(r.rowCount===1&&r.rows.length===1)return {eligible:false};
+ throw new ApiError(503,'authentication_unavailable');
 }
 
 /** Current eligible identity binding after an ambiguous registration response.
