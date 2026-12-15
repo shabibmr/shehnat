@@ -56,4 +56,57 @@ class RecoveryTests(unittest.TestCase):
         for gate in m.REQUIRED_FINANCIAL_GATES:
             self.assertIn("'" + gate + "'",statements[1])
 
+    def test_seed_inventory_rejects_empty_and_symlink(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d); (root/"seeds").mkdir()
+            with patch.object(m,"ROOT",root):
+                with self.assertRaisesRegex(RuntimeError,"no seeds"):
+                    m.seed_inventory()
+                original=root/"outside.sql"; original.write_text("SELECT 1;")
+                (root/"seeds"/"001_a.sql").symlink_to(original)
+                with self.assertRaisesRegex(RuntimeError,"invalid seed"):
+                    m.seed_inventory()
+
+    def test_seed_inventory_binds_content_and_membership(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d); (root/"seeds").mkdir()
+            f=root/"seeds"/"001_a.sql"; f.write_text("SELECT 1;")
+            with patch.object(m,"ROOT",root):
+                old=m.seed_inventory()
+                f.write_text("SELECT 2;")
+                self.assertNotEqual(old,m.seed_inventory())
+                old=m.seed_inventory()
+                (root/"seeds"/"002_b.sql").write_text("SELECT 3;")
+                self.assertNotEqual(old,m.seed_inventory())
+
+    def test_checked_sql_rejects_changed_input_before_execution(self):
+        with tempfile.TemporaryDirectory() as d:
+            f=Path(d)/"seed.sql"; f.write_text("SELECT 1;")
+            expected=m.digest(f); f.write_text("SELECT 2;")
+            with patch.object(m,"psql") as unused:
+                with self.assertRaisesRegex(RuntimeError,"SQL input changed"):
+                    m.apply_checked_sql(None,f,expected)
+                unused.assert_not_called()
+
+    def test_checked_sql_rejects_mutation_during_execution(self):
+        with tempfile.TemporaryDirectory() as d:
+            f=Path(d)/"seed.sql"; f.write_text("SELECT 1;")
+            class Cluster:
+                def connection(self): return []
+                def command(self,tool,args): f.write_text("SELECT 2;")
+            with self.assertRaisesRegex(RuntimeError,"SQL input changed during execution"):
+                m.apply_checked_sql(Cluster(),f,m.digest(f))
+
+    def test_snapshot_requires_nonempty_business_fingerprint(self):
+        with patch.object(m,"gates_closed"),patch.object(m,"restricted_probe"),patch.object(m,"rows_fingerprint"),patch.object(m,"reference_fingerprint"),patch.object(m,"business_fingerprint",side_effect=ValueError("synthetic business data invalid")):
+            with self.assertRaisesRegex(ValueError,"synthetic business data invalid"):
+                m.snapshot(object())
+
+    def test_login_rejects_missing_synthetic_wallet(self):
+        class Cluster:
+            def sql(self,statement,**kwargs):
+                return "a09_login:a09_login" if "current_user" in statement else "0"
+        with self.assertRaisesRegex(RuntimeError,"restricted synthetic wallet read missing"):
+            m.login_probe(Cluster(),"synthetic")
+
 if __name__=="__main__": unittest.main()

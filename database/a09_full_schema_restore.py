@@ -12,7 +12,7 @@ import tempfile
 from types import SimpleNamespace
 from a09_cross_cluster_restore import cluster, binary_major, require, digest, restore
 from disposable_restore_evidence import reference_fingerprint, acl_fingerprint
-from disposable_security_restore import restricted_probe
+from disposable_security_restore import restricted_probe, business_fingerprint
 
 ROOT = Path(__file__).resolve().parent
 
@@ -27,6 +27,20 @@ def inventory():
     for prefix,names in groups.items():
         require(len(names)==1 or (prefix=="052" and names==["052_listing_evidence_access.sql","052_treasury_management.sql"]),"duplicate migration identity")
     return [(f.name,digest(f)) for f in files]
+
+def seed_inventory():
+    directory=ROOT/"seeds"
+    require(directory.is_dir() and not directory.is_symlink(),"invalid seed directory")
+    files=sorted(directory.glob("*.sql"))
+    require(bool(files),"no seeds")
+    for f in files:
+        require(f.is_file() and not f.is_symlink(),"invalid seed")
+    return [(f.name,digest(f)) for f in files]
+
+def apply_checked_sql(c,path,expected):
+    require(digest(path)==expected,"SQL input changed")
+    c.command("psql",["-X","-q","-v","ON_ERROR_STOP=1",*c.connection(),"-f",path])
+    require(digest(path)==expected,"SQL input changed during execution")
 
 def psql(c,sql):
     return SimpleNamespace(stdout=c.sql(sql))
@@ -94,12 +108,15 @@ def gates_closed(c):
 def snapshot(c):
     gates_closed(c)
     restricted_probe(c,psql)
-    return (rows_fingerprint(c),reference_fingerprint(c,psql),acl_fingerprint(c,psql),security(c),role_definitions(c),memberships(c))
+    return (rows_fingerprint(c),reference_fingerprint(c,psql),business_fingerprint(c,psql),acl_fingerprint(c,psql),security(c),role_definitions(c),memberships(c))
 
 def login_probe(c,password):
     args={"user":"a09_login","password":password}
     require(c.sql("SELECT current_user||':'||session_user",**args)=="a09_login:a09_login","restricted login mismatch")
-    c.sql("SELECT count(*) FROM public.ledger_balances",**args)
+    count=c.sql("SELECT count(*) FROM public.ledger_balances WHERE balance_cents=9007199254740993",**args)
+    require(re.fullmatch(r"[1-9][0-9]*",count) is not None,"restricted synthetic wallet read missing")
+    c.sql("UPDATE public.ledger_entries SET amount_cents=amount_cents WHERE false",rejection="42501",**args)
+    c.sql("SET ROLE postgres",rejection="42501",**args)
     c.sql("SELECT payload_encrypted FROM public.payment_webhook_events LIMIT 1",rejection="42501",**args)
     c.sql("SELECT 1",user="a09_login",password=secrets.token_hex(32),rejection="password authentication failed")
 
@@ -110,16 +127,21 @@ def run(bin_dir):
     try:
         major=binary_major(bin_dir,root)
         original=inventory()
+        seeds=seed_inventory()
+        fixture=ROOT/"disposable_business_fixture.sql"
+        fixture_digest=digest(fixture)
         password=secrets.token_hex(32)
         with cluster(root/"source",bin_dir) as src, cluster(root/"target",bin_dir) as dst:
             require(src.sql("SELECT system_identifier FROM pg_control_system()")!=dst.sql("SELECT system_identifier FROM pg_control_system()"),"clusters not distinct")
             for name,checksum in original:
                 f=ROOT/"migrations"/name
-                require(digest(f)==checksum,"migration changed")
-                src.command("psql",["-X","-q","-v","ON_ERROR_STOP=1",*src.connection(),"-f",f])
-            for f in sorted((ROOT/"seeds").glob("*.sql")):
-                require(f.is_file() and not f.is_symlink(),"invalid seed")
-                src.command("psql",["-X","-q","-v","ON_ERROR_STOP=1",*src.connection(),"-f",f])
+                apply_checked_sql(src,f,checksum)
+            for name,checksum in seeds:
+                apply_checked_sql(src,ROOT/"seeds"/name,checksum)
+            gates_closed(src)
+            # Reuse the existing disposable-only synthetic ledger fixture.
+            # No release switch is changed to manufacture a positive balance.
+            apply_checked_sql(src,fixture,fixture_digest)
             src.sql("CREATE ROLE a09_login LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS INHERIT; GRANT shehnat_financial_read TO a09_login; ALTER ROLE a09_login PASSWORD '"+password+"'")
             login_probe(src,password)
             expected=snapshot(src)
@@ -133,7 +155,9 @@ def run(bin_dir):
             require(snapshot(dst)==expected,"full schema comparison failed")
             login_probe(dst,password)
             require(inventory()==original,"migration inventory changed")
-        return {"postgres_major":major,"scope":"full-schema-disposable","migration_count":len(original),"migration_inventory_sha256":hashlib.sha256(json.dumps(original,separators=(",",":")).encode()).hexdigest(),"distinct_clusters":True,"reference_and_business_rows_equivalent":True,"configured_security_equivalent":True,"restricted_authenticated_login":True,"financial_gates_closed":True,"clusters_stopped":True,"operator_recovery_accepted":False,"production_ready":False}
+            require(seed_inventory()==seeds,"seed inventory changed")
+            require(digest(fixture)==fixture_digest,"business fixture changed")
+        return {"postgres_major":major,"scope":"full-schema-disposable","migration_count":len(original),"migration_inventory_sha256":hashlib.sha256(json.dumps(original,separators=(",",":")).encode()).hexdigest(),"seed_count":len(seeds),"seed_inventory_sha256":hashlib.sha256(json.dumps(seeds,separators=(",",":")).encode()).hexdigest(),"business_fixture_sha256":fixture_digest,"distinct_clusters":True,"reference_and_business_rows_equivalent":True,"nonempty_synthetic_business_verified":True,"configured_security_equivalent":True,"restricted_authenticated_login":True,"financial_gates_closed":True,"clusters_stopped":True,"operator_recovery_accepted":False,"production_ready":False}
     finally:
         require(not any(root.glob("*/data/postmaster.pid")),"cluster cleanup failed")
         shutil.rmtree(root)
