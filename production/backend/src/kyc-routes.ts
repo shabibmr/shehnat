@@ -52,6 +52,18 @@ function evidenceProjection(r:Parameters<typeof projectionRow>[0]){
   seen.add(documentVersionId.toLowerCase());return {documentVersionId,documentType,filename,scanStatus};
  })};
 }
+// Bounded own evidence history (migration 213). Keyset continuation must be
+// the last returned id and present exactly when more rows exist.
+function evidencePageProjection(r:Parameters<typeof projectionRow>[0],limit:number){
+ const {hasMore,nextCursor}=projectionRow(r);
+ const {items}=evidenceProjection(r);
+ if(typeof hasMore!=='boolean'||items.length>limit)return projectionError();
+ if(hasMore){
+  if(items.length!==limit||!projectionUuid(nextCursor)||nextCursor.toLowerCase()!==items[items.length-1].documentVersionId.toLowerCase())return projectionError();
+ }else if(nextCursor!==null)return projectionError();
+ for(let n=1;n<items.length;n++)if(items[n-1].documentVersionId.toLowerCase()<=items[n].documentVersionId.toLowerCase())return projectionError();
+ return {items,hasMore,nextCursor};
+}
 function profileProjection(r:Parameters<typeof projectionRow>[0]){
  const {firstName,lastName,displayName,dateOfBirth,nationalityId,residenceId,occupation,sourceOfFunds,kycStatus,version,address,mobile}=projectionRow(r);
  if(![firstName,lastName,displayName,dateOfBirth,occupation,sourceOfFunds].every(projectionNullableText)||!(nationalityId===null||projectionUuid(nationalityId))||!(residenceId===null||projectionUuid(residenceId))||typeof kycStatus!=='string'||!kycStatus||!projectionInteger(version))return projectionError();
@@ -74,6 +86,12 @@ export function registerKycRoutes(app:FastifyInstance,pool:Pool,verify:Verify,st
  app.get('/api/v1/me/kyc/evidence',{schema:{security}},async(req,reply)=>{
  const a=await actor(req,pool,verify);permission(a,'application.submit');customer(a);reply.header('Cache-Control','no-store');
  try{return evidenceProjection(await pool.query('SELECT public.kyc_recover_own_evidence($1) result',[a.id]))}catch(e){if((e as {code?:string}).code==='42501')throw new ApiError(403,'forbidden');throw e}
+ });
+ app.get<{Querystring:{limit?:string;cursor?:string}}>('/api/v1/me/kyc/evidence/history',{schema:{security,querystring:{type:'object',additionalProperties:false,properties:{limit:{type:'string',pattern:'^(?:[1-9]|[1-9][0-9]|100)$'},cursor:uuid}}}},async(req,reply)=>{
+ const a=await actor(req,pool,verify);permission(a,'application.submit');customer(a);reply.header('Cache-Control','no-store');
+ const limit=req.query.limit===undefined?25:Number(req.query.limit);
+ try{return evidencePageProjection(await pool.query('SELECT public.kyc_recover_own_evidence_page($1,$2,$3) result',[a.id,req.query.cursor??null,limit]),limit)}
+ catch(e){const code=(e as {code?:string}).code;if(code==='42501')throw new ApiError(403,'forbidden');if(code==='22023')throw new ApiError(400,'invalid_pagination');throw e}
  });
  app.get('/api/v1/me/kyc/profile',{schema:{security}},async(req,reply)=>{
  const a=await actor(req,pool,verify);permission(a,'profile.own');customer(a);reply.header('Cache-Control','no-store');

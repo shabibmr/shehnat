@@ -455,3 +455,38 @@ test('KYC submission validates receipt before commit and rolls back malformed ou
   assert.equal(released,malformed.length+1);
  }finally{await app.close();if(previousHex===undefined)delete process.env.KYC_ENCRYPTION_KEY_HEX;else process.env.KYC_ENCRYPTION_KEY_HEX=previousHex;if(previousId===undefined)delete process.env.KYC_ENCRYPTION_KEY_ID;else process.env.KYC_ENCRYPTION_KEY_ID=previousId;}
 });
+
+test('KYC evidence history HTTP page validates continuation and maps pagination errors',async()=>{
+ const actorId='01900000-0000-7000-8000-000000000001';
+ const ids=['01900000-0000-7000-8000-0000000000f3','01900000-0000-7000-8000-0000000000f2','01900000-0000-7000-8000-0000000000f1'];
+ const item=id=>({documentVersionId:id,documentType:'photo_id',filename:'a.pdf',scanStatus:'clean'});
+ let result,calls=[];
+ const pool={query:async(sql,args)=>{if(sql.includes('FROM users u'))return {rowCount:1,rows:[{id:actorId,account_type:'customer',party_id:actorId,permissions:['application.submit']}]};calls.push(args);if(result instanceof Error)throw result;return result}};
+ // Same validator options as buildApp: no coercion, no silent stripping.
+ const app=Fastify({ajv:{customOptions:{removeAdditional:false,coerceTypes:false}}});app.setErrorHandler((e,_q,r)=>r.code(e.statusCode||500).send({code:e.code}));
+ registerKycRoutes(app,pool,async()=>({issuer:'issuer',subject:'synthetic',emailVerified:true}));
+ const read=qs=>app.inject({url:'/api/v1/me/kyc/evidence/history'+qs,headers:{authorization:'Bearer synthetic'}});
+ const ok=v=>({rowCount:1,rows:[{result:v}]});
+ try{
+  result=ok({items:[{...item(ids[0]),storageKey:'private'},item(ids[1])],hasMore:true,nextCursor:ids[1]});
+  let r=await read('?limit=2');assert.equal(r.statusCode,200,r.body);
+  assert.deepEqual(r.json(),{items:[item(ids[0]),item(ids[1])],hasMore:true,nextCursor:ids[1]});
+  assert.equal(r.headers['cache-control'],'no-store');assert.deepEqual(calls.at(-1),[actorId,null,2]);
+  result=ok({items:[item(ids[2])],hasMore:false,nextCursor:null});
+  r=await read('?cursor='+ids[1]);assert.equal(r.statusCode,200,r.body);assert.deepEqual(calls.at(-1),[actorId,ids[1],25]);
+  // Malformed continuation, ordering, overfull page and unknown cursor state fail closed.
+  for(const bad of [
+   {items:[item(ids[0]),item(ids[1])],hasMore:true,nextCursor:ids[0]},
+   {items:[item(ids[0])],hasMore:true,nextCursor:ids[0]},
+   {items:[item(ids[1]),item(ids[0])],hasMore:false,nextCursor:null},
+   {items:[item(ids[0])],hasMore:false,nextCursor:ids[0]},
+   {items:[item(ids[0])],hasMore:'no',nextCursor:null},
+   {items:[item(ids[0]),item(ids[1]),item(ids[2])],hasMore:false,nextCursor:null}
+  ]){result=ok(bad);assert.equal((await read('?limit=2')).statusCode,503,JSON.stringify(bad))}
+  const before=calls.length;
+  for(const qs of ['?limit=0','?limit=101','?limit=abc','?cursor=nope','?other=1'])assert.equal((await read(qs)).statusCode,400,qs);
+  assert.equal(calls.length,before,'invalid queries never reach SQL');
+  result=Object.assign(new Error('invalid pagination'),{code:'22023'});r=await read('?cursor='+ids[2]);assert.equal(r.statusCode,400);assert.equal(r.json().code,'invalid_pagination');
+  result=Object.assign(new Error('forbidden'),{code:'42501'});assert.equal((await read('')).statusCode,403);
+ }finally{await app.close()}
+});
