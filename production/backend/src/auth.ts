@@ -44,8 +44,15 @@ export async function actor(req:FastifyRequest,pool:Pool,verify:Verify):Promise<
  // Reject inconsistent adapter results before interpreting absence or permissions.
  if(r.rowCount===0&&r.rows.length===0)throw new ApiError(403,'account_not_active');
  if(r.rowCount!==1||r.rows.length!==1)throw new ApiError(503,'authentication_unavailable');
- if(r.rows[0].account_type==='staff'&&i.requireStaffMfa&&i.secondFactor!=='totp')throw new ApiError(403,'staff_mfa_required');
- return r.rows[0];
+ const row=r.rows[0];
+ if(!row||typeof row!=='object'||Array.isArray(row))throw new ApiError(503,'authentication_unavailable');
+ const {id,account_type,party_id,permissions}=row;
+ // SQL returns a distinct text array. Never authorize through string.includes
+ // or an unexpected account type; do not propagate surplus adapter fields.
+ if(typeof id!=='string'||!id.trim()||(account_type!=='customer'&&account_type!=='staff')||!Array.isArray(permissions)||!permissions.every((p:unknown)=>typeof p==='string'&&p.length>0&&p.trim()===p)||new Set(permissions).size!==permissions.length)throw new ApiError(503,'authentication_unavailable');
+ if(party_id!=null&&(typeof party_id!=='string'||!party_id.trim()))throw new ApiError(503,'authentication_unavailable');
+ if(account_type==='staff'&&i.requireStaffMfa&&i.secondFactor!=='totp')throw new ApiError(403,'staff_mfa_required');
+ return {id,account_type,party_id:party_id??null,permissions:[...permissions]};
 }
 export function permission(a:Actor,p:string){if(!a.permissions.includes(p))throw new ApiError(403,'forbidden')}
 export function customer(a:Actor){if(a.account_type!=='customer'||!a.party_id)throw new ApiError(403,'customer_required');return a.party_id}

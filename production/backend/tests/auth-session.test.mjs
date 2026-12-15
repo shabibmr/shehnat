@@ -27,7 +27,7 @@ test('signed JWT verifier rejects stale, future, expired, foreign and tampered t
   await assert.rejects(verify('invalid'),e=>e.statusCode===401);
   const req={headers:{authorization:'Bearer '+valid}};
   await assert.rejects(actor(req,{query:async()=>({rowCount:0,rows:[]})},verify),e=>e.statusCode===403&&e.code==='account_not_active');
-  const customer=await actor(req,{query:async()=>({rowCount:1,rows:[{account_type:'customer',permissions:['application.review']}]})},verify);
+  const customer=await actor(req,{query:async()=>({rowCount:1,rows:[{id:'01900000-0000-7000-8000-000000000001',account_type:'customer',party_id:'01900000-0000-7000-8000-000000000002',permissions:['application.review']}]})},verify);
   assert.throws(()=>staff(customer,'application.review'),e=>e.statusCode===403&&e.code==='staff_required');
  }finally{await new Promise(resolve=>server.close(resolve));}
 });
@@ -116,4 +116,15 @@ test('registration eligibility fails closed on inconsistent database cardinality
  for(const result of [{rowCount:null,rows:[]},{rowCount:0,rows:[{}]},{rowCount:1,rows:[]},{rowCount:2,rows:[{},{}]}]){
   await assert.rejects(registrationEligibility(req,{query:async()=>result},verify),e=>e.statusCode===503&&e.code==='authentication_unavailable');
  }
+});
+
+
+test('actor projection rejects malformed authorization and excludes surplus fields',async()=>{
+ const req={headers:{authorization:'Bearer synthetic'}};
+ const verify=async()=>({issuer:'issuer',subject:'uid',emailVerified:true,requireStaffMfa:true,secondFactor:'totp'});
+ const valid={id:'01900000-0000-7000-8000-000000000001',account_type:'staff',party_id:null,permissions:['application.review']};
+ const read=(row,v=verify)=>actor(req,{query:async()=>({rowCount:1,rows:[row]})},v);
+ assert.deepEqual(await read({...valid,secret:'excluded'}),valid);
+ for(const row of [null,[],{...valid,id:''},{...valid,id:7},{...valid,account_type:'owner'},{...valid,permissions:'application.review'},{...valid,permissions:[null]},{...valid,permissions:['']},{...valid,permissions:[' application.review']},{...valid,permissions:['application.review','application.review']},{...valid,party_id:7},{...valid,party_id:''}])await assert.rejects(read(row),e=>e.statusCode===503&&e.code==='authentication_unavailable');
+ await assert.rejects(read(valid,async()=>({...await verify(),secondFactor:undefined})),e=>e.statusCode===403&&e.code==='staff_mfa_required');
 });
