@@ -1,4 +1,6 @@
 import {test} from 'node:test';
+import {spawn} from 'node:child_process';
+import {once} from 'node:events';
 import assert from 'node:assert/strict';
 import {mkdtempSync,rmSync,writeFileSync,symlinkSync,chmodSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -40,4 +42,39 @@ test('a09 journal fails closed after transport exception',async t=>{
  const dir=fixture(t);const result=await withLocalAlertJournal(async()=>{throw Error('secret');},createLocalAlertJournal(dir))(alert);
  assert.equal(result.code,'journal_ambiguous');assert.doesNotMatch(JSON.stringify(result),/secret/);
  assert.equal(createLocalAlertJournal(dir).status(alert.alertId,alert.alertSha256),'ambiguous');
+});
+
+const moduleUrl=new URL('../scripts/a09-alert-journal.mjs',import.meta.url).href;
+function child(dir,body){
+ const script=`import {createLocalAlertJournal} from ${JSON.stringify(moduleUrl)}; const j=createLocalAlertJournal(process.argv[1]); const id=process.argv[2],key=process.argv[3]; ${body}`;
+ const proc=spawn(process.execPath,['--input-type=module','-e',script,dir,alert.alertId,alert.alertSha256],{stdio:['ignore','pipe','pipe']});
+ let out='',err='';proc.stdout.on('data',x=>out+=x);proc.stderr.on('data',x=>err+=x);
+ const done=once(proc,'close').then(([code,signal])=>({code,signal,out,err}));
+ return {proc,done};
+}
+test('a09 journal survives actual process death after durable reservation',{timeout:10000},async t=>{
+ const dir=fixture(t),c=child(dir,"if(!j.reserve(id,key))process.exit(2); console.log('reserved');setInterval(()=>{},1000);");
+ t.after(()=>{if(c.proc.exitCode===null&&c.proc.signalCode===null)c.proc.kill('SIGKILL');});
+ await once(c.proc.stdout,'data');c.proc.kill('SIGKILL');
+ const result=await c.done;assert.equal(result.signal,'SIGKILL');assert.match(result.out,/reserved/);
+ const j=createLocalAlertJournal(dir);assert.equal(j.status(alert.alertId,alert.alertSha256),'ambiguous');
+ let called=0;const evidence=await withLocalAlertJournal(async()=>{called++;},j)(alert);
+ assert.equal(evidence.code,'journal_ambiguous');assert.equal(called,0);
+});
+test('a09 journal competing independent processes reserve exactly once',{timeout:10000},async t=>{
+ const dir=fixture(t),children=Array.from({length:4},()=>child(dir,"console.log(j.reserve(id,key)?'won':'lost');"));
+ t.after(()=>{for(const c of children)if(c.proc.exitCode===null&&c.proc.signalCode===null)c.proc.kill('SIGKILL');});
+ const results=await Promise.all(children.map(c=>c.done));
+ assert.ok(results.every(x=>x.code===0),JSON.stringify(results));
+ assert.equal(results.filter(x=>x.out.trim()==='won').length,1);
+ assert.equal(results.filter(x=>x.out.trim()==='lost').length,3);
+});
+test('a09 journal capacity blocks new reservations without removing replay markers',t=>{
+ const dir=fixture(t),j=createLocalAlertJournal(dir,{maxEntries:1});
+ assert.equal(j.reserve(alert.alertId,alert.alertSha256),true);
+ const other='22345678-1234-1234-1234-123456789abc';
+ assert.throws(()=>j.reserve(other,alert.alertSha256),/JOURNAL_CAPACITY/);
+ j.recordVerifiedReceipt(alert.alertId,alert.alertSha256);
+ assert.equal(j.status(alert.alertId,alert.alertSha256),'recorded_receipt');
+ assert.throws(()=>j.reserve(other,alert.alertSha256),/JOURNAL_CAPACITY/);
 });

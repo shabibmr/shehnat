@@ -2,13 +2,14 @@
  * Durable reservation before dispatch; ambiguous reservations are never automatically replayed.
  * Requires an owner-private directory on a filesystem supporting atomic hard links and fsync.
  */
-import {openSync,closeSync,writeFileSync,readFileSync,fsyncSync,linkSync,unlinkSync,lstatSync,fstatSync,constants} from 'node:fs';
+import {openSync,closeSync,writeFileSync,readFileSync,fsyncSync,linkSync,unlinkSync,lstatSync,fstatSync,opendirSync,constants} from 'node:fs';
 import {join} from 'node:path';
 import {randomUUID} from 'node:crypto';
 const check=(ok,code)=>{if(!ok)throw Error(code)};
 const id=v=>typeof v==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(v);
 const hash=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
-export function createLocalAlertJournal(directory){
+export function createLocalAlertJournal(directory,{maxEntries=10000}={}){
+ check(Number.isSafeInteger(maxEntries)&&maxEntries>=1&&maxEntries<=100000,'JOURNAL_CAPACITY_POLICY');
  const root=lstatSync(directory);
  check(root.isDirectory()&&!root.isSymbolicLink()&&(root.mode&0o777)===0o700&&root.uid===process.getuid(),'JOURNAL_DIRECTORY');
  const verifyRoot=()=>{const s=lstatSync(directory);check(s.isDirectory()&&s.dev===root.dev&&s.ino===root.ino&&(s.mode&0o777)===0o700&&s.uid===root.uid,'JOURNAL_DIRECTORY');};
@@ -17,6 +18,11 @@ export function createLocalAlertJournal(directory){
   verifyRoot();let fd;
   try{fd=openSync(join(directory,name),constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);}catch(e){if(e.code==='ENOENT')return null;throw Error('JOURNAL_READ');}
   try{const s=fstatSync(fd);check(s.isFile()&&s.uid===root.uid&&(s.mode&0o777)===0o600&&s.size>0&&s.size<=512,'JOURNAL_RECORD');return JSON.parse(readFileSync(fd,'utf8'));}catch{throw Error('JOURNAL_RECORD');}finally{closeSync(fd);}
+ }
+ // Admission guard, not a strict multiprocess quota. Never delete replay markers.
+ function checkCapacity(){
+  verifyRoot();const d=opendirSync(directory);let n=0;
+  try{while(d.readSync()){n++;check(n<maxEntries,'JOURNAL_CAPACITY');}}finally{d.closeSync();}
  }
  function publish(name,record){
   verifyRoot();const temp=join(directory,'.'+randomUUID()+'.tmp');let fd,created=false;
@@ -38,6 +44,7 @@ export function createLocalAlertJournal(directory){
   status,
   reserve(alertId,key){
    if(status(alertId,key)!=='new')return false;
+   checkCapacity();
    const won=publish(alertId+'.claim',{format:'a09-local-claim-v1',alertId,key});
    if(!won)status(alertId,key);
    return won;
