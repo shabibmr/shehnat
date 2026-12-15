@@ -118,7 +118,7 @@
       "id": "IBD-26",
       "owner": "A04",
       "requirement": "Secure approved shipment/investment documents and historical versions",
-      "review": "Historical staff listing-review evidence SQL and regression retained identically; HTTP authorization, clean linked evidence, integrity checks and negative regressions retained in inspected main paths. This does not establish Investor-specific approved historical document access.",
+      "review": "Historical staff listing-review evidence SQL and regression retained identically; HTTP authorization, clean linked evidence, integrity checks and negative regressions retained in inspected main paths. This does not establish Investor-specific approved historical document access. A04 tracker A04.md blob c07d39ccc8587ab668a91d95e024a1df789f8cae explicitly retains Investor historical shipment/investment document authority as unresolved; KYC pagination is not shipment authority.",
       "comparisons": [
         {
           "path": "database/migrations/052_listing_evidence_access.sql",
@@ -284,7 +284,7 @@
       "id": "IBD-25",
       "owner": "A07",
       "requirement": "Downloadable authoritative investment, settlement, wallet and payout receipts",
-      "review": "unverified",
+      "review": "A05 candidate d4252adaaf54a67ab060d85c653286df0fb6de5c producer regression blob 9a135bcf2aec8c8515c05141a7480b1cd676056f asserts immutable execution receipts, journal identity, restricted raw-read denial and specialized recovery. Investor authorized downloadable receipt contract remains open; existing B01 7716932558. Latest candidate execution not established.",
       "comparisons": []
     },
     {
