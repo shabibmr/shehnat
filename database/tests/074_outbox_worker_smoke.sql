@@ -29,5 +29,20 @@ BEGIN
  IF first_token IS NULL THEN RAISE EXCEPTION 'publish claim missing'; END IF;
  IF NOT public.outbox_finish(target,first_token,true,NULL) THEN RAISE EXCEPTION 'publish finish rejected'; END IF;
  IF NOT EXISTS(SELECT 1 FROM public.outbox_events WHERE id=target AND status='published' AND published_at IS NOT NULL AND lease_token IS NULL) THEN RAISE EXCEPTION 'publish failed'; END IF;
+ -- Exercise every real retry transition without wall-clock sleeps.
+ INSERT INTO public.outbox_events(event_type,aggregate_type,aggregate_id,dedupe_key,available_at) VALUES('test_event','test',uuidv7(),uuidv7()::text,'1900-01-01') RETURNING id INTO target;
+ FOR i IN 1..8 LOOP
+  SELECT x.lease_token,x.attempt_count INTO first_token,attempts FROM public.outbox_claim(50,60) x WHERE x.id=target;
+  IF first_token IS NULL OR attempts<>i THEN RAISE EXCEPTION 'retry attempt mismatch %',i; END IF;
+  IF NOT public.outbox_finish(target,first_token,false,'handler_failed') THEN RAISE EXCEPTION 'retry completion rejected %',i; END IF;
+  IF i<8 THEN
+   IF NOT EXISTS(SELECT 1 FROM public.outbox_events WHERE id=target AND status='failed' AND lease_token IS NULL AND lease_until IS NULL AND published_at IS NULL AND available_at BETWEEN clock_timestamp()+make_interval(secs=>30*(1<<(i-1)))-interval '2 seconds' AND clock_timestamp()+make_interval(secs=>30*(1<<(i-1)))) THEN RAISE EXCEPTION 'exponential retry mismatch %',i; END IF;
+   IF EXISTS(SELECT 1 FROM public.outbox_claim(50,60) x WHERE x.id=target) THEN RAISE EXCEPTION 'delayed retry claimed early'; END IF;
+   UPDATE public.outbox_events SET available_at='1900-01-01' WHERE id=target;
+  ELSE
+   IF NOT EXISTS(SELECT 1 FROM public.outbox_events WHERE id=target AND status='dead' AND attempt_count=8 AND lease_token IS NULL AND lease_until IS NULL AND published_at IS NULL) THEN RAISE EXCEPTION 'retry exhaustion mismatch'; END IF;
+  END IF;
+ END LOOP;
+ IF EXISTS(SELECT 1 FROM public.outbox_claim(50,60) x WHERE x.id=target) THEN RAISE EXCEPTION 'dead event reclaimed'; END IF;
 END $$;
 ROLLBACK;

@@ -12,3 +12,17 @@ test('new transactional notices are in-app only and use fixed copy',async()=>{
  }
  assert.throws(()=>renderInAppNotificationTemplate('__proto__'),/unsupported/);
 });
+
+test('provider outcome is validated and private adapter fields never escape',async()=>{
+ const request={notificationId:id,channel:'email',destinationRef:'opaque:1',templateCode:'withdrawal.approved'};
+ const signal=new AbortController().signal;
+ for(const outcome of [null,undefined,{}, {status:'accepted',reference:'bad address@example.invalid'},{status:'retryable',code:'private detail'}]){
+  await assert.rejects(deliverThroughProvider(request,new Map([['email',{channel:'email',async send(){return outcome}}]]),signal),/invalid provider/);
+ }
+ const result=await deliverThroughProvider(request,new Map([['email',{channel:'email',async send(){return {status:'accepted',reference:'receipt',private:'secret'}}}]]),signal);
+ assert.deepEqual(result,{status:'accepted',reference:'receipt'});
+});
+
+test('ambiguous adapter transport errors are sanitized and never converted into delivery receipts',async()=>{const request={notificationId:id,channel:'email',destinationRef:'opaque:1',templateCode:'withdrawal.approved'};let calls=0;const providers=new Map([['email',{channel:'email',async send(){calls++;throw Error('private destination and credentials')}}]]);await assert.rejects(deliverThroughProvider(request,providers,new AbortController().signal),e=>e.message==='provider outcome unavailable');assert.equal(calls,1)});
+
+test('provider selection cannot mutate the validated delivery identity',async()=>{const request={notificationId:id,channel:'email',destinationRef:'opaque:1',templateCode:'withdrawal.approved'};const calls=[];const provider={channel:'email',async send(input){calls.push(input);return {status:'accepted',reference:'receipt'}}};const providers={get(channel){assert.equal(channel,'email');request.notificationId='changed';request.destinationRef='changed';request.channel='push';return provider}};await deliverThroughProvider(request,providers,new AbortController().signal);assert.equal(calls.length,1);assert.equal(calls[0].idempotencyKey,'shehnat-notification:'+id);assert.equal(calls[0].destinationRef,'opaque:1')});

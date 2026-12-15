@@ -24,11 +24,28 @@ BEGIN
  IF NOT denied THEN RAISE EXCEPTION 'foreign bank accepted'; END IF;
  denied:=false; BEGIN PERFORM public.investor_withdrawal_reviewed(u,b,2,100,'stale'); EXCEPTION WHEN serialization_failure THEN denied:=true; END;
  IF NOT denied THEN RAISE EXCEPTION 'stale bank accepted'; END IF;
+ x:=public.investor_withdrawal_outcome(u,b,1,100,'review-test');
+ IF x IS DISTINCT FROM '{"state":"unresolved","receipt":null,"executionAuthorized":false}'::jsonb THEN RAISE EXCEPTION 'absent outcome not unresolved'; END IF;
  x:=public.investor_withdrawal_reviewed(u,b,1,100,'review-test');
  IF x->>'status'<>'pending' OR (SELECT balance_cents FROM ledger_balances WHERE account_id=w)<>900 THEN RAISE EXCEPTION 'hold failed'; END IF;
  UPDATE system_settings SET value='false'::jsonb WHERE key='finance.withdrawal_requests_enabled';
  IF public.investor_withdrawal_reviewed(u,b,1,100,'review-test')->>'replayed'<>'true' THEN RAISE EXCEPTION 'replay failed'; END IF;
  IF (SELECT balance_cents FROM ledger_balances WHERE account_id=w)<>900 THEN RAISE EXCEPTION 'duplicate hold'; END IF;
+ x:=public.investor_withdrawal_outcome(u,b,1,100,'review-test');
+ IF x->>'state' IS DISTINCT FROM 'recorded' OR x->>'executionAuthorized' IS DISTINCT FROM 'false'
+ OR x->'receipt'->>'id' IS DISTINCT FROM (SELECT id::text FROM withdrawals WHERE requested_by=u AND request_key='review-test')
+ OR x->'receipt'->>'status' IS DISTINCT FROM 'pending' OR x->'receipt'->>'version' IS DISTINCT FROM '1'
+ THEN RAISE EXCEPTION 'recorded outcome identity mismatch'; END IF;
+ IF public.investor_withdrawal_outcome(other,b,1,100,'review-test') IS DISTINCT FROM '{"state":"unresolved","receipt":null,"executionAuthorized":false}'::jsonb THEN RAISE EXCEPTION 'foreign outcome leak'; END IF;
+ denied:=false; BEGIN PERFORM public.investor_withdrawal_outcome(u,b,2,100,'review-test'); EXCEPTION WHEN serialization_failure THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'changed bank version accepted'; END IF;
+ denied:=false; BEGIN PERFORM public.investor_withdrawal_outcome(u,b,1,101,'review-test'); EXCEPTION WHEN serialization_failure THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'changed amount accepted'; END IF;
+ denied:=false; BEGIN PERFORM public.investor_withdrawal_outcome(u,foreign_bank,1,100,'review-test'); EXCEPTION WHEN serialization_failure THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'changed bank accepted'; END IF;
+ denied:=false; BEGIN PERFORM public.investor_withdrawal_outcome(own,b,1,100,'review-test'); EXCEPTION WHEN insufficient_privilege THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'staff outcome accepted'; END IF;
+ IF (SELECT balance_cents FROM ledger_balances WHERE account_id=w)<>900 THEN RAISE EXCEPTION 'outcome changed hold'; END IF;
 END $$;
 SET CONSTRAINTS ALL IMMEDIATE;
 ROLLBACK;

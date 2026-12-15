@@ -29,3 +29,29 @@ test('bounded disposable supervision releases failed lease before stopping and n
  assert.equal(connects,1);assert.deepEqual(releases,[true]);assert.deepEqual(reports,['registration_failed','worker_error']);
  await assert.rejects(runLocalWorker({async connect(){assert.fail()}},new AbortController().signal,()=>assert.fail(),undefined,0),/invalid worker supervision budget/);
 });
+
+test('local dispatch refuses malformed finish outcome',async()=>{let n=0;const pool={async query(){return {rows:++n===1?[{id:'a',lease_token:'t'}]:n===2?[{ok:false}]:[]}}};await assert.rejects(dispatchLocalEvent(pool),/invalid notice finish outcome/);assert.equal(n,3)});
+
+test('connection acquisition failures consume bounded supervision budget without leaking details',async()=>{
+ let attempts=0;const reports=[];
+ await assert.rejects(runLocalWorker({async connect(){attempts++;throw Error('private connection details')}},new AbortController().signal,s=>reports.push(s),undefined,1),/worker supervision budget exhausted/);
+ assert.equal(attempts,1);assert.deepEqual(reports,['worker_error']);
+});
+test('connection retry is cancelled during backoff without another acquisition',async()=>{
+ let attempts=0;const reports=[],abort=new AbortController();
+ await runLocalWorker({async connect(){attempts++;throw Error('private connection details')}},abort.signal,s=>{reports.push(s);queueMicrotask(()=>abort.abort())},undefined,3);
+ assert.equal(attempts,1);assert.deepEqual(reports,['worker_error']);
+});
+test('worker recovers acquisition failure and uses a fresh restricted session',async()=>{
+ let attempts=0,calls=0;const reports=[],releases=[],abort=new AbortController();
+ const client={async query(){calls++;if(calls===1)return {rows:[Object.fromEntries(['direct','worker','safe_roles','not_database_owner','no_privileged_commands','no_raw_access','commands'].map(k=>[k,true]))]};if(calls===2)return {rows:[{safe:true}]};return {rows:[{count:0}]}},release(discard){releases.push(discard)}};
+ await runLocalWorker({async connect(){if(++attempts===1)throw Error('transient private failure');return client}},abort.signal,s=>{reports.push(s);if(s==='registration_idle')abort.abort()},undefined,2);
+ assert.equal(attempts,2);assert.equal(calls,3);assert.deepEqual(reports,['worker_error','registration_idle']);assert.deepEqual(releases,[false]);
+});
+
+test('failed queue sample remains due on the next supervised cycle',async()=>{
+ const abort=new AbortController(),reports=[],releases=[];let samples=0;
+ const client={async query(sql){if(sql.includes('outbox_queue_health() result')){samples++;throw Error('private sample failure')}if(sql.includes(' AS safe'))return {rows:[{safe:true}]};return {rows:[Object.fromEntries(['direct','worker','safe_roles','not_database_owner','no_privileged_commands','no_raw_access','commands'].map(k=>[k,true]))]}},release(discard){releases.push(discard)}};
+ await runLocalWorker({async connect(){return client}},abort.signal,s=>{reports.push(s);if(s==='worker_error'&&samples===2)abort.abort();if(s==='registration_idle')abort.abort()},()=>assert.fail('failed sample observed'),3);
+ assert.equal(samples,2);assert.deepEqual(reports,['queue_failed','worker_error','queue_failed','worker_error']);assert.deepEqual(releases,[true,true]);
+});
