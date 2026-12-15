@@ -3,7 +3,25 @@ const runtimeUrl=process.env.RESTRICTED_ONBOARDING_DATABASE_URL,ownerUrl=process
 test('assigned staff comments are scoped, idempotent, audited and participant-notified only',{skip:!runtimeUrl||!ownerUrl},async()=>{
  const owner=new Pool({connectionString:ownerUrl}),runtime=new Pool({connectionString:runtimeUrl});
  const cfg={databaseUrl:runtimeUrl,issuer:'https://staff-comments-ci.invalid/',audience:'ci',jwksUrl:'https://staff-comments-ci.invalid/jwks',port:8080,swagger:false};
- const app=await buildApp(cfg,runtime,async token=>({issuer:cfg.issuer,subject:token,email:token+'@example.invalid',emailVerified:true}));
+ // Preserve the actual restricted SQL execution, but corrupt one returned receipt before COMMIT.
+ let corruptCommand=null,corruptions=0,rollbacks=0;
+ const wrapped=new Proxy(runtime,{get(target,key){
+  if(key==='connect')return async()=>{const client=await target.connect();return new Proxy(client,{get(c,k){
+   if(k==='query')return async(sql,...args)=>{
+    const result=await c.query(sql,...args);
+    if(sql==='ROLLBACK'&&corruptions)rollbacks++;
+    if(typeof sql==='string'&&corruptCommand&&sql.includes(corruptCommand.split(':')[0])){
+     const command=corruptCommand;corruptCommand=null;corruptions++;
+     const row=result.rows[0];
+     return {...result,rows:[{...row,result:{...row.result,...(command==='add_staff_application_comment'?{visibility:'wrong'}:{applicationId:randomUUID()})}}]};
+    }
+    return result;
+   };
+   const v=Reflect.get(c,k,c);return typeof v==='function'?v.bind(c):v;
+  }})};
+  const v=Reflect.get(target,key,target);return typeof v==='function'?v.bind(target):v;
+ }});
+ const app=await buildApp(cfg,wrapped,async token=>({issuer:cfg.issuer,subject:token,email:token+'@example.invalid',emailVerified:true}));
  const customer=randomUUID(),assigned=randomUUID(),unassigned=randomUUID();
  const request=(method,url,token,payload,key)=>app.inject({method,url,headers:{authorization:'Bearer '+token,...(key?{'idempotency-key':key}:{})},...(payload?{payload}:{})});
  try{
@@ -29,10 +47,43 @@ test('assigned staff comments are scoped, idempotent, audited and participant-no
   const version=current.version;
   const url='/api/v1/staff/approvals/'+rid+'/comments',own='/api/v1/applications/'+aid+'/comments';
   assert.equal((await request('GET',url,customer)).statusCode,403);assert.equal((await request('GET',url,unassigned)).statusCode,403);
-  const internal=await request('POST',url,assigned,{version,visibility:'internal',body:'private staff note'},randomUUID());assert.equal(internal.statusCode,200,internal.body);
-  const key=randomUUID(),payload={version,visibility:'participant',body:'public correction request'};
+
+  const persisted=async()=>(await owner.query(`SELECT
+   (SELECT count(*)::int FROM comments WHERE application_id=$1) comments,
+   (SELECT count(*)::int FROM audit_logs WHERE action IN ('staff.application.comment','application.comment') AND details->>'applicationId'=($1::uuid)::text) audits,
+   (SELECT count(*)::int FROM notifications WHERE recipient_user_id=$2 AND template_code='application.comment') notifications,
+   (SELECT count(*)::int FROM outbox_events WHERE aggregate_id=$1 OR aggregate_id IN (SELECT id FROM comments WHERE application_id=$1)) outbox,
+   (SELECT count(*)::int FROM idempotency_keys WHERE actor_id IN ($2,$3) AND operation IN ('staff.application.comment','application.comment')) receipts`,[aid,userId,staffIds[0]])).rows[0];
+  const before=await persisted();
+  for(const body of [' ','\t\n','\u00a0','prefix\u0000suffix','prefix\ud800suffix','prefix\udc00suffix']){
+   assert.equal((await request('POST',url,assigned,{version,visibility:'participant',body},randomUUID())).statusCode,400);
+   assert.equal((await request('POST',own,customer,{visibility:'participant',body},randomUUID())).statusCode,400);
+  }
+  assert.deepEqual(await persisted(),before);
+  const rollbackKey=randomUUID(),internalPayload={version,visibility:'participant',body:'synthetic rollback note'};
+  corruptCommand='add_staff_application_comment';
+  const badStaff=await request('POST',url,assigned,internalPayload,rollbackKey);assert.equal(badStaff.statusCode,503,badStaff.body);
+  assert.equal(corruptions,1);assert.ok(rollbacks>=1);assert.deepEqual(await persisted(),before);
+  // A well-formed receipt naming another application is rejected against the
+  // authoritative locked review context (migration 218) and rolled back.
+  const rollbacksBefore=rollbacks;
+  corruptCommand='add_staff_application_comment:application';
+  const misbound=await request('POST',url,assigned,internalPayload,randomUUID());assert.equal(misbound.statusCode,503,misbound.body);
+  assert.equal(corruptions,2);assert.ok(rollbacks>rollbacksBefore);assert.deepEqual(await persisted(),before);
+  // The binding function is reachable only through the restricted staff review capability.
+  const binding=(await runtime.query("SELECT p.prosecdef,p.proconfig,has_function_privilege(current_user,p.oid,'EXECUTE') allowed FROM pg_proc p WHERE p.oid='public.staff_comment_application_id(uuid,uuid)'::regprocedure")).rows[0];
+  assert.equal(binding.prosecdef,true);assert.equal(binding.allowed,true);
+  assert.deepEqual(binding.proconfig.find(x=>x.startsWith('search_path=')).slice(12).split(',').map(x=>x.trim()),['pg_catalog','public','pg_temp']);
+  const bindingGrants=(await owner.query("SELECT coalesce(r.rolname,'PUBLIC') role FROM pg_proc p CROSS JOIN LATERAL aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a LEFT JOIN pg_roles r ON r.oid=a.grantee WHERE p.oid='public.staff_comment_application_id(uuid,uuid)'::regprocedure AND a.grantee<>p.proowner AND a.privilege_type='EXECUTE'")).rows;
+  assert.deepEqual(bindingGrants,[{role:'shehnat_api_staff_review'}]);
+  await assert.rejects(runtime.query('SELECT public.staff_comment_application_id($1,$2)',[staffIds[1],rid]),e=>e.code==='42501');
+  // Retry the exact same key and payload after a failed transaction; prove there is no stranded receipt.
+  const internalKey=randomUUID(),privatePayload={version,visibility:'internal',body:'private staff note'};
+  const internal=await request('POST',url,assigned,privatePayload,internalKey);assert.equal(internal.statusCode,200,internal.body);assert.equal(internal.json().applicationId,aid);
+
+  const key=rollbackKey,payload=internalPayload;
   const [a,b]=await Promise.all([request('POST',url,assigned,payload,key),request('POST',url,assigned,payload,key)]);
-  assert.equal(a.statusCode,200,a.body);assert.equal(b.statusCode,200,b.body);assert.deepEqual(a.json(),b.json());
+  assert.equal(a.statusCode,200,a.body);assert.equal(b.statusCode,200,b.body);assert.deepEqual(a.json(),b.json());assert.equal(a.json().applicationId,aid);
   assert.equal((await request('POST',url,assigned,{...payload,body:'changed'},key)).statusCode,409);
   assert.equal((await request('POST',url,assigned,{...payload,version:version+1},randomUUID())).statusCode,409);
   const page=await request('GET',url,assigned);assert.equal(page.statusCode,200,page.body);assert.equal(page.headers['cache-control'],'no-store');assert.equal(page.json().items.length,2);
@@ -53,11 +104,12 @@ test('assigned staff comments are scoped, idempotent, audited and participant-no
    await lock.query("SELECT public.approval_assign_request($1,$2,$3,$4,$5,$6)",[staffIds[0],rid,version,'assign',staffIds[1],'Synthetic reassignment']);
    const reassigned=(await lock.query('SELECT version,assigned_to FROM approval_requests WHERE id=$1',[rid])).rows[0];
    assert.equal(reassigned.assigned_to,staffIds[1]);assert.equal(reassigned.version,version+1);
+   // The route's first locked read (migration 218 binding) is now where the write waits.
    pending=request('POST',url,assigned,{...payload,body:'stale concurrent note'},randomUUID());
    const deadline=Date.now()+5000;
    let blocked=false;
    while(Date.now()<deadline){
-    const result=await owner.query("SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE usename='shehnat_ci_onboarding' AND wait_event_type='Lock' AND query LIKE '%add_staff_application_comment%') AS blocked");
+    const result=await owner.query("SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE usename='shehnat_ci_onboarding' AND wait_event_type='Lock' AND (query LIKE '%add_staff_application_comment%' OR query LIKE '%staff_comment_application_id%')) AS blocked");
     if(result.rows[0].blocked){blocked=true;break}
     await new Promise(resolve=>setTimeout(resolve,25));
    }
@@ -75,6 +127,14 @@ test('assigned staff comments are scoped, idempotent, audited and participant-no
   const deniedWrite=await request('POST',url,unassigned,{...payload,version:version+1},randomUUID());assert.equal(deniedWrite.statusCode,403);
   assert.equal((await owner.query("SELECT count(*)::int n FROM comments WHERE application_id=$1",[aid])).rows[0].n,2);
   assert.equal((await owner.query("SELECT count(*)::int n FROM notifications WHERE recipient_user_id=$1 AND template_code='application.comment'",[userId])).rows[0].n,1);
+  // Corrupt a customer receipt after the actual SQL writes, require rollback, then replay successfully.
+  const customerBefore=await persisted(),customerKey=randomUUID(),customerPayload={visibility:'participant',body:'synthetic customer rollback'};
+  corruptCommand='add_own_application_comment';
+  const badCustomer=await request('POST',own,customer,customerPayload,customerKey);assert.equal(badCustomer.statusCode,503,badCustomer.body);
+  assert.equal(corruptions,3);assert.deepEqual(await persisted(),customerBefore);
+  const validCustomer=await request('POST',own,customer,customerPayload,customerKey);assert.equal(validCustomer.statusCode,200,validCustomer.body);assert.equal(validCustomer.json().applicationId,aid);
+  const replayCustomer=await request('POST',own,customer,customerPayload,customerKey);assert.equal(replayCustomer.statusCode,200,replayCustomer.body);assert.deepEqual(replayCustomer.json(),validCustomer.json());
+  const customerAfter=await persisted();assert.equal(customerAfter.comments,customerBefore.comments+1);assert.equal(customerAfter.audits,customerBefore.audits+1);assert.equal(customerAfter.receipts,customerBefore.receipts+1);
   await assert.rejects(runtime.query("INSERT INTO public.comments(application_id,author_id,visibility,body) VALUES($1,$2,'participant','bypass')",[aid,staffIds[0]]),e=>e.code==='42501');
  }finally{await app.close();await runtime.end();await owner.end()}
 });
