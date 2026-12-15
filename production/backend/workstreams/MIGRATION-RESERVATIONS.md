@@ -392,3 +392,16 @@ At 2026-12-15 18:32 UTC, a read-only comparison of Supabase staging PG17.12 rece
 | `feat/investor-kyc-completion` | `b500406c5d3601688c3af90eb4e0f846dc47ab40` | 151 |
 | `integration/backend-b01-acceptance` | `e17b6c265b53c44a3b14c0d2a99110944d47a45c` | 164 |
 | `main` | `bea207d6f8e057f06605b162dadb7805115da8eb` | 156 |
+
+## 2026-12-16 — Review of late-recovery locks and ledger integrity
+
+Reviewed 206, 207, 209 and 210 at B01 parent `bb080f9d970717cf249f04fe42561d17eff52f42`. Reservation 218 is suspended. The review covers existing database behavior and the design constraints for a future additive migration.
+
+| Path | Lock sequence and verification |
+|---|---|
+| 207 incoming receipt confirmation | 210 takes the maintenance and listing-source barriers and the listing row. Confirmation then takes the active receiving-account row, receipt journal key and ledger account rows in UUID order. The receipt insert runs its source guard and then registers the exact incoming payment claim in the same transaction. |
+| 206 approval and initial distribution | 210 takes the same barriers and listing row. Preparation then takes the distribution journal key and UUID-ordered accounts covering the original settlement, incoming receipt and proposed payouts. It rebuilds the source and checks isolated cash before insertion. The execution guard binds the approved line digest, journal kind, reference, key and executor. |
+| 206 distribution replay | Takes the source barriers and listing row and rechecks actor, gates and approval identity. Its replay branch checks fewer journal fields than the initial guard and does not verify the current original receipt claim or reversal state. Historical replay must validate immutable sources and the journal without requiring unspent escrow. |
+| 209 settlement and 210 Reserve journal checks | Both use fixed-search-path, read-only deferred checks on the posted journal. Their reversal predicates cover their respective typed receipts. 206 and 207 have insert guards on typed rows and 207 has an incoming claim trigger. Those contracts leave ledger finalization for both late-recovery journal kinds to the proposed future integrity check. |
+
+Carry forward the existing maintenance, listing, bank-row, journal-key and sorted-account order for writers. A future deferred check should read the exact typed receipt or execution and incoming claim after their writer completes, including the transition to posted status. It should not acquire a listing, bank, journal-key or account lock after ledger posting. Preserve legacy receipt identification, the global settlement fallback and manual top-up correction semantics. Future disposable verification must cover a successful initial receipt and distribution, replay after escrow consumption, rollback on a source mismatch, domain reversal denial, competing same-listing writers and progress of unrelated listings, with effective permissions checked on both PostgreSQL versions. Runtime evidence from the proposed trigger requires a separately reviewed migration identity and the outstanding A05/A01 shared review.
