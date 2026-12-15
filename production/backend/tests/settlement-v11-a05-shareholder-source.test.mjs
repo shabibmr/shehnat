@@ -1,0 +1,184 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {Pool} from 'pg';
+import {readFile} from 'node:fs/promises';
+import {randomUUID} from 'node:crypto';
+import {recoverShareholderWaiverFunding} from '../dist/financial-command-recovery.js';
+import {capturePreparationEvidence,reviewPreparationEvidence,captureV11AllocationCandidate,reviewV11AllocationCandidate} from '../dist/settlement-preparation-evidence.js';
+
+const db=process.env.DATABASE_URL,restricted=process.env.RESTRICTED_ONBOARDING_DATABASE_URL;
+const id=n=>'00000000-0000-7000-8000-'+String(n).padStart(12,'0');
+test('A05 waiver outcome operator lookup rejects ambiguous and conflicting evidence',async()=>{
+ const intent={actorId:id(1),requestId:id(2),listingId:id(3),listingVersionId:id(4),amountCents:'20000'};
+ const row={contribution_id:id(5),journal_id:id(6),approval_request_id:id(7),rule_version_id:id(8),terms_hash:'a'.repeat(64),rule_parameters_hash:'b'.repeat(64),evidence_matches:true};
+ const mock=rows=>({async query(sql,args){assert.match(sql,/^SELECT/);assert.doesNotMatch(sql,/FOR UPDATE|INSERT INTO|UPDATE public/);assert.match(sql,/waiver_stand_in/);assert.match(sql,/treasury.manage/);assert.deepEqual(args,Object.values(intent));return {rows}}});
+ const found=await recoverShareholderWaiverFunding(mock([row]),intent);
+ assert.equal(found.state,'recorded');assert.equal(found.executionAuthorized,false);assert.equal(found.receipt.approvalRequestId,id(7));
+ assert.deepEqual(await recoverShareholderWaiverFunding(mock([]),intent),{state:'unresolved',receipt:null,executionAuthorized:false});
+ for(const rows of [[row,row],[{...row,evidence_matches:false}],[{...row,terms_hash:null}]])await assert.rejects(recoverShareholderWaiverFunding(mock(rows),intent),/evidence conflict/);
+ await assert.rejects(recoverShareholderWaiverFunding(mock([]),{...intent,amountCents:'01'}),/invalid treasury intent/);
+});
+
+test('A05 genuine shareholder waiver funding, original weights and blocked v1.1 settlement candidate',{skip:!db||!restricted},async()=>{
+ for(const url of [db,restricted]){const address=new URL(url);assert.ok(['localhost','127.0.0.1','[::1]'].includes(address.hostname));assert.ok(['/shehnat_ci','/adm006_validation'].includes(address.pathname));}
+ const owner=new Pool({connectionString:db}),runtime=new Pool({connectionString:restricted}),tx=await owner.connect();
+ const gates=['finance.shareholder_funding_enabled','finance.internal_funding_enabled','finance.treasury_funding_enabled','trade.shipment_execution_enabled','finance.sale_receipts_enabled','finance.v11_general_settlement_approval_enabled'];
+ const count=async()=>(await owner.query("SELECT (SELECT count(*) FROM public.ledger_transactions)::text journals,(SELECT count(*) FROM public.settlements)::text settlements,(SELECT count(*) FROM public.settlement_v11_execution_receipts)::text receipts,(SELECT count(*) FROM public.outbox_events)::text outbox,(SELECT count(*) FROM public.audit_logs)::text audit")).rows[0];
+ try{
+  const template=await readFile(new URL('./fixtures/restricted-waiver.sql',import.meta.url),'utf8');
+  const anchor="'{\"shareholderShareBps\":7500,\"waiverStandInBps\":2000}','test','approved'";
+  assert.equal(template.split(anchor).length,2);
+  // New synthetic rule is pinned before approval; never repin historical listings.
+  for(const [separateBuyer,overdue] of [[false,false],[true,false],[true,true]]){
+  const table=overdue?'ci_a05_shareholder_overdue':separateBuyer?'ci_a05_shareholder_distinct':'ci_a05_shareholder_source';
+  let fixture=template.replaceAll('restricted_waiver_fixture',table)
+   .replace(anchor,()=>"'{"+"\"shareholderShareBps\":7500,\"waiverStandInBps\":2000,\"policy\":\"SHEHNAT-FBR-001-v1.1\"}','SHEHNAT-FBR-001-v1.1','approved'");
+  if(separateBuyer){
+   const review="result:=public.staff_record_shareholder_review(staff_id,request_id_v,1,manager_party,true,'synthetic waiver');";
+   assert.equal(fixture.split(review).length,2);
+   fixture=fixture.replace(review,()=> "PERFORM public.owner_set_shareholder(staff_id,other_party,0,true,'synthetic distinct buyer shareholder');\n  "+review.replace('manager_party','other_party'));
+  }
+  await owner.query(fixture);
+  const f=(await owner.query('SELECT * FROM public.'+table)).rows[0];assert.ok(f);
+  const buyerParty=separateBuyer?(await owner.query('SELECT id FROM public.parties WHERE user_id=$1',[f.other_user])).rows[0].id:f.manager_party;
+  assert.equal((await owner.query("SELECT count(*)::int n FROM public.system_settings WHERE key=ANY($1::text[]) AND value='true'::jsonb",[gates])).rows[0].n,0);
+  await tx.query('BEGIN');
+  await tx.query("UPDATE public.system_settings SET value='true'::jsonb WHERE key=ANY($1::text[])",[gates.slice(0,5)]);
+  const approved=(await tx.query("SELECT public.listing_decide_review($1,$2,2,'approve',NULL) result",[f.checker_id,f.request_id])).rows[0].result;
+  assert.equal(approved.listingStatus,'live');
+  const {rows:[accounts]}=await tx.query("SELECT (SELECT a.id FROM public.ledger_accounts a JOIN public.parties p ON p.id=a.party_id WHERE p.user_id=$1 AND a.kind='wallet') wallet,(SELECT id FROM public.ledger_accounts WHERE code='external:clearing') external",[f.investor_user]);
+  // Opening wallet cash is explicitly a disposable test credit, not trade income.
+  await tx.query("SELECT public.ledger_post('synthetic_test_credit',$1,$2::jsonb)",['a05-shareholder-wallet:'+randomUUID(),JSON.stringify([{account_id:accounts.external,amount_cents:'-80000'},{account_id:accounts.wallet,amount_cents:'80000'}])]);
+  await tx.query("SELECT public.fund_listing($1,$2,'investor',$3,$4)",[f.listing_id,f.investor_user,overdue?75000:80000,'a05-shareholder-invest:'+randomUUID()]);
+  let overdueSource=null;
+  if(overdue){
+   // Same disposable elapsed-time simulation as database/tests/treasury_race_fixture.sql.
+   const previous=(await tx.query("SELECT value FROM public.system_settings WHERE key='funding.overdue_days'")).rows[0].value;
+   await tx.query("ALTER TABLE public.listings DISABLE TRIGGER guard_listing");
+   await tx.query("UPDATE public.listings SET live_at=now()-interval '5 days' WHERE id=$1",[f.listing_id]);
+   await tx.query("ALTER TABLE public.listings ENABLE TRIGGER guard_listing");
+   await tx.query("UPDATE public.system_settings SET value='5'::jsonb WHERE key='funding.overdue_days'");
+   await tx.query("UPDATE public.approval_workflows SET status='published',published_at=now() WHERE code='treasury_funding' AND status='draft'");
+   const proposed=(await tx.query("SELECT public.treasury_propose_overdue($1,$2,5000,'Disposable overdue shareholder funding') result",[f.maker_id,f.listing_id])).rows[0].result;
+   const approvalVersion=(await tx.query("SELECT version FROM public.approval_requests WHERE id=$1",[proposed.approvalRequestId])).rows[0].version;
+   const approved=(await tx.query("SELECT public.treasury_review_request($1,$2,$3,'approve',NULL,NULL) result",[f.checker_id,proposed.id,approvalVersion])).rows[0].result;
+   assert.equal(approved.status,'approved');
+   const treasury=(await tx.query("SELECT id FROM public.ledger_accounts WHERE code='platform:treasury'")).rows[0].id;
+   await tx.query("SELECT public.ledger_post('synthetic_test_credit',$1,$2::jsonb)",['a05-overdue-cash:'+randomUUID(),JSON.stringify([{account_id:accounts.external,amount_cents:'-5000'},{account_id:treasury,amount_cents:'5000'}])]);
+   const executed=(await tx.query("SELECT public.execute_overdue_treasury($1,$2) result",[proposed.id,f.checker_id])).rows[0].result;
+   assert.equal(executed.replayed,false);
+   overdueSource={requestId:proposed.id,type:'overdue_fill',contributionId:executed.contributionId,journalId:executed.journalId,amountCents:'5000',actorId:f.checker_id};
+   await tx.query("UPDATE public.system_settings SET value=$1::jsonb WHERE key='funding.overdue_days'",[JSON.stringify(previous)]);
+  }
+  const shipment=(await tx.query('SELECT id FROM public.shipments WHERE listing_version_id=$1',[f.version_id])).rows[0].id;
+  const run=async(actor,step,version,action)=>(await tx.query("SELECT public.shipment_execute($1,$2,$3,$4,$5,'[]') result",[actor,shipment,step,version,action])).rows[0].result;
+  let current=await run(f.checker_id,null,0,'activate');
+  const steps=(await tx.query('SELECT id,verification_required FROM public.shipment_steps WHERE shipment_id=$1 ORDER BY sequence_no',[shipment])).rows;
+  assert.equal(steps.length,5);
+  current=await run(f.manager_user,steps[0].id,current.version,'start');
+  current=await run(f.manager_user,steps[0].id,current.version,'complete');
+  if(steps[0].verification_required)current=await run(f.checker_id,steps[0].id,current.version,'verify');
+  const account='a05-shareholder:'+f.listing_id;
+  await tx.query('INSERT INTO public.sale_receiving_accounts VALUES($1,true)',[account]);
+  const evidence=async(purpose,name)=>(await tx.query("SELECT public.sale_evidence_upload($1,$2,$3,$4,'application/pdf',10,$5,$6,'test') result",[f.manager_user,shipment,purpose,name,'a'.repeat(64),randomUUID().replaceAll('-','')+randomUUID().replaceAll('-','')])).rows[0].result.documentVersionId;
+  const invoice=await evidence('sale_invoice','a05-invoice.pdf'),receipt=await evidence('sale_receipt','a05-receipt.pdf');
+  const sale=(await tx.query("SELECT public.sale_propose($1,$2,$3,current_date,130000,$4) result",[f.manager_user,shipment,'a05-shareholder-invoice:'+randomUUID(),invoice])).rows[0].result;
+  await tx.query("SELECT public.sale_confirm($1,$2,1,'Disposable independent invoice approval')",[f.checker_id,sale.id]);
+  const payment=(await tx.query("SELECT public.sale_receipt_submit($1,$2,130000,now(),$3,$4,'Synthetic buyer',$5,$4) result",[f.manager_user,sale.id,account,'a05-shareholder-payment:'+randomUUID(),receipt])).rows[0].result;
+  await tx.query("SELECT public.sale_receipt_decide($1,$2,1,'confirm','Disposable verified receipt')",[f.checker_id,payment.id]);
+  for(const step of steps.slice(1)){
+   current=await run(f.manager_user,step.id,current.version,'start');
+   current=await run(f.manager_user,step.id,current.version,'complete');
+   if(step.verification_required)current=await run(f.checker_id,step.id,current.version,'verify');
+  }
+  assert.equal((await tx.query('SELECT derived_stage FROM public.shipment_progress WHERE shipment_id=$1',[shipment])).rows[0].derived_stage,5);
+  await tx.query("UPDATE public.system_settings SET value='false'::jsonb WHERE key=ANY($1::text[])",[gates]);
+  await tx.query('COMMIT');
+  const funding=(await owner.query("SELECT id FROM public.funding_requests WHERE listing_id=$1 AND request_type='waiver_stand_in' AND status='executed'",[f.listing_id])).rows[0];assert.ok(funding);
+  const intent={actorId:f.checker_id,requestId:funding.id,listingId:f.listing_id,listingVersionId:f.version_id,amountCents:'20000'};
+  const before=await count(),found=await recoverShareholderWaiverFunding(owner,intent);
+  assert.equal(found.state,'recorded');assert.equal(found.receipt.approvalRequestId,f.request_id);assert.equal(found.executionAuthorized,false);
+  assert.deepEqual(await recoverShareholderWaiverFunding(owner,intent),found);
+  assert.deepEqual(await recoverShareholderWaiverFunding(owner,{...intent,actorId:f.maker_id}),{state:'unresolved',receipt:null,executionAuthorized:false});
+  await assert.rejects(recoverShareholderWaiverFunding(owner,{...intent,amountCents:'20001'}),/evidence conflict/);
+  await assert.rejects(recoverShareholderWaiverFunding(owner,{...intent,listingVersionId:randomUUID()}),/evidence conflict/);
+  await assert.rejects(recoverShareholderWaiverFunding(runtime,intent),/permission denied/i);
+  assert.deepEqual(await count(),before);
+  const p=await capturePreparationEvidence(owner,f.maker_id,f.listing_id,0);
+  assert.ok(p.blockers.includes('shareholder_policy_unresolved'));
+  await reviewPreparationEvidence(owner,f.checker_id,p.diagnosticId,p.evidenceHash,'examined','Disposable independent source review');
+  const c=await captureV11AllocationCandidate(owner,f.maker_id,p.diagnosticId,p.evidenceHash,p.liabilityHash);
+  await reviewV11AllocationCandidate(owner,f.checker_id,p.diagnosticId,c.candidateHash,'calculation_checked','Disposable independent calculation review');
+  const candidate=c.candidate,calc=candidate.calculation;
+  const readSource=async pool=>(await pool.query('SELECT public.v11_shareholder_settlement_source($1) result',[p.diagnosticId])).rows[0].result;
+  const source=await readSource(owner);
+  assert.equal(source.approvalRequestId,f.request_id);
+  assert.equal(source.buyerPartyId,buyerParty);
+  assert.equal(source.capitalCents,'100000');assert.equal(source.treasuryCapitalCents,overdue?'25000':'20000');
+  assert.equal(source.fundingSources.length,overdue?2:1);
+  if(overdue)assert.deepEqual(source.fundingSources.find(x=>x.type==='overdue_fill'),overdueSource);
+  assert.deepEqual(source.fundingSources.find(x=>x.type==='waiver_stand_in'),{requestId:funding.id,type:'waiver_stand_in',contributionId:found.receipt.contributionId,journalId:found.receipt.journalId,amountCents:'20000',actorId:f.checker_id});
+  assert.equal(source.executionEnabled,false);assert.equal(source.eligibleForApproval,false);
+  assert.ok(source.blockers.includes('related_party_and_sharia_documentary_verification_pending'));
+  assert.match(source.sourceDigest,/^[0-9a-f]{64}$/);
+  assert.equal((await owner.query("SELECT encode(sha256(convert_to(($1::jsonb-'sourceDigest')::text,'UTF8')),'hex') digest",[JSON.stringify(source)])).rows[0].digest,source.sourceDigest);
+  assert.deepEqual(await readSource(owner),source);
+  await assert.rejects(readSource(runtime),/permission denied/i);
+  await assert.rejects(owner.query('SELECT public.v11_shareholder_settlement_source(NULL)'),e=>e.code==='22023');
+  await assert.rejects(owner.query('SELECT public.v11_shareholder_settlement_source($1)',[randomUUID()]),e=>e.code==='P0002');
+  const acl=(await owner.query("SELECT prosecdef,provolatile,proconfig,has_function_privilege('shehnat_api_trade',oid,'EXECUTE') trade FROM pg_proc WHERE oid='public.v11_shareholder_settlement_source(uuid)'::regprocedure")).rows[0];
+  assert.equal(acl.prosecdef,false);assert.equal(acl.provolatile,'s');assert.equal(acl.trade,false);
+  assert.deepEqual(acl.proconfig,['search_path=pg_catalog, public, pg_temp']);
+  const publicAcl=(await owner.query("SELECT EXISTS(SELECT 1 FROM pg_proc p CROSS JOIN LATERAL aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE p.oid='public.v11_shareholder_settlement_source(uuid)'::regprocedure AND a.grantee=0 AND a.privilege_type='EXECUTE') allowed")).rows[0];
+  assert.equal(publicAcl.allowed,false);
+  // Actual inverse of the posted waiver journal, inside a disposable rollback only.
+  // A generic reversal must never remain a valid original contribution source.
+  await tx.query('BEGIN');
+  try {
+   const inverse=(await tx.query("SELECT jsonb_agg(jsonb_build_object('account_id',account_id,'amount_cents',(-amount_cents)::text) ORDER BY account_id) lines FROM public.ledger_entries WHERE transaction_id=$1",[found.receipt.journalId])).rows[0].lines;
+   assert.equal(inverse.length,2);
+   await tx.query("SELECT public.ledger_post('generic_reversal',$1,$2::jsonb,$3,NULL,$4,$5)",['a05-waiver-inverse:'+randomUUID(),JSON.stringify(inverse),funding.id,f.checker_id,found.receipt.journalId]);
+   await assert.rejects(readSource(tx),e=>['40001','23514'].includes(e.code));
+  } finally {await tx.query('ROLLBACK');}
+  assert.deepEqual(await readSource(owner),source);
+
+
+  assert.equal(candidate.financialRuleVersionId,found.receipt.ruleVersionId);assert.equal(candidate.termsHash,found.receipt.termsHash);
+  assert.equal(candidate.ruleParametersHash,found.receipt.ruleParametersHash);
+  assert.equal(candidate.shareholderShareBps,7500);
+  assert.equal(candidate.buyerPartyId,buyerParty);assert.equal(candidate.managerShareholderPartyId,f.manager_party);
+  assert.equal(calc.capital,'100000');assert.equal(calc.treasuryPayout,overdue?'25000':'20000');
+  if(!overdue){assert.equal(calc.treasuryProfit,'15444');
+  assert.equal(calc.shareholder,'11583');assert.equal(calc.reserve,'3861');
+  assert.deepEqual(calc.shareholderBeneficiaries,separateBuyer?[{partyId:buyerParty,amount:'5792'},{partyId:f.manager_party,amount:'5791'}]:[{partyId:f.manager_party,amount:'11583'}]);}
+  else {assert.equal(calc.allocations.find(x=>x.id===overdueSource.contributionId).capital,'5000');assert.equal(BigInt(calc.shareholder),BigInt(calc.treasuryProfit)*7500n/10000n);}
+  assert.equal(BigInt(calc.shareholder)+BigInt(calc.reserve),BigInt(calc.treasuryProfit));
+  assert.equal(BigInt(calc.participantPayout)+BigInt(calc.treasuryPayout)+BigInt(calc.shareholder)+BigInt(calc.reserve)+BigInt(calc.manager)+BigInt(calc.fee),BigInt(calc.distributable));
+  // Historical pinned classification must not be silently recomputed from
+  // current roles; this does not grant present eligibility or posting rights.
+  await tx.query('BEGIN');
+  const version=(await tx.query("SELECT version FROM public.party_roles WHERE party_id=$1 AND role_code='shareholder'",[buyerParty])).rows[0].version;
+  await tx.query("SELECT public.owner_set_shareholder($1,$2,$3,false,'Disposable role change after approval')",[f.maker_id,buyerParty,version]);
+  assert.deepEqual((await tx.query('SELECT public.build_settlement_v11_candidate($1) result',[p.diagnosticId])).rows[0].result,candidate);
+  assert.deepEqual(await recoverShareholderWaiverFunding(tx,intent),found);
+  assert.deepEqual(await readSource(tx),source);
+  await tx.query('ROLLBACK');
+  // Current staff authorization still governs recovery of the historic receipt.
+  await tx.query('BEGIN');
+  await tx.query("UPDATE public.users SET status='suspended' WHERE id=$1",[f.checker_id]);
+  assert.deepEqual(await recoverShareholderWaiverFunding(tx,intent),{state:'unresolved',receipt:null,executionAuthorized:false});
+  await tx.query('ROLLBACK');
+  assert.deepEqual(await recoverShareholderWaiverFunding(owner,intent),found);
+  assert.equal(calc.allocations.find(a=>a.id===found.receipt.contributionId).capital,'20000');
+  assert.equal(calc.allocations.filter(a=>a.source==='investor').reduce((n,a)=>n+BigInt(a.capital),0n),overdue?75000n:80000n);
+  assert.ok(candidate.blockers.includes('related_party_and_sharia_documentary_verification_pending'));
+  assert.equal(candidate.eligibleForApproval,false);assert.equal(candidate.executionEnabled,false);
+  await tx.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+  await tx.query("UPDATE public.system_settings SET value='true'::jsonb WHERE key=$1",[gates.at(-1)]);
+  await assert.rejects(tx.query("SELECT public.decide_v11_general_settlement($1,$2,$3,'approve_settlement','Shareholder case must remain blocked')",[f.checker_id,p.diagnosticId,c.candidateHash]),/specialized case pending/);
+  await tx.query('ROLLBACK');
+  const after=await count();for(const key of ['journals','settlements','receipts','outbox'])assert.equal(after[key],before[key]);
+  assert.equal((await owner.query("SELECT count(*)::int n FROM public.system_settings WHERE key=ANY($1::text[]) AND value='true'::jsonb",[gates])).rows[0].n,0);
+  }
+ }finally{await tx.query('ROLLBACK').catch(()=>{});tx.release();await runtime.end();await owner.end();}
+});

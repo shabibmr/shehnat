@@ -358,3 +358,37 @@ Revalidated all 180 retained branch heads; 167 unchanged, 13 refreshed at exact 
 ## Main synchronization and reservation 218 suspension — 2026-12-15
 
 B01 482329f120820719f3cf291db89d492dd17a6167: actual PG17 job 152140700387 and PG18 job 152140701098 each 379/379, zero failures/skips; restricted withdrawal fence races, actual protected relation grants, inbox locking/replay, worker crash recovery, settlement and shipment evidence passed. API job 152140700391 21/21; ten workflows successful; Web/native gates 152142993283/152141832879 explicitly DEFERRED. Main bea207d6f8e057f06605b162dadb7805115da8eb includes merged A01, A02 and newer A04/reporting scopes; A01 merge e85fee6641ff14604e9d22bd9dd610fbb1a1eb2e ten successful workflows, native cancelled. Two-parent integration candidate preserves B01 runtime guard and original migrations; adopts seven expanded main A04 files, composes wallet banking validation with statement exports, settlement HTTP recovery with IBD-12 aggregate assertions, and 212-path API declaration. Fresh CI required. Main now contains authored 218_staff_comment_application_binding.sql; conflicting earlier A05 late-recovery 218 reservation is suspended pending fresh retained-branch/applied-history reconciliation. Notice #147 comment 7745372822 published; no replacement number allocated. Preserve original identities, 217 ownership, residuals and safeguards. No release authorization, deployment, live migration or financial activation.
+
+## 2026-12-15 — Retained branches and staging receipts for reservation 218
+
+Two complete GitHub branch enumerations agreed on 182 refs. Reused the 165 unchanged exact heads from [the last complete inventory](evidence/B01-RETAINED-MIGRATION-INVENTORY.json) and re-read the migration directory at each of the 17 changed or new heads. No removals. Highest authored numbered migration: 219.
+
+| ID | Authored file | Git blob | Retained heads with this file |
+|---|---|---|---|
+| 217 | `217_settlement_v11_shareholder_source.sql` | `2c3edf4655748fccba0b125b07280e514b7aa58d` | 1 |
+| 218 | `218_staff_comment_application_binding.sql` | `ea0d35601f381f0e3fd4ea96cffa9be4e3397db3` | 6 |
+| 219 | `219_investor_posted_returns_summary.sql` | `c9924d984657c610f1785ac09e304c6255390cd3` | 6 |
+
+The scan found no authored `*_settlement_v11_late_recovery_integrity.sql` on the retained branches. The former A05 reservation 218 stays suspended and is unavailable for late recovery because main already owns 218 for staff-comment application binding. No replacement reservation allocated. Keep the existing A05/B01/A01 trigger and lock-order review before obtaining a fresh ID and authoring DDL.
+
+At 2026-12-15 18:32 UTC, a read-only comparison of Supabase staging PG17.12 receipts returned the same 51 version/name/statement count/SHA-256 tuples in both directions as [the saved applied receipt evidence](evidence/B01-STAGING-APPLIED-HISTORY.json). The existing 39 exact numbered 001–039 receipts and nonnumbered bootstrap discrepancy remain. There were no applied 217–219 receipts. Results concern recorded receipts only.
+
+| Refreshed branch | Commit | Numbered migration files |
+|---|---|---|
+| `feat/backend-a02-incidents` | `9bcbf4092977b7d74d6c818f62f8f49da0af8993` | 151 |
+| `feat/backend-a03-banking` | `abab29e28ba52bc0f05615f38e147229057a2f80` | 152 |
+| `feat/backend-a04-ibd-10-11-20-26` | `bea207d6f8e057f06605b162dadb7805115da8eb` | 156 |
+| `feat/backend-a04-security` | `6767ef9e9bd828c7fd6154c0f01844bf1bb5bef2` | 153 |
+| `feat/backend-a05-api-contracts` | `acb2f42ce17a83bd4e957f7537c56287a3b5b0ff` | 153 |
+| `feat/backend-a06-notifications` | `f0852ea5725385611369b89d1e007e5fdd3a4241` | 152 |
+| `feat/backend-a07-reporting` | `45c81077058385078d7855ec564d4fc578c476a7` | 151 |
+| `feat/backend-a08-infrastructure` | `82778b904b898bb4d7faebc4a518282a74e00476` | 151 |
+| `feat/backend-a09-legal` | `35497ca10a26cf3d83e8b44cc622d7d3df38d6e4` | 152 |
+| `feat/backend-a10-reconciliation` | `866d7b5a3ef4af69e54cfd1172597d3d500c58bd` | 151 |
+| `feat/backend-batch4b-financial-completion` | `a632afb0cac5a89d92bcf24db8d4ab96acb9767f` | 153 |
+| `feat/investor-authentication-completion` | `a1e8c8fd6ffd6811c4a4e22fa89c5138a73ba3cb` | 151 |
+| `feat/investor-bank-accounts` | `fe60d1fbb93e6c75368df71f91f3f023e4f13282` | 156 |
+| `feat/investor-completion` | `d4bd0a06907e18f220cc5191aec64d0bd7808160` | 156 |
+| `feat/investor-kyc-completion` | `b500406c5d3601688c3af90eb4e0f846dc47ab40` | 151 |
+| `integration/backend-b01-acceptance` | `e17b6c265b53c44a3b14c0d2a99110944d47a45c` | 164 |
+| `main` | `bea207d6f8e057f06605b162dadb7805115da8eb` | 156 |
