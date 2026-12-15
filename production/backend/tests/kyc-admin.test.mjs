@@ -396,3 +396,40 @@ test('own KYC HTTP projection rejects foreign or malformed results and strips ex
   }
  }finally{await app.close()}
 });
+
+
+test('KYC upload receipt validation rolls back and preserves stored evidence',async()=>{
+ const id='01900000-0000-7000-8000-000000000001',other='01900000-0000-7000-8000-000000000002';
+ const {createHash}=await import('node:crypto');
+ const evidence=await syntheticEvidence();
+ const valid={documentId:id,documentVersionId:other,scanStatus:'clean'};
+ let result={rowCount:1,rows:[{result:{...valid,storageKey:'private'}}]},commands=[],removed=0;
+ const client={query:async sql=>{commands.push(sql);return sql.includes('kyc_upload_evidence')?result:{rowCount:0,rows:[]}},release(){}};
+ const pool={query:async()=>({rowCount:1,rows:[{id,account_type:'customer',party_id:other,permissions:['application.submit']}]}),connect:async()=>client};
+ const app=Fastify();app.setErrorHandler((e,_q,r)=>r.code(e.statusCode||500).send({code:e.code}));
+ registerKycRoutes(app,pool,async()=>({issuer:'issuer',subject:'synthetic',emailVerified:true}),{save:async bytes=>({storageKey:'synthetic',keyId:'test',sha256:createHash('sha256').update(bytes).digest('hex')}),remove:async()=>{removed++}});
+ const send=()=>app.inject({method:'POST',url:'/api/v1/me/documents',headers:{authorization:'Bearer synthetic'},payload:{documentType:'photo_id',mimeType:'application/pdf',filename:'synthetic.pdf',base64:evidence.bytes.toString('base64')}});
+ try{
+  const ok=await send();assert.equal(ok.statusCode,201,ok.body);assert.deepEqual(ok.json(),valid);assert.equal(commands.at(-1),'COMMIT');
+  for(const bad of [{rowCount:0,rows:[]},...([null,{...valid,documentId:'invalid'},{...valid,scanStatus:'pending'}].map(result=>({rowCount:1,rows:[{result}]})))]){
+   commands=[];result=bad;const denied=await send();assert.equal(denied.statusCode,503,denied.body);assert.equal(denied.json().code,'kyc_projection_unavailable');assert.equal(commands.at(-1),'ROLLBACK');assert.ok(!commands.includes('COMMIT'));assert.equal(removed,0);
+  }
+ }finally{await app.close()}
+});
+
+test('KYC own evidence and profile projections strip private fields and deny malformed results',async()=>{
+ const id='01900000-0000-7000-8000-000000000001';
+ const item={documentVersionId:id,documentType:'photo_id',filename:'a.pdf',scanStatus:'clean'};
+ const profile={firstName:'Test',lastName:null,displayName:null,dateOfBirth:null,nationalityId:null,residenceId:null,occupation:null,sourceOfFunds:null,kycStatus:'pending',version:1,address:null,mobile:null};
+ let result;
+ const pool={query:async sql=>sql.includes('FROM users u')?{rowCount:1,rows:[{id,account_type:'customer',party_id:id,permissions:['application.submit','profile.own']}]}:result};
+ const app=Fastify();app.setErrorHandler((e,_q,r)=>r.code(e.statusCode||500).send({code:e.code}));
+ registerKycRoutes(app,pool,async()=>({issuer:'issuer',subject:'synthetic',emailVerified:true}));
+ const read=path=>app.inject({url:'/api/v1/me/kyc/'+path,headers:{authorization:'Bearer synthetic'}});
+ try{
+  result={rowCount:1,rows:[{result:{items:[{...item,storageKey:'private'}]}}]};let r=await read('evidence');assert.equal(r.statusCode,200,r.body);assert.deepEqual(r.json(),{items:[item]});
+  result={rowCount:1,rows:[{result:{items:[item,item]}}]};assert.equal((await read('evidence')).statusCode,503);
+  result={rowCount:1,rows:[{result:{...profile,privateSnapshot:'hidden'}}]};r=await read('profile');assert.equal(r.statusCode,200,r.body);assert.deepEqual(r.json(),profile);
+  result={rowCount:1,rows:[{result:{...profile,mobile:{value:'x',verified:1}}}]};assert.equal((await read('profile')).statusCode,503);
+ }finally{await app.close()}
+});
