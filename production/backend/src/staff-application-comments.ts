@@ -55,9 +55,14 @@ export function registerStaffApplicationComments(app:FastifyInstance,pool:Pool,v
   const key=req.headers['idempotency-key'];if(typeof key!=='string'||!/^[A-Za-z0-9_.:-]{1,100}$/.test(key))throw new ApiError(400,'idempotency_key_required');
   if(!validDatabaseText(req.body.body)||!req.body.body.trim())throw new ApiError(400,'invalid_request');
   try{return await tx(pool,async c=>{
+   // Authoritative application of the current assigned review, locked for this
+   // transaction; the write receipt must name exactly that application.
+   const context=await c.query('SELECT public.staff_comment_application_id($1,$2) application_id',[a.id,req.params.id]);
+   const applicationId=context.rows.length===1?context.rows[0].application_id:undefined;
+   if(!id(applicationId))throw new ApiError(503,'comment_unavailable');
    const {rows}=await c.query('SELECT public.add_staff_application_comment($1,$2,$3,$4,$5,$6,$7) result',[a.id,req.params.id,req.body.version,req.body.visibility,req.body.body,key,req.id]);
    if(rows.length!==1)throw new ApiError(503,'comment_unavailable');
-   return validateStaffCommentReceipt(rows[0].result,req.body.visibility);
+   return validateStaffCommentReceipt(rows[0].result,req.body.visibility,applicationId);
   })}catch(e){mapError(e)}
  });
 }

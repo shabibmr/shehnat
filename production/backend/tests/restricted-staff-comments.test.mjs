@@ -10,7 +10,7 @@ test('assigned staff comments are scoped, idempotent, audited and participant-no
    if(k==='query')return async(sql,...args)=>{
     const result=await c.query(sql,...args);
     if(sql==='ROLLBACK'&&corruptions)rollbacks++;
-    if(typeof sql==='string'&&corruptCommand&&sql.includes(corruptCommand)){
+    if(typeof sql==='string'&&corruptCommand&&sql.includes(corruptCommand.split(':')[0])){
      const command=corruptCommand;corruptCommand=null;corruptions++;
      const row=result.rows[0];
      return {...result,rows:[{...row,result:{...row.result,...(command==='add_staff_application_comment'?{visibility:'wrong'}:{applicationId:randomUUID()})}}]};
@@ -64,6 +64,19 @@ test('assigned staff comments are scoped, idempotent, audited and participant-no
   corruptCommand='add_staff_application_comment';
   const badStaff=await request('POST',url,assigned,internalPayload,rollbackKey);assert.equal(badStaff.statusCode,503,badStaff.body);
   assert.equal(corruptions,1);assert.ok(rollbacks>=1);assert.deepEqual(await persisted(),before);
+  // A well-formed receipt naming another application is rejected against the
+  // authoritative locked review context (migration 218) and rolled back.
+  const rollbacksBefore=rollbacks;
+  corruptCommand='add_staff_application_comment:application';
+  const misbound=await request('POST',url,assigned,internalPayload,randomUUID());assert.equal(misbound.statusCode,503,misbound.body);
+  assert.equal(corruptions,2);assert.ok(rollbacks>rollbacksBefore);assert.deepEqual(await persisted(),before);
+  // The binding function is reachable only through the restricted staff review capability.
+  const binding=(await runtime.query("SELECT p.prosecdef,p.proconfig,has_function_privilege(current_user,p.oid,'EXECUTE') allowed FROM pg_proc p WHERE p.oid='public.staff_comment_application_id(uuid,uuid)'::regprocedure")).rows[0];
+  assert.equal(binding.prosecdef,true);assert.equal(binding.allowed,true);
+  assert.deepEqual(binding.proconfig.find(x=>x.startsWith('search_path=')).slice(12).split(',').map(x=>x.trim()),['pg_catalog','public','pg_temp']);
+  const bindingGrants=(await owner.query("SELECT coalesce(r.rolname,'PUBLIC') role FROM pg_proc p CROSS JOIN LATERAL aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a LEFT JOIN pg_roles r ON r.oid=a.grantee WHERE p.oid='public.staff_comment_application_id(uuid,uuid)'::regprocedure AND a.grantee<>p.proowner AND a.privilege_type='EXECUTE'")).rows;
+  assert.deepEqual(bindingGrants,[{role:'shehnat_api_staff_review'}]);
+  await assert.rejects(runtime.query('SELECT public.staff_comment_application_id($1,$2)',[staffIds[1],rid]),e=>e.code==='42501');
   // Retry the exact same key and payload after a failed transaction; prove there is no stranded receipt.
   const internalKey=randomUUID(),privatePayload={version,visibility:'internal',body:'private staff note'};
   const internal=await request('POST',url,assigned,privatePayload,internalKey);assert.equal(internal.statusCode,200,internal.body);assert.equal(internal.json().applicationId,aid);
@@ -91,11 +104,12 @@ test('assigned staff comments are scoped, idempotent, audited and participant-no
    await lock.query("SELECT public.approval_assign_request($1,$2,$3,$4,$5,$6)",[staffIds[0],rid,version,'assign',staffIds[1],'Synthetic reassignment']);
    const reassigned=(await lock.query('SELECT version,assigned_to FROM approval_requests WHERE id=$1',[rid])).rows[0];
    assert.equal(reassigned.assigned_to,staffIds[1]);assert.equal(reassigned.version,version+1);
+   // The route's first locked read (migration 218 binding) is now where the write waits.
    pending=request('POST',url,assigned,{...payload,body:'stale concurrent note'},randomUUID());
    const deadline=Date.now()+5000;
    let blocked=false;
    while(Date.now()<deadline){
-    const result=await owner.query("SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE usename='shehnat_ci_onboarding' AND wait_event_type='Lock' AND query LIKE '%add_staff_application_comment%') AS blocked");
+    const result=await owner.query("SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE usename='shehnat_ci_onboarding' AND wait_event_type='Lock' AND (query LIKE '%add_staff_application_comment%' OR query LIKE '%staff_comment_application_id%')) AS blocked");
     if(result.rows[0].blocked){blocked=true;break}
     await new Promise(resolve=>setTimeout(resolve,25));
    }
@@ -117,7 +131,7 @@ test('assigned staff comments are scoped, idempotent, audited and participant-no
   const customerBefore=await persisted(),customerKey=randomUUID(),customerPayload={visibility:'participant',body:'synthetic customer rollback'};
   corruptCommand='add_own_application_comment';
   const badCustomer=await request('POST',own,customer,customerPayload,customerKey);assert.equal(badCustomer.statusCode,503,badCustomer.body);
-  assert.equal(corruptions,2);assert.deepEqual(await persisted(),customerBefore);
+  assert.equal(corruptions,3);assert.deepEqual(await persisted(),customerBefore);
   const validCustomer=await request('POST',own,customer,customerPayload,customerKey);assert.equal(validCustomer.statusCode,200,validCustomer.body);assert.equal(validCustomer.json().applicationId,aid);
   const replayCustomer=await request('POST',own,customer,customerPayload,customerKey);assert.equal(replayCustomer.statusCode,200,replayCustomer.body);assert.deepEqual(replayCustomer.json(),validCustomer.json());
   const customerAfter=await persisted();assert.equal(customerAfter.comments,customerBefore.comments+1);assert.equal(customerAfter.audits,customerBefore.audits+1);assert.equal(customerAfter.receipts,customerBefore.receipts+1);
