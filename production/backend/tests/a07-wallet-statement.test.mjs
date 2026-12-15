@@ -1,0 +1,7 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {serializeWalletStatement} from '../dist/a07-wallet-statement.js';
+const s={from:'2026-12-01',through:'2026-12-02',currency:'USD',asOf:'2026-12-03T00:00:00Z',openingCents:'10',creditsCents:'9007199254740993',debitsCents:'3',closingCents:'9007199254741000',withdrawalHoldCents:'0',complianceHoldCents:'0',journalCount:'2',snapshot:'a'.repeat(64)};
+const row=(n,amount)=>({id:'00000000-0000-7000-8000-00000000000'+n,kind:'posted_test',posted_at:'2026-12-02T00:00:00Z',amount_cents:amount,account_kind:'wallet'});
+const a=row(2,'9007199254740993'),b=row(1,'-3');
+const pages=[{summary:s,items:[a],nextCursor:a.id},{summary:s,items:[b],nextCursor:null}];
+test('A07 statement exact cents, complete pages and deterministic identity',()=>{const r=serializeWalletStatement(pages);assert.equal(r.statement.closingCents,s.closingCents);assert.equal(r.statement.items.length,2);assert.equal(r.sha256,serializeWalletStatement([{summary:{...s,asOf:'2026-12-04T00:00:00Z'},items:[a,b],nextCursor:null}]).sha256);});
+test('A07 statement fails closed on incomplete, duplicate, changed and inconsistent data',()=>{for(const bad of [[pages[0]],[{...pages[0],nextCursor:null}], [pages[0],{...pages[1],items:[a]}],[pages[0],{...pages[1],summary:{...s,snapshot:'b'.repeat(64)}}],[{summary:{...s,closingCents:'1'},items:[a,b],nextCursor:null}],[{summary:s,items:[a,{...b,posted_at:'2026-12-03T00:00:00Z'}],nextCursor:null}]])assert.throws(()=>serializeWalletStatement(bad),/invalid or incomplete/);});

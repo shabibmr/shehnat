@@ -99,6 +99,19 @@ test('a recorded bank transfer credits the Wallet only after a second person app
   assert.deepEqual(Object.keys(creditRow).sort(),['amount_cents','created_at','credit_journal_id','currency_code','expires_at','id','reversal_journal_id','status']);
   const statement=await party('GET','/api/v1/me/wallet/transactions');
   assert.ok(statement.json().items.some(x=>x.id===posted&&x.amount_cents==='2500000'),statement.body);
+  // A07 own statement download reconciles the real posted credit in one snapshot.
+  const today=new Date().toISOString().slice(0,10);
+  const period=await party('GET','/api/v1/me/wallet/transactions?from='+today+'&through='+today);
+  assert.equal(period.statusCode,200,period.body);
+  const statementCsv=await party('GET','/api/v1/me/wallet/statement?from='+today+'&through='+today+'&format=csv');
+  assert.equal(statementCsv.statusCode,200,statementCsv.body);assert.equal(statementCsv.headers['cache-control'],'no-store');
+  assert.ok(statementCsv.body.includes('"'+posted+'",'),statementCsv.body);
+  assert.ok(statementCsv.body.includes('"closing_cents",'+period.json().summary.closingCents),statementCsv.body);
+  assert.ok(statementCsv.body.includes('"snapshot","'+period.json().summary.snapshot+'"'),statementCsv.body);
+  const statementPdf=await party('GET','/api/v1/me/wallet/statement?from='+today+'&through='+today+'&format=pdf');
+  assert.equal(statementPdf.statusCode,200,statementPdf.body);assert.equal(statementPdf.headers['content-type'],'application/pdf');
+  assert.ok(statementPdf.rawPayload.toString('latin1').includes('Journal: '+posted));
+  assert.equal((await maker('GET','/api/v1/me/wallet/statement?from='+today+'&through='+today+'&format=csv')).statusCode,403);
   const staffHistory=await maker('GET','/api/v1/me/wallet/top-ups');
   assert.equal(staffHistory.statusCode,403);
   assert.equal(staffHistory.headers['cache-control'],'no-store');
