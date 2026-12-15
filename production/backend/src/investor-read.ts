@@ -82,6 +82,45 @@ export function validatePostedReturnsPage(value:unknown,limit:number){
   return {items,hasMore:page.hasMore,snapshot:page.snapshot};
 }
 
+// Account-wide totals are PostgreSQL numeric sums, not bigint-limited individual entries.
+export function validatePortfolioPage(value:unknown,limit:number,offset:number){
+  const invalid=()=>{throw Error('invalid portfolio projection')};
+  const record=(v:unknown):Record<string,unknown>=>{
+    if(!v||typeof v!=='object'||Array.isArray(v))return invalid();
+    return v as Record<string,unknown>;
+  };
+  const amount=(v:unknown):bigint=>{
+    if(typeof v!=='string'||!/^(?:0|[1-9][0-9]*)$/.test(v))return invalid();
+    return BigInt(v);
+  };
+  const page=record(value),summary=record(page.summary),counts=record(summary.statusCounts);
+  const gross=amount(summary.contributedCents),refund=amount(summary.refundedCents),total=amount(summary.holdingCount);
+  const live=amount(counts.live),completed=amount(counts.completed),other=amount(counts.other);
+  if(!Number.isInteger(limit)||limit<1||limit>100||!Number.isInteger(offset)||offset<0||offset>100000||
+    !Array.isArray(page.items)||typeof page.snapshot!=='string'||!/^[0-9a-f]{64}$/.test(page.snapshot)||
+    refund>gross||live+completed+other!==total||(total===0n&&(gross!==0n||refund!==0n)))return invalid();
+  const remaining=total>BigInt(offset)?total-BigInt(offset):0n;
+  const expected=remaining>BigInt(limit+1)?BigInt(limit+1):remaining;
+  if(BigInt(page.items.length)!==expected)return invalid();
+  const seen=new Set<string>();
+  let pageGross=0n,pageRefund=0n,pageLive=0n,pageCompleted=0n,pageOther=0n;
+  for(const item of page.items){
+    const row=record(item);
+    if(typeof row.id!=='string'||!uuidPattern.test(row.id)||typeof row.listing_version_id!=='string'||
+      !uuidPattern.test(row.listing_version_id)||typeof row.status!=='string'||!row.status)return invalid();
+    const key=row.id.toLowerCase()+':'+row.listing_version_id.toLowerCase();
+    const g=amount(row.contributed_cents),r=amount(row.refunded_cents);
+    if(seen.has(key)||g===0n||r>g)return invalid();
+    seen.add(key);pageGross+=g;pageRefund+=r;
+    if(row.status==='live')pageLive++;else if(row.status==='completed')pageCompleted++;else pageOther++;
+  }
+  if(pageGross>gross||pageRefund>refund||pageGross-pageRefund>gross-refund||
+    pageLive>live||pageCompleted>completed||pageOther>other)return invalid();
+  if(offset===0&&BigInt(page.items.length)===total&&(pageGross!==gross||pageRefund!==refund||
+    pageLive!==live||pageCompleted!==completed||pageOther!==other))return invalid();
+  return {items:page.items.slice(0,limit),hasMore:page.items.length>limit,summary:page.summary,snapshot:page.snapshot};
+}
+
 // Every holdings query binds the authenticated party, never a request party id.
 const holdings = `SELECT l.id,l.status,v.name,v.id AS listing_version_id,
   coalesce(pr.derived_stage,0)::int AS stage,
@@ -160,9 +199,9 @@ export function registerInvestorRead(app: FastifyInstance, pool: Pool, verify: V
           )
         ) FROM own h) summary,
         (SELECT ${digest('h','h.last_contribution_at DESC,h.id DESC,h.listing_version_id DESC')} FROM own h) snapshot`,[party,offset,limit+1]);
-    const row=result.rows[0];
+    const row=validatePortfolioPage(result.rows[0],limit,offset);
     verifySnapshot(req.query.snapshot,row.snapshot);
-    return {items:row.items.slice(0,limit),hasMore:row.items.length>limit,summary:row.summary,snapshot:row.snapshot};
+    return row;
   });
 
   app.get<{Params:{id:string};Querystring:HoldingPage}>('/api/v1/me/portfolio/:id',{schema:{security,params,querystring:holdingPagination}},async(req,reply)=>{
