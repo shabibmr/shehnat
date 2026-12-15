@@ -17,7 +17,7 @@ export function createLocalAlertJournal(directory,{maxEntries=10000}={}){
  function read(name){
   verifyRoot();let fd;
   try{fd=openSync(join(directory,name),constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);}catch(e){if(e.code==='ENOENT')return null;throw Error('JOURNAL_READ');}
-  try{const s=fstatSync(fd);check(s.isFile()&&s.uid===root.uid&&(s.mode&0o777)===0o600&&s.size>0&&s.size<=512,'JOURNAL_RECORD');return JSON.parse(readFileSync(fd,'utf8'));}catch{throw Error('JOURNAL_RECORD');}finally{closeSync(fd);}
+  try{const s=fstatSync(fd);check(s.isFile()&&s.uid===root.uid&&(s.mode&0o777)===0o600&&s.size>0&&s.size<=8192,'JOURNAL_RECORD');return JSON.parse(readFileSync(fd,'utf8'));}catch{throw Error('JOURNAL_RECORD');}finally{closeSync(fd);}
  }
  // Admission guard, not a strict multiprocess quota. Never delete replay markers.
  function checkCapacity(){
@@ -25,6 +25,7 @@ export function createLocalAlertJournal(directory,{maxEntries=10000}={}){
   try{while(d.readSync()){n++;check(n<maxEntries,'JOURNAL_CAPACITY');}}finally{d.closeSync();}
  }
  function publish(name,record){
+  check(Buffer.byteLength(JSON.stringify(record))<=8192,'JOURNAL_RECORD');
   verifyRoot();const temp=join(directory,'.'+randomUUID()+'.tmp');let fd,created=false;
   try{fd=openSync(temp,constants.O_WRONLY|constants.O_CREAT|constants.O_EXCL|constants.O_NOFOLLOW,0o600);created=true;writeFileSync(fd,JSON.stringify(record));fsyncSync(fd);closeSync(fd);fd=undefined;
    try{linkSync(temp,join(directory,name));}catch(e){if(e.code==='EEXIST')return false;throw Error('JOURNAL_WRITE');}
@@ -48,6 +49,16 @@ export function createLocalAlertJournal(directory,{maxEntries=10000}={}){
    const won=publish(alertId+'.claim',{format:'a09-local-claim-v1',alertId,key});
    if(!won)status(alertId,key);
    return won;
+  },
+  storeAuthenticatedReceipt(alertId,key,receipt){
+   check(status(alertId,key)!=='new','JOURNAL_STATE');
+   check(publish(alertId+'.receipt',{format:'a09-local-receipt-v1',alertId,key,receipt}),'JOURNAL_STATE');
+  },
+  readAuthenticatedReceipt(alertId,key){
+   check(status(alertId,key)!=='new','JOURNAL_STATE');
+   const saved=read(alertId+'.receipt');if(!saved)return null;
+   check(saved.format==='a09-local-receipt-v1'&&saved.alertId===alertId&&saved.key===key&&Object.keys(saved).length===4,'JOURNAL_BINDING');
+   return saved.receipt;
   },
   recordVerifiedReceipt(alertId,key){
    check(status(alertId,key)==='ambiguous','JOURNAL_STATE');
