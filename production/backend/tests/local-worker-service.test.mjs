@@ -1,4 +1,4 @@
-import {test} from 'node:test';import assert from 'node:assert/strict';import {dispatchLocalEvent,runLocalWorker} from '../dist/local-worker-service.js';
+import {test} from 'node:test';import assert from 'node:assert/strict';import {dispatchLocalEvent,runLocalWorker,createMonitoredLocalWorker} from '../dist/local-worker-service.js';
 test('successful local dispatch acknowledges within the database command',async()=>{let calls=[];const pool={async query(sql,args){calls.push([sql,args]);return {rows:calls.length===1?[{id:'a',lease_token:'t'}]:[{ok:true}]}}};assert.equal(await dispatchLocalEvent(pool),'published');assert.equal(calls.length,2);assert.deepEqual(calls[1][1],['a','t'])});
 test('failed dispatch is never reported published',async()=>{let n=0;const pool={async query(){n++;return {rows:n===1?[{id:'a',lease_token:'t'}]:[{ok:false}]}}};assert.equal(await dispatchLocalEvent(pool),'lease_lost');assert.equal(n,3)});
 test('abort before startup makes no database calls',async()=>{const c=new AbortController();c.abort();await runLocalWorker({query(){assert.fail()}},c.signal,()=>assert.fail())});
@@ -54,4 +54,28 @@ test('failed queue sample remains due on the next supervised cycle',async()=>{
  const client={async query(sql){if(sql.includes('outbox_queue_health() result')){samples++;throw Error('private sample failure')}if(sql.includes(' AS safe'))return {rows:[{safe:true}]};return {rows:[Object.fromEntries(['direct','worker','safe_roles','not_database_owner','no_privileged_commands','no_raw_access','commands'].map(k=>[k,true]))]}},release(discard){releases.push(discard)}};
  await runLocalWorker({async connect(){return client}},abort.signal,s=>{reports.push(s);if(s==='worker_error'&&samples===2)abort.abort();if(s==='registration_idle')abort.abort()},()=>assert.fail('failed sample observed'),3);
  assert.equal(samples,2);assert.deepEqual(reports,['queue_failed','worker_error','queue_failed','worker_error']);assert.deepEqual(releases,[true,true]);
+});
+
+const monitoredChecks=()=>Object.fromEntries(['direct','worker','safe_roles','not_database_owner','no_privileged_commands','no_raw_access','commands'].map(k=>[k,true]));
+const monitoredQueue=()=>({sampledAt:new Date(1000).toISOString(),families:['registration','local','financial','domain','unhandled'].map(family=>({family,backlog:'0',ready:'0',delayed:'0',leased:'0',exhausted:'0',dead:'0',oldestBacklogAgeMs:null}))});
+test('monitored worker observes actual restricted polling across all five families',async()=>{
+ const abort=new AbortController(),releases=[],observations=[];let n=0,now=0,worker;
+ const client={async query(sql){n++;if(n===1)return {rows:[monitoredChecks()]};if(n===2)return {rows:[{safe:true}]};if(sql.includes('outbox_queue_health() result'))return {rows:[{result:monitoredQueue()}]};if(sql.includes('deliver_registration_in_app'))return {rows:[{count:0}]};if(sql.includes('outbox_claim_domain_notice')){setImmediate(()=>{observations.push(worker.telemetry.localServiceHealth(100));abort.abort()});return {rows:[]}};if(sql.includes('outbox_claim_'))return {rows:[]};assert.fail('unexpected query')},release(discard){releases.push(discard)}};
+ const queues=[];worker=createMonitoredLocalWorker({async connect(){return client}},{maxFailedCycles:2,observeQueue:s=>queues.push(s),now:()=>now});
+ assert.equal(worker.telemetry.localServiceHealth(100).state,'starting');
+ await worker.run(abort.signal);
+ assert.equal(queues.length,1);assert.equal(queues[0].sampledAt,monitoredQueue().sampledAt);
+ assert.deepEqual(observations,[{state:'active',families:{registration:'active',local:'active',financial:'active',domain:'active',queue:'active'},processLocal:true}]);
+ assert.equal(worker.telemetry.localServiceHealth(100).state,'degraded');assert.deepEqual(releases,[false]);
+ await assert.rejects(worker.run(abort.signal),/already started/);
+});
+test('monitored worker fails closed on runtime denial and never samples or claims',async()=>{
+ let n=0;const releases=[];const worker=createMonitoredLocalWorker({async connect(){return {async query(){n++;return {rows:[{direct:false}]}},release(discard){releases.push(discard)}}}},{maxFailedCycles:1,observeQueue:()=>assert.fail()});
+ await assert.rejects(worker.run(new AbortController().signal),/unsafe worker identity/);
+ assert.equal(n,1);assert.deepEqual(releases,[true]);assert.equal(worker.telemetry.localServiceHealth(100).state,'degraded');
+});
+test('monitored worker exposes sanitized queue failure and bounded shutdown',async()=>{
+ let n=0;const worker=createMonitoredLocalWorker({async connect(){return {async query(){n++;if(n===1)return {rows:[monitoredChecks()]};if(n===2)return {rows:[{safe:true}]};throw Error('private database details')},release(){}}}},{maxFailedCycles:1});
+ await assert.rejects(worker.run(new AbortController().signal),/worker supervision budget exhausted/);
+ const snapshot=worker.telemetry.snapshot();assert.equal(snapshot.local.queue_failed,1);assert.equal(snapshot.local.worker_error,1);assert.equal(worker.telemetry.localServiceHealth(100).families.queue,'degraded');assert.ok(!JSON.stringify(snapshot).includes('private database details'));
 });
