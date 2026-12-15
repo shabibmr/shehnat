@@ -141,7 +141,15 @@ test('A05 genuine shareholder waiver funding, original weights and blocked v1.1 
    await assert.rejects(readSource(tx),e=>['40001','23514'].includes(e.code));
   } finally {await tx.query('ROLLBACK');}
   assert.deepEqual(await readSource(owner),source);
-
+  // SHS-01: the pinned manager-shareholder classification must match the candidate.
+  // Disposable tamper of the immutable approval row, rolled back; never committed.
+  await tx.query('BEGIN');
+  try {
+   await tx.query('ALTER TABLE public.listing_shareholder_approvals DISABLE TRIGGER immutable_shareholder_approval');
+   await tx.query('UPDATE public.listing_shareholder_approvals SET manager_shareholder=NOT manager_shareholder WHERE listing_version_id=$1',[f.version_id]);
+   await assert.rejects(readSource(tx),e=>['40001','23514'].includes(e.code));
+  } finally {await tx.query('ROLLBACK');}
+  assert.deepEqual(await readSource(owner),source);
 
   assert.equal(candidate.financialRuleVersionId,found.receipt.ruleVersionId);assert.equal(candidate.termsHash,found.receipt.termsHash);
   assert.equal(candidate.ruleParametersHash,found.receipt.ruleParametersHash);
