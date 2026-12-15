@@ -6,7 +6,38 @@ import 'package:http/testing.dart';
 import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/features/kyc/data/kyc_repository.dart';
 
+Map<String,dynamic> application(String id,String status)=>{'id':id,'application_type':'identity_kyc',
+  'status':status,'current_revision':1,'version':2};
+
+KycRepository historyRepository(List<Map<String,dynamic>> items) {
+  final client=ApiClient(baseUrl:'https://example.invalid',token:'synthetic',
+    httpClient:MockClient((request) async {
+      final body=switch(request.url.path) {
+        '/api/v1/me/applications'=>{'items':items},
+        '/api/v1/me/kyc/profile'=><String,dynamic>{},
+        '/api/v1/me/kyc/legal-documents'=>{'ready':false,'items':[]},
+        _=>{'items':[]},
+      };
+      return http.Response(jsonEncode(body),200);
+    }));
+  addTearDown(client.close);
+  return KycRepository(InvestorApi(client));
+}
+
 void main() {
+  test('application history retains server ordering and prefers the unresolved application',() async {
+    final history=[for(var i=0;i<40;i++) application('history-$i','approved')];
+    final repo=historyRepository([...history,application('open','returned')]);
+    final result=await repo.load();
+    expect(result.application?.id,'open');
+    expect(result.applications.skip(1).map((a)=>a.id),history.map((a)=>a['id']));
+    final terminal=await historyRepository(history).load();
+    expect(terminal.application?.id,'history-0');
+  });
+  test('contradictory unresolved application history fails closed',() async {
+    final repo=historyRepository([application('a','draft'),application('b','rejected')]);
+    await expectLater(repo.load(),throwsStateError);
+  });
   test('upload carries exact evidence type and requires clean scanner receipt', () async {
     final client=MockClient((request) async {
       expect(request.url.path,'/api/v1/me/documents');

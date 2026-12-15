@@ -322,6 +322,8 @@ Candidate read-only status guidance, explicit session/access fences and independ
 
 Batch 04 merged PR #109 at `7fef865d08f60ff7fd244d9ac3b8d2e34c18ddde` with 11/11 candidate workflows, 206 Flutter tests, 14 database jobs and exact API/native acceptance (comment 7659155022); B04-13/DEF-11 merged engineering scope, staging UAT still pending. All partial and blocked bank lifecycle tasks retained.
 
+Later main already contains the owned bank register, proof submission, branch, default preference, staff decision, return, and history. This batch mirrors the maintained national IBAN formats in the Investor client before proof upload. B04-06 and bank capture before identity approval stay open. Exact-head CI for this head is pending. No deployment.
+
 ## Investor Batch 06 — dashboard and opportunities (Issue #93)
 
 Initial candidate: exact net contribution (gross less refunds, not outstanding exposure), separate loaded posted capital/profit-loss/payout dashboard panel and dashboard refresh of existing posted returns. See [Batch 06 matrix](docs/DASHBOARD_BATCH06.md). Remaining disclosure, schedule, account-wide activity, performance and financial/browser acceptance requirements remain open. Engineering acceptance pending.
