@@ -83,35 +83,35 @@
       "id": "IBD-27",
       "owner": "A01",
       "requirement": "Configurable jurisdiction KYC fields, expiry, renewal and restrictions",
-      "review": "unverified",
+      "review": "A01 migration 216 blob 064de32501124213aec85fdbd41b4af80fb8b2c3 enforces active own application and unrevoked application.submit permission. Jurisdiction fields, expiry, renewal and actual execution remain open; A01 staff projection recovery coordination 7719118548.",
       "comparisons": []
     },
     {
       "id": "IBD-28",
       "owner": "A02",
       "requirement": "Versioned legal publication, consent history/reacceptance and investment disclosure binding",
-      "review": "unverified",
+      "review": "A02 d70ce6ddbe894b7e69f0b59075b6f83300528135 legal-consent-receipt.test.mjs blob 3f5b99ca84e4da3edb76ffa0fa42f89152dc2340 asserts publication, retirement, reacceptance, exact digest, actor isolation and rollback. Actual job 152026252410 run 49394201550 passed 292/292 zero skipped including restricted legal HTTP lifecycle. Investment-specific binding and legal approval open.",
       "comparisons": []
     },
     {
       "id": "IBD-22",
       "owner": "A03",
       "requirement": "Durable actor-bound outcome discovery for ambiguous money commands",
-      "review": "unverified",
+      "review": "A03 90f06b56940ce5929ebdd980ac3f1459cf38fb40 restricted-withdrawal-fence.test.mjs blob 85ef8deb9e82540d59ce7277e2c9a78bb01da5f9 asserts actual restricted ACL, immutable identity, races, rollback and suspension. PG17 job 152093844145 and PG18 152093844272 each 284/284 zero skipped explicitly passed fence regression. Other money outcomes open.",
       "comparisons": []
     },
     {
       "id": "IBD-M1",
       "owner": "A03",
       "requirement": "Legal authority to hold funds, actual receiving accounts/authorized staff, synthetic staging acceptance and daily reconciliation. Both existing financial switches remain off.",
-      "review": "unverified",
+      "review": "A03 reconciliation wrapper uses repeatable-read read-only transaction and reports partial coverage. Actual receiving accounts, legal authority, authorized operators and daily operational reconciliation open; gates remain off.",
       "comparisons": []
     },
     {
       "id": "IBD-M2",
       "owner": "A03",
       "requirement": "Resolve misclassified reversed top-up bank-reference treatment only under approved rule; repeated withdrawal refusal recovery; comprehensive reconciliation operator tooling. Coordinate Admin payout claim fix #134.",
-      "review": "unverified",
+      "review": "A03 payment-reconciliation-contract.test.mjs blob 41e8bf539b7f83b74c266ef4067e722e8370bdb0 tests actual diagnostic SQL on temp tables, exact reversal legs, original claim identity and namespace. PG17 job 152093844145 and PG18 152093844272 each 284/284 zero skipped explicitly passed negative reconciliation fixtures. Reuse policy, repeated refusal recovery and operator completeness open.",
       "comparisons": []
     },
     {
@@ -357,14 +357,14 @@
       "id": "IBD-17",
       "owner": "A05",
       "requirement": "Authoritative Treasury profit and distributable amount",
-      "review": "unverified",
+      "review": "A05 migration 217 blob 2c3edf4655748fccba0b125b07280e514b7aa58d verifies Treasury funding provenance and pinned rule/source. Shareholder regression blob efae9ef4d9cf7648ec76ba32e54095b564b15bcf asserts Treasury profit 15444 cents, shareholder 11583, Reserve 3861 and exact distributable conservation. Prior owner-supplied PG17/18 283/283 includes genuine shareholder fixture. Execution remains blocked; not authoritative posted profit.",
       "comparisons": []
     },
     {
       "id": "IBD-18",
       "owner": "A05",
       "requirement": "Shareholder allocation, independent execution and receipts",
-      "review": "unverified",
+      "review": "A05 migration 217 and regression blobs 2c3edf4655748fccba0b125b07280e514b7aa58d / efae9ef4d9cf7648ec76ba32e54095b564b15bcf verify original contributor, independent reviews, pinned classification, exact journal legs and split. Source returns executionEnabled and eligibleForApproval false; actual shareholder posting/receipt and documentary approval open.",
       "comparisons": []
     },
     {
@@ -399,7 +399,7 @@
       "id": "IBD-M3",
       "owner": "A03",
       "requirement": "Future provider selection, authenticated events, finality, fees, refunds/chargebacks, external payout and reconciliation. Track separately from manual banking; do not assume launch exclusion without approval.",
-      "review": "unverified",
+      "review": "A03 reconciliation explicitly excludes external provider finality, provider receipt authenticity, external fee/partial payment policy; gated adapter contract only. Provider selection, authenticated events and external payout operational acceptance open.",
       "comparisons": []
     },
     {
