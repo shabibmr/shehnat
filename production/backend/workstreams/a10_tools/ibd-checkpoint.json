@@ -158,7 +158,7 @@
       "id": "IBD-06",
       "owner": "A05",
       "requirement": "Loss, zero, exceptional and compliance-held allocation",
-      "review": "unverified",
+      "review": "Migration 209 supports valid journal-free zero distribution; A04 migration 211 includes receipt-backed zero allocations. A04 candidate PG17 286/286, zero skipped. Specialized/held allocation remains open.",
       "comparisons": []
     },
     {
@@ -172,7 +172,7 @@
       "id": "IBD-08",
       "owner": "A05",
       "requirement": "Immutable settlement execution receipt",
-      "review": "unverified",
+      "review": "Migration 209 persists matching version-bound execution receipt with zero_distribution=(journal_id IS NULL); A04 211 uses matching receipt. Actual candidate persisted receipt assertions and PG17 286/286; integrated acceptance pending.",
       "comparisons": []
     },
     {
@@ -193,7 +193,7 @@
       "id": "IBD-10",
       "owner": "A04",
       "requirement": "Own-participant capital, profit/loss, fees and posted allocation breakdown",
-      "review": "candidate projection and synthetic exact-cent/zero payout assertions inspected; persisted receipt integration pending",
+      "review": "Migration 143 excluded journal-free allocations; A04 211 corrects receipt-backed zero distributions and retains actor ownership. Consumer test blob 4582ed1112c6f503d1c98fa1640b092c55a85dd8 includes actual persisted ordinary and zero settlements, snapshot changes and outsider exclusion. PG17 job 152100458004 286/286, zero skipped. Full integrated acceptance pending.",
       "comparisons": [
         {
           "path": "production/backend/src/investor-read.ts",
@@ -380,5 +380,22 @@
         }
       ]
     }
-  ]
+  ],
+  "scoped_evidence": {
+    "settlement": {
+      "main": "0be2f5ab36c241908fae6ffb8e8f771539ead5d6",
+      "candidate": "3d27888f7411e0a479af081db49abacb435630db",
+      "blobs": {
+        "143": "23806ccac834af9b310c755b3d6e06d869638ec2",
+        "209": "6e6572b509da791a8f7d9952f925286f720eafa1",
+        "211": "1729d452ea725b4ac75cb9dae090e9d94c1a1e8c",
+        "consumer_test": "4582ed1112c6f503d1c98fa1640b092c55a85dd8"
+      },
+      "run": 49415102595,
+      "job": 152100458004,
+      "passed": 286,
+      "skipped": 0,
+      "scope": "A04 candidate PG17, not integrated acceptance"
+    }
+  }
 }
