@@ -19,10 +19,16 @@ export function createLocalAlertJournal(directory,{maxEntries=10000}={}){
   try{fd=openSync(join(directory,name),constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);}catch(e){if(e.code==='ENOENT')return null;throw Error('JOURNAL_READ');}
   try{const s=fstatSync(fd);check(s.isFile()&&s.uid===root.uid&&(s.mode&0o777)===0o600&&s.size>0&&s.size<=8192,'JOURNAL_RECORD');return JSON.parse(readFileSync(fd,'utf8'));}catch{throw Error('JOURNAL_RECORD');}finally{closeSync(fd);}
  }
- // Admission guard, not a strict multiprocess quota. Never delete replay markers.
+ // Serialize new claims with a durable exclusive lock. A crashed lock requires operator review.
+ function admission(fn){
+  verifyRoot();const lock=join(directory,'.admission-lock');let fd;
+  try{fd=openSync(lock,constants.O_WRONLY|constants.O_CREAT|constants.O_EXCL|constants.O_NOFOLLOW,0o600);}catch(err){if(err.code==='EEXIST')return false;throw Error('JOURNAL_ADMISSION');}
+  try{fsyncSync(fd);syncDirectory();return fn();}finally{closeSync(fd);unlinkSync(lock);syncDirectory();}
+ }
+ // Bound admitted identities; each identity has at most three permanent records.
  function checkCapacity(){
   verifyRoot();const d=opendirSync(directory);let n=0;
-  try{while(d.readSync()){n++;check(n<maxEntries,'JOURNAL_CAPACITY');}}finally{d.closeSync();}
+  try{let entry;while((entry=d.readSync())){if(entry.name==='.admission-lock')continue;if(entry.name.endsWith('.claim')){n++;check(n<maxEntries,'JOURNAL_CAPACITY');}else if(!/^([a-f0-9-]{36}\.(done|receipt)|\.[a-f0-9-]{36}\.tmp)$/.test(entry.name))throw Error('JOURNAL_RECORD');}}finally{d.closeSync();}
  }
  function publish(name,record){
   check(Buffer.byteLength(JSON.stringify(record))<=8192,'JOURNAL_RECORD');
@@ -45,10 +51,13 @@ export function createLocalAlertJournal(directory,{maxEntries=10000}={}){
   status,
   reserve(alertId,key){
    if(status(alertId,key)!=='new')return false;
-   checkCapacity();
-   const won=publish(alertId+'.claim',{format:'a09-local-claim-v1',alertId,key});
-   if(!won)status(alertId,key);
-   return won;
+   return admission(()=>{
+    if(status(alertId,key)!=='new')return false;
+    checkCapacity();
+    const won=publish(alertId+'.claim',{format:'a09-local-claim-v1',alertId,key});
+    if(!won)status(alertId,key);
+    return won;
+   });
   },
   storeAuthenticatedReceipt(alertId,key,receipt){
    check(status(alertId,key)!=='new','JOURNAL_STATE');
@@ -69,17 +78,21 @@ export function createLocalAlertJournal(directory,{maxEntries=10000}={}){
 /** Wrap an existing authenticated delivery adapter. Never replay uncertain dispatches.
  * Local marker is not independently authenticated receipt evidence.
  */
-export function withLocalAlertJournal(deliver,journal){
+export function withLocalAlertJournal(deliver,journal,{receiptArchive=null,wallNow=Date.now}={}){
+ if(receiptArchive!==null&&typeof receiptArchive.reverify!=='function')throw Error('JOURNAL_ARCHIVE_POLICY');
  return async (alert,options)=>{
   const result=code=>({code,attempts:0,actualDeliveryVerified:false,productionReady:false});
   if(options?.signal?.aborted)return result('cancelled');
   const alertId=alert?.alertId,key=alert?.alertSha256;
   let state;
-  try{state=journal.status(alertId,key);if(state==='recorded_receipt')return result('journal_receipt_recorded');if(state!=='new'||!journal.reserve(alertId,key))return result('journal_ambiguous');}catch{return result('journal_unavailable');}
+  try{state=journal.status(alertId,key);if(state==='recorded_receipt'){
+    if(!receiptArchive)return result('journal_receipt_unverified');
+    try{const verified=receiptArchive.reverify(alert,wallNow());if(verified?.receiptSignatureVerified!==true||verified?.configuredKeyLifecycleVerified!==true)return result('journal_receipt_unverified');return {...result('journal_receipt_recorded'),receiptSignatureVerified:true,configuredKeyLifecycleVerified:true};}catch{return result('journal_receipt_unverified');}
+   }if(state!=='new'||!journal.reserve(alertId,key))return result('journal_ambiguous');}catch{return result('journal_unavailable');}
   let evidence;
   try{evidence=await deliver(alert,options);}catch{return result('journal_ambiguous');}
   if(evidence?.code==='receipt_verified'&&evidence.receiptSignatureVerified===true){
-   try{journal.recordVerifiedReceipt(alertId,key);}catch{return result('journal_ambiguous');}
+   try{if(receiptArchive){const verified=receiptArchive.reverify(alert,wallNow());if(verified?.receiptSignatureVerified!==true||verified?.configuredKeyLifecycleVerified!==true)return result('journal_ambiguous');}journal.recordVerifiedReceipt(alertId,key);}catch{return result('journal_ambiguous');}
   }
   return evidence;
  };

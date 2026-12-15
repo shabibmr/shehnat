@@ -82,7 +82,7 @@ function archiveFixture(t){
 }
 test('a09 integrated delivery persists authenticated receipt before success and blocks replay',async t=>{
  const f=archiveFixture(t);let calls=0;
- const deliver=withLocalAlertJournal(createAlertDeliveryAdapter({ledger:f.ledger,receiptArchive:f.archive(),wallNow:()=>11,transport:async()=>{calls++;return f.receipt(f.alert);}}),f.journal);
+ const deliver=withLocalAlertJournal(createAlertDeliveryAdapter({ledger:f.ledger,receiptArchive:f.archive(),wallNow:()=>11,transport:async()=>{calls++;return f.receipt(f.alert);}}),f.journal,{receiptArchive:f.archive(),wallNow:()=>12});
  const result=await deliver(f.alert);assert.equal(result.code,'receipt_verified');assert.equal(result.receiptPersisted,true);
  const reopened=createLocalAlertJournal(f.dir);assert.equal(reopened.status(f.alert.alertId,f.alert.alertSha256),'recorded_receipt');
  assert.equal(f.archive(reopened).reverify(f.alert,12).receiptSignatureVerified,true);
@@ -104,4 +104,15 @@ test('a09 local reconciliation requires independently verified archived receipt'
  assert.equal(e.redispatchAuthorized,false);assert.equal(e.actualDeliveryVerified,false);
  assert.equal(reopened.status(f.alert.alertId,f.alert.alertSha256),'recorded_receipt');
  assert.equal(f.archive(reopened).reconcileRecordedReceipt(f.alert,13).localReceiptRecorded,true);
+});
+
+test('a09 completed replay requires current signed receipt verification',async t=>{
+ const f=archiveFixture(t);f.journal.reserve(f.alert.alertId,f.alert.alertSha256);
+ f.archive().persist(f.alert,f.receipt(f.alert),11);f.journal.recordVerifiedReceipt(f.alert.alertId,f.alert.alertSha256);
+ let calls=0;const transport=async()=>{calls++;};
+ const reopened=createLocalAlertJournal(f.dir);
+ assert.equal((await withLocalAlertJournal(transport,reopened)(f.alert)).code,'journal_receipt_unverified');
+ assert.equal((await withLocalAlertJournal(transport,reopened,{receiptArchive:f.archive(reopened),wallNow:()=>12})(f.alert)).code,'journal_receipt_recorded');
+ assert.equal((await withLocalAlertJournal(transport,reopened,{receiptArchive:f.archive(reopened),wallNow:()=>1000})(f.alert)).code,'journal_receipt_unverified');
+ assert.equal(calls,0);
 });

@@ -13,7 +13,7 @@ test('a09 journal persists verified receipt marker across reopen',async t=>{
  const deliver=async()=>{calls++;return {code:'receipt_verified',receiptSignatureVerified:true,actualDeliveryVerified:false};};
  assert.equal((await withLocalAlertJournal(deliver,createLocalAlertJournal(dir))(alert)).code,'receipt_verified');
  const result=await withLocalAlertJournal(deliver,createLocalAlertJournal(dir))(alert);
- assert.equal(result.code,'journal_receipt_recorded');assert.equal(result.actualDeliveryVerified,false);assert.equal(calls,1);
+ assert.equal(result.code,'journal_receipt_unverified');assert.equal(result.actualDeliveryVerified,false);assert.equal(calls,1);
 });
 test('a09 journal blocks ambiguous crash reservation across reopen',async t=>{
  const dir=fixture(t);assert.equal(createLocalAlertJournal(dir).reserve(alert.alertId,alert.alertSha256),true);
@@ -77,4 +77,16 @@ test('a09 journal capacity blocks new reservations without removing replay marke
  j.recordVerifiedReceipt(alert.alertId,alert.alertSha256);
  assert.equal(j.status(alert.alertId,alert.alertSha256),'recorded_receipt');
  assert.throws(()=>j.reserve(other,alert.alertSha256),/JOURNAL_CAPACITY/);
+});
+
+test('a09 journal concurrent distinct identities cannot exceed admission quota',{timeout:10000},async t=>{
+ const dir=fixture(t),children=Array.from({length:4},(_,i)=>child(dir,"const q=createLocalAlertJournal(process.argv[1],{maxEntries:1});try{console.log(q.reserve('"+(i+1)+"2345678-1234-1234-1234-123456789abc',key)?'won':'lost');}catch(e){if(e.message!=='JOURNAL_CAPACITY')throw e;console.log('lost');}"));
+ t.after(()=>{for(const c of children)if(c.proc.exitCode===null&&c.proc.signalCode===null)c.proc.kill('SIGKILL');});
+ const results=await Promise.all(children.map(c=>c.done));assert.ok(results.every(x=>x.code===0),JSON.stringify(results));
+ assert.equal(results.filter(x=>x.out.trim()==='won').length,1);
+});
+test('a09 journal abandoned admission lock blocks new reservations',t=>{
+ const dir=fixture(t);writeFileSync(join(dir,'.admission-lock'),'',{mode:0o600});
+ const j=createLocalAlertJournal(dir);assert.equal(j.reserve(alert.alertId,alert.alertSha256),false);
+ assert.equal(j.status(alert.alertId,alert.alertSha256),'new');
 });
