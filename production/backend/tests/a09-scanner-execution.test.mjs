@@ -1,9 +1,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,writeFile,rm} from 'node:fs/promises';
+import {mkdtemp,writeFile,rm,symlink,unlink,truncate} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {createHash} from 'node:crypto';
+import {createHash,generateKeyPairSync,sign} from 'node:crypto';
 import {executePinnedScanner,bindScannerReport} from '../scripts/a09-scanner-execution.mjs';
 const hash=b=>createHash('sha256').update(b).digest('hex');
 async function fixture(t,body){
@@ -25,10 +25,35 @@ test('a09 scanner rejects nonzero exit',async t=>{const f=await fixture(t,'exit 
 test('a09 scanner kills timed-out process group',async t=>{const f=await fixture(t,'sleep 10');f.policy.timeoutMs=100;await assert.rejects(executePinnedScanner(f),/SCAN_TIMEOUT/)});
 test('a09 scanner bounds output',async t=>{const f=await fixture(t,'while :; do echo 1234567890; done');await assert.rejects(executePinnedScanner(f),/SCAN_OUTPUT_LIMIT/)});
 test('a09 scanner rejects malformed JSON',async t=>{const f=await fixture(t,'echo invalid');await assert.rejects(executePinnedScanner(f),/SCAN_JSON/)});
-test('a09 scanner binds local report without claiming independent provenance',()=>{
- const report={revision:'r',artifactSha256:'a',scannerId:'s',scannerSha256:'h',advisoryDbSha256:'d'};
- const execution={...report,report,localProcessExecutionVerified:true};
- const authenticated={revision:'r',artifactSha256:'a',osAdvisorySignatureVerified:true};
- assert.equal(bindScannerReport(execution,authenticated,report).scannerExecutionVerified,false);
- assert.throws(()=>bindScannerReport(execution,authenticated,{...report,artifactSha256:'b'}),/SCAN_BINDING/);
+test('a09 scanner rejects forged caller authentication status',()=>{
+ assert.throws(()=>bindScannerReport({localProcessExecutionVerified:true},{osAdvisorySignatureVerified:true}),/SCAN_AUTH/);
+});
+test('a09 scanner refuses symlink inputs',async t=>{
+ const f=await fixture(t,'exit 9');await unlink(f.artifactPath);await symlink(f.advisoryDbPath,f.artifactPath);
+ await assert.rejects(executePinnedScanner(f),/SCAN_FILE/);
+});
+test('a09 scanner refuses oversized sparse artifact before reading',async t=>{
+ const f=await fixture(t,'exit 9');await truncate(f.artifactPath,256*1024*1024+1);
+ await assert.rejects(executePinnedScanner(f),/SCAN_FILE/);
+});
+test('a09 scanner rejects surviving descendants after successful parent exit',async t=>{
+ const f=await fixture(t,'sleep 10 >/dev/null 2>&1 & printf \'{"packages":[]}\'');
+ await assert.rejects(executePinnedScanner(f),/SCAN_DESCENDANTS/);
+});
+test('a09 scanner freezes real output and authenticates exact OS report bytes',async t=>{
+ // Executable digest cannot be embedded in its own bytes; the fixture computes
+ // the digest of its private executable at runtime, like an actual adapter.
+ const f=await fixture(t,'h=$(sha256sum "$0"); h=${h%% *}; printf \'{"format":"shehnat-os-advisories-v1","revision":"'+ 'a'.repeat(40) +'","scannerId":"fixture","scannerSha256":"%s","artifactSha256":"'+hash('artifact')+'","advisoryDbSha256":"'+hash('db')+'","packages":[]}\' "$h"');
+ const execution=await executePinnedScanner(f);
+ assert.throws(()=>execution.report.packages.push({}),TypeError);
+ const {publicKey,privateKey}=generateKeyPairSync('ed25519');
+ const anchor={signerId:'scanner',publicKeyPem:publicKey.export({type:'spki',format:'pem'}),spkiSha256:hash(publicKey.export({type:'spki',format:'der'}))};
+ const canonical=v=>Array.isArray(v)?v.map(canonical):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])])):v;
+ const makeEnvelope=(record,kind='os-advisory')=>{const bytes=Buffer.from(JSON.stringify(canonical({format:'shehnat-a09-signed-evidence-v1',kind,signerId:anchor.signerId,record})));return {payload:bytes.toString('base64url'),signature:sign(null,bytes,privateKey).toString('base64url')}};
+ const policy={...f.policy,anchor};
+ const options={scannerPolicy:policy,nowMs:100,envelope:makeEnvelope(execution.report)};
+ const r=bindScannerReport(execution,options);assert.equal(r.localScannerReportMatched,true);assert.equal(r.releaseCertified,false);
+ assert.throws(()=>bindScannerReport(execution,{...options,envelope:makeEnvelope({...execution.report,packages:[{}]})}),/SIGNED_BINDING/);
+ assert.throws(()=>bindScannerReport(execution,{...options,envelope:makeEnvelope(execution.report,'reproduction')}),/SIGNED_BINDING/);
+ assert.throws(()=>bindScannerReport({...execution},options),/SCAN_AUTH/);
 });

@@ -4,7 +4,11 @@
  */
 import {spawn} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {mkdtemp,readFile,writeFile,rm,lstat} from 'node:fs/promises';
+import {mkdtemp,open,writeFile,rm} from 'node:fs/promises';
+import {constants} from 'node:fs';
+import {createConfiguredEvidenceAuthenticator} from './a09-authenticated-evidence.mjs';
+const executions=new WeakMap();
+const freezeJson=v=>{if(v&&typeof v==='object'){for(const x of Object.values(v))freezeJson(x);Object.freeze(v)}return v};
 import {tmpdir} from 'node:os';
 import {join,isAbsolute} from 'node:path';
 const check=(ok,code)=>{if(!ok)throw Error(code)};
@@ -13,11 +17,23 @@ const hex=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
 const integer=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
 async function pinned(path,digest,limit){
  check(typeof path==='string'&&isAbsolute(path)&&hex(digest),'SCAN_PIN');
- const stat=await lstat(path);
- check(stat.isFile()&&!stat.isSymbolicLink()&&stat.size<=limit,'SCAN_FILE');
- const bytes=await readFile(path);
- check(bytes.length<=limit&&hash(bytes)===digest,'SCAN_DIGEST');
- return bytes;
+ check(Number.isInteger(constants.O_NOFOLLOW)&&Number.isInteger(constants.O_NONBLOCK),'SCAN_PLATFORM');
+ let fd;
+ try{fd=await open(path,constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK)}catch{throw Error('SCAN_FILE')}
+ try{
+  const before=await fd.stat({bigint:true});
+  check(before.isFile()&&before.size<=BigInt(limit),'SCAN_FILE');
+  const bytes=Buffer.alloc(Number(before.size));
+  let offset=0;
+  while(offset<bytes.length){
+   const {bytesRead}=await fd.read(bytes,offset,Math.min(65536,bytes.length-offset),offset);
+   check(bytesRead>0,'SCAN_FILE_CHANGED');offset+=bytesRead;
+  }
+  const extra=await fd.read(Buffer.alloc(1),0,1,offset);
+  const after=await fd.stat({bigint:true});
+  check(extra.bytesRead===0&&before.size===after.size&&before.mtimeNs===after.mtimeNs&&before.ctimeNs===after.ctimeNs,'SCAN_FILE_CHANGED');
+  check(hash(bytes)===digest,'SCAN_DIGEST');return bytes;
+ }finally{await fd.close()}
 }
 function execute(file,args,cwd,timeout,maxOutput){
  return new Promise((resolve,reject)=>{
@@ -29,6 +45,8 @@ function execute(file,args,cwd,timeout,maxOutput){
    total+=chunk.length;if(total>maxOutput){kill('SCAN_OUTPUT_LIMIT');return}if(!failure)buffer.push(chunk);
   });
   child.once('error',()=>{failure='SCAN_SPAWN'});
+  // Kill surviving members even if the group leader exits successfully.
+  child.once('exit',()=>{if(child.pid)try{process.kill(-child.pid,'SIGKILL');failure??='SCAN_DESCENDANTS'}catch(e){if(e.code!=='ESRCH')failure??='SCAN_CLEANUP'}});
   child.once('close',(code,signal)=>{clearTimeout(timer);if(failure||code!==0||signal)reject(Error(failure??'SCAN_EXIT'));else resolve({stdout:Buffer.concat(stdout),stderr:Buffer.concat(stderr)})});
  });
 }
@@ -51,17 +69,20 @@ export async function executePinnedScanner({policy,artifactPath,advisoryDbPath,r
   let report;try{report=JSON.parse(result.stdout.toString('utf8'))}catch{throw Error('SCAN_JSON')}
   check(report&&typeof report==='object'&&!Array.isArray(report),'SCAN_JSON');
   for(const [path,expected] of [[exe,policy.scannerSha256],[input,policy.artifactSha256],[database,policy.advisoryDbSha256]])await pinned(path,expected,256*1024*1024);
-  return {format:'shehnat-a09-local-scanner-execution-v1',revision,scannerId:policy.scannerId,scannerSha256:policy.scannerSha256,artifactSha256:policy.artifactSha256,advisoryDbSha256:policy.advisoryDbSha256,startedAt,finishedAt:new Date().toISOString(),exitCode:0,stdoutSha256:hash(result.stdout),stderrSha256:hash(result.stderr),report,localProcessExecutionVerified:true,scannerSandboxVerified:false,advisoryOriginVerified:false,independentProvenanceVerified:false,releaseCertified:false};
+  const evidence=freezeJson({format:'shehnat-a09-local-scanner-execution-v1',revision,scannerId:policy.scannerId,scannerSha256:policy.scannerSha256,artifactSha256:policy.artifactSha256,advisoryDbSha256:policy.advisoryDbSha256,startedAt,finishedAt:new Date().toISOString(),exitCode:0,stdoutSha256:hash(result.stdout),stderrSha256:hash(result.stderr),report,localProcessExecutionVerified:true,scannerSandboxVerified:false,advisoryOriginVerified:false,independentProvenanceVerified:false,releaseCertified:false});
+  executions.set(evidence,evidence.report);return evidence;
  }finally{await rm(root,{recursive:true,force:true})}
 }
-/** Bind actual local output to a previously authenticated OS report.
- * The caller must obtain authenticatedResult from verifyAuthenticatedOsAdvisories.
- * This does not turn a caller-provided object into independent attestation.
+/** Authenticate the exact local report using externally configured scanner trust.
+ * No claim of independent provider verification or complete OS coverage.
  */
-export function bindScannerReport(execution,authenticatedResult,report){
- check(execution?.localProcessExecutionVerified===true&&authenticatedResult?.osAdvisorySignatureVerified===true,'SCAN_AUTH');
- for(const k of ['revision','artifactSha256'])check(execution[k]===authenticatedResult[k]&&execution[k]===report[k],'SCAN_BINDING');
- for(const k of ['scannerId','scannerSha256','advisoryDbSha256'])check(execution[k]===report[k],'SCAN_BINDING');
- check(JSON.stringify(execution.report)===JSON.stringify(report),'SCAN_REPORT_BINDING');
- return {...authenticatedResult,localScannerReportMatched:true,scannerExecutionVerified:false,advisoryOriginVerified:false,releaseCertified:false};
+export function bindScannerReport(execution,{envelope,scannerPolicy,nowMs}={}){
+ check(executions.has(execution),'SCAN_AUTH');
+ const report=executions.get(execution);
+ check(scannerPolicy&&Number.isSafeInteger(nowMs)&&nowMs>=0,'SCAN_AUTH');
+ for(const k of ['revision','artifactSha256','scannerId','scannerSha256','advisoryDbSha256'])check(execution[k]===report[k],'SCAN_BINDING');
+ for(const k of ['scannerId','scannerSha256','advisoryDbSha256'])check(execution[k]===scannerPolicy[k],'SCAN_BINDING');
+ check(report.format==='shehnat-os-advisories-v1','SCAN_REPORT_FORMAT');
+ const signer=createConfiguredEvidenceAuthenticator(scannerPolicy)({kind:'os-advisory',record:report,envelope,keyFingerprint:scannerPolicy.keyFingerprint,nowMs});
+ return {format:'shehnat-a09-authenticated-local-scanner-report-v1',revision:execution.revision,artifactSha256:execution.artifactSha256,scannerId:execution.scannerId,scannerSha256:execution.scannerSha256,advisoryDbSha256:execution.advisoryDbSha256,signer,localScannerReportMatched:true,localProcessExecutionVerified:true,osAdvisorySignatureVerified:true,reportedOsCoverageVerified:false,scannerExecutionVerified:false,advisoryOriginVerified:false,independentProvenanceVerified:false,releaseCertified:false};
 }
