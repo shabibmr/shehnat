@@ -61,3 +61,11 @@ Proposed intake for B01 to confirm (D17, typed in-system confirmation). This is 
 - Signer and approver may be the same owner only if that owner also passes Treasury permission and is distinct from the maker, capturer and both reviewers.
 - Known weakness: proof rests on the authenticated login. Staff MFA is still open in A01, so until it lands the confirmation is only as strong as the session.
 
+## A01 review and D18 (16 December 2026)
+A01 reviewed the D17 intake on #152 (comment 7750951172) and concurs with a session-bound typed confirmation on these conditions, all adopted here:
+- The signer is the server-resolved actor from the verified token; the request body cannot supply it. A test must show that a different owner ID in request inputs cannot change attribution. This needs a trusted HTTP entry point, which touches shared routing files outside reservation 221, so it needs separate B01 coordination.
+- `sign_v11_shareholder_documentary_exception` must serialize with concurrent suspension, owner revocation and role deactivation: lock the user and role rows before the check and insert, as 063 does with `FOR SHARE NOWAIT`.
+- When the signer also approves, the current Treasury permission and all four independence checks remain.
+- `signed_at` records when the database recorded the confirmation, not when the owner authenticated or typed it. Document this, keep the first timestamp on exact replay, and commit the row and its audit event in one transaction.
+Owner decision D18: accept today's staff login check. No fresh re-login and no provider revocation check; either would need separate A01 work. B01 retains the final intake ruling.
+
