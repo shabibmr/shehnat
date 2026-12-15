@@ -75,3 +75,24 @@ test('a09 signed worker degradation and recovery remain distinct',()=>{
  const next=sample(2,now+1);assert.equal(s.observe(next,signed(who,next),now+1).transition,'recovered');
  assert.throws(()=>s.poll(now),/SUPERVISION_CLOCK/);
 });
+
+const entry=(who,overrides={})=>({anchor:who.anchor,kinds:['monitoring-observation'],validFromMs:now-10,validUntilMs:now+1000,revokedAtMs:null,...overrides});
+const lifecycleSupervisor=(who,trustEntries)=>createAuthenticatedMonitoringSupervisor({collectorConfig:config(),anchor:who.anchor,trustEntries,maxSilenceMs:100,startedAtMs:now});
+test('a09 supervision accepts rotated lifecycle key and rejects expired key without fallback',()=>{
+ const old=signer(),next=signer(),s=lifecycleSupervisor(old,[entry(old,{validUntilMs:now+1}),entry(next)]);
+ const r=sample();assert.equal(s.observe(r,signed(old,r),now,old.anchor.spkiSha256).configuredKeyLifecycleVerified,true);
+ const n=sample(2,now+1);assert.throws(()=>s.observe(n,signed(old,n),now+1,old.anchor.spkiSha256),/TRUST_EXPIRED/);
+ assert.equal(s.observe(n,signed(next,n),now+1,next.anchor.spkiSha256).state,'healthy');
+});
+test('a09 supervision rejects revoked wrong-purpose and unknown lifecycle keys without consuming sequence',()=>{
+ const who=signer(),other=signer(),r=sample();
+ for(const [entries,fingerprint,error] of [[[entry(who,{revokedAtMs:now})],who.anchor.spkiSha256,/TRUST_REVOKED/],[[entry(who,{kinds:['audit']})],who.anchor.spkiSha256,/TRUST_PURPOSE/],[[entry(who)],other.anchor.spkiSha256,/TRUST_UNKNOWN_KEY/]]){
+  const s=lifecycleSupervisor(who,entries);assert.throws(()=>s.observe(r,signed(who,r),now,fingerprint),error);assert.equal(s.poll(now).state,'unknown');
+ }
+ const s=lifecycleSupervisor(who,[entry(who)]);assert.throws(()=>s.observe(r,signed(who,r),now),/TRUST_UNKNOWN_KEY/);
+ assert.equal(s.observe(r,signed(who,r),now,who.anchor.spkiSha256).state,'healthy');
+});
+test('a09 supervision rejects explicit malformed lifecycle and preserves legacy pin mode',()=>{
+ const who=signer();for(const malformed of [undefined,null,[],{}])assert.throws(()=>lifecycleSupervisor(who,malformed),/TRUST_ENTRIES/);
+ const legacy=supervisor(),r=sample();assert.equal(legacy.s.observe(r,signed(legacy.who,r),now).configuredKeyLifecycleVerified,false);
+});
