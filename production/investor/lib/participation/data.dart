@@ -429,6 +429,9 @@ class ListingProgress {
     }
   }
   final String listingId, expectedCostCents, expectedSaleCents, paidExpenseCents, receivedSaleCents;
+  /// Expected sale minus expected cost. The progress API records expected cost as the funding target.
+  String get expectedMarginCents =>
+      (BigInt.parse(expectedSaleCents) - BigInt.parse(expectedCostCents)).toString();
   final String? versionId;
   final int stage;
   final int? originalCycleDays, effectiveCycleDays;
@@ -514,6 +517,21 @@ class PostedReturns {
   String get loadedCapitalCents => _sum((row) => row.capitalCents);
   String get loadedProfitLossCents => _sum((row) => row.profitLossCents);
   String get loadedPayoutCents => _sum((row) => row.payoutCents);
+
+  /// Realized posted profit and loss grouped by UTC month. Loaded rows only.
+  List<({String month, String profitLossCents})> get loadedProfitByMonth {
+    final totals = <String, BigInt>{};
+    for (final row in items) {
+      final posted = DateTime.parse(row.postedAt).toUtc();
+      final month = '${posted.year.toString().padLeft(4, '0')}-${posted.month.toString().padLeft(2, '0')}';
+      totals[month] = (totals[month] ?? BigInt.zero) + BigInt.parse(row.profitLossCents);
+    }
+    final months = totals.keys.toList()..sort();
+    return [
+      for (final month in months)
+        (month: month, profitLossCents: totals[month]!.toString()),
+    ];
+  }
 
   String _sum(String Function(PostedReturn) amount) => items
       .fold(BigInt.zero, (sum, row) => sum + BigInt.parse(amount(row)))

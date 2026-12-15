@@ -33,7 +33,7 @@ import 'package:shehnat_investor/features/investor_data/presentation/financial_s
 import 'package:shehnat_investor/features/wallet_statement/presentation/wallet_statement_view.dart';
 
 import 'submission.dart';
-import 'data.dart' show ShipmentCollection;
+import 'data.dart' show PostedReturns, ShipmentCollection;
 
 String _amount(String cents) => usdAmountFromCents(cents);
 const _gap = SizedBox(height: 24);
@@ -145,6 +145,8 @@ class _ListingTile extends StatelessWidget {
           if (listing.shareholder.isShareholderListing) const Text('Shareholder Listing'),
           if (listing.shareholder.depositWaived) const Text('Deposit waived'),
           Text('Funding target · USD ${_amount(listing.fundingTargetCents)}'),
+          Text('Expected listing margin · USD ${_amount((BigInt.parse(listing.expectedSaleCents) - BigInt.parse(listing.fundingTargetCents)).toString())}'),
+          const Text('Expected sale minus expected cost. Not an investor entitlement.'),
           const SizedBox(height: 8),
           Text(
             'Minimum participation · USD ${_amount(listing.minimumInvestmentCents)}',
@@ -209,6 +211,17 @@ class HomePage extends StatelessWidget {
             TextButton(onPressed:()=>c.go('/portfolio'),child:Text(InvestorStrings.of(c).viewAllHoldings)),
             if(summary==null&&p.hasMore)const Text('Partial summary — more holdings are available.'),
             if(summary==null&&!p.hasMore)const Text('Loaded records only; account-wide totals are unavailable.'),
+            const Text('Operational completion below is not a settlement or payment date.'),
+            for (final holding in p.items)
+              InvestorReadView(
+                bloc: c.watch<FinancialScope>().progress(holding.id),
+                builder: (progress) {
+                  final when = progress.schedule?.revisedExpectedAt;
+                  return Text(when == null
+                      ? '${holding.name}: operational completion date unavailable.'
+                      : '${holding.name}: operational completion · $when');
+                },
+              ),
           ]));
         }),
         _gap,
@@ -224,7 +237,7 @@ class HomePage extends StatelessWidget {
                 Text('Realized payout · USD ${_amount(summary.payoutCents)}'),
                 Text('Posted allocations in this snapshot: ${summary.allocationCount}'),
                 const Text('These totals are the verified account-wide posted settlement snapshot. They are realized amounts, not expected returns.'),
-                const Text('Expected returns are not published.'),
+                const Text('Expected listing margin is expected sale minus expected cost on each opportunity. It is not an investor entitlement.'),
                 const Text('Recorded payout is not proof of an external payment.'),
               ],
             ),
@@ -253,6 +266,7 @@ class HomePage extends StatelessWidget {
                       ? 'No posted settlements in the verified account snapshot'
                       : 'No posted allocations returned; account-wide totals are unavailable.'),
                 const Text('Based on loaded posted allocations only. Expected returns are not included; recorded payout is not proof of external payment.'),
+                _PostedProfitChart(returns),
                 ShehnatButton(
                   label: 'View posted settlements',
                   onPressed: () => c.go('/portfolio'),
@@ -462,6 +476,8 @@ class ShipmentDetailPage extends StatelessWidget {
                 Text(
                   'Expected sale proceeds · USD ${_amount(d.listing.expectedSaleCents)}',
                 ),
+                Text('Expected listing margin · USD ${_amount((BigInt.parse(d.listing.expectedSaleCents) - BigInt.parse(d.listing.fundingTargetCents)).toString())}'),
+                const Text('Expected sale minus expected cost. Not an investor entitlement.'),
                 const SizedBox(height: 12),
                 if (!d.listing.shareholder.depositWaived)
                   Text(
@@ -530,9 +546,15 @@ class ShipmentDetailPage extends StatelessWidget {
             ),
           ),
           _gap,
-          const ShehnatPanel(
+          ShehnatPanel(
             title: 'Commodity details',
-            child: Text('Approved item descriptions, quantities and measurement units are not available in the current investor disclosure.'),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Product category reference · ${d.listing.categoryId}'),
+                const Text('Approved item descriptions, quantities and measurement units are not available in the current investor disclosure.'),
+              ],
+            ),
           ),
           _gap,
           _CurrentOpportunityPlan(listingId: listingId),
@@ -569,6 +591,14 @@ class _CurrentOpportunityPlan extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('Current operational stage · ${progress.stage}'),
+                Text('Expected cost · USD ${_amount(progress.expectedCostCents)}'),
+                Text('Expected sale · USD ${_amount(progress.expectedSaleCents)}'),
+                Text('Expected listing margin · USD ${_amount(progress.expectedMarginCents)}'),
+                const Text('Expected sale minus expected cost. Not an investor entitlement.'),
+                Text('Recorded paid expenses · USD ${_amount(progress.paidExpenseCents)}'),
+                Text('Recorded received sales · USD ${_amount(progress.receivedSaleCents)}'),
+                const Text('Shipment-wide operational amounts are not your personal return.'),
+                const Text('Operational completion is not a settlement or payment date.'),
                 if (original != null)
                   Text('Original planned cycle · $original days'),
                 if (effective != null)
@@ -596,6 +626,7 @@ class _CurrentOpportunityPlan extends StatelessWidget {
                           const Text('No recorded milestones for this shipment.'),
                         for (final milestone in shipment.milestones)
                           Text('Stage ${milestone.stage} recorded ${milestone.recordedAt}'),
+                        ShipmentCollectionView(collection: shipment.collection),
                       ],
                     ),
                   ),
@@ -1290,4 +1321,38 @@ class WalletPage extends StatelessWidget {
       ],
     ),
   );
+}
+
+class _PostedProfitChart extends StatelessWidget {
+  const _PostedProfitChart(this.returns);
+  final PostedReturns returns;
+
+  @override
+  Widget build(BuildContext context) {
+    final months = returns.loadedProfitByMonth;
+    if (months.isEmpty) return const Text('No posted profit or loss to chart.');
+    var peak = BigInt.one;
+    for (final row in months) {
+      final size = BigInt.parse(row.profitLossCents).abs();
+      if (size > peak) peak = size;
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Realized profit and loss by posted month. No forecast.'),
+        if (returns.hasMore)
+          const Text('This chart includes loaded posted allocations only.'),
+        for (final row in months) ...[
+          Text('${row.month} · USD ${_amount(row.profitLossCents)}'),
+          LinearProgressIndicator(value: _barShare(BigInt.parse(row.profitLossCents), peak)),
+          const SizedBox(height: 8),
+        ],
+      ],
+    );
+  }
+}
+
+double _barShare(BigInt value, BigInt peak) {
+  final scaled = (value.abs() * BigInt.from(1000)) ~/ peak;
+  return scaled.toDouble() / 1000;
 }

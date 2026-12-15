@@ -51,7 +51,11 @@ void main(){
   expect(find.text('Realized posted capital · USD 50.00'),findsOneWidget);
   expect(find.text('Realized profit / loss · USD -1.01'),findsOneWidget);
   expect(find.text('Realized payout · USD 48.99'),findsOneWidget);
-  expect(find.text('Expected returns are not published.'),findsOneWidget);
+  expect(find.text('Expected listing margin is expected sale minus expected cost on each opportunity. It is not an investor entitlement.'),findsOneWidget);
+  expect(find.text('Expected listing margin · USD 200.00'),findsOneWidget);
+  expect(find.text('Realized profit and loss by posted month. No forecast.'),findsOneWidget);
+  expect(find.text('2026-12 · USD -1.01'),findsOneWidget);
+  expect(find.text('Agricultural goods: operational completion date unavailable.'),findsOneWidget);
  });
  testWidgets('discovery search keeps focus, combines filters and clears them',(tester)async{
   final f=InvestorFixture();

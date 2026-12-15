@@ -31,7 +31,11 @@ void main() {
         findsOneWidget);
     expect(find.text('Posted profit / loss · USD 0.00'), findsNothing);
     expect(find.text('Realized profit / loss · USD 0.00'), findsOneWidget);
-    expect(find.text('Expected returns are not published.'), findsOneWidget);
+    expect(find.text('Expected listing margin is expected sale minus expected cost on each opportunity. It is not an investor entitlement.'), findsOneWidget);
+    expect(find.text('Expected listing margin · USD 200.00'), findsOneWidget);
+    expect(find.text('Expected sale minus expected cost. Not an investor entitlement.'), findsOneWidget);
+    expect(find.text('No posted profit or loss to chart.'), findsOneWidget);
+    expect(find.text('Agricultural goods: operational completion date unavailable.'), findsOneWidget);
     expect(find.text('Posted allocations in this snapshot: 0'), findsOneWidget);
   });
 

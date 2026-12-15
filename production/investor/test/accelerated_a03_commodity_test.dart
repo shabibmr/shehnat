@@ -19,6 +19,7 @@ void main() {
     router.go('/shipments/$fixtureListingId');
     await tester.pumpAndSettle();
     await reveal(tester, find.text('Commodity details'));
+    expect(find.text('Product category reference · food'), findsOneWidget);
     expect(find.text('Approved item descriptions, quantities and measurement units are not available in the current investor disclosure.'), findsOneWidget);
     expect(f.postedKeys, isEmpty);
   });

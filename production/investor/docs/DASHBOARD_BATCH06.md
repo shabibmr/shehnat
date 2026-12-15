@@ -6,15 +6,15 @@ Retained branches codex/investor-dashboard-discovery, codex/investor-participati
 
 | Requirement | Candidate disposition |
 |---|---|
-| B06-01 | Existing actor-scoped portfolio total and version-aware posted returns page; comprehensive authoritative performance API remains open. |
+| B06-01 | Dashboard reads migration 219 `GET /api/v1/me/returns/summary` for the account-wide realized snapshot. Investor-specific forecasts and release acceptance remain open. |
 | B06-02 | Candidate displays gross contributions, refunds and exact net contributed capital. Net is not remaining exposure after settlement. Existing partial-page labels retained. |
-| B06-03 | Candidate adds separate loaded posted settlement capital, signed profit/loss and recorded payout; no inferred expected investor returns or external payout claims. Dashboard can load additional snapshot-bound pages; only terminal, nonoverlapping fingerprinted results are labeled complete for that snapshot. Server aggregate endpoint and approved forecasts remain open. |
+| B06-03 | Each opportunity shows expected sale minus expected cost (the funding target), labeled not an investor entitlement. Realized totals stay on the posted snapshot. Approved investor-specific forecasts remain unpublished. |
 | B06-04 | The account-wide portfolio snapshot groups owned listing-version holdings by current listing status. Active counts live listings and Completed counts completed listings. Other retains all remaining statuses, including cancellations. The dashboard reads these counts separately from posted settlement amounts. Older responses can omit the status breakdown. |
-| B06-05 | Open: authorized settlement schedule and expected dates. |
+| B06-05 | Loaded holdings show the existing operational `revisedExpectedAt`, labeled operational and not a settlement or payment date. An authorized settlement schedule remains unpublished. |
 | B06-06 | Partial: the dashboard shows the latest five posted wallet journals through the existing owner-scoped statement endpoint. The preview stays unfiltered, refreshes independently, and links to the full statement. Candidate GET /api/v1/me/activity adds a separate chronological 20-event panel spanning net posted wallet journals, top-up requests, withdrawal requests and delivered inbox notices. Other account events and integrated acceptance remain open. |
-| B06-07 | Open: approved period metrics and performance charts. |
+| B06-07 | The dashboard charts realized posted profit/loss by UTC month from loaded posted allocations only. No forecast line and no period filter. Account-wide period metrics remain open. |
 | B06-08 | Existing authenticated contribution refresh; candidate adds posted returns to manual dashboard refresh. Other financial event refresh coverage remains to be verified. |
-| B06-09–10 | Both supported disclosures verified; full commodity description, quantity and unit projection and authorized revision-bound route/freight/transport/container projection remain open. |
+| B06-09–10 | The opportunity screen shows the existing category reference. Descriptions, quantities, units, freight, transport and containers stay unavailable. |
 | B06-11 | Existing funding target, raised and remaining amounts; verify actual allocation and acceptance. |
 | B06-12–14 | B06-12 supported scope verified; B06-13 formally policy blocked (GAP-029/SHP-05); B06-14 formally backend/policy blocked (IBD-26/POL-03, GAP-027, SHP-10/INV-05). Full disclosure and secure document access remain open. |
 | B06-15 | Supported authorized current and historical milestone/timeline engineering verified at d20cb481; additional approved projection and IBD-11 retained. |

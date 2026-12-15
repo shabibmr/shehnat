@@ -174,4 +174,55 @@ void main() {
     expect((next as ReadReady<PostedReturnsSummary>).value.payoutCents, '5100');
     expect(fixture.postedKeys, isEmpty);
   });
+
+  test('listing margin and loaded profit months use exact cents', () {
+    final progress = ListingProgress.fromJson({
+      'listingId': fixtureListingId,
+      'stage': 1,
+      'expectedCostCents': '100000',
+      'expectedSaleCents': '120000',
+      'paidExpenseCents': '1000',
+      'receivedSaleCents': '0',
+      'shipments': <Object?>[],
+    });
+    expect(progress.expectedMarginCents, '20000');
+
+    final returns = PostedReturns.fromJson({
+      'items': [
+        {
+          'allocation_id': 'a1',
+          'listing_id': fixtureListingId,
+          'contribution_id': 'c1',
+          'capital_cents': '5000',
+          'profit_loss_cents': '-101',
+          'payout_cents': '4899',
+          'posted_at': '2026-12-10T10:00:00Z',
+        },
+        {
+          'allocation_id': 'a2',
+          'listing_id': fixtureListingId,
+          'contribution_id': 'c2',
+          'capital_cents': '1000',
+          'profit_loss_cents': '50',
+          'payout_cents': '1050',
+          'posted_at': '2026-12-31T23:00:00Z',
+        },
+        {
+          'allocation_id': 'a3',
+          'listing_id': fixtureListingId,
+          'contribution_id': 'c3',
+          'capital_cents': '2000',
+          'profit_loss_cents': '25',
+          'payout_cents': '2025',
+          'posted_at': '2026-11-01T00:00:00Z',
+        },
+      ],
+      'hasMore': true,
+    });
+    expect(returns.loadedProfitByMonth, [
+      (month: '2026-11', profitLossCents: '25'),
+      (month: '2026-12', profitLossCents: '-51'),
+    ]);
+    expect(PostedReturns.fromJson({'items': <Object?>[], 'hasMore': false}).loadedProfitByMonth, isEmpty);
+  });
 }

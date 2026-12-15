@@ -291,13 +291,13 @@ Provider fees, settlement timing, refunds, chargebacks and payment finality must
 
 ### Dashboard and analytics
 
-- [x] **B06-01** — Complete authoritative investment performance summary APIs. Client reads `GET /api/v1/me/returns/summary` (migration 219) as the account-wide realized snapshot. Expected forecasts and period charts stay open under B06-03 and B06-07. Release acceptance is separate.
+- [x] **B06-01** — Complete authoritative investment performance summary APIs. Client reads `GET /api/v1/me/returns/summary` (migration 219) as the account-wide realized snapshot. Investor-specific forecasts stay open under B06-03. The loaded-month chart under B06-07 is not an account-wide period comparison. Release acceptance is separate.
 - [x] **B06-02** — Display invested, refunded and net invested capital. Engineering complete at `f93f1a3b` (273/273 tests); release acceptance tracked separately.
-- [ ] **B06-03** — Display expected returns separately from realized returns.
+- [ ] **B06-03** — Display expected returns separately from realized returns. Each opportunity shows expected sale minus expected cost (the funding target) and labels it as not an investor entitlement. An approved investor-specific forecast remains unpublished.
 - [ ] **B06-04** — Add active and completed investment summaries.
-- [ ] **B06-05** — Add expected settlement dates and upcoming settlements.
+- [ ] **B06-05** — Add expected settlement dates and upcoming settlements. Loaded holdings show the existing operational completion (`revisedExpectedAt`) and label it as operational, not a settlement or payment date. An authorized settlement schedule remains unpublished.
 - [ ] **B06-06** — Implement account-wide recent activity.
-- [ ] **B06-07** — Add period filters and investment performance charts.
+- [ ] **B06-07** — Add period filters and investment performance charts. The dashboard charts realized posted profit/loss by UTC month from loaded posted allocations only. There is no forecast line and no period filter. Account-wide period metrics remain open.
 - [ ] **B06-08** — Implement dashboard refresh after confirmed financial events.
 
 ### Opportunity management
