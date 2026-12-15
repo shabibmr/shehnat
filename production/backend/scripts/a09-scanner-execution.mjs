@@ -7,6 +7,7 @@ import {createHash} from 'node:crypto';
 import {mkdtemp,open,writeFile,rm} from 'node:fs/promises';
 import {constants} from 'node:fs';
 import {createConfiguredEvidenceAuthenticator} from './a09-authenticated-evidence.mjs';
+import {verifyAuthenticatedOsAdvisories} from './a09-os-advisory-evidence.mjs';
 const executions=new WeakMap();
 const freezeJson=v=>{if(v&&typeof v==='object'){for(const x of Object.values(v))freezeJson(x);Object.freeze(v)}return v};
 import {tmpdir} from 'node:os';
@@ -85,4 +86,17 @@ export function bindScannerReport(execution,{envelope,scannerPolicy,nowMs}={}){
  check(report.format==='shehnat-os-advisories-v1','SCAN_REPORT_FORMAT');
  const signer=createConfiguredEvidenceAuthenticator(scannerPolicy)({kind:'os-advisory',record:report,envelope,keyFingerprint:scannerPolicy.keyFingerprint,nowMs});
  return {format:'shehnat-a09-authenticated-local-scanner-report-v1',revision:execution.revision,artifactSha256:execution.artifactSha256,scannerId:execution.scannerId,scannerSha256:execution.scannerSha256,advisoryDbSha256:execution.advisoryDbSha256,signer,localScannerReportMatched:true,localProcessExecutionVerified:true,osAdvisorySignatureVerified:true,reportedOsCoverageVerified:false,scannerExecutionVerified:false,advisoryOriginVerified:false,independentProvenanceVerified:false,releaseCertified:false};
+}
+
+/** Verify complete signed OS coverage against the genuine local execution.
+ * The installed inventory remains a separately supplied observation; this
+ * does not establish artifact extraction, sandbox or advisory origin trust.
+ */
+export function verifyExecutedOsAdvisories(execution,{supplyChain,envelope,scannerPolicy,nowMs,maxAgeMs}={}){
+ const local=bindScannerReport(execution,{envelope,scannerPolicy,nowMs});
+ const report=executions.get(execution);
+ const result=verifyAuthenticatedOsAdvisories({supplyChain,report,envelope,scannerPolicy,nowMs,maxAgeMs});
+ check(result.revision===local.revision&&result.artifactSha256===local.artifactSha256,'SCAN_BINDING');
+ check(result.osAdvisorySigner.payloadSha256===local.signer.payloadSha256&&result.osAdvisorySigner.spkiSha256===local.signer.spkiSha256,'SCAN_AUTH');
+ return {...result,format:'shehnat-a09-executed-os-advisories-v1',localScannerReportMatched:true,localProcessExecutionVerified:true,localScannerStdoutSha256:execution.stdoutSha256,scannerSandboxVerified:false,scannerExecutionVerified:false,advisoryOriginVerified:false,independentProvenanceVerified:false,releaseCertified:false};
 }

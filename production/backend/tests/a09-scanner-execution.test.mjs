@@ -1,10 +1,10 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,writeFile,rm,symlink,unlink,truncate} from 'node:fs/promises';
+import {mkdtemp,writeFile,rm,symlink,unlink,truncate,mkdir} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createHash,generateKeyPairSync,sign} from 'node:crypto';
-import {executePinnedScanner,bindScannerReport} from '../scripts/a09-scanner-execution.mjs';
+import {executePinnedScanner,bindScannerReport,verifyExecutedOsAdvisories} from '../scripts/a09-scanner-execution.mjs';
 const hash=b=>createHash('sha256').update(b).digest('hex');
 async function fixture(t,body){
  const root=await mkdtemp(join(tmpdir(),'a09-scanner-test-'));t.after(()=>rm(root,{recursive:true,force:true}));
@@ -56,4 +56,40 @@ test('a09 scanner freezes real output and authenticates exact OS report bytes',a
  assert.throws(()=>bindScannerReport(execution,{...options,envelope:makeEnvelope({...execution.report,packages:[{}]})}),/SIGNED_BINDING/);
  assert.throws(()=>bindScannerReport(execution,{...options,envelope:makeEnvelope(execution.report,'reproduction')}),/SIGNED_BINDING/);
  assert.throws(()=>bindScannerReport({...execution},options),/SCAN_AUTH/);
+});
+
+test('a09 scanner integrates actual signed output with complete authenticated supply chain coverage',async t=>{
+ const {collectInventoryDigest}=await import('../scripts/a09-supply-chain-evidence.mjs');
+ const root=await mkdtemp(join(tmpdir(),'a09-integrated-scan-'));t.after(()=>rm(root,{recursive:true,force:true}));
+ const manifest={name:'fixture',version:'1.0.0',dependencies:{alpha:'1.0.0'}};
+ const lock=JSON.stringify({name:manifest.name,version:manifest.version,lockfileVersion:3,requires:true,packages:{'':manifest,'node_modules/alpha':{version:'1.0.0',resolved:'https://registry.npmjs.org/alpha/-/alpha-1.0.0.tgz',integrity:'sha512-'+Buffer.alloc(64).toString('base64')}}});
+ await mkdir(join(root,'node_modules/alpha'),{recursive:true});
+ await writeFile(join(root,'package.json'),JSON.stringify(manifest));await writeFile(join(root,'package-lock.json'),lock);
+ await writeFile(join(root,'node_modules/alpha/package.json'),JSON.stringify({name:'alpha',version:'1.0.0'}));await writeFile(join(root,'node_modules/alpha/index.js'),'export {};');
+ const osOutput='libc6:amd64\t2.36-9\tamd64\tinstalled\n',nowMs=Date.parse('2026-12-15T00:00:00.000Z');
+ const record={revision:'a'.repeat(40),artifactSha256:hash('artifact'),lockSha256:hash(lock),inventorySha256:collectInventoryDigest(root,osOutput),collectedAt:new Date(nowMs-1000).toISOString()};
+ const canonical=v=>Array.isArray(v)?v.map(canonical):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])])):v;
+ function signer(signerId){
+  const {publicKey,privateKey}=generateKeyPairSync('ed25519');
+  const anchor={signerId,publicKeyPem:publicKey.export({type:'spki',format:'pem'}),spkiSha256:hash(publicKey.export({type:'spki',format:'der'}))};
+  return {anchor,envelope(kind,record){const b=Buffer.from(JSON.stringify(canonical({format:'shehnat-a09-signed-evidence-v1',kind,signerId,record})));return {payload:b.toString('base64url'),signature:sign(null,b,privateKey).toString('base64url')}}};
+ }
+ const auditSigner=signer('audit'),reproSigner=signer('reproduction'),scannerSigner=signer('scanner');
+ const audit={...record,document:{auditReportVersion:2,metadata:{vulnerabilities:{info:0,low:0,moderate:0,high:0,critical:0,total:0}},vulnerabilities:{}},exitCode:0};
+ const reproduction={...record,originalBuildId:'build-1',buildId:'build-2'};
+ async function run(packages){
+  const report={...record,format:'shehnat-os-advisories-v1',scannerId:'fixture',scannerSha256:'PLACEHOLDER',advisoryDbSha256:hash('db'),advisoryDbCollectedAt:record.collectedAt,complete:true,exitCode:0,packages};
+  const f=await fixture(t,'h=$(sha256sum "$0"); h=${h%% *}; printf \''+JSON.stringify(report).replace('PLACEHOLDER','%s')+'\' "$h"');
+  f.policy.maxOutputBytes=8192;
+  const execution=await executePinnedScanner(f);
+  const supplyChain={input:{root,artifactPath:f.artifactPath,osOutput,expectedRevision:record.revision,expectedArtifactSha256:record.artifactSha256,expectedLockSha256:record.lockSha256,audit,reproduction},envelopes:{audit:auditSigner.envelope('audit',audit),reproduction:reproSigner.envelope('reproduction',reproduction)},trustPolicy:{audit:auditSigner.anchor,reproduction:reproSigner.anchor}};
+  const options={supplyChain,envelope:scannerSigner.envelope('os-advisory',execution.report),scannerPolicy:{...f.policy,anchor:scannerSigner.anchor},nowMs,maxAgeMs:60000};
+  return {execution,options};
+ }
+ const {execution,options}=await run([{name:'libc6',version:'2.36-9',architecture:'amd64',status:'scanned',advisories:[]}]);
+ const r=verifyExecutedOsAdvisories(execution,options);assert.equal(r.reportedOsCoverageVerified,true);assert.equal(r.localScannerReportMatched,true);assert.equal(r.releaseCertified,false);
+ assert.throws(()=>verifyExecutedOsAdvisories({...execution},options),/SCAN_AUTH/);
+ assert.throws(()=>verifyExecutedOsAdvisories(execution,{...options,nowMs:nowMs+86400000}),/STALE/);
+ assert.throws(()=>verifyExecutedOsAdvisories(execution,{...options,envelope:scannerSigner.envelope('os-advisory',{...execution.report,packages:[]})}),/SIGNED_BINDING/);
+ const incomplete=await run([]);assert.throws(()=>verifyExecutedOsAdvisories(incomplete.execution,incomplete.options),/OS_COVERAGE/);
 });
