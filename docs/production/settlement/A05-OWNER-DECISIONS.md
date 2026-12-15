@@ -69,3 +69,5 @@ Recorded 15 December 2026 from the owner's answers in the Claude Code session. "
 | D11 | Owner will supply the signed 22-decision specification. Open until received | Owner (session) | 2026-12-15 |
 | D12 | Sharia documentary verification: not started. Open blocker, owner is the contact | Owner (session) | 2026-12-15 |
 | D13 | Related-party comparison documents and independent reviewer: not started. Open blocker, owner is the contact | Owner (session) | 2026-12-15 |
+| D14 | Waiver (Treasury stand-in) payment keeps one approval: the existing listing approval plus the independent waiver authorizer already required by migration 063. No second Treasury approval is added | Owner (session) | 2026-12-16 |
+| D15 | A live deal of any kind cannot be cancelled or refunded until it finishes. Refunds happen today only through cancellation (migration 054), so this changes cancellation for every listing. Needs new additive SQL (218 or later, held by B01) and review for investor-protection and legal effect before it is built | Owner (session) | 2026-12-16 |
