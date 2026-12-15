@@ -81,3 +81,26 @@ export function createMonitoredLocalWorker(pool:Pick<Pool,'connect'>,options:{ob
   }
  };
 }
+
+/** The caller supplies A09 createA06TelemetryConsumer bound to its approved signing
+ * configuration. A06 owns the worker lifecycle, not key storage or evidence transport. */
+export function bindMonitoredLocalWorker<T>(pool:Pick<Pool,'connect'>,options:{
+ maxFailedCycles:number;now?:()=>number;
+ createConsumer:(telemetry:Pick<ReturnType<typeof createWorkerTelemetry>,'localServiceHealth'>)=>{
+  observeQueue:(sample:QueueHealth)=>void;readObservation:(options?:{signal?:AbortSignal})=>T;close:()=>void
+ }
+}){
+ let consumer:ReturnType<typeof options.createConsumer>;
+ const worker=createMonitoredLocalWorker(pool,{maxFailedCycles:options.maxFailedCycles,now:options.now,observeQueue:sample=>consumer.observeQueue(sample)});
+ consumer=options.createConsumer({localServiceHealth:worker.telemetry.localServiceHealth});
+ let started=false,closed=false;
+ return {
+  readObservation(options?:{signal?:AbortSignal}){if(closed)throw Error('worker observation closed');return consumer.readObservation(options)},
+  async run(signal:AbortSignal){
+   if(started)throw Error('bound worker already started');
+   started=true;
+   try{await worker.run(signal)}
+   finally{closed=true;consumer.close()}
+  }
+ };
+}

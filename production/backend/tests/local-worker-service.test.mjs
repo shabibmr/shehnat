@@ -1,4 +1,4 @@
-import {test} from 'node:test';import assert from 'node:assert/strict';import {dispatchLocalEvent,runLocalWorker,createMonitoredLocalWorker} from '../dist/local-worker-service.js';
+import {test} from 'node:test';import assert from 'node:assert/strict';import {dispatchLocalEvent,runLocalWorker,createMonitoredLocalWorker,bindMonitoredLocalWorker} from '../dist/local-worker-service.js';
 test('successful local dispatch acknowledges within the database command',async()=>{let calls=[];const pool={async query(sql,args){calls.push([sql,args]);return {rows:calls.length===1?[{id:'a',lease_token:'t'}]:[{ok:true}]}}};assert.equal(await dispatchLocalEvent(pool),'published');assert.equal(calls.length,2);assert.deepEqual(calls[1][1],['a','t'])});
 test('failed dispatch is never reported published',async()=>{let n=0;const pool={async query(){n++;return {rows:n===1?[{id:'a',lease_token:'t'}]:[{ok:false}]}}};assert.equal(await dispatchLocalEvent(pool),'lease_lost');assert.equal(n,3)});
 test('abort before startup makes no database calls',async()=>{const c=new AbortController();c.abort();await runLocalWorker({query(){assert.fail()}},c.signal,()=>assert.fail())});
@@ -78,4 +78,18 @@ test('monitored worker exposes sanitized queue failure and bounded shutdown',asy
  let n=0;const worker=createMonitoredLocalWorker({async connect(){return {async query(){n++;if(n===1)return {rows:[monitoredChecks()]};if(n===2)return {rows:[{safe:true}]};throw Error('private database details')},release(){}}}},{maxFailedCycles:1});
  await assert.rejects(worker.run(new AbortController().signal),/worker supervision budget exhausted/);
  const snapshot=worker.telemetry.snapshot();assert.equal(snapshot.local.queue_failed,1);assert.equal(snapshot.local.worker_error,1);assert.equal(worker.telemetry.localServiceHealth(100).families.queue,'degraded');assert.ok(!JSON.stringify(snapshot).includes('private database details'));
+});
+
+test('bound monitored worker forwards authoritative queue sample and closes consumer on shutdown',async()=>{
+ const abort=new AbortController(),samples=[],observations=[];let n=0,closed=0,bound;
+ const client={async query(sql){n++;if(n===1)return {rows:[monitoredChecks()]};if(n===2)return {rows:[{safe:true}]};if(sql.includes('outbox_queue_health() result'))return {rows:[{result:monitoredQueue()}]};if(sql.includes('deliver_registration_in_app'))return {rows:[{count:0}]};if(sql.includes('outbox_claim_domain_notice')){setImmediate(()=>{observations.push(bound.readObservation());abort.abort()});return {rows:[]}};if(sql.includes('outbox_claim_'))return {rows:[]};assert.fail('unexpected query')},release(){}};
+ bound=bindMonitoredLocalWorker({async connect(){return client}},{maxFailedCycles:1,now:()=>0,createConsumer:telemetry=>({observeQueue:s=>samples.push(s),readObservation:()=>telemetry.localServiceHealth(100),close:()=>closed++})});
+ assert.equal(bound.readObservation().state,'starting');
+ await bound.run(abort.signal);
+ assert.equal(samples[0].sampledAt,monitoredQueue().sampledAt);assert.equal(observations[0].state,'active');assert.equal(closed,1);
+ assert.throws(()=>bound.readObservation(),/closed/);await assert.rejects(bound.run(abort.signal),/already started/);
+});
+test('bound worker closes consumer even when restricted runtime rejects startup',async()=>{
+ let closed=0;const worker=bindMonitoredLocalWorker({async connect(){return {async query(){return {rows:[{direct:false}]}},release(){}}}},{maxFailedCycles:1,createConsumer:()=>({observeQueue:()=>assert.fail(),readObservation:()=>assert.fail(),close:()=>closed++})});
+ await assert.rejects(worker.run(new AbortController().signal),/unsafe worker identity/);assert.equal(closed,1);assert.throws(()=>worker.readObservation(),/closed/);
 });
