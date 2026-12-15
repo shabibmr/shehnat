@@ -86,10 +86,11 @@ test('a09 scanner integrates actual signed output with complete authenticated su
   const options={supplyChain,envelope:scannerSigner.envelope('os-advisory',execution.report),scannerPolicy:{...f.policy,anchor:scannerSigner.anchor},nowMs,maxAgeMs:60000};
   return {execution,options};
  }
- const {execution,options}=await run([{name:'libc6',version:'2.36-9',architecture:'amd64',status:'scanned',advisories:[]}]);
+ const {execution,options}=await run([{name:'libc6:amd64',version:'2.36-9',architecture:'amd64',status:'scanned',advisories:[]}]);
  const r=verifyExecutedOsAdvisories(execution,options);assert.equal(r.reportedOsCoverageVerified,true);assert.equal(r.localScannerReportMatched,true);assert.equal(r.releaseCertified,false);
  assert.throws(()=>verifyExecutedOsAdvisories({...execution},options),/SCAN_AUTH/);
  assert.throws(()=>verifyExecutedOsAdvisories(execution,{...options,nowMs:nowMs+86400000}),/STALE/);
  assert.throws(()=>verifyExecutedOsAdvisories(execution,{...options,envelope:scannerSigner.envelope('os-advisory',{...execution.report,packages:[]})}),/SIGNED_BINDING/);
  const incomplete=await run([]);assert.throws(()=>verifyExecutedOsAdvisories(incomplete.execution,incomplete.options),/OS_COVERAGE/);
+ const unqualified=await run([{name:'libc6',version:'2.36-9',architecture:'amd64',status:'scanned',advisories:[]}]);assert.throws(()=>verifyExecutedOsAdvisories(unqualified.execution,unqualified.options),/OS_COVERAGE/);
 });
