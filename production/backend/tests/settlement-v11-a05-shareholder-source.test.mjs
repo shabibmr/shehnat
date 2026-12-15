@@ -150,6 +150,37 @@ test('A05 genuine shareholder waiver funding, original weights and blocked v1.1 
    await assert.rejects(readSource(tx),e=>['40001','23514'].includes(e.code));
   } finally {await tx.query('ROLLBACK');}
   assert.deepEqual(await readSource(owner),source);
+  // SHS-02: every Treasury provenance and journal condition must reject tampering.
+  // Disposable rollback-only edits under replica role (triggers skipped); never committed.
+  {
+   const waiverContribution=found.receipt.contributionId,waiverJournal=found.receipt.journalId;
+   const tampers=[
+    ['waiver request not executed',"UPDATE public.funding_requests SET status='approved' WHERE id=$1",[funding.id]],
+    ['waiver amount differs from contribution',"UPDATE public.funding_requests SET amount_cents=amount_cents+1 WHERE id=$1",[funding.id]],
+    ['waiver journal kind changed',"UPDATE public.ledger_transactions SET kind='generic_x' WHERE id=$1",[waiverJournal]],
+    ['waiver journal not posted (building)',"UPDATE public.ledger_transactions SET status='building',posted_at=NULL WHERE id=$1",[waiverJournal]],
+    ['waiver journal escrow leg differs',"UPDATE public.ledger_entries SET amount_cents=amount_cents+1 WHERE transaction_id=$1 AND amount_cents>0",[waiverJournal]],
+    ['waiver journal extra leg',"INSERT INTO public.ledger_entries(transaction_id,account_id,amount_cents) SELECT $1,id,1 FROM public.ledger_accounts WHERE id NOT IN(SELECT account_id FROM public.ledger_entries WHERE transaction_id=$1) LIMIT 1",[waiverJournal]],
+    ['waiver contribution refunded',"INSERT INTO public.contribution_refunds(contribution_id,listing_id,amount_cents,ledger_transaction_id,reason,created_by) SELECT id,listing_id,1,ledger_transaction_id,'probe',created_by FROM public.contributions WHERE id=$1",[waiverContribution]],
+    ['waiver audit missing',"DELETE FROM public.audit_logs WHERE action='listing.waiver_funded' AND entity_id=$1",[waiverContribution]],
+    ['waiver requester equals contributor',"UPDATE public.funding_requests SET requested_by=(SELECT created_by FROM public.contributions WHERE id=$2) WHERE id=$1",[funding.id,waiverContribution]],
+    ...(overdue?[
+     ['overdue approval by requester',"UPDATE public.approval_actions SET actor_id=(SELECT requested_by FROM public.funding_requests WHERE id=$1) WHERE request_id=(SELECT approval_request_id FROM public.funding_requests WHERE id=$1) AND action='approve'",[overdueSource.requestId]],
+     ['overdue approval rejected',"UPDATE public.approval_requests SET status='rejected' WHERE id=(SELECT approval_request_id FROM public.funding_requests WHERE id=$1)",[overdueSource.requestId]],
+     ['overdue execute audit missing',"DELETE FROM public.audit_logs WHERE action='treasury.execute' AND entity_id=$1",[overdueSource.requestId]],
+     ['overdue journal kind changed',"UPDATE public.ledger_transactions SET kind='generic_x' WHERE id=$1",[overdueSource.journalId]],
+     ['overdue amount differs',"UPDATE public.funding_requests SET amount_cents=amount_cents+1 WHERE id=$1",[overdueSource.requestId]],
+    ]:[])];
+   for(const [name,sql,args] of tampers){
+    await tx.query('BEGIN');
+    try {
+     await tx.query('SET LOCAL session_replication_role=replica');
+     await tx.query(sql,args);
+     await assert.rejects(readSource(tx),e=>['40001','23514'].includes(e.code),'tamper must be rejected: '+name);
+    } finally {await tx.query('ROLLBACK');}
+    assert.deepEqual(await readSource(owner),source,'rollback restored source: '+name);
+   }
+  }
 
   assert.equal(candidate.financialRuleVersionId,found.receipt.ruleVersionId);assert.equal(candidate.termsHash,found.receipt.termsHash);
   assert.equal(candidate.ruleParametersHash,found.receipt.ruleParametersHash);
