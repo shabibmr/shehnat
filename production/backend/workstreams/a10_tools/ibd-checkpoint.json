@@ -210,7 +210,7 @@
       "id": "IBD-11",
       "owner": "A04",
       "requirement": "Authorized expected settlement date/status projection",
-      "review": "unverified",
+      "review": "Main migration 143 blob 23806ccac834af9b310c755b3d6e06d869638ec2 provides actor-owned exact-version holding progress, schedule, effective cycle and milestones. A04 HTTP blob b52615f373059535a576dd38c5491c0bf80c1707 exposes authorized progress; explicit authoritative settlement-date/status contract not established.",
       "comparisons": []
     },
     {
@@ -252,7 +252,7 @@
       "id": "IBD-29",
       "owner": "A06",
       "requirement": "Domain notification producers, allowed content and own inbox",
-      "review": "historical registration worker tests identical on main; A06 preserves and extends them; remaining producers open",
+      "review": "historical registration worker tests identical on main; A06 preserves and extends them; remaining producers open A06 candidate f87c6efeb6689a7439f765b4c64d37a84fce3a25 backend job 152123611565 run 49421728684 passed 307/307 zero skipped; actual restricted login capability denial and lease contention/crash recovery tests explicitly passed. Provider and integrated supervision remain open.",
       "comparisons": [
         {
           "path": "production/backend/tests/outbox-loop.test.mjs",
@@ -278,7 +278,7 @@
       "id": "IBD-30",
       "owner": "A06",
       "requirement": "Push/email provider, device token/preferences, retries and supervised worker",
-      "review": "registration shutdown regression present; external provider and restricted supervision pending",
+      "review": "registration shutdown regression present; external provider and restricted supervision pending A06 candidate f87c6efeb6689a7439f765b4c64d37a84fce3a25 backend job 152123611565 run 49421728684 passed 307/307 zero skipped; actual restricted login capability denial and lease contention/crash recovery tests explicitly passed. Provider and integrated supervision remain open.",
       "comparisons": [
         {
           "path": "production/backend/tests/outbox-loop.test.mjs",
@@ -367,7 +367,7 @@
       "id": "IBD-M5",
       "owner": "A09",
       "requirement": "Verified applied migration inventory, restricted roles, backups/restore, provenance, monitoring, exact-main CI/browser and staging UAT. No live migration or release authorization.",
-      "review": "A09 readiness assertions inspected; BE-26-R1 ACL fingerprint orders column ACL by cluster-local role OID; existing A09 request 7717117762; actual two-cluster acceptance open",
+      "review": "A09 readiness assertions inspected; BE-26-R1 ACL fingerprint orders column ACL by cluster-local role OID; existing A09 request 7717117762; actual two-cluster acceptance open A09 candidate d1a8c91950e66ab871b81df4a6ba5889a28038d5 adds isolated restore harness blob ff99bd74dd3a32e4fdc48f66138d5a626047d51f and guard tests fc40a8aabf17c815c95de7245866f3046371d5c6. Backend job 152145674556 run 49428084648 passed 301/301 zero skipped, including operational healthy sample does not claim readiness or delivery. Real two-cluster execution not established by inspected log. Shared fingerprint and operator restore open.",
       "comparisons": [
         {
           "path": "production/backend/src/readiness-probe.ts",
