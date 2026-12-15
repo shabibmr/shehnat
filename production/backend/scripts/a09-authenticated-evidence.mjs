@@ -21,7 +21,30 @@ function canonical(v){
  if(obj(v))return Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])]));
  return v;
 }
-const bytes=v=>Buffer.from(JSON.stringify(canonical(v)));
+// Restrict signed inputs to inert JSON data. Reject accessors, exotic
+// prototypes, sparse arrays, non-finite numbers and serialization hooks.
+function inert(v,depth=0){
+ require(depth<=64,'RECORD_DEPTH');
+ if(v===null||typeof v==='boolean'||typeof v==='string')return v;
+ if(typeof v==='number'){require(Number.isFinite(v)&&(!Number.isInteger(v)||Number.isSafeInteger(v)),'RECORD_NUMBER');return v}
+ require(typeof v==='object','RECORD_JSON');
+ const proto=Object.getPrototypeOf(v);
+ require(Array.isArray(v)?proto===Array.prototype:proto===Object.prototype||proto===null,'RECORD_JSON');
+ const descriptors=Object.getOwnPropertyDescriptors(v);
+ require(Reflect.ownKeys(descriptors).every(k=>typeof k==='string'),'RECORD_JSON');
+ if(Array.isArray(v)){
+  require(Object.keys(descriptors).length===v.length+1,'RECORD_JSON');
+  return Array.from({length:v.length},(_,i)=>{
+   const d=descriptors[String(i)];require(d&&Object.hasOwn(d,'value')&&d.enumerable,'RECORD_JSON');
+   return inert(d.value,depth+1);
+  });
+ }
+ return Object.fromEntries(Object.entries(descriptors).map(([k,d])=>{
+  require(d.enumerable&&Object.hasOwn(d,'value')&&k!=='toJSON','RECORD_JSON');
+  return [k,inert(d.value,depth+1)];
+ }));
+}
+const bytes=v=>Buffer.from(JSON.stringify(canonical(inert(v))));
 function trustAnchor(anchor){
  require(exact(anchor,['signerId','publicKeyPem','spkiSha256'])&&id(anchor.signerId)&&hex(anchor.spkiSha256)&&typeof anchor.publicKeyPem==='string'&&anchor.publicKeyPem.length<=4096,'TRUST_POLICY');
  // Do not accept a private key, certificate or algorithm substitution.
@@ -48,12 +71,14 @@ export function authenticateRecord({kind,record,envelope,anchor}){
 }
 export function verifyAuthenticatedSupplyChain({input,envelopes,trustPolicy}){
  require(obj(input)&&exact(envelopes,['audit','reproduction'])&&exact(trustPolicy,['audit','reproduction']),'AUTH_INPUT');
- const audit=authenticateRecord({kind:'audit',record:input.audit,envelope:envelopes.audit,anchor:trustPolicy.audit});
- const reproduction=authenticateRecord({kind:'reproduction',record:input.reproduction,envelope:envelopes.reproduction,anchor:trustPolicy.reproduction});
+ const snapshot={...input,audit:inert(input.audit),reproduction:inert(input.reproduction)};
+ const audit=authenticateRecord({kind:'audit',record:snapshot.audit,envelope:envelopes.audit,anchor:trustPolicy.audit});
+ const reproduction=authenticateRecord({kind:'reproduction',record:snapshot.reproduction,envelope:envelopes.reproduction,anchor:trustPolicy.reproduction});
  require(audit.signerId!==reproduction.signerId&&audit.spkiSha256!==reproduction.spkiSha256,'SIGNER_SEPARATION');
  // Existing consistency verifier enforces exact artifact, lock, inventory,
  // freshness, build IDs and advisory checks using actual local bytes.
- const consistency=verifySupplyChain(input);
+ const consistency=verifySupplyChain(snapshot);
  return {...consistency,format:'shehnat-a09-authenticated-evidence',auditSignatureVerified:true,reproductionSignatureVerified:true,configuredSignerSeparationVerified:true,auditSigner:audit,reproductionSigner:reproduction,
- trustedTimestampVerified:false,independentBuildVerified:false,provenanceVerified:false,releaseCertified:false};
+ trustedTimestampVerified:false,independentBuildVerified:false,provenanceVerified:false,releaseCertified:false,
+ replayMode:'read-only-reverification',persistentReplayPreventionVerified:false};
 }

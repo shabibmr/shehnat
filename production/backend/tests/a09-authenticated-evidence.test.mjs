@@ -45,3 +45,66 @@ test('a09 signatures cannot bypass local consistency checks',()=>{
  const a=identity('audit'),b=identity('builder');
  assert.throws(()=>verifyAuthenticatedSupplyChain({input:{audit:record,reproduction:record},envelopes:{audit:envelope(a,'audit',record),reproduction:envelope(b,'reproduction',record)},trustPolicy:{audit:a.anchor,reproduction:b.anchor}}),/EXPECTED_IDENTITY/);
 });
+
+import {mkdtempSync,mkdirSync,writeFileSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {collectInventoryDigest} from '../scripts/a09-supply-chain-evidence.mjs';
+function signedFixture(t){
+ const root=mkdtempSync(join(tmpdir(),'a09-signed-'));t.after(()=>rmSync(root,{recursive:true,force:true}));
+ const manifest={name:'fixture',version:'1.0.0',dependencies:{alpha:'1.0.0'}};
+ const lock=JSON.stringify({name:manifest.name,version:manifest.version,lockfileVersion:3,requires:true,packages:{'':manifest,'node_modules/alpha':{version:'1.0.0',resolved:'https://registry.npmjs.org/alpha/-/alpha-1.0.0.tgz',integrity:'sha512-'+Buffer.alloc(64).toString('base64')}}});
+ mkdirSync(join(root,'node_modules/alpha'),{recursive:true});
+ writeFileSync(join(root,'package.json'),JSON.stringify(manifest));
+ writeFileSync(join(root,'package-lock.json'),lock);
+ writeFileSync(join(root,'node_modules/alpha/package.json'),JSON.stringify({name:'alpha',version:'1.0.0'}));
+ writeFileSync(join(root,'node_modules/alpha/index.js'),'export {};');
+ const artifactPath=join(root,'artifact.tar'),artifact='synthetic artifact';
+ writeFileSync(artifactPath,artifact);
+ const sha=v=>createHash('sha256').update(v).digest('hex');
+ const now=Date.parse('2026-12-15T00:00:00.000Z'),osOutput='libc6:amd64\t2.36-9\tamd64\tinstalled\n';
+ const common={revision:'a'.repeat(40),artifactSha256:sha(artifact),lockSha256:sha(lock),inventorySha256:collectInventoryDigest(root,osOutput),collectedAt:new Date(now-1000).toISOString()};
+ const input={root,artifactPath,now,osOutput,expectedRevision:common.revision,expectedArtifactSha256:common.artifactSha256,expectedLockSha256:common.lockSha256,audit:{...common,document:{auditReportVersion:2,metadata:{vulnerabilities:{info:0,low:0,moderate:0,high:0,critical:0,total:0}},vulnerabilities:{}},exitCode:0},reproduction:{...common,originalBuildId:'build-1',buildId:'build-2'}};
+ const a=identity('audit'),b=identity('builder');
+ return {input,args:()=>({input,envelopes:{audit:envelope(a,'audit',input.audit),reproduction:envelope(b,'reproduction',input.reproduction)},trustPolicy:{audit:a.anchor,reproduction:b.anchor}})};
+}
+test('a09 full signed fixture verifies actual local artifact lock and inventory without release claims',t=>{
+ const f=signedFixture(t),r=verifyAuthenticatedSupplyChain(f.args());
+ for(const k of ['auditSignatureVerified','reproductionSignatureVerified','artifactDigestVerified','lockDigestVerified','localNpmInventoryVerified','configuredSignerSeparationVerified'])assert.equal(r[k],true);
+ for(const k of ['trustedTimestampVerified','independentBuildVerified','provenanceVerified','releaseCertified','persistentReplayPreventionVerified','osSecurityScanVerified'])assert.equal(r[k],false);
+ assert.equal(r.replayMode,'read-only-reverification');
+});
+test('a09 correctly signed stale and future records fail freshness',t=>{
+ const f=signedFixture(t);
+ for(const kind of ['audit','reproduction']){
+  const prior=f.input[kind].collectedAt;
+  for(const ms of [f.input.now-86400001,f.input.now+1]){
+   f.input[kind].collectedAt=new Date(ms).toISOString();
+   assert.throws(()=>verifyAuthenticatedSupplyChain(f.args()),/EVIDENCE_STALE/);
+  }
+  f.input[kind].collectedAt=prior;
+ }
+});
+test('a09 repeated read-only verification rechecks freshness and actual bytes',t=>{
+ const f=signedFixture(t),args=f.args();
+ assert.deepEqual(verifyAuthenticatedSupplyChain(args),verifyAuthenticatedSupplyChain(args));
+ f.input.now+=86400000;
+ assert.throws(()=>verifyAuthenticatedSupplyChain(args),/EVIDENCE_STALE/);
+ f.input.now-=86400000;
+ writeFileSync(f.input.artifactPath,'changed');
+ assert.throws(()=>verifyAuthenticatedSupplyChain(args),/ARTIFACT_DIGEST/);
+});
+test('a09 signed fixture rejects locally changed installed package',t=>{
+ const f=signedFixture(t),args=f.args();
+ writeFileSync(join(f.input.root,'node_modules/alpha/index.js'),'changed');
+ assert.throws(()=>verifyAuthenticatedSupplyChain(args),/AUDIT_INVENTORY/);
+});
+test('a09 rejects accessors and serialization hooks without invoking them',()=>{
+ const who=identity('audit'),env=envelope(who,'audit',record);
+ let invoked=false;
+ const hostile={...record,get extra(){invoked=true;return 1}};
+ assert.throws(()=>authenticateRecord({kind:'audit',record:hostile,envelope:env,anchor:who.anchor}),/RECORD_JSON/);
+ assert.equal(invoked,false);
+ assert.throws(()=>authenticateRecord({kind:'audit',record:{...record,toJSON(){invoked=true;return record}},envelope:env,anchor:who.anchor}),/RECORD_JSON/);
+ assert.equal(invoked,false);
+});
