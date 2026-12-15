@@ -34,3 +34,44 @@ test('a09 monitoring missing fresh worker cannot be masked by fresh queue',()=>{
  const c=createMonitoringEvidenceCollector(config()),s=sample();s.workerObservedAtMs=now-11;
  const r=c.collect(s,now);assert.equal(r.queueObservationFresh,true);assert.equal(r.workerObservationFresh,false);assert.equal(r.state,'unknown');
 });
+
+import {generateKeyPairSync,createHash,sign} from 'node:crypto';
+import {createAuthenticatedMonitoringSupervisor} from '../scripts/a09-monitoring-supervision.mjs';
+const canonical=v=>Array.isArray(v)?v.map(canonical):v!==null&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])])):v;
+function signer(){
+ const {publicKey,privateKey}=generateKeyPairSync('ed25519');
+ return {privateKey,anchor:{signerId:'collector',publicKeyPem:publicKey.export({type:'spki',format:'pem'}),spkiSha256:createHash('sha256').update(publicKey.export({type:'spki',format:'der'})).digest('hex')}};
+}
+function signed(who,record){
+ const payload=Buffer.from(JSON.stringify(canonical({format:'shehnat-a09-signed-evidence-v1',kind:'monitoring-observation',signerId:who.anchor.signerId,record})));
+ return {payload:payload.toString('base64url'),signature:sign(null,payload,who.privateKey).toString('base64url')};
+}
+function supervisor(){
+ const who=signer();return {who,s:createAuthenticatedMonitoringSupervisor({collectorConfig:config(),anchor:who.anchor,maxSilenceMs:100,startedAtMs:now})};
+}
+test('a09 authenticated monitoring binds signed observations and sanitizes output',()=>{
+ const {who,s}=supervisor(),r=sample();r.worker.error='private-token';
+ const e=s.observe(r,signed(who,r),now);assert.equal(e.state,'healthy');assert.equal(e.authenticatedCollectorVerified,true);assert.equal(e.actualWorkerSupervisionVerified,false);assert.doesNotMatch(JSON.stringify(e),/private|aaaaaaaa|bbbbbbbb/);
+});
+test('a09 authenticated monitoring rejects forged and modified observations without advancing sequence',()=>{
+ const {who,s}=supervisor(),r=sample(),env=signed(who,r);
+ assert.throws(()=>s.observe(r,signed(signer(),r),now),/SIGNATURE/);
+ assert.throws(()=>s.observe({...r,sequence:2},env,now),/SIGNED_BINDING/);
+ assert.equal(s.observe(r,env,now).state,'healthy');assert.throws(()=>s.observe(r,env,now),/OBSERVATION_SEQUENCE/);
+});
+test('a09 monitoring lifecycle starts unknown and expires at silence boundary',()=>{
+ const {who,s}=supervisor();assert.equal(s.poll(now).reason,'starting');assert.equal(s.poll(now+100).reason,'observation_timeout');
+ const r=sample(1,now+101);assert.equal(s.observe(r,signed(who,r),now+101).transition,'recovered');
+ assert.equal(s.poll(now+200).state,'healthy');assert.equal(s.poll(now+201).state,'unknown');
+});
+test('a09 repeated source timestamps cannot extend supervision deadline',()=>{
+ const {who,s}=supervisor(),r=sample();s.observe(r,signed(who,r),now);
+ const repeat=sample(2);assert.equal(s.observe(repeat,signed(who,repeat),now+50).state,'unknown');
+ assert.equal(s.poll(now+100).reason,'observation_timeout');
+});
+test('a09 signed worker degradation and recovery remain distinct',()=>{
+ const {who,s}=supervisor(),r=sample();r.worker.families.financial='degraded';
+ assert.equal(s.observe(r,signed(who,r),now).transition,'degraded');
+ const next=sample(2,now+1);assert.equal(s.observe(next,signed(who,next),now+1).transition,'recovered');
+ assert.throws(()=>s.poll(now),/SUPERVISION_CLOCK/);
+});
