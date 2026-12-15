@@ -9,13 +9,13 @@ export async function verifyGithubRunIdentity({repository,runId,runAttempt,sourc
  const url='https://api.github.com/repos/'+repository+'/actions/runs/'+runId+'/attempts/'+runAttempt;
  let response;
  try{response=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(timeoutMs),headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}});}catch{throw Error('PROVIDER_UNAVAILABLE');}
- check(response.status===200&&response.url===url,'PROVIDER_RESPONSE');
+ if(response.status!==200||response.url!==url){await response.body?.cancel().catch(()=>{});throw Error('PROVIDER_RESPONSE');}
  const reader=response.body?.getReader();check(reader,'PROVIDER_RESPONSE');
  let total=0;const chunks=[];
  try{for(;;){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;check(total<=262144,'PROVIDER_SIZE');chunks.push(Buffer.from(value));}}
  catch{throw Error('PROVIDER_RESPONSE');}finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
  let run;try{run=JSON.parse(Buffer.concat(chunks).toString('utf8'));}catch{throw Error('PROVIDER_RESPONSE');}
- return validateGithubRunResponse(run,{repository,runId,runAttempt,sourceRevision,workflowPath});
+ return {...validateGithubRunResponse(run,{repository,runId,runAttempt,sourceRevision,workflowPath}),providerHttpsReadback:true};
 }
 // Pure response validation is deliberately not proof that the provider was contacted.
 export function validateGithubRunResponse(run,expected){

@@ -1,5 +1,6 @@
 /** Offline signed build identity verification; does not contact a CI provider. */
 import {createHash} from 'node:crypto';
+import {verifyGithubRunIdentity} from './a09-ci-provider-evidence.mjs';
 import {readFileSync,openSync,closeSync,fstatSync,constants} from 'node:fs';
 import {createConfiguredEvidenceAuthenticator,verifyAuthenticatedSupplyChain} from './a09-authenticated-evidence.mjs';
 const check=(ok,code)=>{if(!ok)throw Error(code)};
@@ -31,4 +32,14 @@ export function verifyArtifactProvenance({supplyChain,record,envelope,policy,wor
  const at=Date.parse(signed.collectedAt);
  check(Number.isFinite(at)&&new Date(at).toISOString()===signed.collectedAt&&at<=nowMs&&nowMs-at<=maxAgeMs,'PROVENANCE_TIME');
  return {...base,format:'shehnat-a09-artifact-provenance-evidence',provenanceSigner:signer,provenanceSignatureVerified:true,configuredWorkflowIdentityVerified:true,localWorkflowDigestVerified:true,configuredSourceIdentityVerified:true,reportedBuilderImageDigestBound:true,ciProviderRunVerified:false,sourceCheckoutVerified:false,builderImageVerified:false,immutablePinsVerified:false,provenanceVerified:false,releaseCertified:false};
+}
+
+/** Requires independently read provider identity in addition to offline signed evidence.
+ * A successful run is not an artifact attestation. Never promote release readiness here.
+ */
+export async function verifyArtifactProvenanceWithProvider(input,{token,timeoutMs=10000}={}){
+ const offline=verifyArtifactProvenance(input);
+ const {repository,runId,runAttempt,sourceRevision,workflowPath}=input.policy;
+ const provider=await verifyGithubRunIdentity({repository,runId,runAttempt,sourceRevision,workflowPath,token,timeoutMs});
+ return {...offline,providerRun:provider,ciProviderRunVerified:true,sourceCheckoutVerified:false,builderImageVerified:false,immutablePinsVerified:false,provenanceVerified:false,releaseCertified:false};
 }

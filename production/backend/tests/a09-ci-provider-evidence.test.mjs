@@ -17,3 +17,29 @@ test('a09 provider request rejects invalid repository and token before network a
  await assert.rejects(verifyGithubRunIdentity({...expected,repository:'../repo',token:'synthetic'}),/PROVIDER_POLICY/);
  await assert.rejects(verifyGithubRunIdentity({...expected,token:'bad token'}),/PROVIDER_POLICY/);
 });
+
+test('a09 provider HTTP boundary sends fixed authenticated attempt request',async t=>{
+ let calls=0;
+ t.mock.method(globalThis,'fetch',async (url,opts)=>{
+  calls++;assert.equal(url,'https://api.github.com/repos/example/repo/actions/runs/123/attempts/2');
+  assert.equal(opts.redirect,'error');assert.equal(opts.headers.Authorization,'Bearer synthetic');
+  assert.ok(opts.signal instanceof AbortSignal);
+  const response=new Response(JSON.stringify(run));Object.defineProperty(response,'url',{value:url});return response;
+ });
+ const e=await verifyGithubRunIdentity({...expected,token:'synthetic'});
+ assert.equal(calls,1);assert.equal(e.providerHttpsReadback,true);assert.equal(e.releaseCertified,false);
+});
+test('a09 provider HTTP boundary rejects non-success and substituted response URL',async t=>{
+ const mock=t.mock.method(globalThis,'fetch',async url=>{const r=new Response('{}',{status:403});Object.defineProperty(r,'url',{value:url});return r;});
+ await assert.rejects(verifyGithubRunIdentity({...expected,token:'synthetic'}),/PROVIDER_RESPONSE/);
+ mock.mock.mockImplementation(async()=>{const r=new Response(JSON.stringify(run));Object.defineProperty(r,'url',{value:'https://example.invalid/'});return r;});
+ await assert.rejects(verifyGithubRunIdentity({...expected,token:'synthetic'}),/PROVIDER_RESPONSE/);
+});
+test('a09 provider HTTP boundary rejects oversized and malformed JSON and sanitizes transport errors',async t=>{
+ const mock=t.mock.method(globalThis,'fetch',async url=>{const r=new Response('x'.repeat(262145));Object.defineProperty(r,'url',{value:url});return r;});
+ await assert.rejects(verifyGithubRunIdentity({...expected,token:'synthetic'}),/PROVIDER_RESPONSE/);
+ mock.mock.mockImplementation(async url=>{const r=new Response('{');Object.defineProperty(r,'url',{value:url});return r;});
+ await assert.rejects(verifyGithubRunIdentity({...expected,token:'synthetic'}),/PROVIDER_RESPONSE/);
+ mock.mock.mockImplementation(async()=>{throw Error('private credential');});
+ await assert.rejects(verifyGithubRunIdentity({...expected,token:'synthetic'}),e=>e.message==='PROVIDER_UNAVAILABLE');
+});
