@@ -94,7 +94,7 @@ test('A05 migration 221 shareholder approval and owner documentary exception beh
   assert.match(digest,/^[0-9a-f]{64}$/);
   const mk=async(email,role)=>{const u=(await owner.query("INSERT INTO public.users(email,password_hash,account_type,status) VALUES($1,'test','staff','active') RETURNING id",[email+randomUUID()+'@example.invalid'])).rows[0].id;
    if(role)await owner.query("INSERT INTO public.user_roles(user_id,role_id) SELECT $1,id FROM public.roles WHERE code=$2",[u,role]);return u;};
-  const approver=await mk('a05-approver-','owner'),plain=await mk('a05-plain-',null);
+  const approver=await mk('a05-approver-','owner'),plain=await mk('a05-plain-',null),signer2=await mk('a05-signer2-','owner');
   const rr=async()=>{await tx.query('BEGIN ISOLATION LEVEL REPEATABLE READ');await tx.query("UPDATE public.system_settings SET value='true'::jsonb WHERE key=$1",[GATE]);};
   const sign=(actor,o={})=>tx.query('SELECT public.sign_v11_shareholder_documentary_exception($1,$2,$3,$4,$5,$6) r',[actor,p.diagnosticId,o.cand??cand,o.digest??digest,o.blocker??BLOCKER,o.text??TEXT]).then(x=>x.rows[0].r);
   const prep=(actor,decision,ex)=>tx.query('SELECT public.prepare_v11_shareholder_settlement_decision($1,$2,$3,$4,$5,$6) r',[actor,p.diagnosticId,cand,digest,decision,ex]).then(x=>x.rows[0].r);
@@ -151,10 +151,10 @@ test('A05 migration 221 shareholder approval and owner documentary exception beh
   });
   // Approval: exact plan, both audit events, exact replay emits nothing new, conflicting replay is 40001.
   await inTx(async()=>{
-   const s=await sign(owner_signer);
+   const s=await sign(signer2);
    const plan=await prep(approver,'approve_settlement',s.exceptionDigest);
    assert.equal(plan.settlementScope,'shareholder_treasury_profit');assert.equal(plan.postingAuthorized,false);assert.equal(plan.executionEnabled,false);assert.equal(plan.sourceFrozen,false);
-   assert.equal(plan.ownerException.exceptionDigest,s.exceptionDigest);assert.equal(plan.ownerException.signedBy,owner_signer);
+   assert.equal(plan.ownerException.exceptionDigest,s.exceptionDigest);assert.equal(plan.ownerException.signedBy,signer2);
    const sum=plan.journalLines.reduce((n,l)=>n+BigInt(l.amount_cents),0n);assert.equal(sum,0n);
    const share=plan.distributions.filter(d=>d.kind==='shareholder_share').reduce((n,d)=>n+BigInt(d.amountCents),0n);
    assert.equal(share,BigInt(c.candidate.calculation.shareholder));
@@ -171,15 +171,62 @@ test('A05 migration 221 shareholder approval and owner documentary exception beh
     await tx.query('SAVEPOINT s');await assert.rejects(tx.query(sql));await tx.query('ROLLBACK TO s');
    }
    assert.equal(Number((await tx.query('SELECT count(*) n FROM public.settlements WHERE listing_id=$1',[f.listing_id])).rows[0].n),0);
-   // Revoking the signer's owner role after signing makes the decision no longer current / approvable.
-   await tx.query("UPDATE public.user_roles SET revoked_at=now() WHERE user_id=$1",[owner_signer]);
-   await tx.query('SAVEPOINT s');await assert.rejects(tx.query('SELECT public.assert_v11_shareholder_decision_current($1)',[p.diagnosticId]));await tx.query('ROLLBACK TO s');
+   // B01: the signer is the immutable historical actor. Losing the owner role afterwards does not void the decision.
+   await tx.query("UPDATE public.user_roles SET revoked_at=now() WHERE user_id=$1",[signer2]);
+   const still=await tx.query('SELECT public.assert_v11_shareholder_decision_current($1) r',[p.diagnosticId]);assert.equal(still.rows[0].r.current,true);
+   // Audit binding: recorded event carries the stored time; accepted event carries decision identity and stored time.
+   const rec=(await tx.query("SELECT details FROM public.audit_logs WHERE action='settlement.v11.shareholder_documentary_exception_recorded' AND entity_id=$1",[f.listing_id])).rows[0].details;
+   assert.equal(rec.exceptionId,p.diagnosticId);assert.equal(new Date(rec.signedAt).getTime(),new Date(s.signedAt).getTime());assert.equal(rec.signedBy,signer2);
+   const acc=(await tx.query("SELECT details FROM public.audit_logs WHERE action='settlement.v11.shareholder_documentary_exception_accepted' AND entity_id=$1",[f.listing_id])).rows[0].details;
+   assert.equal(acc.decisionId,p.diagnosticId);assert.equal(acc.exceptionId,p.diagnosticId);assert.equal(acc.planHash,d1.planHash);assert.equal(acc.signedBy,signer2);assert.equal(acc.approvedBy,approver);
+   assert.equal(new Date(acc.signedAt).getTime(),new Date(s.signedAt).getTime());assert.equal(new Date(acc.decidedAt).getTime(),new Date(d1.decidedAt).getTime());
   });
   // The signer may also approve only if independent of maker, capturer and both reviewers (checker is a reviewer).
   await inTx(async()=>{const s=await sign(approver);assert.equal(s.signedBy,approver);const plan=await prep(approver,'approve_settlement',s.exceptionDigest);assert.equal(plan.ownerException.signedBy,approver);});
   await inTx(async()=>{const s=await sign(f.checker_id);await rej(()=>prep(f.checker_id,'approve_settlement',s.exceptionDigest),code('42501'));});
+  // Protected direct insert: every invalid caller value is refused; a valid direct insert is audited atomically
+  // and its stored time is the database time, not a caller value.
+  const direct=(o={})=>tx.query("INSERT INTO public.settlement_v11_shareholder_exceptions(diagnostic_id,listing_id,listing_version_id,candidate_hash,source_digest,blocker_code,exception_text,signed_by,exception_digest,signed_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,public.v11_shareholder_exception_digest($1,$2,$3,$4,$5,$6,$8,$7),$9)",
+   [p.diagnosticId,o.listing??f.listing_id,o.version??f.version_id,o.cand??cand,o.digest??digest,BLOCKER,TEXT,o.signer??owner_signer,o.at??'2001-01-01T00:00:00Z']);
+  await inTx(async()=>{await rej(()=>direct({signer:plain}),code('42501'));});
+  await inTx(async()=>{await rej(()=>direct({cand:'1'.repeat(64)}),code('40001'));});
+  await inTx(async()=>{await rej(()=>direct({digest:'0'.repeat(64)}),code('40001'));});
+  await inTx(async()=>{await rej(()=>direct({listing:randomUUID()}),code('23514'));});
+  await inTx(async()=>{await rej(()=>direct({version:randomUUID()}),code('23514'));});
+  await tx.query('BEGIN');await assert.rejects(direct(),code('55000'));await tx.query('ROLLBACK');
+  await tx.query('BEGIN');await tx.query("UPDATE public.system_settings SET value='true'::jsonb WHERE key=$1",[GATE]);await assert.rejects(direct(),code('25001'));await tx.query('ROLLBACK');
+  await inTx(async()=>{
+   await direct();
+   const row=(await tx.query('SELECT signed_at FROM public.settlement_v11_shareholder_exceptions WHERE diagnostic_id=$1',[p.diagnosticId])).rows[0];
+   assert.ok(row.signed_at.getFullYear()>=2026,'caller supplied time must not be stored');
+   assert.equal(await audits('settlement.v11.shareholder_documentary_exception_recorded'),1);
+  });
+  assert.equal(Number((await owner.query("SELECT count(*) n FROM public.audit_logs WHERE action LIKE 'settlement.v11.shareholder_%' AND entity_id=$1",[f.listing_id])).rows[0].n),0,'rollback leaves no audit');
+  // Concurrency path 1: signing holds the locks first, so a concurrent suspension cannot proceed.
+  {
+   const other=await owner.connect();
+   try{
+    await rr();await sign(owner_signer);
+    await other.query('BEGIN');await other.query("SET LOCAL lock_timeout='300ms'");
+    await assert.rejects(other.query("UPDATE public.users SET status='suspended' WHERE id=$1",[owner_signer]),code('55P03'));
+    await other.query('ROLLBACK');await tx.query('ROLLBACK');
+    // Concurrency path 2: a revocation committed first makes signing fail as not-current-owner.
+    await other.query('BEGIN');await other.query("UPDATE public.user_roles SET revoked_at=now() WHERE user_id=$1",[owner_signer]);await other.query('COMMIT');
+    await rr();await assert.rejects(sign(owner_signer),code('42501'));await tx.query('ROLLBACK');
+    await owner.query("UPDATE public.user_roles SET revoked_at=NULL WHERE user_id=$1",[owner_signer]);
+   }finally{await other.query('ROLLBACK').catch(()=>{});other.release();}
+  }
+  // A diagnostic already decided on the 208 general path is refused on this path.
+  await inTx(async()=>{
+   await tx.query('SET LOCAL session_replication_role=replica');
+   const plan={diagnosticId:p.diagnosticId,candidateHash:cand,sourceHash:'a'.repeat(64),listingId:f.listing_id,listingVersionId:f.version_id,decision:'return_for_correction',financialApproval:false,postingAuthorized:false,sourceFrozen:false};
+   await tx.query("INSERT INTO public.settlement_v11_financial_decisions(diagnostic_id,candidate_hash,listing_id,listing_version_id,source_hash,decided_by,decision,reason,plan,plan_hash) VALUES($1,$2,$3,$4,$5,$6,'return_for_correction','probe',$7::jsonb,encode(sha256(convert_to($7::jsonb::text,'UTF8')),'hex'))",[p.diagnosticId,cand,f.listing_id,f.version_id,'a'.repeat(64),approver,JSON.stringify(plan)]);
+   await tx.query('SET LOCAL session_replication_role=origin');
+   await rej(()=>prep(approver,'return_for_correction',null),code('23514'));
+   await rej(()=>decide(approver,'return_for_correction',null),code('23514'));
+  });
   // ACL: nothing executable by PUBLIC or the runtime trade role.
-  const sigs=['v11_shareholder_settlement_approval_enabled()','v11_shareholder_settlement_distribution_plan(jsonb,uuid,uuid)','v11_shareholder_exception_digest(uuid,uuid,uuid,text,text,text,uuid,text)','v11_lock_current_owner(uuid)','sign_v11_shareholder_documentary_exception(uuid,uuid,text,text,text,text)','prepare_v11_shareholder_settlement_decision(uuid,uuid,text,text,text,text)','decide_v11_shareholder_settlement(uuid,uuid,text,text,text,text,text)','assert_v11_shareholder_decision_current(uuid)'];
+  const sigs=['v11_shareholder_settlement_approval_enabled()','v11_shareholder_settlement_distribution_plan(jsonb,uuid,uuid)','v11_shareholder_exception_digest(uuid,uuid,uuid,text,text,text,uuid,text)','v11_lock_current_owner(uuid)','sign_v11_shareholder_documentary_exception(uuid,uuid,text,text,text,text)','prepare_v11_shareholder_settlement_decision(uuid,uuid,text,text,text,text)','decide_v11_shareholder_settlement(uuid,uuid,text,text,text,text,text)','assert_v11_shareholder_decision_current(uuid)','guard_v11_shareholder_exception()','audit_v11_shareholder_exception()','guard_v11_shareholder_settlement_decision()'];
   for(const sg of sigs){
    const a=(await owner.query("SELECT prosecdef,has_function_privilege('shehnat_api_trade',oid,'EXECUTE') trade,has_function_privilege('public',oid,'EXECUTE') pub FROM pg_proc WHERE oid=('public.'||$1)::regprocedure",[sg])).rows[0];
    assert.deepEqual(a,{prosecdef:false,trade:false,pub:false},sg);

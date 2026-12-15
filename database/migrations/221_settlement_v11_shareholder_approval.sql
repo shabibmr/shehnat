@@ -123,11 +123,52 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.v11_lock_current_owner(uuid) FROM PUBLIC,shehnat_api_trade;
 
+-- Protected insert: every path (sign function or direct operator insert) is re-derived from authoritative
+-- records. Mismatching caller values are refused; the stored time is always the database time. The audit
+-- event is written by an AFTER INSERT trigger so row and event commit or roll back together.
+CREATE FUNCTION public.guard_v11_shareholder_exception() RETURNS trigger
+LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE d public.settlement_diagnostic_revisions%ROWTYPE; x public.settlement_v11_allocation_candidates%ROWTYPE; src jsonb;
+BEGIN
+ IF NOT public.v11_shareholder_settlement_approval_enabled() THEN RAISE EXCEPTION 'shareholder settlement approval disabled' USING ERRCODE='55000'; END IF;
+ IF current_setting('transaction_isolation') NOT IN ('repeatable read','serializable') THEN RAISE EXCEPTION 'consistent shareholder exception transaction required' USING ERRCODE='25001'; END IF;
+ SELECT * INTO STRICT d FROM public.settlement_diagnostic_revisions WHERE id=NEW.diagnostic_id;
+ PERFORM 1 FROM public.listings WHERE id=d.listing_id FOR UPDATE;
+ IF NOT public.v11_lock_current_owner(NEW.signed_by) THEN RAISE EXCEPTION 'current owner required' USING ERRCODE='42501'; END IF;
+ IF NEW.listing_id IS DISTINCT FROM d.listing_id OR NEW.listing_version_id IS DISTINCT FROM d.listing_version_id
+ THEN RAISE EXCEPTION 'shareholder exception listing mismatch' USING ERRCODE='23514'; END IF;
+ SELECT * INTO STRICT x FROM public.settlement_v11_allocation_candidates WHERE diagnostic_id=d.id;
+ IF x.candidate_hash IS DISTINCT FROM NEW.candidate_hash THEN RAISE EXCEPTION 'shareholder exception candidate mismatch' USING ERRCODE='40001'; END IF;
+ src:=public.v11_shareholder_settlement_source(d.id);
+ IF src->>'sourceDigest' IS DISTINCT FROM NEW.source_digest OR src->>'candidateHash' IS DISTINCT FROM NEW.candidate_hash
+ THEN RAISE EXCEPTION 'stale shareholder exception source' USING ERRCODE='40001'; END IF;
+ IF NOT (x.candidate->'blockers' ? NEW.blocker_code) THEN RAISE EXCEPTION 'blocker not present on candidate' USING ERRCODE='23514'; END IF;
+ NEW.signed_at:=clock_timestamp();
+ RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION public.guard_v11_shareholder_exception() FROM PUBLIC,shehnat_api_trade;
+CREATE TRIGGER a_guard_v11_shareholder_exception BEFORE INSERT ON public.settlement_v11_shareholder_exceptions
+ FOR EACH ROW EXECUTE FUNCTION public.guard_v11_shareholder_exception();
+
+CREATE FUNCTION public.audit_v11_shareholder_exception() RETURNS trigger
+LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+ INSERT INTO public.audit_logs(actor_id,actor_kind,action,entity_type,entity_id,details)
+ VALUES(NEW.signed_by,'user','settlement.v11.shareholder_documentary_exception_recorded','listing',NEW.listing_id,
+ jsonb_build_object('exceptionId',NEW.diagnostic_id,'diagnosticId',NEW.diagnostic_id,'listingVersionId',NEW.listing_version_id,
+ 'candidateHash',NEW.candidate_hash,'sourceDigest',NEW.source_digest,'exceptionDigest',NEW.exception_digest,
+ 'blockerCode',NEW.blocker_code,'signedBy',NEW.signed_by,'signedAt',NEW.signed_at));
+ RETURN NULL;
+END $$;
+REVOKE ALL ON FUNCTION public.audit_v11_shareholder_exception() FROM PUBLIC,shehnat_api_trade;
+CREATE TRIGGER z_audit_v11_shareholder_exception AFTER INSERT ON public.settlement_v11_shareholder_exceptions
+ FOR EACH ROW EXECUTE FUNCTION public.audit_v11_shareholder_exception();
+
 CREATE FUNCTION public.sign_v11_shareholder_documentary_exception(p_actor uuid,p_diagnostic uuid,p_candidate_hash text,p_source_digest text,
  p_blocker text,p_text text) RETURNS jsonb
 LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $$
-DECLARE d public.settlement_diagnostic_revisions%ROWTYPE; x public.settlement_v11_allocation_candidates%ROWTYPE;
- ex public.settlement_v11_shareholder_exceptions%ROWTYPE; src jsonb; replayed boolean:=false;
+DECLARE d public.settlement_diagnostic_revisions%ROWTYPE;
+ ex public.settlement_v11_shareholder_exceptions%ROWTYPE; replayed boolean:=false;
 BEGIN
  IF NOT public.v11_shareholder_settlement_approval_enabled() THEN RAISE EXCEPTION 'shareholder settlement approval disabled' USING ERRCODE='55000'; END IF;
  IF current_setting('transaction_isolation') NOT IN ('repeatable read','serializable') THEN RAISE EXCEPTION 'consistent shareholder exception transaction required' USING ERRCODE='25001'; END IF;
@@ -145,22 +186,15 @@ BEGIN
   THEN RAISE EXCEPTION 'shareholder documentary exception conflict' USING ERRCODE='40001'; END IF;
   replayed:=true;
  ELSE
-  SELECT * INTO STRICT x FROM public.settlement_v11_allocation_candidates WHERE diagnostic_id=d.id;
-  IF x.candidate_hash<>p_candidate_hash THEN RAISE EXCEPTION 'shareholder exception candidate mismatch' USING ERRCODE='40001'; END IF;
-  src:=public.v11_shareholder_settlement_source(d.id);
-  IF src->>'sourceDigest' IS DISTINCT FROM p_source_digest OR src->>'candidateHash' IS DISTINCT FROM p_candidate_hash
-  THEN RAISE EXCEPTION 'stale shareholder exception source' USING ERRCODE='40001'; END IF;
+  -- The guard trigger re-derives listing, version, candidate, source and signer and records the database
+  -- time; the AFTER INSERT trigger writes the recorded audit event in the same transaction.
   INSERT INTO public.settlement_v11_shareholder_exceptions(diagnostic_id,listing_id,listing_version_id,candidate_hash,source_digest,
    blocker_code,exception_text,signed_by,exception_digest)
   VALUES(d.id,d.listing_id,d.listing_version_id,p_candidate_hash,p_source_digest,p_blocker,p_text,p_actor,
    public.v11_shareholder_exception_digest(d.id,d.listing_id,d.listing_version_id,p_candidate_hash,p_source_digest,p_blocker,p_actor,p_text))
   RETURNING * INTO ex;
-  INSERT INTO public.audit_logs(actor_id,actor_kind,action,entity_type,entity_id,details)
-  VALUES(p_actor,'user','settlement.v11.shareholder_documentary_exception_recorded','listing',d.listing_id,
-  jsonb_build_object('diagnosticId',d.id,'listingVersionId',d.listing_version_id,'candidateHash',p_candidate_hash,'sourceDigest',p_source_digest,
-  'exceptionDigest',ex.exception_digest,'blockerCode',p_blocker,'signedBy',p_actor));
  END IF;
- RETURN jsonb_build_object('diagnosticId',ex.diagnostic_id,'exceptionDigest',ex.exception_digest,'signedBy',ex.signed_by,'signedAt',ex.signed_at,
+ RETURN jsonb_build_object('exceptionId',ex.diagnostic_id,'diagnosticId',ex.diagnostic_id,'exceptionDigest',ex.exception_digest,'signedBy',ex.signed_by,'signedAt',ex.signed_at,
  'blockerCode',ex.blocker_code,'candidateHash',ex.candidate_hash,'sourceDigest',ex.source_digest,'replayed',replayed,
  'financialApproval',false,'postingAuthorized',false,'executionEnabled',false);
 END $$;
@@ -229,7 +263,6 @@ BEGIN
   OR ex.listing_id<>l.id OR ex.listing_version_id<>d.listing_version_id OR ex.blocker_code<>'related_party_and_sharia_documentary_verification_pending'
   OR NOT (x.candidate->'blockers' ? ex.blocker_code)
   OR ex.exception_digest<>public.v11_shareholder_exception_digest(d.id,l.id,d.listing_version_id,p_candidate_hash,p_source_digest,ex.blocker_code,ex.signed_by,ex.exception_text)
-  OR NOT public.v11_lock_current_owner(ex.signed_by)
   THEN RAISE EXCEPTION 'valid current owner documentary exception required' USING ERRCODE='23514'; END IF;
   owner_exception:=jsonb_build_object('exceptionDigest',ex.exception_digest,'signedBy',ex.signed_by,'signedAt',ex.signed_at,'blockerCode',ex.blocker_code);
   recon:=public.sale_listing_reconciliation(p_actor,l.id);
@@ -334,7 +367,8 @@ BEGIN
    SELECT * INTO STRICT ex FROM public.settlement_v11_shareholder_exceptions WHERE diagnostic_id=d.id AND exception_digest=saved.exception_digest;
    INSERT INTO public.audit_logs(actor_id,actor_kind,action,entity_type,entity_id,details)
    VALUES(p_actor,'user','settlement.v11.shareholder_documentary_exception_accepted','listing',d.listing_id,
-   jsonb_build_object('diagnosticId',d.id,'planHash',saved.plan_hash,'exceptionDigest',ex.exception_digest,'signedBy',ex.signed_by,'blockerCode',ex.blocker_code,'approvedBy',p_actor));
+   jsonb_build_object('decisionId',saved.diagnostic_id,'exceptionId',ex.diagnostic_id,'diagnosticId',d.id,'planHash',saved.plan_hash,'decidedAt',saved.decided_at,
+   'exceptionDigest',ex.exception_digest,'signedBy',ex.signed_by,'signedAt',ex.signed_at,'blockerCode',ex.blocker_code,'approvedBy',p_actor));
   END IF;
  END IF;
  RETURN jsonb_build_object('diagnosticId',saved.diagnostic_id,'candidateHash',saved.candidate_hash,'sourceDigest',saved.source_digest,'planHash',saved.plan_hash,
