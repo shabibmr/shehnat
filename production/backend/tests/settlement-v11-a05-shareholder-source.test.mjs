@@ -29,8 +29,8 @@ test('A05 genuine shareholder waiver funding, original weights and blocked v1.1 
   const anchor="'{\"shareholderShareBps\":7500,\"waiverStandInBps\":2000}','test','approved'";
   assert.equal(template.split(anchor).length,2);
   // New synthetic rule is pinned before approval; never repin historical listings.
-  for(const separateBuyer of [false,true]){
-  const table=separateBuyer?'ci_a05_shareholder_distinct':'ci_a05_shareholder_source';
+  for(const [separateBuyer,overdue] of [[false,false],[true,false],[true,true]]){
+  const table=overdue?'ci_a05_shareholder_overdue':separateBuyer?'ci_a05_shareholder_distinct':'ci_a05_shareholder_source';
   let fixture=template.replaceAll('restricted_waiver_fixture',table)
    .replace(anchor,()=>"'{"+"\"shareholderShareBps\":7500,\"waiverStandInBps\":2000,\"policy\":\"SHEHNAT-FBR-001-v1.1\"}','SHEHNAT-FBR-001-v1.1','approved'");
   if(separateBuyer){
@@ -49,7 +49,27 @@ test('A05 genuine shareholder waiver funding, original weights and blocked v1.1 
   const {rows:[accounts]}=await tx.query("SELECT (SELECT a.id FROM public.ledger_accounts a JOIN public.parties p ON p.id=a.party_id WHERE p.user_id=$1 AND a.kind='wallet') wallet,(SELECT id FROM public.ledger_accounts WHERE code='external:clearing') external",[f.investor_user]);
   // Opening wallet cash is explicitly a disposable test credit, not trade income.
   await tx.query("SELECT public.ledger_post('synthetic_test_credit',$1,$2::jsonb)",['a05-shareholder-wallet:'+randomUUID(),JSON.stringify([{account_id:accounts.external,amount_cents:'-80000'},{account_id:accounts.wallet,amount_cents:'80000'}])]);
-  await tx.query("SELECT public.fund_listing($1,$2,'investor',80000,$3)",[f.listing_id,f.investor_user,'a05-shareholder-invest:'+randomUUID()]);
+  await tx.query("SELECT public.fund_listing($1,$2,'investor',$3,$4)",[f.listing_id,f.investor_user,overdue?75000:80000,'a05-shareholder-invest:'+randomUUID()]);
+  let overdueSource=null;
+  if(overdue){
+   // Same disposable elapsed-time simulation as database/tests/treasury_race_fixture.sql.
+   const previous=(await tx.query("SELECT value FROM public.system_settings WHERE key='funding.overdue_days'")).rows[0].value;
+   await tx.query("ALTER TABLE public.listings DISABLE TRIGGER guard_listing");
+   await tx.query("UPDATE public.listings SET live_at=now()-interval '5 days' WHERE id=$1",[f.listing_id]);
+   await tx.query("ALTER TABLE public.listings ENABLE TRIGGER guard_listing");
+   await tx.query("UPDATE public.system_settings SET value='5'::jsonb WHERE key='funding.overdue_days'");
+   await tx.query("UPDATE public.approval_workflows SET status='published',published_at=now() WHERE code='treasury_funding' AND status='draft'");
+   const proposed=(await tx.query("SELECT public.treasury_propose_overdue($1,$2,5000,'Disposable overdue shareholder funding') result",[f.maker_id,f.listing_id])).rows[0].result;
+   const approvalVersion=(await tx.query("SELECT version FROM public.approval_requests WHERE id=$1",[proposed.approvalRequestId])).rows[0].version;
+   const approved=(await tx.query("SELECT public.treasury_review_request($1,$2,$3,'approve',NULL,NULL) result",[f.checker_id,proposed.id,approvalVersion])).rows[0].result;
+   assert.equal(approved.status,'approved');
+   const treasury=(await tx.query("SELECT id FROM public.ledger_accounts WHERE code='platform:treasury'")).rows[0].id;
+   await tx.query("SELECT public.ledger_post('synthetic_test_credit',$1,$2::jsonb)",['a05-overdue-cash:'+randomUUID(),JSON.stringify([{account_id:accounts.external,amount_cents:'-5000'},{account_id:treasury,amount_cents:'5000'}])]);
+   const executed=(await tx.query("SELECT public.execute_overdue_treasury($1,$2) result",[proposed.id,f.checker_id])).rows[0].result;
+   assert.equal(executed.replayed,false);
+   overdueSource={requestId:proposed.id,type:'overdue_fill',contributionId:executed.contributionId,journalId:executed.journalId,amountCents:'5000',actorId:f.checker_id};
+   await tx.query("UPDATE public.system_settings SET value=$1::jsonb WHERE key='funding.overdue_days'",[JSON.stringify(previous)]);
+  }
   const shipment=(await tx.query('SELECT id FROM public.shipments WHERE listing_version_id=$1',[f.version_id])).rows[0].id;
   const run=async(actor,step,version,action)=>(await tx.query("SELECT public.shipment_execute($1,$2,$3,$4,$5,'[]') result",[actor,shipment,step,version,action])).rows[0].result;
   let current=await run(f.checker_id,null,0,'activate');
@@ -94,9 +114,10 @@ test('A05 genuine shareholder waiver funding, original weights and blocked v1.1 
   const source=await readSource(owner);
   assert.equal(source.approvalRequestId,f.request_id);
   assert.equal(source.buyerPartyId,buyerParty);
-  assert.equal(source.capitalCents,'100000');assert.equal(source.treasuryCapitalCents,'20000');
-  assert.equal(source.fundingSources.length,1);
-  assert.deepEqual(source.fundingSources[0],{requestId:funding.id,type:'waiver_stand_in',contributionId:found.receipt.contributionId,journalId:found.receipt.journalId,amountCents:'20000',actorId:f.checker_id});
+  assert.equal(source.capitalCents,'100000');assert.equal(source.treasuryCapitalCents,overdue?'25000':'20000');
+  assert.equal(source.fundingSources.length,overdue?2:1);
+  if(overdue)assert.deepEqual(source.fundingSources.find(x=>x.type==='overdue_fill'),overdueSource);
+  assert.deepEqual(source.fundingSources.find(x=>x.type==='waiver_stand_in'),{requestId:funding.id,type:'waiver_stand_in',contributionId:found.receipt.contributionId,journalId:found.receipt.journalId,amountCents:'20000',actorId:f.checker_id});
   assert.equal(source.executionEnabled,false);assert.equal(source.eligibleForApproval,false);
   assert.ok(source.blockers.includes('related_party_and_sharia_documentary_verification_pending'));
   assert.match(source.sourceDigest,/^[0-9a-f]{64}$/);
@@ -126,9 +147,11 @@ test('A05 genuine shareholder waiver funding, original weights and blocked v1.1 
   assert.equal(candidate.ruleParametersHash,found.receipt.ruleParametersHash);
   assert.equal(candidate.shareholderShareBps,7500);
   assert.equal(candidate.buyerPartyId,buyerParty);assert.equal(candidate.managerShareholderPartyId,f.manager_party);
-  assert.equal(calc.capital,'100000');assert.equal(calc.treasuryProfit,'15444');assert.equal(calc.treasuryPayout,'20000');
+  assert.equal(calc.capital,'100000');assert.equal(calc.treasuryPayout,overdue?'25000':'20000');
+  if(!overdue){assert.equal(calc.treasuryProfit,'15444');
   assert.equal(calc.shareholder,'11583');assert.equal(calc.reserve,'3861');
-  assert.deepEqual(calc.shareholderBeneficiaries,separateBuyer?[{partyId:buyerParty,amount:'5792'},{partyId:f.manager_party,amount:'5791'}]:[{partyId:f.manager_party,amount:'11583'}]);
+  assert.deepEqual(calc.shareholderBeneficiaries,separateBuyer?[{partyId:buyerParty,amount:'5792'},{partyId:f.manager_party,amount:'5791'}]:[{partyId:f.manager_party,amount:'11583'}]);}
+  else {assert.equal(calc.allocations.find(x=>x.id===overdueSource.contributionId).capital,'5000');assert.equal(BigInt(calc.shareholder),BigInt(calc.treasuryProfit)*7500n/10000n);}
   assert.equal(BigInt(calc.shareholder)+BigInt(calc.reserve),BigInt(calc.treasuryProfit));
   assert.equal(BigInt(calc.participantPayout)+BigInt(calc.treasuryPayout)+BigInt(calc.shareholder)+BigInt(calc.reserve)+BigInt(calc.manager)+BigInt(calc.fee),BigInt(calc.distributable));
   // Historical pinned classification must not be silently recomputed from
@@ -147,7 +170,7 @@ test('A05 genuine shareholder waiver funding, original weights and blocked v1.1 
   await tx.query('ROLLBACK');
   assert.deepEqual(await recoverShareholderWaiverFunding(owner,intent),found);
   assert.equal(calc.allocations.find(a=>a.id===found.receipt.contributionId).capital,'20000');
-  assert.equal(calc.allocations.filter(a=>a.source==='investor').reduce((n,a)=>n+BigInt(a.capital),0n),80000n);
+  assert.equal(calc.allocations.filter(a=>a.source==='investor').reduce((n,a)=>n+BigInt(a.capital),0n),overdue?75000n:80000n);
   assert.ok(candidate.blockers.includes('related_party_and_sharia_documentary_verification_pending'));
   assert.equal(candidate.eligibleForApproval,false);assert.equal(candidate.executionEnabled,false);
   await tx.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
