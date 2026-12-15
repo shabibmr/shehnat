@@ -162,35 +162,35 @@
       "id": "IBD-01",
       "owner": "A05",
       "requirement": "Immutable, amendment-aware settlement inputs; independently reviewed and approved exact version",
-      "review": "unverified",
+      "review": "Typed independent general settlement approval and immutable receipt tests passed; amendment-aware input completeness still open. A05 exact candidate d4252adaaf54a67ab060d85c653286df0fb6de5c PG17 job 152146086089 and PG18 job 152146087465 each 283/283, zero failures/skips. Scoped named test evidence only.",
       "comparisons": []
     },
     {
       "id": "IBD-02",
       "owner": "A05",
       "requirement": "Typed independent financial approval bound to candidate, rule and source revision",
-      "review": "unverified",
+      "review": "Typed independent general settlement approval explicitly passed; full candidate/source revision coverage open. A05 exact candidate d4252adaaf54a67ab060d85c653286df0fb6de5c PG17 job 152146086089 and PG18 job 152146087465 each 283/283, zero failures/skips. Scoped named test evidence only.",
       "comparisons": []
     },
     {
       "id": "IBD-03",
       "owner": "A05",
       "requirement": "Atomic settlement posting, listing lifecycle, audit/outbox, immutable outcome",
-      "review": "unverified",
+      "review": "Real positive/loss/zero/specialized receipt discovery with rollback and replay passed; full lifecycle/outbox acceptance open. A05 exact candidate d4252adaaf54a67ab060d85c653286df0fb6de5c PG17 job 152146086089 and PG18 job 152146087465 each 283/283, zero failures/skips. Scoped named test evidence only.",
       "comparisons": []
     },
     {
       "id": "IBD-04",
       "owner": "A05",
       "requirement": "Authoritative capital return per original contributor",
-      "review": "unverified",
+      "review": "Real settlement exact cents and original-weight late recovery passed; complete contributor capital return coverage open. A05 exact candidate d4252adaaf54a67ab060d85c653286df0fb6de5c PG17 job 152146086089 and PG18 job 152146087465 each 283/283, zero failures/skips. Scoped named test evidence only.",
       "comparisons": []
     },
     {
       "id": "IBD-05",
       "owner": "A05",
       "requirement": "Profit allocation and wallet credit under pinned approved rules",
-      "review": "unverified",
+      "review": "Real ordinary settlements and exact wallet/Reserve late recovery destinations passed; full profit policy integration open. A05 exact candidate d4252adaaf54a67ab060d85c653286df0fb6de5c PG17 job 152146086089 and PG18 job 152146087465 each 283/283, zero failures/skips. Scoped named test evidence only.",
       "comparisons": []
     },
     {
@@ -204,7 +204,7 @@
       "id": "IBD-07",
       "owner": "A05",
       "requirement": "Approved service fee and manager share calculation and execution",
-      "review": "unverified",
+      "review": "Ordinary settlement test passed; individual service fee and manager-share assertions require source-level verification. A05 exact candidate d4252adaaf54a67ab060d85c653286df0fb6de5c PG17 job 152146086089 and PG18 job 152146087465 each 283/283, zero failures/skips. Scoped named test evidence only.",
       "comparisons": []
     },
     {
@@ -218,14 +218,14 @@
       "id": "IBD-09",
       "owner": "A05",
       "requirement": "Authoritative investor-visible settlement lifecycle and posted status",
-      "review": "unverified",
+      "review": "Real settlement receipt discovery passed; Investor lifecycle status contract remains open. A05 exact candidate d4252adaaf54a67ab060d85c653286df0fb6de5c PG17 job 152146086089 and PG18 job 152146087465 each 283/283, zero failures/skips. Scoped named test evidence only.",
       "comparisons": []
     },
     {
       "id": "IBD-21",
       "owner": "A05",
       "requirement": "Source, settlement, external bank and journal reconciliation",
-      "review": "unverified",
+      "review": "Verified recovery receipt source and scoped settlement diagnostics passed; complete bank/source reconciliation open. A05 exact candidate d4252adaaf54a67ab060d85c653286df0fb6de5c PG17 job 152146086089 and PG18 job 152146087465 each 283/283, zero failures/skips. Scoped named test evidence only.",
       "comparisons": []
     },
     {
@@ -284,7 +284,7 @@
       "id": "IBD-25",
       "owner": "A07",
       "requirement": "Downloadable authoritative investment, settlement, wallet and payout receipts",
-      "review": "A05 candidate d4252adaaf54a67ab060d85c653286df0fb6de5c producer regression blob 9a135bcf2aec8c8515c05141a7480b1cd676056f asserts immutable execution receipts, journal identity, restricted raw-read denial and specialized recovery. Investor authorized downloadable receipt contract remains open; existing B01 7716932558. Latest candidate execution not established.",
+      "review": "A05 candidate d4252adaaf54a67ab060d85c653286df0fb6de5c producer regression blob 9a135bcf2aec8c8515c05141a7480b1cd676056f asserts immutable execution receipts, journal identity, restricted raw-read denial and specialized recovery. Investor authorized downloadable receipt contract remains open; existing B01 7716932558.  A05 exact candidate d4252adaaf54a67ab060d85c653286df0fb6de5c PG17 job 152146086089 and PG18 job 152146087465 each 283/283, zero failures/skips. Scoped named test evidence only.",
       "comparisons": []
     },
     {
@@ -343,7 +343,7 @@
       "id": "IBD-14",
       "owner": "A05",
       "requirement": "Authoritative equity balances and approved valuation",
-      "review": "unverified",
+      "review": "Restricted equity HTTP eligibility and foreign-input rejection passed; authoritative valuation not established. A05 exact candidate d4252adaaf54a67ab060d85c653286df0fb6de5c PG17 job 152146086089 and PG18 job 152146087465 each 283/283, zero failures/skips. Scoped named test evidence only.",
       "comparisons": []
     },
     {
@@ -371,21 +371,21 @@
       "id": "IBD-19",
       "owner": "A05",
       "requirement": "Reserve allocation, approved use/transfer and reconciliation",
-      "review": "unverified",
+      "review": "Late recovery wallet and Reserve destination regression passed; qualifying Reserve income and full reconciliation open. A05 exact candidate d4252adaaf54a67ab060d85c653286df0fb6de5c PG17 job 152146086089 and PG18 job 152146087465 each 283/283, zero failures/skips. Scoped named test evidence only.",
       "comparisons": []
     },
     {
       "id": "IBD-15",
       "owner": "A08",
       "requirement": "Shareholder eligibility and ownership calculation",
-      "review": "unverified",
+      "review": "Genuine shareholder waiver funding and blocked candidate passed; full shareholder eligibility and execution open. A05 exact candidate d4252adaaf54a67ab060d85c653286df0fb6de5c PG17 job 152146086089 and PG18 job 152146087465 each 283/283, zero failures/skips. Scoped named test evidence only.",
       "comparisons": []
     },
     {
       "id": "IBD-M4",
       "owner": "A08",
       "requirement": "Resale, reclassification, insurance, salvage, late recovery, corrections, compliance holds and unpaid-expense retention. Use approved pinned v1.1 decisions; remaining policy and positive posting tests explicitly tracked.",
-      "review": "unverified",
+      "review": "Specialized shortfall, late recovery and retention regressions passed; resale/insurance/salvage/corrections and policy residuals remain open. A05 exact candidate d4252adaaf54a67ab060d85c653286df0fb6de5c PG17 job 152146086089 and PG18 job 152146087465 each 283/283, zero failures/skips. Scoped named test evidence only.",
       "comparisons": []
     },
     {
