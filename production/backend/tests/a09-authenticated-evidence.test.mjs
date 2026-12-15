@@ -108,3 +108,47 @@ test('a09 rejects accessors and serialization hooks without invoking them',()=>{
  assert.throws(()=>authenticateRecord({kind:'audit',record:{...record,toJSON(){invoked=true;return record}},envelope:env,anchor:who.anchor}),/RECORD_JSON/);
  assert.equal(invoked,false);
 });
+
+import {verifyAuthenticatedOsAdvisories} from '../scripts/a09-os-advisory-evidence.mjs';
+function osFixture(t){
+ const f=signedFixture(t),scanner=identity('os-scanner');
+ const scannerPolicy={anchor:scanner.anchor,scannerId:'fixture-scanner',scannerSha256:'e'.repeat(64),advisoryDbSha256:'f'.repeat(64)};
+ const {revision,artifactSha256,lockSha256,inventorySha256,collectedAt}=f.input.audit;
+ const report={format:'shehnat-os-advisories-v1',scannerId:scannerPolicy.scannerId,scannerSha256:scannerPolicy.scannerSha256,advisoryDbSha256:scannerPolicy.advisoryDbSha256,revision,artifactSha256,lockSha256,inventorySha256,collectedAt,advisoryDbCollectedAt:collectedAt,complete:true,exitCode:0,packages:[{name:'libc6:amd64',version:'2.36-9',architecture:'amd64',status:'scanned',advisories:[]}]};
+ return {f,report,scannerPolicy,args:()=>({supplyChain:f.args(),report,envelope:envelope(scanner,'os-advisory',report),scannerPolicy,nowMs:f.input.now,maxAgeMs:86400000})};
+}
+test('a09 authenticates full reported OS coverage without claiming scanner execution',t=>{
+ const x=osFixture(t),r=verifyAuthenticatedOsAdvisories(x.args());
+ assert.equal(r.osAdvisorySignatureVerified,true);assert.equal(r.reportedOsCoverageVerified,true);
+ for(const k of ['scannerExecutionVerified','osSecurityScanVerified','advisoryOriginVerified','provenanceVerified','releaseCertified'])assert.equal(r[k],false);
+});
+test('a09 rejects signed OS scanner and advisory database substitutions',t=>{
+ const x=osFixture(t);
+ for(const k of ['scannerId','scannerSha256','advisoryDbSha256']){
+  const old=x.report[k];x.report[k]='wrong';
+  assert.throws(()=>verifyAuthenticatedOsAdvisories(x.args()),/OS_SCANNER_IDENTITY/);x.report[k]=old;
+ }
+});
+test('a09 rejects signed OS incomplete coverage and wrong installed version',t=>{
+ const x=osFixture(t),row=x.report.packages[0];
+ for(const rows of [[],[row,row],[{...row,version:'wrong'}]]){
+  x.report.packages=rows;assert.throws(()=>verifyAuthenticatedOsAdvisories(x.args()),/OS_COVERAGE/);
+ }
+ x.report.packages=[{...row,status:'unknown'}];assert.throws(()=>verifyAuthenticatedOsAdvisories(x.args()),/OS_INCOMPLETE/);
+});
+test('a09 rejects signed OS advisories and failed scans',t=>{
+ const x=osFixture(t);x.report.packages[0].advisories=['CVE-fixture'];
+ assert.throws(()=>verifyAuthenticatedOsAdvisories(x.args()),/OS_ADVISORIES_PRESENT/);
+ x.report.packages[0].advisories=[];x.report.exitCode=1;
+ assert.throws(()=>verifyAuthenticatedOsAdvisories(x.args()),/OS_INCOMPLETE/);
+});
+test('a09 rejects signed stale OS advisory database and future scan',t=>{
+ const x=osFixture(t);x.report.advisoryDbCollectedAt=new Date(x.f.input.now-86400001).toISOString();
+ assert.throws(()=>verifyAuthenticatedOsAdvisories(x.args()),/OS_STALE/);
+ x.report.advisoryDbCollectedAt=x.report.collectedAt;x.report.collectedAt=new Date(x.f.input.now+1).toISOString();
+ assert.throws(()=>verifyAuthenticatedOsAdvisories(x.args()),/OS_STALE/);
+});
+test('a09 rejects OS report for different artifact even when validly signed',t=>{
+ const x=osFixture(t);x.report.artifactSha256='0'.repeat(64);
+ assert.throws(()=>verifyAuthenticatedOsAdvisories(x.args()),/OS_BINDING/);
+});
