@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {generateKeyPairSync,createHash,sign} from 'node:crypto';
+import {createAlertDeliveryAdapter} from '../scripts/a09-alert-delivery.mjs';
 import {createAlertEvidenceLedger} from '../scripts/a09-alert-evidence.mjs';
 const canonical=v=>Array.isArray(v)?v.map(canonical):v!==null&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])])):v;
 function fixture(opts={}){
@@ -48,4 +49,19 @@ test('a09 alert capacity is bounded and failed insertion does not advance state'
 test('a09 alert rejects arbitrary labels and regressing clock',()=>{
  const {ledger:l}=fixture();assert.throws(()=>l.transition(observation('unknown',10,[{family:'private',reason:'dead'}]),10),/ALERT_FINDINGS/);
  assert.throws(()=>l.pendingCount(9),/ALERT_CLOCK/);
+});
+
+test('a09 delivery integrates authenticated ledger and consumes signed receipt once',async()=>{
+ const {ledger,receipt}=fixture();
+ const alert=ledger.transition(observation('degraded',10,[{family:'worker',reason:'dead',raw:'secret'}]),10);
+ const deliver=createAlertDeliveryAdapter({ledger,wallNow:()=>11,transport:async ({alert:sent,idempotencyKey})=>{
+  assert.equal(idempotencyKey,alert.alertSha256);assert.doesNotMatch(JSON.stringify(sent),/secret/);return receipt(sent);
+ }});
+ const result=await deliver(alert);assert.equal(result.code,'receipt_verified');assert.equal(result.receiptSignatureVerified,true);assert.equal(result.actualDeliveryVerified,false);
+ assert.equal(ledger.pendingCount(11),0);assert.equal((await deliver(alert)).code,'receipt_rejected');
+});
+test('a09 delivery rejects signed receipt after ledger expiry',async()=>{
+ const {ledger,receipt}=fixture(),alert=ledger.transition(observation('unknown',10),10);
+ const deliver=createAlertDeliveryAdapter({ledger,wallNow:()=>110,maxAttempts:1,transport:async()=>receipt(alert)});
+ assert.equal((await deliver(alert)).code,'receipt_rejected');assert.equal(ledger.pendingCount(110),0);
 });

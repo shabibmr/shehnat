@@ -40,3 +40,30 @@ test('a09 delivery timeout aborts nonresponsive transport',async()=>{
 test('a09 delivery rejects changed alert payload',async()=>{
  const f=fixture(async()=>receipt);assert.equal((await f.deliver({...alert,state:'healthy'})).code,'invalid_alert');assert.equal(f.count(),0);
 });
+
+test('a09 delivery rejects nested private finding fields even with recomputed digest',async()=>{
+ const dirty={...payload,findings:[{family:'worker',reason:'dead',private:'secret'}]};
+ const f=fixture(async()=>{assert.fail('transport called');});
+ assert.equal((await f.deliver({...dirty,alertSha256:createHash('sha256').update(JSON.stringify(dirty)).digest('hex')})).code,'invalid_alert');
+});
+test('a09 delivery rejects duplicate concurrent submission',async()=>{
+ let resolve;const f=fixture(()=>new Promise(r=>{resolve=r;}));
+ const pending=f.deliver(alert);await Promise.resolve();
+ assert.equal((await f.deliver(alert)).code,'delivery_busy');resolve(receipt);
+ assert.equal((await pending).code,'receipt_verified');
+});
+test('a09 delivery rejects invalid and regressing monotonic clocks',async()=>{
+ const a=fixture(async()=>receipt,{monotonicNow:()=>NaN});
+ assert.equal((await a.deliver(alert)).code,'invalid_clock');
+ let now=10;const b=fixture(async()=>{now=9;return receipt;},{monotonicNow:()=>now});
+ assert.equal((await b.deliver(alert)).code,'invalid_clock');assert.equal(b.count(),0);
+});
+test('a09 delivery pre-aborted signal never calls transport',async()=>{
+ const c=new AbortController();c.abort();let called=0;
+ const f=fixture(async()=>{called++;return receipt;});
+ assert.equal((await f.deliver(alert,{signal:c.signal})).code,'cancelled');assert.equal(called,0);
+});
+test('a09 delivery rejects invalid wall clock before acknowledgement',async()=>{
+ const f=fixture(async()=>receipt,{wallNow:()=>NaN});
+ assert.equal((await f.deliver(alert)).code,'invalid_clock');assert.equal(f.count(),0);
+});
