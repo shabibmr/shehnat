@@ -474,6 +474,17 @@ test('KYC evidence history HTTP page validates continuation and maps pagination 
   assert.equal(r.headers['cache-control'],'no-store');assert.deepEqual(calls.at(-1),[actorId,null,2]);
   result=ok({items:[item(ids[2])],hasMore:false,nextCursor:null});
   r=await read('?cursor='+ids[1]);assert.equal(r.statusCode,200,r.body);assert.deepEqual(calls.at(-1),[actorId,ids[1],25]);
+  // A well-ordered page may still violate the exclusive request boundary.
+  for(const invalidId of [ids[0],ids[1],ids[1].toUpperCase()]){
+   result=ok({items:[item(invalidId)],hasMore:false,nextCursor:null});
+   r=await read('?cursor='+ids[1]);assert.equal(r.statusCode,503,r.body);assert.equal(r.json().code,'kyc_projection_unavailable');
+  }
+  result=ok({items:[item(ids[1])],hasMore:true,nextCursor:ids[1]});
+  r=await read('?limit=1&cursor='+ids[1]);assert.equal(r.statusCode,503,r.body);
+  result=ok({items:[item(ids[2])],hasMore:false,nextCursor:null});
+  r=await read('?cursor='+ids[1].toUpperCase());assert.equal(r.statusCode,200,r.body);
+  result=ok({items:[],hasMore:false,nextCursor:null});
+  r=await read('?cursor='+ids[2]);assert.equal(r.statusCode,200,r.body);
   // Malformed continuation, ordering, overfull page and unknown cursor state fail closed.
   for(const bad of [
    {items:[item(ids[0]),item(ids[1])],hasMore:true,nextCursor:ids[0]},

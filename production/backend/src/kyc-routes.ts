@@ -54,10 +54,13 @@ function evidenceProjection(r:Parameters<typeof projectionRow>[0]){
 }
 // Bounded own evidence history (migration 213). Keyset continuation must be
 // the last returned id and present exactly when more rows exist.
-function evidencePageProjection(r:Parameters<typeof projectionRow>[0],limit:number){
+function evidencePageProjection(r:Parameters<typeof projectionRow>[0],limit:number,cursor:string|null){
  const {hasMore,nextCursor}=projectionRow(r);
  const {items}=evidenceProjection(r);
  if(typeof hasMore!=='boolean'||items.length>limit)return projectionError();
+ // Every returned version must also be strictly below the requested cursor.
+ // Descending intra-page order alone cannot prevent a repeated/newer page.
+ if(cursor!==null&&items.some(item=>item.documentVersionId.toLowerCase()>=cursor.toLowerCase()))return projectionError();
  if(hasMore){
   if(items.length!==limit||!projectionUuid(nextCursor)||nextCursor.toLowerCase()!==items[items.length-1].documentVersionId.toLowerCase())return projectionError();
  }else if(nextCursor!==null)return projectionError();
@@ -90,7 +93,7 @@ export function registerKycRoutes(app:FastifyInstance,pool:Pool,verify:Verify,st
  app.get<{Querystring:{limit?:string;cursor?:string}}>('/api/v1/me/kyc/evidence/history',{schema:{security,querystring:{type:'object',additionalProperties:false,properties:{limit:{type:'string',pattern:'^(?:[1-9]|[1-9][0-9]|100)$'},cursor:uuid}}}},async(req,reply)=>{
  const a=await actor(req,pool,verify);permission(a,'application.submit');customer(a);reply.header('Cache-Control','no-store');
  const limit=req.query.limit===undefined?25:Number(req.query.limit);
- try{return evidencePageProjection(await pool.query('SELECT public.kyc_recover_own_evidence_page($1,$2,$3) result',[a.id,req.query.cursor??null,limit]),limit)}
+ try{return evidencePageProjection(await pool.query('SELECT public.kyc_recover_own_evidence_page($1,$2,$3) result',[a.id,req.query.cursor??null,limit]),limit,req.query.cursor??null)}
  catch(e){const code=(e as {code?:string}).code;if(code==='42501')throw new ApiError(403,'forbidden');if(code==='22023')throw new ApiError(400,'invalid_pagination');throw e}
  });
  app.get('/api/v1/me/kyc/profile',{schema:{security}},async(req,reply)=>{
