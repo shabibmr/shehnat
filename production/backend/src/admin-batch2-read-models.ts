@@ -83,7 +83,7 @@ function cancellationAmount(v:unknown,signed=false):bigint{
  if(typeof v!=='string'||!(signed?/^(?:0|-?[1-9][0-9]*)$/:/^(?:0|[1-9][0-9]*)$/).test(v))throw Error('invalid cancellation projection');
  return BigInt(v);
 }
-function cancellationPage(v:unknown){
+function cancellationPage(v:unknown):Record<string,unknown>&{items:unknown[];hasMore:boolean}{
  const page=cancellationRecord(v);
  if(!Array.isArray(page.items)||page.items.length>100||typeof page.hasMore!=='boolean'||(page.hasMore&&page.items.length!==100))
   throw Error('invalid cancellation projection');
