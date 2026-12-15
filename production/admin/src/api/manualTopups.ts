@@ -18,6 +18,9 @@ export const recordTopup=(body:TopupEntry,key:string)=>request<{id:string}>('POS
 export const topupList=(status:TopupStatus,after:string|null)=>request<TopupList>('GET',base+'?'+new URLSearchParams(after?{status,after}:{status}));
 export const topupDetail=(id:string)=>request<TopupDetail>('GET',path(id));
 export const topupProof=(id:string)=>requestBlob(path(id)+'/proof');
+export type FundingRequest={id:string;partyId:string;partyNumber:string;partyName:string;partyLegalName:string;amountCents:string;receivingAccountRef:string;paymentReference:string;proofDocumentVersionId:string;proofMimeType:string;createdAt:string};
+export const fundingQueue=()=>request<{items:FundingRequest[]}>('GET',base+'/funding-requests');
+export const fundingProof=(id:string)=>requestBlob(base+'/funding-requests/'+encodeURIComponent(id)+'/proof');
 export const decideTopup=(id:string,body:Decision)=>request<{id:string}>('POST',path(id)+'/decision',body);
 export type ReversalQueue=Json<paths['/api/v1/staff/manual-topups/reversals']['get']>;
 export type ReversalState=Json<paths['/api/v1/staff/manual-topups/{id}/reversal']['get']>;
