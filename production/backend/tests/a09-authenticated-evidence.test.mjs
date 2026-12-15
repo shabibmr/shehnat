@@ -152,3 +152,47 @@ test('a09 rejects OS report for different artifact even when validly signed',t=>
  const x=osFixture(t);x.report.artifactSha256='0'.repeat(64);
  assert.throws(()=>verifyAuthenticatedOsAdvisories(x.args()),/OS_BINDING/);
 });
+
+import {verifyArtifactProvenance} from '../scripts/a09-artifact-provenance.mjs';
+function provenanceFixture(t){
+ const f=signedFixture(t),builder=identity('provenance'),workflowFile=join(f.input.root,'build.yml');
+ const workflow='name: synthetic build\n';writeFileSync(workflowFile,workflow);
+ const policy={anchor:builder.anchor,repository:'shabibmr/shehnat',workflowPath:'.github/workflows/build.yml',workflowRevision:'b'.repeat(40),workflowSha256:createHash('sha256').update(workflow).digest('hex'),sourceRevision:f.input.expectedRevision,runId:'123456',runAttempt:'1',builderImageSha256:'e'.repeat(64)};
+ const {anchor,...fields}=policy;
+ const record={...fields,format:'shehnat-artifact-provenance-v1',artifactSha256:f.input.expectedArtifactSha256,lockSha256:f.input.expectedLockSha256,inventorySha256:f.input.audit.inventorySha256,collectedAt:f.input.audit.collectedAt};
+ return {f,record,policy,workflowFile,args:()=>({supplyChain:f.args(),record,envelope:envelope(builder,'artifact-provenance',record),policy,workflowFile,nowMs:f.input.now,maxAgeMs:86400000})};
+}
+test('a09 signed provenance binds exact configured workflow source run and local bytes',t=>{
+ const x=provenanceFixture(t),r=verifyArtifactProvenance(x.args());
+ for(const k of ['provenanceSignatureVerified','configuredWorkflowIdentityVerified','localWorkflowDigestVerified','configuredSourceIdentityVerified','reportedBuilderImageDigestBound'])assert.equal(r[k],true);
+ for(const k of ['ciProviderRunVerified','sourceCheckoutVerified','builderImageVerified','immutablePinsVerified','provenanceVerified','releaseCertified'])assert.equal(r[k],false);
+});
+test('a09 signed provenance rejects substituted repository workflow revision run and image',t=>{
+ const x=provenanceFixture(t);
+ for(const k of ['repository','workflowPath','workflowRevision','workflowSha256','sourceRevision','runId','runAttempt','builderImageSha256']){
+  const old=x.record[k];x.record[k]='wrong';
+  assert.throws(()=>verifyArtifactProvenance(x.args()),/PROVENANCE_IDENTITY/);x.record[k]=old;
+ }
+});
+test('a09 signed provenance rejects changed artifact lock and inventory',t=>{
+ const x=provenanceFixture(t);
+ for(const k of ['artifactSha256','lockSha256','inventorySha256']){
+  const old=x.record[k];x.record[k]='0'.repeat(64);
+  assert.throws(()=>verifyArtifactProvenance(x.args()),/PROVENANCE_BINDING/);x.record[k]=old;
+ }
+});
+test('a09 provenance rejects changed workflow bytes',t=>{
+ const x=provenanceFixture(t);writeFileSync(x.workflowFile,'changed');
+ assert.throws(()=>verifyArtifactProvenance(x.args()),/WORKFLOW_DIGEST/);
+});
+test('a09 provenance rejects signed stale or future build evidence',t=>{
+ const x=provenanceFixture(t);
+ for(const ms of [x.f.input.now-86400001,x.f.input.now+1]){
+  x.record.collectedAt=new Date(ms).toISOString();
+  assert.throws(()=>verifyArtifactProvenance(x.args()),/PROVENANCE_TIME/);
+ }
+});
+test('a09 provenance rejects mutable source references even if signed',t=>{
+ const x=provenanceFixture(t);x.policy.workflowRevision='main';x.record.workflowRevision='main';
+ assert.throws(()=>verifyArtifactProvenance(x.args()),/PROVENANCE_POLICY/);
+});
