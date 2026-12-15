@@ -26,4 +26,34 @@ class RecoveryTests(unittest.TestCase):
         class Cluster:
             def sql(self,statement): return "1"
         with self.assertRaisesRegex(RuntimeError,"financial gate open"): m.gates_closed(Cluster())
+    def test_missing_required_gate_rejected(self):
+        class Cluster:
+            def sql(self, statement):
+                return "8" if "DISTINCT key" in statement else "0"
+        with self.assertRaisesRegex(RuntimeError,"required financial gate missing"):
+            m.gates_closed(Cluster())
+
+    def test_empty_gate_inventory_rejected(self):
+        class Cluster:
+            def sql(self, statement):
+                return "0"
+        with self.assertRaisesRegex(RuntimeError,"required financial gate missing"):
+            m.gates_closed(Cluster())
+
+    def test_all_required_gates_checked_and_closed(self):
+        statements=[]
+        class Cluster:
+            def sql(self, statement):
+                statements.append(statement)
+                return "9" if "DISTINCT key" in statement else "0"
+        m.gates_closed(Cluster())
+        self.assertEqual(len(m.REQUIRED_FINANCIAL_GATES),9)
+        self.assertEqual(len(set(m.REQUIRED_FINANCIAL_GATES)),9)
+        self.assertIn("value IS DISTINCT FROM 'false'::jsonb",statements[0])
+        self.assertIn("key LIKE 'finance.%enabled'",statements[0])
+        self.assertIn("key LIKE 'trade.%enabled'",statements[0])
+        self.assertIn("value='false'::jsonb",statements[1])
+        for gate in m.REQUIRED_FINANCIAL_GATES:
+            self.assertIn("'" + gate + "'",statements[1])
+
 if __name__=="__main__": unittest.main()

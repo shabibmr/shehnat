@@ -67,8 +67,29 @@ def security(c):
     UNION ALL SELECT 'default',pg_get_userbyid(d.defaclrole)||':'||coalesce(n.nspname,'global')||':'||d.defaclobjtype,jsonb_build_array(CASE WHEN x.grantee=0 THEN 'PUBLIC' ELSE pg_get_userbyid(x.grantee) END,pg_get_userbyid(x.grantor),x.privilege_type,x.is_grantable) FROM pg_default_acl d LEFT JOIN pg_namespace n ON n.oid=d.defaclnamespace CROSS JOIN LATERAL aclexplode(d.defaclacl) x
     ) SELECT encode(sha256(convert_to(coalesce(jsonb_agg(jsonb_build_array(k,name,v) ORDER BY k,name,v::text),'[]')::text,'UTF8')),'hex') FROM items""")
 
+# Match the mandatory release-switch inventory in production/local/verify-runtime.sh.
+REQUIRED_FINANCIAL_GATES = (
+    "finance.cancellation_refunds_enabled",
+    "finance.expense_payments_enabled",
+    "finance.internal_funding_enabled",
+    "finance.sale_proceeds_enabled",
+    "finance.sale_receipts_enabled",
+    "finance.shareholder_funding_enabled",
+    "finance.treasury_funding_enabled",
+    "finance.treasury_overrun_enabled",
+    "finance.withdrawal_requests_enabled",
+)
+
 def gates_closed(c):
-    require(c.sql("""SELECT count(*) FROM public.system_settings WHERE key ~ '^(finance|trade)\\..*_enabled$' AND value IS DISTINCT FROM 'false'::jsonb""")=="0","financial gate open")
+    # Check additional finance/trade gates too. Missing required rows must not
+    # produce a vacuous pass, and SQL NULL or non-boolean JSON must fail.
+    require(c.sql("""SELECT count(*) FROM public.system_settings WHERE
+        (key LIKE 'finance.%enabled' OR key LIKE 'trade.%enabled')
+        AND value IS DISTINCT FROM 'false'::jsonb""")=="0","financial gate open")
+    required = ",".join("'" + key + "'" for key in REQUIRED_FINANCIAL_GATES)
+    require(c.sql("SELECT count(DISTINCT key) FROM public.system_settings WHERE key IN (" +
+        required + ") AND value='false'::jsonb")==str(len(REQUIRED_FINANCIAL_GATES)),
+        "required financial gate missing or not closed")
 
 def snapshot(c):
     gates_closed(c)

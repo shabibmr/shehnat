@@ -9,3 +9,5 @@ python3 database/a09_full_schema_restore.py --bin-dir /usr/lib/postgresql/18/bin
 ```
 
 Retain exact SHA, runner identity, migration inventory digest, PostgreSQL major, exit status and sanitized JSON output. A failed or incomplete run is not acceptance. If shutdown fails, quarantine the runner; never remove active database files. B01 owns shared CI wiring. This synthetic rehearsal does not establish production backup custody, RTO/RPO or operator recovery authorization.
+
+Recovery must fail if any finance/trade release switch is not explicitly false, or any of the nine required finance release switches from `production/local/verify-runtime.sh` is absent. Do not change switches to obtain a passing rehearsal.
