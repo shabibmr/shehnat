@@ -433,3 +433,25 @@ test('KYC own evidence and profile projections strip private fields and deny mal
   result={rowCount:1,rows:[{result:{...profile,mobile:{value:'x',verified:1}}}]};assert.equal((await read('profile')).statusCode,503);
  }finally{await app.close()}
 });
+
+// Append to production/backend/tests/kyc-admin.test.mjs (uses existing imports).
+test('KYC submission validates receipt before commit and rolls back malformed outcomes', async()=>{
+ const id='01900000-0000-7000-8000-000000000001', actorId='01900000-0000-7000-8000-000000000002', approvalId='01900000-0000-7000-8000-000000000003';
+ const valid={applicationId:id,revision:1,status:'submitted',approvalRequestId:approvalId,version:2};
+ let result={rowCount:1,rows:[{result:{...valid,privateSnapshot:'hidden'}}]},commands=[],released=0;
+ const client={query:async(sql,args)=>{commands.push(sql);if(sql.includes('kyc_submit_complete')){assert.equal(args[0],actorId);assert.equal(args[1],id);assert.equal(args[2],1);return result;}return {rowCount:0,rows:[]};},release(){released++;}};
+ const pool={query:async()=>({rowCount:1,rows:[{id:actorId,account_type:'customer',party_id:actorId,permissions:['application.submit']}]}),connect:async()=>client};
+ const previousHex=process.env.KYC_ENCRYPTION_KEY_HEX,previousId=process.env.KYC_ENCRYPTION_KEY_ID;
+ process.env.KYC_ENCRYPTION_KEY_HEX='ab'.repeat(32);process.env.KYC_ENCRYPTION_KEY_ID='test';
+ const app=Fastify();
+ app.setErrorHandler((e,_q,r)=>r.code(e.statusCode||500).send({code:e.code}));
+ const payload={firstName:'Synthetic',lastName:'Customer',mobile:'+919876543210',address:{line1:'Test street',city:'Test city'},legalDocumentIds:[id,approvalId],version:1,dateOfBirth:'1990-01-01',nationalityId:id,residenceId:id,occupation:'Test',sourceOfFunds:'Test',idType:'passport',idNumber:'synthetic',documentVersionIds:[id,approvalId],acknowledged:true};
+ try{
+  registerKycRoutes(app,pool,async()=>({issuer:'issuer',subject:'synthetic',emailVerified:true}));
+  const submit=()=>app.inject({method:'POST',url:'/api/v1/me/applications/'+id+'/submit',headers:{authorization:'Bearer synthetic'},payload});
+  const ok=await submit();assert.equal(ok.statusCode,200,ok.body);assert.deepEqual(ok.json(),valid);assert.equal(ok.headers['cache-control'],'no-store');assert.equal(commands.at(-1),'COMMIT');
+  const malformed=[{rowCount:0,rows:[]},{rowCount:null,rows:[]},{rowCount:2,rows:[{result:valid},{result:valid}]},{rowCount:1,rows:[]},...[null,{...valid,applicationId:actorId},{...valid,approvalRequestId:'invalid'},{...valid,version:1},{...valid,version:3},{...valid,revision:0},{...valid,status:'draft'}].map(value=>({rowCount:1,rows:[{result:value}]}))];
+  for(const bad of malformed){commands=[];result=bad;const denied=await submit();assert.equal(denied.statusCode,503,denied.body);assert.equal(denied.json().code,'kyc_projection_unavailable');assert.equal(commands.at(-1),'ROLLBACK');assert.ok(!commands.includes('COMMIT'));}
+  assert.equal(released,malformed.length+1);
+ }finally{await app.close();if(previousHex===undefined)delete process.env.KYC_ENCRYPTION_KEY_HEX;else process.env.KYC_ENCRYPTION_KEY_HEX=previousHex;if(previousId===undefined)delete process.env.KYC_ENCRYPTION_KEY_ID;else process.env.KYC_ENCRYPTION_KEY_ID=previousId;}
+});
