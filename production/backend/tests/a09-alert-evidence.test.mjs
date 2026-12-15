@@ -1,0 +1,51 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {generateKeyPairSync,createHash,sign} from 'node:crypto';
+import {createAlertEvidenceLedger} from '../scripts/a09-alert-evidence.mjs';
+const canonical=v=>Array.isArray(v)?v.map(canonical):v!==null&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])])):v;
+function fixture(opts={}){
+ const {publicKey,privateKey}=generateKeyPairSync('ed25519');
+ const anchor={signerId:'receiver',publicKeyPem:publicKey.export({type:'spki',format:'pem'}),spkiSha256:createHash('sha256').update(publicKey.export({type:'spki',format:'der'})).digest('hex')};
+ const destinationId='a'.repeat(32);
+ const ledger=createAlertEvidenceLedger({trustEntries:[{anchor,validFromMs:0,validUntilMs:1000,revokedAtMs:null,kinds:['alert-receipt']}],destinationId,receiptTimeoutMs:100,...opts});
+ function receipt(alert,changes={}){
+  const record={format:'shehnat-a09-alert-receipt-v1',alertId:alert.alertId,destinationId,alertSha256:alert.alertSha256,status:'accepted',receivedAtMs:alert.createdAtMs,...changes};
+  const payload=Buffer.from(JSON.stringify(canonical({format:'shehnat-a09-signed-evidence-v1',kind:'alert-receipt',signerId:anchor.signerId,record})));
+  return {record,envelope:{payload:payload.toString('base64url'),signature:sign(null,payload,privateKey).toString('base64url')},keyFingerprint:anchor.spkiSha256};
+ }
+ return {ledger,receipt};
+}
+const observation=(state,now,findings=[])=>({state,observedAtMs:now,findings,raw:'private-error'});
+test('a09 alert transitions are deduplicated and sanitized',()=>{
+ const {ledger:l}=fixture();assert.equal(l.transition(observation('healthy',10),10),null);
+ const a=l.transition(observation('degraded',11,[{family:'worker',reason:'worker_degraded',raw:'private'}]),11);
+ assert.equal(a.state,'degraded');assert.doesNotMatch(JSON.stringify(a),/private/);
+ assert.equal(l.transition(observation('degraded',12),12),null);
+ assert.equal(l.transition(observation('healthy',13),13).previousState,'degraded');
+});
+test('a09 alert receipt binds exact transition and configured signer',()=>{
+ const {ledger:l,receipt}=fixture(),a=l.transition(observation('unknown',10),10),r=receipt(a);
+ const e=l.acknowledge(r,11);assert.equal(e.receiptSignatureVerified,true);assert.equal(e.actualDeliveryVerified,false);
+ assert.throws(()=>l.acknowledge(r,12),/ALERT_RECEIPT_BINDING/);
+});
+test('a09 alert receipt rejects substitution and tampering',()=>{
+ const {ledger:l,receipt}=fixture(),a=l.transition(observation('degraded',10),10);
+ assert.throws(()=>l.acknowledge(receipt(a,{alertSha256:'0'.repeat(64)}),11),/ALERT_RECEIPT_BINDING/);
+ assert.throws(()=>l.acknowledge(receipt(a,{destinationId:'b'.repeat(32)}),11),/ALERT_RECEIPT_BINDING/);
+ const r=receipt(a);r.record.status='changed';assert.throws(()=>l.acknowledge(r,11),/SIGNED_BINDING/);
+ assert.equal(l.pendingCount(11),1);
+});
+test('a09 alert receipt expires at deadline and rejects future timestamps',()=>{
+ const {ledger:l,receipt}=fixture(),a=l.transition(observation('unknown',10),10);
+ assert.throws(()=>l.acknowledge(receipt(a,{receivedAtMs:12}),11),/ALERT_RECEIPT_TIME/);
+ assert.throws(()=>l.acknowledge(receipt(a),110),/ALERT_RECEIPT_BINDING/);assert.equal(l.pendingCount(110),0);
+});
+test('a09 alert capacity is bounded and failed insertion does not advance state',()=>{
+ const {ledger:l}=fixture({maxPending:1});l.transition(observation('degraded',10),10);
+ assert.throws(()=>l.transition(observation('unknown',11),11),/ALERT_CAPACITY/);
+ assert.equal(l.transition(observation('unknown',110),110).previousState,'degraded');
+});
+test('a09 alert rejects arbitrary labels and regressing clock',()=>{
+ const {ledger:l}=fixture();assert.throws(()=>l.transition(observation('unknown',10,[{family:'private',reason:'dead'}]),10),/ALERT_FINDINGS/);
+ assert.throws(()=>l.pendingCount(9),/ALERT_CLOCK/);
+});

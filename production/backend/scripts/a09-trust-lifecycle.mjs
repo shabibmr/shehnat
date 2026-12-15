@@ -1,7 +1,7 @@
 /** Offline, externally configured key lifecycle policy. Revocation fails closed at verification time. */
 import {createHash,createPublicKey} from 'node:crypto';
 import {authenticateRecord} from './a09-authenticated-evidence.mjs';
-const kinds=new Set(['audit','reproduction','os-advisory','artifact-provenance','monitoring-observation']);
+const kinds=new Set(['audit','reproduction','os-advisory','artifact-provenance','monitoring-observation','alert-receipt']);
 const check=(ok,code)=>{if(!ok)throw Error(code)};
 const ms=v=>Number.isSafeInteger(v)&&v>=0;
 const id=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(v);
