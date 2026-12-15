@@ -67,3 +67,26 @@ test('a09 delivery rejects invalid wall clock before acknowledgement',async()=>{
  const f=fixture(async()=>receipt,{wallNow:()=>NaN});
  assert.equal((await f.deliver(alert)).code,'invalid_clock');assert.equal(f.count(),0);
 });
+
+test('a09 delivery timeout retains slot until ignored cancellation settles',async()=>{
+ let resolve;let called=0;
+ const f=fixture(()=>{called++;return new Promise(r=>{resolve=r;});},{timeoutMs:10});
+ assert.equal((await f.deliver(alert)).code,'deadline');
+ assert.equal((await f.deliver(alert)).code,'delivery_busy');
+ assert.equal(called,1);
+ resolve(receipt);await new Promise(r=>setImmediate(r));
+ assert.equal(f.count(),0);
+ const next=f.deliver(alert);await Promise.resolve();resolve(receipt);
+ assert.equal((await next).code,'receipt_verified');assert.equal(called,2);
+});
+test('a09 delivery cancellation retains slot and prevents duplicate transport',async()=>{
+ let resolve;let called=0;const c=new AbortController();
+ const f=fixture(()=>{called++;return new Promise(r=>{resolve=r;});});
+ const pending=f.deliver(alert,{signal:c.signal});await Promise.resolve();c.abort();
+ assert.equal((await pending).code,'cancelled');assert.equal((await f.deliver(alert)).code,'delivery_busy');assert.equal(called,1);
+ resolve(receipt);await new Promise(r=>setImmediate(r));assert.equal(f.count(),0);
+});
+test('a09 delivery does not accept an unverified acknowledgement',async()=>{
+ const f=fixture(async()=>receipt,{maxAttempts:1,ledger:{acknowledge(){return {receiptSignatureVerified:false};}}});
+ const r=await f.deliver(alert);assert.equal(r.code,'receipt_rejected');assert.equal(r.actualDeliveryVerified,false);
+});

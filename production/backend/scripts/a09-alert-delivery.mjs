@@ -40,7 +40,7 @@ export function createAlertDeliveryAdapter({ledger, transport, receiptArchive=nu
   if(!Number.isFinite(initial)||initial<0||initial>Number.MAX_SAFE_INTEGER-timeoutMs)return failure('invalid_clock',0);
   active.add(alertId);
   const controller=new AbortController();
-  let timer, attempts=0, last='transport_failed';
+  let timer, attempts=0, last='transport_failed', inFlight=null;
   const deadline=initial+timeoutMs;
   let lastClock=initial;
   const cancel=()=>controller.abort();
@@ -59,7 +59,12 @@ export function createAlertDeliveryAdapter({ledger, transport, receiptArchive=nu
    while(attempts<maxAttempts) {
     const stop=stopped(); if(stop) return failure(stop,attempts);
     attempts++;
-    const outcome=await Promise.race([abortPromise,Promise.resolve().then(()=>{if(stopped())throw Error('stopped');return transport({alert:JSON.parse(wire),idempotencyKey:key,signal:controller.signal});}).then(receipt=>({receipt}),()=>({failed:true}))]);
+    // Retain the slot until the transport settles even when it ignores abort.
+    // The result handler never acknowledges a late receipt.
+    const task=Promise.resolve().then(()=>{if(stopped())throw Error('stopped');return transport({alert:JSON.parse(wire),idempotencyKey:key,signal:controller.signal});}).then(receipt=>({receipt}),()=>({failed:true}));
+    inFlight=task;
+    task.then(()=>{if(inFlight===task)inFlight=null;});
+    const outcome=await Promise.race([abortPromise,task]);
     const late=stopped(); if(late||outcome.aborted) return failure(late??'deadline',attempts);
     if(outcome.failed) continue;
     try {
@@ -68,6 +73,7 @@ export function createAlertDeliveryAdapter({ledger, transport, receiptArchive=nu
      if(!Number.isSafeInteger(wall)||wall<0)return failure('invalid_clock',attempts);
      const finalStop=stopped();if(finalStop)return failure(finalStop,attempts);
      const evidence=ledger.acknowledge(outcome.receipt,wall);
+     if(evidence?.receiptSignatureVerified!==true)throw Error('unverified acknowledgement');
      if(receiptArchive!==null){
       try{
        const archived=receiptArchive.persist(JSON.parse(wire),outcome.receipt,wall);
@@ -80,7 +86,9 @@ export function createAlertDeliveryAdapter({ledger, transport, receiptArchive=nu
    }
    return failure(last,attempts);
   } finally {
-   clearTimeout(timer); signal?.removeEventListener('abort',cancel); controller.abort(); active.delete(alertId);
+   clearTimeout(timer); signal?.removeEventListener('abort',cancel); controller.abort();
+   if(inFlight!==null)inFlight.then(()=>active.delete(alertId));
+   else active.delete(alertId);
   }
  };
 }
