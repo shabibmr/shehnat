@@ -1,5 +1,6 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';import {Pool} from 'pg';import {readFile} from 'node:fs/promises';import {randomUUID} from 'node:crypto';
 import {capturePreparationEvidence,captureV11AllocationCandidate,reviewV11AllocationCandidate,reviewPreparationEvidence,decideV11GeneralSettlement} from '../dist/settlement-preparation-evidence.js';
+import {validatePostedReturnsPage} from '../dist/investor-read.js';
 import {buildApp} from '../dist/app.js';
 const db=process.env.DATABASE_URL,restricted=process.env.RESTRICTED_ONBOARDING_DATABASE_URL;
 const gate='finance.v11_general_settlement_approval_enabled';
@@ -109,6 +110,44 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
    .replace(anchor,extra+anchor);
   assert.notEqual(fixture,template);await owner.query(fixture);
   const n=(await owner.query('SELECT f.*,r.activated_by maker FROM public.ci_v11_approval_fixture f JOIN public.shipment_execution_runs r ON r.shipment_id=f.shipment_id')).rows[0];assert.ok(n);
+  // A04 consumer-only HTTP authorization parity on the real live listing.
+  // A fresh eligible non-contributor must lose access to both public reads
+  // under an existing residence restriction, while owned history remains readable.
+  const readConfig={databaseUrl:db,issuer:'https://a04-listing-read-ci.invalid/',audience:'ci',jwksUrl:'https://a04-listing-read-ci.invalid/jwks',port:8080,swagger:false};
+  const readApp=await buildApp(readConfig,runtime,async token=>({issuer:readConfig.issuer,subject:token,email:token+'@example.invalid',emailVerified:true}));
+  let restrictionId;
+  try{
+   const token=randomUUID(),headers={authorization:'Bearer '+token};
+   const registration=await readApp.inject({method:'POST',url:'/api/v1/auth/register',headers,payload:{firstName:'Synthetic',displayName:'A04 listing consumer'}});
+   assert.equal(registration.statusCode,201,registration.body);
+   const consumer=registration.json();
+   const residence=(await owner.query('SELECT residence_country_id id FROM public.parties WHERE user_id=$1',[n.investor_id])).rows[0].id;
+   assert.ok(residence);
+   await owner.query("UPDATE public.parties SET residence_country_id=$2,nationality_id=$2,date_of_birth='1990-01-01',kyc_status='approved',kyc_verified_at=now() WHERE id=$1",[consumer.partyId,residence]);
+   await owner.query("INSERT INTO public.party_roles(party_id,role_code,status,approved_by,approved_at) VALUES($1,'investor','active',$2,now())",[consumer.partyId,n.finance_id]);
+   const path='/api/v1/listings/'+n.listing_id;
+   const detail=await readApp.inject({url:path,headers});
+   assert.equal(detail.statusCode,200,detail.body);assert.equal(detail.json().id,n.listing_id);assert.equal(detail.headers['cache-control'],'no-store');
+   const progress=await readApp.inject({url:path+'/progress',headers});
+   assert.equal(progress.statusCode,200,progress.body);
+   const historical=await readApp.inject({url:path+'/progress?versionId='+detail.json().approved_version_id,headers});
+   assert.equal(historical.statusCode,404,historical.body);
+   restrictionId=(await owner.query("INSERT INTO public.country_restrictions(country_id,restriction_type,reason,effective_from,created_by) VALUES($1,'investment','Disposable A04 authorization parity',now()-interval '1 minute',$2) RETURNING id",[residence,n.finance_id])).rows[0].id;
+   for(const url of [path,path+'/progress']){
+    const denied=await readApp.inject({url,headers});
+    assert.equal(denied.statusCode,404,denied.body);assert.equal(denied.json().code,'not_found');assert.equal(denied.headers['cache-control'],'no-store');
+   }
+   const owned=(await runtime.query('SELECT public.investor_holding_progress($1,$2,$3) result',[n.investor_id,n.listing_id,detail.json().approved_version_id])).rows[0].result;
+   assert.equal(owned.listingId,n.listing_id);assert.equal(owned.listingVersionId,detail.json().approved_version_id);
+   const current=(await runtime.query('SELECT public.investor_listing_progress($1,$2) result',[n.investor_id,n.listing_id])).rows[0].result;
+   assert.equal(current.listingId,n.listing_id);
+   await owner.query('UPDATE public.country_restrictions SET revoked_at=now(),revoked_by=$2 WHERE id=$1',[restrictionId,n.finance_id]);
+   restrictionId=undefined;
+   const restored=await readApp.inject({url:path,headers});assert.equal(restored.statusCode,200,restored.body);
+  }finally{
+   if(restrictionId)await owner.query('UPDATE public.country_restrictions SET revoked_at=now(),revoked_by=$2 WHERE id=$1',[restrictionId,n.finance_id]);
+   await readApp.close();
+  }
   const {p,c}=await prepare(n.listing_id,n.maker,n.finance_id);
   assert.deepEqual(p.blockers,[]);assert.equal(c.candidate.calculation.retained,'0');
   const count=async()=> (await owner.query("SELECT (SELECT count(*) FROM public.ledger_transactions)::text journals,(SELECT count(*) FROM public.settlements)::text settlements")).rows[0];
@@ -332,6 +371,41 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
   await assert.rejects(owner.query('UPDATE public.settlements SET version=version+1 WHERE id=$1',[executed.settlementId]),/posted settlement immutable/);
   await assert.rejects(owner.query('UPDATE public.listings SET version=version+1 WHERE id=$1',[n.listing_id]),/completed listing immutable/);
   await assert.rejects(owner.query('DELETE FROM public.settlement_v11_execution_receipts WHERE diagnostic_id=$1',[p.diagnosticId]));
+  // Consumer-only assertions over the real committed settlement; the runtime
+  // function is the subject under test, owner SQL is only the independent oracle.
+  const readOwnReturns=async(user,offset=0,limit=100)=>validatePostedReturnsPage((await runtime.query('SELECT public.investor_posted_returns_page($1,$2,$3) result',[user,offset,limit])).rows[0].result,limit);
+  const assertOwnPosted=async(listingId,settlementVersionId)=>{
+   const own=(await owner.query("SELECT DISTINCT p.user_id FROM public.contributions c JOIN public.parties p ON p.id=c.party_id WHERE c.listing_id=$1 AND c.source='investor'",[listingId])).rows;
+   assert.ok(own.length>0);
+   const all=[];
+   for(const investor of own){
+    const expected=(await owner.query(`SELECT coalesce(jsonb_agg(to_jsonb(q) ORDER BY q.posted_at DESC,q.allocation_id DESC),'[]'::jsonb) items FROM (
+      SELECT a.id allocation_id,c.listing_id,c.listing_version_id,c.id contribution_id,a.capital_cents::text,a.profit_loss_cents::text,a.payout_cents::text,s.posted_at
+      FROM public.settlement_allocations a JOIN public.contributions c ON c.id=a.contribution_id
+      JOIN public.settlements s ON s.approved_version_id=a.settlement_version_id
+      JOIN public.parties p ON p.id=c.party_id
+      WHERE a.settlement_version_id=$1 AND c.listing_id=$2 AND p.user_id=$3 AND c.source='investor' AND s.status='posted') q`,[settlementVersionId,listingId,investor.user_id])).rows[0].items;
+    assert.ok(expected.length>0);
+    const page=await readOwnReturns(investor.user_id);
+    assert.equal(page.hasMore,false);
+    assert.deepEqual(page.items.filter(x=>x.listing_id===listingId),expected);
+    const gathered=[];
+    for(let offset=0;offset<=page.items.length;offset++){
+     const single=await readOwnReturns(investor.user_id,offset,1);
+     assert.equal(single.snapshot,page.snapshot);
+     assert.equal(single.hasMore,offset+1<page.items.length);
+     gathered.push(...single.items);
+    }
+    assert.deepEqual(gathered,page.items);
+    all.push(...expected);
+   }
+   return all;
+  };
+  const ordinaryOwn=await assertOwnPosted(n.listing_id,executed.settlementVersionId);
+  assert.ok(ordinaryOwn.some(x=>BigInt(x.payout_cents)>0n));
+  assert.ok(ordinaryOwn.some(x=>BigInt(x.profit_loss_cents)>0n),'ordinary fixture must prove a positive realized allocation');
+  await assert.rejects(runtime.query('SELECT public.investor_posted_returns_page($1,0,100)',[n.finance_id]),e=>e.code==='42501');
+  await assert.rejects(runtime.query('SELECT public.investor_posted_returns_page($1,0,101)',[n.investor_id]),e=>e.code==='22023');
 
   // Actual posted correction source, not a fabricated journal. The existing
   // listing row lock must serialize concurrent same-listing capture attempts.
@@ -488,6 +562,12 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
   const zd=(await tx.query(decide,[z.finance_id,zp.p.diagnosticId,zp.c.candidateHash,'approve_settlement','Disposable exact zero approval'])).rows[0].result;
   assert.equal(zd.financialApproval,true);
   await tx.query("UPDATE public.system_settings SET value='false'::jsonb WHERE key=$1",[gate]);await tx.query('COMMIT');
+  // A zero payout posts without a journal but must still appear in the investor's own returns.
+  const zeroInvestors=(await owner.query("SELECT p.user_id,count(*)::int n FROM public.contributions c JOIN public.parties p ON p.id=c.party_id WHERE c.listing_id=$1 AND c.source='investor' GROUP BY p.user_id",[z.listing_id])).rows;
+  assert.ok(zeroInvestors.length>0);
+  const zeroReturns=async(user,offset=0,limit=100)=>(await runtime.query('SELECT public.investor_posted_returns_page($1,$2,$3) result',[user,offset,limit])).rows[0].result;
+  const notPosted=[];
+  for(const i of zeroInvestors){const page=await zeroReturns(i.user_id);assert.ok(!page.items.some(x=>x.listing_id===z.listing_id));notPosted.push(page)}
   const zeroBefore=await count();
   const zargs=[z.finance_id,zp.p.diagnosticId,zp.c.candidateHash,zd.planHash];
   await tx.query('BEGIN');await enable();
@@ -509,6 +589,19 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
   const zeroAfter=await count();assert.equal(zeroAfter.journals,zeroBefore.journals);assert.equal(BigInt(zeroAfter.settlements),BigInt(zeroBefore.settlements)+1n);
   assert.deepEqual((await owner.query(executionSql,zargs)).rows[0].result,ze);
   assert.equal((await owner.query('SELECT derived_stage FROM public.listing_progress WHERE listing_id=$1',[z.listing_id])).rows[0].derived_stage,6);
+  for(const [k,i] of zeroInvestors.entries()){
+   const page=await zeroReturns(i.user_id),mine=page.items.filter(x=>x.listing_id===z.listing_id);
+   assert.equal(mine.length,i.n);
+   assert.ok(mine.every(x=>x.payout_cents==='0'&&BigInt(x.profit_loss_cents)===-BigInt(x.capital_cents)&&x.posted_at));
+   assert.equal(page.items.length,notPosted[k].items.length+i.n);
+   assert.notEqual(page.snapshot,notPosted[k].snapshot);
+   assert.deepEqual((await zeroReturns(i.user_id,0,1)).items,page.items.slice(0,1));
+  }
+  const zeroOwn=await assertOwnPosted(z.listing_id,ze.settlementVersionId);
+  assert.ok(zeroOwn.every(x=>x.payout_cents==='0'&&BigInt(x.profit_loss_cents)===-BigInt(x.capital_cents)));
+  const outsider=(await owner.query("SELECT u.id FROM public.users u JOIN public.parties p ON p.user_id=u.id WHERE u.account_type='customer' AND u.status='active' AND NOT EXISTS(SELECT 1 FROM public.contributions c WHERE c.party_id=p.id AND c.listing_id=$1) LIMIT 1",[z.listing_id])).rows[0];
+  assert.ok(outsider);
+  assert.ok(!(await zeroReturns(outsider.id)).items.some(x=>x.listing_id===z.listing_id));
 
   // Full execution overlap on two new, independently approved real
   // listings: one monetary and one zero-distribution. The latter has no

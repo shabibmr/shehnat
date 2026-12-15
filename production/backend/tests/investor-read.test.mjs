@@ -30,8 +30,12 @@ test('owned detail reads only the authenticated party contribution references',a
   try{const r=await app.inject({url:'/api/v1/me/portfolio/'+id,headers:{authorization:'Bearer a'}});assert.equal(r.statusCode,200);assert.deepEqual(queries[1].args,[party,id,0,101,id]);assert.match(queries[1].sql,/c.listing_version_id=\$5/);assert.equal(r.json().contributions[0].ledger_transaction_id,'j-1');assert.match(queries[1].sql,/c.party_id=\$1 AND c.listing_id=\$2/);}finally{await app.close();}
 });
 test('listing detail hides drafts and never returns an unavailable listing',async()=>{
+  const queries=[];const app=await buildApp(config,poolFor([[{result:{}}],[]],queries),verify);
+  try{const r=await app.inject({url:'/api/v1/listings/'+id,headers:{authorization:'Bearer a'}});assert.equal(r.statusCode,404);assert.match(queries[0].sql,/investor_listing_progress/);assert.deepEqual(queries[0].args,['user-1',id]);assert.deepEqual(queries[1].args,[id,party]);assert.match(queries[1].sql,/l.status='live'/);assert.match(queries[1].sql,/approved_version_id/);}finally{await app.close();}
+});
+test('listing detail stops at the restricted access check',async()=>{
   const queries=[];const app=await buildApp(config,poolFor([[]],queries),verify);
-  try{const r=await app.inject({url:'/api/v1/listings/'+id,headers:{authorization:'Bearer a'}});assert.equal(r.statusCode,404);assert.deepEqual(queries[0].args,[id,party]);assert.match(queries[0].sql,/l.status='live'/);assert.match(queries[0].sql,/approved_version_id/);}finally{await app.close();}
+  try{const r=await app.inject({url:'/api/v1/listings/'+id,headers:{authorization:'Bearer a'}});assert.equal(r.statusCode,404);assert.equal(queries.length,1);}finally{await app.close();}
 });
 test('authentication and UUID validation happen before investor reads',async()=>{
   const queries=[];const app=await buildApp(config,poolFor([],queries),verify);
@@ -53,11 +57,11 @@ test('wallet filters remain party scoped',async()=>{
 
 test('approved shareholder investor projection uses only anonymous disclosure fields',async()=>{
  const queries=[];const data={id,shareholder_listing:true,deposit_waived:true,stand_in_cents:'20000',stand_in_bps:2000,shareholder_share_bps:7500,reserve_share_bps:2500};
- const app=await buildApp(config,poolFor([[data]],queries),verify);
+ const app=await buildApp(config,poolFor([[{result:{}}],[data]],queries),verify);
  try{const r=await app.inject({url:'/api/v1/listings/'+id,headers:{authorization:'Bearer a'}});
  assert.equal(r.statusCode,200,r.body);assert.deepEqual(r.json(),data);
- assert.deepEqual(queries[0].args,[id,party]);assert.match(queries[0].sql,/approved_shareholder_disclosure/);
- assert.doesNotMatch(queries[0].sql,/buyer_party_id|waiver_authorized_by|waiver_reason|manager_shareholder|SELECT\s+\*/i);
+ assert.deepEqual(queries[1].args,[id,party]);assert.match(queries[1].sql,/approved_shareholder_disclosure/);
+ assert.doesNotMatch(queries[1].sql,/buyer_party_id|waiver_authorized_by|waiver_reason|manager_shareholder|SELECT\s+\*/i);
  }finally{await app.close()}
 });
 
