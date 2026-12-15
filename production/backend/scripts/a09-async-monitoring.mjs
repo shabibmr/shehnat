@@ -20,10 +20,12 @@ export function createAsyncMonitoringSampler({readObservation,supervisor,timeout
    settled=true;clearTimeout(timer);
    if(reason!=='observed')abort.abort();
    let evidence;
-   const now=clock();
+   let now=null;
    try{
+    now=clock();
+    check(Number.isSafeInteger(now)&&now>=0,'SAMPLER_CLOCK');
     if(reason==='observed'){
-     evidence=supervisor.observe(value.record,value.envelope,now);
+     evidence=supervisor.observe(value.record,value.envelope,now,value.keyFingerprint);
     }else{
      supervisor.poll(now);
      evidence={state:'unknown',observedAtMs:now,authenticatedCollectorVerified:false};
@@ -38,7 +40,7 @@ export function createAsyncMonitoringSampler({readObservation,supervisor,timeout
   // Keep the slot occupied until the actual producer finishes, even if it ignores
   // cancellation. This bounds concurrent work and prevents late acceptance.
   Promise.resolve().then(()=>readObservation({signal:abort.signal})).then(value=>{
-   if(monotonic()-started>=timeoutMs)settle('timeout');else settle('observed',value);
+   try{const elapsed=monotonic()-started;if(!Number.isFinite(elapsed)||elapsed<0)settle('invalid_observation');else if(elapsed>=timeoutMs)settle('timeout');else settle('observed',value)}catch{settle('invalid_observation')}
   },()=>settle('producer_failed')).finally(()=>{if(active===task)active=null});
   return result;
  }

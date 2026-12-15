@@ -34,3 +34,17 @@ test('a09 async monitoring invalid signed observation fails closed',async()=>{
  const f=fixture(()=>({record:{},envelope:{}}),{supervisor:{observe(){throw Error('private-signature')},poll(){}}});
  const r=await f.sampler.sample();assert.equal(r.outcome,'invalid_observation');assert.equal(r.evidence.state,'unknown');assert.doesNotMatch(JSON.stringify(r),/private/);
 });
+
+test('a09 async monitoring forwards configured lifecycle key fingerprint',async()=>{
+ const fingerprint='a'.repeat(64),record={},envelope={};
+ const f=fixture(()=>({record,envelope,keyFingerprint:fingerprint}),{supervisor:{observe(r,e,now,key){assert.equal(r,record);assert.equal(e,envelope);assert.equal(now,1000);assert.equal(key,fingerprint);return {state:'healthy',configuredKeyLifecycleVerified:true}},poll(){}}});
+ const result=await f.sampler.sample();assert.equal(result.outcome,'observed');assert.equal(result.evidence.configuredKeyLifecycleVerified,true);
+});
+test('a09 async monitoring invalid clock settles without accepting observation',async()=>{
+ const f=fixture(()=>({record:{},envelope:{}}),{clock:()=>{throw Error('private-clock')}});
+ const r=await f.sampler.sample();assert.equal(r.outcome,'invalid_observation');assert.equal(r.evidence.state,'unknown');assert.equal(f.counts().observations,0);assert.doesNotMatch(JSON.stringify(r),/private/);
+});
+test('a09 async monitoring regressing monotonic clock rejects observation',async()=>{
+ let now=100;const f=fixture(()=>{now=99;return {record:{},envelope:{}}},{monotonic:()=>now});
+ const r=await f.sampler.sample();assert.equal(r.outcome,'invalid_observation');assert.equal(f.counts().observations,0);
+});
