@@ -121,6 +121,53 @@ export function validatePortfolioPage(value:unknown,limit:number,offset:number){
   return {items:page.items.slice(0,limit),hasMore:page.items.length>limit,summary:page.summary,snapshot:page.snapshot};
 }
 
+// The detail query and its contribution page share a repeatable-read snapshot.
+function detailRecord(value:unknown):Record<string,unknown>{
+  if(!value||typeof value!=='object'||Array.isArray(value))throw Error('invalid portfolio detail projection');
+  return value as Record<string,unknown>;
+}
+function detailAmount(value:unknown):bigint{
+  if(typeof value!=='string'||!/^(?:0|[1-9][0-9]*)$/.test(value))throw Error('invalid portfolio detail projection');
+  return BigInt(value);
+}
+function detailUuid(value:unknown):string{
+  if(typeof value!=='string'||!uuidPattern.test(value))throw Error('invalid portfolio detail projection');
+  return value.toLowerCase();
+}
+export function validatePortfolioHolding(value:unknown,listingId:string,versionId?:string){
+  const h=detailRecord(value);
+  if(detailUuid(h.id)!==detailUuid(listingId)||
+    (versionId!==undefined&&detailUuid(h.listing_version_id)!==detailUuid(versionId)))
+    throw Error('invalid portfolio detail projection');
+  detailUuid(h.listing_version_id);
+  const gross=detailAmount(h.contributed_cents),refund=detailAmount(h.refunded_cents);
+  if(gross===0n||refund>gross||typeof h.contribution_count!=='number'||
+    !Number.isSafeInteger(h.contribution_count)||h.contribution_count<1)
+    throw Error('invalid portfolio detail projection');
+  return h;
+}
+export function validatePortfolioContributions(holding:unknown,value:unknown,limit:number,offset:number){
+  const h=detailRecord(holding),page=detailRecord(value);
+  const gross=detailAmount(h.contributed_cents),refund=detailAmount(h.refunded_cents),count=h.contribution_count;
+  if(typeof count!=='number'||!Number.isSafeInteger(count)||count<1||
+    !Number.isInteger(limit)||limit<1||limit>100||!Number.isInteger(offset)||offset<0||offset>100000||
+    !Array.isArray(page.items)||page.items.length!==Math.min(limit+1,Math.max(0,count-offset))||
+    typeof page.snapshot!=='string'||!/^[0-9a-f]{64}$/.test(page.snapshot))
+    throw Error('invalid portfolio detail projection');
+  const seen=new Set<string>();let pageGross=0n,pageRefund=0n;
+  for(const item of page.items){
+    const row=detailRecord(item),id=detailUuid(row.id);
+    detailUuid(row.ledger_transaction_id);
+    const g=detailAmount(row.amount_cents),r=detailAmount(row.refunded_cents);
+    if(seen.has(id)||g===0n||r>g)throw Error('invalid portfolio detail projection');
+    seen.add(id);pageGross+=g;pageRefund+=r;
+  }
+  if(pageGross>gross||pageRefund>refund||pageGross-pageRefund>gross-refund||
+    (offset===0&&page.items.length===count&&(pageGross!==gross||pageRefund!==refund)))
+    throw Error('invalid portfolio detail projection');
+  return {items:page.items.slice(0,limit),hasMore:page.items.length>limit,snapshot:page.snapshot};
+}
+
 // Every holdings query binds the authenticated party, never a request party id.
 const holdings = `SELECT l.id,l.status,v.name,v.id AS listing_version_id,
   coalesce(pr.derived_stage,0)::int AS stage,
@@ -215,7 +262,7 @@ export function registerInvestorRead(app: FastifyInstance, pool: Pool, verify: V
         version===undefined?[party,req.params.id]:[party,req.params.id,version]);
       if(!result.rowCount)throw new ApiError(404,'not_found');
       if(result.rowCount!==1)throw new ApiError(409,'portfolio_version_conflict');
-      const holding=result.rows[0];
+      const holding=validatePortfolioHolding(result.rows[0],req.params.id,version);
       const limit=Number(req.query.limit??100),offset=Number(req.query.offset??0);
       const records=await c.query(`WITH own AS MATERIALIZED (
         SELECT c.id,c.amount_cents::text,c.created_at,c.ledger_transaction_id,coalesce(r.amount_cents,0)::text AS refunded_cents
@@ -225,10 +272,10 @@ export function registerInvestorRead(app: FastifyInstance, pool: Pool, verify: V
         SELECT coalesce((SELECT jsonb_agg(to_jsonb(p) ORDER BY p.created_at DESC,p.id DESC) FROM page p),'[]'::jsonb) items,
           (SELECT ${digest('o','o.created_at DESC,o.id DESC')} FROM own o) snapshot`,
         [party,req.params.id,offset,limit+1,holding.listing_version_id]);
-      const row=records.rows[0];
+      const row=validatePortfolioContributions(holding,records.rows[0],limit,offset);
       const snapshot=createHash('sha256').update(JSON.stringify(holding)).update(':').update(row.snapshot).digest('hex');
       verifySnapshot(req.query.snapshot,snapshot);
-      return {...holding,contributions:row.items.slice(0,limit),hasMore:row.items.length>limit,snapshot};
+      return {...holding,contributions:row.items,hasMore:row.hasMore,snapshot};
     },{readOnlySnapshot:true});
   });
   app.get<{Params:{id:string};Querystring:{versionId?:string}}>('/api/v1/listings/:id/progress',{schema:{security,params,querystring:progressQuery}},async(req,reply)=>{

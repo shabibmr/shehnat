@@ -9,6 +9,8 @@ const actor={id:'user-1',account_type:'customer',party_id:party,permissions:['in
 const fingerprint='a'.repeat(64);
 const holding=(n=1,overrides={})=>({id:'00000000-0000-4000-8000-'+String(n).padStart(12,'0'),listing_version_id:id,status:'live',name:'Trade',contributed_cents:'1',refunded_cents:'0',...overrides});
 const projectedPage=(items,summary={contributedCents:String(items.length),refundedCents:'0',holdingCount:String(items.length),statusCounts:{live:String(items.length),completed:'0',other:'0'}})=>[{items,summary,snapshot:fingerprint}];
+const contribution=(n=1,overrides={})=>({id:'10000000-0000-4000-8000-'+String(n).padStart(12,'0'),ledger_transaction_id:party,amount_cents:'5000',refunded_cents:'0',created_at:'2026-12-14T05:00:00Z',...overrides});
+const detailHolding=(version=id,overrides={})=>({id,listing_version_id:version,name:'Trade',contributed_cents:'5000',refunded_cents:'0',contribution_count:1,...overrides});
 function poolFor(responses,queries=[],transactions=[]){
  const query=async(sql,args)=>{
   if(sql.includes('FROM users u LEFT JOIN parties'))return {rows:[actor],rowCount:1};
@@ -27,8 +29,8 @@ test('foreign portfolio detail is 404 and never reads journal references',async(
   try{const r=await app.inject({url:'/api/v1/me/portfolio/'+id,headers:{authorization:'Bearer a'}});assert.equal(r.statusCode,404);assert.equal(queries.length,1);assert.deepEqual(queries[0].args,[party,id]);}finally{await app.close();}
 });
 test('owned detail reads only the authenticated party contribution references',async()=>{
-  const queries=[];const app=await buildApp(config,poolFor([[{id,name:'Trade',listing_version_id:id}],[{items:[{id:'c-1',amount_cents:'5000',ledger_transaction_id:'j-1'}],snapshot:fingerprint}]],queries),verify);
-  try{const r=await app.inject({url:'/api/v1/me/portfolio/'+id,headers:{authorization:'Bearer a'}});assert.equal(r.statusCode,200);assert.deepEqual(queries[1].args,[party,id,0,101,id]);assert.match(queries[1].sql,/c.listing_version_id=\$5/);assert.equal(r.json().contributions[0].ledger_transaction_id,'j-1');assert.match(queries[1].sql,/c.party_id=\$1 AND c.listing_id=\$2/);}finally{await app.close();}
+  const queries=[];const app=await buildApp(config,poolFor([[detailHolding()],[{items:[contribution()],snapshot:fingerprint}]],queries),verify);
+  try{const r=await app.inject({url:'/api/v1/me/portfolio/'+id,headers:{authorization:'Bearer a'}});assert.equal(r.statusCode,200);assert.deepEqual(queries[1].args,[party,id,0,101,id]);assert.match(queries[1].sql,/c.listing_version_id=\$5/);assert.equal(r.json().contributions[0].ledger_transaction_id,party);assert.match(queries[1].sql,/c.party_id=\$1 AND c.listing_id=\$2/);}finally{await app.close();}
 });
 test('listing detail hides drafts and never returns an unavailable listing',async()=>{
   const queries=[];const app=await buildApp(config,poolFor([[{result:{}}],[]],queries),verify);
@@ -80,7 +82,7 @@ test('ambiguous historical portfolio versions fail closed before journal lookup'
 
 test('selected historical holding uses owned version and one read-only repeatable snapshot',async()=>{
  const queries=[],transactions=[];
- const app=await buildApp(config,poolFor([[{id,listing_version_id:party}],[{items:[{id:'c-1'}],snapshot:fingerprint}]],queries,transactions),verify);
+ const app=await buildApp(config,poolFor([[detailHolding(party)],[{items:[contribution()],snapshot:fingerprint}]],queries,transactions),verify);
  try{
   const response=await app.inject({url:'/api/v1/me/portfolio/'+id+'?versionId='+party,headers:{authorization:'Bearer a'}});
   assert.equal(response.statusCode,200,response.body);
@@ -143,5 +145,38 @@ test('portfolio HTTP rejects inconsistent producer data before disclosure',async
   const r=await app.inject({url:'/api/v1/me/portfolio',headers:{authorization:'Bearer a'}});
   assert.equal(r.statusCode,500,r.body);assert.equal(r.headers['cache-control'],'no-store');
   assert.doesNotMatch(r.body,/contributedCents|holdingCount/);
+ }finally{await app.close()}
+});
+
+import {validatePortfolioHolding,validatePortfolioContributions} from '../dist/investor-read.js';
+test('historical portfolio detail reconciles exact contribution values and bounded pages',()=>{
+ const h=detailHolding(party,{contribution_count:2,contributed_cents:'9007199254745993',refunded_cents:'2'});
+ const rows=[contribution(1,{amount_cents:'9007199254740993',refunded_cents:'2'}),contribution(2)];
+ const raw={items:rows,snapshot:fingerprint};
+ assert.deepEqual(validatePortfolioHolding(h,id,party),h);
+ assert.throws(()=>validatePortfolioHolding(h,id,id),/invalid portfolio detail projection/);
+ assert.deepEqual(validatePortfolioContributions(h,raw,1,0),{items:[rows[0]],hasMore:true,snapshot:fingerprint});
+ assert.deepEqual(validatePortfolioContributions(h,{items:[rows[1]],snapshot:fingerprint},1,1),{items:[rows[1]],hasMore:false,snapshot:fingerprint});
+ assert.deepEqual(validatePortfolioContributions(h,{items:[],snapshot:fingerprint},1,2),{items:[],hasMore:false,snapshot:fingerprint});
+ for(const bad of [{...raw,snapshot:'bad'},{...raw,items:[rows[0]]},{...raw,items:[rows[0],rows[0]]},
+  {...raw,items:[{...rows[0],ledger_transaction_id:'bad'},rows[1]]},
+  {...raw,items:[{...rows[0],refunded_cents:'9007199254740994'},rows[1]]},
+  {...raw,items:[{...rows[0],amount_cents:'9007199254740992'},rows[1]]}])
+  assert.throws(()=>validatePortfolioContributions(h,bad,2,0),/invalid portfolio detail projection/);
+});
+test('historical detail rejects wrong holding identity before querying contributions and rolls back',async()=>{
+ const queries=[],transactions=[];
+ const app=await buildApp(config,poolFor([[detailHolding(party)]],queries,transactions),verify);
+ try{
+  const r=await app.inject({url:'/api/v1/me/portfolio/'+id+'?versionId='+id,headers:{authorization:'Bearer a'}});
+  assert.equal(r.statusCode,500,r.body);assert.equal(r.headers['cache-control'],'no-store');
+  assert.equal(queries.length,1);assert.deepEqual(transactions,['BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY','ROLLBACK']);
+ }finally{await app.close()}
+});
+test('historical detail rejects invalid producer fingerprint before hashing or disclosure',async()=>{
+ const app=await buildApp(config,poolFor([[detailHolding()],[{items:[contribution()],snapshot:'bad'}]]),verify);
+ try{
+  const r=await app.inject({url:'/api/v1/me/portfolio/'+id,headers:{authorization:'Bearer a'}});
+  assert.equal(r.statusCode,500,r.body);assert.equal(r.headers['cache-control'],'no-store');assert.doesNotMatch(r.body,/ledger_transaction_id/);
  }finally{await app.close()}
 });
