@@ -1,5 +1,5 @@
 import 'package:shehnat_investor/api/api_client.dart';
-import 'package:shehnat_investor/models/json_read.dart';
+import 'package:shehnat_investor/features/discovery/data/approved_listing_page.dart';
 import 'package:shehnat_investor/models/records.dart';
 
 typedef DiscoveryFilters = ({
@@ -112,21 +112,15 @@ final class DiscoveryRepository {
       originCountryId: filters.origin,
       destinationCountryId: filters.destination,
     );
-    final rows = ListingSummary.listFromJson(json);
-    final more = reqBool(json, 'hasMore');
-    // Match the merged /listings exact category and country predicates.
-    // Free-text matching remains server-owned (it includes metadata names).
+    final (rows, more) = readApprovedListingPage(json);
+    // Reuse A01's exact server predicates; free-text matching remains
+    // server-owned because the result does not include all metadata names.
     bool matches(String? selected, String actual) =>
         selected == null || selected.toLowerCase() == actual.toLowerCase();
-    if (rows.length > 100 ||
-        (more && rows.isEmpty) ||
-        rows.map((row) => row.id.toLowerCase()).toSet().length != rows.length ||
-        rows.any((row) => row.id.isEmpty ||
-            !matches(filters.category, row.categoryId) ||
-            !matches(filters.origin, row.originCountryId) ||
-            !matches(filters.destination, row.destinationCountryId))) {
-      // Invalidate previous results on continuation instead of retaining an
-      // internally inconsistent collection under the selected filters.
+    if (rows.any((row) =>
+        !matches(filters.category, row.categoryId) ||
+        !matches(filters.origin, row.originCountryId) ||
+        !matches(filters.destination, row.destinationCountryId))) {
       throw ApiException(409, 'discovery_page_changed');
     }
     return (rows, more);

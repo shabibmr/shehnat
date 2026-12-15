@@ -73,7 +73,7 @@ final class ParticipationBloc
     if (!_canDispatch() || !current.accepted ||
         !data.eligible ||
         !data.wallet.financialExecutionEnabled ||
-        data.wallet.currency != 'USD' ||
+        !data.validWallet ||
         data.detail.listing.id != listingId) {
       return;
     }
@@ -100,11 +100,18 @@ final class ParticipationBloc
     }
   }
 
-  Future<void> _clearIfMatching(String accountId, PendingContribution intent) async {
+  bool _matches(PendingContribution? stored, PendingContribution intent) =>
+      stored != null && stored.key == intent.key &&
+      stored.amountCents == intent.amountCents && stored.review == intent.review;
+
+  Future<PendingContribution?> _clearIfMatching(String accountId, PendingContribution intent) async {
     final saved = await _store.read(accountId, listingId);
-    if (saved != null && saved.key == intent.key && saved.amountCents == intent.amountCents && saved.review == intent.review) {
-      await _store.clear(accountId, listingId);
+    if (_closing || !_sessionIsCurrent() || !_matches(saved, intent)) {
+      return saved;
     }
+    await _store.clear(accountId, listingId);
+    // A successful delete is not proof that the recovery record is absent.
+    return _store.read(accountId, listingId);
   }
 
   Future<void> _confirmLocked(ParticipationContext data, ParticipationState current, Emitter<ParticipationState> emit) async {
@@ -119,7 +126,6 @@ final class ParticipationBloc
     final intent = existing ?? PendingContribution(amountCents: amount, key: newContributionKey(),review:current.review);
     emit(ParticipationSubmitting(reviewAmount: amount, pending: intent));
 
-    var durable = existing != null;
     var dispatched = false;
     var savedBeforeDispatch = false;
     PendingContribution? retained = existing;
@@ -131,8 +137,7 @@ final class ParticipationBloc
         emit(const ParticipationDraft(error:'The saved request is no longer present. Refresh before making another contribution.'));
         return;
       }
-      if (saved != null &&
-          (saved.key != intent.key || saved.amountCents != intent.amountCents || saved.review != intent.review)) {
+      if (saved != null && !_matches(saved, intent)) {
         emit(ParticipationDraft(
           pending: saved,
           reviewAmount: saved.amountCents,
@@ -141,24 +146,60 @@ final class ParticipationBloc
         return;
       }
       if (existing == null && saved == null) {
-        if (data.detail.status != 'live' ||
-            !RegExp(r'^[1-9][0-9]{0,9}$').hasMatch(amount) ||
-            validateContribution(amount, data.wallet.walletBalanceCents,
-                data.detail.remainingCents,
-                data.detail.listing.minimumInvestmentCents) != null) {
-          emit(ParticipationDraft(
-            reviewAmount: amount,
-            review: intent.review,
-            error: 'Review the current funding limits before confirming.',
-          ));
+        // Refresh server-owned constraints inside the command lock before a
+        // new durable intent. The server transaction still owns final checks.
+        final fresh = await InvestorReadRepository(_api).participation(listingId, _store);
+        if (emit.isDone || _closing || !_sessionIsCurrent()) return;
+        if (fresh.account.id != data.account.id ||
+            fresh.party.id != data.party.id ||
+            !_canDispatch() || !fresh.eligible ||
+            !fresh.validWallet || !fresh.wallet.financialExecutionEnabled) {
+          emit(ParticipationDraft(reviewAmount: amount, review: intent.review,
+            error: 'Verification, permissions or funding availability changed. Refresh before confirming.'));
+          return;
+        }
+        if (fresh.pending case final savedDuringRefresh?) {
+          emit(ParticipationDraft(reviewAmount: savedDuringRefresh.amountCents,
+            review: savedDuringRefresh.review, pending: savedDuringRefresh,
+            error: 'An existing contribution must be reviewed before retrying.'));
+          return;
+        }
+        if (fresh.detail.review != intent.review) {
+          emit(const ParticipationDraft(error: 'Approved terms changed. Review the contribution again.'));
+          return;
+        }
+        final limitError = validateContribution(amount, fresh.wallet.walletBalanceCents,
+            fresh.detail.remainingCents, fresh.detail.listing.minimumInvestmentCents);
+        if (fresh.detail.status != 'live' || limitError != null) {
+          emit(ParticipationDraft(reviewAmount: amount, review: intent.review,
+            error: limitError ?? 'Funding is no longer open. Refresh before confirming.'));
           return;
         }
       }
-      durable = durable || saved != null;
-      retained = durable ? intent : null;
-      if (saved == null) await _store.write(data.account.id, listingId, intent);
-      durable = true;
-      retained = intent;
+      retained = saved;
+      if (saved == null) {
+        // A successful platform write alone is not proof that the recovery
+        // record is available. Keep uncertainty local; never dispatch until
+        // a read-back verifies the complete intent under the command lock.
+        retained = intent;
+        try {
+          await _store.write(data.account.id, listingId, intent);
+        } catch (_) {
+          // A storage write can commit before reporting a failure. Reconcile
+          // what is actually saved without dispatching any money command.
+          try {
+            retained = await _store.read(data.account.id, listingId);
+          } catch (_) {
+            // Keep the attempted key if storage cannot be read either.
+          }
+          rethrow;
+        }
+        final persisted = await _store.read(data.account.id, listingId);
+        retained = persisted;
+        if (!_matches(persisted, intent)) {
+          throw const FormatException('Contribution recovery record could not be verified');
+        }
+      }
       if (emit.isDone || _closing || !_sessionIsCurrent()) return;
       if (!_canDispatch()) {
         emit(ParticipationDraft(reviewAmount:amount,pending:intent,error:'Verification or permissions changed. Refresh access before retrying.'));
@@ -172,6 +213,9 @@ final class ParticipationBloc
           receipt.journalId.trim().isEmpty) {
         throw const FormatException('Incomplete contribution receipt');
       }
+      // A response arriving after the route/session has retired was not
+      // presented to the investor. Preserve the durable key for recovery.
+      if (emit.isDone || _closing || !_sessionIsCurrent()) return;
       // Cleanup failure cannot invalidate a confirmed server receipt.
       try {
         await _clearIfMatching(data.account.id, intent);
@@ -184,14 +228,13 @@ final class ParticipationBloc
           const {'funding_rejected','insufficient_funds','investment_review_changed','financial_execution_disabled'}.contains(error.code);
       if (definitive) {
         try {
-          await _clearIfMatching(data.account.id, intent);
-          retained = null;
+          retained = await _clearIfMatching(data.account.id, intent);
         } catch (_) {}
       }
       if (!emit.isDone && !_closing && _sessionIsCurrent()) {
         emit(ParticipationDraft(
-          reviewAmount: amount,
-          review: intent.review,
+          reviewAmount: retained?.amountCents ?? amount,
+          review: retained == null ? intent.review : retained.review,
           pending: retained,
           error: participationError(error),
           accepted: false,

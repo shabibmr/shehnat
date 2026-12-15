@@ -4,6 +4,7 @@ import 'package:shehnat_investor/features/activity/data/account_activity.dart';
 import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/api/support_reference.dart';
 import 'package:shehnat_investor/models/json_read.dart';
+import 'package:shehnat_investor/features/discovery/data/approved_listing_page.dart';
 import 'package:shehnat_investor/models/records.dart';
 import 'package:shehnat_investor/participation/submission.dart';
 
@@ -11,6 +12,7 @@ class ListingDetail {
   ListingDetail.fromJson(Map<String, dynamic> json)
     : listing = ListingSummary.fromJson(json),
       status = reqString(json, 'status'),
+      listingNumber = optString(json, 'listing_number'),
       approvedVersionId = reqString(json, 'approved_version_id'),
       origin = reqString(json, 'origin_name'),
       destination = reqString(json, 'destination_name'),
@@ -27,7 +29,41 @@ class ListingDetail {
       remainingCents,
       ruleCode;
   final int ruleRevision;
+  final String? listingNumber;
   InvestmentReview get review=>InvestmentReview(approvedVersionId,ruleCode,ruleRevision);
+}
+
+/// Separately authorized current funding projection. Required capital is not
+/// evidence of an actual source payment or a pinned investment revision.
+final class CurrentFundingAllocation {
+  CurrentFundingAllocation.fromJson(Map<String, dynamic> json)
+    : progress = FundingProgress.fromJson(json),
+      depositWaived = reqBool(json, 'deposit_waived'),
+      treasuryStandInCents = optString(json, 'stand_in_cents') {
+    final target = BigInt.parse(progress.targetCents);
+    final raised = BigInt.parse(progress.raisedCents);
+    final remaining = BigInt.parse(progress.remainingCents);
+    final deposit = BigInt.parse(progress.managerDepositCents);
+    final standIn = treasuryStandInCents == null
+        ? null : BigInt.tryParse(treasuryStandInCents!);
+    final difference = target - raised;
+    if (progress.id.trim().isEmpty || progress.status.trim().isEmpty ||
+        target <= BigInt.zero || raised < BigInt.zero ||
+        remaining != (difference < BigInt.zero ? BigInt.zero : difference) ||
+        deposit < BigInt.zero || deposit > target ||
+        (depositWaived && (deposit != BigInt.zero || standIn == null ||
+            standIn <= BigInt.zero || standIn > target)) ||
+        (!depositWaived && (deposit <= BigInt.zero || treasuryStandInCents != null))) {
+      throw const FormatException('Invalid funding allocation');
+    }
+    if (treasuryStandInCents != null) {
+      reqCents(json, 'stand_in_cents');
+    }
+  }
+
+  final FundingProgress progress;
+  final bool depositWaived;
+  final String? treasuryStandInCents;
 }
 
 class Holding {
@@ -41,7 +77,7 @@ class Holding {
       count = reqInt(json, 'contribution_count'),
       stage = reqInt(json, 'stage'),
       lastContributionAt = reqString(json, 'last_contribution_at') {
-    if (id.isEmpty || (versionId != null && versionId!.isEmpty) || count <= 0 ||
+    if (id.trim().isEmpty || (versionId != null && versionId!.trim().isEmpty) || count <= 0 ||
         BigInt.parse(contributedCents) <= BigInt.zero ||
         BigInt.parse(refundedCents) < BigInt.zero ||
         BigInt.parse(refundedCents) > BigInt.parse(contributedCents)) {
@@ -150,6 +186,9 @@ class PortfolioData {
       throw ApiException(409, 'financial_snapshot_changed');
     }
     final total = summary;
+    if (snapshot != null && total == null) {
+      throw const FormatException('Missing portfolio snapshot summary');
+    }
     if (total == null) return;
     final end = BigInt.from(offset) + BigInt.from(items.length);
     final count = BigInt.parse(total.holdingCount);
@@ -485,6 +524,12 @@ class ParticipationContext {
   final Account account;
   final Party party;
   final PendingContribution? pending;
+  // Spendable balance and holds are distinct ledger accounts.
+  // A withdrawal-only restriction is not an investment permission.
+  bool get validWallet => wallet.currency == 'USD' &&
+      [wallet.walletBalanceCents, wallet.withdrawalHoldCents,
+        wallet.complianceHoldCents].every((amount) =>
+          RegExp(r'^(0|[1-9][0-9]*)$').hasMatch(amount));
   bool get eligible =>
       account.accountType=='customer' && account.partyId==party.id &&
       account.permissions.contains('investment.create') &&
@@ -523,10 +568,43 @@ final class InvestorReadRepository {
   final InvestorApi _api;
 
   Future<List<ListingSummary>> listings() async =>
-      ListingSummary.listFromJson(await _api.listings());
+      readApprovedListingPage(await _api.listings()).$1;
 
   Future<ListingDetail> listing(String id) async =>
-      ListingDetail.fromJson(await _api.listingDetail(id));
+      _ownedListingDetail(id, await _api.listingDetail(id));
+
+  // Bind the server projection to the route before displaying its terms or
+  // loading any durable contribution intent for that listing.
+  ListingDetail _ownedListingDetail(String id, Map<String, dynamic> json) {
+    final detail = ListingDetail.fromJson(json);
+    if (detail.listing.id.toLowerCase() != id.toLowerCase() ||
+        detail.listing.id.trim().isEmpty ||
+        detail.approvedVersionId.trim().isEmpty ||
+        detail.ruleCode.trim().isEmpty || detail.ruleRevision < 1) {
+      throw const FormatException('Invalid approved listing identity');
+    }
+    // The merged detail contract returns net raised capital and
+    // greatest(target - raised, 0). Do not present contradictory limits.
+    final target = BigInt.parse(detail.listing.fundingTargetCents);
+    final raised = BigInt.parse(detail.raisedCents);
+    final remaining = BigInt.parse(detail.remainingCents);
+    final minimum = BigInt.parse(detail.listing.minimumInvestmentCents);
+    final difference = target - raised;
+    if (target <= BigInt.zero || minimum <= BigInt.zero || minimum > target ||
+        raised < BigInt.zero ||
+        remaining != (difference < BigInt.zero ? BigInt.zero : difference)) {
+      throw const FormatException('Invalid approved listing funding amounts');
+    }
+    return detail;
+  }
+
+  Future<CurrentFundingAllocation> fundingAllocation(String id) async {
+    final result = CurrentFundingAllocation.fromJson(await _api.funding(id));
+    if (result.progress.id.toLowerCase() != id.toLowerCase()) {
+      throw const FormatException('Funding allocation does not match requested listing');
+    }
+    return result;
+  }
 
   Future<WalletSnapshot> wallet() async =>
       WalletSnapshot.fromJson(await _api.wallet());
@@ -579,7 +657,7 @@ final class InvestorReadRepository {
       _api.party(),
     ]);
     return ParticipationContext(
-      ListingDetail.fromJson(values[0]),
+      _ownedListingDetail(id, values[0]),
       WalletSnapshot.fromJson(values[1]),
       account,
       Party.fromJson(values[2]),
