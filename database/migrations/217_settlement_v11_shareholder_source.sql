@@ -64,7 +64,7 @@ BEGIN
   OR f.requested_by IS NOT DISTINCT FROM c.created_by OR t.created_by IS DISTINCT FROM c.created_by
   OR t.kind IS DISTINCT FROM 'listing_treasury_funding' OR t.status IS DISTINCT FROM 'posted'
   OR t.reference IS DISTINCT FROM f.id::text OR t.reverses_transaction_id IS NOT NULL
-  OR t.idempotency_key IS DISTINCT FROM CASE WHEN f.request_type='waiver_stand_in' THEN 'waiver:'||v.id::text ELSE 'treasury:'||f.id::text END
+  OR t.idempotency_key IS DISTINCT FROM (CASE WHEN f.request_type='waiver_stand_in' THEN 'waiver:'||v.id::text ELSE 'treasury:'||f.id::text END)
   OR NOT EXISTS(SELECT 1 FROM public.ledger_accounts a WHERE a.id=c.source_account_id AND a.code='platform:treasury' AND a.kind='treasury' AND a.party_id IS NULL AND a.listing_id IS NULL AND a.currency_code='USD')
   OR (SELECT count(*) FROM public.contributions z WHERE z.funding_request_id=f.id)<>1
   OR (SELECT count(*) FROM public.ledger_entries z WHERE z.transaction_id=t.id)<>2
@@ -106,7 +106,7 @@ BEGIN
   sources:=sources||jsonb_build_array(jsonb_build_object('requestId',f.id,'type',f.request_type,'contributionId',c.id,'journalId',t.id,'amountCents',c.amount_cents::text,'actorId',c.created_by));
  END LOOP;
  IF total<=0 OR treasury_total<=0 OR total IS DISTINCT FROM (d.evidence->>'capitalCents')::numeric
- OR waiver_count<>CASE WHEN sh.stand_in_cents IS NULL THEN 0 ELSE 1 END
+ OR waiver_count<>(CASE WHEN sh.stand_in_cents IS NULL THEN 0 ELSE 1 END)
  OR EXISTS(SELECT 1 FROM public.funding_requests f WHERE f.listing_id=d.listing_id AND f.status='executed' AND NOT EXISTS(SELECT 1 FROM public.contributions z WHERE z.funding_request_id=f.id))
  THEN RAISE EXCEPTION 'incomplete shareholder capital source' USING ERRCODE='23514'; END IF;
  result:=jsonb_build_object('diagnosticId',d.id,'listingId',d.listing_id,'listingVersionId',v.id,
