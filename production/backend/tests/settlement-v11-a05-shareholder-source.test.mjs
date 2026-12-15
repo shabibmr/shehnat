@@ -108,6 +108,19 @@ test('A05 genuine shareholder waiver funding, original weights and blocked v1.1 
   const acl=(await owner.query("SELECT prosecdef,provolatile,proconfig,has_function_privilege('shehnat_api_trade',oid,'EXECUTE') trade FROM pg_proc WHERE oid='public.v11_shareholder_settlement_source(uuid)'::regprocedure")).rows[0];
   assert.equal(acl.prosecdef,false);assert.equal(acl.provolatile,'s');assert.equal(acl.trade,false);
   assert.deepEqual(acl.proconfig,['search_path=pg_catalog, public, pg_temp']);
+  const publicAcl=(await owner.query("SELECT EXISTS(SELECT 1 FROM pg_proc p CROSS JOIN LATERAL aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE p.oid='public.v11_shareholder_settlement_source(uuid)'::regprocedure AND a.grantee=0 AND a.privilege_type='EXECUTE') allowed")).rows[0];
+  assert.equal(publicAcl.allowed,false);
+  // Actual inverse of the posted waiver journal, inside a disposable rollback only.
+  // A generic reversal must never remain a valid original contribution source.
+  await tx.query('BEGIN');
+  try {
+   const inverse=(await tx.query("SELECT jsonb_agg(jsonb_build_object('account_id',account_id,'amount_cents',(-amount_cents)::text) ORDER BY account_id) lines FROM public.ledger_entries WHERE transaction_id=$1",[found.receipt.journalId])).rows[0].lines;
+   assert.equal(inverse.length,2);
+   await tx.query("SELECT public.ledger_post('generic_reversal',$1,$2::jsonb,$3,NULL,$4,$5)",['a05-waiver-inverse:'+randomUUID(),JSON.stringify(inverse),funding.id,f.checker_id,found.receipt.journalId]);
+   await assert.rejects(readSource(tx),e=>['40001','23514'].includes(e.code));
+  } finally {await tx.query('ROLLBACK');}
+  assert.deepEqual(await readSource(owner),source);
+
 
   assert.equal(candidate.financialRuleVersionId,found.receipt.ruleVersionId);assert.equal(candidate.termsHash,found.receipt.termsHash);
   assert.equal(candidate.ruleParametersHash,found.receipt.ruleParametersHash);

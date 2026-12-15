@@ -107,7 +107,7 @@ BEGIN
  END LOOP;
  IF total<=0 OR treasury_total<=0 OR total IS DISTINCT FROM (d.evidence->>'capitalCents')::numeric
  OR waiver_count<>(CASE WHEN sh.stand_in_cents IS NULL THEN 0 ELSE 1 END)
- OR EXISTS(SELECT 1 FROM public.funding_requests f WHERE f.listing_id=d.listing_id AND f.status='executed' AND NOT EXISTS(SELECT 1 FROM public.contributions z WHERE z.funding_request_id=f.id))
+ OR EXISTS(SELECT 1 FROM public.funding_requests fr WHERE fr.listing_id=d.listing_id AND fr.status='executed' AND NOT EXISTS(SELECT 1 FROM public.contributions z WHERE z.funding_request_id=fr.id))
  THEN RAISE EXCEPTION 'incomplete shareholder capital source' USING ERRCODE='23514'; END IF;
  result:=jsonb_build_object('diagnosticId',d.id,'listingId',d.listing_id,'listingVersionId',v.id,
  'approvalRequestId',sh.approval_request_id,'financialRuleVersionId',rule.id,'candidateHash',x.candidate_hash,
