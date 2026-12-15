@@ -30,6 +30,16 @@ export function validateStaffCommentPage(value:unknown,limit:number,before?:stri
  if(next!==null&&(!id(next)||items.length!==limit||next!==items.at(-1)?.id))return fail();
  return {items,nextBefore:next};
 }
+/** Validate write receipts before commit. A trusted application identity, when
+ * available from an authorized same-transaction lookup, must match exactly.
+ * The approval request UUID must never be used as the application UUID.
+ */
+export function validateStaffCommentReceipt(value:unknown,expectedVisibility:'internal'|'participant',expectedApplicationId?:string){
+ if(!value||typeof value!=='object'||Array.isArray(value))throw new ApiError(503,'comment_unavailable');
+ const v=value as Record<string,unknown>;
+ if(!id(v.id)||!id(v.applicationId)||v.visibility!==expectedVisibility||!dateValue(v.createdAt)||(expectedApplicationId!==undefined&&(!id(expectedApplicationId)||v.applicationId!==expectedApplicationId)))throw new ApiError(503,'comment_unavailable');
+ return {id:v.id,applicationId:v.applicationId,visibility:expectedVisibility,createdAt:v.createdAt};
+}
 export function registerStaffApplicationComments(app:FastifyInstance,pool:Pool,verify:Verify){
  const path='/api/v1/staff/approvals/:id/comments';
  app.get<{Params:{id:string};Querystring:{before?:string;limit?:string}}>(path,{schema:{security,params:obj({id:uuid}),querystring:{type:'object',additionalProperties:false,properties:{before:uuid,limit:{type:'string',pattern:'^([1-9]|[1-4][0-9]|50)$'}}},response:{200:obj({items:{type:'array',items:obj({id:uuid,body:{type:'string'},visibility,authoredByMe:{type:'boolean'},createdAt:date})},nextBefore:{anyOf:[uuid,{type:'null'}]}})}}},async(req,reply)=>{
@@ -46,9 +56,8 @@ export function registerStaffApplicationComments(app:FastifyInstance,pool:Pool,v
   if(!validDatabaseText(req.body.body)||!req.body.body.trim())throw new ApiError(400,'invalid_request');
   try{return await tx(pool,async c=>{
    const {rows}=await c.query('SELECT public.add_staff_application_comment($1,$2,$3,$4,$5,$6,$7) result',[a.id,req.params.id,req.body.version,req.body.visibility,req.body.body,key,req.id]);
-   const v=rows[0]?.result;
-   if(rows.length!==1||!v||typeof v!=='object'||!id(v.id)||!id(v.applicationId)||v.visibility!==req.body.visibility||!dateValue(v.createdAt))throw new ApiError(503,'comment_unavailable');
-   return {id:v.id,applicationId:v.applicationId,visibility:v.visibility,createdAt:v.createdAt};
+   if(rows.length!==1)throw new ApiError(503,'comment_unavailable');
+   return validateStaffCommentReceipt(rows[0].result,req.body.visibility);
   })}catch(e){mapError(e)}
  });
 }
