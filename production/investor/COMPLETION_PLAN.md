@@ -531,6 +531,8 @@ Illustrative synthetic USD statement: opening $1,000; deposit +$2,000; contribut
 
 ## Batch 11 — Demo Investor experience
 
+**Removed by owner decision (2026-12-15):** the Investor Demo app is no longer needed and was deleted from the repo in PR #163, together with its CI workflow. B11-01–14 and G07 Demo no longer apply. The plan below is kept for the record.
+
 **Objective:** Deliver a complete demonstration experience without creating any pathway between simulated and real financial activity.
 
 **Proposed branch:** `feat/investor-demo-completion`
