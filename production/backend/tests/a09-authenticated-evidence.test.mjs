@@ -196,3 +196,45 @@ test('a09 provenance rejects mutable source references even if signed',t=>{
  const x=provenanceFixture(t);x.policy.workflowRevision='main';x.record.workflowRevision='main';
  assert.throws(()=>verifyArtifactProvenance(x.args()),/PROVENANCE_POLICY/);
 });
+
+const lifecycleEntry=(anchor,kind,now,overrides={})=>({anchor,kinds:[kind],validFromMs:now-10000,validUntilMs:now+10000,revokedAtMs:null,...overrides});
+function lifecycleSupply(args){
+ const {audit,reproduction}=args.trustPolicy,now=args.input.now;
+ return {...args,trustPolicy:{...args.trustPolicy,trustEntries:[lifecycleEntry(audit,'audit',now),lifecycleEntry(reproduction,'reproduction',now)],keyFingerprints:{audit:audit.spkiSha256,reproduction:reproduction.spkiSha256}}};
+}
+test('a09 audit and reproduction lifecycle verifies full fixture and fails closed despite valid pins',t=>{
+ const args=lifecycleSupply(signedFixture(t).args()),r=verifyAuthenticatedSupplyChain(args);
+ assert.equal(r.auditSigner.configuredKeyLifecycleVerified,true);assert.equal(r.reproductionSigner.configuredKeyLifecycleVerified,true);
+ for(const i of [0,1]){
+  const entry=args.trustPolicy.trustEntries[i];
+  for(const [overrides,error] of [[{revokedAtMs:args.input.now},/TRUST_REVOKED/],[{validUntilMs:args.input.now},/TRUST_EXPIRED/],[{kinds:['alert-receipt']},/TRUST_PURPOSE/]]){
+   args.trustPolicy.trustEntries[i]={...entry,...overrides};assert.throws(()=>verifyAuthenticatedSupplyChain(args),error);
+  }
+  args.trustPolicy.trustEntries[i]=entry;
+ }
+ args.trustPolicy.keyFingerprints.audit='0'.repeat(64);assert.throws(()=>verifyAuthenticatedSupplyChain(args),/TRUST_UNKNOWN_KEY/);
+ args.trustPolicy.trustEntries=null;assert.throws(()=>verifyAuthenticatedSupplyChain(args),/TRUST_ENTRIES/);
+});
+test('a09 lifecycle audit rotation and signer separation remain enforced',t=>{
+ const args=lifecycleSupply(signedFixture(t).args()),next=identity('audit'),now=args.input.now;
+ args.trustPolicy.trustEntries.push(lifecycleEntry(next.anchor,'audit',now));
+ args.trustPolicy.keyFingerprints.audit=next.anchor.spkiSha256;args.envelopes.audit=envelope(next,'audit',args.input.audit);
+ assert.equal(verifyAuthenticatedSupplyChain(args).auditSigner.spkiSha256,next.anchor.spkiSha256);
+ const other=identity('builder');args.trustPolicy.trustEntries.push(lifecycleEntry(other.anchor,'audit',now));
+ args.trustPolicy.keyFingerprints.audit=other.anchor.spkiSha256;args.envelopes.audit=envelope(other,'audit',args.input.audit);
+ assert.throws(()=>verifyAuthenticatedSupplyChain(args),/SIGNER_SEPARATION/);
+});
+test('a09 OS advisory lifecycle forbids pinned fallback',t=>{
+ const x=osFixture(t),args=x.args(),anchor=args.scannerPolicy.anchor;
+ args.supplyChain=lifecycleSupply(args.supplyChain);
+ Object.assign(args.scannerPolicy,{trustEntries:[lifecycleEntry(anchor,'os-advisory',args.nowMs)],keyFingerprint:anchor.spkiSha256});
+ assert.equal(verifyAuthenticatedOsAdvisories(args).osAdvisorySigner.configuredKeyLifecycleVerified,true);
+ args.scannerPolicy.trustEntries[0].revokedAtMs=args.nowMs;assert.throws(()=>verifyAuthenticatedOsAdvisories(args),/TRUST_REVOKED/);
+});
+test('a09 artifact provenance lifecycle forbids pinned fallback',t=>{
+ const x=provenanceFixture(t),args=x.args(),anchor=args.policy.anchor;
+ args.supplyChain=lifecycleSupply(args.supplyChain);
+ Object.assign(args.policy,{trustEntries:[lifecycleEntry(anchor,'artifact-provenance',args.nowMs)],keyFingerprint:anchor.spkiSha256});
+ assert.equal(verifyArtifactProvenance(args).provenanceSigner.configuredKeyLifecycleVerified,true);
+ args.policy.trustEntries[0].validUntilMs=args.nowMs;assert.throws(()=>verifyArtifactProvenance(args),/TRUST_EXPIRED/);
+});

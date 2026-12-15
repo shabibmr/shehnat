@@ -1,7 +1,7 @@
 /** Offline signed build identity verification; does not contact a CI provider. */
 import {createHash} from 'node:crypto';
 import {readFileSync,openSync,closeSync,fstatSync,constants} from 'node:fs';
-import {authenticateRecord,verifyAuthenticatedSupplyChain} from './a09-authenticated-evidence.mjs';
+import {createConfiguredEvidenceAuthenticator,verifyAuthenticatedSupplyChain} from './a09-authenticated-evidence.mjs';
 const check=(ok,code)=>{if(!ok)throw Error(code)};
 const sha=v=>typeof v==='string'&&/^[a-f0-9]{40}$/.test(v);
 const digest=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
@@ -19,7 +19,7 @@ export function verifyArtifactProvenance({supplyChain,record,envelope,policy,wor
  check(sha(policy.workflowRevision)&&sha(policy.sourceRevision)&&digest(policy.workflowSha256)&&digest(policy.builderImageSha256)&&integerId(policy.runId)&&integerId(policy.runAttempt),'PROVENANCE_POLICY');
  check(Number.isSafeInteger(nowMs)&&nowMs>=0&&Number.isSafeInteger(maxAgeMs)&&maxAgeMs>0&&maxAgeMs<=86400000,'PROVENANCE_AGE');
  const signedEnvelope={payload:envelope?.payload,signature:envelope?.signature};
- const signer=authenticateRecord({kind:'artifact-provenance',record,envelope:signedEnvelope,anchor:policy.anchor});
+ const signer=createConfiguredEvidenceAuthenticator(policy)({kind:'artifact-provenance',record,envelope:signedEnvelope,keyFingerprint:policy.keyFingerprint,nowMs});
  const signed=JSON.parse(Buffer.from(signedEnvelope.payload,'base64url').toString('utf8')).record;
  const base=verifyAuthenticatedSupplyChain({...supplyChain,input:{...supplyChain.input,now:nowMs,maxAgeMs}});
  check([base.auditSigner,base.reproductionSigner].every(s=>s.signerId!==signer.signerId&&s.spkiSha256!==signer.spkiSha256),'PROVENANCE_SIGNER_SEPARATION');

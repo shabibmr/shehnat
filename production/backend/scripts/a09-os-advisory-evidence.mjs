@@ -1,7 +1,7 @@
 /** Authenticated OS advisory reports, not scanner execution or provider trust.
  * Expected scanner identity and digests must originate outside the evidence.
  */
-import {authenticateRecord,verifyAuthenticatedSupplyChain} from './a09-authenticated-evidence.mjs';
+import {createConfiguredEvidenceAuthenticator,verifyAuthenticatedSupplyChain} from './a09-authenticated-evidence.mjs';
 import {parseDpkgInventory} from './installed-artifact-inventory.mjs';
 const check=(ok,code)=>{if(!ok)throw Error(code)};
 const hex=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
@@ -15,7 +15,7 @@ export function verifyAuthenticatedOsAdvisories({supplyChain,report,envelope,sca
  check(scannerPolicy&&id(scannerPolicy.scannerId)&&hex(scannerPolicy.scannerSha256)&&hex(scannerPolicy.advisoryDbSha256),'OS_POLICY');
  check(Number.isSafeInteger(nowMs)&&nowMs>=0&&Number.isSafeInteger(maxAgeMs)&&maxAgeMs>0&&maxAgeMs<=86400000,'OS_AGE_POLICY');
  // Accept data from the signed canonical bytes only, not mutable caller objects.
- const signer=authenticateRecord({kind:'os-advisory',record:report,envelope,anchor:scannerPolicy.anchor});
+ const signer=createConfiguredEvidenceAuthenticator(scannerPolicy)({kind:'os-advisory',record:report,envelope,keyFingerprint:scannerPolicy.keyFingerprint,nowMs});
  const record=JSON.parse(Buffer.from(envelope.payload,'base64url').toString('utf8')).record;
  const base=verifyAuthenticatedSupplyChain({...supplyChain,input:{...supplyChain.input,now:nowMs,maxAgeMs}});
  check([base.auditSigner,base.reproductionSigner].every(s=>s.signerId!==signer.signerId&&s.spkiSha256!==signer.spkiSha256),'OS_SIGNER_SEPARATION');

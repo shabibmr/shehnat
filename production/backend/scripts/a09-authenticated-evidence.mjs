@@ -2,6 +2,7 @@
  * No assertion of actual independent builders, trusted timestamps, or release readiness.
  */
 import {createHash,createPublicKey,verify} from 'node:crypto';
+import {createEvidenceTrustPolicy} from './a09-trust-lifecycle.mjs';
 import {verifySupplyChain} from './a09-supply-chain-evidence.mjs';
 
 const hash=b=>createHash('sha256').update(b).digest('hex');
@@ -69,11 +70,25 @@ export function authenticateRecord({kind,record,envelope,anchor}){
  require(payload.equals(expected),'SIGNED_BINDING');
  return {signerId:trusted.signerId,spkiSha256:trusted.spkiSha256,payloadSha256:hash(payload)};
 }
+/** Lifecycle configuration is external to signed evidence; explicit invalid configuration fails closed. */
+export function createConfiguredEvidenceAuthenticator(policy){
+ require(obj(policy),'TRUST_POLICY');
+ if(Object.hasOwn(policy,'trustEntries')){
+  const lifecycle=createEvidenceTrustPolicy(policy.trustEntries);
+  return ({kind,record,envelope,keyFingerprint,nowMs})=>lifecycle.authenticate({kind,record,envelope,keyFingerprint,nowMs});
+ }
+ const anchor={...policy.anchor};
+ return ({kind,record,envelope})=>authenticateRecord({kind,record,envelope,anchor});
+}
 export function verifyAuthenticatedSupplyChain({input,envelopes,trustPolicy}){
- require(obj(input)&&exact(envelopes,['audit','reproduction'])&&exact(trustPolicy,['audit','reproduction']),'AUTH_INPUT');
+ require(obj(input)&&exact(envelopes,['audit','reproduction'])&&obj(trustPolicy)&&(Object.hasOwn(trustPolicy,'trustEntries')||exact(trustPolicy,['audit','reproduction'])),'AUTH_INPUT');
  const snapshot={...input,audit:inert(input.audit),reproduction:inert(input.reproduction)};
- const audit=authenticateRecord({kind:'audit',record:snapshot.audit,envelope:envelopes.audit,anchor:trustPolicy.audit});
- const reproduction=authenticateRecord({kind:'reproduction',record:snapshot.reproduction,envelope:envelopes.reproduction,anchor:trustPolicy.reproduction});
+ const lifecycle=Object.hasOwn(trustPolicy,'trustEntries');
+ const nowMs=input.now??Date.now();
+ const authenticate=lifecycle?createConfiguredEvidenceAuthenticator(trustPolicy):null;
+ const verifyKind=kind=> (authenticate??createConfiguredEvidenceAuthenticator({anchor:trustPolicy[kind]}))({kind,record:snapshot[kind],envelope:envelopes[kind],keyFingerprint:trustPolicy.keyFingerprints?.[kind],nowMs});
+ const audit=verifyKind('audit');
+ const reproduction=verifyKind('reproduction');
  require(audit.signerId!==reproduction.signerId&&audit.spkiSha256!==reproduction.spkiSha256,'SIGNER_SEPARATION');
  // Existing consistency verifier enforces exact artifact, lock, inventory,
  // freshness, build IDs and advisory checks using actual local bytes.
