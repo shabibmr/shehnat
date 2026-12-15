@@ -1,6 +1,6 @@
 # Investor Batch 03 — registration, KYC and legal agreements
 
-Issue #93 B03-01–23; main `f8440d2727b7d5c5c91d07f505cf2d33914dc37e`. Engineering candidate only. No policy approval inferred. All 134 findings and 25 backend residuals retained; no migration changes.
+Issue #93 B03-01–23; reviewed against main `3bf2e857146f935d00766d9fcfb42ab4223ac6c3`. Engineering evidence only; not staging UAT. No policy approval inferred. All 134 findings and 25 backend residuals retained; no migration changes. POL-02 and POL-03 remain unchecked.
 
 ## Reconciliation
 - Merged KYC access c9689bc45e664150ea2fa5b98797fb47e10cd71f, registration 502687d142f7c06732e1059dbd20136dcd2bf5b0 and profile e3c0b19b556dbd55c82f5e287b8482f0a20dd8d5 are ancestors (0 ahead of audited main a06fdf91749df32a6518dd8eb0b564cb13cc2bbc).
@@ -18,13 +18,13 @@ Issue #93 B03-01–23; main `f8440d2727b7d5c5c91d07f505cf2d33914dc37e`. Engineer
 | B03-06 | Policy blocked | Occupation exists; employment/employer/business additions need approved data minimization. |
 | B03-07 | Policy blocked | Source of funds exists; income and experience need POL-02. |
 | B03-08 | Policy blocked | Suitability criteria and collection need approved scope. |
-| B03-09 | Candidate | Frozen validated review, explicit confirm; no post before confirm; refresh/edit invalidates review. |
-| B03-10 | Partial | Existing own application, profile and scanned evidence recovery; unsaved form draft storage and full returned snapshot not supported. |
+| B03-09 | Candidate | Frozen validated review, explicit confirm; no post before confirm; refresh/edit invalidates review. Late upload, recovery, and re-review cannot replace reviewed or confirmed evidence. The same application revision keeps unsaved in-memory edits; a changed revision reloads the owned profile. Browser UAT pending. |
+| B03-10 | Partial | Existing own application, profile and scanned evidence recovery. Server newest-first history is kept, one unresolved identity application is preferred, and duplicate or contradictory unresolved history fails closed. A read at or behind an acknowledged submission cannot reopen that draft; a later returned revision can, with consent cleared. Recovered evidence is kept only when its version is unique and its type still matches. Unsaved form text is not stored locally. Live UAT pending. |
 | B03-11 | Policy blocked | Renewal/expiry lifecycle requires policy and backend contract. |
 | B03-12 | Policy blocked | Existing financial access restrictions; expiry reminders and authorized transition depend on POL-02. |
 | B03-13 | Dependency | Batch 04 and approved bank/onboarding policy. |
 | B03-14 | Candidate partial | Returned reason and correction supported; own participant-visible review comments now integrated via migration 138 and existing GET /applications/:id/comments. Structured additional document requests need contract. |
-| B03-15 | Partial | Own application state, version/revision and owner reopen; full history/approved correction contract pending. |
+| B03-15 | Partial | Own application state, version/revision and owner reopen. Terminal history stays in the server's newest-first order. Full history and the approved correction contract remain pending. |
 | B03-16 | Partial | Operator legal lifecycle migration 136, effective revision APIs; approved publication authority/content and admin HTTP residual. |
 | B03-17 | Policy blocked | Separate investor agreement not approved under POL-03. |
 | B03-18 | Policy blocked | Existing affirmative terms/privacy consent; signature/evidence mechanism not approved. |
@@ -65,3 +65,14 @@ A01 authoritative KYC recovery (B03-09/10/15, REG-10/11/12, GAP-018): preserve s
 Investor run 49178298481/job 151284907099: strict analysis passed, 282/283 tests passed, all nine new A01 auth/KYC regressions individually passed (two auth, seven KYC). The sole failure is participation_test.dart:201 expecting the obsolete wallet pagination notice 'Unable to load older records'; runtime deliberately uses 'Unable to load more records' because reference ordering is not chronological. Correct assertion and additionally check retained posted row, exact cursor on failure/retry and cleared error. No production behavior or financial safeguards changed. Demo 49178298486/job 151284857864 passed; Deal Broker 49178298517 succeeded with non-applicable app builds; Android/iOS on 49178298530 pending at inspection. Full suite/Web and exact-head native verification remain open. Findings classifications unchanged; no skipped checks treated as passes.
 
 A01 residual classification: B03-01–08,11–12 require approved jurisdiction/expiry/suitability rules and contracts (POL-02); B03-13 depends on approved registration/banking integration; B03-14 structured requests and B03-15 complete history remain dependency-limited; B03-16–18/20–21 require approved publication, signature/reacceptance rules and historical content contract (POL-03). B03-09/10 and existing receipt/consent paths have scoped regression evidence; B03-22/23 require configured scanner/storage and Admin maker-checker/live UAT. Do not infer approvals or mark all batch tasks complete.
+
+## New regression evidence (pending exact-head CI)
+
+- One unresolved identity application is preferred and terminal history keeps `own_registration_states` newest-first order. Two unresolved applications, or a duplicate id, fail closed.
+- A refresh at or behind an acknowledged submission does not reopen that draft. A later returned revision can be edited, and prior consent is cleared.
+- Refresh drops recovered evidence whose version is duplicated or whose document type no longer matches. An unconfirmed upload requires refresh before another upload, and that refresh can restore unique matching evidence.
+- A failed refresh keeps the local submission acknowledgement. It does not mean the application is approved.
+- Late upload, recovery, and review events do not replace evidence behind a review or a confirmed submission.
+- The same application revision keeps unsaved personal-detail edits. A changed revision replaces them from the owned profile.
+
+POL-02 still blocks country-specific rules, jurisdiction document sets, issue and expiry dates, address-rule configuration, expiry reminders, employment, income, and suitability. POL-03 still blocks published legal terms, a separate investor agreement, and reacceptance. B03-13 waits on Batch 04. Configured scanner, storage, and maker-checker UAT stay open. No deployment.

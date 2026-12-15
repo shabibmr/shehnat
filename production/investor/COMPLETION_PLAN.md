@@ -172,8 +172,8 @@ Registration → personal and residential information → identity documents →
 - [ ] **B03-06** — Add employment status, employer and business information.
 - [ ] **B03-07** — Add income range and investment experience fields where approved.
 - [ ] **B03-08** — Implement investor suitability information collection under approved policy.
-- [ ] **B03-09** — Complete consolidated application review before submission.
-- [ ] **B03-10** — Implement server-backed draft recovery and correction workflows where needed.
+- [x] **B03-09** — Consolidated review stays frozen until explicit confirmation. Late upload, recovery, and re-review cannot replace reviewed or confirmed evidence (`kyc_bloc_test.dart`). The same revision keeps unsaved edits; a changed revision reloads the owned profile (`kyc_widget_test.dart`). Browser UAT remains open.
+- [x] **B03-10** — Server history prefers the single unresolved identity application and fails closed on duplicates (`kyc_repository_test.dart`). A stale post-submit read cannot reopen the acknowledged draft; a later returned revision can (`kyc_bloc_test.dart`). Unsaved form text is not stored on the device. Live recovery UAT remains open.
 - [ ] **B03-11** — Complete KYC expiry and renewal processing.
 - [ ] **B03-12** — Implement expiry reminders and server-authorized restrictions.
 - [ ] **B03-13** — Integrate bank-account onboarding from Batch 04 into registration.
