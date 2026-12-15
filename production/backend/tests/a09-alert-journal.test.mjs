@@ -90,3 +90,21 @@ test('a09 journal abandoned admission lock blocks new reservations',t=>{
  const j=createLocalAlertJournal(dir);assert.equal(j.reserve(alert.alertId,alert.alertSha256),false);
  assert.equal(j.status(alert.alertId,alert.alertSha256),'new');
 });
+
+test('a09 journal aggregate byte quota rejects oversized publication without discarding claim',t=>{
+ const dir=fixture(t),j=createLocalAlertJournal(dir,{maxBytes:8192});
+ assert.equal(j.reserve(alert.alertId,alert.alertSha256),true);
+ assert.throws(()=>j.storeAuthenticatedReceipt(alert.alertId,alert.alertSha256,{payload:'x'.repeat(5000)}),/JOURNAL_BYTE_CAPACITY/);
+ assert.equal(j.status(alert.alertId,alert.alertSha256),'ambiguous');
+ assert.equal(j.readAuthenticatedReceipt(alert.alertId,alert.alertSha256),null);
+ j.recordVerifiedReceipt(alert.alertId,alert.alertSha256);
+ assert.equal(j.status(alert.alertId,alert.alertSha256),'recorded_receipt');
+});
+test('a09 journal abandoned lock blocks receipt publication and preserves claim',t=>{
+ const dir=fixture(t),j=createLocalAlertJournal(dir);
+ j.reserve(alert.alertId,alert.alertSha256);
+ writeFileSync(join(dir,'.admission-lock'),'',{mode:0o600});
+ assert.throws(()=>j.storeAuthenticatedReceipt(alert.alertId,alert.alertSha256,{}),/JOURNAL_STATE/);
+ assert.throws(()=>j.recordVerifiedReceipt(alert.alertId,alert.alertSha256),/JOURNAL_STATE/);
+ assert.equal(j.status(alert.alertId,alert.alertSha256),'ambiguous');
+});

@@ -8,8 +8,9 @@ import {randomUUID} from 'node:crypto';
 const check=(ok,code)=>{if(!ok)throw Error(code)};
 const id=v=>typeof v==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(v);
 const hash=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
-export function createLocalAlertJournal(directory,{maxEntries=10000}={}){
+export function createLocalAlertJournal(directory,{maxEntries=10000,maxBytes=268435456}={}){
  check(Number.isSafeInteger(maxEntries)&&maxEntries>=1&&maxEntries<=100000,'JOURNAL_CAPACITY_POLICY');
+ check(Number.isSafeInteger(maxBytes)&&maxBytes>=8192&&maxBytes<=2147483648,'JOURNAL_BYTE_POLICY');
  const root=lstatSync(directory);
  check(root.isDirectory()&&!root.isSymbolicLink()&&(root.mode&0o777)===0o700&&root.uid===process.getuid(),'JOURNAL_DIRECTORY');
  const verifyRoot=()=>{const s=lstatSync(directory);check(s.isDirectory()&&s.dev===root.dev&&s.ino===root.ino&&(s.mode&0o777)===0o700&&s.uid===root.uid,'JOURNAL_DIRECTORY');};
@@ -30,8 +31,21 @@ export function createLocalAlertJournal(directory,{maxEntries=10000}={}){
   verifyRoot();const d=opendirSync(directory);let n=0;
   try{let entry;while((entry=d.readSync())){if(entry.name==='.admission-lock')continue;if(entry.name.endsWith('.claim')){n++;check(n<maxEntries,'JOURNAL_CAPACITY');}else if(!/^([a-f0-9-]{36}\.(done|receipt)|\.[a-f0-9-]{36}\.tmp)$/.test(entry.name))throw Error('JOURNAL_RECORD');}}finally{d.closeSync();}
  }
+ function checkBytes(extra){
+  verifyRoot();const d=opendirSync(directory);let total=0,count=0;
+  try{let entry;while((entry=d.readSync())){
+   check(++count<=maxEntries*3+2,'JOURNAL_BYTE_CAPACITY');
+   const st=lstatSync(join(directory,entry.name));
+   check(st.isFile()&&!st.isSymbolicLink()&&st.uid===root.uid&&(st.mode&0o777)===0o600&&st.size<=8192,'JOURNAL_RECORD');
+   total+=st.size;check(total+extra<=maxBytes,'JOURNAL_BYTE_CAPACITY');
+  }}finally{d.closeSync();}
+  check(total+extra<=maxBytes,'JOURNAL_BYTE_CAPACITY');
+ }
  function publish(name,record){
-  check(Buffer.byteLength(JSON.stringify(record))<=8192,'JOURNAL_RECORD');
+  const bytes=Buffer.byteLength(JSON.stringify(record));
+  check(bytes<=8192,'JOURNAL_RECORD');
+  // All callers hold the same exclusive admission lock; account for transient hard link too.
+  checkBytes(bytes*2);
   verifyRoot();const temp=join(directory,'.'+randomUUID()+'.tmp');let fd,created=false;
   try{fd=openSync(temp,constants.O_WRONLY|constants.O_CREAT|constants.O_EXCL|constants.O_NOFOLLOW,0o600);created=true;writeFileSync(fd,JSON.stringify(record));fsyncSync(fd);closeSync(fd);fd=undefined;
    try{linkSync(temp,join(directory,name));}catch(e){if(e.code==='EEXIST')return false;throw Error('JOURNAL_WRITE');}
@@ -60,8 +74,7 @@ export function createLocalAlertJournal(directory,{maxEntries=10000}={}){
    });
   },
   storeAuthenticatedReceipt(alertId,key,receipt){
-   check(status(alertId,key)!=='new','JOURNAL_STATE');
-   check(publish(alertId+'.receipt',{format:'a09-local-receipt-v1',alertId,key,receipt}),'JOURNAL_STATE');
+   check(admission(()=>{check(status(alertId,key)!=='new','JOURNAL_STATE');return publish(alertId+'.receipt',{format:'a09-local-receipt-v1',alertId,key,receipt});}),'JOURNAL_STATE');
   },
   readAuthenticatedReceipt(alertId,key){
    check(status(alertId,key)!=='new','JOURNAL_STATE');
@@ -70,8 +83,7 @@ export function createLocalAlertJournal(directory,{maxEntries=10000}={}){
    return saved.receipt;
   },
   recordVerifiedReceipt(alertId,key){
-   check(status(alertId,key)==='ambiguous','JOURNAL_STATE');
-   check(publish(alertId+'.done',{format:'a09-local-done-v1',alertId,key}),'JOURNAL_STATE');
+   check(admission(()=>{check(status(alertId,key)==='ambiguous','JOURNAL_STATE');return publish(alertId+'.done',{format:'a09-local-done-v1',alertId,key});}),'JOURNAL_STATE');
   }
  };
 }
