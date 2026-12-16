@@ -28,7 +28,7 @@ class PostedSettlementView extends StatelessWidget {
     final copy = InvestorStrings.of(context);
     final agreement = postedStatementAgreement(summary, returns);
     final empty =
-        summary.allocationCount == '0' &&
+        summary.allocationCount == '0' && returns.items.isEmpty &&
         agreement != PostedStatementAgreement.conflict;
     final scope = switch (agreement) {
       PostedStatementAgreement.matches => copy.postedStatementMatched,
@@ -80,7 +80,9 @@ class PostedSettlementView extends StatelessWidget {
           const SizedBox(height: 8),
           ShehnatCallout(message: copy.postedHistoryScope),
           if (returns.items.isEmpty)
-            ShehnatEmptyState(title: InvestorStrings.of(context).noPostedSettlements, illustration: ShehnatArt.portfolio),
+            ShehnatEmptyState(title: empty ? copy.noPostedSettlements : copy.postedSettlementReturns,
+              body: empty ? null : copy.postedStatementPartial,
+              illustration: ShehnatArt.portfolio),
           for (final row in returns.items)
             Padding(
               padding: const EdgeInsets.only(bottom: 16),

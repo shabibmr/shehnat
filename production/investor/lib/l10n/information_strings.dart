@@ -100,12 +100,6 @@ extension InvestorInformationStrings on InvestorStrings {
   String get infoRegistrationScope => 'Creating a profile does not complete identity verification or authorize investing. Legal acceptance is recorded through the verification process.';
   String get infoAccepted => 'Accepted';
   String get infoNotYetAccepted => 'Not yet accepted';
-  String get kycViewRecordedConsents => 'View recorded legal acceptance receipts';
-  String get kycHideRecordedConsents => 'Hide recorded legal acceptance receipts';
-  String get kycDocumentInventoryScope => 'Recorded documents belonging to your account. File retrieval and verification evidence are not provided by this inventory.';
-  String get kycDocumentInventoryHint => 'The recorded status is metadata, not proof of a clean scan, verified identity or permission to invest.';
-  String get kycFilterDocuments => 'Filter by document type';
-  String get kycConsentHistoryNotice => 'Recorded consent receipts are not a separate digital signature or a copy of retired legal text.';
   String get infoNotificationDelivery => 'Delivered notices';
   String get infoNoticeDeliveredAt => 'Delivered at';
   String get infoNoticeReadAt => 'Read at';

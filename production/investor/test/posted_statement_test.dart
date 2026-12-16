@@ -194,6 +194,16 @@ void main() {
     expect(find.text('Capital'), findsNothing);
   });
 
+  testWidgets('authoritative allocations survive an empty legacy page',(tester)async{
+    await tester.pumpWidget(_wrap(PostedSettlementView(
+      summary:_summary(),returns:_page(digit:null,items:[]),showHistory:true)));
+    expect(find.text('No posted settlements'),findsNothing);
+    expectMetric(tester,'Posted capital',r'$50.00',count:1);
+    expectMetric(tester,'Recorded payout',r'$48.99',count:1);
+    expect(find.text('Posted settlement'),findsNothing);
+    expect(tester.takeException(),isNull);
+  });
+
   testWidgets('an empty posted statement does not invent zero amounts', (
     tester,
   ) async {
