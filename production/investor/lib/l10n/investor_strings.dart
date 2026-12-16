@@ -501,7 +501,7 @@ class InvestorStrings {
   String get homePostedPayout => 'Recorded allocation payout';
   String get homePostedUnavailable => 'Posted settlement summary unavailable';
   String get homeLatestNotice => 'Most recent loaded notice';
-  String get homeDemoHint => 'Demo uses simulated account records and cannot move real money.';
+  String get homeDemoHint => 'Simulated records only. No real-money transactions.';
   String get homeExitDemo => 'Exit demo';
   String get homeOwnership => 'View permitted equity records';
   String get navExplore => 'Explore';

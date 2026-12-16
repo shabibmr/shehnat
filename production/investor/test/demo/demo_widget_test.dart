@@ -143,6 +143,8 @@ void main() {
     ]) {
       await go(tester, location);
       expect(tester.takeException(), isNull, reason: location);
+      expect(find.byKey(const Key('demo-banner')), findsOneWidget, reason: location);
+      expect(find.text('Simulated records only. No real-money transactions.'), findsOneWidget, reason: location);
       expect(find.textContaining('Unable to'), findsNothing, reason: location);
       final router = GoRouter.of(tester.element(find.byType(Scaffold).last));
       expect('${router.routeInformationProvider.value.uri}', location);
