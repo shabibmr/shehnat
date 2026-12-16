@@ -235,7 +235,7 @@ class EquityCapitalPage extends StatelessWidget {
               title: strings.equityCapitalTitle,
               primary: ShehnatDisplayValue(strings.infoRecordedCapitalBalance,
                 usdFromCents(state.value!.balanceCents), numeric: true),
-              metadata: [strings.infoCapitalSource, strings.equityCapitalRecordedScope],
+              metadata: [strings.infoCapitalSource],
             ),
             if(state.value!.items.isEmpty)ShehnatEmptyState(title:strings.equityCapitalNone,illustration:ShehnatArt.bank)
             else ...[

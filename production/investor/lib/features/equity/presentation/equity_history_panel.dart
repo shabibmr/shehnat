@@ -65,8 +65,9 @@ class _EquityHistoryPanelState extends State<EquityHistoryPanel> {
         Text(strings.equityHistoryFilterScope),
         TextField(controller: _reference, onChanged: (_) => setState(() {}),
           decoration: InputDecoration(labelText: strings.equityHistoryReferenceSearch)),
-        SwitchListTile(title: Text(strings.equityHistorySort), value: _newestFirst,
-          onChanged: (value) => setState(() => _newestFirst = value)),
+        Material(type: MaterialType.transparency, child: SwitchListTile(
+          title: Text(strings.equityHistorySort), value: _newestFirst,
+          onChanged: (value) => setState(() => _newestFirst = value))),
         Wrap(
           spacing: 8,
           children: [
@@ -85,7 +86,7 @@ class _EquityHistoryPanelState extends State<EquityHistoryPanel> {
               usdFromCents(selection.totalCents), numeric: true),
             metrics: [ShehnatDisplayValue(strings.infoMatchingLoadedRecords,
               '${selection.rows.length}', numeric: true)],
-            metadata: [strings.equityHistoryFilterScope],
+            metadata: const [],
           ),
           if (selection.rows.isEmpty) Text(strings.equityHistoryNoMatches),
         ],
