@@ -10,6 +10,8 @@ import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_e
 import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_state.dart';
 import 'package:shehnat_investor/screens/scaffold_page.dart';
 import '../data/document_inventory.dart';
+import 'package:shehnat_investor/registration/legal_consent_history.dart';
+import 'package:shehnat_investor/widgets/investor_feedback.dart';
 
 class DocumentInventoryPage extends StatelessWidget {
   const DocumentInventoryPage({super.key});
@@ -25,35 +27,40 @@ class DocumentInventoryPage extends StatelessWidget {
       key:ObjectKey(api),
       create:(_)=>ReadBloc<DocumentInventory>(()=>DocumentInventory.load(api,
         current:()=>auth.isCurrentSession(session.account)))..add(const ReadRequested()),
-      child:const _InventoryView(),
+      child:_InventoryView(api:api,isCurrent:()=>auth.isCurrentSession(session.account)),
     );
   }
 }
 
 class _InventoryView extends StatefulWidget {
-  const _InventoryView();
+  const _InventoryView({required this.api,required this.isCurrent});
+  final InvestorApi api;
+  final bool Function() isCurrent;
   @override
   State<_InventoryView> createState()=>_InventoryViewState();
 }
 class _InventoryViewState extends State<_InventoryView> {
   String? category;
+  bool _showConsents=false;
   @override
   Widget build(BuildContext context)=>BlocBuilder<ReadBloc<DocumentInventory>,ReadState<DocumentInventory>>(
-    builder:(context,state)=>ScaffoldPage(
+    builder:(context,state)=>!widget.isCurrent()?const SizedBox.shrink():ScaffoldPage(
       screenId:'PROF-DOCS',illustration:ShehnatArt.documents,title:InvestorStrings().myDocuments2,
-      purpose:'Recorded documents belonging to your account. File retrieval and verification evidence are not provided by this inventory.',
+      purpose:InvestorStrings.of(context).kycDocumentInventoryScope,
       children:[
+        Text(InvestorStrings.of(context).kycDocumentInventoryHint),
         ScreenButton(label:InvestorStrings().refreshDocuments,onPressed:state is ReadLoading<DocumentInventory>?null:(){
           setState(()=>category=null);
           context.read<ReadBloc<DocumentInventory>>().add(const ReadRequested());
         }),
         switch(state){
-          ReadLoading<DocumentInventory>()=>const LinearProgressIndicator(),
+          ReadLoading<DocumentInventory>()=>const InvestorLoading(),
           ReadFailed<DocumentInventory>()=>ShehnatCallout(message:InvestorStrings().unableToLoadDocumentsRefresh,tone:ShehnatCalloutTone.error),
           ReadReady<DocumentInventory>(:final value)=>Column(
             crossAxisAlignment:CrossAxisAlignment.stretch,
             children:[
               if(value.mayBeTruncated)Text(InvestorStrings().showingUpToRecordedDocuments),
+              Text(InvestorStrings.of(context).kycFilterDocuments),
               DropdownButton<String>(
                 isExpanded:true,
                 value:value.categories.contains(category)?category:'',
@@ -70,6 +77,12 @@ class _InventoryViewState extends State<_InventoryView> {
             ],
           ),
         },
+        TextButton(onPressed:()=>setState(()=>_showConsents=!_showConsents),
+          child:Text(_showConsents?InvestorStrings.of(context).kycHideRecordedConsents:InvestorStrings.of(context).kycViewRecordedConsents)),
+        if(_showConsents&&widget.isCurrent())...[
+          Text(InvestorStrings.of(context).kycConsentHistoryNotice),
+          LegalConsentHistoryView(key:ObjectKey(widget.api),api:widget.api),
+        ],
       ],
     ),
   );

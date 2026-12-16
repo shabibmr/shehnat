@@ -37,7 +37,7 @@ Use existing Light/Mint tokens, original PNG and Dimensions geometry. Transparen
 | UX-02 | Design system and Dimensions | Investor candidate; shared concurrence and acceptance pending |
 | UX-03 | Navigation and adaptive shell | Implementation candidate; acceptance pending |
 | UX-04 | Welcome and authentication | Implementation candidate; engineering acceptance pending |
-| UX-05 | Guided verification | Pending |
+| UX-05 | Guided verification | Implementation candidate; policy, scanner and acceptance pending |
 | UX-06 | Personalized Home | Pending; header foundation in UX-01 |
 | UX-07 | Explore | Pending |
 | UX-08 | Participation review | Pending |
@@ -97,3 +97,20 @@ Specification UX-04 six implementation tasks; AUTH-01–06 and REG-01. Original 
 - Session recovery: shared sanitized error and existing retry events; logout-pending state disables alternative sign-in and registration commands. Ambiguous registration uses existing eligibility recheck rather than new endpoint.
 - Regressions: capability, cancellation, registration validation, identity change, narrow/wide text and prior UX-03 walkthrough label changes. Existing AuthBloc concurrency and provider tests retained; no tests executed in this environment.
 - Gated methods and POL-01 retained. Actual provider configuration, signed device UAT, legal/compliance review and all platform acceptance outstanding. Coordination comment 7768241009 still unanswered; no shared edits. No exact-head CI runs or authorized dispatch tool found.
+
+
+## UX-05 — guided identity verification
+
+Source: comprehensive specification UX-05; REG-02–12 plus PROF-DOCS. Inspected actual KycDraft required fields, country/type values, repository clean scan and exact submission receipt checks, KycBloc revision recovery and existing owner-scoped document/consent readers. Seven implementation tasks:
+
+| Task | Candidate / residual |
+| --- | --- |
+| UX-05-01 | Existing required fields and evidence audited; no additional data fields, bank step or digital signature. POL-02/03 remain open. |
+| UX-05-02 | Five preparation sections plus review; in-memory progress and scroll navigation. Presence indicator is not validation; KycDraft.payload remains decisive. Existing revision prefill reset retained. |
+| UX-05-03 | File constraints, explicit clean-scan selection/reuse, request processing and refresh-before-retry guidance. Existing picker fencing, scan receipt and evidence distinctness unchanged. Real scanner UAT pending. |
+| UX-05-04 | Published English document revision identity, explicit unchecked consent, selected-for-submission language. Existing legal payload and review validation unchanged. |
+| UX-05-05 | Returned reasons and participant comment reader retained; correction CTA, validated submission reference/version and status navigation. Inventory remains metadata only; optional existing consent receipt reader, no signature or historical document reconstruction. |
+| UX-05-06 | Session guard before publishing form/inventory, existing late picker and reload-required controls retained. No persistence added. |
+| UX-05-07 | Three preparation model tests plus guided-section widget regression; existing revision, revoked access, legal, scanner, comment and receipt tests retained. Tests not executed. |
+
+No new backend/API contracts, migrations, shared UI files or auth/financial gate changes. Existing source repository, KycBloc, KycDraft, legal and receipt reader implementation preserved. UX-02 concurrence comment 7768241009 still unanswered. No exact-head workflows or local Flutter tooling; all acceptance pending.

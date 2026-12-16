@@ -68,6 +68,8 @@ class _KycStatusView extends StatelessWidget {
                 if ((item.status == 'returned' || item.status == 'rejected') && item.decisionReason != null)
                   Text(item.decisionReason!),
                 Text(registrationActionMessage(item)),
+                if(item.canSubmit)ScreenButton(label:item.status=='returned'?InvestorStrings.of(context).kycCorrectApplication:InvestorStrings.of(context).kycContinueApplication,
+                  onPressed:()=>context.go('/kyc')),
               ],
             ],
           ),
