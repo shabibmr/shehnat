@@ -14,7 +14,7 @@ type ReadResponse<P extends ReadPath> = paths[P]['get']['responses'][200]['conte
 type PostPath = '/api/v1/staff/approvals/{id}/actions' | '/api/v1/staff/registrations/{id}/reopen' |
   '/api/v1/staff/kyc/{id}/checks' | '/api/v1/staff/kyc/{id}/decision' |
   '/api/v1/staff/manager-applications/{id}/decision' |
-  '/api/v1/staff/listing-reviews/{id}/shareholder' | '/api/v1/staff/master-data/{kind}/categories' |
+  '/api/v1/staff/listing-reviews/{id}/shareholder' | '/api/v1/staff/shareholders/{id}/capital' | '/api/v1/staff/master-data/{kind}/categories' |
   '/api/v1/staff/master-data/prohibited-goods' | '/api/v1/staff/master-data/country-restrictions' |
   '/api/v1/staff/master-data/country-restrictions/{id}/revoke' |
   '/api/v1/staff/listing-reviews/{id}/assessment' | '/api/v1/staff/listing-reviews/{id}/decision';
@@ -83,6 +83,7 @@ export type ShareholderReview = ReadResponse<'/api/v1/staff/listing-reviews/{id}
 export const api = {
   shareholders:(offset:number)=>request<ReadResponse<'/api/v1/staff/shareholder-candidates'>>('GET',`/api/v1/staff/shareholder-candidates?offset=${offset}`),
   setShareholder:(id:string,version:number,active:boolean,reason:string)=>request<paths['/api/v1/staff/shareholders/{id}']['patch']['responses'][200]['content']['application/json']>('PATCH',`/api/v1/staff/shareholders/${id}`,{version,active,reason}),
+  recordEquityCapital:(id:string,body:PostBody<'/api/v1/staff/shareholders/{id}/capital'>)=>request<PostResponse<'/api/v1/staff/shareholders/{id}/capital'>>('POST',`/api/v1/staff/shareholders/${id}/capital`,body),
   shareholderReview:(id:string)=>request<ReadResponse<'/api/v1/staff/listing-reviews/{id}/shareholder'>>('GET',`/api/v1/staff/listing-reviews/${id}/shareholder`),
   saveShareholderReview:(id:string,body:PostBody<'/api/v1/staff/listing-reviews/{id}/shareholder'>)=>request<PostResponse<'/api/v1/staff/listing-reviews/{id}/shareholder'>>('POST',`/api/v1/staff/listing-reviews/${id}/shareholder`,body),
   masterData: (kind:MasterKind,offset:number) => request<ReadResponse<'/api/v1/staff/master-data/{kind}'>>('GET',`/api/v1/staff/master-data/${kind}?offset=${offset}`),
