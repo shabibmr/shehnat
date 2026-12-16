@@ -1,0 +1,1 @@
+`shehnat_theme.dart` is the supplied Flutter Material 3 starter theme: `ShehnatColors` constants and `shehnatLightTheme()`. Its colour values equal `tokens.json`. Use it as the single source of colour in Flutter, and add semantic roles rather than hardcoding colours in widgets. It defines a light theme only.
