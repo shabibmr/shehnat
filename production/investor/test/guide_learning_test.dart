@@ -59,6 +59,42 @@ void main() {
     await tester.pumpAndSettle();
     expect(progress.state, isEmpty);
   });
+  testWidgets('topic browsing only exposes reviewed English topics', (tester) async {
+    const demoFixture = GuideArticle(id: 'test-demo', revision: 1,
+      language: 'en', topic: GuideTopic.demo, title: 'Demo fixture',
+      body: 'Synthetic reviewed fixture.', keywords: ['practice'],
+      target: GuideTarget.profile, approved: true);
+    const arabicFixture = GuideArticle(id: 'test-ar', revision: 1,
+      language: 'ar', topic: GuideTopic.shipments, title: 'Arabic fixture',
+      body: 'Synthetic fixture.', keywords: ['stage'],
+      target: GuideTarget.portfolio, approved: true);
+    final progress = GuideProgressCubit();
+    addTearDown(progress.close);
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(
+      child: GuideLearningPanel(
+        catalog: GuideCatalog([...guideEditorialDrafts, reviewedFixture,
+          demoFixture, arabicFixture]),
+        progress: progress, canOpen: (_) => false, onOpen: (_) {},
+      ),
+    ))));
+    expect(find.text('Wallet fixture'), findsOneWidget);
+    expect(find.text('Demo fixture'), findsOneWidget);
+    expect(find.text('Arabic fixture'), findsNothing);
+    expect(find.widgetWithText(ChoiceChip, 'Shipments'), findsNothing);
+    expect(find.widgetWithText(ChoiceChip, 'Verification'), findsNothing);
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Wallet'));
+    await tester.pumpAndSettle();
+    expect(find.text('Wallet fixture'), findsOneWidget);
+    expect(find.text('Demo fixture'), findsNothing);
+    await tester.enterText(find.byType(TextField), 'practice');
+    await tester.pumpAndSettle();
+    expect(find.text('No reviewed articles match this view.'), findsOneWidget);
+    await tester.tap(find.widgetWithText(ChoiceChip, 'All topics'));
+    await tester.pumpAndSettle();
+    expect(find.text('Demo fixture'), findsOneWidget);
+    expect(find.text('Wallet fixture'), findsNothing);
+  });
+
   test('learning progress does not cross replacement sessions', () async {
     final scope = GuideSessionProgress();
     final first = Object();

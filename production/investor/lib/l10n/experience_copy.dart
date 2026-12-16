@@ -6,6 +6,13 @@ abstract final class ExperienceCopy {
   static const educationScope = 'Local educational material, not advice or a financial forecast.';
   static const findTopic = 'Find a learning topic';
   static const browseTopics = 'Browse all topics';
+  static const allTopics = 'All topics';
+  static const topicIdentity = 'Verification';
+  static const topicWallet = 'Wallet';
+  static const topicContributions = 'Contributions';
+  static const topicShipments = 'Shipments';
+  static const topicSettlements = 'Settlements';
+  static const topicDemo = 'Demo';
   static const noReviewed = 'No reviewed articles match this view.';
   static const articleRead = 'Read';
   static const articleNotRead = 'Not marked as read';

@@ -34,13 +34,29 @@ class GuideLearningPanel extends StatefulWidget {
 class _GuideLearningPanelState extends State<GuideLearningPanel> {
   final _query = TextEditingController();
   bool _allTopics = false;
+  GuideTopic? _selectedTopic;
+
+  String _topicLabel(GuideTopic topic) => switch (topic) {
+    GuideTopic.identity => ExperienceCopy.topicIdentity,
+    GuideTopic.wallet => ExperienceCopy.topicWallet,
+    GuideTopic.contributions => ExperienceCopy.topicContributions,
+    GuideTopic.shipments => ExperienceCopy.topicShipments,
+    GuideTopic.settlements => ExperienceCopy.topicSettlements,
+    GuideTopic.demo => ExperienceCopy.topicDemo,
+  };
   @override
   void dispose() { _query.dispose(); super.dispose(); }
 
   @override
   Widget build(BuildContext context) {
     final contextual = !_allTopics && widget.initialContext != null;
-    final matching = widget.catalog.search(language: 'en', query: _query.text);
+    final published = widget.catalog.search(language: 'en');
+    final topics = GuideTopic.values.where(
+      (topic) => published.any((article) => article.topic == topic),
+    ).toList();
+    final selected = topics.contains(_selectedTopic) ? _selectedTopic : null;
+    final matching = widget.catalog.search(language: 'en', query: _query.text,
+      topic: contextual ? null : selected);
     final items = contextual ? matching.where((article) => widget.catalog
         .contextual(widget.initialContext!, language: 'en').contains(article)).toList()
         : matching;
@@ -57,6 +73,16 @@ class _GuideLearningPanelState extends State<GuideLearningPanel> {
           if (contextual)
             TextButton(onPressed: () => setState(() => _allTopics = true),
               child: const Text(ExperienceCopy.browseTopics)),
+          if (!contextual && topics.length > 1)
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              ChoiceChip(label: const Text(ExperienceCopy.allTopics),
+                selected: selected == null,
+                onSelected: (_) => setState(() => _selectedTopic = null)),
+              for (final topic in topics)
+                ChoiceChip(label: Text(_topicLabel(topic)),
+                  selected: selected == topic,
+                  onSelected: (_) => setState(() => _selectedTopic = topic)),
+            ]),
           if (items.isEmpty)
             const Text(ExperienceCopy.noReviewed),
           for (final article in items)
