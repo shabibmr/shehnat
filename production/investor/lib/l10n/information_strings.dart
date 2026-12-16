@@ -118,4 +118,5 @@ extension InvestorInformationStrings on InvestorStrings {
   String get infoWithdrawalRequests => 'Withdrawal requests';
   String get infoInboxDeliveries => 'Inbox deliveries';
   String infoRecentEventsShown(int visible, int loaded) => '$visible of $loaded recent events shown';
+  String get infoParticipationIdentityUnavailable => 'Unable to confirm the current account and listing. Refresh before continuing.';
 }

@@ -23,7 +23,7 @@ import 'package:shehnat_investor/features/discovery/presentation/bloc/discovery_
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart'
-    show BlocBuilder, BlocConsumer, BlocProvider, ReadContext, WatchContext;
+    show BlocBuilder, BlocConsumer, BlocListener, BlocProvider, ReadContext, WatchContext;
 import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_event.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
@@ -48,7 +48,7 @@ import 'package:shehnat_investor/features/investor_data/presentation/financial_s
 import 'package:shehnat_investor/features/wallet_statement/presentation/wallet_statement_view.dart';
 
 import 'submission.dart';
-import 'data.dart' show ShipmentCollection, PortfolioData;
+import 'data.dart' show ShipmentCollection, PortfolioData, ParticipationContext;
 
 String _amount(String cents) => usdAmountFromCents(cents);
 const _gap = SizedBox(height: 24);
@@ -995,10 +995,11 @@ class InvestPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthBloc>().state;
-    if (auth is! AuthAuthenticated) return const SizedBox.shrink();
+    if (auth is! AuthAuthenticated || !context.read<AuthBloc>().isCurrentSession(auth.account)) return const SizedBox.shrink();
     final api = context.watch<InvestorApi>();
     final store = context.read<PendingStore>();
     final scope = context.watch<FinancialScope>();
+    if (scope.isClosed) return const SizedBox.shrink();
     return _InvestForm(
       key: ValueKey((listingId, scope)),
       scope: scope,
@@ -1043,7 +1044,10 @@ class _InvestState extends State<_InvestForm> {
       api: widget.api,
       store: widget.store,
       listingId: widget.listingId,
-      canDispatch: () => !access.isClosed && access.state.canInvest,
+      canDispatch: () {
+        final current=access.state;
+        return !access.isClosed && current is AccessReady && current.account.id==widget.account.accountId && current.canInvest;
+      },
       sessionIsCurrent: () =>
           mounted &&
           !widget.scope.isClosed &&
@@ -1059,8 +1063,19 @@ class _InvestState extends State<_InvestForm> {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      BlocConsumer<ParticipationBloc, ParticipationState>(
+  Widget build(BuildContext context) {
+    final auth=context.watch<AuthBloc>();
+    if(widget.scope.isClosed||!auth.isCurrentSession(widget.account))return const SizedBox.shrink();
+    return BlocListener<ReadBloc<ParticipationContext>,ReadState<ParticipationContext>>(
+      bloc:widget.scope.participation(widget.listingId),
+      listener:(context,state){
+        final current=_bloc.state;
+        if(_bloc.isClosed||current.busy||current.pending!=null||!current.accepted||current.review==null||current is ParticipationSucceeded)return;
+        if(state is ReadReady<ParticipationContext> && state.value.pending==null && current.review!=state.value.detail.review){
+          _bloc.add(const RiskAcknowledged(false));
+        }
+      },
+      child:BlocConsumer<ParticipationBloc, ParticipationState>(
         bloc: _bloc,
         listenWhen: (previous, current) => current is ParticipationSucceeded,
         listener: (context, state) {
@@ -1069,9 +1084,12 @@ class _InvestState extends State<_InvestForm> {
           }
         },
         builder: _buildState,
-      );
+      ),
+    );
+  }
 
   Widget _buildState(BuildContext c, ParticipationState state) {
+    if(widget.scope.isClosed||!c.read<AuthBloc>().isCurrentSession(widget.account))return const SizedBox.shrink();
     final busy = state.busy;
     final accepted = state.accepted;
     final error = state.error;
@@ -1149,16 +1167,21 @@ class _InvestState extends State<_InvestForm> {
         child: InvestorReadView(
           bloc: widget.scope.participation(widget.listingId),
           builder: (data) {
+            if(widget.scope.isClosed||!c.read<AuthBloc>().isCurrentSession(widget.account))return const SizedBox.shrink();
+            if(data.account.id!=widget.account.accountId||data.detail.listing.id!=widget.listingId){
+              return InvestorNotice(message:InvestorStrings.of(c).infoParticipationIdentityUnavailable,tone:ShehnatCalloutTone.attention);
+            }
             final pending = state.pending ?? data.pending,
                 reviewAmount = pending?.amountCents ?? state.reviewAmount;
             final access = c.watch<AccessBloc>().state;
-            final pinned = pending?.review ?? state.review;
+            final pinned = pending == null ? state.review : pending.review;
             final termsChanged =
                 pending == null &&
                 pinned != null &&
                 pinned != data.detail.review;
+            final ownedAccess = access is AccessReady && access.account.id==data.account.id && access.party.id==data.party.id && access.canInvest;
             final canReview =
-                access.canInvest && data.eligible &&
+                ownedAccess && data.eligible &&
                 data.validWallet &&
                 data.detail.status == 'live' &&
                 BigInt.parse(data.detail.remainingCents) > BigInt.zero;
@@ -1180,7 +1203,7 @@ class _InvestState extends State<_InvestForm> {
                     usdFromCents(data.detail.remainingCents), numeric: true),
                 ])),
                 _gap,
-                if (!access.canInvest || !data.eligible)
+                if (!ownedAccess || !data.eligible)
                   ShehnatCallout(
                     lead: InvestorStrings.of(context).verificationRequired,
                     message: InvestorStrings.of(context).anActiveApprovedInvestorAccount,
@@ -1322,7 +1345,7 @@ class _InvestState extends State<_InvestForm> {
                         !busy &&
                             accepted && !termsChanged &&
                             (pending != null || newReviewValid) &&
-                            access.canInvest && data.eligible &&
+                            ownedAccess && data.eligible &&
                             data.wallet.financialExecutionEnabled &&
                             data.validWallet
                         ? () {

@@ -121,12 +121,13 @@ class _DemoAppState extends State<DemoApp> {
               width: double.infinity,
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Text(
-                  InvestorStrings.of(context).demoBanner,
-                  key: const Key('demo-banner'),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: ShehnatColors.ivory),
-                ),
+                child: Column(mainAxisSize:MainAxisSize.min,children:[
+                  Text(InvestorStrings.of(context).demoBanner,
+                    key:const Key('demo-banner'),textAlign:TextAlign.center,
+                    style:const TextStyle(color:ShehnatColors.ivory)),
+                  Text(InvestorStrings.of(context).homeDemoHint,textAlign:TextAlign.center,
+                    style:const TextStyle(color:ShehnatColors.ivory,fontSize:12)),
+                ]),
               ),
             ),
           ),
