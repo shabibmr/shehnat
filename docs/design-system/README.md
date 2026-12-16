@@ -49,3 +49,23 @@ Shehnat is a modern fintech brand for halal trade and investment participation: 
 Use `Button`, `StatusChip`, `KpiCard`, `MoneyRow`, `ShipmentCard`, `Timeline` and `EmptyState` from `window.Shehnat`; read each component's README for props. Screen patterns to build from them: Dashboard (portfolio summary, wallet breakdown, active participations, recent activity); Opportunity list (origin, destination, commodity, target amount, status, key terms); Shipment detail (timeline, documents, milestones, parties, financial breakdown); Wallet (available, committed, escrow, settled); Transaction history (date, reference, direction, status, downloadable detail); Investor statements (period, opening balance, movements, closing balance, profit allocation).
 
 For Flutter, start from `assets/Flutter/shehnat_theme.dart` (Material 3). Keep tokens centralised, use semantic colour roles and never hardcode colours in widgets. Build reusable KPI cards, status chips, money rows, shipment cards, timelines and empty states.
+
+## Investor app: sign-in and home
+
+The sign-in screen (`production/investor/lib/screens/auth_pages.dart`) is built. The home screen is a proposal (`assets/Screens/home-proposal.png`, sample data), not built.
+
+- Header: radial gradient from `emerald-bright` through `emerald` to `deep-emerald`, with white headings and `gold-light` accents.
+- Content: on `ivory`, in `white` cards with a 1px `border` and a 20px radius.
+- Actions and steps: round icon holders in `sage` (emerald icon) or `gold-tint` (`gold-ink` icon).
+- Shipment progress: Fund, Ship, Earn.
+
+The home proposal also shows a greeting, a notification bell, quick actions and a featured shipment with its funding percentage. The app's home screen has none of these today.
+
+### Open differences from this system
+
+| Difference | Where | Rule |
+|---|---|---|
+| Full lockup shown below 160px wide | Sign-in (104px tile), home proposal | Logo: needs a symbol-only master |
+| Shadows on the logo tile and buttons | Sign-in | No shadows |
+| Filled icons | Home proposal | Outline icons |
+| Gold `#B39144` and sand surfaces instead of `#BD9E41` and ivory | `docs/design-system.md` (web spec, ADR 0005) | The two specifications disagree; not yet decided |
