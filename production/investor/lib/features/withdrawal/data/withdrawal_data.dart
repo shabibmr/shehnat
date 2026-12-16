@@ -79,6 +79,7 @@ class WithdrawalRecord {
     ('paid','consumed') => payoutJournalId == null ? 'Payout recorded as paid; no payout journal is linked here.' : 'Payout confirmed by the server. The withdrawal hold was consumed.',
     ('failed','released') => 'Payout failure confirmed. The withdrawal hold was released; check the wallet ledger.',
     ('rejected','released') => 'Request rejected. The withdrawal hold was released; check the wallet ledger.',
+    ('cancelled','released') => 'Request cancelled. The withdrawal hold was released; check the wallet ledger.',
     _ => 'The recorded status and hold cannot establish the payout outcome. Refresh or contact support.',
   };
 }
@@ -166,7 +167,7 @@ class SecureWithdrawalStore implements WithdrawalStore {
 class WithdrawalReceipt {
   WithdrawalReceipt.fromJson(Map<String,dynamic> json)
     : id=reqString(json,'id'),status=reqString(json,'status'),replayed=reqBool(json,'replayed'),version=reqInt(json,'version') {
-    if(id.isEmpty || version<1 || !const {'pending','review','approved','rejected','processing','paid','failed'}.contains(status)) {
+    if(id.isEmpty || version<1 || !const {'pending','review','approved','rejected','processing','paid','failed','cancelled'}.contains(status)) {
       throw const FormatException('Invalid withdrawal receipt');
     }
   }

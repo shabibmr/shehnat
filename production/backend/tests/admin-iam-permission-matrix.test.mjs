@@ -62,6 +62,7 @@ const routes=[
   write('POST','/listings/'+target+'/cancellation','treasury.manage',{version:1,action:'propose',reason:'Synthetic'}),
   read('/reports/treasury-exposure','treasury.manage'),
   read('/withdrawals','treasury.manage'),
+  read('/withdrawals/'+target+'/approval-history','treasury.manage'),
   write('POST','/withdrawals/'+target+'/decision','treasury.manage',{version:1,action:'reject',reason:'Synthetic'}),
   write('POST','/expenses/'+target+'/decision','treasury.manage',{version:1,action:'reject',reason:'Synthetic'}),
   read('/bank-accounts','bank.verify'),
