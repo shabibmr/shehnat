@@ -43,7 +43,7 @@ void main() {
 
   test('every equity route is closed without server-confirmed access', () {
     const signedIn = Session.signedIn('t', equityPreview: true);
-    for (final path in ['/profile/equity', '/profile/equity/treasury']) {
+    for (final path in ['/profile/equity', '/profile/equity/capital', '/profile/equity/treasury']) {
       expect(accessRedirect(null, path), '/profile');
       expect(accessRedirect(const AccessLoading(), path), '/profile');
       expect(accessRedirect(const AccessUnavailable(), path), '/profile');

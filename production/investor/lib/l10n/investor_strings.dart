@@ -166,6 +166,26 @@ class InvestorStrings {
       'Loaded posted amount: $amount';
   String get equityDashboardPartial =>
       'More posted distributions exist. These figures cover loaded records only, not a total or balance.';
+  String get equityCapitalBalance => 'Capital balance and history';
+  String get equityCapitalTitle => 'Equity capital';
+  String get equityCapitalPurpose => 'The capital recorded for your account.';
+  String get equityCapitalRecordedScope =>
+      'These figures are recorded by Shehnat administration. They are not a ledger balance, valuation, ownership percentage or projected return, and they cannot be changed here.';
+  String equityCapitalBalanceAmount(String amount) =>
+      'Recorded capital balance: $amount';
+  String get equityCapitalNone => 'No capital has been recorded for your account.';
+  String get equityCapitalFailed =>
+      'Unable to verify or load your capital record. Refresh to retry.';
+  String get equityCapitalLoadMore => 'Load more entries';
+  String get equityCapitalRefresh => 'Refresh capital record';
+  String equityCapitalKind(String kind) => switch (kind) {
+        'opening_balance' => 'Opening balance',
+        'contribution' => 'Contribution',
+        'withdrawal' => 'Withdrawal',
+        _ => 'Adjustment',
+      };
+  String equityCapitalEffective(String date) => 'Effective: $date';
+  String equityCapitalReference(String id) => 'Entry: $id';
   String get equityHistoryOrder =>
       'Records are paginated by reference, not posting date.';
 }
