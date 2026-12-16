@@ -9,9 +9,7 @@ import 'package:shehnat_investor/models/json_read.dart';
 String centsFromUsd(String input) {
   final text = input.trim();
   if (!RegExp(r'^(0|[1-9][0-9]{0,7})(\.[0-9]{1,2})?$').hasMatch(text)) {
-    throw const FormatException(
-      'Enter a USD amount with up to two decimal places.',
-    );
+    throw FormatException(const InvestorStrings().enterAUsdAmountWithUpTo);
   }
   final parts = text.split('.');
   final cents =

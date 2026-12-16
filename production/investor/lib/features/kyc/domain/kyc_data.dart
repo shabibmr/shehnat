@@ -48,7 +48,7 @@ final class KycDraft {
     }
     final ids = snapshot.countries.map((c) => c.id).toSet();
     if (!ids.contains(nationality) || !ids.contains(residence)) return const InvestorStrings().selectNationalityAndResidence;
-    if (!const {'passport','national_id','drivers_licence','residence_permit'}.contains(idType)) return 'Select an identity document type.';
+    if (!const {'passport','national_id','drivers_licence','residence_permit'}.contains(idType)) return const InvestorStrings().selectAnIdentityDocumentType;
     return null;
   }
 

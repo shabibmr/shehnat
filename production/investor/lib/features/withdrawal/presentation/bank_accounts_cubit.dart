@@ -173,7 +173,7 @@ class BankAccountsCubit extends Cubit<BankAccountsState> {
           final uncertain = dispatched && !refused;
           emit(_with(busy: false, submissionUnconfirmed: uncertain,
             message: uncertain ? const InvestorStrings().theAccountWasNotConfirmed
-                : _describe(error, const InvestorStrings().theAccountWasNotConfirmed2)));
+                : _describe(error, const InvestorStrings().accountNotConfirmedCheckList)));
         }
       }
       return false;

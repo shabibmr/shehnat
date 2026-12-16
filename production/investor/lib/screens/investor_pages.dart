@@ -45,8 +45,8 @@ class _KycStatusView extends StatelessWidget {
     
     return ScaffoldPage(
       screenId: screen.id,
-      title: screen.title,
-      purpose: screen.purpose,
+      title: InvestorStrings.of(context).screenTitle(screen.id),
+      purpose: InvestorStrings.of(context).screenPurpose(screen.id),
       children: [
         BlocBuilder<ReadBloc<RegistrationStates>, ReadState<RegistrationStates>>(
           builder: (context, state) => switch (state) {
@@ -91,13 +91,13 @@ class ProfilePage extends StatelessWidget {
     final equityAccess = context.watch<AccessBloc>().state.canAccessEquity;
     return ScaffoldPage(
       screenId: screen.id,
-      title: screen.title,
-      purpose: screen.purpose,
+      title: InvestorStrings.of(context).screenTitle(screen.id),
+      purpose: InvestorStrings.of(context).screenPurpose(screen.id),
       children: [
         const SizedBox(height: 12),
         BlocBuilder<AccessBloc,AccessState>(builder:(context,access)=>StatusLine(label:
-          access is AccessReady?'Identity verification: ${registrationStatusLabel(access.party.kycStatus)}':
-          access is AccessLoading?'Loading verification status':'Verification status unavailable')),
+          access is AccessReady?InvestorStrings.of(context).identityVerification(registrationStatusLabel(access.party.kycStatus)):
+          access is AccessLoading?InvestorStrings.of(context).loadingVerificationStatus:InvestorStrings.of(context).verificationStatusUnavailable)),
         ScreenButton(label:InvestorStrings.of(context).refreshVerification,onPressed:()=>context.read<AccessBloc>().add(const AccessRefreshRequested())),
         const ProfileDetails(),
         if(context.watch<AccessBloc>().state.canOpenWalletCommands)

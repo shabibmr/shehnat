@@ -81,7 +81,7 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
       _logoutPending = false;
       emit(const AuthSignedOut());
     } catch (_) {
-      emit(const AuthFailure('Sign-out could not be completed. Retry sign-out before restoring a session.', logoutPending: true));
+      emit(AuthFailure(const InvestorStrings().signOutCouldNotBe, logoutPending: true));
     }
   }
 
@@ -232,7 +232,7 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
           }
         case AuthCredentialSubmitted(:final credential):
           if (credential.trim().isEmpty) {
-            emit(const AuthFailure('Sign-in credential is missing.'));
+            emit(AuthFailure(const InvestorStrings().signInCredentialIsMissing));
             return;
           }
           final account = await _repository.authenticate(credential);
@@ -240,7 +240,7 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
         case AuthGoogleRequested():
           final repository = _repository;
           if (repository is! GoogleSessionRepository) {
-            emit(const AuthFailure('Google sign-in is not configured.'));
+            emit(AuthFailure(const InvestorStrings().googleSignInIsNot));
             return;
           }
           _publishAccount(await repository.signInWithGoogle(),emit,generation,allowIdentityChange:true);
@@ -273,7 +273,7 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
       }
     } catch (_) {
       // Never expose credentials or raw provider exceptions to the UI.
-      emit(const AuthFailure('Unable to complete the session operation.'));
+      emit(AuthFailure(const InvestorStrings().unableToCompleteTheSession));
     }
   }
 }

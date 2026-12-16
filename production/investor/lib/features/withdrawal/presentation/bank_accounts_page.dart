@@ -28,7 +28,7 @@ class BankAccountsPage extends StatelessWidget {
     final allowed = context.watch<AccessBloc>().state.canOpenWalletCommands;
     final screen = screenById('WAL-04');
     if (session is! AuthAuthenticated || !allowed || !auth.isCurrentSession(session.account)) {
-      return ScaffoldPage(screenId: screen.id, title: screen.title, purpose: InvestorStrings.of(context).verifiedInvestorAccessIsRequired);
+      return ScaffoldPage(screenId: screen.id, title: InvestorStrings.of(context).screenTitle(screen.id), purpose: InvestorStrings.of(context).verifiedInvestorAccessIsRequired);
     }
     final api = context.watch<InvestorApi>();
     bool current() => auth.isCurrentSession(session.account) && !access.isClosed && access.state.canOpenWalletCommands;
@@ -42,8 +42,8 @@ class BankAccountsPage extends StatelessWidget {
             final cubit = context.read<BankAccountsCubit>();
             return ScaffoldPage(
               screenId: screen.id,
-              title: screen.title,
-              purpose: screen.purpose,
+              title: InvestorStrings.of(context).screenTitle(screen.id),
+              purpose: InvestorStrings.of(context).screenPurpose(screen.id),
               children: current()
                   ? [
                       if (state.busy) const InvestorLoading(showLabel: false),
@@ -61,7 +61,7 @@ class BankAccountsPage extends StatelessWidget {
                             if (account.status == 'rejected' || account.status == 'returned') ?account.decisionReason,
                           ].join(' · ')),
                           trailing: IconButton(
-                            tooltip: InvestorStrings.of(context).remove2(account.bankName),
+                            tooltip: InvestorStrings.of(context).removeAccountTooltip(account.bankName),
                             icon: const Icon(Icons.delete_outline),
                             onPressed: state.busy ? null : () => _confirmRemove(context, cubit, account),
                           ),
@@ -103,7 +103,7 @@ class BankAccountsPage extends StatelessWidget {
   Future<void> _confirmRemove(BuildContext context, BankAccountsCubit cubit, OwnBankAccount account) async {
     final confirmed = await showShehnatConfirmation(
       context,
-      title: InvestorStrings.of(context).remove3(account.bankName),
+      title: InvestorStrings.of(context).removeAccountTitle(account.bankName),
       summary: InvestorStrings.of(context).youWillNotBeAble,
       cancelLabel: InvestorStrings.of(context).keep,
       confirmLabel: InvestorStrings.of(context).remove,
@@ -218,11 +218,11 @@ class _AddAccountFormState extends State<_AddAccountForm> {
         onChanged: _busy ? null : (v) => setState(() => _country = v),
       ),
       const SizedBox(height: 12),
-      _field(_bank, 'Bank name', 200),
-      _field(_branch, 'Bank branch name (if applicable)', 200),
-      _field(_holder, 'Account holder name', 200),
-      _field(_iban, 'IBAN (if the account has one)', 50),
-      _field(_number, 'Account number (if there is no IBAN)', 50),
+      _field(_bank, InvestorStrings.of(context).bankName, 200),
+      _field(_branch, InvestorStrings.of(context).bankBranchNameIfApplicable, 200),
+      _field(_holder, InvestorStrings.of(context).accountHolderName, 200),
+      _field(_iban, InvestorStrings.of(context).ibanIfTheAccountHas, 50),
+      _field(_number, InvestorStrings.of(context).accountNumberIfThereIs, 50),
       _field(_swift, 'SWIFT/BIC', 20),
       if (_proof != null) Text(InvestorStrings.of(context).proof(_proof!.name)),
       ScreenButton(label: InvestorStrings.of(context).chooseBankProof, onPressed: _busy ? null : _pick),

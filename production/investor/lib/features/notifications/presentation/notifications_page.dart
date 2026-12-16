@@ -41,13 +41,13 @@ class _InboxView extends StatelessWidget {
           if(state.loading||state.busy)const InvestorLoading(showLabel:false),
           if(state.error!=null)InvestorNotice(message:state.error!),
           if(!state.loading&&state.error==null&&state.items.isEmpty)
-            ShehnatEmptyState(title:state.unreadOnly?'No unread notifications':'No notifications'),
+            ShehnatEmptyState(title:state.unreadOnly?InvestorStrings.of(context).noUnreadNotifications:InvestorStrings.of(context).noNotifications),
           for(final item in state.items)
             Padding(key:ValueKey(item.id),padding:const EdgeInsets.only(bottom:12),child:ShehnatPanel(
               title:item.label,
               child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
                 Text(InvestorStrings.of(context).delivered(item.deliveredAt)),
-                Text(item.readAt==null?'Unread':'Read'),
+                Text(item.readAt==null?InvestorStrings.of(context).unreadLabel:InvestorStrings.of(context).read),
                 if(item.readAt==null)TextButton(onPressed:state.busy?null:()=>cubit.markRead(item.id),child:Text(InvestorStrings.of(context).markAsRead)),
               ]),
             )),

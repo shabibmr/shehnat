@@ -50,7 +50,7 @@ class _BankHistoryPanelState extends State<BankHistoryPanel> {
                 if(state.value.items.isEmpty)Text(InvestorStrings.of(context).noRecordedAccountHistory),
                 for(final row in state.value.items)ListTile(
                   title:Text(row.event.label),
-                  subtitle:Text(InvestorStrings.of(context).nVersion(row.currentBankName, row.currentLastFour??InvestorStrings.of(context).suffixUnavailable, row.currentlyActive?InvestorStrings.of(context).activeAccount:InvestorStrings.of(context).inactiveAccount, row.event.recordedAt, '${row.event.version}'))),
+                  subtitle:Text(InvestorStrings.of(context).holdingRowDetails(row.currentBankName, row.currentLastFour??InvestorStrings.of(context).suffixUnavailable, row.currentlyActive?InvestorStrings.of(context).activeAccount:InvestorStrings.of(context).inactiveAccount, row.event.recordedAt, '${row.event.version}'))),
                 if(state.pageError!=null)InvestorNotice(message:InvestorStrings.of(context).unableToLoadOlderEvents),
                 if(state.value.nextCursor!=null)ScreenButton(label:InvestorStrings.of(context).loadOlderAccountEvents,
                   onPressed:state.loadingMore?null:()=>bloc.add(const ReadMoreRequested())),

@@ -145,7 +145,7 @@ class TopUpCubit extends Cubit<TopUpState> {
         emit(
           TopUpState(
             receipt: kept,
-            message: InvestorStrings().proofReceivedItDoesNot,
+            message: InvestorStrings().proofReceivedNoCredit,
           ),
         );
       }
@@ -203,12 +203,12 @@ class TopUpCubit extends Cubit<TopUpState> {
         'stale_funding_request' => const InvestorStrings().thisRequestDoesNotMatch,
         _ =>
           creating
-              ? const InvestorStrings().theTransferReferenceWasNot2
+              ? const InvestorStrings().transferReferenceNotCreated
               : const InvestorStrings().theProofWasNotAccepted,
       };
     }
     return creating
-        ? const InvestorStrings().theTransferReferenceWasNot2
+        ? const InvestorStrings().transferReferenceNotCreated
         : const InvestorStrings().theProofWasNotAccepted;
   }
 }

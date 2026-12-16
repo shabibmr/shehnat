@@ -68,7 +68,7 @@ class PostedSettlementView extends StatelessWidget {
         ),
         if (showHistory && agreement != PostedStatementAgreement.conflict) ...[
           const SizedBox(height: 16),
-          ShehnatHeading('Posted settlement returns'),
+          ShehnatHeading(InvestorStrings.of(context).postedSettlementReturns),
           const SizedBox(height: 8),
           ShehnatCallout(message: copy.postedHistoryScope),
           if (returns.items.isEmpty)

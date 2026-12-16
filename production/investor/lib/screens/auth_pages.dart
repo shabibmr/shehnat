@@ -24,8 +24,8 @@ class WelcomePage extends StatelessWidget {
         final busy = _busy(state);
         return ScaffoldPage(
           screenId: screen.id,
-          title: screen.title,
-          purpose: screen.purpose,
+          title: InvestorStrings.of(context).screenTitle(screen.id),
+          purpose: InvestorStrings.of(context).screenPurpose(screen.id),
           children: [
             if (busy) ...[
               const InvestorLoading(showLabel:false),
@@ -34,7 +34,7 @@ class WelcomePage extends StatelessWidget {
             if (state is AuthFailure) ...[
               Semantics(liveRegion:true,child:Text(state.message, key: const Key('welcome-auth-error'))),
               ScreenButton(
-                label: state.logoutPending ? 'Retry sign-out' : 'Retry session',
+                label: state.logoutPending ? InvestorStrings.of(context).retrySignOut : InvestorStrings.of(context).retrySession,
                 onPressed: () => context.read<AuthBloc>().add(
                   state.logoutPending ? const AuthSignOutRequested() : const AuthRestoreRequested(),
                 ),
@@ -82,8 +82,8 @@ class _LoginPageState extends State<LoginPage> {
         final busy = _busy(state);
         return ScaffoldPage(
           screenId: screen.id,
-          title: screen.title,
-          purpose: screen.purpose,
+          title: InvestorStrings.of(context).screenTitle(screen.id),
+          purpose: InvestorStrings.of(context).screenPurpose(screen.id),
           children: [
             if (busy) InvestorLoading(showLabel:false),
             if (context.read<SessionRepository>() is GoogleSessionRepository)
@@ -136,8 +136,8 @@ class RegisterPage extends StatelessWidget {
       final repository = context.read<SessionRepository>();
       return ScaffoldPage(
         screenId: screen.id,
-        title: screen.title,
-        purpose: screen.purpose,
+        title: InvestorStrings.of(context).screenTitle(screen.id),
+        purpose: InvestorStrings.of(context).screenPurpose(screen.id),
         children: [
           if (state is AuthRegistrationRequired && repository is InvestorRegistrationRepository)
             _RegistrationForm(key: ValueKey(state.providerUid), state: state)
@@ -184,7 +184,7 @@ class _RegistrationFormState extends State<_RegistrationForm> {
         const SizedBox(height: 16),
         TextFormField(controller: _first, enabled: !busy, maxLength: 100,
           decoration: InputDecoration(labelText: InvestorStrings.of(context).firstName),
-          validator: (value) => value == null || value.trim().isEmpty ? 'Enter your first name' : null),
+          validator: (value) => value == null || value.trim().isEmpty ? InvestorStrings.of(context).enterYourFirstName : null),
         TextFormField(controller: _display, enabled: !busy, maxLength: 200,
           decoration: InputDecoration(labelText: InvestorStrings.of(context).displayName),
           validator: (value) => value == null || value.trim().isEmpty ? InvestorStrings.of(context).enterYourDisplayName : null),

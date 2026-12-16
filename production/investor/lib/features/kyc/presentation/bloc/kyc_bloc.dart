@@ -135,9 +135,9 @@ final class KycBloc extends Bloc<KycEvent,KycState> {
       final reload=event is KycLoad||event is KycSubmit||event is KycCreate||event is KycUpload||before.requiresReload;
       emit(KycState(snapshot:before.snapshot,evidence:before.evidence,
         accepted:reload?const {}:before.accepted,requiresReload:reload,confirmed:before.confirmed,
-        error:code=='legal_version_changed'?'Legal documents changed. Refresh and accept the current versions.':
-        event is KycSubmit?'Submission could not be confirmed. Refresh application status before retrying.':
-        event is KycUpload?'Upload was not confirmed. Refresh verification status to recover scanned evidence before retrying.':
+        error:code=='legal_version_changed'?const InvestorStrings().legalDocumentsChangedRefreshAnd:
+        event is KycSubmit?const InvestorStrings().submissionCouldNotBeConfirmed:
+        event is KycUpload?const InvestorStrings().uploadWasNotConfirmedRefresh:
         const InvestorStrings().unableToLoadOrCreate));
     } finally { if(event is! KycConsentChanged) _queued=false; }
   }

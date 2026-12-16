@@ -117,7 +117,7 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
                   crossAxisAlignment:CrossAxisAlignment.start,
                   children:[Text(InvestorStrings.of(context).statusHold(item.status, item.holdStatus)),
                     Text(item.statusExplanation),
-                    Text('${item.bankName??'Bank'} ${item.lastFour??''}'),Text(item.createdAt),SelectableText(item.id),
+                    Text('${item.bankName??InvestorStrings.of(context).bankFallback} ${item.lastFour??''}'),Text(item.createdAt),SelectableText(item.id),
                     if(item.payoutJournalId!=null)...[
                       Text(InvestorStrings.of(context).bankTransferRecorded('${item.payoutSentOn}')),
                       Text(InvestorStrings.of(context).independentlyConfirmed('${item.payoutConfirmedAt}')),

@@ -70,7 +70,7 @@ class _WalletStatementViewState extends State<WalletStatementView> {
         :InvestorStrings.of(context).theStatementFileIsNot(safeSupportReference(error)));
     }catch(_){
       if(!mounted)return;
-      setState(()=>_exportError=InvestorStrings.of(context).theStatementFileIsNot2);
+      setState(()=>_exportError=InvestorStrings.of(context).statementFileUnavailable);
     }finally{
       if(mounted)setState(()=>_saving=false);
     }
@@ -151,7 +151,7 @@ class _WalletStatementViewState extends State<WalletStatementView> {
           ShehnatButton(label: InvestorStrings.of(context).retry, onPressed: () => widget.bloc.add(const WalletStatementRefreshRequested())),
         ],
         if (!state.loading && state.error == null && state.items.isEmpty)
-          ShehnatEmptyState(title: state.filtered ? 'No matching transactions' : 'No recorded wallet activity'),
+          ShehnatEmptyState(title: state.filtered ? InvestorStrings.of(context).noMatchingTransactions : InvestorStrings.of(context).noRecordedWalletActivity),
         for (final item in state.items) ...[
           _PostedWalletRow(item: item),
           _JournalDetails(key: ObjectKey(item), item: item),
@@ -161,7 +161,7 @@ class _WalletStatementViewState extends State<WalletStatementView> {
         if (state.loadingMore) const InvestorLoading(showLabel:false,more:true),
         if (state.nextCursor != null)
           ShehnatButton(
-            label: state.pageError == null ? 'Load older transactions' : 'Retry loading older transactions',
+            label: state.pageError == null ? InvestorStrings.of(context).loadOlderTransactions : InvestorStrings.of(context).retryLoadingOlderTransactions,
             variant: ShehnatButtonVariant.secondary,
             onPressed: state.loadingMore ? null : () => widget.bloc.add(const WalletStatementMoreRequested()),
           ),

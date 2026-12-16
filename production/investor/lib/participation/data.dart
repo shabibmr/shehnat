@@ -643,7 +643,7 @@ String participationError(Object error) {
       'financial_snapshot_changed' => const InvestorStrings().financialRecordsChangedWhileLoading,
       'wallet_not_provisioned' => const InvestorStrings().yourWalletIsNotAvailable,
       'financial_execution_disabled' =>
-        const InvestorStrings().participationIsNotAvailableYet2,
+        const InvestorStrings().participationUnavailableNoConfirmation,
       'investment_review_changed' => const InvestorStrings().theApprovedTermsChangedRefresh,
       'investment_review_required' => const InvestorStrings().thisOlderRequestHasNo,
       'idempotency_conflict' => const InvestorStrings().theSavedRequestDoesNot,

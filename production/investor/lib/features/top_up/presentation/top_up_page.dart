@@ -175,7 +175,7 @@ class _TopUpView extends StatelessWidget {
                                 Text(item.statusExplanation),
                                 if (item.paymentReference != null)
                                   SelectableText(
-                                    InvestorStrings.of(context).transferReference2('${item.paymentReference}'),
+                                    InvestorStrings.of(context).transferReferenceLine('${item.paymentReference}'),
                                   ),
                                 Text(item.createdAt),
                                 if (item.expiresAt != null)
@@ -205,8 +205,8 @@ class _TopUpView extends StatelessWidget {
                       if (value.canLoadMore)
                         ScreenButton(
                           label: pageError == null
-                              ? 'Load older payment requests'
-                              : 'Retry older payment requests',
+                              ? InvestorStrings.of(context).loadOlderPaymentRequests
+                              : InvestorStrings.of(context).retryOlderPaymentRequests,
                           onPressed: loadingMore
                               ? null
                               : () {
@@ -272,7 +272,7 @@ class _TransferRequest extends StatelessWidget {
           next.receipt?.id != previous.receipt?.id ||
           (previous.busy &&
               !next.busy &&
-              (next.message?.startsWith('Proof received') ?? false)),
+              next.message == const InvestorStrings().proofReceivedNoCredit),
       listener: (context, state) {
         if (!current()) return;
         context.read<ReadBloc<TopUpHistory>>().add(const ReadRequested());
