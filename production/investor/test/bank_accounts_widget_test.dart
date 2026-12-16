@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/features/withdrawal/data/bank_account_data.dart';
@@ -25,6 +26,17 @@ Future<void> press(WidgetTester tester,Finder target) async {
   await tester.tap(target);await tester.pumpAndSettle();
 }
 
+void expectBankMetrics(WidgetTester tester, String suffix, String status, {String? branch}) {
+  final matches = tester.widgetList<ShehnatMetricGroup>(find.byType(ShehnatMetricGroup)).where((group) =>
+      group.items.any((item) => item.label == 'Account ending' && item.value == suffix));
+  expect(matches, hasLength(1));
+  final items = matches.single.items;
+  expect(items.any((item) => item.label == 'Verification status' && item.value == status), isTrue);
+  if (branch != null) {
+    expect(items.any((item) => item.label == 'Bank branch' && item.value == branch), isTrue);
+  }
+}
+
 void main(){
   testWidgets('own accounts show status, masked number and removal',(tester) async{
     final f=InvestorFixture()
@@ -33,10 +45,11 @@ void main(){
     final router=await start(tester,f);
     router.go('/profile/bank-accounts');await tester.pumpAndSettle();
     expect(find.byKey(const Key('screen-WAL-04')),findsOneWidget);
-    expect(find.text('•••• 1234 · Verified'),findsOneWidget);
+    expectBankMetrics(tester, '•••• 1234', 'Verified');
     final more=find.text('Load more accounts');
     await press(tester,more);
-    expect(find.text('•••• 5678 · Rejected · Name does not match'),findsOneWidget);
+    expectBankMetrics(tester, '•••• 5678', 'Rejected');
+    expect(find.text('Name does not match'), findsOneWidget);
     expect(find.text('Fixture Bank'),findsOneWidget);
     expect(find.textContaining('A rejected account requires a new submission'),findsOneWidget);
     final remove=find.byTooltip('Remove Fixture Bank');
@@ -88,7 +101,7 @@ void main(){
     expect(find.byKey(const Key('screen-REG-12')),findsOneWidget);
     await press(tester,find.text('Set up verified bank accounts'));
     expect(find.byKey(const Key('screen-WAL-04')),findsOneWidget);
-    expect(find.text('•••• 1234 · Verified · Main branch'),findsOneWidget);
+    expectBankMetrics(tester, '•••• 1234', 'Verified', branch: 'Main branch');
     expect(f.ownBankReads,greaterThan(0));
   });
 
