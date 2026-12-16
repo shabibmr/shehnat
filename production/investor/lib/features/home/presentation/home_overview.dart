@@ -29,34 +29,23 @@ enum HomeAction { refresh, startVerification, resumeVerification, reviewStatus,
 HomeAction chooseHomeAction({required AccessState access, required String? accountId,
   required PortfolioData? portfolio, required PostedReturnsSummary? returns,
   required bool demo}) {
-  final status = CompanionPresentation.fromAccess(access,accountId).status;
-  if (status == CompanionStatus.unavailable || status == CompanionStatus.checking) {
-    return HomeAction.refresh;
-  }
-  if (demo && status == CompanionStatus.ready) return HomeAction.demo;
-  switch(status) {
-    case CompanionStatus.verification:
-      return access is AccessReady && access.party.kycStatus == 'not_submitted'
-        ? HomeAction.startVerification : HomeAction.resumeVerification;
-    case CompanionStatus.review: return HomeAction.reviewStatus;
-    case CompanionStatus.correction: return HomeAction.corrections;
-    case CompanionStatus.restricted: return HomeAction.restricted;
-    case CompanionStatus.ready: break;
-    default: return HomeAction.refresh;
-  }
-  if (portfolio == null) return HomeAction.investments;
-  final summary = portfolio.summary;
-  if (summary?.holdingCount == '0' ||
-      (summary == null && !portfolio.hasMore && portfolio.items.isEmpty)) {
-    return HomeAction.explore;
-  }
-  if ((summary?.statusCounts?.live != null &&
-          summary!.statusCounts!.live != '0') ||
-      portfolio.items.any((h)=>h.status=='live')) {
-    return HomeAction.active;
-  }
-  if (returns != null && returns.allocationCount != '0') return HomeAction.posted;
-  return HomeAction.investments;
+  final status=CompanionPresentation.fromAccess(access,accountId).status;
+  final statusAction=switch(status){
+    CompanionStatus.checking||CompanionStatus.unavailable=>HomeAction.refresh,
+    CompanionStatus.review=>HomeAction.reviewStatus,
+    CompanionStatus.correction=>HomeAction.corrections,
+    CompanionStatus.restricted=>HomeAction.restricted,
+    CompanionStatus.verification=>access is AccessReady&&access.party.kycStatus=='not_submitted'
+      ?HomeAction.startVerification:HomeAction.resumeVerification,
+    CompanionStatus.ready=>null,
+  };
+  if(statusAction!=null)return statusAction;
+  if(demo)return HomeAction.demo;
+  if(portfolio==null)return HomeAction.investments;
+  final summary=portfolio.summary;
+  if(summary?.holdingCount=='0'||(summary==null&&!portfolio.hasMore&&portfolio.items.isEmpty))return HomeAction.explore;
+  if(portfolio.items.any((item)=>item.status=='live')||(summary?.statusCounts?.live??'0')!='0')return HomeAction.active;
+  return (returns?.allocationCount??'0')!='0'?HomeAction.posted:HomeAction.investments;
 }
 
 class HomeNextAction extends StatelessWidget {

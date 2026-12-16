@@ -110,3 +110,6 @@ UI-08 first run 49793948802 failed undefined copy in notification route, correct
 
 ### UI-08 acceptance readback and residual fixes
 Run 49794026016 investor job 153410604667 passed strict analysis and 566/569 Flutter tests. Remaining failures: route walkthrough and equity history Material/ListTile rendering assertion; demo sweep duplicate capital-scope disclosure. Corrected transparent Material around the equity sort switch and removed duplicated capital and filter scope text (original disclosures retained). No tests weakened. Earlier ten failure cases no longer appear in failing set, but the full walkthrough is still failing for a different reason. New UI-09 combined candidate requires full exact-head CI and screenshot inspection.
+
+## Independent design reset — owner direction
+No further source is imported from PR #188. Reimplemented authentication, navigation and Home identity/next-action presentation using the manual-test semantic system; restored our UI-07 KYC implementation with current-session and recovery guards. Existing preparation component rewritten independently; original branch and prior history retained. These are candidate changes, not engineering or visual acceptance. Document inventory and remaining previously imported Home presentation/test/copy provenance require follow-up audit. No merge, deployment or financial activation.

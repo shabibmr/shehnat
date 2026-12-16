@@ -17,38 +17,32 @@ class CompanionPresentation {
   final CompanionStatus status;
   final String? name;
 
-  factory CompanionPresentation.fromAccess(AccessState access, String? accountId) {
-    if (accountId == null) {
+  factory CompanionPresentation.fromAccess(AccessState access,String? accountId) {
+    if(accountId==null)return const CompanionPresentation(CompanionStatus.unavailable);
+    if(access is AccessLoading)return const CompanionPresentation(CompanionStatus.checking);
+    if(access is! AccessReady)return const CompanionPresentation(CompanionStatus.unavailable);
+    if(access.account.id!=accountId||access.account.accountType!='customer'||access.account.partyId!=access.party.id){
       return const CompanionPresentation(CompanionStatus.unavailable);
     }
-    if (access is AccessLoading) {
-      return const CompanionPresentation(CompanionStatus.checking);
+    final party=access.party;
+    final names=[party.firstName?.trim(),party.displayName.trim()];
+    final name=names.whereType<String>().where((value)=>value.isNotEmpty).firstOrNull;
+    var result=CompanionStatus.restricted;
+    if(party.status=='active'){
+      final kyc=party.kycStatus;
+      if(const ['draft','not_submitted','expired'].contains(kyc)){
+        result=CompanionStatus.verification;
+      }else if(const ['pending','submitted','under_review'].contains(kyc)){
+        result=CompanionStatus.review;
+      }else if(kyc=='returned'){
+        result=CompanionStatus.correction;
+      }else if(kyc=='approved'){
+        result=access.canOpenWalletCommands?CompanionStatus.ready:CompanionStatus.restricted;
+      }else if(!const ['rejected','withdrawn'].contains(kyc)){
+        result=CompanionStatus.unavailable;
+      }
     }
-    if (access is! AccessReady ||
-        access.account.id != accountId ||
-        access.account.accountType != 'customer' ||
-        access.account.partyId != access.party.id) {
-      return const CompanionPresentation(CompanionStatus.unavailable);
-    }
-    final party = access.party;
-    final first = party.firstName?.trim();
-    final display = party.displayName.trim();
-    final name = first != null && first.isNotEmpty
-        ? first
-        : display.isNotEmpty ? display : null;
-    final status = switch (party.status) {
-      'active' => switch (party.kycStatus) {
-        'not_submitted' || 'draft' || 'expired' => CompanionStatus.verification,
-        'pending' || 'submitted' || 'under_review' => CompanionStatus.review,
-        'returned' => CompanionStatus.correction,
-        'rejected' || 'withdrawn' => CompanionStatus.restricted,
-        'approved' => access.canOpenWalletCommands
-            ? CompanionStatus.ready : CompanionStatus.restricted,
-        _ => CompanionStatus.unavailable,
-      },
-      _ => CompanionStatus.restricted,
-    };
-    return CompanionPresentation(status, name: name);
+    return CompanionPresentation(result,name:name);
   }
 
   bool get showVerification => switch (status) {
@@ -106,34 +100,13 @@ class ShehnatPersonalHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final copy = InvestorStrings.of(context);
-    final text = Theme.of(context).textTheme;
-    final tokens = ShehnatTokens.of(context);
-    final name = presentation.name;
-    return Column(
-      key: const Key('investor-companion-header'),
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Semantics(
-          header: true,
-          child: Text(
-            name == null ? copy.companionWelcome : copy.companionGreeting(name),
-            style: text.headlineSmall,
-          ),
-        ),
-        const SizedBox(height: ShehnatSpace.space1),
-        Semantics(
-          liveRegion: true,
-          child: Text(
-            presentation.message(copy),
-            style: text.bodyMedium?.copyWith(color: tokens.ink),
-          ),
-        ),
-        if (showAction && presentation.showVerification)
-          TextButton(
-            onPressed: onViewVerification,
-            child: Text(copy.companionStatusAction),
-          ),
-      ],
-    );
+    final name=presentation.name;
+    return ShehnatPanel(key:const Key('investor-companion-header'),child:Column(
+      crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        ShehnatSectionHeader(title:name==null?copy.companionWelcome:copy.companionGreeting(name)),
+        Semantics(liveRegion:true,child:Text(presentation.message(copy))),
+        if(showAction&&presentation.showVerification)
+          ShehnatButton(label:copy.companionStatusAction,variant:ShehnatButtonVariant.secondary,onPressed:onViewVerification),
+      ]));
   }
 }
