@@ -181,7 +181,7 @@ class JourneyPage extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Align(alignment: AlignmentDirectional.centerStart,
-            child: ShehnatIllustration(illustration!, size: 64)),
+            child: ShehnatIllustration(illustration!, size: 88)),
           const SizedBox(height: ShehnatSpace.space1),
           child,
         ],
@@ -260,6 +260,12 @@ class HomePage extends StatelessWidget {
     }
     final scope = c.watch<FinancialScope>();
     if (scope.isClosed) return const SizedBox.shrink();
+    final access = c.watch<AccessBloc>().state;
+    final knownUnverified = access is AccessReady &&
+        access.account.id == session.account.accountId &&
+        access.account.accountType == 'customer' &&
+        access.account.partyId == access.party.id &&
+        access.party.kycStatus != 'approved';
     return JourneyPage(
     id: 'DASH-01',
     title: InvestorStrings.of(c).overview,
@@ -275,7 +281,7 @@ class HomePage extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (c.read<DemoEntry?>() case final entry? when entry.showInvitation) ...[
+        if (c.read<DemoEntry?>() case final entry? when entry.showOnHome(knownUnverified: knownUnverified)) ...[
           DemoInvitationCard(onPressed: entry.enter),
           _gap,
         ],

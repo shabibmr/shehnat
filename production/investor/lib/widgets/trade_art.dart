@@ -89,8 +89,8 @@ class _TradeShipPainter extends CustomPainter {
   bool shouldRepaint(covariant _TradeShipPainter oldDelegate) => false;
 }
 
-/// Locally drawn commodity artwork on a deliberate pastel tile, not a
-/// fetched photograph. Unknown commodities use the established container art.
+/// Transparent local commodity artwork. Unknown commodities use the
+/// established container art.
 class CommodityArt extends StatelessWidget {
   const CommodityArt({super.key, required this.name});
   final String name;
@@ -100,13 +100,9 @@ class CommodityArt extends StatelessWidget {
     final kind = RegExp(r'rice|grain|wheat').hasMatch(lower) ? 0 :
       RegExp(r'coffee|spice|pepper|cardamom').hasMatch(lower) ? 1 :
       RegExp(r'cotton|textile|fabric|towel').hasMatch(lower) ? 2 : 3;
-    return ExcludeSemantics(child: Container(
+    return ExcludeSemantics(child: SizedBox(
       width: 84, height: 84,
-      decoration: BoxDecoration(
-        color: [const Color(0xFFF1EBDD), const Color(0xFFEEE5DC), const Color(0xFFE5ECE5), const Color(0xFFE5ECE5)][kind],
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: kind == 3 ? const Center(child: ShehnatIllustration(ShehnatArt.container,size: 68)) :
+      child: kind == 3 ? const Center(child: ShehnatIllustration(ShehnatArt.container,size: 84)) :
         CustomPaint(painter: _CommodityPainter(kind)),
     ));
   }

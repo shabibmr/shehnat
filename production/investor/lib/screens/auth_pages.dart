@@ -56,6 +56,43 @@ class _SessionNotice extends StatelessWidget {
   }
 }
 
+/// Viewport-filling authentication with natural scrolling for short windows,
+/// keyboards, and accessibility text sizes.
+class _AuthViewport extends StatelessWidget {
+  const _AuthViewport({required this.screenId, required this.introduction,
+    required this.actions});
+  final String screenId;
+  final Widget introduction, actions;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    key: Key('screen-$screenId'),
+    body: SafeArea(child: LayoutBuilder(builder: (context, bounds) {
+      const padding = 16.0;
+      final minimum = bounds.maxHeight > padding * 2
+          ? bounds.maxHeight - padding * 2 : 0.0;
+      return SingleChildScrollView(
+        padding: const EdgeInsets.all(padding),
+        child: Center(child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: 480, minHeight: minimum),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Center(child: ShehnatLogo(width: 160)),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: introduction,
+              ),
+              actions,
+            ],
+          ),
+        )),
+      );
+    })),
+  );
+}
+
 class WelcomePage extends StatelessWidget {
   const WelcomePage({super.key});
   @override
@@ -64,43 +101,51 @@ class WelcomePage extends StatelessWidget {
     final state=context.watch<AuthBloc>().state;
     final methods=AuthEntryCapabilities.forRepository(context.read<SessionRepository>(),allowDevelopment:devTokenEnabled);
     final locked=_locked(state);
-    return Scaffold(key:const Key('screen-AUTH-02'),
-      body:SafeArea(child:LayoutBuilder(builder:(context,bounds){
-        final wide=bounds.maxWidth>=1000&&MediaQuery.textScalerOf(context).scale(16)<=22;
-        final introduction=ShehnatPanel(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-          const Center(child:ShehnatLogo(width:160)),
-          const Center(child:ShehnatIllustration(ShehnatArt.shipment,size:96)),
-          ShehnatSectionHeader(title:'${copy.heroLead}${copy.heroAccent}${copy.heroTail}'),
-          Text(copy.heroSubtitle),
-          const SizedBox(height:ShehnatSpace.space2),
-          Text(copy.welcomeRisk,key:const Key('welcome-capital-risk')),
-          const Divider(),
-          ShehnatDetailSection(title:copy.welcomeSubtitle,items:[
-            ShehnatDisplayValue(copy.stepFund,copy.stepFundCaption),
-            ShehnatDisplayValue(copy.stepShip,copy.stepShipCaption),
-            ShehnatDisplayValue(copy.stepEarn,copy.stepEarnCaption),
+    final text = Theme.of(context).textTheme;
+    return _AuthViewport(
+      screenId: 'AUTH-02',
+      introduction: Column(children: [
+        const ShehnatIllustration(ShehnatArt.shipment, size: 112),
+        Text('${copy.heroLead}${copy.heroAccent}${copy.heroTail}',
+          textAlign: TextAlign.center, style: text.headlineSmall),
+        const SizedBox(height: 4),
+        Text(copy.heroSubtitle, textAlign: TextAlign.center, style: text.bodyMedium),
+        const SizedBox(height: 8),
+        for (final step in [
+          (ShehnatArt.addFunds, copy.stepFund, copy.stepFundCaption),
+          (ShehnatArt.shipment, copy.stepShip, copy.stepShipCaption),
+          (ShehnatArt.portfolio, copy.stepEarn, copy.stepEarnCaption),
+        ])
+          Row(children: [
+            ShehnatIllustration(step.$1, size: 40),
+            const SizedBox(width: 8),
+            Expanded(child: Text.rich(TextSpan(children: [
+              TextSpan(text: step.$2, style: const TextStyle(fontWeight: FontWeight.w600)),
+              const TextSpan(text: ' — '),
+              TextSpan(text: step.$3),
+            ]), style: text.bodyMedium)),
           ]),
-        ]));
-        final entry=Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-          ShehnatSectionHeader(title:copy.welcomeTitle),
-          Text(copy.secureSignIn),
-          const SizedBox(height:ShehnatSpace.space2),
-          _SessionNotice(state,'welcome-auth-error'),
-          if(methods.google) ScreenButton(label:copy.continueWithGoogle,onPressed:locked?null:()=>context.read<AuthBloc>().add(const AuthGoogleRequested())),
-          if(methods.development) ScreenButton(label:copy.authDevelopmentEntry,onPressed:locked?null:()=>context.push('/login')),
-          if(methods.registration) ScreenButton(label:copy.createAnAccount,variant:ShehnatButtonVariant.secondary,onPressed:locked?null:()=>context.push('/register')),
-          if(!methods.google&&!methods.development) ShehnatCallout(message:copy.authUnavailable),
-          const SizedBox(height:ShehnatSpace.space2),
-          Text(copy.welcomeTerms),
-        ]);
-        return SingleChildScrollView(padding:const EdgeInsets.all(ShehnatSpace.space3),child:Center(
-          child:ConstrainedBox(constraints:BoxConstraints(maxWidth:wide?1040:480),
-            child:wide?Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
-              Expanded(child:introduction),const SizedBox(width:ShehnatSpace.space4),Expanded(child:entry),
-            ]):Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-              entry,const SizedBox(height:ShehnatSpace.space3),introduction,
-            ]))));
-      })));
+        const SizedBox(height: 6),
+        Text(copy.welcomeRisk, key: const Key('welcome-capital-risk'),
+          textAlign: TextAlign.center, style: text.bodySmall),
+      ]),
+      actions: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        ShehnatSectionHeader(title: copy.welcomeTitle),
+        Text(copy.secureSignIn, style: text.bodySmall),
+        const SizedBox(height: 8),
+        _SessionNotice(state, 'welcome-auth-error'),
+        if (methods.google) ScreenButton(label: copy.continueWithGoogle,
+          onPressed: locked ? null : () => context.read<AuthBloc>().add(const AuthGoogleRequested())),
+        if (methods.development) ScreenButton(label: copy.authDevelopmentEntry,
+          onPressed: locked ? null : () => context.push('/login')),
+        if (methods.registration) ScreenButton(label: copy.createAnAccount,
+          variant: ShehnatButtonVariant.secondary,
+          onPressed: locked ? null : () => context.push('/register')),
+        if (!methods.google && !methods.development)
+          ShehnatCallout(message: copy.authUnavailable),
+        Text(copy.welcomeTerms, textAlign: TextAlign.center, style: text.bodySmall),
+      ]),
+    );
   }
 }
 
@@ -119,10 +164,17 @@ class _LoginPageState extends State<LoginPage> {
     final copy=InvestorStrings.of(context);
     final methods=AuthEntryCapabilities.forRepository(context.read<SessionRepository>(),allowDevelopment:devTokenEnabled);
     final locked=_locked(state);
-    return ScaffoldPage(screenId:'AUTH-03',layout:InvestorPageLayout.authentication,
-      illustration:ShehnatArt.profile,title:copy.screenTitle('AUTH-03'),
-      purpose:methods.development?copy.developmentSignInUseA:methods.google?copy.screenPurpose('AUTH-03'):copy.authUnavailable,
-      children:[
+    return _AuthViewport(screenId: 'AUTH-03',
+      introduction: Column(children: [
+        const ShehnatIllustration(ShehnatArt.verification, size: 136),
+        Semantics(header: true, child: Text(copy.screenTitle('AUTH-03'),
+          textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineSmall)),
+        const SizedBox(height: 8),
+        Text(methods.development ? copy.developmentSignInUseA
+          : methods.google ? copy.screenPurpose('AUTH-03') : copy.authUnavailable,
+          textAlign: TextAlign.center),
+      ]),
+      actions: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children:[
         _SessionNotice(state,'login-auth-error'),
         if(methods.google)ScreenButton(label:copy.continueWithGoogle,onPressed:locked?null:()=>context.read<AuthBloc>().add(const AuthGoogleRequested())),
         if(methods.development)...[
@@ -137,7 +189,7 @@ class _LoginPageState extends State<LoginPage> {
           }),
         ],
         ScreenButton(label:copy.authReturnToWelcome,variant:ShehnatButtonVariant.secondary,onPressed:locked?null:()=>context.go('/welcome')),
-      ]);
+      ]));
   }
 }
 

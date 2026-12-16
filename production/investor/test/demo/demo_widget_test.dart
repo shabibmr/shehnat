@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shehnat_investor/app.dart';
 import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/demo/demo_backend.dart';
+import 'package:shehnat_investor/demo/demo_controls.dart';
 import 'package:shehnat_investor/demo/demo_rules.dart';
 import 'package:shehnat_investor/features/authentication/domain/repositories/session_repository.dart';
 import 'package:shehnat_investor/demo/demo_app.dart';
@@ -13,6 +14,14 @@ import 'package:shehnat_investor/demo/demo_engine.dart';
 import 'package:shehnat_investor/demo/demo_stores.dart';
 
 void main() {
+  test('Home demo invitation persists until KYC approval after first use', () {
+    final first = DemoEntry(() async {}, showInvitation: true);
+    final returning = DemoEntry(() async {}, showInvitation: false);
+    expect(first.showOnHome(knownUnverified: false), isTrue);
+    expect(returning.showOnHome(knownUnverified: true), isTrue);
+    expect(returning.showOnHome(knownUnverified: false), isFalse);
+  });
+
   late DateTime now;
   late SharedPreferences prefs;
 

@@ -107,12 +107,6 @@ class ProfilePage extends StatelessWidget {
       title: InvestorStrings.of(context).screenTitle(screen.id),
       purpose: InvestorStrings.of(context).screenPurpose(screen.id),
       children: [
-        const SizedBox(height: 12),
-        BlocBuilder<AccessBloc,AccessState>(builder:(context,access)=>StatusLine(label:
-          access is AccessReady?InvestorStrings.of(context).identityVerification(registrationStatusLabel(access.party.kycStatus)):
-          access is AccessLoading?InvestorStrings.of(context).loadingVerificationStatus:InvestorStrings.of(context).verificationStatusUnavailable)),
-        ScreenButton(label:InvestorStrings.of(context).refreshVerification,onPressed:()=>context.read<AccessBloc>().add(const AccessRefreshRequested())),
-        const ProfileDetails(),
         if (context.read<DemoEntry?>() case final entry?)
           ShehnatPanel(child: Material(
             type: MaterialType.transparency,
@@ -133,6 +127,12 @@ class ProfilePage extends StatelessWidget {
             subtitle: Text(InvestorStrings.of(context).demoBanner),
             onChanged: (enabled) { if (!enabled) demo.exit(); },
           ))),
+        const SizedBox(height: 12),
+        BlocBuilder<AccessBloc,AccessState>(builder:(context,access)=>StatusLine(label:
+          access is AccessReady?InvestorStrings.of(context).identityVerification(registrationStatusLabel(access.party.kycStatus)):
+          access is AccessLoading?InvestorStrings.of(context).loadingVerificationStatus:InvestorStrings.of(context).verificationStatusUnavailable)),
+        ScreenButton(label:InvestorStrings.of(context).refreshVerification,onPressed:()=>context.read<AccessBloc>().add(const AccessRefreshRequested())),
+        const ProfileDetails(),
         const SizedBox(height: ShehnatSpace.space2),
         if(context.watch<AccessBloc>().state.canOpenWalletCommands)
           ScreenButton(label:InvestorStrings.of(context).bankAccounts,illustration:ShehnatArt.bank,onPressed:()=>context.push('/profile/bank-accounts')),

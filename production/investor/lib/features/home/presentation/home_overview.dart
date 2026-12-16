@@ -93,7 +93,18 @@ class HomeNextAction extends StatelessWidget {
             scope.refreshDashboardReads();
           }
           return ShehnatPanel(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-            ShehnatSectionHeader(title:copy.homeNextAction,description:description),
+            Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+              Expanded(child: ShehnatSectionHeader(title: copy.homeNextAction,
+                description: description)),
+              const SizedBox(width: 8),
+              ShehnatIllustration(switch (action) {
+                HomeAction.startVerification || HomeAction.resumeVerification ||
+                HomeAction.corrections || HomeAction.reviewStatus ||
+                HomeAction.restricted || HomeAction.refresh => ShehnatArt.verification,
+                HomeAction.explore || HomeAction.active => ShehnatArt.shipment,
+                _ => ShehnatArt.portfolio,
+              }, size: 64),
+            ]),
             const SizedBox(height:ShehnatSpace.space2),
             ShehnatButton(label:title,onPressed:open),
             if(action==HomeAction.explore&&!access.canInvest)Text(copy.homeReviewOnly),
