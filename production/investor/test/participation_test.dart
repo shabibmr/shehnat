@@ -161,7 +161,7 @@ void main() {
       expect(posted.queryParameters['statement'], 'posted');
       expect(find.text('Posted settlement summary'), findsOneWidget);
       expect(find.text('No posted settlements'), findsWidgets);
-      expect(find.text('Posted capital · USD 0.00'), findsNothing);
+      expect(find.text('Posted capital · \$0.00'), findsNothing);
     },
   );
 
@@ -197,7 +197,7 @@ void main() {
       await reveal(tester, find.text('Collection status · Fully paid'));
       expect(find.text('Collection closed · No'), findsOneWidget);
       expect(
-        find.text('Recorded shipment receipts · USD 90071992547409.93'),
+        find.text('Recorded shipment receipts · \$90071992547409.93'),
         findsOneWidget,
       );
       expect(
@@ -248,7 +248,7 @@ void main() {
       await reveal(tester, find.text('Collection status · Written off'));
       expect(find.text('Collection closed · Yes'), findsOneWidget);
       expect(
-        find.text('Recorded shipment receipts · USD 0.00'),
+        find.text('Recorded shipment receipts · \$0.00'),
         findsOneWidget,
       );
       expect(find.textContaining('Confirmed shipment invoice'), findsNothing);
@@ -384,7 +384,7 @@ void main() {
       expect(f.portfolioQueries.any((q) => q['offset'] == '1'), isTrue);
       await reveal(tester, find.text('Second shipment'));
       await reveal(tester, find.text('Posted settlement'));
-      expect(find.text('Profit / loss · USD -1.01'), findsOneWidget);
+      expect(find.text('Profit / loss · -\$1.01'), findsOneWidget);
       router.go('/portfolio/$fixtureListingId');
       await tester.pumpAndSettle();
       await reveal(tester, find.text('Shipment progress'));
@@ -513,7 +513,7 @@ void main() {
     expect(find.text('Deposit waived'), findsOneWidget);
     await click(tester, 'View opportunity');
     await reveal(tester, find.text('Deal Broker deposit waived'));
-    expect(find.text('Treasury stand-in · USD 200.00'), findsOneWidget);
+    expect(find.text('Treasury stand-in · \$200.00'), findsOneWidget);
     expect(find.textContaining('Deal Broker deposit ·'), findsNothing);
     await reveal(
       tester,

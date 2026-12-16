@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/api/endpoints.dart';
 import 'package:shehnat_investor/demo/demo_engine.dart';
+import 'package:shehnat_investor/demo/demo_rules.dart';
 import 'package:shehnat_investor/features/kyc/data/kyc_comment_repository.dart';
 import 'package:shehnat_investor/features/kyc/data/kyc_repository.dart';
 import 'package:shehnat_investor/features/documents/data/document_inventory.dart';
@@ -48,6 +49,10 @@ void main() {
           ((deal['demoTonnesPerLot'] as int) * (deal['demoDollarsPerTonne'] as int) +
           (deal['demoHandlingDollarsPerLot'] as int)) * 100);
         expect(deal['originId'], isNot(deal['destinationId']));
+        final food = demoFoodLots.expand((category) => category).firstWhere(
+          (food) => (deal['name'] as String).startsWith('${food.name} to '));
+        expect(deal['originId'], demoCountries.keys.elementAt(food.originIndex));
+        expect(deal['demoDollarsPerTonne'], food.dollarsPerTonne);
       }
     }
   });

@@ -23,10 +23,10 @@ void main() {
         InvestorNotice(message: 'Verification pending'),
       ]))),
     ));
-    expect(find.text('10.50'), findsOneWidget);
+    expect(find.text(r'$10.50'), findsOneWidget);
     expect(find.textContaining('Server timestamp not supplied'), findsOneWidget);
     expect(find.textContaining('2026-12-10T00:00:00Z'), findsOneWidget);
-    expect(find.text('USD -2.50'), findsOneWidget);
+    expect(find.text('-\$2.50'), findsOneWidget);
     expect(find.text('Verification pending'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

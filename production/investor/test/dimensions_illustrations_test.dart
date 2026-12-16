@@ -125,4 +125,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(result, isFalse);
   });
+
+  testWidgets('artwork contrasts on dark signature cards and primary actions', (tester) async {
+    await tester.pumpWidget(MaterialApp(theme: shehnatTheme(),
+      home: Scaffold(body: Column(children: [
+        const ShehnatKpiCard(label: 'Wallet', value: '50000.00',
+          currency: 'USD', asOf: 'Recorded', source: 'Internal ledger',
+          signature: true, illustration: ShehnatArt.wallet),
+        ShehnatButton(label: 'Fund', onPressed: () {},
+          illustration: ShehnatArt.addFunds),
+        const ShehnatIllustration(ShehnatArt.shipment),
+      ])),
+    ));
+    final art = tester.widgetList<ShehnatIllustration>(
+      find.byType(ShehnatIllustration)).toList();
+    expect(art[0].onDark, isTrue);
+    expect(art[1].onDark, isTrue);
+    expect(art[2].onDark, isFalse);
+    expect(find.text(r'$50000.00'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

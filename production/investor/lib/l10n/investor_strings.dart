@@ -290,7 +290,7 @@ class InvestorStrings {
   String account(String value) => 'Account: $value';
   String swift(String value) => 'SWIFT: $value';
   String transferReference(String value) => 'Transfer reference: $value';
-  String usd(String value) => '${_dollar(value)}';
+  String usd(String value) => _dollar(value);
   String proof(String value) => 'Proof: $value';
   String get addABankAccount => 'Add a bank account';
   String availableBalance(String value) => 'Available balance · $value';
@@ -360,7 +360,7 @@ class InvestorStrings {
   String get enterAUsdAmountWithin => 'Enter a dollar amount within the supported limit.';
   String get chooseAPdfJpegOr => 'Choose a PDF, JPEG or PNG file up to 5 MiB.';
   String get proofReceivedNoCredit => 'Proof received. It does not credit the wallet. Staff still have to record it, and a different person has to approve it.';
-  String usdAmount(String p1) => '${_dollar(p1)}';
+  String usdAmount(String p1) => _dollar(p1);
   String get transactionTypeExactLedgerCode => 'Transaction type (exact ledger code)';
   String get leaveBlankForAllTypes => 'Leave blank for all types.';
   String get yyyyMmDd => 'YYYY-MM-DD';

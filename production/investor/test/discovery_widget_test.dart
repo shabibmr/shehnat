@@ -33,14 +33,14 @@ void main() {
   ) async {
     final f = InvestorFixture()..portfolioHasMore = true;
     await start(tester, f);
-    expect(find.text('Recorded contributions · USD 50.00'), findsOneWidget);
-    expect(find.text('Recorded refunds · USD 0.00'), findsOneWidget);
-    expect(find.text('Net contributed capital · USD 50.00'), findsOneWidget);
+    expect(find.text('Recorded contributions · \$50.00'), findsOneWidget);
+    expect(find.text('Recorded refunds · \$0.00'), findsOneWidget);
+    expect(find.text('Net contributed capital · \$50.00'), findsOneWidget);
     expect(
       find.text('Partial summary — more holdings are available.'),
       findsOneWidget,
     );
-    expect(find.text('Withdrawal holds · USD 0.00'), findsOneWidget);
+    expect(find.text('Withdrawal holds · \$0.00'), findsOneWidget);
   });
   testWidgets(
     'dashboard uses account-wide status counts with more holdings available',
@@ -69,9 +69,9 @@ void main() {
   ) async {
     final f = InvestorFixture()..statementJourney = true;
     await start(tester, f);
-    expect(find.text('Posted capital · USD 50.00'), findsOneWidget);
-    expect(find.text('Posted profit / loss · USD -1.01'), findsOneWidget);
-    expect(find.text('Recorded payout · USD 48.99'), findsOneWidget);
+    expect(find.text('Posted capital · \$50.00'), findsOneWidget);
+    expect(find.text('Posted profit / loss · -\$1.01'), findsOneWidget);
+    expect(find.text('Recorded payout · \$48.99'), findsOneWidget);
     expect(find.text('Posted allocations: 1'), findsOneWidget);
     expect(
       find.text(
