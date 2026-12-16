@@ -16,6 +16,14 @@ class ShehnatFact extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = ShehnatTokens.of(context);
     final theme = Theme.of(context).textTheme;
+    final background = emphasis ? t.surfaceSubtle : t.surface;
+    final backgroundLuminance = background.computeLuminance();
+    final mutedLuminance = t.inkMuted.computeLuminance();
+    final contrast = backgroundLuminance >= mutedLuminance
+        ? (backgroundLuminance + 0.05) / (mutedLuminance + 0.05)
+        : (mutedLuminance + 0.05) / (backgroundLuminance + 0.05);
+    // A small label must meet 4.5:1 on its actual surface in either theme.
+    final labelColor = contrast >= 4.5 ? t.inkMuted : t.ink;
     final split = text.indexOf(separator);
     final label = split > 0 ? text.substring(0, split + separator.length) : '';
     final shown = split > 0 ? text.substring(split + separator.length) : text;
@@ -23,18 +31,18 @@ class ShehnatFact extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: emphasis ? t.surfaceSubtle : t.surface,
+        color: background,
         border: Border.all(color: emphasis ? t.lineStrong : t.line),
         borderRadius: BorderRadius.circular(ShehnatRadius.card),
       ),
       child: value != null ? Column(crossAxisAlignment: CrossAxisAlignment.start,
-        children: [Text(text, style: theme.bodySmall?.copyWith(color: t.inkMuted)),
+        children: [Text(text, style: theme.bodySmall?.copyWith(color: labelColor)),
           const SizedBox(height: 4), Text(value!, textDirection: TextDirection.ltr,
             style: (emphasis ? theme.titleLarge : theme.bodyLarge)?.copyWith(
               color: t.ink, fontFeatures: const [FontFeature.tabularFigures()], fontWeight: FontWeight.w600))])
         : Text.rich(TextSpan(children: [
         if (label.isNotEmpty) TextSpan(text: label,
-          style: theme.bodySmall?.copyWith(color: t.inkMuted)),
+          style: theme.bodySmall?.copyWith(color: labelColor)),
         TextSpan(text: shown, style: (emphasis ? theme.titleLarge : theme.bodyLarge)
           ?.copyWith(color: t.ink, fontWeight: FontWeight.w600,
             fontFeatures: const [FontFeature.tabularFigures()])),

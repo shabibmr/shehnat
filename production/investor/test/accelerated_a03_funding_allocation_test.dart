@@ -32,8 +32,8 @@ void main() {
     router.go('/shipments/$fixtureListingId');
     await tester.pumpAndSettle();
     await reveal(tester, find.text('Current funding allocation'));
-    expect(find.text('Required broker deposit · USD 200.00'), findsOneWidget);
-    expect(find.text('Current remaining · USD 800.00'), findsOneWidget);
+    expect(find.text('Required broker deposit · \$200.00'), findsOneWidget);
+    expect(find.text('Current remaining · \$800.00'), findsOneWidget);
     expect(find.text('Current funding projection, read separately from the approved review. Required amounts are not evidence of payment or a breakdown of actual contributions.'), findsOneWidget);
     expect(f.postedKeys, isEmpty);
   });
@@ -45,7 +45,7 @@ void main() {
     await tester.pumpAndSettle();
     await reveal(tester, find.text('Current funding allocation'));
     expect(find.text('Broker deposit requirement waived'), findsOneWidget);
-    expect(find.text('Required Treasury stand-in · USD 200.00'), findsOneWidget);
+    expect(find.text('Required Treasury stand-in · \$200.00'), findsOneWidget);
     expect(find.textContaining('Required broker deposit ·'), findsNothing);
     expect(f.postedKeys, isEmpty);
   });

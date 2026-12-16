@@ -27,8 +27,8 @@ void main() {
   testWidgets('legacy empty posted response does not imply account-wide zero',
       (tester) async {
     await start(tester, InvestorFixture());
-    expect(find.text('Posted profit / loss · USD 0.00'), findsNothing);
-    expect(find.text('Expected listing margin · USD 200.00'), findsOneWidget);
+    expect(find.text('Posted profit / loss · \$0.00'), findsNothing);
+    expect(find.text('Expected listing margin · \$200.00'), findsOneWidget);
     expect(find.text('Expected sale minus expected cost. Not an investor entitlement.'), findsOneWidget);
     expect(find.text('Agricultural goods: operational completion date unavailable.'), findsOneWidget);
   });

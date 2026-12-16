@@ -499,7 +499,7 @@ void main() {
       );
       container.go('/wallet');
       await tester.pumpAndSettle();
-      expect(find.text('950.00'), findsOneWidget);
+      expect(find.text(r'$950.00'), findsOneWidget);
     },
   );
   testWidgets('waived listing discloses treasury terms before participation', (
