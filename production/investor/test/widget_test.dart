@@ -13,11 +13,16 @@ void main() {
   setUp(() => FlutterSecureStorage.setMockInitialValues({}));
 
   testWidgets('login rejection stays on login with a safe error', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
       ShehnatInvestorApp(sessionRepository: RejectingSessionRepository()),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Login'));
+    await tester.ensureVisible(find.text('Continue with Google'));
+    await tester.tap(find.text('Continue with Google'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('dev-token')), 'bad-token');
     await tester.tap(find.text('Continue'));
@@ -28,12 +33,17 @@ void main() {
   });
 
   testWidgets('session restoration failure can be retried', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     final repo = RetrySessionRepository();
     await tester.pumpWidget(
       ShehnatInvestorApp(sessionRepository: repo),
     );
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('welcome-auth-error')), findsOneWidget);
+    await tester.ensureVisible(find.text('Retry session'));
     await tester.tap(find.text('Retry session'));
     await tester.pumpAndSettle();
     expect(repo.attempts, 2);
@@ -56,13 +66,15 @@ void main() {
     await _finishRestore(tester);
     expect(find.byKey(const Key('screen-AUTH-02')), findsOneWidget);
 
-    await tester.tap(find.text('Create account'));
+    await tester.ensureVisible(find.text('Create an account'));
+    await tester.tap(find.text('Create an account'));
     await _settle(tester);
     expect(find.byKey(const Key('screen-REG-01')), findsOneWidget);
     await tester.pageBack();
     await _settle(tester);
 
-    await tester.tap(find.text('Login'));
+    await tester.ensureVisible(find.text('Continue with Google'));
+    await tester.tap(find.text('Continue with Google'));
     await _settle(tester);
     expect(find.byKey(const Key('screen-AUTH-03')), findsOneWidget);
     await tester.enterText(find.byKey(const Key('dev-token')), 'dev-token');
