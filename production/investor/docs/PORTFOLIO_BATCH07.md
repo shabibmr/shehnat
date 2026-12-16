@@ -5,16 +5,15 @@ Issue #93, baseline main `17cae58b20253b10eaba3f4e90ce0c01356dfeab` after PR #11
 | Requirement | Disposition |
 |---|---|
 | B07-01 | Existing version-aware portfolio and holding reads reused. |
-| B07-02 | Open: representative full-account query performance. |
-| B07-03–04 | Partial: snapshot fingerprint and stale recovery implemented; concurrency/scale acceptance outstanding. |
-| B07-05 | Historical version identity pinned in existing reads; integrated acceptance pending. |
-| B07-06 | Partial: account-wide active/completed/other counts merged #114; detailed lifecycle and settlement state remain. |
-| B07-07–08 | Merged #116: existing migration 065/143 original/effective cycle durations, funding timestamp, revised expected operational completion and server-reported lateness; optional/historical/unfunded schedule handling. Six regression tests authored. No step forecast or external notice inferred. |
-| B07-09 | Open: approved document access scope, ownership and download contracts. |
-| B07-10–20 | Blocked/partial: approved settlement rules, immutable source/approval, exact allocation, atomic posting, replay and receipt. Preserve POL-09/14 and BE-21/22 residuals. |
-| B07-21–23 | Partial: existing own posted allocation/return reads and shared refresh; authoritative complete statement, posted producer and actual reconciliation remain. |
-| B07-24–27 | Blocked: approved recovery dispositions, POL-10 and BE-20 residuals. |
-| B07-28 | Outstanding: full restricted-runtime settlement/ledger reconciliation under approved execution rules. |
+| B07-02 | Partial: the empty-account portfolio read logs elapsed milliseconds in `investor-read.postgres.test.mjs`. No approved workload or latency target exists. DEF-09 stays Partial. |
+| B07-03–04 | Partial: the restricted-waiver test reads the portfolio during cancellation and checks rows, counts, refunds, fingerprint, stale 409, and foreign isolation. The client drops loaded pages on `financial_snapshot_changed`. Representative scale remains open. |
+| B07-05 | Historical version identity stays pinned by `versionId`. |
+| B07-06 | Listing filters stay live, completed, cancelled, and other. `settled` is not a listing group. Posted settlements open at `/portfolio?statement=posted`. |
+| B07-07–08 | Recorded milestones show the server stage and `recordedAt`. An empty shipment says none are recorded. When the original and effective cycles differ, the screen says the change is approved. The late flag is shown only when the server sets it. No settlement date is invented. |
+| B07-09 | Not in this change. Document download waits for Batch 10. |
+| B07-10–20 | Not in this change. Posting, wallet distribution, and financial activation wait on POL-09 and POL-10. |
+| B07-21–22 | The app reads `GET /api/v1/me/returns/summary` for posted account totals. History is shown when a complete page matches that snapshot and those sums. A mismatch hides the rows. A partial page is not added up into the account totals. |
+| B07-23–28 | Not in this change. Receipts, loss recovery, and ledger reconciliation wait on POL-09 and POL-10. No posting is activated. |
 
 Contract: `GET /api/v1/listings/:id/progress?versionId=...` retains the exact holding revision. Migration 143 permits a historical holding but migration 065 schedule is nullable when no longer current. Both cycles may still be returned. No client clock, expected settlement payment date or implied on-time status. Legacy responses without these fields remain readable. The server's `late` flag is only displayed when true; no delay policy invented. Invalid schedule fields or contradictory cycles fail closed. Existing monetary amounts unchanged.
 
@@ -35,3 +34,13 @@ Initial candidate `f6e08bceed3a047b3d958e76c62b3a6213c307a9`: Investor 491880223
 Concurrent work: #135 owns the 71-screen reconciliation document (absent from main) and overlapping route candidate; #139 owns dashboard/discovery changes. Keep those PRs untouched and reconcile shared file hunks at integration. Product INV-01/04, DASH-02/04/05 remain partial pending broader acceptance; original 71 screen rows and 134 findings must remain intact. No backend/API/migration change or policy closure. B07-02 approved performance target/workload and real restricted concurrent acceptance remain open.
 
 Restricted concurrency candidate: extend the existing disposable PostgreSQL restricted-waiver fixture (actual two posted contributions and approved cancellation) with an overlapping portfolio read, internally consistent row/count/refund/fingerprint assertions, stale account-wide snapshot rejection after committed refunds, and concurrent fresh/foreign read isolation. No production backend or financial policy changes; the existing fixture's synthetic setup is unchanged. CI evidence required; representative workload/latency targets still not established.
+
+### Posted statement reads
+
+The client reuses the existing portfolio, holding, progress, posted-returns, and posted-returns summary reads. No migration and no settlement posting were added. `ListingGroup.fromQuery('settled')` stays `all`. Settled investments are the posted statement at `/portfolio?statement=posted`.
+
+`GET /api/v1/me/returns/summary` is the account statement. A history page without a snapshot, or a page that still has more rows, is partial and is not summed into the account totals. The same snapshot with different counts or sums is a conflict: the statement totals stay visible and the history rows are hidden. An account with zero posted allocations shows "No posted settlements" and does not show USD 0.00 posted lines.
+
+Recorded milestones use the server stage number and `recordedAt`. An empty milestone list says none are recorded. An approved schedule change is the sentence shown when the original cycle and the effective cycle both exist and differ. The overdue callout remains the server `late` flag only. An operational estimate is not a payment date.
+
+B07-09 and GAP-036/GAP-037 wait for Batch 10. B07-10 through B07-20 and B07-23 through B07-28 wait on POL-09 and POL-10. Findings stay Partial until exact-head acceptance. COMPLETION_PLAN checkboxes stay open.
