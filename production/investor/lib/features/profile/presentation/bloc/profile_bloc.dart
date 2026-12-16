@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shehnat_investor/api/api_client.dart';
 import '../../data/profile_repository.dart';
@@ -25,7 +26,7 @@ final class ProfileBloc extends Bloc<ProfileEvent,ProfileState> {
         if(!before.canEdit)return;
         final name=event.displayName.trim();
         if(name.isEmpty||name.length>200){
-          emit(ProfileState(snapshot:before.snapshot,message:'Enter a display name of 1 to 200 characters.'));
+          emit(ProfileState(snapshot:before.snapshot,message:InvestorStrings().enterADisplayNameOf));
           return;
         }
         emit(ProfileState(snapshot:before.snapshot,busy:true));
@@ -33,7 +34,7 @@ final class ProfileBloc extends Bloc<ProfileEvent,ProfileState> {
         await repository.saveDisplayName(before.snapshot!,name);
         if(!isCurrent()||emit.isDone)return;
         final updated=await repository.load();
-        if(isCurrent()&&!emit.isDone)emit(ProfileState(snapshot:updated,saved:true,message:'Display name updated.'));
+        if(isCurrent()&&!emit.isDone)emit(ProfileState(snapshot:updated,saved:true,message:InvestorStrings().displayNameUpdated));
       }else{
         emit(const ProfileState(busy:true));
         final data=await repository.load();
@@ -43,9 +44,9 @@ final class ProfileBloc extends Bloc<ProfileEvent,ProfileState> {
       if(!isCurrent()||emit.isDone)return;
       final conflict=error is ApiException&&error.code=='stale_version';
       emit(ProfileState(requiresReload:true,message:conflict?
-        'Your profile changed. Refresh and review the latest details before saving.':
-        event is ProfileDisplayNameSaved?'Update could not be confirmed. Refresh before retrying.':
-        'Unable to load profile. Refresh to retry.'));
+        const InvestorStrings().yourProfileChangedRefreshAnd:
+        event is ProfileDisplayNameSaved?const InvestorStrings().updateCouldNotBeConfirmed:
+        const InvestorStrings().unableToLoadProfileRefresh));
     }finally{_queued=false;}
   }
 }

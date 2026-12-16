@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/features/wallet_statement/domain/statement_period.dart';
 import 'package:shehnat_investor/features/activity/domain/account_event.dart';
 import 'package:shehnat_investor/features/activity/data/account_activity.dart';
@@ -338,14 +339,14 @@ class ShipmentCollection {
     }
   }
 
-  static const labels = <String, String>{
-    'awaiting_sale': 'Awaiting confirmed sale',
-    'awaiting_payment': 'Awaiting payment',
-    'partially_paid': 'Partially collected',
-    'fully_paid': 'Fully paid',
-    'shortfall_under_review': 'Shortfall under review',
-    'closed_with_shortfall': 'Approved shortfall recorded',
-    'written_off': 'Written off',
+  static final labels = <String, String>{
+    'awaiting_sale': InvestorStrings().awaitingConfirmedSale,
+    'awaiting_payment': InvestorStrings().awaitingPayment,
+    'partially_paid': InvestorStrings().partiallyCollected,
+    'fully_paid': InvestorStrings().fullyPaid,
+    'shortfall_under_review': InvestorStrings().shortfallUnderReview,
+    'closed_with_shortfall': InvestorStrings().approvedShortfallRecorded,
+    'written_off': const InvestorStrings().writtenOff,
   };
 
   static String? _amount(Map<String, dynamic> json, String key) {
@@ -635,24 +636,24 @@ String participationError(Object error) {
   if (error is ApiException) {
     final message = switch (error.code) {
       'authentication_required' ||
-      'invalid_token' => 'Your session has expired. Sign in again.',
-      'investor_required' || 'forbidden' || 'customer_required' => 'An approved investor account is required. Check your verification status.',
-      'not_found' => 'This listing is unavailable or you do not have access.',
-      'portfolio_version_conflict' => 'Select an exact holding revision or contact support before relying on its totals.',
-      'financial_snapshot_changed' => 'Financial records changed while loading older pages. Refresh to obtain a consistent view.',
-      'wallet_not_provisioned' => 'Your wallet is not available yet. Complete verification or contact support.',
+      'invalid_token' => const InvestorStrings().yourSessionHasExpiredSign,
+      'investor_required' || 'forbidden' || 'customer_required' => const InvestorStrings().anApprovedInvestorAccountIs,
+      'not_found' => const InvestorStrings().thisListingIsUnavailableOr,
+      'portfolio_version_conflict' => const InvestorStrings().selectAnExactHoldingRevision,
+      'financial_snapshot_changed' => const InvestorStrings().financialRecordsChangedWhileLoading,
+      'wallet_not_provisioned' => const InvestorStrings().yourWalletIsNotAvailable,
       'financial_execution_disabled' =>
-        'Participation is not available yet. No new confirmation was received.',
-      'investment_review_changed' => 'The approved terms changed. Refresh and review the current terms before a new contribution.',
-      'investment_review_required' => 'This older request has no recorded review. No new contribution can be posted; contact support to reconcile it.',
-      'idempotency_conflict' => 'The saved request does not match the recorded contribution. Contact support to reconcile it.',
-      'funding_rejected' => 'The contribution could not be accepted. Check your balance, remaining funding and account eligibility.',
-      'rate_limited' => 'Too many requests. Wait a moment before trying again.',
-      _ => 'We could not confirm the request. Please try again.',
+        const InvestorStrings().participationUnavailableNoConfirmation,
+      'investment_review_changed' => const InvestorStrings().theApprovedTermsChangedRefresh,
+      'investment_review_required' => const InvestorStrings().thisOlderRequestHasNo,
+      'idempotency_conflict' => const InvestorStrings().theSavedRequestDoesNot,
+      'funding_rejected' => const InvestorStrings().theContributionCouldNotBe,
+      'rate_limited' => const InvestorStrings().tooManyRequestsWaitA,
+      _ => const InvestorStrings().weCouldNotConfirmThe,
     };
     return message + safeSupportReference(error);
   }
-  return 'We could not load or confirm this request. Check your connection and try again.';
+  return const InvestorStrings().weCouldNotLoadOr;
 }
 
 // Typed read boundary; no financial mutation is exposed here.

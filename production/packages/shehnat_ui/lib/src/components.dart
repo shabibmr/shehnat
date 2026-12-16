@@ -333,10 +333,13 @@ class ShehnatPanel extends StatelessWidget {
                 const SizedBox(height: 8),
               ],
               if (title != null) ...[
-                Text(
-                  title!,
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    color: deep ? t.signatureInk : t.ink,
+                Semantics(
+                  header: true,
+                  child: Text(
+                    title!,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      color: deep ? t.signatureInk : t.ink,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 16),

@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/widgets/investor_feedback.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart' show BlocProvider,BlocBuilder,BlocListener,ReadContext,WatchContext,Cubit;
 import 'package:go_router/go_router.dart';
@@ -38,8 +39,8 @@ class EquityPage extends StatelessWidget {
         child:BlocBuilder<ReadBloc<EquityAccess>,ReadState<EquityAccess>>(builder:(context,state)=>ScaffoldPage(
         screenId:'EQ-01',title:strings.equityTitle,purpose:strings.equityAccountPurpose,
         children:[
-          if(state is ReadLoading<EquityAccess>)const LinearProgressIndicator(),
-          if(state is ReadFailed<EquityAccess>)Text(strings.equityAccessFailed),
+          if(state is ReadLoading<EquityAccess>)const InvestorLoading(),
+          if(state is ReadFailed<EquityAccess>)InvestorNotice(message:strings.equityAccessFailed),
           if(state is ReadReady<EquityAccess> && state.value.eligible)...[
             ShehnatCallout(message:strings.equityCapitalScope),
             _DashboardSummary(api:api,auth:auth,session:session,access:context.read<AccessBloc>()),
@@ -104,8 +105,8 @@ class TreasuryProfitPage extends StatelessWidget {
         screenId:'EQ-07',title:strings.equityTreasuryTitle,purpose:strings.equityTreasuryPurpose,
         children:[
           ShehnatCallout(message:strings.equityTreasuryScope),
-          if(state.busy)const LinearProgressIndicator(),
-          if(state.error!=null)Text(strings.equityStatementFailed),
+          if(state.busy)const InvestorLoading(),
+          if(state.error!=null)InvestorNotice(message:strings.equityStatementFailed),
           if(state.value!=null)...[
             if(state.value!.items.isEmpty)Text(strings.equityNoDistributions),
             Text(strings.equityHistoryOrder),

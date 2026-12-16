@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shehnat_investor/api/api_client.dart';
@@ -73,14 +74,14 @@ class WithdrawalRecord {
   final String id,amountCents,status,holdStatus,createdAt;
   final String? bankName,lastFour,payoutJournalId,payoutSentOn,payoutConfirmedAt;
   String get statusExplanation => switch ((status,holdStatus)) {
-    ('pending','held') || ('review','held') => 'Awaiting approval. Funds are held.',
-    ('approved','held') => 'Approved for payout. Funds remain held; payment is not confirmed.',
-    ('processing','held') => 'Payout processing is recorded. Funds remain held; payment is not confirmed.',
-    ('paid','consumed') => payoutJournalId == null ? 'Payout recorded as paid; no payout journal is linked here.' : 'Payout confirmed by the server. The withdrawal hold was consumed.',
-    ('failed','released') => 'Payout failure confirmed. The withdrawal hold was released; check the wallet ledger.',
-    ('rejected','released') => 'Request rejected. The withdrawal hold was released; check the wallet ledger.',
-    ('cancelled','released') => 'Request cancelled. The withdrawal hold was released; check the wallet ledger.',
-    _ => 'The recorded status and hold cannot establish the payout outcome. Refresh or contact support.',
+    ('pending','held') || ('review','held') => const InvestorStrings().awaitingApprovalFundsAreHeld,
+    ('approved','held') => const InvestorStrings().approvedForPayoutFundsRemain,
+    ('processing','held') => const InvestorStrings().payoutProcessingIsRecordedFunds,
+    ('paid','consumed') => payoutJournalId == null ? const InvestorStrings().payoutRecordedAsPaidNo : const InvestorStrings().payoutConfirmedByTheServer,
+    ('failed','released') => const InvestorStrings().payoutFailureConfirmedTheWithdrawal,
+    ('rejected','released') => const InvestorStrings().requestRejectedTheWithdrawalHold,
+    ('cancelled','released') => const InvestorStrings().requestCancelledTheWithdrawalHold,
+    _ => const InvestorStrings().theRecordedStatusAndHold,
   };
 }
 

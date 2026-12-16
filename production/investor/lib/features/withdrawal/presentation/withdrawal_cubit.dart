@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/api/support_reference.dart';
@@ -49,8 +50,8 @@ class WithdrawalCubit extends Cubit<WithdrawalState> {
     } catch (error) {
       if(_valid&&generation==_generation){
         emit(WithdrawalState(receipt:receipt,error:receipt==null
-          ?'Unable to load withdrawal information. Refresh before continuing.${safeSupportReference(error)}'
-          :'Request recorded; withdrawal history could not be refreshed. Refresh information to view it.${safeSupportReference(error)}'));
+          ?const InvestorStrings().unableToLoadWithdrawalInformation(safeSupportReference(error))
+          :const InvestorStrings().requestRecordedWithdrawalHistoryCould(safeSupportReference(error))));
       }
     }
   }
@@ -72,7 +73,7 @@ class WithdrawalCubit extends Cubit<WithdrawalState> {
         final denied=error is ApiException&&(error.status==401||error.status==403);
         emit(WithdrawalState(data:denied?null:data,intent:denied?null:before.intent,
           receipt:before.receipt,
-          error:'Unable to load older withdrawals. Retry or refresh.${safeSupportReference(error)}'));
+          error:InvestorStrings().unableToLoadOlderWithdrawals(safeSupportReference(error))));
       }
     }
   }
@@ -92,7 +93,7 @@ class WithdrawalCubit extends Cubit<WithdrawalState> {
     } catch (error) {
       if(_valid&&generation==_generation){
         // Refresh rather than allow a failed page to leave a stale selection.
-        emit(WithdrawalState(error:'Unable to load more banks. Refresh before continuing.${safeSupportReference(error)}'));
+        emit(WithdrawalState(error:InvestorStrings().unableToLoadMoreBanks(safeSupportReference(error))));
       }
     }
   }
@@ -117,7 +118,7 @@ class WithdrawalCubit extends Cubit<WithdrawalState> {
         if(!_valid||!canDispatch())return;
         if(receipt==null){
           emit(WithdrawalState(data:before.data,intent:intent,
-            error:'No recorded outcome found. The original result is unresolved; keep this saved request.'));
+            error:InvestorStrings().noRecordedOutcomeFoundThe));
           return;
         }
         // Only an exact recorded receipt can release the matching saved intent.
@@ -132,12 +133,12 @@ class WithdrawalCubit extends Cubit<WithdrawalState> {
       });
       if(_valid&&state.busy){
         emit(WithdrawalState(data:before.data,intent:intent,
-          error:acquired?'Outcome not confirmed. Refresh access and keep the saved request.':'Another window is resolving this request. Refresh before continuing.'));
+          error:acquired?const InvestorStrings().outcomeNotConfirmedRefreshAccess:const InvestorStrings().anotherWindowIsResolvingThis));
       }
     } catch(error) {
       if(_valid){
         emit(WithdrawalState(data:before.data,intent:intent,
-          error:'Unable to confirm the saved request. Do not create another.${safeSupportReference(error)}'));
+          error:InvestorStrings().unableToConfirmTheSaved(safeSupportReference(error))));
       }
     } finally {_commandInFlight=false;_active.remove(account);}
   }
@@ -156,7 +157,7 @@ class WithdrawalCubit extends Cubit<WithdrawalState> {
         intent=WithdrawalIntent(bank.id,bank.version,validatedWithdrawalAmount(input,data),newContributionKey());
       }
     } catch (_) {
-      emit(WithdrawalState(data:data,error:'Enter a positive USD amount within the available balance and request limit.'));
+      emit(WithdrawalState(data:data,error:InvestorStrings().enterAPositiveUsdAmount));
       return;
     }
     if(!_active.add(account))return;
@@ -203,14 +204,14 @@ class WithdrawalCubit extends Cubit<WithdrawalState> {
         }
       });
       if(_valid&&state.busy){emit(WithdrawalState(data:data,intent:retained,
-        error:acquired?'Request not dispatched. Refresh access before continuing.':'Another window is resolving a withdrawal. Refresh before continuing.'));}
+        error:acquired?const InvestorStrings().requestNotDispatchedRefreshAccess:const InvestorStrings().anotherWindowIsResolvingA));}
     } catch (error) {
       if(_valid){
         final refusedReplay=retry!=null&&retained!=null&&error is ApiException&&error.status>=400&&error.status<500&&
           const {'withdrawal_rejected','withdrawal_forbidden','financial_execution_disabled','invalid_request'}.contains(error.code);
-        final message=retained==null?'Request was not confirmed. Refresh before trying again.':refusedReplay
-          ?'The server refused this retry. The original outcome remains unresolved. Check the recorded outcome or contact support; do not create another.'
-          :'Result is unresolved. Retry only this saved request; do not create another.';
+        final message=retained==null?const InvestorStrings().requestWasNotConfirmedRefresh:refusedReplay
+          ?const InvestorStrings().theServerRefusedThisRetry
+          :const InvestorStrings().resultIsUnresolvedRetryOnly;
         emit(WithdrawalState(data:data,intent:retained,error:'$message${safeSupportReference(error)}'));
       }
     } finally {_commandInFlight=false;_active.remove(account);}
