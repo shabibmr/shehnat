@@ -365,9 +365,11 @@ test('resubmitted KYC approval requires all three checks and activates investor'
   await page.getByRole('combobox',{name:'Check',exact:true}).selectOption(checkType);
   await page.getByRole('combobox',{name:'Result',exact:true}).selectOption('pass');
   const note='ADM006 approval '+checkType;
-  await page.getByLabel('Notes (required)').fill(note);
+  const isSanctions=checkType==='sanctions';
+  if(isSanctions)await expect(page.getByRole('button',{name:'Record check'})).toBeDisabled();
+  await page.getByLabel(isSanctions?'Sanctions lookup reference (required)':'Notes (required)').fill(note);
   await page.getByRole('button',{name:'Record check'}).click();
-  await expect(page.getByText(note,{exact:true})).toBeVisible();
+  await expect(page.getByText(isSanctions?'Manual lookup reference: '+note:note,{exact:true})).toBeVisible();
  }
  await page.getByRole('radio',{name:'Approve',exact:true}).check();
  await page.getByRole('button',{name:'Confirm: approve'}).click();
@@ -386,7 +388,8 @@ test('registered trading company return, rejection, reopen and owner-only exposu
  let version=(await assignReview(page,'reviewer-a',submitted.approvalRequestId)).version;
  const review='/api/v1/staff/kyc/'+submitted.approvalRequestId;
  for(const checkType of ['identity','address','sanctions']){
-  version=(await command(page,'reviewer-a',review+'/checks',{version,checkType,result:'pass',notes:'ADM006 synthetic company prerequisite'})).version;
+  const evidence=checkType==='sanctions'?{lookupReference:'ADM006 synthetic company lookup'}:{notes:'ADM006 synthetic company prerequisite'};
+  version=(await command(page,'reviewer-a',review+'/checks',{version,checkType,result:'pass',...evidence})).version;
  }
  expect((await command(page,'reviewer-a',review+'/decision',{version,action:'approve'})).investorActivated).toBe(true);
  const doc=await uploadEvidence(page,subject,'trading_profile');

@@ -51,11 +51,18 @@ export function KycReviewPage() {
   const [checkType, setCheckType] = useState<CheckType>('identity');
   const [result, setResult] = useState<CheckResult>('pass');
   const [notes, setNotes] = useDraft(`kyc:${id}:checkNotes`);
+  const [lookupReference, setLookupReference] = useDraft(`kyc:${id}:sanctionsReference`);
+  const isSanctions = checkType === 'sanctions';
+  const checkDetails = isSanctions ? { lookupReference: lookupReference.trim() } : { notes: notes.trim() };
+  const hasCheckDetails = (isSanctions ? lookupReference : notes).trim().length > 0;
   const [docError, setDocError] = useState<unknown>(null);
 
   const addCheck = useMutation({
-    mutationFn: () => api.kycCheck(id, { version: q.data!.version, checkType, result, notes: notes.trim() }),
-    onSuccess: () => setNotes(''),
+    mutationFn: () => api.kycCheck(id, { version: q.data!.version, checkType, result, ...checkDetails }),
+    onSuccess: () => {
+      if (isSanctions) setLookupReference('');
+      else setNotes('');
+    },
     onSettled: () => qc.invalidateQueries({ queryKey: key }),
   });
   const decide = useMutation({
@@ -71,6 +78,8 @@ export function KycReviewPage() {
   if (q.isPending) return <Page title="Identity review"><Loading /></Page>;
   if (q.error) return <Page title="Identity review"><ErrorNote error={q.error} /></Page>;
   const k = q.data;
+  const checkPending = addCheck.isPending || decide.isPending || q.isFetching;
+  const checkDisabled = !hasCheckDetails || checkPending;
 
   return (
     <Page title={`Identity review: ${k.displayName ?? 'Unnamed applicant'}`}>
@@ -147,6 +156,7 @@ export function KycReviewPage() {
                   <th scope="col">Result</th>
                   <th scope="col">Notes</th>
                   <th scope="col">Recorded</th>
+                  <th scope="col">Valid until</th>
                 </tr>
               </thead>
               <tbody>
@@ -154,8 +164,14 @@ export function KycReviewPage() {
                   <tr key={c.id ?? i}>
                     <td>{humanize(c.check_type)}</td>
                     <td><Status value={c.result} /></td>
-                    <td>{c.notes ?? '—'}</td>
+                    <td>
+                      {c.lookup_reference ? `Manual lookup reference: ${c.lookup_reference}` : c.notes ?? '—'}
+                      {c.check_type === 'sanctions' && !c.lookup_reference && (
+                        <div className="muted small">Manual lookup reference missing</div>
+                      )}
+                    </td>
                     <td>{dateTime(c.created_at)}</td>
+                    <td>{dateTime(c.expires_at)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -166,12 +182,12 @@ export function KycReviewPage() {
           className="inline-form"
           onSubmit={(e) => {
             e.preventDefault();
-            if (notes.trim()) addCheck.mutate();
+            if (!checkDisabled) addCheck.mutate();
           }}
         >
           <label className="field">
             <span className="label">Check</span>
-            <select aria-label="Check" value={checkType} onChange={(e) => setCheckType(e.target.value as CheckType)}>
+            <select aria-label="Check" disabled={checkPending} value={checkType} onChange={(e) => setCheckType(e.target.value as CheckType)}>
               <option value="identity">Identity</option>
               <option value="address">Address</option>
               <option value="sanctions">Sanctions</option>
@@ -179,23 +195,31 @@ export function KycReviewPage() {
           </label>
           <label className="field">
             <span className="label">Result</span>
-            <select aria-label="Result" value={result} onChange={(e) => setResult(e.target.value as CheckResult)}>
+            <select aria-label="Result" disabled={checkPending} value={result} onChange={(e) => setResult(e.target.value as CheckResult)}>
               <option value="pass">Pass</option>
               <option value="review">Needs review</option>
               <option value="fail">Fail</option>
             </select>
           </label>
-          <label className="field field-grow">
-            <span className="label">Notes (required)</span>
-            <input value={notes} maxLength={1000} onChange={(e) => setNotes(e.target.value)} />
-          </label>
-          <button type="submit" className="btn btn-secondary" disabled={!notes.trim() || addCheck.isPending || decide.isPending || q.isFetching}>
+          {isSanctions ? (
+            <label className="field field-grow">
+              <span className="label">Sanctions lookup reference (required)</span>
+              <input required value={lookupReference} maxLength={200} disabled={checkPending}
+                onChange={(e) => setLookupReference(e.target.value)} />
+            </label>
+          ) : (
+            <label className="field field-grow">
+              <span className="label">Notes (required)</span>
+              <input required value={notes} maxLength={1000} disabled={checkPending} onChange={(e) => setNotes(e.target.value)} />
+            </label>
+          )}
+          <button type="submit" className="btn btn-secondary" disabled={checkDisabled}>
             {addCheck.isPending ? 'Saving…' : 'Record check'}
           </button>
         </form>
         {addCheck.error && <ErrorNote error={addCheck.error} />}
         <p className="muted small">
-          Manual checks are recorded attestations. They are not a substitute for an approved sanctions or AML screening service.
+          New checks are valid for seven days. Record the outcome and reference from the manual sanctions lookup.
         </p>
       </Card>
 
