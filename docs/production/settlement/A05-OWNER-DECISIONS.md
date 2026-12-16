@@ -29,9 +29,11 @@ The register says the full signed 22-decision specification was not retrieved, o
 |---|---|---|
 | D11 | Supply the signed 22-decision specification, or name the three missing decisions | Owner |
 
-Until D11 is answered, the three missing decisions stay as open blockers and the register cannot be closed (SHS-10 and RDC-08).
+Answered 2026-12-16: the signed specification is handled outside the system (see D11 below), so this no longer blocks closing the register (SHS-10 and RDC-08).
 
 ## C. Documentary evidence (external, long lead time)
+
+Both items below are now handled by the owner outside the software system (D12 and D13 in the recorded decisions) and block no code.
 
 | # | Needed | Blocks | Who |
 |---|---|---|---|
