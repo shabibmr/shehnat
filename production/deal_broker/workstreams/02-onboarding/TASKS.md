@@ -20,15 +20,15 @@ Own the feature module or test scope for `onboarding` under the Deal Broker app.
 
 ## Applicable legacy requirements (cross-reference only)
 
-- **DB-006 — Account and role selection** → DBR-010,017–018. (P0; 15 Dec). Shared party identity, distinct broker permissions, registration eligibility and suspension gates.
-- **DB-007 — Personal identity and KYC** → DBR-011. (P0; 15 Dec). Reuse approved identity where permitted; new KYC and renewal; no duplicate party.
-- **DB-008 — Broker registration form** → DBR-012–013. (P0; 15 Dec). Individual/business paths; legal and trading details, residence/registration country, signatory and trading history; reconcile API and approved policy.
-- **DB-009 — Evidence upload** → DBR-014. (P0; 15 Dec). Private authorized uploads, scan failures, limits, progress, retries, versioned evidence and isolation.
-- **DB-010 — Agreements and declarations** → DBR-014–015. (P0; 15 Dec). Approved terms/deed, versioned consent and evidence; legal text/document requirements need approval.
-- **DB-011 — Submit and recover** → DBR-015. (P0; 15 Dec). Create manager_registration, save permitted progress, submit with versioning and duplicate-safe recovery.
-- **DB-012 — Review status and resubmission** → DBR-015–016. (P0; 15 Dec). Pending/approved/returned/rejected, reason/history; only returned can resubmit, rejected final unless owner reopens.
-- **DB-013 — Broker profile** → DBR-017–018. (P0; 15 Dec). Business and compliance data, exposure, eligibility, version conflicts and approved amendment flows.
-- **DB-049 — Account settings and support** → DBR-017–018,099,103,106. (P1; 31 Dec). Profile, consent history, locale, accessibility, session/security actions and support; no sensitive logs.
+- **DB-006 — Account and role selection** → DBR-010,017–018. (P0). Shared party identity, distinct broker permissions, registration eligibility and suspension gates.
+- **DB-007 — Personal identity and KYC** → DBR-011. (P0). Reuse approved identity where permitted; new KYC and renewal; no duplicate party.
+- **DB-008 — Broker registration form** → DBR-012–013. (P0). Individual/business paths; legal and trading details, residence/registration country, signatory and trading history; reconcile API and approved policy.
+- **DB-009 — Evidence upload** → DBR-014. (P0). Private authorized uploads, scan failures, limits, progress, retries, versioned evidence and isolation.
+- **DB-010 — Agreements and declarations** → DBR-014–015. (P0). Approved terms/deed, versioned consent and evidence; legal text/document requirements need approval.
+- **DB-011 — Submit and recover** → DBR-015. (P0). Create manager_registration, save permitted progress, submit with versioning and duplicate-safe recovery.
+- **DB-012 — Review status and resubmission** → DBR-015–016. (P0). Pending/approved/returned/rejected, reason/history; only returned can resubmit, rejected final unless owner reopens.
+- **DB-013 — Broker profile** → DBR-017–018. (P0). Business and compliance data, exposure, eligibility, version conflicts and approved amendment flows.
+- **DB-049 — Account settings and support** → DBR-017–018,099,103,106. (P1). Profile, consent history, locale, accessibility, session/security actions and support; no sensitive logs.
 
 ## Completion evidence
 

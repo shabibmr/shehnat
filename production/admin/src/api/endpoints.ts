@@ -169,6 +169,6 @@ export function reviewPath(r: Pick<ApprovalRequest, 'id' | 'subject_type'>): str
     case 'listing_review':
       return `/listing-reviews/${r.id}`;
     default:
-      return null; // not handled in the minimal Admin yet
+      return null; // not handled in the Admin yet
   }
 }

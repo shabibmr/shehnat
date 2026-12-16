@@ -10,9 +10,9 @@ Canonical tracker: [Admin TASKS.md](../../TASKS.md). This file is a scoped execu
 
 ## Assigned tasks
 
-- [x] **ADM-039** — P1 · 31 Dec — Inline document preview (PDF/image). **[DEV]** — *Development:* pending; *CI:* supporting workflow pass A8; not full acceptance; *Main:* prerequisite only; task not complete; *Staging UAT:* not accepted / live evidence outstanding. — **Current reconciliation (2026-12-13):** Merged private PDF/image preview with response and session guards; PR #84 and Admin unit/build. Live PDF/image and scanner acceptance separate. Historical wording before this checkpoint is superseded for scoped engineering status. See canonical Admin TASKS and Group 01 evidence at `7622786e407d5bf2605f642b11d7cb3df569e290` (browser 49009193645). Staging UAT and exact-final-main release acceptance remain separate.
+- [x] **ADM-039** — P1 — Inline document preview (PDF/image). **[DEV]** — *Development:* pending; *CI:* supporting workflow pass A8; not full acceptance; *Main:* prerequisite only; task not complete; *Staging UAT:* not accepted / live evidence outstanding. — **Current reconciliation (2026-12-13):** Merged private PDF/image preview with response and session guards; PR #84 and Admin unit/build. Live PDF/image and scanner acceptance separate. Historical wording before this checkpoint is superseded for scoped engineering status. See canonical Admin TASKS and Group 01 evidence at `7622786e407d5bf2605f642b11d7cb3df569e290` (browser 49009193645). Staging UAT and exact-final-main release acceptance remain separate.
 
-- [ ] **ADM-040** — P1 · 31 Dec — Review history and audit view per registration. Database history command exists (049); verify API and integrate UI. **[DEV-PARTIAL]** — *Development:* partial; *CI:* workflow pass B31; partial slice only; *Main:* supporting slice merged; task incomplete; *Staging UAT:* not accepted / live evidence outstanding.
+- [ ] **ADM-040** — P1 — Review history and audit view per registration. Database history command exists (049); verify API and integrate UI. **[DEV-PARTIAL]** — *Development:* partial; *CI:* workflow pass B31; partial slice only; *Main:* supporting slice merged; task incomplete; *Staging UAT:* not accepted / live evidence outstanding.
 
 ## Implementation sequence and coordination
 

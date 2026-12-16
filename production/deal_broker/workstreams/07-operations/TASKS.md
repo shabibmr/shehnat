@@ -24,11 +24,11 @@ Own the feature module or test scope for this workstream under the Deal Broker a
 
 ## Applicable legacy requirements (cross-reference only)
 
-- **DB-037 — Shipment dashboard** → DBR-050–053,057,059. (P1; 31 Dec). Planned/actual dates, least-advanced stage, assigned actions, late indicators and revised expected dates.
-- **DB-038 — Assigned step execution** → DBR-051,054,056. (P1; 31 Dec). Start/complete only authorized broker steps on fully funded listings; evidence, verification, approved skips.
-- **DB-039 — Operational evidence** → DBR-055–056. (P1; 31 Dec). Private step documents and proofs, review status and immutable history.
-- **DB-040 — Plan change proposals** → DBR-058. (P1; 31 Dec). Live plan change revision, reason and budget diff, independent review; no direct mutation.
-- **DB-044 — Incident reporting** → DBR-059–060. (P1; 31 Dec). Lost/seized/rejected/unpaid shipment evidence; track ops write-off/resale/insurance/salvage decisions.
+- **DB-037 — Shipment dashboard** → DBR-050–053,057,059. (P1). Planned/actual dates, least-advanced stage, assigned actions, late indicators and revised expected dates.
+- **DB-038 — Assigned step execution** → DBR-051,054,056. (P1). Start/complete only authorized broker steps on fully funded listings; evidence, verification, approved skips.
+- **DB-039 — Operational evidence** → DBR-055–056. (P1). Private step documents and proofs, review status and immutable history.
+- **DB-040 — Plan change proposals** → DBR-058. (P1). Live plan change revision, reason and budget diff, independent review; no direct mutation.
+- **DB-044 — Incident reporting** → DBR-059–060. (P1). Lost/seized/rejected/unpaid shipment evidence; track ops write-off/resale/insurance/salvage decisions.
 
 ## Completion evidence
 

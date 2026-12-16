@@ -1,4 +1,4 @@
-# UAT scenarios: Admin, 15 Dec release
+# UAT scenarios: Admin
 
 Run these in **staging** with synthetic people and companies only, never real money or real identity documents. For each scenario, record pass or fail, the tester, the date and any request ID shown. Status values on screen are always words.
 

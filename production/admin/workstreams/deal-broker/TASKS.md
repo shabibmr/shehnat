@@ -10,7 +10,7 @@ Canonical tracker: [Admin TASKS.md](../../TASKS.md). This file is a scoped execu
 
 ## Assigned tasks
 
-- [ ] **ADM-049** — P1 · 31 Dec — Exposure limit changes with history and Deal Broker suspension/reactivation. Default exposure command exists; per-broker lifecycle UI/API still needed. **[DEV-PARTIAL]** — *Development:* partial; *CI:* workflow pass B31; partial slice only; *Main:* supporting slice merged; task incomplete; *Staging UAT:* not accepted / live evidence outstanding.
+- [ ] **ADM-049** — P1 — Exposure limit changes with history and Deal Broker suspension/reactivation. Default exposure command exists; per-broker lifecycle UI/API still needed. **[DEV-PARTIAL]** — *Development:* partial; *CI:* workflow pass B31; partial slice only; *Main:* supporting slice merged; task incomplete; *Staging UAT:* not accepted / live evidence outstanding.
 
 ## Implementation sequence and coordination
 

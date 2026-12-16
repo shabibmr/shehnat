@@ -10,9 +10,9 @@ Canonical tracker: [Admin TASKS.md](../../TASKS.md). This file is a scoped execu
 
 ## Assigned tasks
 
-- [ ] **ADM-072** — P1 · 31 Dec — Money rules (Shareholder share, Reserve fund, stand-in %, deposit timeout) change only by proposing and approving a new financial rule version. Backend: missing / policy. **[DEV]** — *Development:* pending; *CI:* no task-level passing evidence identified; *Main:* task not integrated; *Staging UAT:* not accepted / live evidence outstanding.
+- [ ] **ADM-072** — P1 — Money rules (Shareholder share, Reserve fund, stand-in %, deposit timeout) change only by proposing and approving a new financial rule version. Backend: missing / policy. **[DEV]** — *Development:* pending; *CI:* no task-level passing evidence identified; *Main:* task not integrated; *Staging UAT:* not accepted / live evidence outstanding.
 
-- [ ] **ADM-073** — P1 · 31 Dec — Expense categories, workflow and Step plan template publication. Backend: migration 045 and master-data.ts implement expense-category reads/writes; no corresponding Admin editor, workflow or Step plan publication established. **[DEV-PARTIAL]** — *Development:* partial; *CI:* workflow pass B31; partial slice only; *Main:* supporting slice merged; task incomplete; *Staging UAT:* not accepted / live evidence outstanding.
+- [ ] **ADM-073** — P1 — Expense categories, workflow and Step plan template publication. Backend: migration 045 and master-data.ts implement expense-category reads/writes; no corresponding Admin editor, workflow or Step plan publication established. **[DEV-PARTIAL]** — *Development:* partial; *CI:* workflow pass B31; partial slice only; *Main:* supporting slice merged; task incomplete; *Staging UAT:* not accepted / live evidence outstanding.
 
 ## Implementation sequence and coordination
 

@@ -961,7 +961,7 @@ The following traceability matrix ensures that no original audit entry is silent
 
 ## 21. Proposed release milestones
 
-Rather than waiting for every optional feature to be finished before testing the application, establish incremental milestones with explicit capabilities and restrictions.
+These milestones set the order of verification. Every one of them is required.
 
 - [ ] **M1 — Restricted staging candidate:** Authentication, registration, KYC, discovery and existing read-only financial functionality. Gate: Exact-revision browser acceptance; financial execution remains disabled.
 - [ ] **M2 — Onboarding complete:** KYC lifecycle, approved legal agreements and verified bank-account management. Gate: Compliance and identity acceptance.
@@ -969,8 +969,6 @@ Rather than waiting for every optional feature to be finished before testing the
 - [ ] **M4 — Full product candidate:** Equity, Treasury, notifications, statements, demo and required UI/UX functionality. Gate: Approved scope and policy completeness.
 - [ ] **M5 — Production release candidate:** Signed mobile applications, production web artifact and verified infrastructure. Gate: Security review, staging UAT, restore acceptance and release approval.
 - [ ] **M6 — Authorized commercial launch:** Only explicitly approved real-money capabilities. Gate: Independent financial activation authorization and operational readiness.
-
-A restricted launch without optional features may be acceptable only when those exclusions are explicitly approved and technically enforced. It must not be represented as completion of the full original product scope.
 
 ## 22. Final production readiness checklist
 

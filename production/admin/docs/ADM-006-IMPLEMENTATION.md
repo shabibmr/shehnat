@@ -1,6 +1,6 @@
 # ADM-006 — Local Admin integration and acceptance
 
-Baseline: 7301ca1110354db4c57c36218974ba2972981a84. Dedicated branch: codex/adm-006-local-integration. P0 / 15 December. Scope: actual React/Vite Admin → HTTP proxy → Fastify Node 24 → restricted PostgreSQL 18, with seeded staff and synthetic business data. Existing PG17 staging baseline is unchanged. ADM-007 lockfiles already merged. Open PRs at inspection: #58 BE-20, #61 native release readiness; recheck main before merging.
+Baseline: 7301ca1110354db4c57c36218974ba2972981a84. Dedicated branch: codex/adm-006-local-integration. P0. Scope: actual React/Vite Admin → HTTP proxy → Fastify Node 24 → restricted PostgreSQL 18, with seeded staff and synthetic business data. Existing PG17 staging baseline is unchanged. ADM-007 lockfiles already merged. Open PRs at inspection: #58 BE-20, #61 native release readiness; recheck main before merging.
 
 ## Design
 - Disposable Compose project, loopback-bound ports, dedicated data volume, isolated test identity service with ephemeral signing key and trusted ephemeral TLS certificate. No external DB, no shared staging credentials, no application auth bypass. Use existing dev token form only in Vite development; actual JOSE verification and server startup privilege checks remain mandatory.
