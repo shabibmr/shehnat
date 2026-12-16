@@ -166,7 +166,13 @@ class InvestorStrings {
   String equityDistributionReference(String id) => 'Distribution: $id';
   String equityLedgerReference(String id) => 'Ledger: $id';
   String get equityTitle => 'Equity';
-  String get tryTheDemo => 'Try the demo';
+  String get tryTheDemo => 'Try Demo';
+  String get demoInvitationTitle => 'Your first trade awaits.';
+  String get demoInvitationBody => 'Explore with \$50,000 in virtual funds.';
+  String get demoMode => 'Demo Mode';
+  String get demoModeDescription => 'Practice with virtual money';
+  String demoCycleDays(int days) => '$days days';
+  String demoFundedPercent(String percent) => '$percent% funded';
   String get demoBanner => 'Demo — pretend money';
   String get exitDemo => 'Exit demo';
   String get resetDemo => 'Reset demo';

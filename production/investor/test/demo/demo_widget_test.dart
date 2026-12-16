@@ -4,6 +4,9 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shehnat_investor/app.dart';
+import 'package:shehnat_investor/api/api_client.dart';
+import 'package:shehnat_investor/demo/demo_backend.dart';
+import 'package:shehnat_investor/demo/demo_rules.dart';
 import 'package:shehnat_investor/demo/demo_app.dart';
 import 'package:shehnat_investor/demo/demo_engine.dart';
 import 'package:shehnat_investor/demo/demo_stores.dart';
@@ -23,7 +26,11 @@ void main() {
     key: key,
     prefs: prefs,
     clock: () => now,
-    real: (_) => const ShehnatInvestorApp(),
+    real: (_) => ShehnatInvestorApp(
+      sessionRepository: const DemoSessionRepository(),
+      createClient: (token) => ApiClient(baseUrl: 'https://demo.invalid', token: token,
+        httpClient: DemoBackend(() => DemoEngine.fresh(now), clock: () => now)),
+    ),
   );
 
   Future<void> settle(WidgetTester tester) async {
@@ -55,31 +62,32 @@ void main() {
     await enter(tester);
     expect(find.byKey(const Key('demo-banner')), findsOneWidget);
     expect(find.byKey(const Key('screen-AUTH-02')), findsNothing);
-    final saved = DemoEngine.restore(prefs.getString(demoStateKey))!;
+    final saved = DemoEngine.restore(prefs.getString('${demoPrefixFor(demoAccountId)}state'))!;
 
     // A rebuild from storage, as after a page refresh.
     await tester.pumpWidget(root(key: UniqueKey()));
     await settle(tester);
     expect(find.byKey(const Key('demo-banner')), findsOneWidget);
     expect(
-      DemoEngine.restore(prefs.getString(demoStateKey))!.state['rng'],
+      DemoEngine.restore(prefs.getString('${demoPrefixFor(demoAccountId)}state'))!.state['rng'],
       saved.state['rng'],
     );
 
     await go(tester, '/profile');
-    await tester.tap(find.text('Exit demo'));
+    await tester.tap(find.byKey(const Key('demo-mode-switch')));
     await settle(tester);
     expect(find.byKey(const Key('demo-banner')), findsNothing);
-    expect(find.byKey(const Key('screen-AUTH-02')), findsOneWidget);
-    expect(prefs.getString(demoStateKey), isNotNull);
+    expect(find.byKey(const Key('screen-DASH-01')), findsOneWidget);
+    expect(prefs.getString('${demoPrefixFor(demoAccountId)}state'), isNotNull);
 
-    await tester.tap(find.byKey(const Key('try-demo')));
+    await go(tester, '/profile');
+    await tester.tap(find.byKey(const Key('demo-mode-switch')));
     await settle(tester);
     await go(tester, '/profile');
     now = now.add(const Duration(minutes: 2));
     await settle(tester);
     await tester.pump(const Duration(seconds: 1));
-    final grown = DemoEngine.restore(prefs.getString(demoStateKey))!
+    final grown = DemoEngine.restore(prefs.getString('${demoPrefixFor(demoAccountId)}state'))!
         .deals
         .length;
     expect(grown, greaterThan(4));
@@ -88,7 +96,7 @@ void main() {
     await tester.tap(find.text('Reset demo').last);
     await settle(tester);
     expect(
-      DemoEngine.restore(prefs.getString(demoStateKey))!.deals,
+      DemoEngine.restore(prefs.getString('${demoPrefixFor(demoAccountId)}state'))!.deals,
       hasLength(4),
     );
     await tester.pumpWidget(const SizedBox());
@@ -97,7 +105,7 @@ void main() {
   testWidgets('every screen loads from the demo', (tester) async {
     await tall(tester);
     await enter(tester);
-    final state = DemoEngine.restore(prefs.getString(demoStateKey))!;
+    final state = DemoEngine.restore(prefs.getString('${demoPrefixFor(demoAccountId)}state'))!;
     final id = state.deals.first['id'] as String;
     for (final location in [
       '/home',
@@ -152,7 +160,7 @@ void main() {
     await tall(tester);
     await enter(tester);
     final id =
-        DemoEngine.restore(prefs.getString(demoStateKey))!.deals.first['id']
+        DemoEngine.restore(prefs.getString('${demoPrefixFor(demoAccountId)}state'))!.deals.first['id']
             as String;
     await go(tester, '/shipments/$id/invest');
     await tester.enterText(
@@ -168,14 +176,14 @@ void main() {
     await settle(tester);
     await tester.tap(find.text('Confirm contribution'));
     await settle(tester);
-    expect(DemoEngine.restore(prefs.getString(demoStateKey))!.wallet, 4900000);
+    expect(DemoEngine.restore(prefs.getString('${demoPrefixFor(demoAccountId)}state'))!.wallet, 4900000);
 
     await go(tester, '/portfolio/$id');
     now = now.add(const Duration(minutes: 5));
     await tester.pump(const Duration(seconds: 1));
     await settle(tester);
     expect(tester.takeException(), isNull);
-    final done = DemoEngine.restore(prefs.getString(demoStateKey))!;
+    final done = DemoEngine.restore(prefs.getString('${demoPrefixFor(demoAccountId)}state'))!;
     expect(done.deal(id)['status'], 'completed');
     expect(done.wallet, greaterThan(5000000));
     expect(await const FlutterSecureStorage().readAll(), isEmpty);
@@ -186,7 +194,7 @@ void main() {
     await tall(tester);
     await enter(tester);
     final id =
-        DemoEngine.restore(prefs.getString(demoStateKey))!.deals.first['id']
+        DemoEngine.restore(prefs.getString('${demoPrefixFor(demoAccountId)}state'))!.deals.first['id']
             as String;
     await go(tester, '/shipments/$id');
     now = now.add(const Duration(seconds: 12));

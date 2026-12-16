@@ -1,4 +1,3 @@
-import 'package:shehnat_investor/demo/demo_controls.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
@@ -134,14 +133,6 @@ class WelcomePage extends StatelessWidget {
                                           ? null
                                           : () => context.push('/register'),
                                     ),
-                                    if (context.read<DemoEntry?>() case final demo?) ...[
-                                      const SizedBox(height: 8),
-                                      TextButton(
-                                        key: const Key('try-demo'),
-                                        onPressed: busy || signOutPending ? null : demo.enter,
-                                        child: Text(strings.tryTheDemo),
-                                      ),
-                                    ],
                                     const SizedBox(height: 14),
                                     Text(
                                       strings.welcomeTerms,

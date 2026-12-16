@@ -6,6 +6,9 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shehnat_investor/app.dart';
+import 'package:shehnat_investor/api/api_client.dart';
+import 'package:shehnat_investor/demo/demo_backend.dart';
+import 'package:shehnat_investor/demo/demo_rules.dart';
 import 'package:shehnat_investor/demo/demo_app.dart';
 import 'package:shehnat_investor/demo/demo_engine.dart';
 import 'package:shehnat_investor/demo/demo_stores.dart';
@@ -86,10 +89,20 @@ void main() {
       final holding = engine.deals.first;
       final heldId = holding['id'] as String;
       engine.contribute(heldId, holding['minimum'] as int, 'visual-seed');
-      await prefs.setString(demoStateKey, engine.encode());
+      await prefs.setString('${demoPrefixFor(demoAccountId)}state', engine.encode());
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(RepaintBoundary(key: boundary,
+        child: DemoRoot(prefs: prefs, clock: () => now,
+          real: (_) => ShehnatInvestorApp(sessionRepository: const DemoSessionRepository(),
+            createClient: (token) => ApiClient(baseUrl: 'https://demo.invalid', token: token,
+              httpClient: DemoBackend(() => DemoEngine.fresh(now), clock: () => now))),
+        ),
+      ));
+      await settle();
+      await capture('27-first-home-demo-invitation');
       await tapVisible(find.byKey(const Key('try-demo')));
       expect(find.byKey(const Key('demo-banner')), findsOneWidget);
-      final state = DemoEngine.restore(prefs.getString(demoStateKey))!;
+      final state = DemoEngine.restore(prefs.getString('${demoPrefixFor(demoAccountId)}state'))!;
       final id = state.deals.last['id'] as String;
       final screens = <String, String>{
         '02-home': '/home',

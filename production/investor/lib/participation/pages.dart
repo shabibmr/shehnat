@@ -26,6 +26,8 @@ import 'package:shehnat_investor/widgets/investor_feedback.dart';
 import 'package:shehnat_investor/widgets/investor_financial.dart';
 import 'package:shehnat_investor/widgets/investor_layout.dart';
 import 'package:shehnat_investor/widgets/investor_funding_progress.dart';
+import 'package:shehnat_investor/demo/demo_controls.dart';
+import 'package:shehnat_investor/widgets/trade_art.dart';
 
 import 'package:shehnat_investor/features/participation/presentation/bloc/participation_bloc.dart';
 import 'package:shehnat_investor/features/participation/presentation/bloc/participation_event.dart';
@@ -177,42 +179,57 @@ class JourneyPage extends StatelessWidget {
 }
 
 class _ListingTile extends StatelessWidget {
-  const _ListingTile(this.listing, {this.categoryName});
+  const _ListingTile(this.listing, {this.categoryName, this.route, this.showFunding = false});
   final ListingSummary listing;
-  final String? categoryName;
+  final String? categoryName, route;
+  final bool showFunding;
   @override
-  Widget build(BuildContext c) => Padding(
-    padding: const EdgeInsets.only(bottom: 16),
-    child: ShehnatPanel(
-      title: listing.name,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+  Widget build(BuildContext c) {
+    final copy = InvestorStrings.of(c);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: ShehnatPanel(child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: ShehnatIllustration(ShehnatArt.shipment, size: 88),
-          ),
-          if (categoryName case final name? when name.trim().isNotEmpty)
-            Text(InvestorStrings().productCategory(name)),
-          if (listing.shareholder.isShareholderListing) Text(InvestorStrings().shareholderListing2),
-          if (listing.shareholder.depositWaived) Text(InvestorStrings().depositWaived2),
-          Text(InvestorStrings().fundingTargetUsd2(_amount(listing.fundingTargetCents))),
-          Text(InvestorStrings().expectedListingMarginUsd(_amount((BigInt.parse(listing.expectedSaleCents) - BigInt.parse(listing.fundingTargetCents)).toString()))),
-          Text(InvestorStrings().expectedSaleMinusExpectedCost),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            CommodityArt(name: '${categoryName ?? ''} ${listing.name}'),
+            const SizedBox(width: 12),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(listing.name, style: Theme.of(c).textTheme.titleMedium),
+              if (route case final value?) Text(value),
+              if (categoryName case final name? when name.trim().isNotEmpty)
+                Text(copy.productCategory(name)),
+              Text(copy.fundingTargetUsd2(_amount(listing.fundingTargetCents))),
+              Text(copy.demoCycleDays(listing.cycleDays)),
+              if (showFunding)
+                InvestorReadView(
+                  bloc: c.watch<FinancialScope>().fundingAllocation(listing.id),
+                  builder: (allocation) {
+                    final p = allocation.progress;
+                    final bp = fundingBasisPoints(p.raisedCents, p.targetCents);
+                    if (bp == null) return const SizedBox.shrink();
+                    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      const SizedBox(height: 6),
+                      LinearProgressIndicator(value: bp / 10000),
+                      Text(copy.demoFundedPercent((bp / 100).toStringAsFixed(0))),
+                    ]);
+                  },
+                ),
+            ])),
+          ]),
+          if (listing.shareholder.isShareholderListing) Text(copy.shareholderListing2),
+          if (listing.shareholder.depositWaived) Text(copy.depositWaived2),
+          Text(copy.expectedListingMarginUsd(_amount((BigInt.parse(listing.expectedSaleCents) - BigInt.parse(listing.fundingTargetCents)).toString()))),
+          Text(copy.expectedSaleMinusExpectedCost),
+          Text(copy.minimumParticipationUsd(_amount(listing.minimumInvestmentCents))),
           const SizedBox(height: 8),
-          Text(
-            InvestorStrings.of(c).minimumParticipationUsd(_amount(listing.minimumInvestmentCents)),
-          ),
-          const SizedBox(height: 16),
-          ShehnatButton(
-            label: InvestorStrings.of(c).viewOpportunity, illustration: ShehnatArt.shipment,
+          ShehnatButton(label: copy.viewOpportunity,
             onPressed: () => c.push('/shipments/${listing.id}'),
-            variant: ShehnatButtonVariant.secondary,
-          ),
+            variant: ShehnatButtonVariant.secondary),
         ],
-      ),
-    ),
-  );
+      )),
+    );
+  }
 }
 
 class HomePage extends StatelessWidget {
@@ -225,6 +242,10 @@ class HomePage extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (c.read<DemoEntry?>() case final entry? when entry.showInvitation) ...[
+          DemoInvitationCard(onPressed: entry.enter),
+          _gap,
+        ],
         InvestorReadView(
           bloc: c.watch<FinancialScope>().wallet,
           builder: (w) => Column(
@@ -390,7 +411,8 @@ class HomePage extends StatelessWidget {
                 )
               : Column(
                   children: [
-                    for (final item in items.take(3)) _ListingTile(item),
+                    for (final item in items.take(3))
+                      DetailReadLease(listingId: item.id, child: _ListingTile(item, showFunding: true)),
                   ],
                 ),
         ),
@@ -622,6 +644,8 @@ class _DiscoveryViewState extends State<_DiscoveryView> {
                 _ListingTile(
                   item,
                   categoryName: data.options.categories[item.categoryId],
+                  route: data.options.countries.containsKey(item.originCountryId) && data.options.countries.containsKey(item.destinationCountryId)
+                    ? '${data.options.countries[item.originCountryId]} → ${data.options.countries[item.destinationCountryId]}' : null,
                 ),
               if (state.pageFailed)
                 InvestorNotice(

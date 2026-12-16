@@ -13,8 +13,7 @@ import 'demo_controls.dart';
 import 'demo_engine.dart';
 import 'demo_stores.dart';
 
-/// Chooses between the real app and the demo. The choice is saved, so a
-/// refresh stays in the demo without starting Firebase.
+/// Supplies local demo configuration to the authenticated Investor app.
 class DemoRoot extends StatefulWidget {
   const DemoRoot({
     super.key,
@@ -32,36 +31,17 @@ class DemoRoot extends StatefulWidget {
 }
 
 class _DemoRootState extends State<DemoRoot> {
-  late bool _active = widget.prefs.getBool(demoActiveKey) ?? false;
-  int _run = 0;
-
-  Future<void> _setActive(bool active) async {
-    await widget.prefs.setBool(demoActiveKey, active);
-    if (mounted) setState(() => _active = active);
-  }
-
-  Future<void> _reset() async {
-    for (final key in widget.prefs.getKeys().toList()) {
-      if (key.startsWith(demoKeyPrefix) && key != demoActiveKey) {
-        await widget.prefs.remove(key);
-      }
-    }
-    // A new key discards every screen and cached read of the old data.
-    if (mounted) setState(() => _run++);
-  }
-
   @override
-  Widget build(BuildContext context) => _active
-      ? DemoApp(
-          key: ValueKey(_run),
-          prefs: widget.prefs,
-          clock: widget.clock ?? DateTime.now,
-          controls: DemoControls(exit: () => _setActive(false), reset: _reset),
-        )
-      : RepositoryProvider<DemoEntry>.value(
-          value: DemoEntry(() => _setActive(true)),
-          child: Builder(builder: widget.real),
-        );
+  Widget build(BuildContext context) => RepositoryProvider<DemoSettings>.value(
+    value: DemoSettings(widget.prefs, widget.clock ?? DateTime.now),
+    child: Builder(builder: widget.real),
+  );
+}
+
+class DemoSettings {
+  const DemoSettings(this.prefs, this.clock);
+  final SharedPreferences prefs;
+  final DateTime Function() clock;
 }
 
 /// The real Investor screens over the demo engine.
@@ -71,11 +51,13 @@ class DemoApp extends StatefulWidget {
     required this.prefs,
     required this.clock,
     required this.controls,
+    this.prefix = demoKeyPrefix,
   });
 
   final SharedPreferences prefs;
   final DateTime Function() clock;
   final DemoControls controls;
+  final String prefix;
 
   @override
   State<DemoApp> createState() => _DemoAppState();
@@ -83,7 +65,7 @@ class DemoApp extends StatefulWidget {
 
 class _DemoAppState extends State<DemoApp> {
   late final DemoEngine _engine =
-      DemoEngine.restore(widget.prefs.getString(demoStateKey)) ??
+      DemoEngine.restore(widget.prefs.getString('${widget.prefix}state')) ??
       DemoEngine.fresh(widget.clock());
   late final _backend = DemoBackend(
     () => _engine,
@@ -107,7 +89,7 @@ class _DemoAppState extends State<DemoApp> {
   }
 
   void _save() =>
-      unawaited(widget.prefs.setString(demoStateKey, _engine.encode()));
+      unawaited(widget.prefs.setString('${widget.prefix}state', _engine.encode()));
 
   @override
   void dispose() {
@@ -119,8 +101,8 @@ class _DemoAppState extends State<DemoApp> {
   @override
   Widget build(BuildContext context) => ShehnatInvestorApp(
     sessionRepository: const DemoSessionRepository(),
-    pendingStore: DemoPendingStore(widget.prefs),
-    withdrawalStore: DemoWithdrawalStore(widget.prefs),
+    pendingStore: DemoPendingStore(widget.prefs, prefix: widget.prefix),
+    withdrawalStore: DemoWithdrawalStore(widget.prefs, prefix: widget.prefix),
     pickFile: demoPickFile,
     createClient: (token) => ApiClient(
       baseUrl: 'https://demo.invalid',

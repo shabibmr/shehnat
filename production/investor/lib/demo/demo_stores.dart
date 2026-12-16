@@ -12,6 +12,7 @@ import 'demo_rules.dart';
 const demoKeyPrefix = 'shehnat.demo.v2.';
 const demoStateKey = '${demoKeyPrefix}state';
 const demoActiveKey = '${demoKeyPrefix}active';
+String demoPrefixFor(String accountId) => '${demoKeyPrefix}account.${Uri.encodeComponent(accountId)}.';
 
 /// A fixed investor. Nothing to restore, authenticate or sign out of.
 final class DemoSessionRepository implements SessionRepository {
@@ -29,10 +30,11 @@ final class DemoSessionRepository implements SessionRepository {
 }
 
 class DemoPendingStore implements PendingStore {
-  const DemoPendingStore(this.prefs);
+  const DemoPendingStore(this.prefs, {this.prefix = demoKeyPrefix});
   final SharedPreferences prefs;
+  final String prefix;
   String _key(String account, String listing) =>
-      '${demoKeyPrefix}pending.$account.$listing';
+      '${prefix}pending.$account.$listing';
   @override
   Future<PendingContribution?> read(String account, String listing) async {
     final raw = prefs.getString(_key(account, listing));
@@ -55,9 +57,10 @@ class DemoPendingStore implements PendingStore {
 }
 
 class DemoWithdrawalStore implements WithdrawalStore {
-  const DemoWithdrawalStore(this.prefs);
+  const DemoWithdrawalStore(this.prefs, {this.prefix = demoKeyPrefix});
   final SharedPreferences prefs;
-  String _key(String account) => '${demoKeyPrefix}withdrawal.$account';
+  final String prefix;
+  String _key(String account) => '${prefix}withdrawal.$account';
   @override
   Future<WithdrawalIntent?> read(String account) async {
     final raw = prefs.getString(_key(account));
