@@ -52,13 +52,15 @@ void main() {
         'GET /api/v1/me/returns',
         'GET /api/v1/me/withdrawals',
         'POST /api/v1/me/withdrawals/reviewed',
+        'POST /api/v1/me/wallet/top-ups',
+        'POST /api/v1/me/wallet/top-ups/{id}/proof',
       ]),
     );
     expect(
       investorEndpoints.where(
         (endpoint) => endpoint.status == EndpointStatus.proposed,
       ),
-      hasLength(1),
+      hasLength(0),
     );
   });
 }
