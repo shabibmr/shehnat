@@ -139,8 +139,10 @@ class JourneyPage extends StatelessWidget {
     required this.title,
     required this.child,
     this.refresh,
+    this.illustration,
   });
   final String id, title;
+  final ShehnatArt? illustration;
   final Widget child;
   final VoidCallback? refresh;
   @override
@@ -161,7 +163,15 @@ class JourneyPage extends StatelessWidget {
       storageKey: ValueKey('$id:$title'),
       maxWidth: const {'DASH-01', 'SHP-01', 'INV-01', 'WAL-01'}.contains(id)
           ? 1120 : 720,
-      child: child,
+      child: illustration == null ? child : Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Align(alignment: AlignmentDirectional.centerStart,
+            child: ShehnatIllustration(illustration!, size: 64)),
+          const SizedBox(height: ShehnatSpace.space1),
+          child,
+        ],
+      ),
     ),
   );
 }
@@ -195,7 +205,7 @@ class _ListingTile extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           ShehnatButton(
-            label: InvestorStrings.of(c).viewOpportunity,
+            label: InvestorStrings.of(c).viewOpportunity, illustration: ShehnatArt.shipment,
             onPressed: () => c.push('/shipments/${listing.id}'),
             variant: ShehnatButtonVariant.secondary,
           ),
@@ -371,6 +381,7 @@ class HomePage extends StatelessWidget {
           bloc: c.watch<FinancialScope>().listings,
           builder: (items) => items.isEmpty
               ? ShehnatEmptyState(
+                  illustration: ShehnatArt.shipment,
                   title: InvestorStrings.of(c).noOpportunitiesAvailable,
                   body: InvestorStrings.of(c).newApprovedOpportunitiesWillAppear,
                 )
@@ -381,7 +392,7 @@ class HomePage extends StatelessWidget {
                 ),
         ),
         ShehnatButton(
-          label: InvestorStrings.of(c).viewAllOpportunities,
+          label: InvestorStrings.of(c).viewAllOpportunities, illustration: ShehnatArt.shipment,
           onPressed: () => c.go('/shipments'),
           variant: ShehnatButtonVariant.secondary,
         ),
@@ -598,6 +609,7 @@ class _DiscoveryViewState extends State<_DiscoveryView> {
                 Text(InvestorStrings.of(context).moreMatchingOpportunitiesAreAvailable),
               if (data.listings.isEmpty)
                 ShehnatEmptyState(
+                  illustration: ShehnatArt.shipment,
                   title: filters == allOpportunities
                       ? InvestorStrings.of(context).noOpportunitiesAvailable
                       : InvestorStrings.of(context).noMatchingOpportunities,
@@ -971,7 +983,7 @@ class _InvestState extends State<_InvestForm> {
     final error = state.error;
     if (state case ParticipationSucceeded(:final receipt)) {
       return JourneyPage(
-        id: 'SHP-11',
+        id: 'SHP-11', illustration: ShehnatArt.portfolio,
         title: InvestorStrings.of(context).contributionConfirmed,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -984,6 +996,7 @@ class _InvestState extends State<_InvestForm> {
               currency: 'USD',
               source: InvestorStrings.of(context).confirmedContribution,
               signature: true,
+              illustration: ShehnatArt.documents,
             ),
             _gap,
             SelectableText(InvestorStrings.of(c).contributionReference(receipt.contributionId)),
@@ -1009,7 +1022,7 @@ class _InvestState extends State<_InvestForm> {
             ),
             _gap,
             ShehnatButton(
-              label: InvestorStrings.of(context).viewInPortfolio,
+              label: InvestorStrings.of(context).viewInPortfolio, illustration: ShehnatArt.portfolio,
               onPressed: () {
                 final review = state.pending?.review;
                 // Legacy recoveries do not identify an exact historical
@@ -1020,7 +1033,7 @@ class _InvestState extends State<_InvestForm> {
             ),
             const SizedBox(height: 16),
             ShehnatButton(
-              label: InvestorStrings.of(context).viewWallet,
+              label: InvestorStrings.of(context).viewWallet, illustration: ShehnatArt.wallet,
               onPressed: () => c.go('/wallet'),
               variant: ShehnatButtonVariant.secondary,
             ),
@@ -1031,7 +1044,7 @@ class _InvestState extends State<_InvestForm> {
     return PopScope(
       canPop: !busy,
       child: JourneyPage(
-        id: 'SHP-11',
+        id: 'SHP-11', illustration: ShehnatArt.portfolio,
         title: InvestorStrings.of(context).participate,
         refresh: busy
             ? null
@@ -1205,6 +1218,7 @@ class _InvestState extends State<_InvestForm> {
                     const SizedBox(height: 16),
                   ],
                   ShehnatButton(
+                    illustration: ShehnatArt.portfolio,
                     label: pending == null
                         ? InvestorStrings.of(context).confirmContribution
                         : InvestorStrings.of(context).retrySameContribution,
@@ -1248,7 +1262,7 @@ class PortfolioPage extends StatelessWidget {
   final bool showPostedStatement;
   @override
   Widget build(BuildContext c) => JourneyPage(
-    id: 'INV-01',
+    id: 'INV-01', illustration: ShehnatArt.portfolio,
     title: InvestorStrings.of(c).portfolio,
     refresh: () => c.read<FinancialScope>().refreshPortfolioReads(),
     child: Column(
@@ -1274,10 +1288,11 @@ class PortfolioPage extends StatelessWidget {
                 const SizedBox(height: 16),
                 if (items.isEmpty && !json.hasMore)
                   ShehnatEmptyState(
-                    title: InvestorStrings.of(c).noContributionsYet,
+                    illustration: ShehnatArt.portfolio,
+                  title: InvestorStrings.of(c).noContributionsYet,
                     body: InvestorStrings.of(c).yourConfirmedContributionsWillAppear,
                     action: ShehnatButton(
-                      label: InvestorStrings.of(c).exploreOpportunities,
+                      label: InvestorStrings.of(c).exploreOpportunities, illustration: ShehnatArt.shipment,
                       onPressed: () => c.go('/shipments'),
                     ),
                   )
@@ -1422,7 +1437,7 @@ class InvestmentDetailPage extends StatelessWidget {
   final String? versionId;
   @override
   Widget build(BuildContext c) => JourneyPage(
-    id: 'INV-03',
+    id: 'INV-03', illustration: ShehnatArt.portfolio,
     title: InvestorStrings.of(c).yourContribution,
     refresh: () {
       final scope = c.read<FinancialScope>();
@@ -1458,6 +1473,7 @@ class InvestmentDetailPage extends StatelessWidget {
                   timestampLabel: InvestorStrings.of(c).lastContribution,
                   source: InvestorStrings.of(c).yourRecordedContributions,
                   signature: true,
+                  illustration: ShehnatArt.portfolio,
                 ),
                 _gap,
                 InvestorLedgerRow(
@@ -1565,7 +1581,8 @@ class InvestmentDetailPage extends StatelessWidget {
                 ),
                 if (progress.shipments.isEmpty)
                   ShehnatEmptyState(
-                    title: InvestorStrings.of(c).noShipmentProgressRecorded,
+                    illustration: ShehnatArt.shipment,
+                  title: InvestorStrings.of(c).noShipmentProgressRecorded,
                   ),
                 for (final shipment in progress.shipments)
                   Padding(

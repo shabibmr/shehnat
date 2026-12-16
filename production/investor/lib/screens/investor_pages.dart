@@ -48,6 +48,7 @@ class _KycStatusView extends StatelessWidget {
     
     return ScaffoldPage(
       screenId: screen.id,
+      illustration: ShehnatArt.documents,
       title: InvestorStrings.of(context).screenTitle(screen.id),
       purpose: InvestorStrings.of(context).screenPurpose(screen.id),
       children: [
@@ -94,6 +95,7 @@ class ProfilePage extends StatelessWidget {
     final equityAccess = context.watch<AccessBloc>().state.canAccessEquity;
     return ScaffoldPage(
       screenId: screen.id,
+      illustration: ShehnatArt.profile,
       title: InvestorStrings.of(context).screenTitle(screen.id),
       purpose: InvestorStrings.of(context).screenPurpose(screen.id),
       children: [
@@ -110,16 +112,16 @@ class ProfilePage extends StatelessWidget {
         ScreenButton(label:InvestorStrings.of(context).myDocuments,illustration:ShehnatArt.documents,onPressed:()=>context.push('/profile/documents')),
         const SizedBox(height: 12),
         ScreenButton(
-          label: InvestorStrings.of(context).kycDocuments,
+          label: InvestorStrings.of(context).kycDocuments, illustration: ShehnatArt.documents,
           onPressed: () => context.push('/kyc'),
         ),
         ScreenButton(
-          label: InvestorStrings.of(context).kycStatus,
+          label: InvestorStrings.of(context).kycStatus, illustration: ShehnatArt.verification,
           onPressed: () => context.push('/kyc/status'),
         ),
         if (equityAccess)
           ScreenButton(
-            label: InvestorStrings.of(context).equityDashboard,
+            label: InvestorStrings.of(context).equityDashboard, illustration: ShehnatArt.portfolio,
             onPressed: () => context.push('/profile/equity'),
           ),
         if (context.read<DemoControls?>() case final demo?) ...[
@@ -146,6 +148,7 @@ class ProfilePage extends StatelessWidget {
     final confirmed = await showShehnatConfirmation(
       context,
       title: copy.resetDemo,
+      illustration: ShehnatArt.container,
       summary: copy.resetDemoWarning,
       cancelLabel: copy.back,
       confirmLabel: copy.resetDemo,

@@ -26,7 +26,7 @@ class EquityPage extends StatelessWidget {
     final strings=InvestorStrings.of(context);
     final auth=context.watch<AuthBloc>();
     final session=auth.state;
-    if(session is! AuthAuthenticated||!auth.isCurrentSession(session.account)||!context.watch<AccessBloc>().state.canAccessEquity)return ScaffoldPage(screenId:'EQ-01',title:strings.equityTitle,purpose:strings.equityAccessRequired);
+    if(session is! AuthAuthenticated||!auth.isCurrentSession(session.account)||!context.watch<AccessBloc>().state.canAccessEquity)return ScaffoldPage(screenId:'EQ-01',illustration:ShehnatArt.portfolio,title:strings.equityTitle,purpose:strings.equityAccessRequired);
     final api=context.watch<InvestorApi>();
     return BlocProvider<ReadBloc<EquityAccess>>(key:ObjectKey(api),
       create:(_)=>ReadBloc<EquityAccess>(()async=>EquityAccess.fromJson(await api.equity()))..add(const ReadRequested()),
@@ -37,15 +37,15 @@ class EquityPage extends StatelessWidget {
           }
         },
         child:BlocBuilder<ReadBloc<EquityAccess>,ReadState<EquityAccess>>(builder:(context,state)=>ScaffoldPage(
-        screenId:'EQ-01',title:strings.equityTitle,purpose:strings.equityAccountPurpose,
+        screenId:'EQ-01',illustration:ShehnatArt.portfolio,title:strings.equityTitle,purpose:strings.equityAccountPurpose,
         children:[
           if(state is ReadLoading<EquityAccess>)const InvestorLoading(),
           if(state is ReadFailed<EquityAccess>)InvestorNotice(message:strings.equityAccessFailed,tone:ShehnatCalloutTone.error),
           if(state is ReadReady<EquityAccess> && state.value.eligible)...[
             ShehnatCallout(message:strings.equityCapitalScope),
             _DashboardSummary(api:api,auth:auth,session:session,access:context.read<AccessBloc>()),
-            ScreenButton(label:strings.equityCapitalBalance,onPressed:()=>context.push('/profile/equity/capital')),
-            ScreenButton(label:strings.equityPostedDistributions,onPressed:()=>context.push('/profile/equity/treasury')),
+            ScreenButton(label:strings.equityCapitalBalance,illustration:ShehnatArt.bank,onPressed:()=>context.push('/profile/equity/capital')),
+            ScreenButton(label:strings.equityPostedDistributions,illustration:ShehnatArt.documents,onPressed:()=>context.push('/profile/equity/treasury')),
           ],
           ScreenButton(label:strings.equityRefreshAccess,onPressed:()=>context.read<ReadBloc<EquityAccess>>().add(const ReadRequested())),
         ],
@@ -97,18 +97,18 @@ class TreasuryProfitPage extends StatelessWidget {
     final access=context.watch<AccessBloc>();
     final auth=context.watch<AuthBloc>();
     final session=auth.state;
-    if(!access.state.canAccessEquity||session is! AuthAuthenticated||!auth.isCurrentSession(session.account))return ScaffoldPage(screenId:'EQ-07',title:strings.equityTreasuryTitle,purpose:strings.equityAccessRequired);
+    if(!access.state.canAccessEquity||session is! AuthAuthenticated||!auth.isCurrentSession(session.account))return ScaffoldPage(screenId:'EQ-07',illustration:ShehnatArt.documents,title:strings.equityTreasuryTitle,purpose:strings.equityAccessRequired);
     final api=context.watch<InvestorApi>();
     return BlocProvider<_StatementCubit>(key:ObjectKey(api),
       create:(_)=>_StatementCubit(api,()=>auth.isCurrentSession(session.account)&&!access.isClosed&&access.state.canAccessEquity,()=>access.add(const AccessRefreshRequested()))..load(),
       child:BlocBuilder<_StatementCubit,_StatementState>(builder:(context,state)=>ScaffoldPage(
-        screenId:'EQ-07',title:strings.equityTreasuryTitle,purpose:strings.equityTreasuryPurpose,
+        screenId:'EQ-07',illustration:ShehnatArt.documents,title:strings.equityTreasuryTitle,purpose:strings.equityTreasuryPurpose,
         children:[
           ShehnatCallout(message:strings.equityTreasuryScope),
           if(state.busy)const InvestorLoading(),
           if(state.error!=null)InvestorNotice(message:strings.equityStatementFailed,tone:ShehnatCalloutTone.error),
           if(state.value!=null)...[
-            if(state.value!.items.isEmpty)ShehnatEmptyState(title:strings.equityNoDistributions),
+            if(state.value!.items.isEmpty)ShehnatEmptyState(title:strings.equityNoDistributions,illustration:ShehnatArt.documents),
             Text(strings.equityHistoryOrder),
             EquityHistoryPanel(statement:state.value!),
             if(state.value!.nextCursor!=null)ScreenButton(label:strings.equityHistoryLoadMore,onPressed:state.busy?null:()=>context.read<_StatementCubit>().load(more:true)),
@@ -137,9 +137,9 @@ class _DashboardSummary extends StatelessWidget {
         final value=state.value;
         return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           if(state.busy)const LinearProgressIndicator(),
-          if(state.error!=null)Text(strings.equityStatementFailed),
+          if(state.error!=null)InvestorNotice(message:strings.equityStatementFailed,tone:ShehnatCalloutTone.error),
           if(value!=null)...[
-            if(value.items.isEmpty)Text(strings.equityNoDistributions)
+            if(value.items.isEmpty)ShehnatEmptyState(title:strings.equityNoDistributions,illustration:ShehnatArt.documents)
             else ...[
               Text(strings.equityDashboardCount(value.items.length,value.nextCursor!=null)),
               Text(strings.equityDashboardAmount(usdFromCents(EquityHistorySelection(value).totalCents))),
@@ -197,19 +197,19 @@ class EquityCapitalPage extends StatelessWidget {
     final access=context.watch<AccessBloc>();
     final auth=context.watch<AuthBloc>();
     final session=auth.state;
-    if(!access.state.canAccessEquity||session is! AuthAuthenticated||!auth.isCurrentSession(session.account))return ScaffoldPage(screenId:'EQ-04',title:strings.equityCapitalTitle,purpose:strings.equityAccessRequired);
+    if(!access.state.canAccessEquity||session is! AuthAuthenticated||!auth.isCurrentSession(session.account))return ScaffoldPage(screenId:'EQ-04',illustration:ShehnatArt.bank,title:strings.equityCapitalTitle,purpose:strings.equityAccessRequired);
     final api=context.watch<InvestorApi>();
     return BlocProvider<_CapitalCubit>(key:ObjectKey(api),
       create:(_)=>_CapitalCubit(api,()=>auth.isCurrentSession(session.account)&&!access.isClosed&&access.state.canAccessEquity,()=>access.add(const AccessRefreshRequested()))..load(),
       child:BlocBuilder<_CapitalCubit,_CapitalState>(builder:(context,state)=>ScaffoldPage(
-        screenId:'EQ-04',title:strings.equityCapitalTitle,purpose:strings.equityCapitalPurpose,
+        screenId:'EQ-04',illustration:ShehnatArt.bank,title:strings.equityCapitalTitle,purpose:strings.equityCapitalPurpose,
         children:[
           ShehnatCallout(message:strings.equityCapitalRecordedScope),
           if(state.busy)const LinearProgressIndicator(),
-          if(state.error!=null)Text(strings.equityCapitalFailed),
+          if(state.error!=null)InvestorNotice(message:strings.equityCapitalFailed,tone:ShehnatCalloutTone.error),
           if(state.value!=null)...[
             Text(strings.equityCapitalBalanceAmount(usdFromCents(state.value!.balanceCents))),
-            if(state.value!.items.isEmpty)Text(strings.equityCapitalNone),
+            if(state.value!.items.isEmpty)ShehnatEmptyState(title:strings.equityCapitalNone,illustration:ShehnatArt.bank),
             for(final row in state.value!.items)
               ShehnatPanel(title:usdFromCents(row.amountCents),child:Column(
                 crossAxisAlignment:CrossAxisAlignment.start,

@@ -353,6 +353,7 @@ class _LoginPageState extends State<LoginPage> {
         final busy = _busy(state);
         return ScaffoldPage(
           screenId: screen.id,
+          illustration: ShehnatArt.profile,
           title: InvestorStrings.of(context).screenTitle(screen.id),
           purpose: InvestorStrings.of(context).screenPurpose(screen.id),
           children: [
@@ -407,6 +408,7 @@ class RegisterPage extends StatelessWidget {
       final repository = context.read<SessionRepository>();
       return ScaffoldPage(
         screenId: screen.id,
+        illustration: ShehnatArt.documents,
         title: InvestorStrings.of(context).screenTitle(screen.id),
         purpose: InvestorStrings.of(context).screenPurpose(screen.id),
         children: [
@@ -461,7 +463,7 @@ class _RegistrationFormState extends State<_RegistrationForm> {
           validator: (value) => value == null || value.trim().isEmpty ? InvestorStrings.of(context).enterYourDisplayName : null),
         if (busy) const InvestorLoading(showLabel:false),
         if (widget.state.error != null) Semantics(liveRegion:true,child:Text(widget.state.error!, key: const Key('registration-error'))),
-        ScreenButton(label: InvestorStrings.of(context).createInvestorAccount, onPressed: busy ? null : () {
+        ScreenButton(label: InvestorStrings.of(context).createInvestorAccount, illustration: ShehnatArt.profile, onPressed: busy ? null : () {
           if (_form.currentState!.validate()) {
             context.read<AuthBloc>().add(AuthRegistrationSubmitted(firstName: _first.text, displayName: _display.text));
           }

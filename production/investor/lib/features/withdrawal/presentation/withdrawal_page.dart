@@ -52,6 +52,7 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
     catch(_){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(InvestorStrings.of(context).enterAValidUsdAmount)));return;}
     final approved=await showShehnatConfirmation(context,
       title:InvestorStrings.of(context).reviewWithdrawalRequest,
+      illustration:ShehnatArt.withdraw,
       summary:'${usdFromCents(cents)} to ${bank.label}. The server will place an internal hold if accepted. Approval is required and no external payout is executed here.',
       cancelLabel:InvestorStrings.of(context).back,
       confirmLabel:InvestorStrings.of(context).confirmRequest);

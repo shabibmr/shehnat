@@ -150,6 +150,19 @@ ThemeData shehnatTheme({bool mint = false, bool arabic = false}) {
       surfaceTintColor: Colors.transparent,
       labelTextStyle: WidgetStatePropertyAll(text.bodySmall),
     ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: t.surface,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(ShehnatRadius.panel)),
+    ),
+    chipTheme: ChipThemeData(
+      backgroundColor: t.surface,
+      selectedColor: t.surfaceSubtle,
+      labelStyle: text.bodyMedium,
+      side: BorderSide(color: t.lineStrong),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(ShehnatRadius.control)),
+    ),
     bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: t.surface,
       surfaceTintColor: Colors.transparent,

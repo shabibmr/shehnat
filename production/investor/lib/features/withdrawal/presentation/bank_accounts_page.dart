@@ -110,6 +110,7 @@ class BankAccountsPage extends StatelessWidget {
       cancelLabel: InvestorStrings.of(context).keep,
       confirmLabel: InvestorStrings.of(context).remove,
       destructive: true,
+      illustration: ShehnatArt.bank,
     );
     if (confirmed && !cubit.isClosed) await cubit.remove(account);
   }

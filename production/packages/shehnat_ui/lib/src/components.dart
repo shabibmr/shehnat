@@ -610,7 +610,7 @@ class ShehnatEmptyState extends StatelessWidget {
     required this.title,
     this.body,
     this.action,
-    this.illustration,
+    this.illustration = ShehnatArt.container,
   });
   final String title;
   final String? body;
@@ -829,13 +829,23 @@ Future<bool> showShehnatConfirmation(
   required String cancelLabel,
   required String confirmLabel,
   bool destructive = false,
+  ShehnatArt? illustration,
 }) async {
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (dialog) => AlertDialog(
       scrollable: true,
       title: Semantics(header: true, child: Text(title)),
-      content: Text(summary),
+      content: Column(mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (illustration != null) ...[
+            Center(child: ShehnatIllustration(illustration, size: 64)),
+            const SizedBox(height: ShehnatSpace.space1),
+          ],
+          Text(summary),
+        ],
+      ),
       actions: [
         TextButton(
           autofocus: true,

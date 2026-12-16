@@ -30,16 +30,18 @@ class ScaffoldPage extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             ShehnatPanel(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  if (illustration != null) ...[
-                    ShehnatIllustration(illustration!, size: 64),
-                    const SizedBox(width: ShehnatSpace.space2),
-                  ],
-                  Expanded(child: Text(purpose, style: text.bodyLarge)),
-                ],
-              ),
+              child: LayoutBuilder(builder: (context, constraints) {
+                final message = Text(purpose, style: text.bodyLarge);
+                if (illustration == null) return message;
+                final art = ShehnatIllustration(illustration!, size: 64);
+                if (constraints.maxWidth < 280 ||
+                    MediaQuery.textScalerOf(context).scale(16) > 22) {
+                  return Column(crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [art, const SizedBox(height: ShehnatSpace.space1), message]);
+                }
+                return Row(children: [art,
+                  const SizedBox(width: ShehnatSpace.space2), Expanded(child: message)]);
+              }),
             ),
             const SizedBox(height: ShehnatSpace.space3),
             ...children,
