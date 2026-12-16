@@ -14,6 +14,8 @@ abstract final class ExperienceCopy {
   static const topicSettlements = 'Settlements';
   static const topicDemo = 'Demo';
   static const noReviewed = 'No reviewed articles match this view.';
+  static String reviewedArticleCount(int count) =>
+      count == 1 ? '1 reviewed article' : '$count reviewed articles';
   static const articleRead = 'Read';
   static const articleNotRead = 'Not marked as read';
   static const markArticle = 'Mark article as read';

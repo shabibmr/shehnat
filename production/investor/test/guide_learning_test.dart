@@ -95,6 +95,53 @@ void main() {
     expect(find.text('Wallet fixture'), findsNothing);
   });
 
+  test('learning progress rejects unpublished and unsupported-language articles', () async {
+    final progress = GuideProgressCubit();
+    addTearDown(progress.close);
+    const arabic = GuideArticle(id: 'ar-fixture', revision: 1,
+      language: 'ar', topic: GuideTopic.wallet, title: 'Fixture',
+      body: 'Synthetic test only.', keywords: [],
+      target: GuideTarget.wallet, approved: true);
+    for (final draft in guideEditorialDrafts) {
+      progress.finish(draft);
+    }
+    progress.finish(arabic);
+    expect(progress.state, isEmpty);
+    progress.finish(reviewedFixture);
+    final recorded = progress.state;
+    progress.finish(reviewedFixture);
+    expect(identical(progress.state, recorded), isTrue);
+    expect(progress.state, {reviewedFixture.identity});
+  });
+
+  testWidgets('Guide announces changing search results without exposing drafts',
+      (tester) async {
+    final progress = GuideProgressCubit();
+    addTearDown(progress.close);
+    final semantics = tester.ensureSemantics();
+    addTearDown(semantics.dispose);
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(
+      child: GuideLearningPanel(
+        catalog: GuideCatalog([...guideEditorialDrafts, reviewedFixture]),
+        progress: progress, canOpen: (_) => false, onOpen: (_) {},
+      ),
+    ))));
+    final count = find.text('1 reviewed article');
+    expect(count, findsOneWidget);
+    final live = find.ancestor(of: count, matching: find.byType(Semantics));
+    expect(tester.widgetList<Semantics>(live).any(
+      (node) => node.properties.liveRegion == true), isTrue);
+    await tester.enterText(find.byType(TextField), 'no-match');
+    await tester.pumpAndSettle();
+    final empty = find.text('No reviewed articles match this view.');
+    expect(empty, findsOneWidget);
+    expect(tester.widgetList<Semantics>(find.ancestor(
+      of: empty, matching: find.byType(Semantics))).any(
+        (node) => node.properties.liveRegion == true), isTrue);
+    expect(find.text('Wallet fixture'), findsNothing);
+    expect(find.text('Wallet and holds'), findsNothing);
+  });
+
   test('learning progress does not cross replacement sessions', () async {
     final scope = GuideSessionProgress();
     final first = Object();

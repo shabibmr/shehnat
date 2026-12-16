@@ -1,7 +1,6 @@
 import 'package:shehnat_investor/l10n/experience_copy.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/widgets/investor_dimensions.dart';
 import '../domain/guide_catalog.dart';
 
@@ -10,7 +9,8 @@ import '../domain/guide_catalog.dart';
 class GuideProgressCubit extends Cubit<Set<String>> {
   GuideProgressCubit() : super(const {});
   void finish(GuideArticle article) {
-    if (!isClosed && article.approved) {
+    if (!isClosed && article.approved && article.language == 'en' &&
+        !state.contains(article.identity)) {
       emit(Set.unmodifiable({...state, article.identity}));
     }
   }
@@ -83,8 +83,13 @@ class _GuideLearningPanelState extends State<GuideLearningPanel> {
                   selected: selected == topic,
                   onSelected: (_) => setState(() => _selectedTopic = topic)),
             ]),
-          if (items.isEmpty)
-            const Text(ExperienceCopy.noReviewed),
+          Semantics(
+            container: true,
+            liveRegion: true,
+            child: Text(items.isEmpty
+                ? ExperienceCopy.noReviewed
+                : ExperienceCopy.reviewedArticleCount(items.length)),
+          ),
           for (final article in items)
             ExpansionTile(
               key: ValueKey(article.identity),
