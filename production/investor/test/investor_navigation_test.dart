@@ -23,7 +23,6 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);
     final handle = tester.ensureSemantics();
-    addTearDown(handle.dispose);
     var selected = 2;
     final bodyKey = GlobalKey();
     for (final size in [const Size(320,700), const Size(768,900), const Size(1024,768), const Size(1440,900)]) {
@@ -62,6 +61,7 @@ void main() {
       expect(find.byKey(bodyKey), findsOneWidget);
       await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
     }
+    handle.dispose();
   });
 
   testWidgets('bottom navigation keyboard traversal activates a destination', (tester) async {
@@ -74,8 +74,23 @@ void main() {
         body:const SizedBox.shrink(),
       )),
     ));
-    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    final destination=tester.element(find.byKey(const ValueKey('investor-destination-1')));
+    bool focused(){
+      final active=FocusManager.instance.primaryFocus?.context;
+      if(active==null)return false;
+      if(identical(active,destination))return true;
+      var found=false;
+      active.visitAncestorElements((element){
+        if(identical(element,destination)){found=true;return false;}
+        return true;
+      });
+      return found;
+    }
+    for(var step=0;step<16&&!focused();step++){
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+    }
+    expect(focused(),isTrue,reason:'Shipments must be reachable by keyboard');
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     expect(selected,1);

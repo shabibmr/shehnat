@@ -79,8 +79,10 @@ void main() {
     await tester.pumpWidget(frame(repo,bloc,const RegisterPage()));
     await tester.pumpAndSettle();
     final create = find.text('Create investor account');
-    await tester.ensureVisible(create);
-    await tester.tap(create);
+    await Scrollable.ensureVisible(tester.element(create),alignment:.5);
+    await tester.pumpAndSettle();
+    expect(create.hitTestable(),findsOneWidget);
+    await tester.tap(create.hitTestable());
     await tester.pumpAndSettle();
     expect(repo.calls, 0);
     expect(find.text('Enter your first name'), findsOneWidget);

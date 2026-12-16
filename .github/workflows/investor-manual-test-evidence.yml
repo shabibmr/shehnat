@@ -65,9 +65,27 @@ jobs:
           path: production/investor/build/investor-manifests/investor-testing-web-*.json
           if-no-files-found: error
           retention-days: 7
+  visual:
+    # Separate evidence job; its failure remains a workflow failure.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: production/investor
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          flutter-version: '3.50.2'
+          channel: stable
+      - run: flutter pub get --enforce-lockfile
       - name: Render candidate screenshots from isolated demo fixtures
         run: flutter test --no-pub --update-goldens test/visual/modern_light_capture.dart
       - name: Retain candidate screenshots for owner review (not approved goldens)
+        if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: investor-modern-light-candidate-screenshots

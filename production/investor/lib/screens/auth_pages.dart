@@ -149,12 +149,11 @@ class RegisterPage extends StatelessWidget {
     final repo=context.read<SessionRepository>();
     final copy=InvestorStrings.of(context);
     final permitted=repo is InvestorRegistrationRepository;
-    final owned=permitted&&state is AuthRegistrationRequired&&repo.currentIdentity==state.providerUid;
     return ScaffoldPage(screenId:'REG-01',layout:InvestorPageLayout.authentication,
       illustration:ShehnatArt.documents,title:copy.screenTitle('REG-01'),
       purpose:permitted?copy.screenPurpose('REG-01'):copy.authRegistrationUnavailable,
       children:[
-        if(owned)
+        if(repo is InvestorRegistrationRepository&&state is AuthRegistrationRequired&&repo.currentIdentity==state.providerUid)
           _ProfileRegistration(key:ValueKey(state.providerUid),state:state)
         else ...[
           _SessionNotice(state,'register-auth-error'),

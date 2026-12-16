@@ -4,6 +4,7 @@ import 'participation_fixtures.dart';
 import 'participation_test.dart' show reveal;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:go_router/go_router.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/app.dart';
@@ -22,11 +23,13 @@ void main() {
       ShehnatInvestorApp(sessionRepository: RejectingSessionRepository()),
     );
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Continue with Google'));
-    await tester.tap(find.text('Continue with Google'));
+    expect(find.text('Continue with Google'),findsNothing);
+    await reveal(tester,find.text('Development sign-in'));
+    await tester.tap(find.text('Development sign-in').hitTestable());
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('dev-token')), 'bad-token');
-    await tester.tap(find.text('Continue'));
+    await reveal(tester,find.text('Continue'));
+    await tester.tap(find.text('Continue').hitTestable());
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('login-auth-error')), findsOneWidget);
     expect(find.byKey(const Key('screen-DASH-01')), findsNothing);
@@ -67,19 +70,23 @@ void main() {
     await _finishRestore(tester);
     expect(find.byKey(const Key('screen-AUTH-02')), findsOneWidget);
 
-    await tester.ensureVisible(find.text('Create an account'));
-    await tester.tap(find.text('Create an account'));
+    expect(find.text('Create an account'),findsNothing);
+    GoRouter.of(tester.element(find.byKey(const Key('screen-AUTH-02')))).push('/register');
     await _settle(tester);
-    expect(find.byKey(const Key('screen-REG-01')), findsOneWidget);
+    expect(find.byKey(const Key('screen-REG-01')),findsOneWidget);
+    expect(find.text('Account creation is unavailable in this build.'),findsOneWidget);
+    expect(find.text('Create investor account'),findsNothing);
     await tester.pageBack();
     await _settle(tester);
 
-    await tester.ensureVisible(find.text('Continue with Google'));
-    await tester.tap(find.text('Continue with Google'));
+    expect(find.text('Continue with Google'),findsNothing);
+    await reveal(tester,find.text('Development sign-in'));
+    await tester.tap(find.text('Development sign-in').hitTestable());
     await _settle(tester);
     expect(find.byKey(const Key('screen-AUTH-03')), findsOneWidget);
     await tester.enterText(find.byKey(const Key('dev-token')), 'dev-token');
-    await tester.tap(find.text('Continue'));
+    await reveal(tester,find.text('Continue'));
+    await tester.tap(find.text('Continue').hitTestable());
     await _settle(tester);
     expect(find.byKey(const Key('screen-DASH-01')), findsOneWidget);
 
@@ -190,7 +197,7 @@ Future<void> _settle(WidgetTester tester) async {
 Future<void> _openTab(WidgetTester tester, String label) async {
   final target = find.descendant(
     of: find.byType(NavigationBar),
-    matching: find.text(label),
+    matching: find.byWidgetPredicate((widget)=>widget is NavigationDestination&&widget.label==label),
   );
   await tester.tap(target);
   await _settle(tester);

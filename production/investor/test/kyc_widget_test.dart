@@ -62,11 +62,10 @@ void main(){
   final refresh=find.text('Refresh verification status');
   final list=find.descendant(of:find.byKey(const Key('screen-REG-04')),matching:find.byType(ListView));
   Future<void> returnToFirst() async {
-    for(var i=0;i<30&&first.hitTestable().evaluate().isEmpty;i++){
-      await tester.drag(list,const Offset(0,250));
-      await tester.pumpAndSettle();
-    }
-    expect(first.hitTestable(),findsOneWidget);
+    final scrolling=find.descendant(of:list,matching:find.byType(Scrollable)).first;
+    tester.state<ScrollableState>(scrolling).position.jumpTo(0);
+    await tester.pumpAndSettle();
+    await revealKyc(tester,first);
   }
   await returnToFirst();
   await tester.enterText(first,'Unsaved edit');

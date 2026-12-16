@@ -19,6 +19,7 @@ import 'bloc/kyc_bloc.dart';
 import 'bloc/kyc_event.dart';
 import 'bloc/kyc_state.dart';
 import 'kyc_review_comments.dart';
+import 'verification_stepper.dart';
 
 class KycPage extends StatelessWidget {
   const KycPage({super.key});
@@ -51,6 +52,16 @@ class _KycFormState extends State<_KycForm> {
   String? _nationality,_residence,_idType;
   (String?, int?, String?)? _prefilledApplication;
   bool _picking=false;
+  final _sectionKeys={for(final section in KycSection.values)section:GlobalKey()};
+  KycDraft _readDraft()=>KycDraft({for(final entry in _fields.entries)entry.key:entry.value.text},_nationality,_residence,_idType);
+  Widget _heading(KycSection section,String title)=>ShehnatSectionHeader(key:_sectionKeys[section],title:title);
+  void _navigate(KycSection section){
+    final target=_sectionKeys[section]?.currentContext;
+    if(target!=null&&widget.isCurrent()){
+      FocusScope.of(context).unfocus();
+      Scrollable.ensureVisible(target,alignment:.15);
+    }
+  }
   @override
   void dispose(){for(final controller in _fields.values){controller.dispose();}super.dispose();}
   void _prefill(KycSnapshot snapshot){
@@ -112,7 +123,7 @@ class _KycFormState extends State<_KycForm> {
   Widget _field(String key,String label,bool enabled)=>Padding(
     padding:const EdgeInsets.only(bottom:12),
     child:TextField(controller:_fields[key],enabled:enabled,maxLength:KycDraft.limits[key],
-      decoration:InputDecoration(labelText:label,counterText:'')));
+      onChanged:(_)=>setState((){}),decoration:InputDecoration(labelText:label,counterText:'')));
   @override
   Widget build(BuildContext context)=>BlocBuilder<KycBloc,KycState>(
     builder:(context,state){
@@ -150,7 +161,8 @@ class _KycFormState extends State<_KycForm> {
           ScreenButton(label:InvestorStrings.of(context).startIdentityVerification,illustration:ShehnatArt.verification,onPressed:enabled?()=>context.read<KycBloc>().add(const KycCreate()):null),
         if(app!=null&&!app.canSubmit)Text(registrationActionMessage(app)),
         if(snapshot!=null&&app?.canSubmit==true&&!state.confirmed&&review==null)...[
-          ShehnatSectionHeader(title: InvestorStrings.of(context).infoIdentitySection),
+          VerificationStepper(journey:KycJourney.from(_readDraft(),state),onSection:editable?_navigate:null),
+          _heading(KycSection.personal,InvestorStrings.of(context).infoIdentitySection),
           _field('firstName',InvestorStrings.of(context).firstName,editable),_field('lastName',InvestorStrings.of(context).lastName,editable),
           _field('dateOfBirth',InvestorStrings.of(context).dateOfBirthYyyyMm,editable),_field('mobile',InvestorStrings.of(context).mobileNumberCountryCode,editable),
           DropdownButtonFormField<String>(key:ValueKey(('nationality',_prefilledApplication)),initialValue:ids.contains(_nationality)?_nationality:null,
@@ -158,17 +170,18 @@ class _KycFormState extends State<_KycForm> {
             items: countries.map((c)=>DropdownMenuItem(value:c.id,child:Text(c.name))).toList(),
             onChanged:editable?(v)=>setState(()=>_nationality=v):null,isExpanded:true),
           const SizedBox(height:12),
+          _heading(KycSection.address,InvestorStrings.of(context).kycAddressSection),
           DropdownButtonFormField<String>(key:ValueKey(('residence',_prefilledApplication)),initialValue:ids.contains(_residence)?_residence:null,
             decoration:InputDecoration(labelText:InvestorStrings.of(context).residenceLabel),
             items:countries.map((c)=>DropdownMenuItem(value:c.id,child:Text(c.name))).toList(),
             onChanged:editable?(v)=>setState(()=>_residence=v):null,isExpanded:true),
           const SizedBox(height:12),
-          ShehnatSectionHeader(title: InvestorStrings.of(context).infoResidenceSection),
           _field('line1',InvestorStrings.of(context).addressLine,editable),_field('line2',InvestorStrings.of(context).addressLineOptional,editable),
           _field('city',InvestorStrings.of(context).city,editable),_field('region',InvestorStrings.of(context).regionOptional,editable),
           _field('postalCode',InvestorStrings.of(context).postalCodeOptional,editable),
+          _heading(KycSection.financial,InvestorStrings.of(context).kycFinancialSection),
           _field('occupation',InvestorStrings.of(context).occupation,editable),_field('sourceOfFunds',InvestorStrings.of(context).sourceOfFunds,editable),
-          ShehnatSectionHeader(title: InvestorStrings.of(context).infoEvidenceSection),
+          _heading(KycSection.evidence,InvestorStrings.of(context).infoEvidenceSection),
           DropdownButtonFormField<String>(key:ValueKey(('idType',_prefilledApplication)),initialValue:_idType,decoration:InputDecoration(labelText:InvestorStrings.of(context).identityDocumentType),
             items:{'passport':InvestorStrings.of(context).passport,'national_id':InvestorStrings.of(context).nationalId,'drivers_licence':InvestorStrings.of(context).drivingLicence,'residence_permit':InvestorStrings.of(context).residencePermit}.entries.map((e)=>DropdownMenuItem(value:e.key,child:Text(e.value))).toList(),
             onChanged:editable?(v)=>setState(()=>_idType=v):null,isExpanded:true),
@@ -179,7 +192,7 @@ class _KycFormState extends State<_KycForm> {
               ScreenButton(label:InvestorStrings.of(context).reuse(item.filename),onPressed:editable?()=>context.read<KycBloc>().add(KycRecover(item.versionId)):null),
             ScreenButton(label:InvestorStrings.of(context).upload(entry.value),onPressed:editable?()=>_pick(entry.key):null),
           ],
-          ShehnatSectionHeader(title: InvestorStrings.of(context).infoConsentSection),
+          _heading(KycSection.legal,InvestorStrings.of(context).infoConsentSection),
           if(snapshot.legal.ready)...[
             for(final doc in snapshot.legal.items)...[
               ExpansionTile(title:Text(doc.title),subtitle:Text(InvestorStrings.of(context).revisionLabel('${doc.revision}')),
@@ -188,6 +201,8 @@ class _KycFormState extends State<_KycForm> {
                 value:state.accepted.contains(doc.id),onChanged:editable?(v)=>context.read<KycBloc>().add(KycConsentChanged(doc.id,v??false)):null),
             ],
           ]else Text(InvestorStrings.of(context).legalDocumentsUnavailableBlocked),
+          _heading(KycSection.review,InvestorStrings.of(context).kycReviewSection),
+          Text(InvestorStrings.of(context).kycBankLater),
           ScreenButton(label:InvestorStrings.of(context).reviewIdentityVerification,illustration:ShehnatArt.documents,onPressed:editable&&snapshot.legal.ready?
             ()=>context.read<KycBloc>().add(KycReviewRequested(KycDraft({for(final e in _fields.entries)e.key:e.value.text},_nationality,_residence,_idType))):null),
         ],
