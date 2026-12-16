@@ -179,11 +179,11 @@ class _ListingTile extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (categoryName case final name? when name.trim().isNotEmpty)
-            Text(InvestorStrings().productCategory('${name}')),
+            Text(InvestorStrings().productCategory(name)),
           if (listing.shareholder.isShareholderListing) Text(InvestorStrings().shareholderListing2),
           if (listing.shareholder.depositWaived) Text(InvestorStrings().depositWaived2),
-          Text(InvestorStrings().fundingTargetUsd2('${_amount(listing.fundingTargetCents)}')),
-          Text(InvestorStrings().expectedListingMarginUsd('${_amount((BigInt.parse(listing.expectedSaleCents) - BigInt.parse(listing.fundingTargetCents)).toString())}')),
+          Text(InvestorStrings().fundingTargetUsd2(_amount(listing.fundingTargetCents))),
+          Text(InvestorStrings().expectedListingMarginUsd(_amount((BigInt.parse(listing.expectedSaleCents) - BigInt.parse(listing.fundingTargetCents)).toString()))),
           Text(InvestorStrings().expectedSaleMinusExpectedCost),
           const SizedBox(height: 8),
           Text(
@@ -651,15 +651,15 @@ class ShipmentDetailPage extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(InvestorStrings().approvedOriginCountry('${d.origin}')),
-                Text(InvestorStrings().approvedDestinationCountry('${d.destination}')),
+                Text(InvestorStrings().approvedOriginCountry(d.origin)),
+                Text(InvestorStrings().approvedDestinationCountry(d.destination)),
                 Text(InvestorStrings().theseAreTheCountriesRecorded),
                 Text(InvestorStrings().detailedRouteFreightTransportAnd),
               ],
             ),
           ),
           if (d.listingNumber case final reference?)
-            SelectableText(InvestorStrings().listingReference('${reference}')),
+            SelectableText(InvestorStrings().listingReference(reference)),
           _gap,
           ShehnatPanel(
             title: InvestorStrings.of(c).fundingOverview,
@@ -704,7 +704,7 @@ class ShipmentDetailPage extends StatelessWidget {
                 Text(
                   InvestorStrings.of(c).expectedSaleProceedsUsd(_amount(d.listing.expectedSaleCents)),
                 ),
-                Text(InvestorStrings().expectedListingMarginUsd('${_amount((BigInt.parse(d.listing.expectedSaleCents) - BigInt.parse(d.listing.fundingTargetCents)).toString())}')),
+                Text(InvestorStrings().expectedListingMarginUsd(_amount((BigInt.parse(d.listing.expectedSaleCents) - BigInt.parse(d.listing.fundingTargetCents)).toString()))),
                 Text(InvestorStrings().expectedSaleMinusExpectedCost),
                 const SizedBox(height: 12),
                 if (!d.listing.shareholder.depositWaived)
@@ -780,7 +780,7 @@ class ShipmentDetailPage extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(InvestorStrings().productCategoryReference('${d.listing.categoryId}')),
+                Text(InvestorStrings().productCategoryReference(d.listing.categoryId)),
                 Text(InvestorStrings().approvedItemDescriptionsQuantitiesAnd),
               ],
             ),
@@ -820,18 +820,18 @@ class _CurrentOpportunityPlan extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(InvestorStrings().currentOperationalStage('${progress.stage}')),
-                Text(InvestorStrings().expectedCostUsd('${_amount(progress.expectedCostCents)}')),
-                Text(InvestorStrings().expectedSaleUsd('${_amount(progress.expectedSaleCents)}')),
-                Text(InvestorStrings().expectedListingMarginUsd('${_amount(progress.expectedMarginCents)}')),
+                Text(InvestorStrings().expectedCostUsd(_amount(progress.expectedCostCents))),
+                Text(InvestorStrings().expectedSaleUsd(_amount(progress.expectedSaleCents))),
+                Text(InvestorStrings().expectedListingMarginUsd(_amount(progress.expectedMarginCents))),
                 Text(InvestorStrings().expectedSaleMinusExpectedCost),
-                Text(InvestorStrings().recordedPaidExpensesUsd2('${_amount(progress.paidExpenseCents)}')),
-                Text(InvestorStrings().recordedReceivedSalesUsd2('${_amount(progress.receivedSaleCents)}')),
+                Text(InvestorStrings().recordedPaidExpensesUsd2(_amount(progress.paidExpenseCents))),
+                Text(InvestorStrings().recordedReceivedSalesUsd2(_amount(progress.receivedSaleCents))),
                 Text(InvestorStrings().shipmentWideOperationalAmountsAre2),
                 Text(InvestorStrings().operationalCompletionIsNotA),
                 if (original != null)
-                  Text(InvestorStrings().originalPlannedCycleDays2('${original}')),
+                  Text(InvestorStrings().originalPlannedCycleDays2(original)),
                 if (effective != null)
-                  Text(InvestorStrings().effectivePlannedCycleDays2('${effective}')),
+                  Text(InvestorStrings().effectivePlannedCycleDays2(effective)),
                 if (schedule == null || schedule.fundedAt == null)
                   Text(InvestorStrings().fundingBasedShipmentForecastUnavailable)
                 else ...[
@@ -854,7 +854,7 @@ class _CurrentOpportunityPlan extends StatelessWidget {
                         if (shipment.milestones.isEmpty)
                           Text(InvestorStrings().noRecordedMilestonesForThis),
                         for (final milestone in shipment.milestones)
-                          Text(InvestorStrings().stageRecorded('${milestone.stage}', '${milestone.recordedAt}')),
+                          Text(InvestorStrings().stageRecorded(milestone.stage, milestone.recordedAt)),
                         ShipmentCollectionView(collection: shipment.collection),
                       ],
                     ),
@@ -977,10 +977,10 @@ class _InvestState extends State<_InvestForm> {
             const SizedBox(height: 12),
             SelectableText(InvestorStrings.of(c).ledgerReference(receipt.journalId)),
             const SizedBox(height: 12),
-            SelectableText(InvestorStrings().listingReference('${widget.listingId}')),
+            SelectableText(InvestorStrings().listingReference(widget.listingId)),
             if (state.pending?.review case final reviewed?) ...[
-              SelectableText(InvestorStrings().submittedReviewRevision('${reviewed.listingVersionId}')),
-              SelectableText(InvestorStrings().submittedRuleRevision('${reviewed.ruleCode}', '${reviewed.ruleRevision}')),
+              SelectableText(InvestorStrings().submittedReviewRevision(reviewed.listingVersionId)),
+              SelectableText(InvestorStrings().submittedRuleRevision(reviewed.ruleCode, '${reviewed.ruleRevision}')),
               Text(InvestorStrings().theseAreTheReferencesSent),
             ] else
               Text(InvestorStrings().originalReviewReferenceUnavailableFor),

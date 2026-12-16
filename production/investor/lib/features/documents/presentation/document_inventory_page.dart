@@ -65,8 +65,8 @@ class _InventoryViewState extends State<_InventoryView> {
                 ShehnatEmptyState(title:InvestorStrings().noMatchingRecordedDocuments),
               for(final item in value.matching(value.categories.contains(category)?category:null))
                 ExpansionTile(key:ValueKey(item.id),title:Text(item.documentType.replaceAll('_',' ')),
-                  subtitle:Text(InvestorStrings().recordedStatus('${item.status}')),
-                  children:[Text(InvestorStrings().created('${item.createdAt}')),SelectableText(InvestorStrings().documentReference('${item.id}'))]),
+                  subtitle:Text(InvestorStrings().recordedStatus(item.status)),
+                  children:[Text(InvestorStrings().created(item.createdAt)),SelectableText(InvestorStrings().documentReference(item.id))]),
             ],
           ),
         },
