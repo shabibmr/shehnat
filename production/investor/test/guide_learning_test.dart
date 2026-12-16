@@ -3,6 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_investor/features/guide/domain/guide_catalog.dart';
 import 'package:shehnat_investor/features/guide/presentation/guide_learning_panel.dart';
 import 'package:shehnat_investor/features/guide/presentation/guide_page.dart';
+import 'package:shehnat_investor/router/screens.dart';
+import 'package:shehnat_investor/router/app_router.dart';
+import 'package:shehnat_investor/session/session.dart';
 import 'participation_fixtures.dart';
 import 'participation_test.dart' show start;
 
@@ -80,6 +83,16 @@ void main() {
     expect(find.text('No reviewed articles match this view.'), findsOneWidget);
     expect(find.text('Identity and verification'), findsNothing);
     expect(fixture.postedKeys, isEmpty);
+  });
+
+  test('Guide extension preserves original route catalog and auth guards', () {
+    expect(investorScreens, hasLength(18));
+    expect(equityScreens, hasLength(3));
+    expect(localUxScreens.single.id, 'UX-GUIDE');
+    expect(screenById('UX-GUIDE').path, '/profile/guide');
+    expect(redirectFor(const Session.signedOut(), '/profile/guide'), '/welcome');
+    expect(redirectFor(const Session.signedIn('token'), '/profile/guide'), isNull);
+    expect(guideContextFromName('unknown'), isNull);
   });
 
 }

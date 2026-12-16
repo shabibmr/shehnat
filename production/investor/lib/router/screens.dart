@@ -99,8 +99,6 @@ const investorScreens = <AppScreen>[
     path: '/profile/notifications',
     group: ScreenGroup.investor,
   ),
-  // Local UX extension; original logical screen IDs remain unchanged.
-  AppScreen(id: 'UX-GUIDE', path: '/profile/guide', group: ScreenGroup.investor),
   AppScreen(
     id: 'PROF-DOCS',
     path: '/profile/documents',
@@ -127,9 +125,15 @@ const equityScreens = <AppScreen>[
   ),
 ];
 
+/// Additive local UX routes; do not reclassify the canonical inventory.
+const localUxScreens = <AppScreen>[
+  AppScreen(id: 'UX-GUIDE', path: '/profile/guide', group: ScreenGroup.investor),
+];
+
 AppScreen screenById(String id) {
   return [
     ...investorScreens,
     ...equityScreens,
+    ...localUxScreens,
   ].firstWhere((screen) => screen.id == id);
 }
