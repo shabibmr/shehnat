@@ -14,15 +14,16 @@ function fail(error:unknown):never{
 const validId=(v:unknown):v is string=>typeof v==='string'&&new RegExp(uuid.pattern).test(v)&&v===v.toLowerCase();
 const timestamp=(v:unknown):v is string=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/.test(v)&&Number.isFinite(Date.parse(v));
 const unavailable=()=>new ApiError(503,'notification_inbox_unavailable');
+const notices=new Set(['account_notice','kyc.submitted','kyc.approved','kyc.rejected','kyc.returned','manager.submitted','manager.approved','manager.rejected','manager.returned','registration.reopened','listing.approved','listing.review_closed','listing.funded','listing.withdrawn','overrun.approve','overrun.reject','overrun.cancel','overrun.execute','proceeds.approve','proceeds.reject','proceeds.cancel','proceeds.consumed','shipment.activate','shipment.start','shipment.complete','shipment.verify','shipment.amendment_applied','shipment.delay_reported','shipment.delay_resolved','expense.proposed','expense.approved','expense.rejected','expense.closed','withdrawal.pending','withdrawal.review','withdrawal.approved','withdrawal.rejected','withdrawal.paid','withdrawal.failed','contribution.refunded','wallet.topup_credited','wallet.topup_reversed']);
 /** SQL remains the ownership authority. Expose only its documented public metadata. */
 export function projectNotificationInbox(value:unknown,before?:string,unread=false){
  if(!value||typeof value!=='object'||!('items' in value)||!Array.isArray(value.items)||value.items.length>50||!('nextCursor' in value)||!('unreadCount' in value)||typeof value.unreadCount!=='string'||!/^(0|[1-9][0-9]{0,18})$/.test(value.unreadCount))throw unavailable();
  if(before!==undefined&&!validId(before.toLowerCase()))throw unavailable();
  let previous=before?.toLowerCase();
- const items:{id:string;created_at:string;delivered_at:string;read_at:string|null}[]=[];
+ const items:{id:string;created_at:string;delivered_at:string;read_at:string|null;notice:string}[]=[];
  for(const row of value.items){
-  if(!row||typeof row!=='object'||!validId(row.id)||(previous!==undefined&&row.id>=previous)||!timestamp(row.created_at)||!timestamp(row.delivered_at)||(row.read_at!==null&&!timestamp(row.read_at))||(unread&&row.read_at!==null))throw unavailable();
-  items.push({id:row.id,created_at:row.created_at,delivered_at:row.delivered_at,read_at:row.read_at});
+  if(!row||typeof row!=='object'||!validId(row.id)||(previous!==undefined&&row.id>=previous)||!timestamp(row.created_at)||!timestamp(row.delivered_at)||(row.read_at!==null&&!timestamp(row.read_at))||(unread&&row.read_at!==null)||typeof row.notice!=='string'||!notices.has(row.notice))throw unavailable();
+  items.push({id:row.id,created_at:row.created_at,delivered_at:row.delivered_at,read_at:row.read_at,notice:row.notice});
   previous=row.id;
  }
  const next=value.nextCursor;

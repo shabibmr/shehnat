@@ -82,6 +82,12 @@ const investorEndpoints = <ApiEndpoint>[
   ),
   ApiEndpoint(
     'GET',
+    '/api/v1/me/wallet/statement',
+    EndpointStatus.live,
+    'Wallet',
+  ),
+  ApiEndpoint(
+    'GET',
     '/api/v1/listings/:id',
     EndpointStatus.live,
     'Shipment detail',
