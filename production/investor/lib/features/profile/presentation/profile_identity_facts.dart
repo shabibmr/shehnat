@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/l10n/experience_copy.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
@@ -18,7 +19,7 @@ class _ProfileIdentityFactsState extends State<ProfileIdentityFacts> {
   bool _hidden = false;
 
   Widget _detail(String label, Object? value) => ShehnatFact(
-    '$label: ${value is String && value.trim().isNotEmpty ? value : "Not provided"}',
+    '$label: ${value is String && value.trim().isNotEmpty ? value : ExperienceCopy.notProvided}',
     separator: ': ',
   );
 
@@ -43,10 +44,10 @@ class _ProfileIdentityFactsState extends State<ProfileIdentityFacts> {
         TextButton(
           key: const Key('profile-identity-privacy'),
           onPressed: () => setState(() => _hidden = !_hidden),
-          child: Text(_hidden ? 'Show identity details' : 'Hide identity details'),
+          child: Text(_hidden ? ExperienceCopy.showIdentity : ExperienceCopy.hideIdentity),
         ),
         if (_hidden)
-          const Text('Identity details hidden in this view.')
+          const Text(ExperienceCopy.identityHidden)
         else
           ShehnatDataGrid(maxColumns: 2, children: [
             _detail(copy.firstName, data.party.firstName),

@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/l10n/experience_copy.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/widgets/investor_dimensions.dart';
@@ -86,7 +87,7 @@ class _DemoLearningPanelState extends State<DemoLearningPanel> {
 
   Widget _step(String label, bool recorded) => ListTile(
     title: Text(label),
-    subtitle: Text(recorded ? 'Recorded in this demo' : 'Not recorded yet'),
+    subtitle: Text(recorded ? ExperienceCopy.recorded : ExperienceCopy.notRecorded),
   );
 
   @override
@@ -95,43 +96,43 @@ class _DemoLearningPanelState extends State<DemoLearningPanel> {
     final progress = widget.snapshot;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const InvestorDimensionArt(InvestorDimension.demoJourney, size: 72),
-      const ShehnatHeading('Your first trade — pretend money'),
-      const Text('Practice only. Use the existing demo Explore, contribution and Investments screens. This guide observes the synthetic engine; it does not execute a trade.'),
+      const ShehnatHeading(ExperienceCopy.practiceTitle),
+      const Text(ExperienceCopy.practiceScope),
       ShehnatPanel(child: Column(children: [
-        _step('Demo contribution recorded', progress.contributed),
-        _step('Demo funding recorded', progress.funded),
-        _step('Demo shipment milestones recorded', progress.stages.isNotEmpty),
+        _step(ExperienceCopy.demoContribution, progress.contributed),
+        _step(ExperienceCopy.demoFunding, progress.funded),
+        _step(ExperienceCopy.demoMilestones, progress.stages.isNotEmpty),
         if (progress.stages.isNotEmpty)
-          Text('Recorded shipment stages: ${progress.stages.join(', ')}'),
-        _step('Demo settlement allocation recorded', progress.posted),
+          Text(ExperienceCopy.recordedStages(progress.stages)),
+        _step(ExperienceCopy.demoSettlement, progress.posted),
       ])),
       Text(progress.contributed
-        ? 'Return to Investments to view the recorded demo trade. Progress depends on mock events, not a promised timetable.'
-        : 'Return to Explore to choose a demo listing and review a pretend contribution.'),
+        ? ExperienceCopy.viewPractice
+        : ExperienceCopy.startPractice),
       const SizedBox(height: 16),
-      const ShehnatHeading('Hypothetical net-rate calculator'),
-      const Text('Synthetic arithmetic only. Not a settlement quote, forecast, recommendation or calculation of service fees. The current demo engine generates profitable examples; loss, zero return and delay are explained here, not simulated as actual engine outcomes.'),
+      const ShehnatHeading(ExperienceCopy.calculator),
+      const Text(ExperienceCopy.calculatorScope),
       TextField(key: const Key('hypothetical-amount'), controller: _amount,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         onChanged: (_) => setState(() {}),
-        decoration: const InputDecoration(labelText: 'Hypothetical amount (USD)')),
+        decoration: const InputDecoration(labelText: ExperienceCopy.hypotheticalAmount)),
       TextField(key: const Key('hypothetical-rate'), controller: _rate,
         keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
         onChanged: (_) => setState(() {}),
-        decoration: const InputDecoration(labelText: 'Illustrative net rate (%)')),
+        decoration: const InputDecoration(labelText: ExperienceCopy.illustrativeRate)),
       Wrap(spacing: 8, children: [
         for (final rate in ['-100', '-10', '0', '5'])
           TextButton(onPressed: () => setState(() => _rate.text = rate),
-            child: Text('$rate% example')),
+            child: Text(ExperienceCopy.rateExample(rate))),
       ]),
       if (result == null)
-        const Text('Enter an amount above zero up to USD 1,000,000 and a rate from −100% to 100%, with at most two decimal places.')
+        const Text(ExperienceCopy.calculatorBounds)
       else
         Semantics(liveRegion: true, child: ShehnatPanel(child: Column(children: [
-          InvestorMoneyFact(label: 'Hypothetical change', cents: result.change.toString(), currency: 'USD'),
-          InvestorMoneyFact(label: 'Hypothetical total', cents: result.total.toString(), currency: 'USD'),
+          InvestorMoneyFact(label: ExperienceCopy.hypotheticalChange, cents: result.change.toString(), currency: 'USD'),
+          InvestorMoneyFact(label: ExperienceCopy.hypotheticalTotal, cents: result.total.toString(), currency: 'USD'),
         ]))),
-      const Text('Illustrations round to the nearest cent, with half cents away from zero. A delay changes timing and does not by itself determine gain or loss.'),
+      const Text(ExperienceCopy.rounding),
     ]);
   }
 }

@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/l10n/experience_copy.dart';
 import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -75,8 +76,8 @@ class _GuidePageState extends State<GuidePage> {
     context.watch<AccessBloc>();
     if (session is! AuthAuthenticated || !auth.isCurrentSession(session.account)) {
       scope.retainOnly(null);
-      return const ScaffoldPage(screenId: 'UX-GUIDE', title: 'SHEHNAT Guide',
-        purpose: 'Sign in to continue.');
+      return const ScaffoldPage(screenId: 'UX-GUIDE', title: ExperienceCopy.guideTitle,
+        purpose: ExperienceCopy.signIn);
     }
     final progress = scope.forSession(session.account);
     bool canOpen(GuideTarget target) {
@@ -87,8 +88,8 @@ class _GuidePageState extends State<GuidePage> {
         _ => access is AccessReady && access.active,
       };
     }
-    return ScaffoldPage(screenId: 'UX-GUIDE', title: 'SHEHNAT Guide',
-      purpose: 'Read reviewed local learning material. No financial advice or predictions.',
+    return ScaffoldPage(screenId: 'UX-GUIDE', title: ExperienceCopy.guideTitle,
+      purpose: ExperienceCopy.guidePurpose,
       children: [
         GuideLearningPanel(
           key: ValueKey((session.account, widget.contextName)),

@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/l10n/experience_copy.dart';
 import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart' show RepositoryProvider;
@@ -140,7 +141,7 @@ class _DemoAppState extends State<DemoApp> {
                         key: const Key('demo-first-trade'),
                         style: TextButton.styleFrom(foregroundColor: ShehnatColors.ivory),
                         onPressed: () => setState(() => _showJourney = !_showJourney),
-                        child: Text(_showJourney ? 'Close practice guide' : 'Your first trade'),
+                        child: Text(_showJourney ? ExperienceCopy.closePractice : ExperienceCopy.firstTrade),
                       ),
                       TextButton(
                         key: const Key('demo-exit-always'),
@@ -160,8 +161,9 @@ class _DemoAppState extends State<DemoApp> {
             context: context,
             removeTop: true,
             child: Stack(fit: StackFit.expand, children: [
-              ExcludeSemantics(excluding: _showJourney, child: IgnorePointer(
-                ignoring: _showJourney, child: child!,
+              ExcludeSemantics(excluding: _showJourney, child: ExcludeFocus(
+                excluding: _showJourney,
+                child: IgnorePointer(ignoring: _showJourney, child: child!),
               )),
               if (_showJourney)
                 Material(child: SafeArea(child: SingleChildScrollView(

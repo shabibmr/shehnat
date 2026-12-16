@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/l10n/experience_copy.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -59,25 +60,25 @@ class LocalAppearancePanel extends StatelessWidget {
     if (cubit == null) return const SizedBox.shrink();
     final preference = cubit.state;
     return ShehnatPanel(
-      title: 'Appearance and language',
+      title: ExperienceCopy.appearance,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SwitchListTile(
             key: const Key('local-mint-appearance'),
-            title: const Text('Mint appearance'),
-            subtitle: Text(preference.mint ? 'Mint' : 'Light'),
+            title: const Text(ExperienceCopy.mintAppearance),
+            subtitle: Text(preference.mint ? ExperienceCopy.mint : ExperienceCopy.light),
             value: preference.mint,
             onChanged: cubit.setMint,
           ),
           SwitchListTile(
             key: const Key('local-reduce-motion'),
-            title: const Text('Reduce motion'),
+            title: const Text(ExperienceCopy.reduceMotion),
             value: preference.reduceMotion,
             onChanged: cubit.setReduceMotion,
           ),
-          const ListTile(title: Text('Language'), subtitle: Text('English')),
-          const Text('Appearance and motion are local display preferences. English is the currently supported language.'),
+          const ListTile(title: Text(ExperienceCopy.language), subtitle: Text(ExperienceCopy.english)),
+          const Text(ExperienceCopy.appearanceScope),
         ],
       ),
     );

@@ -48,7 +48,7 @@ Use existing Light/Mint tokens, original PNG and Dimensions geometry. Transparen
 | UX-13 | Equity | Implementation candidate; unsupported screens and acceptance retained |
 | UX-14 | Guide and learning | Partial candidate; editorial approval and further contextual entries pending |
 | UX-15 | Simulator and demo | Implementation candidate; isolation and device acceptance pending |
-| UX-16 | Language, RTL, accessibility, appearance | Pending; Arabic approval outstanding |
+| UX-16 | Language, RTL, accessibility, appearance | Partial candidate; Arabic, shared copy and device acceptance pending |
 | UX-17 | Motion, performance and recovery | Pending |
 | UX-18 | Visual regression and usability | Pending |
 
@@ -233,3 +233,8 @@ UX-14 static reconciliation detected the existing router_test.dart canonical 18 
 ## UX-15 — Educational simulator and guided demo (implementation candidate)
 
 Original specification p51 UX-15-01–07. Inspected DemoRoot/DemoApp, DemoBackend mock-only HTTP client, DemoEngine contribution/funding/milestone/allocation state, account namespace, pending/withdrawal stores, existing isolation and widget tests. Existing engine always generates profitable deals; no new engine capability or financial rule added. Added independent DemoJourneySnapshot projection of earliest recorded mock contribution and actual funding/stages/posted allocation, with visible persistent pretend-money practice guide and exit on the demo banner. Added bounded integer-cent transient hypothetical net-rate calculator with positive, negative, zero and complete-loss examples; delay explanation explicitly not a recorded engine outcome. No API, network, account store or actual command dependencies. Existing profile reset/exit and namespace retained; reset creates fresh engine and practice state. Three candidate regressions verify exact arithmetic, actual mock outcomes/reset and offline widget behavior. UX-15-06/07 browser network capture, cross-tab last-write-wins limitation, device and exact-head acceptance still required; no claim of execution. UX-14 remains editorial/contextual integration blocked. UX-16–18 retained.
+
+
+## UX-16 — Language, RTL, accessibility and appearance (partial candidate)
+
+Original specification p52 UX-16-01–07. Extracted the new Investor-owned Guide, demo and profile preference/privacy copy into an English-only typed ExperienceCopy catalog, without editing shared InvestorStrings (active #163/#135). Existing Light/Mint PreferencesCubit and reduce-motion system override retained; no Arabic locale enablement. Excluded underlying demo navigation from focus while the practice overlay is open. Added candidate dual-theme contrast assertions and 320/1024, 200% text/RTL layout tests for the new learning and simulator components, including exact LTR/right-aligned monetary value. Source token calculation performed outside Flutter: Light/Mint primary text pairs all >=4.5; Light attention/surface 4.43 is used by shared chips/callouts for nontext icon/border (>=3), actual text uses ink. No shared token changes or blanket WCAG claim. Full shared-copy inventory, approved bilingual/Arabic catalog, all-screen focus/layout, TalkBack/VoiceOver and executed visual/device acceptance remain outstanding. UX-17–18 retained.

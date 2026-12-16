@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/l10n/experience_copy.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
@@ -49,33 +50,33 @@ class _GuideLearningPanelState extends State<GuideLearningPanel> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const InvestorDimensionArt(InvestorDimension.learning, size: 64),
-          const Text('Learning centre'),
-          const Text('Local educational material, not advice or a financial forecast.'),
+          const Text(ExperienceCopy.learningCentre),
+          const Text(ExperienceCopy.educationScope),
           TextField(controller: _query, onChanged: (_) => setState(() {}),
-            decoration: const InputDecoration(labelText: 'Find a learning topic')),
+            decoration: const InputDecoration(labelText: ExperienceCopy.findTopic)),
           if (contextual)
             TextButton(onPressed: () => setState(() => _allTopics = true),
-              child: const Text('Browse all topics')),
+              child: const Text(ExperienceCopy.browseTopics)),
           if (items.isEmpty)
-            const Text('No reviewed articles match this view.'),
+            const Text(ExperienceCopy.noReviewed),
           for (final article in items)
             ExpansionTile(
               key: ValueKey(article.identity),
               title: Text(article.title),
               subtitle: Text(completed.contains(article.identity)
-                ? 'Read' : 'Not marked as read'),
+                ? ExperienceCopy.articleRead : ExperienceCopy.articleNotRead),
               children: [
                 Text(article.body),
                 TextButton(onPressed: () => widget.progress.finish(article),
-                  child: const Text('Mark article as read')),
+                  child: const Text(ExperienceCopy.markArticle)),
                 if (widget.canOpen(article.target))
                   TextButton(onPressed: () {
                     if (widget.canOpen(article.target)) widget.onOpen(article.target);
-                  }, child: const Text('Open related screen')),
+                  }, child: const Text(ExperienceCopy.relatedScreen)),
               ],
             ),
           TextButton(onPressed: completed.isEmpty ? null : widget.progress.reset,
-            child: const Text('Reset learning progress')),
+            child: const Text(ExperienceCopy.resetLearning)),
         ],
       ),
     );
