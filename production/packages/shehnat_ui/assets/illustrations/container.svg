@@ -1,13 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" aria-hidden="true">
-  <polygon fill="#8EBAA0" points="17,33 82,15 100,24 35,42"/>
-  <polygon fill="#287A52" points="17,33 35,42 35,88 17,79"/>
-  <polygon fill="#06503A" points="35,42 100,24 100,70 35,88"/>
-  <polygon fill="#8EBAA0" points="40,43 42,42 42,78 40,79"/>
-  <polygon fill="#8EBAA0" points="48,41.52 50,40.52 50,76.52 48,77.52"/>
-  <polygon fill="#8EBAA0" points="56,40.04 58,39.04 58,75.04 56,76.04"/>
-  <polygon fill="#8EBAA0" points="64,38.56 66,37.56 66,73.56 64,74.56"/>
-  <polygon fill="#8EBAA0" points="72,37.08 74,36.08 74,72.08 72,73.08"/>
-  <polygon fill="#8EBAA0" points="80,35.6 82,34.6 82,70.6 80,71.6"/>
-  <polygon fill="#BD9E41" points="17,78 35,87 100,69 100,75 35,94 17,85"/>
-  <polygon fill="#E2C781" points="17,33 35,42 35,47 17,38"/>
+  <polygon fill="#75B8A5" stroke="#263C43" stroke-width="1.1" stroke-linejoin="round" points="17,33 82,15 100,24 35,42"/>
+  <polygon fill="#328D80" stroke="#263C43" stroke-width="1.1" stroke-linejoin="round" points="17,33 35,42 35,88 17,79"/>
+  <polygon fill="#176D62" stroke="#263C43" stroke-width="1.1" stroke-linejoin="round" points="35,42 100,24 100,70 35,88"/>
+  <polygon fill="#75B8A5" stroke="#263C43" stroke-width="1.1" stroke-linejoin="round" points="40,43 42,42 42,78 40,79"/>
+  <polygon fill="#75B8A5" stroke="#263C43" stroke-width="1.1" stroke-linejoin="round" points="48,41.52 50,40.52 50,76.52 48,77.52"/>
+  <polygon fill="#75B8A5" stroke="#263C43" stroke-width="1.1" stroke-linejoin="round" points="56,40.04 58,39.04 58,75.04 56,76.04"/>
+  <polygon fill="#75B8A5" stroke="#263C43" stroke-width="1.1" stroke-linejoin="round" points="64,38.56 66,37.56 66,73.56 64,74.56"/>
+  <polygon fill="#75B8A5" stroke="#263C43" stroke-width="1.1" stroke-linejoin="round" points="72,37.08 74,36.08 74,72.08 72,73.08"/>
+  <polygon fill="#75B8A5" stroke="#263C43" stroke-width="1.1" stroke-linejoin="round" points="80,35.6 82,34.6 82,70.6 80,71.6"/>
+  <polygon fill="#D6A63D" stroke="#263C43" stroke-width="1.1" stroke-linejoin="round" points="17,78 35,87 100,69 100,75 35,94 17,85"/>
+  <polygon fill="#F0C96A" stroke="#263C43" stroke-width="1.1" stroke-linejoin="round" points="17,33 35,42 35,47 17,38"/>
 </svg>

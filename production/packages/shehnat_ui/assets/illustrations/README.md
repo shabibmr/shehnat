@@ -1,3 +1,5 @@
 # SHEHNAT Dimensions — 2.5D illustration system
 
 Original transparent vector illustrations, matching the approved visual direction: emerald and gold, three-plane shading, no background rectangles or photographs. 120 × 120 viewBox. Use 28–32dp navigation, 48dp action icons, 56dp wallet artwork, 88–112dp shipment artwork. Keep normal text labels, selected indicators, and disabled control behavior. The corporate PNG is unchanged. No illustration represents actual shipment evidence, performance or verification. Keep controls accessible and financial charts data-driven. The SVG sources are design assets; Flutter paints identical polygon and ellipse geometry using CustomPainter, avoiding new package and lockfile changes. Tonal shades apply only to artwork, not semantic financial status colors.
+
+Contrast revision: blue-teal shadows, saturated teal, ochre gold, and distinct light facets replace background-matching ivory/white. SVGs use a 1.1-unit slate contour; Flutter switches to a 1.7-unit pale contour on dark signature/button surfaces. Transparent backgrounds are retained. Disabled controls remain muted.

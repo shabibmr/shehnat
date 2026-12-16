@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" aria-hidden="true">
-  <ellipse fill="#94742F" cx="60" cy="92" rx="10" ry="7"/>
-  <ellipse fill="#BD9E41" cx="58" cy="89" rx="10" ry="7"/>
-  <polygon fill="#043B2B" points="29,76 90,76 99,87 21,87"/>
-  <polygon fill="#06503A" points="29,76 34,68 34,46 41,30 59,22 77,30 85,46 85,68 90,76"/>
-  <polygon fill="#287A52" points="34,68 34,46 41,30 59,22 54,36 48,49 48,76"/>
-  <ellipse fill="#BD9E41" cx="59" cy="22" rx="6" ry="6"/>
+  <ellipse fill="#9D6825" stroke="#263C43" stroke-width="1.1" stroke-linejoin="round" cx="60" cy="92" rx="10" ry="7"/>
+  <ellipse fill="#D6A63D" stroke="#263C43" stroke-width="1.1" stroke-linejoin="round" cx="58" cy="89" rx="10" ry="7"/>
+  <polygon fill="#173D46" stroke="#263C43" stroke-width="1.1" stroke-linejoin="round" points="29,76 90,76 99,87 21,87"/>
+  <polygon fill="#176D62" stroke="#263C43" stroke-width="1.1" stroke-linejoin="round" points="29,76 34,68 34,46 41,30 59,22 77,30 85,46 85,68 90,76"/>
+  <polygon fill="#328D80" stroke="#263C43" stroke-width="1.1" stroke-linejoin="round" points="34,68 34,46 41,30 59,22 54,36 48,49 48,76"/>
+  <ellipse fill="#D6A63D" stroke="#263C43" stroke-width="1.1" stroke-linejoin="round" cx="59" cy="22" rx="6" ry="6"/>
 </svg>

@@ -92,7 +92,8 @@ class ShehnatButton extends StatelessWidget {
                 child: CircularProgressIndicator(strokeWidth: 2, color: t.ink),
               )
             else if (illustration != null)
-              ShehnatIllustration(illustration!, size: 32, enabled: active),
+              ShehnatIllustration(illustration!, size: 32, enabled: active,
+                onDark: active && bg.computeLuminance() < 0.20 && variant != ShehnatButtonVariant.ghost),
             Text(
               loading ? '$label — loading' : label,
               textAlign: TextAlign.center,
@@ -205,7 +206,7 @@ class ShehnatKpiCard extends StatelessWidget {
                   ),
                 )),
                 if (illustration != null && MediaQuery.sizeOf(c).width >= 360)
-                  ShehnatIllustration(illustration!, size: 56),
+                  ShehnatIllustration(illustration!, size: 56, onDark: signature && t.signatureBg.computeLuminance() < 0.20),
               ],
             ),
             const SizedBox(height: 8),
@@ -363,7 +364,7 @@ class ShehnatPanel extends StatelessWidget {
               if (title != null) ...[
                 Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
                   if (illustration != null) ...[
-                    ShehnatIllustration(illustration!, size: 44),
+                    ShehnatIllustration(illustration!, size: 44, onDark: deep && t.signatureBg.computeLuminance() < 0.20),
                     const SizedBox(width: ShehnatSpace.space1),
                   ],
                   Expanded(child: Semantics(header: true, child: Text(
