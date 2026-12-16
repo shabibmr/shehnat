@@ -10,7 +10,13 @@ final class PlanningRepository {
   final bool allowWrites,allowUpload,allowSubmit;
   final BrokerApiClient api;
   final PlanWrite post,put;
-  Future<PlanJson> options()=>api.get('/api/v1/meta/listing-options');
+  Future<PlanJson> options({int templateOffset=0})async{
+    final offset=planInt(templateOffset,0,100000);
+    final data=await api.get(allowWrites?'/api/v1/meta/listing-options?templateOffset=$offset':'/api/v1/meta/listing-options');
+    final page=decodePublishedStepPage(data['templatePage']);
+    if(page!=null&&page.offset!=offset)throw StateError('Template options page changed');
+    return data;
+  }
   bool get isCurrent=>api.session.isCurrent;
   Future<PlanJson> detail(String id)async{
     final d=await api.get('/api/v1/me/listings/${planId(id)}');
@@ -57,7 +63,8 @@ final class PlanningRepository {
     final saved=SavedPlan.fromJson(id,plan.version,result);
     if(l['current_revision'] is! int||saved.revision!=(l['current_revision'] as int)+1)throw StateError('Save revision not confirmed');
     if(!sameTotals(expected,saved.totals))throw StateError('Server totals differ; reload');
-    await review(saved);
+    final confirmed=await review(saved);
+    requireSavedTemplatePins(payload,confirmed);
     return saved;
   }
 

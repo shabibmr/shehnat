@@ -74,6 +74,8 @@ class _EditorState extends State<_Editor>{
    PlanTotals? totals;
    try{final p=parseEditor(d);p.toJson();totals=p.estimate();}catch(_){}
    final shipments=rows(d,'shipments'),ids=d['documentVersionIds'] as List;
+   final hasPins=shipments.any((sh)=>rows(sh,'steps').any((st)=>st['preserveTemplatePin']==true));
+   final published=decodePublishedStepPage(s.options?['templatePage']);
    final rules=(s.options?['rules'] as List? ?? []).whereType<Map>().where((r)=>r['status']=='approved'||r['status']=='draft').toList();
    final stages=(s.options?['stages'] as List? ?? []).whereType<Map>().toList();
    return PopScope(canPop:allowPop||(!dirty&&!s.busy&&!picking),onPopInvokedWithResult:(didPop,result)async{
@@ -82,6 +84,7 @@ class _EditorState extends State<_Editor>{
    },child:Scaffold(appBar:AppBar(title:Text(tr('Shipment plan','خطة الشحن'))),body:ListView(padding:const EdgeInsets.all(ShehnatSpace.space2),children:[
      ShehnatDocHeader(title:d['name'] as String,subtitle:tr('Unsaved planning workspace','مساحة تخطيط غير محفوظة')),
      if(!widget.editable||!bloc.repo.allowWrites)const ShehnatCallout(message:'Read-only saved plan; editing and uploads require engineering acceptance.'),
+     if(hasPins)ShehnatCallout(message:tr('Pinned template Steps retain their recorded identity and fields. Removing or reordering pinned positions is unavailable.','تحتفظ الخطوات المرتبطة بالقالب بهويتها وحقولها المسجلة. لا يمكن إزالة المواضع المرتبطة أو إعادة ترتيبها.')),
      if(s.busy||picking)const LinearProgressIndicator(),
      if(error!=null||s.error!=null)ShehnatCallout(message:error??tr('Action failed; inspect server state before retry.','فشل الإجراء؛ تحقق من حالة الخادم قبل المحاولة.')),
      if(s.reloadRequired)ShehnatCallout(message:tr('Save outcome uncertain or version changed. Return to listing and reopen latest revision.','نتيجة الحفظ غير مؤكدة أو تغيرت النسخة. عد إلى الصفقة وافتح أحدث نسخة.')),
@@ -93,6 +96,14 @@ class _EditorState extends State<_Editor>{
          isExpanded:true,decoration:InputDecoration(labelText:tr('Financial rule revision','نسخة القاعدة المالية')),
          items:rules.map((r)=>DropdownMenuItem(value:r['id'] as String,child:Text('${r['code']} · ${r['revision']} · ${r['status']}'))).toList(),
          onChanged:enabled?(v)=>change(()=>d['financialRuleVersionId']=v):null),
+     ])),
+     if(published!=null)ShehnatPanel(title:tr('Published Step options','خيارات الخطوات المنشورة'),child:Column(children:[
+       Text(tr('Select a published Step below when adding to a shipment. Owner, cost and evidence still require review.','اختر خطوة منشورة أدناه عند إضافتها إلى الشحنة. يجب مراجعة المسؤول والتكلفة والمستندات.')),
+       if(published.items.isEmpty)Text(tr('No compatible published Steps on this page.','لا توجد خطوات منشورة متوافقة في هذه الصفحة.')),
+       Wrap(children:[
+         button(tr('Previous','السابق'),enabled&&published.offset>0?()=>bloc.add(PlanningTemplatePage(published.offset-100)):null),
+         button(tr('Next','التالي'),enabled&&published.hasMore?()=>bloc.add(PlanningTemplatePage(published.offset+100)):null),
+       ]),
      ])),
      for(final entry in shipments.asMap().entries)...[
        const SizedBox(height:ShehnatSpace.space2),
@@ -109,8 +120,12 @@ class _EditorState extends State<_Editor>{
          button(tr('Add product','إضافة منتج'),enabled&&rows(entry.value,'items').length<100?()=>change(()=>rows(entry.value,'items').add(item())):null),
          for(var j=0;j<rows(entry.value,'steps').length;j++)stepPanel(rows(entry.value,'steps'),j,stages,enabled),
          button(tr('Add step','إضافة خطوة'),enabled&&rows(entry.value,'steps').length<100?()=>change(()=>rows(entry.value,'steps').add(step())):null),
-         button(tr('Copy shipment template','نسخ قالب الشحنة'),enabled&&shipments.length<20?()=>change(()=>shipments.add(Map<String,dynamic>.from(jsonDecode(jsonEncode(entry.value)) as Map))):null),
-         button(tr('Remove shipment','حذف الشحنة'),enabled?()=>change(()=>shipments.remove(entry.value)):null),
+         if(published!=null&&published.items.isNotEmpty)DropdownButton<String>(
+           value:null,isExpanded:true,hint:Text(tr('Add published template Step','إضافة خطوة من قالب منشور')),
+           items:published.items.map((t)=>DropdownMenuItem(value:t.id,child:Text('${t.templateCode} · v${t.templateRevision} · ${t.sequence}. ${t.name}',overflow:TextOverflow.ellipsis))).toList(),
+           onChanged:enabled&&rows(entry.value,'steps').length<100?(id){if(id!=null)change(()=>rows(entry.value,'steps').add(published.items.singleWhere((t)=>t.id==id).toEditorStep()));}:null),
+         button(tr('Copy shipment template','نسخ قالب الشحنة'),enabled&&!hasPins&&shipments.length<20?()=>change(()=>shipments.add(Map<String,dynamic>.from(jsonDecode(jsonEncode(entry.value)) as Map))):null),
+         button(tr('Remove shipment','حذف الشحنة'),enabled&&!hasPins?()=>change(()=>shipments.remove(entry.value)):null),
        ])),
      ],
      button(tr('Add shipment','إضافة شحنة'),enabled&&shipments.length<20?()=>change(()=>shipments.add(shipment())):null),
@@ -133,22 +148,26 @@ class _EditorState extends State<_Editor>{
  });
  Widget stepPanel(List<PlanJson> steps,int j,List<Map> stages,bool enabled){
    final st=steps[j];
+   final pinned=st['templateItemId']!=null;
+   final canReorder=enabled&&!steps.any((s)=>s['preserveTemplatePin']==true);
+   final canRemove=enabled&&st['preserveTemplatePin']!=true&&!steps.skip(j+1).any((s)=>s['preserveTemplatePin']==true);
    return ShehnatPanel(key:ObjectKey(st),title:'${tr('Step','الخطوة')} ${j+1}',child:Column(children:[
-     field(st,'name',tr('Step name','اسم الخطوة'),enabled),
+     if(pinned)Text('${tr('Pinned template item','بند القالب المرتبط')}: ${st['templateItemId']}'),
+     field(st,'name',tr('Step name','اسم الخطوة'),enabled&&!pinned),
      DropdownButtonFormField<String>(initialValue:st['ownerKind'] as String,decoration:InputDecoration(labelText:tr('Owner','المسؤول')),
        items:const [DropdownMenuItem(value:'manager',child:Text('Manager')),DropdownMenuItem(value:'operations',child:Text('Operations'))],
        onChanged:enabled?(v)=>change(()=>st['ownerKind']=v):null),
      DropdownButtonFormField<int>(initialValue:st['stageNo'] as int?,decoration:InputDecoration(labelText:tr('Stage','المرحلة')),
        items:stages.map((v)=>DropdownMenuItem(value:v['stage_no'] as int,child:Text(v['name'] as String))).toList(),
-       onChanged:enabled?(v)=>change(()=>st['stageNo']=v):null),
-     field(st,'durationDays',tr('Duration days','المدة بالأيام'),enabled),field(st,'costCents',tr('Cost USD cents','التكلفة بالسنت'),enabled),
+       onChanged:enabled&&!pinned?(v)=>change(()=>st['stageNo']=v):null),
+     field(st,'durationDays',tr('Duration days','المدة بالأيام'),enabled&&!pinned),field(st,'costCents',tr('Cost USD cents','التكلفة بالسنت'),enabled),
      field(st,'requiredDocuments',tr('Required document codes (comma separated)','رموز المستندات المطلوبة'),enabled),
      Material(type:MaterialType.transparency,child:CheckboxListTile(title:Text(tr('Verification required','التحقق مطلوب')),value:st['verificationRequired'] as bool,
-       onChanged:enabled?(v)=>change(()=>st['verificationRequired']=v==true):null)),
+       onChanged:enabled&&!pinned?(v)=>change(()=>st['verificationRequired']=v==true):null)),
      Wrap(children:[
-       button(tr('Move up','تحريك لأعلى'),enabled&&j>0?()=>change(()=>steps.insert(j-1,steps.removeAt(j))):null),
-       button(tr('Move down','تحريك لأسفل'),enabled&&j<steps.length-1?()=>change(()=>steps.insert(j+1,steps.removeAt(j))):null),
-       button(tr('Remove step','حذف الخطوة'),enabled?()=>change(()=>steps.removeAt(j)):null),
+       button(tr('Move up','تحريك لأعلى'),canReorder&&j>0?()=>change(()=>steps.insert(j-1,steps.removeAt(j))):null),
+       button(tr('Move down','تحريك لأسفل'),canReorder&&j<steps.length-1?()=>change(()=>steps.insert(j+1,steps.removeAt(j))):null),
+       button(tr('Remove step','حذف الخطوة'),canRemove?()=>change(()=>steps.removeAt(j)):null),
      ]),
    ]));
  }
