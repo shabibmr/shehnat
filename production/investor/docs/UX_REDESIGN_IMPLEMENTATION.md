@@ -36,7 +36,7 @@ Use existing Light/Mint tokens, original PNG and Dimensions geometry. Transparen
 | UX-01 | Personality and design principles | Candidate; acceptance pending |
 | UX-02 | Design system and Dimensions | Investor candidate; shared concurrence and acceptance pending |
 | UX-03 | Navigation and adaptive shell | Implementation candidate; acceptance pending |
-| UX-04 | Welcome and authentication | Pending; initial risk/voice copy in UX-01 |
+| UX-04 | Welcome and authentication | Implementation candidate; engineering acceptance pending |
 | UX-05 | Guided verification | Pending |
 | UX-06 | Personalized Home | Pending; header foundation in UX-01 |
 | UX-07 | Explore | Pending |
@@ -85,3 +85,15 @@ Source: comprehensive design specification UX-03 (six tasks). Existing router so
 | UX-03-06 | Adaptive tests cover phone/tablet/desktop, 200% text, RTL, focus and selected state. Execution pending. |
 
 Coordination comment 7768241009 has no response as of this inspection; shared UX-02 modifications remain blocked. UX-01/02/03 exact-head Flutter acceptance unavailable: no recorded runs; manual dispatch unavailable through connector; no workflow modifications. All remain unaccepted candidates.
+
+
+## UX-04 — Welcome, authentication and onboarding
+
+Specification UX-04 six implementation tasks; AUTH-01–06 and REG-01. Original provider, session fencing, eligibility, registration recovery, router and legal revision receipt code remain unchanged.
+
+- Startup and Welcome: adaptive single/two-column layout, original logo and transparent shipment illustration, capital-risk copy before entry, responsive trade steps, loading announcement.
+- Provider entry: capability-based Google, eligible registration and development-only buttons; unconfigured repository cannot advertise a usable method. Existing developer credential guard retained; credential field cleared after submission.
+- Registration: original names only, matching identity, bounds aligned with existing AuthBloc, ephemeral controllers, legal consent explicitly deferred to actual identity verification, no new acceptance claim.
+- Session recovery: shared sanitized error and existing retry events; logout-pending state disables alternative sign-in and registration commands. Ambiguous registration uses existing eligibility recheck rather than new endpoint.
+- Regressions: capability, cancellation, registration validation, identity change, narrow/wide text and prior UX-03 walkthrough label changes. Existing AuthBloc concurrency and provider tests retained; no tests executed in this environment.
+- Gated methods and POL-01 retained. Actual provider configuration, signed device UAT, legal/compliance review and all platform acceptance outstanding. Coordination comment 7768241009 still unanswered; no shared edits. No exact-head CI runs or authorized dispatch tool found.

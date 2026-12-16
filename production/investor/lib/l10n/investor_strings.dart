@@ -472,7 +472,14 @@ class InvestorStrings {
   String get companionStatusAction => 'View your verification';
   String get welcomeTitle => 'Welcome to SHEHNAT';
   String get welcomeSubtitle => 'Take part in real-world trade and follow your investment journey.';
-  String get welcomeTerms => 'By continuing you agree to our Terms and Privacy Policy.';
+  String get welcomeTerms => 'Review the published terms and privacy notice during identity verification. Continuing here does not record acceptance.';
+  String get authWorking => 'Checking your session or completing sign-in. Please keep this screen open.';
+  String get authUnavailable => 'Sign-in is unavailable in this build. Contact support for access.';
+  String get authDevelopmentEntry => 'Development sign-in';
+  String get authRegistrationUnavailable => 'Account creation is unavailable in this build.';
+  String get authReturnToWelcome => 'Return to welcome';
+  String get registrationLegalContext => 'Creating your profile does not verify your identity or authorize investing. Review and accept the current published documents during identity verification.';
+  String get registrationCheckOutcome => 'Check registration again';
   String get secureSignIn => 'Secure sign in';
   String get heroLead => 'Your money. Real trade. ';
   String get heroAccent => 'Shared growth';

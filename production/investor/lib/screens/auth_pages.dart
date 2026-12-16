@@ -11,152 +11,117 @@ import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_state.dart';
 import 'package:shehnat_investor/router/screens.dart';
 import 'package:shehnat_investor/screens/scaffold_page.dart';
-import 'package:shehnat_investor/theme/shehnat_theme.dart';
+import 'package:shehnat_investor/widgets/investor_dimensions.dart';
 
-bool _busy(AuthState state) => state is AuthInitial || state is AuthLoading;
+bool _busy(AuthState state) => state is AuthInitial || state is AuthLoading ||
+    (state is AuthRegistrationRequired && state.submitting);
+bool _blocked(AuthState state) => _busy(state) ||
+    (state is AuthFailure && state.logoutPending);
+
+/// Presentation capability only; server eligibility and AuthBloc remain authoritative.
+class AuthEntryCapabilities {
+  const AuthEntryCapabilities({required this.google, required this.registration,
+    required this.development});
+  factory AuthEntryCapabilities.forRepository(SessionRepository repository,
+      {required bool allowDevelopment}) => AuthEntryCapabilities(
+    google: repository is GoogleSessionRepository,
+    registration: repository is InvestorRegistrationRepository,
+    development: allowDevelopment && repository is! GoogleSessionRepository &&
+        repository is! UnconfiguredSessionRepository,
+  );
+  final bool google, registration, development;
+}
+
+class _AuthFeedback extends StatelessWidget {
+  const _AuthFeedback({required this.state, required this.errorKey});
+  final AuthState state;
+  final String errorKey;
+  @override
+  Widget build(BuildContext context) {
+    final copy = InvestorStrings.of(context);
+    if (_busy(state)) {
+      return Padding(padding: const EdgeInsets.only(bottom: ShehnatSpace.space2),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const InvestorLoading(showLabel: false),
+          Semantics(liveRegion: true, child: Text(copy.authWorking)),
+        ]));
+    }
+    final failure = state;
+    if (failure is! AuthFailure) return const SizedBox.shrink();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const InvestorDimensionArt(InvestorDimension.recovery, size: 64),
+      Semantics(liveRegion: true, child: Text(failure.message, key: Key(errorKey))),
+      const SizedBox(height: ShehnatSpace.space1),
+      ShehnatButton(label: failure.logoutPending ? copy.retrySignOut : copy.retrySession,
+        variant: ShehnatButtonVariant.secondary,
+        onPressed: () => context.read<AuthBloc>().add(failure.logoutPending
+          ? const AuthSignOutRequested() : const AuthRestoreRequested())),
+      const SizedBox(height: ShehnatSpace.space2),
+    ]);
+  }
+}
 
 class WelcomePage extends StatelessWidget {
   const WelcomePage({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final screen = screenById('AUTH-02');
-    return BlocBuilder<AuthBloc, AuthState>(
-      builder: (context, state) {
-        final busy = _busy(state);
-        final signOutPending = state is AuthFailure && state.logoutPending;
-        final text = Theme.of(context).textTheme;
-        final strings = InvestorStrings.of(context);
-        final repository = context.read<SessionRepository>();
-        return Scaffold(
-          key: Key('screen-${screen.id}'),
-          backgroundColor: ShehnatTokens.of(context).bg,
-          body: LayoutBuilder(
-            builder: (context, box) => SingleChildScrollView(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: box.maxHeight),
-                child: IntrinsicHeight(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _WelcomeHero(text: text),
-                      Expanded(
-                        child: Container(
-                          decoration: const BoxDecoration(
-                            color: ShehnatColors.ivory,
-                            borderRadius: BorderRadius.vertical(
-                              top: Radius.circular(ShehnatRadius.panel),
-                            ),
-                          ),
-                          padding: const EdgeInsetsDirectional.fromSTEB(
-                            24,
-                            28,
-                            24,
-                            20,
-                          ),
-                          child: SafeArea(
-                            top: false,
-                            child: Center(
-                              child: ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  maxWidth: 480,
-                                ),
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    Semantics(
-                                      header: true,
-                                      child: Text(
-                                        strings.welcomeTitle,
-                                        style: text.headlineSmall?.copyWith(
-                                          fontWeight: FontWeight.w700,
-                                          color: ShehnatColors.charcoal,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      strings.welcomeSubtitle,
-                                      style: text.bodyMedium?.copyWith(
-                                        color: ShehnatColors.muted,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 20),
-                                    const _HowItWorks(),
-                                    const Spacer(),
-                                    const SizedBox(height: 24),
-                                    if (busy) ...[
-                                      const InvestorLoading(showLabel: false),
-                                      const SizedBox(height: 16),
-                                    ],
-                                    if (state is AuthFailure) ...[
-                                      Semantics(
-                                        liveRegion: true,
-                                        child: Text(
-                                          state.message,
-                                          key: const Key('welcome-auth-error'),
-                                          style: text.bodyMedium?.copyWith(
-                                            color: ShehnatColors.danger,
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(height: 8),
-                                      _PrimaryButton(
-                                        label: state.logoutPending
-                                            ? strings.retrySignOut
-                                            : strings.retrySession,
-                                        onPressed: () =>
-                                            context.read<AuthBloc>().add(
-                                              state.logoutPending
-                                                  ? const AuthSignOutRequested()
-                                                  : const AuthRestoreRequested(),
-                                            ),
-                                      ),
-                                      const SizedBox(height: 12),
-                                    ],
-                                    _GoogleButton(
-                                      onPressed: busy || signOutPending
-                                          ? null
-                                          : () =>
-                                                repository
-                                                    is GoogleSessionRepository
-                                                ? context.read<AuthBloc>().add(
-                                                    const AuthGoogleRequested(),
-                                                  )
-                                                : context.push('/login'),
-                                    ),
-                                    const _OrDivider(),
-                                    _PrimaryButton(
-                                      label: strings.createAnAccount,
-                                      onPressed: busy || signOutPending
-                                          ? null
-                                          : () => context.push('/register'),
-                                    ),
-                                    const SizedBox(height: 14),
-                                    Text(
-                                      strings.welcomeTerms,
-                                      textAlign: TextAlign.center,
-                                      style: text.bodySmall?.copyWith(
-                                        color: ShehnatColors.muted,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
-      },
-    );
+    return BlocBuilder<AuthBloc, AuthState>(builder: (context, state) {
+      final copy = InvestorStrings.of(context);
+      final tokens = ShehnatTokens.of(context);
+      final capabilities = AuthEntryCapabilities.forRepository(
+        context.read<SessionRepository>(), allowDevelopment: devTokenEnabled);
+      final enabled = !_blocked(state);
+      final entry = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Semantics(header: true, child: Text(copy.welcomeTitle,
+          style: Theme.of(context).textTheme.headlineSmall)),
+        const SizedBox(height: ShehnatSpace.space1),
+        Text(copy.welcomeSubtitle),
+        const SizedBox(height: ShehnatSpace.space3),
+        _AuthFeedback(state: state, errorKey: 'welcome-auth-error'),
+        if (capabilities.google)
+          ShehnatButton(label: copy.continueWithGoogle,
+            onPressed: enabled ? () => context.read<AuthBloc>().add(
+              const AuthGoogleRequested()) : null),
+        if (capabilities.development)
+          ShehnatButton(label: copy.authDevelopmentEntry,
+            onPressed: enabled ? () => context.push('/login') : null),
+        if (capabilities.registration) ...[
+          const SizedBox(height: ShehnatSpace.space1),
+          ShehnatButton(label: copy.createAnAccount,
+            variant: ShehnatButtonVariant.secondary,
+            onPressed: enabled ? () => context.push('/register') : null),
+        ],
+        if (!capabilities.google && !capabilities.development)
+          InvestorNotice(message: copy.authUnavailable, tone: ShehnatCalloutTone.attention),
+        const SizedBox(height: ShehnatSpace.space2),
+        Text(copy.welcomeTerms, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: tokens.ink)),
+        const SizedBox(height: ShehnatSpace.space3),
+        const _HowItWorks(),
+      ]);
+      return Scaffold(
+        key: const Key('screen-AUTH-02'), backgroundColor: tokens.bg,
+        body: SafeArea(child: LayoutBuilder(builder: (context, bounds) {
+          final wide = bounds.maxWidth >= 1000 &&
+              MediaQuery.textScalerOf(context).scale(16) <= 22;
+          final hero = _WelcomeHero(text: Theme.of(context).textTheme);
+          return SingleChildScrollView(
+            padding: const EdgeInsets.all(ShehnatSpace.space3),
+            child: Center(child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: wide ? 1000 : 480),
+              child: wide
+                ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Expanded(child: hero), const SizedBox(width: ShehnatSpace.space6),
+                    Expanded(child: entry),
+                  ])
+                : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    hero, const SizedBox(height: ShehnatSpace.space3), entry,
+                  ]),
+            )),
+          );
+        })),
+      );
+    });
   }
 }
 
@@ -187,6 +152,7 @@ class _WelcomeHero extends StatelessWidget {
                 ),
                 const SizedBox(height: ShehnatSpace.space2),
                 const ShehnatLogo(width: 160),
+                const ShehnatIllustration(ShehnatArt.shipment, size: 112),
                 const SizedBox(height: ShehnatSpace.space2),
                 Text.rich(
                   TextSpan(
@@ -226,102 +192,46 @@ class _WelcomeHero extends StatelessWidget {
 
 class _HowItWorks extends StatelessWidget {
   const _HowItWorks();
-
   @override
   Widget build(BuildContext context) {
-    final strings = InvestorStrings.of(context);
+    final copy = InvestorStrings.of(context);
     final steps = [
-      (ShehnatArt.addFunds, strings.stepFund, strings.stepFundCaption, false),
-      (
-        ShehnatArt.shipment,
-        strings.stepShip,
-        strings.stepShipCaption,
-        false,
-      ),
-      (ShehnatArt.portfolio, strings.stepEarn, strings.stepEarnCaption, true),
+      (ShehnatArt.container, copy.stepFund, copy.stepFundCaption),
+      (ShehnatArt.shipment, copy.stepShip, copy.stepShipCaption),
+      (ShehnatArt.portfolio, copy.stepEarn, copy.stepEarnCaption),
     ];
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 8),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: ShehnatColors.border),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (final (icon, title, caption, _) in steps)
-            Expanded(
-              child: Column(
-                children: [
-                  ShehnatIllustration(icon, size: 52),
-                  const SizedBox(height: 8),
-                  Text(
-                    title,
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: ShehnatColors.charcoal,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    caption,
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodySmall
-                        ?.copyWith(color: ShehnatColors.muted),
-                  ),
-                ],
-              ),
-            ),
-        ],
-      ),
-    );
+    return LayoutBuilder(builder: (context, bounds) {
+      final stack = bounds.maxWidth < 340 ||
+          MediaQuery.textScalerOf(context).scale(16) > 22;
+      Widget step((ShehnatArt, String, String) item) {
+        final content = Column(crossAxisAlignment: stack
+          ? CrossAxisAlignment.start : CrossAxisAlignment.center, children: [
+          Text(item.$2, textAlign: stack ? TextAlign.start : TextAlign.center,
+            style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 4),
+          Text(item.$3, textAlign: stack ? TextAlign.start : TextAlign.center),
+        ]);
+        return stack ? Row(children: [
+          ShehnatIllustration(item.$1, size: 56),
+          const SizedBox(width: ShehnatSpace.space2),
+          Expanded(child: content),
+        ]) : Column(children: [
+          ShehnatIllustration(item.$1, size: 64),
+          const SizedBox(height: ShehnatSpace.space1), content,
+        ]);
+      }
+      return stack
+        ? Column(children: [for (var i=0;i<steps.length;i++) ...[
+            if (i>0) const SizedBox(height: ShehnatSpace.space2), step(steps[i]),
+          ]])
+        : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            for (var i=0;i<steps.length;i++) ...[
+              if (i>0) const SizedBox(width: ShehnatSpace.space1),
+              Expanded(child: step(steps[i])),
+            ],
+          ]);
+    });
   }
-}
-
-class _GoogleButton extends StatelessWidget {
-  const _GoogleButton({required this.onPressed});
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) => ShehnatButton(
-    label: InvestorStrings.of(context).continueWithGoogle,
-    onPressed: onPressed,
-    variant: ShehnatButtonVariant.secondary,
-  );
-}
-
-class _PrimaryButton extends StatelessWidget {
-  const _PrimaryButton({required this.label, required this.onPressed});
-  final String label;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) =>
-      ShehnatButton(label: label, onPressed: onPressed);
-}
-
-class _OrDivider extends StatelessWidget {
-  const _OrDivider();
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 14),
-    child: Row(
-      children: [
-        const Expanded(child: Divider(color: ShehnatColors.border)),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Text(
-            InvestorStrings.of(context).orDivider,
-            style: Theme.of(context).textTheme.bodySmall
-                ?.copyWith(color: ShehnatColors.muted),
-          ),
-        ),
-        const Expanded(child: Divider(color: ShehnatColors.border)),
-      ],
-    ),
-  );
 }
 
 class LoginPage extends StatefulWidget {
@@ -348,19 +258,21 @@ class _LoginPageState extends State<LoginPage> {
         if (state is AuthAuthenticated) _token.clear();
       },
       builder: (context, state) {
-        final busy = _busy(state);
+        final busy = _blocked(state);
+        final copy = InvestorStrings.of(context);
+        final capabilities = AuthEntryCapabilities.forRepository(
+          context.read<SessionRepository>(), allowDevelopment: devTokenEnabled);
         return ScaffoldPage(
           screenId: screen.id,
           illustration: ShehnatArt.profile,
           title: InvestorStrings.of(context).screenTitle(screen.id),
-          purpose: InvestorStrings.of(context).screenPurpose(screen.id),
+          purpose: capabilities.google ? copy.screenPurpose(screen.id)
+              : capabilities.development ? copy.developmentSignInUseA : copy.authUnavailable,
           children: [
-            if (busy) InvestorLoading(showLabel:false),
-            if (context.read<SessionRepository>() is GoogleSessionRepository)
+            _AuthFeedback(state: state, errorKey: 'login-auth-error'),
+            if (capabilities.google)
               ScreenButton(label: InvestorStrings.of(context).continueWithGoogle, onPressed: busy ? null : () => context.read<AuthBloc>().add(AuthGoogleRequested())),
-            if (devTokenEnabled && context.read<SessionRepository>() is! GoogleSessionRepository) ...[
-              Text(InvestorStrings.of(context).developmentSignInUseA),
-              SizedBox(height: 12),
+            if (capabilities.development) ...[
               TextField(
                 key: Key('dev-token'),
                 controller: _token,
@@ -374,21 +286,15 @@ class _LoginPageState extends State<LoginPage> {
               ScreenButton(
                 label: InvestorStrings.of(context).continueLabel,
                 onPressed: busy ? null : () {
-                  context.read<AuthBloc>().add(
-                    AuthCredentialSubmitted(_token.text),
-                  );
+                  final credential = _token.text;
+                  _token.clear();
+                  context.read<AuthBloc>().add(AuthCredentialSubmitted(credential));
                 },
               ),
-            ] else if (context.read<SessionRepository>() is! GoogleSessionRepository)
-              Text(InvestorStrings.of(context).productionSignInIsNot),
-            if (state is AuthFailure)
-              Text(
-                state.message,
-                key: const Key('login-auth-error'),
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.error,
-                ),
-              ),
+            ],
+            ScreenButton(label: copy.authReturnToWelcome,
+              variant: ShehnatButtonVariant.secondary,
+              onPressed: busy ? null : () => context.go('/welcome')),
           ],
         );
       },
@@ -404,21 +310,28 @@ class RegisterPage extends StatelessWidget {
     builder: (context, state) {
       final screen = screenById('REG-01');
       final repository = context.read<SessionRepository>();
+      final copy = InvestorStrings.of(context);
+      final capabilities = AuthEntryCapabilities.forRepository(repository,
+        allowDevelopment: devTokenEnabled);
       return ScaffoldPage(
         screenId: screen.id,
         illustration: ShehnatArt.documents,
         title: InvestorStrings.of(context).screenTitle(screen.id),
-        purpose: InvestorStrings.of(context).screenPurpose(screen.id),
+        purpose: capabilities.registration ? copy.screenPurpose(screen.id) : copy.authRegistrationUnavailable,
         children: [
-          if (state is AuthRegistrationRequired && repository is InvestorRegistrationRepository)
+          if (state is AuthRegistrationRequired && repository is InvestorRegistrationRepository &&
+              repository.currentIdentity == state.providerUid)
             _RegistrationForm(key: ValueKey(state.providerUid), state: state)
           else ...[
-            Text(InvestorStrings.of(context).signInWithGoogleTo),
-            if (state is AuthFailure) Text(state.message),
-            ScreenButton(label: InvestorStrings.of(context).continueWithGoogle, onPressed: !_busy(state) && repository is GoogleSessionRepository
-                ? () => context.read<AuthBloc>().add(const AuthGoogleRequested()) : null),
+            _AuthFeedback(state: state, errorKey: 'register-auth-error'),
+            if (capabilities.registration) ...[
+              Text(copy.signInWithGoogleTo),
+              ScreenButton(label: copy.continueWithGoogle,
+                onPressed: !_blocked(state) ? () => context.read<AuthBloc>().add(
+                  const AuthGoogleRequested()) : null),
+            ],
           ],
-          ScreenButton(label: InvestorStrings.of(context).cancelRegistration, onPressed: _busy(state) || (state is AuthRegistrationRequired && state.submitting) ? null : () {
+          ScreenButton(label: InvestorStrings.of(context).cancelRegistration, onPressed: _blocked(state) ? null : () {
             context.read<AuthBloc>().add(const AuthSignOutRequested());
             context.go('/welcome');
           }),
@@ -451,18 +364,25 @@ class _RegistrationFormState extends State<_RegistrationForm> {
     return Form(
       key: _form,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const InvestorDimensionArt(InvestorDimension.registration, size: 88),
         Text(InvestorStrings.of(context).googleIdentityVerifiedCreateYour),
         const SizedBox(height: 16),
-        TextFormField(controller: _first, enabled: !busy, maxLength: 100,
+        TextFormField(key: const Key('registration-first-name'), controller: _first, enabled: !busy, maxLength: 100,
+          textInputAction: TextInputAction.next,
           decoration: InputDecoration(labelText: InvestorStrings.of(context).firstName),
-          validator: (value) => value == null || value.trim().isEmpty ? InvestorStrings.of(context).enterYourFirstName : null),
-        TextFormField(controller: _display, enabled: !busy, maxLength: 200,
+          validator: (value) => value == null || value.trim().isEmpty ? InvestorStrings.of(context).enterYourFirstName : value.trim().length > 100 ? InvestorStrings.of(context).enterValidNames : null),
+        TextFormField(key: const Key('registration-display-name'), controller: _display, enabled: !busy, maxLength: 200,
+          textInputAction: TextInputAction.done,
           decoration: InputDecoration(labelText: InvestorStrings.of(context).displayName),
-          validator: (value) => value == null || value.trim().isEmpty ? InvestorStrings.of(context).enterYourDisplayName : null),
-        if (busy) const InvestorLoading(showLabel:false),
+          validator: (value) => value == null || value.trim().isEmpty ? InvestorStrings.of(context).enterYourDisplayName : value.trim().length > 200 ? InvestorStrings.of(context).enterValidNames : null),
+        Text(InvestorStrings.of(context).registrationLegalContext),
+        const SizedBox(height: ShehnatSpace.space2),
+        if (busy) _AuthFeedback(state: widget.state, errorKey: 'registration-error'),
         if (widget.state.error != null) Semantics(liveRegion:true,child:Text(widget.state.error!, key: const Key('registration-error'))),
-        ScreenButton(label: InvestorStrings.of(context).createInvestorAccount, illustration: ShehnatArt.profile, onPressed: busy ? null : () {
+        ScreenButton(label: widget.state.error == InvestorStrings.of(context).registrationCouldNotBeConfirmed
+            ? InvestorStrings.of(context).registrationCheckOutcome : InvestorStrings.of(context).createInvestorAccount, illustration: ShehnatArt.profile, onPressed: busy ? null : () {
           if (_form.currentState!.validate()) {
+            FocusScope.of(context).unfocus();
             context.read<AuthBloc>().add(AuthRegistrationSubmitted(firstName: _first.text, displayName: _display.text));
           }
         }),
