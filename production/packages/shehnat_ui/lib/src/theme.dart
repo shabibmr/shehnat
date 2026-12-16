@@ -68,7 +68,7 @@ ThemeData shehnatTheme({bool mint = false, bool arabic = false}) {
   );
   OutlineInputBorder border(Color color, [double width = 1]) =>
       OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(ShehnatRadius.control),
         borderSide: BorderSide(color: color, width: width),
       );
   return ThemeData(
@@ -94,7 +94,7 @@ ThemeData shehnatTheme({bool mint = false, bool arabic = false}) {
       elevation: 0,
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(ShehnatRadius.card),
         side: BorderSide(color: t.line),
       ),
     ),
@@ -108,6 +108,7 @@ ThemeData shehnatTheme({bool mint = false, bool arabic = false}) {
       errorBorder: border(t.statusNegative),
       focusedErrorBorder: border(t.statusNegative, 2),
       disabledBorder: border(t.line),
+      floatingLabelBehavior: FloatingLabelBehavior.always,
       labelStyle: text.bodyLarge,
       hintStyle: text.bodyLarge?.copyWith(color: t.inkMuted),
     ),
@@ -118,7 +119,28 @@ ThemeData shehnatTheme({bool mint = false, bool arabic = false}) {
         foregroundColor: t.onPrimary,
         elevation: 0,
         textStyle: text.labelLarge,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(ShehnatRadius.control)),
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(48, 48),
+        foregroundColor: t.primary,
+        textStyle: text.labelLarge,
+        side: BorderSide(color: t.lineStrong),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(ShehnatRadius.control),
+        ),
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        minimumSize: const Size(48, 48),
+        foregroundColor: t.primary,
+        textStyle: text.labelLarge,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(ShehnatRadius.control),
+        ),
       ),
     ),
     navigationBarTheme: NavigationBarThemeData(

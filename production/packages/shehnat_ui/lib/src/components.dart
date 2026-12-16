@@ -40,6 +40,12 @@ class ShehnatButton extends StatelessWidget {
         onPressed: active ? onPressed : null,
         style: ButtonStyle(
           minimumSize: const WidgetStatePropertyAll(Size(48, 48)),
+          elevation: const WidgetStatePropertyAll(0.0),
+          shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(ShehnatRadius.control),
+            ),
+          ),
           padding: const WidgetStatePropertyAll(
             EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           ),
@@ -48,6 +54,9 @@ class ShehnatButton extends StatelessWidget {
                 ? t.surfaceSubtle
                 : variant == ShehnatButtonVariant.ghost
                 ? Colors.transparent
+                : variant == ShehnatButtonVariant.primary &&
+                      s.contains(WidgetState.hovered)
+                ? t.primaryHover
                 : bg,
           ),
           foregroundColor: WidgetStateProperty.resolveWith(
@@ -127,7 +136,7 @@ class ShehnatStatusChip extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         decoration: BoxDecoration(
           color: t.surface,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(ShehnatRadius.control),
           border: Border.all(color: color),
         ),
         child: Wrap(
@@ -168,7 +177,9 @@ class ShehnatKpiCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: signature ? t.signatureBg : t.surface,
           border: Border.all(color: signature ? t.signatureBg : t.line),
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(
+            signature ? ShehnatRadius.panel : ShehnatRadius.card,
+          ),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -181,17 +192,20 @@ class ShehnatKpiCard extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Wrap(
-              spacing: 8,
+              spacing: ShehnatSpace.space1,
+              textDirection: TextDirection.ltr,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(
                   currency,
+                  textDirection: TextDirection.ltr,
                   style: Theme.of(c).textTheme.bodyLarge?.copyWith(
                     color: signature ? t.signatureInk : t.ink,
                   ),
                 ),
                 Text(
                   value,
+                  textDirection: TextDirection.ltr,
                   style: Theme.of(c).textTheme.displaySmall?.copyWith(
                     fontFamily: 'Inter',
                     package: 'shehnat_ui',
@@ -253,13 +267,14 @@ class ShehnatMoneyRow extends StatelessWidget {
     final value = Text(
       '${kind == ShehnatMoneyKind.deduction ? '− ' : ''}$currency $amount',
       style: _numberStyle(c),
+      textDirection: TextDirection.ltr,
     );
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 16),
       decoration: BoxDecoration(
         border: Border(
           top: BorderSide(
-            color: t.line,
+            color: kind == ShehnatMoneyKind.net ? t.lineStrong : t.line,
             width: kind == ShehnatMoneyKind.net ? 2 : 1,
           ),
         ),
@@ -304,7 +319,7 @@ class ShehnatPanel extends StatelessWidget {
       decoration: BoxDecoration(
         color: deep ? t.signatureBg : t.surface,
         border: Border.all(color: deep ? t.signatureBg : t.line),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(ShehnatRadius.panel),
       ),
       child: Theme(
         data: theme.copyWith(
@@ -327,7 +342,7 @@ class ShehnatPanel extends StatelessWidget {
                   eyebrow!,
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: deep ? t.signatureAccent : t.accentText,
-                    letterSpacing: 1.92,
+                    letterSpacing: 1.2,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -396,7 +411,11 @@ class ShehnatShipmentCard extends StatelessWidget {
         Text('$origin → $destination'),
         const SizedBox(height: 16),
         Text('Target amount · $asOf', style: Theme.of(c).textTheme.bodySmall),
-        Text('$currency $targetAmount', style: _numberStyle(c)),
+        Text(
+          '$currency $targetAmount',
+          style: _numberStyle(c),
+          textDirection: TextDirection.ltr,
+        ),
         const SizedBox(height: 8),
         Text('Participation: $participation'),
         if (onOpen != null) ...[
@@ -512,23 +531,38 @@ class ShehnatStepper extends StatelessWidget {
   );
 }
 
+enum ShehnatCalloutTone { info, attention, error, success }
+
 class ShehnatCallout extends StatelessWidget {
-  const ShehnatCallout({super.key, this.lead, required this.message});
+  const ShehnatCallout({
+    super.key,
+    this.lead,
+    required this.message,
+    this.tone = ShehnatCalloutTone.info,
+  });
   final String? lead;
   final String message;
+  final ShehnatCalloutTone tone;
   @override
   Widget build(BuildContext c) {
     final t = ShehnatTokens.of(c);
+    final (color, icon) = switch (tone) {
+      ShehnatCalloutTone.info => (t.primary, Icons.info_outline),
+      ShehnatCalloutTone.attention => (t.statusAttention, Icons.warning_amber_outlined),
+      ShehnatCalloutTone.error => (t.statusNegative, Icons.error_outline),
+      ShehnatCalloutTone.success => (t.statusPositive, Icons.check_circle_outline),
+    };
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(ShehnatSpace.space2),
       decoration: BoxDecoration(
-        color: t.surfaceSubtle,
-        borderRadius: BorderRadius.circular(8),
+        color: t.surface,
+        border: Border.all(color: color),
+        borderRadius: BorderRadius.circular(ShehnatRadius.control),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.info_outline, size: 20, color: t.ink),
+          Icon(icon, size: 20, color: color),
           const SizedBox(width: 8),
           Expanded(
             child: Column(
@@ -603,6 +637,9 @@ class ShehnatTextField extends StatelessWidget {
     this.enabled = true,
     this.keyboardType,
     this.onChanged,
+    this.readOnly = false,
+    this.obscureText = false,
+    this.suffixIcon,
   });
   final String label;
   final String? helperText;
@@ -611,16 +648,23 @@ class ShehnatTextField extends StatelessWidget {
   final bool enabled;
   final TextInputType? keyboardType;
   final ValueChanged<String>? onChanged;
+  final bool readOnly, obscureText;
+  /// Caller-controlled affordance with an accessible action label.
+  final Widget? suffixIcon;
   @override
   Widget build(BuildContext c) => TextFormField(
     controller: controller,
     enabled: enabled,
+    readOnly: readOnly,
+    obscureText: obscureText,
     validator: validator,
     keyboardType: keyboardType,
     onChanged: onChanged,
     style: Theme.of(c).textTheme.bodyLarge,
     decoration: InputDecoration(
       labelText: label,
+      floatingLabelBehavior: FloatingLabelBehavior.always,
+      suffixIcon: suffixIcon,
       helperText: helperText,
       helperMaxLines: 4,
       errorMaxLines: 4,
@@ -797,4 +841,104 @@ Future<bool> showShehnatConfirmation(
     ),
   );
   return confirmed == true;
+}
+
+/// Visual-only funding progress. The host supplies the authoritative percentage
+/// in basis points (6400 = 64%). Missing or invalid data is never shown as zero.
+class ShehnatFundingProgress extends StatelessWidget {
+  const ShehnatFundingProgress({
+    super.key,
+    required this.basisPoints,
+    required this.label,
+    required this.unavailableLabel,
+  });
+
+  final int? basisPoints;
+  final String label, unavailableLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = ShehnatTokens.of(context);
+    final points = basisPoints;
+    if (points == null || points < 0 || points > 10000) {
+      return ShehnatCallout(
+        lead: label,
+        message: unavailableLabel,
+        tone: ShehnatCalloutTone.attention,
+      );
+    }
+    final whole = points ~/ 100;
+    final remainder = points % 100;
+    final percent = remainder == 0
+        ? '$whole%'
+        : '$whole.${remainder.toString().padLeft(2, '0')}%';
+    return Semantics(
+      label: '$label: $percent',
+      excludeSemantics: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: ShehnatSpace.space1,
+            children: [
+              Text(label),
+              Text(
+                percent,
+                style: _numberStyle(context),
+                textDirection: TextDirection.ltr,
+              ),
+            ],
+          ),
+          const SizedBox(height: ShehnatSpace.space1),
+          LinearProgressIndicator(
+            value: points / 10000,
+            minHeight: 8,
+            color: t.primary,
+            backgroundColor: t.surfaceSubtle,
+            borderRadius: BorderRadius.circular(ShehnatRadius.control),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A visual shortcut; a null callback stays disabled. Eligibility and commands
+/// remain entirely with the host application.
+class ShehnatQuickAction extends StatelessWidget {
+  const ShehnatQuickAction({
+    super.key,
+    required this.label,
+    required this.icon,
+    required this.onPressed,
+  });
+
+  final String label;
+  final IconData icon;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = ShehnatTokens.of(context);
+    return OutlinedButton(
+      onPressed: onPressed,
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(48, 48),
+        padding: const EdgeInsets.all(ShehnatSpace.space2),
+        foregroundColor: t.primary,
+        side: BorderSide(color: t.lineStrong),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(ShehnatRadius.control),
+        ),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 24),
+          const SizedBox(height: ShehnatSpace.space1),
+          Text(label, textAlign: TextAlign.center),
+        ],
+      ),
+    );
+  }
 }

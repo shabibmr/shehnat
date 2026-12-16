@@ -35,3 +35,7 @@ Typography matches [Flutter theme](../../../production/packages/shehnat_ui/lib/s
 ## Adoption and validation
 
 Use semantic roles through ShehnatTokens.of(context). Preserve existing BLoCs, routes, APIs and financial gates. The proposed desktop content max 1120px and 32px gutters are new layout guidance, not existing behavior. Keep adaptive shell rules (rail at width >=840 and height >=480; extended at >=1200 subject to large text). Validate 320/360/390px, tablet 768px, desktop 1024/1440px, large text, RTL, contrast, keyboard and screen readers. Test loading/empty/error/restricted states and financial sources; run visual regression, applicable CI and staging UAT before production acceptance. No runtime changes, financial policy changes, migrations, deployment or release approval are implied.
+
+## Shared Flutter adoption on manual-test
+
+Initial shared-component implementation is present in `production/packages/shehnat_ui`: token-backed shapes, controls, field states, callout tones, RTL amount isolation, net separators, signature KPI panels, funding-progress and quick-action primitives. Existing screen compositions are not automatically replaced. Runtime acceptance is outstanding; see the Investor regression test `production/investor/test/modern_ui_components_test.dart`.
