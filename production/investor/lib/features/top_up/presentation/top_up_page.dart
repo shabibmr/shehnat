@@ -431,10 +431,9 @@ class _OpenTransfer extends StatelessWidget {
           usdFromCents(item.amountCents), numeric: true),
         referenceLabel: InvestorStrings.of(context).infoTransferReference,
         reference: item.paymentReference!,
-        status: Text(InvestorStrings.of(context).recordedRequestStatus(item.status)),
+        status: Text(item.statusExplanation),
         details: [ShehnatDisplayValue(InvestorStrings.of(context).infoRequestReference, item.id)],
       ),
-      Text(item.statusExplanation),
       if (item.status == 'pending')
         _ProofButton(requestId: item.id, busy: busy, current: current)
       else

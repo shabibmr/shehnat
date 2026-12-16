@@ -1536,9 +1536,7 @@ class InvestmentDetailPage extends StatelessWidget {
                   ],
                   metadata: [
                     InvestorStrings.of(c).yourRecordedContributions,
-                    h.lastContributionAt == null
-                        ? InvestorStrings.of(c).timestampUnavailable
-                        : '${InvestorStrings.of(c).lastContribution}: ${h.lastContributionAt}',
+                    '${InvestorStrings.of(c).lastContribution}: ${h.lastContributionAt}',
                     InvestorStrings.of(c).portfolioScope,
                   ],
                 ),
