@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shehnat_ui/shehnat_ui.dart';
+import 'package:shehnat_investor/theme/shehnat_theme.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/screens/shell.dart';
 import 'participation_fixtures.dart';
@@ -28,7 +28,7 @@ void main() {
     for (final size in [const Size(320,700), const Size(768,900), const Size(1024,768), const Size(1440,900)]) {
       tester.view.physicalSize = size;
       await tester.pumpWidget(MaterialApp(
-        theme: shehnatTheme(),
+        theme: investorTheme(),
         localizationsDelegates: const [InvestorStrings.delegate],
         home: StatefulBuilder(builder: (context,setState) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(2)),
@@ -65,16 +65,21 @@ void main() {
   });
 
   testWidgets('bottom navigation keyboard traversal activates a destination', (tester) async {
+    tester.view.devicePixelRatio=1;
+    tester.view.physicalSize=const Size(390,844);
+    addTearDown(tester.view.reset);
     var selected = 0;
     await tester.pumpWidget(MaterialApp(
-      theme: shehnatTheme(), localizationsDelegates: const [InvestorStrings.delegate],
+      theme: investorTheme(), localizationsDelegates: const [InvestorStrings.delegate],
       home: StatefulBuilder(builder:(context,setState)=>AdaptiveInvestorShell(
         labels: names, selectedIndex:selected,
         onSelected:(i)=>setState(()=>selected=i),
         body:const SizedBox.shrink(),
       )),
     ));
-    final destination=tester.element(find.byKey(const ValueKey('investor-destination-1')));
+    await tester.pumpAndSettle();
+    expect(find.byType(NavigationBar),findsOneWidget);
+    final destination=tester.element(find.byKey(const Key('investor-compact-keyboard')));
     bool focused(){
       final active=FocusManager.instance.primaryFocus?.context;
       if(active==null)return false;
@@ -90,10 +95,17 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pumpAndSettle();
     }
-    expect(focused(),isTrue,reason:'Shipments must be reachable by keyboard');
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    expect(focused(),isTrue,reason:'Bottom navigation must be reachable by Tab');
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await tester.pumpAndSettle();
     expect(selected,1);
+    expect(tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,1);
+    await tester.sendKeyEvent(LogicalKeyboardKey.end);
+    await tester.pumpAndSettle();
+    expect(selected,4);
+    await tester.sendKeyEvent(LogicalKeyboardKey.home);
+    await tester.pumpAndSettle();
+    expect(selected,0);
   });
 
   testWidgets('switching shell branches preserves the original holding version and portfolio filters', (tester) async {

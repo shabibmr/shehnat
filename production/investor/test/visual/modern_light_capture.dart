@@ -163,6 +163,28 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       await registration.changes.close();
     });
+    testWidgets('capture large-text Mint financial summary ${viewport.key}',(tester)async{
+      tester.view.physicalSize=viewport.value;
+      tester.view.devicePixelRatio=1;
+      addTearDown(tester.view.reset);
+      const key=ValueKey('mint-large-text');
+      await tester.pumpWidget(RepaintBoundary(key:key,child:MaterialApp(
+        debugShowCheckedModeBanner:false,theme:investorTheme(mint:true),
+        home:Builder(builder:(context)=>MediaQuery(
+          data:MediaQuery.of(context).copyWith(textScaler:const TextScaler.linear(2)),
+          child:const Scaffold(body:SingleChildScrollView(padding:EdgeInsets.all(16),child:Column(
+            crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+              ShehnatSummaryCard(title:'Recorded capital',primary:ShehnatDisplayValue('Net capital',r'$90071992547412.93',numeric:true),
+                metrics:[ShehnatDisplayValue('Recorded refunds',r'$0.05',numeric:true)],metadata:['Synthetic visual fixture only.']),
+              SizedBox(height:16),
+              ShehnatCallout(message:'Recorded amounts are not forecasts or external payments.'),
+            ]))))))));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(),isNull);
+      expect(find.text(r'$90071992547412.93'),findsOneWidget);
+      await expectLater(find.byKey(key),matchesGoldenFile('candidates/${viewport.key}-28-mint-large-text.png'));
+      await tester.pumpWidget(const SizedBox());
+    });
     testWidgets('capture representative component states ${viewport.key}', (tester) async {
       tester.view.physicalSize = viewport.value;
       tester.view.devicePixelRatio = 1;

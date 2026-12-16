@@ -1,5 +1,6 @@
 import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 
@@ -81,7 +82,26 @@ class AdaptiveInvestorShell extends StatelessWidget {
       ),
       bottomNavigationBar: wide ? null : Semantics(
         container: true, label: InvestorStrings.of(context).navigation,
-        child: DecoratedBox(
+        child: Focus(
+          key: const Key('investor-compact-keyboard'),
+          onKeyEvent: (node,event) {
+            if(event is! KeyDownEvent)return KeyEventResult.ignored;
+            final rtl=Directionality.of(context)==TextDirection.rtl;
+            final key=event.logicalKey;
+            final int next;
+            if(key==LogicalKeyboardKey.arrowRight){
+              next=(selectedIndex+(rtl?-1:1))%labels.length;
+            }else if(key==LogicalKeyboardKey.arrowLeft){
+              next=(selectedIndex+(rtl?1:-1))%labels.length;
+            }else if(key==LogicalKeyboardKey.home){
+              next=0;
+            }else if(key==LogicalKeyboardKey.end){
+              next=labels.length-1;
+            }else{return KeyEventResult.ignored;}
+            onSelected(next);
+            return KeyEventResult.handled;
+          },
+          child: DecoratedBox(
           decoration: BoxDecoration(
             border: Border(top: BorderSide(color: tokens.line)),
           ),
@@ -98,7 +118,7 @@ class AdaptiveInvestorShell extends StatelessWidget {
           ],
           ),
           ]),
-        ),
+        )),
       ),
     );
   });
