@@ -7,12 +7,12 @@ import 'package:shehnat_investor/features/authentication/domain/repositories/ses
 import '../data/inbox.dart';
 
 final class InboxState {
-  InboxState({List<InboxItem> items=const [],this.cursor,this.unreadCount='0',
+  InboxState({List<InboxItem> items=const [],this.cursor,this.unreadCount,
     this.unreadOnly=false,this.loading=false,this.busy=false,this.error})
     : items=List.unmodifiable(items);
   final List<InboxItem> items;
   final String? cursor,error;
-  final String unreadCount;
+  final String? unreadCount;
   final bool unreadOnly,loading,busy;
 }
 
@@ -42,7 +42,7 @@ final class InboxCubit extends Cubit<InboxState> {
     final gen=++_generation;
     final cursor=more?prior.cursor:null;
     emit(InboxState(items:more?prior.items:const [],cursor:cursor,unreadOnly:unread,
-      unreadCount:more?prior.unreadCount:'0',loading:!more,busy:more));
+      unreadCount:more?prior.unreadCount:null,loading:!more,busy:more));
     try{
       // Explicit refresh rebuilds the loaded depth rather than mixing old
       // read markers with a fresh first page. Each page is an authoritative
@@ -61,7 +61,7 @@ final class InboxCubit extends Cubit<InboxState> {
             throw const FormatException('Non-advancing notification page');
           }
           if(unread&&item.readAt!=null)throw const FormatException('Unexpected read item');
-          if(!more&&merged.containsKey(item.id))throw const FormatException('Repeated notification');
+          if(merged.keys.any((existing)=>existing.toLowerCase()==key))throw const FormatException('Repeated notification');
           merged[item.id]=item;
           previous=key;
         }
@@ -79,7 +79,7 @@ final class InboxCubit extends Cubit<InboxState> {
       final retain=more&&!_denied(error);
       if(!retain)_loadedPages=0;
       emit(InboxState(items:retain?prior.items:const [],cursor:retain?cursor:null,
-        unreadOnly:unread,unreadCount:retain?prior.unreadCount:'0',error:InvestorStrings().unableToLoadNotificationsTry(safeSupportReference(error))));
+        unreadOnly:unread,unreadCount:null,error:InvestorStrings().unableToLoadNotificationsTry(safeSupportReference(error))));
     }
   }
 
@@ -92,7 +92,8 @@ final class InboxCubit extends Cubit<InboxState> {
     try{
       final result=await api.markNotificationRead(id);
       final readAt=reqString(result,'readAt');
-      if(reqString(result,'id')!=id||DateTime.tryParse(readAt)==null){
+      InboxItem.validateTimestamp(readAt);
+      if(reqString(result,'id')!=id){
         throw const FormatException('Invalid read receipt');
       }
       if(!_active||gen!=_generation)return;
@@ -129,7 +130,7 @@ final class InboxCubit extends Cubit<InboxState> {
       final retain=!_denied(error);
       if(!retain)_loadedPages=0;
       emit(InboxState(items:retain?prior.items:const [],cursor:retain?prior.cursor:null,
-        unreadOnly:prior.unreadOnly,unreadCount:retain?prior.unreadCount:'0',error:InvestorStrings().readStatusNotConfirmedRefresh(safeSupportReference(error))));
+        unreadOnly:prior.unreadOnly,unreadCount:null,error:InvestorStrings().readStatusNotConfirmedRefresh(safeSupportReference(error))));
     }
   }
 }

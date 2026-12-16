@@ -24,7 +24,7 @@ final class LegalConsentReceipt {
     final date=acceptedAt is String?DateTime.tryParse(acceptedAt):null;
     if(id is! String||!_uuid.hasMatch(id)||documentId is! String||!_uuid.hasMatch(documentId)||
       code is! String||code.trim().isEmpty||locale is! String||locale.trim().isEmpty||
-      revision is! int||revision<1||hash is! String||!_hash.hasMatch(hash)||date==null) {
+      revision is! int||revision<1||hash is! String||!_hash.hasMatch(hash)||date==null||!date.isUtc) {
       throw const FormatException('Invalid consent receipt');
     }
     return LegalConsentReceipt(id.toLowerCase(),documentId,code,locale,revision,hash,date);

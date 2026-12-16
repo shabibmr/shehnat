@@ -9,6 +9,33 @@ import 'package:shehnat_investor/features/notifications/presentation/inbox_cubit
 const id='00000000-0000-0000-0000-000000000001';
 Map<String,dynamic> row({String? readAt,String notice='account_notice'})=>{'id':id,'created_at':'2026-12-10T00:00:00Z','delivered_at':'2026-12-10T00:01:00Z','read_at':readAt,'notice':notice};
 void main(){
+ test('invalid notification timestamps rejected',(){
+  for(final field in ['created_at','delivered_at','read_at']){
+   expect(()=>InboxItem.fromJson({...row(),field:'not a timestamp'}),throwsFormatException);
+   expect(()=>InboxItem.fromJson({...row(),field:'2026-12-10T00:00:00'}),throwsFormatException);
+  }
+ });
+ test('duplicate and non-descending page identities rejected',(){
+  const newer='00000000-0000-0000-0000-000000000003';
+  for(final items in [[row(),row()],[row(),{...row(),'id':newer}]]){
+   expect(()=>InboxPage.fromJson({'items':items,'nextCursor':null,'unreadCount':'2'}),throwsFormatException);
+  }
+ });
+ test('unread count unavailable before retrieval and after uncertain acknowledgement',()async{
+  final client=ApiClient(baseUrl:'https://test.invalid',token:'token',httpClient:MockClient((request)async{
+   if(request.method=='POST')return http.Response('{"error":"unavailable"}',503);
+   return http.Response(jsonEncode({'items':[row()],'nextCursor':null,'unreadCount':'1'}),200);
+  }));
+  final cubit=InboxCubit(InvestorApi(client),current:()=>true);
+  addTearDown(client.close);addTearDown(cubit.close);
+  expect(cubit.state.unreadCount,isNull);
+  await cubit.refresh();
+  expect(cubit.state.unreadCount,'1');
+  await cubit.markRead(id);
+  expect(cubit.state.unreadCount,isNull);
+  expect(cubit.state.items.single.readAt,isNull);
+  expect(cubit.state.error,isNotNull);
+ });
  test('invalid cursor rejected',(){
   expect(()=>InboxPage.fromJson({'items':[row()],'nextCursor':'bad','unreadCount':'1'}),throwsFormatException);
  });
@@ -111,7 +138,7 @@ void main(){
   await cubit.refresh();
   expect(cubit.state.items,isEmpty);
   expect(cubit.state.cursor,isNull);
-  expect(cubit.state.unreadCount,'0');
+  expect(cubit.state.unreadCount,isNull);
   expect(cubit.state.error,isNotNull);
  });
  test('known notice label is used and an unknown code is rejected',(){

@@ -292,6 +292,7 @@ class InvestorStrings {
   String allocation(String value) => 'Allocation: $value';
   String contribution(String value) => 'Contribution: $value';
   String holdingRevision(String value) => 'Holding revision: $value';
+  String get unreadCountUnavailable => 'Unread count unavailable';
   String unread(String value) => 'Unread: $value';
   String delivered(String value) => 'Delivered: $value';
   String applicationRevision(String value) => 'Application · Revision $value';
@@ -980,6 +981,25 @@ class InvestorStrings {
       'Current funding or eligibility changed';
   String get originalTermsAreNotAvailable =>
       'Original terms are not available in the current response. Current listing terms are not substituted.';
+  String get myDocuments => 'My documents';
+  String get myDocuments2 =>
+      'My documents';
+  String get refreshDocuments =>
+      'Refresh documents';
+  String get unableToLoadDocumentsRefresh =>
+      'Unable to load documents. Refresh or sign in again.';
+  String get showingUpToRecordedDocuments =>
+      'Showing up to 100 recorded documents. Additional records may exist.';
+  String get allCategories =>
+      'All categories';
+  String get noMatchingRecordedDocuments =>
+      'No matching recorded documents.';
+  String recordedStatus(String a) =>
+      'Recorded status: $a';
+  String created(String a) =>
+      'Created: $a';
+  String documentReference(String a) =>
+      'Document reference: $a';
 }
 
 class _InvestorStringsDelegate extends LocalizationsDelegate<InvestorStrings> {
