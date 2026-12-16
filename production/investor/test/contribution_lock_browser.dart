@@ -68,7 +68,7 @@ void main() {
     addTearDown(second.close);
     final frame = _document.createElement('iframe');
     _document.body.appendChild(frame);
-    addTearDown(frame.remove);
+    addTearDown(() => frame.remove());
     final entered = Completer<bool>(), finish = Completer<void>();
     Future<JSBoolean> hold(JSObject? lock) async {
       entered.complete(lock != null);
