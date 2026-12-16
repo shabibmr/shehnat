@@ -22,6 +22,7 @@ import 'demo/demo_controls.dart';
 import 'demo/demo_app.dart';
 import 'demo/demo_stores.dart';
 import 'features/documents/pick_file.dart';
+import 'features/profile/presentation/local_appearance_preferences.dart';
 import 'features/withdrawal/data/withdrawal_data.dart';
 import 'participation/data.dart';
 import 'participation/submission.dart';
@@ -60,6 +61,8 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
   late final SessionRepository _repository;
   DemoSettings? _demoSettings;
   bool _demoActive = false;
+  bool _mintAppearance = false;
+  static const _appearanceKey = 'investor.appearance.mint';
   int _demoRun = 0;
   late final AuthBloc _auth;
   late final InvestorRouter _router;
@@ -80,6 +83,7 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     _demoSettings = widget.demo == null ? context.read<DemoSettings?>() : null;
+    _mintAppearance = _demoSettings?.prefs.getBool(_appearanceKey) ?? false;
     _repository = widget.sessionRepository ??
         (devTokenEnabled ? ApiSessionRepository(baseUrl: apiBaseUrl, tokenStore: SecureTokenStore()) : const UnconfiguredSessionRepository());
     _auth = AuthBloc(_repository);
@@ -224,6 +228,23 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
     _auth.add(const AuthSignOutRequested());
   }
 
+  void _setAppearance(bool mint) {
+    if (_mintAppearance == mint) return;
+    setState(() => _mintAppearance = mint);
+    final prefs = _demoSettings?.prefs;
+    if (prefs != null) {
+      unawaited(_persistAppearance(mint));
+    }
+  }
+
+  Future<void> _persistAppearance(bool mint) async {
+    try {
+      await _demoSettings?.prefs.setBool(_appearanceKey, mint);
+    } catch (_) {
+      // Display preference only; never alter an account or financial scope.
+    }
+  }
+
   @override
   void dispose() {
     _accessRefreshTimer?.cancel();
@@ -255,6 +276,10 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
     }
     return MultiRepositoryProvider(
     providers: [
+      RepositoryProvider<LocalAppearancePreferences>.value(
+        value: LocalAppearancePreferences(mint: _mintAppearance,
+          onChanged: _setAppearance),
+      ),
       RepositoryProvider<SessionRepository>.value(value: _repository),
       RepositoryProvider<PendingStore>.value(value: widget.pendingStore),
       RepositoryProvider<InvestorApi>.value(value: _api.api),
@@ -276,7 +301,8 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
         title: InvestorStrings.of(context).shehnat,
         localizationsDelegates: const [InvestorStrings.delegate],
         supportedLocales: const [Locale('en')],
-        theme: shehnatTheme(),
+        theme: shehnatTheme(mint: _mintAppearance),
+        locale: const Locale('en'),
         routerConfig: _router.router,
         builder: widget.builder,
       )),

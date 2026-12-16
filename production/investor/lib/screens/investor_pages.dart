@@ -9,6 +9,7 @@ export 'package:shehnat_investor/features/documents/presentation/document_invent
 export 'package:shehnat_investor/features/equity/presentation/equity_pages.dart';
 import 'package:shehnat_investor/demo/demo_controls.dart';
 import 'package:shehnat_investor/features/profile/presentation/profile_details.dart';
+import 'package:shehnat_investor/features/profile/presentation/local_appearance_preferences.dart';
 import 'package:shehnat_investor/features/access/presentation/bloc/access_bloc.dart';
 import 'package:shehnat_investor/features/access/presentation/bloc/access_event.dart';
 import 'package:shehnat_investor/features/access/presentation/bloc/access_state.dart';
@@ -102,11 +103,13 @@ class ProfilePage extends StatelessWidget {
       purpose: InvestorStrings.of(context).screenPurpose(screen.id),
       children: [
         const SizedBox(height: 12),
+        ShehnatHeading('Identity and verification'),
         BlocBuilder<AccessBloc,AccessState>(builder:(context,access)=>StatusLine(label:
           access is AccessReady?InvestorStrings.of(context).identityVerification(registrationStatusLabel(access.party.kycStatus)):
           access is AccessLoading?InvestorStrings.of(context).loadingVerificationStatus:InvestorStrings.of(context).verificationStatusUnavailable)),
         ScreenButton(label:InvestorStrings.of(context).refreshVerification,onPressed:()=>context.read<AccessBloc>().add(const AccessRefreshRequested())),
         const ShehnatPanel(child: ProfileDetails()),
+        const LocalAppearancePanel(),
         if (context.read<DemoEntry?>() case final entry?)
           ShehnatPanel(child: SwitchListTile(
             key: const Key('demo-mode-switch'),
@@ -124,6 +127,7 @@ class ProfilePage extends StatelessWidget {
             onChanged: (enabled) { if (!enabled) demo.exit(); },
           )),
         const SizedBox(height: ShehnatSpace.space2),
+        ShehnatHeading('Account services'),
         if(context.watch<AccessBloc>().state.canOpenWalletCommands)
           ScreenButton(label:InvestorStrings.of(context).bankAccounts,illustration:ShehnatArt.bank,onPressed:()=>context.push('/profile/bank-accounts')),
         ScreenButton(label:InvestorStrings.of(context).notifications,illustration:ShehnatArt.notification,onPressed:()=>context.push('/profile/notifications')),
@@ -142,6 +146,7 @@ class ProfilePage extends StatelessWidget {
             label: InvestorStrings.of(context).equityDashboard, illustration: ShehnatArt.portfolio,
             onPressed: () => context.push('/profile/equity'),
           ),
+        ShehnatHeading('Session'),
         if (context.read<DemoControls?>() case final demo?) ...[
           ScreenButton(
             label: InvestorStrings.of(context).resetDemo,

@@ -44,7 +44,7 @@ Use existing Light/Mint tokens, original PNG and Dimensions geometry. Transparen
 | UX-09 | Investment journeys | Implementation candidate; exact-head acceptance pending |
 | UX-10 | Wallet | Implementation candidate; exact-head acceptance pending |
 | UX-11 | Notifications and activity | Implementation candidate; exact-head acceptance pending |
-| UX-12 | You and local preferences | Partial candidate; profile shell and preferences pending |
+| UX-12 | You and local preferences | Implementation candidate; exact-head acceptance pending |
 | UX-13 | Equity | Pending |
 | UX-14 | Guide and learning | Pending |
 | UX-15 | Simulator and demo | Pending |
@@ -210,3 +210,5 @@ UX-11 bounded owner authorization #188/7771131859; notified #163/7771133134, #13
 ## UX-12 — You and local preferences (partial candidate)
 
 Reviewed actual ProfilePage, ProfileDetails, ProfileRepository and ProfileState, English-only locale registration and fixed theme in app.dart. Independent profile presentation now groups existing read-only identity fields with an illustrated local hide/show control, scoped to the current ProfileBloc. Existing display-name versioned command, refresh, receipt and access checks remain unchanged; no server preference or identity change. One candidate route regression covers local privacy and zero profile mutations. Existing shared ProfilePage in screens/investor_pages.dart overlaps #163/#144. Profile-shell organization and actual local appearance/language preferences still need coordinated implementation and review. English-only approval constraint retained; no unsupported language or theme claimed. UX-12 remains partial; UX-13–18 pending. Engineering execution outstanding.
+
+UX-12 bounded owner authorization #188/7771223381; notified #163/7771224243 and #144/7771225206. Refreshed active PR write sets. ProfilePage groups existing verification, local appearance, account services and session actions without changing callbacks or access predicates. LocalAppearancePanel selects actual Light/Mint theme via existing shehnatTheme(mint:...), with English fixed as the sole supported locale. Preference stored under independent device key investor.appearance.mint using existing live DemoRoot preference dependency; injected/test/demo app without that dependency uses session-local display state only. No demo prefix or financial store edits; no identity or API mutation. Added theme-switch/no-command regression. UX-12 integrated candidate; persistence failure handling and actual device/engineering acceptance remain to verify. UX-02 shared package untouched.
