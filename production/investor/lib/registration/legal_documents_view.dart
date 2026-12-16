@@ -1,3 +1,6 @@
+import 'package:shehnat_ui/shehnat_ui.dart';
+import 'package:shehnat_investor/widgets/investor_feedback.dart';
+import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_investor/api/api_client.dart';
@@ -5,6 +8,7 @@ import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_b
 import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_event.dart';
 import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_state.dart';
 import 'legal_documents.dart';
+import 'legal_consent_history.dart';
 
 /// Read-only preview; acceptance is persisted exclusively by KYC submission.
 class LegalDocumentsView extends StatelessWidget {
@@ -16,7 +20,10 @@ class LegalDocumentsView extends StatelessWidget {
       key: ObjectKey(api),
       create: (_) => ReadBloc<LegalDocuments>(() async =>
           LegalDocuments.fromJson(await api.legalDocuments()))..add(const ReadRequested()),
-      child: const _LegalContent(),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const _LegalContent(),
+        LegalConsentHistoryView(key:ObjectKey(api),api:api),
+      ]),
     );
   }
 }
@@ -28,30 +35,30 @@ class _LegalContent extends StatelessWidget {
     builder: (context, state) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Legal documents', style: Theme.of(context).textTheme.titleLarge),
+        ShehnatHeading(InvestorStrings.of(context).legalDocuments),
         const SizedBox(height: 8),
         switch (state) {
-          ReadLoading<LegalDocuments>() => const LinearProgressIndicator(),
-          ReadFailed<LegalDocuments>() => const Text('Unable to load current legal documents.'),
+          ReadLoading<LegalDocuments>() => const InvestorLoading(),
+          ReadFailed<LegalDocuments>() => InvestorNotice(message: InvestorStrings.of(context).unableToLoadCurrentLegal),
           ReadReady<LegalDocuments>(:final value) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (!value.ready) const Text('Required legal documents are unavailable. Verification submission must remain blocked.')
+              if (!value.ready) Text(InvestorStrings.of(context).requiredLegalDocumentsAreUnavailable)
               else ...[
                 for (final doc in value.items)
                   ExpansionTile(
                     title: Text(doc.title),
-                    subtitle: Text('Revision ${doc.revision} · ${doc.accepted ? "Accepted" : "Not yet accepted"}'),
+                    subtitle: Text(InvestorStrings.of(context).revisionWithStatus('${doc.revision}', doc.accepted ? "Accepted" : "Not yet accepted")),
                     children: [Padding(padding: const EdgeInsets.all(12), child: SelectableText(doc.body))],
                   ),
-                Text(value.accepted ? 'Current versions accepted on the server.' :
-                  'Acceptance is recorded only when your complete identity verification application is submitted.'),
+                Text(value.accepted ? InvestorStrings.of(context).currentVersionsAcceptedOnThe :
+                  InvestorStrings.of(context).acceptanceIsRecordedOnlyWhen),
               ],
             ],
           ),
         },
         TextButton(onPressed: () => context.read<ReadBloc<LegalDocuments>>().add(const ReadRequested()),
-          child: const Text('Refresh legal documents')),
+          child: Text(InvestorStrings.of(context).refreshLegalDocuments)),
       ],
     ),
   );

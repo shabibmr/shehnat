@@ -5,13 +5,14 @@ import {Card,ErrorNote,Loading} from './ui';
 import {humanize,usd} from '../lib/format';
 import {restrictionTypes,validReason,validVersion,validName,validCategory,positiveExposure,settingExposure} from '../lib/masterPolicy';
 
+type RestrictionType=typeof restrictionTypes[number];
 function Editor({kind}:{kind:MasterKind}){
  const qc=useQueryClient(),[offset,setOffset]=useState(0);
  const q=useQuery({queryKey:['master-data',kind,offset],queryFn:()=>api.masterData(kind,offset),retry:false});
  const countries=useQuery({queryKey:['master-countries'],queryFn:api.countries,enabled:kind==='country-restrictions'});
- const [edit,setEdit]=useState<MasterRow|null>(null),[name,setName]=useState(''),[code,setCode]=useState(''),[parent,setParent]=useState(''),[sort,setSort]=useState('0'),[active,setActive]=useState(true),[country,setCountry]=useState(''),[restriction,setRestriction]=useState('all'),[reason,setReason]=useState('');
+ const [edit,setEdit]=useState<MasterRow|null>(null),[name,setName]=useState(''),[code,setCode]=useState(''),[parent,setParent]=useState(''),[sort,setSort]=useState('0'),[active,setActive]=useState(true),[country,setCountry]=useState(''),[restriction,setRestriction]=useState<RestrictionType>('all'),[reason,setReason]=useState('');
  const reset=(row:MasterRow|null=null)=>{setEdit(row);setName(row?.name??'');setCode(row?.code??'');setParent(row?.parent_id??'');setSort(String(row?.sort_order??0));setActive(row?.is_active??true);setCountry('');setRestriction('all');setReason('');};
- const category=kind==='product-categories',blocked=kind==='country-restrictions';
+ const category=kind==='product-categories'||kind==='expense-categories',blocked=kind==='country-restrictions';
  const current=edit?q.data?.items.find(r=>r.id===edit.id):undefined;
  const stale=!!edit&&(!current||current.version!==edit.version);
  const valid=validReason(reason)&&(!edit||validVersion(edit.version))&&!stale&&(blocked?(edit? !edit.revoked_at:!!country&&restrictionTypes.some(x=>x===restriction)):category?validCategory(code,name,sort,parent,edit?.id):validName(name,200));
@@ -19,7 +20,7 @@ function Editor({kind}:{kind:MasterKind}){
   if(!valid)throw new Error('Check the current version and required fields.');
   if(blocked)return edit?api.revokeCountry(edit.id,edit.version,reason.trim()):api.blockCountry({countryId:country,restrictionType:restriction,reason:reason.trim()});
   const body={...(edit?{id:edit.id,version:edit.version}:{}),name:name.trim(),active,reason:reason.trim()};
-  return category?api.saveCategory({...body,code,sortOrder:Number(sort),...(parent?{parentId:parent}:{})}):api.saveGoods(body);
+  return category?api.saveCategory({...body,code,sortOrder:Number(sort),...(parent?{parentId:parent}:{})},kind):api.saveGoods(body);
  },onSuccess:()=>reset(),onSettled:async()=>{await qc.invalidateQueries({queryKey:['master-data',kind]});await qc.invalidateQueries({queryKey:['categories']});}});
  const busy=q.isFetching||mutation.isPending;
  return <Card title={humanize(kind)}>
@@ -36,7 +37,7 @@ function Editor({kind}:{kind:MasterKind}){
     {blocked?(edit?<p>Revoke {humanize(edit.restriction_type)} restriction for {countries.data?.items.find(c=>c.id===edit.country_id)?.name??edit.country_id}?</p>:<>
     <label className="field"><span className="label">Country</span><select value={country} onChange={e=>setCountry(e.target.value)}><option value="">Select country</option>{countries.data?.items.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
     {countries.error&&<ErrorNote error={countries.error}/>}
-    <label className="field"><span className="label">Restriction scope</span><select value={restriction} onChange={e=>setRestriction(e.target.value)}>{restrictionTypes.map(t=><option key={t} value={t}>{humanize(t)}</option>)}</select></label></>):<>
+    <label className="field"><span className="label">Restriction scope</span><select value={restriction} onChange={e=>{const value=restrictionTypes.find(t=>t===e.target.value);if(value)setRestriction(value)}}>{restrictionTypes.map(t=><option key={t} value={t}>{humanize(t)}</option>)}</select></label></>):<>
     <label className="field"><span className="label">Name</span><input value={name} maxLength={category?100:200} onChange={e=>setName(e.target.value)}/></label>
     {category&&<><label className="field"><span className="label">Code (immutable after creation)</span><input value={code} disabled={!!edit} maxLength={30} onChange={e=>setCode(e.target.value)}/></label>
     <label className="field"><span className="label">Parent category</span><select value={parent} onChange={e=>setParent(e.target.value)}><option value="">None</option>{parent&&!q.data.items.some(r=>r.id===parent&&r.is_active)&&<option value={parent}>{parent} (existing parent)</option>}{q.data.items.filter(r=>r.id!==edit?.id&&r.is_active).map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
@@ -64,4 +65,4 @@ function ExposureEditor({setting}:{setting:Setting|undefined}){
  <button type="submit" className="btn btn-primary" disabled={!cents||!validReason(reason)||stale||mutation.isPending}>Save exposure</button>
  </form>}{mutation.error&&<ErrorNote error={mutation.error}/>}</Card>;
 }
-export function MasterDataEditor({setting}:{setting:Setting|undefined}){return <><ExposureEditor setting={setting}/><Editor kind="country-restrictions"/><Editor kind="prohibited-goods"/><Editor kind="product-categories"/></>;}
+export function MasterDataEditor({setting}:{setting:Setting|undefined}){return <><ExposureEditor setting={setting}/><Editor kind="country-restrictions"/><Editor kind="prohibited-goods"/><Editor kind="product-categories"/><Editor kind="expense-categories"/></>;}

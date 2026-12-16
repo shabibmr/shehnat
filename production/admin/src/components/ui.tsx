@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { errorMessage } from '../api/client';
+import { errorMessage, supportReport } from '../api/client';
 import type { DecisionAction } from '../api/endpoints';
 import { useDraft } from '../lib/draft';
 import { humanize } from '../lib/format';
@@ -42,9 +42,21 @@ export function Loading({ label = 'Loading' }: { label?: string }) {
 }
 
 export function ErrorNote({ error }: { error: unknown }) {
+  const [showReport, setShowReport] = useState(false);
   return (
-    <div className="status status-danger" role="alert">
-      <span className="status-word">Error</span> {errorMessage(error)}
+    <div className="status status-danger">
+      <span role="alert">
+        <span className="status-word">Error</span> {errorMessage(error)}
+      </span>{' '}
+      <button type="button" className="btn btn-secondary btn-sm" aria-expanded={showReport} onClick={() => setShowReport(v => !v)}>
+        {showReport ? 'Hide support reference' : 'Show support reference'}
+      </button>
+      {showReport && (
+        <label className="field">
+          <span className="label">Copy this reference when contacting support</span>
+          <input readOnly value={supportReport(error)} onFocus={e => e.currentTarget.select()} />
+        </label>
+      )}
     </div>
   );
 }

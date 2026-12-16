@@ -1,0 +1,2 @@
+# Participant comment history
+GET /api/v1/applications/:id/comments with bounded UUID pagination. Active customer and application ownership verified in SQL; internal comments, staff identity and other application comments excluded. Only participant-visible text and own-author boolean returned. Same onboarding capability as existing POST; no new staff or raw-table grant. 102 provisional, coordinate against applied inventory and other branches. SQL regression authored, not executed. Staff comment policy and API generation remain pending.

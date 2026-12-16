@@ -20,6 +20,7 @@ test('BE-17 restricted HTTP: scoped reads, safe investor projection and concurre
   const shipment='/api/v1/shipments/'+fixture.shipment_id+'/sales';
   const receipt='/api/v1/sales/'+fixture.sale_id+'/receipts';
   const managerRead=await call('GET',shipment,manager);assert.equal(managerRead.statusCode,200,managerRead.body);
+  assert.deepEqual(managerRead.json(),(await runtime.query('SELECT public.sale_read($1,$2) result',[fixture.manager_id,fixture.shipment_id])).rows[0].result);
   assert.equal(managerRead.json().sale.receivedCents,'40000');
   assert.equal((await call('GET',shipment,investor)).statusCode,403);
   assert.equal((await call('GET',receipt,investor)).statusCode,403);
@@ -32,6 +33,7 @@ test('BE-17 restricted HTTP: scoped reads, safe investor projection and concurre
   const summary='/api/v1/staff/listings/'+fixture.listing_id+'/sales-summary';
   const financeRead=await call('GET',summary,finance);
   assert.equal(financeRead.statusCode,200,financeRead.body);
+  assert.deepEqual(financeRead.json(),(await runtime.query('SELECT public.sale_listing_reconciliation($1,$2) result',[fixture.finance_id,fixture.listing_id])).rows[0].result);
   assert.equal(financeRead.json().reconciliationStatus,'matched');
   assert.equal(financeRead.json().settlementAuthorized,false);
   assert.equal((await call('GET',summary,investor)).statusCode,403);
@@ -39,6 +41,7 @@ test('BE-17 restricted HTTP: scoped reads, safe investor projection and concurre
   assert.ok(financeRead.json().blockers.includes('shipment_or_collection_open'));
   const perShipment=await call('GET','/api/v1/staff/shipments/'+fixture.shipment_id+'/reconciliation',finance);
   assert.equal(perShipment.statusCode,200,perShipment.body);
+  assert.deepEqual(perShipment.json(),(await runtime.query('SELECT public.sale_shipment_reconciliation($1,$2) result',[fixture.finance_id,fixture.shipment_id])).rows[0].result);
   assert.equal(perShipment.json().shipment.shipmentId,fixture.shipment_id);
   assert.equal(perShipment.json().receivedShipmentSaleCents,'40000');
   const accounts=await call('GET','/api/v1/staff/sale-receiving-accounts',finance);
@@ -48,12 +51,14 @@ test('BE-17 restricted HTTP: scoped reads, safe investor projection and concurre
   assert.equal(shortfalls.statusCode,200,shortfalls.body);assert.deepEqual(shortfalls.json().items,[]);
   const financeReceipts=await call('GET',receipt,finance);
   assert.equal(financeReceipts.statusCode,200,financeReceipts.body);
+  assert.deepEqual(financeReceipts.json(),(await runtime.query('SELECT public.sale_receipt_list($1,$2,$3) result',[fixture.finance_id,fixture.sale_id,0])).rows[0].result);
   assert.ok(financeReceipts.json().items.some(x=>x.receiving_account_ref===fixture.account_ref&&x.evidence_version_id===fixture.evidence_id&&x.payer_name==='Synthetic buyer'));
 
 
   const exceptions='/api/v1/staff/sales/'+fixture.sale_id+'/payment-exceptions';
   const exceptionRead=await call('GET',exceptions,finance);
   assert.equal(exceptionRead.statusCode,200,exceptionRead.body);
+  assert.deepEqual(exceptionRead.json(),(await runtime.query('SELECT public.sale_payment_exception_list($1,$2,$3) result',[fixture.finance_id,fixture.sale_id,0])).rows[0].result);
   assert.equal(exceptionRead.json().items.length,1);
   assert.equal(exceptionRead.json().items[0].excess_cents,'15000');
   assert.equal(exceptionRead.json().items[0].independently_verified,true);

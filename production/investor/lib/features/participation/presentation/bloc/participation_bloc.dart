@@ -1,7 +1,9 @@
+import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/participation/data.dart';
 import 'package:shehnat_investor/participation/submission.dart';
+import 'package:shehnat_investor/participation/contribution_lock.dart';
 
 import 'participation_event.dart';
 import 'participation_state.dart';
@@ -25,6 +27,9 @@ final class ParticipationBloc
   final bool Function() _sessionIsCurrent;
   final bool Function() _canDispatch;
   bool _closing = false;
+  // One command at a time across routes/scopes in the same Dart isolate.
+  // Browser tabs additionally use an origin-scoped exclusive Web Lock.
+  static final _activeCommands = <(String,String)>{};
   static bool _alwaysCurrent() => true;
 
   @override
@@ -43,12 +48,13 @@ final class ParticipationBloc
       return;
     }
     switch (event) {
-      case AmountReviewed(:final amountCents):
+      case AmountReviewed(:final amountCents,:final review):
         if (current.pending != null) return;
-        emit(ParticipationDraft(reviewAmount: amountCents));
+        emit(ParticipationDraft(reviewAmount: amountCents,review:review));
       case RiskAcknowledged(:final accepted):
         emit(ParticipationDraft(
           reviewAmount: current.reviewAmount,
+          review: current.review,
           pending: current.pending,
           accepted: accepted,
           error: current.error,
@@ -73,12 +79,45 @@ final class ParticipationBloc
       return;
     }
 
+    final commandScope = (data.account.id, listingId);
+    if (!_activeCommands.add(commandScope)) {
+      emit(ParticipationDraft(reviewAmount:current.reviewAmount,review:current.review,pending:current.pending,error:InvestorStrings().anotherContributionRequestIsBeing));
+      return;
+    }
+    try {
+      final acquired = await withContributionLock(data.account.id, listingId, () async {
+        if (emit.isDone || _closing || !_sessionIsCurrent() || !_canDispatch()) return;
+        await _confirmLocked(data,current,emit);
+      });
+      if (!acquired && !emit.isDone && !_closing && _sessionIsCurrent()) {
+        emit(ParticipationDraft(reviewAmount:current.reviewAmount,review:current.review,pending:current.pending,error:InvestorStrings().anotherTabIsResolvingThis));
+      }
+    } catch (_) {
+      if (!emit.isDone && !_closing && _sessionIsCurrent()) {
+        emit(ParticipationDraft(reviewAmount:current.reviewAmount,review:current.review,pending:current.pending,error:InvestorStrings().unableToSafelyLockThis));
+      }
+    } finally {
+      _activeCommands.remove(commandScope);
+    }
+  }
+
+  Future<void> _clearIfMatching(String accountId, PendingContribution intent) async {
+    final saved = await _store.read(accountId, listingId);
+    if (saved != null && saved.key == intent.key && saved.amountCents == intent.amountCents && saved.review == intent.review) {
+      await _store.clear(accountId, listingId);
+    }
+  }
+
+  Future<void> _confirmLocked(ParticipationContext data, ParticipationState current, Emitter<ParticipationState> emit) async {
     final amount = current.pending?.amountCents ??
         data.pending?.amountCents ?? current.reviewAmount;
     if (amount == null) return;
     final existing = current.pending ?? data.pending;
-    final intent = existing ??
-        PendingContribution(amountCents: amount, key: newContributionKey());
+    if (existing==null && (current.review==null || current.review!=data.detail.review)) {
+      emit(ParticipationDraft(error:InvestorStrings().approvedTermsChangedReviewThe));
+      return;
+    }
+    final intent = existing ?? PendingContribution(amountCents: amount, key: newContributionKey(),review:current.review);
     emit(ParticipationSubmitting(reviewAmount: amount, pending: intent));
 
     var durable = existing != null;
@@ -89,41 +128,46 @@ final class ParticipationBloc
       // Re-read durable intent before creating or dispatching a new one.
       final saved = await _store.read(data.account.id, listingId);
       savedBeforeDispatch = saved != null;
+      if (existing != null && saved == null) {
+        emit(ParticipationDraft(error:InvestorStrings().theSavedRequestIsNo));
+        return;
+      }
       if (saved != null &&
-          (saved.key != intent.key || saved.amountCents != intent.amountCents)) {
+          (saved.key != intent.key || saved.amountCents != intent.amountCents || saved.review != intent.review)) {
         emit(ParticipationDraft(
           pending: saved,
           reviewAmount: saved.amountCents,
-          error: 'An existing contribution must be reviewed before retrying.',
+          error: InvestorStrings().anExistingContributionMustBe,
         ));
         return;
       }
       if (existing == null && saved == null) {
         if (data.detail.status != 'live' ||
-            !RegExp(r'^[1-9][0-9]*$').hasMatch(amount) ||
+            !RegExp(r'^[1-9][0-9]{0,9}$').hasMatch(amount) ||
             validateContribution(amount, data.wallet.walletBalanceCents,
                 data.detail.remainingCents,
                 data.detail.listing.minimumInvestmentCents) != null) {
           emit(ParticipationDraft(
             reviewAmount: amount,
-            error: 'Review the current funding limits before confirming.',
+            review: intent.review,
+            error: InvestorStrings().reviewTheCurrentFundingLimits,
           ));
           return;
         }
       }
       durable = durable || saved != null;
       retained = durable ? intent : null;
-      await _store.write(data.account.id, listingId, intent);
+      if (saved == null) await _store.write(data.account.id, listingId, intent);
       durable = true;
       retained = intent;
       if (emit.isDone || _closing || !_sessionIsCurrent()) return;
       if (!_canDispatch()) {
-        emit(ParticipationDraft(reviewAmount:amount,pending:intent,error:'Verification or permissions changed. Refresh access before retrying.'));
+        emit(ParticipationDraft(reviewAmount:amount,pending:intent,error:InvestorStrings().verificationOrPermissionsChangedRefresh));
         return;
       }
       dispatched = true;
       final receipt = ContributionReceipt.fromJson(await _api.contribute(
-        listingId, intent.amountCents, idempotencyKey: intent.key,
+        listingId, intent.amountCents, idempotencyKey: intent.key,review:intent.review?.toJson(),
       ));
       if (receipt.contributionId.trim().isEmpty ||
           receipt.journalId.trim().isEmpty) {
@@ -131,24 +175,24 @@ final class ParticipationBloc
       }
       // Cleanup failure cannot invalidate a confirmed server receipt.
       try {
-        await _store.clear(data.account.id, listingId);
+        await _clearIfMatching(data.account.id, intent);
       } catch (_) {}
       if (!emit.isDone && !_closing && _sessionIsCurrent()) {
         emit(ParticipationSucceeded(receipt, intent));
       }
     } catch (error) {
       final definitive = existing == null && savedBeforeDispatch == false && dispatched && error is ApiException &&
-          ((error.status >= 400 && error.status < 500 && error.status != 408) ||
-              error.code == 'financial_execution_disabled');
+          const {'funding_rejected','insufficient_funds','investment_review_changed','financial_execution_disabled'}.contains(error.code);
       if (definitive) {
         try {
-          await _store.clear(data.account.id, listingId);
+          await _clearIfMatching(data.account.id, intent);
           retained = null;
         } catch (_) {}
       }
       if (!emit.isDone && !_closing && _sessionIsCurrent()) {
         emit(ParticipationDraft(
           reviewAmount: amount,
+          review: intent.review,
           pending: retained,
           error: participationError(error),
           accepted: false,

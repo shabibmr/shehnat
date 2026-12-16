@@ -1,3 +1,4 @@
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shehnat_investor/features/access/presentation/bloc/access_bloc.dart';
 import 'package:material_ui/material_ui.dart';
@@ -19,6 +20,7 @@ class AppGoogleRepository extends FakeGoogleRepository {
     SessionAccount(accountId:'account-1',credential:'same-token',providerUid:uid);
 }
 void main(){
+  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
   testWidgets('foreground KYC revocation closes an open wallet command route without deleting recovery intent', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;

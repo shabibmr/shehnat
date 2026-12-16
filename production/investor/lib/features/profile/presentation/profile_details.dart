@@ -1,3 +1,6 @@
+import 'package:shehnat_ui/shehnat_ui.dart';
+import 'package:shehnat_investor/l10n/investor_strings.dart';
+import 'package:shehnat_investor/widgets/investor_feedback.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_investor/api/api_client.dart';
@@ -59,27 +62,27 @@ class _ProfileFormState extends State<_ProfileForm>{
       final address=identity?['address'];
       final mobile=identity?['mobile'];
       return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-        Text('Personal details',style:Theme.of(context).textTheme.titleLarge),
-        if(state.busy)const LinearProgressIndicator(),
-        if(state.message!=null)Text(state.message!,key:const Key('profile-message')),
+        ShehnatHeading(InvestorStrings.of(context).personalDetails),
+        if(state.busy)const InvestorLoading(showLabel:false),
+        if(state.message!=null)Semantics(liveRegion:true,child:Text(state.message!,key:const Key('profile-message'))),
         if(data!=null)...[
           TextField(key:const Key('profile-display-name'),controller:_name,enabled:state.canEdit,maxLength:200,
-            decoration:const InputDecoration(labelText:'Display name')),
-          ScreenButton(label:'Save display name',onPressed:state.canEdit?
+            decoration:InputDecoration(labelText:InvestorStrings.of(context).displayName)),
+          ScreenButton(label:InvestorStrings.of(context).saveDisplayName,onPressed:state.canEdit?
             ()=>context.read<ProfileBloc>().add(ProfileDisplayNameSaved(_name.text)):null),
-          const Text('Verified identity fields are read-only. Use the authorized verification process to request corrections.'),
-          _detail('First name',data.party.firstName),
-          _detail('Last name',data.party.lastName),
-          _detail('Date of birth',identity?['dateOfBirth']),
-          _detail('Nationality',data.countryName(identity?['nationalityId'])),
-          _detail('Country of residence',data.countryName(identity?['residenceId'])),
-          _detail('Mobile',mobile is Map?mobile['value']:null),
-          _detail('Mobile verification',mobile is Map&&mobile['verified']==true?'Verified':'Not verified'),
-          _detail('Address',address is Map?[address['line1'],address['line2'],address['city'],address['region'],address['postalCode']].whereType<String>().where((s)=>s.isNotEmpty).join(', '):null),
-          _detail('Occupation',identity?['occupation']),
-          _detail('Source of funds',identity?['sourceOfFunds']),
+          Text(InvestorStrings.of(context).verifiedIdentityFieldsAreRead),
+          _detail(InvestorStrings.of(context).firstName,data.party.firstName),
+          _detail(InvestorStrings.of(context).lastName,data.party.lastName),
+          _detail(InvestorStrings.of(context).dateOfBirth,identity?['dateOfBirth']),
+          _detail(InvestorStrings.of(context).nationalityLabel,data.countryName(identity?['nationalityId'])),
+          _detail(InvestorStrings.of(context).residenceLabel,data.countryName(identity?['residenceId'])),
+          _detail(InvestorStrings.of(context).mobile,mobile is Map?mobile['value']:null),
+          _detail(InvestorStrings.of(context).mobileVerification,mobile is Map&&mobile['verified']==true?InvestorStrings.of(context).verified:InvestorStrings.of(context).notVerified),
+          _detail(InvestorStrings.of(context).address,address is Map?[address['line1'],address['line2'],address['city'],address['region'],address['postalCode']].whereType<String>().where((s)=>s.isNotEmpty).join(', '):null),
+          _detail(InvestorStrings.of(context).occupation,identity?['occupation']),
+          _detail(InvestorStrings.of(context).sourceOfFunds,identity?['sourceOfFunds']),
         ],
-        ScreenButton(label:'Refresh personal details',onPressed:state.busy?null:()=>context.read<ProfileBloc>().add(const ProfileRefreshRequested())),
+        ScreenButton(label:InvestorStrings.of(context).refreshPersonalDetails,onPressed:state.busy?null:()=>context.read<ProfileBloc>().add(const ProfileRefreshRequested())),
       ]);
     });
 }

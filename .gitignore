@@ -24,3 +24,6 @@ Thumbs.db
 .pub/
 build/
 coverage/
+
+# Local verification reports
+.local-verification/

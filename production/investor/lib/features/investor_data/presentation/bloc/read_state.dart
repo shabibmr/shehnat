@@ -7,8 +7,10 @@ final class ReadLoading<T> extends ReadState<T> {
 }
 
 final class ReadReady<T> extends ReadState<T> {
-  const ReadReady(this.value);
+  const ReadReady(this.value, {this.loadingMore = false, this.pageError});
   final T value;
+  final bool loadingMore;
+  final Object? pageError;
 }
 
 final class ReadFailed<T> extends ReadState<T> {

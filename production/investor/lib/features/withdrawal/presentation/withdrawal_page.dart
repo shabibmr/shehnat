@@ -1,0 +1,137 @@
+import 'package:shehnat_investor/l10n/investor_strings.dart';
+import 'package:shehnat_investor/widgets/investor_feedback.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_bloc/flutter_bloc.dart' show BlocProvider,BlocBuilder,BlocListener,ReadContext,WatchContext;
+import 'package:go_router/go_router.dart';
+import 'package:shehnat_ui/shehnat_ui.dart';
+import 'package:shehnat_investor/api/api_client.dart';
+import 'package:shehnat_investor/features/access/presentation/bloc/access_bloc.dart';
+import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_bloc.dart';
+import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_state.dart';
+import 'package:shehnat_investor/features/investor_data/presentation/financial_scope.dart';
+import 'package:shehnat_investor/money.dart';
+import 'package:shehnat_investor/screens/scaffold_page.dart';
+import '../data/withdrawal_data.dart';
+import 'withdrawal_cubit.dart';
+
+class WithdrawPage extends StatelessWidget {
+  const WithdrawPage({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final api=context.watch<InvestorApi>();
+    final auth=context.read<AuthBloc>();
+    final access=context.read<AccessBloc>();
+    final session=auth.state;
+    if(session is! AuthAuthenticated)return ScaffoldPage(screenId:'WAL-05',title:InvestorStrings.of(context).withdraw,purpose:InvestorStrings.of(context).signInToContinue);
+    return BlocProvider<WithdrawalCubit>(
+      key:ObjectKey(api),
+      create:(_)=>WithdrawalCubit(api,session.account.accountId,const SecureWithdrawalStore(),
+        current:()=>auth.isCurrentSession(session.account),
+        canDispatch:()=>!access.isClosed&&access.state.canOpenWalletCommands)..load(),
+      child:const _WithdrawalForm(),
+    );
+  }
+}
+
+class _WithdrawalForm extends StatefulWidget {
+  const _WithdrawalForm();
+  @override
+  State<_WithdrawalForm> createState()=>_WithdrawalFormState();
+}
+
+class _WithdrawalFormState extends State<_WithdrawalForm> {
+  final _amount=TextEditingController();
+  VerifiedBank? _bank;
+  @override
+  void dispose(){_amount.dispose();super.dispose();}
+
+  Future<void> _review(WithdrawalCubit cubit,WithdrawalData data,VerifiedBank bank) async {
+    final input=_amount.text;
+    String cents;
+    try{cents=validatedWithdrawalAmount(input,data);}
+    catch(_){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(InvestorStrings.of(context).enterAValidUsdAmount)));return;}
+    final approved=await showShehnatConfirmation(context,
+      title:InvestorStrings.of(context).reviewWithdrawalRequest,
+      summary:'${usdFromCents(cents)} to ${bank.label}. The server will place an internal hold if accepted. Approval is required and no external payout is executed here.',
+      cancelLabel:InvestorStrings.of(context).back,
+      confirmLabel:InvestorStrings.of(context).confirmRequest);
+    if(mounted&&approved)await cubit.confirm(bank:bank,input:input);
+  }
+
+  @override
+  Widget build(BuildContext context)=>BlocListener<WithdrawalCubit,WithdrawalState>(
+    listenWhen:(previous,current)=>previous.receipt==null&&current.receipt!=null,
+    listener:(context,state){
+      final scope=context.read<FinancialScope>();
+      if(!scope.isClosed)scope.refreshWalletReads();
+    },
+    child:BlocBuilder<WithdrawalCubit,WithdrawalState>(
+      builder:(context,state){
+        final cubit=context.read<WithdrawalCubit>();
+        final data=state.data;
+        final bank=_bank==null?data?.options.preferredBank:
+          data?.options.banks.where((b)=>b.id==_bank?.id&&b.version==_bank?.version).firstOrNull;
+        final canRequest=data!=null&&data.canRequest&&context.watch<AccessBloc>().state.canOpenWalletCommands;
+        return ScaffoldPage(screenId:'WAL-05',title:InvestorStrings.of(context).withdraw,
+          purpose:InvestorStrings.of(context).requestAnInternalWithdrawalHold,
+          children:[
+            if(state.busy)const InvestorLoading(showLabel:false),
+            if(state.error!=null)InvestorNotice(message:state.error!),
+            if(state.receipt!=null)...[
+              ShehnatCallout(lead:InvestorStrings.of(context).requestRecorded,message:InvestorStrings.of(context).referenceStatusNoExternalPayout(state.receipt!.id, state.receipt!.status)),
+              ScreenButton(label:InvestorStrings.of(context).returnToWallet,onPressed:()=>context.go('/wallet')),
+            ]else if(state.intent!=null)...[
+              ShehnatCallout(lead:InvestorStrings.of(context).savedWithdrawalRequest,message:InvestorStrings.of(context).bankReferenceResolveThisRequest(usdFromCents(state.intent!.amountCents), state.intent!.bankId)),
+              ScreenButton(label:InvestorStrings.of(context).checkRecordedOutcome,onPressed:state.busy?null:cubit.recoverRecorded),
+              ScreenButton(label:InvestorStrings.of(context).retrySavedRequest,onPressed:state.busy?null:()=>cubit.confirm()),
+            ]else if(data!=null)...[
+              Text(InvestorStrings.of(context).availableBalance(usdFromCents(data.wallet.walletBalanceCents))),
+              if(!data.options.enabled)ShehnatCallout(message:InvestorStrings.of(context).withdrawalRequestsAreDisabledBy),
+              if(data.wallet.withdrawalRestricted)ShehnatCallout(message:InvestorStrings.of(context).yourAccountHasAWithdrawal),
+              if(data.options.banks.isEmpty)...[
+                ShehnatCallout(message:InvestorStrings.of(context).noEligibleVerifiedBankAccount),
+                ScreenButton(label:InvestorStrings.of(context).manageBankAccounts,
+                  onPressed:state.busy||!context.watch<AccessBloc>().state.canOpenWalletCommands?null:(){
+                    if(context.read<AccessBloc>().state.canOpenWalletCommands&&cubit.current()){
+                      context.go('/profile/bank-accounts');
+                    }
+                  }),
+              ],
+              if(data.options.hasMoreBanks)
+                ScreenButton(label:InvestorStrings.of(context).loadMoreVerifiedBanks,onPressed:state.busy?null:cubit.loadMoreBanks),
+              DropdownButton<VerifiedBank>(isExpanded:true,value:bank,
+                hint:Text(InvestorStrings.of(context).selectVerifiedBank),
+                items:[for(final b in data.options.banks)DropdownMenuItem(value:b,child:Text(b.isDefault==true?'${b.label} · Default':b.label,maxLines:2,overflow:TextOverflow.ellipsis))],
+                onChanged:canRequest&&!state.busy?(b)=>setState(()=>_bank=b):null),
+              TextField(controller:_amount,enabled:canRequest&&!state.busy,
+                keyboardType:const TextInputType.numberWithOptions(decimal:true),
+                decoration:InputDecoration(labelText:InvestorStrings.of(context).amountUsd)),
+              ScreenButton(label:InvestorStrings.of(context).reviewRequest,onPressed:canRequest&&!state.busy&&bank!=null?()=>_review(cubit,data,bank):null),
+            ],
+            ScreenButton(label:InvestorStrings.of(context).refreshWithdrawalInformation,onPressed:state.busy?null:cubit.load),
+            if(data!=null)...[
+              Text(InvestorStrings.of(context).withdrawalHistory),
+              if(data.history.items.isEmpty)Text(InvestorStrings.of(context).noRecordedWithdrawals),
+              for(final item in data.history.items)
+                ShehnatPanel(title:usdFromCents(item.amountCents),child:Column(
+                  crossAxisAlignment:CrossAxisAlignment.start,
+                  children:[Text(InvestorStrings.of(context).statusHold(item.status, item.holdStatus)),
+                    Text(item.statusExplanation),
+                    Text('${item.bankName??InvestorStrings.of(context).bankFallback} ${item.lastFour??''}'),Text(item.createdAt),SelectableText(item.id),
+                    if(item.payoutJournalId!=null)...[
+                      Text(InvestorStrings.of(context).bankTransferRecorded('${item.payoutSentOn}')),
+                      Text(InvestorStrings.of(context).independentlyConfirmed('${item.payoutConfirmedAt}')),
+                      SelectableText(InvestorStrings.of(context).postedPayoutJournal('${item.payoutJournalId}')),
+                      Text(InvestorStrings.of(context).recordedPayoutConfirmationNotAn),
+                    ]],
+                )),
+              if(data.history.canLoadMore)
+                ScreenButton(label:InvestorStrings.of(context).loadOlderWithdrawals,onPressed:state.busy?null:cubit.loadMore)
+              else if(data.history.hasMore)
+                Text(InvestorStrings.of(context).historyLimitReachedRefreshTo),
+            ],
+          ]);
+      },
+    ),
+  );
+}

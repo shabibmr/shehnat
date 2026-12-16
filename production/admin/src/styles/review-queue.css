@@ -1,0 +1,10 @@
+/* Existing semantic tokens; no per-feature palette or font. */
+.review-queue-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  align-items: end;
+  gap: var(--space-2);
+}
+.review-queue-filters .field { min-inline-size: 0; margin: 0; }
+.review-queue-count { grid-column: 1 / -1; margin: 0; overflow-wrap: anywhere; }
+.review-queue-id { overflow-wrap: anywhere; unicode-bidi: isolate; }

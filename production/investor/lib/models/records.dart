@@ -1,3 +1,5 @@
+import 'package:shehnat_investor/features/wallet_statement/domain/statement_totals.dart';
+import 'package:shehnat_investor/features/wallet_statement/data/statement_totals_reader.dart';
 import 'package:shehnat_investor/models/json_read.dart';
 
 /// `GET /api/v1/me`. Account state and KYC state stay on [Party].
@@ -35,6 +37,7 @@ class Party {
     required this.status,
     required this.kycStatus,
     required this.version,
+    this.equityEligible = false,
   });
 
   factory Party.fromJson(Map<String, dynamic> json) {
@@ -47,6 +50,7 @@ class Party {
       status: reqString(json, 'status'),
       kycStatus: reqString(json, 'kyc_status'),
       version: reqInt(json, 'version'),
+      equityEligible: json['equity_eligible'] == true,
     );
   }
 
@@ -57,6 +61,7 @@ class Party {
   final String? preferredLanguage;
   final String status;
   final String kycStatus;
+  final bool equityEligible;
   final int version;
 }
 
@@ -268,11 +273,21 @@ class WalletSnapshot {
   });
 
   factory WalletSnapshot.fromJson(Map<String, dynamic> json) {
+    final currency = reqString(json, 'currency');
+    final wallet = reqCents(json, 'walletBalanceCents');
+    final withdrawal = reqCents(json, 'withdrawalHoldCents');
+    final compliance = reqCents(json, 'complianceHoldCents');
+    // Migration 004 restricts these accounts to USD and forbids negative
+    // balances. Never display or use a contradictory financial projection.
+    if (currency != 'USD' ||
+        [wallet, withdrawal, compliance].any((v) => BigInt.parse(v) < BigInt.zero)) {
+      throw const FormatException('Invalid wallet balance projection');
+    }
     return WalletSnapshot(
-      currency: reqString(json, 'currency'),
-      walletBalanceCents: reqCents(json, 'walletBalanceCents'),
-      withdrawalHoldCents: reqCents(json, 'withdrawalHoldCents'),
-      complianceHoldCents: reqCents(json, 'complianceHoldCents'),
+      currency: currency,
+      walletBalanceCents: wallet,
+      withdrawalHoldCents: withdrawal,
+      complianceHoldCents: compliance,
       withdrawalRestricted: reqBool(json, 'withdrawalRestricted'),
       financialExecutionEnabled: reqBool(json, 'financialExecutionEnabled'),
     );
@@ -313,7 +328,8 @@ class WalletTransaction {
 }
 
 class WalletTransactions {
-  const WalletTransactions({required this.items, required this.nextCursor});
+  const WalletTransactions({required this.items, required this.nextCursor, this.totals});
+  final StatementTotals? totals;
 
   factory WalletTransactions.fromJson(Map<String, dynamic> json) {
     final cursor = json.containsKey('nextCursor') ? json['nextCursor'] : null;
@@ -322,6 +338,7 @@ class WalletTransactions {
     }
     return WalletTransactions(
       items: reqItems(json, WalletTransaction.fromJson),
+      totals: json.containsKey('summary') ? readStatementTotals(asMap(json['summary'])) : null,
       nextCursor: cursor as String?,
     );
   }

@@ -1,3 +1,5 @@
+import { ShipmentOperations } from '../components/ShipmentOperations';
+import { ListingFundingReview } from '../components/ListingFundingReview';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router';
 import { api } from '../api/endpoints';
@@ -17,7 +19,7 @@ export function ListingDetailPage() {
         </Link>
       }
     >
-      {q.isPending ? <Loading /> : q.error ? <ErrorNote error={q.error} /> : <>{q.data.shareholder?.shareholderListing&&<Card title="Shareholder review"><Status value="shareholder_listing"/>{q.data.shareholder.managerShareholder&&<p>Deal Broker: Shareholder</p>}<p>{q.data.shareholder.waiverRequested?(q.data.shareholder.financialExecutionEnabled?'Waiver authorized · not funded':'Waiver authorized · execution blocked'):'Deposit waiver not requested'}</p></Card>}{q.data.approvedShareholder&&<Card title="Approved Shareholder terms"><Status value="shareholder_listing"/><p>{q.data.approvedShareholder.deposit_waived?'Deposit waived · locked':'Deposit required · locked'}</p>{q.data.approvedShareholder.deposit_waived&&<><p>Stand-in: {(q.data.approvedShareholder.stand_in_bps??0)/100}%</p><p>Treasury principal: {usd(q.data.approvedShareholder.stand_in_cents)}</p><p>{q.data.approvedShareholder.stand_in_refunded?'Treasury contribution refunded':q.data.approvedShareholder.stand_in_funded?'Treasury contribution recorded':'Treasury contribution not recorded'}</p></>}</Card>}<ListingPlanView detail={q.data} /></>}
+      {q.isPending ? <Loading /> : q.error ? <ErrorNote error={q.error} /> : <>{q.data.shareholder?.shareholderListing&&<Card title="Shareholder review"><Status value="shareholder_listing"/>{q.data.shareholder.managerShareholder&&<p>Deal Broker: Shareholder</p>}<p>{q.data.shareholder.waiverRequested?(q.data.shareholder.financialExecutionEnabled?'Waiver authorized · not funded':'Waiver authorized · execution blocked'):'Deposit waiver not requested'}</p></Card>}{q.data.approvedShareholder&&<Card title="Approved Shareholder terms"><Status value="shareholder_listing"/><p>{q.data.approvedShareholder.deposit_waived?'Deposit waived · locked':'Deposit required · locked'}</p>{q.data.approvedShareholder.deposit_waived&&<><p>Stand-in: {(q.data.approvedShareholder.stand_in_bps??0)/100}%</p><p>Treasury principal: {usd(q.data.approvedShareholder.stand_in_cents)}</p><p>{q.data.approvedShareholder.stand_in_refunded?'Treasury contribution refunded':q.data.approvedShareholder.stand_in_funded?'Treasury contribution recorded':'Treasury contribution not recorded'}</p></>}</Card>}<ListingPlanView detail={q.data} /><ListingFundingReview listingId={q.data.listing.id} status={q.data.listing.status}/>{q.data.listing.status==='live'&&q.data.shipments?.map(shipment=><ShipmentOperations key={shipment.id} shipment={shipment}/>)}</>}
     </Page>
   );
 }

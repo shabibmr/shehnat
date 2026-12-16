@@ -1,65 +1,39 @@
-# Investor app API
+# Investor API in the current application
 
-Client: `production/investor`. Server: `production/backend`, prefix `/api/v1`.
+The Flutter client calls `production/backend` under `/api/v1`. Firebase Google sign-in supplies a Firebase ID token as `Authorization: Bearer`. The backend verifies issuer, audience and account eligibility. Firebase owns authentication and token refresh. Server errors carry `code` and optionally `requestId`; the app shows a bounded support reference where available.
 
-Sign-in is an OIDC access token sent as `Authorization: Bearer`. The provider is not selected. There is no Shehnat password or OTP route.
+The paths below are relative to `/api/v1`. The client inventory is [endpoints.dart](../lib/api/endpoints.dart).
 
-Money fields are integer cent strings. Contribution calls send `Idempotency-Key`. Errors are `{ "code", "requestId" }`.
-
-Staff, Deal Broker and treasury-admin routes are not used by this app.
-
-## Live
-
-These routes exist on the server today.
-
-| Method | Path | Screen | Notes |
-|---|---|---|---|
-| GET | `/api/v1/meta/countries` | Register, KYC | Public |
-| GET | `/api/v1/meta/categories` | Shipments | Public |
-| GET | `/api/v1/meta/listing-options` | Shipment detail | Signed-in customer. Stage names and rule versions |
-| POST | `/api/v1/auth/register` | Register | Body `firstName`, `displayName`. Requires a verified OIDC email |
-| GET | `/api/v1/me` | Session | Account, party id, permissions |
-| GET | `/api/v1/me/party` | Profile, KYC | Includes `kyc_status` and `version` |
-| PATCH | `/api/v1/me/party` | Profile | Body `displayName`, `version` |
-| GET | `/api/v1/me/applications` | KYC status | Own applications |
-| POST | `/api/v1/me/applications` | KYC | Body `applicationType`: `identity_kyc` |
-| POST | `/api/v1/me/applications/:id/submit` | KYC | Identity fields plus two document version ids |
-| GET | `/api/v1/me/documents` | KYC | Own document metadata |
-| POST | `/api/v1/me/documents` | KYC | PDF, JPEG or PNG, max 5 MiB, base64. Fails closed without the scanner |
-| GET | `/api/v1/listings` | Home, Shipments | Approved investors only. Live listings, summary fields |
-| GET | `/api/v1/listings/:id/funding` | Shipment detail, Invest | Target, raised, remaining, manager deposit |
-| POST | `/api/v1/listings/:id/contributions` | Invest | Body `amountCents`. `Idempotency-Key` required. `503 financial_execution_disabled` while the gate is closed |
-| GET | `/api/v1/me/wallet` | Wallet | `walletBalanceCents`, holds, `withdrawalRestricted` |
-| GET | `/api/v1/me/wallet/transactions` | Wallet | Query `limit`, `before`. `Cache-Control: no-store` |
-
-### Participation read endpoints
-
-| Method | Path | Contract |
+| Workflow | Method and path | Current contract |
 |---|---|---|
-| GET | `/api/v1/listings/:id` | Approved listing fields, country labels, immutable version/rule references, funding raised/remaining. Eligible investors may view live listings; existing investor contributors may view their approved terms. No uploaded evidence or counterpart identity. |
-| GET | `/api/v1/me/portfolio` | Own investor contributions grouped by listing/version. `items`, `hasMore`; latest 100 positions. Values are cent strings, not account-wide return figures. |
-| GET | `/api/v1/me/portfolio/:id` | Own aggregate, `contributions` (latest 100), own journal references and `hasMore`. Other users' positions return 404. |
+| Sign-in, registration | GET `/auth/registration-eligibility`, POST `/auth/register`, GET `/me` | Registration uses a verified identity and server eligibility. `/me` supplies the account, party and permissions. |
+| Profile | GET, PATCH `/me/party` | Own profile, access status and eligible equity flag. Profile updates are versioned. |
+| Reference data | GET `/meta/countries`, `/meta/categories`, `/meta/listing-options` | Countries and categories are public. Listing options require an authorized session. |
+| KYC | GET, POST `/me/applications`, POST `/me/applications/:id/submit` | Own applications and versioned submission, including configured legal-document IDs and evidence references. |
+| KYC evidence and policy | GET `/me/kyc/evidence`, `/me/kyc/profile`, `/me/kyc/legal-documents`; GET, POST `/me/documents` | Own recoverable evidence, profile and active legal documents. Upload accepts PDF/JPEG/PNG up to 5 MiB and requires configured scanning. Separate generic consent APIs exist in the backend; the Investor KYC UI uses its submission contract. |
+| KYC review comments | GET `/applications/:id/comments?limit=50&before=<comment UUID>` | Own application only; participant-visible body, own-author flag, time and bounded descending cursor. Read-only UI; internal staff notes and identities excluded. |
+| Legal consent history | GET `/me/consents?limit=50&before=<receipt UUID>` | Own immutable acceptance receipts (document ID, code, locale, revision, content hash, server acceptance timestamp). Read only; historical document bodies and separate agreement/signature policy remain outstanding. |
+| Discovery | GET `/listings`, `/listings/:id`, `/listings/:id/funding` | Authorized listing, approved terms and figures; no uploaded counterparty evidence. |
+| Participation | POST `/listings/:id/contributions` | Exact `amountCents` string, immutable approval version/rule and risk acknowledgment for new writes, with `Idempotency-Key`. The server enforces funding capability, eligibility and exact posting. |
+| Portfolio, progress and returns | GET `/me/portfolio`, `/me/portfolio/:listingId`, `/listings/:id/progress`, `/me/returns`, `/me/returns/summary` | Own data. The app pins historical holdings to `versionId` and uses `snapshot` fingerprints on additional portfolio/holding/return pages. Changed projections require refresh. Posted returns expose recorded outcomes. Account posted totals come from `/me/returns/summary`. The app does not sum a partial history page into those totals. |
+| Wallet | GET `/me/wallet`, `/me/wallet/transactions` | Exact cent strings, holds and restrictions. Transactions support `before`, `limit`, `kind` and `direction`. Wallet rows are net signed totals per journal. |
+| Add funds | GET `/me/wallet/top-ups` | Own history with a `before` keyset cursor. A provider-backed deposit request and verified production credit remain outstanding. |
+| Withdrawals | GET `/me/withdrawals/options`, GET `/me/withdrawals`, POST `/me/withdrawals/reviewed` | Owned verified bank options, offset history, and reviewed request with exact cents, bank ID/version and `Idempotency-Key`. An internal hold and staff approval are distinct from verified external payout. The application uses the reviewed command. |
+| Inbox | GET `/me/notifications`, POST `/me/notifications/:id/read` | Recipient-only paginated list and mark-read receipt. Preserves loaded pages and consumes the authoritative unread count. |
+| Equity | GET `/me/equity`, `/me/equity/treasury` | Server-authorized equity and own posted distributions. The app reads posted amounts. |
 
-All three are authenticated and `Cache-Control: no-store`. The wallet execution capability reflects the existing funding gate; no API enables the gate. The manager detail endpoint remains separate.
+The backend remains authoritative for restrictions, command authorization and execution gates. See [release acceptance](RELEASE_ACCEPTANCE.md) for exact evidence and remaining operational checks.
 
-## Proposed
+### Recent account activity
 
-These names are for the client scaffold. The server does not implement them. Do not call them.
+GET /api/v1/me/activity returns at most 20 events for the authenticated customer. The server orders by event time, ID and kind descending. Wallet journals are netted per actor and journal. Top-up and withdrawal request timestamps describe creation only. Delivered in-app notifications expose no message, token or payload. No external payment or settlement state is inferred. Requires migration 151. Older deployments must surface an unavailable panel.
 
-| Method | Path | Screen | Why it is missing |
-|---|---|---|---|
+### Posted wallet date filter
 
+GET /api/v1/me/wallet/transactions accepts paired from and through dates in YYYY-MM-DD. Both UTC calendar days are inclusive. Filtering occurs before the existing journal grouping and cursor limit. Missing pairs, impossible dates and reversed ranges are invalid. A filtered page contains net journal values only. No opening balance, closing balance or receipt is derived from the page.
 
+### Wallet period balances (B10-15)
 
-| POST | `/api/v1/me/wallet/top-ups` | Add funds | Payment provider is not chosen. No manual credit |
-| POST | `/api/v1/me/withdrawals` | Withdraw | Withdrawal request, bank snapshot and the USD 10,000 owner threshold are open |
-| GET | `/api/v1/me/withdrawals/:id` | Withdraw | No withdrawal status read |
-| GET | `/api/v1/me/notifications` | Profile | Inbox and read status are open |
-| GET | `/api/v1/me/bank-accounts` | Withdraw | Bank account CRUD is open |
-| POST | `/api/v1/me/consents` | Register | Legal consent acceptance is open |
-| GET | `/api/v1/me/equity` | Equity | No equity-investor flag or capital read |
-| GET | `/api/v1/me/equity/treasury` | Treasury profit | Shareholder share and reserve rules are not signed off. Production gates stay closed |
+Dated transaction reads include a USD summary across the authenticated party's posted wallet journals. Opening includes postings before the first UTC day. Closing includes postings through the selected last UTC day, limited to records available at asOf. Credits and debits are positive magnitudes after netting each journal. Withdrawal and compliance hold balances at the cutoff are separate. Type, direction and cursor affect rows only.
 
-Login, refresh, logout and OTP are the OIDC provider's job, not extra Shehnat routes, until a provider is selected.
-
-The same list is `lib/api/endpoints.dart`.
+The SHA-256 snapshot covers the party, dates, immutable period journal identities and totals. It detects changes between pages. It does not grant access or certify a receipt. The client clears changed pages and checks journal counts and sums on unfiltered completion. Legacy responses without a summary display no inferred totals.

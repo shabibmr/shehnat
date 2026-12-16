@@ -1,9 +1,10 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {Pool} from 'pg';import {buildApp} from '../dist/app.js';import {syntheticEvidence} from './fixtures/evidence.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {Pool} from 'pg';import {buildApp} from '../dist/app.js';import {syntheticEvidence} from './fixtures/evidence.mjs';import {observeDraftCommit} from './fixtures/draft-commit.mjs';
 import {planTotals} from '../dist/listings.js';
 const shipment={name:'Container 1',startDays:0,goodsCostCents:'100000',saleCents:'150000',items:[{description:'Goods',quantity:'1',unit:'lot'}],steps:Array.from({length:5},(_,i)=>({name:'Stage '+(i+1),ownerKind:'operations',durationDays:1,costCents:'1000',stageNo:i+1,verificationRequired:true,requiredDocuments:[]}))};
 test('exact plan totals and stage coverage',()=>{assert.deepEqual(planTotals({shipments:[shipment,shipment],minimumInvestmentCents:'1000'}),{target:'210000',sale:'300000',cycle:5,gross:'90000'});assert.throws(()=>planTotals({shipments:[{...shipment,steps:shipment.steps.slice(0,4)}],minimumInvestmentCents:'1000'}))});
 test('manager listing draft and submission, investor cannot create or see draft',{skip:!process.env.DATABASE_URL},async()=>{
-const pool=new Pool({connectionString:process.env.DATABASE_URL}),cfg={databaseUrl:process.env.DATABASE_URL,issuer:'https://listing-ci.invalid/',audience:'ci',jwksUrl:'https://listing-ci.invalid/jwks',port:8080,swagger:false};const runtime=process.env.RESTRICTED_ONBOARDING_DATABASE_URL?new Pool({connectionString:process.env.RESTRICTED_ONBOARDING_DATABASE_URL}):pool;process.env.KYC_ENCRYPTION_KEY_HEX='ab'.repeat(32);process.env.KYC_ENCRYPTION_KEY_ID='ci';const evidence=await syntheticEvidence();const app=await buildApp(cfg,runtime,async t=>({issuer:cfg.issuer,subject:t,email:t+'@example.invalid',emailVerified:true}));
+const pool=new Pool({connectionString:process.env.DATABASE_URL}),cfg={databaseUrl:process.env.DATABASE_URL,issuer:'https://listing-ci.invalid/',audience:'ci',jwksUrl:'https://listing-ci.invalid/jwks',port:8080,swagger:false};const runtime=process.env.RESTRICTED_ONBOARDING_DATABASE_URL?new Pool({connectionString:process.env.RESTRICTED_ONBOARDING_DATABASE_URL}):pool;process.env.KYC_ENCRYPTION_KEY_HEX='ab'.repeat(32);process.env.KYC_ENCRYPTION_KEY_ID='ci';const evidence=await syntheticEvidence();const observation=observeDraftCommit(runtime,'/api/v1/me/listings');const app=await buildApp(cfg,observation.pool,async t=>({issuer:cfg.issuer,subject:t,email:t+'@example.invalid',emailVerified:true}));
+observation.install(app);
 const call=(method,url,t,payload)=>app.inject({method,url,headers:{authorization:'Bearer '+t},...(payload?{payload}:{})});
 try{
  const token=crypto.randomUUID(),other=crypto.randomUUID();
@@ -16,7 +17,10 @@ try{
  await pool.query("INSERT INTO party_roles(party_id,role_code,status,approved_by,approved_at) VALUES($1,'manager','active',$3,now()),($2,'investor','active',$3,now())",[partyId,b.json().partyId,owner]);
  await pool.query("INSERT INTO manager_profiles(party_id,exposure_limit,approved_at) VALUES($1,10000000,now())",[partyId]);
  assert.equal((await call('POST','/api/v1/me/listings',other)).statusCode,403);
+observation.arm();
  const l=await call('POST','/api/v1/me/listings',token);assert.equal(l.statusCode,201,l.body);const id=l.json().id;
+assert.deepEqual(observation.finish(),[true],'201 must follow successful transaction commit');
+ assert.deepEqual((await pool.query('SELECT id,manager_party_id,status,version FROM public.listings WHERE id=$1',[id])).rows,[{id,manager_party_id:partyId,status:'draft',version:l.json().version}]);
  const cat=(await pool.query("SELECT id FROM product_categories WHERE code='food'")).rows[0].id;
  const rule=(await pool.query("SELECT id FROM financial_rule_versions WHERE code='listing_settlement' AND revision=1")).rows[0].id;
  const upload=await call('POST','/api/v1/me/documents',token,{documentType:'listing_evidence',mimeType:'application/pdf',filename:'evidence.pdf',base64:evidence.bytes.toString('base64')});assert.equal(upload.statusCode,201,upload.body);const dv=upload.json().documentVersionId;
@@ -42,7 +46,19 @@ try{
  const reviewer=(await pool.query("INSERT INTO users(email,password_hash,account_type,status,oidc_issuer,oidc_subject) VALUES($1,'test','staff','active',$2,$3) RETURNING id",[reviewerToken+'@example.invalid',cfg.issuer,reviewerToken])).rows[0].id;
  await pool.query("INSERT INTO user_roles(user_id,role_id) SELECT $1,id FROM roles WHERE code='reviewer'",[reviewer]);
  assert.equal((await call('GET','/api/v1/staff/listings/'+id,reviewerToken)).statusCode,404);
- assert.equal((await call('GET','/api/v1/staff/listings/'+id,staffToken)).statusCode,200);
+ // Both routes use detail(c,l); compare the new staff serializer against the
+ // existing manager wire projection, including timestamps, nested rows,
+ // exact decimal strings and immutable terms. Staff adds only its disclosure.
+ const staffDetail=await call('GET','/api/v1/staff/listings/'+id,staffToken);assert.equal(staffDetail.statusCode,200,staffDetail.body);
+ const managerDetail=await call('GET','/api/v1/me/listings/'+id,token);assert.equal(managerDetail.statusCode,200,managerDetail.body);
+ const {shareholder,approvedShareholder,...staffProjection}=staffDetail.json();
+ assert.equal(approvedShareholder,undefined);
+ assert.equal(typeof shareholder.shareholderListing,'boolean');
+ assert.deepEqual(staffProjection,managerDetail.json());
+ assert.equal(staffProjection.plan.funding_target_cents,'210000');
+ assert.equal(typeof staffProjection.plan.manager_capital_pct,'string');
+ assert.equal(typeof staffProjection.plan.terms_snapshot,'object');
+ assert.equal(staffProjection.shipments.length,2);
  assert.equal((await call('GET','/api/v1/staff/listing-reviews/'+rid,reviewerToken)).statusCode,403);
  const download='/api/v1/staff/listing-reviews/'+rid+'/documents/';
  assert.equal((await call('GET',download+dv,token)).statusCode,403);

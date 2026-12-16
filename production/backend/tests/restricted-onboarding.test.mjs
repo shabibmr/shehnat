@@ -28,3 +28,26 @@ test('actual non-owner login: startup guard, IAM and denied direct mutations',{s
  }
  }finally{await app.close();await pool.end()}
 });
+
+test('failed draft COMMIT rolls back before the HTTP response and permits retry',{skip:!url},async()=>{
+ const pool=new Pool({connectionString:url});
+ const cfg={databaseUrl:url,issuer:'https://commit-failure-ci.invalid/',audience:'ci',jwksUrl:'https://commit-failure-ci.invalid/jwks',port:8080,swagger:false};
+ let armed=false,failed=0,rolledBack=0;
+ const wrapped=new Proxy(pool,{get(target,key){
+  if(key==='connect')return async()=>{const client=await target.connect();return new Proxy(client,{get(c,k){
+   if(k==='query')return async(sql,...args)=>{if(armed&&sql==='COMMIT'){armed=false;failed++;throw Error('synthetic failure before commit')};if(sql==='ROLLBACK'&&failed)rolledBack++;return c.query(sql,...args)};
+   const v=Reflect.get(c,k,c);return typeof v==='function'?v.bind(c):v
+  }})};
+  const v=Reflect.get(target,key,target);return typeof v==='function'?v.bind(target):v
+ }});
+ const app=await buildApp(cfg,wrapped,async token=>({issuer:cfg.issuer,subject:token,email:token+'@example.invalid',emailVerified:true}));
+ const headers={authorization:'Bearer '+crypto.randomUUID()},request={method:'POST',url:'/api/v1/me/applications',headers,payload:{applicationType:'identity_kyc'}};
+ try{
+  await assertRestrictedRuntime(pool);
+  const r=await app.inject({method:'POST',url:'/api/v1/auth/register',headers,payload:{firstName:'CI',displayName:'Commit failure'}});
+  assert.equal(r.statusCode,201,r.body);
+  armed=true;const rejected=await app.inject(request);assert.equal(rejected.statusCode,500,rejected.body);assert.equal(failed,1);assert.equal(rolledBack,1);
+  const retry=await app.inject(request);assert.equal(retry.statusCode,201,retry.body);
+  assert.equal((await app.inject(request)).statusCode,409);
+ }finally{await app.close();await pool.end()}
+});

@@ -1,0 +1,113 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:shehnat_investor/l10n/investor_strings.dart';
+import 'package:shehnat_investor/money.dart';
+import 'package:shehnat_investor/participation/data.dart';
+import 'package:shehnat_ui/shehnat_ui.dart';
+
+/// Posted capital, profit or loss, and payout. History rows stay hidden when
+/// they do not match the account statement.
+class PostedSettlementView extends StatelessWidget {
+  const PostedSettlementView({
+    super.key,
+    required this.summary,
+    required this.returns,
+    this.showHistory = false,
+    this.onOpen,
+    this.onOpenHolding,
+  });
+
+  final PostedReturnsSummary summary;
+  final PostedReturns returns;
+  final bool showHistory;
+  final VoidCallback? onOpen;
+  final void Function(String listingId, String? versionId)? onOpenHolding;
+
+  @override
+  Widget build(BuildContext context) {
+    final copy = InvestorStrings.of(context);
+    final agreement = postedStatementAgreement(summary, returns);
+    final empty =
+        summary.allocationCount == '0' &&
+        agreement != PostedStatementAgreement.conflict;
+    final scope = switch (agreement) {
+      PostedStatementAgreement.matches => copy.postedStatementMatched,
+      PostedStatementAgreement.partial => copy.postedStatementPartial,
+      PostedStatementAgreement.conflict => copy.postedStatementConflict,
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ShehnatPanel(
+          title: copy.postedStatementTitle,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (empty)
+                Text(InvestorStrings.of(context).noPostedSettlements)
+              else ...[
+                Text(
+                  InvestorStrings.of(context).postedCapitalUsd(usdAmountFromCents(summary.capitalCents)),
+                ),
+                Text(
+                  InvestorStrings.of(context).postedProfitLossUsd(usdAmountFromCents(summary.profitLossCents)),
+                ),
+                Text(
+                  InvestorStrings.of(context).recordedPayoutUsd(usdAmountFromCents(summary.payoutCents)),
+                ),
+                Text(copy.postedAllocationCount(summary.allocationCount)),
+              ],
+              Text(scope),
+              if (onOpen != null)
+                ShehnatButton(
+                  label: copy.viewPostedSettlements,
+                  onPressed: onOpen,
+                  variant: ShehnatButtonVariant.secondary,
+                ),
+            ],
+          ),
+        ),
+        if (showHistory && agreement != PostedStatementAgreement.conflict) ...[
+          const SizedBox(height: 16),
+          ShehnatHeading(InvestorStrings.of(context).postedSettlementReturns),
+          const SizedBox(height: 8),
+          ShehnatCallout(message: copy.postedHistoryScope),
+          if (returns.items.isEmpty)
+            ShehnatEmptyState(title: InvestorStrings.of(context).noPostedSettlements),
+          for (final row in returns.items)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: ShehnatPanel(
+                title: InvestorStrings.of(context).postedSettlement,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      InvestorStrings.of(context).capitalUsd(usdAmountFromCents(row.capitalCents)),
+                    ),
+                    Text(
+                      InvestorStrings.of(context).profitLossUsd(usdAmountFromCents(row.profitLossCents)),
+                    ),
+                    Text(
+                      InvestorStrings.of(context).recordedPayoutUsd(usdAmountFromCents(row.payoutCents)),
+                    ),
+                    Text(row.postedAt),
+                    SelectableText(InvestorStrings.of(context).allocation(row.id)),
+                    SelectableText(InvestorStrings.of(context).contribution(row.contributionId)),
+                    if (row.versionId != null)
+                      SelectableText(InvestorStrings.of(context).holdingRevision('${row.versionId}')),
+                    if (onOpenHolding != null)
+                      ShehnatButton(
+                        label: InvestorStrings.of(context).viewContribution,
+                        onPressed: () =>
+                            onOpenHolding!(row.listingId, row.versionId),
+                        variant: ShehnatButtonVariant.secondary,
+                      ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ],
+    );
+  }
+}

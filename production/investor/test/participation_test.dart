@@ -8,8 +8,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shehnat_investor/app.dart';
 import 'package:shehnat_investor/participation/submission.dart';
+import 'package:shehnat_investor/features/investor_data/presentation/financial_scope.dart';
+import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_event.dart';
 
 import 'participation_fixtures.dart';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shehnat_investor/features/access/presentation/bloc/access_bloc.dart';
 import 'package:shehnat_investor/features/access/presentation/bloc/access_event.dart';
@@ -18,10 +21,7 @@ import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_
 
 bool _captureFontsLoaded = false;
 
-Future<GoRouter> start(
-  WidgetTester tester,
-  InvestorFixture fixture,
-) async {
+Future<GoRouter> start(WidgetTester tester, InvestorFixture fixture) async {
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
@@ -43,7 +43,9 @@ Future<GoRouter> start(
     RepaintBoundary(
       key: const ValueKey('participation-capture'),
       child: ShehnatInvestorApp(
-        sessionRepository: FixtureSessionRepository(initialCredential: 'fixture'),
+        sessionRepository: FixtureSessionRepository(
+          initialCredential: 'fixture',
+        ),
         createClient: (_) => fixture.client(),
         pendingStore: fixture.store,
       ),
@@ -97,6 +99,350 @@ Future<void> review(WidgetTester tester, GoRouter router) async {
 }
 
 void main() {
+  testWidgets(
+    'dashboard shortcuts open the requested portfolio listing group',
+    (tester) async {
+      final fixture = InvestorFixture()
+        ..portfolioSummary = {
+          'contributedCents': '5000',
+          'refundedCents': '0',
+          'holdingCount': '1',
+          'statusCounts': {'live': '1', 'completed': '0', 'other': '0'},
+        };
+      final router = await start(tester, fixture);
+      await click(tester, 'View completed holdings');
+      expect(router.routeInformationProvider.value.uri.path, '/portfolio');
+      expect(
+        router.routeInformationProvider.value.uri.queryParameters['group'],
+        'completed',
+      );
+      expect(
+        find.text('No matching holdings in the loaded records.'),
+        findsOneWidget,
+      );
+      expect(find.text('View contribution'), findsNothing);
+      expect(find.text('Account holdings: 1'), findsOneWidget);
+      await click(tester, 'Active');
+      expect(
+        router.routeInformationProvider.value.uri.queryParameters['group'],
+        'active',
+      );
+      expect(find.text('View contribution'), findsOneWidget);
+      router.go('/portfolio?group=cancelled');
+      await tester.pumpAndSettle();
+      expect(
+        find.text('No matching holdings in the loaded records.'),
+        findsOneWidget,
+      );
+      expect(find.text('View contribution'), findsNothing);
+      await click(tester, 'All');
+      expect(
+        router.routeInformationProvider.value.uri.queryParameters['group'],
+        isNull,
+      );
+      expect(find.text('View contribution'), findsOneWidget);
+      expect(fixture.postedKeys, isEmpty);
+      router.go('/home');
+      await tester.pumpAndSettle();
+      await click(tester, 'View cancelled holdings');
+      expect(
+        router.routeInformationProvider.value.uri.queryParameters['group'],
+        'cancelled',
+      );
+      expect(
+        router.routeInformationProvider.value.uri.queryParameters['statement'],
+        isNull,
+      );
+      router.go('/home');
+      await tester.pumpAndSettle();
+      await click(tester, 'View posted settlements');
+      final posted = router.routeInformationProvider.value.uri;
+      expect(posted.path, '/portfolio');
+      expect(posted.queryParameters['statement'], 'posted');
+      expect(find.text('Posted settlement summary'), findsOneWidget);
+      expect(find.text('No posted settlements'), findsWidgets);
+      expect(find.text('Posted capital · USD 0.00'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'version-pinned holding displays collection separately from closure and settlement',
+    (tester) async {
+      final f = InvestorFixture()
+        ..progressScheduleFields = {
+          'shipments': [
+            {
+              'number': 1,
+              'name': 'Collection shipment',
+              'plannedStartDays': 0,
+              'stage': 5,
+              'milestones': [
+                {'stage': 2, 'recordedAt': '2026-12-01T00:00:00Z'},
+              ],
+              'collection': {
+                'collectionStatus': 'fully_paid',
+                'collectionClosed': false,
+                'expectedSaleCents': '9007199254740993',
+                'invoiceAmountCents': '9007199254740993',
+                'receivedCents': '9007199254740993',
+                'approvedShortfallCents': '0',
+                'outstandingCents': '0',
+              },
+            },
+          ],
+        };
+      final router = await start(tester, f);
+      router.go('/portfolio/$fixtureListingId?versionId=version-1');
+      await tester.pumpAndSettle();
+      await reveal(tester, find.text('Collection status · Fully paid'));
+      expect(find.text('Collection closed · No'), findsOneWidget);
+      expect(
+        find.text('Recorded shipment receipts · USD 90071992547409.93'),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'Shipment-wide collection only; this is not your settlement or personal return.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Recorded milestones'), findsOneWidget);
+      expect(
+        find.text('Stage 2 recorded 2026-12-01T00:00:00Z'),
+        findsOneWidget,
+      );
+      expect(f.postedKeys, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'written off and historical collection shapes do not fabricate amounts',
+    (tester) async {
+      final f = InvestorFixture()
+        ..progressScheduleFields = {
+          'shipments': [
+            {
+              'number': 1,
+              'name': 'Written-off shipment',
+              'plannedStartDays': 0,
+              'stage': 5,
+              'milestones': [],
+              'collection': {
+                'collectionStatus': 'written_off',
+                'collectionClosed': true,
+                'receivedCents': '0',
+              },
+            },
+            {
+              'number': 2,
+              'name': 'Historical shipment',
+              'plannedStartDays': 1,
+              'stage': 1,
+              'milestones': [],
+            },
+          ],
+        };
+      final router = await start(tester, f);
+      router.go('/portfolio/$fixtureListingId?versionId=version-1');
+      await tester.pumpAndSettle();
+      await reveal(tester, find.text('Collection status · Written off'));
+      expect(find.text('Collection closed · Yes'), findsOneWidget);
+      expect(
+        find.text('Recorded shipment receipts · USD 0.00'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Confirmed shipment invoice'), findsNothing);
+      expect(
+        find.textContaining('Outstanding shipment collection'),
+        findsNothing,
+      );
+      expect(find.text('Recorded milestones'), findsNWidgets(2));
+      expect(
+        find.text('No milestones recorded for this shipment.'),
+        findsNWidgets(2),
+      );
+      await reveal(tester, find.text('Collection information unavailable.'));
+      expect(f.postedKeys, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'holding progress displays authorized revised cycle and server delay',
+    (tester) async {
+      final f = InvestorFixture()
+        ..progressScheduleFields = {
+          'originalCycleDays': 30,
+          'effectiveCycleDays': 45,
+          'schedule': {
+            'originalCycleDays': 30,
+            'effectiveCycleDays': 45,
+            'fundedAt': '2026-10-01T00:00:00Z',
+            'revisedExpectedAt': '2026-11-15T00:00:00Z',
+            'late': true,
+          },
+        };
+      final router = await start(tester, f);
+      router.go('/portfolio/$fixtureListingId?versionId=version-1');
+      await tester.pumpAndSettle();
+      await reveal(tester, find.text('Shipment schedule'));
+      expect(find.text('Original planned cycle · 30 days'), findsOneWidget);
+      expect(find.text('Effective planned cycle · 45 days'), findsOneWidget);
+      expect(
+        find.text(
+          'Approved schedule change. The effective cycle is the revised plan for this revision.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'Revised expected shipment completion · 2026-11-15T00:00:00Z',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text('The server reports that the shipment schedule is overdue.'),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'This is an operational shipment estimate, not a settlement or payment date.',
+        ),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'historical holding without schedule shows only available cycles',
+    (tester) async {
+      final f = InvestorFixture()
+        ..progressScheduleFields = {
+          'originalCycleDays': 30,
+          'effectiveCycleDays': 45,
+          'schedule': null,
+        };
+      final router = await start(tester, f);
+      router.go('/portfolio/$fixtureListingId?versionId=version-1');
+      await tester.pumpAndSettle();
+      await reveal(tester, find.text('Shipment schedule'));
+      expect(find.text('Original planned cycle · 30 days'), findsOneWidget);
+      expect(
+        find.text(
+          'Approved schedule change. The effective cycle is the revised plan for this revision.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Funding-based schedule unavailable for this revision.'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('Revised expected shipment completion'),
+        findsNothing,
+      );
+      expect(find.textContaining('shipment schedule is overdue'), findsNothing);
+    },
+  );
+
+  testWidgets('unchanged cycle does not claim an approved schedule change', (
+    tester,
+  ) async {
+    final f = InvestorFixture()
+      ..progressScheduleFields = {
+        'originalCycleDays': 45,
+        'effectiveCycleDays': 45,
+        'schedule': {
+          'originalCycleDays': 45,
+          'effectiveCycleDays': 45,
+          'fundedAt': '2026-10-01T00:00:00Z',
+          'revisedExpectedAt': '2026-11-15T00:00:00Z',
+          'late': false,
+        },
+      };
+    final router = await start(tester, f);
+    router.go('/portfolio/$fixtureListingId?versionId=version-1');
+    await tester.pumpAndSettle();
+    await reveal(tester, find.text('Shipment schedule'));
+    expect(
+      find.text(
+        'Approved schedule change. The effective cycle is the revised plan for this revision.',
+      ),
+      findsNothing,
+    );
+    expect(find.textContaining('shipment schedule is overdue'), findsNothing);
+    expect(f.postedKeys, isEmpty);
+  });
+
+  testWidgets(
+    'actual portfolio and wallet routes page, retry and render posted records',
+    (tester) async {
+      final f = InvestorFixture()..statementJourney = true;
+      final router = await start(tester, f);
+      router.go('/portfolio');
+      await tester.pumpAndSettle();
+      await click(tester, 'Load more');
+      expect(f.portfolioQueries.any((q) => q['offset'] == '1'), isTrue);
+      await reveal(tester, find.text('Second shipment'));
+      await reveal(tester, find.text('Posted settlement'));
+      expect(find.text('Profit / loss · USD -1.01'), findsOneWidget);
+      router.go('/portfolio/$fixtureListingId');
+      await tester.pumpAndSettle();
+      await reveal(tester, find.text('Shipment progress'));
+      router.go('/wallet');
+      await tester.pumpAndSettle();
+      f.failStatementPage = true;
+      await click(tester, 'Load older transactions');
+      expect(find.text('Unable to load older records'), findsOneWidget);
+      f.failStatementPage = false;
+      await click(tester, 'Retry loading older transactions');
+      expect(
+        f.statementQueries.any(
+          (q) => q['before'] == '00000000-0000-4000-8000-000000000003',
+        ),
+        isTrue,
+      );
+      expect(find.text('synthetic credit'), findsOneWidget);
+      final filter = find.byKey(const Key('wallet-direction-filter'));
+      // Return to the top of the wallet statement before selecting the filter.
+      for (var i = 0; i < 10 && filter.hitTestable().evaluate().isEmpty; i++) {
+        await tester.drag(find.byType(ListView).last, const Offset(0, 350));
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(filter);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Credits').last);
+      await tester.pumpAndSettle();
+      expect(f.statementQueries.last['direction'], 'credit');
+      expect(f.statementQueries.last.containsKey('before'), isFalse);
+      expect(find.text('listing investor funding'), findsNothing);
+      expect(f.postedKeys, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'changed approved terms disable previously acknowledged confirmation',
+    (tester) async {
+      final f = InvestorFixture();
+      final router = await start(tester, f);
+      await review(tester, router);
+      final scope = tester
+          .element(find.byType(Checkbox))
+          .read<FinancialScope>();
+      f.approvedVersion = 'version-2';
+      scope.participation(fixtureListingId).add(const ReadRequested());
+      await tester.pumpAndSettle();
+      expect(find.text('Approved terms changed'), findsOneWidget);
+      expect(
+        tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
+        isFalse,
+      );
+      await reveal(tester, find.text('Confirm contribution'));
+      await tester.tap(find.text('Confirm contribution'));
+      await tester.pumpAndSettle();
+      expect(f.postedKeys, isEmpty);
+      expect(f.store.entries, isEmpty);
+    },
+  );
   test('USD entry remains exact and rejects invalid representations', () {
     expect(centsFromUsd('50.01'), '5001');
     expect(centsFromUsd('0.10'), '10');
@@ -139,6 +485,12 @@ void main() {
       expect(find.text('Contribution confirmed'), findsOneWidget);
       expect(f.writes, 1);
       expect(f.postedAmounts, ['5000']);
+      expect(f.postedReviews.single, {
+        'listingVersionId': 'version-1',
+        'ruleCode': 'listing_settlement',
+        'ruleRevision': 1,
+        'riskAcknowledged': true,
+      });
       expect(f.store.entries, isEmpty);
       await click(tester, 'View in portfolio');
       expect(
@@ -150,7 +502,9 @@ void main() {
       expect(find.text('950.00'), findsOneWidget);
     },
   );
-  testWidgets('waived listing discloses treasury terms before participation', (tester) async {
+  testWidgets('waived listing discloses treasury terms before participation', (
+    tester,
+  ) async {
     final f = InvestorFixture(shareholderWaived: true);
     final router = await start(tester, f);
     router.go('/shipments');
@@ -161,7 +515,12 @@ void main() {
     await reveal(tester, find.text('Deal Broker deposit waived'));
     expect(find.text('Treasury stand-in · USD 200.00'), findsOneWidget);
     expect(find.textContaining('Deal Broker deposit ·'), findsNothing);
-    await reveal(tester, find.text('Shareholder / Reserve split of treasury profit · 75.00% / 25.00%'));
+    await reveal(
+      tester,
+      find.text(
+        'Shareholder / Reserve split of treasury profit · 75.00% / 25.00%',
+      ),
+    );
     await click(tester, 'Review participation');
     await tester.enterText(find.byType(TextFormField), '50.00');
     await click(tester, 'Review contribution');
@@ -196,10 +555,15 @@ void main() {
       await tester.pumpAndSettle();
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
+      f.approvedVersion = 'version-2';
       final resumed = await start(tester, f);
       resumed.go('/shipments/$fixtureListingId/invest');
       await tester.pumpAndSettle();
       expect(find.byType(TextFormField), findsNothing);
+      await reveal(
+        tester,
+        find.textContaining('Original reviewed revision: version-1'),
+      );
       await reveal(tester, find.byType(Checkbox));
       await tester.tap(find.byType(Checkbox));
       await tester.pumpAndSettle();
@@ -207,6 +571,7 @@ void main() {
       expect(f.postedKeys, [saved, saved]);
       expect(f.writes, 1);
       expect(f.postedAmounts, ['5000', '5000']);
+      expect(f.postedReviews.first, f.postedReviews.last);
       expect(
         find.text(
           'The existing contribution was recovered. It was not posted again.',
@@ -238,58 +603,82 @@ void main() {
     expect(find.text('Review your contribution'), findsNothing);
     expect(f.postedKeys, isEmpty);
   });
-  testWidgets('wallet command deep links redirect an unverified investor to status',(tester) async {
-    final f=InvestorFixture(verified:false);
-    final router=await start(tester,f);
-    for(final path in ['/wallet/add','/wallet/withdraw']){
-      router.go(path);await tester.pumpAndSettle();
-      expect(router.routeInformationProvider.value.uri.path,'/kyc/status');
-      expect(find.byKey(const Key('screen-REG-12')),findsOneWidget);
-    }
-    expect(f.postedKeys,isEmpty);
-  });
-  testWidgets('profile refresh reflects server status and permission revocation blocks review',(tester) async {
-    final f=InvestorFixture();
-    final router=await start(tester,f);
-    router.go('/profile');await tester.pumpAndSettle();
-    expect(find.text('Identity verification: Approved'),findsOneWidget);
-    f.currentVerification=false;
-    f.investmentPermission=false;
-    await tester.tap(find.text('Refresh verification'));
-    await tester.pumpAndSettle();
-    expect(find.text('Identity verification: Under review'),findsOneWidget);
-    router.go('/shipments/$fixtureListingId/invest');await tester.pumpAndSettle();
-    expect(find.text('Verification required'),findsOneWidget);
-    expect(f.postedKeys,isEmpty);
-  });
-  testWidgets('revoked investment permission disables confirmation even with cached eligible data',(tester) async {
-    final f=InvestorFixture();
-    final router=await start(tester,f);
-    await review(tester,router);
-    final access=BlocProvider.of<AccessBloc>(tester.element(find.text('Review your contribution')));
-    f.investmentPermission=false;
-    access.add(const AccessRefreshRequested());
-    await tester.pumpAndSettle();
-    await click(tester,'Confirm contribution');
-    expect(f.postedKeys,isEmpty);
-    expect(find.text('Contribution confirmed'),findsNothing);
-  });
-  testWidgets('sign out discards the session access scope and next session reloads permissions',(tester) async {
-    final f=InvestorFixture();
-    final router=await start(tester,f);
-    router.go('/profile');await tester.pumpAndSettle();
-    final context=tester.element(find.byKey(const Key('screen-PROF-01')));
-    final old=BlocProvider.of<AccessBloc>(context);
-    final auth=BlocProvider.of<AuthBloc>(context);
-    expect(old.state.canInvest,isTrue);
-    auth.add(const AuthSignOutRequested());await tester.pumpAndSettle();
-    expect(old.isClosed,isTrue);
-    f.investmentPermission=false;
-    auth.add(const AuthCredentialSubmitted('next-fixture'));await tester.pumpAndSettle();
-    router.go('/profile');await tester.pumpAndSettle();
-    final next=BlocProvider.of<AccessBloc>(tester.element(find.byKey(const Key('screen-PROF-01'))));
-    expect(identical(old,next),isFalse);expect(next.state.canInvest,isFalse);
-  });
+  testWidgets(
+    'wallet command deep links redirect an unverified investor to status',
+    (tester) async {
+      final f = InvestorFixture(verified: false);
+      final router = await start(tester, f);
+      for (final path in ['/wallet/add', '/wallet/withdraw']) {
+        router.go(path);
+        await tester.pumpAndSettle();
+        expect(router.routeInformationProvider.value.uri.path, '/kyc/status');
+        expect(find.byKey(const Key('screen-REG-12')), findsOneWidget);
+      }
+      expect(f.postedKeys, isEmpty);
+    },
+  );
+  testWidgets(
+    'profile refresh reflects server status and permission revocation blocks review',
+    (tester) async {
+      final f = InvestorFixture();
+      final router = await start(tester, f);
+      router.go('/profile');
+      await tester.pumpAndSettle();
+      expect(find.text('Identity verification: Approved'), findsOneWidget);
+      f.currentVerification = false;
+      f.investmentPermission = false;
+      await tester.tap(find.text('Refresh verification'));
+      await tester.pumpAndSettle();
+      expect(find.text('Identity verification: Under review'), findsOneWidget);
+      router.go('/shipments/$fixtureListingId/invest');
+      await tester.pumpAndSettle();
+      expect(find.text('Verification required'), findsOneWidget);
+      expect(f.postedKeys, isEmpty);
+    },
+  );
+  testWidgets(
+    'revoked investment permission disables confirmation even with cached eligible data',
+    (tester) async {
+      final f = InvestorFixture();
+      final router = await start(tester, f);
+      await review(tester, router);
+      final access = BlocProvider.of<AccessBloc>(
+        tester.element(find.text('Review your contribution')),
+      );
+      f.investmentPermission = false;
+      access.add(const AccessRefreshRequested());
+      await tester.pumpAndSettle();
+      await click(tester, 'Confirm contribution');
+      expect(f.postedKeys, isEmpty);
+      expect(find.text('Contribution confirmed'), findsNothing);
+    },
+  );
+  testWidgets(
+    'sign out discards the session access scope and next session reloads permissions',
+    (tester) async {
+      final f = InvestorFixture();
+      final router = await start(tester, f);
+      router.go('/profile');
+      await tester.pumpAndSettle();
+      final context = tester.element(find.byKey(const Key('screen-PROF-01')));
+      final old = BlocProvider.of<AccessBloc>(context);
+      final auth = BlocProvider.of<AuthBloc>(context);
+      expect(old.state.canInvest, isTrue);
+      auth.add(const AuthSignOutRequested());
+      await tester.pumpAndSettle();
+      expect(old.isClosed, isTrue);
+      f.investmentPermission = false;
+      auth.add(const AuthCredentialSubmitted('next-fixture'));
+      await tester.pumpAndSettle();
+      router.go('/profile');
+      await tester.pumpAndSettle();
+      final next = BlocProvider.of<AccessBloc>(
+        tester.element(find.byKey(const Key('screen-PROF-01'))),
+      );
+      expect(identical(old, next), isFalse);
+      expect(next.state.canInvest, isFalse);
+    },
+  );
   testWidgets('empty discovery is explicit and has no sample listings', (
     tester,
   ) async {

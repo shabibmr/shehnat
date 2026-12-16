@@ -1,0 +1,21 @@
+# Batch 2 dependency acceptance findings
+
+PR #88 head 5fb5f831941ae5ab27020513e8f9c4893f02fda0: 9 of 10 PR workflows passed. Dependency evidence run 48941980203 / job 150528873124: lockfile inventory and SBOM graph passed; actual registry audit failed (3 moderate, 1 high, zero critical; 4 total); immutable-reference check failed on mutable action and container tags. Previous audit output only contained severity counts, insufficient to select exact fixes. No vulnerability waiver.
+
+Pinned 60 existing action references to the exact upstream commit resolved from each existing major tag by GitHub's public commit API (all five returned verified=true). No workflow trigger, job assertion or deployment authorization changed by pinning. Upstream resolved identities:
+- actions/checkout@v4 → 11d5960a326750d5838078e36cf38b85af677262
+- actions/setup-node@v4 → 49933ea5288caeca8642d1e84afbd3f7d6820020
+- actions/upload-artifact@v4 → ea165f8d65b6e75b540449e92b4886f43607fa02
+- actions/setup-java@v4 → cf277c60eb25467037889841efdb72551f06f6c3
+- subosito/flutter-action@v2 → 1a449444c387b1966244ae4d4f8c696479add0b2
+
+The new audit summary includes sanitized package identities, advisory IDs/URLs and available fixes; any advisory still fails the check. Read-only official registry manifest inspection added to dependency evidence job. The current environment could not retrieve official container digest metadata directly, so no digest guessed and no image changed. Next exact-head results must establish registry digests, actual advisory/package remediation, and acceptance. Do not merge while the dependency evidence gate fails; do not deploy or activate financial functionality. Historical Batch 1 residual scope, browser consolidation and staging UAT remain mandatory.
+
+### Confirmed dependency evidence at fe2efd15
+Job 150531026092 reports @fastify/static high (GHSA-8pvw-jcv7-9cmj, GHSA-83w8-p2f5-377r), @fastify/swagger-ui moderate (transitive), glob moderate (GHSA-qxr8-q827-836c, GHSA-c6wh-w8c3-cv3g), minimatch moderate (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4). Registry recommends swagger-ui 6.1.5 (major upgrade); upstream release package confirms Fastify 5 development compatibility and static ^10.1.0. Generate exact targeted package/lock proposal in hosted isolated workspace, no force or scripts; verify final audit and exact generated hashes before committing dependencies. Official registry OCI index digests from same job: node node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8, nginx nginx:stable-alpine@sha256:f0727776f9401cbf050049551a438f4a5343b007220b14c9432af54a0bb9a849. Pin all three Dockerfiles and extend preflight to cover Admin Dockerfile. Zero unpinned action references verified. Backend job 150531026034 failed before tests (Microsoft apt source 403); do not classify as code failure or weaken tests. Production dependency reproducibility 48942643709 passed all three jobs before new image pins. No deployment or live migration. Fresh acceptance remains required.
+
+### Exact generated dependency remediation
+Hosted job 150532144624 generated package.json blob a0f4955314ae88da08d459565d93e61cd0bd9ec9 and package-lock.json blob 0dccfad9fb0257ffa42b0ba2923e9e7a588e08d5; isolated audit found zero vulnerabilities, strict immutable reference step passed. Applied exact generated diffs after full Git blob identity verification: swagger-ui 6.1.5, static 10.1.12, glob 14.0.9, minimatch 11.0.12. Remove one-off generation step, retain mandatory real registry audit, immutable reference gate and SBOM tests. Add Swagger UI enabled/disabled route regression for major upgrade. Fresh exact-head acceptance required. No deployment, financial activation, migrations or original branch modifications.
+
+## Owner-approved residual scope (PR #88)
+Exact-head eb0e6280 dependency job 150532773864 passed with zero known npm advisories, zero unpinned action references, three pinned Dockerfiles and 16/16 preflight tests. Reproducibility workflow 48943180727 passed all three jobs; backend Swagger UI upgrade regression passed. BE-27-R1 installed artifact/OS inventory, provenance and supply-chain certification remain open; no production release certification inferred.

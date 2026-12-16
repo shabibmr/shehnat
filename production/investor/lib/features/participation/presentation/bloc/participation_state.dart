@@ -3,11 +3,13 @@ import 'package:shehnat_investor/participation/submission.dart';
 sealed class ParticipationState {
   const ParticipationState({
     this.reviewAmount,
+    this.review,
     this.accepted = false,
     this.pending,
     this.error,
   });
   final String? reviewAmount;
+  final InvestmentReview? review;
   final bool accepted;
   final PendingContribution? pending;
   final String? error;
@@ -17,6 +19,7 @@ sealed class ParticipationState {
 final class ParticipationDraft extends ParticipationState {
   const ParticipationDraft({
     super.reviewAmount,
+    super.review,
     super.accepted,
     super.pending,
     super.error,

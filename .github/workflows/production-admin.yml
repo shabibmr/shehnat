@@ -1,20 +1,27 @@
 name: Production admin build
 on:
+  workflow_dispatch:
   push:
+    branches: [main]
     paths: ['production/admin/**', '.github/workflows/production-admin.yml']
   pull_request:
+    branches: [main]
     paths: ['production/admin/**', '.github/workflows/production-admin.yml']
 permissions:
   contents: read
+# One run per PR: a new push cancels that PR's older run. Runs on main finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   admin:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: production/admin
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '24'
       - run: npm ci --no-audit --no-fund
@@ -22,3 +29,16 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - name: Actual Admin runtime and build dependency advisory verification
+        run: node scripts/dependency-audit.mjs
+      # Temporary ten-merge batching: manual dispatch retains all browser tests.
+      - name: Record browser acceptance deferral
+        if: ${{ github.event_name != 'workflow_dispatch' && vars.BROWSER_ACCEPTANCE_MODE != 'per_pr' }}
+        run: echo 'Browser acceptance DEFERRED — consolidated cycle required before release.' >> "$GITHUB_STEP_SUMMARY"
+      - run: npm install --no-save --package-lock=false --no-audit --no-fund @playwright/test@1.56.1
+        if: ${{ github.event_name == 'workflow_dispatch' || vars.BROWSER_ACCEPTANCE_MODE == 'per_pr' }}
+      - run: npx playwright install --with-deps chromium
+        if: ${{ github.event_name == 'workflow_dispatch' || vars.BROWSER_ACCEPTANCE_MODE == 'per_pr' }}
+      - run: npx playwright test
+        if: ${{ github.event_name == 'workflow_dispatch' || vars.BROWSER_ACCEPTANCE_MODE == 'per_pr' }}
+      - run: git diff --exit-code -- package.json package-lock.json

@@ -1,3 +1,5 @@
+import 'package:shehnat_investor/l10n/investor_strings.dart';
+import 'package:shehnat_investor/widgets/investor_feedback.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -22,28 +24,28 @@ class WelcomePage extends StatelessWidget {
         final busy = _busy(state);
         return ScaffoldPage(
           screenId: screen.id,
-          title: screen.title,
-          purpose: screen.purpose,
+          title: InvestorStrings.of(context).screenTitle(screen.id),
+          purpose: InvestorStrings.of(context).screenPurpose(screen.id),
           children: [
             if (busy) ...[
-              const LinearProgressIndicator(),
+              const InvestorLoading(showLabel:false),
               const SizedBox(height: 16),
             ],
             if (state is AuthFailure) ...[
-              Text(state.message, key: const Key('welcome-auth-error')),
+              Semantics(liveRegion:true,child:Text(state.message, key: const Key('welcome-auth-error'))),
               ScreenButton(
-                label: state.logoutPending ? 'Retry sign-out' : 'Retry session',
+                label: state.logoutPending ? InvestorStrings.of(context).retrySignOut : InvestorStrings.of(context).retrySession,
                 onPressed: () => context.read<AuthBloc>().add(
                   state.logoutPending ? const AuthSignOutRequested() : const AuthRestoreRequested(),
                 ),
               ),
             ],
             ScreenButton(
-              label: 'Login',
+              label: InvestorStrings.of(context).login,
               onPressed: busy || (state is AuthFailure && state.logoutPending) ? null : () => context.push('/login'),
             ),
             ScreenButton(
-              label: 'Create account',
+              label: InvestorStrings.of(context).createAccount,
               onPressed: busy || (state is AuthFailure && state.logoutPending) ? null : () => context.push('/register'),
             ),
           ],
@@ -80,27 +82,27 @@ class _LoginPageState extends State<LoginPage> {
         final busy = _busy(state);
         return ScaffoldPage(
           screenId: screen.id,
-          title: screen.title,
-          purpose: screen.purpose,
+          title: InvestorStrings.of(context).screenTitle(screen.id),
+          purpose: InvestorStrings.of(context).screenPurpose(screen.id),
           children: [
-            if (busy) const LinearProgressIndicator(),
+            if (busy) InvestorLoading(showLabel:false),
             if (context.read<SessionRepository>() is GoogleSessionRepository)
-              ScreenButton(label: 'Continue with Google', onPressed: busy ? null : () => context.read<AuthBloc>().add(const AuthGoogleRequested())),
+              ScreenButton(label: InvestorStrings.of(context).continueWithGoogle, onPressed: busy ? null : () => context.read<AuthBloc>().add(AuthGoogleRequested())),
             if (devTokenEnabled && context.read<SessionRepository>() is! GoogleSessionRepository) ...[
-              const Text('Development sign-in. Use a verified API bearer token.'),
-              const SizedBox(height: 12),
+              Text(InvestorStrings.of(context).developmentSignInUseA),
+              SizedBox(height: 12),
               TextField(
-                key: const Key('dev-token'),
+                key: Key('dev-token'),
                 controller: _token,
                 obscureText: true,
                 autocorrect: false,
                 enableSuggestions: false,
                 enabled: !busy,
-                decoration: const InputDecoration(labelText: 'Access token'),
+                decoration: InputDecoration(labelText: InvestorStrings.of(context).accessToken),
               ),
-              const SizedBox(height: 12),
+              SizedBox(height: 12),
               ScreenButton(
-                label: 'Continue',
+                label: InvestorStrings.of(context).continueLabel,
                 onPressed: busy ? null : () {
                   context.read<AuthBloc>().add(
                     AuthCredentialSubmitted(_token.text),
@@ -108,7 +110,7 @@ class _LoginPageState extends State<LoginPage> {
                 },
               ),
             ] else if (context.read<SessionRepository>() is! GoogleSessionRepository)
-              const Text('Production sign-in is not configured yet.'),
+              Text(InvestorStrings.of(context).productionSignInIsNot),
             if (state is AuthFailure)
               Text(
                 state.message,
@@ -134,18 +136,18 @@ class RegisterPage extends StatelessWidget {
       final repository = context.read<SessionRepository>();
       return ScaffoldPage(
         screenId: screen.id,
-        title: screen.title,
-        purpose: screen.purpose,
+        title: InvestorStrings.of(context).screenTitle(screen.id),
+        purpose: InvestorStrings.of(context).screenPurpose(screen.id),
         children: [
           if (state is AuthRegistrationRequired && repository is InvestorRegistrationRepository)
             _RegistrationForm(key: ValueKey(state.providerUid), state: state)
           else ...[
-            const Text('Sign in with Google to check registration eligibility.'),
+            Text(InvestorStrings.of(context).signInWithGoogleTo),
             if (state is AuthFailure) Text(state.message),
-            ScreenButton(label: 'Continue with Google', onPressed: !_busy(state) && repository is GoogleSessionRepository
+            ScreenButton(label: InvestorStrings.of(context).continueWithGoogle, onPressed: !_busy(state) && repository is GoogleSessionRepository
                 ? () => context.read<AuthBloc>().add(const AuthGoogleRequested()) : null),
           ],
-          ScreenButton(label: 'Cancel registration', onPressed: _busy(state) || (state is AuthRegistrationRequired && state.submitting) ? null : () {
+          ScreenButton(label: InvestorStrings.of(context).cancelRegistration, onPressed: _busy(state) || (state is AuthRegistrationRequired && state.submitting) ? null : () {
             context.read<AuthBloc>().add(const AuthSignOutRequested());
             context.go('/welcome');
           }),
@@ -178,17 +180,17 @@ class _RegistrationFormState extends State<_RegistrationForm> {
     return Form(
       key: _form,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const Text('Google identity verified. Create your investor profile. Identity verification and legal consent will be required before investment.'),
+        Text(InvestorStrings.of(context).googleIdentityVerifiedCreateYour),
         const SizedBox(height: 16),
         TextFormField(controller: _first, enabled: !busy, maxLength: 100,
-          decoration: const InputDecoration(labelText: 'First name'),
-          validator: (value) => value == null || value.trim().isEmpty ? 'Enter your first name' : null),
+          decoration: InputDecoration(labelText: InvestorStrings.of(context).firstName),
+          validator: (value) => value == null || value.trim().isEmpty ? InvestorStrings.of(context).enterYourFirstName : null),
         TextFormField(controller: _display, enabled: !busy, maxLength: 200,
-          decoration: const InputDecoration(labelText: 'Display name'),
-          validator: (value) => value == null || value.trim().isEmpty ? 'Enter your display name' : null),
-        if (busy) const LinearProgressIndicator(),
-        if (widget.state.error != null) Text(widget.state.error!, key: const Key('registration-error')),
-        ScreenButton(label: 'Create investor account', onPressed: busy ? null : () {
+          decoration: InputDecoration(labelText: InvestorStrings.of(context).displayName),
+          validator: (value) => value == null || value.trim().isEmpty ? InvestorStrings.of(context).enterYourDisplayName : null),
+        if (busy) const InvestorLoading(showLabel:false),
+        if (widget.state.error != null) Semantics(liveRegion:true,child:Text(widget.state.error!, key: const Key('registration-error'))),
+        ScreenButton(label: InvestorStrings.of(context).createInvestorAccount, onPressed: busy ? null : () {
           if (_form.currentState!.validate()) {
             context.read<AuthBloc>().add(AuthRegistrationSubmitted(firstName: _first.text, displayName: _display.text));
           }

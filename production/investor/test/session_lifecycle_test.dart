@@ -7,6 +7,45 @@ import 'package:shehnat_investor/api/api_session_scope.dart';
 import 'package:shehnat_investor/features/authentication/domain/repositories/session_repository.dart';
 
 void main(){
+  test('definitive server rejection immediately retires established client and late money receipt', () async {
+    var rejections = 0, calls = 0;
+    final dispatched = Completer<void>();
+    final receipt = Completer<http.Response>();
+    final client = ApiClient(baseUrl: 'https://test.invalid', token: 'old',
+      onSessionRejected: () => rejections++,
+      httpClient: MockClient((request) async {
+        calls++;
+        if (request.method == 'POST') {
+          expect(request.headers['idempotency-key'], 'durable-key');
+          dispatched.complete();
+          return receipt.future;
+        }
+        return http.Response('{"code":"account_not_active"}', 403);
+      }));
+    addTearDown(client.close);
+    final pending = expectLater(
+      InvestorApi(client).contribute('listing', '100', idempotencyKey: 'durable-key'),
+      throwsA(isA<SessionRevoked>()));
+    await dispatched.future;
+    await expectLater(client.getJson('/api/v1/me'),
+      throwsA(isA<ApiException>().having((e) => e.code, 'code', 'account_not_active')));
+    await expectLater(client.getJson('/api/v1/me/wallet'), throwsA(isA<SessionRevoked>()));
+    receipt.complete(http.Response('{"contributionId":"c","journalId":"j","replayed":false}', 200));
+    await pending;
+    expect(calls, 2);
+    expect(rejections, 1);
+  });
+
+  test('bootstrap denial does not prevent verified registration eligibility lookup', () async {
+    final client = ApiClient(baseUrl: 'https://test.invalid', token: 'verified',
+      httpClient: MockClient((request) async => request.url.path.endsWith('eligibility')
+        ? http.Response('{"eligible":true}', 200)
+        : http.Response('{"code":"account_not_active"}', 403)));
+    addTearDown(client.close);
+    await expectLater(client.getJson('/api/v1/me'), throwsA(isA<ApiException>()));
+    expect(await client.getJson('/api/v1/auth/registration-eligibility'), {'eligible':true});
+  });
+
   test('timed-out acquisition cannot revoke a later successful request', () async {
     var calls=0, rejects=0, reads=0;
     final stale=Completer<String>();
@@ -57,6 +96,20 @@ void main(){
     final result=expectLater(client.getJson('/api/v1/me/wallet'),throwsA(isA<SessionRevoked>()));
     await dispatched.future;current=false;response.complete(http.Response('{"code":"invalid_token"}',401));await result;
     expect(rejections,0);
+  });
+  test('late equity response cannot cross an identity generation',() async {
+    var current=true;
+    var rejected=0;
+    final dispatched=Completer<void>();
+    final response=Completer<http.Response>();
+    final client=ApiClient(baseUrl:'https://test.invalid',token:'old',onSessionRejected:()=>rejected++,httpClient:MockClient((r) async {
+      expect(r.url.path,'/api/v1/me/equity/treasury');
+      dispatched.complete();return response.future;
+    }))..bindSessionGuard(()=>current);
+    final result=expectLater(InvestorApi(client).equityStatement(),throwsA(isA<SessionRevoked>()));
+    await dispatched.future;current=false;
+    response.complete(http.Response('{"items":[{"id":"private-old-row"}]}',200));
+    await result;expect(rejected,0);client.close();
   });
   test('late successful money receipt after scope close is uncertain, not HTTP rejection',()async{
     final dispatched=Completer<void>();

@@ -1,5 +1,11 @@
+import 'package:shehnat_investor/l10n/investor_strings.dart';
+import 'package:shehnat_investor/widgets/investor_feedback.dart';
+export 'package:shehnat_investor/features/withdrawal/presentation/withdrawal_page.dart';
+export 'package:shehnat_investor/features/withdrawal/presentation/bank_accounts_page.dart';
 export 'package:shehnat_investor/participation/pages.dart';
-import 'package:flutter/foundation.dart';
+export 'package:shehnat_investor/features/top_up/presentation/top_up_page.dart';
+export 'package:shehnat_investor/features/notifications/presentation/notifications_page.dart';
+export 'package:shehnat_investor/features/equity/presentation/equity_pages.dart';
 import 'package:shehnat_investor/features/profile/presentation/profile_details.dart';
 import 'package:shehnat_investor/features/access/presentation/bloc/access_bloc.dart';
 import 'package:shehnat_investor/features/access/presentation/bloc/access_event.dart';
@@ -20,34 +26,6 @@ import 'package:shehnat_investor/router/screens.dart';
 import 'package:shehnat_investor/screens/scaffold_page.dart';
 import 'package:shehnat_investor/widgets/shared.dart';
 
-class AddFundsPage extends StatelessWidget {
-  const AddFundsPage({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final screen = screenById('WAL-02');
-    return ScaffoldPage(
-      screenId: screen.id,
-      title: screen.title,
-      purpose: screen.purpose,
-    );
-  }
-}
-
-class WithdrawPage extends StatelessWidget {
-  const WithdrawPage({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final screen = screenById('WAL-05');
-    return ScaffoldPage(
-      screenId: screen.id,
-      title: screen.title,
-      purpose: screen.purpose,
-    );
-  }
-}
-
 class KycStatusPage extends StatelessWidget {
   const KycStatusPage({super.key});
 
@@ -67,21 +45,21 @@ class _KycStatusView extends StatelessWidget {
     
     return ScaffoldPage(
       screenId: screen.id,
-      title: screen.title,
-      purpose: screen.purpose,
+      title: InvestorStrings.of(context).screenTitle(screen.id),
+      purpose: InvestorStrings.of(context).screenPurpose(screen.id),
       children: [
         BlocBuilder<ReadBloc<RegistrationStates>, ReadState<RegistrationStates>>(
           builder: (context, state) => switch (state) {
-          ReadLoading<RegistrationStates>() => const CircularProgressIndicator(),
-          ReadFailed<RegistrationStates>() => const Text('Unable to load verification status. Sign in again if your session expired.'),
+          ReadLoading<RegistrationStates>() => const InvestorLoading(showLabel:false),
+          ReadFailed<RegistrationStates>() => InvestorNotice(message:InvestorStrings.of(context).unableToLoadVerificationStatus),
           ReadReady<RegistrationStates>(:final value) => Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              StatusLine(label: 'Identity verification: ${registrationStatusLabel(value.party.kycStatus)}'),
-              if (value.applications.isEmpty) const Text('No identity application has been submitted.'),
+              StatusLine(label: InvestorStrings.of(context).identityVerification(registrationStatusLabel(value.party.kycStatus))),
+              if (value.applications.isEmpty) Text(InvestorStrings.of(context).noIdentityApplicationHasBeen),
               for (final item in value.applications) ...[
                 const SizedBox(height: 12),
-                Text('Application · Revision ${item.currentRevision}'),
+                Text(InvestorStrings.of(context).applicationRevision('${item.currentRevision}')),
                 StatusLine(label: registrationStatusLabel(item.status)),
                 if ((item.status == 'returned' || item.status == 'rejected') && item.decisionReason != null)
                   Text(item.decisionReason!),
@@ -92,7 +70,9 @@ class _KycStatusView extends StatelessWidget {
           },
         ),
         const SizedBox(height: 12),
-        ScreenButton(label: 'Refresh status', onPressed: () {
+        if(context.watch<AccessBloc>().state.canOpenWalletCommands)
+          ScreenButton(label:InvestorStrings.of(context).setUpVerifiedBankAccounts,onPressed:()=>context.push('/profile/bank-accounts')),
+        ScreenButton(label: InvestorStrings.of(context).refreshStatus, onPressed: () {
           context.read<ReadBloc<RegistrationStates>>().add(const ReadRequested());
           context.read<AccessBloc>().add(const AccessRefreshRequested());
         }),
@@ -108,44 +88,37 @@ class ProfilePage extends StatelessWidget {
   Widget build(BuildContext context) => BlocBuilder<AuthBloc, AuthState>(
     builder: (context, state) {
     final screen = screenById('PROF-01');
-    final preview = state is AuthAuthenticated && state.equityPreview;
+    final equityAccess = context.watch<AccessBloc>().state.canAccessEquity;
     return ScaffoldPage(
       screenId: screen.id,
-      title: screen.title,
-      purpose: screen.purpose,
+      title: InvestorStrings.of(context).screenTitle(screen.id),
+      purpose: InvestorStrings.of(context).screenPurpose(screen.id),
       children: [
         const SizedBox(height: 12),
         BlocBuilder<AccessBloc,AccessState>(builder:(context,access)=>StatusLine(label:
-          access is AccessReady?'Identity verification: ${registrationStatusLabel(access.party.kycStatus)}':
-          access is AccessLoading?'Loading verification status':'Verification status unavailable')),
-        ScreenButton(label:'Refresh verification',onPressed:()=>context.read<AccessBloc>().add(const AccessRefreshRequested())),
+          access is AccessReady?InvestorStrings.of(context).identityVerification(registrationStatusLabel(access.party.kycStatus)):
+          access is AccessLoading?InvestorStrings.of(context).loadingVerificationStatus:InvestorStrings.of(context).verificationStatusUnavailable)),
+        ScreenButton(label:InvestorStrings.of(context).refreshVerification,onPressed:()=>context.read<AccessBloc>().add(const AccessRefreshRequested())),
         const ProfileDetails(),
-        const Text('Notifications will list here when the inbox API exists.'),
+        if(context.watch<AccessBloc>().state.canOpenWalletCommands)
+          ScreenButton(label:InvestorStrings.of(context).bankAccounts,onPressed:()=>context.push('/profile/bank-accounts')),
+        ScreenButton(label:InvestorStrings.of(context).notifications,onPressed:()=>context.push('/profile/notifications')),
         const SizedBox(height: 12),
         ScreenButton(
-          label: 'KYC documents',
+          label: InvestorStrings.of(context).kycDocuments,
           onPressed: () => context.push('/kyc'),
         ),
         ScreenButton(
-          label: 'KYC status',
+          label: InvestorStrings.of(context).kycStatus,
           onPressed: () => context.push('/kyc/status'),
         ),
-        if (kDebugMode)
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Preview equity screens'),
-            value: preview,
-            onChanged: (value) {
-              BlocProvider.of<AuthBloc>(context).add(AuthEquityPreviewChanged(value));
-            },
-          ),
-        if (preview)
+        if (equityAccess)
           ScreenButton(
-            label: 'Equity dashboard',
+            label: InvestorStrings.of(context).equityDashboard,
             onPressed: () => context.push('/profile/equity'),
           ),
         ScreenButton(
-          label: 'Sign out',
+          label: InvestorStrings.of(context).signOut,
           onPressed: () => BlocProvider.of<AuthBloc>(context).add(
             const AuthSignOutRequested(),
           ),
@@ -156,38 +129,3 @@ class ProfilePage extends StatelessWidget {
   );
 }
 
-class EquityPage extends StatelessWidget {
-  const EquityPage({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final screen = screenById('EQ-01');
-    return ScaffoldPage(
-      screenId: screen.id,
-      title: screen.title,
-      purpose: screen.purpose,
-      children: [
-        const Text('This preview is local. The server has no equity flag yet.'),
-        const SizedBox(height: 12),
-        ScreenButton(
-          label: 'Treasury profit',
-          onPressed: () => context.push('/profile/equity/treasury'),
-        ),
-      ],
-    );
-  }
-}
-
-class TreasuryProfitPage extends StatelessWidget {
-  const TreasuryProfitPage({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final screen = screenById('EQ-07');
-    return ScaffoldPage(
-      screenId: screen.id,
-      title: screen.title,
-      purpose: screen.purpose,
-    );
-  }
-}

@@ -5,14 +5,14 @@ import 'package:shehnat_investor/router/screens.dart';
 import 'package:shehnat_investor/session/session.dart';
 
 void main() {
-  test('catalog is 15 investor screens plus 2 equity screens', () {
-    expect(investorScreens, hasLength(15));
-    expect(equityScreens, hasLength(2));
+  test('catalog is 17 investor screens plus 3 equity screens', () {
+    expect(investorScreens, hasLength(17));
+    expect(equityScreens, hasLength(3));
     final ids = [
       ...investorScreens,
       ...equityScreens,
     ].map((screen) => screen.id);
-    expect(ids.toSet(), hasLength(17));
+    expect(ids.toSet(), hasLength(20));
     expect(
       equityScreens.every((screen) => screen.group == ScreenGroup.equity),
       isTrue,
@@ -32,7 +32,11 @@ void main() {
     expect(redirectFor(signedOut, '/login'), isNull);
     expect(redirectFor(signedIn, '/login'), '/home');
     expect(redirectFor(signedIn, '/profile/equity'), '/profile');
-    expect(redirectFor(equity, '/profile/equity'), isNull);
+    expect(redirectFor(equity, '/profile/equity'), '/profile');
+    expect(redirectFor(equity, '/profile/equity', serverAccess: true), isNull);
+    expect(accessRedirect(null, '/profile/equity/treasury'), '/profile');
+    expect(accessRedirect(null, '/profile/bank-accounts'), '/profile');
+    expect(redirectFor(signedOut, '/profile/bank-accounts'), '/welcome');
     expect(redirectFor(signedIn, '/wallet'), isNull);
   });
 
@@ -40,16 +44,24 @@ void main() {
     final live = investorEndpoints.where(
       (endpoint) => endpoint.status == EndpointStatus.live,
     );
-    expect(live, hasLength(20));
     expect(
       live.map((endpoint) => '${endpoint.method} ${endpoint.path}'),
-      contains('POST /api/v1/listings/:id/contributions'),
+      containsAll([
+        'POST /api/v1/listings/:id/contributions',
+        'GET /api/v1/listings/:id/progress',
+        'GET /api/v1/me/returns',
+        'GET /api/v1/me/returns/summary',
+        'GET /api/v1/me/withdrawals',
+        'POST /api/v1/me/withdrawals/reviewed',
+        'POST /api/v1/me/wallet/top-ups',
+        'POST /api/v1/me/wallet/top-ups/{id}/proof',
+      ]),
     );
     expect(
       investorEndpoints.where(
         (endpoint) => endpoint.status == EndpointStatus.proposed,
       ),
-      hasLength(8),
+      hasLength(0),
     );
   });
 }

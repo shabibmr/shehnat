@@ -11,6 +11,8 @@ services:
       REQUIRE_VERIFIED_DB_TLS: "true"
       KYC_STORAGE_DIR: /var/lib/shehnat/evidence
       KYC_CLAMSCAN_PATH: /usr/bin/clamscan
+      # Host nginx, then the web container.
+      TRUST_PROXY_HOPS: "2"
     volumes:
       - evidence:/var/lib/shehnat/evidence
       - signatures:/var/lib/clamav:ro

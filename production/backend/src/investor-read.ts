@@ -1,14 +1,191 @@
+import {createHash} from 'node:crypto';
 import type {FastifyInstance} from 'fastify';
 import type {Pool} from 'pg';
 import {actor, customer, ApiError, type Verify} from './auth.js';
+import {tx} from './db.js';
 
 const security = [{bearerAuth: []}];
 const params = {type: 'object', additionalProperties: false, required: ['id'], properties: {
   id: {type: 'string', pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'},
 }};
 
-const pagination = {type:'object',additionalProperties:false,properties:{limit:{type:'string',pattern:'^(?:[1-9]|[1-9][0-9]|100)$'},offset:{type:'string',pattern:'^(?:0|[1-9][0-9]{0,4}|100000)$'}}};
-type Page={limit?:string;offset?:string};
+const pagination = {type:'object',additionalProperties:false,properties:{limit:{type:'string',pattern:'^(?:[1-9]|[1-9][0-9]|100)$'},offset:{type:'string',pattern:'^(?:0|[1-9][0-9]{0,4}|100000)$'},snapshot:{type:'string',pattern:'^[0-9a-f]{64}$'}}};
+type Page={limit?:string;offset?:string;snapshot?:string};
+type HoldingPage=Page&{versionId?:string};
+const holdingPagination={...pagination,properties:{...pagination.properties,versionId:params.properties.id}};
+const summaryQuery={type:'object',additionalProperties:false,properties:{snapshot:pagination.properties.snapshot}};
+const progressQuery={type:'object',additionalProperties:false,properties:{versionId:params.properties.id}};
+
+// Content fingerprint, not an authorization token. Deterministic hashes over
+// actor-scoped rows detect changes between separate HTTP page requests.
+const digest=(alias:string,order:string)=>`encode(sha256(convert_to(coalesce(string_agg(encode(sha256(convert_to(to_jsonb(${alias})::text,'UTF8')),'hex'),'' ORDER BY ${order}),''),'UTF8')),'hex')`;
+function verifySnapshot(expected:string|undefined,actual:string){
+  if(expected!==undefined&&expected!==actual)throw new ApiError(409,'financial_snapshot_changed');
+}
+
+const uuidPattern=new RegExp(params.properties.id.pattern);
+const unsignedCents=/^(?:0|[1-9][0-9]{0,18})$/;
+const signedCents=/^(?:0|-?[1-9][0-9]{0,18})$/;
+const maxBigint=9223372036854775807n,minBigint=-9223372036854775808n;
+function projectionRecord(value:unknown):Record<string,unknown>{
+  if(!value||typeof value!=='object'||Array.isArray(value))throw Error('invalid posted returns projection');
+  return value as Record<string,unknown>;
+}
+function projectionUuid(value:unknown):string{
+  if(typeof value!=='string'||!uuidPattern.test(value))throw Error('invalid posted returns projection');
+  return value;
+}
+function projectionCents(value:unknown,signed=false):string{
+  if(typeof value!=='string'||!(signed?signedCents:unsignedCents).test(value))throw Error('invalid posted returns projection');
+  const n=BigInt(value);
+  if(n>maxBigint||n<minBigint)throw Error('invalid posted returns projection');
+  return value;
+}
+// IBD-12 account totals: sums are unbounded exact decimals (no int64 limit), the
+// count is a non-negative decimal string, and the arithmetic identity of each
+// allocation must survive aggregation. Anything else fails closed.
+const summaryCount=/^(?:0|[1-9][0-9]*)$/,summaryUnsigned=/^(?:0|[1-9][0-9]*)$/,summarySigned=/^(?:0|-?[1-9][0-9]*)$/;
+export function validatePostedReturnsSummary(value:unknown){
+  const row=projectionRecord(value);
+  const {allocationCount,capitalCents,profitLossCents,payoutCents,snapshot}=row;
+  if(typeof allocationCount!=='string'||!summaryCount.test(allocationCount)||
+    typeof capitalCents!=='string'||!summaryUnsigned.test(capitalCents)||
+    typeof profitLossCents!=='string'||!summarySigned.test(profitLossCents)||
+    typeof payoutCents!=='string'||!summaryUnsigned.test(payoutCents)||
+    typeof snapshot!=='string'||!/^[0-9a-f]{64}$/.test(snapshot))throw Error('invalid posted returns projection');
+  const count=BigInt(allocationCount),capital=BigInt(capitalCents);
+  if(capital+BigInt(profitLossCents)!==BigInt(payoutCents)||
+    (count===0n&&(capital!==0n||profitLossCents!=='0'))||(count>0n&&capital<count))
+    throw Error('invalid posted returns projection');
+  return {allocationCount,capitalCents,profitLossCents,payoutCents,snapshot};
+}
+// Enforce the already-published v1 response contract at the HTTP boundary.
+// Do not coerce money through Number, infer a missing allocation, or expose
+// additional internal database fields. A broken producer response fails closed.
+export function validatePostedReturnsPage(value:unknown,limit:number){
+  const page=projectionRecord(value);
+  if(!Number.isInteger(limit)||limit<1||limit>100||!Array.isArray(page.items)||page.items.length>limit||
+    typeof page.hasMore!=='boolean'||(page.hasMore&&page.items.length!==limit)||
+    typeof page.snapshot!=='string'||!/^[0-9a-f]{64}$/.test(page.snapshot))throw Error('invalid posted returns projection');
+  const seen=new Set<string>();
+  let previous:{micros:bigint;id:string}|undefined;
+  const items=page.items.map((value:unknown)=>{
+    const row=projectionRecord(value);
+    const allocation_id=projectionUuid(row.allocation_id),listing_id=projectionUuid(row.listing_id),
+      listing_version_id=projectionUuid(row.listing_version_id),contribution_id=projectionUuid(row.contribution_id);
+    const capital_cents=projectionCents(row.capital_cents),profit_loss_cents=projectionCents(row.profit_loss_cents,true),
+      payout_cents=projectionCents(row.payout_cents);
+    const posted_at=row.posted_at;
+    if(seen.has(allocation_id.toLowerCase())||BigInt(capital_cents)<=0n||
+      BigInt(capital_cents)+BigInt(profit_loss_cents)!==BigInt(payout_cents)||
+      typeof posted_at!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(posted_at)||
+      !Number.isFinite(Date.parse(posted_at)))throw Error('invalid posted returns projection');
+    // Date.parse normalizes impossible calendar dates (e.g. February 30).
+    const year=Number(posted_at.slice(0,4)),month=Number(posted_at.slice(5,7)),day=Number(posted_at.slice(8,10));
+    const leap=year%4===0&&(year%100!==0||year%400===0);
+    const days=[31,leap?29:28,31,30,31,30,31,31,30,31,30,31];
+    if(year===0||month<1||month>12||day<1||day>days[month-1]||Number(posted_at.slice(11,13))>23)
+      throw Error('invalid posted returns projection');
+    // PostgreSQL orders timestamptz by instant, then UUID by byte order.
+    // Date.parse truncates to milliseconds; retain the remaining microseconds.
+    const fraction=/\.(\d+)(?:Z|[+-]\d{2}:\d{2})$/.exec(posted_at)?.[1]??'';
+    if(fraction.length>6)throw Error('invalid posted returns projection');
+    const micros=BigInt(Date.parse(posted_at))*1000n+BigInt(fraction.padEnd(6,'0').slice(3));
+    const id=allocation_id.toLowerCase();
+    if(previous&&(micros>previous.micros||(micros===previous.micros&&id>=previous.id)))
+      throw Error('invalid posted returns projection');
+    previous={micros,id};
+    seen.add(id);
+    return {allocation_id,listing_id,listing_version_id,contribution_id,capital_cents,profit_loss_cents,payout_cents,posted_at};
+  });
+  return {items,hasMore:page.hasMore,snapshot:page.snapshot};
+}
+
+// Account-wide totals are PostgreSQL numeric sums, not bigint-limited individual entries.
+export function validatePortfolioPage(value:unknown,limit:number,offset:number){
+  const invalid=()=>{throw Error('invalid portfolio projection')};
+  const record=(v:unknown):Record<string,unknown>=>{
+    if(!v||typeof v!=='object'||Array.isArray(v))return invalid();
+    return v as Record<string,unknown>;
+  };
+  const amount=(v:unknown):bigint=>{
+    if(typeof v!=='string'||!/^(?:0|[1-9][0-9]*)$/.test(v))return invalid();
+    return BigInt(v);
+  };
+  const page=record(value),summary=record(page.summary),counts=record(summary.statusCounts);
+  const gross=amount(summary.contributedCents),refund=amount(summary.refundedCents),total=amount(summary.holdingCount);
+  const live=amount(counts.live),completed=amount(counts.completed),other=amount(counts.other);
+  if(!Number.isInteger(limit)||limit<1||limit>100||!Number.isInteger(offset)||offset<0||offset>100000||
+    !Array.isArray(page.items)||typeof page.snapshot!=='string'||!/^[0-9a-f]{64}$/.test(page.snapshot)||
+    refund>gross||live+completed+other!==total||(total===0n&&(gross!==0n||refund!==0n)))return invalid();
+  const remaining=total>BigInt(offset)?total-BigInt(offset):0n;
+  const expected=remaining>BigInt(limit+1)?BigInt(limit+1):remaining;
+  if(BigInt(page.items.length)!==expected)return invalid();
+  const seen=new Set<string>();
+  let pageGross=0n,pageRefund=0n,pageLive=0n,pageCompleted=0n,pageOther=0n;
+  for(const item of page.items){
+    const row=record(item);
+    if(typeof row.id!=='string'||!uuidPattern.test(row.id)||typeof row.listing_version_id!=='string'||
+      !uuidPattern.test(row.listing_version_id)||typeof row.status!=='string'||!row.status)return invalid();
+    const key=row.id.toLowerCase()+':'+row.listing_version_id.toLowerCase();
+    const g=amount(row.contributed_cents),r=amount(row.refunded_cents);
+    if(seen.has(key)||g===0n||r>g)return invalid();
+    seen.add(key);pageGross+=g;pageRefund+=r;
+    if(row.status==='live')pageLive++;else if(row.status==='completed')pageCompleted++;else pageOther++;
+  }
+  if(pageGross>gross||pageRefund>refund||pageGross-pageRefund>gross-refund||
+    pageLive>live||pageCompleted>completed||pageOther>other)return invalid();
+  if(offset===0&&BigInt(page.items.length)===total&&(pageGross!==gross||pageRefund!==refund||
+    pageLive!==live||pageCompleted!==completed||pageOther!==other))return invalid();
+  return {items:page.items.slice(0,limit),hasMore:page.items.length>limit,summary:page.summary,snapshot:page.snapshot};
+}
+
+// The detail query and its contribution page share a repeatable-read snapshot.
+function detailRecord(value:unknown):Record<string,unknown>{
+  if(!value||typeof value!=='object'||Array.isArray(value))throw Error('invalid portfolio detail projection');
+  return value as Record<string,unknown>;
+}
+function detailAmount(value:unknown):bigint{
+  if(typeof value!=='string'||!/^(?:0|[1-9][0-9]*)$/.test(value))throw Error('invalid portfolio detail projection');
+  return BigInt(value);
+}
+function detailUuid(value:unknown):string{
+  if(typeof value!=='string'||!uuidPattern.test(value))throw Error('invalid portfolio detail projection');
+  return value.toLowerCase();
+}
+export function validatePortfolioHolding(value:unknown,listingId:string,versionId?:string){
+  const h=detailRecord(value);
+  if(detailUuid(h.id)!==detailUuid(listingId)||
+    (versionId!==undefined&&detailUuid(h.listing_version_id)!==detailUuid(versionId)))
+    throw Error('invalid portfolio detail projection');
+  detailUuid(h.listing_version_id);
+  const gross=detailAmount(h.contributed_cents),refund=detailAmount(h.refunded_cents);
+  if(gross===0n||refund>gross||typeof h.contribution_count!=='number'||
+    !Number.isSafeInteger(h.contribution_count)||h.contribution_count<1)
+    throw Error('invalid portfolio detail projection');
+  return h;
+}
+export function validatePortfolioContributions(holding:unknown,value:unknown,limit:number,offset:number){
+  const h=detailRecord(holding),page=detailRecord(value);
+  const gross=detailAmount(h.contributed_cents),refund=detailAmount(h.refunded_cents),count=h.contribution_count;
+  if(typeof count!=='number'||!Number.isSafeInteger(count)||count<1||
+    !Number.isInteger(limit)||limit<1||limit>100||!Number.isInteger(offset)||offset<0||offset>100000||
+    !Array.isArray(page.items)||page.items.length!==Math.min(limit+1,Math.max(0,count-offset))||
+    typeof page.snapshot!=='string'||!/^[0-9a-f]{64}$/.test(page.snapshot))
+    throw Error('invalid portfolio detail projection');
+  const seen=new Set<string>();let pageGross=0n,pageRefund=0n;
+  for(const item of page.items){
+    const row=detailRecord(item),id=detailUuid(row.id);
+    detailUuid(row.ledger_transaction_id);
+    const g=detailAmount(row.amount_cents),r=detailAmount(row.refunded_cents);
+    if(seen.has(id)||g===0n||r>g)throw Error('invalid portfolio detail projection');
+    seen.add(id);pageGross+=g;pageRefund+=r;
+  }
+  if(pageGross>gross||pageRefund>refund||pageGross-pageRefund>gross-refund||
+    (offset===0&&page.items.length===count&&(pageGross!==gross||pageRefund!==refund)))
+    throw Error('invalid portfolio detail projection');
+  return {items:page.items.slice(0,limit),hasMore:page.items.length>limit,snapshot:page.snapshot};
+}
 
 // Every holdings query binds the authenticated party, never a request party id.
 const holdings = `SELECT l.id,l.status,v.name,v.id AS listing_version_id,
@@ -18,19 +195,28 @@ const holdings = `SELECT l.id,l.status,v.name,v.id AS listing_version_id,
   count(*)::int AS contribution_count,max(c.created_at) AS last_contribution_at
   FROM contributions c JOIN listings l ON l.id=c.listing_id
   JOIN listing_versions v ON v.id=c.listing_version_id
-  LEFT JOIN contribution_refunds r ON r.contribution_id=c.id
+  LEFT JOIN LATERAL (SELECT sum(amount_cents) AS amount_cents FROM contribution_refunds WHERE contribution_id=c.id) r ON true
   LEFT JOIN listing_progress pr ON pr.listing_version_id=v.id
   WHERE c.party_id=$1 AND c.source='investor'`;
 const group = ' GROUP BY l.id,l.status,v.id,v.name,pr.derived_stage';
 
 export function registerInvestorRead(app: FastifyInstance, pool: Pool, verify: Verify) {
   app.get<{Params: {id: string}}>('/api/v1/listings/:id', {schema: {security, params}}, async (req, reply) => {
-    const party = customer(await actor(req, pool, verify));
+    const a = await actor(req, pool, verify);
+    const party = customer(a);
     reply.header('Cache-Control', 'no-store');
     // A current eligible investor may inspect a live listing; an existing
     // contributor may still inspect their approved terms after funding closes.
     // No counterpart identity, uploaded evidence or other investor is exposed.
-    const result = await pool.query(`SELECT l.id,l.status,l.listing_number,
+    // Reuse the effective 065 restricted read authorization (including
+    // residence-country investment restrictions), not a new disclosure policy
+    // or a raw country-restriction table grant. Both reads share one snapshot.
+    return tx(pool,async c=>{
+    try{
+      const access=(await c.query('SELECT public.investor_listing_progress($1,$2) result',[a.id,req.params.id])).rows[0]?.result;
+      if(!access)throw new ApiError(404,'not_found');
+    }catch(e){const code=(e as {code?:string}).code;if(code==='P0002')throw new ApiError(404,'not_found');if(code==='42501')throw new ApiError(403,'forbidden');throw e}
+    const result = await c.query(`SELECT l.id,l.status,l.listing_number,
       v.id AS approved_version_id,v.name,v.category_id,v.origin_country_id,v.destination_country_id,
       o.name AS origin_name,d.name AS destination_name,v.funding_target_cents::text,
       v.expected_sale_cents::text,v.minimum_investment_cents::text,
@@ -56,37 +242,82 @@ export function registerInvestorRead(app: FastifyInstance, pool: Pool, verify: V
             AND x.effective_from<=now() AND (x.effective_to IS NULL OR x.effective_to>now()) AND x.released_at IS NULL))))`, [req.params.id, party]);
     if (!result.rowCount) throw new ApiError(404, 'not_found');
     return result.rows[0];
+    },{readOnlySnapshot:true});
   });
 
   app.get<{Querystring:Page}>('/api/v1/me/portfolio', {schema: {security,querystring:pagination}}, async (req, reply) => {
     const party = customer(await actor(req, pool, verify));
     reply.header('Cache-Control', 'no-store');
-    // Explicit cap is surfaced, not silently presented as a full account total.
+    // Summary, page and change fingerprint come from a single statement snapshot.
     const limit=Number(req.query.limit??100),offset=Number(req.query.offset??0);
-    const result = await pool.query(holdings + group + ' ORDER BY max(c.created_at) DESC,l.id DESC OFFSET $2 LIMIT $3', [party,offset,limit+1]);
-    return {items: result.rows.slice(0, limit), hasMore: result.rows.length > limit};
+    const result=await pool.query(`WITH own AS MATERIALIZED (${holdings+group}),
+      page AS (SELECT h.id,h.status,h.name,h.listing_version_id,h.stage,h.contributed_cents,h.refunded_cents,h.contribution_count,h.last_contribution_at
+        FROM own h ORDER BY h.last_contribution_at DESC,h.id DESC,h.listing_version_id DESC OFFSET $2 LIMIT $3)
+      SELECT coalesce((SELECT jsonb_agg(to_jsonb(p) ORDER BY p.last_contribution_at DESC,p.id DESC,p.listing_version_id DESC) FROM page p),'[]'::jsonb) items,
+        (SELECT jsonb_build_object(
+          'contributedCents',coalesce(sum(h.contributed_cents::numeric),0)::text,
+          'refundedCents',coalesce(sum(h.refunded_cents::numeric),0)::text,
+          'holdingCount',count(*)::text,
+          'statusCounts',jsonb_build_object(
+            'live',(count(*) FILTER (WHERE h.status='live'))::text,
+            'completed',(count(*) FILTER (WHERE h.status='completed'))::text,
+            'other',(count(*) FILTER (WHERE h.status NOT IN ('live','completed')))::text
+          )
+        ) FROM own h) summary,
+        (SELECT ${digest('h','h.last_contribution_at DESC,h.id DESC,h.listing_version_id DESC')} FROM own h) snapshot`,[party,offset,limit+1]);
+    const row=validatePortfolioPage(result.rows[0],limit,offset);
+    verifySnapshot(req.query.snapshot,row.snapshot);
+    return row;
   });
 
-  app.get<{Params: {id: string};Querystring:Page}>('/api/v1/me/portfolio/:id', {schema: {security, params,querystring:pagination}}, async (req, reply) => {
-    const party = customer(await actor(req, pool, verify));
-    reply.header('Cache-Control', 'no-store');
-    const result = await pool.query(holdings + ' AND l.id=$2' + group, [party, req.params.id]);
-    if (!result.rowCount) throw new ApiError(404, 'not_found');
-    // Only the owner's journal references, never the listing's full ledger.
-    const limit=Number(req.query.limit??100),offset=Number(req.query.offset??0);
-    const contributions = await pool.query(`SELECT c.id,c.amount_cents::text,c.created_at,
-      c.ledger_transaction_id,coalesce(r.amount_cents,0)::text AS refunded_cents
-      FROM contributions c LEFT JOIN contribution_refunds r ON r.contribution_id=c.id
-      WHERE c.party_id=$1 AND c.listing_id=$2 AND c.source='investor'
-      ORDER BY c.created_at DESC,c.id DESC OFFSET $3 LIMIT $4`, [party, req.params.id,offset,limit+1]);
-    return {...result.rows[0], contributions: contributions.rows.slice(0, limit), hasMore: contributions.rows.length > limit};
+  app.get<{Params:{id:string};Querystring:HoldingPage}>('/api/v1/me/portfolio/:id',{schema:{security,params,querystring:holdingPagination}},async(req,reply)=>{
+    const party=customer(await actor(req,pool,verify));
+    reply.header('Cache-Control','no-store');
+    const version=req.query.versionId;
+    // Both queries use the same read-only repeatable snapshot; no journal lookup
+    // occurs until an actor-owned, unambiguous holding has been established.
+    return tx(pool,async c=>{
+      const result=await c.query(holdings+' AND l.id=$2'+(version===undefined?'':' AND v.id=$3')+group,
+        version===undefined?[party,req.params.id]:[party,req.params.id,version]);
+      if(!result.rowCount)throw new ApiError(404,'not_found');
+      if(result.rowCount!==1)throw new ApiError(409,'portfolio_version_conflict');
+      const holding=validatePortfolioHolding(result.rows[0],req.params.id,version);
+      const limit=Number(req.query.limit??100),offset=Number(req.query.offset??0);
+      const records=await c.query(`WITH own AS MATERIALIZED (
+        SELECT c.id,c.amount_cents::text,c.created_at,c.ledger_transaction_id,coalesce(r.amount_cents,0)::text AS refunded_cents
+        FROM contributions c LEFT JOIN LATERAL (SELECT sum(amount_cents) AS amount_cents FROM contribution_refunds WHERE contribution_id=c.id) r ON true
+        WHERE c.party_id=$1 AND c.listing_id=$2 AND c.source='investor' AND c.listing_version_id=$5),
+        page AS (SELECT o.id,o.amount_cents,o.created_at,o.ledger_transaction_id,o.refunded_cents FROM own o ORDER BY o.created_at DESC,o.id DESC OFFSET $3 LIMIT $4)
+        SELECT coalesce((SELECT jsonb_agg(to_jsonb(p) ORDER BY p.created_at DESC,p.id DESC) FROM page p),'[]'::jsonb) items,
+          (SELECT ${digest('o','o.created_at DESC,o.id DESC')} FROM own o) snapshot`,
+        [party,req.params.id,offset,limit+1,holding.listing_version_id]);
+      const row=validatePortfolioContributions(holding,records.rows[0],limit,offset);
+      const snapshot=createHash('sha256').update(JSON.stringify(holding)).update(':').update(row.snapshot).digest('hex');
+      verifySnapshot(req.query.snapshot,snapshot);
+      return {...holding,contributions:row.items,hasMore:row.hasMore,snapshot};
+    },{readOnlySnapshot:true});
   });
-  app.get<{Params:{id:string}}>('/api/v1/listings/:id/progress',{schema:{security,params}},async(req,reply)=>{
+  app.get<{Params:{id:string};Querystring:{versionId?:string}}>('/api/v1/listings/:id/progress',{schema:{security,params,querystring:progressQuery}},async(req,reply)=>{
     const a=await actor(req,pool,verify);customer(a);reply.header('Cache-Control','no-store');
-    try{return (await pool.query('SELECT public.investor_listing_progress($1,$2) result',[a.id,req.params.id])).rows[0].result}catch(e){const code=(e as {code?:string}).code;if(code==='P0002')throw new ApiError(404,'not_found');if(code==='42501')throw new ApiError(403,'forbidden');throw e}
+    const version=req.query.versionId;
+    try{return (version===undefined?await pool.query('SELECT public.investor_listing_progress($1,$2) result',[a.id,req.params.id]):await pool.query('SELECT public.investor_holding_progress($1,$2,$3) result',[a.id,req.params.id,version])).rows[0].result}catch(e){const code=(e as {code?:string}).code;if(code==='P0002')throw new ApiError(404,'not_found');if(code==='42501')throw new ApiError(403,'forbidden');throw e}
+  });
+  app.get<{Querystring:{snapshot?:string}}>('/api/v1/me/returns/summary',{schema:{security,querystring:summaryQuery}},async(req,reply)=>{
+    const a=await actor(req,pool,verify);customer(a);reply.header('Cache-Control','no-store');
+    try{
+      const result=validatePostedReturnsSummary((await pool.query('SELECT public.investor_posted_returns_summary($1) result',[a.id])).rows[0]?.result);
+      verifySnapshot(req.query.snapshot,result.snapshot);
+      return result;
+    }catch(e){if((e as {code?:string}).code==='42501')throw new ApiError(403,'forbidden');throw e}
   });
   app.get<{Querystring:Page}>('/api/v1/me/returns',{schema:{security,querystring:pagination}},async(req,reply)=>{
     const a=await actor(req,pool,verify);customer(a);reply.header('Cache-Control','no-store');
-    try{return (await pool.query('SELECT public.investor_posted_returns($1,$2,$3) result',[a.id,Number(req.query.offset??0),Number(req.query.limit??100)])).rows[0].result}catch(e){const code=(e as {code?:string}).code;if(code==='42501')throw new ApiError(403,'forbidden');if(code==='22023')throw new ApiError(400,'invalid_request');throw e}
+    try{
+      const limit=Number(req.query.limit??100);
+      const raw=(await pool.query('SELECT public.investor_posted_returns_page($1,$2,$3) result',[a.id,Number(req.query.offset??0),limit])).rows[0]?.result;
+      const result=validatePostedReturnsPage(raw,limit);
+      verifySnapshot(req.query.snapshot,result.snapshot);
+      return result;
+    }catch(e){const code=(e as {code?:string}).code;if(code==='42501')throw new ApiError(403,'forbidden');if(code==='22023')throw new ApiError(400,'invalid_request');throw e}
   });
 }
