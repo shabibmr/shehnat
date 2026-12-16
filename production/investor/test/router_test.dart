@@ -25,10 +25,10 @@ void main() {
     const signedIn = Session.signedIn('token');
     const equity = Session.signedIn('token', equityPreview: true);
 
-    expect(redirectFor(restoring, '/home'), '/welcome');
-    expect(redirectFor(restoring, '/wallet'), '/welcome');
-    expect(redirectFor(restoring, '/welcome'), isNull);
-    expect(redirectFor(signedOut, '/home'), '/welcome');
+    expect(redirectFor(restoring, '/home'), '/');
+    expect(redirectFor(restoring, '/wallet'), '/');
+    expect(redirectFor(restoring, '/'), isNull);
+    expect(redirectFor(signedOut, '/home'), '/');
     expect(redirectFor(signedOut, '/login'), isNull);
     expect(redirectFor(signedIn, '/login'), '/home');
     expect(redirectFor(signedIn, '/profile/equity'), '/profile');
@@ -36,7 +36,7 @@ void main() {
     expect(redirectFor(equity, '/profile/equity', serverAccess: true), isNull);
     expect(accessRedirect(null, '/profile/equity/treasury'), '/profile');
     expect(accessRedirect(null, '/profile/bank-accounts'), '/profile');
-    expect(redirectFor(signedOut, '/profile/bank-accounts'), '/welcome');
+    expect(redirectFor(signedOut, '/profile/bank-accounts'), '/');
     expect(redirectFor(signedIn, '/wallet'), isNull);
   });
 

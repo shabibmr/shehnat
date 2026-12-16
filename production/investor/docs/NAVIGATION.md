@@ -4,7 +4,7 @@ The router provides 17 Investor paths and two server-authorized equity paths. Th
 
 | Area | Path | Behavior |
 |---|---|---|
-| Identity | `/welcome`, `/login`, `/register` | Restore session, Google sign-in and individual registration. |
+| Identity | `/` (welcome), `/login`, `/register` | Restore session, Google sign-in and individual registration. |
 | KYC | `/kyc`, `/kyc/status` | Work on an application and read the review state. Server access redirects users whose KYC requires action. |
 | Home and opportunities | `/home`, `/shipments`, `/shipments/:id`, `/shipments/:id/invest` | Discover approved listings, read current terms and review an eligible contribution. |
 | Portfolio | `/portfolio`, `/portfolio/:id?versionId=…` | Read own holdings, progress and available posted returns. The version query preserves historical terms. |

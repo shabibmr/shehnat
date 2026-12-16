@@ -149,7 +149,7 @@ class RegisterPage extends StatelessWidget {
           ],
           ScreenButton(label: InvestorStrings.of(context).cancelRegistration, onPressed: _busy(state) || (state is AuthRegistrationRequired && state.submitting) ? null : () {
             context.read<AuthBloc>().add(const AuthSignOutRequested());
-            context.go('/welcome');
+            context.go('/');
           }),
         ],
       );

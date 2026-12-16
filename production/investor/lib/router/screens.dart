@@ -16,7 +16,7 @@ class AppScreen {
 const investorScreens = <AppScreen>[
   AppScreen(
     id: 'AUTH-02',
-    path: '/welcome',
+    path: '/',
     group: ScreenGroup.investor,
   ),
   AppScreen(

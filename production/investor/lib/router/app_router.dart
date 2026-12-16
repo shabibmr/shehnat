@@ -40,7 +40,7 @@ GoRouter createInvestorRouter({
   required Session Function() session,
   AccessState Function()? access,
 }) => GoRouter(
-  initialLocation: '/welcome',
+  initialLocation: '/',
   refreshListenable: refresh,
   redirect: (context, state) =>
       redirectFor(
@@ -50,7 +50,9 @@ GoRouter createInvestorRouter({
       ) ??
       accessRedirect(access?.call(), state.matchedLocation),
   routes: [
-    GoRoute(path: '/welcome', builder: (context, state) => const WelcomePage()),
+    GoRoute(path: '/', builder: (context, state) => const WelcomePage()),
+    // Old bookmarks and links.
+    GoRoute(path: '/welcome', redirect: (context, state) => '/'),
     GoRoute(path: '/login', builder: (context, state) => const LoginPage()),
     GoRoute(
       path: '/register',
@@ -201,12 +203,12 @@ String? redirectFor(
   bool serverAccess = false,
 }) {
   final auth =
-      location == '/welcome' || location == '/login' || location == '/register';
+      location == '/' || location == '/login' || location == '/register';
   if (session.registrationRequired) {
     return location == '/register' ? null : '/register';
   }
-  if (session.restoring) return auth ? null : '/welcome';
-  if (!session.signedIn && !auth) return '/welcome';
+  if (session.restoring) return auth ? null : '/';
+  if (!session.signedIn && !auth) return '/';
   if (session.signedIn && auth) return '/home';
   if (location.startsWith('/profile/equity') && !serverAccess) {
     return '/profile';
