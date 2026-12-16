@@ -63,6 +63,7 @@ class _EquityHistoryPanelState extends State<EquityHistoryPanel> {
         ShehnatPanel(title: strings.infoEquityHistoryFilters, child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(strings.equityHistoryFilterScope),
+        const SizedBox(height:ShehnatSpace.space2),
         TextField(controller: _reference, onChanged: (_) => setState(() {}),
           decoration: InputDecoration(labelText: strings.equityHistoryReferenceSearch)),
         Material(type: MaterialType.transparency, child: SwitchListTile(

@@ -22,4 +22,27 @@ abstract final class ShehnatColors {
 }
 
 /// Compatibility entry point; all Investor screens use the shared theme.
-ThemeData shehnatLightTheme() => shehnatTheme();
+ThemeData shehnatLightTheme() => investorTheme();
+
+/// Fill all Material typography roles used by Investor with the supplied
+/// Modern V2 families, including headline amounts and navigation labels.
+ThemeData investorTheme({bool mint = false}) {
+  final base = shehnatTheme(mint: mint);
+  final text = base.textTheme;
+  final body = text.bodyMedium!;
+  final title = text.titleLarge!;
+  final complete = text.copyWith(
+    displayLarge: title.copyWith(fontSize: 48, height: 1.2),
+    displayMedium: title.copyWith(fontSize: 40, height: 1.2),
+    headlineLarge: title.copyWith(fontSize: 36, height: 1.25),
+    headlineMedium: title.copyWith(fontSize: 30, height: 1.25),
+    labelMedium: body.copyWith(fontSize: 12, height: 1.4),
+  );
+  return base.copyWith(
+    textTheme: complete,
+    navigationRailTheme: base.navigationRailTheme.copyWith(
+      selectedLabelTextStyle: complete.labelLarge,
+      unselectedLabelTextStyle: complete.bodySmall,
+    ),
+  );
+}

@@ -15,6 +15,7 @@ import 'package:shehnat_investor/demo/demo_stores.dart';
 import 'package:shehnat_investor/features/authentication/domain/repositories/session_repository.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
+import 'package:shehnat_investor/theme/shehnat_theme.dart';
 import '../investor_registration_test.dart' show RegistrationRepo;
 
 void main() {
@@ -27,6 +28,13 @@ void main() {
           'packages/shehnat_ui/assets/fonts/$family.ttf'));
       await loader.load();
     }
+    final icons=services.FontLoader('MaterialIcons')
+      ..addFont(services.rootBundle.load('fonts/MaterialIcons-Regular.otf'));
+    await icons.load();
+    // Material roles outside the explicit theme must not render as Ahem blocks.
+    final fallback=services.FontLoader('Roboto')
+      ..addFont(services.rootBundle.load('packages/shehnat_ui/assets/fonts/Inter.ttf'));
+    await fallback.load();
   });
   for (final viewport in <String, Size>{
     'mobile': const Size(390, 844),
@@ -161,7 +169,7 @@ void main() {
       addTearDown(tester.view.reset);
       const boundary = ValueKey('dimensions-states');
       await tester.pumpWidget(RepaintBoundary(key: boundary,
-        child: MaterialApp(theme: shehnatTheme(),
+        child: MaterialApp(theme: investorTheme(),debugShowCheckedModeBanner:false,
           home: Scaffold(body: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

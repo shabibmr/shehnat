@@ -97,6 +97,7 @@ class _WalletStatementViewState extends State<WalletStatementView> {
           ],
           onChanged: (value) => _filter(value == '' ? null : value),
         ),
+        const SizedBox(height:ShehnatSpace.space2),
         TextField(
           key: const Key('wallet-kind-filter'),
           controller: _kind,
@@ -107,11 +108,13 @@ class _WalletStatementViewState extends State<WalletStatementView> {
           ),
           onSubmitted: (_) => _filter(state.direction),
         ),
+        const SizedBox(height:ShehnatSpace.space2),
         TextField(
           key: const Key('statement-from'),
           controller: _from,
           decoration: InputDecoration(labelText: InvestorStrings.of(context).fromDay, hintText:InvestorStrings.of(context).yyyyMmDd),
         ),
+        const SizedBox(height:ShehnatSpace.space2),
         TextField(
           key: const Key('statement-through'),
           controller: _through,

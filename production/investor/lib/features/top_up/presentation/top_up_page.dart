@@ -307,9 +307,11 @@ class _TransferRequest extends StatelessWidget {
                     SelectableText(InvestorStrings.of(context).swift('${instructions.swiftCode}')),
                 ]),
               ),
+              const SizedBox(height:ShehnatSpace.space2),
               ShehnatCallout(
                 message: InvestorStrings.of(context).sendTheExactAmountFrom,
               ),
+              const SizedBox(height:ShehnatSpace.space2),
               if (state.message != null)
                 InvestorNotice(message: state.message!),
               if (open != null)
@@ -365,6 +367,7 @@ class _AmountFormState extends State<_AmountForm> {
           labelText: InvestorStrings.of(context).amountToTransferUsd,
         ),
       ),
+      const SizedBox(height:ShehnatSpace.space2),
       ScreenButton(
         label: InvestorStrings.of(context).getTransferReference, illustration: ShehnatArt.addFunds,
         onPressed: widget.busy

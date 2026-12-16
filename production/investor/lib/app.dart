@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:shehnat_ui/shehnat_ui.dart';
+import 'theme/shehnat_theme.dart';
 
 import 'api/api_client.dart';
 import 'features/access/data/access_repository.dart';
@@ -276,7 +276,8 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
         title: InvestorStrings.of(context).shehnat,
         localizationsDelegates: const [InvestorStrings.delegate],
         supportedLocales: const [Locale('en')],
-        theme: shehnatTheme(),
+        theme: investorTheme(),
+        debugShowCheckedModeBanner: false,
         routerConfig: _router.router,
         builder: widget.builder,
       )),
