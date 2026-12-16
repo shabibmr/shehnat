@@ -37,8 +37,7 @@ class CompanionPresentation {
         ? first
         : display.isNotEmpty ? display : null;
     final status = switch (party.status) {
-      'suspended' || 'blocked' || 'closed' => CompanionStatus.restricted,
-      _ => switch (party.kycStatus) {
+      'active' => switch (party.kycStatus) {
         'not_submitted' || 'draft' || 'expired' => CompanionStatus.verification,
         'pending' || 'submitted' || 'under_review' => CompanionStatus.review,
         'returned' => CompanionStatus.correction,
@@ -47,6 +46,7 @@ class CompanionPresentation {
             ? CompanionStatus.ready : CompanionStatus.restricted,
         _ => CompanionStatus.unavailable,
       },
+      _ => CompanionStatus.restricted,
     };
     return CompanionPresentation(status, name: name);
   }
@@ -71,7 +71,8 @@ class CompanionPresentation {
 /// Reads only the current authenticated scope. No additional API call, cache,
 /// preference or permission is created.
 class InvestorCompanionHeader extends StatelessWidget {
-  const InvestorCompanionHeader({super.key});
+  const InvestorCompanionHeader({super.key, this.showAction = true});
+  final bool showAction;
 
   @override
   Widget build(BuildContext context) {
@@ -85,6 +86,7 @@ class InvestorCompanionHeader extends StatelessWidget {
     return ShehnatPersonalHeader(
       presentation: presentation,
       onViewVerification: () => context.push('/kyc/status'),
+      showAction: showAction,
     );
   }
 }
@@ -95,9 +97,11 @@ class ShehnatPersonalHeader extends StatelessWidget {
     super.key,
     required this.presentation,
     required this.onViewVerification,
+    this.showAction = true,
   });
   final CompanionPresentation presentation;
   final VoidCallback onViewVerification;
+  final bool showAction;
 
   @override
   Widget build(BuildContext context) {
@@ -124,7 +128,7 @@ class ShehnatPersonalHeader extends StatelessWidget {
             style: text.bodyMedium?.copyWith(color: tokens.ink),
           ),
         ),
-        if (presentation.showVerification)
+        if (showAction && presentation.showVerification)
           TextButton(
             onPressed: onViewVerification,
             child: Text(copy.companionStatusAction),

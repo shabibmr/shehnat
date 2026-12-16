@@ -5,7 +5,7 @@ import 'package:shehnat_investor/features/activity/domain/account_event.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_investor/features/investor_data/presentation/financial_scope.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
-import 'package:shehnat_investor/money.dart';
+import 'package:shehnat_investor/widgets/investor_financial.dart';
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
 
@@ -44,6 +44,7 @@ class AccountActivityPanel extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(copy.activityScope),
+                  Text(copy.requestStatusIsNotProof),
                   Text(InvestorStrings().sourceFiltersApplyOnlyTo),
                   Wrap(
                     spacing: 8,
@@ -78,13 +79,14 @@ class AccountActivityPanel extends StatelessWidget {
                             Text(copy.activityLabel(event.kind),
                               style: Theme.of(context).textTheme.titleSmall),
                             if (event.amountCents case final amount?)
-                              ShehnatFact(copy.usd(usdAmountFromCents(amount)), emphasis: true),
+                              InvestorMoneyText(amount:investorDisplayMoney('USD',amount)),
                             ShehnatFact(formatUtcInstant(context, event.occurredAt)),
                           ],
                         ),
                       ),
                     ),
-                  if (source == null || source == AccountEventKind.wallet)
+                  if (source == null || source == AccountEventKind.wallet ||
+                      source == AccountEventKind.topUpRequest || source == AccountEventKind.withdrawalRequest)
                     TextButton(
                       onPressed: () => context.go('/wallet'),
                       child: Text(InvestorStrings().openWalletHistory),

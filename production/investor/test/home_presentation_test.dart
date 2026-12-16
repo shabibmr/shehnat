@@ -1,0 +1,56 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shehnat_investor/features/access/presentation/bloc/access_state.dart';
+import 'package:shehnat_investor/features/home/presentation/home_overview.dart';
+import 'package:shehnat_investor/models/records.dart';
+import 'package:shehnat_investor/participation/data.dart';
+import 'package:shehnat_investor/l10n/investor_strings.dart';
+import 'participation_fixtures.dart';
+
+AccessReady account(String kyc,{String status='active',bool equity=false})=>AccessReady(
+  const Account(id:'account',accountType:'customer',partyId:'party',permissions:['investment.create']),
+  Party(id:'party',firstName:'Amina',lastName:null,displayName:'Amina',
+    preferredLanguage:null,status:status,kycStatus:kyc,version:1,equityEligible:equity));
+PortfolioData holdings({String? status,bool more=false})=>PortfolioData.fromJson({
+  'items': [if(status!=null){...holdingFixture(),'status':status}], 'hasMore':more,
+});
+PostedReturnsSummary posted()=>PostedReturnsSummary.fromJson({
+  'allocationCount':'1','capitalCents':'5000','profitLossCents':'-100','payoutCents':'4900',
+  'snapshot':List.filled(64,'a').join(),
+});
+
+void main(){
+  HomeAction action(AccessState a,{PortfolioData? portfolio,PostedReturnsSummary? returns,
+      String? id='account',bool demo=false})=>chooseHomeAction(access:a,accountId:id,
+        portfolio:portfolio,returns:returns,demo:demo);
+  test('ten Home personas follow identity and verification precedence',(){
+    final live=holdings(status:'live'),completed=holdings(status:'completed');
+    expect(action(account('not_submitted'),portfolio:live),HomeAction.startVerification);
+    expect(action(account('draft'),portfolio:live),HomeAction.resumeVerification);
+    expect(action(account('under_review'),portfolio:live),HomeAction.reviewStatus);
+    expect(action(account('returned'),portfolio:live),HomeAction.corrections);
+    expect(action(account('approved'),portfolio:holdings()),HomeAction.explore);
+    expect(action(account('approved'),portfolio:live,returns:posted()),HomeAction.active);
+    expect(action(account('approved'),portfolio:completed,returns:posted()),HomeAction.posted);
+    expect(action(account('approved',equity:true),portfolio:live),HomeAction.active);
+    expect(action(account('returned',status:'suspended'),portfolio:live),HomeAction.restricted);
+    expect(action(account('approved'),portfolio:live,demo:true),HomeAction.demo);
+  });
+  test('unknown or partial financial data never implies empty account or posted payment',(){
+    final approved=account('approved');
+    expect(action(approved),HomeAction.investments);
+    expect(action(approved,portfolio:holdings(more:true)),HomeAction.investments);
+    expect(action(approved,portfolio:holdings(status:'completed')),HomeAction.investments);
+    expect(action(approved,id:'other',portfolio:holdings(status:'live'),demo:true),HomeAction.refresh);
+    expect(action(const AccessLoading()),HomeAction.refresh);
+    expect(action(const AccessUnavailable()),HomeAction.refresh);
+    expect(action(account('approved',status:'suspended'),demo:true),HomeAction.restricted);
+  });
+  test('recorded stage labels never imply an external bank transfer',(){
+    const copy=InvestorStrings();
+    expect(copy.homeStage(0),'Funding open');
+    expect(copy.homeStage(5),'Goods sold');
+    expect(copy.homeStage(6),contains('recorded stage'));
+    expect(copy.homeStage(7),'Recorded stage 7');
+    expect(copy.homeOperationalScope,contains('not a settlement or external payment'));
+  });
+}

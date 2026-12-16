@@ -38,7 +38,7 @@ Use existing Light/Mint tokens, original PNG and Dimensions geometry. Transparen
 | UX-03 | Navigation and adaptive shell | Implementation candidate; acceptance pending |
 | UX-04 | Welcome and authentication | Implementation candidate; engineering acceptance pending |
 | UX-05 | Guided verification | Implementation candidate; policy, scanner and acceptance pending |
-| UX-06 | Personalized Home | Pending; header foundation in UX-01 |
+| UX-06 | Personalized Home | Implementation candidate; exact-head and persona UAT pending |
 | UX-07 | Explore | Pending |
 | UX-08 | Participation review | Pending |
 | UX-09 | Investment journeys | Pending |
@@ -116,3 +116,20 @@ Source: comprehensive specification UX-05; REG-02–12 plus PROF-DOCS. Inspected
 No new backend/API contracts, migrations, shared UI files or auth/financial gate changes. Existing source repository, KycBloc, KycDraft, legal and receipt reader implementation preserved. UX-02 concurrence comment 7768241009 still unanswered. No exact-head workflows or local Flutter tooling; all acceptance pending.
 
 Follow-up UX-05: grouped frozen review values by personal/address/financial/evidence/legal section, and distinguished an individual selected clean scan from the complete two-scan preparation step. Progress wording explicitly counts entered values and selections, not validated completeness. No command or receipt behavior changed.
+
+
+## UX-06 — personalized Home (DASH-01–07)
+
+Specification §8 and UX-06: ten personas, seven tasks. Source inspection of existing wallet, portfolio, posted summary, holding revision, progress and four-category account activity contracts. No new endpoints or financial arithmetic other than existing exact contribution-minus-refund calculation.
+
+| Task | Candidate / residual |
+| --- | --- |
+| UX-06-01 | Session and account identity first, non-active party restriction before KYC, deterministic next-action classification. |
+| UX-06-02 | Greeting retained; verification/status/corrections/refresh or permitted read navigation. Demo synthetic banner and exit; authorized ownership link. |
+| UX-06-03 | Exact wallet, holds, contribution/refund and posted allocation totals with explicit scope, no NAV or exposure inference. In-memory wallet-only privacy keyed to FinancialScope, not persisted. |
+| UX-06-04 | Active/completed/cancelled shortcuts retained. Up to three loaded active holding rows, version-specific progress and recorded stage/time, no invented dates. Listing completion is not settlement. |
+| UX-06-05 | Four-category activity retained; latest delivered notice metadata and inbox navigation, existing wallet preview; right-aligned exact event money. |
+| UX-06-06 | Panel-level reads and recovery retained; unknown wallet not zero; posted summary independent of history; current access before wallet actions. |
+| UX-06-07 | Ten-persona deterministic unit regression plus unknown/partial and stage label regressions. Real visual/device, end-to-end persona, timing and exact-head engineering acceptance outstanding. |
+
+Shared coordination 7768241009 unresolved. No Flutter SDK or dispatch access; no executed tests. No API/backend/database/shared package modifications. POL-17 remains deferred. Source stage meanings verified against docs/production/trade-management/SHIPMENTS.md; no new stage calculation.

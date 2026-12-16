@@ -506,6 +506,47 @@ class InvestorStrings {
   String get companionCorrection => 'Your verification needs attention. Review the requested corrections.';
   String get companionRestricted => 'Your account has restrictions. View your verification for the current status.';
   String get companionStatusAction => 'View your verification';
+  String get homeNextAction => 'Your next step';
+  String get homeStartVerification => 'Start your verification';
+  String get homeResumeVerification => 'Continue your verification';
+  String get homeReviewCorrections => 'Review requested corrections';
+  String get homeRefreshAccess => 'Refresh account information';
+  String get homeReadInvestments => 'View your investments';
+  String get homeExploreFirst => 'Explore your first opportunity';
+  String get homeFirstInvestmentHint => 'Review the trade, its terms and the risk of loss before deciding.';
+  String get homeReviewOnly => 'You can review opportunities. Participation requires current permission and enabled financial execution.';
+  String get homePrivacyHide => 'Hide wallet balance and holds';
+  String get homePrivacyShow => 'Show wallet balance and holds';
+  String get homeWalletHidden => 'Wallet balance and holds hidden on Home. Other financial records remain visible.';
+  String get homeWalletOpen => 'Open wallet';
+  String get homeLedgerScope => 'Internal ledger balance and separate holds. Not a bank balance or proof of external custody.';
+  String get homeFundsUnavailable => 'Financial execution is not enabled. Review information without assuming a transfer can be completed.';
+  String get homeBalanceUnknown => 'Wallet balance unavailable';
+  String get homeContributionLabel => 'Contributions after refunds';
+  String get homeGrossLabel => 'Recorded contributions';
+  String get homeRefundLabel => 'Recorded refunds';
+  String get homeActiveTitle => 'Your active investments';
+  String get homeActiveLoaded => 'Active investments in the loaded holdings only';
+  String get homeNoActiveLoaded => 'No active holdings in the loaded records.';
+  String get homeNoHoldings => 'No investments recorded yet.';
+  String get homeOperationalScope => 'Recorded operational progress is not a settlement or external payment confirmation.';
+  String get homeNoSettlementSchedule => 'No confirmed settlement schedule available.';
+  String get homeOperationalDateUnavailable => 'Operational completion date unavailable.';
+  String homeOperationalDate(String date) => 'Expected operational completion: $date';
+  String homeStage(int stage) => switch(stage) {
+    0 => 'Funding open', 1 => 'Goods purchased', 2 => 'Loaded',
+    3 => 'At sea', 4 => 'Customs cleared', 5 => 'Goods sold',
+    6 => 'Settlement paid (recorded stage)', _ => 'Recorded stage $stage',
+  };
+  String get homePostedScope => 'Account-wide posted allocation totals, not a forecast, bank payout or current asset value.';
+  String get homePostedProfit => 'Posted profit / loss';
+  String get homePostedCapital => 'Posted capital';
+  String get homePostedPayout => 'Recorded allocation payout';
+  String get homePostedUnavailable => 'Posted settlement summary unavailable';
+  String get homeLatestNotice => 'Latest recorded inbox delivery';
+  String get homeDemoHint => 'Synthetic records only. No real funds or real-money commands in Demo.';
+  String get homeExitDemo => 'Exit demo';
+  String get homeOwnership => 'Your authorized ownership information';
   String get welcomeTitle => 'Welcome to SHEHNAT';
   String get welcomeSubtitle => 'Take part in real-world trade and follow your investment journey.';
   String get welcomeTerms => 'Review the published terms and privacy notice during identity verification. Continuing here does not record acceptance.';
