@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/widgets/investor_art_panel.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/l10n/information_strings.dart';
 import 'package:shehnat_investor/widgets/investor_layout.dart';
@@ -40,11 +41,11 @@ class _InboxView extends StatelessWidget {
       return ScaffoldPage(illustration:ShehnatArt.notification,layout:InvestorPageLayout.detail,screenId:'PROF-NOTIF',title:copy.notifications,
         purpose:InvestorStrings.of(context).yourDeliveredInAppAccount,
         children:[
-          ShehnatPanel(title:copy.infoNotificationDelivery,child:Column(
+          InvestorArtPanel(title:copy.infoNotificationDelivery, illustration:ShehnatArt.notification, child:Column(
             crossAxisAlignment:CrossAxisAlignment.stretch,children:[
               Semantics(liveRegion:true,child:Text(state.unreadCount==null?copy.unreadCountUnavailable:copy.unread(state.unreadCount!),
                 style:Theme.of(context).textTheme.titleLarge)),
-              Material(type:MaterialType.transparency,child:SwitchListTile(title:Text(copy.unreadOnly),value:state.unreadOnly,
+              Material(type:MaterialType.transparency,child:SwitchListTile(contentPadding:EdgeInsets.zero,title:Text(copy.unreadOnly),value:state.unreadOnly,
                 onChanged:state.busy?null:(value)=>cubit.refresh(unread:value))),
             ])),
           ScreenButton(label:InvestorStrings.of(context).refreshNotifications,onPressed:state.busy?null:()=>cubit.refresh()),
@@ -69,9 +70,9 @@ class RecordedNoticeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final copy=InvestorStrings.of(context);
-    return ShehnatPanel(title:item.label,child:Column(
+    return InvestorCompactPanel(title:item.label,child:Column(
       crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-        ShehnatMetricGroup(maxColumns:2,items:[
+        ShehnatMetricGroup(minimumCellWidth:136,maxColumns:2,items:[
           ShehnatDisplayValue(copy.infoNoticeState,item.readAt==null?copy.unreadLabel:copy.read),
           ShehnatDisplayValue(copy.infoNoticeDeliveredAt,item.deliveredAt),
           if(item.readAt case final readAt?)ShehnatDisplayValue(copy.infoNoticeReadAt,readAt),

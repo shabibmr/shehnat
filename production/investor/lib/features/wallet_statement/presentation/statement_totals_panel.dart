@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/widgets/investor_art_panel.dart';
 import 'package:shehnat_investor/l10n/instant_format.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
@@ -33,12 +34,12 @@ class StatementTotalsPanel extends StatelessWidget {
           ],
         ),
         const SizedBox(height: ShehnatSpace.space2),
-        ShehnatPanel(child: Column(
+        InvestorCompactPanel(child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(copy.separateHolds),
             const SizedBox(height: ShehnatSpace.space1),
-            ShehnatMetricGroup(maxColumns: 2, items: [
+            ShehnatMetricGroup(minimumCellWidth: 136, maxColumns: 2, items: [
               amount(copy.withdrawalBalance, totals.withdrawal),
               amount(copy.complianceBalance, totals.compliance),
             ]),

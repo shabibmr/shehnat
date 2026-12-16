@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/widgets/investor_art_panel.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/l10n/information_strings.dart';
@@ -66,7 +67,7 @@ class _ProfileFormState extends State<_ProfileForm>{
         if(state.busy)const InvestorLoading(showLabel:false),
         if(state.message!=null)Semantics(liveRegion:true,child:Text(state.message!,key:const Key('profile-message'))),
         if(data!=null)...[
-          ShehnatPanel(title: InvestorStrings.of(context).infoProfileName, child: Column(
+          InvestorArtPanel(title: InvestorStrings.of(context).infoProfileName, illustration: ShehnatArt.profile, child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           TextField(key:const Key('profile-display-name'),controller:_name,enabled:state.canEdit,maxLength:200,
             decoration:InputDecoration(labelText:InvestorStrings.of(context).displayName)),
@@ -74,7 +75,7 @@ class _ProfileFormState extends State<_ProfileForm>{
             ()=>context.read<ProfileBloc>().add(ProfileDisplayNameSaved(_name.text)):null),
           ])),
           const SizedBox(height: ShehnatSpace.space2),
-          Text(InvestorStrings.of(context).verifiedIdentityFieldsAreRead),
+          Text(InvestorStrings.of(context).verifiedIdentityFieldsAreRead, style: Theme.of(context).textTheme.bodySmall),
           ShehnatDetailSection(title: InvestorStrings.of(context).infoVerifiedIdentity, items:[
           _detail(context,InvestorStrings.of(context).firstName,data.party.firstName),
           _detail(context,InvestorStrings.of(context).lastName,data.party.lastName),

@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/widgets/investor_art_panel.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/money.dart';
@@ -60,13 +61,14 @@ class _EquityHistoryPanelState extends State<EquityHistoryPanel> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ShehnatPanel(title: strings.infoEquityHistoryFilters, child: Column(
+        InvestorCompactPanel(title: strings.infoEquityHistoryFilters, child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(strings.equityHistoryFilterScope),
+        Text(strings.equityHistoryFilterScope, style: Theme.of(context).textTheme.bodySmall),
         const SizedBox(height:ShehnatSpace.space2),
         TextField(controller: _reference, onChanged: (_) => setState(() {}),
           decoration: InputDecoration(labelText: strings.equityHistoryReferenceSearch)),
         Material(type: MaterialType.transparency, child: SwitchListTile(
+          contentPadding: EdgeInsets.zero,
           title: Text(strings.equityHistorySort), value: _newestFirst,
           onChanged: (value) => setState(() => _newestFirst = value))),
         Wrap(
@@ -94,7 +96,7 @@ class _EquityHistoryPanelState extends State<EquityHistoryPanel> {
         for (final row in selection.rows)
           Padding(
             padding: const EdgeInsets.only(bottom: ShehnatSpace.space1),
-            child: ShehnatPanel(key: ValueKey(row.id), child: Column(
+            child: InvestorCompactPanel(key: ValueKey(row.id), child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 ShehnatTransactionTile(
@@ -103,7 +105,7 @@ class _EquityHistoryPanelState extends State<EquityHistoryPanel> {
                   timestamp: strings.journalTime(row.postedAt),
                   reference: strings.equityDistributionReference(row.id),
                 ),
-                SelectableText(strings.equityLedgerReference(row.journalId)),
+                SelectableText(strings.equityLedgerReference(row.journalId), style: Theme.of(context).textTheme.bodySmall),
               ],
             )),
           ),

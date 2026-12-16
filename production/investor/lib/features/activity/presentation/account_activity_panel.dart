@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/widgets/investor_art_panel.dart';
 import 'package:shehnat_investor/l10n/instant_format.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -23,7 +24,7 @@ class AccountActivityPanel extends StatelessWidget {
     final copy = InvestorStrings.of(context);
     final scope = context.watch<FinancialScope>();
     if(scope.isClosed)return const SizedBox.shrink();
-    return ShehnatPanel(
+    return InvestorArtPanel(
       title: copy.recentAccountActivity,
       illustration: ShehnatArt.documents,
       child: BlocProvider(
@@ -45,10 +46,9 @@ class AccountActivityPanel extends StatelessWidget {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(copy.activityScope),
-                  Text(copy.requestStatusIsNotProof),
+                  InvestorDisclosureList(items: [copy.activityScope, copy.requestStatusIsNotProof]),
                   ShehnatSectionHeader(title:copy.infoActivityFilters),
-                  Text(InvestorStrings().sourceFiltersApplyOnlyTo),
+                  Text(InvestorStrings().sourceFiltersApplyOnlyTo, style: Theme.of(context).textTheme.bodySmall),
                   Wrap(
                     spacing: 8,
                     runSpacing: 4,

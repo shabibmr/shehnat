@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/widgets/investor_art_panel.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/l10n/information_strings.dart';
@@ -56,9 +57,9 @@ class BankAccountsPage extends StatelessWidget {
                       if (state.loadFailed) InvestorNotice(message: InvestorStrings.of(context).unableToLoadBankAccounts,tone:ShehnatCalloutTone.error),
                       if (!state.busy && !state.loadFailed && state.accounts.isEmpty) ShehnatEmptyState(title:InvestorStrings.of(context).noBankAccountsAddedYet,illustration:ShehnatArt.bank),
                       for (final account in state.accounts)...[
-                        ShehnatPanel(title: account.bankName, child: Column(
+                        InvestorCompactPanel(title: account.bankName, child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                            ShehnatMetricGroup(maxColumns: 2, items: [
+                            ShehnatMetricGroup(minimumCellWidth: 136, maxColumns: 2, items: [
                               ShehnatDisplayValue(InvestorStrings.of(context).infoAccountSuffix,
                                 account.lastFour == null ? InvestorStrings.of(context).accountSuffixUnavailable : '•••• ${account.lastFour}'),
                               ShehnatDisplayValue(InvestorStrings.of(context).infoBankAccountStatus, account.statusLabel),
@@ -96,7 +97,7 @@ class BankAccountsPage extends StatelessWidget {
                       BankHistoryPanel(api:api,current:current),
                       if (state.submissionUnconfirmed)
                         InvestorNotice(message: InvestorStrings.of(context).refreshTheBankListBefore),
-                      if (state.countries.isNotEmpty) ShehnatPanel(child:_AddAccountForm(countries: state.countries, busy: state.busy || state.submissionUnconfirmed)),
+                      if (state.countries.isNotEmpty) InvestorCompactPanel(child:_AddAccountForm(countries: state.countries, busy: state.busy || state.submissionUnconfirmed)),
                       ScreenButton(label: InvestorStrings.of(context).refreshBankAccounts, onPressed: state.busy ? null : cubit.load),
                     ]
                   : const [],

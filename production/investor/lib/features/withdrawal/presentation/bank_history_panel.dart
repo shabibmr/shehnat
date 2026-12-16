@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/widgets/investor_art_panel.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/l10n/information_strings.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -46,14 +47,14 @@ class _BankHistoryPanelState extends State<BankHistoryPanel> {
             final bloc=context.read<ReadBloc<BankHistoryPage>>();
             return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
               ShehnatSectionHeader(title: InvestorStrings.of(context).infoBankReviewHistory),
-              Text(InvestorStrings.of(context).recordedReviewEventsIncludingRemoved),
+              Text(InvestorStrings.of(context).recordedReviewEventsIncludingRemoved, style: Theme.of(context).textTheme.bodySmall),
               if(state is ReadLoading<BankHistoryPage>)const InvestorLoading(showLabel:false),
               if(state is ReadFailed<BankHistoryPage>)InvestorNotice(message:InvestorStrings.of(context).unableToLoadAccountHistory),
               if(state is ReadReady<BankHistoryPage>)...[
                 if(state.value.items.isEmpty)Text(InvestorStrings.of(context).noRecordedAccountHistory),
-                for(final row in state.value.items)ShehnatPanel(
+                for(final row in state.value.items)InvestorCompactPanel(
                   title:row.event.label,
-                  child:ShehnatMetricGroup(maxColumns: 2, items: [
+                  child:ShehnatMetricGroup(minimumCellWidth: 136, maxColumns: 2, items: [
                     ShehnatDisplayValue(InvestorStrings.of(context).bankName, row.currentBankName),
                     ShehnatDisplayValue(InvestorStrings.of(context).infoAccountSuffix, row.currentLastFour??InvestorStrings.of(context).suffixUnavailable),
                     ShehnatDisplayValue(InvestorStrings.of(context).infoBankAccountState, row.currentlyActive?InvestorStrings.of(context).activeAccount:InvestorStrings.of(context).inactiveAccount),

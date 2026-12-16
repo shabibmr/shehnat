@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/widgets/investor_art_panel.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/l10n/information_strings.dart';
@@ -38,7 +39,7 @@ class PostedSettlementView extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ShehnatPanel(
+        InvestorArtPanel(
           title: copy.postedStatementTitle,
           illustration: ShehnatArt.documents,
           child: Column(
@@ -47,12 +48,12 @@ class PostedSettlementView extends StatelessWidget {
               if (empty)
                 Text(InvestorStrings.of(context).noPostedSettlements)
               else ...[
-                ShehnatMetricGroup(maxColumns: 1, items: [
+                ShehnatMetricGroup(minimumCellWidth: 136, maxColumns: 1, items: [
                   ShehnatDisplayValue(copy.infoRecordedPayout, usdFromCents(summary.payoutCents),
                     numeric: true, total: true),
                 ]),
                 const Divider(),
-                ShehnatMetricGroup(items: [
+                ShehnatMetricGroup(minimumCellWidth: 136, items: [
                   ShehnatDisplayValue(copy.infoPostedCapital, usdFromCents(summary.capitalCents), numeric: true),
                   ShehnatDisplayValue(copy.infoPostedProfitLoss, usdFromCents(summary.profitLossCents), numeric: true),
                   ShehnatDisplayValue(copy.infoPostedAllocations, summary.allocationCount, numeric: true),
@@ -85,28 +86,27 @@ class PostedSettlementView extends StatelessWidget {
               illustration: ShehnatArt.portfolio),
           for (final row in returns.items)
             Padding(
-              padding: const EdgeInsets.only(bottom: 16),
-              child: ShehnatPanel(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: InvestorCompactPanel(
                 title: InvestorStrings.of(context).postedSettlement,
-                illustration: ShehnatArt.documents,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    ShehnatMetricGroup(maxColumns: 1, items: [
+                    ShehnatMetricGroup(minimumCellWidth: 136, maxColumns: 1, items: [
                       ShehnatDisplayValue(copy.infoRecordedPayout, usdFromCents(row.payoutCents),
                         numeric: true, total: true),
                     ]),
                     const Divider(),
-                    ShehnatMetricGroup(maxColumns: 2, items: [
+                    ShehnatMetricGroup(minimumCellWidth: 136, maxColumns: 2, items: [
                       ShehnatDisplayValue(copy.infoCapital, usdFromCents(row.capitalCents), numeric: true),
                       ShehnatDisplayValue(copy.infoProfitLoss, usdFromCents(row.profitLossCents), numeric: true),
                     ]),
                     const SizedBox(height: ShehnatSpace.space1),
                     Text(row.postedAt, style: Theme.of(context).textTheme.bodySmall),
-                    SelectableText(InvestorStrings.of(context).allocation(row.id)),
-                    SelectableText(InvestorStrings.of(context).contribution(row.contributionId)),
+                    SelectableText(InvestorStrings.of(context).allocation(row.id), style: Theme.of(context).textTheme.bodySmall),
+                    SelectableText(InvestorStrings.of(context).contribution(row.contributionId), style: Theme.of(context).textTheme.bodySmall),
                     if (row.versionId != null)
-                      SelectableText(InvestorStrings.of(context).holdingRevision('${row.versionId}')),
+                      SelectableText(InvestorStrings.of(context).holdingRevision('${row.versionId}'), style: Theme.of(context).textTheme.bodySmall),
                     if (onOpenHolding != null)
                       ShehnatButton(
                         label: InvestorStrings.of(context).viewContribution,

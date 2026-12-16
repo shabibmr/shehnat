@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/widgets/investor_art_panel.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/l10n/information_strings.dart';
 import 'package:shehnat_investor/widgets/investor_layout.dart';
@@ -170,9 +171,8 @@ class _TopUpView extends StatelessWidget {
                       for (final item in value.items)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 12),
-                          child: ShehnatPanel(
+                          child: InvestorCompactPanel(
                             title: InvestorStrings.of(context).infoRequestDetails,
-                            illustration: ShehnatArt.addFunds,
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
@@ -182,7 +182,7 @@ class _TopUpView extends StatelessWidget {
                                   timestamp: item.createdAt,
                                   status: Text(InvestorStrings.of(context).recordedRequestStatus(item.status)),
                                 ),
-                                Text(item.statusExplanation),
+                                Text(item.statusExplanation, style: Theme.of(context).textTheme.bodySmall),
                                 if (item.paymentReference != null)
                                   SelectableText(
                                     InvestorStrings.of(context).transferReferenceLine('${item.paymentReference}'),
@@ -296,8 +296,9 @@ class _TransferRequest extends StatelessWidget {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              ShehnatPanel(
+              InvestorArtPanel(
                 title: InvestorStrings.of(context).infoBankInstructions,
+                illustration: ShehnatArt.bank,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   Text(InvestorStrings.of(context).beneficiary(instructions.beneficiaryName)),
                   Text(InvestorStrings.of(context).bank(instructions.bankName)),

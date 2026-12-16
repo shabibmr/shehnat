@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/widgets/investor_art_panel.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
@@ -53,7 +54,7 @@ class _DocumentRecordsState extends State<_DocumentRecords>{
     return ScaffoldPage(screenId:'PROF-DOCS',layout:InvestorPageLayout.detail,
       illustration:ShehnatArt.documents,title:copy.myDocuments2,purpose:copy.kycDocumentInventoryScope,
       children:[
-        Text(copy.kycDocumentInventoryHint),
+        Text(copy.kycDocumentInventoryHint, style: Theme.of(context).textTheme.bodySmall),
         ScreenButton(label:copy.refreshDocuments,onPressed:state is ReadLoading<DocumentInventory>?null:(){
           setState(()=>_category=null);
           context.read<ReadBloc<DocumentInventory>>().add(const ReadRequested());
@@ -73,21 +74,21 @@ class _DocumentRecordsState extends State<_DocumentRecords>{
             ShehnatEmptyState(title:copy.noMatchingRecordedDocuments,illustration:ShehnatArt.documents),
           for(final item in state.value.matching(state.value.categories.contains(_category)?_category:null))
             Padding(key:ValueKey(item.id),padding:const EdgeInsets.only(bottom:ShehnatSpace.space1),
-              child:ShehnatPanel(title:item.documentType.replaceAll('_',' '),
+              child:InvestorCompactPanel(title:item.documentType.replaceAll('_',' '),
                 child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
                   Text(copy.recordedStatus(item.status)),
                   ShehnatMetricGroup(maxColumns:1,items:[
                     ShehnatDisplayValue(copy.infoDocumentCreatedAt,item.createdAt),
                   ]),
-                  SelectableText(copy.documentReference(item.id)),
+                  SelectableText(copy.documentReference(item.id), style: Theme.of(context).textTheme.bodySmall),
                 ]))),
         ],
         const SizedBox(height:ShehnatSpace.space2),
-        ShehnatPanel(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        InvestorCompactPanel(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           ScreenButton(label:_receipts?copy.kycHideRecordedConsents:copy.kycViewRecordedConsents,
             variant:ShehnatButtonVariant.secondary,onPressed:()=>setState(()=>_receipts=!_receipts)),
           if(_receipts&&widget.current())...[
-            Text(copy.kycConsentHistoryNotice),
+            Text(copy.kycConsentHistoryNotice, style: Theme.of(context).textTheme.bodySmall),
             Material(type:MaterialType.transparency,child:LegalConsentHistoryView(key:ObjectKey(widget.api),api:widget.api)),
           ],
         ])),

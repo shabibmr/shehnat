@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/widgets/investor_art_panel.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/l10n/information_strings.dart';
 import 'package:shehnat_investor/widgets/investor_layout.dart';
@@ -62,12 +63,12 @@ class _KycStatusView extends StatelessWidget {
           ReadReady<RegistrationStates>(:final value) => Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              ShehnatPanel(title: InvestorStrings.of(context).infoApplicationStatus, child:
+              InvestorCompactPanel(title: InvestorStrings.of(context).infoApplicationStatus, child:
                 StatusLine(label: InvestorStrings.of(context).identityVerification(registrationStatusLabel(value.party.kycStatus)))),
               if (value.applications.isEmpty) ShehnatEmptyState(title:InvestorStrings.of(context).noIdentityApplicationHasBeen,illustration:ShehnatArt.verification),
               for (final item in value.applications)
                 Padding(padding: const EdgeInsets.only(top: ShehnatSpace.space1),
-                  child: ShehnatPanel(
+                  child: InvestorCompactPanel(
                     title: InvestorStrings.of(context).applicationRevision('${item.currentRevision}'),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                       StatusLine(label: registrationStatusLabel(item.status)),
@@ -108,7 +109,7 @@ class ProfilePage extends StatelessWidget {
       purpose: InvestorStrings.of(context).screenPurpose(screen.id),
       children: [
         if (context.read<DemoEntry?>() case final entry?)
-          ShehnatPanel(child: Material(
+          InvestorCompactPanel(child: Material(
             type: MaterialType.transparency,
             child: SwitchListTile(
             key: const Key('demo-mode-switch'),
@@ -119,7 +120,7 @@ class ProfilePage extends StatelessWidget {
             onChanged: (enabled) { if (enabled) entry.enter(); },
           ))),
         if (context.read<DemoControls?>() case final demo?)
-          ShehnatPanel(child: Material(
+          InvestorCompactPanel(child: Material(
             type: MaterialType.transparency,
             child: SwitchListTile(
             key: const Key('demo-mode-switch'),

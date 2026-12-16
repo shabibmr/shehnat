@@ -239,7 +239,7 @@ class EquityCapitalPage extends StatelessWidget {
             else ...[
               ShehnatSectionHeader(title: strings.infoRecordedCapitalEntries),
               for(final row in state.value!.items)
-                ShehnatPanel(key: ValueKey(row.id), child: Column(
+                InvestorCompactPanel(key: ValueKey(row.id), child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     ShehnatTransactionTile(

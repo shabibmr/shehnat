@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/widgets/investor_art_panel.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/l10n/information_strings.dart';
@@ -148,7 +149,7 @@ class _KycFormState extends State<_KycForm> {
           Text(InvestorStrings.of(context).acknowledgedApplicationVersion('${app.version+1}')),
           Text(InvestorStrings.of(context).submissionIsNotApprovalRefresh),
         ],
-        if(app!=null)ShehnatPanel(title: InvestorStrings.of(context).infoApplicationStatus,
+        if(app!=null)InvestorCompactPanel(title: InvestorStrings.of(context).infoApplicationStatus,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text(InvestorStrings.of(context).statusLabel(state.confirmed?InvestorStrings.of(context).submitted:registrationStatusLabel(app.status))),
             if(!state.confirmed) SelectableText(InvestorStrings.of(context).applicationReference(app.id)),
@@ -208,7 +209,7 @@ class _KycFormState extends State<_KycForm> {
         ],
         if(snapshot!=null&&review!=null&&app?.canSubmit==true&&!state.confirmed)...[
           ShehnatSectionHeader(title: InvestorStrings.of(context).reviewYourApplication),
-          Text(InvestorStrings.of(context).verifyAllDetailsEvidenceAnd),
+          Text(InvestorStrings.of(context).verifyAllDetailsEvidenceAnd, style: Theme.of(context).textTheme.bodySmall),
           ShehnatDetailSection(title: InvestorStrings.of(context).infoReviewDetails, items: [
           for(final entry in {
             'firstName':InvestorStrings.of(context).firstName,'lastName':InvestorStrings.of(context).lastName,'dateOfBirth':InvestorStrings.of(context).dateOfBirth,'mobile':InvestorStrings.of(context).mobileNumber,

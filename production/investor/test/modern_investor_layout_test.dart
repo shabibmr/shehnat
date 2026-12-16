@@ -81,6 +81,40 @@ void main() {
     }
   });
 
+  testWidgets('compact records retain full values and accessible actions', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    var pressed = false;
+    for (final width in [320.0, 390.0, 1440.0]) {
+      tester.view.physicalSize = Size(width, 900);
+      await tester.pumpWidget(MaterialApp(theme: shehnatTheme(),
+        home: Builder(builder: (context) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(2)),
+          child: Scaffold(body: SingleChildScrollView(child: InvestorCompactPanel(
+            title: 'Recorded transaction',
+            child: Column(children: [
+              const ShehnatMetricGroup(minimumCellWidth: 136, items: [
+                ShehnatDisplayValue('Exact amount', r'$90071992547412.93', numeric: true),
+                ShehnatDisplayValue('Recorded date', '2026-12-16T13:44:00Z'),
+              ]),
+              const SelectableText('reference-00000000-0000-0000-0000-000000000001'),
+              TextButton(onPressed: () => pressed = true, child: const Text('Review record')),
+            ]),
+          ))),
+        ))));
+      await tester.pumpAndSettle();
+      expect(find.text(r'$90071992547412.93'), findsOneWidget);
+      expect(find.text('2026-12-16T13:44:00Z'), findsOneWidget);
+      expect(find.text('reference-00000000-0000-0000-0000-000000000001'), findsOneWidget);
+      await tester.ensureVisible(find.text('Review record'));
+      await tester.tap(find.text('Review record').hitTestable());
+      await tester.pumpAndSettle();
+      expect(pressed, isTrue);
+      pressed = false;
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   testWidgets('adaptive shell preserves the selected body across width changes',
       (tester) async {
     tester.view.devicePixelRatio = 1;

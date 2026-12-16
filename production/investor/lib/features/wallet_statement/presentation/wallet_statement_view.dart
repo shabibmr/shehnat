@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/widgets/investor_art_panel.dart';
 import 'package:shehnat_investor/api/support_reference.dart';
 import 'dart:typed_data';
 
@@ -83,7 +84,7 @@ class _WalletStatementViewState extends State<WalletStatementView> {
     builder: (context, state) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ShehnatPanel(
+        InvestorCompactPanel(
           title: InvestorStrings.of(context).infoStatementFilters,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         DropdownButton<String>(
@@ -167,7 +168,7 @@ class _WalletStatementViewState extends State<WalletStatementView> {
         for (final item in state.items)
           Padding(
             padding: const EdgeInsets.only(bottom: ShehnatSpace.space1),
-            child: ShehnatPanel(child: Column(
+            child: InvestorCompactPanel(child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _PostedWalletRow(item: item),
@@ -204,7 +205,7 @@ class RecentWalletActivityView extends StatelessWidget {
   Widget build(BuildContext context) =>
       BlocBuilder<WalletStatementBloc, WalletStatementState>(
         bloc: bloc,
-        builder: (context, state) => ShehnatPanel(
+        builder: (context, state) => InvestorArtPanel(
           title: InvestorStrings.of(context).recentWalletActivity,
           illustration: ShehnatArt.wallet,
           child: Column(
@@ -265,7 +266,7 @@ class _JournalDetails extends StatelessWidget {
       expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(copy.journalDirection(BigInt.parse(item.amountCents).sign)),
-        ShehnatMetricGroup(maxColumns: 2, items: [
+        ShehnatMetricGroup(minimumCellWidth: 136, maxColumns: 2, items: [
           ShehnatDisplayValue(copy.infoLedgerCode, item.kind),
           ShehnatDisplayValue(copy.infoPostedAt, item.postedAt),
         ]),

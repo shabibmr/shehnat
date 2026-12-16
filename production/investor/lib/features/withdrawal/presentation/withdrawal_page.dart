@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/widgets/investor_art_panel.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/l10n/information_strings.dart';
 import 'package:shehnat_investor/widgets/investor_layout.dart';
@@ -82,8 +83,9 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
             if(state.busy)const InvestorLoading(showLabel:false),
             if(state.error!=null)InvestorNotice(message:state.error!,tone:ShehnatCalloutTone.error),
             if(state.receipt!=null)...[
-              ShehnatPanel(
+              InvestorArtPanel(
                 title: InvestorStrings.of(context).requestRecorded,
+                illustration: ShehnatArt.documents,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   ShehnatMetricGroup(maxColumns: 1, items: [
                     ShehnatDisplayValue(InvestorStrings.of(context).infoRequestReference, state.receipt!.id),
@@ -133,7 +135,7 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
               ShehnatSectionHeader(title: InvestorStrings.of(context).withdrawalHistory),
               if(data.history.items.isEmpty)ShehnatEmptyState(title:InvestorStrings.of(context).noRecordedWithdrawals,illustration:ShehnatArt.withdraw),
               for(final item in data.history.items)
-                ShehnatPanel(title:InvestorStrings.of(context).infoRequestDetails,illustration:ShehnatArt.withdraw,child:Column(
+                InvestorCompactPanel(title:InvestorStrings.of(context).infoRequestDetails,child:Column(
                   crossAxisAlignment:CrossAxisAlignment.stretch,
                   children:[
                     ShehnatTransactionTile(
@@ -143,7 +145,7 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
                       reference: item.id,
                       status: Text(InvestorStrings.of(context).statusHold(item.status, item.holdStatus)),
                     ),
-                    Text(item.statusExplanation),
+                    Text(item.statusExplanation, style: Theme.of(context).textTheme.bodySmall),
                     ShehnatMetricGroup(maxColumns: 1, items: [
                       ShehnatDisplayValue(InvestorStrings.of(context).infoWithdrawalBeneficiary,
                         '${item.bankName??InvestorStrings.of(context).bankFallback} ${item.lastFour??''}'),
