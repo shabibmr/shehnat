@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/features/portfolio/presentation/recorded_investment_journey.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/money.dart';
@@ -24,11 +25,11 @@ class PortfolioOverview extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ShehnatFact(copy.portfolioNet(usdAmountFromCents(net)), emphasis: true),
+          PortfolioRecordedFact(copy.portfolioNet(usdAmountFromCents(net)), emphasis: true),
           const SizedBox(height: ShehnatSpace.space1),
           ShehnatDataGrid(maxColumns: 2, children: [
-            ShehnatFact(copy.portfolioGross(usdAmountFromCents(gross))),
-            ShehnatFact(copy.portfolioRefunded(usdAmountFromCents(refunds))),
+            PortfolioRecordedFact(copy.portfolioGross(usdAmountFromCents(gross))),
+            PortfolioRecordedFact(copy.portfolioRefunded(usdAmountFromCents(refunds))),
             if (summary != null) ShehnatFact(copy.accountHoldingCount(summary.holdingCount), separator: ': '),
             if (counts != null) ...[
               ShehnatFact(copy.activeHoldingCount(counts.live), separator: ': '),

@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/features/portfolio/presentation/recorded_investment_journey.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/money.dart';
@@ -46,11 +47,11 @@ class PostedSettlementView extends StatelessWidget {
               if (empty)
                 Text(InvestorStrings.of(context).noPostedSettlements)
               else ...[
-                ShehnatFact(copy.recordedPayoutUsd(usdAmountFromCents(summary.payoutCents)), emphasis: true),
+                PortfolioRecordedFact(copy.recordedPayoutUsd(usdAmountFromCents(summary.payoutCents)), emphasis: true),
                 const SizedBox(height: ShehnatSpace.space1),
                 ShehnatDataGrid(maxColumns: 2, children: [
-                  ShehnatFact(copy.postedCapitalUsd(usdAmountFromCents(summary.capitalCents))),
-                  ShehnatFact(copy.postedProfitLossUsd(usdAmountFromCents(summary.profitLossCents))),
+                  PortfolioRecordedFact(copy.postedCapitalUsd(usdAmountFromCents(summary.capitalCents))),
+                  PortfolioRecordedFact(copy.postedProfitLossUsd(usdAmountFromCents(summary.profitLossCents))),
                   ShehnatFact(copy.postedAllocationCount(summary.allocationCount), separator: ': '),
                 ]),
               ],
@@ -86,11 +87,11 @@ class PostedSettlementView extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    ShehnatFact(copy.recordedPayoutUsd(usdAmountFromCents(row.payoutCents)), emphasis: true),
+                    PortfolioRecordedFact(copy.recordedPayoutUsd(usdAmountFromCents(row.payoutCents)), emphasis: true),
                     const SizedBox(height: 8),
                     ShehnatDataGrid(maxColumns: 2, children: [
-                      ShehnatFact(copy.capitalUsd(usdAmountFromCents(row.capitalCents))),
-                      ShehnatFact(copy.profitLossUsd(usdAmountFromCents(row.profitLossCents))),
+                      PortfolioRecordedFact(copy.capitalUsd(usdAmountFromCents(row.capitalCents))),
+                      PortfolioRecordedFact(copy.profitLossUsd(usdAmountFromCents(row.profitLossCents))),
                     ]),
                     const SizedBox(height: ShehnatSpace.space1),
                     Text(row.postedAt, style: Theme.of(context).textTheme.bodySmall),

@@ -41,7 +41,7 @@ Use existing Light/Mint tokens, original PNG and Dimensions geometry. Transparen
 | UX-06 | Personalized Home | Implementation candidate; exact-head and persona UAT pending |
 | UX-07 | Explore | Implementation candidate; exact-head acceptance pending |
 | UX-08 | Participation review | Implementation candidate; exact-head acceptance pending |
-| UX-09 | Investment journeys | Pending |
+| UX-09 | Investment journeys | Partial candidate; shared page integration and acceptance pending |
 | UX-10 | Wallet | Pending |
 | UX-11 | Notifications and activity | Pending |
 | UX-12 | You and local preferences | Pending |
@@ -170,3 +170,13 @@ Specification six tasks, inspected actual ParticipationContext, ParticipationBlo
 Shared coordination 7768241009 unanswered. Exact-head CI absent. No new financial calculations, funding methods, legal documents, backend/API/database changes or shared edits. Itemized fees and investment-specific disclosures remain policy/data residuals.
 
 UX-08 follow-up: recheck current session before read-state and receipt rendering; legacy pending review cannot fall back to current draft terms. Read failure includes safe unresolved-outcome guidance. No new recovery path or mutation.
+
+
+## UX-09 — portfolio and investment journeys (partial candidate)
+
+Specification UX-09-01–06: INV-01–08, DASH-02–06, SHP-07. Audited actual shipment stage documentation (0 funding, 1 goods purchased, 2 loaded, 3 at sea, 4 customs cleared, 5 goods sold; 6 is settlement outcome, not a shipment step), milestone read records, holding identity, portfolio summary and posted-return snapshot agreement. Existing active/completed/cancelled grouping, approved schedule distinction, exact refund totals, historical version navigation and snapshot conflict handling retained.
+
+- Investor-only recorded journey widget displays actual records only, raw timestamps and unknown stages, with no inferred completed steps or settlement. Integration into participation/pages.dart awaits overlapping write-set coordination with #163/#139.
+- Portfolio overview and posted statement now use trailing-aligned tabular monetary facts preserving existing localized exact-cent copy; original independent summary/history and conflict behavior retained.
+- Three new candidate widget regressions cover sparse/unknown milestones, empty milestone history and zero payout/loss with historical version and snapshot drift. Existing portfolio refund and grouping tests retained. No test execution available.
+- Shared UX-02 concurrence 7768241009 remains unverified. Exact-head #188 PR/push/dispatch runs, check runs and combined statuses empty at 02cfb95d; no supported dispatch action or Flutter runtime. No shared package, shared page, localization, backend, API, database or financial change. UX-09 not complete; UX-10–18 remain pending.
