@@ -1,5 +1,7 @@
 BEGIN;
 SET LOCAL search_path=public,pg_catalog;
+-- Applied identity is 225_shareholder_settlement_uncapped_loss.sql.
+-- Prefix 223 is 223_equity_admin_capital_records.sql.
 -- Owner decisions 16 Dec 2026, items 1-3. Gates stay false.
 -- 1. Qualifying shareholder settlement: at least 75% of positive treasury
 --    profit to the pinned shareholders, remainder to Reserve. Treasury keeps
