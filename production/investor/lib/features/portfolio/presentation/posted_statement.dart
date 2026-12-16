@@ -43,7 +43,7 @@ class PostedSettlementView extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (empty)
-                const Text('No posted settlements')
+                Text(InvestorStrings.of(context).noPostedSettlements)
               else ...[
                 Text(
                   'Posted capital · USD ${usdAmountFromCents(summary.capitalCents)}',
@@ -94,10 +94,10 @@ class PostedSettlementView extends StatelessWidget {
                       'Recorded payout · USD ${usdAmountFromCents(row.payoutCents)}',
                     ),
                     Text(row.postedAt),
-                    SelectableText('Allocation: ${row.id}'),
-                    SelectableText('Contribution: ${row.contributionId}'),
+                    SelectableText(InvestorStrings.of(context).allocation(row.id)),
+                    SelectableText(InvestorStrings.of(context).contribution(row.contributionId)),
                     if (row.versionId != null)
-                      SelectableText('Holding revision: ${row.versionId}'),
+                      SelectableText(InvestorStrings.of(context).holdingRevision('${row.versionId}')),
                     if (onOpenHolding != null)
                       ShehnatButton(
                         label: 'View contribution',

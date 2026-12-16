@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart' show BlocProvider,BlocBuilder,BlocListener,ReadContext,WatchContext;
@@ -48,13 +49,13 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
     final input=_amount.text;
     String cents;
     try{cents=validatedWithdrawalAmount(input,data);}
-    catch(_){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Enter a valid USD amount within your available balance and request limit.')));return;}
+    catch(_){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(InvestorStrings.of(context).enterAValidUsdAmount)));return;}
     final approved=await showDialog<bool>(context:context,builder:(context)=>AlertDialog(
       scrollable:true,
-      title:const Text('Review withdrawal request'),
+      title:Text(InvestorStrings.of(context).reviewWithdrawalRequest),
       content:Text('${usdFromCents(cents)} to ${bank.label}. The server will place an internal hold if accepted. Approval is required and no external payout is executed here.'),
-      actions:[TextButton(onPressed:()=>Navigator.pop(context,false),child:const Text('Back')),
-        FilledButton(onPressed:()=>Navigator.pop(context,true),child:const Text('Confirm request'))],
+      actions:[TextButton(onPressed:()=>Navigator.pop(context,false),child:Text(InvestorStrings.of(context).back)),
+        FilledButton(onPressed:()=>Navigator.pop(context,true),child:Text(InvestorStrings.of(context).confirmRequest))],
     ));
     if(mounted&&approved==true)await cubit.confirm(bank:bank,input:input);
   }
@@ -86,7 +87,7 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
               ScreenButton(label:'Check recorded outcome',onPressed:state.busy?null:cubit.recoverRecorded),
               ScreenButton(label:'Retry saved request',onPressed:state.busy?null:()=>cubit.confirm()),
             ]else if(data!=null)...[
-              Text('Available balance · ${usdFromCents(data.wallet.walletBalanceCents)}'),
+              Text(InvestorStrings.of(context).availableBalance(usdFromCents(data.wallet.walletBalanceCents))),
               if(!data.options.enabled)const ShehnatCallout(message:'Withdrawal requests are disabled by the server.'),
               if(data.wallet.withdrawalRestricted)const ShehnatCallout(message:'Your account has a withdrawal restriction.'),
               if(data.options.banks.isEmpty)...[
@@ -101,7 +102,7 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
               if(data.options.hasMoreBanks)
                 ScreenButton(label:'Load more verified banks',onPressed:state.busy?null:cubit.loadMoreBanks),
               DropdownButton<VerifiedBank>(isExpanded:true,value:bank,
-                hint:const Text('Select verified bank'),
+                hint:Text(InvestorStrings.of(context).selectVerifiedBank),
                 items:[for(final b in data.options.banks)DropdownMenuItem(value:b,child:Text(b.isDefault==true?'${b.label} · Default':b.label,maxLines:2,overflow:TextOverflow.ellipsis))],
                 onChanged:canRequest&&!state.busy?(b)=>setState(()=>_bank=b):null),
               TextField(controller:_amount,enabled:canRequest&&!state.busy,
@@ -111,8 +112,8 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
             ],
             ScreenButton(label:'Refresh withdrawal information',onPressed:state.busy?null:cubit.load),
             if(data!=null)...[
-              const Text('Withdrawal history'),
-              if(data.history.items.isEmpty)const Text('No recorded withdrawals'),
+              Text(InvestorStrings.of(context).withdrawalHistory),
+              if(data.history.items.isEmpty)Text(InvestorStrings.of(context).noRecordedWithdrawals),
               for(final item in data.history.items)
                 ShehnatPanel(title:usdFromCents(item.amountCents),child:Column(
                   crossAxisAlignment:CrossAxisAlignment.start,
@@ -120,16 +121,16 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
                     Text(item.statusExplanation),
                     Text('${item.bankName??'Bank'} ${item.lastFour??''}'),Text(item.createdAt),SelectableText(item.id),
                     if(item.payoutJournalId!=null)...[
-                      Text('Bank transfer recorded: ${item.payoutSentOn}'),
-                      Text('Independently confirmed: ${item.payoutConfirmedAt}'),
-                      SelectableText('Posted payout journal: ${item.payoutJournalId}'),
-                      const Text('Recorded payout confirmation, not an external bank receipt.'),
+                      Text(InvestorStrings.of(context).bankTransferRecorded('${item.payoutSentOn}')),
+                      Text(InvestorStrings.of(context).independentlyConfirmed('${item.payoutConfirmedAt}')),
+                      SelectableText(InvestorStrings.of(context).postedPayoutJournal('${item.payoutJournalId}')),
+                      Text(InvestorStrings.of(context).recordedPayoutConfirmationNotAn),
                     ]],
                 )),
               if(data.history.canLoadMore)
                 ScreenButton(label:'Load older withdrawals',onPressed:state.busy?null:cubit.loadMore)
               else if(data.history.hasMore)
-                const Text('History limit reached. Refresh to view the latest requests.'),
+                Text(InvestorStrings.of(context).historyLimitReachedRefreshTo),
             ],
           ]);
       },

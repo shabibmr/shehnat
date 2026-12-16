@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
 export 'package:shehnat_investor/features/withdrawal/presentation/withdrawal_page.dart';
 export 'package:shehnat_investor/features/withdrawal/presentation/bank_accounts_page.dart';
@@ -55,10 +56,10 @@ class _KycStatusView extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               StatusLine(label: 'Identity verification: ${registrationStatusLabel(value.party.kycStatus)}'),
-              if (value.applications.isEmpty) const Text('No identity application has been submitted.'),
+              if (value.applications.isEmpty) Text(InvestorStrings.of(context).noIdentityApplicationHasBeen),
               for (final item in value.applications) ...[
                 const SizedBox(height: 12),
-                Text('Application · Revision ${item.currentRevision}'),
+                Text(InvestorStrings.of(context).applicationRevision('${item.currentRevision}')),
                 StatusLine(label: registrationStatusLabel(item.status)),
                 if ((item.status == 'returned' || item.status == 'rejected') && item.decisionReason != null)
                   Text(item.decisionReason!),

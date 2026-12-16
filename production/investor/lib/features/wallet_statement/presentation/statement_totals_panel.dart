@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/l10n/instant_format.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/money.dart';
@@ -34,7 +35,7 @@ class StatementTotalsPanel extends StatelessWidget {
         children: [
           Text(copy.allJournals(totals.count)),
           Text(
-            copy.balanceAsOf(totals.asOf.toIso8601String()),
+            copy.balanceAsOf(formatUtcInstant(context, totals.asOf)),
             style: text.bodySmall,
           ),
           const SizedBox(height: 12),

@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_investor/api/api_client.dart';
@@ -32,15 +33,15 @@ class _LegalContent extends StatelessWidget {
     builder: (context, state) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Legal documents', style: Theme.of(context).textTheme.titleLarge),
+        Text(InvestorStrings.of(context).legalDocuments, style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 8),
         switch (state) {
           ReadLoading<LegalDocuments>() => const LinearProgressIndicator(),
-          ReadFailed<LegalDocuments>() => const Text('Unable to load current legal documents.'),
+          ReadFailed<LegalDocuments>() => Text(InvestorStrings.of(context).unableToLoadCurrentLegal),
           ReadReady<LegalDocuments>(:final value) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (!value.ready) const Text('Required legal documents are unavailable. Verification submission must remain blocked.')
+              if (!value.ready) Text(InvestorStrings.of(context).requiredLegalDocumentsAreUnavailable)
               else ...[
                 for (final doc in value.items)
                   ExpansionTile(
@@ -55,7 +56,7 @@ class _LegalContent extends StatelessWidget {
           ),
         },
         TextButton(onPressed: () => context.read<ReadBloc<LegalDocuments>>().add(const ReadRequested()),
-          child: const Text('Refresh legal documents')),
+          child: Text(InvestorStrings.of(context).refreshLegalDocuments)),
       ],
     ),
   );

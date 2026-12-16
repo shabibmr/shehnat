@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_investor/api/api_client.dart';
@@ -42,11 +43,11 @@ class _BankHistoryPanelState extends State<BankHistoryPanel> {
             if(!widget.current())return const SizedBox.shrink();
             final bloc=context.read<ReadBloc<BankHistoryPage>>();
             return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-              const Text('Recorded review events, including removed accounts. Bank labels reflect current stored details, not historical snapshots.'),
+              Text(InvestorStrings.of(context).recordedReviewEventsIncludingRemoved),
               if(state is ReadLoading<BankHistoryPage>)const InvestorLoading(showLabel:false),
               if(state is ReadFailed<BankHistoryPage>)const InvestorNotice(message:'Unable to load account history. Refresh to try again.'),
               if(state is ReadReady<BankHistoryPage>)...[
-                if(state.value.items.isEmpty)const Text('No recorded account history'),
+                if(state.value.items.isEmpty)Text(InvestorStrings.of(context).noRecordedAccountHistory),
                 for(final row in state.value.items)ListTile(
                   title:Text(row.event.label),
                   subtitle:Text('${row.currentBankName} · ${row.currentLastFour??'Suffix unavailable'} · ${row.currentlyActive?'Active account':'Inactive account'}\n${row.event.recordedAt} · version ${row.event.version}')),

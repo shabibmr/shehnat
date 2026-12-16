@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
@@ -60,7 +61,7 @@ class _ProfileFormState extends State<_ProfileForm>{
       final address=identity?['address'];
       final mobile=identity?['mobile'];
       return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-        Text('Personal details',style:Theme.of(context).textTheme.titleLarge),
+        Text(InvestorStrings.of(context).personalDetails,style:Theme.of(context).textTheme.titleLarge),
         if(state.busy)const InvestorLoading(showLabel:false),
         if(state.message!=null)Semantics(liveRegion:true,child:Text(state.message!,key:const Key('profile-message'))),
         if(data!=null)...[
@@ -68,7 +69,7 @@ class _ProfileFormState extends State<_ProfileForm>{
             decoration:const InputDecoration(labelText:'Display name')),
           ScreenButton(label:'Save display name',onPressed:state.canEdit?
             ()=>context.read<ProfileBloc>().add(ProfileDisplayNameSaved(_name.text)):null),
-          const Text('Verified identity fields are read-only. Use the authorized verification process to request corrections.'),
+          Text(InvestorStrings.of(context).verifiedIdentityFieldsAreRead),
           _detail('First name',data.party.firstName),
           _detail('Last name',data.party.lastName),
           _detail('Date of birth',identity?['dateOfBirth']),

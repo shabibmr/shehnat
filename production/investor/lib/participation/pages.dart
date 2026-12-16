@@ -110,11 +110,11 @@ class _ShareholderTerms extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      const Text('Shareholder Listing'),
+      Text(InvestorStrings.of(context).shareholderListing),
       if (terms.depositWaived) ...[
-        const Text('Deal Broker deposit waived'),
+        Text(InvestorStrings.of(context).dealBrokerDepositWaived),
         if (terms.standInCents != null)
-          Text('Treasury stand-in · USD ${_amount(terms.standInCents!)}'),
+          Text(InvestorStrings.of(context).treasuryStandInUsd(_amount(terms.standInCents!))),
         if (terms.standInBps != null)
           Text(
             'Stand-in share of funding target · ${_bpsPercent(terms.standInBps!)}',
@@ -171,9 +171,9 @@ class _ListingTile extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (listing.shareholder.isShareholderListing)
-            const Text('Shareholder Listing'),
-          if (listing.shareholder.depositWaived) const Text('Deposit waived'),
-          Text('Funding target · USD ${_amount(listing.fundingTargetCents)}'),
+            Text(InvestorStrings.of(c).shareholderListing),
+          if (listing.shareholder.depositWaived) Text(InvestorStrings.of(c).depositWaived),
+          Text(InvestorStrings.of(c).fundingTargetUsd(_amount(listing.fundingTargetCents))),
           const SizedBox(height: 8),
           Text(
             'Minimum participation · USD ${_amount(listing.minimumInvestmentCents)}',
@@ -212,8 +212,8 @@ class HomePage extends StatelessWidget {
                 source: 'Internal wallet ledger',
                 signature: true,
               ),
-              Text('Withdrawal holds · USD ${_amount(w.withdrawalHoldCents)}'),
-              Text('Compliance holds · USD ${_amount(w.complianceHoldCents)}'),
+              Text(InvestorStrings.of(c).withdrawalHoldsUsd(_amount(w.withdrawalHoldCents))),
+              Text(InvestorStrings.of(c).complianceHoldsUsd(_amount(w.complianceHoldCents))),
             ],
           ),
         ),
@@ -248,8 +248,8 @@ class HomePage extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Recorded contributions · USD ${_amount(gross)}'),
-                  Text('Recorded refunds · USD ${_amount(refunds)}'),
+                  Text(InvestorStrings.of(c).portfolioGross(_amount(gross))),
+                  Text(InvestorStrings.of(c).portfolioRefunded(_amount(refunds))),
                   Text(
                     'Net contributed capital · USD ${_amount((BigInt.parse(gross) - BigInt.parse(refunds)).toString())}',
                   ),
@@ -257,10 +257,10 @@ class HomePage extends StatelessWidget {
                     'Contributions less refunds; not outstanding exposure after settlement.',
                   ),
                   if (summary != null)
-                    Text('Account holdings: ${summary.holdingCount}'),
+                    Text(InvestorStrings.of(c).accountHoldingCount(summary.holdingCount)),
                   if (statusCounts != null) ...[
-                    Text('Active holdings: ${statusCounts.live}'),
-                    Text('Completed holdings: ${statusCounts.completed}'),
+                    Text(InvestorStrings.of(c).activeHoldingCount(statusCounts.live)),
+                    Text(InvestorStrings.of(c).completedHoldingCount(statusCounts.completed)),
                     Text(
                       'Holdings with other listing statuses: ${statusCounts.other}',
                     ),
@@ -287,7 +287,7 @@ class HomePage extends StatelessWidget {
                       ],
                     ),
                   ],
-                  Text('Holdings shown: ${p.items.length}'),
+                  Text(InvestorStrings.of(c).holdingsShown('${p.items.length}')),
                   TextButton(
                     onPressed: () => c.go('/portfolio'),
                     child: Text(InvestorStrings.of(c).viewAllHoldings),
@@ -326,7 +326,7 @@ class HomePage extends StatelessWidget {
         _gap,
         const AccountActivityPanel(),
         _gap,
-        Text('Explore opportunities', style: Theme.of(c).textTheme.titleLarge),
+        Text(InvestorStrings.of(c).exploreOpportunities, style: Theme.of(c).textTheme.titleLarge),
         const SizedBox(height: 16),
         InvestorReadView(
           bloc: c.watch<FinancialScope>().listings,
@@ -445,7 +445,7 @@ class _DiscoveryViewState extends State<_DiscoveryView> {
         isExpanded: true,
         decoration: InputDecoration(labelText: label),
         items: [
-          const DropdownMenuItem(value: '', child: Text('All')),
+          DropdownMenuItem(value: '', child: Text(InvestorStrings.of(context).all)),
           for (final entry in options.entries)
             DropdownMenuItem(value: entry.key, child: Text(entry.value)),
         ],
@@ -462,7 +462,7 @@ class _DiscoveryViewState extends State<_DiscoveryView> {
               // Keep the first opportunity visible on compact screens. Filters are expandable.
               ExpansionTile(
                 key: const Key('discovery-filters'),
-                title: const Text('Search and filters'),
+                title: Text(InvestorStrings.of(context).searchAndFilters),
                 children: [
                   TextFormField(
                     key: const Key('discovery-search'),
@@ -497,7 +497,7 @@ class _DiscoveryViewState extends State<_DiscoveryView> {
                       _search.clear();
                       change(clear: true);
                     },
-                    child: const Text('Clear filters'),
+                    child: Text(InvestorStrings.of(context).clearFilters),
                   ),
                 ],
               ),
@@ -515,7 +515,7 @@ class _DiscoveryViewState extends State<_DiscoveryView> {
             if (data != null) ...[
               Text('${data.listings.length} opportunities shown'),
               if (data.hasMore)
-                const Text('More matching opportunities are available.'),
+                Text(InvestorStrings.of(context).moreMatchingOpportunitiesAreAvailable),
               if (data.listings.isEmpty)
                 ShehnatEmptyState(
                   title: filters == allOpportunities
@@ -753,9 +753,9 @@ class _InvestState extends State<_InvestForm> {
               signature: true,
             ),
             _gap,
-            SelectableText('Contribution reference: ${receipt.contributionId}'),
+            SelectableText(InvestorStrings.of(c).contributionReference(receipt.contributionId)),
             const SizedBox(height: 12),
-            SelectableText('Ledger reference: ${receipt.journalId}'),
+            SelectableText(InvestorStrings.of(c).ledgerReference(receipt.journalId)),
             if (receipt.replayed) ...[
               const SizedBox(height: 12),
               const Text(
@@ -921,7 +921,7 @@ class _InvestState extends State<_InvestForm> {
                           style: Theme.of(c).textTheme.titleLarge,
                         ),
                         const SizedBox(height: 12),
-                        Text('Wallet debit · USD ${_amount(reviewAmount)}'),
+                        Text(InvestorStrings.of(c).walletDebitUsd(_amount(reviewAmount))),
                         const SizedBox(height: 12),
                         Text(
                           'Investor share · ${data.detail.listing.investorProfitPct}% of net profit allocated across contributions',
@@ -981,7 +981,7 @@ class _InvestState extends State<_InvestForm> {
                   if (pending == null && !busy)
                     TextButton(
                       onPressed: () => _bloc.add(const AmountEditRequested()),
-                      child: const Text('Edit amount'),
+                      child: Text(InvestorStrings.of(context).editAmount),
                     ),
                 ],
               ],
@@ -1064,7 +1064,7 @@ class PortfolioPage extends StatelessWidget {
                             ),
                             const SizedBox(height: 8),
                             Text(InvestorStrings.of(c).listingStatus(h.status)),
-                            Text('Shipment stage ${h.stage}'),
+                            Text(InvestorStrings.of(c).shipmentStage('${h.stage}')),
                             if (h.versionId != null)
                               SelectableText(
                                 'Holding revision: ${h.versionId}',
@@ -1132,12 +1132,12 @@ class ShipmentCollectionView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final value = collection;
-    if (value == null) return const Text('Collection information unavailable.');
+    if (value == null) return Text(InvestorStrings.of(context).collectionInformationUnavailable);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: 12),
-        Text('Collection status · ${value.label}'),
+        Text(InvestorStrings.of(context).collectionStatus(value.label)),
         Text('Collection closed · ${value.closed ? 'Yes' : 'No'}'),
         if (value.expectedSaleCents != null)
           Text(
@@ -1203,7 +1203,7 @@ class InvestmentDetailPage extends StatelessWidget {
               children: [
                 Text(h.name, style: Theme.of(c).textTheme.headlineSmall),
                 if (h.versionId != null)
-                  SelectableText('Holding revision: ${h.versionId}'),
+                  SelectableText(InvestorStrings.of(c).holdingRevision('${h.versionId}')),
                 _gap,
                 InvestorLedgerKpi(
                   label: 'Total contributed',
@@ -1221,7 +1221,7 @@ class InvestmentDetailPage extends StatelessWidget {
                   currency: 'USD',
                   source: 'Your contribution records',
                 ),
-                Text('Shipment stage ${h.stage}'),
+                Text(InvestorStrings.of(c).shipmentStage('${h.stage}')),
                 _gap,
                 if (json.hasMore)
                   const ShehnatCallout(
@@ -1234,8 +1234,8 @@ class InvestmentDetailPage extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(row.createdAt),
-                        SelectableText('Contribution: ${row.id}'),
-                        SelectableText('Ledger reference: ${row.journalId}'),
+                        SelectableText(InvestorStrings.of(c).contribution(row.id)),
+                        SelectableText(InvestorStrings.of(c).ledgerReference(row.journalId)),
                       ],
                     ),
                   ),
@@ -1254,7 +1254,7 @@ class InvestmentDetailPage extends StatelessWidget {
           },
         ),
         _gap,
-        Text('Shipment progress', style: Theme.of(c).textTheme.titleLarge),
+        Text(InvestorStrings.of(c).shipmentProgress, style: Theme.of(c).textTheme.titleLarge),
         InvestorReadView(
           bloc: c.watch<FinancialScope>().progress(
             listingId,
@@ -1292,9 +1292,9 @@ class InvestmentDetailPage extends StatelessWidget {
                           'Funding-based schedule unavailable for this revision.',
                         )
                       else if (schedule.fundedAt == null)
-                        const Text('Funding-based forecast unavailable.')
+                        Text(InvestorStrings.of(c).fundingBasedForecastUnavailable)
                       else ...[
-                        Text('Recorded funding time · ${schedule.fundedAt}'),
+                        Text(InvestorStrings.of(c).recordedFundingTime('${schedule.fundedAt}')),
                         Text(
                           'Revised expected shipment completion · ${schedule.revisedExpectedAt}',
                         ),

@@ -85,10 +85,10 @@ class _WalletStatementViewState extends State<WalletStatementView> {
           key: const Key('wallet-direction-filter'),
           isExpanded: true,
           value: state.direction ?? '',
-          items: const [
-            DropdownMenuItem(value: '', child: Text('All directions')),
-            DropdownMenuItem(value: 'credit', child: Text('Credits')),
-            DropdownMenuItem(value: 'debit', child: Text('Debits')),
+          items: [
+            DropdownMenuItem(value: '', child: Text(InvestorStrings.of(context).allDirections)),
+            DropdownMenuItem(value: 'credit', child: Text(InvestorStrings.of(context).postedCredits)),
+            DropdownMenuItem(value: 'debit', child: Text(InvestorStrings.of(context).postedDebits)),
           ],
           onChanged: (value) => _filter(value == '' ? null : value),
         ),
@@ -118,14 +118,14 @@ class _WalletStatementViewState extends State<WalletStatementView> {
           spacing: 12,
           runSpacing: 8,
           children: [
-            TextButton(onPressed: () => _filter(state.direction), child: const Text('Apply filters')),
+            TextButton(onPressed: () => _filter(state.direction), child: Text(InvestorStrings.of(context).applyFilters)),
             TextButton(onPressed: () {
               _kind.clear();
               _from.clear();
               _through.clear();
               setState(() => _invalidDates = false);
               widget.bloc.add(const WalletStatementFilterChanged());
-            }, child: const Text('Clear filters')),
+            }, child: Text(InvestorStrings.of(context).clearFilters)),
           ],
         ),
         if (state.period case final period?)

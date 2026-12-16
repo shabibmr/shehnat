@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:material_ui/material_ui.dart';
 
 class InvestorStartup extends StatefulWidget {
@@ -70,7 +71,7 @@ class _StartupMessage extends StatelessWidget {
             children: [
               Text(message, textAlign: TextAlign.center),
               if (retry != null)
-                TextButton(onPressed: retry, child: const Text('Try again')),
+                TextButton(onPressed: retry, child: Text(InvestorStrings.of(context).retry)),
             ],
           ),
         ),

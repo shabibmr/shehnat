@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart' show BlocProvider,BlocBuilder,ReadContext,WatchContext;
@@ -33,8 +34,8 @@ class _InboxView extends StatelessWidget {
       return ScaffoldPage(screenId:'PROF-NOTIF',title:'Notifications',
         purpose:'Your delivered in-app account notices.',
         children:[
-          Semantics(liveRegion:true,child:Text('Unread: ${state.unreadCount}')),
-          SwitchListTile(title:const Text('Unread only'),value:state.unreadOnly,
+          Semantics(liveRegion:true,child:Text(InvestorStrings.of(context).unread(state.unreadCount))),
+          SwitchListTile(title:Text(InvestorStrings.of(context).unreadOnly),value:state.unreadOnly,
             onChanged:state.busy?null:(value)=>cubit.refresh(unread:value)),
           ScreenButton(label:'Refresh notifications',onPressed:state.busy?null:()=>cubit.refresh()),
           if(state.loading||state.busy)const InvestorLoading(showLabel:false),
@@ -45,9 +46,9 @@ class _InboxView extends StatelessWidget {
             Padding(key:ValueKey(item.id),padding:const EdgeInsets.only(bottom:12),child:ShehnatPanel(
               title:item.label,
               child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-                Text('Delivered: ${item.deliveredAt}'),
+                Text(InvestorStrings.of(context).delivered(item.deliveredAt)),
                 Text(item.readAt==null?'Unread':'Read'),
-                if(item.readAt==null)TextButton(onPressed:state.busy?null:()=>cubit.markRead(item.id),child:const Text('Mark as read')),
+                if(item.readAt==null)TextButton(onPressed:state.busy?null:()=>cubit.markRead(item.id),child:Text(InvestorStrings.of(context).markAsRead)),
               ]),
             )),
           if(state.cursor!=null)ScreenButton(label:'Load older notifications',onPressed:state.busy?null:cubit.more),

@@ -108,9 +108,9 @@ class ListingRow extends StatelessWidget {
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 4),
-              Text('Stage ${listing.stage}'),
-              if (listing.shareholder.isShareholderListing) const Text('Shareholder Listing'),
-              if (listing.shareholder.depositWaived) const Text('Deposit waived'),
+              Text(InvestorStrings.of(context).stage('${listing.stage}')),
+              if (listing.shareholder.isShareholderListing) Text(InvestorStrings.of(context).shareholderListing),
+              if (listing.shareholder.depositWaived) Text(InvestorStrings.of(context).depositWaived),
               FigureRow(
                 label: 'Funding target',
                 cents: listing.fundingTargetCents,

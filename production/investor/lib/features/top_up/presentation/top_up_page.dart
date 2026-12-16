@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
@@ -141,7 +142,7 @@ class _TopUpView extends StatelessWidget {
                 context.go('/profile/bank-accounts');
               },
             ),
-            const Text('Payment request history'),
+            Text(InvestorStrings.of(context).paymentRequestHistory),
             const SizedBox(height: 12),
             BlocBuilder<ReadBloc<TopUpHistory>, ReadState<TopUpHistory>>(
               builder: (context, state) => switch (state) {
@@ -170,7 +171,7 @@ class _TopUpView extends StatelessWidget {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('Recorded request status: ${item.status}'),
+                                Text(InvestorStrings.of(context).recordedRequestStatus(item.status)),
                                 Text(item.statusExplanation),
                                 if (item.paymentReference != null)
                                   SelectableText(
@@ -178,8 +179,8 @@ class _TopUpView extends StatelessWidget {
                                   ),
                                 Text(item.createdAt),
                                 if (item.expiresAt != null)
-                                  Text('Expires: ${item.expiresAt}'),
-                                SelectableText('Request: ${item.id}'),
+                                  Text(InvestorStrings.of(context).expires('${item.expiresAt}')),
+                                SelectableText(InvestorStrings.of(context).request(item.id)),
                                 if (item.creditJournalId != null)
                                   SelectableText(
                                     'Posted credit journal: ${item.creditJournalId}',
@@ -193,7 +194,7 @@ class _TopUpView extends StatelessWidget {
                           ),
                         ),
                       if (value.hasMore && !value.canLoadMore)
-                        const Text('Showing the latest 50 requests only.'),
+                        Text(InvestorStrings.of(context).showingTheLatest50Requests),
                       if (pageError != null)
                         InvestorNotice(
                           message:
@@ -284,11 +285,11 @@ class _TransferRequest extends StatelessWidget {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Beneficiary: ${instructions.beneficiaryName}'),
-              Text('Bank: ${instructions.bankName}'),
-              SelectableText('Account: ${instructions.accountNumber}'),
+              Text(InvestorStrings.of(context).beneficiary(instructions.beneficiaryName)),
+              Text(InvestorStrings.of(context).bank(instructions.bankName)),
+              SelectableText(InvestorStrings.of(context).account(instructions.accountNumber)),
               if (instructions.swiftCode != null)
-                SelectableText('SWIFT: ${instructions.swiftCode}'),
+                SelectableText(InvestorStrings.of(context).swift('${instructions.swiftCode}')),
               const ShehnatCallout(
                 message: 'Send the exact amount from an account in your own name. A bank charge taken before the money arrives is your cost. Uploading proof does not credit the wallet.',
               ),
@@ -377,7 +378,7 @@ class _ReceiptPanel extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Text(usdFromCents(receipt.amountCents)),
-      SelectableText('Transfer reference: ${receipt.paymentReference}'),
+      SelectableText(InvestorStrings.of(context).transferReference(receipt.paymentReference)),
       const Text(
         'Send that exact amount with this reference, then upload the proof. Uploading proof does not credit the wallet.',
       ),
@@ -401,12 +402,12 @@ class _OpenTransfer extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Text(usdFromCents(item.amountCents)),
-      SelectableText('Transfer reference: ${item.paymentReference}'),
+      SelectableText(InvestorStrings.of(context).transferReference('${item.paymentReference}')),
       Text(item.statusExplanation),
       if (item.status == 'pending')
         _ProofButton(requestId: item.id, busy: busy, current: current)
       else
-        const Text('Proof is with staff.'),
+        Text(InvestorStrings.of(context).proofIsWithStaff),
     ],
   );
 }

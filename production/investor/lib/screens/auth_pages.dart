@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -88,7 +89,7 @@ class _LoginPageState extends State<LoginPage> {
             if (context.read<SessionRepository>() is GoogleSessionRepository)
               ScreenButton(label: 'Continue with Google', onPressed: busy ? null : () => context.read<AuthBloc>().add(const AuthGoogleRequested())),
             if (devTokenEnabled && context.read<SessionRepository>() is! GoogleSessionRepository) ...[
-              const Text('Development sign-in. Use a verified API bearer token.'),
+              Text(InvestorStrings.of(context).developmentSignInUseA),
               const SizedBox(height: 12),
               TextField(
                 key: const Key('dev-token'),
@@ -109,7 +110,7 @@ class _LoginPageState extends State<LoginPage> {
                 },
               ),
             ] else if (context.read<SessionRepository>() is! GoogleSessionRepository)
-              const Text('Production sign-in is not configured yet.'),
+              Text(InvestorStrings.of(context).productionSignInIsNot),
             if (state is AuthFailure)
               Text(
                 state.message,
@@ -141,7 +142,7 @@ class RegisterPage extends StatelessWidget {
           if (state is AuthRegistrationRequired && repository is InvestorRegistrationRepository)
             _RegistrationForm(key: ValueKey(state.providerUid), state: state)
           else ...[
-            const Text('Sign in with Google to check registration eligibility.'),
+            Text(InvestorStrings.of(context).signInWithGoogleTo),
             if (state is AuthFailure) Text(state.message),
             ScreenButton(label: 'Continue with Google', onPressed: !_busy(state) && repository is GoogleSessionRepository
                 ? () => context.read<AuthBloc>().add(const AuthGoogleRequested()) : null),
@@ -179,7 +180,7 @@ class _RegistrationFormState extends State<_RegistrationForm> {
     return Form(
       key: _form,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const Text('Google identity verified. Create your investor profile. Identity verification and legal consent will be required before investment.'),
+        Text(InvestorStrings.of(context).googleIdentityVerifiedCreateYour),
         const SizedBox(height: 16),
         TextFormField(controller: _first, enabled: !busy, maxLength: 100,
           decoration: const InputDecoration(labelText: 'First name'),

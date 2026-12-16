@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
@@ -47,7 +48,7 @@ class BankAccountsPage extends StatelessWidget {
                       if (state.busy) const InvestorLoading(showLabel: false),
                       if (state.message != null) InvestorNotice(message: state.message!),
                       if (state.loadFailed) const InvestorNotice(message: 'Unable to load bank accounts. Refresh or sign in again.'),
-                      if (!state.busy && !state.loadFailed && state.accounts.isEmpty) const Text('No bank accounts added yet.'),
+                      if (!state.busy && !state.loadFailed && state.accounts.isEmpty) Text(InvestorStrings.of(context).noBankAccountsAddedYet),
                       for (final account in state.accounts)...[
                         ListTile(
                           title: Text(account.bankName),
@@ -65,20 +66,20 @@ class BankAccountsPage extends StatelessWidget {
                           ),
                         ),
                         if(account.status=='returned')
-                          const Text('Correct the details below and upload fresh proof to resubmit for verification.'),
+                          Text(InvestorStrings.of(context).correctTheDetailsBelowAnd),
                         if(account.status=='rejected')
-                          const Text('A rejected account requires a new submission with fresh proof. Verification is required again.'),
+                          Text(InvestorStrings.of(context).aRejectedAccountRequiresA),
                         if(account.status=='verified' && account.isDefault==false)
                           ScreenButton(label:'Set ${account.bankName} as default',
                             onPressed:state.busy?null:()=>cubit.setDefault(account)),
                         if(account.verificationHistory.isNotEmpty)
                           ExpansionTile(
-                            title:const Text('Recent verification history'),
+                            title:Text(InvestorStrings.of(context).recentVerificationHistory),
                             children:[
                               for(final event in account.verificationHistory)
                                 ListTile(title:Text(event.label),subtitle:Text(event.recordedAt)),
                               if(account.verificationHistoryHasMore)
-                                const Text('Showing the latest 20 recorded events. Older events are not displayed.'),
+                                Text(InvestorStrings.of(context).showingTheLatest20Recorded),
                             ],
                           ),
                       ],
@@ -103,10 +104,10 @@ class BankAccountsPage extends StatelessWidget {
       context: context,
       builder: (dialog) => AlertDialog(
         title: Text('Remove ${account.bankName}?'),
-        content: const Text('You will not be able to withdraw to this account.'),
+        content: Text(InvestorStrings.of(context).youWillNotBeAble),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('Keep')),
-          TextButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('Remove')),
+          TextButton(onPressed: () => Navigator.pop(dialog, false), child: Text(InvestorStrings.of(context).keep)),
+          TextButton(onPressed: () => Navigator.pop(dialog, true), child: Text(InvestorStrings.of(context).remove)),
         ],
       ),
     );
@@ -210,7 +211,7 @@ class _AddAccountFormState extends State<_AddAccountForm> {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Text('Add a bank account', style: Theme.of(context).textTheme.titleMedium),
+      Text(InvestorStrings.of(context).addABankAccount, style: Theme.of(context).textTheme.titleMedium),
       DropdownButtonFormField<String>(
         initialValue: widget.countries.any((c) => c.id == _country) ? _country : null,
         isExpanded: true,
@@ -225,9 +226,9 @@ class _AddAccountFormState extends State<_AddAccountForm> {
       _field(_iban, 'IBAN (if the account has one)', 50),
       _field(_number, 'Account number (if there is no IBAN)', 50),
       _field(_swift, 'SWIFT/BIC', 20),
-      if (_proof != null) Text('Proof: ${_proof!.name}'),
+      if (_proof != null) Text(InvestorStrings.of(context).proof(_proof!.name)),
       ScreenButton(label: 'Choose bank proof', onPressed: _busy ? null : _pick),
-      const Text('A recent bank statement or bank letter showing your name and the account number.'),
+      Text(InvestorStrings.of(context).aRecentBankStatementOr),
       if (_error != null) InvestorNotice(message: _error!),
       ScreenButton(label: 'Submit for verification', onPressed: _busy ? null : _submit),
     ],
