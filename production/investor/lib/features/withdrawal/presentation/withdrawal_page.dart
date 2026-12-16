@@ -25,7 +25,7 @@ class WithdrawPage extends StatelessWidget {
     if(session is! AuthAuthenticated)return ScaffoldPage(screenId:'WAL-05',title:InvestorStrings.of(context).withdraw,purpose:InvestorStrings.of(context).signInToContinue);
     return BlocProvider<WithdrawalCubit>(
       key:ObjectKey(api),
-      create:(_)=>WithdrawalCubit(api,session.account.accountId,const SecureWithdrawalStore(),
+      create:(_)=>WithdrawalCubit(api,session.account.accountId,context.read<WithdrawalStore?>()??const SecureWithdrawalStore(),
         current:()=>auth.isCurrentSession(session.account),
         canDispatch:()=>!access.isClosed&&access.state.canOpenWalletCommands)..load(),
       child:const _WithdrawalForm(),

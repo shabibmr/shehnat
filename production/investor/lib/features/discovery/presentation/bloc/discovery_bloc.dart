@@ -9,7 +9,10 @@ import 'discovery_state.dart';
 final class DiscoveryBloc extends Bloc<DiscoveryEvent, DiscoveryState> {
   DiscoveryBloc(this.repository, {required this.isCurrent})
     : super(const DiscoveryState()) {
-    on<DiscoveryRefreshRequested>((_, emit) => _load(state.filters, emit));
+    on<DiscoveryRefreshRequested>(
+      (event, emit) => _load(state.filters, emit,
+          quiet: event.silent && state.data != null),
+    );
     on<DiscoveryFiltersChanged>((event, emit) async {
       final filters = event.filters;
       final trimmedQuery = filters.query.trim();
@@ -36,11 +39,12 @@ final class DiscoveryBloc extends Bloc<DiscoveryEvent, DiscoveryState> {
     DiscoveryFilters filters,
     Emitter<DiscoveryState> emit, {
     bool filterChanged = false,
+    bool quiet = false,
   }) async {
     if (!isCurrent()) return;
     final generation = ++_generation;
     final options = state.options;
-    emit(DiscoveryState(filters: filters, options: options));
+    if (!quiet) emit(DiscoveryState(filters: filters, options: options));
     if (filterChanged) {
       await Future<void>.delayed(const Duration(milliseconds: 250));
       if (!_ownsRequest(generation, emit)) return;
@@ -61,7 +65,7 @@ final class DiscoveryBloc extends Bloc<DiscoveryEvent, DiscoveryState> {
         );
       }
     } catch (_) {
-      if (_ownsRequest(generation, emit)) {
+      if (!quiet && _ownsRequest(generation, emit)) {
         emit(
           DiscoveryState(
             filters: filters,

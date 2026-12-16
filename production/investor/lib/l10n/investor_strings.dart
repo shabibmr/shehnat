@@ -163,6 +163,12 @@ class InvestorStrings {
   String equityDistributionReference(String id) => 'Distribution: $id';
   String equityLedgerReference(String id) => 'Ledger: $id';
   String get equityTitle => 'Equity';
+  String get tryTheDemo => 'Try the demo';
+  String get demoBanner => 'Demo — pretend money';
+  String get exitDemo => 'Exit demo';
+  String get resetDemo => 'Reset demo';
+  String get resetDemoWarning =>
+      'This deletes all demo data on this device and starts again.';
   String get equityAccessRequired => 'Shareholder access required.';
   String get equityAccountPurpose => 'Your shareholder account.';
   String get equityAccessFailed => 'Unable to verify shareholder access.';

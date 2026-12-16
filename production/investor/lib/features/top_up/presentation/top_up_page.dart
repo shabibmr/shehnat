@@ -2,6 +2,7 @@ import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
+import 'package:shehnat_investor/features/documents/pick_file.dart';
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
 import 'package:flutter_bloc/flutter_bloc.dart'
     show BlocProvider, BlocBuilder, BlocListener, ReadContext, WatchContext;
@@ -425,7 +426,7 @@ class _ProofButton extends StatelessWidget {
   Future<void> _pick(BuildContext context) async {
     if (busy || !current()) return;
     try {
-      final file = await openFile(
+      final file = await (context.read<PickFile?>() ?? openFile)(
         acceptedTypeGroups: [
           XTypeGroup(
             label: InvestorStrings.of(context).pdfAndImages,

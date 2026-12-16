@@ -7,6 +7,7 @@ export 'package:shehnat_investor/features/top_up/presentation/top_up_page.dart';
 export 'package:shehnat_investor/features/notifications/presentation/notifications_page.dart';
 export 'package:shehnat_investor/features/documents/presentation/document_inventory_page.dart';
 export 'package:shehnat_investor/features/equity/presentation/equity_pages.dart';
+import 'package:shehnat_investor/demo/demo_controls.dart';
 import 'package:shehnat_investor/features/profile/presentation/profile_details.dart';
 import 'package:shehnat_investor/features/access/presentation/bloc/access_bloc.dart';
 import 'package:shehnat_investor/features/access/presentation/bloc/access_event.dart';
@@ -21,6 +22,7 @@ import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_s
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_bloc.dart';
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_event.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_state.dart';
 import 'package:shehnat_investor/router/screens.dart';
@@ -119,15 +121,34 @@ class ProfilePage extends StatelessWidget {
             label: InvestorStrings.of(context).equityDashboard,
             onPressed: () => context.push('/profile/equity'),
           ),
-        ScreenButton(
-          label: InvestorStrings.of(context).signOut,
-          onPressed: () => BlocProvider.of<AuthBloc>(context).add(
-            const AuthSignOutRequested(),
+        if (context.read<DemoControls?>() case final demo?) ...[
+          ScreenButton(
+            label: InvestorStrings.of(context).resetDemo,
+            onPressed: () => _confirmReset(context, demo),
           ),
-        ),
+          ScreenButton(label: InvestorStrings.of(context).exitDemo, onPressed: demo.exit),
+        ] else
+          ScreenButton(
+            label: InvestorStrings.of(context).signOut,
+            onPressed: () => BlocProvider.of<AuthBloc>(context).add(
+              const AuthSignOutRequested(),
+            ),
+          ),
       ],
     );
     },
   );
+
+  Future<void> _confirmReset(BuildContext context, DemoControls demo) async {
+    final copy = InvestorStrings.of(context);
+    final confirmed = await showShehnatConfirmation(
+      context,
+      title: copy.resetDemo,
+      summary: copy.resetDemoWarning,
+      cancelLabel: copy.back,
+      confirmLabel: copy.resetDemo,
+    );
+    if (confirmed) await demo.reset();
+  }
 }
 

@@ -1,6 +1,7 @@
 import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:file_selector/file_selector.dart';
+import 'package:shehnat_investor/features/documents/pick_file.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_investor/api/api_client.dart';
@@ -142,7 +143,7 @@ class _AddAccountFormState extends State<_AddAccountForm> {
     if (_busy) return;
     setState(() { _preparing = true; _error = null; });
     try {
-      final file = await openFile(acceptedTypeGroups: [
+      final file = await (context.read<PickFile?>() ?? openFile)(acceptedTypeGroups: [
         XTypeGroup(label: InvestorStrings.of(context).pdfAndImages, extensions: ['pdf', 'jpg', 'jpeg', 'png'], mimeTypes: ['application/pdf', 'image/jpeg', 'image/png'], uniformTypeIdentifiers: ['com.adobe.pdf', 'public.jpeg', 'public.png']),
       ]);
       if (file != null && mounted) setState(() => _proof = file);

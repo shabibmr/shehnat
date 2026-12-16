@@ -230,6 +230,26 @@ final class FinancialScope {
     }
   }
 
+  /// Reload open views in place, without loading states.
+  void refreshLive({required bool account}) {
+    if (_closed) return;
+    const read = ReadRequested(silent: true);
+    _discovery?.add(const DiscoveryRefreshRequested(silent: true));
+    for (final bloc in <ReadBloc<Object?>?>[
+      _listings, _portfolio, _returns, _returnsSummary,
+      ..._details.values, ..._funding.values, ..._progress.values,
+      ..._holdings.values, ..._participations.values,
+      if (account) ...[_wallet, _activity],
+    ]) {
+      bloc?.add(read);
+    }
+    if (account) {
+      const statement = WalletStatementRefreshRequested(silent: true);
+      _recentWalletActivity?.add(statement);
+      _statement?.add(statement);
+    }
+  }
+
   /// Reload only instantiated views after an authenticated server receipt.
   void refreshAfterContribution(String listingId) {
     _ensureOpen();

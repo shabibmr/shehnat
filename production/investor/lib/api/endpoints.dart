@@ -186,6 +186,24 @@ const investorEndpoints = <ApiEndpoint>[
   ),
   ApiEndpoint(
     'GET',
+    '/api/v1/me/bank-accounts/history',
+    EndpointStatus.live,
+    'Bank account history',
+  ),
+  ApiEndpoint(
+    'POST',
+    '/api/v1/me/bank-accounts/{id}/default',
+    EndpointStatus.live,
+    'Default bank account',
+  ),
+  ApiEndpoint(
+    'POST',
+    '/api/v1/me/withdrawals/outcome',
+    EndpointStatus.live,
+    'Recover withdrawal',
+  ),
+  ApiEndpoint(
+    'GET',
     '/api/v1/me/withdrawals',
     EndpointStatus.live,
     'Withdrawal history',
@@ -208,6 +226,7 @@ const investorEndpoints = <ApiEndpoint>[
     EndpointStatus.live,
     'Notifications',
   ),
+  ApiEndpoint('GET', '/api/v1/me/activity', EndpointStatus.live, 'Home'),
   ApiEndpoint('GET', '/api/v1/me/equity', EndpointStatus.live, 'Equity'),
   ApiEndpoint(
     'GET',

@@ -50,13 +50,17 @@ final class WalletStatementBloc extends Bloc<WalletStatementEvent, WalletStateme
         return;
       }
     }
+    final quiet = event is WalletStatementRefreshRequested && event.silent &&
+        !current.loading && current.error == null;
     final generation = ++_generation;
     final cursor = more ? current.nextCursor : null;
     final existing = more ? current.items : <WalletTransaction>[];
-    emit(WalletStatementState(
-      kind: kind, direction: direction, period: period, items: existing, nextCursor: cursor,
-      loading: !more, loadingMore: more, totals: more ? current.totals : null,
-    ));
+    if (!quiet) {
+      emit(WalletStatementState(
+        kind: kind, direction: direction, period: period, items: existing, nextCursor: cursor,
+        loading: !more, loadingMore: more, totals: more ? current.totals : null,
+      ));
+    }
     bool active() => !_retired && !emit.isDone && generation == _generation;
     try {
       final page = await _load(limit: limit, before: cursor, kind: kind, direction: direction, period: period);
@@ -134,7 +138,7 @@ final class WalletStatementBloc extends Bloc<WalletStatementEvent, WalletStateme
       emit(WalletStatementState(kind: kind, direction: direction, period: period,
         items: merged.values.toList(), nextCursor: next, totals: more ? current.totals : totals));
     } catch (error) {
-      if (!active()) return;
+      if (!active() || quiet) return;
       // Do not retain sensitive records after a session/authorization failure.
       final denied = error is SessionRevoked ||
           (period != null && error is FormatException) ||

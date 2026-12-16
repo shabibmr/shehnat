@@ -31,7 +31,7 @@ export function classify(app, changes) {
     if (/\.md$/i.test(path)) continue;
     const prefix = path.startsWith(config.root) ? config.root : path.startsWith(shared) ? shared : null;
     if (!prefix) {
-      if (/^(production\/(backend|admin|deal_broker|investor|investor_demo|deal-broker|financial-rules|local|staging)\/|database\/|docs\/|business-req\/|Demo\/|MockUI\/|\.agents\/|\.claude\/)/.test(path)) continue;
+      if (/^(production\/(backend|admin|deal_broker|investor|deal-broker|financial-rules|local|staging)\/|database\/|docs\/|business-req\/|Demo\/|MockUI\/|\.agents\/|\.claude\/)/.test(path)) continue;
       if (path.startsWith('.github/workflows/') && !/flutter|native|mobile|investor|deal-broker/i.test(path)) continue;
       mark(PLATFORMS, true); continue;
     }

@@ -4,7 +4,8 @@ sealed class WalletStatementEvent {
 }
 
 final class WalletStatementRefreshRequested extends WalletStatementEvent {
-  const WalletStatementRefreshRequested();
+  const WalletStatementRefreshRequested({this.silent = false});
+  final bool silent;
 }
 
 final class WalletStatementMoreRequested extends WalletStatementEvent {

@@ -18,6 +18,9 @@ import 'features/authentication/presentation/bloc/auth_bloc.dart';
 import 'features/authentication/presentation/bloc/auth_event.dart';
 import 'features/authentication/presentation/bloc/auth_state.dart';
 import 'features/investor_data/presentation/financial_scope.dart';
+import 'demo/demo_controls.dart';
+import 'features/documents/pick_file.dart';
+import 'features/withdrawal/data/withdrawal_data.dart';
 import 'participation/data.dart';
 import 'participation/submission.dart';
 import 'router/app_router.dart';
@@ -29,11 +32,23 @@ class ShehnatInvestorApp extends StatefulWidget {
     this.sessionRepository,
     this.pendingStore = const SecurePendingStore(),
     this.createClient,
+    this.withdrawalStore,
+    this.pickFile,
+    this.demo,
+    this.liveChanges,
+    this.builder,
   });
 
   final SessionRepository? sessionRepository;
   final PendingStore pendingStore;
   final ApiClient Function(String? token)? createClient;
+  final WithdrawalStore? withdrawalStore;
+  final PickFile? pickFile;
+  final DemoControls? demo;
+
+  /// Data that moved without a user command; true when wallet records moved.
+  final Stream<bool>? liveChanges;
+  final TransitionBuilder? builder;
 
   @override
   State<ShehnatInvestorApp> createState() => _AppState();
@@ -52,6 +67,7 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
   String? _account;
   SessionAccount? _session;
   Timer? _accessRefreshTimer;
+  StreamSubscription<bool>? _liveSubscription;
   // UI freshness only: backend authorization remains mandatory on every command.
   static const _accessRefreshInterval = Duration(minutes: 1);
 
@@ -66,6 +82,9 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
     _subscription = _auth.stream.listen(_onAuth);
     _router = InvestorRouter(_auth,access:()=>_access.state);
     _listenAccess();
+    _liveSubscription = widget.liveChanges?.listen(
+      (account) => _financial.refreshLive(account: account),
+    );
     WidgetsBinding.instance.addObserver(this);
     _auth.add(const AuthRestoreRequested());
   }
@@ -153,6 +172,7 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
     _accessRefreshTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_subscription.cancel());
+    unawaited(_liveSubscription?.cancel());
     unawaited(_accessSubscription?.cancel());
     unawaited(_access.close());
     _router.dispose();
@@ -170,6 +190,12 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
       RepositoryProvider<InvestorApi>.value(value: _api.api),
       RepositoryProvider<FinancialScope>.value(value: _financial),
       RepositoryProvider<InvestorRouter>.value(value: _router),
+      if (widget.withdrawalStore case final store?)
+        RepositoryProvider<WithdrawalStore>.value(value: store),
+      if (widget.pickFile case final pick?)
+        RepositoryProvider<PickFile>.value(value: pick),
+      if (widget.demo case final demo?)
+        RepositoryProvider<DemoControls>.value(value: demo),
     ],
     child: BlocProvider<AuthBloc>.value(
       value: _auth,
@@ -179,6 +205,7 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
         supportedLocales: const [Locale('en')],
         theme: shehnatTheme(),
         routerConfig: _router.router,
+        builder: widget.builder,
       )),
     ),
   );

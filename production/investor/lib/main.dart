@@ -1,19 +1,30 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app.dart';
 import 'config.dart';
+import 'demo/demo_app.dart';
 import 'features/authentication/data/firebase_bootstrap.dart';
 import 'features/authentication/data/repositories/firebase_session_repository.dart';
 import 'features/authentication/domain/repositories/session_repository.dart';
 import 'startup.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   usePathUrlStrategy();
-  runApp(InvestorStartup(initialize: _initialize));
+  final prefs = await SharedPreferences.getInstance();
+  runApp(
+    DemoRoot(
+      prefs: prefs,
+      real: (_) => InvestorStartup(initialize: _initialize),
+    ),
+  );
 }
+
+// Kept across demo visits: Firebase must be initialised only once.
+SessionRepository? _firebaseSession;
 
 Future<Widget> _initialize() async {
   if (!validConfiguredInvestorApiOrigin) {
@@ -24,9 +35,12 @@ Future<Widget> _initialize() async {
   if (investorEnvironment == InvestorEnvironment.testing && !kDebugMode) {
     return const InvestorConfigurationError();
   }
-  final firebase = await initializeInvestorFirebase();
-  final session = firebase == null
-      ? (devTokenEnabled ? null : const UnconfiguredSessionRepository())
-      : FirebaseSessionRepository(firebase, apiBaseUrl);
+  var session = _firebaseSession;
+  if (session == null) {
+    final firebase = await initializeInvestorFirebase();
+    session = firebase == null
+        ? (devTokenEnabled ? null : const UnconfiguredSessionRepository())
+        : _firebaseSession = FirebaseSessionRepository(firebase, apiBaseUrl);
+  }
   return ShehnatInvestorApp(sessionRepository: session);
 }

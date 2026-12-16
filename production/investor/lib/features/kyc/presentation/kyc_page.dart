@@ -2,6 +2,7 @@ import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
 import 'package:file_selector/file_selector.dart';
+import 'package:shehnat_investor/features/documents/pick_file.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_investor/api/api_client.dart';
@@ -85,7 +86,7 @@ class _KycFormState extends State<_KycForm> {
         identical(bloc.state, initial);
     setState(()=>_picking=true);
     try {
-      final file=await openFile(acceptedTypeGroups:[
+      final file=await (context.read<PickFile?>() ?? openFile)(acceptedTypeGroups:[
         XTypeGroup(label:InvestorStrings.of(context).pdfAndImages,extensions:['pdf','jpg','jpeg','png'],mimeTypes:['application/pdf','image/jpeg','image/png'],uniformTypeIdentifiers:['com.adobe.pdf','public.jpeg','public.png'])
       ]);
       if(file==null||!stillCurrent())return;

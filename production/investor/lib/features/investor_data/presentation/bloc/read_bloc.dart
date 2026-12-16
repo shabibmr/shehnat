@@ -42,14 +42,15 @@ final class ReadBloc<T> extends Bloc<ReadEvent, ReadState<T>> {
 
   Future<void> _onRead(ReadRequested event, Emitter<ReadState<T>> emit) async {
     final generation = ++_generation;
-    emit(ReadLoading<T>());
+    final quiet = event.silent && state is ReadReady<T>;
+    if (!quiet) emit(ReadLoading<T>());
     try {
       final value = await _load();
       if (!emit.isDone && generation == _generation) {
         emit(ReadReady<T>(value));
       }
     } catch (error) {
-      if (!emit.isDone && generation == _generation) {
+      if (!quiet && !emit.isDone && generation == _generation) {
         emit(ReadFailed<T>(error));
       }
     }

@@ -1,0 +1,198 @@
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shehnat_investor/app.dart';
+import 'package:shehnat_investor/demo/demo_app.dart';
+import 'package:shehnat_investor/demo/demo_engine.dart';
+import 'package:shehnat_investor/demo/demo_stores.dart';
+
+void main() {
+  late DateTime now;
+  late SharedPreferences prefs;
+
+  setUp(() async {
+    now = DateTime.utc(2027, 1, 10, 9);
+    FlutterSecureStorage.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({});
+    prefs = await SharedPreferences.getInstance();
+  });
+
+  Widget root({Key? key}) => DemoRoot(
+    key: key,
+    prefs: prefs,
+    clock: () => now,
+    real: (_) => const ShehnatInvestorApp(),
+  );
+
+  Future<void> settle(WidgetTester tester) async {
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
+
+  Future<void> tall(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(800, 6000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+  }
+
+  Future<void> go(WidgetTester tester, String location) async {
+    GoRouter.of(tester.element(find.byType(Scaffold).last)).go(location);
+    await settle(tester);
+  }
+
+  Future<void> enter(WidgetTester tester) async {
+    await tester.pumpWidget(root());
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('try-demo')));
+    await settle(tester);
+  }
+
+  testWidgets('enter, survive a refresh, exit, then reset', (tester) async {
+    await tall(tester);
+    await enter(tester);
+    expect(find.byKey(const Key('demo-banner')), findsOneWidget);
+    expect(find.byKey(const Key('screen-AUTH-02')), findsNothing);
+    final saved = DemoEngine.restore(prefs.getString(demoStateKey))!;
+
+    // A rebuild from storage, as after a page refresh.
+    await tester.pumpWidget(root(key: UniqueKey()));
+    await settle(tester);
+    expect(find.byKey(const Key('demo-banner')), findsOneWidget);
+    expect(
+      DemoEngine.restore(prefs.getString(demoStateKey))!.state['rng'],
+      saved.state['rng'],
+    );
+
+    await go(tester, '/profile');
+    await tester.tap(find.text('Exit demo'));
+    await settle(tester);
+    expect(find.byKey(const Key('demo-banner')), findsNothing);
+    expect(find.byKey(const Key('screen-AUTH-02')), findsOneWidget);
+    expect(prefs.getString(demoStateKey), isNotNull);
+
+    await tester.tap(find.byKey(const Key('try-demo')));
+    await settle(tester);
+    await go(tester, '/profile');
+    now = now.add(const Duration(minutes: 2));
+    await settle(tester);
+    await tester.pump(const Duration(seconds: 1));
+    final grown = DemoEngine.restore(prefs.getString(demoStateKey))!
+        .deals
+        .length;
+    expect(grown, greaterThan(4));
+    await tester.tap(find.text('Reset demo'));
+    await settle(tester);
+    await tester.tap(find.text('Reset demo').last);
+    await settle(tester);
+    expect(
+      DemoEngine.restore(prefs.getString(demoStateKey))!.deals,
+      hasLength(4),
+    );
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('every screen loads from the demo', (tester) async {
+    await tall(tester);
+    await enter(tester);
+    final state = DemoEngine.restore(prefs.getString(demoStateKey))!;
+    final id = state.deals.first['id'] as String;
+    for (final location in [
+      '/home',
+      '/shipments',
+      '/shipments/$id',
+      '/shipments/$id/invest',
+      '/portfolio',
+      '/wallet',
+      '/wallet/add',
+      '/wallet/withdraw',
+      '/profile',
+      '/profile/bank-accounts',
+      '/profile/documents',
+      '/profile/notifications',
+      '/profile/equity',
+      '/profile/equity/capital',
+      '/profile/equity/treasury',
+      '/kyc/status',
+      '/kyc',
+    ]) {
+      await go(tester, location);
+      expect(tester.takeException(), isNull, reason: location);
+      expect(find.textContaining('Unable to'), findsNothing, reason: location);
+      final router = GoRouter.of(tester.element(find.byType(Scaffold).last));
+      expect('${router.routeInformationProvider.value.uri}', location);
+      expect(
+        find.byType(CircularProgressIndicator),
+        findsNothing,
+        reason: location,
+      );
+      final failures = [
+        for (final text in tester.widgetList<Text>(find.byType(Text)))
+          if (RegExp(
+            r'unable|could not|cannot|unavailable|not available|failed|disabled|required',
+            caseSensitive: false,
+          ).hasMatch(text.data ?? ''))
+            text.data,
+      ];
+      // Standing disclosure copy matches too; a failed load would add more.
+      expect(
+        failures.length,
+        lessThanOrEqualTo(location.contains("/shipments/") ? 5 : 1),
+        reason: "$location: $failures",
+      );
+    }
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('invest on screen, watch it pay out, no secure storage', (
+    tester,
+  ) async {
+    await tall(tester);
+    await enter(tester);
+    final id =
+        DemoEngine.restore(prefs.getString(demoStateKey))!.deals.first['id']
+            as String;
+    await go(tester, '/shipments/$id/invest');
+    await tester.enterText(
+      find.descendant(
+        of: find.byKey(const Key('participation-amount')),
+        matching: find.byType(EditableText),
+      ),
+      '1000',
+    );
+    await tester.tap(find.text('Review contribution'));
+    await settle(tester);
+    await tester.tap(find.byType(Checkbox));
+    await settle(tester);
+    await tester.tap(find.text('Confirm contribution'));
+    await settle(tester);
+    expect(DemoEngine.restore(prefs.getString(demoStateKey))!.wallet, 4900000);
+
+    await go(tester, '/portfolio/$id');
+    now = now.add(const Duration(minutes: 5));
+    await tester.pump(const Duration(seconds: 1));
+    await settle(tester);
+    expect(tester.takeException(), isNull);
+    final done = DemoEngine.restore(prefs.getString(demoStateKey))!;
+    expect(done.deal(id)['status'], 'completed');
+    expect(done.wallet, greaterThan(5000000));
+    expect(await const FlutterSecureStorage().readAll(), isEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a live change does not flash a loading state', (tester) async {
+    await tall(tester);
+    await enter(tester);
+    final id =
+        DemoEngine.restore(prefs.getString(demoStateKey))!.deals.first['id']
+            as String;
+    await go(tester, '/shipments/$id');
+    now = now.add(const Duration(seconds: 12));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+}

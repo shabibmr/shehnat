@@ -5,7 +5,8 @@ sealed class DiscoveryEvent {
 }
 
 final class DiscoveryRefreshRequested extends DiscoveryEvent {
-  const DiscoveryRefreshRequested();
+  const DiscoveryRefreshRequested({this.silent = false});
+  final bool silent;
 }
 
 final class DiscoveryFiltersChanged extends DiscoveryEvent {
