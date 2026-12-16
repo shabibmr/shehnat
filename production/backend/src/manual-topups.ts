@@ -86,6 +86,15 @@ export function registerManualTopups(app:FastifyInstance,pool:Pool,verify:Verify
   return reply.code(result.replayed?200:201).send(result);
  });
 
+ app.get(base+'/funding-requests',{schema:{security,response:{200:object({items:{type:'array',items:object({id:string,partyId:string,partyNumber:string,partyName:string,partyLegalName:string,amountCents:string,receivingAccountRef:string,paymentReference:string,proofDocumentVersionId:string,proofMimeType:string,createdAt:string})}}),...errors}}},async(req,reply)=>{
+  const a=await finance(req);reply.header('Cache-Control','no-store');
+  return call('SELECT public.manual_topup_funding_queue($1) result',[a.id]);
+ });
+ app.get<{Params:{id:string}}>(base+'/funding-requests/:id/proof',{schema:{security,params,response:responses.download}},async(req,reply)=>{
+  const a=await finance(req);reply.header('Cache-Control','no-store');
+  return sendEvidence(reply,store,await call('SELECT public.manual_topup_funding_proof($1,$2,$3) result',[a.id,req.params.id,req.id]),'funding-proof');
+ });
+
  app.get<{Querystring:{status?:string;after?:string}}>(base,{schema:{security,response:responses.list,querystring:{type:'object',additionalProperties:false,properties:{status,after:uuid}}}},async(req,reply)=>{
   const a=await finance(req);reply.header('Cache-Control','no-store');
   return call('SELECT public.manual_topup_list($1,$2,$3) result',[a.id,req.query.status??'pending',req.query.after??null]);

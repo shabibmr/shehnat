@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'dart:convert';
 import 'dart:math';
 
@@ -8,9 +9,7 @@ import 'package:shehnat_investor/models/json_read.dart';
 String centsFromUsd(String input) {
   final text = input.trim();
   if (!RegExp(r'^(0|[1-9][0-9]{0,7})(\.[0-9]{1,2})?$').hasMatch(text)) {
-    throw const FormatException(
-      'Enter a USD amount with up to two decimal places.',
-    );
+    throw FormatException(const InvestorStrings().enterAUsdAmountWithUpTo);
   }
   final parts = text.split('.');
   final cents =
@@ -29,15 +28,15 @@ String? validateContribution(
   String minimum,
 ) {
   if (!RegExp(r'^[1-9][0-9]{0,9}$').hasMatch(amount)) {
-    return 'Enter a positive amount within the supported request limit.';
+    return const InvestorStrings().enterAPositiveAmountWithin;
   }
   final n = BigInt.parse(amount), r = BigInt.parse(remaining);
   if (n > BigInt.parse(balance)) {
-    return 'The amount exceeds your available wallet balance.';
+    return const InvestorStrings().theAmountExceedsYourAvailable;
   }
-  if (n > r) return 'The amount exceeds the remaining funding.';
+  if (n > r) return const InvestorStrings().theAmountExceedsTheRemaining;
   if (n < BigInt.parse(minimum) && n != r) {
-    return 'Meet the minimum participation amount, or fund the exact remaining balance.';
+    return const InvestorStrings().meetTheMinimumParticipationAmount;
   }
   return null;
 }

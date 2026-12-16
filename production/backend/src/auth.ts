@@ -40,7 +40,10 @@ export async function identity(req:FastifyRequest,verify:Verify){
 }
 export async function actor(req:FastifyRequest,pool:Pool,verify:Verify):Promise<Actor>{
  const i=await identity(req,verify);
- const r=await pool.query(`SELECT u.id,u.account_type,p.id party_id,coalesce(array_agg(DISTINCT pm.code) FILTER(WHERE pm.code IS NOT NULL),'{}') permissions FROM users u LEFT JOIN parties p ON p.user_id=u.id LEFT JOIN user_roles ur ON ur.user_id=u.id AND ur.revoked_at IS NULL LEFT JOIN roles ro ON ro.id=ur.role_id AND ro.is_active LEFT JOIN role_permissions rp ON rp.role_id=ro.id LEFT JOIN permissions pm ON pm.id=rp.permission_id WHERE u.oidc_issuer=$1 AND u.oidc_subject=$2 AND u.status='active' GROUP BY u.id,p.id`,[i.issuer,i.subject]);
+ const r=await pool.query(`SELECT u.id,u.account_type,p.id party_id,coalesce(array_agg(DISTINCT pm.code) FILTER(WHERE pm.code IS NOT NULL),'{}') permissions FROM users u LEFT JOIN parties p ON p.user_id=u.id LEFT JOIN user_roles ur ON ur.user_id=u.id AND ur.revoked_at IS NULL LEFT JOIN roles ro ON ro.id=ur.role_id AND ro.is_active LEFT JOIN role_permissions rp ON rp.role_id=ro.id LEFT JOIN permissions pm ON pm.id=rp.permission_id WHERE u.oidc_issuer=$1 AND u.oidc_subject=$2 AND u.status='active' GROUP BY u.id,p.id`,[i.issuer,i.subject]).catch(() => {
+  // Current role and suspension checks are required on every request.
+  throw new ApiError(503,'authentication_unavailable');
+ });
  // Reject inconsistent adapter results before interpreting absence or permissions.
  if(r.rowCount===0&&r.rows.length===0)throw new ApiError(403,'account_not_active');
  if(r.rowCount!==1||r.rows.length!==1)throw new ApiError(503,'authentication_unavailable');
@@ -84,6 +87,7 @@ export async function recoverRegistrationOutcome(req:FastifyRequest,pool:Pool,ve
  if(r.rowCount===0&&r.rows.length===0)throw new ApiError(403,'account_not_active');
  if(r.rowCount!==1||r.rows.length!==1)throw new ApiError(503,'authentication_unavailable');
  const row=r.rows[0];
+ if(!row||typeof row!=='object'||Array.isArray(row))throw new ApiError(503,'authentication_unavailable');
  const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  if(typeof row.userId!=='string'||!uuid.test(row.userId)||typeof row.partyId!=='string'||!uuid.test(row.partyId))throw new ApiError(503,'authentication_unavailable');
  return {userId:row.userId,partyId:row.partyId};

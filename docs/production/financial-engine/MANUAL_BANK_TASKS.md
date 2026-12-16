@@ -7,9 +7,10 @@ Migration numbers: 149 and 150 are reserved by PR #124. Start at 152 and recheck
 ## 0. Decisions
 
 - [x] MB-01 — Owner threshold, bank charges, third-party payers, currency and spent credits decided (2026-12-14).
-- [ ] MB-02 — Legal confirmation on holding client funds. *Blocks real money, not engineering.*
-- [ ] MB-03 — Name the company receiving account(s) and the staff who record and approve.
+- [x] MB-02 — Legal confirmation on holding client funds. *(2026-12-16 owner decision: handled outside the system; does not block engineering, staging, or PR #166 — see [Owner Decisions Register](../OWNER_DECISIONS_20261216.md).)*
+- [x] MB-03 — Company receiving USD bank account and staff roles. *(2026-12-16 owner decision: keep the corporate receiving account configurable as needed rather than mandated upfront; seed a synthetic receiving account + Finance/Owner test logins on staging.)*
 - [x] MB-04 — Update the Top-up and Withdrawal entries in `GLOSSARY.md`.
+- [x] MB-05 — Owner policy clarification (`IBD-M2`, 2026-12-16): exact `bank_reference` may be reused if the prior entry was reversed, and **no minimum or maximum deposit limit** applies (`$0` floor / uncapped).
 
 ## 1. Bank accounts (needed first) — in progress on `feat/manual-bank-accounts`
 

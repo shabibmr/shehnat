@@ -8,12 +8,12 @@ export async function assertWorkerRuntime(pool:Pick<Pool,'query'>){
  NOT EXISTS(SELECT 1 FROM reachable r CROSS JOIN pg_class t WHERE t.relnamespace='public'::regnamespace AND t.relkind IN ('r','p','v','m','f','S') AND (t.relowner=r.oid OR CASE WHEN t.relkind='S' THEN has_sequence_privilege(r.oid,t.oid,'USAGE,SELECT,UPDATE') ELSE has_table_privilege(r.oid,t.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE') OR has_any_column_privilege(r.oid,t.oid,'SELECT,INSERT,UPDATE') END)) no_raw_access,
  has_function_privilege(current_user,'public.outbox_claim_registration(integer)','EXECUTE') AND has_function_privilege(current_user,'public.outbox_confirm_registration_notification(uuid,uuid)','EXECUTE') AND has_function_privilege(current_user,'public.deliver_registration_in_app(integer)','EXECUTE') AND has_function_privilege(current_user,'public.outbox_finish(uuid,uuid,boolean,text)','EXECUTE') commands`);
  const checks=rows[0];
- if(rows.length!==1||!checks||Object.keys(checks).length!==7||Object.values(checks).some(v=>v!==true))throw Error('unsafe worker identity');
+ if(rows.length!==1||!checks||Object.keys(checks).length!==7||!['direct','worker','safe_roles','not_database_owner','no_privileged_commands','no_raw_access','commands'].every(key=>Object.hasOwn(checks,key)&&checks[key]===true))throw Error('unsafe worker identity');
 }
 export async function deliverRegistrationInApp(pool:Pick<Pool,'query'>,limit=20){
  if(!Number.isInteger(limit)||limit<1||limit>50)throw Error('invalid limit');
  const {rows}=await pool.query<{count:number}>('SELECT public.deliver_registration_in_app($1) count',[limit]);
  const count=rows[0]?.count;
- if(typeof count!=='number'||!Number.isInteger(count)||count<0||count>limit)throw Error('invalid delivery count');
+ if(rows.length!==1||typeof count!=='number'||!Number.isInteger(count)||count<0||count>limit)throw Error('invalid delivery count');
  return count;
 }

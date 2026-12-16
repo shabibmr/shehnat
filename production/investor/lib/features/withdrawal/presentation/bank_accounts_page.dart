@@ -1,3 +1,5 @@
+import 'package:shehnat_ui/shehnat_ui.dart';
+import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
@@ -26,7 +28,7 @@ class BankAccountsPage extends StatelessWidget {
     final allowed = context.watch<AccessBloc>().state.canOpenWalletCommands;
     final screen = screenById('WAL-04');
     if (session is! AuthAuthenticated || !allowed || !auth.isCurrentSession(session.account)) {
-      return ScaffoldPage(screenId: screen.id, title: screen.title, purpose: 'Verified investor access is required.');
+      return ScaffoldPage(screenId: screen.id, title: InvestorStrings.of(context).screenTitle(screen.id), purpose: InvestorStrings.of(context).verifiedInvestorAccessIsRequired);
     }
     final api = context.watch<InvestorApi>();
     bool current() => auth.isCurrentSession(session.account) && !access.isClosed && access.state.canOpenWalletCommands;
@@ -40,55 +42,55 @@ class BankAccountsPage extends StatelessWidget {
             final cubit = context.read<BankAccountsCubit>();
             return ScaffoldPage(
               screenId: screen.id,
-              title: screen.title,
-              purpose: screen.purpose,
+              title: InvestorStrings.of(context).screenTitle(screen.id),
+              purpose: InvestorStrings.of(context).screenPurpose(screen.id),
               children: current()
                   ? [
                       if (state.busy) const InvestorLoading(showLabel: false),
                       if (state.message != null) InvestorNotice(message: state.message!),
-                      if (state.loadFailed) const InvestorNotice(message: 'Unable to load bank accounts. Refresh or sign in again.'),
-                      if (!state.busy && !state.loadFailed && state.accounts.isEmpty) const Text('No bank accounts added yet.'),
+                      if (state.loadFailed) InvestorNotice(message: InvestorStrings.of(context).unableToLoadBankAccounts),
+                      if (!state.busy && !state.loadFailed && state.accounts.isEmpty) Text(InvestorStrings.of(context).noBankAccountsAddedYet),
                       for (final account in state.accounts)...[
                         ListTile(
                           title: Text(account.bankName),
                           subtitle: Text([
-                            account.lastFour == null ? 'Account suffix unavailable' : '•••• ${account.lastFour}',
+                            account.lastFour == null ? InvestorStrings.of(context).accountSuffixUnavailable : '•••• ${account.lastFour}',
                             account.statusLabel,
                             if(account.bankBranch!=null) account.bankBranch!,
-                            if(account.isDefault==true) 'Default bank',
+                            if(account.isDefault==true) InvestorStrings.of(context).defaultBank,
                             if (account.status == 'rejected' || account.status == 'returned') ?account.decisionReason,
                           ].join(' · ')),
                           trailing: IconButton(
-                            tooltip: 'Remove ${account.bankName}',
+                            tooltip: InvestorStrings.of(context).removeAccountTooltip(account.bankName),
                             icon: const Icon(Icons.delete_outline),
                             onPressed: state.busy ? null : () => _confirmRemove(context, cubit, account),
                           ),
                         ),
                         if(account.status=='returned')
-                          const Text('Correct the details below and upload fresh proof to resubmit for verification.'),
+                          Text(InvestorStrings.of(context).correctTheDetailsBelowAnd),
                         if(account.status=='rejected')
-                          const Text('A rejected account requires a new submission with fresh proof. Verification is required again.'),
+                          Text(InvestorStrings.of(context).aRejectedAccountRequiresA),
                         if(account.status=='verified' && account.isDefault==false)
-                          ScreenButton(label:'Set ${account.bankName} as default',
+                          ScreenButton(label:InvestorStrings.of(context).setAsDefault(account.bankName),
                             onPressed:state.busy?null:()=>cubit.setDefault(account)),
                         if(account.verificationHistory.isNotEmpty)
                           ExpansionTile(
-                            title:const Text('Recent verification history'),
+                            title:Text(InvestorStrings.of(context).recentVerificationHistory),
                             children:[
                               for(final event in account.verificationHistory)
                                 ListTile(title:Text(event.label),subtitle:Text(event.recordedAt)),
                               if(account.verificationHistoryHasMore)
-                                const Text('Showing the latest 20 recorded events. Older events are not displayed.'),
+                                Text(InvestorStrings.of(context).showingTheLatest20Recorded),
                             ],
                           ),
                       ],
                       if (state.nextCursor != null)
-                        ScreenButton(label: 'Load more accounts', onPressed: state.busy ? null : cubit.more),
+                        ScreenButton(label: InvestorStrings.of(context).loadMoreAccounts, onPressed: state.busy ? null : cubit.more),
                       BankHistoryPanel(api:api,current:current),
                       if (state.submissionUnconfirmed)
-                        const InvestorNotice(message: 'Refresh the bank list before another submission.'),
+                        InvestorNotice(message: InvestorStrings.of(context).refreshTheBankListBefore),
                       if (state.countries.isNotEmpty) _AddAccountForm(countries: state.countries, busy: state.busy || state.submissionUnconfirmed),
-                      ScreenButton(label: 'Refresh bank accounts', onPressed: state.busy ? null : cubit.load),
+                      ScreenButton(label: InvestorStrings.of(context).refreshBankAccounts, onPressed: state.busy ? null : cubit.load),
                     ]
                   : const [],
             );
@@ -99,18 +101,15 @@ class BankAccountsPage extends StatelessWidget {
   }
 
   Future<void> _confirmRemove(BuildContext context, BankAccountsCubit cubit, OwnBankAccount account) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialog) => AlertDialog(
-        title: Text('Remove ${account.bankName}?'),
-        content: const Text('You will not be able to withdraw to this account.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('Keep')),
-          TextButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('Remove')),
-        ],
-      ),
+    final confirmed = await showShehnatConfirmation(
+      context,
+      title: InvestorStrings.of(context).removeAccountTitle(account.bankName),
+      summary: InvestorStrings.of(context).youWillNotBeAble,
+      cancelLabel: InvestorStrings.of(context).keep,
+      confirmLabel: InvestorStrings.of(context).remove,
+      destructive: true,
     );
-    if (confirmed == true && !cubit.isClosed) await cubit.remove(account);
+    if (confirmed && !cubit.isClosed) await cubit.remove(account);
   }
 }
 
@@ -143,12 +142,12 @@ class _AddAccountFormState extends State<_AddAccountForm> {
     if (_busy) return;
     setState(() { _preparing = true; _error = null; });
     try {
-      final file = await openFile(acceptedTypeGroups: const [
-        XTypeGroup(label: 'PDF and images', extensions: ['pdf', 'jpg', 'jpeg', 'png'], mimeTypes: ['application/pdf', 'image/jpeg', 'image/png'], uniformTypeIdentifiers: ['com.adobe.pdf', 'public.jpeg', 'public.png']),
+      final file = await openFile(acceptedTypeGroups: [
+        XTypeGroup(label: InvestorStrings.of(context).pdfAndImages, extensions: ['pdf', 'jpg', 'jpeg', 'png'], mimeTypes: ['application/pdf', 'image/jpeg', 'image/png'], uniformTypeIdentifiers: ['com.adobe.pdf', 'public.jpeg', 'public.png']),
       ]);
       if (file != null && mounted) setState(() => _proof = file);
     } catch (_) {
-      if (mounted) setState(() => _error = 'Unable to choose the proof document. Try again.');
+      if (mounted) setState(() => _error = InvestorStrings.of(context).unableToChooseTheProof);
     } finally {
       if (mounted) setState(() => _preparing = false);
     }
@@ -163,7 +162,7 @@ class _AddAccountFormState extends State<_AddAccountForm> {
     if (country == null || !widget.countries.any((c) => c.id == country) ||
         proof == null || [bank, holder, swift].any((v) => v.trim().isEmpty) ||
         (iban.trim().isEmpty && number.trim().isEmpty)) {
-      setState(() => _error = 'Fill in the country, bank, holder, SWIFT/BIC, an IBAN or account number, and attach proof.');
+      setState(() => _error = InvestorStrings.of(context).fillInTheCountryBank);
       return;
     }
     final cubit = context.read<BankAccountsCubit>();
@@ -173,13 +172,13 @@ class _AddAccountFormState extends State<_AddAccountForm> {
       final length = await proof.length();
       if (!const {'pdf', 'jpg', 'jpeg', 'png'}.contains(extension) ||
           proof.name.length > 200 || length <= 0 || length > 5 * 1024 * 1024) {
-        if (mounted) setState(() => _error = 'Choose a PDF, JPEG or PNG file up to 5 MiB.');
+        if (mounted) setState(() => _error = InvestorStrings.of(context).chooseAPdfJpegOr);
         return;
       }
       final bytes = await proof.readAsBytes();
       if (!mounted || cubit.isClosed || widget.busy) return;
       if (bytes.isEmpty || bytes.length > 5 * 1024 * 1024 || bytes.length != length) {
-        setState(() => _error = 'The proof file changed or could not be read. Choose it again.');
+        setState(() => _error = InvestorStrings.of(context).theProofFileChangedOr);
         return;
       }
       final accepted = await cubit.add(NewBankAccount(
@@ -193,7 +192,7 @@ class _AddAccountFormState extends State<_AddAccountForm> {
         setState(() { _country = null; _proof = null; });
       }
     } catch (_) {
-      if (mounted) setState(() => _error = 'Unable to read the proof document. Choose it again.');
+      if (mounted) setState(() => _error = InvestorStrings.of(context).unableToReadTheProof);
     } finally {
       if (mounted) setState(() => _preparing = false);
     }
@@ -210,26 +209,26 @@ class _AddAccountFormState extends State<_AddAccountForm> {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Text('Add a bank account', style: Theme.of(context).textTheme.titleMedium),
+      Text(InvestorStrings.of(context).addABankAccount, style: Theme.of(context).textTheme.titleMedium),
       DropdownButtonFormField<String>(
         initialValue: widget.countries.any((c) => c.id == _country) ? _country : null,
         isExpanded: true,
-        decoration: const InputDecoration(labelText: 'Bank country'),
+        decoration: InputDecoration(labelText: InvestorStrings.of(context).bankCountry),
         items: [for (final c in widget.countries) DropdownMenuItem(value: c.id, child: Text(c.name))],
         onChanged: _busy ? null : (v) => setState(() => _country = v),
       ),
       const SizedBox(height: 12),
-      _field(_bank, 'Bank name', 200),
-      _field(_branch, 'Bank branch name (if applicable)', 200),
-      _field(_holder, 'Account holder name', 200),
-      _field(_iban, 'IBAN (if the account has one)', 50),
-      _field(_number, 'Account number (if there is no IBAN)', 50),
+      _field(_bank, InvestorStrings.of(context).bankName, 200),
+      _field(_branch, InvestorStrings.of(context).bankBranchNameIfApplicable, 200),
+      _field(_holder, InvestorStrings.of(context).accountHolderName, 200),
+      _field(_iban, InvestorStrings.of(context).ibanIfTheAccountHas, 50),
+      _field(_number, InvestorStrings.of(context).accountNumberIfThereIs, 50),
       _field(_swift, 'SWIFT/BIC', 20),
-      if (_proof != null) Text('Proof: ${_proof!.name}'),
-      ScreenButton(label: 'Choose bank proof', onPressed: _busy ? null : _pick),
-      const Text('A recent bank statement or bank letter showing your name and the account number.'),
+      if (_proof != null) Text(InvestorStrings.of(context).proof(_proof!.name)),
+      ScreenButton(label: InvestorStrings.of(context).chooseBankProof, onPressed: _busy ? null : _pick),
+      Text(InvestorStrings.of(context).aRecentBankStatementOr),
       if (_error != null) InvestorNotice(message: _error!),
-      ScreenButton(label: 'Submit for verification', onPressed: _busy ? null : _submit),
+      ScreenButton(label: InvestorStrings.of(context).submitForVerification, onPressed: _busy ? null : _submit),
     ],
   );
 }

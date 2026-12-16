@@ -1,9 +1,10 @@
 # Deal Broker — canonical task tracker
 
-This duplicate 51-task tracker is superseded. Do not maintain a separate checklist here.
+This duplicate 51-task tracker is superseded and retained only as a pointer stub per owner decision `#45` (`DBR-ROLE-STUB-CLEANUP`, 2026-12-16). Do not maintain a separate checklist here.
 
-**Canonical tracker:** [production/deal_broker/TASKS.md on feat/deal-broker-app](https://github.com/shabibmr/shehnat/blob/feat/deal-broker-app/production/deal_broker/TASKS.md).
+**Canonical tracker:** [../deal_broker/TASKS.md](../deal_broker/TASKS.md) (staged for `main` integration via [PR #118](https://github.com/shabibmr/shehnat/pull/118); also see [Owner Decisions Register (2026-12-16)](../../docs/production/OWNER_DECISIONS_20261216.md)).
 
-The canonical tracker retains all 51 original requirements in a crosswalk to the 111 DBR tasks, with original deadlines and acceptance criteria. The original checklist remains available in Git history. At consolidation, DBR-001–008 were accepted at engineering scope on the development branch only; no app code has been merged into main by this documentation change. Consult the canonical tracker for current counts and evidence, rather than maintaining counts here.
-
-When the Deal Broker application is integrated into main, update this redirect to `../deal_broker/TASKS.md` and maintain that file as the single source of truth.
+Per owner confirmation on 2026-12-16 (`#44`, `#45`):
+- **Role mapping:** Business **Deal Broker** maps to `manager` / `company` in backend APIs and database schemas.
+- **V1 scope split:** Deal Broker app covers Onboarding, Listing Submission, Counter-Offers, and Deposit/Wallet at v1 launch; Admin Ops logs shipment progress, expenses, and sales in v1 (Broker read-only), with self-service ops (`DBR-050–085`) deferred to Phase 2.
+- The canonical `../deal_broker/TASKS.md` file (once PR `#118` merges to `main`) is the single source of truth for DBR tasks.
