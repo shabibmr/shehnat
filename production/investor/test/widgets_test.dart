@@ -23,7 +23,8 @@ void main() {
     );
 
     expect(find.text('\$10.50'), findsOneWidget);
-    expect(find.text('nope'), findsOneWidget);
+    expect(find.text('Amount unavailable'), findsOneWidget);
+    expect(find.text('nope'), findsNothing);
     expect(find.text('KYC pending'), findsOneWidget);
     expect(find.text('Raised'), findsOneWidget);
     expect(find.text('\$10000.00'), findsOneWidget);
@@ -77,7 +78,7 @@ void main() {
     expect(tapped, isTrue);
   });
 
-  testWidgets('async body shows loading, an API code, or the empty words', (
+  testWidgets('async body shows loading, safe user feedback, or the empty words', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -104,7 +105,8 @@ void main() {
         ),
       ),
     );
-    expect(find.text('investor_required'), findsOneWidget);
+    expect(find.text('An approved investor account is required. Check your verification status.'), findsOneWidget);
+    expect(find.text('investor_required'), findsNothing);
 
     await tester.pumpWidget(
       _wrap(

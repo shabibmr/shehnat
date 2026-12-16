@@ -48,3 +48,7 @@ psql -v ON_ERROR_STOP=1 -d shehnat -f database/migrations/007_settlement.sql
 psql -v ON_ERROR_STOP=1 -d shehnat -f database/tests/006_settlement_smoke.sql
 ```
 No seed required. Draft only. See ../docs/production/DATABASE_BASELINE_STATUS.md for release gates.
+
+## Migration identity and ordering
+
+The two already-merged 052 files (`052_listing_evidence_access.sql` and `052_treasury_management.sql`) have distinct full filenames. Preserve both unchanged. `validate.sh` applies all files in lexical filename order on a disposable database; both 052 files precede 053. For any staged deployment, verify the applied migration inventory by full filename and checksum, not numeric prefix, against the database schema and deployment records. If tracking uses numeric versions only, halt and reconcile the inventory explicitly before applying anything; never mark a migration applied based on its prefix alone. Do not rename or replay an applied migration. Allocate subsequent unused numeric prefixes centrally. No live migration was performed as part of this review.

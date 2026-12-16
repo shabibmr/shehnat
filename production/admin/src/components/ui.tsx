@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { errorMessage } from '../api/client';
+import { errorMessage, supportReport } from '../api/client';
 import type { DecisionAction } from '../api/endpoints';
 import { useDraft } from '../lib/draft';
 import { humanize } from '../lib/format';
@@ -42,9 +42,21 @@ export function Loading({ label = 'Loading' }: { label?: string }) {
 }
 
 export function ErrorNote({ error }: { error: unknown }) {
+  const [showReport, setShowReport] = useState(false);
   return (
-    <div className="status status-danger" role="alert">
-      <span className="status-word">Error</span> {errorMessage(error)}
+    <div className="status status-danger">
+      <span role="alert">
+        <span className="status-word">Error</span> {errorMessage(error)}
+      </span>{' '}
+      <button type="button" className="btn btn-secondary btn-sm" aria-expanded={showReport} onClick={() => setShowReport(v => !v)}>
+        {showReport ? 'Hide support reference' : 'Show support reference'}
+      </button>
+      {showReport && (
+        <label className="field">
+          <span className="label">Copy this reference when contacting support</span>
+          <input readOnly value={supportReport(error)} onFocus={e => e.currentTarget.select()} />
+        </label>
+      )}
     </div>
   );
 }
@@ -109,6 +121,8 @@ export function DecisionForm({
   error,
   extra,
   draftKey,
+  approvalError,
+  approvalReasonRequired = false,
 }: {
   onSubmit: (action: DecisionAction, reason: string | undefined) => void;
   pending: boolean;
@@ -116,11 +130,13 @@ export function DecisionForm({
   extra?: ReactNode;
   /** sessionStorage key for the typed reason; cleared by the page on success. */
   draftKey: string;
+  approvalError?: string;
+  approvalReasonRequired?: boolean;
 }) {
   const [action, setAction] = useState<DecisionAction | null>(null);
   const [reason, setReason] = useDraft(`${draftKey}:reason`);
-  const needsReason = action === 'reject' || action === 'return';
-  const reasonOk = !needsReason || reason.trim().length > 0;
+  const needsReason = action === 'reject' || action === 'return' || (action === 'approve' && approvalReasonRequired);
+  const reasonOk = reason.trim().length <= 1000 && (!needsReason || reason.trim().length > 0);
 
   return (
     <div className="decision">
@@ -141,6 +157,7 @@ export function DecisionForm({
           ))}
         </div>
       </fieldset>
+      {action === 'return' && <p className="muted">The applicant can correct the submission and submit a new revision.</p>}
       {action === 'reject' && (
         <div className="status status-warning">
           <span className="status-word">Final</span> Rejecting cannot be undone by the applicant. To ask for changes,
@@ -157,11 +174,12 @@ export function DecisionForm({
           onChange={(e) => setReason(e.target.value)}
         />
       </label>
+      {action === 'approve' && approvalError && <p role="alert" className="error-text">{approvalError}</p>}
       {error !== undefined && error !== null && <ErrorNote error={error} />}
       <button
         type="button"
         className={`btn ${action === 'reject' ? 'btn-danger' : 'btn-primary'}`}
-        disabled={!action || !reasonOk || pending}
+        disabled={!action || !reasonOk || pending || (action === 'approve' && Boolean(approvalError))}
         onClick={() => action && onSubmit(action, reason.trim() || undefined)}
       >
         {pending ? 'Saving…' : action ? `Confirm: ${actionLabels[action].toLowerCase()}` : 'Choose a decision'}

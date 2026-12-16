@@ -1,0 +1,7 @@
+# INV-17 responsive and accessibility acceptance
+
+Candidate adaptive shell: compact navigation below 840 logical pixels, rail for wide viewports with adequate height, extended rail at 1200 pixels when text is not enlarged. Compact icons retain semantic labels and tooltips when visible text cannot fit. Native text scaling is not capped. Shared screen content is constrained to 720 pixels and scrollable. Large financial figures and status text remain textual, not color-only.
+
+English is the only released locale. Common navigation/loading/retry copy has a typed localization delegate. The RTL widget test exercises directionality, not approved Arabic translation. Extract remaining messages, obtain reviewed translations for financial and legal copy, verify currency/number semantics and add full locale coverage before enabling languages.
+
+Acceptance still required: 320/390px phones, tablet landscape/portrait, 1024/1440px desktops, browser zoom, 200% text scaling, keyboard focus/activation, TalkBack/VoiceOver, contrast of all actual controls and error states, regression screenshots and approved translations. Tests target the shared shell and financial widgets, not every route. CI and physical-device verification pending.

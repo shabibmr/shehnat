@@ -1,0 +1,43 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {Pool} from 'pg';
+import {provision} from '../scripts/staff-provision.mjs';
+const url=process.env.DATABASE_URL;
+test('staff provisioning transactional lifecycle and audit',{skip:!url},async()=>{
+ const address=new URL(url);
+ assert.ok(['127.0.0.1','localhost','[::1]'].includes(address.hostname),'operator fixtures require local disposable database');
+ assert.ok(['/shehnat_ci','/adm006_validation'].includes(address.pathname),'operator fixtures require named disposable CI database');
+ const pool=new Pool({connectionString:url});
+ const uid=randomUUID(), issuer='https://securetoken.google.com/ci-test';
+ const owner=(await pool.query("INSERT INTO public.users(email,password_hash,account_type,status) VALUES($1,'!test','staff','active') RETURNING id",[randomUUID()+'@example.invalid'])).rows[0].id;
+ try{
+  await pool.query("INSERT INTO public.user_roles(user_id,role_id) SELECT $1,id FROM public.roles WHERE code='owner'",[owner]);
+  const input={issuer,uid,email:uid+'@example.invalid',actorId:owner,reason:'synthetic test',role:'reviewer',action:'create'};
+  assert.equal((await provision(pool,input)).applied,false);
+  assert.equal((await pool.query('SELECT id FROM public.users WHERE oidc_issuer=$1 AND oidc_subject=$2',[issuer,uid])).rowCount,0);
+  const created=await provision(pool,{...input,apply:true});
+  assert.equal(created.changed,true);
+  await assert.rejects(provision(pool,{...input,apply:true}),/already exists/);
+  assert.equal(created.version,1);
+  const command=(action,version,extra={})=>({...input,action,version,apply:true,...extra});
+  await assert.rejects(provision(pool,command('grant',1,{actorId:created.userId,role:'finance'})),/Active owner required/);
+  await assert.rejects(provision(pool,{...input,action:'grant',role:'finance',apply:true}),/Current staff version required/);
+  await assert.rejects(provision(pool,command('grant',1)),e=>e.code==='40001');
+  await assert.rejects(provision(pool,command('revoke',1)),e=>e.code==='42501');
+  await assert.rejects(provision(pool,command('grant',1,{role:'owner'})),/separate authorized recovery/);
+  const preview=await provision(pool,command('grant',1,{role:'finance',apply:false}));
+  assert.equal(preview.version,2);assert.equal(preview.applied,false);
+  const snapshot=async()=>(await pool.query('SELECT status,version,token_version FROM public.users WHERE id=$1',[created.userId])).rows[0];
+  const baseline=await snapshot();assert.equal(baseline.version,1);
+  assert.equal((await provision(pool,command('grant',1,{role:'finance'}))).version,2);
+  await assert.rejects(provision(pool,command('revoke',1,{role:'finance'})),e=>e.code==='40001');
+  assert.equal((await provision(pool,command('revoke',2,{role:'finance'}))).version,3);
+  assert.equal((await provision(pool,command('suspend',3))).version,4);
+  assert.equal((await snapshot()).status,'suspended');
+  assert.equal((await provision(pool,command('activate',4))).version,5);
+  assert.deepEqual(await snapshot(),{status:'active',version:5,token_version:baseline.token_version+4});
+  const audit=await pool.query("SELECT action FROM public.audit_logs WHERE entity_id=$1 AND entity_type='user' AND actor_id=$2",[created.userId,owner]);
+  assert.deepEqual(audit.rows.map(x=>x.action).sort(),['staff.provision','staff.role.grant','staff.role.revoke','staff.status','staff.status']);
+ } finally {await pool.end();}
+});

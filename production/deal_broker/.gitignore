@@ -1,0 +1,6 @@
+.dart_tool/
+build/
+.flutter-plugins-dependencies
+
+ios/Flutter/BrokerFirebase.local.xcconfig
+config/*.local.json
