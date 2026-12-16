@@ -11,7 +11,7 @@ This is the consolidated engineering backlog, not a production release certifica
 ## Delivery scope and milestones
 - [x] Document management-level scope for Investor App and Deal Broker App (iOS, Android, web), Admin App (web).
 - [x] Document internal ledger wallet/escrow, Sharia-compliant operating context and separate financial rules specification.
-- [ ] P0 Confirm mapping of business Deal Broker to manager role and exact responsibilities.
+- [x] P0 Confirm mapping of business Deal Broker to manager role and exact responsibilities. *(Confirmed 2026-12-16: Deal Broker maps to `manager`/`company` in API/DB with split v1 scope; see [Owner Decisions Register](docs/production/OWNER_DECISIONS_20261216.md).)*
 - [ ] P0 Deliver and obtain acceptance for Investor App, minimal Admin and minimal Deal Broker by 15 December 2026 (target, not achieved).
 - [ ] P0 Deliver and obtain acceptance for complete Deal Broker and Admin by 31 December 2026 (target, not achieved).
 - [ ] Reconfirm delivery scope and dates against actual readiness; no live financial operation merely to meet schedule.
@@ -299,7 +299,7 @@ Interim route until a payment gateway is ready: two-person approval, off by defa
 - [x] P1 MB-36 Deal Broker Wallet history and Withdrawal screens — built and tested locally on `feat/manual-bank-accounts`; not merged or deployed.
 - [x] P0 MB-40–45 Acceptance tests — pass locally on `feat/manual-bank-accounts`; CI not run.
 - [ ] P0 MB-46 Staging run and daily bank-to-ledger reconciliation.
-- [ ] P0 MB-02 Legal confirmation on holding client funds before real money.
+- [ ] P0 MB-02 Legal confirmation on holding client funds before real money. *(2026-12-16 owner ruling: handled outside the system and does not block engineering or staging; company USD receiving account per MB-03 kept configurable and seeded synthetically on staging — see [Owner Decisions Register](docs/production/OWNER_DECISIONS_20261216.md).)*
 
 ## Reference
 - [Business requirements](business-req/BUSINESS_REQUIREMENTS.md)
@@ -1132,3 +1132,14 @@ Merged origin/main `67b95b16` into draft PR #131 at merge `85d608db`. Main alrea
 - `181_settlement_v11_general_financial_approval.sql` → `208_settlement_v11_general_financial_approval.sql` (blob `1fe5c4d36acec5bb33b30d71c63df93b85b647fa`)
 - `182_settlement_v11_atomic_execution.sql` → `209_settlement_v11_atomic_execution.sql` (blob `6e6572b509da791a8f7d9952f925286f720eafa1`)
 - `183_settlement_v11_scoped_writer_synchronization.sql` → `210_settlement_v11_scoped_writer_synchronization.sql` (blob `89a95064b1f926eb17ea1c4d57f0b8b7db767e4d`)
+
+---
+
+## Owner Decisions Register (2026-12-16)
+All 59 pending owner policy, scope, financial, PR-wave, and staging decisions were finalized on 2026-12-16 and recorded in [Owner Decisions Register (2026-12-16)](docs/production/OWNER_DECISIONS_20261216.md) (baseline `main` commit `9a471f7e`). Engineering tasks remain checked (`[x]`) only when implemented and verified in CI; policy approval does not mark unbuilt items complete.
+
+Key launch rulings now governing remaining implementation and release waves:
+- **V1 launch scope (`POL-18`, `#24`, `#25`, `#44`):** Full Investor + Admin + Split Deal Broker v1 scope (Shareholder shipment settlement `#147`, PDF receipts, Email/FCM Push, Manual Bank Top-up/Withdrawal per `ADR 0025`). Investor **Equity tab stays read-only for v1**; automated Payment Gateway moves to Phase 2; Deal Broker app covers Onboarding, Listing Submission, Counter-Offers, and Deposit/Wallet in v1 while Admin Ops records shipment progress, expenses, and sales (`DBR-050–085` moves to Phase 2).
+- **Financial & legal boundaries (`#10`–`#23`):** `SHEHNAT-FBR-001 v1.1` (19 items + `A05 D1–D18`) stands complete for v1.1 build; uncapped loss beyond capital goes directly to Treasury with Owner + Finance approval; Migration `054` 2-person emergency cancel/refund stands; Sharia mandate (`A05 D12`) and legal client-funds confirmation (`MB-02`) are handled outside the system; company USD receiving account (`MB-03`) stays configurable (synthetic on staging); no minimum or maximum deposit limit and exact `bank_reference` reuse allowed after reversal (`IBD-M2`); buyer-default resales (`BE-20-R1`) handled manually outside the app in v1.
+- **Auth, UX & Localization (`#26`–`#43`):** Google Sign-In + Email/Password (with forgot-password) at launch (`POL-01`); 7-day compliance validity + manual sanctions lookup note (`ADM-037-038`); English-only at v1 launch (Arabic RTL Phase 2); React Admin web portal retained; authoritative brand tokens stored in [docs/design-system/](docs/design-system/README.md).
+- **CI, Staging & Governance (`#01`–`#09`, `#45`–`#54`):** Manual `main` merge control (`GH-BRANCH-PROT`); temporary staging MFA bypass retained during development with Identity Platform TOTP enabled at final pre-launch freeze (`STG-06-MFA`); clean staging DB rebuild from migrations (`000`–`219+`); Web staging verified across Admin, Investor, and Deal Broker prior to native store signing.
