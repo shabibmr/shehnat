@@ -44,7 +44,7 @@ const decision=(extra:Record<string,unknown>)=>object({status:string,version:int
 export const adminDomainResponses={
  assignment:read(object({id:string,status:string,assigned_to:nullableString,version:integer})),
  reopen:read(object({applicationId:string,status:{type:'string',enum:['returned']},version:integer,revision:integer})),
- history:read(object({items:array(object({id:string,step_id:string,actor_id:string,action:string,assignee_id:nullableString,reason:nullableString,created_at:string})),hasMore:boolean,status:string,version:integer})),
+ history:read(object({items:array(object({id:string,step_id:string,actor_id:string,action:string,assignee_id:nullableString,reason:nullableString,created_at:string})),hasMore:boolean,nextCursor:nullableString,status:string,version:integer})),
  kycCheck:read(object({checkId:string,version:integer})),
  kycDecision:read(decision({investorActivated:boolean})),
  managerExposure:read(object({defaultExposureLimitCents:cents,version:integer})),

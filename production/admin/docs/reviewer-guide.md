@@ -26,6 +26,8 @@ When in doubt, **Return**. Reject only when no edit could make the application a
 
 The Admin shows a **Final** warning whenever Reject is selected, and every decision needs a second click to confirm.
 
+To audit earlier actions on an Investor or Deal Broker registration, choose **Show history** and then **Older actions**. Use **Newer actions** to step back or **Latest actions** to return to the newest records.
+
 ## 3. Investor KYC
 
 1. Read the submitted details. Countries are shown by name.

@@ -59,6 +59,32 @@ for(const action of ['approve','return','reject']){
   expect(sent).toEqual({version:2,action,...(action==='approve'?{}:{reason:'Synthetic reason'})});
  });
 }
+test('registration history opens older actions and returns to the latest page',async({page})=>{
+ const cursor='00000000-0000-4000-8000-000000000004';
+ const older='00000000-0000-4000-8000-000000000005';
+ const requests=[];
+ await page.route('**/api/v1/**',async route=>{
+  const url=new URL(route.request().url()),path=url.pathname;
+  if(await shared(route,path))return;
+  if(path==='/api/v1/staff/kyc/'+id)return route.fulfill({json:{applicationId:id,revision:1,version:2,displayName:'Synthetic applicant',submission:{},documents:[],checks:[]}});
+  if(path==='/api/v1/staff/approvals/'+id+'/history'){
+   const before=url.searchParams.get('before');requests.push(before);
+   const item={id:before?older:cursor,step_id:step,actor_id:staff,action:'assign',assignee_id:staff,reason:before?'Older recorded action':'Latest recorded action',created_at:requestedAt};
+   return route.fulfill({json:{items:[item],hasMore:!before,nextCursor:before?null:cursor,status:'pending',version:2}});
+  }
+  return route.fulfill({status:404,json:{code:'not_found',requestId:'history-fixture'}});
+ });
+ await signIn(page,'/kyc/'+id);
+ await page.getByRole('button',{name:'Show history'}).click();
+ await expect(page.getByText('Latest recorded action')).toBeVisible();
+ await page.getByRole('button',{name:'Older actions'}).click();
+ await expect(page.getByText('Older recorded action')).toBeVisible();
+ await expect(page.getByRole('button',{name:'Older actions'})).toHaveCount(0);
+ await page.getByRole('button',{name:'Newer actions'}).click();
+ await expect(page.getByText('Latest recorded action')).toBeVisible();
+ expect(requests).toEqual([null,cursor,null]);
+});
+
 test('queue failure exposes a sanitized support reference',async({page})=>{
  await page.route('**/api/v1/**',async route=>{
   const p=new URL(route.request().url()).pathname;
