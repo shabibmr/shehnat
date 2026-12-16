@@ -45,7 +45,9 @@ class OpportunityFunding extends StatelessWidget{
   @override
   Widget build(BuildContext context){
     final copy=InvestorStrings.of(context);
-    final bp=raised==null||target==null?null:fundingBasisPoints(raised!,target!);
+    final currentRaised=raised;
+    final currentTarget=target;
+    final bp=currentRaised==null||currentTarget==null?null:fundingBasisPoints(currentRaised,currentTarget);
     return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       ShehnatFundingProgress(basisPoints:bp,label:copy.fundingProgressRoundedDown,
         unavailableLabel:copy.fundingProgressUnavailable),

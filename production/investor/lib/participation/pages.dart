@@ -297,7 +297,7 @@ class HomePage extends StatelessWidget {
           ? ShehnatEmptyState(illustration:ShehnatArt.shipment,title:copy.noOpportunitiesAvailable,
               body:copy.newApprovedOpportunitiesWillAppear)
           : Column(children:[for(final item in items.take(3))
-              DetailReadLease(listingId:item.id,child:_ListingTile(item,key:ValueKey(item.id),showFunding:true))])),
+              DetailReadLease(key:ValueKey(item.id),listingId:item.id,child:_ListingTile(item,key:ValueKey(item.id),showFunding:true))])),
         ShehnatButton(label:copy.viewAllOpportunities,illustration:ShehnatArt.shipment,
           variant:ShehnatButtonVariant.secondary,onPressed:()=>c.go('/shipments')),
       ]),

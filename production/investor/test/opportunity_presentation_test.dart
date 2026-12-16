@@ -71,7 +71,7 @@ void main(){
             OpportunityRoute(origin:'India',destination:'United Arab Emirates'),
             OpportunityMinimumCycle(cents:'9007199254740993',days:45),
             OpportunityFunding(raised:null,target:'100000'),
-          ]))))))));
+          ])))))))));
     expect(find.text('India'),findsOneWidget);
     expect(find.text('United Arab Emirates'),findsOneWidget);
     expect(find.text(r'$90071992547409.93'),findsOneWidget);

@@ -152,3 +152,5 @@ Reopened comprehensive specification UX-07 and SHP-01–10/SHP-11 entry. Actual 
 | UX-07-07 | Five regressions (mapping, ratio, filter/funding, direct detail, narrow RTL); existing filter and Home amount test selectors reconciled. Not executed. |
 
 Policy-specific risk/fees, quantities, documents and counterparties remain residuals. No new data or authorization; existing SHP-11 review/command rules unchanged. Shared coordination 7768241009 unanswered. No local Flutter or dispatch. No backend/API/database/shared package/workflow changes.
+
+UX-07 source follow-up: corrected unmatched responsive-test delimiter identified by readback; keyed the Home detail lease by listing ID to keep reordered catalogue entries from retaining the wrong listing read. Flutter execution remains outstanding.
