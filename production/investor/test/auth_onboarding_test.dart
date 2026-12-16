@@ -12,14 +12,14 @@ import 'google_auth_bloc_test.dart' show FakeGoogleRepository;
 import 'investor_registration_test.dart' show RegistrationRepo;
 import 'widget_test.dart' show RejectingSessionRepository;
 
-Widget frame(SessionRepository repo, AuthBloc bloc, Widget page, {bool mint = false, double scale = 1}) =>
+Widget frame(SessionRepository repo, AuthBloc bloc, Widget page, {bool mint = false, double scale = 1, TextDirection direction = TextDirection.ltr}) =>
   RepositoryProvider<SessionRepository>.value(value: repo,
     child: BlocProvider<AuthBloc>.value(value: bloc,
       child: MaterialApp(theme: shehnatTheme(mint: mint),
         localizationsDelegates: const [InvestorStrings.delegate],
         home: Builder(builder: (context) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
-          child: page)))));
+          child: Directionality(textDirection: direction, child: page))))));
 
 void main() {
   test('unconfigured and non-Google capabilities never advertise unsupported methods', () {
@@ -52,6 +52,40 @@ void main() {
       expect(find.text('Development sign-in'), findsNothing);
       expect(find.text('Create an account'), findsNothing);
       expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets('auth actions remain reachable on short RTL large-text layouts', (tester) async {
+    final repo = FakeGoogleRepository()..uid = null;
+    final bloc = AuthBloc(repo)..add(const AuthRestoreRequested());
+    addTearDown(repo.changes.close);
+    addTearDown(bloc.close);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 640);
+    addTearDown(tester.view.reset);
+    for (final mint in [false, true]) {
+      for (final page in [const WelcomePage(), const LoginPage()]) {
+        await tester.pumpWidget(frame(repo, bloc, page, mint: mint, scale: 2,
+          direction: TextDirection.rtl));
+        await tester.pumpAndSettle();
+        final google = find.text(const InvestorStrings().continueWithGoogle);
+        await tester.ensureVisible(google);
+        await tester.pumpAndSettle();
+        expect(google.hitTestable(), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        if (page is WelcomePage) {
+          final terms = find.text(const InvestorStrings().welcomeTerms);
+          await tester.ensureVisible(terms);
+          await tester.pumpAndSettle();
+          expect(terms.hitTestable(), findsOneWidget);
+          expect(find.byKey(const Key('welcome-capital-risk')), findsOneWidget);
+        } else {
+          final back = find.text(const InvestorStrings().authReturnToWelcome);
+          await tester.ensureVisible(back);
+          await tester.pumpAndSettle();
+          expect(back.hitTestable(), findsOneWidget);
+        }
+      }
     }
   });
 

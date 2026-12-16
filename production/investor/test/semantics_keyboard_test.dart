@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:shehnat_investor/widgets/investor_art_panel.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_investor/screens/shell.dart';
@@ -38,6 +39,36 @@ void main() {
       }
     },
   );
+
+  testWidgets('restored panel headings and keyboard actions retain semantics', (tester) async {
+    final semantics = tester.ensureSemantics();
+    var presses = 0;
+    try {
+      await tester.pumpWidget(MaterialApp(theme: shehnatTheme(mint: true),
+        home: Scaffold(body: Directionality(textDirection: TextDirection.rtl,
+          child: SingleChildScrollView(child: Column(children: [
+            const InvestorArtPanel(title: 'Wallet overview', illustration: ShehnatArt.wallet,
+              child: InvestorDisclosureList(items: ['Recorded balance is not external custody.'])),
+            InvestorCompactPanel(title: 'Recorded transaction',
+              child: ShehnatButton(label: 'Review record', onPressed: () => presses++)),
+          ])),
+        ))));
+      await tester.pumpAndSettle();
+      for (final title in ['Wallet overview', 'Recorded transaction']) {
+        expect(tester.getSemantics(find.text(title)), matchesSemantics(label: title, isHeader: true));
+      }
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(presses, 1);
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      expect(tester.takeException(), isNull);
+    } finally {
+      semantics.dispose();
+    }
+  });
 
   testWidgets('panel titles and section headings are exposed as headings', (
     tester,

@@ -18,6 +18,7 @@ import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/theme/shehnat_theme.dart';
 import 'package:shehnat_investor/widgets/investor_layout.dart';
 import '../investor_registration_test.dart' show RegistrationRepo;
+import '../restored_ui_matrix_fixture.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -64,10 +65,13 @@ void main() {
       // Capture the actual visible scrollable viewport with overlapping
       // intervals, not a stitched or synthesized full-page image. Rewind
       // after capture so subsequent route interactions are unchanged.
-      Future<void> captureFinancialScroll(String name) async {
-        final content=find.byType(InvestorContent).last;
-        expect(content,findsOneWidget,reason:'$name content frame');
-        final viewport=find.descendant(of:content,matching:find.byType(Scrollable)).first;
+      Future<void> capturePageScroll(String name) async {
+        final content=find.byType(InvestorContent);
+        // Welcome and login use the viewport-filling authentication scroll
+        // frame; all other routes use InvestorContent.
+        final viewport=content.evaluate().isNotEmpty
+            ? find.descendant(of:content.last,matching:find.byType(Scrollable)).first
+            : find.byType(Scrollable).first;
         expect(viewport,findsOneWidget);
         final position=tester.state<ScrollableState>(viewport).position;
         expect(position.hasContentDimensions,isTrue);
@@ -127,16 +131,29 @@ void main() {
       expect(logoImage, findsOneWidget);
       expect(tester.widget<RawImage>(logoImage).image, isNotNull);
       await capture('01-welcome');
+      await capturePageScroll('01-welcome');
       await go('/login');
       await capture('19-login');
+      final loginScroll = tester.state<ScrollableState>(find.byType(Scrollable).first).position;
+      expect(loginScroll.maxScrollExtent, lessThanOrEqualTo(1),
+        reason: 'Normal login must fit the viewport');
+      final loginLogo = tester.getRect(find.byType(ShehnatLogo));
+      final loginCopy = InvestorStrings.of(tester.element(find.byType(Scaffold).last));
+      final bottomAction = find.text(loginCopy.authReturnToWelcome);
+      expect(bottomAction.hitTestable(), findsOneWidget);
+      expect(tester.getRect(bottomAction).center.dy, greaterThan(viewport.value.height * .8));
+      expect(loginLogo.top, lessThan(viewport.value.height * .15));
+      await capturePageScroll('19-login');
       registration.uid = 'google-user';
       registration.failure = const RegistrationRequired('google-user');
       final copy = InvestorStrings.of(tester.element(find.byType(Scaffold).last));
       await tapVisible(find.text(copy.continueWithGoogle));
       expect(router().routeInformationProvider.value.uri.path, '/register');
       await capture('20-registration');
+      await capturePageScroll('20-registration');
       await tapVisible(find.text(copy.createInvestorAccount));
       await capture('22-registration-validation');
+      await capturePageScroll('22-registration-validation');
       await tapVisible(find.text(copy.cancelRegistration));
       expect(router().routeInformationProvider.value.uri.path, '/welcome');
 
@@ -156,6 +173,7 @@ void main() {
       ));
       await settle();
       await capture('27-first-home-demo-invitation');
+      await capturePageScroll('27-first-home-demo-invitation');
       await tapVisible(find.byKey(const Key('try-demo')));
       expect(find.byKey(const Key('demo-banner')), findsOneWidget);
       final state = DemoEngine.restore(prefs.getString('${demoPrefixFor(demoAccountId)}state'))!;
@@ -184,14 +202,7 @@ void main() {
         await go(screen.value);
         expect(find.byKey(const Key('demo-banner')), findsOneWidget);
         await capture(screen.key);
-        if(const {
-          '02-home','03-shipments','04-shipment','05-participation','06-portfolio',
-          '21-investment-detail','07-wallet','08-top-up','09-withdrawal',
-          '10-profile','11-bank-accounts','12-documents','15-kyc','16-equity',
-          '17-capital','18-treasury',
-        }.contains(screen.key)){
-          await captureFinancialScroll(screen.key);
-        }
+        await capturePageScroll(screen.key);
       }
       await go('/shipments/$id/invest');
       final amount = find.descendant(
@@ -201,13 +212,13 @@ void main() {
       await tester.enterText(amount, '1000');
       await tapVisible(find.text(copy.reviewContribution));
       await capture('23-contribution-review');
-      await captureFinancialScroll('23-contribution-review');
+      await capturePageScroll('23-contribution-review');
       await tapVisible(find.byType(CheckboxListTile));
       expect(tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value, isTrue);
       await tapVisible(find.text(copy.confirmContribution));
       expect(find.text(copy.contributionConfirmed), findsOneWidget);
       await capture('24-contribution-receipt');
-      await captureFinancialScroll('24-contribution-receipt');
+      await capturePageScroll('24-contribution-receipt');
       await go('/profile');
       await tapVisible(find.text(copy.resetDemo));
       expect(find.byType(AlertDialog), findsOneWidget);
@@ -217,6 +228,12 @@ void main() {
       expect(await const FlutterSecureStorage().readAll(), isEmpty);
       await tester.pumpWidget(const SizedBox());
       await registration.changes.close();
+    });
+    testWidgets('capture restored routes Mint RTL large text ${viewport.key}', (tester) async {
+      await exerciseRestoredRoutes(tester, size: viewport.value, mint: true,
+        direction: TextDirection.rtl, scale: 2, checkGuidelines: false,
+        capture: (name) => expectLater(find.byKey(restoredMatrixBoundary),
+          matchesGoldenFile('candidates/${viewport.key}-mint-rtl-$name.png')));
     });
     testWidgets('capture large-text Mint financial summary ${viewport.key}',(tester)async{
       tester.view.physicalSize=viewport.value;
