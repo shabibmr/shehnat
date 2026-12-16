@@ -5,9 +5,9 @@ Baseline: manual-test e27e1a5acf23218d2e8287c20691a8737ac7b436. Scope is additiv
 ## Groups
 | Group | Scope | Status |
 |---|---|---|
-| UI-01 | Typed display values, grouped metrics, details, financial rows, event/receipt presentation, layout modes, compatibility and tests | 9a5c040: analysis, 562 Flutter tests, 14 browser tests, Web passed; native and visual acceptance pending |
+| UI-01 | Typed display values, grouped metrics, details, financial rows, event/receipt presentation, layout modes, compatibility and tests | 9a5c040: analysis, 562 Flutter tests, 14 browser tests, Web passed; Android/iOS passed; screenshot capture failed |
 | UI-02 | Home and account-wide/loaded portfolio summaries | Candidate: dashboard layout, wallet/hold composition, typed portfolio and settlement metrics, actions and account activity; exact-head acceptance pending |
-| UI-03 | Shipments, detail, funding, participation review and outcome | Pending |
+| UI-03 | Shipments, detail, funding, participation review and outcome | Candidate: semantic opportunity cards, route/funding/terms/operations, review and verified receipt; exact-head acceptance pending |
 | UI-04 | Portfolio, investment details, posted settlements and historical versions | Pending |
 | UI-05 | Wallet, statement, top-up, bank instructions, withdrawal and receipts | Pending |
 | UI-06 | Equity, capital and Treasury distribution history | Pending |
@@ -58,3 +58,10 @@ Baseline run 49780543571: analysis, widget tests, browser lock test, Web, Androi
 - Baseline CI 49785364397: 562 Flutter tests and 14 browser lock tests passed; Web compiled. Candidate capture failed mobile obscured checkbox and desktop reset dialog. Center and verify hit-testability before tapping, assert risk acknowledgement and confirmed receipt; keep reset dialog assertion and all 21 routes. No golden acceptance claimed.
 - Concurrent draft PR #188 head 1c8d6ec0: greeting and wallet hold inner paired group edits retained in its own branch. This change preserves the original hold inner block and changes its surrounding layout, not the concurrent patch. Reconcile shared page file before integration; no merge authorization.
 - Dashboard uses explicit page scope, original BigInt totals, no exposure/profit reinterpretation, account count and loaded disclaimers, status navigation and operational-date warning. Posted settlement reconciliation gate and history suppression retained. Missing activity amounts stay absent; no invented zero. Quick actions retain access predicate. New display labels use current English copy; extract additional localized labels during UI-10/localization (no translation approval inferred).
+
+## UI-03 implementation evidence
+- UI-01 exact-head 9a5c040, workflow 49785364397: Android 153378883671 and iOS 153378883405 both passed; 562 Flutter tests, 14 browser tests and Web passed; mobile and desktop visual capture failed. UI-02 run 49786868091 still executing when this candidate was prepared; no screenshots available. Do not mark either group visually accepted.
+- Shipment discovery uses responsive two-column cards at wide widths and one column for compact/large text; retains search, filter, pagination, empty and error behavior. Live funding is shown only where the existing authorized read is available. Detail uses separate approved funding, approved terms and current operational projection groups. Expected values are not realized returns; recorded expenses/sales are shipment-wide, not investor payouts. Existing risk, missing information, shareholder and eligibility notices retained.
+- Participation review remains pinned to the same command, acceptance, session, authorization, idempotency and recovery path. Verified receipt is rendered only in ParticipationSucceeded, with original pending amount, actual contribution and journal IDs, submitted revision references and replay notices; no fabricated timestamp. All financial gates unchanged.
+- PR #188 head 412f82d0 modifies Home greeting/hold composition and other UX files. Shared pages.dart is touched, but the new edits are outside its Home hunks. No merge, cherry-pick or replacement of concurrent work. Integrate with explicit review later.
+- Update existing UI-02 tests to assert exact label/value association in semantic metrics; add shipment operational projection regression. No acceptance claimed until actual results. Existing localization gaps retained; new labels use the current English terminology and require localization reconciliation.

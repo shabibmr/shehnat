@@ -1,11 +1,21 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_bloc.dart';
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_event.dart';
 
 import 'participation_fixtures.dart';
 import 'participation_test.dart' show start, review, click;
+
+/// Assert label and exact value on the same structured item, not merely two
+/// unrelated text matches elsewhere on the dashboard.
+void expectMetric(WidgetTester tester, String label, String value) {
+  final groups = tester.widgetList<ShehnatMetricGroup>(find.byType(ShehnatMetricGroup));
+  final matching = groups.expand((group) => group.items)
+      .where((item) => item.label == label && item.value == value);
+  expect(matching, isNotEmpty, reason: '$label must retain exact value $value');
+}
 
 void main() {
   testWidgets(
@@ -33,9 +43,11 @@ void main() {
   ) async {
     final f = InvestorFixture()..portfolioHasMore = true;
     await start(tester, f);
-    expect(find.text('Recorded contributions · \$50.00'), findsOneWidget);
-    expect(find.text('Recorded refunds · \$0.00'), findsOneWidget);
-    expect(find.text('Net contributed capital · \$50.00'), findsOneWidget);
+    final summary = tester.widget<ShehnatSummaryCard>(find.byType(ShehnatSummaryCard));
+    expect(summary.primary.label, 'Net contributed capital');
+    expect(summary.primary.value, r'$50.00');
+    expectMetric(tester, 'Recorded contributions', r'$50.00');
+    expectMetric(tester, 'Recorded refunds', r'$0.00');
     expect(
       find.text('Partial summary — more holdings are available.'),
       findsOneWidget,
@@ -55,12 +67,9 @@ void main() {
         };
       await start(tester, f);
       expect(find.text('Account holdings: 5'), findsOneWidget);
-      expect(find.text('Active holdings: 2'), findsOneWidget);
-      expect(find.text('Completed holdings: 2'), findsOneWidget);
-      expect(
-        find.text('Holdings with other listing statuses: 1'),
-        findsOneWidget,
-      );
+      expectMetric(tester, 'Active holdings', '2');
+      expectMetric(tester, 'Completed holdings', '2');
+      expectMetric(tester, 'Holdings with other listing statuses', '1');
       expect(find.text('Holdings shown: 1'), findsOneWidget);
     },
   );
@@ -69,10 +78,10 @@ void main() {
   ) async {
     final f = InvestorFixture()..statementJourney = true;
     await start(tester, f);
-    expect(find.text('Posted capital · \$50.00'), findsOneWidget);
-    expect(find.text('Posted profit / loss · -\$1.01'), findsOneWidget);
-    expect(find.text('Recorded payout · \$48.99'), findsOneWidget);
-    expect(find.text('Posted allocations: 1'), findsOneWidget);
+    expectMetric(tester, 'Posted capital', r'$50.00');
+    expectMetric(tester, 'Posted profit / loss', r'-$1.01');
+    expectMetric(tester, 'Recorded payout', r'$48.99');
+    expectMetric(tester, 'Posted allocations', '1');
     expect(
       find.text(
         'All posted allocations in this statement are loaded. Expected returns are not included. Recorded payout is not proof of external payment.',
@@ -155,6 +164,19 @@ void main() {
       expect(find.text('Agricultural goods'), findsOneWidget);
     },
   );
+  testWidgets('shipment detail separates expected from recorded financial values', (tester) async {
+    final f = InvestorFixture();
+    final router = await start(tester, f);
+    router.go('/shipments/$fixtureListingId');
+    await tester.pumpAndSettle();
+    expectMetric(tester, 'Expected cost', r'$1,000.00');
+    expectMetric(tester, 'Expected sale', r'$1,200.00');
+    expectMetric(tester, 'Recorded paid expenses', r'$10.00');
+    expectMetric(tester, 'Recorded received sales', r'$0.00');
+    expect(f.writes, 0);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('confirmed contribution refreshes previously loaded discovery', (
     tester,
   ) async {
