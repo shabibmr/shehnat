@@ -132,6 +132,12 @@ const investorEndpoints = <ApiEndpoint>[
   ),
   ApiEndpoint(
     'GET',
+    '/api/v1/me/returns/summary',
+    EndpointStatus.live,
+    'Posted settlement statement',
+  ),
+  ApiEndpoint(
+    'GET',
     '/api/v1/me/wallet/top-ups',
     EndpointStatus.live,
     'Add funds history',
