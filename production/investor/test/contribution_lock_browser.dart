@@ -175,6 +175,14 @@ void main() {
     expect(await first,isTrue);
     expect(await independentRequest(),isTrue);
   });
+  test('browser lock preserves the original typed action error', () async {
+    final failure = StateError('visual acceptance fixture');
+    await expectLater(
+      withContributionLock('typed-error', 'listing', () async { throw failure; }),
+      throwsA(same(failure)),
+    );
+    expect(await withContributionLock('typed-error', 'listing', () async {}), isTrue);
+  });
   test('exception releases the browser lock for durable recovery',()async{
     await expectLater(withContributionLock('recover','listing',()async{
       throw StateError('uncertain receipt');

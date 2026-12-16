@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/screens/shell.dart';
+import 'package:shehnat_investor/screens/scaffold_page.dart';
 
 void main() {
   testWidgets('all Dimensions artwork renders without raster assets', (tester) async {
@@ -84,5 +85,44 @@ void main() {
     expect(calls, 1);
     expect(find.text('No documents'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('illustrated purpose panel supports narrow large-text layout', (tester) async {
+    tester.view.physicalSize = const Size(320, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+      theme: shehnatTheme(),
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(2)),
+        child: child!,
+      ),
+      home: const ScaffoldPage(screenId: 'TEST', title: 'Account',
+        purpose: 'Review the recorded account information before continuing.',
+        illustration: ShehnatArt.documents),
+    ));
+    expect(find.byType(ShehnatIllustration), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('illustrated confirmation keeps cancellation and summary intact', (tester) async {
+    bool? result;
+    await tester.pumpWidget(MaterialApp(theme: shehnatTheme(),
+      home: Scaffold(body: Builder(builder: (context) => TextButton(
+        onPressed: () async {
+          result = await showShehnatConfirmation(context,
+            title: 'Review request', summary: 'Approval is required.',
+            cancelLabel: 'Back', confirmLabel: 'Confirm',
+            illustration: ShehnatArt.withdraw);
+        }, child: const Text('Open'),
+      ))),
+    ));
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(find.text('Approval is required.'), findsOneWidget);
+    expect(find.byType(ShehnatIllustration), findsOneWidget);
+    await tester.tap(find.text('Back'));
+    await tester.pumpAndSettle();
+    expect(result, isFalse);
   });
 }
