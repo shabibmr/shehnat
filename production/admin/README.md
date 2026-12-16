@@ -6,8 +6,8 @@ The minimal staff Admin for the production backend: React 19, Vite and strict Ty
 
 ```sh
 cd production/admin
-cp .env.example .env      # then fill in the OIDC values, or set VITE_AUTH_MODE=dev
-npm install
+cp .env.example .env      # fill in Firebase values, or use isolated dev token
+npm ci
 npm run dev               # http://localhost:5173, proxies /api to VITE_API_TARGET
 ```
 
@@ -23,7 +23,7 @@ The backend (`production/backend`) must be running, by default on `http://localh
 
 ## Sign-in
 
-- **OIDC (default):** authorization code with PKCE (`oidc-client-ts`). The provider has not been chosen yet. It must issue access tokens with the backend's `OIDC_ISSUER` and `OIDC_AUDIENCE`. The backend refuses tokens issued more than 15 minutes ago, so silent renew is on. Staff MFA must be enforced by the provider.
+- **Firebase (default):** Google sign-in with Firebase ID tokens; backend issuer/audience must match. Staff MFA and token-age validation are enforced by the backend configuration. The Admin refreshes tokens at ten minutes.
 - **Dev token (`VITE_AUTH_MODE=dev`):** paste a bearer token. It works only under `npm run dev`; a production build ignores the setting.
 
 Only accounts with `accountType: "staff"` get in. Each endpoint checks permissions on the server; the client does not decide access.
@@ -49,11 +49,13 @@ Only accounts with `accountType: "staff"` get in. Each endpoint checks permissio
 
 ## Deployment
 
-Serve `dist/` from the same origin as the API, or behind a reverse proxy that routes `/api` to the backend. The backend has no CORS setup. Add a strict Content Security Policy at the proxy, and allow `connect-src` for the OIDC provider.
+Serve `dist/` from the same origin as the API, or behind a reverse proxy that routes `/api` to the backend. The backend has no CORS setup. Add a strict Content Security Policy at the proxy, and allow `connect-src` for Firebase.
 
-## Not done yet
+## Historical initial-slice notes (superseded; consult TASKS.md)
 
 - Typed responses for the Deal Broker registration and listing detail screens. They wait for backend response schemas, then `gen:api`.
 - Recording a market assessment, treasury queues, settings, staff and role management, and audit search.
 - Real OIDC provider configuration and MFA.
 - Component tests and CI.
+
+For the disposable PostgreSQL 18 integration harness, see [local runbook](../local/README.md) and [ADM-006 tasks](docs/ADM-006-TASKS.md). Staging acceptance remains separate.

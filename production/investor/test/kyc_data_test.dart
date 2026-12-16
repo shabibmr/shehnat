@@ -1,0 +1,39 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shehnat_investor/features/kyc/domain/kyc_data.dart';
+import 'package:shehnat_investor/models/records.dart';
+import 'package:shehnat_investor/registration/legal_documents.dart';
+
+KycSnapshot snapshot({String status='draft',bool ready=true}) => KycSnapshot([
+ KycApplication(id:'app',applicationType:'identity_kyc',status:status,currentRevision:0,version:1)
+],const [KycCountry('ae','UAE')],LegalDocuments(const [
+ LegalDocument(id:'terms',code:'terms_of_service',title:'Terms',body:'Synthetic',revision:2,accepted:false),
+ LegalDocument(id:'privacy',code:'privacy_notice',title:'Privacy',body:'Synthetic',revision:3,accepted:false)
+],ready),{});
+KycDraft draft({String dob='1990-01-01',String mobile='+971501234567'}) => KycDraft({
+ 'firstName':'Test','lastName':'Investor','mobile':mobile,'dateOfBirth':dob,
+ 'line1':'Test address','city':'Dubai','occupation':'Engineer','sourceOfFunds':'Salary','idNumber':'Synthetic'
+},'ae','ae','passport');
+const evidence={'photo_id':KycEvidence('photo_id','photo','id.pdf'),'proof_of_address':KycEvidence('proof_of_address','address','address.pdf')};
+void main(){
+ test('exact consent and evidence versions are included in atomic payload',(){
+  final payload=draft().payload(snapshot(),evidence,{'terms','privacy'});
+  expect(payload['legalDocumentIds'],unorderedEquals(['terms','privacy']));
+  expect(payload['documentVersionIds'],['photo','address']);
+  expect(payload['acknowledged'],true);
+  expect(payload['version'],1);
+ });
+ test('stale or missing legal consent fails closed',(){
+  expect(()=>draft().payload(snapshot(),evidence,{'old','privacy'}),throwsStateError);
+  expect(()=>draft().payload(snapshot(ready:false),evidence,{'terms','privacy'}),throwsStateError);
+ });
+ test('invalid date and phone are rejected',(){
+  expect(draft(dob:'2020-01-01').validate(snapshot(),DateTime(2026,12,10)),isNotNull);
+  expect(draft(dob:'1990-02-31').validate(snapshot(),DateTime(2026,12,10)),isNotNull);
+  expect(draft(mobile:'123').validate(snapshot(),DateTime(2026,12,10)),isNotNull);
+ });
+ test('missing evidence and rejected application cannot submit',(){
+  expect(()=>draft().payload(snapshot(),{}, {'terms','privacy'}),throwsStateError);
+  expect(()=>draft().payload(snapshot(status:'rejected'),evidence,{'terms','privacy'}),throwsStateError);
+  expect(draft().payload(snapshot(status:'returned'),evidence,{'terms','privacy'})['version'],1);
+ });
+}

@@ -10,7 +10,7 @@ class ApiEndpoint {
 }
 
 /// Investor-app routes on `production/backend`. `proposed` paths are names
-/// for this client only. The server does not implement them yet.
+/// for this client only. The server does not implement the proposed deposit command.
 const investorEndpoints = <ApiEndpoint>[
   ApiEndpoint(
     'GET',
@@ -41,6 +41,12 @@ const investorEndpoints = <ApiEndpoint>[
     'KYC status',
   ),
   ApiEndpoint('POST', '/api/v1/me/applications', EndpointStatus.live, 'KYC'),
+  ApiEndpoint(
+    'GET',
+    '/api/v1/applications/:id/comments',
+    EndpointStatus.live,
+    'KYC participant review comments',
+  ),
   ApiEndpoint(
     'POST',
     '/api/v1/me/applications/:id/submit',
@@ -76,6 +82,12 @@ const investorEndpoints = <ApiEndpoint>[
   ),
   ApiEndpoint(
     'GET',
+    '/api/v1/me/wallet/statement',
+    EndpointStatus.live,
+    'Wallet',
+  ),
+  ApiEndpoint(
+    'GET',
     '/api/v1/listings/:id',
     EndpointStatus.live,
     'Shipment detail',
@@ -88,46 +100,125 @@ const investorEndpoints = <ApiEndpoint>[
     'Investment detail',
   ),
   ApiEndpoint(
+    'GET',
+    '/api/v1/auth/registration-eligibility',
+    EndpointStatus.live,
+    'Sign-in, register',
+  ),
+  ApiEndpoint(
+    'GET',
+    '/api/v1/me/kyc/evidence',
+    EndpointStatus.live,
+    'Recover submitted KYC evidence',
+  ),
+  ApiEndpoint('GET', '/api/v1/me/kyc/profile', EndpointStatus.live, 'KYC'),
+  ApiEndpoint(
+    'GET',
+    '/api/v1/me/consents',
+    EndpointStatus.live,
+    'Own legal consent history',
+  ),
+  ApiEndpoint(
+    'GET',
+    '/api/v1/me/kyc/legal-documents',
+    EndpointStatus.live,
+    'KYC legal documents',
+  ),
+  ApiEndpoint(
+    'GET',
+    '/api/v1/listings/:id/progress',
+    EndpointStatus.live,
+    'Shipment progress',
+  ),
+  ApiEndpoint(
+    'GET',
+    '/api/v1/me/returns',
+    EndpointStatus.live,
+    'Posted returns',
+  ),
+  ApiEndpoint(
+    'GET',
+    '/api/v1/me/returns/summary',
+    EndpointStatus.live,
+    'Posted settlement statement',
+  ),
+  ApiEndpoint(
+    'GET',
+    '/api/v1/me/wallet/top-ups',
+    EndpointStatus.live,
+    'Add funds history',
+  ),
+  ApiEndpoint(
     'POST',
     '/api/v1/me/wallet/top-ups',
-    EndpointStatus.proposed,
-    'Add funds',
+    EndpointStatus.live,
+    'Request a transfer reference',
   ),
   ApiEndpoint(
     'POST',
-    '/api/v1/me/withdrawals',
-    EndpointStatus.proposed,
-    'Withdraw',
+    '/api/v1/me/wallet/top-ups/{id}/proof',
+    EndpointStatus.live,
+    'Upload transfer proof',
   ),
   ApiEndpoint(
     'GET',
-    '/api/v1/me/withdrawals/:id',
-    EndpointStatus.proposed,
-    'Withdraw',
-  ),
-  ApiEndpoint(
-    'GET',
-    '/api/v1/me/notifications',
-    EndpointStatus.proposed,
-    'Profile',
+    '/api/v1/me/withdrawals/options/page',
+    EndpointStatus.live,
+    'Verified bank selection',
   ),
   ApiEndpoint(
     'GET',
     '/api/v1/me/bank-accounts',
-    EndpointStatus.proposed,
-    'Withdraw',
+    EndpointStatus.live,
+    'Own bank accounts',
   ),
   ApiEndpoint(
     'POST',
-    '/api/v1/me/consents',
-    EndpointStatus.proposed,
-    'Register',
+    '/api/v1/me/bank-accounts',
+    EndpointStatus.live,
+    'Add bank account',
   ),
-  ApiEndpoint('GET', '/api/v1/me/equity', EndpointStatus.proposed, 'Equity'),
+  ApiEndpoint(
+    'POST',
+    '/api/v1/me/bank-accounts/{id}/remove',
+    EndpointStatus.live,
+    'Remove bank account',
+  ),
+  ApiEndpoint(
+    'GET',
+    '/api/v1/me/withdrawals',
+    EndpointStatus.live,
+    'Withdrawal history',
+  ),
+  ApiEndpoint(
+    'POST',
+    '/api/v1/me/withdrawals/reviewed',
+    EndpointStatus.live,
+    'Reviewed withdrawal',
+  ),
+  ApiEndpoint(
+    'GET',
+    '/api/v1/me/notifications',
+    EndpointStatus.live,
+    'Notifications',
+  ),
+  ApiEndpoint(
+    'POST',
+    '/api/v1/me/notifications/:id/read',
+    EndpointStatus.live,
+    'Notifications',
+  ),
+  ApiEndpoint('GET', '/api/v1/me/equity', EndpointStatus.live, 'Equity'),
+  ApiEndpoint(
+    'GET',
+    '/api/v1/me/equity/capital',
+    EndpointStatus.live,
+    'Equity capital',
+  ),
   ApiEndpoint(
     'GET',
     '/api/v1/me/equity/treasury',
-    EndpointStatus.proposed,
+    EndpointStatus.live,
     'Treasury profit',
   ),
 ];

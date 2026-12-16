@@ -1,0 +1,1 @@
+`Shehnat-Brand-Guidelines.pdf` is the source brand standard, version 1.0, eight pages: brand foundation, logo system, colour, typography and layout, product UI principles, voice and trust, governance. This system's tokens and README follow it; where they differ, ask the brand owner.

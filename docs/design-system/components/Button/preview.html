@@ -1,0 +1,6 @@
+<!-- @dsCard group="Actions" height=120 -->
+<div id="root" style="padding:16px"></div>
+<script>
+var S = window.Shehnat, h = React.createElement;
+ReactDOM.createRoot(document.getElementById('root')).render(h('div',{style:{display:'flex',gap:16,flexWrap:'wrap',alignItems:'center'}},h(S.Button,null,'Confirm participation'),h(S.Button,{variant:'secondary'},'Review terms'),h(S.Button,{variant:'ghost'},'Cancel'),h(S.Button,{variant:'danger'},'Withdraw request'),h(S.Button,{disabled:true},'Confirm')));
+</script>

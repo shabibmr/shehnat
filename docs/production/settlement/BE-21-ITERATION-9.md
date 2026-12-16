@@ -1,0 +1,8 @@
+# Iteration 9
+Added database-enforced diagnostic digest, pinned identity and exact JSON boolean checks plus a composite foreign key binding independent review to exact evidence. Operator review context identifies listing revision changes but never claims journal freshness. Operator capture wrapper returns only after commit. No actual settlement row or financial approval/participant projection is enabled. Participant financial visibility cannot be completed honestly without trusted settlement allocations and approved disclosure policy. Migration 092 provisional; all new tests unexecuted. Remaining settlement persistence/approval/distribution work is blocked on lifecycle, amendment and approved financial policy coordination, rather than another reference calculation layer.
+
+## Iteration 10 — receipt boundary
+Require a COMMIT command tag, reject array receipts and non-string identities, and discard a connection after ambiguous commit outcomes. Authored regressions for rollback tags and connection loss; no financial approval or posting enabled. Fresh acceptance pending.
+
+## Iteration 12
+API drift 48935288045, Admin build 48935288034 and PG18 job 150507016882 passed at 37216df7. Browser job 150507017162 failed stack readiness (exit 7), retained for consolidated browser acceptance. Candidate migration identities 078/083/089/092 move to 114/119/125/128 byte-identically to preserve the reserved Admin 074–086 range and Batch 1 dependency ordering. Staging read-only history through 039 and absent diagnostic table verified; other operator inventories required before release. Financial posting and policy unchanged. Fresh acceptance pending.
