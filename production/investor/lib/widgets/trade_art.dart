@@ -92,39 +92,41 @@ class _TradeShipPainter extends CustomPainter {
 
 /// Locally drawn, transparent commodity art. Names choose decorative imagery
 /// only; they never establish product category or evidence of actual goods.
+/// Decoration only: known category names take precedence over titles.
+InvestorDimension? commodityDimension(String name,{String? categoryName}) {
+  InvestorDimension? match(String value) {
+    final words=value.toLowerCase().split(RegExp(r'[^a-z]+')).toSet();
+    bool has(Set<String> terms)=>words.any(terms.contains);
+    if(has({'coffee','tea'}))return InvestorDimension.coffeeTea;
+    if(has({'spice','spices','pepper','cardamom','cumin','turmeric'}))return InvestorDimension.spices;
+    if(has({'cotton','textile','textiles','fabric','fabrics','towel','towels'}))return InvestorDimension.textiles;
+    if(has({'rice','grain','grains','wheat','maize','barley'}))return InvestorDimension.grains;
+    if(has({'pulse','pulses','lentil','lentils','chickpea','chickpeas','beans'}))return InvestorDimension.pulses;
+    if(has({'oil','oils','oilseed','oilseeds'}))return InvestorDimension.oils;
+    if(has({'fruit','fruits','apple','apples','orange','oranges','mango','mangoes'}))return InvestorDimension.fruit;
+    return null;
+  }
+  return match(categoryName??'')??match(name);
+}
 class CommodityArt extends StatelessWidget {
-  const CommodityArt({super.key, required this.name});
+  const CommodityArt({super.key,required this.name,this.categoryName,this.size=84});
   final String name;
-
+  final String? categoryName;
+  final double size;
   @override
-  Widget build(BuildContext context) {
-    final lower = name.toLowerCase();
-    final art = switch (lower) {
-      final s when RegExp(r'coffee|tea').hasMatch(s) => InvestorDimension.coffeeTea,
-      final s when RegExp(r'spice|pepper|cardamom').hasMatch(s) => InvestorDimension.spices,
-      final s when RegExp(r'cotton|textile|fabric|towel').hasMatch(s) => InvestorDimension.textiles,
-      final s when RegExp(r'rice|grain|wheat').hasMatch(s) => InvestorDimension.grains,
-      final s when RegExp(r'pulse|lentil|chickpea').hasMatch(s) => InvestorDimension.pulses,
-      final s when RegExp(r'oil').hasMatch(s) => InvestorDimension.oils,
-      final s when RegExp(r'fruit|apple|orange|mango').hasMatch(s) => InvestorDimension.fruit,
-      _ => null,
+  Widget build(BuildContext context){
+    final art=commodityDimension(name,categoryName:categoryName);
+    final originalKind=switch(art){
+      InvestorDimension.grains=>0,
+      InvestorDimension.spices=>1,
+      InvestorDimension.textiles=>2,
+      _=>null,
     };
-    final originalKind = switch (art) {
-      InvestorDimension.grains => 0,
-      InvestorDimension.spices || InvestorDimension.coffeeTea => 1,
-      InvestorDimension.textiles => 2,
-      _ => null,
-    };
-    if (originalKind != null) {
-      return ExcludeSemantics(child: SizedBox.square(
-        dimension: 84,
-        child: CustomPaint(painter: _CommodityPainter(
-          originalKind, InvestorDimensionsPalette.of(context))),
-      ));
+    if(originalKind!=null){
+      return ExcludeSemantics(child:SizedBox.square(dimension:size,
+        child:CustomPaint(painter:_CommodityPainter(originalKind,InvestorDimensionsPalette.of(context)))));
     }
-    return art == null
-        ? const ShehnatIllustration(ShehnatArt.container, size: 84)
-        : InvestorDimensionArt(art, size: 84);
+    return art==null?ShehnatIllustration(ShehnatArt.container,size:size):InvestorDimensionArt(art,size:size);
   }
 }
 
