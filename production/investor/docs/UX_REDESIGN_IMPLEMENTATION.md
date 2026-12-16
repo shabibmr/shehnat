@@ -39,7 +39,7 @@ Use existing Light/Mint tokens, original PNG and Dimensions geometry. Transparen
 | UX-04 | Welcome and authentication | Implementation candidate; engineering acceptance pending |
 | UX-05 | Guided verification | Implementation candidate; policy, scanner and acceptance pending |
 | UX-06 | Personalized Home | Implementation candidate; exact-head and persona UAT pending |
-| UX-07 | Explore | Pending |
+| UX-07 | Explore | Implementation candidate; exact-head acceptance pending |
 | UX-08 | Participation review | Pending |
 | UX-09 | Investment journeys | Pending |
 | UX-10 | Wallet | Pending |
@@ -135,3 +135,20 @@ Specification §8 and UX-06: ten personas, seven tasks. Source inspection of exi
 Shared coordination 7768241009 unresolved. No Flutter SDK or dispatch access; no executed tests. No API/backend/database/shared package modifications. POL-17 remains deferred. Source stage meanings verified against docs/production/trade-management/SHIPMENTS.md; no new stage calculation.
 
 UX-06 follow-up: explicit AccessReady import; verified party status vocabulary in migrations 002/041; withdrawal navigation uses its independent options contract, not the investment execution flag. Unique next-action/notice/holding labels retain existing regression selectors; latest notice UTC formatting; exact-revision active progress refreshed explicitly. Added two Home widget regressions for wallet amount removal/restoration and unverified commands. Tests remain unexecuted. No code changes to migration or withdrawal rules.
+
+
+## UX-07 — opportunity discovery and details
+
+Reopened comprehensive specification UX-07 and SHP-01–10/SHP-11 entry. Actual approved catalogue has name/category/countries, target, min, cycle, expected listing sale, percentages, stage and shareholder disclosure; detail adds approved version, status, funding amounts, route names and rule revision. Current funding and progress are independent reads. No counterparty identities, quantities or download contract.
+
+| Task | Candidate / residual |
+| --- | --- |
+| UX-07-01 | Existing approved fields and independent funding/progress identity checks audited. |
+| UX-07-02 | Category-first whole-word transparent art, generic fallback, paired route/min/cycle and visible risk. |
+| UX-07-03 | Existing live search, compact categorical sheet apply/reset/cancel, wide toolbar; unchanged debounce/pagination. |
+| UX-07-04 | Detail hero, exact approved revision, prominent risk; distinct terms, projection, funding, commodity and unavailable counterparty/document sections. |
+| UX-07-05 | Listing-level projections separate from personal returns; recorded operational plan only, no tracking or payout ETA. |
+| UX-07-06 | Catalogue funding explicitly unknown until authorized on-demand read; exact ratio unchanged, invalid/oversubscribed unavailable. |
+| UX-07-07 | Five regressions (mapping, ratio, filter/funding, direct detail, narrow RTL); existing filter and Home amount test selectors reconciled. Not executed. |
+
+Policy-specific risk/fees, quantities, documents and counterparties remain residuals. No new data or authorization; existing SHP-11 review/command rules unchanged. Shared coordination 7768241009 unanswered. No local Flutter or dispatch. No backend/API/database/shared package/workflow changes.

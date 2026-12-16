@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shehnat_investor/widgets/investor_financial.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_bloc.dart';
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_event.dart';
@@ -14,8 +15,6 @@ void main() {
       final fixture = InvestorFixture()..discoveryHasMore = true;
       final router = await start(tester, fixture);
       router.go('/shipments');
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Search and filters'));
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const Key('discovery-search')),
@@ -33,14 +32,14 @@ void main() {
   ) async {
     final f = InvestorFixture()..portfolioHasMore = true;
     await start(tester, f);
-    expect(find.text('Recorded contributions · \$50.00'), findsOneWidget);
-    expect(find.text('Recorded refunds · \$0.00'), findsOneWidget);
-    expect(find.text('Net contributed capital · \$50.00'), findsOneWidget);
+    expect(tester.widgetList<InvestorMoneyFact>(find.byType(InvestorMoneyFact)).any((w)=>w.label=='Recorded contributions'&&w.cents=='5000'),isTrue);
+    expect(tester.widgetList<InvestorMoneyFact>(find.byType(InvestorMoneyFact)).any((w)=>w.label=='Recorded refunds'&&w.cents=='0'),isTrue);
+    expect(tester.widgetList<InvestorLedgerKpi>(find.byType(InvestorLedgerKpi)).any((w)=>w.label=='Contributions after refunds'&&w.cents=='5000'),isTrue);
     expect(
       find.text('Partial summary — more holdings are available.'),
       findsOneWidget,
     );
-    expect(find.text('Withdrawal holds · \$0.00'), findsOneWidget);
+    expect(tester.widgetList<InvestorMoneyFact>(find.byType(InvestorMoneyFact)).any((w)=>w.label=='Money reserved for withdrawal'&&w.cents=='0'),isTrue);
   });
   testWidgets(
     'dashboard uses account-wide status counts with more holdings available',
@@ -69,9 +68,9 @@ void main() {
   ) async {
     final f = InvestorFixture()..statementJourney = true;
     await start(tester, f);
-    expect(find.text('Posted capital · \$50.00'), findsOneWidget);
-    expect(find.text('Posted profit / loss · -\$1.01'), findsOneWidget);
-    expect(find.text('Recorded payout · \$48.99'), findsOneWidget);
+    expect(tester.widgetList<InvestorMoneyFact>(find.byType(InvestorMoneyFact)).any((w)=>w.label=='Posted capital'&&w.cents=='5000'),isTrue);
+    expect(tester.widgetList<InvestorLedgerKpi>(find.byType(InvestorLedgerKpi)).any((w)=>w.label=='Posted profit / loss'&&w.cents=='-101'),isTrue);
+    expect(tester.widgetList<InvestorMoneyFact>(find.byType(InvestorMoneyFact)).any((w)=>w.label=='Recorded allocation payout'&&w.cents=='4899'),isTrue);
     expect(find.text('Posted allocations: 1'), findsOneWidget);
     expect(
       find.text(
@@ -87,8 +86,6 @@ void main() {
       final router = await start(tester, f);
       router.go('/shipments');
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Search and filters'));
-      await tester.pumpAndSettle();
       final search = find.byKey(const Key('discovery-search'));
       await tester.enterText(search, 'missing');
       await tester.pumpAndSettle();
@@ -102,6 +99,8 @@ void main() {
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
       expect(find.text('1 opportunities shown'), findsOneWidget);
+      await tester.tap(find.text('Search and filters'));
+      await tester.pumpAndSettle();
       final fields = find.byType(DropdownButtonFormField<String>);
       expect(fields, findsNWidgets(3));
       await tester.ensureVisible(fields.at(0));
@@ -118,6 +117,9 @@ void main() {
       await tester.tap(fields.at(2));
       await tester.pumpAndSettle();
       await tester.tap(find.text('United Arab Emirates').last);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Apply filters'));
+      await tester.tap(find.text('Apply filters'));
       await tester.pumpAndSettle();
       expect(find.text('1 opportunities shown'), findsOneWidget);
       await tester.ensureVisible(find.text('Clear filters'));
@@ -140,8 +142,6 @@ void main() {
       await tester.tap(find.text('Try again'));
       await tester.pumpAndSettle();
       expect(find.text('Agricultural goods'), findsOneWidget);
-      await tester.tap(find.text('Search and filters'));
-      await tester.pumpAndSettle();
       final search = find.byKey(const Key('discovery-search'));
       await tester.enterText(search, 'missing');
       await tester.pumpAndSettle();
