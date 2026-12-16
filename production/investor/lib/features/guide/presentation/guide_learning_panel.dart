@@ -18,11 +18,13 @@ class GuideProgressCubit extends Cubit<Set<String>> {
 
 class GuideLearningPanel extends StatefulWidget {
   const GuideLearningPanel({super.key, required this.catalog,
-    required this.canOpen, required this.onOpen, required this.progress});
+    required this.canOpen, required this.onOpen, required this.progress,
+    this.initialContext});
   final GuideCatalog catalog;
   final bool Function(GuideTarget target) canOpen;
   final ValueChanged<GuideTarget> onOpen;
   final GuideProgressCubit progress;
+  final GuideContext? initialContext;
 
   @override
   State<GuideLearningPanel> createState() => _GuideLearningPanelState();
@@ -30,12 +32,17 @@ class GuideLearningPanel extends StatefulWidget {
 
 class _GuideLearningPanelState extends State<GuideLearningPanel> {
   final _query = TextEditingController();
+  bool _allTopics = false;
   @override
   void dispose() { _query.dispose(); super.dispose(); }
 
   @override
   Widget build(BuildContext context) {
-    final items = widget.catalog.search(language: 'en', query: _query.text);
+    final contextual = !_allTopics && widget.initialContext != null;
+    final matching = widget.catalog.search(language: 'en', query: _query.text);
+    final items = contextual ? matching.where((article) => widget.catalog
+        .contextual(widget.initialContext!, language: 'en').contains(article)).toList()
+        : matching;
     return BlocBuilder<GuideProgressCubit, Set<String>>(
       bloc: widget.progress,
       builder: (context, completed) => Column(
@@ -46,6 +53,9 @@ class _GuideLearningPanelState extends State<GuideLearningPanel> {
           const Text('Local educational material, not advice or a financial forecast.'),
           TextField(controller: _query, onChanged: (_) => setState(() {}),
             decoration: const InputDecoration(labelText: 'Find a learning topic')),
+          if (contextual)
+            TextButton(onPressed: () => setState(() => _allTopics = true),
+              child: const Text('Browse all topics')),
           if (items.isEmpty)
             const Text('No reviewed articles match this view.'),
           for (final article in items)

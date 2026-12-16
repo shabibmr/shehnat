@@ -8,21 +8,27 @@ import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_
 import 'package:go_router/go_router.dart';
 import 'package:shehnat_investor/features/portfolio/domain/listing_group.dart';
 import 'package:shehnat_investor/screens/auth_pages.dart';
+import 'package:shehnat_investor/features/guide/presentation/guide_page.dart';
 import 'package:shehnat_investor/screens/investor_pages.dart';
 import 'package:shehnat_investor/screens/shell.dart';
 import 'package:shehnat_investor/session/session.dart';
 
 final class InvestorRouter {
   InvestorRouter(AuthBloc auth, {AccessState Function()? access}) {
-    _subscription = auth.stream.listen((_) => _refresh.value++);
+    _subscription = auth.stream.listen((state) {
+      _guideProgress.retainOnly(state is AuthAuthenticated ? state.account : null);
+      _refresh.value++;
+    });
     router = createInvestorRouter(
       refresh: _refresh,
       session: () => sessionFromAuth(auth.state),
       access: access,
+      guideProgress: _guideProgress,
     );
   }
 
   final _refresh = ValueNotifier<int>(0);
+  final _guideProgress = GuideSessionProgress();
   late final StreamSubscription<AuthState> _subscription;
   late final GoRouter router;
 
@@ -31,6 +37,7 @@ final class InvestorRouter {
   void dispose() {
     unawaited(_subscription.cancel());
     router.dispose();
+    _guideProgress.retainOnly(null);
     _refresh.dispose();
   }
 }
@@ -39,6 +46,7 @@ GoRouter createInvestorRouter({
   required Listenable refresh,
   required Session Function() session,
   AccessState Function()? access,
+  GuideSessionProgress? guideProgress,
 }) => GoRouter(
   initialLocation: '/welcome',
   refreshListenable: refresh,
@@ -164,6 +172,13 @@ GoRouter createInvestorRouter({
               path: '/profile',
               builder: (context, state) => const ProfilePage(),
               routes: [
+                GoRoute(
+                  path: 'guide',
+                  builder: (context, state) => GuidePage(
+                    progressScope: guideProgress,
+                    contextName: state.uri.queryParameters['context'],
+                  ),
+                ),
                 GoRoute(
                   path: 'bank-accounts',
                   builder: (context, state) => const BankAccountsPage(),

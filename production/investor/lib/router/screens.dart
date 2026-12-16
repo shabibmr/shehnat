@@ -99,6 +99,8 @@ const investorScreens = <AppScreen>[
     path: '/profile/notifications',
     group: ScreenGroup.investor,
   ),
+  // Local UX extension; original logical screen IDs remain unchanged.
+  AppScreen(id: 'UX-GUIDE', path: '/profile/guide', group: ScreenGroup.investor),
   AppScreen(
     id: 'PROF-DOCS',
     path: '/profile/documents',

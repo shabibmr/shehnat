@@ -2,6 +2,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_investor/features/guide/domain/guide_catalog.dart';
 import 'package:shehnat_investor/features/guide/presentation/guide_learning_panel.dart';
+import 'package:shehnat_investor/features/guide/presentation/guide_page.dart';
+import 'participation_fixtures.dart';
+import 'participation_test.dart' show start;
 
 const reviewedFixture = GuideArticle(id: 'test-wallet', revision: 2,
   language: 'en', topic: GuideTopic.wallet, title: 'Wallet fixture',
@@ -53,4 +56,30 @@ void main() {
     await tester.pumpAndSettle();
     expect(progress.state, isEmpty);
   });
+  test('learning progress does not cross replacement sessions', () async {
+    final scope = GuideSessionProgress();
+    final first = Object();
+    final progress = scope.forSession(first);
+    progress.finish(reviewedFixture);
+    expect(scope.forSession(first).state, {reviewedFixture.identity});
+    scope.retainOnly(null);
+    expect(progress.isClosed, isTrue);
+    final second = scope.forSession(Object());
+    expect(second.state, isEmpty);
+    scope.retainOnly(null);
+  });
+
+  testWidgets('authenticated Guide route keeps unreviewed articles hidden',
+      (tester) async {
+    final fixture = InvestorFixture();
+    final router = await start(tester, fixture);
+    router.go('/profile/guide?context=verificationRequired');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('screen-UX-GUIDE')), findsOneWidget);
+    expect(find.text('Browse all topics'), findsOneWidget);
+    expect(find.text('No reviewed articles match this view.'), findsOneWidget);
+    expect(find.text('Identity and verification'), findsNothing);
+    expect(fixture.postedKeys, isEmpty);
+  });
+
 }

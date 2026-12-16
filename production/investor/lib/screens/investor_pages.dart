@@ -112,6 +112,15 @@ class ProfilePage extends StatelessWidget {
         ShehnatHeading('Make it yours'),
         const LocalAppearancePanel(),
         ShehnatHeading('Explore and learn'),
+        ScreenButton(label: 'SHEHNAT Guide',
+          onPressed: () => context.push('/profile/guide')),
+        if (context.watch<AccessBloc>().state is AccessReady &&
+            !context.watch<AccessBloc>().state.canOpenWalletCommands)
+          TextButton(onPressed: () => context.push('/profile/guide?context=verificationRequired'),
+            child: const Text('Learn about verification')),
+        if (context.read<DemoEntry?>() != null || context.read<DemoControls?>() != null)
+          TextButton(onPressed: () => context.push('/profile/guide?context=demo'),
+            child: const Text('Learn about demo mode')),
         if (context.read<DemoEntry?>() case final entry?)
           ShehnatPanel(child: SwitchListTile(
             key: const Key('demo-mode-switch'),
