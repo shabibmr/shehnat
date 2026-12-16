@@ -2,7 +2,7 @@
 
 The target is the full Shehnat platform. Every item in the trackers is required; priorities set the order of work only. Do not propose reduced scope or date-based phases. Financial safeguards and approval gates still apply.
 
-A **Demo account** is a type of login: the person uses the app, but no real money is involved.
+**Demo Mode** is an authenticated Investor App mode with synthetic financial data and no real-money activity; it is not a separate login. Offer it on the first authenticated Home visit and through the Profile switch.
 
 The platform is built in `production/` and `database/`; `Demo/` is the old prototype.
 

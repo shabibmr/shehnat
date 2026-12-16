@@ -7,6 +7,7 @@ import 'package:shehnat_investor/app.dart';
 import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/demo/demo_backend.dart';
 import 'package:shehnat_investor/demo/demo_rules.dart';
+import 'package:shehnat_investor/features/authentication/domain/repositories/session_repository.dart';
 import 'package:shehnat_investor/demo/demo_app.dart';
 import 'package:shehnat_investor/demo/demo_engine.dart';
 import 'package:shehnat_investor/demo/demo_stores.dart';
@@ -56,6 +57,20 @@ void main() {
     await tester.tap(find.byKey(const Key('try-demo')));
     await settle(tester);
   }
+
+  testWidgets('saved demo flags never bypass authentication', (tester) async {
+    await tall(tester);
+    await prefs.setBool(demoActiveKey, true);
+    await prefs.setBool('${demoPrefixFor(demoAccountId)}active', true);
+    await tester.pumpWidget(DemoRoot(prefs: prefs, clock: () => now,
+      real: (_) => const ShehnatInvestorApp(
+        sessionRepository: UnconfiguredSessionRepository())));
+    await settle(tester);
+    expect(find.byKey(const Key('try-demo')), findsNothing);
+    expect(find.byKey(const Key('demo-banner')), findsNothing);
+    expect(find.byKey(const Key('screen-AUTH-02')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
 
   testWidgets('enter, survive a refresh, exit, then reset', (tester) async {
     await tall(tester);

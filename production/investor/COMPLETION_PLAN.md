@@ -536,7 +536,7 @@ Illustrative synthetic USD statement: opening $1,000; deposit +$2,000; contribut
 **Proposed branch:** `feat/investor-demo-completion`
 
 - [x] **B11-01** — Reconcile the unified-app product requirement with the isolated demo implementation. The demo is inside the Investor app; the separate package is removed.
-- [x] **B11-02** — Provide an approved demo entry point from the Investor experience. "Try the demo" on the welcome screen.
+- [x] **B11-02** — Provide an approved demo entry point from the Investor experience. Authenticated first-use Home invitation and Profile switch; candidate implementation, exact-HEAD acceptance pending.
 - [x] **B11-03** — Implement the approved demo issuance and access policy. No account is issued; POL-16.
 - [ ] **B11-04** — Complete simulated registration and KYC journeys. Excluded by owner decision 2026-12-16: the demo investor is already verified.
 - [x] **B11-05** — Complete simulated bank accounts and deposits. lib/demo.
@@ -550,7 +550,7 @@ Illustrative synthetic USD statement: opening $1,000; deposit +$2,000; contribut
 - [ ] **B11-13** — Verify production-screen feature parity.
 - [ ] **B11-14** — Verify hosted-origin network and storage isolation.
 
-Investor entry point → Regular/Equity (real identity, production API, authorized backend and ledger) or Demo (isolated runtime, synthetic records and virtual balance). Strict financial isolation.
+Authenticated Investor → Regular/Equity (real identity, production API, authorized backend and ledger) or Demo Mode (isolated runtime, synthetic records and virtual balance). Strict financial isolation.
 
 ### Acceptance criteria
 
@@ -810,7 +810,7 @@ The following decisions must be resolved separately from coding. Engineering wor
 - [ ] **POL-13 — Reserve Fund:** Allocation, permitted use, release and accounting policy.
 - [ ] **POL-14 — Financial and Sharia approval:** Applicable approvals and release conditions for financial execution.
 - [ ] **POL-15 — Notifications:** Mandatory events, recipients, approved content and channels.
-- [x] **POL-16 — Demo policy:** Instant demo from the sign-in screen; pretend money; reset by button only; phone and web ([decision record](../../docs/production/OWNER_DECISIONS_20261216.md)).
+- [x] **POL-16 — Demo policy:** Authenticated Demo Mode; first-use Home invitation and Profile switch; pretend money; reset by button only; phone and web ([decision record](../../docs/production/OWNER_DECISIONS_20261216.md)).
 - [ ] **POL-17 — Launch markets and languages:** Supported countries, languages and required compliance checks.
 - [ ] **POL-18 — Production release scope:** Mandatory features and explicitly approved exclusions.
 

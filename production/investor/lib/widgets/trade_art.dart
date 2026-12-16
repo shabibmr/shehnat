@@ -14,6 +14,7 @@ class DemoInvitationCard extends StatelessWidget {
       constraints: const BoxConstraints(maxWidth: 560),
       child: Stack(clipBehavior: Clip.none, alignment: Alignment.topCenter, children: [
         Container(
+          width: double.infinity,
           margin: const EdgeInsets.only(top: 54),
           padding: const EdgeInsets.fromLTRB(16, 58, 16, 16),
           decoration: BoxDecoration(
@@ -38,9 +39,10 @@ class DemoInvitationCard extends StatelessWidget {
             ),
           ]),
         ),
-        const Positioned(top: 0, child: ExcludeSemantics(child: SizedBox(
-          width: 230, height: 112, child: CustomPaint(painter: _TradeShipPainter()),
-        ))),
+        const Positioned(top: 0, left: 0, right: 0,
+          child: Center(child: ExcludeSemantics(child: SizedBox(
+            width: 230, height: 112, child: CustomPaint(painter: _TradeShipPainter()),
+          )))),
       ]),
     ));
   }
