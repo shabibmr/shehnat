@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/l10n/instant_format.dart';
 import 'package:shehnat_investor/widgets/investor_art_panel.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
@@ -29,7 +30,8 @@ class PostedSettlementView extends StatelessWidget {
     final copy = InvestorStrings.of(context);
     final agreement = postedStatementAgreement(summary, returns);
     final empty =
-        summary.allocationCount == '0' && returns.items.isEmpty &&
+        summary.allocationCount == '0' &&
+        returns.items.isEmpty &&
         agreement != PostedStatementAgreement.conflict;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -43,16 +45,39 @@ class PostedSettlementView extends StatelessWidget {
               if (empty)
                 Text(InvestorStrings.of(context).noPostedSettlements)
               else ...[
-                ShehnatMetricGroup(minimumCellWidth: 136, maxColumns: 1, items: [
-                  ShehnatDisplayValue(copy.infoRecordedPayout, usdFromCents(summary.payoutCents),
-                    numeric: true, total: true),
-                ]),
+                ShehnatMetricGroup(
+                  minimumCellWidth: 136,
+                  maxColumns: 1,
+                  items: [
+                    ShehnatDisplayValue(
+                      copy.infoRecordedPayout,
+                      usdFromCents(summary.payoutCents),
+                      numeric: true,
+                      total: true,
+                    ),
+                  ],
+                ),
                 const Divider(),
-                ShehnatMetricGroup(minimumCellWidth: 136, items: [
-                  ShehnatDisplayValue(copy.infoPostedCapital, usdFromCents(summary.capitalCents), numeric: true),
-                  ShehnatDisplayValue(copy.infoPostedProfitLoss, usdFromCents(summary.profitLossCents), numeric: true),
-                  ShehnatDisplayValue(copy.infoPostedAllocations, summary.allocationCount, numeric: true),
-                ]),
+                ShehnatMetricGroup(
+                  minimumCellWidth: 136,
+                  items: [
+                    ShehnatDisplayValue(
+                      copy.infoPostedCapital,
+                      usdFromCents(summary.capitalCents),
+                      numeric: true,
+                    ),
+                    ShehnatDisplayValue(
+                      copy.infoPostedProfitLoss,
+                      usdFromCents(summary.profitLossCents),
+                      numeric: true,
+                    ),
+                    ShehnatDisplayValue(
+                      copy.infoPostedAllocations,
+                      summary.allocationCount,
+                      numeric: true,
+                    ),
+                  ],
+                ),
               ],
               const SizedBox(height: ShehnatSpace.space2),
               if (agreement == PostedStatementAgreement.conflict)
@@ -74,8 +99,12 @@ class PostedSettlementView extends StatelessWidget {
           ShehnatHeading(InvestorStrings.of(context).postedSettlementReturns),
           const SizedBox(height: 8),
           if (returns.items.isEmpty)
-            ShehnatEmptyState(title: empty ? copy.noPostedSettlements : copy.postedSettlementReturns,
-              illustration: ShehnatArt.portfolio),
+            ShehnatEmptyState(
+              title: empty
+                  ? copy.noPostedSettlements
+                  : copy.postedSettlementReturns,
+              illustration: ShehnatArt.portfolio,
+            ),
           for (final row in returns.items)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
@@ -84,17 +113,40 @@ class PostedSettlementView extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    ShehnatMetricGroup(minimumCellWidth: 136, maxColumns: 1, items: [
-                      ShehnatDisplayValue(copy.infoRecordedPayout, usdFromCents(row.payoutCents),
-                        numeric: true, total: true),
-                    ]),
+                    ShehnatMetricGroup(
+                      minimumCellWidth: 136,
+                      maxColumns: 1,
+                      items: [
+                        ShehnatDisplayValue(
+                          copy.infoRecordedPayout,
+                          usdFromCents(row.payoutCents),
+                          numeric: true,
+                          total: true,
+                        ),
+                      ],
+                    ),
                     const Divider(),
-                    ShehnatMetricGroup(minimumCellWidth: 136, maxColumns: 2, items: [
-                      ShehnatDisplayValue(copy.infoCapital, usdFromCents(row.capitalCents), numeric: true),
-                      ShehnatDisplayValue(copy.infoProfitLoss, usdFromCents(row.profitLossCents), numeric: true),
-                    ]),
+                    ShehnatMetricGroup(
+                      minimumCellWidth: 136,
+                      maxColumns: 2,
+                      items: [
+                        ShehnatDisplayValue(
+                          copy.infoCapital,
+                          usdFromCents(row.capitalCents),
+                          numeric: true,
+                        ),
+                        ShehnatDisplayValue(
+                          copy.infoProfitLoss,
+                          usdFromCents(row.profitLossCents),
+                          numeric: true,
+                        ),
+                      ],
+                    ),
                     const SizedBox(height: ShehnatSpace.space1),
-                    Text(row.postedAt, style: Theme.of(context).textTheme.bodySmall),
+                    Text(
+                      formatInstantText(context, row.postedAt),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
                     if (onOpenHolding != null)
                       ShehnatButton(
                         label: InvestorStrings.of(context).viewContribution,

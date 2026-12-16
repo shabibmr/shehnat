@@ -10,8 +10,8 @@ final class DiscoveryBloc extends Bloc<DiscoveryEvent, DiscoveryState> {
   DiscoveryBloc(this.repository, {required this.isCurrent})
     : super(const DiscoveryState()) {
     on<DiscoveryRefreshRequested>(
-      (event, emit) => _load(state.filters, emit,
-          quiet: event.silent && state.data != null),
+      (event, emit) =>
+          _load(state.filters, emit, quiet: event.silent && state.data != null),
     );
     on<DiscoveryFiltersChanged>((event, emit) async {
       final filters = event.filters;
@@ -64,7 +64,7 @@ final class DiscoveryBloc extends Bloc<DiscoveryEvent, DiscoveryState> {
           ),
         );
       }
-    } catch (_) {
+    } catch (error) {
       if (!quiet && _ownsRequest(generation, emit)) {
         emit(
           DiscoveryState(
@@ -72,6 +72,7 @@ final class DiscoveryBloc extends Bloc<DiscoveryEvent, DiscoveryState> {
             options: options,
             loading: false,
             failed: true,
+            forbidden: error is ApiException && error.status == 403,
           ),
         );
       }
@@ -130,6 +131,7 @@ final class DiscoveryBloc extends Bloc<DiscoveryEvent, DiscoveryState> {
             loading: false,
             failed: invalidate,
             pageFailed: !invalidate,
+            forbidden: error is ApiException && error.status == 403,
           ),
         );
       }

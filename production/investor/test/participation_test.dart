@@ -1,3 +1,5 @@
+import 'package:shehnat_investor/l10n/instant_format.dart';
+
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -5,7 +7,9 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+
 import 'information_assertions.dart';
+
 import 'package:go_router/go_router.dart';
 import 'package:shehnat_investor/app.dart';
 import 'package:shehnat_investor/participation/submission.dart';
@@ -200,7 +204,12 @@ void main() {
       await tester.pumpAndSettle();
       await reveal(tester, find.text('Collection status · Fully paid'));
       expect(find.text('Collection closed · No'), findsOneWidget);
-      expectMetric(tester, 'Recorded shipment receipts', r'$90071992547409.93', count: 1);
+      expectMetric(
+        tester,
+        'Recorded shipment receipts',
+        r'$90071992547409.93',
+        count: 1,
+      );
       expect(
         find.text(
           'Shipment-wide collection only; this is not your settlement or personal return.',
@@ -209,7 +218,7 @@ void main() {
       );
       expect(find.text('Recorded milestones'), findsOneWidget);
       expect(
-        find.text('Stage 2 recorded 2026-12-01T00:00:00Z'),
+        find.text('Stage 2 recorded ${shown(tester, '2026-12-01T00:00:00Z')}'),
         findsOneWidget,
       );
       expect(f.postedKeys, isEmpty);
@@ -285,22 +294,14 @@ void main() {
       await reveal(tester, find.text('Shipment schedule'));
       expect(find.text('Original planned cycle · 30 days'), findsOneWidget);
       expect(find.text('Effective planned cycle · 45 days'), findsOneWidget);
+      expect(find.text('The shipment schedule was updated.'), findsOneWidget);
       expect(
         find.text(
-          'The shipment schedule was updated.',
+          'Revised expected shipment completion · ${formatDateText('2026-11-15T00:00:00Z')}',
         ),
         findsOneWidget,
       );
-      expect(
-        find.text(
-          'Revised expected shipment completion · 2026-11-15T00:00:00Z',
-        ),
-        findsOneWidget,
-      );
-      expect(
-        find.text('The shipment is overdue.'),
-        findsOneWidget,
-      );
+      expect(find.text('The shipment is overdue.'), findsOneWidget);
       expect(
         find.text(
           'This is an operational shipment estimate, not a settlement or payment date.',
@@ -324,12 +325,7 @@ void main() {
       await tester.pumpAndSettle();
       await reveal(tester, find.text('Shipment schedule'));
       expect(find.text('Original planned cycle · 30 days'), findsOneWidget);
-      expect(
-        find.text(
-          'The shipment schedule was updated.',
-        ),
-        findsOneWidget,
-      );
+      expect(find.text('The shipment schedule was updated.'), findsOneWidget);
       expect(
         find.text('Funding-based schedule unavailable for this revision.'),
         findsOneWidget,
@@ -361,12 +357,7 @@ void main() {
     router.go('/portfolio/$fixtureListingId?versionId=version-1');
     await tester.pumpAndSettle();
     await reveal(tester, find.text('Shipment schedule'));
-    expect(
-      find.text(
-        'The shipment schedule was updated.',
-      ),
-      findsNothing,
-    );
+    expect(find.text('The shipment schedule was updated.'), findsNothing);
     expect(find.textContaining('shipment schedule is overdue'), findsNothing);
     expect(f.postedKeys, isEmpty);
   });

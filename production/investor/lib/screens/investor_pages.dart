@@ -19,7 +19,8 @@ import 'package:shehnat_investor/features/access/presentation/bloc/access_bloc.d
 import 'package:shehnat_investor/features/access/presentation/bloc/access_event.dart';
 import 'package:shehnat_investor/features/access/presentation/bloc/access_state.dart';
 export 'package:shehnat_investor/features/kyc/presentation/kyc_page.dart';
-import 'package:flutter_bloc/flutter_bloc.dart' show BlocProvider, BlocBuilder, ReadContext, WatchContext;
+import 'package:flutter_bloc/flutter_bloc.dart'
+    show BlocProvider, BlocBuilder, ReadContext, WatchContext;
 import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/registration/registration_state.dart';
 import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_bloc.dart';
@@ -39,11 +40,14 @@ class KycStatusPage extends StatelessWidget {
   const KycStatusPage({super.key});
 
   @override
-  Widget build(BuildContext context) => BlocProvider<ReadBloc<RegistrationStates>>(
-    key: ObjectKey(context.watch<InvestorApi>()),
-    create: (_) => ReadBloc<RegistrationStates>(() => loadRegistrationStates(context.read<InvestorApi>()))..add(const ReadRequested()),
-    child: const _KycStatusView(),
-  );
+  Widget build(BuildContext context) =>
+      BlocProvider<ReadBloc<RegistrationStates>>(
+        key: ObjectKey(context.watch<InvestorApi>()),
+        create: (_) => ReadBloc<RegistrationStates>(
+          () => loadRegistrationStates(context.read<InvestorApi>()),
+        )..add(const ReadRequested()),
+        child: const _KycStatusView(),
+      );
 }
 
 class _KycStatusView extends StatelessWidget {
@@ -51,7 +55,7 @@ class _KycStatusView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final screen = screenById('REG-12');
-    
+
     return ScaffoldPage(
       screenId: screen.id,
       illustration: ShehnatArt.documents,
@@ -59,38 +63,79 @@ class _KycStatusView extends StatelessWidget {
       title: InvestorStrings.of(context).screenTitle(screen.id),
       purpose: InvestorStrings.of(context).screenPurpose(screen.id),
       children: [
-        BlocBuilder<ReadBloc<RegistrationStates>, ReadState<RegistrationStates>>(
+        BlocBuilder<
+          ReadBloc<RegistrationStates>,
+          ReadState<RegistrationStates>
+        >(
           builder: (context, state) => switch (state) {
-          ReadLoading<RegistrationStates>() => const InvestorLoading(showLabel:false),
-          ReadFailed<RegistrationStates>() => InvestorNotice(message:InvestorStrings.of(context).unableToLoadVerificationStatus,tone:ShehnatCalloutTone.error),
-          ReadReady<RegistrationStates>(:final value) => Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              InvestorCompactPanel(title: InvestorStrings.of(context).infoApplicationStatus, child:
-                StatusLine(label: InvestorStrings.of(context).identityVerification(registrationStatusLabel(value.party.kycStatus)))),
-              if (value.applications.isEmpty) ShehnatEmptyState(title:InvestorStrings.of(context).noIdentityApplicationHasBeen,illustration:ShehnatArt.verification),
-              for (final item in value.applications)
-                Padding(padding: const EdgeInsets.only(top: ShehnatSpace.space1),
-                  child: InvestorCompactPanel(
-                    title: InvestorStrings.of(context).application,
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      StatusLine(label: registrationStatusLabel(item.status)),
-                      if ((item.status == 'returned' || item.status == 'rejected') && item.decisionReason != null)
-                        InvestorNotice(message: item.decisionReason!, tone: ShehnatCalloutTone.attention),
-                      Text(registrationActionMessage(item)),
-                    ]),
-                  )),
-            ],
-          ),
+            ReadLoading<RegistrationStates>() => const InvestorLoading(
+              showLabel: false,
+            ),
+            ReadFailed<RegistrationStates>() => InvestorNotice(
+              message: InvestorStrings.of(context)
+                  .unableToLoadVerificationStatus,
+              tone: ShehnatCalloutTone.error,
+            ),
+            ReadReady<RegistrationStates>(:final value) => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                InvestorCompactPanel(
+                  title: InvestorStrings.of(context).infoApplicationStatus,
+                  child: StatusLine(
+                    label: InvestorStrings.of(context).identityVerification(
+                      registrationStatusLabel(value.party.kycStatus),
+                    ),
+                  ),
+                ),
+                if (value.applications.isEmpty)
+                  ShehnatEmptyState(
+                    title: InvestorStrings.of(context)
+                        .noIdentityApplicationHasBeen,
+                    illustration: ShehnatArt.verification,
+                  ),
+                for (final item in value.applications)
+                  Padding(
+                    padding: const EdgeInsets.only(top: ShehnatSpace.space1),
+                    child: InvestorCompactPanel(
+                      title: InvestorStrings.of(context).application,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          StatusLine(
+                            label: registrationStatusLabel(item.status),
+                          ),
+                          if ((item.status == 'returned' ||
+                                  item.status == 'rejected') &&
+                              item.decisionReason != null)
+                            InvestorNotice(
+                              message: item.decisionReason!,
+                              tone: ShehnatCalloutTone.attention,
+                            ),
+                          Text(registrationActionMessage(item)),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           },
         ),
         const SizedBox(height: 12),
-        if(context.watch<AccessBloc>().state.canOpenWalletCommands)
-          ScreenButton(label:InvestorStrings.of(context).setUpVerifiedBankAccounts,illustration:ShehnatArt.bank,onPressed:()=>context.push('/profile/bank-accounts')),
-        ScreenButton(label: InvestorStrings.of(context).refreshStatus, onPressed: () {
-          context.read<ReadBloc<RegistrationStates>>().add(const ReadRequested());
-          context.read<AccessBloc>().add(const AccessRefreshRequested());
-        }),
+        if (context.watch<AccessBloc>().state.canOpenWalletCommands)
+          ScreenButton(
+            label: InvestorStrings.of(context).setUpVerifiedBankAccounts,
+            illustration: ShehnatArt.bank,
+            onPressed: () => context.push('/profile/bank-accounts'),
+          ),
+        ScreenButton(
+          label: InvestorStrings.of(context).refreshStatus,
+          onPressed: () {
+            context.read<ReadBloc<RegistrationStates>>().add(
+              const ReadRequested(),
+            );
+            context.read<AccessBloc>().add(const AccessRefreshRequested());
+          },
+        ),
       ],
     );
   }
@@ -102,86 +147,131 @@ class ProfilePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => BlocBuilder<AuthBloc, AuthState>(
     builder: (context, state) {
-    final screen = screenById('PROF-01');
-    final equityAccess = context.watch<AccessBloc>().state.canAccessEquity;
-    return ScaffoldPage(
-      screenId: screen.id,
-      illustration: ShehnatArt.profile,
-      layout: InvestorPageLayout.detail,
-      title: InvestorStrings.of(context).screenTitle(screen.id),
-      purpose: InvestorStrings.of(context).screenPurpose(screen.id),
-      children: [
-        if (context.read<DemoEntry?>() case final entry?)
-          InvestorCompactPanel(child: Material(
-            type: MaterialType.transparency,
-            child: SwitchListTile(
-            key: const Key('demo-mode-switch'),
-            contentPadding: EdgeInsets.zero,
-            value: false,
-            title: Text(InvestorStrings.of(context).demoMode),
-            subtitle: Text(InvestorStrings.of(context).demoModeDescription),
-            onChanged: (enabled) { if (enabled) entry.enter(); },
-          ))),
-        if (context.read<DemoControls?>() case final demo?)
-          InvestorCompactPanel(child: Material(
-            type: MaterialType.transparency,
-            child: SwitchListTile(
-            key: const Key('demo-mode-switch'),
-            contentPadding: EdgeInsets.zero,
-            value: true,
-            title: Text(InvestorStrings.of(context).demoMode),
-            subtitle: Text(InvestorStrings.of(context).demoModeDescription),
-            onChanged: (enabled) { if (!enabled) demo.exit(); },
-          ))),
-        const SizedBox(height: 12),
-        BlocBuilder<AccessBloc,AccessState>(builder:(context,access)=>StatusLine(label:
-          access is AccessReady?InvestorStrings.of(context).identityVerification(registrationStatusLabel(access.party.kycStatus)):
-          access is AccessLoading?InvestorStrings.of(context).loadingVerificationStatus:InvestorStrings.of(context).verificationStatusUnavailable)),
-        ScreenButton(label:InvestorStrings.of(context).refreshVerification,onPressed:()=>context.read<AccessBloc>().add(const AccessRefreshRequested())),
-        const ProfileDetails(),
-        const SizedBox(height: ShehnatSpace.space2),
-        if(context.watch<AccessBloc>().state.canOpenWalletCommands)
-          ScreenButton(label:InvestorStrings.of(context).bankAccounts,illustration:ShehnatArt.bank,onPressed:()=>context.push('/profile/bank-accounts')),
-        ScreenButton(label:InvestorStrings.of(context).notifications,illustration:ShehnatArt.notification,onPressed:()=>context.push('/profile/notifications')),
-        ScreenButton(label:InvestorStrings.of(context).myDocuments,illustration:ShehnatArt.documents,onPressed:()=>context.push('/profile/documents')),
-        const SizedBox(height: 12),
-        ScreenButton(
-          label: InvestorStrings.of(context).kycDocuments, illustration: ShehnatArt.documents,
-          onPressed: () => context.push('/kyc'),
-        ),
-        ScreenButton(
-          label: InvestorStrings.of(context).kycStatus, illustration: ShehnatArt.verification,
-          onPressed: () => context.push('/kyc/status'),
-        ),
-        if (equityAccess)
-          ScreenButton(
-            label: InvestorStrings.of(context).equityDashboard, illustration: ShehnatArt.portfolio,
-            onPressed: () => context.push('/profile/equity'),
-          ),
-        const SizedBox(height: ShehnatSpace.space2),
-        const AccountActivityPanel(),
-        RecentWalletActivityView(
-          bloc: context.watch<FinancialScope>().recentWalletActivity,
-          onViewStatement: () => context.go('/wallet'),
-        ),
-        const SizedBox(height: ShehnatSpace.space2),
-        if (context.read<DemoControls?>() case final demo?) ...[
-          ScreenButton(
-            label: InvestorStrings.of(context).resetDemo,
-            onPressed: () => _confirmReset(context, demo),
-          ),
-          if (demo.signOut != null)
-            ScreenButton(label: InvestorStrings.of(context).signOut, onPressed: demo.signOut),
-        ] else
-          ScreenButton(
-            label: InvestorStrings.of(context).signOut,
-            variant: ShehnatButtonVariant.secondary,
-            onPressed: () => BlocProvider.of<AuthBloc>(context).add(
-              const AuthSignOutRequested(),
+      final screen = screenById('PROF-01');
+      final equityAccess = context.watch<AccessBloc>().state.canAccessEquity;
+      return ScaffoldPage(
+        screenId: screen.id,
+        illustration: ShehnatArt.profile,
+        layout: InvestorPageLayout.detail,
+        title: InvestorStrings.of(context).screenTitle(screen.id),
+        purpose: InvestorStrings.of(context).screenPurpose(screen.id),
+        children: [
+          if (context.read<DemoEntry?>() case final entry?)
+            InvestorCompactPanel(
+              child: Material(
+                type: MaterialType.transparency,
+                child: SwitchListTile(
+                  key: const Key('demo-mode-switch'),
+                  contentPadding: EdgeInsets.zero,
+                  value: false,
+                  title: Text(InvestorStrings.of(context).demoMode),
+                  subtitle: Text(
+                    InvestorStrings.of(context).demoModeDescription,
+                  ),
+                  onChanged: (enabled) {
+                    if (enabled) entry.enter();
+                  },
+                ),
+              ),
+            ),
+          if (context.read<DemoControls?>() case final demo?)
+            InvestorCompactPanel(
+              child: Material(
+                type: MaterialType.transparency,
+                child: SwitchListTile(
+                  key: const Key('demo-mode-switch'),
+                  contentPadding: EdgeInsets.zero,
+                  value: true,
+                  title: Text(InvestorStrings.of(context).demoMode),
+                  subtitle: Text(
+                    InvestorStrings.of(context).demoModeDescription,
+                  ),
+                  onChanged: (enabled) {
+                    if (!enabled) demo.exit();
+                  },
+                ),
+              ),
+            ),
+          const SizedBox(height: 12),
+          BlocBuilder<AccessBloc, AccessState>(
+            builder: (context, access) => StatusLine(
+              label: access is AccessReady
+                  ? InvestorStrings.of(context).identityVerification(
+                      registrationStatusLabel(access.party.kycStatus),
+                    )
+                  : access is AccessLoading
+                  ? InvestorStrings.of(context).loadingVerificationStatus
+                  : InvestorStrings.of(context).verificationStatusUnavailable,
             ),
           ),
-      ],
-    );
+          ScreenButton(
+            label: InvestorStrings.of(context).refreshVerification,
+            onPressed: () =>
+                context.read<AccessBloc>().add(const AccessRefreshRequested()),
+          ),
+          const ProfileDetails(),
+          const SizedBox(height: ShehnatSpace.space2),
+          if (context.watch<AccessBloc>().state.canOpenWalletCommands)
+            ScreenButton(
+              label: InvestorStrings.of(context).bankAccounts,
+              illustration: ShehnatArt.bank,
+              onPressed: () => context.push('/profile/bank-accounts'),
+            ),
+          ScreenButton(
+            label: InvestorStrings.of(context).notifications,
+            illustration: ShehnatArt.notification,
+            onPressed: () => context.push('/profile/notifications'),
+          ),
+          ScreenButton(
+            label: InvestorStrings.of(context).myDocuments,
+            illustration: ShehnatArt.documents,
+            onPressed: () => context.push('/profile/documents'),
+          ),
+          const SizedBox(height: 12),
+          ScreenButton(
+            label: InvestorStrings.of(context).kycDocuments,
+            illustration: ShehnatArt.documents,
+            onPressed: () => context.push('/kyc'),
+          ),
+          ScreenButton(
+            label: InvestorStrings.of(context).kycStatus,
+            illustration: ShehnatArt.verification,
+            onPressed: () => context.push('/kyc/status'),
+          ),
+          if (equityAccess)
+            ScreenButton(
+              label: InvestorStrings.of(context).equityDashboard,
+              illustration: ShehnatArt.portfolio,
+              onPressed: () => context.push('/profile/equity'),
+            ),
+          const SizedBox(height: ShehnatSpace.space2),
+          const AccountActivityPanel(),
+          RecentWalletActivityView(
+            bloc: context.watch<FinancialScope>().recentWalletActivity,
+            quietForKyc: true,
+            onViewStatement: () => context.go('/wallet'),
+          ),
+          const SizedBox(height: ShehnatSpace.space2),
+          if (context.read<DemoControls?>() case final demo?) ...[
+            ScreenButton(
+              label: InvestorStrings.of(context).resetDemo,
+              onPressed: () => _confirmReset(context, demo),
+            ),
+            if (demo.signOut != null)
+              ScreenButton(
+                label: InvestorStrings.of(context).signOut,
+                onPressed: demo.signOut,
+              ),
+          ] else
+            ScreenButton(
+              label: InvestorStrings.of(context).signOut,
+              variant: ShehnatButtonVariant.secondary,
+              onPressed: () =>
+                  BlocProvider.of<AuthBloc>(context)
+                      .add(const AuthSignOutRequested()),
+            ),
+        ],
+      );
     },
   );
 
@@ -198,4 +288,3 @@ class ProfilePage extends StatelessWidget {
     if (confirmed) await demo.reset();
   }
 }
-

@@ -1,7 +1,10 @@
+import 'package:shehnat_investor/models/records.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+
 import 'theme/shehnat_theme.dart';
 
 import 'api/api_client.dart';
@@ -80,13 +83,19 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     _demoSettings = widget.demo == null ? context.read<DemoSettings?>() : null;
-    _repository = widget.sessionRepository ??
-        (devTokenEnabled ? ApiSessionRepository(baseUrl: apiBaseUrl, tokenStore: SecureTokenStore()) : const UnconfiguredSessionRepository());
+    _repository =
+        widget.sessionRepository ??
+        (devTokenEnabled
+            ? ApiSessionRepository(
+                baseUrl: apiBaseUrl,
+                tokenStore: SecureTokenStore(),
+              )
+            : const UnconfiguredSessionRepository());
     _auth = AuthBloc(_repository);
     _replaceScope(null, null);
     // Update dependencies before notifying the router of a session change.
     _subscription = _auth.stream.listen(_onAuth);
-    _router = InvestorRouter(_auth,access:()=>_access.state);
+    _router = InvestorRouter(_auth, access: () => _access.state);
     _listenAccess();
     _liveSubscription = widget.liveChanges?.listen(
       (account) => _financial.refreshLive(account: account),
@@ -108,7 +117,10 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
 
   void _refreshAccess() {
     final session = _session;
-    if (!_demoActive && session != null && _auth.isCurrentSession(session) && !_access.isClosed) {
+    if (!_demoActive &&
+        session != null &&
+        _auth.isCurrentSession(session) &&
+        !_access.isClosed) {
       _access.add(const AccessRefreshRequested());
     }
   }
@@ -117,12 +129,16 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
     _accessRefreshTimer?.cancel();
     _accessRefreshTimer = null;
     final session = _session;
-    if (_demoActive || session == null || !_auth.isCurrentSession(session) ||
+    if (_demoActive ||
+        session == null ||
+        !_auth.isCurrentSession(session) ||
         WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
       return;
     }
     _accessRefreshTimer = Timer.periodic(_accessRefreshInterval, (_) {
-      if (mounted && identical(_session, session) && _auth.isCurrentSession(session) &&
+      if (mounted &&
+          identical(_session, session) &&
+          _auth.isCurrentSession(session) &&
           WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
           _access.state is! AccessLoading) {
         _refreshAccess();
@@ -130,48 +146,80 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
     });
   }
 
-  void _replaceScope(String? token, String? account, [SessionAccount? session]) {
+  void _replaceScope(
+    String? token,
+    String? account, [
+    SessionAccount? session,
+  ]) {
     _token = token;
     _account = account;
     _session = session;
     final repository = _repository;
     _api = ApiSessionScope(
-      baseUrl: apiBaseUrl, token: token, createClient: widget.createClient,
-      isCurrent: () => !_demoActive && (session==null ? _auth.state is! AuthAuthenticated :
-        _auth.isCurrentSession(session)),
-      onSessionRejected: session == null ? null : () {
-        if (!_auth.isClosed) _auth.add(AuthSessionRevoked(session));
-      },
+      baseUrl: apiBaseUrl,
+      token: token,
+      createClient: widget.createClient,
+      isCurrent: () =>
+          !_demoActive &&
+          (session == null
+              ? _auth.state is! AuthAuthenticated
+              : _auth.isCurrentSession(session)),
+      onSessionRejected: session == null
+          ? null
+          : () {
+              if (!_auth.isClosed) _auth.add(AuthSessionRevoked(session));
+            },
       tokenProvider: repository is GoogleSessionRepository && session != null
-          ? () => repository.freshCredential(session) : null,
+          ? () => repository.freshCredential(session)
+          : null,
     );
-    _financial = FinancialScope(InvestorReadRepository(_api.api), widget.pendingStore);
-    final api=_api;
-    _access=AccessBloc(AccessRepository(api.api,account??'').load,
-      isCurrent:()=>!_demoActive&&identical(_api,api)&&session!=null&&_auth.isCurrentSession(session));
-    if(session!=null&&!_demoActive) _access.add(const AccessRefreshRequested());
+    _financial = FinancialScope(
+      InvestorReadRepository(_api.api),
+      widget.pendingStore,
+    );
+    final api = _api;
+    _access = AccessBloc(
+      AccessRepository(api.api, account ?? '').load,
+      isCurrent: () =>
+          !_demoActive &&
+          identical(_api, api) &&
+          session != null &&
+          _auth.isCurrentSession(session),
+    );
+    if (session != null && !_demoActive)
+      _access.add(const AccessRefreshRequested());
   }
 
   void _listenAccess() {
-    _accessSubscription=_access.stream.listen((_)=>_router.refreshAccess());
+    _accessSubscription = _access.stream.listen((_) => _router.refreshAccess());
   }
 
   void _onAuth(AuthState state) {
     final token = state is AuthAuthenticated ? state.account.credential : null;
     final account = state is AuthAuthenticated ? state.account.accountId : null;
     final session = state is AuthAuthenticated ? state.account : null;
-    if (token == _token && account == _account && identical(session,_session)) return;
+    if (token == _token && account == _account && identical(session, _session))
+      return;
     final settings = _demoSettings;
     final previous = _account;
-    final active = settings != null && account != null &&
+    final active =
+        settings != null &&
+        account != null &&
         settings.prefs.getBool('${demoPrefixFor(account)}active') == true;
     if (settings != null && previous != null && previous != account) {
-      unawaited(settings.prefs.setBool('${demoPrefixFor(previous)}active', false));
+      unawaited(
+        settings.prefs.setBool('${demoPrefixFor(previous)}active', false),
+      );
     }
     _renewScope(token, account, session, active: active);
   }
 
-  void _renewScope(String? token, String? account, SessionAccount? session, {required bool active}) {
+  void _renewScope(
+    String? token,
+    String? account,
+    SessionAccount? session, {
+    required bool active,
+  }) {
     final oldApi = _api;
     final oldFinancial = _financial;
     final oldAccess = _access;
@@ -190,7 +238,8 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
   Future<void> _switchDemo(bool active) async {
     final settings = _demoSettings;
     final session = _session;
-    if (settings == null || session == null || !_auth.isCurrentSession(session)) return;
+    if (settings == null || session == null || !_auth.isCurrentSession(session))
+      return;
     final prefix = demoPrefixFor(session.accountId);
     await settings.prefs.setBool('${prefix}active', active);
     if (active) await settings.prefs.setBool('${prefix}invited', true);
@@ -202,13 +251,56 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
     if (!active) _router.router.go('/home');
   }
 
+  /// The signed-in user's own details for the demo; null if unreadable.
+  Future<Map<String, dynamic>?> _loadDemoUser(SessionAccount session) async {
+    final repository = _repository;
+    final scope = ApiSessionScope(
+      baseUrl: apiBaseUrl,
+      token: session.credential,
+      createClient: widget.createClient,
+      isCurrent: () => _auth.isCurrentSession(session),
+      tokenProvider: repository is GoogleSessionRepository
+          ? () => repository.freshCredential(session)
+          : null,
+    );
+    Future<Map<String, dynamic>?> optional(Future<Map<String, dynamic>> read) =>
+        read.then<Map<String, dynamic>?>(
+          (value) => value,
+          onError: (Object _) => null,
+        );
+    try {
+      final api = scope.api;
+      final party = await api.party();
+      Party.fromJson(party);
+      final profile = await optional(api.kycProfile());
+      final countries = await optional(api.countries());
+      final own = {profile?['nationalityId'], profile?['residenceId']};
+      return {
+        'party': party,
+        'profile': ?profile,
+        'countries': {
+          for (final item in (countries?['items'] as List? ?? const []))
+            if (item is Map && own.contains(item['id']))
+              item['id'] as String: item['name'] as String,
+        },
+      };
+    } on Object {
+      return null;
+    } finally {
+      scope.close();
+    }
+  }
+
   Future<void> _resetDemo() async {
     final settings = _demoSettings;
     final session = _session;
-    if (settings == null || session == null || !_auth.isCurrentSession(session)) return;
+    if (settings == null || session == null || !_auth.isCurrentSession(session))
+      return;
     final prefix = demoPrefixFor(session.accountId);
     for (final key in settings.prefs.getKeys().toList()) {
-      if (key.startsWith(prefix) && key != '${prefix}active' && key != '${prefix}invited') {
+      if (key.startsWith(prefix) &&
+          key != '${prefix}active' &&
+          key != '${prefix}invited') {
         await settings.prefs.remove(key);
       }
     }
@@ -219,7 +311,12 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
     final settings = _demoSettings;
     final session = _session;
     if (settings != null && session != null) {
-      unawaited(settings.prefs.setBool('${demoPrefixFor(session.accountId)}active', false));
+      unawaited(
+        settings.prefs.setBool(
+          '${demoPrefixFor(session.accountId)}active',
+          false,
+        ),
+      );
     }
     _auth.add(const AuthSignOutRequested());
   }
@@ -250,38 +347,67 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
         prefs: settings.prefs,
         clock: settings.clock,
         prefix: demoPrefixFor(session.accountId),
-        controls: DemoControls(exit: () => _switchDemo(false), reset: _resetDemo, signOut: _signOutDemo),
+        loadUser: () => _loadDemoUser(session),
+        controls: DemoControls(
+          exit: () => _switchDemo(false),
+          reset: _resetDemo,
+          signOut: _signOutDemo,
+        ),
       );
     }
     return MultiRepositoryProvider(
-    providers: [
-      RepositoryProvider<SessionRepository>.value(value: _repository),
-      RepositoryProvider<PendingStore>.value(value: widget.pendingStore),
-      RepositoryProvider<InvestorApi>.value(value: _api.api),
-      RepositoryProvider<FinancialScope>.value(value: _financial),
-      RepositoryProvider<InvestorRouter>.value(value: _router),
-      if (widget.withdrawalStore case final store?)
-        RepositoryProvider<WithdrawalStore>.value(value: store),
-      if (widget.pickFile case final pick?)
-        RepositoryProvider<PickFile>.value(value: pick),
-      if (settings != null && session != null && signedIn)
-        RepositoryProvider<DemoEntry>.value(value: DemoEntry(() => _switchDemo(true),
-          showInvitation: settings.prefs.getBool('${demoPrefixFor(session.accountId)}invited') != true)),
-      if (widget.demo case final demo?)
-        RepositoryProvider<DemoControls>.value(value: demo),
-    ],
-    child: BlocProvider<AuthBloc>.value(
-      value: _auth,
-      child: BlocProvider<AccessBloc>.value(value:_access,child: MaterialApp.router(
-        title: InvestorStrings.of(context).shehnat,
-        localizationsDelegates: const [InvestorStrings.delegate],
-        supportedLocales: const [Locale('en')],
-        theme: investorTheme(),
-        debugShowCheckedModeBanner: false,
-        routerConfig: _router.router,
-        builder: widget.builder,
-      )),
-    ),
-  );
+      providers: [
+        RepositoryProvider<SessionRepository>.value(value: _repository),
+        RepositoryProvider<PendingStore>.value(value: widget.pendingStore),
+        RepositoryProvider<InvestorApi>.value(value: _api.api),
+        RepositoryProvider<FinancialScope>.value(value: _financial),
+        RepositoryProvider<InvestorRouter>.value(value: _router),
+        if (widget.withdrawalStore case final store?)
+          RepositoryProvider<WithdrawalStore>.value(value: store),
+        if (widget.pickFile case final pick?)
+          RepositoryProvider<PickFile>.value(value: pick),
+        if (settings != null && session != null && signedIn)
+          RepositoryProvider<DemoEntry>.value(
+            value: DemoEntry(
+              () => _switchDemo(true),
+              showInvitation:
+                  settings.prefs.getBool(
+                    '${demoPrefixFor(session.accountId)}invited',
+                  ) !=
+                  true,
+            ),
+          ),
+        if (widget.demo case final demo?)
+          RepositoryProvider<DemoControls>.value(value: demo),
+      ],
+      child: BlocProvider<AuthBloc>.value(
+        value: _auth,
+        child: BlocProvider<AccessBloc>.value(
+          value: _access,
+          child: MaterialApp.router(
+            title: InvestorStrings.of(context).shehnat,
+            localizationsDelegates: const [InvestorStrings.delegate],
+            supportedLocales: const [Locale('en')],
+            theme: investorTheme(),
+            debugShowCheckedModeBanner: false,
+            routerConfig: _router.router,
+            builder: (context, child) {
+              final media = MediaQuery.of(context);
+              final body = widget.builder?.call(context, child) ?? child!;
+              return media.size.width >= 360
+                  ? body
+                  : MediaQuery(
+                      data: media.copyWith(
+                        textScaler: TextScaler.linear(
+                          media.textScaler.scale(14) / 14 * .9,
+                        ),
+                      ),
+                      child: body,
+                    );
+            },
+          ),
+        ),
+      ),
+    );
   }
 }

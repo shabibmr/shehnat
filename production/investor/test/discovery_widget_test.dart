@@ -17,7 +17,7 @@ void main() {
       final router = await start(tester, fixture);
       router.go('/shipments');
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Search and filters'));
+      await tester.tap(find.byTooltip('Search and filters'));
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const Key('discovery-search')),
@@ -38,10 +38,7 @@ void main() {
     expectMetric(tester, 'In active shipments (loaded)', r'$50.00');
     expectMetric(tester, 'Recorded contributions', r'$50.00');
     expect(find.text('Recorded refunds'), findsNothing);
-    expect(
-      find.text('Showing part of your holdings.'),
-      findsOneWidget,
-    );
+    expect(find.text('Showing part of your holdings.'), findsOneWidget);
     expect(find.text('Withdrawal holds'), findsNothing);
   });
   testWidgets(
@@ -84,7 +81,7 @@ void main() {
       final router = await start(tester, f);
       router.go('/shipments');
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Search and filters'));
+      await tester.tap(find.byTooltip('Search and filters'));
       await tester.pumpAndSettle();
       final search = find.byKey(const Key('discovery-search'));
       await tester.enterText(search, 'missing');
@@ -137,7 +134,7 @@ void main() {
       await tester.tap(find.text('Try again'));
       await tester.pumpAndSettle();
       expect(find.text('Agricultural goods'), findsOneWidget);
-      await tester.tap(find.text('Search and filters'));
+      await tester.tap(find.byTooltip('Search and filters'));
       await tester.pumpAndSettle();
       final search = find.byKey(const Key('discovery-search'));
       await tester.enterText(search, 'missing');
@@ -152,17 +149,20 @@ void main() {
       expect(find.text('Agricultural goods'), findsOneWidget);
     },
   );
-  testWidgets('shipment detail separates expected from recorded financial values', (tester) async {
-    final f = InvestorFixture();
-    final router = await start(tester, f);
-    router.go('/shipments/$fixtureListingId');
-    await tester.pumpAndSettle();
-    expectMetric(tester, 'Expected cost', r'$1000.00');
-    expectMetric(tester, 'Recorded paid expenses', r'$10.00');
-    expectMetric(tester, 'Recorded received sales', r'$0.00');
-    expect(f.writes, 0);
-    expect(tester.takeException(), isNull);
-  });
+  testWidgets(
+    'shipment detail separates expected from recorded financial values',
+    (tester) async {
+      final f = InvestorFixture();
+      final router = await start(tester, f);
+      router.go('/shipments/$fixtureListingId');
+      await tester.pumpAndSettle();
+      expectMetric(tester, 'Expected cost', r'$1000.00');
+      expectMetric(tester, 'Recorded paid expenses', r'$10.00');
+      expectMetric(tester, 'Recorded received sales', r'$0.00');
+      expect(f.writes, 0);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('confirmed contribution refreshes previously loaded discovery', (
     tester,

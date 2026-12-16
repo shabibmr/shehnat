@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:http/http.dart' as http;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -24,11 +25,50 @@ class _UnverifiedRealFixture extends DemoBackend {
     if (request.method != 'GET' || !request.url.path.endsWith('/me/party')) {
       return response;
     }
-    final body = jsonDecode(await response.stream.bytesToString()) as Map<String, dynamic>;
+    final body = jsonDecode(
+      await response.stream.bytesToString(),
+    ) as Map<String, dynamic>;
     body['kyc_status'] = 'draft';
     body['equity_eligible'] = false;
-    return http.StreamedResponse(Stream.value(utf8.encode(jsonEncode(body))),
-      response.statusCode, headers: response.headers);
+    return http.StreamedResponse(
+      Stream.value(utf8.encode(jsonEncode(body))),
+      response.statusCode,
+      headers: response.headers,
+    );
+  }
+}
+
+/// A real account whose details differ from the demo's placeholders.
+class _NamedRealFixture extends DemoBackend {
+  _NamedRealFixture(super.engine, {required super.clock});
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final response = await super.send(request);
+    final path = request.url.path;
+    final own = path.endsWith('/me/party')
+        ? {
+            'first_name': 'Amina',
+            'last_name': 'Khan',
+            'display_name': 'Amina Khan',
+          }
+        : path.endsWith('/me/kyc/profile')
+        ? {
+            'firstName': 'Amina',
+            'lastName': 'Khan',
+            'dateOfBirth': null,
+            'mobile': {'value': '+971501112233', 'verified': true},
+          }
+        : null;
+    if (request.method != 'GET' || own == null) return response;
+    final body = jsonDecode(
+      await response.stream.bytesToString(),
+    ) as Map<String, dynamic>;
+    return http.StreamedResponse(
+      Stream.value(utf8.encode(jsonEncode({...body, ...own}))),
+      response.statusCode,
+      headers: response.headers,
+    );
   }
 }
 
@@ -57,8 +97,11 @@ void main() {
     clock: () => now,
     real: (_) => ShehnatInvestorApp(
       sessionRepository: const DemoSessionRepository(),
-      createClient: (token) => ApiClient(baseUrl: 'https://demo.invalid', token: token,
-        httpClient: DemoBackend(() => DemoEngine.fresh(now), clock: () => now)),
+      createClient: (token) => ApiClient(
+        baseUrl: 'https://demo.invalid',
+        token: token,
+        httpClient: DemoBackend(() => DemoEngine.fresh(now), clock: () => now),
+      ),
     ),
   );
 
@@ -86,13 +129,55 @@ void main() {
     await settle(tester);
   }
 
+  testWidgets('the demo shows the signed-in user, not a sample person', (
+    tester,
+  ) async {
+    await tall(tester);
+    await tester.pumpWidget(
+      DemoRoot(
+        prefs: prefs,
+        clock: () => now,
+        real: (_) => ShehnatInvestorApp(
+          sessionRepository: const DemoSessionRepository(),
+          createClient: (token) => ApiClient(
+            baseUrl: 'https://demo.invalid',
+            token: token,
+            httpClient: _NamedRealFixture(
+              () => DemoEngine.fresh(now),
+              clock: () => now,
+            ),
+          ),
+        ),
+      ),
+    );
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('try-demo')));
+    await settle(tester);
+    final saved = DemoEngine.restore(
+      prefs.getString('${demoPrefixFor(demoAccountId)}state'),
+    )!;
+    expect(saved.state['displayName'], 'Amina Khan');
+    expect(saved.list('banks').first['holder'], 'Amina Khan');
+    await go(tester, '/profile');
+    expect(find.text('+971501112233'), findsOneWidget);
+    expect(find.textContaining('Sara'), findsNothing);
+    expect(find.textContaining('1990-04-12'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('saved demo flags never bypass authentication', (tester) async {
     await tall(tester);
     await prefs.setBool(demoActiveKey, true);
     await prefs.setBool('${demoPrefixFor(demoAccountId)}active', true);
-    await tester.pumpWidget(DemoRoot(prefs: prefs, clock: () => now,
-      real: (_) => const ShehnatInvestorApp(
-        sessionRepository: UnconfiguredSessionRepository())));
+    await tester.pumpWidget(
+      DemoRoot(
+        prefs: prefs,
+        clock: () => now,
+        real: (_) => const ShehnatInvestorApp(
+          sessionRepository: UnconfiguredSessionRepository(),
+        ),
+      ),
+    );
     await settle(tester);
     expect(find.byKey(const Key('try-demo')), findsNothing);
     expect(find.byKey(const Key('demo-banner')), findsNothing);
@@ -100,48 +185,65 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('returning non-KYC account can enter demo again from Home and Profile', (tester) async {
-    await tall(tester);
-    await prefs.setBool('${demoPrefixFor(demoAccountId)}invited', true);
-    await tester.pumpWidget(DemoRoot(prefs: prefs, clock: () => now,
-      real: (_) => ShehnatInvestorApp(
-        sessionRepository: const DemoSessionRepository(),
-        createClient: (token) => ApiClient(baseUrl: 'https://demo.invalid',
-          token: token, httpClient: _UnverifiedRealFixture(
-            () => DemoEngine.fresh(now), clock: () => now)),
-      )));
-    await settle(tester);
-    expect(find.byKey(const Key('try-demo')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('try-demo')));
-    await settle(tester);
-    expect(find.byKey(const Key('demo-banner')), findsNothing);
-    await go(tester, '/profile');
-    await tester.tap(find.byKey(const Key('demo-mode-switch')));
-    await settle(tester);
-    expect(find.byKey(const Key('demo-banner')), findsNothing);
-    expect(find.byKey(const Key('try-demo')), findsOneWidget);
-    await go(tester, '/profile');
-    final toggle = find.byKey(const Key('demo-mode-switch'));
-    expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
-    await tester.tap(toggle);
-    await settle(tester);
-    expect(find.byKey(const Key('demo-banner')), findsNothing);
-    await tester.pumpWidget(const SizedBox());
-  });
+  testWidgets(
+    'returning non-KYC account can enter demo again from Home and Profile',
+    (tester) async {
+      await tall(tester);
+      await prefs.setBool('${demoPrefixFor(demoAccountId)}invited', true);
+      await tester.pumpWidget(
+        DemoRoot(
+          prefs: prefs,
+          clock: () => now,
+          real: (_) => ShehnatInvestorApp(
+            sessionRepository: const DemoSessionRepository(),
+            createClient: (token) => ApiClient(
+              baseUrl: 'https://demo.invalid',
+              token: token,
+              httpClient: _UnverifiedRealFixture(
+                () => DemoEngine.fresh(now),
+                clock: () => now,
+              ),
+            ),
+          ),
+        ),
+      );
+      await settle(tester);
+      expect(find.byKey(const Key('try-demo')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('try-demo')));
+      await settle(tester);
+      expect(find.byKey(const Key('demo-banner')), findsNothing);
+      await go(tester, '/profile');
+      await tester.tap(find.byKey(const Key('demo-mode-switch')));
+      await settle(tester);
+      expect(find.byKey(const Key('demo-banner')), findsNothing);
+      expect(find.byKey(const Key('try-demo')), findsOneWidget);
+      await go(tester, '/profile');
+      final toggle = find.byKey(const Key('demo-mode-switch'));
+      expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
+      await tester.tap(toggle);
+      await settle(tester);
+      expect(find.byKey(const Key('demo-banner')), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 
   testWidgets('enter, survive a refresh, exit, then reset', (tester) async {
     await tall(tester);
     await enter(tester);
     expect(find.byKey(const Key('demo-banner')), findsNothing);
     expect(find.byKey(const Key('screen-AUTH-02')), findsNothing);
-    final saved = DemoEngine.restore(prefs.getString('${demoPrefixFor(demoAccountId)}state'))!;
+    final saved = DemoEngine.restore(
+      prefs.getString('${demoPrefixFor(demoAccountId)}state'),
+    )!;
 
     // A rebuild from storage, as after a page refresh.
     await tester.pumpWidget(root(key: UniqueKey()));
     await settle(tester);
     expect(find.byKey(const Key('demo-banner')), findsNothing);
     expect(
-      DemoEngine.restore(prefs.getString('${demoPrefixFor(demoAccountId)}state'))!.state['rng'],
+      DemoEngine.restore(
+        prefs.getString('${demoPrefixFor(demoAccountId)}state'),
+      )!.state['rng'],
       saved.state['rng'],
     );
 
@@ -159,16 +261,18 @@ void main() {
     now = now.add(const Duration(minutes: 2));
     await settle(tester);
     await tester.pump(const Duration(seconds: 1));
-    final grown = DemoEngine.restore(prefs.getString('${demoPrefixFor(demoAccountId)}state'))!
-        .deals
-        .length;
+    final grown = DemoEngine.restore(
+      prefs.getString('${demoPrefixFor(demoAccountId)}state'),
+    )!.deals.length;
     expect(grown, greaterThan(4));
     await tester.tap(find.text('Reset demo'));
     await settle(tester);
     await tester.tap(find.text('Reset demo').last);
     await settle(tester);
     expect(
-      DemoEngine.restore(prefs.getString('${demoPrefixFor(demoAccountId)}state'))!.deals,
+      DemoEngine.restore(
+        prefs.getString('${demoPrefixFor(demoAccountId)}state'),
+      )!.deals,
       hasLength(4),
     );
     await tester.pumpWidget(const SizedBox());
@@ -177,7 +281,9 @@ void main() {
   testWidgets('every screen loads from the demo', (tester) async {
     await tall(tester);
     await enter(tester);
-    final state = DemoEngine.restore(prefs.getString('${demoPrefixFor(demoAccountId)}state'))!;
+    final state = DemoEngine.restore(
+      prefs.getString('${demoPrefixFor(demoAccountId)}state'),
+    )!;
     final id = state.deals.first['id'] as String;
     for (final location in [
       '/home',
@@ -200,8 +306,16 @@ void main() {
     ]) {
       await go(tester, location);
       expect(tester.takeException(), isNull, reason: location);
-      expect(find.byKey(const Key('demo-banner')), findsNothing, reason: location);
-      expect(find.text('Simulated records only. No real-money transactions.'), findsNothing, reason: location);
+      expect(
+        find.byKey(const Key('demo-banner')),
+        findsNothing,
+        reason: location,
+      );
+      expect(
+        find.text('Simulated records only. No real-money transactions.'),
+        findsNothing,
+        reason: location,
+      );
       expect(find.textContaining('Unable to'), findsNothing, reason: location);
       final router = GoRouter.of(tester.element(find.byType(Scaffold).last));
       expect('${router.routeInformationProvider.value.uri}', location);
@@ -212,7 +326,7 @@ void main() {
       );
       final failures = [
         for (final text in tester.widgetList<Text>(find.byType(Text)))
-              if (RegExp(
+          if (RegExp(
             r'unable|could not|cannot|unavailable|not available|failed|disabled|required',
             caseSensitive: false,
           ).hasMatch(text.data ?? ''))
@@ -234,7 +348,9 @@ void main() {
     await tall(tester);
     await enter(tester);
     final id =
-        DemoEngine.restore(prefs.getString('${demoPrefixFor(demoAccountId)}state'))!.deals.first['id']
+        DemoEngine.restore(
+              prefs.getString('${demoPrefixFor(demoAccountId)}state'),
+            )!.deals.first['id']
             as String;
     await go(tester, '/shipments/$id/invest');
     await tester.enterText(
@@ -250,14 +366,21 @@ void main() {
     await settle(tester);
     await tester.tap(find.text('Confirm contribution'));
     await settle(tester);
-    expect(DemoEngine.restore(prefs.getString('${demoPrefixFor(demoAccountId)}state'))!.wallet, 4900000);
+    expect(
+      DemoEngine.restore(
+        prefs.getString('${demoPrefixFor(demoAccountId)}state'),
+      )!.wallet,
+      4900000,
+    );
 
     await go(tester, '/portfolio/$id');
     now = now.add(const Duration(minutes: 5));
     await tester.pump(const Duration(seconds: 1));
     await settle(tester);
     expect(tester.takeException(), isNull);
-    final done = DemoEngine.restore(prefs.getString('${demoPrefixFor(demoAccountId)}state'))!;
+    final done = DemoEngine.restore(
+      prefs.getString('${demoPrefixFor(demoAccountId)}state'),
+    )!;
     expect(done.deal(id)['status'], 'completed');
     expect(done.wallet, greaterThan(5000000));
     expect(await const FlutterSecureStorage().readAll(), isEmpty);
@@ -268,7 +391,9 @@ void main() {
     await tall(tester);
     await enter(tester);
     final id =
-        DemoEngine.restore(prefs.getString('${demoPrefixFor(demoAccountId)}state'))!.deals.first['id']
+        DemoEngine.restore(
+              prefs.getString('${demoPrefixFor(demoAccountId)}state'),
+            )!.deals.first['id']
             as String;
     await go(tester, '/shipments/$id');
     now = now.add(const Duration(seconds: 12));
@@ -276,7 +401,10 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsNothing);
     // A determinate funding bar is not a loading flash.
     expect(
-      tester.widgetList<LinearProgressIndicator>(find.byType(LinearProgressIndicator))
+      tester
+          .widgetList<LinearProgressIndicator>(
+            find.byType(LinearProgressIndicator),
+          )
           .where((indicator) => indicator.value == null),
       isEmpty,
     );

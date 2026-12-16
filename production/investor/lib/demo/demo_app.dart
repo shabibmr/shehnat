@@ -50,7 +50,11 @@ class DemoApp extends StatefulWidget {
     required this.clock,
     required this.controls,
     this.prefix = demoKeyPrefix,
+    this.loadUser,
   });
+
+  /// Reads the signed-in user's details; null keeps what was saved before.
+  final Future<Map<String, dynamic>?> Function()? loadUser;
 
   final SharedPreferences prefs;
   final DateTime Function() clock;
@@ -72,12 +76,24 @@ class _DemoAppState extends State<DemoApp> {
   );
   final _changes = StreamController<bool>.broadcast();
   Timer? _timer;
+  late bool _ready = widget.loadUser == null;
+
+  Future<void> _personalise() async {
+    final user = await widget.loadUser!();
+    if (!mounted) return;
+    if (user != null) {
+      _engine.personalise(user);
+      _save();
+    }
+    setState(() => _ready = true);
+  }
 
   @override
   void initState() {
     super.initState();
     _engine.advance(widget.clock());
     _save();
+    if (widget.loadUser != null) unawaited(_personalise());
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       final changes = _engine.advance(widget.clock());
       if (!changes.any) return;
@@ -86,8 +102,9 @@ class _DemoAppState extends State<DemoApp> {
     });
   }
 
-  void _save() =>
-      unawaited(widget.prefs.setString('${widget.prefix}state', _engine.encode()));
+  void _save() => unawaited(
+    widget.prefs.setString('${widget.prefix}state', _engine.encode()),
+  );
 
   @override
   void dispose() {
@@ -97,17 +114,25 @@ class _DemoAppState extends State<DemoApp> {
   }
 
   @override
-  Widget build(BuildContext context) => ShehnatInvestorApp(
-    sessionRepository: const DemoSessionRepository(),
-    pendingStore: DemoPendingStore(widget.prefs, prefix: widget.prefix),
-    withdrawalStore: DemoWithdrawalStore(widget.prefs, prefix: widget.prefix),
-    pickFile: demoPickFile,
-    createClient: (token) => ApiClient(
-      baseUrl: 'https://demo.invalid',
-      token: token,
-      httpClient: _backend,
-    ),
-    demo: widget.controls,
-    liveChanges: _changes.stream,
-  );
+  Widget build(BuildContext context) => !_ready
+      ? const ColoredBox(
+          color: Color(0xFFFFFFFF),
+          child: Center(child: CircularProgressIndicator()),
+        )
+      : ShehnatInvestorApp(
+          sessionRepository: const DemoSessionRepository(),
+          pendingStore: DemoPendingStore(widget.prefs, prefix: widget.prefix),
+          withdrawalStore: DemoWithdrawalStore(
+            widget.prefs,
+            prefix: widget.prefix,
+          ),
+          pickFile: demoPickFile,
+          createClient: (token) => ApiClient(
+            baseUrl: 'https://demo.invalid',
+            token: token,
+            httpClient: _backend,
+          ),
+          demo: widget.controls,
+          liveChanges: _changes.stream,
+        );
 }

@@ -37,7 +37,7 @@ void main() {
       expect(find.text('posted 2'), findsOneWidget);
       expect(find.text('posted 1'), findsNothing);
       expect(
-        find.textContaining('Posted: 2026-12-10T10:00:00Z'),
+        find.textContaining('Posted: ${shown(tester, '2026-12-10T10:00:00Z')}'),
         findsNWidgets(5),
       );
 
@@ -56,8 +56,10 @@ void main() {
       await tester.pumpAndSettle();
       await reveal(tester, find.text('posted 2'));
       fixture.recentWalletItems = [postedRow(3, accountKind: 'escrow')];
-      tester.element(find.byType(RecentWalletActivityView))
-          .read<FinancialScope>().refreshDashboardReads();
+      tester
+          .element(find.byType(RecentWalletActivityView))
+          .read<FinancialScope>()
+          .refreshDashboardReads();
       await tester.pumpAndSettle();
       expect(find.text('posted 2'), findsNothing);
       expect(find.text('posted 3'), findsNothing);

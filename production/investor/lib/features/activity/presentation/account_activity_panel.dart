@@ -23,7 +23,7 @@ class AccountActivityPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final copy = InvestorStrings.of(context);
     final scope = context.watch<FinancialScope>();
-    if(scope.isClosed)return const SizedBox.shrink();
+    if (scope.isClosed) return const SizedBox.shrink();
     return InvestorArtPanel(
       title: copy.recentAccountActivity,
       illustration: ShehnatArt.documents,
@@ -31,76 +31,98 @@ class AccountActivityPanel extends StatelessWidget {
         key: ObjectKey(scope),
         create: (_) => _ActivitySourceCubit(),
         child: InvestorReadView(
+          quietForKyc: true,
           bloc: scope.activity,
-          builder: (events) => BlocBuilder<_ActivitySourceCubit, AccountEventKind?>(
-            builder: (context, source) {
-              final visible = events.where((event) =>
-                  source == null || event.kind == source).toList();
-              final labels = <AccountEventKind?, String>{
-                null: copy.infoAllActivity,
-                AccountEventKind.wallet: copy.infoPostedWallet,
-                AccountEventKind.topUpRequest: copy.infoTopUpRequests,
-                AccountEventKind.withdrawalRequest: copy.infoWithdrawalRequests,
-                AccountEventKind.inbox: copy.infoInboxDeliveries,
-              };
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  ShehnatSectionHeader(title:copy.infoActivityFilters),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 4,
+          builder: (events) =>
+              BlocBuilder<_ActivitySourceCubit, AccountEventKind?>(
+                builder: (context, source) {
+                  final visible = events
+                      .where((event) => source == null || event.kind == source)
+                      .toList();
+                  final labels = <AccountEventKind?, String>{
+                    null: copy.infoAllActivity,
+                    AccountEventKind.wallet: copy.infoPostedWallet,
+                    AccountEventKind.topUpRequest: copy.infoTopUpRequests,
+                    AccountEventKind.withdrawalRequest:
+                        copy.infoWithdrawalRequests,
+                    AccountEventKind.inbox: copy.infoInboxDeliveries,
+                  };
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      for (final option in labels.entries)
-                        ChoiceChip(
-                          key: ValueKey('activity-source-${option.key?.name ?? 'all'}'),
-                          label: Text(option.value),
-                          selected: source == option.key,
-                          onSelected: (_) => context.read<_ActivitySourceCubit>()
-                              .select(option.key),
+                      ShehnatSectionHeader(title: copy.infoActivityFilters),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          for (final option in labels.entries)
+                            ChoiceChip(
+                              key: ValueKey(
+                                'activity-source-${option.key?.name ?? 'all'}',
+                              ),
+                              label: Text(option.value),
+                              selected: source == option.key,
+                              onSelected: (_) => context
+                                  .read<_ActivitySourceCubit>()
+                                  .select(option.key),
+                            ),
+                        ],
+                      ),
+                      Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          copy.infoRecentEventsShown(
+                            visible.length,
+                            events.length,
+                          ),
+                        ),
+                      ),
+                      if (events.isEmpty)
+                        ShehnatEmptyState(title: copy.emptyActivity)
+                      else if (visible.isEmpty)
+                        Text(InvestorStrings().noMatchingEventsInThis),
+                      for (final event in visible) ...[
+                        const Divider(height: 1),
+                        if (event.amountCents case final amount?)
+                          ShehnatTransactionTile(
+                            title: copy.activityLabel(event.kind),
+                            amount: copy.usd(usdAmountFromCents(amount)),
+                            timestamp: formatInstant(context, event.occurredAt),
+                          )
+                        else
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              vertical: ShehnatSpace.space1,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  copy.activityLabel(event.kind),
+                                  style: Theme.of(context).textTheme.titleSmall,
+                                ),
+                                Text(formatInstant(context, event.occurredAt)),
+                              ],
+                            ),
+                          ),
+                      ],
+                      if (source == null ||
+                          source == AccountEventKind.wallet ||
+                          source == AccountEventKind.topUpRequest ||
+                          source == AccountEventKind.withdrawalRequest)
+                        TextButton(
+                          onPressed: () => context.go('/wallet'),
+                          child: Text(InvestorStrings().openWalletHistory),
+                        ),
+                      if (source == null || source == AccountEventKind.inbox)
+                        TextButton(
+                          onPressed: () => context.go('/profile/notifications'),
+                          child: Text(InvestorStrings().openNotificationInbox),
                         ),
                     ],
-                  ),
-                  Semantics(
-                    liveRegion: true,
-                    child: Text(copy.infoRecentEventsShown(visible.length,events.length)),
-                  ),
-                  if (events.isEmpty)
-                    ShehnatEmptyState(title: copy.emptyActivity)
-                  else if (visible.isEmpty)
-                    Text(InvestorStrings().noMatchingEventsInThis),
-                  for (final event in visible) ...[
-                    const Divider(height: 1),
-                    if (event.amountCents case final amount?)
-                      ShehnatTransactionTile(
-                        title: copy.activityLabel(event.kind),
-                        amount: copy.usd(usdAmountFromCents(amount)),
-                        timestamp: formatUtcInstant(context, event.occurredAt),
-                      )
-                    else
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: ShehnatSpace.space1),
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(copy.activityLabel(event.kind), style: Theme.of(context).textTheme.titleSmall),
-                          Text(formatUtcInstant(context, event.occurredAt)),
-                        ]),
-                      ),
-                  ],
-                  if (source == null || source == AccountEventKind.wallet ||
-                      source == AccountEventKind.topUpRequest || source == AccountEventKind.withdrawalRequest)
-                    TextButton(
-                      onPressed: () => context.go('/wallet'),
-                      child: Text(InvestorStrings().openWalletHistory),
-                    ),
-                  if (source == null || source == AccountEventKind.inbox)
-                    TextButton(
-                      onPressed: () => context.go('/profile/notifications'),
-                      child: Text(InvestorStrings().openNotificationInbox),
-                    ),
-                ],
-              );
-            },
-          ),
+                  );
+                },
+              ),
         ),
       ),
     );

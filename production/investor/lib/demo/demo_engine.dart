@@ -30,7 +30,7 @@ class DemoEngine {
       'seq': 0,
       'now': at,
       'nextDealAt': at + demoDealInterval.inMilliseconds,
-      'displayName': 'Sara Demo',
+      'displayName': _placeholderName,
       'partyVersion': 1,
       'startedAt': at,
       'wallet': 0,
@@ -62,6 +62,29 @@ class DemoEngine {
   }
 
   static const version = 3;
+  static const _placeholderName = 'Demo Investor';
+
+  /// Shows the signed-in person's own details. [user] holds their `party`,
+  /// `profile` and `countries` as the real backend returned them.
+  void personalise(Json user) {
+    final party = user['party'] as Json;
+    final name = party['display_name'] as String;
+    final previous = (state['user'] as Json?)?['party'] as Json?;
+    // Keep a name the user edited inside the demo.
+    final shown = state['displayName'];
+    if (previous == null || shown == previous['display_name']) {
+      state['displayName'] = name;
+    }
+    state['user'] = user;
+    final full = [
+      party['first_name'],
+      party['last_name'],
+    ].whereType<String>().where((part) => part.isNotEmpty).join(' ');
+    // The first bank account is the seeded one.
+    final banks = list('banks');
+    if (banks.isNotEmpty) banks.first['holder'] = full.isEmpty ? name : full;
+  }
+
   final Json state;
   String encode() => jsonEncode(state);
 
@@ -110,7 +133,7 @@ class DemoEngine {
     list('banks').add(<String, dynamic>{
       'id': bankId,
       'bankName': 'Demo National Bank',
-      'holder': 'Sara Demo',
+      'holder': _placeholderName,
       'lastFour': '4821',
       'status': 'verified',
       'version': 2,
@@ -207,7 +230,8 @@ class DemoEngine {
     final destination =
         (origin + _random(1, countries.length - 1)) % countries.length;
     final goods = food.name;
-    final lotCost = food.dollarsPerTonne * food.tonnesPerLot + food.handlingDollars;
+    final lotCost =
+        food.dollarsPerTonne * food.tonnesPerLot + food.handlingDollars;
     final minimumLots = (demoMinShipmentDollars + lotCost - 1) ~/ lotCost;
     final maximumLots = demoMaxShipmentDollars ~/ lotCost;
     final lots = _random(minimumLots, maximumLots);
@@ -238,7 +262,9 @@ class DemoEngine {
       'fundedAt': null,
       'sale': null,
       'settledAt': null,
-      'nextAt': at + demoOpenStepMinMs +
+      'nextAt':
+          at +
+          demoOpenStepMinMs +
           _random(0, demoOpenStepMaxMs - demoOpenStepMinMs),
     };
     (state['deals'] as List).add(created);

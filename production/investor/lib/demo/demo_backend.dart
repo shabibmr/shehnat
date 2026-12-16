@@ -64,6 +64,23 @@ class DemoBackend extends http.BaseClient {
     Map<String, String> headers = const {'content-type': 'application/json'},
   ]) => http.StreamedResponse(Stream.value(bytes), status, headers: headers);
 
+  Json? _userParty(DemoEngine e) =>
+      (e.state['user'] as Json?)?['party'] as Json?;
+
+  /// The user's own identity details; blank where they have not given them.
+  Json _profile(DemoEngine e) {
+    final user = e.state['user'] as Json?;
+    return <String, dynamic>{
+      if (user?['profile'] case final Json profile)
+        ...profile
+      else ...{
+        'firstName': _userParty(e)?['first_name'] ?? 'Demo',
+        'lastName': _userParty(e)?['last_name'] ?? 'Investor',
+      },
+      'version': e.state['partyVersion'],
+    };
+  }
+
   // ---- reads -------------------------------------------------------------
 
   Json _get(DemoEngine e, List<String> p, Map<String, String> q) => switch (p) {
@@ -75,8 +92,12 @@ class DemoBackend extends http.BaseClient {
     },
     ['me', 'party'] => <String, dynamic>{
       'id': _partyId,
-      'first_name': 'Sara',
-      'last_name': 'Demo',
+      'first_name': _userParty(e) == null
+          ? 'Demo'
+          : _userParty(e)!['first_name'],
+      'last_name': _userParty(e) == null
+          ? 'Investor'
+          : _userParty(e)!['last_name'],
       'display_name': e.state['displayName'],
       'preferred_language': 'en',
       'status': 'active',
@@ -85,7 +106,11 @@ class DemoBackend extends http.BaseClient {
       'version': e.state['partyVersion'],
     },
     ['meta', 'categories'] => _names(demoCategories),
-    ['meta', 'countries'] => _names(demoCountries),
+    ['meta', 'countries'] => _names({
+      ...demoCountries,
+      ...?((e.state['user'] as Json?)?['countries'] as Map?)
+          ?.cast<String, String>(),
+    }),
     ['meta', 'listing-options'] => <String, dynamic>{
       'categories': _names(demoCategories)['items'],
       'countries': _names(demoCountries)['items'],
@@ -133,24 +158,7 @@ class DemoBackend extends http.BaseClient {
       },
     ]),
     ['applications', _, 'comments'] => _items([], {'nextBefore': null}),
-    ['me', 'kyc', 'profile'] => <String, dynamic>{
-      'version': e.state['partyVersion'],
-      'firstName': 'Sara',
-      'lastName': 'Demo',
-      'dateOfBirth': '1990-04-12',
-      'nationalityId': demoCountries.keys.first,
-      'residenceId': demoCountries.keys.first,
-      'mobile': {'value': '+971500000000', 'verified': true},
-      'address': {
-        'line1': '12 Sample Street',
-        'city': 'Dubai',
-        'region': 'Dubai',
-        'postalCode': '00000',
-      },
-      'occupation': 'Trader',
-      'sourceOfFunds': 'Business income',
-      'email': 'sara@demo.invalid',
-    },
+    ['me', 'kyc', 'profile'] => _profile(e),
     ['me', 'kyc', 'evidence'] => _items([
       for (final d in e.list('documents').take(2))
         {

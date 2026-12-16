@@ -1,3 +1,7 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shehnat_investor/l10n/instant_format.dart';
+
 import 'dart:async';
 import 'dart:convert';
 
@@ -92,9 +96,9 @@ class InvestorFixture {
       'reserve_share_bps': 2500,
     },
   };
-  Map<String,dynamic> fundingOverrides = {};
-  Map<String,dynamic> participationWalletOverrides = {};
-  Map<String,dynamic> participationListingOverrides = {};
+  Map<String, dynamic> fundingOverrides = {};
+  Map<String, dynamic> participationWalletOverrides = {};
+  Map<String, dynamic> participationListingOverrides = {};
   bool participationDetailDenied = false;
   bool? currentVerification;
   bool listingsFailure = false;
@@ -318,26 +322,29 @@ class InvestorFixture {
             }).toList();
         final offset = int.parse(params['offset'] ?? '0');
         final limit = discoveryHasMore ? 1 : 100;
-        final pageRows=rows.skip(offset).take(limit).toList();
-        final field=discoveryContradictField;
-        if(field!=null&&pageRows.isNotEmpty&&(!discoveryContradictContinuationOnly||offset>0)){
-          pageRows[0]={...pageRows.first,field:'different'};
+        final pageRows = rows.skip(offset).take(limit).toList();
+        final field = discoveryContradictField;
+        if (field != null &&
+            pageRows.isNotEmpty &&
+            (!discoveryContradictContinuationOnly || offset > 0)) {
+          pageRows[0] = {...pageRows.first, field: 'different'};
         }
-        body = {
-          'items': pageRows,
-          'hasMore': rows.length > offset + limit,
-        };
+        body = {'items': pageRows, 'hasMore': rows.length > offset + limit};
       } else if (path == '/api/v1/listings/$fixtureListingId/funding') {
         body = {
-          'id': fixtureListingId, 'status': 'live', 'target_cents': '100000',
-          'raised_cents': '20000', 'remaining_cents': '80000',
+          'id': fixtureListingId,
+          'status': 'live',
+          'target_cents': '100000',
+          'raised_cents': '20000',
+          'remaining_cents': '80000',
           'manager_deposit_cents': shareholderWaived ? '0' : '20000',
           'deposit_waived': shareholderWaived,
           'stand_in_cents': shareholderWaived ? '20000' : null,
           ...fundingOverrides,
         };
       } else if (path == '/api/v1/listings/$fixtureListingId') {
-        if (participationDetailDenied) return http.Response(jsonEncode({'code':'forbidden'}),403);
+        if (participationDetailDenied)
+          return http.Response(jsonEncode({'code': 'forbidden'}), 403);
         body = {...disclosedListing(), ...participationListingOverrides};
       } else if (path == '/api/v1/meta/categories') {
         body = {
@@ -553,22 +560,23 @@ class InvestorFixture {
         final snapshot = statementJourney
             ? statementReturnsSnapshot
             : emptyReturnsSnapshot;
-        body = returnsSummary ??
+        body =
+            returnsSummary ??
             (statementJourney
-            ? {
-                'allocationCount': '1',
-                'capitalCents': '5000',
-                'profitLossCents': '-101',
-                'payoutCents': '4899',
-                'snapshot': snapshot,
-              }
-            : {
-                'allocationCount': '0',
-                'capitalCents': '0',
-                'profitLossCents': '0',
-                'payoutCents': '0',
-                'snapshot': snapshot,
-              });
+                ? {
+                    'allocationCount': '1',
+                    'capitalCents': '5000',
+                    'profitLossCents': '-101',
+                    'payoutCents': '4899',
+                    'snapshot': snapshot,
+                  }
+                : {
+                    'allocationCount': '0',
+                    'capitalCents': '0',
+                    'profitLossCents': '0',
+                    'payoutCents': '0',
+                    'snapshot': snapshot,
+                  });
       } else if (path == '/api/v1/me/returns') {
         body = {
           'items': [
@@ -659,3 +667,7 @@ class FixtureSessionRepository implements SessionRepository {
     _credential = null;
   }
 }
+
+/// The screen's wording for a server instant, in this machine's time zone.
+String shown(WidgetTester tester, String instant) =>
+    formatInstantText(tester.element(find.byType(Scaffold).last), instant);

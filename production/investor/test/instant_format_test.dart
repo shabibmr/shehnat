@@ -2,9 +2,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_investor/l10n/instant_format.dart';
 
+// Built from local parts so the expected text holds in any time zone.
+final now = DateTime(2026, 12, 16, 20);
+
 Future<String> render(
   WidgetTester tester,
-  DateTime instant, {
+  DateTime local, {
   bool use24 = false,
 }) async {
   late String out;
@@ -14,7 +17,8 @@ Future<String> render(
       child: MaterialApp(
         home: Builder(
           builder: (context) {
-            out = formatUtcInstant(context, instant);
+            // Server instants arrive in UTC.
+            out = formatInstant(context, local.toUtc(), now: now);
             return const SizedBox();
           },
         ),
@@ -25,19 +29,34 @@ Future<String> render(
 }
 
 void main() {
-  testWidgets('states the instant in UTC, not raw ISO text', (tester) async {
-    final out = await render(tester, DateTime.utc(2026, 12, 10, 10, 5));
-    expect(out, 'Dec 10, 2026, 10:05 AM UTC');
-    expect(out, isNot(contains('T10:05')));
+  testWidgets('shows local time with a readable day', (tester) async {
+    expect(
+      await render(tester, DateTime(2026, 12, 16, 18, 30)),
+      'Today, 6:30 PM',
+    );
+    expect(
+      await render(tester, DateTime(2026, 12, 15, 9, 5)),
+      'Yesterday, 9:05 AM',
+    );
+    expect(
+      await render(tester, DateTime(2026, 12, 14, 18, 30)),
+      '14 Dec, 6:30 PM',
+    );
+    expect(
+      await render(tester, DateTime(2025, 3, 3, 18, 30)),
+      '3 Mar 2025, 6:30 PM',
+    );
   });
 
-  testWidgets('converts an offset instant to UTC and honours 24-hour', (
-    tester,
-  ) async {
-    final instant = DateTime.parse('2026-12-10T23:30:00+04:00');
+  testWidgets('honours the 24-hour setting', (tester) async {
     expect(
-      await render(tester, instant, use24: true),
-      'Dec 10, 2026, 19:30 UTC',
+      await render(tester, DateTime(2026, 12, 14, 18, 30), use24: true),
+      '14 Dec, 18:30',
     );
+  });
+
+  test('formats a day alone and leaves unreadable text as it is', () {
+    expect(formatDateText('2027-01-28'), '28 Jan 2027');
+    expect(formatDateText('soon'), 'soon');
   });
 }

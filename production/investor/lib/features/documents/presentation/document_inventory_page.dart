@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/l10n/instant_format.dart';
 import 'package:shehnat_investor/widgets/investor_art_panel.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,81 +15,154 @@ import 'package:shehnat_investor/registration/legal_consent_history.dart';
 import 'package:shehnat_investor/screens/scaffold_page.dart';
 import 'package:shehnat_investor/widgets/investor_layout.dart';
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
+
 import '../data/document_inventory.dart';
 
 class DocumentInventoryPage extends StatelessWidget {
   const DocumentInventoryPage({super.key});
   @override
-  Widget build(BuildContext context){
-    final auth=context.watch<AuthBloc>();
-    final state=auth.state;
-    final copy=InvestorStrings.of(context);
-    if(state is! AuthAuthenticated||!auth.isCurrentSession(state.account)){
-      return ScaffoldPage(screenId:'PROF-DOCS',title:copy.myDocuments2,purpose:copy.signInToContinue);
+  Widget build(BuildContext context) {
+    final auth = context.watch<AuthBloc>();
+    final state = auth.state;
+    final copy = InvestorStrings.of(context);
+    if (state is! AuthAuthenticated || !auth.isCurrentSession(state.account)) {
+      return ScaffoldPage(
+        screenId: 'PROF-DOCS',
+        title: copy.myDocuments2,
+        purpose: copy.signInToContinue,
+      );
     }
-    final api=context.watch<InvestorApi>();
-    bool current()=>auth.isCurrentSession(state.account);
+    final api = context.watch<InvestorApi>();
+    bool current() => auth.isCurrentSession(state.account);
     return BlocProvider(
-      key:ValueKey((api,state.account.accountId)),
-      create:(_)=>ReadBloc<DocumentInventory>(()=>DocumentInventory.load(api,current:current))..add(const ReadRequested()),
-      child:_DocumentRecords(api:api,current:current),
+      key: ValueKey((api, state.account.accountId)),
+      create: (_) => ReadBloc<DocumentInventory>(
+        () => DocumentInventory.load(api, current: current),
+      )..add(const ReadRequested()),
+      child: _DocumentRecords(api: api, current: current),
     );
   }
 }
 
-class _DocumentRecords extends StatefulWidget{
-  const _DocumentRecords({required this.api,required this.current});
+class _DocumentRecords extends StatefulWidget {
+  const _DocumentRecords({required this.api, required this.current});
   final InvestorApi api;
   final bool Function() current;
   @override
-  State<_DocumentRecords> createState()=>_DocumentRecordsState();
+  State<_DocumentRecords> createState() => _DocumentRecordsState();
 }
-class _DocumentRecordsState extends State<_DocumentRecords>{
+
+class _DocumentRecordsState extends State<_DocumentRecords> {
   String? _category;
-  bool _receipts=false;
+  bool _receipts = false;
   @override
-  Widget build(BuildContext context){
-    final copy=InvestorStrings.of(context);
-    final state=context.watch<ReadBloc<DocumentInventory>>().state;
-    if(!widget.current())return const SizedBox.shrink();
-    return ScaffoldPage(screenId:'PROF-DOCS',layout:InvestorPageLayout.detail,
-      illustration:ShehnatArt.documents,title:copy.myDocuments2,purpose:copy.kycDocumentInventoryScope,
-      children:[
-        ScreenButton(label:copy.refreshDocuments,onPressed:state is ReadLoading<DocumentInventory>?null:(){
-          setState(()=>_category=null);
-          context.read<ReadBloc<DocumentInventory>>().add(const ReadRequested());
-        }),
-        if(state is ReadLoading<DocumentInventory>)const InvestorLoading(),
-        if(state is ReadFailed<DocumentInventory>)ShehnatCallout(message:copy.unableToLoadDocumentsRefresh,tone:ShehnatCalloutTone.error),
-        if(state is ReadReady<DocumentInventory>)...[
-          if(state.value.mayBeTruncated)Text(copy.showingUpToRecordedDocuments),
-          ShehnatSectionHeader(title:copy.kycFilterDocuments),
-          DropdownButton<String>(isExpanded:true,
-            value:state.value.categories.contains(_category)?_category:'',
-            items:[DropdownMenuItem(value:'',child:Text(copy.allCategories)),
-              for(final category in state.value.categories)DropdownMenuItem(value:category,child:Text(category.replaceAll('_',' ')))],
-            onChanged:(value)=>setState(()=>_category=value==''?null:value)),
-          const SizedBox(height:ShehnatSpace.space2),
-          if(state.value.matching(state.value.categories.contains(_category)?_category:null).isEmpty)
-            ShehnatEmptyState(title:copy.noMatchingRecordedDocuments,illustration:ShehnatArt.documents),
-          for(final item in state.value.matching(state.value.categories.contains(_category)?_category:null))
-            Padding(key:ValueKey(item.id),padding:const EdgeInsets.only(bottom:ShehnatSpace.space1),
-              child:InvestorCompactPanel(title:item.documentType.replaceAll('_',' '),
-                child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-                  Text(copy.recordedStatus(item.status)),
-                  ShehnatMetricGroup(maxColumns:1,items:[
-                    ShehnatDisplayValue(copy.infoDocumentCreatedAt,item.createdAt),
-                  ]),
-                ]))),
+  Widget build(BuildContext context) {
+    final copy = InvestorStrings.of(context);
+    final state = context.watch<ReadBloc<DocumentInventory>>().state;
+    if (!widget.current()) return const SizedBox.shrink();
+    return ScaffoldPage(
+      screenId: 'PROF-DOCS',
+      layout: InvestorPageLayout.detail,
+      illustration: ShehnatArt.documents,
+      title: copy.myDocuments2,
+      purpose: copy.kycDocumentInventoryScope,
+      children: [
+        ScreenButton(
+          label: copy.refreshDocuments,
+          onPressed: state is ReadLoading<DocumentInventory>
+              ? null
+              : () {
+                  setState(() => _category = null);
+                  context.read<ReadBloc<DocumentInventory>>().add(
+                    const ReadRequested(),
+                  );
+                },
+        ),
+        if (state is ReadLoading<DocumentInventory>) const InvestorLoading(),
+        if (state is ReadFailed<DocumentInventory>)
+          ShehnatCallout(
+            message: copy.unableToLoadDocumentsRefresh,
+            tone: ShehnatCalloutTone.error,
+          ),
+        if (state is ReadReady<DocumentInventory>) ...[
+          if (state.value.mayBeTruncated)
+            Text(copy.showingUpToRecordedDocuments),
+          ShehnatSectionHeader(title: copy.kycFilterDocuments),
+          DropdownButton<String>(
+            isExpanded: true,
+            value: state.value.categories.contains(_category) ? _category : '',
+            items: [
+              DropdownMenuItem(value: '', child: Text(copy.allCategories)),
+              for (final category in state.value.categories)
+                DropdownMenuItem(
+                  value: category,
+                  child: Text(category.replaceAll('_', ' ')),
+                ),
+            ],
+            onChanged: (value) =>
+                setState(() => _category = value == '' ? null : value),
+          ),
+          const SizedBox(height: ShehnatSpace.space2),
+          if (state.value
+              .matching(
+                state.value.categories.contains(_category) ? _category : null,
+              )
+              .isEmpty)
+            ShehnatEmptyState(
+              title: copy.noMatchingRecordedDocuments,
+              illustration: ShehnatArt.documents,
+            ),
+          for (final item in state.value.matching(
+            state.value.categories.contains(_category) ? _category : null,
+          ))
+            Padding(
+              key: ValueKey(item.id),
+              padding: const EdgeInsets.only(bottom: ShehnatSpace.space1),
+              child: InvestorCompactPanel(
+                title: item.documentType.replaceAll('_', ' '),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(copy.recordedStatus(item.status)),
+                    ShehnatMetricGroup(
+                      maxColumns: 1,
+                      items: [
+                        ShehnatDisplayValue(
+                          copy.infoDocumentCreatedAt,
+                          formatInstantText(context, item.createdAt),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
         ],
-        const SizedBox(height:ShehnatSpace.space2),
-        InvestorCompactPanel(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-          ScreenButton(label:_receipts?copy.kycHideRecordedConsents:copy.kycViewRecordedConsents,
-            variant:ShehnatButtonVariant.secondary,onPressed:()=>setState(()=>_receipts=!_receipts)),
-          if(_receipts&&widget.current())...[
-            Material(type:MaterialType.transparency,child:LegalConsentHistoryView(key:ObjectKey(widget.api),api:widget.api)),
-          ],
-        ])),
-      ]);
+        const SizedBox(height: ShehnatSpace.space2),
+        InvestorCompactPanel(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ScreenButton(
+                label: _receipts
+                    ? copy.kycHideRecordedConsents
+                    : copy.kycViewRecordedConsents,
+                variant: ShehnatButtonVariant.secondary,
+                onPressed: () => setState(() => _receipts = !_receipts),
+              ),
+              if (_receipts && widget.current()) ...[
+                Material(
+                  type: MaterialType.transparency,
+                  child: LegalConsentHistoryView(
+                    key: ObjectKey(widget.api),
+                    api: widget.api,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
   }
 }

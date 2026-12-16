@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/l10n/instant_format.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'participation_fixtures.dart';
@@ -5,54 +6,109 @@ import 'information_assertions.dart';
 import 'participation_test.dart' show start, reveal;
 
 void main() {
-  testWidgets('opportunity shows authorized operational plan separately from approved review', (tester) async {
-    final f = InvestorFixture()..progressScheduleFields = {
-      'originalCycleDays': 30, 'effectiveCycleDays': 45,
-      'schedule': {
-        'originalCycleDays': 30, 'effectiveCycleDays': 45,
-        'fundedAt': '2026-10-01T00:00:00Z',
-        'revisedExpectedAt': '2026-11-15T00:00:00Z', 'late': true,
-      },
-      'shipments': [{
-        'number': 1, 'name': 'Approved operational shipment',
-        'plannedStartDays': 0, 'stage': 1,
-        'milestones': [{'stage': 1, 'recordedAt': '2026-10-02T00:00:00Z'}],
-      }],
-    };
-    final router = await start(tester, f);
-    router.go('/shipments/$fixtureListingId');
-    await tester.pumpAndSettle();
-    await reveal(tester, find.text('Current operational shipment plan'));
-    expect(find.text('Current operational information is read separately from the investment review. It does not establish the reviewed terms revision or a settlement date.'), findsNothing);
-    expectMetric(tester, 'Expected listing margin', r'$200.00', count: 1);
-    expect(find.text('For the whole shipment, not your return.'), findsOneWidget);
-    expect(find.text('Operational completion is not a settlement or payment date.'), findsNothing);
-    expect(find.text('Expected operational completion · 2026-11-15T00:00:00Z'), findsOneWidget);
-    expect(find.text('Collection information unavailable.'), findsOneWidget);
-    expect(find.text('Approved operational shipment'), findsOneWidget);
-    expect(find.text('Stage 1 recorded 2026-10-02T00:00:00Z'), findsOneWidget);
-    expect(f.postedKeys, isEmpty);
-  });
+  testWidgets(
+    'opportunity shows authorized operational plan separately from approved review',
+    (tester) async {
+      final f = InvestorFixture()
+        ..progressScheduleFields = {
+          'originalCycleDays': 30,
+          'effectiveCycleDays': 45,
+          'schedule': {
+            'originalCycleDays': 30,
+            'effectiveCycleDays': 45,
+            'fundedAt': '2026-10-01T00:00:00Z',
+            'revisedExpectedAt': '2026-11-15T00:00:00Z',
+            'late': true,
+          },
+          'shipments': [
+            {
+              'number': 1,
+              'name': 'Approved operational shipment',
+              'plannedStartDays': 0,
+              'stage': 1,
+              'milestones': [
+                {'stage': 1, 'recordedAt': '2026-10-02T00:00:00Z'},
+              ],
+            },
+          ],
+        };
+      final router = await start(tester, f);
+      router.go('/shipments/$fixtureListingId');
+      await tester.pumpAndSettle();
+      await reveal(tester, find.text('Current operational shipment plan'));
+      expect(
+        find.text(
+          'Current operational information is read separately from the investment review. It does not establish the reviewed terms revision or a settlement date.',
+        ),
+        findsNothing,
+      );
+      expectMetric(tester, 'Expected listing margin', r'$200.00', count: 1);
+      expect(
+        find.text('For the whole shipment, not your return.'),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'Operational completion is not a settlement or payment date.',
+        ),
+        findsNothing,
+      );
+      expect(
+        find.text(
+          'Expected operational completion · ${formatDateText('2026-11-15T00:00:00Z')}',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Collection information unavailable.'), findsOneWidget);
+      expect(find.text('Approved operational shipment'), findsOneWidget);
+      expect(
+        find.text('Stage 1 recorded ${shown(tester, '2026-10-02T00:00:00Z')}'),
+        findsOneWidget,
+      );
+      expect(f.postedKeys, isEmpty);
+    },
+  );
 
-  testWidgets('opportunity does not infer an unfunded forecast or milestones', (tester) async {
-    final f = InvestorFixture()..progressScheduleFields = {
-      'originalCycleDays': 30, 'effectiveCycleDays': 45,
-      'schedule': {
-        'originalCycleDays': 30, 'effectiveCycleDays': 45,
-        'fundedAt': null, 'revisedExpectedAt': null, 'late': false,
-      },
-      'shipments': [{
-        'number': 1, 'name': 'Unfunded shipment',
-        'plannedStartDays': 0, 'stage': 0, 'milestones': [],
-      }],
-    };
+  testWidgets('opportunity does not infer an unfunded forecast or milestones', (
+    tester,
+  ) async {
+    final f = InvestorFixture()
+      ..progressScheduleFields = {
+        'originalCycleDays': 30,
+        'effectiveCycleDays': 45,
+        'schedule': {
+          'originalCycleDays': 30,
+          'effectiveCycleDays': 45,
+          'fundedAt': null,
+          'revisedExpectedAt': null,
+          'late': false,
+        },
+        'shipments': [
+          {
+            'number': 1,
+            'name': 'Unfunded shipment',
+            'plannedStartDays': 0,
+            'stage': 0,
+            'milestones': [],
+          },
+        ],
+      };
     final router = await start(tester, f);
     router.go('/shipments/$fixtureListingId');
     await tester.pumpAndSettle();
     await reveal(tester, find.text('Current operational shipment plan'));
-    expect(find.text('Funding-based shipment forecast unavailable.'), findsOneWidget);
-    expect(find.textContaining('Expected operational completion'), findsNothing);
-    expect(find.text('No recorded milestones for this shipment.'), findsOneWidget);
+    expect(
+      find.text('Funding-based shipment forecast unavailable.'),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('Expected operational completion'),
+      findsNothing,
+    );
+    expect(
+      find.text('No recorded milestones for this shipment.'),
+      findsOneWidget,
+    );
     expect(f.postedKeys, isEmpty);
   });
 }

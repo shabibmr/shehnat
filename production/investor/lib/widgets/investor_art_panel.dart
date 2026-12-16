@@ -5,10 +5,15 @@ import 'package:shehnat_ui/shehnat_ui.dart';
 /// surface edge, within space owned by this widget; it cannot obscure the
 /// header, body, adjacent cards or touch targets.
 class InvestorArtPanel extends StatelessWidget {
-  const InvestorArtPanel({super.key, this.title, this.header, this.illustration,
-    this.artwork, required this.child})
-    : assert(title != null || header != null),
-      assert(illustration != null || artwork != null);
+  const InvestorArtPanel({
+    super.key,
+    this.title,
+    this.header,
+    this.illustration,
+    this.artwork,
+    required this.child,
+  }) : assert(title != null || header != null),
+       assert(illustration != null || artwork != null);
 
   final String? title;
   final Widget? header, artwork;
@@ -19,41 +24,68 @@ class InvestorArtPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = ShehnatTokens.of(context);
     final text = Theme.of(context).textTheme;
-    final heading = header ?? Semantics(header: true,
-      child: Text(title!, style: text.titleMedium));
-    return LayoutBuilder(builder: (context, box) {
-      final stackHeader = box.maxWidth < 280 ||
-          MediaQuery.textScalerOf(context).scale(16) > 22;
-      return Stack(clipBehavior: Clip.none, children: [
-        Container(
-          width: double.infinity,
-          margin: const EdgeInsets.only(top: 16),
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: tokens.surface,
-            border: Border.all(color: tokens.line),
-            borderRadius: BorderRadius.circular(ShehnatRadius.panel),
-          ),
-          child: DefaultTextStyle(style: text.bodyMedium!.copyWith(color: tokens.ink),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              if (stackHeader) ...[
-                const SizedBox(height: 54),
-                heading,
-              ] else
-                Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-                  Expanded(child: heading),
-                  const SizedBox(width: 92, height: 54),
-                ]),
-              const SizedBox(height: 8),
-              child,
-            ])),
-        ),
-        PositionedDirectional(top: 0, end: 12, child: IgnorePointer(
-          child: ExcludeSemantics(child: SizedBox.square(dimension: 84,
-            child: artwork ?? ShehnatIllustration(illustration!, size: 84))),
-        )),
-      ]);
-    });
+    final heading =
+        header ??
+        Semantics(
+          header: true,
+          child: ShehnatFitText(title!, style: text.titleMedium),
+        );
+    return LayoutBuilder(
+      builder: (context, box) {
+        final stackHeader =
+            box.maxWidth < 280 ||
+            MediaQuery.textScalerOf(context).scale(16) > 22;
+        return Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(top: 16),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: tokens.surface,
+                border: Border.all(color: tokens.line),
+                borderRadius: BorderRadius.circular(ShehnatRadius.panel),
+              ),
+              child: DefaultTextStyle(
+                style: text.bodyMedium!.copyWith(color: tokens.ink),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (stackHeader) ...[
+                      const SizedBox(height: 54),
+                      heading,
+                    ] else
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Expanded(child: heading),
+                          const SizedBox(width: 92, height: 54),
+                        ],
+                      ),
+                    const SizedBox(height: 8),
+                    child,
+                  ],
+                ),
+              ),
+            ),
+            PositionedDirectional(
+              top: 0,
+              end: 12,
+              child: IgnorePointer(
+                child: ExcludeSemantics(
+                  child: SizedBox.square(
+                    dimension: 84,
+                    child:
+                        artwork ?? ShehnatIllustration(illustration!, size: 84),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
   }
 }
 
@@ -68,13 +100,28 @@ class InvestorDisclosureList extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       for (final item in items)
-        Padding(padding: const EdgeInsets.symmetric(vertical: 3),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            ExcludeSemantics(child: Padding(padding: const EdgeInsets.only(top: 2),
-              child: Icon(Icons.circle, size: 7, color: ShehnatTokens.of(context).primary))),
-            const SizedBox(width: 8),
-            Expanded(child: Text(item, style: Theme.of(context).textTheme.bodySmall)),
-          ])),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ExcludeSemantics(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Icon(
+                    Icons.circle,
+                    size: 7,
+                    color: ShehnatTokens.of(context).primary,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(item, style: Theme.of(context).textTheme.bodySmall),
+              ),
+            ],
+          ),
+        ),
     ],
   );
 }
@@ -102,10 +149,14 @@ class InvestorCompactPanel extends StatelessWidget {
         type: MaterialType.transparency,
         child: DefaultTextStyle(
           style: text.bodyMedium!.copyWith(color: tokens.ink),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (title != null) ...[
-                Semantics(header: true, child: Text(title!, style: text.titleMedium)),
+                Semantics(
+                  header: true,
+                  child: ShehnatFitText(title!, style: text.titleMedium),
+                ),
                 const SizedBox(height: 8),
               ],
               child,

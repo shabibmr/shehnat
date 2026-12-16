@@ -1,5 +1,8 @@
+import 'fit_text.dart';
 import 'illustrations.dart';
+
 import 'package:material_ui/material_ui.dart';
+
 import 'tokens.dart';
 
 const _numbers = [FontFeature.tabularFigures()];
@@ -7,8 +10,9 @@ const _numbers = [FontFeature.tabularFigures()];
 String _displayMoney(String currency, String amount) => currency == 'USD'
     ? (amount.startsWith('-') ? r'-$' + amount.substring(1) : r'$' + amount)
     : '$currency $amount';
-TextStyle? _numberStyle(BuildContext c) => Theme.of(c).textTheme.bodyLarge
-    ?.copyWith(fontFeatures: _numbers, fontWeight: FontWeight.w600);
+TextStyle? _numberStyle(BuildContext c) =>
+    Theme.of(c).textTheme.bodyLarge
+        ?.copyWith(fontFeatures: _numbers, fontWeight: FontWeight.w600);
 
 enum ShehnatButtonVariant { primary, secondary, ghost, danger, signature }
 
@@ -92,9 +96,16 @@ class ShehnatButton extends StatelessWidget {
                 child: CircularProgressIndicator(strokeWidth: 2, color: t.ink),
               )
             else if (illustration != null)
-              ShehnatIllustration(illustration!, size: 32, enabled: active,
-                onDark: active && bg.computeLuminance() < 0.20 && variant != ShehnatButtonVariant.ghost),
-            Text(
+              ShehnatIllustration(
+                illustration!,
+                size: 32,
+                enabled: active,
+                onDark:
+                    active &&
+                    bg.computeLuminance() < 0.20 &&
+                    variant != ShehnatButtonVariant.ghost,
+              ),
+            ShehnatFitText(
               loading ? '$label — loading' : label,
               textAlign: TextAlign.center,
             ),
@@ -200,14 +211,21 @@ class ShehnatKpiCard extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Expanded(child: Text(
-                  label,
-                  style: Theme.of(c).textTheme.bodySmall?.copyWith(
-                    color: signature ? t.signatureAccent : t.ink,
+                Expanded(
+                  child: Text(
+                    label,
+                    style: Theme.of(c).textTheme.bodySmall?.copyWith(
+                      color: signature ? t.signatureAccent : t.ink,
+                    ),
                   ),
-                )),
+                ),
                 if (illustration != null && MediaQuery.sizeOf(c).width >= 360)
-                  ShehnatIllustration(illustration!, size: 56, onDark: signature && t.signatureBg.computeLuminance() < 0.20),
+                  ShehnatIllustration(
+                    illustration!,
+                    size: 56,
+                    onDark:
+                        signature && t.signatureBg.computeLuminance() < 0.20,
+                  ),
               ],
             ),
             const SizedBox(height: 8),
@@ -231,18 +249,20 @@ class ShehnatKpiCard extends StatelessWidget {
               ],
             ),
             if (asOf != null) const SizedBox(height: 8),
-            if (asOf != null) Text(
-              'As of $asOf',
-              style: Theme.of(c).textTheme.bodySmall?.copyWith(
-                color: signature ? t.signatureMuted : t.inkMuted,
+            if (asOf != null)
+              Text(
+                'As of $asOf',
+                style: Theme.of(c).textTheme.bodySmall?.copyWith(
+                  color: signature ? t.signatureMuted : t.inkMuted,
+                ),
               ),
-            ),
-            if (source != null) Text(
-              'Source: $source',
-              style: Theme.of(c).textTheme.bodySmall?.copyWith(
-                color: signature ? t.signatureMuted : t.inkMuted,
+            if (source != null)
+              Text(
+                'Source: $source',
+                style: Theme.of(c).textTheme.bodySmall?.copyWith(
+                  color: signature ? t.signatureMuted : t.inkMuted,
+                ),
               ),
-            ),
           ],
         ),
       ),
@@ -271,11 +291,12 @@ class ShehnatMoneyRow extends StatelessWidget {
     final caption = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: Theme.of(c).textTheme.bodyLarge),
-        if (asOf != null || source != null) Text(
-          [asOf, source].nonNulls.join(' · '),
-          style: Theme.of(c).textTheme.bodySmall?.copyWith(color: t.inkMuted),
-        ),
+        ShehnatFitText(label, style: Theme.of(c).textTheme.bodyLarge),
+        if (asOf != null || source != null)
+          Text(
+            [asOf, source].nonNulls.join(' · '),
+            style: Theme.of(c).textTheme.bodySmall?.copyWith(color: t.inkMuted),
+          ),
       ],
     );
     final value = Text(
@@ -364,16 +385,30 @@ class ShehnatPanel extends StatelessWidget {
                 const SizedBox(height: 8),
               ],
               if (title != null) ...[
-                Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-                  if (illustration != null) ...[
-                    ShehnatIllustration(illustration!, size: 44, onDark: deep && t.signatureBg.computeLuminance() < 0.20),
-                    const SizedBox(width: ShehnatSpace.space1),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    if (illustration != null) ...[
+                      ShehnatIllustration(
+                        illustration!,
+                        size: 44,
+                        onDark: deep && t.signatureBg.computeLuminance() < 0.20,
+                      ),
+                      const SizedBox(width: ShehnatSpace.space1),
+                    ],
+                    Expanded(
+                      child: Semantics(
+                        header: true,
+                        child: Text(
+                          title!,
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            color: deep ? t.signatureInk : t.ink,
+                          ),
+                        ),
+                      ),
+                    ),
                   ],
-                  Expanded(child: Semantics(header: true, child: Text(
-                    title!, style: theme.textTheme.titleLarge?.copyWith(
-                      color: deep ? t.signatureInk : t.ink),
-                  ))),
-                ]),
+                ),
                 const SizedBox(height: 16),
               ],
               child,
@@ -416,9 +451,8 @@ class ShehnatShipmentCard extends StatelessWidget {
       children: [
         Text(
           reference,
-          style: Theme.of(c).textTheme.bodySmall?.copyWith(
-            color: ShehnatTokens.of(c).accentText,
-          ),
+          style: Theme.of(c).textTheme.bodySmall
+              ?.copyWith(color: ShehnatTokens.of(c).accentText),
         ),
         const SizedBox(height: 8),
         Text(commodity, style: Theme.of(c).textTheme.titleLarge),
@@ -565,9 +599,15 @@ class ShehnatCallout extends StatelessWidget {
     final t = ShehnatTokens.of(c);
     final (color, icon) = switch (tone) {
       ShehnatCalloutTone.info => (t.primary, Icons.info_outline),
-      ShehnatCalloutTone.attention => (t.statusAttention, Icons.warning_amber_outlined),
+      ShehnatCalloutTone.attention => (
+        t.statusAttention,
+        Icons.warning_amber_outlined,
+      ),
       ShehnatCalloutTone.error => (t.statusNegative, Icons.error_outline),
-      ShehnatCalloutTone.success => (t.statusPositive, Icons.check_circle_outline),
+      ShehnatCalloutTone.success => (
+        t.statusPositive,
+        Icons.check_circle_outline,
+      ),
     };
     return Container(
       padding: const EdgeInsets.all(ShehnatSpace.space2),
@@ -588,15 +628,13 @@ class ShehnatCallout extends StatelessWidget {
                 if (lead != null)
                   Text(
                     lead!,
-                    style: Theme.of(
-                      c,
-                    ).textTheme.labelLarge?.copyWith(color: t.ink),
+                    style: Theme.of(c).textTheme.labelLarge
+                        ?.copyWith(color: t.ink),
                   ),
                 Text(
                   message,
-                  style: Theme.of(
-                    c,
-                  ).textTheme.bodyMedium?.copyWith(color: t.ink),
+                  style: Theme.of(c).textTheme.bodyMedium
+                      ?.copyWith(color: t.ink),
                 ),
               ],
             ),
@@ -626,7 +664,11 @@ class ShehnatEmptyState extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (illustration == null)
-          Icon(Icons.inbox_outlined, size: 32, color: ShehnatTokens.of(c).primary)
+          Icon(
+            Icons.inbox_outlined,
+            size: 32,
+            color: ShehnatTokens.of(c).primary,
+          )
         else
           ShehnatIllustration(illustration!, size: 72),
         const SizedBox(height: 16),
@@ -667,6 +709,7 @@ class ShehnatTextField extends StatelessWidget {
   final TextInputType? keyboardType;
   final ValueChanged<String>? onChanged;
   final bool readOnly, obscureText;
+
   /// Caller-controlled affordance with an accessible action label.
   final Widget? suffixIcon;
   @override
@@ -709,9 +752,8 @@ class ShehnatDocHeader extends StatelessWidget {
       if (eyebrow != null)
         Text(
           eyebrow!,
-          style: Theme.of(c).textTheme.labelSmall?.copyWith(
-            color: ShehnatTokens.of(c).accentText,
-          ),
+          style: Theme.of(c).textTheme.labelSmall
+              ?.copyWith(color: ShehnatTokens.of(c).accentText),
         ),
       Text(
         title,
@@ -839,7 +881,8 @@ Future<bool> showShehnatConfirmation(
     builder: (dialog) => AlertDialog(
       scrollable: true,
       title: Semantics(header: true, child: Text(title)),
-      content: Column(mainAxisSize: MainAxisSize.min,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (illustration != null) ...[
@@ -964,10 +1007,16 @@ class ShehnatQuickAction extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (illustration == null) Icon(icon, size: 24)
-          else ShehnatIllustration(illustration!, size: 48, enabled: onPressed != null),
+          if (illustration == null)
+            Icon(icon, size: 24)
+          else
+            ShehnatIllustration(
+              illustration!,
+              size: 48,
+              enabled: onPressed != null,
+            ),
           const SizedBox(height: ShehnatSpace.space1),
-          Text(label, textAlign: TextAlign.center),
+          ShehnatFitText(label, textAlign: TextAlign.center),
         ],
       ),
     );

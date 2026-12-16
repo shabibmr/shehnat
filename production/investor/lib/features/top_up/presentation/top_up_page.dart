@@ -1,7 +1,9 @@
+import 'package:shehnat_investor/l10n/instant_format.dart';
 import 'package:shehnat_investor/widgets/investor_art_panel.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/l10n/information_strings.dart';
 import 'package:shehnat_investor/widgets/investor_layout.dart';
+
 import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
@@ -41,7 +43,8 @@ class AddFundsPage extends StatelessWidget {
         !allowed ||
         !auth.isCurrentSession(session.account)) {
       return ScaffoldPage(
-        screenId: 'WAL-02', illustration: ShehnatArt.addFunds,
+        screenId: 'WAL-02',
+        illustration: ShehnatArt.addFunds,
         title: InvestorStrings.of(context).addFunds,
         purpose: InvestorStrings.of(context).verifiedInvestorAccessIsRequired,
       );
@@ -93,7 +96,8 @@ class _TopUpView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ScaffoldPage(
-    screenId: 'WAL-02', illustration: ShehnatArt.addFunds,
+    screenId: 'WAL-02',
+    illustration: ShehnatArt.addFunds,
     layout: InvestorPageLayout.detailedForm,
     title: InvestorStrings.of(context).addFunds,
     purpose: InvestorStrings.of(context).aTransferRequestDoesNot,
@@ -119,15 +123,19 @@ class _TopUpView extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             ShehnatCallout(
-                              lead: InvestorStrings.of(context).paymentsNotAvailable,
-                              message: InvestorStrings.of(context).paymentInitiationIsNotAvailable,
+                              lead: InvestorStrings.of(context)
+                                  .paymentsNotAvailable,
+                              message: InvestorStrings.of(context)
+                                  .paymentInitiationIsNotAvailable,
                             ),
                             SizedBox(height: 16),
                             Text(
-                              InvestorStrings.of(context).manualBankFundingRequiresStaff,
+                              InvestorStrings.of(context)
+                                  .manualBankFundingRequiresStaff,
                             ),
                             ShehnatCallout(
-                              message: InvestorStrings.of(context).aStaffRecordedTransferMay,
+                              message: InvestorStrings.of(context)
+                                  .aStaffRecordedTransferMay,
                             ),
                           ],
                         );
@@ -141,13 +149,16 @@ class _TopUpView extends StatelessWidget {
                   ),
             ),
             ScreenButton(
-              label: InvestorStrings.of(context).manageBankAccounts, illustration: ShehnatArt.bank,
+              label: InvestorStrings.of(context).manageBankAccounts,
+              illustration: ShehnatArt.bank,
               onPressed: () {
                 if (!current()) return;
                 context.go('/profile/bank-accounts');
               },
             ),
-            ShehnatSectionHeader(title: InvestorStrings.of(context).paymentRequestHistory),
+            ShehnatSectionHeader(
+              title: InvestorStrings.of(context).paymentRequestHistory,
+            ),
             const SizedBox(height: 12),
             BlocBuilder<ReadBloc<TopUpHistory>, ReadState<TopUpHistory>>(
               builder: (context, state) => switch (state) {
@@ -155,8 +166,8 @@ class _TopUpView extends StatelessWidget {
                   showLabel: false,
                 ),
                 ReadFailed<TopUpHistory>(:final error) => InvestorNotice(
-                  message:
-                      InvestorStrings.of(context).unableToLoadPaymentHistory(safeSupportReference(error)),
+                  message: InvestorStrings.of(context)
+                      .unableToLoadPaymentHistory(safeSupportReference(error)),
                 ),
                 ReadReady<TopUpHistory>(
                   :final value,
@@ -167,48 +178,82 @@ class _TopUpView extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       if (value.items.isEmpty)
-                        ShehnatEmptyState(title: InvestorStrings.of(context).noPaymentRequests, illustration: ShehnatArt.addFunds),
+                        ShehnatEmptyState(
+                          title: InvestorStrings.of(context).noPaymentRequests,
+                          illustration: ShehnatArt.addFunds,
+                        ),
                       for (final item in value.items)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 12),
                           child: InvestorCompactPanel(
-                            title: InvestorStrings.of(context).infoRequestDetails,
+                            title: InvestorStrings.of(context)
+                                .infoRequestDetails,
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 ShehnatTransactionTile(
-                                  title: InvestorStrings.of(context).infoRequestAmount,
+                                  title: InvestorStrings.of(context)
+                                      .infoRequestAmount,
                                   amount: usdFromCents(item.amountCents),
-                                  timestamp: item.createdAt,
-                                  status: Text(InvestorStrings.of(context).recordedRequestStatus(item.status)),
+                                  timestamp: formatInstantText(
+                                    context,
+                                    item.createdAt,
+                                  ),
+                                  status: Text(
+                                    InvestorStrings.of(context)
+                                        .recordedRequestStatus(item.status),
+                                  ),
                                 ),
-                                Text(item.statusExplanation, style: Theme.of(context).textTheme.bodySmall),
+                                Text(
+                                  item.statusExplanation,
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
                                 if (item.paymentReference != null)
                                   SelectableText(
-                                    InvestorStrings.of(context).transferReferenceLine('${item.paymentReference}'),
+                                    InvestorStrings.of(context)
+                                        .transferReferenceLine(
+                                          '${item.paymentReference}',
+                                        ),
                                   ),
                                 if (item.expiresAt != null)
-                                  ShehnatMetricGroup(maxColumns: 1, items: [
-                                    ShehnatDisplayValue(InvestorStrings.of(context).infoExpiresAt, item.expiresAt!),
-                                  ]),
+                                  ShehnatMetricGroup(
+                                    maxColumns: 1,
+                                    items: [
+                                      ShehnatDisplayValue(
+                                        InvestorStrings.of(context)
+                                            .infoExpiresAt,
+                                        formatInstantText(
+                                          context,
+                                          item.expiresAt!,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                               ],
                             ),
                           ),
                         ),
                       if (value.hasMore && !value.canLoadMore)
-                        Text(InvestorStrings.of(context).showingTheLatest50Requests),
+                        Text(
+                          InvestorStrings.of(context)
+                              .showingTheLatest50Requests,
+                        ),
                       if (pageError != null)
                         InvestorNotice(
-                          message:
-                              InvestorStrings.of(context).unableToLoadOlderPayment(safeSupportReference(pageError)),
+                          message: InvestorStrings.of(context)
+                              .unableToLoadOlderPayment(
+                                safeSupportReference(pageError),
+                              ),
                         ),
                       if (loadingMore)
                         const InvestorLoading(showLabel: false, more: true),
                       if (value.canLoadMore)
                         ScreenButton(
                           label: pageError == null
-                              ? InvestorStrings.of(context).loadOlderPaymentRequests
-                              : InvestorStrings.of(context).retryOlderPaymentRequests,
+                              ? InvestorStrings.of(context)
+                                    .loadOlderPaymentRequests
+                              : InvestorStrings.of(context)
+                                    .retryOlderPaymentRequests,
                           onPressed: loadingMore
                               ? null
                               : () {
@@ -234,7 +279,8 @@ class _TopUpView extends StatelessWidget {
               },
             ),
             ScreenButton(
-              label: InvestorStrings.of(context).returnToWallet, illustration: ShehnatArt.wallet,
+              label: InvestorStrings.of(context).returnToWallet,
+              illustration: ShehnatArt.wallet,
               onPressed: () {
                 if (!current()) return;
                 refreshWallet();
@@ -287,20 +333,34 @@ class _TransferRequest extends StatelessWidget {
               InvestorArtPanel(
                 title: InvestorStrings.of(context).infoBankInstructions,
                 illustration: ShehnatArt.bank,
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Text(InvestorStrings.of(context).beneficiary(instructions.beneficiaryName)),
-                  Text(InvestorStrings.of(context).bank(instructions.bankName)),
-                  const Divider(),
-                  SelectableText(InvestorStrings.of(context).account(instructions.accountNumber)),
-                  if (instructions.swiftCode != null)
-                    SelectableText(InvestorStrings.of(context).swift('${instructions.swiftCode}')),
-                ]),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      InvestorStrings.of(context)
+                          .beneficiary(instructions.beneficiaryName),
+                    ),
+                    Text(
+                      InvestorStrings.of(context).bank(instructions.bankName),
+                    ),
+                    const Divider(),
+                    SelectableText(
+                      InvestorStrings.of(context)
+                          .account(instructions.accountNumber),
+                    ),
+                    if (instructions.swiftCode != null)
+                      SelectableText(
+                        InvestorStrings.of(context)
+                            .swift('${instructions.swiftCode}'),
+                      ),
+                  ],
+                ),
               ),
-              const SizedBox(height:ShehnatSpace.space2),
+              const SizedBox(height: ShehnatSpace.space2),
               ShehnatCallout(
                 message: InvestorStrings.of(context).sendTheExactAmountFrom,
               ),
-              const SizedBox(height:ShehnatSpace.space2),
+              const SizedBox(height: ShehnatSpace.space2),
               if (state.message != null)
                 InvestorNotice(message: state.message!),
               if (open != null)
@@ -356,9 +416,10 @@ class _AmountFormState extends State<_AmountForm> {
           labelText: InvestorStrings.of(context).amountToTransferUsd,
         ),
       ),
-      const SizedBox(height:ShehnatSpace.space2),
+      const SizedBox(height: ShehnatSpace.space2),
       ScreenButton(
-        label: InvestorStrings.of(context).getTransferReference, illustration: ShehnatArt.addFunds,
+        label: InvestorStrings.of(context).getTransferReference,
+        illustration: ShehnatArt.addFunds,
         onPressed: widget.busy
             ? null
             : () {
@@ -366,9 +427,7 @@ class _AmountFormState extends State<_AmountForm> {
                 context.read<TopUpCubit>().requestReference(_amount.text);
               },
       ),
-      Text(
-        InvestorStrings.of(context).thisGivesYouAReference,
-      ),
+      Text(InvestorStrings.of(context).thisGivesYouAReference),
     ],
   );
 }
@@ -388,16 +447,24 @@ class _ReceiptPanel extends StatelessWidget {
     children: [
       ShehnatReceiptCard(
         title: InvestorStrings.of(context).infoRequestDetails,
-        amount: ShehnatDisplayValue(InvestorStrings.of(context).infoRequestAmount,
-          usdFromCents(receipt.amountCents), numeric: true),
+        amount: ShehnatDisplayValue(
+          InvestorStrings.of(context).infoRequestAmount,
+          usdFromCents(receipt.amountCents),
+          numeric: true,
+        ),
         referenceLabel: InvestorStrings.of(context).infoTransferReference,
         reference: receipt.paymentReference,
-        status: Text(InvestorStrings.of(context).recordedRequestStatus(receipt.status)),
-        details: [ShehnatDisplayValue(InvestorStrings.of(context).infoRequestReference, receipt.id)],
+        status: Text(
+          InvestorStrings.of(context).recordedRequestStatus(receipt.status),
+        ),
+        details: [
+          ShehnatDisplayValue(
+            InvestorStrings.of(context).infoRequestReference,
+            receipt.id,
+          ),
+        ],
       ),
-      Text(
-        InvestorStrings.of(context).sendThatExactAmountWith,
-      ),
+      Text(InvestorStrings.of(context).sendThatExactAmountWith),
       if (receipt.status == 'awaiting_proof')
         _ProofButton(requestId: receipt.id, busy: busy, current: current),
     ],
@@ -419,12 +486,20 @@ class _OpenTransfer extends StatelessWidget {
     children: [
       ShehnatReceiptCard(
         title: InvestorStrings.of(context).infoRequestDetails,
-        amount: ShehnatDisplayValue(InvestorStrings.of(context).infoRequestAmount,
-          usdFromCents(item.amountCents), numeric: true),
+        amount: ShehnatDisplayValue(
+          InvestorStrings.of(context).infoRequestAmount,
+          usdFromCents(item.amountCents),
+          numeric: true,
+        ),
         referenceLabel: InvestorStrings.of(context).infoTransferReference,
         reference: item.paymentReference!,
         status: Text(item.statusExplanation),
-        details: [ShehnatDisplayValue(InvestorStrings.of(context).infoRequestReference, item.id)],
+        details: [
+          ShehnatDisplayValue(
+            InvestorStrings.of(context).infoRequestReference,
+            item.id,
+          ),
+        ],
       ),
       if (item.status == 'pending')
         _ProofButton(requestId: item.id, busy: busy, current: current)
@@ -507,7 +582,8 @@ class _ProofButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ScreenButton(
-    label: InvestorStrings.of(context).uploadTransferProof, illustration: ShehnatArt.documents,
+    label: InvestorStrings.of(context).uploadTransferProof,
+    illustration: ShehnatArt.documents,
     onPressed: busy ? null : () => _pick(context),
   );
 }
