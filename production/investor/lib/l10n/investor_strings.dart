@@ -467,7 +467,7 @@ class InvestorStrings {
   String get homeReadInvestments => 'Review investments';
   String get homeFollowActive => 'View active holdings';
   String get homeReviewPosted => 'Review posted settlements';
-  String get homeOpenLatestNotice => 'Open notification inbox';
+  String get homeOpenLatestNotice => 'View delivered notices';
   String get homeOpenHolding => 'View recorded holding';
   String get homeExploreFirst => 'Browse available shipments';
   String get homeFirstInvestmentHint => 'Compare approved trade terms and capital risk before participating.';

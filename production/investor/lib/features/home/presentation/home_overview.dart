@@ -84,7 +84,7 @@ class HomeNextAction extends StatelessWidget {
             HomeAction.active=>(copy.homeFollowActive,copy.homeOperationalScope,'/portfolio?group=active'),
             HomeAction.posted=>(copy.homeReviewPosted,copy.homePostedScope,'/portfolio?statement=posted'),
             HomeAction.investments=>(copy.homeReadInvestments,copy.portfolioScope,'/portfolio'),
-            HomeAction.demo=>(copy.homeReadInvestments,copy.homeDemoHint,'/portfolio'),
+            HomeAction.demo=>(copy.homeReadInvestments,copy.portfolioScope,'/portfolio'),
           };
           void open(){
             if(scope.isClosed||!auth.isCurrentSession(account))return;
