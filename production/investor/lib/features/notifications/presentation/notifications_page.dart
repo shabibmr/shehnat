@@ -43,7 +43,7 @@ class _InboxView extends StatelessWidget {
             ShehnatEmptyState(title:state.unreadOnly?'No unread notifications':'No notifications'),
           for(final item in state.items)
             Padding(key:ValueKey(item.id),padding:const EdgeInsets.only(bottom:12),child:ShehnatPanel(
-              title:'Account notice',
+              title:item.label,
               child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
                 Text('Delivered: ${item.deliveredAt}'),
                 Text(item.readAt==null?'Unread':'Read'),
@@ -51,7 +51,7 @@ class _InboxView extends StatelessWidget {
               ]),
             )),
           if(state.cursor!=null)ScreenButton(label:'Load older notifications',onPressed:state.busy?null:cubit.more),
-          const ShehnatCallout(message:'Detailed notification templates and external delivery are not available yet. Check the relevant account screens for current status.'),
+          const ShehnatCallout(message:'The title is the stored event. Amounts, bank details and reasons are not included. This screen does not confirm an external payment. Push and email are not available.'),
         ]);
     },
   );
