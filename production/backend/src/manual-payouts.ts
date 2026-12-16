@@ -18,9 +18,9 @@ const download={200:{content:{'application/pdf':{schema:{type:'string',format:'b
 const params=object({id:uuid});
 const status={type:'string',enum:['pending','review','approved','rejected','processing','paid','failed','cancelled']};
 const detail=object({id:uuid,status,version:integer,amountCents:cents,enabled:boolean,partyNumber:string,partyName:string,partyLegalName:string,
- bankAccountId:uuid,bankName:nullableString,lastFour:nullableString,blockedReason:nullableString,bankReference:nullableString,
+ bankAccountId:uuid,bankVersion:{...version,nullable:true},bankName:nullableString,lastFour:nullableString,blockedReason:nullableString,bankReference:nullableString,
  sentOn:nullableString,sentAt:nullableString,sentByYou:boolean,claimedAt:nullableString,claimedByYou:boolean,proofMimeType:nullableString,failureReason:nullableString,failedByYou:boolean,
- confirmedAt:nullableString,canClaim:boolean,canRelease:boolean,canRecordSent:boolean,canRecordFailure:boolean,canDismissFailure:boolean,canConfirm:boolean});
+ confirmedAt:nullableString,canClaim:boolean,canRelease:boolean,canRecordSent:boolean,canRecordFailure:boolean,canDismissFailure:boolean,canConfirm:boolean,canCancel:boolean});
 
 function fail(e:unknown):never{
  if(e instanceof ApiError)throw e;

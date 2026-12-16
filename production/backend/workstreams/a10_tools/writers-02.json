@@ -1,0 +1,143 @@
+{
+  "scope": "open PR changed filenames; head not independently paired",
+  "observations": [
+    {
+      "pr": 151,
+      "paths": [
+        "database/migrations/211_investor_posted_returns_receipt_projection.sql",
+        "production/backend/src/admin-batch2-read-models.ts",
+        "production/backend/src/admin-queue.ts",
+        "production/backend/src/investor-read.ts",
+        "production/backend/tests/a04-investor-posted-returns.test.mjs",
+        "production/backend/tests/admin-queue-page-contract.test.mjs",
+        "production/backend/tests/investor-read.postgres.test.mjs",
+        "production/backend/tests/investor-read.test.mjs",
+        "production/backend/tests/settlement-v11-general-financial-approval.test.mjs",
+        "production/backend/workstreams/A04.md"
+      ]
+    },
+    {
+      "pr": 150,
+      "paths": [
+        "database/migrations/214_investor_withdrawal_command_fence.sql",
+        "database/tests/070_investor_withdrawal_review_smoke.sql",
+        "database/tests/070_withdrawal_upgrade.sh",
+        "production/backend/src/bank-accounts.ts",
+        "production/backend/src/financial-lifecycle-reconciliation.ts",
+        "production/backend/src/manual-payouts.ts",
+        "production/backend/src/manual-topups.ts",
+        "production/backend/src/wallet.ts",
+        "production/backend/tests/manual-payouts.test.mjs",
+        "production/backend/tests/payment-reconciliation-contract.test.mjs",
+        "production/backend/tests/restricted-withdrawal-fence.test.mjs",
+        "production/backend/workstreams/A03.md"
+      ]
+    },
+    {
+      "pr": 149,
+      "paths": [
+        "production/backend/src/application-comments.ts",
+        "production/backend/src/common-service-projection.ts",
+        "production/backend/src/legal-consent.ts",
+        "production/backend/src/staff-application-comments.ts",
+        "production/backend/tests/application-comment-page.test.mjs",
+        "production/backend/tests/common-service-projection.test.mjs",
+        "production/backend/tests/legal-consent-receipt.test.mjs",
+        "production/backend/tests/restricted-staff-comments.test.mjs",
+        "production/backend/tests/staff-comment-page.test.mjs",
+        "production/backend/workstreams/A02.md"
+      ]
+    },
+    {
+      "pr": 148,
+      "paths": [
+        "database/migrations/213_kyc_evidence_history_page.sql",
+        "database/migrations/216_kyc_own_application_permission.sql",
+        "production/backend/src/admin-iam.ts",
+        "production/backend/src/auth.ts",
+        "production/backend/src/kyc-admin.ts",
+        "production/backend/src/kyc-routes.ts",
+        "production/backend/src/manager.ts",
+        "production/backend/tests/auth-session.test.mjs",
+        "production/backend/tests/kyc-admin.test.mjs",
+        "production/backend/tests/staff-iam.test.mjs",
+        "production/backend/workstreams/A01.md"
+      ]
+    },
+    {
+      "pr": 147,
+      "paths": [
+        "database/migrations/212_staff_settlement_command_outcome.sql",
+        "database/migrations/217_settlement_v11_shareholder_source.sql",
+        "production/backend/TASKS.md",
+        "production/backend/src/financial-command-recovery.ts",
+        "production/backend/src/settlement-reconciliation-diagnostics.ts",
+        "production/backend/tests/settlement-reconciliation-diagnostics.test.mjs",
+        "production/backend/tests/settlement-v11-a05-producer-receipts.test.mjs",
+        "production/backend/tests/settlement-v11-a05-shareholder-source.test.mjs",
+        "production/backend/tests/settlement-v11-reserve-transfer.test.mjs",
+        "production/backend/tests/settlement-v11-retention.test.mjs",
+        "production/backend/workstreams/A01.md",
+        "production/backend/workstreams/A02.md",
+        "production/backend/workstreams/A03.md",
+        "production/backend/workstreams/A04.md",
+        "production/backend/workstreams/A05.md",
+        "production/backend/workstreams/A06.md",
+        "production/backend/workstreams/A07.md",
+        "production/backend/workstreams/A08.md",
+        "production/backend/workstreams/A09.md",
+        "production/backend/workstreams/A10.md",
+        "production/backend/workstreams/B01.md",
+        "production/backend/workstreams/B02.md",
+        "production/backend/workstreams/B03.md",
+        "production/backend/workstreams/MIGRATION-RESERVATIONS.md"
+      ]
+    },
+    {
+      "pr": 146,
+      "paths": [
+        "TASKS.md",
+        "docs/production/BACKEND-RECONCILIATION-20261214.md"
+      ]
+    },
+    {
+      "pr": 144,
+      "paths": [
+        "production/investor/COMPLETION_PLAN.md",
+        "production/investor/TASKS.md",
+        "production/investor/docs/COMMUNICATIONS_BATCH10.md",
+        "production/investor/lib/features/documents/data/document_inventory.dart",
+        "production/investor/lib/features/documents/presentation/document_inventory_page.dart",
+        "production/investor/lib/features/notifications/data/inbox.dart",
+        "production/investor/lib/features/notifications/presentation/inbox_cubit.dart",
+        "production/investor/lib/features/notifications/presentation/notifications_page.dart",
+        "production/investor/lib/features/wallet_statement/presentation/bloc/wallet_statement_bloc.dart",
+        "production/investor/lib/features/wallet_statement/presentation/wallet_statement_view.dart",
+        "production/investor/lib/registration/legal_consent_history.dart",
+        "production/investor/lib/router/app_router.dart",
+        "production/investor/lib/screens/investor_pages.dart",
+        "production/investor/test/document_inventory_test.dart",
+        "production/investor/test/legal_consent_history_test.dart",
+        "production/investor/test/notification_inbox_test.dart",
+        "production/investor/test/participation_test.dart",
+        "production/investor/test/router_test.dart",
+        "production/investor/test/statement_totals_test.dart",
+        "production/investor/test/wallet_statement_bloc_test.dart"
+      ]
+    },
+    {
+      "pr": 143,
+      "paths": [
+        ".github/scripts/install-playwright-chromium.sh",
+        ".github/workflows/production-admin-integration.yml"
+      ]
+    },
+    {
+      "pr": 142,
+      "paths": [
+        ".github/scripts/install-playwright-ci.sh",
+        ".github/workflows/production-admin-integration.yml"
+      ]
+    }
+  ]
+}

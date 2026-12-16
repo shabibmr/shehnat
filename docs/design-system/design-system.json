@@ -1,0 +1,75 @@
+{
+  "v": 3,
+  "assetGroups": {
+    "Flutter": {
+      "files": {},
+      "name": "Flutter",
+      "order": [],
+      "tile": "s"
+    },
+    "Logos": {
+      "files": {
+        "shehnat-logo-original.png": {
+          "blob": "73efa2de5025f7223844fda128991596",
+          "name": "shehnat-logo-original.png",
+          "size": 421093,
+          "type": "image/png"
+        }
+      },
+      "name": "Logos",
+      "order": [
+        "shehnat-logo-original.png"
+      ],
+      "tile": "l"
+    },
+    "Reference": {
+      "files": {
+        "Shehnat-Brand-Guidelines.pdf": {
+          "blob": "9bf0c95c1de065068cd55a5ff762e770",
+          "name": "Shehnat-Brand-Guidelines.pdf",
+          "size": 563320,
+          "type": "application/pdf"
+        }
+      },
+      "name": "Reference",
+      "order": [
+        "Shehnat-Brand-Guidelines.pdf"
+      ],
+      "tile": "m"
+    }
+  },
+  "blobs": {},
+  "createdOnFiles": {
+    "at": "2026-12-06T06:40:00Z",
+    "v": 1
+  },
+  "docs": {
+    "readme": "project/README.md",
+    "sections": []
+  },
+  "groups": [
+    "Logos",
+    "Reference",
+    "Flutter"
+  ],
+  "lastChange": {
+    "at": "2026-12-06T06:40:00Z",
+    "by": "Shabib",
+    "note": "Built from Shehnat Brand Kit v1.0",
+    "via": "Claude chat"
+  },
+  "layout": "files",
+  "libraries": [
+    {
+      "name": "react",
+      "version": "18"
+    },
+    {
+      "name": "react-dom",
+      "version": "18"
+    }
+  ],
+  "namespace": "Shehnat",
+  "sections": {},
+  "title": "Shehnat"
+}

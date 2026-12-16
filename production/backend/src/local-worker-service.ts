@@ -5,6 +5,7 @@ import {setTimeout as sleep} from 'node:timers/promises';
 import type {Pool,PoolClient} from 'pg';
 import {assertWorkerRuntime,deliverRegistrationInApp} from './worker-runtime.js';
 import {reconcileRegistrationEvent} from './outbox-loop.js';
+import {createWorkerTelemetry} from './worker-telemetry.js';
 type WorkStatus='idle'|'published'|'failed'|'lease_lost';
 export function dispatchLocalEvent(pool:Pick<Pool,'query'>,signal?:AbortSignal):Promise<WorkStatus>{return dispatchClaimedNotice(pool,'local',signal)}
 /** Explicit service entry function; caller provisions an isolated restricted pool. No automatic launch. */
@@ -55,4 +56,51 @@ export async function runLocalWorker(pool:Pick<Pool,'connect'>,signal:AbortSigna
   if(!signal.aborted&&maxFailedCycles!==undefined&&failedCycles>=maxFailedCycles)throw Error('worker supervision budget exhausted');
   if(delay&&!signal.aborted){try{await sleep(delay,undefined,{signal})}catch(e){if(!signal.aborted)throw e}}
  }
+}
+
+/** Bind the actual restricted worker loop to its process-local telemetry and an optional
+ * A09 queue observer. No exporter, provider activation or production readiness claim.
+ * Each instance is single-use: restarting requires a new worker instance and collector identity.
+ */
+export function createMonitoredLocalWorker(pool:Pick<Pool,'connect'>,options:{observeQueue?:(sample:QueueHealth)=>void;maxFailedCycles:number;now?:()=>number}){
+ const telemetry=createWorkerTelemetry(options.now);
+ const observeQueue=options.observeQueue;
+ const maxFailedCycles=options.maxFailedCycles;
+ if(!Number.isInteger(maxFailedCycles)||maxFailedCycles<1||maxFailedCycles>100)throw Error('invalid worker supervision budget');
+ let started=false,stopped=false;
+ return {
+  telemetry:{...telemetry,localServiceHealth(staleAfterMs:number){
+   const snapshot=telemetry.localServiceHealth(staleAfterMs);
+   return stopped?{...snapshot,state:'degraded' as const}:snapshot;
+  }},
+  async run(signal:AbortSignal){
+   if(started)throw Error('monitored worker already started');
+   started=true;
+   try{await runLocalWorker(pool,signal,telemetry.reportLocal,sample=>{observeQueue?.(sample)},maxFailedCycles)}
+   finally{stopped=true}
+  }
+ };
+}
+
+/** The caller supplies A09 createA06TelemetryConsumer bound to its approved signing
+ * configuration. A06 owns the worker lifecycle, not key storage or evidence transport. */
+export function bindMonitoredLocalWorker<T>(pool:Pick<Pool,'connect'>,options:{
+ maxFailedCycles:number;now?:()=>number;
+ createConsumer:(telemetry:Pick<ReturnType<typeof createWorkerTelemetry>,'localServiceHealth'>)=>{
+  observeQueue:(sample:QueueHealth)=>void;readObservation:(options?:{signal?:AbortSignal})=>T;close:()=>void
+ }
+}){
+ let consumer:ReturnType<typeof options.createConsumer>;
+ const worker=createMonitoredLocalWorker(pool,{maxFailedCycles:options.maxFailedCycles,now:options.now,observeQueue:sample=>consumer.observeQueue(sample)});
+ consumer=options.createConsumer({localServiceHealth:worker.telemetry.localServiceHealth});
+ let started=false,closed=false;
+ return {
+  readObservation(options?:{signal?:AbortSignal}){if(closed)throw Error('worker observation closed');return consumer.readObservation(options)},
+  async run(signal:AbortSignal){
+   if(started)throw Error('bound worker already started');
+   started=true;
+   try{await worker.run(signal)}
+   finally{closed=true;consumer.close()}
+  }
+ };
 }

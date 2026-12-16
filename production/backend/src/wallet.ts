@@ -1,4 +1,3 @@
-import {validateBankingReceipt,validateBankingInput} from './bank-accounts.js';
 import {walletPeriodSql} from './wallet-period.js';
 import {renderWalletStatementCsv} from './a07-wallet-statement-export.js';
 import {renderWalletStatementPdf} from './a07-wallet-statement-pdf.js';
@@ -7,6 +6,7 @@ import type {FastifyInstance} from 'fastify';
 import type {Pool} from 'pg';
 import {actor,customer,staff,ApiError,type Verify} from './auth.js';
 import {tx} from './db.js';
+import {validateBankingReceipt,validateBankingInput} from './bank-accounts.js';
 const security=[{bearerAuth:[]}];
 // Exact SQL projections from 070_investor_withdrawal_review and 055_withdrawal_management.
 const string={type:'string'};
@@ -15,7 +15,7 @@ const bool={type:'boolean'};
 const version={type:'integer',minimum:1};
 const object=(properties:Record<string,unknown>)=>({type:'object',required:Object.keys(properties),properties,additionalProperties:false});
 const errors=Object.fromEntries([400,401,403,404,409,422,429,500,503].map(code=>[code,apiErrorResponse]));
-const receipt={id:string,status:{type:'string',enum:['pending','review','approved','rejected','processing','paid','failed']},version,replayed:bool};
+const receipt={id:string,status:{type:'string',enum:['pending','review','approved','rejected','processing','paid','failed','cancelled']},version,replayed:bool};
 const withdrawalOptionsResponse={200:object({requestEnabled:bool,externalPayoutEnabled:{type:'boolean',enum:[false]},maxAmountCents:{type:'string',pattern:'^[0-9]+$'},banks:{type:'array',items:object({id:string,bank_name:string,account_last_four:{type:'string',nullable:true},version,is_default:bool})},hasMoreBanks:bool}),...errors};
 const reviewedWithdrawalResponse={200:object(receipt),201:object({...receipt,ownerApprovalRequired:bool}),...errors};
 const cents={type:'string',pattern:'^-?[0-9]+$'};
@@ -121,7 +121,7 @@ export function registerWallet(app:FastifyInstance,pool:Pool,verify:Verify){
  reply.header('Cache-Control','no-store');const a=await actor(req,pool,verify);customer(a);
  try{return (await pool.query('SELECT public.investor_top_up_history_page($1,$2) result',[a.id,req.query.before??null])).rows[0].result}catch(e){const code=(e as {code?:string}).code;if(code==='42501')throw new ApiError(403,'forbidden');if(code==='P0002')throw new ApiError(404,'not_found');throw e}
  });
- const fail=(e:unknown):never=>{const code=(e as {code?:string}).code;if(code==='42501')throw new ApiError(403,'withdrawal_forbidden');if(code==='P0002')throw new ApiError(404,'not_found');if(code==='55000')throw new ApiError(503,'financial_execution_disabled');if(code==='22023')throw new ApiError(400,'invalid_request');if(['P0001','40001','23505','40P01','55P03'].includes(code??''))throw new ApiError(409,'withdrawal_rejected');throw e};
+ const fail=(e:unknown):never=>{const code=(e as {code?:string}).code,message=(e as {message?:string}).message??'';if(code==='42501')throw new ApiError(403,message==='independent_approval_required'?message:'withdrawal_forbidden');if(code==='P0002')throw new ApiError(404,'not_found');if(code==='55000')throw new ApiError(503,'financial_execution_disabled');if(code==='22023')throw new ApiError(400,'invalid_request');if(['P0001','40001','23505','40P01','55P03'].includes(code??''))throw new ApiError(409,'withdrawal_rejected');throw e};
  app.get('/api/v1/me/withdrawals/options',{schema:{security,response:withdrawalOptionsResponse}},async(req,reply)=>{
  const a=await actor(req,pool,verify);customer(a);reply.header('Cache-Control','no-store');
  try{return (await pool.query('SELECT public.investor_withdrawal_options($1) result',[a.id])).rows[0].result}catch(e){fail(e)}
@@ -153,5 +153,6 @@ export function registerWallet(app:FastifyInstance,pool:Pool,verify:Verify){
   if(isStaff)return (await pool.query('SELECT public.withdrawal_list($1,$2,$3) result',[a.id,true,Number(req.query.offset??0)])).rows[0].result;
   return (await pool.query('SELECT public.investor_withdrawal_history($1,$2) result',[a.id,Number(req.query.offset??0)])).rows[0].result;
  }catch(e){fail(e)}});
- app.post<{Params:{id:string};Body:{version:number;action:string;reason:string}}>('/api/v1/staff/withdrawals/:id/decision',{schema:{security,response:adminTreasuryResponses.withdrawalDecision,params:{type:'object',required:['id'],properties:{id:uuid}},body:{type:'object',additionalProperties:false,required:['version','action','reason'],properties:{version:{type:'integer',minimum:1},action:{type:'string',enum:['finance_approve','owner_approve','reject']},reason:{type:'string',minLength:1,maxLength:1000}}}}},async req=>{const a=await actor(req,pool,verify);staff(a,'treasury.manage');return tx(pool,async c=>{try{validateBankingInput([req.body.reason],undefined,req.body.version);return validateBankingReceipt((await c.query('SELECT public.withdrawal_decide($1,$2,$3,$4,$5) result',[a.id,req.params.id,req.body.version,req.body.action,req.body.reason])).rows[0].result,receipt.status.enum,req.params.id,false)}catch(e){fail(e)}})});
+ app.post<{Params:{id:string};Body:{version:number;action:string;reason:string}}>('/api/v1/staff/withdrawals/:id/decision',{schema:{security,response:adminTreasuryResponses.withdrawalDecision,params:{type:'object',required:['id'],properties:{id:uuid}},body:{type:'object',additionalProperties:false,required:['version','action','reason'],properties:{version:{type:'integer',minimum:1},action:{type:'string',enum:['finance_approve','owner_approve','reject','cancel']},reason:{type:'string',minLength:1,maxLength:1000}}}}},async req=>{const a=await actor(req,pool,verify);staff(a,'treasury.manage');return tx(pool,async c=>{try{validateBankingInput([req.body.reason],undefined,req.body.version);return validateBankingReceipt((await c.query('SELECT public.withdrawal_decide($1,$2,$3,$4,$5) result',[a.id,req.params.id,req.body.version,req.body.action,req.body.reason])).rows[0].result,receipt.status.enum,req.params.id,false)}catch(e){fail(e)}})});
+ app.get<{Params:{id:string}}>('/api/v1/staff/withdrawals/:id/approval-history',{schema:{security,response:adminTreasuryResponses.withdrawalAudit,params:{type:'object',required:['id'],properties:{id:uuid}}}},async(req,reply)=>{const a=await actor(req,pool,verify);staff(a,'treasury.manage');reply.header('Cache-Control','no-store');try{return (await pool.query('SELECT public.withdrawal_approval_history($1,$2) result',[a.id,req.params.id])).rows[0].result}catch(e){fail(e)}});
 }
