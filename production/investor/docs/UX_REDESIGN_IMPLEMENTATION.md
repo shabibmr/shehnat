@@ -44,7 +44,7 @@ Use existing Light/Mint tokens, original PNG and Dimensions geometry. Transparen
 | UX-09 | Investment journeys | Implementation candidate; exact-head acceptance pending |
 | UX-10 | Wallet | Implementation candidate; exact-head acceptance pending |
 | UX-11 | Notifications and activity | Implementation candidate; exact-head acceptance pending |
-| UX-12 | You and local preferences | Pending |
+| UX-12 | You and local preferences | Partial candidate; profile shell and preferences pending |
 | UX-13 | Equity | Pending |
 | UX-14 | Guide and learning | Pending |
 | UX-15 | Simulator and demo | Pending |
@@ -205,3 +205,8 @@ UX-10 bounded owner authorization #188/7770935773; notified #163/7770936657, #13
 Inspected the actual InboxItem allowlist, delivery/read timestamps, InboxCubit authoritative counts and acknowledgement refresh, and typed account event projection/filter. Independent Investor-only InboxDeliveryCard and RecordedAccountActivityRow added with responsive source-specific illustration, raw validated labels, recorded timestamps, exact cents and distinct request/posting/inbox semantics. No optimistic read marker, no notification financial inference, no new route or provider. Three candidate widget regressions cover exact-id acknowledgement, disabled action and typed signed amounts. Existing shared notification page, activity panel, data/Cubit, filters and read contracts unchanged. Active #163/#144/#135 overlap notifications_page.dart; #163/#139 overlap account_activity_panel.dart. Integration needs bounded coordination, then exact-head acceptance. UX-12–18 pending. No shared package or financial changes.
 
 UX-11 bounded owner authorization #188/7771131859; notified #163/7771133134, #139/7771134035, #144/7771134843, #135/7771135642. Refreshed active PR write sets. Integrated InboxDeliveryCard into the existing notification list with unchanged Cubit, authoritative counts, pagination and session scope; acknowledgement remains exact-ID and disabled during busy/loading. Integrated RecordedAccountActivityRow into the existing filtered activity list; preserved source filters, loaded counts, read scope and routes. Added Home source-filter/no-write candidate regression. UX-11 implementation candidate integrated; exact-head engineering and visual acceptance outstanding. No shared data, package, backend, API, database, or competing branch modifications.
+
+
+## UX-12 — You and local preferences (partial candidate)
+
+Reviewed actual ProfilePage, ProfileDetails, ProfileRepository and ProfileState, English-only locale registration and fixed theme in app.dart. Independent profile presentation now groups existing read-only identity fields with an illustrated local hide/show control, scoped to the current ProfileBloc. Existing display-name versioned command, refresh, receipt and access checks remain unchanged; no server preference or identity change. One candidate route regression covers local privacy and zero profile mutations. Existing shared ProfilePage in screens/investor_pages.dart overlaps #163/#144. Profile-shell organization and actual local appearance/language preferences still need coordinated implementation and review. English-only approval constraint retained; no unsupported language or theme claimed. UX-12 remains partial; UX-13–18 pending. Engineering execution outstanding.
