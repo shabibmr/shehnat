@@ -50,6 +50,7 @@ const routes=[
   read('/shareholder-candidates','settings.manage'),
   write('PATCH','/shareholders/'+target,'settings.manage',{version:1,active:false,reason:'Synthetic'}),
   write('POST','/shareholders/'+target,'settings.manage',{version:1,status:'suspended',reason:'Synthetic'}),
+  write('POST','/shareholders/'+target+'/capital','settings.manage',{kind:'opening_balance',amountCents:'100',effectiveDate:'2026-12-01',reason:'Synthetic'}),
   write('PATCH','/settings/manager-default-exposure','settings.manage',{version:1,exposureLimitCents:'100',reason:'Synthetic'}),
   read('/listings/'+target+'/waiver-assessment?buyerPartyId='+target,'treasury.manage'),
   read('/treasury/overdue','treasury.manage'),

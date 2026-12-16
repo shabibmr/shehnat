@@ -469,6 +469,16 @@ class InvestorApi {
               ).toString(),
       );
 
+  Future<Map<String, dynamic>> equityCapital({String? before}) =>
+      _client.getJson(
+        before == null
+            ? '/api/v1/me/equity/capital'
+            : Uri(
+                path: '/api/v1/me/equity/capital',
+                queryParameters: {'before': before},
+              ).toString(),
+      );
+
   Future<Map<String, dynamic>> accountActivity() =>
       _client.getJson('/api/v1/me/activity');
 
