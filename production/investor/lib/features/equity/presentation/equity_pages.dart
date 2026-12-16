@@ -1,3 +1,5 @@
+import 'package:shehnat_investor/features/portfolio/presentation/recorded_investment_journey.dart';
+import 'package:shehnat_investor/widgets/investor_financial.dart';
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart' show BlocProvider,BlocBuilder,BlocListener,ReadContext,WatchContext,Cubit;
@@ -143,7 +145,7 @@ class _DashboardSummary extends StatelessWidget {
             else ...[
               ShehnatDataGrid(maxColumns:2,children:[
                 ShehnatFact(strings.equityDashboardCount(value.items.length,value.nextCursor!=null),separator: ': '),
-                ShehnatFact(strings.equityDashboardAmount(usdFromCents(EquityHistorySelection(value).totalCents)),emphasis:true),
+                PortfolioRecordedFact(strings.equityDashboardAmount(usdFromCents(EquityHistorySelection(value).totalCents)), emphasis: true),
               ]),
               if(value.nextCursor!=null)Text(strings.equityDashboardPartial),
             ],
@@ -210,12 +212,21 @@ class EquityCapitalPage extends StatelessWidget {
           if(state.busy)const LinearProgressIndicator(),
           if(state.error!=null)InvestorNotice(message:strings.equityCapitalFailed,tone:ShehnatCalloutTone.error),
           if(state.value!=null)...[
-            ShehnatFact(strings.equityCapitalBalanceAmount(usdFromCents(state.value!.balanceCents)),emphasis:true),
-            if(state.value!.items.isEmpty)ShehnatEmptyState(title:strings.equityCapitalNone,illustration:ShehnatArt.bank),
+            ShehnatPanel(illustration: ShehnatArt.bank, child: PortfolioRecordedFact(strings.equityCapitalBalanceAmount(usdFromCents(state.value!.balanceCents)), emphasis: true)),
+            if(state.value!.items.isEmpty)
+              if (state.value!.balanceCents == '0')
+                ShehnatEmptyState(title:strings.equityCapitalNone,illustration:ShehnatArt.bank)
+              else
+                const ShehnatCallout(message: 'No capital history entries were returned. The recorded balance above is not a history total.'),
             for(final row in state.value!.items)
-              ShehnatPanel(title:usdFromCents(row.amountCents),child:Column(
-                crossAxisAlignment:CrossAxisAlignment.start,
-                children:[Text(strings.equityCapitalKind(row.kind)),Text(strings.equityCapitalEffective(row.effectiveDate)),SelectableText(strings.equityCapitalReference(row.id))],
+              ShehnatPanel(child:Column(
+                crossAxisAlignment:CrossAxisAlignment.stretch,
+                children:[
+                  InvestorMoneyFact(label: strings.equityCapitalKind(row.kind), cents: row.amountCents, currency: 'USD'),
+                  Text(strings.equityCapitalEffective(row.effectiveDate)),
+                  Text('Recorded: ${row.recordedAt}'),
+                  SelectableText(strings.equityCapitalReference(row.id)),
+                ],
               )),
             if(state.value!.nextCursor!=null)ScreenButton(label:strings.equityCapitalLoadMore,onPressed:state.busy?null:()=>context.read<_CapitalCubit>().load(more:true)),
           ],

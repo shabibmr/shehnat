@@ -1,3 +1,5 @@
+import 'package:shehnat_investor/features/portfolio/presentation/recorded_investment_journey.dart';
+import 'package:shehnat_investor/widgets/investor_financial.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/money.dart';
@@ -73,13 +75,13 @@ class _EquityHistoryPanelState extends State<EquityHistoryPanel> {
           ],
         ),
         if (_from != null || _through != null || _reference.text.trim().isNotEmpty) ...[
-          ShehnatDataGrid(maxColumns:2,children:[ShehnatFact(strings.equityHistoryCount(selection.rows.length)),ShehnatFact(strings.equityHistoryAmount(usdFromCents(selection.totalCents)),emphasis:true)]),
+          ShehnatDataGrid(maxColumns:2,children:[ShehnatFact(strings.equityHistoryCount(selection.rows.length)),PortfolioRecordedFact(strings.equityHistoryAmount(usdFromCents(selection.totalCents)), emphasis: true)]),
           if (selection.rows.isEmpty) Text(strings.equityHistoryNoMatches),
         ],
         for (final row in selection.rows)
-          ShehnatPanel(title: usdFromCents(row.amountCents), illustration: ShehnatArt.documents, child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [ShehnatFact(row.postedAt), const SizedBox(height: 8), SelectableText(strings.equityDistributionReference(row.id)), SelectableText(strings.equityLedgerReference(row.journalId))],
+          ShehnatPanel(illustration: ShehnatArt.documents, child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [InvestorMoneyText(amount: usdFromCents(row.amountCents)), ShehnatFact(row.postedAt), const SizedBox(height: 8), SelectableText(strings.equityDistributionReference(row.id)), SelectableText(strings.equityLedgerReference(row.journalId))],
           )),
       ],
     );
