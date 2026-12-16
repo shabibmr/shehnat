@@ -276,3 +276,11 @@ Merged origin/main `67b95b16` into draft PR #131 at merge `85d608db`. Main alrea
 - `181_settlement_v11_general_financial_approval.sql` → `208_settlement_v11_general_financial_approval.sql` (blob `1fe5c4d36acec5bb33b30d71c63df93b85b647fa`)
 - `182_settlement_v11_atomic_execution.sql` → `209_settlement_v11_atomic_execution.sql` (blob `6e6572b509da791a8f7d9952f925286f720eafa1`)
 - `183_settlement_v11_scoped_writer_synchronization.sql` → `210_settlement_v11_scoped_writer_synchronization.sql` (blob `89a95064b1f926eb17ea1c4d57f0b8b7db767e4d`)
+
+## Owner Rulings Addendum (2026-12-16)
+Owner clarifications finalized in [Owner Decisions Register (2026-12-16)](../OWNER_DECISIONS_20261216.md) resolve the policy blockers tracked during Cycle 18 / A05 without altering any locked migration or disabled financial gate defaults:
+- **`D11` Completeness (`#10` `A05-D11`):** The 19 consolidated rules plus `A05 D1–D18` are complete for v1.1 implementation (no hidden extra rules; formal signed PDF follows before live launch).
+- **`D6` Uncapped Loss Beyond Capital (`#11` `A05-D6-CAP`):** Treasury absorbs excess loss directly without an automatic cap, subject to explicit Owner + Finance approval per case; Reserve Fund remains untouched.
+- **`D12` Sharia Adviser Sign-off (`#14` `A05-D12`):** Handled outside the software system — no in-system Sharia gate blocks engineering, staging, or PR `#147`.
+- **`D15` Emergency Pre-Completion Cancellation (`#13` `A05-D15-LEGAL`):** Preserve the Migration `054` 2-person (Finance + Owner) emergency cancellation and refund rule for pre-completion deals.
+- **`D1–D4`, `D5`, `D7–D9`, `D13`, `D14`, `D16–D18` (`#12`, `#15`, `#55`–`#58`):** All prior session rulings stand as recorded; buyer-default resales (`BE-20-R1`) are handled manually outside the app in v1 (`#22`); insurance/salvage recovery is split proportionally with fee only if overall profit, and Shareholder status changes apply only to future deals (`#23`).

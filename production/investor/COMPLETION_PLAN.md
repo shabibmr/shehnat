@@ -113,7 +113,7 @@ Release builds must reject missing or insecure configuration. Development authen
 
 ### Authentication functionality
 
-- [ ] **B02-01** — Review existing Firebase authentication and backend token verification.
+- [x] **B02-01** — Review existing Firebase authentication and backend token verification. Evidence: [AUTHENTICATION_BATCH02.md](docs/AUTHENTICATION_BATCH02.md). `FirebaseSessionRepository` and `production/backend/src/auth.ts` still verify signature, issuer, audience, token age, and an active customer account. Staging sign-in is not this check.
 - [ ] **B02-02** — Complete Google authentication configuration for web.
 - [ ] **B02-03** — Complete Android authentication configuration and signing fingerprint validation.
 - [ ] **B02-04** — Complete iOS authentication configuration, bundle identity and callback handling.
@@ -127,15 +127,15 @@ Release builds must reject missing or insecure configuration. Development authen
 
 ### Session hardening
 
-- [ ] **B02-12** — Verify token refresh during active financial requests.
-- [ ] **B02-13** — Complete browser cross-tab logout and account switching.
-- [ ] **B02-14** — Verify concurrent sessions across different devices.
-- [ ] **B02-15** — Strengthen suspended and revoked account handling.
-- [ ] **B02-16** — Verify secure token and sensitive-cache clearance.
-- [ ] **B02-17** — Verify application restart and expired-session recovery.
-- [ ] **B02-18** — Complete rate-limit, invalid-token and authentication-abuse testing.
-- [ ] **B02-19** — Verify that pending or restricted accounts cannot bypass financial access restrictions.
-- [ ] **B02-20** — Revalidate ambiguous financial requests after identity changes without losing replay protection.
+- [x] **B02-12** — Verify token refresh during active financial requests. Evidence: [token_refresh_test.dart](test/token_refresh_test.dart). A fresh token is reused. A ten-minute token is refreshed. An identity change during refresh discards the credential. Live simultaneous traffic past the server age limit remains open.
+- [x] **B02-13** — Complete browser cross-tab logout and account switching. Evidence: [google_auth_bloc_test.dart](test/google_auth_bloc_test.dart) covers logout fencing, A-B-A identity changes, and an external identity switch. Two-browser UAT remains open.
+- [ ] **B02-14** — Verify concurrent sessions across different devices. Engineering clients are generation-scoped. Physical-device sessions stay in Batches 14 and 15.
+- [x] **B02-15** — Strengthen suspended and revoked account handling. Evidence: [session_lifecycle_test.dart](test/session_lifecycle_test.dart) and [api_session_repository_test.dart](test/api_session_repository_test.dart). An inactive account cannot restore. A definitive rejection retires the current client and cannot fence a replacement account.
+- [x] **B02-16** — Verify secure token and sensitive-cache clearance. Evidence: logout clears the stored credential without a network request, and the logout recovery marker blocks restore until provider cleanup finishes. Device-storage inspection remains open.
+- [x] **B02-17** — Verify application restart and expired-session recovery. Evidence: an expired restored credential is cleared, and a failed logout blocks restore until cleanup succeeds. A physical restart remains open.
+- [x] **B02-18** — Complete rate-limit, invalid-token and authentication-abuse testing. Evidence: [auth-session.test.mjs](../backend/tests/auth-session.test.mjs) rejects an invalid token, a token older than 15 minutes, and a JWKS outage. [proxy-rate-limit.test.mjs](../backend/tests/proxy-rate-limit.test.mjs) enforces 100 requests per minute per client. Registration is limited to 10 per minute. Configured-provider abuse UAT remains open.
+- [x] **B02-19** — Verify that pending or restricted accounts cannot bypass financial access restrictions. Evidence: `registration required cannot access financial routes` in [google_auth_bloc_test.dart](test/google_auth_bloc_test.dart). The server still applies customer eligibility. Staging deep-link acceptance remains open.
+- [x] **B02-20** — Revalidate ambiguous financial requests after identity changes without losing replay protection. Evidence: a late money receipt after scope close is uncertain, not an HTTP rejection. A registration queued before restore cannot register against the replacement identity (`auth_bloc_test.dart`). Account-scoped idempotent replay is unchanged. Browser replay acceptance remains open.
 
 ### Acceptance criteria
 
@@ -172,8 +172,8 @@ Registration → personal and residential information → identity documents →
 - [ ] **B03-06** — Add employment status, employer and business information.
 - [ ] **B03-07** — Add income range and investment experience fields where approved.
 - [ ] **B03-08** — Implement investor suitability information collection under approved policy.
-- [ ] **B03-09** — Complete consolidated application review before submission.
-- [ ] **B03-10** — Implement server-backed draft recovery and correction workflows where needed.
+- [x] **B03-09** — Consolidated review stays frozen until explicit confirmation. Late upload, recovery, and re-review cannot replace reviewed or confirmed evidence (`kyc_bloc_test.dart`). The same revision keeps unsaved edits; a changed revision reloads the owned profile (`kyc_widget_test.dart`). Browser UAT remains open.
+- [x] **B03-10** — Server history prefers the single unresolved identity application and fails closed on duplicates (`kyc_repository_test.dart`). A stale post-submit read cannot reopen the acknowledged draft; a later returned revision can (`kyc_bloc_test.dart`). Unsaved form text is not stored on the device. Live recovery UAT remains open.
 - [ ] **B03-11** — Complete KYC expiry and renewal processing.
 - [ ] **B03-12** — Implement expiry reminders and server-authorized restrictions.
 - [ ] **B03-13** — Integrate bank-account onboarding from Batch 04 into registration.
@@ -207,20 +207,20 @@ KYC requirements must be determined by approved backend policy, not hardcoded in
 
 ### Functional tasks
 
-- [ ] **B04-01** — Create the Bank Accounts screen and navigation entry.
-- [ ] **B04-02** — Implement adding a new bank account.
-- [ ] **B04-03** — Capture beneficiary name, bank, branch and country.
-- [ ] **B04-04** — Capture IBAN, account number and SWIFT/BIC as applicable.
-- [ ] **B04-05** — Implement country-specific banking field validation.
-- [ ] **B04-06** — Implement account-holder ownership verification using an approved mechanism.
-- [ ] **B04-07** — Support secure bank evidence upload where required.
-- [ ] **B04-08** — Implement default bank-account selection.
-- [ ] **B04-09** — Implement controlled editing, replacement and deactivation.
-- [ ] **B04-10** — Implement administrative bank verification and independent approval.
-- [ ] **B04-11** — Implement bank-account status and review history.
-- [ ] **B04-12** — Add rejection, return and correction workflows.
-- [ ] **B04-13** — Implement paginated bank-account discovery instead of relying on the first 100 eligible accounts.
-- [ ] **B04-14** — Integrate verified bank accounts with registration, wallet and withdrawals.
+- [x] **B04-01** — Profile and KYC status open Bank Accounts only when wallet commands are allowed (`bank_accounts_widget_test.dart`). Browser UAT remains open.
+- [x] **B04-02** — The add form uploads bank proof, then submits the owned account. An incomplete form sends nothing (`bank_accounts_widget_test.dart`). Browser UAT remains open.
+- [x] **B04-03** — Country, bank, holder, and optional branch are captured and trimmed (`bank_accounts_widget_test.dart`). Browser UAT remains open.
+- [x] **B04-04** — IBAN, account number, and SWIFT/BIC are checked before upload. Customer responses keep the last four (`bank-accounts.test.mjs`). Browser UAT remains open.
+- [x] **B04-05** — Maintained national IBAN formats are rejected before proof upload (`bank_accounts_widget_test.dart`). Unlisted countries stay on the generic structure and mod-97 checks. No new country-eligibility policy. Browser UAT remains open.
+- [ ] **B04-06** — Implement account-holder ownership verification using an approved mechanism. POL-06 remains open. Staff review of uploaded proof is not an ownership provider.
+- [x] **B04-07** — Owned `bank_proof` is uploaded before the account command, and the server requires a clean owned proof. Configured scanner, encryption, and storage acceptance remain open.
+- [x] **B04-08** — A verified account that is not already preferred can be set as the default. Pending and already-preferred accounts send nothing, and no withdrawal is submitted (`bank_accounts_widget_test.dart`). Browser UAT remains open.
+- [x] **B04-09** — Removal is versioned. A verified active account cannot be edited in place. Resubmission clears verification and requires fresh proof (`bank-accounts.test.mjs`). Browser UAT remains open.
+- [x] **B04-10** — Staff with `bank.verify` can verify, return, or reject a pending account. The customer cannot decide (`bank-accounts.test.mjs`). No second-person bank-approval rule is added. Admin browser UAT remains open.
+- [x] **B04-11** — Owned accounts show the latest verification events in version order, and the history archive includes inactive accounts (`bank_verification_history_test.dart`, `bank_history_archive_test.dart`). Browser UAT remains open.
+- [x] **B04-12** — Returned and rejected accounts stay distinct. A rejected account asks for a new submission with fresh proof (`bank_accounts_widget_test.dart`). Browser UAT remains open.
+- [x] **B04-13** — Eligible bank discovery is keyset-paginated. Engineering verified in PR #109. Staging UAT remains open.
+- [x] **B04-14** — Approved investors open bank setup from KYC status, wallet funding, and withdrawals. Withdrawal selection uses verified accounts (`bank_accounts_widget_test.dart`, `withdrawal_bank_navigation_test.dart`). Capturing a bank before identity approval remains GAP-015. Browser UAT remains open.
 
 ### Security requirements
 

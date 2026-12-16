@@ -174,7 +174,7 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
     child: BlocProvider<AuthBloc>.value(
       value: _auth,
       child: BlocProvider<AccessBloc>.value(value:_access,child: MaterialApp.router(
-        title: 'Shehnat',
+        title: InvestorStrings.of(context).shehnat,
         localizationsDelegates: const [InvestorStrings.delegate],
         supportedLocales: const [Locale('en')],
         theme: shehnatTheme(),

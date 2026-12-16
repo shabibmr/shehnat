@@ -11,7 +11,7 @@ This is the consolidated engineering backlog, not a production release certifica
 ## Delivery scope and milestones
 - [x] Document management-level scope for Investor App and Deal Broker App (iOS, Android, web), Admin App (web).
 - [x] Document internal ledger wallet/escrow, Sharia-compliant operating context and separate financial rules specification.
-- [ ] P0 Confirm mapping of business Deal Broker to manager role and exact responsibilities.
+- [x] P0 Confirm mapping of business Deal Broker to manager role and exact responsibilities. *(Confirmed 2026-12-16: Deal Broker maps to `manager`/`company` in API/DB with split v1 scope; see [Owner Decisions Register](docs/production/OWNER_DECISIONS_20261216.md).)*
 - [ ] P0 Deliver and obtain acceptance for Investor App, minimal Admin and minimal Deal Broker by 15 December 2026 (target, not achieved).
 - [ ] P0 Deliver and obtain acceptance for complete Deal Broker and Admin by 31 December 2026 (target, not achieved).
 - [ ] Reconfirm delivery scope and dates against actual readiness; no live financial operation merely to meet schedule.
@@ -292,15 +292,14 @@ The Admin web app (`production/admin`, branch `feat/admin-web-scaffold`) and its
 Interim route until a payment gateway is ready: two-person approval, off by default. Detail: [task list](docs/production/financial-engine/MANUAL_BANK_TASKS.md).
 
 - [x] Decision and task list ([ADR 0025](docs/adr/0025-manual-bank-money-movement.md)).
-- [x] P0 MB-10–13 Party bank accounts, verification, receiving account and screens — built and tested locally on `feat/manual-bank-accounts`; not merged or deployed ([plan](docs/production/financial-engine/BANK_ACCOUNTS_PLAN.md)).
-- [x] P0 MB-20–21, 30–31 Manual Top-up (money in) — built and tested locally on `feat/manual-bank-accounts`; switch off, not merged or deployed.
-- [x] P0 MB-22, 32 Manual Withdrawal payout (money out) — built and tested locally on `feat/manual-bank-accounts`; switches off, not merged or deployed.
-- [x] P1 MB-23, 33 Reversals — built and tested locally on `feat/manual-bank-accounts`; not merged or deployed.
-- [x] P1 MB-36 Deal Broker Wallet history and Withdrawal screens — built and tested locally on `feat/manual-bank-accounts`; not merged or deployed.
-- [x] P0 MB-40–45 Acceptance tests — pass locally on `feat/manual-bank-accounts`; CI not run.
+- [x] P0 MB-10–13 Party bank accounts, verification, receiving account and screens — recorded built/tested on `feat/manual-bank-accounts`; branch integrated into main; no staging acceptance or deployment claimed ([plan](docs/production/financial-engine/BANK_ACCOUNTS_PLAN.md)).
+- [x] P0 MB-20–21, 30–31 Manual Top-up (money in) — recorded built/tested on `feat/manual-bank-accounts`; branch integrated into main; switch off, no staging acceptance or deployment claimed.
+- [x] P0 MB-22, 32 Manual Withdrawal payout (money out) — recorded built/tested on `feat/manual-bank-accounts`; branch integrated into main; switches off, no staging acceptance or deployment claimed.
+- [x] P1 MB-23, 33 Reversals — recorded built/tested on `feat/manual-bank-accounts`; branch integrated into main; no staging acceptance or deployment claimed.
+- [x] P1 MB-36 Deal Broker Wallet history and Withdrawal screens — recorded built/tested on `feat/manual-bank-accounts`; branch integrated into main; no staging acceptance or deployment claimed.
+- [x] P0 MB-40–45 Acceptance tests — recorded local acceptance on `feat/manual-bank-accounts`; branch is ancestor of main, but individual exact-head test acceptance not independently revalidated in this reconciliation.
 - [ ] P0 MB-46 Staging run and daily bank-to-ledger reconciliation.
-- [ ] P0 MB-02 Legal confirmation on holding client funds before real money.
-
+- [ ] P0 MB-02 Legal confirmation on holding client funds before real money. *(2026-12-16 owner ruling: handled outside the system and does not block engineering or staging; company USD receiving account per MB-03 kept configurable and seeded synthetically on staging — see [Owner Decisions Register](docs/production/OWNER_DECISIONS_20261216.md).)*
 ## Reference
 - [Business requirements](business-req/BUSINESS_REQUIREMENTS.md)
 - [Production documentation](docs/production/README.md)
@@ -508,7 +507,7 @@ Original titles BE-01–29 recovered from prior project discussion on 10 Decembe
 
 | ID | Original title | Status | Evidence / remaining |
 |---|---|---|---|
-| BE-01 | Staging security and authentication | Partial | config.ts/server.ts; #65 pending, MFA/UAT |
+| BE-01 | Staging security and authentication | Partial | Main config/server/db enforce deployed verified TLS, restricted runtime and LISTEN_HOST; staff MFA and staging acceptance remain. |
 | BE-02 | IAM and user administration | Implemented slice | 047; staff-iam tests; actual provisioning acceptance |
 | BE-03 | Approval engine completion | Implemented slice | 037/043/049; approval-lifecycle tests; complete cross-domain acceptance |
 | BE-04 | Investor registration and KYC | Implemented slice | 027/041/048/058; restricted-onboarding and evidence tests; #64 UAT |
@@ -521,23 +520,23 @@ Original titles BE-01–29 recovered from prior project discussion on 10 Decembe
 | BE-11 | Treasury funding completion | Merged gated slice | 015/026/039/052; restricted-treasury tests; stale requests acceptance |
 | BE-12 | Shareholder management and deposit waivers | Merged gated slice | 053/059/062/063; #55 five passed above; policy/UAT |
 | BE-13 | Listing cancellation and refunds | Implemented gated slice | 054/063; exact refund and source reconciliation; edge cases open |
-| BE-14 | Withdrawal and approval engine | Implemented gated slice | 055; #70 reviewed destination and UI pending; payout absent |
+| BE-14 | Withdrawal and approval engine | Merged gated manual payout slice | Manual bank and issue #136 fix are ancestors of main; MB-02/03/46, external provider and operational acceptance remain. |
 | BE-15 | Shipment execution and step management | Merged gated slice | 056 #47 three passed above; remaining evidence/concurrency |
 | BE-16 | Expense management and approvals | Merged gated slice | 057 #48 three passed above; 061/064 extensions |
 | BE-17 | Sales invoices and receipt management | Merged gated slice | 060 #52 three passed above; #67 command acceptance |
 | BE-18 | Escrow and proceeds utilization | Merged gated slice | 061 #54 three passed above; #67 workbench |
-| BE-19 | Live shipment plan amendments | Draft / numbering changed | Original scope #58; later BE-19 treasury overrun #57 merged 064 |
-| BE-20 | Incident, loss and write-off management | Partial — authorized scope separation | #58 gated amendment/incident/zero-recovery/preflight candidate requires fresh CI; BE-20-R1–R5 policy and implementation, staging UAT remain open |
-| BE-21 | Settlement calculation and approval | Partial — authorized scope separation | Gated reference calculation, evidence and diagnostic review integrated in PR #86 candidate; BE-21-R1/R2 outstanding; 007 draft guard retained |
-| BE-22 | Profit distribution and ledger posting | Partial — authorized scope separation | Exact-cent allocation and journal preview/revalidation integrated in PR #86 candidate; BE-22-R1/R2 outstanding; no posting adapter enabled |
-| BE-23 | Notifications and background workers | Partial — authorized scope separation | Scoped in-app worker and withdrawal notice acceptance in PR #86 candidate; BE-23-R1/R2 outstanding; no external provider or production worker activation |
-| BE-24 | Dashboards and reporting APIs | Partial — authorized scope separation | Bounded reporting and export API foundations in PR #86 candidate; BE-24-R1/R2 outstanding; no production processor activation |
-| BE-25 | External payment integration adapters | Open | #69 readiness only; #70 hold only; provider undecided |
-| BE-26 | Database backup, restore and migration management | Open | validate.sh fresh only; upgrade/restore acceptance missing |
-| BE-27 | Dependency security and reproducible builds | Partial | #60 five passed above; vulnerability scans/pinning pending |
-| BE-28 | Monitoring, logging and alerting | Partial | app.ts health endpoints; operations acceptance absent |
+| BE-19 | Live shipment plan amendments | Merged gated slices; numbering alias retained | #57 treasury overrun and #58 amendment implementation integrated; preserve original requirement wording and BE-20 residuals. |
+| BE-20 | Incident, loss and write-off management | Partial — merged foundation; unmerged recovery | #58 integrated; #131 first-recovery candidate unmerged; all BE-20-R1–R5 remain open. |
+| BE-21 | Settlement calculation and approval | Partial — merged foundation; unmerged #131 | Batches 1–3 integrated; 171/173/174/181 preparation and approval candidate unmerged; BE-21-R1/R2 remain. |
+| BE-22 | Profit distribution and ledger posting | Partial — merged foundation; unmerged #131 | 175–183 gated execution/recovery/retention candidates unmerged; BE-22-R1/R2 remain. |
+| BE-23 | Notifications and background workers | Partial — merged foundation | Batches 1–3 integrated; BE-23-R1/R2 remaining event coverage, external delivery, consent and worker supervision. |
+| BE-24 | Dashboards and reporting APIs | Partial — merged foundation | Batches 1–3 integrated; BE-24-R1/R2 reporting, retention and workload acceptance remain. |
+| BE-25 | External payment integration adapters | Partial — manual bank integrated; external provider pending | Manual bank and #136 fix integrated; real provider, webhooks and BE-25-R1/R2 remain. |
+| BE-26 | Database backup, restore and migration management | Partial — engineering foundations | Batch 2–3 integrated; deployed inventory and operator restore acceptance remain, BE-26-R1/R2. |
+| BE-27 | Dependency security and reproducible builds | Partial — merged foundations | Batches 2–3 integrated; installed artifact evidence retained; provenance and BE-27-R1 remain. |
+| BE-28 | Monitoring, logging and alerting | Partial — merged foundations | Batches 2–3 integrated; queue metrics foundations; production exporter, alert and supervision acceptance remain. |
 | BE-29 | Performance, concurrency and security testing | Partial | DB explicit race scripts and restricted tests; combined/load/penetration pending |
-| BE-30 | Financial reconciliation and release validation | Partial — authorized scope separation | Noncertifying diagnostics and immutable history in PR #86 candidate; BE-30-R1/R2 outstanding; no release certification |
+| BE-30 | Financial reconciliation and release validation | Partial — merged diagnostics; unmerged #131 | Reconciliation and command outcome candidate in #131; BE-30-R1/R2 remain open. No release certification. |
 | BE-31 | Production infrastructure and deployment | Open | Production secrets, network, verified TLS, restricted roles, backup/restore and approved deployment |
 | BE-32 | Final UAT and release acceptance | Open | Actual authorized staging UAT, signed acceptance and release prerequisites |
 
@@ -720,11 +719,11 @@ Engineering evidence: 93725193 all nine PR workflows plus isolated demo passed. 
 Source-only candidate status; five original branches retained. This records cross-branch work, not merged main or engineering acceptance. No test execution, pipeline invocation, deployment, live migration or financial activation.
 | Workstream | Verified candidate head | Authored scope | Remaining |
 |---|---|---|---|
-| BE-22 | bc6b26f899a85840affa49a522734f29a8f1d28d | Exact posting preview, draft revalidation, BE-21 examined aggregate evidence binding | Durable freeze, full journal/amendment source, approved policy and posting command |
-| BE-25 | 5c799bd5008abde72840ce67dfb30f2a2d7d9630 | Immutable diagnostics, verified-envelope composition, read-only payment lifecycle reconciliation | Real provider and webhook attestation, exact journal reconciliation, approved state transitions |
-| BE-28 | 028e089d64410aa8dc9b1ed2a09791f58e705299 | HTTP/readiness, pool/transaction counters and worker telemetry adapter | Wire BE-23, backlog/age/dead-letter metrics, exporter and alerts |
+| BE-22 | bc6b26f899a85840affa49a522734f29a8f1d28d | Partial — merged foundation; unmerged #131 | 175–183 gated execution/recovery/retention candidates unmerged; BE-22-R1/R2 remain. |
+| BE-25 | 5c799bd5008abde72840ce67dfb30f2a2d7d9630 | Partial — manual bank integrated; external provider pending | Manual bank and #136 fix integrated; real provider, webhooks and BE-25-R1/R2 remain. |
+| BE-28 | 028e089d64410aa8dc9b1ed2a09791f58e705299 | Partial — merged foundations | Batches 2–3 integrated; queue metrics foundations; production exporter, alert and supervision acceptance remain. |
 | Common services | 6fd56637f43e6576a8bd381066e8fd569c49031d | Legal consent and receipt validation, operator publication candidate, idempotent wrappers and customer-scoped participant comment POST | Staff and read comment APIs, legal administration HTTP and policy, audit/notification integration |
-| BE-27 | 15b125941fcb6ea67a22915ce2a9b0453667acb4 | Strict dependency inventory and CycloneDX 1.5 lockfile projection | Schema validation, actual installed/OS inventory, verified pins, audit and provenance |
+| BE-27 | 15b125941fcb6ea67a22915ce2a9b0453667acb4 | Partial — merged foundations | Batches 2–3 integrated; installed artifact evidence retained; provenance and BE-27-R1 remain. |
 - [ ] P0 Reconcile BE-21 078/083/092 and BE-23 worker contracts; preserve migration history, transaction and runtime privilege safeguards.
 - [ ] P0 Coordinate 096–101 and all other provisional migrations with actual applied inventory; 100 and 101 have no collision in inspected active backend/Admin/Broker branches, not a formal reservation or live verification.
 - [ ] P0 Confirm financial and legal policies, provider, required consent and publication authority. Keep all financial gates closed; legal administration operator-only.
@@ -879,6 +878,10 @@ BE-26-R2 remains open: 39 numbered receipts exactly match main through 039; 000 
 ## Group 02 — concurrent main synchronization
 Main advanced to `fb53f3b7e55062322ac883d33949c2e02fb0bfa6` during Group 02; two new append-only migration files (146 and 147) increase inventory to 118, of which 78 lack matches against the previously observed staging receipts. The 39 exact numbered receipts and 000 discrepancy remain unchanged in the original snapshot; re-query immediately before any authorized migration. Preserve all concurrent backend and proxy changes, including `TRUST_PROXY_HOPS=2` and host X-Forwarded-For overwrite. The historical 039 upgrade test accepts later appended migrations, not altered historical files. Corrected generated shell quoting and added syntax check before running the upgrade suite. CI for the synchronized candidate is required; no live changes or task closure.
 
+
+## Backend reconciliation checkpoint — 2026-12-14
+
+Reviewed pinned main `67b95b1614e17571d1515af1156a52a76ef47afa`. See [Backend reconciliation register](docs/production/BACKEND-RECONCILIATION-20261214.md) for all 32 parent IDs, 25 preserved residual IDs, manual bank entries, branch inventory, comparison coverage, exact evidence and remaining Groups 05–17. This is a partial evidence checkpoint, not a completed audit: 165 existing inventory entries, 52 ancestor comparisons, 30 divergent comparisons, two earlier ahead comparisons requiring head refresh, one baseline, 80 inventory-only entries. Nine legacy migration SQL equivalence checks establish reuse, not full semantic/test equivalence. PR #131 remains unmerged and is the owner of overlapping settlement implementation (171–183); coordinate #124 149/150/170 and #121 184/185. Cycle 18 records LRC 30/30, LRA 7/7 and RDC 6/8 scoped acceptance; four parents remain open. Manual bank branch and issue #136 fix are ancestors of main; MB-02/03/46 remain open. Main prior exact-head 11 push workflows passed; #131 earlier snapshot had 8 successful, 3 running and native workflow 49207121313 failed; refresh and inspect jobs before acceptance. All 25 residuals, original task IDs, prior evidence, policies, migrations, original branches, consolidated browser acceptance and staging UAT retained. No newly checked historical item, financial activation, deployment, live migration or merge.
 
 ## Backend Batch 4 — cycle 1 development checkpoint (2026-12-14)
 Dedicated draft workstream from 174b49daf43d644f2f591adf1506d5f930677170. Initial reconciliation and operator-only settlement source/allocation/journal structural diagnostics (BE-21-R2/BE-30-R1); no trusted proposal, posting, certification or application dependency closure. All 25 residuals remain open. See [scoped register and dependency plan](docs/production/BACKEND-BATCH4-FINANCIAL-COMPLETION.md). Tests authored; fresh acceptance pending. No new migration, API change, privileged grant, financial activation, deployment or live migration.
@@ -1132,3 +1135,14 @@ Merged origin/main `67b95b16` into draft PR #131 at merge `85d608db`. Main alrea
 - `181_settlement_v11_general_financial_approval.sql` → `208_settlement_v11_general_financial_approval.sql` (blob `1fe5c4d36acec5bb33b30d71c63df93b85b647fa`)
 - `182_settlement_v11_atomic_execution.sql` → `209_settlement_v11_atomic_execution.sql` (blob `6e6572b509da791a8f7d9952f925286f720eafa1`)
 - `183_settlement_v11_scoped_writer_synchronization.sql` → `210_settlement_v11_scoped_writer_synchronization.sql` (blob `89a95064b1f926eb17ea1c4d57f0b8b7db767e4d`)
+
+---
+
+## Owner Decisions Register (2026-12-16)
+All 59 pending owner policy, scope, financial, PR-wave, and staging decisions were finalized on 2026-12-16 and recorded in [Owner Decisions Register (2026-12-16)](docs/production/OWNER_DECISIONS_20261216.md) (baseline `main` commit `9a471f7e`). Engineering tasks remain checked (`[x]`) only when implemented and verified in CI; policy approval does not mark unbuilt items complete.
+
+Key launch rulings now governing remaining implementation and release waves:
+- **V1 launch scope (`POL-18`, `#24`, `#25`, `#44`):** Full Investor + Admin + Split Deal Broker v1 scope (Shareholder shipment settlement `#147`, PDF receipts, Email/FCM Push, Manual Bank Top-up/Withdrawal per `ADR 0025`). Investor **Equity tab stays read-only for v1**; automated Payment Gateway moves to Phase 2; Deal Broker app covers Onboarding, Listing Submission, Counter-Offers, and Deposit/Wallet in v1 while Admin Ops records shipment progress, expenses, and sales (`DBR-050–085` moves to Phase 2).
+- **Financial & legal boundaries (`#10`–`#23`):** `SHEHNAT-FBR-001 v1.1` (19 items + `A05 D1–D18`) stands complete for v1.1 build; uncapped loss beyond capital goes directly to Treasury with Owner + Finance approval; Migration `054` 2-person emergency cancel/refund stands; Sharia mandate (`A05 D12`) and legal client-funds confirmation (`MB-02`) are handled outside the system; company USD receiving account (`MB-03`) stays configurable (synthetic on staging); no minimum or maximum deposit limit and exact `bank_reference` reuse allowed after reversal (`IBD-M2`); buyer-default resales (`BE-20-R1`) handled manually outside the app in v1.
+- **Auth, UX & Localization (`#26`–`#43`):** Google Sign-In + Email/Password (with forgot-password) at launch (`POL-01`); 7-day compliance validity + manual sanctions lookup note (`ADM-037-038`); English-only at v1 launch (Arabic RTL Phase 2); React Admin web portal retained; authoritative brand tokens stored in [docs/design-system/](docs/design-system/README.md).
+- **CI, Staging & Governance (`#01`–`#09`, `#45`–`#54`):** Manual `main` merge control (`GH-BRANCH-PROT`); temporary staging MFA bypass retained during development with Identity Platform TOTP enabled at final pre-launch freeze (`STG-06-MFA`); clean staging DB rebuild from migrations (`000`–`219+`); Web staging verified across Admin, Investor, and Deal Broker prior to native store signing.
