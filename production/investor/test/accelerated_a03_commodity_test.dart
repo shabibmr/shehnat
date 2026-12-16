@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'information_assertions.dart';
 
 import 'participation_fixtures.dart';
 import 'participation_test.dart' show start, reveal;
@@ -19,7 +20,7 @@ void main() {
     router.go('/shipments/$fixtureListingId');
     await tester.pumpAndSettle();
     await reveal(tester, find.text('Commodity details'));
-    expect(find.text('Product category reference · food'), findsOneWidget);
+    expectMetric(tester, 'Product category reference', 'food', count: 1);
     expect(find.text('Approved item descriptions, quantities and measurement units are not available in the current investor disclosure.'), findsOneWidget);
     expect(f.postedKeys, isEmpty);
   });

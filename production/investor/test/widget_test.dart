@@ -5,6 +5,7 @@ import 'participation_test.dart' show reveal;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/app.dart';
 import 'package:shehnat_investor/features/authentication/domain/repositories/session_repository.dart';
 
@@ -84,7 +85,10 @@ void main() {
 
     await _openTab(tester, 'Shipments');
     expect(find.byKey(const Key('screen-SHP-01')), findsOneWidget);
-    await tester.tap(find.text('View opportunity'));
+    await Scrollable.ensureVisible(tester.element(find.text('View opportunity')), alignment: .5);
+    await tester.pumpAndSettle();
+    expect(find.text('View opportunity').hitTestable(), findsOneWidget);
+    await tester.tap(find.text('View opportunity').hitTestable());
     await _settle(tester);
     expect(find.byKey(const Key('screen-SHP-03')), findsOneWidget);
     await reveal(tester, find.text('Review participation'));
@@ -147,10 +151,13 @@ void main() {
     await _settle(tester);
     expect(find.byKey(const Key('screen-EQ-01')), findsOneWidget);
     expect(find.text('No posted shareholder distributions'), findsOneWidget);
+    await reveal(tester, find.text('Capital balance and history'));
     await tester.tap(find.text('Capital balance and history'));
     await _settle(tester);
     expect(find.byKey(const Key('screen-EQ-04')), findsOneWidget);
-    expect(find.text('Recorded capital balance: \$7500.00'), findsOneWidget);
+    final capital = tester.widget<ShehnatSummaryCard>(find.byType(ShehnatSummaryCard));
+    expect(capital.primary.label, 'Recorded capital balance');
+    expect(capital.primary.value, r'$7500.00');
     expect(find.text('-\$2500.00'), findsOneWidget);
     await tester.pageBack();
     await _settle(tester);

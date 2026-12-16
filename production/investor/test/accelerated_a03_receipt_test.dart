@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_investor/participation/submission.dart';
 
@@ -13,7 +14,11 @@ void main() {
     await click(tester, 'Confirm contribution');
     await reveal(tester, find.text('Submitted review revision: version-1', findRichText: true));
     expect(find.text('Submitted rule: listing_settlement · revision 1', findRichText: true), findsOneWidget);
-    expect(find.text('Contribution reference: contribution-1', findRichText: true), findsOneWidget);
+    final card = tester.widget<ShehnatReceiptCard>(find.byType(ShehnatReceiptCard));
+    expect(card.referenceLabel, 'Contribution reference');
+    expect(card.reference, 'contribution-1');
+    expect(find.descendant(of: find.byType(ShehnatReceiptCard),
+      matching: find.text('contribution-1', findRichText: true)), findsOneWidget);
     expect(find.text('These are the references sent with the saved request, not a separate server-issued legal agreement receipt.'), findsOneWidget);
     expect(f.writes, 1);
   });

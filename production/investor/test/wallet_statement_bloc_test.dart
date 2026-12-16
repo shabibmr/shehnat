@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'information_assertions.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shehnat_investor/api/api_client.dart';
@@ -299,7 +300,7 @@ void main() {
     await tester.tap(find.text('Transaction details'));
     await tester.pumpAndSettle();
     expect(find.text('Wallet debit'), findsOneWidget);
-    expect(find.text('Ledger code · funding'), findsOneWidget);
+    expectMetric(tester, 'Ledger code', 'funding', count: 1);
     expect(find.text('Journal reference · ${id(3)}'), findsOneWidget);
     bloc.add(const WalletStatementFilterChanged(direction: 'credit'));
     await tester.pumpAndSettle();

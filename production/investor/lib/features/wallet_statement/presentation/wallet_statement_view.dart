@@ -257,7 +257,7 @@ class _JournalDetails extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final copy = InvestorStrings.of(context);
-    return ExpansionTile(
+    return Material(type: MaterialType.transparency, child: ExpansionTile(
       title: Text(copy.journalDetails),
       expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -270,6 +270,6 @@ class _JournalDetails extends StatelessWidget {
         SelectableText(copy.journalReference(item.id)),
         Text(copy.journalScope, style: Theme.of(context).textTheme.bodySmall),
       ],
-    );
+    ));
   }
 }
