@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/features/authentication/domain/repositories/session_repository.dart';
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_bloc.dart';
@@ -68,7 +69,11 @@ void main() {
         await tester.pumpWidget(frame(repo, bloc, page, mint: mint, scale: 2,
           direction: TextDirection.rtl));
         await tester.pumpAndSettle();
-        final google = find.text(const InvestorStrings().continueWithGoogle);
+        final google = find.text(
+          page is LoginPage
+              ? const InvestorStrings().signInWithGoogle
+              : const InvestorStrings().continueWithGoogle,
+        );
         await tester.ensureVisible(google);
         await tester.pumpAndSettle();
         expect(google.hitTestable(), findsOneWidget);
@@ -87,6 +92,81 @@ void main() {
         }
       }
     }
+  });
+
+
+  testWidgets('minimal login retains original logo and exactly two normal actions', (tester) async {
+    final repo = RegistrationRepo()..uid = null;
+    final bloc = AuthBloc(repo)..add(const AuthRestoreRequested());
+    addTearDown(repo.changes.close);
+    addTearDown(bloc.close);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    for (final mint in [false, true]) {
+      for (final size in [const Size(320, 640), const Size(390, 844), const Size(1440, 900)]) {
+        tester.view.physicalSize = size;
+        await tester.pumpWidget(frame(repo, bloc, const LoginPage(),
+          mint: mint, scale: 2, direction: TextDirection.rtl));
+        await tester.pumpAndSettle();
+        expect(find.byType(ShehnatLogo), findsOneWidget);
+        expect(find.byType(ShehnatIllustration), findsNothing);
+        expect(find.byType(TextField), findsNothing);
+        expect(find.text(const InvestorStrings().authReturnToWelcome), findsNothing);
+        final google = find.byKey(const Key('login-google'));
+        final create = find.byKey(const Key('login-create-account'));
+        expect(google, findsOneWidget);
+        expect(create, findsOneWidget);
+        expect(tester.widget<OutlinedButton>(google).onPressed, isNotNull);
+        expect(tester.widget<FilledButton>(create).onPressed, isNotNull);
+        await tester.ensureVisible(google);
+        await tester.pumpAndSettle();
+        expect(google.hitTestable(), findsOneWidget);
+        await tester.ensureVisible(create);
+        await tester.pumpAndSettle();
+        expect(create.hitTestable(), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      }
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('minimal login Google action keeps cancellation safe and create account opens registration', (tester) async {
+    final repo = RegistrationRepo()..uid = null;
+    final bloc = AuthBloc(repo)..add(const AuthRestoreRequested());
+    addTearDown(repo.changes.close);
+    addTearDown(bloc.close);
+    final router = GoRouter(initialLocation: '/login', routes: [
+      GoRoute(path: '/login', builder: (_, _) => const LoginPage()),
+      GoRoute(path: '/register', builder: (_, _) => const RegisterPage()),
+    ]);
+    addTearDown(router.dispose);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(RepositoryProvider<SessionRepository>.value(
+      value: repo,
+      child: BlocProvider<AuthBloc>.value(
+        value: bloc,
+        child: MaterialApp.router(
+          theme: shehnatTheme(),
+          localizationsDelegates: const [InvestorStrings.delegate],
+          routerConfig: router,
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    repo.failure = const GoogleSignInCancelled();
+    await tester.tap(find.byKey(const Key('login-google')));
+    await tester.pumpAndSettle();
+    expect(bloc.state, isA<AuthSignedOut>());
+    expect(find.byKey(const Key('login-auth-error')), findsNothing);
+    expect(router.routeInformationProvider.value.uri.path, '/login');
+    await tester.tap(find.byKey(const Key('login-create-account')));
+    await tester.pumpAndSettle();
+    expect(router.routeInformationProvider.value.uri.path, '/register');
+    expect(find.byType(RegisterPage), findsOneWidget);
+    expect(repo.calls, 0);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('Google cancellation returns to safe welcome without raw provider error', (tester) async {

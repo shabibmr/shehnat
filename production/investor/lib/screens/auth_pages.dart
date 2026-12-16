@@ -60,13 +60,18 @@ class _SessionNotice extends StatelessWidget {
 /// keyboards, and accessibility text sizes.
 class _AuthViewport extends StatelessWidget {
   const _AuthViewport({required this.screenId, required this.introduction,
-    required this.actions});
+    required this.actions, this.minimalLogin = false});
   final String screenId;
   final Widget introduction, actions;
+  final bool minimalLogin;
 
   @override
   Widget build(BuildContext context) => Scaffold(
     key: Key('screen-$screenId'),
+    backgroundColor: minimalLogin &&
+            Theme.of(context).brightness == Brightness.light
+        ? ShehnatTokens.of(context).surface
+        : null,
     body: SafeArea(child: LayoutBuilder(builder: (context, bounds) {
       const padding = 16.0;
       final minimum = bounds.maxHeight > padding * 2
@@ -76,10 +81,12 @@ class _AuthViewport extends StatelessWidget {
         child: Center(child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: 480, minHeight: minimum),
           child: Column(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            mainAxisAlignment: minimalLogin
+                ? MainAxisAlignment.spaceEvenly
+                : MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Center(child: ShehnatLogo(width: 160)),
+              Center(child: ShehnatLogo(width: minimalLogin ? 224 : 160)),
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 child: introduction,
@@ -151,46 +158,236 @@ class WelcomePage extends StatelessWidget {
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
+
   @override
-  State<LoginPage> createState()=>_LoginPageState();
+  State<LoginPage> createState() => _LoginPageState();
 }
+
 class _LoginPageState extends State<LoginPage> {
-  final _credential=TextEditingController();
+  final _credential = TextEditingController();
+
   @override
-  void dispose(){_credential.dispose();super.dispose();}
-  @override
-  Widget build(BuildContext context){
-    final state=context.watch<AuthBloc>().state;
-    final copy=InvestorStrings.of(context);
-    final methods=AuthEntryCapabilities.forRepository(context.read<SessionRepository>(),allowDevelopment:devTokenEnabled);
-    final locked=_locked(state);
-    return _AuthViewport(screenId: 'AUTH-03',
-      introduction: Column(children: [
-        const ShehnatIllustration(ShehnatArt.verification, size: 136),
-        Semantics(header: true, child: Text(copy.screenTitle('AUTH-03'),
-          textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineSmall)),
-        const SizedBox(height: 8),
-        Text(methods.development ? copy.developmentSignInUseA
-          : methods.google ? copy.screenPurpose('AUTH-03') : copy.authUnavailable,
-          textAlign: TextAlign.center),
-      ]),
-      actions: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children:[
-        _SessionNotice(state,'login-auth-error'),
-        if(methods.google)ScreenButton(label:copy.continueWithGoogle,onPressed:locked?null:()=>context.read<AuthBloc>().add(const AuthGoogleRequested())),
-        if(methods.development)...[
-          TextField(key:const Key('dev-token'),controller:_credential,enabled:!locked,
-            obscureText:true,autocorrect:false,enableSuggestions:false,
-            decoration:InputDecoration(labelText:copy.accessToken)),
-          ScreenButton(label:copy.continueLabel,onPressed:locked?null:(){
-            final value=_credential.text;
-            _credential.clear();
-            FocusScope.of(context).unfocus();
-            context.read<AuthBloc>().add(AuthCredentialSubmitted(value));
-          }),
-        ],
-        ScreenButton(label:copy.authReturnToWelcome,variant:ShehnatButtonVariant.secondary,onPressed:locked?null:()=>context.go('/welcome')),
-      ]));
+  void dispose() {
+    _credential.dispose();
+    super.dispose();
   }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<AuthBloc>().state;
+    final copy = InvestorStrings.of(context);
+    final methods = AuthEntryCapabilities.forRepository(
+      context.read<SessionRepository>(),
+      allowDevelopment: devTokenEnabled,
+    );
+    final locked = _locked(state);
+    final text = Theme.of(context).textTheme;
+    return _AuthViewport(
+      screenId: 'AUTH-03',
+      minimalLogin: true,
+      introduction: Column(
+        children: [
+          Semantics(
+            header: true,
+            child: Text(
+              methods.google ? copy.welcomeTitle : copy.screenTitle('AUTH-03'),
+              textAlign: TextAlign.center,
+              style: text.headlineSmall,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            methods.development
+                ? copy.developmentSignInUseA
+                : methods.google
+                ? copy.screenPurpose('AUTH-03')
+                : copy.authUnavailable,
+            textAlign: TextAlign.center,
+            style: text.bodyMedium?.copyWith(
+              color: ShehnatTokens.of(context).inkMuted,
+            ),
+          ),
+        ],
+      ),
+      actions: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _SessionNotice(state, 'login-auth-error'),
+          if (methods.google)
+            OutlinedButton(
+              key: const Key('login-google'),
+              onPressed: locked
+                  ? null
+                  : () => context.read<AuthBloc>().add(
+                      const AuthGoogleRequested(),
+                    ),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(48, 56),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
+                backgroundColor: ShehnatTokens.of(context).surface,
+                foregroundColor: ShehnatTokens.of(context).ink,
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const ExcludeSemantics(
+                    child: SizedBox.square(
+                      dimension: 24,
+                      child: CustomPaint(painter: _GoogleMark()),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Flexible(
+                    child: Text(
+                      copy.signInWithGoogle,
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (methods.registration) ...[
+            const SizedBox(height: 16),
+            FilledButton(
+              key: const Key('login-create-account'),
+              onPressed: locked ? null : () => context.push('/register'),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(48, 56),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const ExcludeSemantics(
+                    child: Icon(Icons.person_add_alt_1_outlined),
+                  ),
+                  const SizedBox(width: 12),
+                  Flexible(
+                    child: Text(
+                      copy.createAccount,
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          if (methods.development) ...[
+            TextField(
+              key: const Key('dev-token'),
+              controller: _credential,
+              enabled: !locked,
+              obscureText: true,
+              autocorrect: false,
+              enableSuggestions: false,
+              decoration: InputDecoration(labelText: copy.accessToken),
+            ),
+            ScreenButton(
+              label: copy.continueLabel,
+              onPressed: locked
+                  ? null
+                  : () {
+                      final value = _credential.text;
+                      _credential.clear();
+                      FocusScope.of(context).unfocus();
+                      context.read<AuthBloc>().add(
+                        AuthCredentialSubmitted(value),
+                      );
+                    },
+            ),
+          ],
+          // A provider with registration has exactly the two normal actions.
+          // Retain a way out for debug and unavailable-provider states.
+          if (!methods.registration)
+            ScreenButton(
+              label: copy.authReturnToWelcome,
+              variant: ShehnatButtonVariant.secondary,
+              onPressed: locked ? null : () => context.go('/welcome'),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Background-free four-colour Google mark. Vector paths keep the icon sharp
+/// at different pixel densities without adding a runtime or asset dependency.
+class _GoogleMark extends CustomPainter {
+  const _GoogleMark();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 48, size.height / 48);
+    void draw(Path path, int color) {
+      canvas.drawPath(path, Paint()..color = Color(color));
+    }
+
+    draw(
+      Path()
+        ..moveTo(46.98, 24.55)
+        ..cubicTo(46.98, 22.98, 46.83, 21.46, 46.6, 20)
+        ..lineTo(24, 20)
+        ..lineTo(24, 29.02)
+        ..lineTo(36.94, 29.02)
+        ..cubicTo(36.36, 31.98, 34.74, 34.5, 32.25, 36.2)
+        ..lineTo(32.25, 42.18)
+        ..lineTo(39.93, 42.18)
+        ..cubicTo(44.43, 38.03, 46.98, 31.92, 46.98, 24.55)
+        ..close(),
+      0xFF4285F4,
+    );
+    draw(
+      Path()
+        ..moveTo(24, 48)
+        ..cubicTo(30.48, 48, 35.92, 45.87, 39.9, 42.18)
+        ..lineTo(32.22, 36.2)
+        ..cubicTo(30.09, 37.62, 27.37, 38.47, 24, 38.47)
+        ..cubicTo(17.74, 38.47, 12.43, 34.25, 10.53, 28.56)
+        ..lineTo(2.62, 28.56)
+        ..lineTo(2.62, 34.71)
+        ..cubicTo(6.56, 42.59, 14.67, 48, 24, 48)
+        ..close(),
+      0xFF34A853,
+    );
+    draw(
+      Path()
+        ..moveTo(10.53, 28.56)
+        ..cubicTo(10.05, 27.13, 9.77, 25.61, 9.77, 24)
+        ..cubicTo(9.77, 22.39, 10.05, 20.87, 10.53, 19.44)
+        ..lineTo(10.53, 13.29)
+        ..lineTo(2.62, 13.29)
+        ..cubicTo(0.98, 16.56, 0, 20.18, 0, 24)
+        ..cubicTo(0, 27.82, 0.98, 31.44, 2.62, 34.71)
+        ..lineTo(10.53, 28.56)
+        ..close(),
+      0xFFFBBC05,
+    );
+    draw(
+      Path()
+        ..moveTo(24, 9.53)
+        ..cubicTo(27.56, 9.53, 30.74, 10.76, 33.26, 13.17)
+        ..lineTo(40.2, 6.23)
+        ..cubicTo(35.98, 2.31, 30.48, 0, 24, 0)
+        ..cubicTo(14.67, 0, 6.56, 5.41, 2.62, 13.29)
+        ..lineTo(10.53, 19.44)
+        ..cubicTo(12.43, 13.75, 17.74, 9.53, 24, 9.53)
+        ..close(),
+      0xFFEA4335,
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _GoogleMark oldDelegate) => false;
 }
 
 class RegisterPage extends StatelessWidget {
