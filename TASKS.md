@@ -1132,3 +1132,6 @@ Merged origin/main `67b95b16` into draft PR #131 at merge `85d608db`. Main alrea
 - `181_settlement_v11_general_financial_approval.sql` → `208_settlement_v11_general_financial_approval.sql` (blob `1fe5c4d36acec5bb33b30d71c63df93b85b647fa`)
 - `182_settlement_v11_atomic_execution.sql` → `209_settlement_v11_atomic_execution.sql` (blob `6e6572b509da791a8f7d9952f925286f720eafa1`)
 - `183_settlement_v11_scoped_writer_synchronization.sql` → `210_settlement_v11_scoped_writer_synchronization.sql` (blob `89a95064b1f926eb17ea1c4d57f0b8b7db767e4d`)
+
+## A-05 owner decisions recorded (2026-12-16)
+Owner decisions D1 to D18 for A-05 (settlement and financial engine) are recorded in [docs/production/settlement/A05-OWNER-DECISIONS.md](docs/production/settlement/A05-OWNER-DECISIONS.md). They answer the late-recovery, refund, retention, loss-beyond-capital, active-listing-transition and shareholder-floor policy approvals listed as outstanding in the BE-20 section above. The 2026-12-16 owner questionnaire (PR #168, `docs/production/OWNER_DECISIONS_20261216.md`) is newer: it updated D6 and superseded D11, D12 and D15. D13 (related-party comparison documents and independent reviewer) is still open. Implementation steps are in [A05-COMPLETION-PLAN.md](docs/production/settlement/A05-COMPLETION-PLAN.md). Documentation only: no migration, deployment or gate change.
