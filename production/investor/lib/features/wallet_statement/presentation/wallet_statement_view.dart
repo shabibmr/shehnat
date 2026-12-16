@@ -139,8 +139,8 @@ class _WalletStatementViewState extends State<WalletStatementView> {
           ShehnatCallout(message:InvestorStrings.of(context).theFileIsTheServer),
           if(_exportError!=null)InvestorNotice(message:_exportError!),
           Wrap(spacing:12,runSpacing:8,children:[
-            ShehnatButton(label:InvestorStrings.of(context).downloadCsv,variant:ShehnatButtonVariant.secondary,onPressed:_saving?null:()=>_download('csv')),
-            ShehnatButton(label:InvestorStrings.of(context).downloadPdf,variant:ShehnatButtonVariant.secondary,onPressed:_saving?null:()=>_download('pdf')),
+            ShehnatButton(label:InvestorStrings.of(context).downloadCsv,illustration:ShehnatArt.documents,variant:ShehnatButtonVariant.secondary,onPressed:_saving?null:()=>_download('csv')),
+            ShehnatButton(label:InvestorStrings.of(context).downloadPdf,illustration:ShehnatArt.documents,variant:ShehnatButtonVariant.secondary,onPressed:_saving?null:()=>_download('pdf')),
           ]),
         ],
         if(widget.onExport!=null&&state.statementExportBlocked)
@@ -151,7 +151,7 @@ class _WalletStatementViewState extends State<WalletStatementView> {
           ShehnatButton(label: InvestorStrings.of(context).retry, onPressed: () => widget.bloc.add(const WalletStatementRefreshRequested())),
         ],
         if (!state.loading && state.error == null && state.items.isEmpty)
-          ShehnatEmptyState(title: state.filtered ? InvestorStrings.of(context).noMatchingTransactions : InvestorStrings.of(context).noRecordedWalletActivity),
+          ShehnatEmptyState(illustration: ShehnatArt.wallet, title: state.filtered ? InvestorStrings.of(context).noMatchingTransactions : InvestorStrings.of(context).noRecordedWalletActivity),
         for (final item in state.items) ...[
           _PostedWalletRow(item: item),
           _JournalDetails(key: ObjectKey(item), item: item),
@@ -202,7 +202,7 @@ class RecentWalletActivityView extends StatelessWidget {
                   onPressed: () => bloc.add(const WalletStatementRefreshRequested()),
                 ),
               ] else if (state.items.isEmpty)
-                ShehnatEmptyState(title: InvestorStrings.of(context).noRecordedWalletActivity)
+                ShehnatEmptyState(illustration: ShehnatArt.wallet, title: InvestorStrings.of(context).noRecordedWalletActivity)
               else
                 for (final item in state.items) _PostedWalletRow(item: item),
               ShehnatButton(

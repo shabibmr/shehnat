@@ -32,3 +32,7 @@ The dedicated `Investor manual-test visual and engineering evidence` workflow us
 ## SHEHNAT Dimensions — 2.5D illustration adoption
 
 Original transparent SVG artwork and equivalent dependency-free native vector geometry are retained in shehnat_ui. Investor welcome, quick actions, wallet KPI, shipment cards/details and all five bottom/rail destinations use the illustrations. No photos or raster backgrounds are added. Original logo and evidence records remain untouched. Financial amounts, status and eligibility remain textual and authoritative; illustrations are decorative only. Selected navigation retains its indicator and labels, disabled shortcuts retain null callbacks. This is a candidate pending exact-head analysis, widget tests and screenshot review.
+
+### Expanded Dimensions adoption
+
+The original SVG/native geometry cargo illustration includes refined rail, bridge windows, antenna and container ribs. Optional decorative artwork now extends the shared standard button, empty-state and Investor purpose panel. Explicit integrations cover KYC, bank accounts, wallet funding/withdrawals, documents, notifications, profile shortcuts, participation review, statement downloads and portfolio/transaction empty states. Existing callback conditions, copy, routes, loading indicator and semantic financial status remain intact. The new widget regression checks illustrated standard button loading/disabled behavior and empty-state copy. No approved screenshot baseline is implied.

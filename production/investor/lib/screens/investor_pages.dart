@@ -59,7 +59,7 @@ class _KycStatusView extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               StatusLine(label: InvestorStrings.of(context).identityVerification(registrationStatusLabel(value.party.kycStatus))),
-              if (value.applications.isEmpty) Text(InvestorStrings.of(context).noIdentityApplicationHasBeen),
+              if (value.applications.isEmpty) ShehnatEmptyState(title:InvestorStrings.of(context).noIdentityApplicationHasBeen,illustration:ShehnatArt.verification),
               for (final item in value.applications) ...[
                 const SizedBox(height: 12),
                 Text(InvestorStrings.of(context).applicationRevision('${item.currentRevision}')),
@@ -74,7 +74,7 @@ class _KycStatusView extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         if(context.watch<AccessBloc>().state.canOpenWalletCommands)
-          ScreenButton(label:InvestorStrings.of(context).setUpVerifiedBankAccounts,onPressed:()=>context.push('/profile/bank-accounts')),
+          ScreenButton(label:InvestorStrings.of(context).setUpVerifiedBankAccounts,illustration:ShehnatArt.bank,onPressed:()=>context.push('/profile/bank-accounts')),
         ScreenButton(label: InvestorStrings.of(context).refreshStatus, onPressed: () {
           context.read<ReadBloc<RegistrationStates>>().add(const ReadRequested());
           context.read<AccessBloc>().add(const AccessRefreshRequested());
@@ -105,9 +105,9 @@ class ProfilePage extends StatelessWidget {
         const ShehnatPanel(child: ProfileDetails()),
         const SizedBox(height: ShehnatSpace.space2),
         if(context.watch<AccessBloc>().state.canOpenWalletCommands)
-          ScreenButton(label:InvestorStrings.of(context).bankAccounts,onPressed:()=>context.push('/profile/bank-accounts')),
-        ScreenButton(label:InvestorStrings.of(context).notifications,onPressed:()=>context.push('/profile/notifications')),
-        ScreenButton(label:InvestorStrings.of(context).myDocuments,onPressed:()=>context.push('/profile/documents')),
+          ScreenButton(label:InvestorStrings.of(context).bankAccounts,illustration:ShehnatArt.bank,onPressed:()=>context.push('/profile/bank-accounts')),
+        ScreenButton(label:InvestorStrings.of(context).notifications,illustration:ShehnatArt.notification,onPressed:()=>context.push('/profile/notifications')),
+        ScreenButton(label:InvestorStrings.of(context).myDocuments,illustration:ShehnatArt.documents,onPressed:()=>context.push('/profile/documents')),
         const SizedBox(height: 12),
         ScreenButton(
           label: InvestorStrings.of(context).kycDocuments,

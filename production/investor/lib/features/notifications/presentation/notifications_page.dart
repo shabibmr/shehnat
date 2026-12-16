@@ -16,7 +16,7 @@ class NotificationsPage extends StatelessWidget {
     final api=context.watch<InvestorApi>();
     final auth=context.read<AuthBloc>();
     final session=auth.state;
-    if(session is! AuthAuthenticated)return ScaffoldPage(screenId:'PROF-NOTIF',title:InvestorStrings.of(context).notifications,purpose:InvestorStrings.of(context).signInToContinue);
+    if(session is! AuthAuthenticated)return ScaffoldPage(illustration:ShehnatArt.notification,screenId:'PROF-NOTIF',title:InvestorStrings.of(context).notifications,purpose:InvestorStrings.of(context).signInToContinue);
     return BlocProvider<InboxCubit>(
       key:ObjectKey(api),
       create:(_)=>InboxCubit(api,current:()=>auth.isCurrentSession(session.account))..refresh(),
@@ -31,7 +31,7 @@ class _InboxView extends StatelessWidget {
   Widget build(BuildContext context)=>BlocBuilder<InboxCubit,InboxState>(
     builder:(context,state){
       final cubit=context.read<InboxCubit>();
-      return ScaffoldPage(screenId:'PROF-NOTIF',title:InvestorStrings.of(context).notifications,
+      return ScaffoldPage(illustration:ShehnatArt.notification,screenId:'PROF-NOTIF',title:InvestorStrings.of(context).notifications,
         purpose:InvestorStrings.of(context).yourDeliveredInAppAccount,
         children:[
           Semantics(liveRegion:true,child:Text(state.unreadCount==null?InvestorStrings.of(context).unreadCountUnavailable:InvestorStrings.of(context).unread(state.unreadCount!))),
@@ -41,7 +41,7 @@ class _InboxView extends StatelessWidget {
           if(state.loading||state.busy)const InvestorLoading(showLabel:false),
           if(state.error!=null)InvestorNotice(message:state.error!,tone:ShehnatCalloutTone.error),
           if(!state.loading&&state.error==null&&state.items.isEmpty)
-            ShehnatEmptyState(title:state.unreadOnly?InvestorStrings.of(context).noUnreadNotifications:InvestorStrings.of(context).noNotifications),
+            ShehnatEmptyState(title:state.unreadOnly?InvestorStrings.of(context).noUnreadNotifications:InvestorStrings.of(context).noNotifications,illustration:ShehnatArt.notification),
           for(final item in state.items)
             Padding(key:ValueKey(item.id),padding:const EdgeInsets.only(bottom:12),child:ShehnatPanel(
               title:item.label,

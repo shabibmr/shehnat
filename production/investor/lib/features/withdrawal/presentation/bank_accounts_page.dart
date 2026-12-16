@@ -42,6 +42,7 @@ class BankAccountsPage extends StatelessWidget {
           builder: (context, state) {
             final cubit = context.read<BankAccountsCubit>();
             return ScaffoldPage(
+              illustration: ShehnatArt.bank,
               screenId: screen.id,
               title: InvestorStrings.of(context).screenTitle(screen.id),
               purpose: InvestorStrings.of(context).screenPurpose(screen.id),
@@ -50,7 +51,7 @@ class BankAccountsPage extends StatelessWidget {
                       if (state.busy) const InvestorLoading(showLabel: false),
                       if (state.message != null) InvestorNotice(message: state.message!),
                       if (state.loadFailed) InvestorNotice(message: InvestorStrings.of(context).unableToLoadBankAccounts,tone:ShehnatCalloutTone.error),
-                      if (!state.busy && !state.loadFailed && state.accounts.isEmpty) ShehnatEmptyState(title:InvestorStrings.of(context).noBankAccountsAddedYet),
+                      if (!state.busy && !state.loadFailed && state.accounts.isEmpty) ShehnatEmptyState(title:InvestorStrings.of(context).noBankAccountsAddedYet,illustration:ShehnatArt.bank),
                       for (final account in state.accounts)...[
                         ListTile(
                           title: Text(account.bankName),
@@ -226,10 +227,10 @@ class _AddAccountFormState extends State<_AddAccountForm> {
       _field(_number, InvestorStrings.of(context).accountNumberIfThereIs, 50),
       _field(_swift, 'SWIFT/BIC', 20),
       if (_proof != null) Text(InvestorStrings.of(context).proof(_proof!.name)),
-      ScreenButton(label: InvestorStrings.of(context).chooseBankProof, onPressed: _busy ? null : _pick),
+      ScreenButton(label: InvestorStrings.of(context).chooseBankProof, illustration: ShehnatArt.documents, onPressed: _busy ? null : _pick),
       Text(InvestorStrings.of(context).aRecentBankStatementOr),
       if (_error != null) InvestorNotice(message: _error!),
-      ScreenButton(label: InvestorStrings.of(context).submitForVerification, onPressed: _busy ? null : _submit),
+      ScreenButton(label: InvestorStrings.of(context).submitForVerification, illustration: ShehnatArt.documents, onPressed: _busy ? null : _submit),
     ],
   );
 }

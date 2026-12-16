@@ -122,7 +122,7 @@ class _KycFormState extends State<_KycForm> {
       final review=state.review;
       final countries=snapshot?.countries??const <KycCountry>[];
       final ids=countries.map((c)=>c.id).toSet();
-      return ScaffoldPage(screenId:screen.id,title:InvestorStrings.of(context).screenTitle(screen.id),purpose:InvestorStrings.of(context).screenPurpose(screen.id),children:[
+      return ScaffoldPage(illustration:ShehnatArt.verification,screenId:screen.id,title:InvestorStrings.of(context).screenTitle(screen.id),purpose:InvestorStrings.of(context).screenPurpose(screen.id),children:[
         if(state.busy||_picking)const InvestorLoading(showLabel:false),
         if(state.error!=null)Semantics(liveRegion:true,child:Text(state.error!,key:const Key('kyc-error'))),
         if(state.confirmed&&app!=null)...[
@@ -138,7 +138,7 @@ class _KycFormState extends State<_KycForm> {
           KycReviewComments(key:ValueKey((widget.api,app.id,app.version)),api:widget.api,
             applicationId:app.id,isCurrent:widget.isCurrent),
         if(snapshot!=null&&app==null)
-          ScreenButton(label:InvestorStrings.of(context).startIdentityVerification,onPressed:enabled?()=>context.read<KycBloc>().add(const KycCreate()):null),
+          ScreenButton(label:InvestorStrings.of(context).startIdentityVerification,illustration:ShehnatArt.verification,onPressed:enabled?()=>context.read<KycBloc>().add(const KycCreate()):null),
         if(app!=null&&!app.canSubmit)Text(registrationActionMessage(app)),
         if(snapshot!=null&&app?.canSubmit==true&&!state.confirmed&&review==null)...[
           _field('firstName',InvestorStrings.of(context).firstName,editable),_field('lastName',InvestorStrings.of(context).lastName,editable),
@@ -175,7 +175,7 @@ class _KycFormState extends State<_KycForm> {
                 value:state.accepted.contains(doc.id),onChanged:editable?(v)=>context.read<KycBloc>().add(KycConsentChanged(doc.id,v??false)):null),
             ],
           ]else Text(InvestorStrings.of(context).legalDocumentsUnavailableBlocked),
-          ScreenButton(label:InvestorStrings.of(context).reviewIdentityVerification,onPressed:editable&&snapshot.legal.ready?
+          ScreenButton(label:InvestorStrings.of(context).reviewIdentityVerification,illustration:ShehnatArt.documents,onPressed:editable&&snapshot.legal.ready?
             ()=>context.read<KycBloc>().add(KycReviewRequested(KycDraft({for(final e in _fields.entries)e.key:e.value.text},_nationality,_residence,_idType))):null),
         ],
         if(snapshot!=null&&review!=null&&app?.canSubmit==true&&!state.confirmed)...[
@@ -195,7 +195,7 @@ class _KycFormState extends State<_KycForm> {
           for(final doc in snapshot.legal.items)
             Text(InvestorStrings.of(context).revisionAccepted(doc.title, '${doc.revision}')),
           ScreenButton(label:InvestorStrings.of(context).editApplication,onPressed:enabled?()=>context.read<KycBloc>().add(const KycReviewCancelled()):null),
-          ScreenButton(label:InvestorStrings.of(context).submitIdentityVerification,onPressed:enabled?()=>context.read<KycBloc>().add(const KycSubmit()):null),
+          ScreenButton(label:InvestorStrings.of(context).submitIdentityVerification,illustration:ShehnatArt.documents,onPressed:enabled?()=>context.read<KycBloc>().add(const KycSubmit()):null),
         ],
         ScreenButton(label:InvestorStrings.of(context).refreshVerificationStatus,onPressed:state.busy||_picking||!widget.isCurrent()?null:()=>context.read<KycBloc>().add(const KycLoad())),
       ]);

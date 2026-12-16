@@ -759,7 +759,7 @@ class ShipmentDetailPage extends StatelessWidget {
           ),
           _gap,
           ShehnatButton(
-            label: InvestorStrings.of(c).reviewParticipation,
+            label: InvestorStrings.of(c).reviewParticipation, illustration: ShehnatArt.portfolio,
             onPressed:
                 d.status == 'live' &&
                     BigInt.parse(d.remainingCents) > BigInt.zero
@@ -1128,7 +1128,7 @@ class _InvestState extends State<_InvestForm> {
                         ),
                         _gap,
                         ShehnatButton(
-                          label: InvestorStrings.of(context).reviewContribution,
+                          label: InvestorStrings.of(context).reviewContribution, illustration: ShehnatArt.portfolio,
                           onPressed: canReview
                               ? () {
                                   if (_form.currentState!.validate()) {
@@ -1671,7 +1671,7 @@ class WalletPage extends StatelessWidget {
         ),
         _gap,
         ShehnatButton(
-          label: InvestorStrings.of(c).addFunds,
+          label: InvestorStrings.of(c).addFunds, illustration: ShehnatArt.addFunds,
           onPressed: c.watch<AccessBloc>().state.canOpenWalletCommands
               ? () => c.push('/wallet/add')
               : null,
@@ -1679,7 +1679,7 @@ class WalletPage extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         ShehnatButton(
-          label: InvestorStrings.of(c).withdraw,
+          label: InvestorStrings.of(c).withdraw, illustration: ShehnatArt.withdraw,
           onPressed: c.watch<AccessBloc>().state.canOpenWalletCommands
               ? () => c.push('/wallet/withdraw')
               : null,

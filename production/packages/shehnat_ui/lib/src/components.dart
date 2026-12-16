@@ -15,8 +15,10 @@ class ShehnatButton extends StatelessWidget {
     required this.onPressed,
     this.variant = ShehnatButtonVariant.primary,
     this.loading = false,
+    this.illustration,
   });
   final String label;
+  final ShehnatArt? illustration;
   final VoidCallback? onPressed;
   final ShehnatButtonVariant variant;
   final bool loading;
@@ -84,7 +86,9 @@ class ShehnatButton extends StatelessWidget {
               SizedBox.square(
                 dimension: 16,
                 child: CircularProgressIndicator(strokeWidth: 2, color: t.ink),
-              ),
+              )
+            else if (illustration != null)
+              ShehnatIllustration(illustration!, size: 32, enabled: active),
             Text(
               loading ? '$label — loading' : label,
               textAlign: TextAlign.center,
@@ -606,21 +610,22 @@ class ShehnatEmptyState extends StatelessWidget {
     required this.title,
     this.body,
     this.action,
+    this.illustration,
   });
   final String title;
   final String? body;
   final Widget? action;
+  final ShehnatArt? illustration;
   @override
   Widget build(BuildContext c) => Padding(
     padding: const EdgeInsets.all(24),
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(
-          Icons.inbox_outlined,
-          size: 32,
-          color: ShehnatTokens.of(c).primary,
-        ),
+        if (illustration == null)
+          Icon(Icons.inbox_outlined, size: 32, color: ShehnatTokens.of(c).primary)
+        else
+          ShehnatIllustration(illustration!, size: 72),
         const SizedBox(height: 16),
         Text(
           title,

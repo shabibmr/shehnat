@@ -78,7 +78,7 @@ class PostedSettlementView extends StatelessWidget {
           const SizedBox(height: 8),
           ShehnatCallout(message: copy.postedHistoryScope),
           if (returns.items.isEmpty)
-            ShehnatEmptyState(title: InvestorStrings.of(context).noPostedSettlements),
+            ShehnatEmptyState(title: InvestorStrings.of(context).noPostedSettlements, illustration: ShehnatArt.portfolio),
           for (final row in returns.items)
             Padding(
               padding: const EdgeInsets.only(bottom: 16),

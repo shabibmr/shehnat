@@ -19,7 +19,7 @@ class DocumentInventoryPage extends StatelessWidget {
     final auth=context.read<AuthBloc>();
     final session=context.watch<AuthBloc>().state;
     if(session is! AuthAuthenticated||!auth.isCurrentSession(session.account)) {
-      return ScaffoldPage(screenId:'PROF-DOCS',title:InvestorStrings().myDocuments2,purpose:'Sign in to continue.');
+      return ScaffoldPage(screenId:'PROF-DOCS',illustration:ShehnatArt.documents,title:InvestorStrings().myDocuments2,purpose:'Sign in to continue.');
     }
     return BlocProvider<ReadBloc<DocumentInventory>>(
       key:ObjectKey(api),
@@ -40,7 +40,7 @@ class _InventoryViewState extends State<_InventoryView> {
   @override
   Widget build(BuildContext context)=>BlocBuilder<ReadBloc<DocumentInventory>,ReadState<DocumentInventory>>(
     builder:(context,state)=>ScaffoldPage(
-      screenId:'PROF-DOCS',title:InvestorStrings().myDocuments2,
+      screenId:'PROF-DOCS',illustration:ShehnatArt.documents,title:InvestorStrings().myDocuments2,
       purpose:'Recorded documents belonging to your account. File retrieval and verification evidence are not provided by this inventory.',
       children:[
         ScreenButton(label:InvestorStrings().refreshDocuments,onPressed:state is ReadLoading<DocumentInventory>?null:(){
@@ -62,7 +62,7 @@ class _InventoryViewState extends State<_InventoryView> {
                 onChanged:(selection)=>setState(()=>category=selection==''?null:selection),
               ),
               if(value.matching(value.categories.contains(category)?category:null).isEmpty)
-                ShehnatEmptyState(title:InvestorStrings().noMatchingRecordedDocuments),
+                ShehnatEmptyState(title:InvestorStrings().noMatchingRecordedDocuments,illustration:ShehnatArt.documents),
               for(final item in value.matching(value.categories.contains(category)?category:null))
                 ExpansionTile(key:ValueKey(item.id),title:Text(item.documentType.replaceAll('_',' ')),
                   subtitle:Text(InvestorStrings().recordedStatus(item.status)),

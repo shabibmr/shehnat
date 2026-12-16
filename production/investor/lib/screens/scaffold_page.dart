@@ -9,12 +9,14 @@ class ScaffoldPage extends StatelessWidget {
     required this.title,
     required this.purpose,
     this.children = const [],
+    this.illustration,
   });
 
   final String screenId;
   final String title;
   final String purpose;
   final List<Widget> children;
+  final ShehnatArt? illustration;
 
   @override
   Widget build(BuildContext context) {
@@ -28,7 +30,16 @@ class ScaffoldPage extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             ShehnatPanel(
-              child: Text(purpose, style: text.bodyLarge),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  if (illustration != null) ...[
+                    ShehnatIllustration(illustration!, size: 64),
+                    const SizedBox(width: ShehnatSpace.space2),
+                  ],
+                  Expanded(child: Text(purpose, style: text.bodyLarge)),
+                ],
+              ),
             ),
             const SizedBox(height: ShehnatSpace.space3),
             ...children,
@@ -45,11 +56,13 @@ class ScreenButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.variant = ShehnatButtonVariant.primary,
+    this.illustration,
   });
 
   final String label;
   final VoidCallback? onPressed;
   final ShehnatButtonVariant variant;
+  final ShehnatArt? illustration;
 
   @override
   Widget build(BuildContext context) {
@@ -61,6 +74,7 @@ class ScreenButton extends StatelessWidget {
           label: label,
           onPressed: onPressed,
           variant: variant,
+          illustration: illustration,
         ),
       ),
     );

@@ -38,7 +38,7 @@ class AddFundsPage extends StatelessWidget {
         !allowed ||
         !auth.isCurrentSession(session.account)) {
       return ScaffoldPage(
-        screenId: 'WAL-02',
+        screenId: 'WAL-02', illustration: ShehnatArt.addFunds,
         title: InvestorStrings.of(context).addFunds,
         purpose: InvestorStrings.of(context).verifiedInvestorAccessIsRequired,
       );
@@ -90,7 +90,7 @@ class _TopUpView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ScaffoldPage(
-    screenId: 'WAL-02',
+    screenId: 'WAL-02', illustration: ShehnatArt.addFunds,
     title: InvestorStrings.of(context).addFunds,
     purpose: InvestorStrings.of(context).aTransferRequestDoesNot,
     children: current()
@@ -137,7 +137,7 @@ class _TopUpView extends StatelessWidget {
                   ),
             ),
             ScreenButton(
-              label: InvestorStrings.of(context).manageBankAccounts,
+              label: InvestorStrings.of(context).manageBankAccounts, illustration: ShehnatArt.bank,
               onPressed: () {
                 if (!current()) return;
                 context.go('/profile/bank-accounts');
@@ -163,7 +163,7 @@ class _TopUpView extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       if (value.items.isEmpty)
-                        ShehnatEmptyState(title: InvestorStrings.of(context).noPaymentRequests),
+                        ShehnatEmptyState(title: InvestorStrings.of(context).noPaymentRequests, illustration: ShehnatArt.addFunds),
                       for (final item in value.items)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 12),
@@ -236,7 +236,7 @@ class _TopUpView extends StatelessWidget {
               },
             ),
             ScreenButton(
-              label: InvestorStrings.of(context).returnToWallet,
+              label: InvestorStrings.of(context).returnToWallet, illustration: ShehnatArt.wallet,
               onPressed: () {
                 if (!current()) return;
                 refreshWallet();
@@ -350,7 +350,7 @@ class _AmountFormState extends State<_AmountForm> {
         ),
       ),
       ScreenButton(
-        label: InvestorStrings.of(context).getTransferReference,
+        label: InvestorStrings.of(context).getTransferReference, illustration: ShehnatArt.addFunds,
         onPressed: widget.busy
             ? null
             : () {
@@ -486,7 +486,7 @@ class _ProofButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ScreenButton(
-    label: InvestorStrings.of(context).uploadTransferProof,
+    label: InvestorStrings.of(context).uploadTransferProof, illustration: ShehnatArt.documents,
     onPressed: busy ? null : () => _pick(context),
   );
 }

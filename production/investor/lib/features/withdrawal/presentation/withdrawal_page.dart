@@ -22,7 +22,7 @@ class WithdrawPage extends StatelessWidget {
     final auth=context.read<AuthBloc>();
     final access=context.read<AccessBloc>();
     final session=auth.state;
-    if(session is! AuthAuthenticated)return ScaffoldPage(screenId:'WAL-05',title:InvestorStrings.of(context).withdraw,purpose:InvestorStrings.of(context).signInToContinue);
+    if(session is! AuthAuthenticated)return ScaffoldPage(illustration:ShehnatArt.withdraw,screenId:'WAL-05',title:InvestorStrings.of(context).withdraw,purpose:InvestorStrings.of(context).signInToContinue);
     return BlocProvider<WithdrawalCubit>(
       key:ObjectKey(api),
       create:(_)=>WithdrawalCubit(api,session.account.accountId,context.read<WithdrawalStore?>()??const SecureWithdrawalStore(),
@@ -72,25 +72,25 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
         final bank=_bank==null?data?.options.preferredBank:
           data?.options.banks.where((b)=>b.id==_bank?.id&&b.version==_bank?.version).firstOrNull;
         final canRequest=data!=null&&data.canRequest&&context.watch<AccessBloc>().state.canOpenWalletCommands;
-        return ScaffoldPage(screenId:'WAL-05',title:InvestorStrings.of(context).withdraw,
+        return ScaffoldPage(illustration:ShehnatArt.withdraw,screenId:'WAL-05',title:InvestorStrings.of(context).withdraw,
           purpose:InvestorStrings.of(context).requestAnInternalWithdrawalHold,
           children:[
             if(state.busy)const InvestorLoading(showLabel:false),
             if(state.error!=null)InvestorNotice(message:state.error!,tone:ShehnatCalloutTone.error),
             if(state.receipt!=null)...[
               ShehnatCallout(lead:InvestorStrings.of(context).requestRecorded,message:InvestorStrings.of(context).referenceStatusNoExternalPayout(state.receipt!.id, state.receipt!.status)),
-              ScreenButton(label:InvestorStrings.of(context).returnToWallet,onPressed:()=>context.go('/wallet')),
+              ScreenButton(label:InvestorStrings.of(context).returnToWallet,illustration:ShehnatArt.wallet,onPressed:()=>context.go('/wallet')),
             ]else if(state.intent!=null)...[
               ShehnatCallout(lead:InvestorStrings.of(context).savedWithdrawalRequest,message:InvestorStrings.of(context).bankReferenceResolveThisRequest(usdFromCents(state.intent!.amountCents), state.intent!.bankId)),
               ScreenButton(label:InvestorStrings.of(context).checkRecordedOutcome,onPressed:state.busy?null:cubit.recoverRecorded),
-              ScreenButton(label:InvestorStrings.of(context).retrySavedRequest,onPressed:state.busy?null:()=>cubit.confirm()),
+              ScreenButton(label:InvestorStrings.of(context).retrySavedRequest,illustration:ShehnatArt.withdraw,onPressed:state.busy?null:()=>cubit.confirm()),
             ]else if(data!=null)...[
               Text(InvestorStrings.of(context).availableBalance(usdFromCents(data.wallet.walletBalanceCents))),
               if(!data.options.enabled)ShehnatCallout(message:InvestorStrings.of(context).withdrawalRequestsAreDisabledBy,tone:ShehnatCalloutTone.attention),
               if(data.wallet.withdrawalRestricted)ShehnatCallout(message:InvestorStrings.of(context).yourAccountHasAWithdrawal,tone:ShehnatCalloutTone.attention),
               if(data.options.banks.isEmpty)...[
                 ShehnatCallout(message:InvestorStrings.of(context).noEligibleVerifiedBankAccount),
-                ScreenButton(label:InvestorStrings.of(context).manageBankAccounts,
+                ScreenButton(label:InvestorStrings.of(context).manageBankAccounts,illustration:ShehnatArt.bank,
                   onPressed:state.busy||!context.watch<AccessBloc>().state.canOpenWalletCommands?null:(){
                     if(context.read<AccessBloc>().state.canOpenWalletCommands&&cubit.current()){
                       context.go('/profile/bank-accounts');
@@ -106,12 +106,12 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
               TextField(controller:_amount,enabled:canRequest&&!state.busy,
                 keyboardType:const TextInputType.numberWithOptions(decimal:true),
                 decoration:InputDecoration(labelText:InvestorStrings.of(context).amountUsd)),
-              ScreenButton(label:InvestorStrings.of(context).reviewRequest,onPressed:canRequest&&!state.busy&&bank!=null?()=>_review(cubit,data,bank):null),
+              ScreenButton(label:InvestorStrings.of(context).reviewRequest,illustration:ShehnatArt.withdraw,onPressed:canRequest&&!state.busy&&bank!=null?()=>_review(cubit,data,bank):null),
             ],
             ScreenButton(label:InvestorStrings.of(context).refreshWithdrawalInformation,onPressed:state.busy?null:cubit.load),
             if(data!=null)...[
               Text(InvestorStrings.of(context).withdrawalHistory),
-              if(data.history.items.isEmpty)ShehnatEmptyState(title:InvestorStrings.of(context).noRecordedWithdrawals),
+              if(data.history.items.isEmpty)ShehnatEmptyState(title:InvestorStrings.of(context).noRecordedWithdrawals,illustration:ShehnatArt.withdraw),
               for(final item in data.history.items)
                 ShehnatPanel(title:usdFromCents(item.amountCents),child:Column(
                   crossAxisAlignment:CrossAxisAlignment.start,

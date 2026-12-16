@@ -59,4 +59,30 @@ void main() {
     expect(selected, 3);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('illustrated standard button retains loading and disabled protection', (tester) async {
+    var calls = 0;
+    await tester.pumpWidget(MaterialApp(
+      theme: shehnatTheme(),
+      home: Scaffold(body: Column(children: [
+        ShehnatButton(label: 'Submitting', illustration: ShehnatArt.documents,
+          loading: true, onPressed: () => calls++),
+        const ShehnatButton(label: 'Restricted', illustration: ShehnatArt.withdraw,
+          onPressed: null),
+        ShehnatButton(label: 'Review', illustration: ShehnatArt.portfolio,
+          onPressed: () => calls++),
+        const ShehnatEmptyState(title: 'No documents',
+          illustration: ShehnatArt.documents),
+      ])),
+    ));
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(ShehnatIllustration), findsNWidgets(3));
+    await tester.tap(find.text('Submitting — loading'));
+    await tester.tap(find.text('Restricted'));
+    expect(calls, 0);
+    await tester.tap(find.text('Review'));
+    expect(calls, 1);
+    expect(find.text('No documents'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }
