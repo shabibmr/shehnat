@@ -74,6 +74,8 @@ const routes=[
   write('POST','/manual-topups','treasury.manage',{partyId:target,amountCents:'100',receivingAccountRef:'SYNTHETIC',bankReference:'SYNTHETIC',payerName:'Synthetic',receivedOn:'2026-12-01',proofDocumentVersionId:target}),
   read('/manual-topups','treasury.manage'),
   read('/manual-topups/'+target,'treasury.manage'),
+  read('/manual-topups/funding-requests','treasury.manage'),
+  read('/manual-topups/funding-requests/'+target+'/proof','treasury.manage'),
   read('/manual-topups/'+target+'/proof','treasury.manage'),
   write('POST','/manual-topups/'+target+'/decision','treasury.manage',{version:1,action:'approve'}),
   read('/withdrawals/'+target+'/payout','treasury.manage'),
