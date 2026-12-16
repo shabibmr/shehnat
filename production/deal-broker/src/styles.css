@@ -1,0 +1,47 @@
+:root {
+  color-scheme: light;
+  --emerald: #06503a;
+  --ivory: #f7f8f5;
+  --charcoal: #202923;
+  --muted: #66736b;
+  --border: #dce3dd;
+  font-family: Inter, system-ui, sans-serif;
+  color: var(--charcoal);
+  background: var(--ivory);
+}
+
+body {
+  margin: 0;
+}
+
+.site-header {
+  padding: 1rem clamp(1rem, 5vw, 3rem);
+  border-block-end: 1px solid var(--border);
+}
+
+.wordmark {
+  color: var(--emerald);
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+main {
+  max-inline-size: 64rem;
+  margin-inline: auto;
+  padding: clamp(3rem, 9vw, 6rem) clamp(1rem, 5vw, 3rem);
+}
+
+h1 {
+  margin: 0;
+  color: var(--emerald);
+  font-family: Manrope, system-ui, sans-serif;
+  font-size: clamp(2.5rem, 6vw, 4rem);
+  line-height: 1.1;
+}
+
+p {
+  max-inline-size: 45ch;
+  margin-block: 1rem 0;
+  color: var(--muted);
+  line-height: 1.6;
+}
