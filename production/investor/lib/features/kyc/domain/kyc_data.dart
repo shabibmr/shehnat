@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/models/records.dart';
 import 'package:shehnat_investor/registration/legal_documents.dart';
 
@@ -34,20 +35,20 @@ final class KycDraft {
     for (final entry in limits.entries) {
       final v = value(entry.key);
       if (v.length > entry.value || (v.isEmpty && !const {'line2','region','postalCode'}.contains(entry.key))) {
-        return 'Complete all required fields within their length limits.';
+        return const InvestorStrings().completeAllRequiredFieldsWithin;
       }
     }
-    if (!RegExp(r'^\+[1-9][0-9]{7,14}$').hasMatch(value('mobile'))) return 'Use an international mobile number.';
+    if (!RegExp(r'^\+[1-9][0-9]{7,14}$').hasMatch(value('mobile'))) return const InvestorStrings().useAnInternationalMobileNumber;
     final raw = value('dateOfBirth');
     final date = DateTime.tryParse(raw);
     if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(raw) || date == null ||
         date.toIso8601String().substring(0,10) != raw ||
         date.isAfter(DateTime(today.year-18,today.month,today.day))) {
-      return 'Enter a valid date of birth; applicants must be at least 18.';
+      return const InvestorStrings().enterAValidDateOf;
     }
     final ids = snapshot.countries.map((c) => c.id).toSet();
-    if (!ids.contains(nationality) || !ids.contains(residence)) return 'Select nationality and residence.';
-    if (!const {'passport','national_id','drivers_licence','residence_permit'}.contains(idType)) return 'Select an identity document type.';
+    if (!ids.contains(nationality) || !ids.contains(residence)) return const InvestorStrings().selectNationalityAndResidence;
+    if (!const {'passport','national_id','drivers_licence','residence_permit'}.contains(idType)) return const InvestorStrings().selectAnIdentityDocumentType;
     return null;
   }
 

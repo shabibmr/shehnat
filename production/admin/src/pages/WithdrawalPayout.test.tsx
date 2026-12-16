@@ -7,8 +7,8 @@ const me={id:'staff',permissions:['treasury.manage','bank.verify']};
 vi.mock('../auth/auth',()=>({useMe:()=>me}));
 beforeEach(()=>{me.permissions=['treasury.manage','bank.verify'];});
 const base:PayoutDetail={id:'w',status:'approved',version:2,amountCents:'250000',enabled:true,partyNumber:'P-1',partyName:'Synthetic party',partyLegalName:'Synthetic Person',
- bankAccountId:'b',bankName:'Synthetic Bank',lastFour:'3456',blockedReason:null,bankReference:null,sentOn:null,sentAt:null,sentByYou:false,claimedAt:null,claimedByYou:false,proofMimeType:null,
- failureReason:null,failedByYou:false,confirmedAt:null,canClaim:true,canRelease:false,canRecordSent:false,canRecordFailure:false,canDismissFailure:false,canConfirm:false};
+ bankAccountId:'b',bankVersion:3,bankName:'Synthetic Bank',lastFour:'3456',blockedReason:null,bankReference:null,sentOn:null,sentAt:null,sentByYou:false,claimedAt:null,claimedByYou:false,proofMimeType:null,
+ failureReason:null,failedByYou:false,confirmedAt:null,canClaim:true,canRelease:false,canRecordSent:false,canRecordFailure:false,canDismissFailure:false,canConfirm:false,canCancel:false};
 function render(change:Partial<PayoutDetail>={}){
  const client=new QueryClient({defaultOptions:{queries:{retry:false,staleTime:Infinity}}});
  client.setQueryData(['payout','staff','w'],{...base,...change});
@@ -32,6 +32,10 @@ describe('withdrawal payout',()=>{
  });
  it('offers confirmation to a second person',()=>{
   expect(render({status:'processing',sentOn:'2026-12-01',canClaim:false,canConfirm:true})).toContain('Confirm outcome');
+ });
+ it('offers hold release only when the server allows cancellation',()=>{
+  expect(render()).not.toContain('Cancel and release hold');
+  expect(render({canCancel:true})).toContain('This does not pay the bank');
  });
  it('warns against sending to a changed destination',()=>{
   expect(render({blockedReason:'destination_changed',canClaim:false})).toContain('Do not send money');

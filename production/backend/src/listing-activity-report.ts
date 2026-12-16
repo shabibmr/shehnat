@@ -17,12 +17,17 @@ export function validateActivityRange(from:string,until:string){
  const parse=(v:string)=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(v))throw new ApiError(400,'invalid_request');const t=Date.parse(v+'T00:00:00Z');if(!Number.isFinite(t)||new Date(t).toISOString().slice(0,10)!==v||v.startsWith('0000'))throw new ApiError(400,'invalid_request');return t};
  const days=(parse(until)-parse(from))/86400000;if(days<=0||days>366)throw new ApiError(400,'invalid_request');
 }
+function validExportDate(value:string){
+ const day=value.slice(0,10);const parsed=Date.parse(day+'T00:00:00Z');
+ return !day.startsWith('0000')&&Number.isFinite(parsed)&&new Date(parsed).toISOString().slice(0,10)===day;
+}
 export function listingActivityCsv(rows:readonly Row[]){
+ if(!Array.isArray(rows)||rows.length>100)throw Error('invalid export size');
  // Fixed machine fields only. Reject arbitrary/formula-bearing content before export.
  const isUuid=(v:unknown)=>typeof v==='string'&&new RegExp(uuid.pattern).test(v);
  const lines=['id,status,created_at,approved_version_id'];
  for(const r of rows){
-  if(!isUuid(r.id)||!statuses.includes(r.status)||typeof r.createdAt!=='string'||!/^\d{4}-\d{2}-\d{2}T[0-9:.]+(?:Z|[+-]\d{2}:\d{2})$/.test(r.createdAt)||!Number.isFinite(Date.parse(r.createdAt))||(r.approvedVersionId!==null&&!isUuid(r.approvedVersionId)))throw Error('invalid export row');
+  if(!r||typeof r!=='object'||!isUuid(r.id)||!statuses.includes(r.status)||typeof r.createdAt!=='string'||!/^\d{4}-\d{2}-\d{2}T[0-9:.]+(?:Z|[+-]\d{2}:\d{2})$/.test(r.createdAt)||!Number.isFinite(Date.parse(r.createdAt))||!validExportDate(r.createdAt)||(r.approvedVersionId!==null&&!isUuid(r.approvedVersionId)))throw Error('invalid export row');
   lines.push([r.id,r.status,r.createdAt,r.approvedVersionId??''].join(','));
  }
  return lines.join('\r\n')+'\r\n';

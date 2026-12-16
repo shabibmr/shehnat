@@ -58,3 +58,13 @@ Current overlay supersedes the historical table only for manual engineering scop
 | B05-20 | Manual scope implemented | Default-off manual gate and disabled customer initiation; operational/legal/UAT retained. |
 
 Prior exact HEAD `9bd2d4e8b4ea922efd09782e626b4d1e24524608`: PG17 151337008392 and PG18 151337009100 each 249/249, including independent approval threshold/audit, receipt/recredit and negative reconciliation. New operator command and receipt screen tests await CI. MB-02/03/46, BE-25-R1, POL-04/05, remaining policies, browser acceptance and staging UAT retained.
+
+## Customer transfer request — 16 December 2026
+
+An investor can ask for an exact-cent USD transfer reference and upload one proof when `finance.manual_bank_enabled` is on and an owner has published exactly one active company receiving account. The screen shows the published beneficiary, bank, account number, and SWIFT. It does not show the internal account label, and no account is seeded.
+
+The wallet does not move when the reference is created or when the proof is uploaded. Staff record that proof, and a different person approves. Approval posts a bank receipt and then a wallet top-up in the same transaction. The company bank ledger balance is zero afterwards. A reversal posts the two opposite journals. Older approved rows stay on the single external-to-wallet journal.
+
+The switch remains off by default. No card gateway, webhook, fee, refund, or chargeback was added. Parent B05 checkboxes, POL-04, POL-05, MB-02, MB-03, MB-46, and DEP-09 stay open.
+
+Checked on a disposable PostgreSQL 18: smokes 153, 155, 158, and 220; both manual-topup HTTP scenarios; the payment reconciliation contract, including the negative fixture. Investor tests passed: Add funds, the transfer cubit, and the router (18). Admin typecheck passed. The admin queue and the investor screen were not clicked in a browser. Nothing was committed or pushed.

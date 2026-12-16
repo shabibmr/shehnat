@@ -44,7 +44,9 @@ test('top-up history isolates authenticated owner; no initiation or payment post
   assert.equal(data.items[0].merchant_reference,undefined);
   assert.deepEqual((await call(other,'GET',path)).json().items.map(x=>x.id),[foreign]);
   assert.equal((await app.inject({url:path})).statusCode,401);
-  assert.equal((await call(first,'POST',path,{amountCents:'100'})).statusCode,404);
+  const keyless=await call(first,'POST',path,{amountCents:'100'});
+  assert.equal(keyless.statusCode,400);
+  assert.equal(keyless.json().code,'idempotency_key_required');
   assert.equal((await pool.query("SELECT count(*)::int n FROM payment_transactions WHERE payment_request_id=ANY($1::uuid[])",[[own,foreign]])).rows[0].n,0);
   const privileges=await pool.query("SELECT has_table_privilege('shehnat_api_trade','public.payment_requests','INSERT,UPDATE,DELETE,TRUNCATE') AS writes,has_function_privilege('shehnat_api_trade','public.investor_top_up_history(uuid)','EXECUTE') AS reads");
   assert.deepEqual(privileges.rows[0],{writes:false,reads:true});

@@ -70,6 +70,7 @@ export const adminMasterResponses={
  shareholders:read(paged(object({party_id:string,display_name:nullableString,status:string,
   version:integer,approved_at:nullableString,reason:nullableString}))),
  shareholderSave:read(object({partyId:string,status:string,version:integer})),
+ equityCapitalRecord:read(object({id:string,partyId:string,entryKind:string,amountCents:string,balanceCents:string})),
  waiverAssessment:read(object({listingId:string,listingVersionId:string,listingStatus:string,
   buyerPartyId:string,eligibleShareholderBuyer:boolean,draftEligible:boolean,managerDepositPct:string,
   executionEnabled:boolean,approvalRequired:boolean,financialRulesAndShariaReviewRequired:boolean})),
@@ -146,6 +147,7 @@ export const adminTreasuryResponses={
   version:integer,bank_name_snapshot:nullableString,bank_last_four_snapshot:nullableString,created_at:string,
   finance_approved_by:nullableString,owner_approved_by:nullableString,hold_status:string})),hasMore:boolean,externalPayoutEnabled:boolean})),
  withdrawalDecision:read(statusReceipt),
+ withdrawalAudit:read(object({items:array(object({id:string,action:string,createdAt:string,actorId:string,reason:nullableString,version:nullableInteger})),hasMore:boolean})),
  expenseDecision:read(object({id:string,status:string,version:integer,journalId:nullableString,replayed:boolean})),
 };
 

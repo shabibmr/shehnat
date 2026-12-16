@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/models/records.dart';
 
@@ -8,7 +9,7 @@ final class ProfileSnapshot {
   final Party party;
   final Map<String,dynamic> identity;
   final Map<String,String> countries;
-  String? countryName(Object? id)=>id is String&&id.isNotEmpty?(countries[id]??'Country name unavailable'):null;
+  String? countryName(Object? id)=>id is String&&id.isNotEmpty?(countries[id]??const InvestorStrings().countryNameUnavailable):null;
   bool get canEdit => account.accountType=='customer' && account.partyId==party.id &&
     party.status=='active' && account.permissions.contains('profile.own');
 }

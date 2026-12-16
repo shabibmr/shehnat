@@ -14,7 +14,9 @@ export function createRequestTelemetry(){
   const safeMethod=methods.has(method)?method:'OTHER';
   const routeKey=typeof route==='string'&&routes.has(safeMethod+' '+route)?route:'unmatched';
   const safeStatus=Number.isInteger(status)&&status>=100&&status<=599?status:500;
-  const latencyMs=Number.isFinite(elapsedMs)&&elapsedMs>=0?Math.min(Math.round(elapsedMs),2147483647):0;
+  // Integer milliseconds are rounded upward so a request above a bucket boundary
+  // cannot be recorded as meeting that latency threshold.
+  const latencyMs=Number.isFinite(elapsedMs)&&elapsedMs>=0?Math.min(Math.ceil(elapsedMs),2147483647):0;
   const key=safeMethod+' '+routeKey;
   const value=series.get(key)??{count:0,errors:0,clientErrors:0,totalMs:0,maxMs:0,buckets:bounds.map(()=>0).concat(0)};
   value.count++;if(safeStatus>=500)value.errors++;else if(safeStatus>=400)value.clientErrors++;value.totalMs+=latencyMs;value.maxMs=Math.max(value.maxMs,latencyMs);
