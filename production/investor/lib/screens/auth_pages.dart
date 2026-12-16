@@ -208,6 +208,13 @@ class _WelcomeHero extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: text.bodyMedium?.copyWith(color: tokens.inkMuted),
                 ),
+                const SizedBox(height: ShehnatSpace.space1),
+                Text(
+                  strings.welcomeRisk,
+                  key: const Key('welcome-capital-risk'),
+                  textAlign: TextAlign.center,
+                  style: text.bodyMedium?.copyWith(color: tokens.ink),
+                ),
               ],
             ),
           ),
