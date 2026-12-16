@@ -20,3 +20,7 @@ Regression sources: `test/modern_investor_layout_test.dart` and existing `test/m
 Concurrent work: PRs #163, #139, #144 and #135 overlap Investor presentation files. This manual-test-only candidate must be semantically reconciled with their accepted changes before integration; do not overwrite active work. No changes to those branches.
 
 Concurrent manual-test commit 0b239c42fe76685f07db26e1f3e7922c16196cce was preserved and the UI candidate was reapplied on top: demo entry, profile reset/exit, demo picker injection and all other demo implementation changes retained. Both demo and regular journeys use the shared screen frame. No demo or live financial behavior was rewritten.
+
+## Follow-up visual refinement and validation
+
+Portfolio net contribution emphasis, posted settlement agreement callout, empty holding filters, statement amount typography and error feedback, withdrawal restrictions and empty history, equity errors and KYC status errors are refined without changing calculations, state transitions or authorizations. The demo refresh regression distinguishes determinate funding progress from indeterminate loading. Actual screenshots and CI results remain pending until run and reviewed. No golden baseline is approved yet.

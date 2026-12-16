@@ -147,7 +147,7 @@ class _WalletStatementViewState extends State<WalletStatementView> {
           ShehnatCallout(message:InvestorStrings.of(context).loadTheRemainingJournalsBefore),
         if (state.loading) const InvestorLoading(showLabel:false),
         if (state.error != null) ...[
-          InvestorNotice(lead: InvestorStrings.of(context).unableToLoadStatement, message: participationError(state.error!)),
+          InvestorNotice(lead: InvestorStrings.of(context).unableToLoadStatement, message: participationError(state.error!), tone: ShehnatCalloutTone.error),
           ShehnatButton(label: InvestorStrings.of(context).retry, onPressed: () => widget.bloc.add(const WalletStatementRefreshRequested())),
         ],
         if (!state.loading && state.error == null && state.items.isEmpty)
@@ -157,7 +157,7 @@ class _WalletStatementViewState extends State<WalletStatementView> {
           _JournalDetails(key: ObjectKey(item), item: item),
         ],
         if (state.pageError != null)
-          InvestorNotice(lead: InvestorStrings.of(context).unableToLoadOlderRecords, message: participationError(state.pageError!)),
+          InvestorNotice(lead: InvestorStrings.of(context).unableToLoadOlderRecords, message: participationError(state.pageError!), tone: ShehnatCalloutTone.attention),
         if (state.loadingMore) const InvestorLoading(showLabel:false,more:true),
         if (state.nextCursor != null)
           ShehnatButton(

@@ -17,6 +17,7 @@ class PortfolioOverview extends StatelessWidget {
     final refunds = summary?.refundedCents ?? portfolio.loadedRefundedCents;
     final net = (BigInt.parse(gross) - BigInt.parse(refunds)).toString();
     final counts = summary?.statusCounts;
+    final text = Theme.of(context).textTheme;
     return ShehnatPanel(
       title: summary == null ? copy.loadedPortfolioTitle : copy.accountPortfolioTitle,
       child: Column(
@@ -24,7 +25,15 @@ class PortfolioOverview extends StatelessWidget {
         children: [
           Text(copy.portfolioGross(usdAmountFromCents(gross))),
           Text(copy.portfolioRefunded(usdAmountFromCents(refunds))),
-          Text(copy.portfolioNet(usdAmountFromCents(net))),
+          const SizedBox(height: ShehnatSpace.space1),
+          const Divider(),
+          Text(
+            copy.portfolioNet(usdAmountFromCents(net)),
+            style: text.titleLarge?.copyWith(
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+          const SizedBox(height: ShehnatSpace.space1),
           if (summary != null) Text(copy.accountHoldingCount(summary.holdingCount)),
           if (counts != null) ...[
             Text(copy.activeHoldingCount(counts.live)),
@@ -33,7 +42,7 @@ class PortfolioOverview extends StatelessWidget {
           ],
           Text(copy.loadedHoldingCount(portfolio.items.length)),
           if (summary == null) Text(copy.portfolioLoadedScope),
-          Text(copy.portfolioScope),
+          Text(copy.portfolioScope, style: text.bodySmall),
         ],
       ),
     );

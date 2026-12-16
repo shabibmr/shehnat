@@ -23,7 +23,9 @@ class StatementTotalsPanel extends StatelessWidget {
           spacing: 12,
           children: [
             Text(label),
-            Text(InvestorStrings.of(context).usdAmount(usdAmountFromCents(cents)), style: text.titleSmall),
+            Text(InvestorStrings.of(context).usdAmount(usdAmountFromCents(cents)), style: text.titleSmall?.copyWith(
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ), textDirection: TextDirection.ltr),
           ],
         ),
       ),

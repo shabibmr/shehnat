@@ -56,7 +56,13 @@ class PostedSettlementView extends StatelessWidget {
                 ),
                 Text(copy.postedAllocationCount(summary.allocationCount)),
               ],
-              Text(scope),
+              const SizedBox(height: ShehnatSpace.space2),
+              ShehnatCallout(
+                message: scope,
+                tone: agreement == PostedStatementAgreement.conflict
+                    ? ShehnatCalloutTone.attention
+                    : ShehnatCalloutTone.info,
+              ),
               if (onOpen != null)
                 ShehnatButton(
                   label: copy.viewPostedSettlements,
@@ -90,7 +96,8 @@ class PostedSettlementView extends StatelessWidget {
                     Text(
                       InvestorStrings.of(context).recordedPayoutUsd(usdAmountFromCents(row.payoutCents)),
                     ),
-                    Text(row.postedAt),
+                    const SizedBox(height: ShehnatSpace.space1),
+                    Text(row.postedAt, style: Theme.of(context).textTheme.bodySmall),
                     SelectableText(InvestorStrings.of(context).allocation(row.id)),
                     SelectableText(InvestorStrings.of(context).contribution(row.contributionId)),
                     if (row.versionId != null)

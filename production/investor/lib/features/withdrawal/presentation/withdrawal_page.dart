@@ -76,7 +76,7 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
           purpose:InvestorStrings.of(context).requestAnInternalWithdrawalHold,
           children:[
             if(state.busy)const InvestorLoading(showLabel:false),
-            if(state.error!=null)InvestorNotice(message:state.error!),
+            if(state.error!=null)InvestorNotice(message:state.error!,tone:ShehnatCalloutTone.error),
             if(state.receipt!=null)...[
               ShehnatCallout(lead:InvestorStrings.of(context).requestRecorded,message:InvestorStrings.of(context).referenceStatusNoExternalPayout(state.receipt!.id, state.receipt!.status)),
               ScreenButton(label:InvestorStrings.of(context).returnToWallet,onPressed:()=>context.go('/wallet')),
@@ -86,8 +86,8 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
               ScreenButton(label:InvestorStrings.of(context).retrySavedRequest,onPressed:state.busy?null:()=>cubit.confirm()),
             ]else if(data!=null)...[
               Text(InvestorStrings.of(context).availableBalance(usdFromCents(data.wallet.walletBalanceCents))),
-              if(!data.options.enabled)ShehnatCallout(message:InvestorStrings.of(context).withdrawalRequestsAreDisabledBy),
-              if(data.wallet.withdrawalRestricted)ShehnatCallout(message:InvestorStrings.of(context).yourAccountHasAWithdrawal),
+              if(!data.options.enabled)ShehnatCallout(message:InvestorStrings.of(context).withdrawalRequestsAreDisabledBy,tone:ShehnatCalloutTone.attention),
+              if(data.wallet.withdrawalRestricted)ShehnatCallout(message:InvestorStrings.of(context).yourAccountHasAWithdrawal,tone:ShehnatCalloutTone.attention),
               if(data.options.banks.isEmpty)...[
                 ShehnatCallout(message:InvestorStrings.of(context).noEligibleVerifiedBankAccount),
                 ScreenButton(label:InvestorStrings.of(context).manageBankAccounts,
@@ -111,7 +111,7 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
             ScreenButton(label:InvestorStrings.of(context).refreshWithdrawalInformation,onPressed:state.busy?null:cubit.load),
             if(data!=null)...[
               Text(InvestorStrings.of(context).withdrawalHistory),
-              if(data.history.items.isEmpty)Text(InvestorStrings.of(context).noRecordedWithdrawals),
+              if(data.history.items.isEmpty)ShehnatEmptyState(title:InvestorStrings.of(context).noRecordedWithdrawals),
               for(final item in data.history.items)
                 ShehnatPanel(title:usdFromCents(item.amountCents),child:Column(
                   crossAxisAlignment:CrossAxisAlignment.start,

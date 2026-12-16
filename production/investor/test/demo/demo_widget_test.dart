@@ -192,7 +192,12 @@ void main() {
     now = now.add(const Duration(seconds: 12));
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(CircularProgressIndicator), findsNothing);
-    expect(find.byType(LinearProgressIndicator), findsNothing);
+    // A determinate funding bar is not a loading flash.
+    expect(
+      tester.widgetList<LinearProgressIndicator>(find.byType(LinearProgressIndicator))
+          .where((indicator) => indicator.value == null),
+      isEmpty,
+    );
     await tester.pumpWidget(const SizedBox());
   });
 }

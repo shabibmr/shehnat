@@ -54,7 +54,7 @@ class _KycStatusView extends StatelessWidget {
         BlocBuilder<ReadBloc<RegistrationStates>, ReadState<RegistrationStates>>(
           builder: (context, state) => switch (state) {
           ReadLoading<RegistrationStates>() => const InvestorLoading(showLabel:false),
-          ReadFailed<RegistrationStates>() => InvestorNotice(message:InvestorStrings.of(context).unableToLoadVerificationStatus),
+          ReadFailed<RegistrationStates>() => InvestorNotice(message:InvestorStrings.of(context).unableToLoadVerificationStatus,tone:ShehnatCalloutTone.error),
           ReadReady<RegistrationStates>(:final value) => Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

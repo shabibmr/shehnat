@@ -40,7 +40,7 @@ class EquityPage extends StatelessWidget {
         screenId:'EQ-01',title:strings.equityTitle,purpose:strings.equityAccountPurpose,
         children:[
           if(state is ReadLoading<EquityAccess>)const InvestorLoading(),
-          if(state is ReadFailed<EquityAccess>)InvestorNotice(message:strings.equityAccessFailed),
+          if(state is ReadFailed<EquityAccess>)InvestorNotice(message:strings.equityAccessFailed,tone:ShehnatCalloutTone.error),
           if(state is ReadReady<EquityAccess> && state.value.eligible)...[
             ShehnatCallout(message:strings.equityCapitalScope),
             _DashboardSummary(api:api,auth:auth,session:session,access:context.read<AccessBloc>()),
@@ -106,9 +106,9 @@ class TreasuryProfitPage extends StatelessWidget {
         children:[
           ShehnatCallout(message:strings.equityTreasuryScope),
           if(state.busy)const InvestorLoading(),
-          if(state.error!=null)InvestorNotice(message:strings.equityStatementFailed),
+          if(state.error!=null)InvestorNotice(message:strings.equityStatementFailed,tone:ShehnatCalloutTone.error),
           if(state.value!=null)...[
-            if(state.value!.items.isEmpty)Text(strings.equityNoDistributions),
+            if(state.value!.items.isEmpty)ShehnatEmptyState(title:strings.equityNoDistributions),
             Text(strings.equityHistoryOrder),
             EquityHistoryPanel(statement:state.value!),
             if(state.value!.nextCursor!=null)ScreenButton(label:strings.equityHistoryLoadMore,onPressed:state.busy?null:()=>context.read<_StatementCubit>().load(more:true)),
