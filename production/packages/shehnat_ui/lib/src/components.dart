@@ -1,3 +1,4 @@
+import 'illustrations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'tokens.dart';
 
@@ -164,9 +165,11 @@ class ShehnatKpiCard extends StatelessWidget {
     required this.asOf,
     required this.source,
     this.signature = false,
+    this.illustration,
   });
   final String label, value, currency, asOf, source;
   final bool signature;
+  final ShehnatArt? illustration;
   @override
   Widget build(BuildContext c) {
     final t = ShehnatTokens.of(c);
@@ -184,11 +187,18 @@ class ShehnatKpiCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              label,
-              style: Theme.of(c).textTheme.bodySmall?.copyWith(
-                color: signature ? t.signatureAccent : t.ink,
-              ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(child: Text(
+                  label,
+                  style: Theme.of(c).textTheme.bodySmall?.copyWith(
+                    color: signature ? t.signatureAccent : t.ink,
+                  ),
+                )),
+                if (illustration != null && MediaQuery.sizeOf(c).width >= 360)
+                  ShehnatIllustration(illustration!, size: 56),
+              ],
             ),
             const SizedBox(height: 8),
             Wrap(
@@ -911,10 +921,12 @@ class ShehnatQuickAction extends StatelessWidget {
     required this.label,
     required this.icon,
     required this.onPressed,
+    this.illustration,
   });
 
   final String label;
   final IconData icon;
+  final ShehnatArt? illustration;
   final VoidCallback? onPressed;
 
   @override
@@ -934,7 +946,8 @@ class ShehnatQuickAction extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 24),
+          if (illustration == null) Icon(icon, size: 24)
+          else ShehnatIllustration(illustration!, size: 48, enabled: onPressed != null),
           const SizedBox(height: ShehnatSpace.space1),
           Text(label, textAlign: TextAlign.center),
         ],

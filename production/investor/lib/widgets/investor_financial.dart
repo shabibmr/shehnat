@@ -20,15 +20,16 @@ class InvestorLedgerRow extends StatelessWidget {
 
 class InvestorLedgerKpi extends StatelessWidget {
   const InvestorLedgerKpi({super.key,required this.label,required this.cents,
-    required this.currency,required this.source,this.asOf,this.timestampLabel,this.signature=false});
+    required this.currency,required this.source,this.asOf,this.timestampLabel,this.signature=false,this.illustration});
   final String label,cents,currency,source;
   final String? asOf,timestampLabel;
   final bool signature;
+  final ShehnatArt? illustration;
   @override
   Widget build(BuildContext context){
     final copy=InvestorStrings.of(context);
     return ShehnatKpiCard(label:label,value:usdAmountFromCents(cents),currency:currency,
       asOf:asOf??copy.timestampUnavailable,source:asOf==null||timestampLabel==null||timestampLabel==copy.asOf?source:'$source · $timestampLabel: $asOf',
-      signature:signature);
+      signature:signature,illustration:illustration);
   }
 }

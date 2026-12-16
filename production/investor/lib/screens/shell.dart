@@ -34,10 +34,8 @@ class AdaptiveInvestorShell extends StatelessWidget {
   final ValueChanged<int> onSelected;
   final List<String> labels;
   final Widget body;
-  static const _icons = [Icons.home_outlined, Icons.inventory_2_outlined,
-    Icons.pie_chart_outline, Icons.account_balance_wallet_outlined, Icons.person_outline];
-  static const _selectedIcons = [Icons.home, Icons.inventory_2,
-    Icons.pie_chart, Icons.account_balance_wallet, Icons.person];
+  static const _art = [ShehnatArt.home, ShehnatArt.shipment,
+    ShehnatArt.portfolio, ShehnatArt.wallet, ShehnatArt.profile];
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, constraints) {
@@ -64,8 +62,8 @@ class AdaptiveInvestorShell extends StatelessWidget {
                   destinations: [
                     for (var i = 0; i < labels.length; i++)
                       NavigationRailDestination(
-                        icon: Tooltip(message: labels[i], child: Icon(_icons[i])),
-                        selectedIcon: Tooltip(message: labels[i], child: Icon(_selectedIcons[i])),
+                        icon: Tooltip(message: labels[i], child: ShehnatIllustration(_art[i], size: 28)),
+                        selectedIcon: Tooltip(message: labels[i], child: ShehnatIllustration(_art[i], size: 32)),
                         label: Text(labels[i]),
                       ),
                   ],
@@ -92,7 +90,7 @@ class AdaptiveInvestorShell extends StatelessWidget {
               NavigationDestinationLabelBehavior.alwaysHide,
           destinations: [
             for (var i = 0; i < labels.length; i++)
-              NavigationDestination(icon: Icon(_icons[i]), selectedIcon: Icon(_selectedIcons[i]),
+              NavigationDestination(icon: ShehnatIllustration(_art[i], size: 28), selectedIcon: ShehnatIllustration(_art[i], size: 32),
                 label: labels[i], tooltip: labels[i]),
           ],
           ),

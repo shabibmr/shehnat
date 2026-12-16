@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" aria-hidden="true">
+  <polygon fill="#FFFFFF" points="22,30 89,17 102,23.5 35,36.5"/>
+  <polygon fill="#E7EDE8" points="22,30 35,36.5 35,90.5 22,84"/>
+  <polygon fill="#8EBAA0" points="35,36.5 102,23.5 102,77.5 35,90.5"/>
+  <polygon fill="#043B2B" points="42,55 93,43 93,54 42,68"/>
+  <polygon fill="#287A52" points="42,67 93,54 107,76 55,92"/>
+  <polygon fill="#8EBAA0" points="48,70 90,59 100,73 57,85"/>
+  <ellipse fill="#F7F8F5" cx="73" cy="72" rx="10" ry="5"/>
+  <polygon fill="#06503A" points="56,43 56,31 49,33 63,18 77,25 70,27 70,39"/>
+</svg>

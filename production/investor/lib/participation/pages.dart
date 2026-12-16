@@ -178,6 +178,10 @@ class _ListingTile extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          const Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: ShehnatIllustration(ShehnatArt.shipment, size: 88),
+          ),
           if (categoryName case final name? when name.trim().isNotEmpty)
             Text(InvestorStrings().productCategory(name)),
           if (listing.shareholder.isShareholderListing) Text(InvestorStrings().shareholderListing2),
@@ -222,6 +226,7 @@ class HomePage extends StatelessWidget {
                 currency: w.currency,
                 source: InvestorStrings.of(c).internalWalletLedger,
                 signature: true,
+                illustration: ShehnatArt.wallet,
               ),
               const SizedBox(height: ShehnatSpace.space2),
               ShehnatPanel(child: Column(
@@ -396,15 +401,19 @@ class _DashboardActions extends StatelessWidget {
     final actions = [
       ShehnatQuickAction(label: copy.addFunds,
         icon: Icons.add_circle_outline,
+        illustration: ShehnatArt.addFunds,
         onPressed: allowed ? () => context.push('/wallet/add') : null),
       ShehnatQuickAction(label: copy.withdraw,
         icon: Icons.arrow_upward,
+        illustration: ShehnatArt.withdraw,
         onPressed: allowed ? () => context.push('/wallet/withdraw') : null),
       ShehnatQuickAction(label: copy.browseShipmentsShortcut,
         icon: Icons.inventory_2_outlined,
+        illustration: ShehnatArt.container,
         onPressed: () => context.go('/shipments')),
       ShehnatQuickAction(label: copy.openPortfolioShortcut,
         icon: Icons.pie_chart_outline,
+        illustration: ShehnatArt.portfolio,
         onPressed: () => context.go('/portfolio')),
     ];
     return LayoutBuilder(builder: (context, box) {
@@ -642,6 +651,10 @@ class ShipmentDetailPage extends StatelessWidget {
       builder: (d) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          const Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: ShehnatIllustration(ShehnatArt.shipment, size: 112),
+          ),
           Text(d.listing.name, style: Theme.of(c).textTheme.headlineSmall),
           const SizedBox(height: 8),
           Text('${d.origin} → ${d.destination}'),
@@ -829,9 +842,9 @@ class _CurrentOpportunityPlan extends StatelessWidget {
                 Text(InvestorStrings().shipmentWideOperationalAmountsAre2),
                 Text(InvestorStrings().operationalCompletionIsNotA),
                 if (original != null)
-                  Text(InvestorStrings().originalPlannedCycleDays2(original)),
+                  Text(InvestorStrings().originalPlannedCycleDays2(original.toString())),
                 if (effective != null)
-                  Text(InvestorStrings().effectivePlannedCycleDays2(effective)),
+                  Text(InvestorStrings().effectivePlannedCycleDays2(effective.toString())),
                 if (schedule == null || schedule.fundedAt == null)
                   Text(InvestorStrings().fundingBasedShipmentForecastUnavailable)
                 else ...[
@@ -854,7 +867,7 @@ class _CurrentOpportunityPlan extends StatelessWidget {
                         if (shipment.milestones.isEmpty)
                           Text(InvestorStrings().noRecordedMilestonesForThis),
                         for (final milestone in shipment.milestones)
-                          Text(InvestorStrings().stageRecorded(milestone.stage, milestone.recordedAt)),
+                          Text(InvestorStrings().stageRecorded(milestone.stage.toString(), milestone.recordedAt)),
                         ShipmentCollectionView(collection: shipment.collection),
                       ],
                     ),
@@ -1616,6 +1629,7 @@ class WalletPage extends StatelessWidget {
                 currency: w.currency,
                 source: InvestorStrings.of(c).internalLedger,
                 signature: true,
+                illustration: ShehnatArt.wallet,
               ),
               _gap,
               InvestorLedgerRow(

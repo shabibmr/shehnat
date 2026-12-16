@@ -233,14 +233,14 @@ class _HowItWorks extends StatelessWidget {
   Widget build(BuildContext context) {
     final strings = InvestorStrings.of(context);
     final steps = [
-      (Icons.inventory_2_outlined, strings.stepFund, strings.stepFundCaption, false),
+      (ShehnatArt.addFunds, strings.stepFund, strings.stepFundCaption, false),
       (
-        Icons.directions_boat_outlined,
+        ShehnatArt.shipment,
         strings.stepShip,
         strings.stepShipCaption,
         false,
       ),
-      (Icons.eco_outlined, strings.stepEarn, strings.stepEarnCaption, true),
+      (ShehnatArt.portfolio, strings.stepEarn, strings.stepEarnCaption, true),
     ];
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 8),
@@ -256,19 +256,7 @@ class _HowItWorks extends StatelessWidget {
             Expanded(
               child: Column(
                 children: [
-                  Container(
-                    width: 52,
-                    height: 52,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: ShehnatColors.sage,
-                    ),
-                    child: Icon(
-                      icon,
-                      size: 26,
-                      color: ShehnatColors.emerald,
-                    ),
-                  ),
+                  ShehnatIllustration(icon, size: 52),
                   const SizedBox(height: 8),
                   Text(
                     title,
