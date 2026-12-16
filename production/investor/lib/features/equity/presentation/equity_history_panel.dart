@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/money.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
+
 import '../data/equity_statement.dart';
 import '../data/equity_history_selection.dart';
 
@@ -55,33 +56,70 @@ class _EquityHistoryPanelState extends State<EquityHistoryPanel> {
   @override
   Widget build(BuildContext context) {
     final strings = InvestorStrings.of(context);
-    final selection = EquityHistorySelection(widget.statement, from: _from, through: _through, reference: _reference.text, newestFirst: _newestFirst);
+    final selection = EquityHistorySelection(
+      widget.statement,
+      from: _from,
+      through: _through,
+      reference: _reference.text,
+      newestFirst: _newestFirst,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(strings.equityHistoryFilterScope),
-        TextField(controller: _reference, onChanged: (_) => setState(() {}),
-          decoration: InputDecoration(labelText: strings.equityHistoryReferenceSearch)),
-        SwitchListTile(title: Text(strings.equityHistorySort), value: _newestFirst,
-          onChanged: (value) => setState(() => _newestFirst = value)),
+        TextField(
+          controller: _reference,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(
+            labelText: strings.equityHistoryReferenceSearch,
+          ),
+        ),
+        SwitchListTile(
+          title: Text(strings.equityHistorySort),
+          value: _newestFirst,
+          onChanged: (value) => setState(() => _newestFirst = value),
+        ),
         Wrap(
           spacing: 8,
           children: [
-            TextButton(onPressed: () => _choose(true), child: Text(strings.equityHistoryFrom(_label(_from, strings)))),
-            TextButton(onPressed: () => _choose(false), child: Text(strings.equityHistoryThrough(_label(_through, strings)))),
-            TextButton(onPressed: () => setState(() { _from = null; _through = null; }), child: Text(strings.equityHistoryClear)),
+            TextButton(
+              onPressed: () => _choose(true),
+              child: Text(strings.equityHistoryFrom(_label(_from, strings))),
+            ),
+            TextButton(
+              onPressed: () => _choose(false),
+              child: Text(
+                strings.equityHistoryThrough(_label(_through, strings)),
+              ),
+            ),
+            TextButton(
+              onPressed: () => setState(() {
+                _from = null;
+                _through = null;
+              }),
+              child: Text(strings.equityHistoryClear),
+            ),
           ],
         ),
-        if (_from != null || _through != null || _reference.text.trim().isNotEmpty) ...[
+        if (_from != null ||
+            _through != null ||
+            _reference.text.trim().isNotEmpty) ...[
           Text(strings.equityHistoryCount(selection.rows.length)),
           Text(strings.equityHistoryAmount(usdFromCents(selection.totalCents))),
           if (selection.rows.isEmpty) Text(strings.equityHistoryNoMatches),
         ],
         for (final row in selection.rows)
-          ShehnatPanel(title: usdFromCents(row.amountCents), child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [Text(row.postedAt), SelectableText(strings.equityDistributionReference(row.id)), SelectableText(strings.equityLedgerReference(row.journalId))],
-          )),
+          ShehnatPanel(
+            title: usdFromCents(row.amountCents),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(row.postedAt),
+                SelectableText(strings.equityDistributionReference(row.id)),
+                SelectableText(strings.equityLedgerReference(row.journalId)),
+              ],
+            ),
+          ),
       ],
     );
   }

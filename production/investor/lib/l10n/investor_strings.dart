@@ -160,6 +160,12 @@ class InvestorStrings {
       'Find loaded distribution or ledger reference';
   String get equityHistorySort =>
       'Newest posting date first (loaded records only)';
+  String equityDashboardCount(int count, bool more) =>
+      'Posted distributions loaded: $count${more ? '+' : ''}';
+  String equityDashboardAmount(String amount) =>
+      'Loaded posted amount: $amount';
+  String get equityDashboardPartial =>
+      'More posted distributions exist. These figures cover loaded records only, not a total or balance.';
   String get equityHistoryOrder =>
       'Records are paginated by reference, not posting date.';
 }

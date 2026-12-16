@@ -12,7 +12,9 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => FlutterSecureStorage.setMockInitialValues({}));
 
-  testWidgets('login rejection stays on login with a safe error', (tester) async {
+  testWidgets('login rejection stays on login with a safe error', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       ShehnatInvestorApp(sessionRepository: RejectingSessionRepository()),
     );
@@ -29,9 +31,7 @@ void main() {
 
   testWidgets('session restoration failure can be retried', (tester) async {
     final repo = RetrySessionRepository();
-    await tester.pumpWidget(
-      ShehnatInvestorApp(sessionRepository: repo),
-    );
+    await tester.pumpWidget(ShehnatInvestorApp(sessionRepository: repo));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('welcome-auth-error')), findsOneWidget);
     await tester.tap(find.text('Retry session'));
@@ -41,7 +41,6 @@ void main() {
     expect(find.byKey(const Key('screen-AUTH-02')), findsOneWidget);
   });
 
-
   testWidgets('walks all 18 screens and returns to welcome', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
@@ -50,8 +49,11 @@ void main() {
 
     final fixture = InvestorFixture()..equityEligible = true;
     await tester.pumpWidget(
-      ShehnatInvestorApp(sessionRepository: FixtureSessionRepository(),
-        createClient: (_) => fixture.client(), pendingStore: fixture.store),
+      ShehnatInvestorApp(
+        sessionRepository: FixtureSessionRepository(),
+        createClient: (_) => fixture.client(),
+        pendingStore: fixture.store,
+      ),
     );
     await _finishRestore(tester);
     expect(find.byKey(const Key('screen-AUTH-02')), findsOneWidget);
@@ -134,6 +136,7 @@ void main() {
     await tester.tap(find.text('Equity dashboard'));
     await _settle(tester);
     expect(find.byKey(const Key('screen-EQ-01')), findsOneWidget);
+    expect(find.text('No posted shareholder distributions'), findsOneWidget);
     await tester.tap(find.text('Posted treasury distributions'));
     await _settle(tester);
     expect(find.byKey(const Key('screen-EQ-07')), findsOneWidget);
