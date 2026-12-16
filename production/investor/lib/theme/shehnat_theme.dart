@@ -1,3 +1,4 @@
+import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Shehnat design tokens — Material 3 starter theme.
@@ -20,60 +21,5 @@ abstract final class ShehnatColors {
   static const danger = Color(0xFFB33A36);
 }
 
-ThemeData shehnatLightTheme() {
-  final scheme =
-      ColorScheme.fromSeed(
-        seedColor: ShehnatColors.emerald,
-        brightness: Brightness.light,
-      ).copyWith(
-        primary: ShehnatColors.emerald,
-        onPrimary: ShehnatColors.white,
-        secondary: ShehnatColors.gold,
-        onSecondary: ShehnatColors.charcoal,
-        surface: ShehnatColors.white,
-        onSurface: ShehnatColors.charcoal,
-        error: ShehnatColors.danger,
-      );
-
-  return ThemeData(
-    useMaterial3: true,
-    colorScheme: scheme,
-    scaffoldBackgroundColor: ShehnatColors.ivory,
-    dividerColor: ShehnatColors.border,
-    appBarTheme: const AppBarTheme(
-      backgroundColor: ShehnatColors.ivory,
-      foregroundColor: ShehnatColors.charcoal,
-      elevation: 0,
-      centerTitle: false,
-    ),
-    cardTheme: CardThemeData(
-      color: ShehnatColors.white,
-      elevation: 0,
-      margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: ShehnatColors.border),
-      ),
-    ),
-    inputDecorationTheme: InputDecorationTheme(
-      filled: true,
-      fillColor: ShehnatColors.white,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
-        borderSide: const BorderSide(color: ShehnatColors.border),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
-        borderSide: const BorderSide(color: ShehnatColors.border),
-      ),
-    ),
-    filledButtonTheme: FilledButtonThemeData(
-      style: FilledButton.styleFrom(
-        backgroundColor: ShehnatColors.emerald,
-        foregroundColor: ShehnatColors.white,
-        minimumSize: const Size(44, 48),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-      ),
-    ),
-  );
-}
+/// Compatibility entry point; all Investor screens use the shared theme.
+ThemeData shehnatLightTheme() => shehnatTheme();

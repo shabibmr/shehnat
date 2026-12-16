@@ -1,3 +1,4 @@
+import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
@@ -43,6 +44,7 @@ class AdaptiveInvestorShell extends StatelessWidget {
     final wide = constraints.maxWidth >= 840 && constraints.maxHeight >= 480;
     final largeText = MediaQuery.textScalerOf(context).scale(14) >= 25;
     final showLabels = !largeText && constraints.maxWidth >= 360;
+    final tokens = ShehnatTokens.of(context);
     return Scaffold(
       body: Row(
         children: [
@@ -52,6 +54,8 @@ class AdaptiveInvestorShell extends StatelessWidget {
               container: true, label: InvestorStrings.of(context).navigation,
               child: SafeArea(
                 child: NavigationRail(
+                  backgroundColor: tokens.surface,
+                  indicatorColor: tokens.surfaceSubtle,
                   selectedIndex: selectedIndex, onDestinationSelected: onSelected,
                   extended: constraints.maxWidth >= 1200 && !largeText,
                   labelType: constraints.maxWidth >= 1200 && !largeText
@@ -69,12 +73,20 @@ class AdaptiveInvestorShell extends StatelessWidget {
               ),
             ) : const SizedBox.shrink(),
           ),
+          SizedBox(
+            width: wide ? 1 : 0,
+            child: wide ? VerticalDivider(width: 1, color: tokens.line) : null,
+          ),
           Expanded(child: body),
         ],
       ),
       bottomNavigationBar: wide ? null : Semantics(
         container: true, label: InvestorStrings.of(context).navigation,
-        child: NavigationBar(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: tokens.line)),
+          ),
+          child: NavigationBar(
           selectedIndex: selectedIndex, onDestinationSelected: onSelected,
           labelBehavior: showLabels ? NavigationDestinationLabelBehavior.alwaysShow :
               NavigationDestinationLabelBehavior.alwaysHide,
@@ -83,6 +95,7 @@ class AdaptiveInvestorShell extends StatelessWidget {
               NavigationDestination(icon: Icon(_icons[i]), selectedIcon: Icon(_selectedIcons[i]),
                 label: labels[i], tooltip: labels[i]),
           ],
+          ),
         ),
       ),
     );

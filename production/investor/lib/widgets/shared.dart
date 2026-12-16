@@ -52,7 +52,7 @@ class MoneyText extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final shown = _shown(cents, InvestorStrings.of(context).amountUnavailable);
-    return Text(shown,textDirection:TextDirection.ltr,style:style ?? Theme.of(context).textTheme.bodyLarge);
+    return Text(shown,textDirection:TextDirection.ltr,style:(style ?? Theme.of(context).textTheme.bodyLarge)?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]));
   }
 }
 
@@ -189,13 +189,13 @@ class AsyncBody extends StatelessWidget {
     if (error != null) {
       return Padding(
         padding: const EdgeInsets.only(bottom: 12),
-        child: Semantics(liveRegion:true, child:Text(errorText(error!))),
+        child: Semantics(liveRegion:true, child:ShehnatCallout(message:errorText(error!),tone:ShehnatCalloutTone.error)),
       );
     }
     if (empty) {
       return Padding(
         padding: const EdgeInsets.only(bottom: 12),
-        child: Text(emptyMessage),
+        child: ShehnatEmptyState(title:emptyMessage),
       );
     }
     return child;

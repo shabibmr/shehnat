@@ -25,6 +25,7 @@ import 'package:shehnat_investor/money.dart';
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
 import 'package:shehnat_investor/widgets/investor_financial.dart';
 import 'package:shehnat_investor/widgets/investor_layout.dart';
+import 'package:shehnat_investor/widgets/investor_funding_progress.dart';
 
 import 'package:shehnat_investor/features/participation/presentation/bloc/participation_bloc.dart';
 import 'package:shehnat_investor/features/participation/presentation/bloc/participation_event.dart';
@@ -146,7 +147,7 @@ class JourneyPage extends StatelessWidget {
   Widget build(BuildContext c) => Scaffold(
     key: Key('screen-$id'),
     appBar: AppBar(
-      title: Text(title),
+      title: Semantics(header: true, child: Text(title)),
       actions: [
         if (refresh != null)
           IconButton(
@@ -156,7 +157,12 @@ class JourneyPage extends StatelessWidget {
           ),
       ],
     ),
-    body: InvestorContent(storageKey: ValueKey('$id:$title'), child: child),
+    body: InvestorContent(
+      storageKey: ValueKey('$id:$title'),
+      maxWidth: const {'DASH-01', 'SHP-01', 'INV-01', 'WAL-01'}.contains(id)
+          ? 1120 : 720,
+      child: child,
+    ),
   );
 }
 
@@ -217,11 +223,19 @@ class HomePage extends StatelessWidget {
                 source: InvestorStrings.of(c).internalWalletLedger,
                 signature: true,
               ),
-              Text(InvestorStrings.of(c).withdrawalHoldsUsd(_amount(w.withdrawalHoldCents))),
-              Text(InvestorStrings.of(c).complianceHoldsUsd(_amount(w.complianceHoldCents))),
+              const SizedBox(height: ShehnatSpace.space2),
+              ShehnatPanel(child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(InvestorStrings.of(c).withdrawalHoldsUsd(_amount(w.withdrawalHoldCents))),
+                  Text(InvestorStrings.of(c).complianceHoldsUsd(_amount(w.complianceHoldCents))),
+                ],
+              )),
             ],
           ),
         ),
+        _gap,
+        const _DashboardActions(),
         _gap,
         InvestorReadView(
           bloc: c.watch<FinancialScope>().portfolio,
@@ -369,6 +383,43 @@ class HomePage extends StatelessWidget {
       ],
     ),
   );
+}
+
+/// Navigation only: retains the same wallet-command access condition as WalletPage.
+class _DashboardActions extends StatelessWidget {
+  const _DashboardActions();
+
+  @override
+  Widget build(BuildContext context) {
+    final copy = InvestorStrings.of(context);
+    final allowed = context.watch<AccessBloc>().state.canOpenWalletCommands;
+    final actions = [
+      ShehnatQuickAction(label: copy.addFunds,
+        icon: Icons.add_circle_outline,
+        onPressed: allowed ? () => context.push('/wallet/add') : null),
+      ShehnatQuickAction(label: copy.withdraw,
+        icon: Icons.arrow_upward,
+        onPressed: allowed ? () => context.push('/wallet/withdraw') : null),
+      ShehnatQuickAction(label: copy.browseShipmentsShortcut,
+        icon: Icons.inventory_2_outlined,
+        onPressed: () => context.go('/shipments')),
+      ShehnatQuickAction(label: copy.openPortfolioShortcut,
+        icon: Icons.pie_chart_outline,
+        onPressed: () => context.go('/portfolio')),
+    ];
+    return LayoutBuilder(builder: (context, box) {
+      final columns = box.maxWidth >= 640 &&
+          MediaQuery.textScalerOf(context).scale(16) <= 22 ? 4 : 2;
+      final width = (box.maxWidth - (columns - 1) * ShehnatSpace.space1) / columns;
+      return Wrap(
+        spacing: ShehnatSpace.space1,
+        runSpacing: ShehnatSpace.space1,
+        children: [
+          for (final action in actions) SizedBox(width: width, child: action),
+        ],
+      );
+    });
+  }
 }
 
 class ShipmentsPage extends StatelessWidget {
@@ -621,6 +672,11 @@ class ShipmentDetailPage extends StatelessWidget {
                       ? InvestorStrings.of(c).fundingOpen
                       : InvestorStrings.of(c).fundingUnavailable,
                 ),
+                ShehnatFundingProgress(
+                  basisPoints: fundingBasisPoints(d.raisedCents, d.listing.fundingTargetCents),
+                  label: InvestorStrings.of(c).fundingProgressRoundedDown,
+                  unavailableLabel: InvestorStrings.of(c).fundingProgressUnavailable,
+                ),
                 _line(c, InvestorStrings.of(c).fundingTarget, d.listing.fundingTargetCents),
                 _line(c, InvestorStrings.of(c).fundsRaised, d.raisedCents),
                 _line(c, InvestorStrings.of(c).remainingFunding, d.remainingCents),
@@ -663,6 +719,7 @@ class ShipmentDetailPage extends StatelessWidget {
           _gap,
           ShehnatCallout(
             lead: InvestorStrings.of(c).understandTheRisk,
+            tone: ShehnatCalloutTone.attention,
             message: InvestorStrings.of(c).expectedFiguresAreProjectionsNot,
           ),
           const SizedBox(height: 16),
@@ -1576,6 +1633,7 @@ class WalletPage extends StatelessWidget {
               if (w.withdrawalRestricted)
                 ShehnatCallout(
                   lead: InvestorStrings.of(c).withdrawalsRestricted,
+                  tone: ShehnatCalloutTone.attention,
                   message: InvestorStrings.of(c).yourAccountCurrentlyHasA,
                 ),
             ],

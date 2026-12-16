@@ -1,3 +1,4 @@
+import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
@@ -48,7 +49,7 @@ class _InventoryViewState extends State<_InventoryView> {
         }),
         switch(state){
           ReadLoading<DocumentInventory>()=>const LinearProgressIndicator(),
-          ReadFailed<DocumentInventory>()=>Text(InvestorStrings().unableToLoadDocumentsRefresh),
+          ReadFailed<DocumentInventory>()=>ShehnatCallout(message:InvestorStrings().unableToLoadDocumentsRefresh,tone:ShehnatCalloutTone.error),
           ReadReady<DocumentInventory>(:final value)=>Column(
             crossAxisAlignment:CrossAxisAlignment.stretch,
             children:[
@@ -61,7 +62,7 @@ class _InventoryViewState extends State<_InventoryView> {
                 onChanged:(selection)=>setState(()=>category=selection==''?null:selection),
               ),
               if(value.matching(value.categories.contains(category)?category:null).isEmpty)
-                Text(InvestorStrings().noMatchingRecordedDocuments),
+                ShehnatEmptyState(title:InvestorStrings().noMatchingRecordedDocuments),
               for(final item in value.matching(value.categories.contains(category)?category:null))
                 ExpansionTile(key:ValueKey(item.id),title:Text(item.documentType.replaceAll('_',' ')),
                   subtitle:Text(InvestorStrings().recordedStatus('${item.status}')),

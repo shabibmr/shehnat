@@ -49,8 +49,8 @@ class BankAccountsPage extends StatelessWidget {
                   ? [
                       if (state.busy) const InvestorLoading(showLabel: false),
                       if (state.message != null) InvestorNotice(message: state.message!),
-                      if (state.loadFailed) InvestorNotice(message: InvestorStrings.of(context).unableToLoadBankAccounts),
-                      if (!state.busy && !state.loadFailed && state.accounts.isEmpty) Text(InvestorStrings.of(context).noBankAccountsAddedYet),
+                      if (state.loadFailed) InvestorNotice(message: InvestorStrings.of(context).unableToLoadBankAccounts,tone:ShehnatCalloutTone.error),
+                      if (!state.busy && !state.loadFailed && state.accounts.isEmpty) ShehnatEmptyState(title:InvestorStrings.of(context).noBankAccountsAddedYet),
                       for (final account in state.accounts)...[
                         ListTile(
                           title: Text(account.bankName),
@@ -90,7 +90,7 @@ class BankAccountsPage extends StatelessWidget {
                       BankHistoryPanel(api:api,current:current),
                       if (state.submissionUnconfirmed)
                         InvestorNotice(message: InvestorStrings.of(context).refreshTheBankListBefore),
-                      if (state.countries.isNotEmpty) _AddAccountForm(countries: state.countries, busy: state.busy || state.submissionUnconfirmed),
+                      if (state.countries.isNotEmpty) ShehnatPanel(child:_AddAccountForm(countries: state.countries, busy: state.busy || state.submissionUnconfirmed)),
                       ScreenButton(label: InvestorStrings.of(context).refreshBankAccounts, onPressed: state.busy ? null : cubit.load),
                     ]
                   : const [],

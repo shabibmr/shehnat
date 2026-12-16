@@ -126,13 +126,14 @@ class _KycFormState extends State<_KycForm> {
         if(state.busy||_picking)const InvestorLoading(showLabel:false),
         if(state.error!=null)Semantics(liveRegion:true,child:Text(state.error!,key:const Key('kyc-error'))),
         if(state.confirmed&&app!=null)...[
-          Text(InvestorStrings.of(context).applicationSubmittedAwaitTheReview),
+          ShehnatCallout(message: InvestorStrings.of(context).applicationSubmittedAwaitTheReview,
+            tone: ShehnatCalloutTone.info),
           SelectableText(InvestorStrings.of(context).applicationReference(app.id)),
           Text(InvestorStrings.of(context).acknowledgedApplicationVersion('${app.version+1}')),
           Text(InvestorStrings.of(context).submissionIsNotApprovalRefresh),
         ],
         if(app!=null)Text(InvestorStrings.of(context).statusLabel(state.confirmed?InvestorStrings.of(context).submitted:registrationStatusLabel(app.status))),
-        if(app?.decisionReason!=null)Text(app!.decisionReason!),
+        if(app?.decisionReason!=null)InvestorNotice(message:app!.decisionReason!,tone:ShehnatCalloutTone.attention),
         if(app!=null&&!state.requiresReload&&!state.busy)
           KycReviewComments(key:ValueKey((widget.api,app.id,app.version)),api:widget.api,
             applicationId:app.id,isCurrent:widget.isCurrent),

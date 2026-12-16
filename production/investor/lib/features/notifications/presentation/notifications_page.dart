@@ -39,7 +39,7 @@ class _InboxView extends StatelessWidget {
             onChanged:state.busy?null:(value)=>cubit.refresh(unread:value)),
           ScreenButton(label:InvestorStrings.of(context).refreshNotifications,onPressed:state.busy?null:()=>cubit.refresh()),
           if(state.loading||state.busy)const InvestorLoading(showLabel:false),
-          if(state.error!=null)InvestorNotice(message:state.error!),
+          if(state.error!=null)InvestorNotice(message:state.error!,tone:ShehnatCalloutTone.error),
           if(!state.loading&&state.error==null&&state.items.isEmpty)
             ShehnatEmptyState(title:state.unreadOnly?InvestorStrings.of(context).noUnreadNotifications:InvestorStrings.of(context).noNotifications),
           for(final item in state.items)

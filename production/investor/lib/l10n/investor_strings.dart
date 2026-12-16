@@ -493,6 +493,10 @@ class InvestorStrings {
   String get unableToLoadMoreOpportunities => 'Unable to load more opportunities. Retry or refresh.';
   String get opportunityDetails => 'Opportunity details';
   String get fundingOverview => 'Funding overview';
+  String get fundingProgressRoundedDown => 'Funding progress (rounded down to 0.01%)';
+  String get fundingProgressUnavailable => 'Funding progress unavailable';
+  String get browseShipmentsShortcut => 'Browse shipments';
+  String get openPortfolioShortcut => 'Open portfolio';
   String get participationTerms => 'Participation terms';
   String investorShareOfNetProfit(String p1) => 'Investor share · $p1% of net profit allocated across contributions';
   String plannedCycleDaysAfterFull(String p1) => 'Planned cycle · $p1 days after full funding';

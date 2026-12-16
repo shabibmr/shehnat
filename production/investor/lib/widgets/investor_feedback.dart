@@ -27,11 +27,13 @@ class InvestorLoading extends StatelessWidget {
 }
 
 class InvestorNotice extends StatelessWidget {
-  const InvestorNotice({super.key,this.lead,required this.message});
+  const InvestorNotice({super.key,this.lead,required this.message,
+    this.tone=ShehnatCalloutTone.info});
   final String? lead;
   final String message;
+  final ShehnatCalloutTone tone;
   @override
-  Widget build(BuildContext context)=>Semantics(liveRegion:true,child:ShehnatCallout(lead:lead,message:message));
+  Widget build(BuildContext context)=>Semantics(liveRegion:true,child:ShehnatCallout(lead:lead,message:message,tone:tone));
 }
 
 /// Typed read feedback; access loss stays governed by the existing ReadBloc.
@@ -48,14 +50,14 @@ class InvestorReadView<T> extends StatelessWidget {
       ReadReady<T>(:final value,:final loadingMore,:final pageError)=>hasMore==null?builder(value):Column(
         crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           builder(value),
-          if(pageError!=null)InvestorNotice(message:copy.olderRecordsFailed+safeSupportReference(pageError)),
+          if(pageError!=null)InvestorNotice(message:copy.olderRecordsFailed+safeSupportReference(pageError),tone:ShehnatCalloutTone.attention),
           if(loadingMore)const InvestorLoading(more:true,showLabel:false),
           if(hasMore!(value))ShehnatButton(label:pageError!=null?copy.retryMore:copy.loadMore,
             onPressed:loadingMore?null:()=>bloc.add(const ReadMoreRequested()),variant:ShehnatButtonVariant.secondary),
         ],
       ),
       ReadFailed<T>(:final error)=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-        InvestorNotice(lead:copy.unableToLoad,message:participationError(error)),
+        InvestorNotice(lead:copy.unableToLoad,message:participationError(error),tone:ShehnatCalloutTone.error),
         const SizedBox(height:ShehnatSpace.space2),
         ShehnatButton(label:copy.retry,onPressed:()=>bloc.add(const ReadRequested())),
         if(error is ApiException&&error.status==403)

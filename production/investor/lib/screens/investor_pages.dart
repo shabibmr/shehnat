@@ -102,7 +102,8 @@ class ProfilePage extends StatelessWidget {
           access is AccessReady?InvestorStrings.of(context).identityVerification(registrationStatusLabel(access.party.kycStatus)):
           access is AccessLoading?InvestorStrings.of(context).loadingVerificationStatus:InvestorStrings.of(context).verificationStatusUnavailable)),
         ScreenButton(label:InvestorStrings.of(context).refreshVerification,onPressed:()=>context.read<AccessBloc>().add(const AccessRefreshRequested())),
-        const ProfileDetails(),
+        const ShehnatPanel(child: ProfileDetails()),
+        const SizedBox(height: ShehnatSpace.space2),
         if(context.watch<AccessBloc>().state.canOpenWalletCommands)
           ScreenButton(label:InvestorStrings.of(context).bankAccounts,onPressed:()=>context.push('/profile/bank-accounts')),
         ScreenButton(label:InvestorStrings.of(context).notifications,onPressed:()=>context.push('/profile/notifications')),
@@ -130,6 +131,7 @@ class ProfilePage extends StatelessWidget {
         ] else
           ScreenButton(
             label: InvestorStrings.of(context).signOut,
+            variant: ShehnatButtonVariant.secondary,
             onPressed: () => BlocProvider.of<AuthBloc>(context).add(
               const AuthSignOutRequested(),
             ),

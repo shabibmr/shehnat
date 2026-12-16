@@ -1,4 +1,5 @@
 import 'package:shehnat_investor/demo/demo_controls.dart';
+import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
 import 'package:material_ui/material_ui.dart';
@@ -30,7 +31,7 @@ class WelcomePage extends StatelessWidget {
         final repository = context.read<SessionRepository>();
         return Scaffold(
           key: Key('screen-${screen.id}'),
-          backgroundColor: ShehnatColors.deepEmerald,
+          backgroundColor: ShehnatTokens.of(context).bg,
           body: LayoutBuilder(
             builder: (context, box) => SingleChildScrollView(
               child: ConstrainedBox(
@@ -45,7 +46,7 @@ class WelcomePage extends StatelessWidget {
                           decoration: const BoxDecoration(
                             color: ShehnatColors.ivory,
                             borderRadius: BorderRadius.vertical(
-                              top: Radius.circular(32),
+                              top: Radius.circular(ShehnatRadius.panel),
                             ),
                           ),
                           padding: const EdgeInsetsDirectional.fromSTEB(
@@ -175,99 +176,49 @@ class _WelcomeHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final strings = InvestorStrings.of(context);
-    return Container(
-      width: double.infinity,
-      decoration: const BoxDecoration(
-        gradient: RadialGradient(
-          center: Alignment(0, -1),
-          radius: 1.3,
-          colors: [
-            Color(0xFF0D7A56),
-            ShehnatColors.emerald,
-            ShehnatColors.deepEmerald,
-          ],
-          stops: [0, .5, 1],
-        ),
-      ),
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 16, 24, 40),
-          child: Column(
-            children: [
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
+    final tokens = ShehnatTokens.of(context);
+    return SafeArea(
+      bottom: false,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(24, 24, 24, 16),
+            child: Column(
+              children: [
+                Wrap(
+                  spacing: ShehnatSpace.space1,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Icon(
-                      Icons.lock_outline,
-                      size: 14,
-                      color: Colors.white.withValues(alpha: .8),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      strings.secureSignIn,
-                      style: text.bodySmall?.copyWith(
-                        color: Colors.white.withValues(alpha: .8),
+                    Icon(Icons.lock_outline, size: 16, color: tokens.primary),
+                    Text(strings.secureSignIn, style: text.bodySmall),
+                  ],
+                ),
+                const SizedBox(height: ShehnatSpace.space2),
+                const ShehnatLogo(width: 160),
+                const SizedBox(height: ShehnatSpace.space2),
+                Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(text: strings.heroLead),
+                      TextSpan(
+                        text: strings.heroAccent,
+                        style: TextStyle(color: tokens.primary),
                       ),
-                    ),
-                  ],
+                      TextSpan(text: strings.heroTail),
+                    ],
+                  ),
+                  textAlign: TextAlign.center,
+                  style: text.headlineSmall,
                 ),
-              ),
-              const SizedBox(height: 16),
-              Container(
-                width: 104,
-                height: 104,
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(30),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: .3),
-                      blurRadius: 32,
-                      offset: const Offset(0, 14),
-                    ),
-                    BoxShadow(
-                      color: ShehnatColors.gold.withValues(alpha: .28),
-                      spreadRadius: 6,
-                    ),
-                  ],
+                const SizedBox(height: ShehnatSpace.space1),
+                Text(
+                  strings.heroSubtitle,
+                  textAlign: TextAlign.center,
+                  style: text.bodyMedium?.copyWith(color: tokens.inkMuted),
                 ),
-                child: Image.asset(
-                  'assets/brand/logo.png',
-                  semanticLabel: 'Shehnat Halal Investments',
-                  fit: BoxFit.contain,
-                ),
-              ),
-              const SizedBox(height: 14),
-              Text.rich(
-                TextSpan(
-                  children: [
-                    TextSpan(text: strings.heroLead),
-                    TextSpan(
-                      text: strings.heroAccent,
-                      style: const TextStyle(color: Color(0xFFD9BC73)),
-                    ),
-                    TextSpan(text: strings.heroTail),
-                  ],
-                ),
-                textAlign: TextAlign.center,
-                style: text.headlineSmall?.copyWith(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                strings.heroSubtitle,
-                textAlign: TextAlign.center,
-                style: text.bodySmall?.copyWith(
-                  color: Colors.white.withValues(alpha: .75),
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -301,7 +252,7 @@ class _HowItWorks extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          for (final (icon, title, caption, gold) in steps)
+          for (final (icon, title, caption, _) in steps)
             Expanded(
               child: Column(
                 children: [
@@ -310,16 +261,12 @@ class _HowItWorks extends StatelessWidget {
                     height: 52,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: gold
-                          ? const Color(0xFFF3EAD3)
-                          : ShehnatColors.sage,
+                      color: ShehnatColors.sage,
                     ),
                     child: Icon(
                       icon,
                       size: 26,
-                      color: gold
-                          ? const Color(0xFF8A6D2A)
-                          : ShehnatColors.emerald,
+                      color: ShehnatColors.emerald,
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -351,35 +298,10 @@ class _GoogleButton extends StatelessWidget {
   final VoidCallback? onPressed;
 
   @override
-  Widget build(BuildContext context) => OutlinedButton(
+  Widget build(BuildContext context) => ShehnatButton(
+    label: InvestorStrings.of(context).continueWithGoogle,
     onPressed: onPressed,
-    style: OutlinedButton.styleFrom(
-      minimumSize: const Size(double.infinity, 56),
-      backgroundColor: Colors.white,
-      foregroundColor: ShehnatColors.charcoal,
-      side: const BorderSide(color: ShehnatColors.border, width: 1.5),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-    ),
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        const ExcludeSemantics(
-          child: Text(
-            'G',
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
-              color: Color(0xFF4285F4),
-            ),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Flexible(
-          child: Text(InvestorStrings.of(context).continueWithGoogle, overflow: TextOverflow.ellipsis),
-        ),
-      ],
-    ),
+    variant: ShehnatButtonVariant.secondary,
   );
 }
 
@@ -389,31 +311,8 @@ class _PrimaryButton extends StatelessWidget {
   final VoidCallback? onPressed;
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(16),
-      boxShadow: onPressed == null
-          ? null
-          : [
-              BoxShadow(
-                color: ShehnatColors.emerald.withValues(alpha: .3),
-                blurRadius: 18,
-                offset: const Offset(0, 8),
-              ),
-            ],
-    ),
-    child: FilledButton(
-      onPressed: onPressed,
-      style: FilledButton.styleFrom(
-        minimumSize: const Size(double.infinity, 56),
-        backgroundColor: ShehnatColors.emerald,
-        foregroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-      ),
-      child: Text(label),
-    ),
-  );
+  Widget build(BuildContext context) =>
+      ShehnatButton(label: label, onPressed: onPressed);
 }
 
 class _OrDivider extends StatelessWidget {

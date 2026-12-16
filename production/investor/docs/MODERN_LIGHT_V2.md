@@ -1,0 +1,22 @@
+# Investor Modern Light v2 — manual-test adoption
+
+Source baseline: 4298a6653ea7e0598711a155c2987f63ad90e1b5. Shared package reused unchanged. This is an implementation candidate, not final visual or engineering acceptance.
+
+| Screen group | Adoption |
+|---|---|
+| Authentication / registration | Welcome logo uses supplied full master via ShehnatLogo; flat canvas and shared buttons; login/registration use common frame |
+| KYC / legal review / status | Shared frame, persistent input labels and buttons; pending/returned feedback styled; legal consent and submit conditions unchanged |
+| Dashboard | Wallet/hold grouping, adaptive gated shortcuts, responsive content |
+| Shipments / opportunity / participation | Shared journey layout and current exact-cent funding display; risk callout; existing review and command paths unchanged |
+| Portfolio / settlement / holdings | Shared journey layout and updated shared panels; existing filters, detail and statement code retained |
+| Wallet / statements / top-up / withdrawal | Shared journey and common frame; restriction callout; existing ledger, bank verification and transaction controls retained |
+| Profile / bank accounts / documents / notifications | Common frame, grouped profile form, account empty/error states, document feedback, notification error tone |
+| Equity / capital / Treasury | Common frame and shared components; existing authorization and financial reads unchanged |
+
+No changes to router, auth/session BLoCs, API models or commands, database, package dependencies, deployment, financial confirmation helper or gates. The display-only progress ratio is rounded down to basis points, rejects invalid/oversubscribed values and is not used for eligibility. Welcome uses the supplied shared-package original PNG (the Investor legacy asset remains untouched). English only remains the approved locale; RTL-safe presentation is not a claim of Arabic translation.
+
+Regression sources: `test/modern_investor_layout_test.dart` and existing `test/modern_ui_components_test.dart`. The new tests cover responsive geometry, navigation rendering and exact-cent funding ratio; approved screenshot/golden baselines, real browser/device visual inspection, analysis, unit/widget execution and full platform acceptance are outstanding. No fabricated acceptance.
+
+Concurrent work: PRs #163, #139, #144 and #135 overlap Investor presentation files. This manual-test-only candidate must be semantically reconciled with their accepted changes before integration; do not overwrite active work. No changes to those branches.
+
+Concurrent manual-test commit 0b239c42fe76685f07db26e1f3e7922c16196cce was preserved and the UI candidate was reapplied on top: demo entry, profile reset/exit, demo picker injection and all other demo implementation changes retained. Both demo and regular journeys use the shared screen frame. No demo or live financial behavior was rewritten.
