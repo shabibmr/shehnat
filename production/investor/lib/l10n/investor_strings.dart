@@ -337,7 +337,7 @@ class InvestorStrings {
   String get startIdentityVerification => 'Start identity verification';
   String get kycJourneyTitle => 'Your verification journey';
   String get kycJourneyHint => 'Complete the current application sections, then review before submitting. Progress here is preparation, not approval.';
-  String kycJourneyProgress(int count, int total) => '$count of $total preparation sections ready for review';
+  String kycJourneyProgress(int count, int total) => '$count of $total preparation sections have the required entries or selections';
   String get kycPersonalSection => 'Personal information';
   String get kycAddressSection => 'Address and residence';
   String get kycFinancialSection => 'Financial background';
@@ -346,6 +346,7 @@ class InvestorStrings {
   String get kycReviewSection => 'Review and submit';
   String get kycFieldsEntered => 'Details entered — validation at review';
   String get kycEvidenceSelected => 'Required clean scans selected — not approval';
+  String get kycSingleEvidenceSelected => 'Clean scanned version selected — not approval';
   String get kycLegalSelected => 'Current revisions selected — not yet recorded';
   String get kycNeedsAttention => 'Needs attention';
   String get kycReviewPending => 'Review still required';

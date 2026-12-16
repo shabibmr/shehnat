@@ -159,7 +159,7 @@ class _KycFormState extends State<_KycForm> {
           SelectableText(InvestorStrings.of(context).applicationReference(app.id)),
           Text(InvestorStrings.of(context).acknowledgedApplicationVersion('${app.version+1}')),
           Text(InvestorStrings.of(context).submissionIsNotApprovalRefresh),
-          ScreenButton(label:copy.kycOpenStatus,onPressed:enabled||(!state.busy&&widget.isCurrent())?()=>context.push('/kyc/status'):null),
+          ScreenButton(label:copy.kycOpenStatus,onPressed:!state.busy&&widget.isCurrent()?()=>context.push('/kyc/status'):null),
         ],
         if(app!=null)Text(InvestorStrings.of(context).statusLabel(state.confirmed?InvestorStrings.of(context).submitted:registrationStatusLabel(app.status))),
         if(app?.decisionReason!=null)InvestorNotice(message:app!.decisionReason!,tone:ShehnatCalloutTone.attention),
@@ -199,7 +199,7 @@ class _KycFormState extends State<_KycForm> {
             ShehnatHeading(entry.value),
             if(state.evidence[entry.key]!=null)...[
               Text(InvestorStrings.of(context).scanned(entry.value, state.evidence[entry.key]!.filename)),
-              Text(copy.kycEvidenceSelected),
+              Text(copy.kycSingleEvidenceSelected),
             ]else Text(copy.kycEvidenceMissing),
             for(final item in snapshot.recovered.where((e)=>e.type==entry.key))
               ScreenButton(label:InvestorStrings.of(context).reuse(item.filename),onPressed:editable?()=>context.read<KycBloc>().add(KycRecover(item.versionId)):null),
@@ -223,17 +223,32 @@ class _KycFormState extends State<_KycForm> {
           ShehnatHeading(InvestorStrings.of(context).reviewYourApplication),
           Text(copy.kycJourneyHint),
           Text(InvestorStrings.of(context).verifyAllDetailsEvidenceAnd),
+          ShehnatHeading(copy.kycPersonalSection),
           for(final entry in {
-            'firstName':InvestorStrings.of(context).firstName,'lastName':InvestorStrings.of(context).lastName,'dateOfBirth':InvestorStrings.of(context).dateOfBirth,'mobile':InvestorStrings.of(context).mobileNumber,
-            'line1':InvestorStrings.of(context).addressLine,'line2':InvestorStrings.of(context).addressLine2,'city':InvestorStrings.of(context).city,'region':InvestorStrings.of(context).region,
-            'postalCode':InvestorStrings.of(context).postalCode,'occupation':InvestorStrings.of(context).occupation,'sourceOfFunds':InvestorStrings.of(context).sourceOfFunds,'idNumber':InvestorStrings.of(context).identificationNumber
+            'firstName':copy.firstName,'lastName':copy.lastName,
+            'dateOfBirth':copy.dateOfBirth,'mobile':copy.mobileNumber,
+          }.entries)
+            ShehnatFact('${entry.value}: ${review.value(entry.key)}',separator: ': '),
+          Text(copy.nationality(countries.firstWhere((c)=>c.id==review.nationality).name)),
+          const SizedBox(height:ShehnatSpace.space2),
+          ShehnatHeading(copy.kycAddressSection),
+          Text(copy.countryOfResidence(countries.firstWhere((c)=>c.id==review.residence).name)),
+          for(final entry in {
+            'line1':copy.addressLine,'line2':copy.addressLine2,'city':copy.city,
+            'region':copy.region,'postalCode':copy.postalCode,
           }.entries)
             ShehnatFact('${entry.value}: ${review.value(entry.key).isEmpty?copy.kycNoValue:review.value(entry.key)}',separator: ': '),
-          Text(InvestorStrings.of(context).nationality(countries.firstWhere((c)=>c.id==review.nationality).name)),
-          Text(InvestorStrings.of(context).countryOfResidence(countries.firstWhere((c)=>c.id==review.residence).name)),
-          Text(InvestorStrings.of(context).identityDocument(InvestorStrings.of(context).idTypeLabel(review.idType))),
-          for(final entry in {'photo_id':InvestorStrings.of(context).photoIdentification,'proof_of_address':InvestorStrings.of(context).proofOfAddress}.entries)
-            Text(InvestorStrings.of(context).scanned(entry.value, state.evidence[entry.key]!.filename)),
+          const SizedBox(height:ShehnatSpace.space2),
+          ShehnatHeading(copy.kycFinancialSection),
+          for(final entry in {'occupation':copy.occupation,'sourceOfFunds':copy.sourceOfFunds}.entries)
+            ShehnatFact('${entry.value}: ${review.value(entry.key)}',separator: ': '),
+          const SizedBox(height:ShehnatSpace.space2),
+          ShehnatHeading(copy.kycEvidenceSection),
+          Text(copy.identityDocument(copy.idTypeLabel(review.idType))),
+          ShehnatFact('${copy.identificationNumber}: ${review.value('idNumber')}',separator: ': '),
+          for(final entry in {'photo_id':copy.photoIdentification,'proof_of_address':copy.proofOfAddress}.entries)
+            Text(copy.scanned(entry.value,state.evidence[entry.key]!.filename)),
+          const SizedBox(height:ShehnatSpace.space2),
           ShehnatHeading(copy.kycLegalSection),
           Text(copy.acceptanceIsRecordedOnlyWhen),
           for(final doc in snapshot.legal.items)

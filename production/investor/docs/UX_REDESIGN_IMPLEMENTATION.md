@@ -114,3 +114,5 @@ Source: comprehensive specification UX-05; REG-02–12 plus PROF-DOCS. Inspected
 | UX-05-07 | Three preparation model tests plus guided-section widget regression; existing revision, revoked access, legal, scanner, comment and receipt tests retained. Tests not executed. |
 
 No new backend/API contracts, migrations, shared UI files or auth/financial gate changes. Existing source repository, KycBloc, KycDraft, legal and receipt reader implementation preserved. UX-02 concurrence comment 7768241009 still unanswered. No exact-head workflows or local Flutter tooling; all acceptance pending.
+
+Follow-up UX-05: grouped frozen review values by personal/address/financial/evidence/legal section, and distinguished an individual selected clean scan from the complete two-scan preparation step. Progress wording explicitly counts entered values and selections, not validated completeness. No command or receipt behavior changed.
