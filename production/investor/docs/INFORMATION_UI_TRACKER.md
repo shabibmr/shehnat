@@ -82,3 +82,6 @@ Exact-head dc89baa, run 49786868091, job 153386552060: analysis passed; Flutter 
 
 ### UI-04 exact-head analysis correction
 Run 49788836454 job 153391545565: strict analysis failed on unnecessary null comparison/dead code (lastContributionAt is non-nullable) and prefer_if_null_operators in the test helper. Both code sites corrected; no analysis exclusions or guard changes. Tests and screenshots were not reached. UI-05 open transfer uses its existing status explanation to avoid duplicate request-history status labels. Reverify actual latest HEAD.
+
+### PR #188 Home safety reconciliation (partial)
+Ported current-auth/session and scope-closed Home guards, current access account identity check, wallet-ready/nonrestricted withdrawal shortcut, and version-specific progress reads and refresh from PR #188 head a70c5565 into the semantic Home layout. Both branches remain intact. This is not a merge: companion header, next-action presentation, privacy toggle, recent notice and bounded preview design still require integration review and test reconciliation. Existing disabled shortcut behavior is retained rather than hiding controls. Verify actual current-session and historical regression results before acceptance.

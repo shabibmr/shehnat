@@ -5,6 +5,9 @@ import 'package:shehnat_investor/features/portfolio/domain/listing_group.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/l10n/information_strings.dart';
 import 'package:shehnat_investor/features/access/presentation/bloc/access_bloc.dart';
+import 'package:shehnat_investor/features/access/presentation/bloc/access_state.dart';
+import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_bloc.dart';
+import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_state.dart';
 
 import 'dart:async';
 
@@ -41,7 +44,7 @@ import 'package:shehnat_investor/features/investor_data/presentation/financial_s
 import 'package:shehnat_investor/features/wallet_statement/presentation/wallet_statement_view.dart';
 
 import 'submission.dart';
-import 'data.dart' show ShipmentCollection;
+import 'data.dart' show ShipmentCollection, PortfolioData;
 
 String _amount(String cents) => usdAmountFromCents(cents);
 const _gap = SizedBox(height: 24);
@@ -245,10 +248,26 @@ class _ListingTile extends StatelessWidget {
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
   @override
-  Widget build(BuildContext c) => JourneyPage(
+  Widget build(BuildContext c) {
+    final auth = c.watch<AuthBloc>();
+    final session = auth.state;
+    if (session is! AuthAuthenticated || !auth.isCurrentSession(session.account)) {
+      return const SizedBox.shrink();
+    }
+    final scope = c.watch<FinancialScope>();
+    if (scope.isClosed) return const SizedBox.shrink();
+    return JourneyPage(
     id: 'DASH-01',
     title: InvestorStrings.of(c).overview,
-    refresh: () => c.read<FinancialScope>().refreshDashboardReads(),
+    refresh: () {
+      scope.refreshDashboardReads();
+      final portfolio = scope.portfolio.state;
+      if (portfolio is ReadReady<PortfolioData>) {
+        for (final holding in portfolio.value.items) {
+          scope.progress(holding.id, versionId: holding.versionId).add(const ReadRequested());
+        }
+      }
+    },
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -357,7 +376,7 @@ class HomePage extends StatelessWidget {
                       const SizedBox(height: ShehnatSpace.space1),
                   for (final holding in p.items)
                     InvestorReadView(
-                      bloc: c.watch<FinancialScope>().progress(holding.id),
+                      bloc: scope.progress(holding.id, versionId: holding.versionId),
                       builder: (progress) {
                         final when = progress.schedule?.revisedExpectedAt;
                         return Padding(
@@ -424,6 +443,7 @@ class HomePage extends StatelessWidget {
       ],
     ),
   );
+  }
 }
 
 /// The signature balance and separate hold group stay distinct. Keep their
@@ -447,7 +467,18 @@ class _DashboardActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final copy = InvestorStrings.of(context);
-    final allowed = context.watch<AccessBloc>().state.canOpenWalletCommands;
+    final access = context.watch<AccessBloc>().state;
+    final auth = context.watch<AuthBloc>();
+    final session = auth.state;
+    final allowed = access is AccessReady && session is AuthAuthenticated &&
+        auth.isCurrentSession(session.account) && access.account.id == session.account.accountId &&
+        access.canOpenWalletCommands;
+    final wallet = context.watch<FinancialScope>().wallet;
+    return BlocBuilder<ReadBloc<WalletSnapshot>, ReadState<WalletSnapshot>>(
+      bloc: wallet,
+      builder: (context, state) {
+    final canWithdraw = allowed && state is ReadReady<WalletSnapshot> &&
+        !state.value.withdrawalRestricted;
     final actions = [
       ShehnatQuickAction(label: copy.addFunds,
         icon: Icons.add_circle_outline,
@@ -456,7 +487,7 @@ class _DashboardActions extends StatelessWidget {
       ShehnatQuickAction(label: copy.withdraw,
         icon: Icons.arrow_upward,
         illustration: ShehnatArt.withdraw,
-        onPressed: allowed ? () => context.push('/wallet/withdraw') : null),
+        onPressed: canWithdraw ? () => context.push('/wallet/withdraw') : null),
       ShehnatQuickAction(label: copy.browseShipmentsShortcut,
         icon: Icons.inventory_2_outlined,
         illustration: ShehnatArt.container,
@@ -478,6 +509,8 @@ class _DashboardActions extends StatelessWidget {
         ],
       );
     });
+      },
+    );
   }
 }
 
