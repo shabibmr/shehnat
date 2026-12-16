@@ -49,7 +49,7 @@ Use existing Light/Mint tokens, original PNG and Dimensions geometry. Transparen
 | UX-14 | Guide and learning | Partial candidate; editorial approval and further contextual entries pending |
 | UX-15 | Simulator and demo | Implementation candidate; isolation and device acceptance pending |
 | UX-16 | Language, RTL, accessibility, appearance | Partial candidate; Arabic, shared copy and device acceptance pending |
-| UX-17 | Motion, performance and recovery | Pending |
+| UX-17 | Motion, performance and recovery | Partial candidate; shared read safety and measurements pending |
 | UX-18 | Visual regression and usability | Pending |
 
 Execute whole groups, preserve original requirements, and record source and exact CI evidence. No skipped checks count as passes. Follow AGENTS.md and CI_POLICY_V2.md; do not merge, deploy or activate gates. No staging writes.
@@ -238,3 +238,8 @@ Original specification p51 UX-15-01–07. Inspected DemoRoot/DemoApp, DemoBacken
 ## UX-16 — Language, RTL, accessibility and appearance (partial candidate)
 
 Original specification p52 UX-16-01–07. Extracted the new Investor-owned Guide, demo and profile preference/privacy copy into an English-only typed ExperienceCopy catalog, without editing shared InvestorStrings (active #163/#135). Existing Light/Mint PreferencesCubit and reduce-motion system override retained; no Arabic locale enablement. Excluded underlying demo navigation from focus while the practice overlay is open. Added candidate dual-theme contrast assertions and 320/1024, 200% text/RTL layout tests for the new learning and simulator components, including exact LTR/right-aligned monetary value. Source token calculation performed outside Flutter: Light/Mint primary text pairs all >=4.5; Light attention/surface 4.43 is used by shared chips/callouts for nontext icon/border (>=3), actual text uses ink. No shared token changes or blanket WCAG claim. Full shared-copy inventory, approved bilingual/Arabic catalog, all-screen focus/layout, TalkBack/VoiceOver and executed visual/device acceptance remain outstanding. UX-17–18 retained.
+
+
+## UX-17 — Motion, performance and recovery (partial candidate)
+
+Original specification p53 UX-17-01–07. Inspected InvestorLoading/InvestorNotice/InvestorReadView, startup recovery and shared ReadBloc. InvestorLoading now respects MediaQuery.disableAnimations, rendering a stable accessible pending label even when the visual label was suppressed; no fabricated progress fraction or financial command retries. Fixed local stage-copy interpolation during source readback. Added candidate reduced-motion/read-only retry and copy tests. Existing command locks, persisted intent, session fencing and error contracts remain unchanged. Confirmed source edge: ReadBloc._onRead catches quiet refresh errors without clearing ready data even for SessionRevoked/401/403/404/snapshot conflicts; _onMore already fails closed for these. Active #163/#139 modify read_bloc.dart, so no unauthorized correction; request bounded cross-domain coordination to reconcile actual denial behavior and tests. Startup/render/scroll benchmarks, bundle size, lifecycle/device measurements, offline and exact-head acceptance remain outstanding. UX-18 retained.

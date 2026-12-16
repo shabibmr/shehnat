@@ -17,10 +17,14 @@ class InvestorLoading extends StatelessWidget {
   Widget build(BuildContext context){
     final copy=InvestorStrings.of(context);
     final label=more?copy.loadingMore:copy.loading;
+    final reduceMotion = MediaQuery.of(context).disableAnimations;
     return Semantics(liveRegion:true,label:label,excludeSemantics:true,child:Column(
       crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-        const LinearProgressIndicator(),
-        if(showLabel)...[const SizedBox(height:ShehnatSpace.space2),Text(more?label:'$label…',textAlign:TextAlign.center)],
+        if (!reduceMotion) const LinearProgressIndicator(),
+        if(showLabel || reduceMotion)...[
+          if (!reduceMotion) const SizedBox(height:ShehnatSpace.space2),
+          Text(more?label:'$label…',textAlign:TextAlign.center),
+        ],
       ],
     ));
   }

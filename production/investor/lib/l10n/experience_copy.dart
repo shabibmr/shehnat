@@ -47,6 +47,6 @@ abstract final class ExperienceCopy {
   static const hideIdentity = 'Hide identity details';
   static const identityHidden = 'Identity details hidden in this view.';
   static const notProvided = 'Not provided';
-  static String recordedStages(List<int> stages) => 'Recorded shipment stages: ${stages.join(\', \')}';
+  static String recordedStages(List<int> stages) => 'Recorded shipment stages: ${stages.join(', ')}';
   static String rateExample(String rate) => '$rate% example';
 }
