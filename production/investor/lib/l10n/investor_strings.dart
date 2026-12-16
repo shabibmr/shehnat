@@ -587,6 +587,9 @@ class InvestorStrings {
   String get createAccount => 'Create account';
   String get continueWithGoogle => 'Continue with Google';
   String get signInWithGoogle => 'Sign in with Google';
+  String get loginReferenceTitle => 'Welcome to SHEHNAT';
+  String get loginReferenceSubtitle =>
+      'Invest in real trade shipments with transparency and trust.';
   String get createAnAccount => 'Create an account';
   String get welcomeTitle => 'Welcome to Shehnat';
   String get welcomeSubtitle =>

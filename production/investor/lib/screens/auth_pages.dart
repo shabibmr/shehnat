@@ -66,12 +66,14 @@ class _AuthViewport extends StatelessWidget {
   final bool minimalLogin;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => minimalLogin
+      ? _LoginReferenceViewport(
+          screenId: screenId,
+          introduction: introduction,
+          actions: actions,
+        )
+      : Scaffold(
     key: Key('screen-$screenId'),
-    backgroundColor: minimalLogin &&
-            Theme.of(context).brightness == Brightness.light
-        ? ShehnatTokens.of(context).surface
-        : null,
     body: SafeArea(child: LayoutBuilder(builder: (context, bounds) {
       const padding = 16.0;
       final minimum = bounds.maxHeight > padding * 2
@@ -81,12 +83,10 @@ class _AuthViewport extends StatelessWidget {
         child: Center(child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: 480, minHeight: minimum),
           child: Column(
-            mainAxisAlignment: minimalLogin
-                ? MainAxisAlignment.spaceEvenly
-                : MainAxisAlignment.spaceBetween,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Center(child: ShehnatLogo(width: minimalLogin ? 224 : 160)),
+              const Center(child: ShehnatLogo(width: 160)),
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 child: introduction,
@@ -98,6 +98,168 @@ class _AuthViewport extends StatelessWidget {
       );
     })),
   );
+}
+
+/// Login-only composition matching the supplied mobile reference. The
+/// shared logo is the unchanged original brand PNG, and the ship is a crop
+/// of the approved reference. Natural scrolling preserves access to controls
+/// on short viewports, with large text and while the keyboard is visible.
+class _LoginReferenceViewport extends StatelessWidget {
+  const _LoginReferenceViewport({
+    required this.screenId,
+    required this.introduction,
+    required this.actions,
+  });
+
+  final String screenId;
+  final Widget introduction, actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final light = Theme.of(context).brightness == Brightness.light;
+    final tokens = ShehnatTokens.of(context);
+    return Scaffold(
+      key: Key('screen-$screenId'),
+      backgroundColor: light ? tokens.surface : tokens.bg,
+      body: SafeArea(
+        bottom: false,
+        child: LayoutBuilder(
+          builder: (context, bounds) => SingleChildScrollView(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: 480,
+                  minHeight: bounds.maxHeight,
+                ),
+                child: LayoutBuilder(
+                  builder: (context, content) {
+                    final width = content.maxWidth;
+                    final gutter = width * 0.07;
+                    return Column(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Column(
+                          children: [
+                            const SizedBox(height: 16),
+                            // The shehnat_ui asset is byte-identical to
+                            // docs/design-system/assets/Logos/
+                            // shehnat-logo-original.png. Do not redraw it.
+                            const ShehnatLogo(width: 160),
+                            const SizedBox(height: 4),
+                            Image.asset(
+                              'assets/brand/login-ship.webp',
+                              key: const Key('login-reference-ship'),
+                              width: width,
+                              height: width * 0.445,
+                              fit: BoxFit.contain,
+                              excludeFromSemantics: true,
+                            ),
+                          ],
+                        ),
+                        Padding(
+                          padding: EdgeInsets.fromLTRB(
+                            gutter,
+                            20,
+                            gutter,
+                            24,
+                          ),
+                          child: introduction,
+                        ),
+                        Padding(
+                          padding: EdgeInsets.symmetric(horizontal: gutter),
+                          child: actions,
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.only(top: 24),
+                          child: ExcludeSemantics(
+                            child: SizedBox(
+                              key: const Key('login-reference-footer'),
+                              height: width * 0.255,
+                              child: const CustomPaint(
+                                painter: _LoginFooterWaves(),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Decorative vector paths confined to the login footer; no hit targets or
+/// text are painted. The three layers follow the reference's rising gold
+/// sweep and green foreground, with a softer mint wave behind.
+class _LoginFooterWaves extends CustomPainter {
+  const _LoginFooterWaves();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 400, size.height / 102);
+    const rect = Rect.fromLTWH(0, 0, 400, 102);
+    final mint = Path()
+      ..moveTo(0, 20)
+      ..cubicTo(68, 33, 108, 80, 153, 72)
+      ..cubicTo(204, 67, 258, 44, 297, 53)
+      ..lineTo(400, 47)
+      ..lineTo(400, 102)
+      ..lineTo(0, 102)
+      ..close();
+    canvas.drawPath(
+      mint,
+      Paint()..color = const Color(0xFFC5E6D4),
+    );
+    final gold = Path()
+      ..moveTo(125, 102)
+      ..cubicTo(224, 100, 306, 0, 400, 0)
+      ..lineTo(400, 102)
+      ..close();
+    canvas.drawPath(
+      gold,
+      Paint()
+        ..shader = const LinearGradient(
+          colors: [Color(0xFFF5D570), Color(0xFFBD9E41)],
+        ).createShader(rect),
+    );
+    final green = Path()
+      ..moveTo(0, 62)
+      ..cubicTo(55, 39, 108, 79, 153, 74)
+      ..cubicTo(204, 76, 241, 46, 268, 53)
+      ..cubicTo(318, 40, 352, 24, 400, 34)
+      ..lineTo(400, 102)
+      ..lineTo(0, 102)
+      ..close();
+    canvas.drawPath(
+      green,
+      Paint()
+        ..shader = const LinearGradient(
+          colors: [Color(0xFF4BA781), Color(0xFF06503A)],
+        ).createShader(rect),
+    );
+    final accent = Path()
+      ..moveTo(132, 102)
+      ..cubicTo(231, 92, 286, 35, 327, 39);
+    canvas.drawPath(
+      accent,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.8
+        ..color = const Color(0xFFF1CE58),
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _LoginFooterWaves oldDelegate) => false;
 }
 
 class WelcomePage extends StatelessWidget {
@@ -190,9 +352,16 @@ class _LoginPageState extends State<LoginPage> {
           Semantics(
             header: true,
             child: Text(
-              methods.google ? copy.welcomeTitle : copy.screenTitle('AUTH-03'),
+              methods.google
+                  ? copy.loginReferenceTitle
+                  : copy.screenTitle('AUTH-03'),
               textAlign: TextAlign.center,
-              style: text.headlineSmall,
+              style: text.headlineSmall?.copyWith(
+                fontSize: 28,
+                height: 1.2,
+                fontWeight: FontWeight.w700,
+                color: ShehnatTokens.of(context).accentText,
+              ),
             ),
           ),
           const SizedBox(height: 8),
@@ -200,10 +369,12 @@ class _LoginPageState extends State<LoginPage> {
             methods.development
                 ? copy.developmentSignInUseA
                 : methods.google
-                ? copy.screenPurpose('AUTH-03')
+                ? copy.loginReferenceSubtitle
                 : copy.authUnavailable,
             textAlign: TextAlign.center,
-            style: text.bodyMedium?.copyWith(
+            style: text.bodyLarge?.copyWith(
+              fontSize: 17,
+              height: 1.3,
               color: ShehnatTokens.of(context).inkMuted,
             ),
           ),
@@ -229,6 +400,16 @@ class _LoginPageState extends State<LoginPage> {
                 ),
                 backgroundColor: ShehnatTokens.of(context).surface,
                 foregroundColor: ShehnatTokens.of(context).ink,
+                side: BorderSide(
+                  color: ShehnatTokens.of(context).lineStrong,
+                  width: 1.4,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                textStyle: text.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -236,7 +417,7 @@ class _LoginPageState extends State<LoginPage> {
                 children: [
                   const ExcludeSemantics(
                     child: SizedBox.square(
-                      dimension: 24,
+                      dimension: 28,
                       child: CustomPaint(painter: _GoogleMark()),
                     ),
                   ),
@@ -251,7 +432,7 @@ class _LoginPageState extends State<LoginPage> {
               ),
             ),
           if (methods.registration) ...[
-            const SizedBox(height: 16),
+            const SizedBox(height: 20),
             FilledButton(
               key: const Key('login-create-account'),
               onPressed: locked ? null : () => context.push('/register'),
@@ -261,13 +442,19 @@ class _LoginPageState extends State<LoginPage> {
                   horizontal: 16,
                   vertical: 12,
                 ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                textStyle: text.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   const ExcludeSemantics(
-                    child: Icon(Icons.person_add_alt_1_outlined),
+                    child: Icon(Icons.person_add_alt_1_outlined, size: 28),
                   ),
                   const SizedBox(width: 12),
                   Flexible(

@@ -110,6 +110,17 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(ShehnatLogo), findsOneWidget);
         expect(find.byType(ShehnatIllustration), findsNothing);
+        final ship = find.byKey(const Key('login-reference-ship'));
+        final footer = find.byKey(const Key('login-reference-footer'));
+        expect(ship, findsOneWidget);
+        expect(footer, findsOneWidget);
+        final image = tester.widget<Image>(ship);
+        expect((image.image as AssetImage).assetName,
+          'assets/brand/login-ship.webp');
+        expect(find.text(const InvestorStrings().loginReferenceTitle),
+          findsOneWidget);
+        expect(find.text(const InvestorStrings().loginReferenceSubtitle),
+          findsOneWidget);
         expect(find.byType(TextField), findsNothing);
         expect(find.text(const InvestorStrings().authReturnToWelcome), findsNothing);
         final google = find.byKey(const Key('login-google'));
