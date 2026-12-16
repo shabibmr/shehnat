@@ -47,11 +47,12 @@ final class PlannedItem {
 
 final class PlannedStep {
   PlannedStep({required this.name, required this.ownerKind, required this.durationDays,
-    required this.costCents, required this.verificationRequired, this.stageNo,
+    required this.costCents, required this.verificationRequired, this.stageNo, this.templateItemId,
     List<String> requiredDocuments = const []}) : requiredDocuments = List.unmodifiable(requiredDocuments);
   final String name, ownerKind, costCents;
   final int durationDays;
   final int? stageNo;
+  final String? templateItemId;
   final bool verificationRequired;
   final List<String> requiredDocuments;
   PlanJson toJson() {
@@ -62,6 +63,7 @@ final class PlannedStep {
     return {'name': planText(name,200), 'ownerKind': ownerKind,
       'durationDays': planInt(durationDays,0,365), 'costCents': planCents(costCents).toString(),
       if (stageNo != null) 'stageNo': planInt(stageNo,1,5),
+      if (templateItemId != null) 'templateItemId': planId(templateItemId),
       'verificationRequired': verificationRequired,
       'requiredDocuments': requiredDocuments.map((d) => planText(d,100)).toList()};
   }
@@ -213,7 +215,8 @@ void requireEditablePlanShape(PlanJson detail) {
   }
   for(final sh in (detail['shipments'] as List).cast<Map>()){
     for(final step in (sh['steps'] as List).cast<Map>()){
-      if(step['owner_user_id']!=null||step['template_item_id']!=null||
+      if(step['template_item_id']!=null)planId(step['template_item_id']);
+      if(step['owner_user_id']!=null||
           (step['requirements'] as List).cast<Map>().any((r)=>r['required']!=true)){
         throw StateError('Unsupported saved step metadata');
       }
@@ -239,7 +242,7 @@ PlanJson hydratePlan(String id,PlanJson detail,PlanJson basics){
       final req=(st['requirements'] as List).cast<Map>();
       if(req.any((r)=>r['required']!=true))throw StateError('Unsupported optional evidence requirement');
       steps.add({'name':st['name'],'ownerKind':st['owner_kind'],'durationDays':st['planned_duration_days'].toString(),
-        'costCents':st['planned_cost_cents'],'stageNo':st['stage_no'],'verificationRequired':st['verification_required'],
+        'costCents':st['planned_cost_cents'],'stageNo':st['stage_no'],'templateItemId':st['template_item_id']==null?null:planId(st['template_item_id']),'preserveTemplatePin':st['template_item_id']!=null,'verificationRequired':st['verification_required'],
         'requiredDocuments':req.map((r)=>r['document_type'] as String).join(', ')});
     }
     shipments.add({'name':sh['name'],'startDays':sh['planned_start_days'].toString(),'goodsCostCents':sh['expected_goods_cost_cents'],
@@ -263,4 +266,63 @@ ListingPlan parseEditor(PlanJson j)=>ListingPlan(version:j['version'] as int,nam
     items:(s['items'] as List).cast<Map>().map((i)=>PlannedItem(description:i['description'] as String,quantity:i['quantity'] as String,unit:i['unit'] as String)).toList(),
     steps:(s['steps'] as List).cast<Map>().map((t)=>PlannedStep(name:t['name'] as String,ownerKind:t['ownerKind'] as String,
       durationDays:storedInt(t['durationDays']),costCents:t['costCents'] as String,stageNo:t['stageNo'] as int?,
+      templateItemId:t['templateItemId']==null?null:planId(t['templateItemId']),
       verificationRequired:t['verificationRequired'] as bool,requiredDocuments:(t['requiredDocuments'] as String).split(',').map((s)=>s.trim()).where((s)=>s.isNotEmpty).toList())).toList())).toList());
+
+/// A published Step item is identified by its immutable item UUID, never by
+/// the mutable latest revision of its template code. No authority to publish.
+final class PublishedStepOption {
+  const PublishedStepOption(this.id,this.templateId,this.templateCode,this.templateRevision,this.templateName,this.sequence,this.name,this.durationDays,this.stageNo,this.verificationRequired);
+  final String id,templateId,templateCode,templateName,name;
+  final int templateRevision,sequence,durationDays;
+  final int? stageNo;
+  final bool verificationRequired;
+  factory PublishedStepOption.fromJson(PlanJson j){
+    final name=planText(j['name'],200);
+    if(name!=j['name']||j['verificationRequired'] is! bool)throw const FormatException('Invalid template Step');
+    return PublishedStepOption(planId(j['id']),planId(j['templateId']),planText(j['templateCode'],200),planInt(j['templateRevision'],1,2147483647),
+      planText(j['templateName'],200),planInt(j['sequence'],1,2147483647),name,planInt(j['durationDays'],0,365),
+      j['stageNo']==null?null:planInt(j['stageNo'],1,5),j['verificationRequired'] as bool);
+  }
+  PlanJson toEditorStep()=>{'name':name,'ownerKind':'manager','durationDays':durationDays.toString(),'costCents':'',
+    'stageNo':stageNo,'verificationRequired':verificationRequired,'requiredDocuments':'','templateItemId':id,'preserveTemplatePin':false};
+}
+final class PublishedStepPage {
+  PublishedStepPage(this.offset,this.hasMore,List<PublishedStepOption> items):items=List.unmodifiable(items);
+  final int offset;
+  final bool hasMore;
+  final List<PublishedStepOption> items;
+}
+PublishedStepPage? decodePublishedStepPage(Object? value){
+  if(value==null)return null;
+  if(value is! Map||value['publicationAuthority']!=false||value['hasMore'] is! bool||value['items'] is! List)throw const FormatException('Invalid template options');
+  final offset=planInt(value['offset'],0,100000),hasMore=value['hasMore'] as bool;
+  final rows=value['items'] as List;
+  if(rows.length>100||(hasMore&&(rows.length!=100||offset>=100000)))throw const FormatException('Invalid template page');
+  final items=rows.map((r)=>PublishedStepOption.fromJson(Map<String,dynamic>.from(r as Map))).toList();
+  if(items.map((r)=>r.id.toLowerCase()).toSet().length!=items.length)throw const FormatException('Duplicate template identity');
+  return PublishedStepPage(offset,hasMore,items);
+}
+/// Verify the server did not silently drop or change an explicitly selected
+/// template identity. Ordinary legacy unpinned plans retain existing checks.
+void requireSavedTemplatePins(PlanJson payload,PlanJson detail){
+  final expected=(payload['shipments'] as List).cast<Map>();
+  if(!expected.any((s)=>(s['steps'] as List).cast<Map>().any((st)=>st['templateItemId']!=null)))return;
+  final actual=(detail['shipments'] as List).cast<Map>();
+  if(actual.length!=expected.length)throw StateError('Template pin read-back mismatch');
+  for(var i=0;i<expected.length;i++){
+    if(actual[i]['shipment_number']!=i+1)throw StateError('Template pin read-back mismatch');
+    final wanted=(expected[i]['steps'] as List).cast<Map>(),recorded=(actual[i]['steps'] as List).cast<Map>();
+    if(wanted.length!=recorded.length)throw StateError('Template pin read-back mismatch');
+    for(var j=0;j<wanted.length;j++){
+      final w=wanted[j],a=recorded[j],pin=w['templateItemId'];
+      if(a['sequence_no']!=j+1)throw StateError('Template pin read-back mismatch');
+      if(pin==null){if(a['template_item_id']!=null)throw StateError('Unexpected template pin');continue;}
+      if(a['template_item_id']==null||planId(a['template_item_id']).toLowerCase()!=planId(pin).toLowerCase()||
+         a['name']!=w['name']||a['planned_duration_days']!=w['durationDays']||
+         a['stage_no']!=w['stageNo']||a['verification_required']!=w['verificationRequired']){
+        throw StateError('Template pin read-back mismatch');
+      }
+    }
+  }
+}

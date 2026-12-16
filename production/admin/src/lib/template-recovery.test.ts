@@ -1,0 +1,23 @@
+import {test,expect} from 'vitest';
+import {decodeTemplateOptions as options,prepareTemplateDraft as prepare,validateTemplateOptions as validate,bindTemplateReceipt as bind} from './configuration-template-draft';
+import {loadTemplateIntent as load,saveTemplateIntent as save,clearTemplateIntent as clear} from './template-recovery';
+import {bindDraftOwner,forgetDraftOwner,draftKey} from './draftStorage';
+const id=(n:number)=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
+const pair={roleId:id(1),roleName:'Reviewer',permissionId:id(2),permissionName:'Review'};
+const stage={id:id(3),number:1,name:'Purchase'};
+const meta={rolePermissions:[pair],stages:[stage],subjects:['identity_kyc'],publicationAuthority:false};
+const wf=prepare({requestId:id(4),kind:'workflow',code:'kyc',name:'KYC',subjectType:'identity_kyc',expected:null,items:[{sequence:1,name:'Review',roleId:pair.roleId,permissionId:pair.permissionId,requiredApprovals:1,makerChecker:true,allowOwnerOverride:false}],reason:'Create'});
+const step=prepare({requestId:id(5),kind:'step',code:'shipment',name:'Shipment',subjectType:null,expected:null,items:[{sequence:1,name:'Buy',plannedDurationDays:2,stageId:stage.id,verificationRequired:true}],reason:'Create'});
+const receipt={kind:step.kind,id:id(6),code:step.code,name:step.name,status:'draft',revision:1,subjectType:null,items:step.items,publicationAuthority:false};
+function store(){const m=new Map<string,string>();const s={get length(){return m.size},key:(i:number)=>[...m.keys()][i]??null,getItem:(k:string)=>m.get(k)??null,setItem:(k:string,v:string)=>{m.set(k,v)},removeItem:(k:string)=>{m.delete(k)}};bindDraftOwner(s,'a');return s;}
+test('accept actual active options and both draft kinds',()=>{expect(options(meta)).toEqual(meta);expect(validate(wf,options(meta))).toEqual(wf);expect(validate(step,options(meta))).toEqual(step);});
+test('reject duplicated roles/permissions, subjects and stage identities',()=>{for(const v of [{...meta,rolePermissions:[pair,pair]},{...meta,stages:[stage,{...stage,id:id(9)}]},{...meta,subjects:['identity_kyc','identity_kyc']}])expect(()=>options(v)).toThrow();});
+test('reject authority claims, unsupported stage and excessive options',()=>{for(const v of [{...meta,publicationAuthority:true},{...meta,stages:[{...stage,number:6}]},{...meta,rolePermissions:Array(5001).fill(pair)}])expect(()=>options(v)).toThrow();});
+test('reject revoked permission pairs and unsupported workflow subjects',()=>{expect(()=>validate(wf,options({...meta,rolePermissions:[]}))).toThrow();expect(()=>validate(wf,options({...meta,subjects:[]}))).toThrow();});
+test('reject removed stage, allow no stage',()=>{expect(()=>validate(step,options({...meta,stages:[]}))).toThrow();const noStage=prepare({...step,items:[{sequence:1,name:'Buy',plannedDurationDays:2,stageId:null,verificationRequired:true}]});expect(()=>validate(noStage,options({...meta,stages:[]}))).not.toThrow();});
+test('bind receipt to exact draft command',()=>{expect(bind(step,receipt)).toEqual(receipt);for(const v of [{...receipt,revision:2},{...receipt,status:'published'},{...receipt,code:'other'},{...receipt,items:[{...receipt.items[0],plannedDurationDays:3}]}])expect(()=>bind(step,v)).toThrow();});
+test('persist and replay exact command',()=>{const s=store();expect(load(s,'a')).toBeNull();expect(save(s,'a',step)).toEqual(step);expect(load(s,'a')).toEqual(step);expect(save(s,'a',step)).toEqual(step);});
+test('reject replacement of unresolved command',()=>{const s=store();save(s,'a',step);expect(()=>save(s,'a',wf)).toThrow();expect(()=>save(s,'a',{...step,reason:'different'})).toThrow();expect(load(s,'a')).toEqual(step);});
+test('clear only exact command with bound receipt',()=>{const s=store();save(s,'a',step);expect(()=>clear(s,'a',step,{...receipt,status:'published'})).toThrow();expect(()=>clear(s,'a',wf,receipt)).toThrow();expect(load(s,'a')).toEqual(step);expect(clear(s,'a',step,receipt)).toEqual(receipt);expect(load(s,'a')).toBeNull();});
+test('owner switch and logout isolate stored commands',()=>{const s=store();save(s,'a',step);bindDraftOwner(s,'b');expect(()=>load(s,'a')).toThrow();expect(load(s,'b')).toBeNull();forgetDraftOwner(s);expect(()=>save(s,'b',step)).toThrow();});
+test('corrupt or unavailable storage fails closed',()=>{const s=store();s.setItem(draftKey('a','configuration:template:pending'),'{bad');expect(()=>load(s,'a')).toThrow();expect(()=>save(s,'a',step)).toThrow();s.removeItem(draftKey('a','configuration:template:pending'));s.setItem=()=>{};expect(()=>save(s,'a',step)).toThrow();});
