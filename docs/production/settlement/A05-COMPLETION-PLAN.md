@@ -7,22 +7,17 @@ Nothing is deferred, so every pending item below is in scope. The order follows 
 ## Step 0: unblock before writing SQL
 Work in this step is mostly coordination and decisions.
 
-1. **Owner decisions (SHS-01, Group 05).** Get written rules for these:
-   - the shareholder share and Reserve remainder
-   - the unused-retention adjustment
-   - the insufficient and excess retention cases
-   - exceptional loss beyond capital
-   - the active-listing transition
-   - the refund and allocation policy for late recovery
-
-   The code must not invent any of them. Each decision gets a short signed note in `docs/production/settlement/`.
-2. **Documentary blockers.** Start the related-party and Sharia reviews (migration 201) now, since they have the longest lead time.
+1. **Owner decisions (SHS-01, Group 05).** Recorded in `A05-OWNER-DECISIONS.md` (D1 to D18, owner, 15 to 16 December 2026). The code follows that log and must not invent anything beyond it.
+   - Decided: D1 to D10 (fee, retention destination, excess, offsets, active-listing transition, loss beyond capital, shareholder floor and Reserve remainder, late recovery, refunds, providers), plus D14 to D18 from the SHS-04 design (waiver approval, live-deal cancellation, owner documentary exception and its login assurance).
+   - Still open: D11 (owner to supply the signed 22-decision specification). D6 has no cap and no rule on whether Reserve is used first.
+   - Each decision gets a short signed note in `docs/production/settlement/`.
+2. **Documentary blockers (D12, D13: both not started).** Start the related-party and Sharia reviews (migration 201) now, since they have the longest lead time.
 3. **B01 requests.** Chase 7715891014 (SQL reservation), 7715777073 (HTTP handoff), 7716405997, 7716448753 and 7718390913/7718391745 (migration 218 shared review).
 4. **Migration numbering.** Confirm the applied inventory before allocating. Gaps are not free numbers. Take one exclusive reservation per migration (218 onward) in the B01 ledger.
 5. **Shared file locks.** Request leases on `app.ts`, `db.ts` and the shared API artifacts. #121 and #124 hold locks on shared files, so rebase or close them first, per Phase 0 of `BACKEND-COMPLETION-GUIDE.md`.
 6. **Working rules.** Rebase #147 on main, keep it draft, and push with `[skip ci]` except for the exact-head acceptance runs.
 
-**Done when:** every decision has an owner and a written answer, and every needed lease and migration ID is granted.
+**Done when:** every decision has an owner and a written answer (D11 to D13 still open), and every needed lease and migration ID is granted.
 
 ## Step 1: shareholder settlement core (SHS-01 to 05)
 1. **SHS-01.** A source validator for the pinned classification, eligibility and terms, with independent approval. Reuse migration 217's validator and add negative cases.
