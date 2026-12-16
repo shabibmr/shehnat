@@ -5,6 +5,8 @@ import 'package:shehnat_investor/features/activity/presentation/recorded_account
 import 'package:shehnat_investor/features/notifications/data/inbox.dart';
 import 'package:shehnat_investor/features/notifications/presentation/inbox_delivery_card.dart';
 import 'package:shehnat_investor/widgets/investor_financial.dart';
+import 'participation_fixtures.dart';
+import 'participation_test.dart' show start;
 
 const id = '00000000-0000-4000-8000-000000000001';
 InboxItem notice(String code, {String? readAt}) => InboxItem.fromJson({
@@ -64,4 +66,26 @@ void main() {
     expect(find.text(r'$50.01'), findsOneWidget);
     expect(find.byType(InvestorMoneyText), findsNWidgets(2));
   });
+  testWidgets('Home activity filters retain recorded source and exact amount',
+      (tester) async {
+    final fixture = InvestorFixture()..accountEvents = [
+      {'id': id, 'kind': 'wallet', 'amount_cents': '-5001',
+        'occurred_at': '2026-12-10T06:00:00Z'},
+      {'id': id, 'kind': 'inbox', 'amount_cents': null,
+        'occurred_at': '2026-12-10T06:00:00Z'},
+    ];
+    await start(tester, fixture);
+    expect(find.byType(RecordedAccountActivityRow), findsNWidgets(2));
+    final filter = find.byKey(const ValueKey('activity-source-inbox'));
+    await tester.ensureVisible(filter);
+    await tester.tap(filter);
+    await tester.pumpAndSettle();
+    expect(find.byType(RecordedAccountActivityRow), findsOneWidget);
+    expect(find.text('Inbox notification delivered'), findsOneWidget);
+    expect(find.text('Wallet entry posted'), findsNothing);
+    expect(find.text('1 of 2 recent events shown'), findsOneWidget);
+    expect(fixture.writes, 0);
+    expect(fixture.postedKeys, isEmpty);
+  });
+
 }

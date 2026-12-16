@@ -8,6 +8,7 @@ import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_state.dart';
 import 'package:shehnat_investor/screens/scaffold_page.dart';
 import 'inbox_cubit.dart';
+import 'inbox_delivery_card.dart';
 
 class NotificationsPage extends StatelessWidget {
   const NotificationsPage({super.key});
@@ -43,14 +44,15 @@ class _InboxView extends StatelessWidget {
           if(!state.loading&&state.error==null&&state.items.isEmpty)
             ShehnatEmptyState(title:state.unreadOnly?InvestorStrings.of(context).noUnreadNotifications:InvestorStrings.of(context).noNotifications,illustration:ShehnatArt.notification),
           for(final item in state.items)
-            Padding(key:ValueKey(item.id),padding:const EdgeInsets.only(bottom:12),child:ShehnatPanel(
-              title:item.label,
-              child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-                ShehnatFact(InvestorStrings.of(context).delivered(item.deliveredAt),separator: ': '),
-                Text(item.readAt==null?InvestorStrings.of(context).unreadLabel:InvestorStrings.of(context).read),
-                if(item.readAt==null)TextButton(onPressed:state.busy?null:()=>cubit.markRead(item.id),child:Text(InvestorStrings.of(context).markAsRead)),
-              ]),
-            )),
+            Padding(
+              key: ValueKey(item.id),
+              padding: const EdgeInsets.only(bottom: 12),
+              child: InboxDeliveryCard(
+                item: item,
+                onMarkRead: state.busy || state.loading
+                    ? null : (id) { cubit.markRead(id); },
+              ),
+            ),
           if(state.cursor!=null)ScreenButton(label:InvestorStrings.of(context).loadOlderNotifications,onPressed:state.busy?null:cubit.more),
           ShehnatCallout(message:InvestorStrings.of(context).theTitleIsTheStored),
         ]);

@@ -43,7 +43,7 @@ Use existing Light/Mint tokens, original PNG and Dimensions geometry. Transparen
 | UX-08 | Participation review | Implementation candidate; exact-head acceptance pending |
 | UX-09 | Investment journeys | Implementation candidate; exact-head acceptance pending |
 | UX-10 | Wallet | Implementation candidate; exact-head acceptance pending |
-| UX-11 | Notifications and activity | Partial candidate; shared integration and acceptance pending |
+| UX-11 | Notifications and activity | Implementation candidate; exact-head acceptance pending |
 | UX-12 | You and local preferences | Pending |
 | UX-13 | Equity | Pending |
 | UX-14 | Guide and learning | Pending |
@@ -203,3 +203,5 @@ UX-10 bounded owner authorization #188/7770935773; notified #163/7770936657, #13
 ## UX-11 — notifications and activity (partial candidate)
 
 Inspected the actual InboxItem allowlist, delivery/read timestamps, InboxCubit authoritative counts and acknowledgement refresh, and typed account event projection/filter. Independent Investor-only InboxDeliveryCard and RecordedAccountActivityRow added with responsive source-specific illustration, raw validated labels, recorded timestamps, exact cents and distinct request/posting/inbox semantics. No optimistic read marker, no notification financial inference, no new route or provider. Three candidate widget regressions cover exact-id acknowledgement, disabled action and typed signed amounts. Existing shared notification page, activity panel, data/Cubit, filters and read contracts unchanged. Active #163/#144/#135 overlap notifications_page.dart; #163/#139 overlap account_activity_panel.dart. Integration needs bounded coordination, then exact-head acceptance. UX-12–18 pending. No shared package or financial changes.
+
+UX-11 bounded owner authorization #188/7771131859; notified #163/7771133134, #139/7771134035, #144/7771134843, #135/7771135642. Refreshed active PR write sets. Integrated InboxDeliveryCard into the existing notification list with unchanged Cubit, authoritative counts, pagination and session scope; acknowledgement remains exact-ID and disabled during busy/loading. Integrated RecordedAccountActivityRow into the existing filtered activity list; preserved source filters, loaded counts, read scope and routes. Added Home source-filter/no-write candidate regression. UX-11 implementation candidate integrated; exact-head engineering and visual acceptance outstanding. No shared data, package, backend, API, database, or competing branch modifications.
