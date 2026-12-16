@@ -1,6 +1,6 @@
 # A-05 owner decision requests
 
-Drafted 15 December 2026 for Step 0 of `A05-COMPLETION-PLAN.md`. Nothing here is decided. Each row needs the owner to fill in **Decision**, **Decided by** and **Date**. Until then the code keeps the behavior in **Current default**, and no rule is inferred.
+Drafted 15 December 2026 for Step 0 of `A05-COMPLETION-PLAN.md`. Decisions D1 to D10 and D14 to D18 are decided and recorded below with who decided and when. D11 to D13 are still open. Until a row is decided the code keeps the behavior in **Current default**, and no rule is inferred.
 
 Sources: `docs/production/financial-rules/SHEHNAT-FBR-001-v1.1-IMPLEMENTATION.md` (19 confirmed items, explicit unresolved list) and `production/backend/workstreams/A05.md`. The recommendations are mine, chosen to match decisions already recorded there. They are not policy.
 
