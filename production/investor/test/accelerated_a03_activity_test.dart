@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
+import 'package:shehnat_investor/features/activity/presentation/account_activity_panel.dart';
 import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/features/activity/data/account_activity.dart';
 import 'package:shehnat_investor/features/discovery/data/discovery_repository.dart';
@@ -44,7 +45,8 @@ void main() {
     final fixture = InvestorFixture()..accountEvents = [walletEvent, inboxEvent];
     final router = await start(tester, fixture);
     expect(find.text('2 of 2 recent events shown'), findsOneWidget);
-    final tile = tester.widget<ShehnatTransactionTile>(find.byType(ShehnatTransactionTile));
+    final activityTiles = find.descendant(of:find.byType(AccountActivityPanel),matching:find.byType(ShehnatTransactionTile));
+    final tile = tester.widget<ShehnatTransactionTile>(activityTiles);
     expect(tile.title,'Wallet entry posted');
     expect(tile.amount,r'-$50.00');
     expect(find.text('Request status is not proof of external payment. Refer to the wallet ledger for posted balances.'),findsOneWidget);
@@ -55,7 +57,7 @@ void main() {
     expect(find.text('1 of 2 recent events shown'), findsOneWidget);
     expect(find.text('Wallet entry posted'), findsNothing);
     expect(find.text('Inbox notification delivered'), findsOneWidget);
-    expect(find.byType(ShehnatTransactionTile),findsNothing);
+    expect(activityTiles,findsNothing);
     final link = find.text('Open notification inbox');
     await reveal(tester, link);
     await tester.tap(link);

@@ -19,7 +19,7 @@ class NotificationsPage extends StatelessWidget {
     final api=context.watch<InvestorApi>();
     final auth=context.read<AuthBloc>();
     final session=context.watch<AuthBloc>().state;
-    if(session is! AuthAuthenticated||!auth.isCurrentSession(session.account))return ScaffoldPage(illustration:ShehnatArt.notification,layout:InvestorPageLayout.detail,screenId:'PROF-NOTIF',title:copy.notifications,purpose:InvestorStrings.of(context).signInToContinue);
+    if(session is! AuthAuthenticated||!auth.isCurrentSession(session.account))return ScaffoldPage(illustration:ShehnatArt.notification,layout:InvestorPageLayout.detail,screenId:'PROF-NOTIF',title:InvestorStrings.of(context).notifications,purpose:InvestorStrings.of(context).signInToContinue);
     return BlocProvider<InboxCubit>(
       key:ObjectKey(api),
       create:(_)=>InboxCubit(api,current:()=>auth.isCurrentSession(session.account))..refresh(),
@@ -37,7 +37,7 @@ class _InboxView extends StatelessWidget {
       if(!current())return const SizedBox.shrink();
       final cubit=context.read<InboxCubit>();
       final copy=InvestorStrings.of(context);
-      return ScaffoldPage(illustration:ShehnatArt.notification,screenId:'PROF-NOTIF',title:InvestorStrings.of(context).notifications,
+      return ScaffoldPage(illustration:ShehnatArt.notification,layout:InvestorPageLayout.detail,screenId:'PROF-NOTIF',title:copy.notifications,
         purpose:InvestorStrings.of(context).yourDeliveredInAppAccount,
         children:[
           ShehnatPanel(title:copy.infoNotificationDelivery,child:Column(
