@@ -118,6 +118,14 @@ class _LoginReferenceViewport extends StatelessWidget {
   Widget build(BuildContext context) {
     final light = Theme.of(context).brightness == Brightness.light;
     final tokens = ShehnatTokens.of(context);
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+    // Only the settled provider-entry screen needs the single-viewport fit.
+    // Loading/error notices, debug credentials and the keyboard keep their
+    // existing natural-height scrolling rather than imposing a height limit.
+    final fitEntry =
+        context.watch<AuthBloc>().state is AuthSignedOut &&
+        context.read<SessionRepository>() is GoogleSessionRepository &&
+        MediaQuery.viewInsetsOf(context).bottom == 0;
     return Scaffold(
       key: Key('screen-$screenId'),
       backgroundColor: light ? tokens.surface : tokens.bg,
@@ -125,6 +133,7 @@ class _LoginReferenceViewport extends StatelessWidget {
         bottom: false,
         child: LayoutBuilder(
           builder: (context, bounds) => SingleChildScrollView(
+            key: const Key('login-reference-scroll'),
             child: Center(
               child: ConstrainedBox(
                 constraints: BoxConstraints(
@@ -135,34 +144,63 @@ class _LoginReferenceViewport extends StatelessWidget {
                   builder: (context, content) {
                     final width = content.maxWidth;
                     final gutter = width * 0.07;
-                    return Column(
+                    // Keep the original spacing on tall screens, and reduce
+                    // only decorative whitespace on compact viewports.
+                    final room = ((bounds.maxHeight - 520) / 240)
+                        .clamp(0.0, 1.0)
+                        .toDouble();
+                    final footerHeight = (width * 0.255 * (0.48 + 0.52 * room))
+                        .clamp(bottomInset + 8, double.infinity)
+                        .toDouble();
+                    final artwork = SizedBox(
+                      width: width,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const SizedBox(height: 16),
+                          // The shehnat_ui asset is byte-identical to
+                          // docs/design-system/assets/Logos/
+                          // shehnat-logo-original.png. Do not redraw it.
+                          const ShehnatLogo(width: 160),
+                          const SizedBox(height: 4),
+                          Image.asset(
+                            'assets/brand/login-ship.webp',
+                            key: const Key('login-reference-ship'),
+                            width: width,
+                            height: width * 0.445,
+                            fit: BoxFit.contain,
+                            excludeFromSemantics: true,
+                          ),
+                        ],
+                      ),
+                    );
+                    final body = Column(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Column(
-                          children: [
-                            const SizedBox(height: 16),
-                            // The shehnat_ui asset is byte-identical to
-                            // docs/design-system/assets/Logos/
-                            // shehnat-logo-original.png. Do not redraw it.
-                            const ShehnatLogo(width: 160),
-                            const SizedBox(height: 4),
-                            Image.asset(
-                              'assets/brand/login-ship.webp',
-                              key: const Key('login-reference-ship'),
-                              width: width,
-                              height: width * 0.445,
-                              fit: BoxFit.contain,
-                              excludeFromSemantics: true,
+                        if (fitEntry)
+                          // IntrinsicHeight measures the actual text and
+                          // buttons before assigning the remaining height to
+                          // artwork. The fixed intrinsic minimum keeps the
+                          // logo/ship visible even when accessibility text
+                          // requires scrolling. Only artwork is scaled.
+                          Expanded(
+                            child: SizedBox(
+                              height: 112,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: artwork,
+                              ),
                             ),
-                          ],
-                        ),
+                          )
+                        else
+                          artwork,
                         Padding(
                           padding: EdgeInsets.fromLTRB(
                             gutter,
-                            20,
+                            8 + 12 * room,
                             gutter,
-                            24,
+                            8 + 16 * room,
                           ),
                           child: introduction,
                         ),
@@ -171,11 +209,11 @@ class _LoginReferenceViewport extends StatelessWidget {
                           child: actions,
                         ),
                         Padding(
-                          padding: const EdgeInsets.only(top: 24),
+                          padding: EdgeInsets.only(top: 8 + 16 * room),
                           child: ExcludeSemantics(
                             child: SizedBox(
                               key: const Key('login-reference-footer'),
-                              height: width * 0.255,
+                              height: footerHeight,
                               child: const CustomPaint(
                                 painter: _LoginFooterWaves(),
                               ),
@@ -184,6 +222,12 @@ class _LoginReferenceViewport extends StatelessWidget {
                         ),
                       ],
                     );
+                    // The enclosing minimum height anchors the footer to
+                    // the bottom when everything fits. IntrinsicHeight can
+                    // grow beyond that minimum when text/controls need
+                    // more room, preserving natural scrolling without
+                    // shrinking text or reducing touch targets.
+                    return fitEntry ? IntrinsicHeight(child: body) : body;
                   },
                 ),
               ),
@@ -344,6 +388,7 @@ class _LoginPageState extends State<LoginPage> {
     );
     final locked = _locked(state);
     final text = Theme.of(context).textTheme;
+    final narrow = MediaQuery.sizeOf(context).width < 350;
     return _AuthViewport(
       screenId: 'AUTH-03',
       minimalLogin: true,
@@ -357,7 +402,7 @@ class _LoginPageState extends State<LoginPage> {
                   : copy.screenTitle('AUTH-03'),
               textAlign: TextAlign.center,
               style: text.headlineSmall?.copyWith(
-                fontSize: 28,
+                fontSize: narrow ? 24 : 28,
                 height: 1.2,
                 fontWeight: FontWeight.w700,
                 color: ShehnatTokens.of(context).accentText,
@@ -373,7 +418,7 @@ class _LoginPageState extends State<LoginPage> {
                 : copy.authUnavailable,
             textAlign: TextAlign.center,
             style: text.bodyLarge?.copyWith(
-              fontSize: 17,
+              fontSize: narrow ? 16 : 17,
               height: 1.3,
               color: ShehnatTokens.of(context).inkMuted,
             ),

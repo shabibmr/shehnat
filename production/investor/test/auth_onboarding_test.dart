@@ -141,6 +141,110 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+
+  testWidgets('normal login fits portrait viewports before scrolling', (tester) async {
+    final repo = RegistrationRepo()..uid = null;
+    final bloc = AuthBloc(repo)..add(const AuthRestoreRequested());
+    addTearDown(repo.changes.close);
+    addTearDown(bloc.close);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final google = find.byKey(const Key('login-google'));
+    final create = find.byKey(const Key('login-create-account'));
+    final footer = find.byKey(const Key('login-reference-footer'));
+    final scroll = find.byKey(const Key('login-reference-scroll'));
+    final ship = find.byKey(const Key('login-reference-ship'));
+    final heading = find.text(const InvestorStrings().loginReferenceTitle);
+    final subtitle = find.text(const InvestorStrings().loginReferenceSubtitle);
+    final logo = find.byType(ShehnatLogo);
+    for (final mint in [false, true]) {
+      for (final size in [
+        const Size(320, 568),
+        const Size(360, 640),
+        const Size(360, 800),
+        const Size(390, 844),
+        const Size(412, 915),
+        const Size(430, 932),
+        const Size(768, 1024),
+      ]) {
+        final bottom = size.height < 700 ? 16.0 : 34.0;
+        final insets = FakeViewPadding(top: 24, bottom: bottom);
+        tester.view.physicalSize = size;
+        tester.view.padding = insets;
+        tester.view.viewPadding = insets;
+        await tester.pumpWidget(frame(repo, bloc, const LoginPage(), mint: mint));
+        await tester.pumpAndSettle();
+        final position = tester.state<ScrollableState>(
+          find.descendant(of: scroll, matching: find.byType(Scrollable)),
+        ).position;
+        expect(position.pixels, closeTo(0, 0.01), reason: '$size mint=$mint');
+        expect(position.maxScrollExtent, closeTo(0, 0.01),
+          reason: 'entire login must fit $size mint=$mint');
+        for (final item in [logo, ship, heading, subtitle, google, create, footer]) {
+          final rect = tester.getRect(item);
+          expect(rect.top, greaterThanOrEqualTo(23.99), reason: '$item at $size');
+          expect(rect.bottom, lessThanOrEqualTo(size.height + 0.01),
+            reason: '$item at $size');
+          expect(rect.left, greaterThanOrEqualTo(-0.01));
+          expect(rect.right, lessThanOrEqualTo(size.width + 0.01));
+          expect(rect.height, greaterThan(0));
+        }
+        expect(google.hitTestable(), findsOneWidget);
+        expect(create.hitTestable(), findsOneWidget);
+        expect(tester.getSize(google).height, greaterThanOrEqualTo(56));
+        expect(tester.getSize(create).height, greaterThanOrEqualTo(56));
+        expect(tester.getRect(logo).bottom, lessThanOrEqualTo(tester.getRect(ship).top + 0.01));
+        expect(tester.getRect(ship).bottom, lessThanOrEqualTo(tester.getRect(heading).top + 0.01));
+        expect(tester.getRect(heading).bottom, lessThanOrEqualTo(tester.getRect(subtitle).top + 0.01));
+        expect(tester.getRect(subtitle).bottom, lessThanOrEqualTo(tester.getRect(google).top + 0.01));
+        expect(tester.getRect(google).bottom, lessThanOrEqualTo(tester.getRect(create).top + 0.01));
+        expect(tester.getRect(create).bottom, lessThanOrEqualTo(size.height - bottom));
+        expect(tester.getRect(create).bottom, lessThanOrEqualTo(tester.getRect(footer).top + 0.01));
+        expect(tester.getRect(footer).bottom, closeTo(size.height, 0.01));
+        expect(tester.takeException(), isNull);
+      }
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('login keeps natural scrolling for large text and short landscape', (tester) async {
+    final repo = RegistrationRepo()..uid = null;
+    final bloc = AuthBloc(repo)..add(const AuthRestoreRequested());
+    addTearDown(repo.changes.close);
+    addTearDown(bloc.close);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final scroll = find.byKey(const Key('login-reference-scroll'));
+    final google = find.byKey(const Key('login-google'));
+    final create = find.byKey(const Key('login-create-account'));
+    final footer = find.byKey(const Key('login-reference-footer'));
+    for (final (size, scale) in [
+      (const Size(320, 568), 2.0),
+      (const Size(640, 320), 1.0),
+    ]) {
+      await tester.pumpWidget(const SizedBox.shrink());
+      tester.view.physicalSize = size;
+      await tester.pumpWidget(frame(repo, bloc, const LoginPage(),
+        scale: scale, direction: TextDirection.rtl));
+      await tester.pumpAndSettle();
+      final position = tester.state<ScrollableState>(
+        find.descendant(of: scroll, matching: find.byType(Scrollable)),
+      ).position;
+      expect(position.maxScrollExtent, greaterThan(0));
+      for (final button in [google, create]) {
+        await tester.ensureVisible(button);
+        await tester.pumpAndSettle();
+        expect(button.hitTestable(), findsOneWidget);
+        expect(tester.getSize(button).height, greaterThanOrEqualTo(56));
+      }
+      await tester.ensureVisible(footer);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(footer).bottom, lessThanOrEqualTo(size.height + 0.01));
+      expect(tester.takeException(), isNull);
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('minimal login Google action keeps cancellation safe and create account opens registration', (tester) async {
     final repo = RegistrationRepo()..uid = null;
     final bloc = AuthBloc(repo)..add(const AuthRestoreRequested());
