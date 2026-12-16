@@ -67,4 +67,32 @@ void main() {
     expect(fixture.fundingPosts, 0);
     expect(fixture.postedKeys, isEmpty);
   });
+  testWidgets('wallet privacy hides balance and holds without changing reads or writes', (tester) async {
+    final fixture = InvestorFixture();
+    final router = await start(tester, fixture);
+    router.go('/wallet');
+    await tester.pumpAndSettle();
+    final toggle = find.byKey(const Key('wallet-balance-privacy'));
+    expect(toggle, findsOneWidget);
+    expect(find.text(r'$1000.00'), findsOneWidget);
+    expect(find.text('Withdrawal hold'), findsOneWidget);
+    expect(find.text('Compliance hold'), findsOneWidget);
+    final reads = fixture.walletReads;
+    await tester.ensureVisible(toggle);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(find.text(r'$1000.00'), findsNothing);
+    expect(find.text('Withdrawal hold'), findsNothing);
+    expect(find.text('Compliance hold'), findsNothing);
+    expect(find.text('Show wallet balance and holds'), findsOneWidget);
+    expect(find.text('Wallet transaction history'), findsOneWidget);
+    expect(fixture.walletReads, reads);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(find.text(r'$1000.00'), findsOneWidget);
+    expect(fixture.walletReads, reads);
+    expect(fixture.writes, 0);
+    expect(fixture.postedKeys, isEmpty);
+  });
+
 }

@@ -1725,46 +1725,15 @@ class WalletPage extends StatelessWidget {
   const WalletPage({super.key});
   @override
   Widget build(BuildContext c) => JourneyPage(
-    id: 'WAL-01',
+    id: 'WAL-01', illustration: ShehnatArt.wallet,
     title: InvestorStrings.of(c).wallet,
     refresh: () => c.read<FinancialScope>().refreshWalletReads(),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        InvestorReadView(
+        _WalletBalanceSection(
+          key: ObjectKey(c.watch<FinancialScope>()),
           bloc: c.watch<FinancialScope>().wallet,
-          builder: (w) => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              InvestorLedgerKpi(
-                label: InvestorStrings.of(c).availableWalletBalance,
-                cents: w.walletBalanceCents,
-                currency: w.currency,
-                source: InvestorStrings.of(c).internalLedger,
-                signature: true,
-                illustration: ShehnatArt.wallet,
-              ),
-              _gap,
-              InvestorLedgerRow(
-                label: InvestorStrings.of(c).withdrawalHold,
-                cents: w.withdrawalHoldCents,
-                currency: w.currency,
-                source: InvestorStrings.of(c).internalLedger,
-              ),
-              InvestorLedgerRow(
-                label: InvestorStrings.of(c).complianceHold,
-                cents: w.complianceHoldCents,
-                currency: w.currency,
-                source: InvestorStrings.of(c).internalLedger,
-              ),
-              if (w.withdrawalRestricted)
-                ShehnatCallout(
-                  lead: InvestorStrings.of(c).withdrawalsRestricted,
-                  tone: ShehnatCalloutTone.attention,
-                  message: InvestorStrings.of(c).yourAccountCurrentlyHasA,
-                ),
-            ],
-          ),
         ),
         _gap,
         ShehnatCallout(
@@ -1801,4 +1770,71 @@ class WalletPage extends StatelessWidget {
       ],
     ),
   );
+}
+
+/// Presentation privacy is local to this wallet view and current financial
+/// scope. It never changes the ledger, permissions, statement or read state.
+class _WalletBalanceSection extends StatefulWidget {
+  const _WalletBalanceSection({super.key, required this.bloc});
+  final ReadBloc<WalletSnapshot> bloc;
+
+  @override
+  State<_WalletBalanceSection> createState() => _WalletBalanceSectionState();
+}
+
+class _WalletBalanceSectionState extends State<_WalletBalanceSection> {
+  bool _hidden = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final copy = InvestorStrings.of(context);
+    return InvestorReadView<WalletSnapshot>(
+      bloc: widget.bloc,
+      builder: (w) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextButton(
+            key: const Key('wallet-balance-privacy'),
+            onPressed: () => setState(() => _hidden = !_hidden),
+            child: Text(_hidden ? copy.homePrivacyShow : copy.homePrivacyHide),
+          ),
+          if (_hidden)
+            ShehnatPanel(
+              title: copy.availableWalletBalance,
+              illustration: ShehnatArt.wallet,
+              child: const ExcludeSemantics(child: Text('••••')),
+            )
+          else ...[
+            InvestorLedgerKpi(
+              label: copy.availableWalletBalance,
+              cents: w.walletBalanceCents,
+              currency: w.currency,
+              source: copy.internalLedger,
+              signature: true,
+              illustration: ShehnatArt.wallet,
+            ),
+            const SizedBox(height: ShehnatSpace.space2),
+            InvestorLedgerRow(
+              label: copy.withdrawalHold,
+              cents: w.withdrawalHoldCents,
+              currency: w.currency,
+              source: copy.internalLedger,
+            ),
+            InvestorLedgerRow(
+              label: copy.complianceHold,
+              cents: w.complianceHoldCents,
+              currency: w.currency,
+              source: copy.internalLedger,
+            ),
+          ],
+          if (w.withdrawalRestricted)
+            ShehnatCallout(
+              lead: copy.withdrawalsRestricted,
+              tone: ShehnatCalloutTone.attention,
+              message: copy.yourAccountCurrentlyHasA,
+            ),
+        ],
+      ),
+    );
+  }
 }

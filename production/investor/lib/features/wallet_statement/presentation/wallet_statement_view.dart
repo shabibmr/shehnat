@@ -245,8 +245,12 @@ class _JournalDetails extends StatelessWidget {
       title: Text(copy.journalDetails),
       expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        InvestorMoneyFact(
+          label: copy.journalDirection(BigInt.parse(item.amountCents).sign),
+          cents: item.amountCents,
+          currency: 'USD',
+        ),
         ShehnatDataGrid(maxColumns: 2, children: [
-          ShehnatFact(copy.journalDirection(BigInt.parse(item.amountCents).sign)),
           ShehnatFact(copy.journalCode(item.kind)),
           ShehnatFact(copy.journalTime(item.postedAt)),
         ]),
