@@ -1,6 +1,7 @@
 import {useState} from 'react';
 import {useMutation,useQuery,useQueryClient} from '@tanstack/react-query';
 import {payoutCommand,payoutDetail,payoutProof,uploadPayoutProof,type PayoutCommand,type PayoutDetail} from '../api/manualPayouts';
+import {treasury} from '../api/treasury';
 import {bankDetail} from '../api/bankAccounts';
 import {useMe} from '../auth/auth';
 import {Card,Loading,ErrorNote,Status} from '../components/ui';
@@ -79,13 +80,28 @@ function PayoutBody({payout,busy}:{payout:PayoutDetail;busy:boolean}){
    <button type="button" className="btn btn-secondary" disabled={save.isPending} onClick={()=>setAction(null)}>Back</button>
   </div>}
   {save.error&&<ErrorNote error={save.error}/>}
+  <CancelHold payout={payout} disabled={disabled||busy||save.isPending}/>
  </>;
+}
+
+function CancelHold({payout,disabled}:{payout:PayoutDetail;disabled:boolean}){
+ const qc=useQueryClient(),[reason,setReason]=useState(''),[confirm,setConfirm]=useState(false);
+ const valid=reason.trim().length>=1&&reason.trim().length<=1000;
+ const save=useMutation({mutationFn:()=>{if(!payout.canCancel||!valid||!confirm||disabled)throw Error('Review the cancellation.');return treasury.withdrawalDecision(payout.id,{action:'cancel',version:payout.version,reason:reason.trim()});},retry:false,onSuccess:()=>Promise.all([qc.invalidateQueries({queryKey:['payout']}),qc.invalidateQueries({queryKey:['treasury-withdrawals']}),qc.invalidateQueries({queryKey:['withdrawal-audit',payout.id]})])});
+ if(!payout.canCancel)return null;
+ return <form onSubmit={e=>{e.preventDefault();if(valid&&confirm&&!disabled&&!save.isPending&&!save.isSuccess)save.mutate();}}>
+  <p>Cancel and release the hold only if no transfer was recorded. The person who approved or claimed it cannot cancel it. This does not pay the bank.</p>
+  <label className="field"><span className="label">Reason for cancellation</span><textarea maxLength={1000} value={reason} disabled={disabled||save.isPending} onChange={e=>{setReason(e.target.value);setConfirm(false);}}/></label>
+  <label className="checkbox"><input type="checkbox" checked={confirm} disabled={!valid||disabled||save.isPending} onChange={e=>setConfirm(e.target.checked)}/>Confirm hold release</label>
+  <button type="submit" className="btn btn-danger" disabled={!valid||!confirm||disabled||save.isPending||save.isSuccess}>Cancel and release hold</button>
+  {save.error&&<ErrorNote error={save.error}/>}
+ </form>;
 }
 
 export function PayoutFacts({payout}:{payout:PayoutDetail}){
  const rows:[string,string][]=[
   ['Party',`${payout.partyName} (${payout.partyNumber})`],['Legal name',payout.partyLegalName],['Amount',usd(payout.amountCents)],
-  ['Bank',`${payout.bankName??'Unavailable'} · ending ${payout.lastFour??'—'}`],['Bank reference',payout.bankReference??'—'],['Date sent',payout.sentOn??'—'],
+  ['Bank',`${payout.bankName??'Unavailable'} · ending ${payout.lastFour??'—'}`],['Bound bank revision',payout.bankVersion==null?'—':String(payout.bankVersion)],['Bank reference',payout.bankReference??'—'],['Date sent',payout.sentOn??'—'],
   ['Failure reported',payout.failureReason??'—'],['Confirmed',dateTime(payout.confirmedAt)],
  ];
  const open=payout.status==='approved'||payout.status==='processing';

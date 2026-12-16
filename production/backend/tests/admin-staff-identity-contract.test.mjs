@@ -8,10 +8,10 @@ test('staff identity is actor-bound and directory delegates current owner check 
  const pool={query:async(sql,args)=>{
   if(sql.includes('FROM users u'))return {rowCount:1,rows:[{id,account_type:role,party_id:null,permissions:[]}]};
   assert.equal(args[0],id);
-  if(sql.includes('staff_self_identity'))return {rows:[{result:{...identity,password_hash:'hidden'}}]};
+  if(sql.includes('staff_self_identity'))return {rowCount:1,rows:[{result:{...identity,password_hash:'hidden'}}]};
   assert.match(sql,/owner_staff_directory/);
   if(!owner)throw Object.assign(Error('denied'),{code:'42501'});
-  return {rows:[{result:{items:[],hasMore:false,nextCursor:null}}]};
+  return {rowCount:1,rows:[{result:{items:[],hasMore:false,nextCursor:null}}]};
  }};
  const app=await buildApp(config,pool,async()=>({issuer:config.issuer,subject:'test',emailVerified:true}));
  const headers={authorization:'Bearer test'};

@@ -172,8 +172,8 @@ Registration → personal and residential information → identity documents →
 - [ ] **B03-06** — Add employment status, employer and business information.
 - [ ] **B03-07** — Add income range and investment experience fields where approved.
 - [ ] **B03-08** — Implement investor suitability information collection under approved policy.
-- [ ] **B03-09** — Complete consolidated application review before submission.
-- [ ] **B03-10** — Implement server-backed draft recovery and correction workflows where needed.
+- [x] **B03-09** — Consolidated review stays frozen until explicit confirmation. Late upload, recovery, and re-review cannot replace reviewed or confirmed evidence (`kyc_bloc_test.dart`). The same revision keeps unsaved edits; a changed revision reloads the owned profile (`kyc_widget_test.dart`). Browser UAT remains open.
+- [x] **B03-10** — Server history prefers the single unresolved identity application and fails closed on duplicates (`kyc_repository_test.dart`). A stale post-submit read cannot reopen the acknowledged draft; a later returned revision can (`kyc_bloc_test.dart`). Unsaved form text is not stored on the device. Live recovery UAT remains open.
 - [ ] **B03-11** — Complete KYC expiry and renewal processing.
 - [ ] **B03-12** — Implement expiry reminders and server-authorized restrictions.
 - [ ] **B03-13** — Integrate bank-account onboarding from Batch 04 into registration.
@@ -207,20 +207,20 @@ KYC requirements must be determined by approved backend policy, not hardcoded in
 
 ### Functional tasks
 
-- [ ] **B04-01** — Create the Bank Accounts screen and navigation entry.
-- [ ] **B04-02** — Implement adding a new bank account.
-- [ ] **B04-03** — Capture beneficiary name, bank, branch and country.
-- [ ] **B04-04** — Capture IBAN, account number and SWIFT/BIC as applicable.
-- [ ] **B04-05** — Implement country-specific banking field validation.
-- [ ] **B04-06** — Implement account-holder ownership verification using an approved mechanism.
-- [ ] **B04-07** — Support secure bank evidence upload where required.
-- [ ] **B04-08** — Implement default bank-account selection.
-- [ ] **B04-09** — Implement controlled editing, replacement and deactivation.
-- [ ] **B04-10** — Implement administrative bank verification and independent approval.
-- [ ] **B04-11** — Implement bank-account status and review history.
-- [ ] **B04-12** — Add rejection, return and correction workflows.
-- [ ] **B04-13** — Implement paginated bank-account discovery instead of relying on the first 100 eligible accounts.
-- [ ] **B04-14** — Integrate verified bank accounts with registration, wallet and withdrawals.
+- [x] **B04-01** — Profile and KYC status open Bank Accounts only when wallet commands are allowed (`bank_accounts_widget_test.dart`). Browser UAT remains open.
+- [x] **B04-02** — The add form uploads bank proof, then submits the owned account. An incomplete form sends nothing (`bank_accounts_widget_test.dart`). Browser UAT remains open.
+- [x] **B04-03** — Country, bank, holder, and optional branch are captured and trimmed (`bank_accounts_widget_test.dart`). Browser UAT remains open.
+- [x] **B04-04** — IBAN, account number, and SWIFT/BIC are checked before upload. Customer responses keep the last four (`bank-accounts.test.mjs`). Browser UAT remains open.
+- [x] **B04-05** — Maintained national IBAN formats are rejected before proof upload (`bank_accounts_widget_test.dart`). Unlisted countries stay on the generic structure and mod-97 checks. No new country-eligibility policy. Browser UAT remains open.
+- [ ] **B04-06** — Implement account-holder ownership verification using an approved mechanism. POL-06 remains open. Staff review of uploaded proof is not an ownership provider.
+- [x] **B04-07** — Owned `bank_proof` is uploaded before the account command, and the server requires a clean owned proof. Configured scanner, encryption, and storage acceptance remain open.
+- [x] **B04-08** — A verified account that is not already preferred can be set as the default. Pending and already-preferred accounts send nothing, and no withdrawal is submitted (`bank_accounts_widget_test.dart`). Browser UAT remains open.
+- [x] **B04-09** — Removal is versioned. A verified active account cannot be edited in place. Resubmission clears verification and requires fresh proof (`bank-accounts.test.mjs`). Browser UAT remains open.
+- [x] **B04-10** — Staff with `bank.verify` can verify, return, or reject a pending account. The customer cannot decide (`bank-accounts.test.mjs`). No second-person bank-approval rule is added. Admin browser UAT remains open.
+- [x] **B04-11** — Owned accounts show the latest verification events in version order, and the history archive includes inactive accounts (`bank_verification_history_test.dart`, `bank_history_archive_test.dart`). Browser UAT remains open.
+- [x] **B04-12** — Returned and rejected accounts stay distinct. A rejected account asks for a new submission with fresh proof (`bank_accounts_widget_test.dart`). Browser UAT remains open.
+- [x] **B04-13** — Eligible bank discovery is keyset-paginated. Engineering verified in PR #109. Staging UAT remains open.
+- [x] **B04-14** — Approved investors open bank setup from KYC status, wallet funding, and withdrawals. Withdrawal selection uses verified accounts (`bank_accounts_widget_test.dart`, `withdrawal_bank_navigation_test.dart`). Capturing a bank before identity approval remains GAP-015. Browser UAT remains open.
 
 ### Security requirements
 

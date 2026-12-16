@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -46,10 +47,10 @@ class OwnBankAccount {
   final bool verificationHistoryHasMore;
 
   String get statusLabel => switch (status) {
-    'verified' => 'Verified',
-    'rejected' => 'Rejected',
-    'returned' => 'Returned for correction',
-    _ => 'Waiting for verification',
+    'verified' => const InvestorStrings().verified,
+    'rejected' => const InvestorStrings().rejected,
+    'returned' => const InvestorStrings().returnedForCorrection,
+    _ => const InvestorStrings().waitingForVerification,
   };
 }
 
@@ -66,12 +67,12 @@ class BankVerificationEvent {
   final String event,recordedAt;
   final int version;
   String get label=>switch(event){
-    'bank_account.add'=>'Submitted for verification',
-    'bank_account.resubmit'=>'Resubmitted for verification',
-    'bank_account.verify'=>'Verified',
-    'bank_account.reject'=>'Rejected',
-    'bank_account.return'=>'Returned for correction',
-    'bank_account.remove'=>'Removed',
+    'bank_account.add'=>const InvestorStrings().submittedForVerification,
+    'bank_account.resubmit'=>const InvestorStrings().resubmittedForVerification,
+    'bank_account.verify'=>const InvestorStrings().verified,
+    'bank_account.reject'=>const InvestorStrings().rejected,
+    'bank_account.return'=>const InvestorStrings().returnedForCorrection,
+    'bank_account.remove'=>const InvestorStrings().removed,
     _=>throw StateError('Unknown bank verification event'),
   };
 }
@@ -80,6 +81,19 @@ class BankDetailsException implements Exception {
   const BankDetailsException(this.code);
   final String code;
 }
+
+// Same maintained set as validIban in production/backend/src/bank-accounts.ts.
+RegExp? _nationalIban(String country) => switch (country) {
+  'AE' => RegExp(r'^AE[0-9]{21}$'),
+  'GB' => RegExp(r'^GB[0-9]{2}[A-Z]{4}[0-9]{14}$'),
+  'DE' => RegExp(r'^DE[0-9]{20}$'),
+  'SA' => RegExp(r'^SA[0-9]{4}[A-Z0-9]{18}$'),
+  'BH' => RegExp(r'^BH[0-9]{2}[A-Z]{4}[A-Z0-9]{14}$'),
+  'QA' => RegExp(r'^QA[0-9]{2}[A-Z]{4}[A-Z0-9]{21}$'),
+  'KW' => RegExp(r'^KW[0-9]{2}[A-Z]{4}[A-Z0-9]{22}$'),
+  'OM' => RegExp(r'^OM[0-9]{2}[A-Z0-9]{19}$'),
+  _ => null,
+};
 
 class NewBankAccount {
   const NewBankAccount({
@@ -97,8 +111,9 @@ class NewBankAccount {
   final String countryId, bankName, holderName, bankBranch, iban, accountNumber, swiftCode, proofName;
   final Uint8List proofBytes;
 
-  // Mirror only the merged bank-accounts.ts transport format checks.
-  // Country eligibility and ownership remain server-authoritative.
+  // Mirror bank-accounts.ts validIban: generic structure, the maintained
+  // national formats, then mod-97. Country eligibility and ownership stay
+  // server-authoritative. Unlisted countries keep the generic checks.
   void validateDetails() {
     if ([bankName, holderName].any((value) => value.trim().isEmpty || value.trim().runes.length > 200)) {
       throw const BankDetailsException('invalid_bank_names');
@@ -112,6 +127,10 @@ class NewBankAccount {
     }
     if (normalizedIban.isNotEmpty) {
       if (!RegExp(r'^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$').hasMatch(normalizedIban)) {
+        throw const BankDetailsException('invalid_iban');
+      }
+      final national = _nationalIban(normalizedIban.substring(0, 2));
+      if (national != null && !national.hasMatch(normalizedIban)) {
         throw const BankDetailsException('invalid_iban');
       }
       var remainder = 0;

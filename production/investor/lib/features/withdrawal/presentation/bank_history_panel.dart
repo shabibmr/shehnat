@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_investor/api/api_client.dart';
@@ -31,7 +32,7 @@ class _BankHistoryPanelState extends State<BankHistoryPanel> {
   Widget build(BuildContext context) {
     if(!widget.current())return const SizedBox.shrink();
     return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-      ScreenButton(label:_open?'Close account history':'View full account history',
+      ScreenButton(label:_open?InvestorStrings.of(context).closeAccountHistory:InvestorStrings.of(context).viewFullAccountHistory,
         onPressed:()=>setState(()=>_open=!_open)),
       if(_open)BlocProvider<ReadBloc<BankHistoryPage>>(
         key:ObjectKey(widget.api),
@@ -42,19 +43,19 @@ class _BankHistoryPanelState extends State<BankHistoryPanel> {
             if(!widget.current())return const SizedBox.shrink();
             final bloc=context.read<ReadBloc<BankHistoryPage>>();
             return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-              const Text('Recorded review events, including removed accounts. Bank labels reflect current stored details, not historical snapshots.'),
+              Text(InvestorStrings.of(context).recordedReviewEventsIncludingRemoved),
               if(state is ReadLoading<BankHistoryPage>)const InvestorLoading(showLabel:false),
-              if(state is ReadFailed<BankHistoryPage>)const InvestorNotice(message:'Unable to load account history. Refresh to try again.'),
+              if(state is ReadFailed<BankHistoryPage>)InvestorNotice(message:InvestorStrings.of(context).unableToLoadAccountHistory),
               if(state is ReadReady<BankHistoryPage>)...[
-                if(state.value.items.isEmpty)const Text('No recorded account history'),
+                if(state.value.items.isEmpty)Text(InvestorStrings.of(context).noRecordedAccountHistory),
                 for(final row in state.value.items)ListTile(
                   title:Text(row.event.label),
-                  subtitle:Text('${row.currentBankName} · ${row.currentLastFour??'Suffix unavailable'} · ${row.currentlyActive?'Active account':'Inactive account'}\n${row.event.recordedAt} · version ${row.event.version}')),
-                if(state.pageError!=null)const InvestorNotice(message:'Unable to load older events. Retry or refresh.'),
-                if(state.value.nextCursor!=null)ScreenButton(label:'Load older account events',
+                  subtitle:Text(InvestorStrings.of(context).holdingRowDetails(row.currentBankName, row.currentLastFour??InvestorStrings.of(context).suffixUnavailable, row.currentlyActive?InvestorStrings.of(context).activeAccount:InvestorStrings.of(context).inactiveAccount, row.event.recordedAt, '${row.event.version}'))),
+                if(state.pageError!=null)InvestorNotice(message:InvestorStrings.of(context).unableToLoadOlderEvents),
+                if(state.value.nextCursor!=null)ScreenButton(label:InvestorStrings.of(context).loadOlderAccountEvents,
                   onPressed:state.loadingMore?null:()=>bloc.add(const ReadMoreRequested())),
               ],
-              ScreenButton(label:'Refresh account history',onPressed:()=>bloc.add(const ReadRequested())),
+              ScreenButton(label:InvestorStrings.of(context).refreshAccountHistory,onPressed:()=>bloc.add(const ReadRequested())),
             ]);
           },
         ),

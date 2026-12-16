@@ -11,12 +11,18 @@ const obj=(properties:Record<string,unknown>)=>({type:'object',additionalPropert
 const query=(properties:Record<string,unknown>)=>({type:'object',additionalProperties:false,required:['from','until'],properties:{from:date,until:date,...properties}});
 type Query={from:string;until:string;listingId?:string;applicationType?:string;status?:string};
 type ExportRow={id:string;listingId:string;requestType:string;status:string;amountCents:string;createdAt:string};
+// Date.parse accepts normalized invalid calendar dates (e.g. February 30).
+function validExportDate(value:string){
+ const day=value.slice(0,10);
+ const parsed=Date.parse(day+'T00:00:00Z');
+ return !day.startsWith('0000')&&Number.isFinite(parsed)&&new Date(parsed).toISOString().slice(0,10)===day;
+}
 export function treasuryExportCsv(rows:ExportRow[]){
  if(!Array.isArray(rows)||rows.length>1000)throw Error('invalid export size');
  const isUuid=(x:unknown)=>typeof x==='string'&&new RegExp(uuid.pattern).test(x);
  const lines=['id,listing_id,request_type,status,amount_cents,created_at'];
  for(const r of rows){
-  if(!isUuid(r.id)||!isUuid(r.listingId)||!requestTypes.includes(r.requestType)||!statuses.includes(r.status)||typeof r.amountCents!=='string'||!/^[0-9]+$/.test(r.amountCents)||typeof r.createdAt!=='string'||!/^\d{4}-\d{2}-\d{2}T[0-9:.]+(?:Z|[+-]\d{2}:\d{2})$/.test(r.createdAt)||!Number.isFinite(Date.parse(r.createdAt)))throw Error('invalid export row');
+  if(!r||typeof r!=='object'||!isUuid(r.id)||!isUuid(r.listingId)||!requestTypes.includes(r.requestType)||!statuses.includes(r.status)||typeof r.amountCents!=='string'||!/^[0-9]+$/.test(r.amountCents)||typeof r.createdAt!=='string'||!/^\d{4}-\d{2}-\d{2}T[0-9:.]+(?:Z|[+-]\d{2}:\d{2})$/.test(r.createdAt)||!Number.isFinite(Date.parse(r.createdAt))||!validExportDate(r.createdAt))throw Error('invalid export row');
   lines.push([r.id,r.listingId,r.requestType,r.status,r.amountCents,r.createdAt].join(','));
  }
  return lines.join('\r\n')+'\r\n';

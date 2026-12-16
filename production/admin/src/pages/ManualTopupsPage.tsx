@@ -1,6 +1,6 @@
 import {useState} from 'react';
 import {useMutation,useQuery,useQueryClient} from '@tanstack/react-query';
-import {decideTopup,recordTopup,topupDetail,topupList,topupOptions,topupParties,topupProof,uploadTopupProof,reversalQueue,type TopupDetail,type TopupParty,type TopupStatus} from '../api/manualTopups';
+import {decideTopup,fundingProof,fundingQueue,recordTopup,topupDetail,topupList,topupOptions,topupParties,topupProof,uploadTopupProof,reversalQueue,type FundingRequest,type TopupDetail,type TopupParty,type TopupStatus} from '../api/manualTopups';
 import {useMe} from '../auth/auth';
 import {Page,Card,Loading,ErrorNote,Empty,Status} from '../components/ui';
 import {EvidencePreview} from '../components/EvidencePreview';
@@ -64,15 +64,17 @@ function RecordTopup({accounts,ownerAt}:{accounts:string[];ownerAt:string}){
  const [attempt,setAttempt]=useState<{key:string;proof:string|null}>(()=>({key:crypto.randomUUID(),proof:null}));
  const [done,setDone]=useState(false);
  const parties=useQuery({queryKey:['topup-parties',me.id,submitted],queryFn:()=>topupParties(submitted),enabled:submitted.length>=2,retry:false});
+ const inbox=useQuery({queryKey:['funding-requests',me.id],queryFn:fundingQueue,retry:false});
  const changed=(keepProof:boolean)=>{setDone(false);setAttempt(a=>({key:crypto.randomUUID(),proof:keepProof?a.proof:null}));save.reset();};
  const cents=usdToCents(form.amount);
- const fileOk=validProof(file);
+ const fileOk=validProof(file)||!!attempt.proof;
  const complete=!!party&&!party.blockedReason&&!!cents&&BigInt(cents)>0n&&fileOk&&!!form.account&&!!form.reference.trim()&&!!form.payer.trim()&&!!form.received;
  const save=useMutation({
   mutationFn:async()=>{
-   if(!party||!file||!cents||!isProofType(file.type))throw new Error('Complete the form.');
+   if(!party||!cents)throw new Error('Complete the form.');
    let proof=attempt.proof;
    if(!proof){
+    if(!file||!isProofType(file.type))throw new Error('Complete the form.');
     proof=(await uploadTopupProof({partyId:party.id,filename:file.name,mimeType:file.type,base64:await base64(file)})).documentVersionId;
     setAttempt(a=>({...a,proof}));
    }
@@ -82,11 +84,28 @@ function RecordTopup({accounts,ownerAt}:{accounts:string[];ownerAt:string}){
    setParty(null);setSearch('');setSubmitted('');setForm({amount:'',account:'',reference:'',payer:'',received:''});setFile(null);
    setAttempt({key:crypto.randomUUID(),proof:null});setDone(true);
    await qc.invalidateQueries({queryKey:['topups',me.id]});
+   await qc.invalidateQueries({queryKey:['funding-requests',me.id]});
   },
  });
+ const useRequest=(item:FundingRequest)=>{
+  setParty({id:item.partyId,displayName:item.partyName,legalName:item.partyLegalName,partyNumber:item.partyNumber,blockedReason:null});
+  setSearch('');setSubmitted('');setFile(null);setDone(false);
+  setForm({amount:dollars(item.amountCents),account:item.receivingAccountRef,reference:item.paymentReference,payer:'',received:''});
+  setAttempt({key:crypto.randomUUID(),proof:item.proofDocumentVersionId});
+  save.reset();
+ };
  const field=(name:keyof typeof form,label:string,type='text',max=200)=><label className="field"><span className="label">{label}</span>
   <input type={type} maxLength={max} value={form[name]} disabled={save.isPending} onChange={e=>{setForm(f=>({...f,[name]:e.target.value}));changed(true);}}/></label>;
  return <Card title="Record a bank transfer">
+  {inbox.error&&<ErrorNote error={inbox.error}/>}
+  {!!inbox.data?.items.length&&<div>
+   <p className="muted">Investors who already uploaded proof. Open the proof, then record the payer name and the date you see on it. Recording does not credit the wallet.</p>
+   <ul className="list">{inbox.data.items.map(item=><li key={item.id} className="list-row">
+    <span><bdi>{item.partyName}</bdi> · {usd(item.amountCents)} · <bdi>{item.paymentReference}</bdi></span>
+    <EvidencePreview load={()=>fundingProof(item.id)} mime={item.proofMimeType} label={`Proof from ${item.partyName}`}/>
+    <button type="button" className="btn btn-secondary btn-sm" disabled={save.isPending} onClick={()=>useRequest(item)}>Use this transfer</button>
+   </li>)}</ul>
+  </div>}
   <form onSubmit={e=>{e.preventDefault();setSubmitted(search.trim());}}>
    <label className="field"><span className="label">Find the party by name or number</span><input value={search} maxLength={100} onChange={e=>setSearch(e.target.value)}/></label>
    <button type="submit" className="btn btn-secondary" disabled={search.trim().length<2}>Search</button>
@@ -109,9 +128,11 @@ function RecordTopup({accounts,ownerAt}:{accounts:string[];ownerAt:string}){
    {field('reference','Bank reference')}
    {field('payer','Payer name on the statement')}
    {field('received','Date received','date')}
-   <label className="field"><span className="label">Proof (PDF, JPEG or PNG, up to 5 MiB)</span>
-    <input type="file" accept=".pdf,.jpg,.jpeg,.png" disabled={save.isPending} onChange={e=>{setFile(e.target.files?.[0]??null);changed(false);}}/></label>
-   {file&&!fileOk&&<p role="alert" className="error-text">Choose a PDF, JPEG or PNG file up to 5 MiB.</p>}
+   {attempt.proof&&!file?<p className="muted" role="status">Using the proof the investor uploaded. Type the payer name and the date from that proof.</p>:<>
+    <label className="field"><span className="label">Proof (PDF, JPEG or PNG, up to 5 MiB)</span>
+     <input type="file" accept=".pdf,.jpg,.jpeg,.png" disabled={save.isPending} onChange={e=>{setFile(e.target.files?.[0]??null);changed(false);}}/></label>
+    {file&&!validProof(file)&&<p role="alert" className="error-text">Choose a PDF, JPEG or PNG file up to 5 MiB.</p>}
+   </>}
    <button type="button" className="btn btn-primary" disabled={!complete||save.isPending} onClick={()=>save.mutate()}>{save.isPending?'Saving…':'Record for approval'}</button>
   </>}
   {save.error&&<ErrorNote error={save.error}/>}
@@ -152,6 +173,11 @@ function TopupReview({id,onClose}:{id:string;onClose:()=>void}){
   {save.error&&<ErrorNote error={save.error}/>}
   <button type="button" className="btn btn-secondary" disabled={save.isPending} onClick={onClose}>Close</button>
  </Card>;
+}
+
+function dollars(cents:string){
+ const v=BigInt(cents);
+ return `${v/100n}.${(v%100n).toString().padStart(2,'0')}`;
 }
 
 export function TopupFacts({entry}:{entry:TopupDetail}){
