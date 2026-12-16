@@ -972,8 +972,9 @@ class _InvestState extends State<_InvestForm> {
                             data.wallet.financialExecutionEnabled &&
                             data.wallet.currency == 'USD'
                         ? () {
-                            if (c.read<AccessBloc>().state.canInvest)
+                            if (c.read<AccessBloc>().state.canInvest) {
                               _bloc.add(ContributionConfirmed(data));
+                            }
                           }
                         : null,
                   ),
