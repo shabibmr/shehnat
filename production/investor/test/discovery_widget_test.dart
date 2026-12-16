@@ -45,7 +45,7 @@ void main() {
       find.text('Partial summary — more holdings are available.'),
       findsOneWidget,
     );
-    expect(find.text('Withdrawal holds · \$0.00'), findsOneWidget);
+    expectMetric(tester, 'Withdrawal holds', r'$0.00', count: 1);
   });
   testWidgets(
     'dashboard uses account-wide status counts with more holdings available',

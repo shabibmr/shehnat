@@ -12,6 +12,10 @@ import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_s
 import 'dart:async';
 
 import 'package:shehnat_investor/features/activity/presentation/account_activity_panel.dart';
+import 'package:shehnat_investor/features/activity/domain/account_event.dart';
+import 'package:shehnat_investor/l10n/instant_format.dart';
+import 'package:shehnat_investor/features/home/presentation/home_overview.dart';
+import 'package:shehnat_investor/widgets/investor_companion.dart';
 import 'package:shehnat_investor/features/discovery/data/discovery_repository.dart';
 import 'package:shehnat_investor/features/discovery/presentation/bloc/discovery_bloc.dart';
 import 'package:shehnat_investor/features/discovery/presentation/bloc/discovery_event.dart';
@@ -263,7 +267,7 @@ class HomePage extends StatelessWidget {
       scope.refreshDashboardReads();
       final portfolio = scope.portfolio.state;
       if (portfolio is ReadReady<PortfolioData>) {
-        for (final holding in portfolio.value.items) {
+        for (final holding in portfolio.value.items.where((h) => h.status == 'live').take(3)) {
           scope.progress(holding.id, versionId: holding.versionId).add(const ReadRequested());
         }
       }
@@ -275,30 +279,11 @@ class HomePage extends StatelessWidget {
           DemoInvitationCard(onPressed: entry.enter),
           _gap,
         ],
-        InvestorReadView(
-          bloc: c.watch<FinancialScope>().wallet,
-          builder: (w) => _DashboardWalletLayout(
-            children: [
-              InvestorLedgerKpi(
-                label: InvestorStrings.of(c).availableWalletBalance,
-                cents: w.walletBalanceCents,
-                currency: w.currency,
-                source: InvestorStrings.of(c).internalWalletLedger,
-                signature: true,
-                illustration: ShehnatArt.wallet,
-              ),
-              ShehnatPanel(child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  ShehnatDataGrid(maxColumns: 2, children: [
-                    ShehnatFact(InvestorStrings.of(c).withdrawalHoldsUsd(_amount(w.withdrawalHoldCents))),
-                    ShehnatFact(InvestorStrings.of(c).complianceHoldsUsd(_amount(w.complianceHoldCents))),
-                  ]),
-                ],
-              )),
-            ],
-          ),
-        ),
+        const InvestorCompanionHeader(showAction: false),
+        _gap,
+        const HomeNextAction(),
+        _gap,
+        HomeWalletOverview(key: ObjectKey(scope)),
         _gap,
         const _DashboardActions(),
         _gap,
@@ -307,6 +292,7 @@ class HomePage extends StatelessWidget {
           builder: (p) {
             final summary = p.summary;
             final statusCounts = summary?.statusCounts;
+            final active = p.items.where((h) => h.status == 'live').take(3).toList();
             final gross =
                 summary?.contributedCents ??
                 p.items
@@ -343,7 +329,7 @@ class HomePage extends StatelessWidget {
                   metadata: [
                     copy.contributionsLessRefundsNotOutstanding,
                     if (summary == null && p.hasMore) copy.partialSummaryMoreHoldingsAre,
-                    if (summary == null && !p.hasMore) copy.portfolioLoadedScope,
+                    if (summary == null) copy.portfolioLoadedScope,
                   ],
                 ),
                 const SizedBox(height: ShehnatSpace.space2),
@@ -360,6 +346,7 @@ class HomePage extends StatelessWidget {
                           ShehnatDisplayValue(copy.infoCompletedHoldings, statusCounts.completed, numeric: true),
                           ShehnatDisplayValue(copy.infoOtherHoldings, statusCounts.other, numeric: true),
                         ]),
+                      ],
                         Wrap(spacing: 8, runSpacing: 4, children: [
                           TextButton(onPressed: () => c.go('/portfolio?group=active'),
                             child: Text(copy.viewActiveHoldings)),
@@ -368,14 +355,20 @@ class HomePage extends StatelessWidget {
                           TextButton(onPressed: () => c.go('/portfolio?group=cancelled'),
                             child: Text(copy.viewCancelledHoldings)),
                         ]),
-                      ],
+                      if (summary?.holdingCount == '0' ||
+                          (summary == null && !p.hasMore && p.items.isEmpty))
+                        Text(copy.homeNoHoldings),
                       Text(copy.holdingsShown('${p.items.length}')),
                       TextButton(onPressed: () => c.go('/portfolio'), child: Text(copy.viewAllHoldings)),
                       const Divider(),
+                      ShehnatSectionHeader(title: copy.homeActiveTitle),
+                      Text(copy.homeActiveLoaded),
+                      if (active.isEmpty) Text(copy.homeNoActiveLoaded),
                       Text(copy.infoCompletionWarning),
                       const SizedBox(height: ShehnatSpace.space1),
-                  for (final holding in p.items)
-                    InvestorReadView(
+                  for (final holding in active)
+                    DetailReadLease(key: ValueKey((holding.id, holding.versionId)), listingId: holding.id,
+                    child: InvestorReadView(
                       bloc: scope.progress(holding.id, versionId: holding.versionId),
                       builder: (progress) {
                         final when = progress.schedule?.revisedExpectedAt;
@@ -383,13 +376,21 @@ class HomePage extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(vertical: ShehnatSpace.space1),
                           child: Column(key: ValueKey('dashboard-operational-${holding.id}'), crossAxisAlignment: CrossAxisAlignment.start, children: [
                             Text(holding.name, style: Theme.of(c).textTheme.titleSmall),
+                            Text(copy.homeStage(progress.stage)),
                             Text(when == null
                                 ? copy.infoCompletionUnavailable
                                 : copy.infoOperationalCompletion(when)),
+                            for (final shipment in progress.shipments)
+                              for (final milestone in shipment.milestones.where((m) => m.stage == shipment.stage))
+                                Text(copy.stageRecorded(milestone.stage.toString(), milestone.recordedAt)),
+                            TextButton(onPressed: () => c.go(_holdingLocation(holding.id, versionId: holding.versionId)),
+                              child: Text(copy.homeOpenHolding)),
                           ]),
                         );
                       },
-                    ),
+                    )),
+                    Text(copy.homeOperationalScope),
+                    Text(copy.homeNoSettlementSchedule),
                     ],
                   ),
                 ),
@@ -398,24 +399,14 @@ class HomePage extends StatelessWidget {
           },
         ),
         _gap,
-        InvestorReadView(
-          bloc: c.watch<FinancialScope>().postedReturnsSummary,
-          builder: (summary) => InvestorReadView(
-            bloc: c.watch<FinancialScope>().postedReturns,
-            hasMore: (returns) => returns.hasMore,
-            builder: (returns) => PostedSettlementView(
-              summary: summary,
-              returns: returns,
-              onOpen: () => c.go('/portfolio?statement=posted'),
-            ),
-          ),
-        ),
+        const HomePostedOverview(),
         _gap,
         RecentWalletActivityView(
           bloc: c.watch<FinancialScope>().recentWalletActivity,
           onViewStatement: () => c.go('/wallet'),
         ),
         _gap,
+        const _HomeLatestNotice(),
         const AccountActivityPanel(),
         _gap,
         ShehnatSectionHeader(title: InvestorStrings.of(c).exploreOpportunities),
@@ -446,18 +437,27 @@ class HomePage extends StatelessWidget {
   }
 }
 
-/// The signature balance and separate hold group stay distinct. Keep their
-/// existing children and identity across responsive changes.
-class _DashboardWalletLayout extends StatelessWidget {
-  const _DashboardWalletLayout({required this.children});
-  final List<Widget> children;
+class _HomeLatestNotice extends StatelessWidget {
+  const _HomeLatestNotice();
   @override
-  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
-    final wide = box.maxWidth >= 760 && MediaQuery.textScalerOf(context).scale(16) <= 22;
-    final width = wide ? (box.maxWidth - ShehnatSpace.space2) / 2 : box.maxWidth;
-    return Wrap(spacing: ShehnatSpace.space2, runSpacing: ShehnatSpace.space2,
-      children: [for (final child in children) SizedBox(width: width, child: child)]);
-  });
+  Widget build(BuildContext context) {
+    final copy = InvestorStrings.of(context);
+    return BlocBuilder<ReadBloc<List<AccountEvent>>, ReadState<List<AccountEvent>>>(
+      bloc: context.watch<FinancialScope>().activity,
+      builder: (context, state) {
+        if (state is! ReadReady<List<AccountEvent>>) return const SizedBox.shrink();
+        final notices = state.value.where((e) => e.kind == AccountEventKind.inbox);
+        if (notices.isEmpty) return const SizedBox.shrink();
+        return Padding(padding: const EdgeInsets.only(bottom: ShehnatSpace.space2),
+          child: ShehnatPanel(title: copy.homeLatestNotice, illustration: ShehnatArt.notification,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text(formatUtcInstant(context, notices.first.occurredAt)),
+              TextButton(onPressed: () => context.go('/profile/notifications'),
+                child: Text(copy.homeOpenLatestNotice)),
+            ])));
+      },
+    );
+  }
 }
 
 /// Navigation only: retains the same wallet-command access condition as WalletPage.
@@ -480,14 +480,14 @@ class _DashboardActions extends StatelessWidget {
     final canWithdraw = allowed && state is ReadReady<WalletSnapshot> &&
         !state.value.withdrawalRestricted;
     final actions = [
-      ShehnatQuickAction(label: copy.addFunds,
+      if (allowed) ShehnatQuickAction(label: copy.addFunds,
         icon: Icons.add_circle_outline,
         illustration: ShehnatArt.addFunds,
-        onPressed: allowed ? () => context.push('/wallet/add') : null),
-      ShehnatQuickAction(label: copy.withdraw,
+        onPressed: () => context.push('/wallet/add')),
+      if (canWithdraw) ShehnatQuickAction(label: copy.withdraw,
         icon: Icons.arrow_upward,
         illustration: ShehnatArt.withdraw,
-        onPressed: canWithdraw ? () => context.push('/wallet/withdraw') : null),
+        onPressed: () => context.push('/wallet/withdraw')),
       ShehnatQuickAction(label: copy.browseShipmentsShortcut,
         icon: Icons.inventory_2_outlined,
         illustration: ShehnatArt.container,
