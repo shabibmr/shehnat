@@ -7,17 +7,63 @@ concurrency:
   group: shehnat-staging
   cancel-in-progress: false
 jobs:
+  browser-release-gate:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+      - name: Require successful real browser acceptance of exact main revision
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node .github/scripts/browser-acceptance.mjs release
+      - name: Require actual native smoke acceptance of exact main revision
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node .github/scripts/native-acceptance.mjs release
   deploy:
+    needs: browser-release-gate
     if: github.ref == 'refs/heads/main'
     environment: staging
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Validate deployment package
         run: |
           bash -n production/staging/deploy.sh
-          node --test production/staging/security-acceptance.test.mjs
+          bash -n production/staging/build-investor.sh
+          node --test production/staging/security-acceptance.test.mjs production/staging/investor-acceptance.test.mjs production/staging/staging-preflight.test.mjs
+          bash production/staging/nginx-routing-test.sh
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          flutter-version: '3.50.2'
+          channel: stable
+      - name: Build Investor web with staging Firebase configuration
+        working-directory: production/investor
+        env:
+          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          INVESTOR_API_ORIGIN: ${{ vars.INVESTOR_API_ORIGIN }}
+          FIREBASE_WEB_APP_ID: ${{ vars.FIREBASE_WEB_APP_ID }}
+          FIREBASE_MESSAGING_SENDER_ID: ${{ vars.FIREBASE_MESSAGING_SENDER_ID }}
+          OIDC_ISSUER: ${{ secrets.OIDC_ISSUER }}
+          OIDC_AUDIENCE: ${{ secrets.OIDC_AUDIENCE }}
+        run: bash ../staging/build-investor.sh
+      - name: Record exact Investor staging artifact identity
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: investor-staging-web-manifest
+          path: production/investor/build/investor-manifests/investor-staging-web-*.json
+          if-no-files-found: error
+          retention-days: 30
       - name: Deploy exact revision over verified SSH
         env:
           SSH_HOST: ${{ secrets.STAGING_HOST }}
@@ -28,13 +74,14 @@ jobs:
           OIDC_ISSUER: ${{ secrets.OIDC_ISSUER }}
           OIDC_AUDIENCE: ${{ secrets.OIDC_AUDIENCE }}
           OIDC_JWKS_URL: ${{ secrets.OIDC_JWKS_URL }}
-          REQUIRE_STAFF_MFA: ${{ vars.REQUIRE_STAFF_MFA || 'false' }}
+          REQUIRE_STAFF_MFA: ${{ vars.REQUIRE_STAFF_MFA }}
           FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
           FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
           KYC_ENCRYPTION_KEY_HEX: ${{ secrets.KYC_ENCRYPTION_KEY_HEX }}
         shell: bash
         run: |
           set -euo pipefail
+          node production/staging/staging-preflight.mjs
           umask 077
           tmp="$(mktemp -d)"
           trap 'rm -rf "$tmp"' EXIT
@@ -58,7 +105,10 @@ jobs:
           remote="$SSH_USER@$SSH_HOST"
           ssh "${ssh_opts[@]}" "$remote" 'umask 077; mkdir -p "$HOME/shehnat-staging/releases" "$HOME/shehnat-staging/secrets"'
           git archive "$GITHUB_SHA" production/backend production/admin production/staging | ssh "${ssh_opts[@]}" "$remote" "umask 077; mkdir -p \$HOME/shehnat-staging/releases/$GITHUB_SHA; tar -xf - -C \$HOME/shehnat-staging/releases/$GITHUB_SHA"
+          tar -C production/investor/build/web -cf - . | ssh "${ssh_opts[@]}" "$remote" "umask 077; mkdir -p \$HOME/shehnat-staging/releases/$GITHUB_SHA/production/admin/investor-web; tar -xf - -C \$HOME/shehnat-staging/releases/$GITHUB_SHA/production/admin/investor-web"
           ssh "${ssh_opts[@]}" "$remote" 'umask 077; cat > "$HOME/shehnat-staging/secrets/staging.env.next"; chmod 600 "$HOME/shehnat-staging/secrets/staging.env.next"; mv "$HOME/shehnat-staging/secrets/staging.env.next" "$HOME/shehnat-staging/secrets/staging.env"' < "$tmp/staging.env"
           ssh "${ssh_opts[@]}" "$remote" "STAGING_ENV_FILE=\$HOME/shehnat-staging/secrets/staging.env bash \$HOME/shehnat-staging/releases/$GITHUB_SHA/production/staging/deploy.sh"
       - name: Verify public staging security
-        run: node production/staging/security-acceptance.mjs
+        run: |
+          node production/staging/security-acceptance.mjs
+          node production/staging/investor-acceptance.mjs

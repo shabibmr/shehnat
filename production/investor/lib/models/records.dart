@@ -1,3 +1,5 @@
+import 'package:shehnat_investor/features/wallet_statement/domain/statement_totals.dart';
+import 'package:shehnat_investor/features/wallet_statement/data/statement_totals_reader.dart';
 import 'package:shehnat_investor/models/json_read.dart';
 
 /// `GET /api/v1/me`. Account state and KYC state stay on [Party].
@@ -35,6 +37,7 @@ class Party {
     required this.status,
     required this.kycStatus,
     required this.version,
+    this.equityEligible = false,
   });
 
   factory Party.fromJson(Map<String, dynamic> json) {
@@ -47,6 +50,7 @@ class Party {
       status: reqString(json, 'status'),
       kycStatus: reqString(json, 'kyc_status'),
       version: reqInt(json, 'version'),
+      equityEligible: json['equity_eligible'] == true,
     );
   }
 
@@ -57,6 +61,7 @@ class Party {
   final String? preferredLanguage;
   final String status;
   final String kycStatus;
+  final bool equityEligible;
   final int version;
 }
 
@@ -67,6 +72,7 @@ class KycApplication {
     required this.status,
     required this.currentRevision,
     required this.version,
+    this.decisionReason,
   });
 
   factory KycApplication.fromJson(Map<String, dynamic> json) {
@@ -76,6 +82,7 @@ class KycApplication {
       status: reqString(json, 'status'),
       currentRevision: reqInt(json, 'current_revision'),
       version: reqInt(json, 'version'),
+      decisionReason: json['decision_reason'] as String?,
     );
   }
 
@@ -88,6 +95,9 @@ class KycApplication {
   final String status;
   final int currentRevision;
   final int version;
+  final String? decisionReason;
+  bool get canSubmit => status == 'draft' || status == 'returned';
+  bool get requiresOwnerReopen => status == 'rejected';
 }
 
 class PartyDocument {
@@ -117,6 +127,58 @@ class PartyDocument {
   final String createdAt;
 }
 
+/// Only anonymous approved terms; no counterparty identity fields.
+class ShareholderDisclosure {
+  const ShareholderDisclosure({
+    this.isShareholderListing = false,
+    this.depositWaived = false,
+    this.standInCents,
+    this.standInBps,
+    this.shareholderShareBps,
+    this.reserveShareBps,
+  });
+
+  factory ShareholderDisclosure.fromJson(Map<String, dynamic> json) {
+    final shareholder = json.containsKey('shareholder_listing')
+        ? reqBool(json, 'shareholder_listing') : false;
+    final waived = json.containsKey('deposit_waived')
+        ? reqBool(json, 'deposit_waived') : false;
+    final amount = json['stand_in_cents'] == null
+        ? null : reqCents(json, 'stand_in_cents');
+    int? readBps(String key) {
+      if (json[key] == null) return null;
+      final value = reqInt(json, key);
+      if (value < 0 || value > 10000) {
+        throw FormatException('invalid basis points', key);
+      }
+      return value;
+    }
+    final stand = readBps('stand_in_bps');
+    final share = readBps('shareholder_share_bps');
+    final reserve = readBps('reserve_share_bps');
+    if ((!shareholder && (waived || share != null || reserve != null)) ||
+        (shareholder && (share == null || reserve == null ||
+            share + reserve != 10000)) ||
+        (waived && (amount == null || BigInt.parse(amount) <= BigInt.zero ||
+            stand == null || stand == 0)) ||
+        (!waived && (amount != null || stand != null))) {
+      throw const FormatException('inconsistent shareholder disclosure');
+    }
+    return ShareholderDisclosure(
+      isShareholderListing: shareholder,
+      depositWaived: waived,
+      standInCents: amount,
+      standInBps: stand,
+      shareholderShareBps: share,
+      reserveShareBps: reserve,
+    );
+  }
+
+  final bool isShareholderListing, depositWaived;
+  final String? standInCents;
+  final int? standInBps, shareholderShareBps, reserveShareBps;
+}
+
 class ListingSummary {
   const ListingSummary({
     required this.id,
@@ -131,6 +193,7 @@ class ListingSummary {
     required this.investorProfitPct,
     required this.cycleDays,
     required this.stage,
+    this.shareholder = const ShareholderDisclosure(),
   });
 
   factory ListingSummary.fromJson(Map<String, dynamic> json) {
@@ -147,6 +210,7 @@ class ListingSummary {
       investorProfitPct: reqDecimal(json, 'investor_profit_pct'),
       cycleDays: reqInt(json, 'cycle_days'),
       stage: reqInt(json, 'stage'),
+      shareholder: ShareholderDisclosure.fromJson(json),
     );
   }
 
@@ -166,6 +230,7 @@ class ListingSummary {
   final String investorProfitPct;
   final int cycleDays;
   final int stage;
+  final ShareholderDisclosure shareholder;
 }
 
 class FundingProgress {
@@ -208,11 +273,21 @@ class WalletSnapshot {
   });
 
   factory WalletSnapshot.fromJson(Map<String, dynamic> json) {
+    final currency = reqString(json, 'currency');
+    final wallet = reqCents(json, 'walletBalanceCents');
+    final withdrawal = reqCents(json, 'withdrawalHoldCents');
+    final compliance = reqCents(json, 'complianceHoldCents');
+    // Migration 004 restricts these accounts to USD and forbids negative
+    // balances. Never display or use a contradictory financial projection.
+    if (currency != 'USD' ||
+        [wallet, withdrawal, compliance].any((v) => BigInt.parse(v) < BigInt.zero)) {
+      throw const FormatException('Invalid wallet balance projection');
+    }
     return WalletSnapshot(
-      currency: reqString(json, 'currency'),
-      walletBalanceCents: reqCents(json, 'walletBalanceCents'),
-      withdrawalHoldCents: reqCents(json, 'withdrawalHoldCents'),
-      complianceHoldCents: reqCents(json, 'complianceHoldCents'),
+      currency: currency,
+      walletBalanceCents: wallet,
+      withdrawalHoldCents: withdrawal,
+      complianceHoldCents: compliance,
       withdrawalRestricted: reqBool(json, 'withdrawalRestricted'),
       financialExecutionEnabled: reqBool(json, 'financialExecutionEnabled'),
     );
@@ -253,7 +328,8 @@ class WalletTransaction {
 }
 
 class WalletTransactions {
-  const WalletTransactions({required this.items, required this.nextCursor});
+  const WalletTransactions({required this.items, required this.nextCursor, this.totals});
+  final StatementTotals? totals;
 
   factory WalletTransactions.fromJson(Map<String, dynamic> json) {
     final cursor = json.containsKey('nextCursor') ? json['nextCursor'] : null;
@@ -262,6 +338,7 @@ class WalletTransactions {
     }
     return WalletTransactions(
       items: reqItems(json, WalletTransaction.fromJson),
+      totals: json.containsKey('summary') ? readStatementTotals(asMap(json['summary'])) : null,
       nextCursor: cursor as String?,
     );
   }

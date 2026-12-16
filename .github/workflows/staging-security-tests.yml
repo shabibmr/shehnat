@@ -1,18 +1,28 @@
 name: Staging security acceptance tests
 on:
+  workflow_dispatch:
   push:
-    paths: ['production/staging/**','.github/workflows/staging-security-tests.yml','.github/workflows/staging-deploy.yml']
+    branches: [main]
+    paths: ['production/staging/**', 'production/backend/**','production/admin/staging-nginx.conf','.github/workflows/staging-security-tests.yml','.github/workflows/staging-deploy.yml']
   pull_request:
-    paths: ['production/staging/**','.github/workflows/staging-security-tests.yml','.github/workflows/staging-deploy.yml']
+    branches: [main]
+    paths: ['production/staging/**', 'production/backend/**','production/admin/staging-nginx.conf','.github/workflows/staging-security-tests.yml','.github/workflows/staging-deploy.yml']
 permissions:
   contents: read
+# One run per PR: a new push cancels that PR's older run. Runs on main finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '24'
       - run: bash -n production/staging/deploy.sh
-      - run: node --test production/staging/security-acceptance.test.mjs
+      - run: bash -n production/staging/build-investor.sh
+      - run: node --test production/staging/security-acceptance.test.mjs production/staging/investor-acceptance.test.mjs production/staging/staging-preflight.test.mjs
+      - run: bash production/staging/compose-preflight-test.sh
+      - run: bash production/staging/nginx-routing-test.sh

@@ -1,0 +1,783 @@
+{
+  "mode": "read_only_observation_not_migration_authorization",
+  "repository_baseline": "f8440d2727b7d5c5c91d07f505cf2d33914dc37e",
+  "project_ref": "txrbbjsksexhoyqcmjsp",
+  "observed_at": "2026-12-12 19:30:38.870027+00",
+  "postgres_version": "17.12",
+  "repository_file_count": 116,
+  "receipt_count": 51,
+  "exact_numbered_receipts": [
+    {
+      "filename": "001_foundation.sql",
+      "receipt_name": "shehnat_001_foundation",
+      "version": "20261210032219",
+      "statement_count": 1,
+      "stored_sha256": "c54e06682f2e8c62a5f4bb5484de1037141dfe8944cd94087fa206b3d8f80225",
+      "stored_git_blob_sha1": "4dad841c2e07806dc76859626af07ec633d73671",
+      "repository_git_blob_sha1": "4dad841c2e07806dc76859626af07ec633d73671",
+      "exact_match": true
+    },
+    {
+      "filename": "002_party_management.sql",
+      "receipt_name": "shehnat_002_party_management",
+      "version": "20261210032223",
+      "statement_count": 1,
+      "stored_sha256": "d0edbae72bb4d3f8bfd631a224e7c000746e152e24d216e7df02302a24e0d87e",
+      "stored_git_blob_sha1": "af1b762ecaf9722a943f8207e19562cb5fe08a19",
+      "repository_git_blob_sha1": "af1b762ecaf9722a943f8207e19562cb5fe08a19",
+      "exact_match": true
+    },
+    {
+      "filename": "003_common_services.sql",
+      "receipt_name": "shehnat_003_common_services",
+      "version": "20261210032257",
+      "statement_count": 1,
+      "stored_sha256": "78bdaed024a0b58408968141c6d8de6fe8d50a7377b185b01e599e4141e26832",
+      "stored_git_blob_sha1": "35ba42db11c5c0cda702e8d056aba56c0e52a454",
+      "repository_git_blob_sha1": "35ba42db11c5c0cda702e8d056aba56c0e52a454",
+      "exact_match": true
+    },
+    {
+      "filename": "004_financial_engine.sql",
+      "receipt_name": "shehnat_004_financial_engine",
+      "version": "20261210032309",
+      "statement_count": 1,
+      "stored_sha256": "a3143186c19ff8143d393a0052a5a56101319a66eabc582f8ba7eb4d078c2c19",
+      "stored_git_blob_sha1": "0a143817bdd0a8b4b436970580eef81f8b3900ef",
+      "repository_git_blob_sha1": "0a143817bdd0a8b4b436970580eef81f8b3900ef",
+      "exact_match": true
+    },
+    {
+      "filename": "005_trade_management.sql",
+      "receipt_name": "shehnat_005_trade_management",
+      "version": "20261210032314",
+      "statement_count": 1,
+      "stored_sha256": "c606046a817d85f17e8bd23fcff8eee3ba6652d856e3bb4b3930179049d4736e",
+      "stored_git_blob_sha1": "5077b4d47869992357d5adad6f6106549cff16aa",
+      "repository_git_blob_sha1": "5077b4d47869992357d5adad6f6106549cff16aa",
+      "exact_match": true
+    },
+    {
+      "filename": "006_trade_finance.sql",
+      "receipt_name": "shehnat_006_trade_finance",
+      "version": "20261210032324",
+      "statement_count": 1,
+      "stored_sha256": "8a239ddf7ab5135b438cff76245909738c79261c7027c57d40e395ff7a2235f8",
+      "stored_git_blob_sha1": "a7c2a4f04c7259bccc4e178d15066a96e54c2c1a",
+      "repository_git_blob_sha1": "a7c2a4f04c7259bccc4e178d15066a96e54c2c1a",
+      "exact_match": true
+    },
+    {
+      "filename": "007_settlement.sql",
+      "receipt_name": "shehnat_007_settlement",
+      "version": "20261210032328",
+      "statement_count": 1,
+      "stored_sha256": "466b3ee9716ca263f069578a898d74acae6b8be1f732f0584ce6fe787af3e2ea",
+      "stored_git_blob_sha1": "cbf137e1632d1f21c7da2423d86072d1e90ab3a3",
+      "repository_git_blob_sha1": "cbf137e1632d1f21c7da2423d86072d1e90ab3a3",
+      "exact_match": true
+    },
+    {
+      "filename": "008_integrity_hardening.sql",
+      "receipt_name": "shehnat_008_integrity_hardening",
+      "version": "20261210032341",
+      "statement_count": 1,
+      "stored_sha256": "ac50d3e77b9d844dbe23df7e34ed8c6b6c02977a500d96e2e1c220194c83c86c",
+      "stored_git_blob_sha1": "69c50b737b2bbd5f23b5d5081ec4efe57d4e5d7e",
+      "repository_git_blob_sha1": "69c50b737b2bbd5f23b5d5081ec4efe57d4e5d7e",
+      "exact_match": true
+    },
+    {
+      "filename": "009_typed_adapter_foundation.sql",
+      "receipt_name": "shehnat_009_typed_adapter_foundation",
+      "version": "20261210032344",
+      "statement_count": 1,
+      "stored_sha256": "af83012f0d8904f936f26468dd68a0bb51e7fd75b2c2b99c28d4cb5bc4ad51b6",
+      "stored_git_blob_sha1": "62f206043ad5cc7962cb6707a770379e9c204a0b",
+      "repository_git_blob_sha1": "62f206043ad5cc7962cb6707a770379e9c204a0b",
+      "exact_match": true
+    },
+    {
+      "filename": "010_oidc_identity_binding.sql",
+      "receipt_name": "shehnat_010_oidc_identity_binding",
+      "version": "20261210032348",
+      "statement_count": 1,
+      "stored_sha256": "7f17839e2f846f98c6a96ef69cf9561e7bdc0b65abc874abdd5fced8bed5019a",
+      "stored_git_blob_sha1": "c7961d369ec4b89edbe91ab71046d0c0137e15fa",
+      "repository_git_blob_sha1": "c7961d369ec4b89edbe91ab71046d0c0137e15fa",
+      "exact_match": true
+    },
+    {
+      "filename": "011_listing_review.sql",
+      "receipt_name": "shehnat_011_listing_review",
+      "version": "20261210032357",
+      "statement_count": 1,
+      "stored_sha256": "1f32bbb5e17c6a48a01e1ea8807fa5e1b09add3f27ef49ff8c4b846e000a99a2",
+      "stored_git_blob_sha1": "b298720c5f5a7949257367ee9964a045a775be4c",
+      "repository_git_blob_sha1": "b298720c5f5a7949257367ee9964a045a775be4c",
+      "exact_match": true
+    },
+    {
+      "filename": "012_listing_review_alias_fix.sql",
+      "receipt_name": "shehnat_012_listing_review_alias_fix",
+      "version": "20261210032400",
+      "statement_count": 1,
+      "stored_sha256": "06fb25291122d402f7cd3b184777df17a3f943a1d1e2d367a2d6901100ae4c2f",
+      "stored_git_blob_sha1": "ac52e9905d518f31581e931b342c8791288aacf6",
+      "repository_git_blob_sha1": "ac52e9905d518f31581e931b342c8791288aacf6",
+      "exact_match": true
+    },
+    {
+      "filename": "013_wallet_foundation.sql",
+      "receipt_name": "shehnat_013_wallet_foundation",
+      "version": "20261210032404",
+      "statement_count": 1,
+      "stored_sha256": "9f69e6c4b9a8a76cfbe9b396ca5e897f042feee1ffde833b325368fb354b456c",
+      "stored_git_blob_sha1": "e1f8691f687f5565c18683d209a70e4f1eba3c3f",
+      "repository_git_blob_sha1": "e1f8691f687f5565c18683d209a70e4f1eba3c3f",
+      "exact_match": true
+    },
+    {
+      "filename": "014_internal_funding.sql",
+      "receipt_name": "shehnat_014_internal_funding",
+      "version": "20261210032408",
+      "statement_count": 1,
+      "stored_sha256": "567457b2e44de2118e6bfc943d25a7cd3069e8f528dfc6b1e648733f0d2ad1f3",
+      "stored_git_blob_sha1": "b44175b3f5a0abd9eb9631f87d63968bdf45c1fa",
+      "repository_git_blob_sha1": "b44175b3f5a0abd9eb9631f87d63968bdf45c1fa",
+      "exact_match": true
+    },
+    {
+      "filename": "015_treasury_overdue_funding.sql",
+      "receipt_name": "shehnat_015_treasury_overdue_funding",
+      "version": "20261210032413",
+      "statement_count": 1,
+      "stored_sha256": "190a59036d6da40f2025a602cc949bac5076bd8de96f69dcab28bcf64d51f81f",
+      "stored_git_blob_sha1": "beeb4ee81fdacc61fd6838731973c0d7f4923f7e",
+      "repository_git_blob_sha1": "beeb4ee81fdacc61fd6838731973c0d7f4923f7e",
+      "exact_match": true
+    },
+    {
+      "filename": "016_listing_terms_offers.sql",
+      "receipt_name": "shehnat_016_listing_terms_offers",
+      "version": "20261210032421",
+      "statement_count": 1,
+      "stored_sha256": "96cb5faa0d7f83affb098a490f35e0ca0ce556a7dabc88fcf528329809137379",
+      "stored_git_blob_sha1": "e6c2f1dc6dee3374388d0308e86240b8fd3e0c98",
+      "repository_git_blob_sha1": "e6c2f1dc6dee3374388d0308e86240b8fd3e0c98",
+      "exact_match": true
+    },
+    {
+      "filename": "017_listing_review_permissions.sql",
+      "receipt_name": "shehnat_017_listing_review_permissions",
+      "version": "20261210032425",
+      "statement_count": 1,
+      "stored_sha256": "134442197574bfcc2f76fd97b5c0421b7c631f1b6d9734a69ef4693c298d94e0",
+      "stored_git_blob_sha1": "56aaed650c3cdf1210e701c6a6d592622b35318a",
+      "repository_git_blob_sha1": "56aaed650c3cdf1210e701c6a6d592622b35318a",
+      "exact_match": true
+    },
+    {
+      "filename": "018_listing_final_approval.sql",
+      "receipt_name": "shehnat_018_listing_final_approval",
+      "version": "20261210032429",
+      "statement_count": 1,
+      "stored_sha256": "8a86a6e40f6221f782cca6cb93c7b9dc200b59c6fa3cb8a9770aad1a957cfc43",
+      "stored_git_blob_sha1": "e138a47b4e99e6d6c482d6b06f0462d714fb5a10",
+      "repository_git_blob_sha1": "e138a47b4e99e6d6c482d6b06f0462d714fb5a10",
+      "exact_match": true
+    },
+    {
+      "filename": "019_financial_capability_roles.sql",
+      "receipt_name": "shehnat_019_financial_capability_roles",
+      "version": "20261210032433",
+      "statement_count": 1,
+      "stored_sha256": "092ede840c1a0bb8cf4fe9fbd5acfc7322aa562465f530885027f3441e43b559",
+      "stored_git_blob_sha1": "24351f20791f3c151ae344e66f496ab80b53d164",
+      "repository_git_blob_sha1": "24351f20791f3c151ae344e66f496ab80b53d164",
+      "exact_match": true
+    },
+    {
+      "filename": "020_iam_registration_command.sql",
+      "receipt_name": "shehnat_020_iam_registration_command",
+      "version": "20261210032436",
+      "statement_count": 1,
+      "stored_sha256": "35f0ac9c2b77a85514769363c8580da7f0814b5c6fa103fdbd945f99daa8a32d",
+      "stored_git_blob_sha1": "2572a6a5d7a735a89df2ec14999195aabb3bdd41",
+      "repository_git_blob_sha1": "2572a6a5d7a735a89df2ec14999195aabb3bdd41",
+      "exact_match": true
+    },
+    {
+      "filename": "021_profile_assignment_commands.sql",
+      "receipt_name": "shehnat_021_profile_assignment_commands",
+      "version": "20261210032446",
+      "statement_count": 1,
+      "stored_sha256": "e69898450ab2e79bc4f2792c81fab32ea5571ef07d0395cf5d8a6ed8f2a6e394",
+      "stored_git_blob_sha1": "bb8279f8c7d509b7925e14aaaa444d68c1d8bb18",
+      "repository_git_blob_sha1": "bb8279f8c7d509b7925e14aaaa444d68c1d8bb18",
+      "exact_match": true
+    },
+    {
+      "filename": "022_listing_decision_command.sql",
+      "receipt_name": "shehnat_022_listing_decision_command",
+      "version": "20261210032450",
+      "statement_count": 1,
+      "stored_sha256": "08b93a8964bf705d4744c1808feac29e07d82aec9e41f0a0525c73f71454d2d2",
+      "stored_git_blob_sha1": "fdc2feffd0f50a0c4fef5a328571d932e94bd2e9",
+      "repository_git_blob_sha1": "fdc2feffd0f50a0c4fef5a328571d932e94bd2e9",
+      "exact_match": true
+    },
+    {
+      "filename": "023_kyc_decision_command.sql",
+      "receipt_name": "shehnat_023_kyc_decision_command",
+      "version": "20261210032454",
+      "statement_count": 1,
+      "stored_sha256": "7e465c0d66fddb3da42704aafb1312bb896458de12309de9ab494844cb51e56b",
+      "stored_git_blob_sha1": "cccda38a0be6e98e3760f18a0c60781a47ec14d4",
+      "repository_git_blob_sha1": "cccda38a0be6e98e3760f18a0c60781a47ec14d4",
+      "exact_match": true
+    },
+    {
+      "filename": "024_manager_decision_command.sql",
+      "receipt_name": "shehnat_024_manager_decision_command",
+      "version": "20261210032458",
+      "statement_count": 1,
+      "stored_sha256": "4c040ad678b7d7760f8f373ebed14be22731f240a4169c6a9213d38cde98f0d8",
+      "stored_git_blob_sha1": "1b88c8c03606ba11b527daf3119f501ca8b9a35b",
+      "repository_git_blob_sha1": "1b88c8c03606ba11b527daf3119f501ca8b9a35b",
+      "exact_match": true
+    },
+    {
+      "filename": "025_kyc_check_command.sql",
+      "receipt_name": "shehnat_025_kyc_check_command",
+      "version": "20261210032501",
+      "statement_count": 1,
+      "stored_sha256": "762b31c959d8d1b37f9592f6d833f6e7a2cb68ecb3132b19dd628f5b150f4a26",
+      "stored_git_blob_sha1": "987d6c1047253e1505dde2a3a453623d3656f9d9",
+      "repository_git_blob_sha1": "987d6c1047253e1505dde2a3a453623d3656f9d9",
+      "exact_match": true
+    },
+    {
+      "filename": "026_treasury_review_commands.sql",
+      "receipt_name": "shehnat_026_treasury_review_commands",
+      "version": "20261210032510",
+      "statement_count": 1,
+      "stored_sha256": "d80c8ebe2b1e561208b87e70df638e8af0ca8ade9b0d9d0a2f9534ebf766836d",
+      "stored_git_blob_sha1": "df2454288147f7f54df91d2a3522c77cae1cb493",
+      "repository_git_blob_sha1": "df2454288147f7f54df91d2a3522c77cae1cb493",
+      "exact_match": true
+    },
+    {
+      "filename": "027_kyc_submission_commands.sql",
+      "receipt_name": "shehnat_027_kyc_submission_commands",
+      "version": "20261210032515",
+      "statement_count": 1,
+      "stored_sha256": "4184153cd89c2610a58f76a1253a1abe4a09c6c1932b47a7d5c0fdd18404f09a",
+      "stored_git_blob_sha1": "fc99ecb8628c12b9359720cff4e4c7ece8683835",
+      "repository_git_blob_sha1": "fc99ecb8628c12b9359720cff4e4c7ece8683835",
+      "exact_match": true
+    },
+    {
+      "filename": "028_manager_submission_command.sql",
+      "receipt_name": "shehnat_028_manager_submission_command",
+      "version": "20261210053116",
+      "statement_count": 1,
+      "stored_sha256": "53d4a4144618f604c53b4a1bb3d2cb4b56609ef7088238d992d43ae219384918",
+      "stored_git_blob_sha1": "1a0146c54c129c30ab2362d839a9dbe8253aabcf",
+      "repository_git_blob_sha1": "1a0146c54c129c30ab2362d839a9dbe8253aabcf",
+      "exact_match": true
+    },
+    {
+      "filename": "029_draft_application_command.sql",
+      "receipt_name": "shehnat_029_draft_application_command",
+      "version": "20261210053120",
+      "statement_count": 1,
+      "stored_sha256": "49d02b7378eedeaa41162c58497aa2884a20586bdee0f5b0741da4d62b5609af",
+      "stored_git_blob_sha1": "e6103ad28232e0d62312a70b2d62020a715b980d",
+      "repository_git_blob_sha1": "e6103ad28232e0d62312a70b2d62020a715b980d",
+      "exact_match": true
+    },
+    {
+      "filename": "030_listing_draft_command.sql",
+      "receipt_name": "shehnat_030_listing_draft_command",
+      "version": "20261210053124",
+      "statement_count": 1,
+      "stored_sha256": "9e32c571498f889d88204720de9432726acddcbfac04084bbe267b0b18bc19af",
+      "stored_git_blob_sha1": "ec14d528aaf9fd30f22f3d74f45ec10338546c3c",
+      "repository_git_blob_sha1": "ec14d528aaf9fd30f22f3d74f45ec10338546c3c",
+      "exact_match": true
+    },
+    {
+      "filename": "031_listing_plan_command.sql",
+      "receipt_name": "shehnat_031_listing_plan_command",
+      "version": "20261210053127",
+      "statement_count": 1,
+      "stored_sha256": "5aa5068c3695afd860e2befd6720b4213c9b4df2fbd7bab507551ceb435f8deb",
+      "stored_git_blob_sha1": "521499b5e212ff891b47caed96a84b1c06d82df5",
+      "repository_git_blob_sha1": "521499b5e212ff891b47caed96a84b1c06d82df5",
+      "exact_match": true
+    },
+    {
+      "filename": "032_listing_submission_command.sql",
+      "receipt_name": "shehnat_032_listing_submission_command",
+      "version": "20261210053131",
+      "statement_count": 1,
+      "stored_sha256": "8821d1d6862e379b4429429930b61e465b01a7f3b3d27492a8727ff480858eec",
+      "stored_git_blob_sha1": "968738d1096a1dc6b5cca6198123b286876260ee",
+      "repository_git_blob_sha1": "968738d1096a1dc6b5cca6198123b286876260ee",
+      "exact_match": true
+    },
+    {
+      "filename": "033_listing_recovery_commands.sql",
+      "receipt_name": "shehnat_033_listing_recovery_commands",
+      "version": "20261210053135",
+      "statement_count": 1,
+      "stored_sha256": "9ee4b46af98dd45c8ba0b8e287bc926b4e3381b1404e2a4402f82b464f534a1f",
+      "stored_git_blob_sha1": "d2cd11cf94cdbccf95c2de663eb39aa3bfaad8eb",
+      "repository_git_blob_sha1": "d2cd11cf94cdbccf95c2de663eb39aa3bfaad8eb",
+      "exact_match": true
+    },
+    {
+      "filename": "034_market_assessment_command.sql",
+      "receipt_name": "shehnat_034_market_assessment_command",
+      "version": "20261210053138",
+      "statement_count": 1,
+      "stored_sha256": "04bc57d8018c949cfec881ae8f8ef25708f9c25d34f32934f54281550f01390b",
+      "stored_git_blob_sha1": "25d5a1d42b574ad801edbbafb11e82f59d56f830",
+      "repository_git_blob_sha1": "25d5a1d42b574ad801edbbafb11e82f59d56f830",
+      "exact_match": true
+    },
+    {
+      "filename": "035_listing_terms_commands.sql",
+      "receipt_name": "shehnat_035_listing_terms_commands",
+      "version": "20261210053142",
+      "statement_count": 1,
+      "stored_sha256": "53691fd4f9bf3f74e046444446244fe37c22ff39d19476e8210cbe5c0a39e7f9",
+      "stored_git_blob_sha1": "a3cfad0b36dd149f1716040cf376057f90ff1778",
+      "repository_git_blob_sha1": "a3cfad0b36dd149f1716040cf376057f90ff1778",
+      "exact_match": true
+    },
+    {
+      "filename": "036_onboarding_runtime_capability.sql",
+      "receipt_name": "shehnat_036_onboarding_runtime_capability",
+      "version": "20261210053145",
+      "statement_count": 1,
+      "stored_sha256": "e9e2671dbe0c2d4ebac97304ebdeed43e955560dfe6b7a54bc6c386e59805e02",
+      "stored_git_blob_sha1": "653352f6931f78450415641392187101759d2769",
+      "repository_git_blob_sha1": "653352f6931f78450415641392187101759d2769",
+      "exact_match": true
+    },
+    {
+      "filename": "037_staff_review_runtime_capability.sql",
+      "receipt_name": "shehnat_037_staff_review_runtime_capability",
+      "version": "20261210053157",
+      "statement_count": 1,
+      "stored_sha256": "aa182790aa2bf97dd8b27d58331203fff46c42274868457dd17e789e917dc649",
+      "stored_git_blob_sha1": "2fb46e383380f1be7c112f759b11a00aff97467b",
+      "repository_git_blob_sha1": "2fb46e383380f1be7c112f759b11a00aff97467b",
+      "exact_match": true
+    },
+    {
+      "filename": "038_trade_runtime_capability.sql",
+      "receipt_name": "shehnat_038_trade_runtime_capability",
+      "version": "20261210053200",
+      "statement_count": 1,
+      "stored_sha256": "5983867052800c321707c252ead35f2797f4574772a8dc2d1ed086acb3ec3bfc",
+      "stored_git_blob_sha1": "7802b5584ba9d1a1fb278b97f9ecd37933ea7e2c",
+      "repository_git_blob_sha1": "7802b5584ba9d1a1fb278b97f9ecd37933ea7e2c",
+      "exact_match": true
+    },
+    {
+      "filename": "039_deferred_ledger_trigger_context.sql",
+      "receipt_name": "shehnat_039_deferred_ledger_trigger_context",
+      "version": "20261210053204",
+      "statement_count": 1,
+      "stored_sha256": "2adc18af14ab87d4a2553032a97e9e8fe49d42f2f56cf53ae16fccbd8813dc3d",
+      "stored_git_blob_sha1": "d4d1bf65125bec962f76098e1da7e0d8860ca9fe",
+      "repository_git_blob_sha1": "d4d1bf65125bec962f76098e1da7e0d8860ca9fe",
+      "exact_match": true
+    }
+  ],
+  "unreconciled_bootstrap": [
+    {
+      "filename": "000_uuidv7_compat.sql",
+      "receipt_name": "shehnat_staging_pg17_bootstrap",
+      "version": "20261210032208",
+      "statement_count": 1,
+      "stored_sha256": "d210a86a1a1b2f6fab7bb4b8d793a0827cd64d38ddaade47f5b8f6799c78cef8",
+      "stored_git_blob_sha1": "c6e83dda6b06fac74d706a5c7ab6a1d4be968236",
+      "repository_git_blob_sha1": "503de67cd9e685a2f91472690bffd337289dad53",
+      "exact_match": false
+    }
+  ],
+  "other_operator_or_seed_receipts": [
+    {
+      "version": "20261210032540",
+      "name": "shehnat_seed_001_reference"
+    },
+    {
+      "version": "20261210032544",
+      "name": "shehnat_seed_002_common_services"
+    },
+    {
+      "version": "20261210032547",
+      "name": "shehnat_seed_003_financial_engine"
+    },
+    {
+      "version": "20261210032552",
+      "name": "shehnat_seed_004_trade_management"
+    },
+    {
+      "version": "20261210032556",
+      "name": "shehnat_seed_005_listing_review"
+    },
+    {
+      "version": "20261210032605",
+      "name": "shehnat_seed_006_treasury_approval"
+    },
+    {
+      "version": "20261210032609",
+      "name": "shehnat_seed_007_listing_review_permissions"
+    },
+    {
+      "version": "20261210033058",
+      "name": "shehnat_staging_restricted_api_role"
+    },
+    {
+      "version": "20261210033141",
+      "name": "shehnat_staging_rls_and_api_isolation"
+    },
+    {
+      "version": "20261210033155",
+      "name": "shehnat_staging_function_search_path"
+    },
+    {
+      "version": "20261210053245",
+      "name": "shehnat_staging_runtime_capability_membership"
+    }
+  ],
+  "unmatched_repository_files_after_039": [
+    {
+      "filename": "040_investor_read_capability.sql",
+      "repository_git_blob_sha1": "c146d0df288d9c2828f486a90466a96e14afc59f"
+    },
+    {
+      "filename": "041_registration_lifecycle.sql",
+      "repository_git_blob_sha1": "538ff5f734298e2ae72a90bc847641a5a7240911"
+    },
+    {
+      "filename": "042_listing_return_lifecycle.sql",
+      "repository_git_blob_sha1": "5e3ee1ed011111a8222b64f7ea7fe6657cefa290"
+    },
+    {
+      "filename": "043_registration_review_read.sql",
+      "repository_git_blob_sha1": "955e0c5fbca873db1eceaf6a99748425aa4cff07"
+    },
+    {
+      "filename": "044_deal_broker_exposure.sql",
+      "repository_git_blob_sha1": "000723a3952811e8ac62db78b6d49575a2d4fd3d"
+    },
+    {
+      "filename": "045_master_data.sql",
+      "repository_git_blob_sha1": "9eb648d2d472d60b7adc30f6e29e31f31a0d464a"
+    },
+    {
+      "filename": "046_listing_lifecycle.sql",
+      "repository_git_blob_sha1": "980ca3d44df702f5157177b106f36deffe414d87"
+    },
+    {
+      "filename": "047_staff_iam.sql",
+      "repository_git_blob_sha1": "f0e94755b2bb7938cc75f51dcfea1a5d9b064d49"
+    },
+    {
+      "filename": "048_investor_kyc_profile_consent.sql",
+      "repository_git_blob_sha1": "c4bb98ab28d67c9d91abfc4122d74b841f22c6bd"
+    },
+    {
+      "filename": "049_approval_history.sql",
+      "repository_git_blob_sha1": "a5f223c484c4eaee061e88599493b6794cab9370"
+    },
+    {
+      "filename": "050_investor_read_completion.sql",
+      "repository_git_blob_sha1": "b77a5b283d7a5a8c246ae17b07642b79b54d54d3"
+    },
+    {
+      "filename": "051_wallet_funding_validation.sql",
+      "repository_git_blob_sha1": "c0c3b89b8bd468deeb7fad1dc89f2144db19fb8b"
+    },
+    {
+      "filename": "052_listing_evidence_access.sql",
+      "repository_git_blob_sha1": "5e35617ff1dc91dba925fcac1293d9236f6e7a05"
+    },
+    {
+      "filename": "052_treasury_management.sql",
+      "repository_git_blob_sha1": "130408996c1a3dfc7f6097e4bda14fbe1365206c"
+    },
+    {
+      "filename": "053_shareholder_administration.sql",
+      "repository_git_blob_sha1": "b76407c9e7f3cb68b8c78fdad226e3908e9f0d7d"
+    },
+    {
+      "filename": "054_listing_cancellation_refunds.sql",
+      "repository_git_blob_sha1": "9a33792e3ead3af534c21801b0423abef28e52d8"
+    },
+    {
+      "filename": "055_withdrawal_management.sql",
+      "repository_git_blob_sha1": "4c2e34e7af22101e88a80cac2e3ac950bd303f1f"
+    },
+    {
+      "filename": "056_shipment_execution.sql",
+      "repository_git_blob_sha1": "6264bfe850133fb26d5c844ca9f67561e35752f6"
+    },
+    {
+      "filename": "057_shipment_expenses.sql",
+      "repository_git_blob_sha1": "9ab3d04a58147bba11b169db552a609e9b64015e"
+    },
+    {
+      "filename": "058_kyc_evidence_recovery.sql",
+      "repository_git_blob_sha1": "bb8dc1b5e632a9e880df42a59ff2e01a0c351618"
+    },
+    {
+      "filename": "059_shareholder_review_controls.sql",
+      "repository_git_blob_sha1": "4ee0aa830c4631c1a6c6fc903075410f6abf2d37"
+    },
+    {
+      "filename": "060_shipment_sales_foundation.sql",
+      "repository_git_blob_sha1": "c9fc83cf776bb84ab6dcb7003e96212ddf99dc7b"
+    },
+    {
+      "filename": "061_sale_proceeds_utilization.sql",
+      "repository_git_blob_sha1": "d8ee3317beaf9ea30fda2975c302fea7d0037199"
+    },
+    {
+      "filename": "062_shareholder_classification.sql",
+      "repository_git_blob_sha1": "ba33fad7696ccf82bbc662f1d70b55e23bc09373"
+    },
+    {
+      "filename": "063_shareholder_waiver_funding.sql",
+      "repository_git_blob_sha1": "7a3a225ce5fea4c401cd08bce545c2c456ddd175"
+    },
+    {
+      "filename": "064_treasury_overrun_funding.sql",
+      "repository_git_blob_sha1": "c010f3316538e34bdd92dbbb4563a24c1c21d10e"
+    },
+    {
+      "filename": "065_shipment_amendments.sql",
+      "repository_git_blob_sha1": "1a1358e013490932998a9d0221ce506edce7c4a8"
+    },
+    {
+      "filename": "066_investment_review_binding.sql",
+      "repository_git_blob_sha1": "d13818f0d7df4fa7a0f4f52aa43af416d10b7c51"
+    },
+    {
+      "filename": "067_admin_overrun_workbench.sql",
+      "repository_git_blob_sha1": "033c01cde589b16c9a097971971cd341dcf2f8bc"
+    },
+    {
+      "filename": "068_admin_sales_commands.sql",
+      "repository_git_blob_sha1": "8f5f7f82eef5c6f411f3a3424075a23b265d0ef1"
+    },
+    {
+      "filename": "069_staff_kyc_check_read_model.sql",
+      "repository_git_blob_sha1": "f4821fbcfd8ffffb46205c48683967b41524596b"
+    },
+    {
+      "filename": "070_investor_withdrawal_review.sql",
+      "repository_git_blob_sha1": "5e55664b43801b668d9ad4409261b6f704688cd6"
+    },
+    {
+      "filename": "071_investor_notification_inbox.sql",
+      "repository_git_blob_sha1": "a6b64cbd18fe183e7112073a8c3ae98dfa8ff8ee"
+    },
+    {
+      "filename": "072_investor_equity_read.sql",
+      "repository_git_blob_sha1": "cf0836b95c43afba2d213ac5fa4c70c075a15ec6"
+    },
+    {
+      "filename": "073_investor_top_up_history.sql",
+      "repository_git_blob_sha1": "2080e3d2dfd8391d2b3f27e815ad52efdbe02568"
+    },
+    {
+      "filename": "074_admin_staff_iam.sql",
+      "repository_git_blob_sha1": "6b235ecaed6dcd05ab34f9bfcfcf70e6dc81c14d"
+    },
+    {
+      "filename": "075_admin_review_queue_page.sql",
+      "repository_git_blob_sha1": "b1ed1481d82c6a3b1ff453132ae1ed814b006adc"
+    },
+    {
+      "filename": "076_admin_deal_broker_lifecycle.sql",
+      "repository_git_blob_sha1": "31bd5b587764013ae9834a4c9e256c5a56cbda80"
+    },
+    {
+      "filename": "085_admin_audit_search.sql",
+      "repository_git_blob_sha1": "12ba44866cec7728dac43831cf1155c96ae3a541"
+    },
+    {
+      "filename": "086_admin_staff_notification_inbox.sql",
+      "repository_git_blob_sha1": "aedc9e73a5567f77de936f01262d1e6f764dbc75"
+    },
+    {
+      "filename": "110_outbox_worker.sql",
+      "repository_git_blob_sha1": "e8bdc18aa376cc66e9a13ed3a9490fffb08f7f64"
+    },
+    {
+      "filename": "111_management_reporting.sql",
+      "repository_git_blob_sha1": "525b169b883256e9e255307b2187db2ea775d858"
+    },
+    {
+      "filename": "112_outbox_registration_notifications.sql",
+      "repository_git_blob_sha1": "9f6a19e2b70e2f0cd173ced6c1a956b92b393daa"
+    },
+    {
+      "filename": "113_domain_reporting.sql",
+      "repository_git_blob_sha1": "97201fa2a252bb96d820420251af28d32da98ab5"
+    },
+    {
+      "filename": "114_settlement_diagnostic_revisions.sql",
+      "repository_git_blob_sha1": "19ba141e2ca479a3b44975c65f040c267de862d4"
+    },
+    {
+      "filename": "115_worker_queue_isolation.sql",
+      "repository_git_blob_sha1": "2dd7bbc126009b002ece016f89facb1697516b56"
+    },
+    {
+      "filename": "116_financial_broker_reporting.sql",
+      "repository_git_blob_sha1": "f68531a8a4a95b703b43f081f25e9fc6f1605023"
+    },
+    {
+      "filename": "117_worker_local_dispatch.sql",
+      "repository_git_blob_sha1": "2c215c6e5ff012cbf49bc1cfd483d9a67fda31e6"
+    },
+    {
+      "filename": "118_listing_activity_reporting.sql",
+      "repository_git_blob_sha1": "7078db9df50de2d322f750c14c17ad47741694cd"
+    },
+    {
+      "filename": "119_settlement_diagnostic_review.sql",
+      "repository_git_blob_sha1": "34f58523bb5cfc010bac4eab3884bb26e016ec23"
+    },
+    {
+      "filename": "120_worker_financial_event_dispatch.sql",
+      "repository_git_blob_sha1": "677ed003a60bece61bea38f46fb7b475e5fe782f"
+    },
+    {
+      "filename": "121_reconciliation_diagnostic_history.sql",
+      "repository_git_blob_sha1": "31174676ce555e67933ae876b47235dd77ffc620"
+    },
+    {
+      "filename": "122_financial_activity_reporting.sql",
+      "repository_git_blob_sha1": "23fc8e47a9b3058b3816cc4b30b6578aa3276a08"
+    },
+    {
+      "filename": "123_domain_notice_events.sql",
+      "repository_git_blob_sha1": "6a85140a6690679d071cf9dbcc89a3157de103c9"
+    },
+    {
+      "filename": "124_operational_activity_reporting.sql",
+      "repository_git_blob_sha1": "582abe0f02423060cea08c4ce02abed2db71dfd9"
+    },
+    {
+      "filename": "125_settlement_preparation_check.sql",
+      "repository_git_blob_sha1": "f12c7781ba498d2f7c82b3a389bfc632468cae68"
+    },
+    {
+      "filename": "126_treasury_export_jobs.sql",
+      "repository_git_blob_sha1": "8b96120b5eb7352241d16f1537b98274a42bd159"
+    },
+    {
+      "filename": "127_treasury_export_job_discovery.sql",
+      "repository_git_blob_sha1": "0842cf48826eb04f919f7e98ac9db6b314ded92a"
+    },
+    {
+      "filename": "128_settlement_diagnostic_integrity.sql",
+      "repository_git_blob_sha1": "6cf9ffbfb11f409950ba11cb0a634e7409c9eca7"
+    },
+    {
+      "filename": "129_external_delivery_evidence.sql",
+      "repository_git_blob_sha1": "61cc4944858bc143454c642129794548caf7d0b5"
+    },
+    {
+      "filename": "130_reconciliation_diagnostic_retrieval.sql",
+      "repository_git_blob_sha1": "4f655ee42aa7f56e42efbf3df2b5fa1845282181"
+    },
+    {
+      "filename": "131_treasury_export_processor_capability.sql",
+      "repository_git_blob_sha1": "547524929f14772329f03d085ce4c2affb1f57d9"
+    },
+    {
+      "filename": "132_legal_consent_commands.sql",
+      "repository_git_blob_sha1": "569d72470976a5ae2cd4d49b741fa24c92fe56f4"
+    },
+    {
+      "filename": "133_payment_diagnostic_evidence.sql",
+      "repository_git_blob_sha1": "d5dbcb88890849edee46c2f200a473a00c8a7212"
+    },
+    {
+      "filename": "134_own_effective_legal_consent.sql",
+      "repository_git_blob_sha1": "2fcadb2746e186d1d6c3e4304d64d55392f3da80"
+    },
+    {
+      "filename": "135_own_legal_consent_history.sql",
+      "repository_git_blob_sha1": "56000304149fbed18f3437fac5d8d228e00050b4"
+    },
+    {
+      "filename": "136_legal_document_lifecycle.sql",
+      "repository_git_blob_sha1": "e3a6c64a4b13dcd7f4123e98d020218f96aada01"
+    },
+    {
+      "filename": "137_common_service_command_receipts.sql",
+      "repository_git_blob_sha1": "4652cda0731e7eea44a531612ed2069cb56a77d8"
+    },
+    {
+      "filename": "138_own_application_comment_history.sql",
+      "repository_git_blob_sha1": "f19cc864db34710ed4473a700c395b2c34d14186"
+    },
+    {
+      "filename": "139_outbox_queue_health.sql",
+      "repository_git_blob_sha1": "f5eedc5f312ff5fe1d5e82c7f5c13f627fb7c907"
+    },
+    {
+      "filename": "140_staff_application_comments.sql",
+      "repository_git_blob_sha1": "1fef8ab609f30708859088efcfe1ad609601ddcc"
+    },
+    {
+      "filename": "141_amendment_aware_operations_reporting.sql",
+      "repository_git_blob_sha1": "40ec2d6b98f06bacd159bfacf3e57b4bb723639c"
+    },
+    {
+      "filename": "142_shipment_change_notices.sql",
+      "repository_git_blob_sha1": "80edfbfce6eb2ed0fbffd71cdc12752ad84b86f6"
+    },
+    {
+      "filename": "143_investor_core_read_models.sql",
+      "repository_git_blob_sha1": "23806ccac834af9b310c755b3d6e06d869638ec2"
+    },
+    {
+      "filename": "144_owner_configuration_catalogue.sql",
+      "repository_git_blob_sha1": "beeba82e20e2481d201c99f414be055389270ef1"
+    },
+    {
+      "filename": "145_admin_batch2_review_models.sql",
+      "repository_git_blob_sha1": "d31590329480580dcc7b3c4f48dba3bcdacb334d"
+    }
+  ],
+  "planner_expected": "reject out-of-order applied inventory: 000_uuidv7_compat.sql",
+  "live_migration_authorized": false,
+  "followup_repository_comparison": {
+    "baseline": "fb53f3b7e55062322ac883d33949c2e02fb0bfa6",
+    "repository_file_count": 118,
+    "numbered_unmatched_against_original_receipt_snapshot": 78,
+    "appended_migrations": [
+      {
+        "filename": "146_definer_search_path_hardening.sql",
+        "repository_git_blob_sha1": "1ba7cf8a5ba593381d0a54d7bcf5768832550663"
+      },
+      {
+        "filename": "147_expense_evidence_upload.sql",
+        "repository_git_blob_sha1": "b5fd8f85bb99617b987e31e74734cc06901da252"
+      }
+    ],
+    "live_receipts_requeried": false
+  }
+}

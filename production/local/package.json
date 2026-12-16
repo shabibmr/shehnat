@@ -1,0 +1,14 @@
+{
+  "name": "shehnat-adm006-local",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.56.1"
+  },
+  "scripts": {
+    "test": "playwright test"
+  }
+}

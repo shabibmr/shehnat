@@ -1,0 +1,2 @@
+# Container and action inventory hardening
+Recognize prior verified Docker stage aliases and explicit platform flags; refuse unsupported framing, unexpected FROM suffixes and unpinned stage aliases. Conservative inline YAML action detection emits unresolved evidence instead of ignoring it. Scanner is not a full Dockerfile/YAML parser; actual digests, advisory evidence and comprehensive acceptance remain required. No dependencies or workflow files changed. Tests authored, not run.

@@ -1,0 +1,31 @@
+BEGIN;
+DO $$
+DECLARE own uuid; outsider uuid; doc_code text:='synthetic-'||uuidv7()::text; a jsonb; b jsonb; payload jsonb; first_id uuid; second_id uuid; h text; denied boolean;
+BEGIN
+ INSERT INTO public.users(email,password_hash,account_type,status) VALUES(uuidv7()::text||'@example.invalid','!synthetic','staff','active') RETURNING id INTO own;
+ INSERT INTO public.user_roles(user_id,role_id) SELECT own,id FROM public.roles WHERE code='owner';
+ INSERT INTO public.users(email,password_hash,account_type,status) VALUES(uuidv7()::text||'@example.invalid','!synthetic','staff','active') RETURNING id INTO outsider;
+ payload:=jsonb_build_object('code',doc_code,'locale','en','title','Synthetic legal draft','body','Synthetic content one');
+ a:=public.legal_admin_command(own,'legal.draft',payload,'draft-one','draft-one');
+ first_id:=(a->>'id')::uuid;
+ b:=public.legal_admin_command(own,'legal.draft',payload,'draft-one','draft-replay');
+ IF a IS DISTINCT FROM b THEN RAISE EXCEPTION 'draft replay changed receipt'; END IF;
+ denied:=false; BEGIN PERFORM public.legal_admin_command(own,'legal.draft',payload||jsonb_build_object('body','Changed'),'draft-one','conflict'); EXCEPTION WHEN serialization_failure THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'changed replay accepted'; END IF;
+ h:=encode(sha256(convert_to('Synthetic content one','UTF8')),'hex');
+ denied:=false; BEGIN PERFORM public.legal_admin_command(outsider,'legal.publish',jsonb_build_object('documentId',first_id,'contentHash',h),'denied','denied'); EXCEPTION WHEN insufficient_privilege THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'nonowner publication accepted'; END IF;
+ denied:=false; BEGIN PERFORM public.legal_admin_command(own,'legal.publish',jsonb_build_object('documentId',first_id,'contentHash',repeat('a',64)),'bad-hash','bad-hash'); EXCEPTION WHEN serialization_failure THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'incorrect digest accepted'; END IF;
+ a:=public.legal_admin_command(own,'legal.publish',jsonb_build_object('documentId',first_id,'contentHash',h),'publish-one','publish-one');
+ b:=public.legal_admin_command(own,'legal.publish',jsonb_build_object('documentId',first_id,'contentHash',h),'publish-one','publish-replay');
+ IF a IS DISTINCT FROM b THEN RAISE EXCEPTION 'publication replay changed receipt'; END IF;
+ a:=public.legal_admin_command(own,'legal.draft',payload||jsonb_build_object('body','Synthetic content two'),'draft-two','draft-two');
+ second_id:=(a->>'id')::uuid; h:=encode(sha256(convert_to('Synthetic content two','UTF8')),'hex');
+ PERFORM public.legal_admin_command(own,'legal.publish',jsonb_build_object('documentId',second_id,'contentHash',h),'publish-two','publish-two');
+ IF NOT EXISTS(SELECT 1 FROM public.legal_documents WHERE id=first_id AND status='retired' AND retired_at IS NOT NULL AND revision=1) OR NOT EXISTS(SELECT 1 FROM public.legal_documents WHERE id=second_id AND status='published' AND revision=2 AND published_by=own AND content_hash=h) THEN RAISE EXCEPTION 'revision lifecycle mismatch'; END IF;
+ IF (SELECT count(*) FROM public.legal_documents WHERE legal_documents.code=doc_code AND locale='en' AND status='published')<>1 THEN RAISE EXCEPTION 'multiple published versions'; END IF;
+ IF (SELECT count(*) FROM public.audit_logs WHERE actor_id=own AND entity_id IN(first_id,second_id) AND action IN('legal.draft.create','legal.publish'))<>4 THEN RAISE EXCEPTION 'audit duplication or missing events'; END IF;
+ IF has_function_privilege('shehnat_api_onboarding','public.legal_admin_command(uuid,text,jsonb,text,text)','EXECUTE') OR has_function_privilege('shehnat_api_trade','public.legal_admin_command(uuid,text,jsonb,text,text)','EXECUTE') THEN RAISE EXCEPTION 'legal publication exposed'; END IF;
+END $$;
+ROLLBACK;

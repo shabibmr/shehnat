@@ -1,0 +1,5 @@
+/* Existing Admin tokens and shared control classes. */
+.staff-identity {display:grid;gap:var(--space-1);overflow-wrap:anywhere;min-inline-size:0;}
+.staff-wrap {overflow-wrap:anywhere;}
+.staff-nav-unread {font-size:0.875em;overflow-wrap:anywhere;}
+.staff-actions {display:flex;flex-wrap:wrap;gap:var(--space-1);margin-block-start:var(--space-2);}

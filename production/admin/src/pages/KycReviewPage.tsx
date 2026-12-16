@@ -1,3 +1,4 @@
+import {snapshotText} from '../lib/snapshot';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router';
@@ -7,6 +8,8 @@ import { useCountryName } from '../api/reference';
 import { Card, DecisionForm, Details, Empty, ErrorNote, Loading, Page, Status } from '../components/ui';
 import { bytes, dateTime, humanize } from '../lib/format';
 import { openBlob } from '../lib/openBlob';
+import { EvidencePreview } from '../components/EvidencePreview';
+import { ApprovalHistory } from '../components/ApprovalHistory';
 
 type CheckType = 'identity' | 'address' | 'sanctions';
 type CheckResult = 'pass' | 'fail' | 'review';
@@ -78,14 +81,14 @@ export function KycReviewPage() {
         <Card title="Submitted details">
           <dl className="details">
             {[
-              ['Date of birth', k.submission.dateOfBirth ?? '—'],
-              ['Nationality', countryName(k.submission.nationalityId)],
-              ['Country of residence', countryName(k.submission.residenceId)],
-              ['Occupation', k.submission.occupation ?? '—'],
-              ['Source of funds', k.submission.sourceOfFunds ?? '—'],
-              ['ID type', idTypes[k.submission.idType ?? ''] ?? humanize(k.submission.idType)],
-              ['ID number', k.submission.idNumber ?? '—'],
-              ['Declaration accepted', k.submission.acknowledged ? 'Yes' : 'No'],
+              ['Date of birth', snapshotText(k.submission.dateOfBirth) ?? '—'],
+              ['Nationality', countryName(snapshotText(k.submission.nationalityId))],
+              ['Country of residence', countryName(snapshotText(k.submission.residenceId))],
+              ['Occupation', snapshotText(k.submission.occupation) ?? '—'],
+              ['Source of funds', snapshotText(k.submission.sourceOfFunds) ?? '—'],
+              ['ID type', idTypes[snapshotText(k.submission.idType) ?? ''] ?? humanize(snapshotText(k.submission.idType))],
+              ['ID number', snapshotText(k.submission.idNumber) ?? '—'],
+              ['Declaration accepted', k.submission.acknowledged === true ? 'Yes' : 'No'],
             ].map(([label, value]) => (
               <div key={label} className="details-row">
                 <dt>{label}</dt>
@@ -107,11 +110,12 @@ export function KycReviewPage() {
           ) : (
             <ul className="list">
               {k.documents.map((d) => (
-                <li key={d.id} className="list-row">
-                  <span>
+                <li key={d.id} className="list-row review-evidence-row">
+                  <span className="review-evidence-label">
                     {humanize(d.document_type)}
                     <span className="muted"> · {d.mime_type} · {bytes(d.size_bytes)}</span>
                   </span>
+                  <EvidencePreview key={`${id}:${k.version}:${d.id}`} load={()=>api.kycDocument(id,d.id)} mime={d.mime_type} label={humanize(d.document_type)}>
                   <button
                     type="button"
                     className="btn btn-secondary btn-sm"
@@ -123,6 +127,7 @@ export function KycReviewPage() {
                   >
                     Open
                   </button>
+                  </EvidencePreview>
                 </li>
               ))}
             </ul>
@@ -166,7 +171,7 @@ export function KycReviewPage() {
         >
           <label className="field">
             <span className="label">Check</span>
-            <select value={checkType} onChange={(e) => setCheckType(e.target.value as CheckType)}>
+            <select aria-label="Check" value={checkType} onChange={(e) => setCheckType(e.target.value as CheckType)}>
               <option value="identity">Identity</option>
               <option value="address">Address</option>
               <option value="sanctions">Sanctions</option>
@@ -174,7 +179,7 @@ export function KycReviewPage() {
           </label>
           <label className="field">
             <span className="label">Result</span>
-            <select value={result} onChange={(e) => setResult(e.target.value as CheckResult)}>
+            <select aria-label="Result" value={result} onChange={(e) => setResult(e.target.value as CheckResult)}>
               <option value="pass">Pass</option>
               <option value="review">Needs review</option>
               <option value="fail">Fail</option>
@@ -184,7 +189,7 @@ export function KycReviewPage() {
             <span className="label">Notes (required)</span>
             <input value={notes} maxLength={1000} onChange={(e) => setNotes(e.target.value)} />
           </label>
-          <button type="submit" className="btn btn-secondary" disabled={!notes.trim() || addCheck.isPending}>
+          <button type="submit" className="btn btn-secondary" disabled={!notes.trim() || addCheck.isPending || decide.isPending || q.isFetching}>
             {addCheck.isPending ? 'Saving…' : 'Record check'}
           </button>
         </form>
@@ -194,10 +199,11 @@ export function KycReviewPage() {
         </p>
       </Card>
 
+      <ApprovalHistory key={`${id}:${k.version}`} requestId={id} version={k.version}/>
       <Card title="Decision">
         <DecisionForm
           draftKey={`kyc:${id}`}
-          pending={decide.isPending}
+          pending={decide.isPending || addCheck.isPending || q.isFetching}
           error={decide.error ?? undefined}
           onSubmit={(action, reason) => decide.mutate({ action, reason })}
         />

@@ -1,0 +1,50 @@
+BEGIN;
+SET LOCAL search_path=public,pg_catalog;
+DO $$
+DECLARE x jsonb; uid uuid; pid uuid; owner_id uuid; reviewer uuid; aid uuid; req uuid; country uuid; docs uuid[]; doc uuid; snap bytea:=decode(repeat('ab',28),'hex'); h text:=encode(sha256(decode(repeat('ab',28),'hex')),'hex'); sub text:=uuidv7()::text; ver integer; kind text;
+BEGIN
+ INSERT INTO users(email,password_hash,account_type,status) VALUES('owner-'||sub||'@example.invalid','test','staff','active') RETURNING id INTO owner_id;
+ INSERT INTO user_roles(user_id,role_id) SELECT owner_id,id FROM roles WHERE code='owner';
+ INSERT INTO users(email,password_hash,account_type,status) VALUES('reviewer-'||sub||'@example.invalid','test','staff','active') RETURNING id INTO reviewer;
+ INSERT INTO user_roles(user_id,role_id) SELECT reviewer,id FROM roles WHERE code='reviewer';
+ x:=iam_register_customer('https://lifecycle.invalid',sub,sub||'@example.invalid','Test','Test');
+ uid:=(x->>'userId')::uuid; pid:=(x->>'partyId')::uuid;
+ SELECT id INTO STRICT country FROM countries WHERE iso2='IN';
+ UPDATE approval_workflows SET status='published',published_at=now() WHERE code IN ('identity_kyc','manager_registration') AND status='draft';
+ FOR kind IN SELECT unnest(ARRAY['photo_id','proof_of_address','trading_profile']) LOOP
+  x:=kyc_upload_evidence(uid,kind,'test.pdf','application/pdf',10,repeat('a',64),uuidv7()::text,'test');
+  docs:=array_append(docs,(x->>'documentVersionId')::uuid);
+ END LOOP;
+ x:=iam_create_draft_application(uid,'identity_kyc'); aid:=(x->>'id')::uuid;
+ x:=kyc_submit_identity(uid,aid,1,'1990-01-01',country,country,'Test','Test',docs[1:2],true,snap,'test',h);req:=(x->>'approvalRequestId')::uuid;
+ x:=kyc_decide_identity(owner_id,req,1,'return','Correction required',NULL,NULL,NULL);
+ IF x->>'status'<>'returned' OR (SELECT status FROM applications WHERE id=aid)<>'returned' OR (SELECT kyc_status FROM parties WHERE id=pid)<>'returned' THEN RAISE EXCEPTION 'KYC return mismatch'; END IF;
+ SELECT version INTO ver FROM applications WHERE id=aid;
+ x:=kyc_submit_identity(uid,aid,ver,'1990-01-01',country,country,'Test','Test',docs[1:2],true,snap,'test',h);req:=(x->>'approvalRequestId')::uuid;
+ IF x->>'revision'<>'2' THEN RAISE EXCEPTION 'Revision history mismatch'; END IF;
+ PERFORM kyc_decide_identity(owner_id,req,1,'reject','Rejected',NULL,NULL,NULL);
+ SELECT version INTO ver FROM applications WHERE id=aid;
+ BEGIN PERFORM kyc_submit_identity(uid,aid,ver,'1990-01-01',country,country,'Test','Test',docs[1:2],true,snap,'test',h); RAISE EXCEPTION 'Rejected resubmission accepted'; EXCEPTION WHEN serialization_failure THEN NULL; END;
+ BEGIN PERFORM iam_create_draft_application(uid,'identity_kyc'); RAISE EXCEPTION 'Duplicate bypass accepted'; EXCEPTION WHEN unique_violation THEN NULL; END;
+ BEGIN PERFORM registration_reopen(reviewer,aid,ver,'Unauthorized'); RAISE EXCEPTION 'Reviewer reopened'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN PERFORM registration_reopen(owner_id,aid,ver,' '); RAISE EXCEPTION 'Blank reason accepted'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ BEGIN PERFORM registration_reopen(owner_id,aid,ver-1,'Stale'); RAISE EXCEPTION 'Stale version accepted'; EXCEPTION WHEN serialization_failure THEN NULL; END;
+ x:=registration_reopen(owner_id,aid,ver,'Owner exception');
+ IF x->>'status'<>'returned' OR (SELECT count(*) FROM application_versions WHERE application_id=aid)<>2 OR NOT EXISTS(SELECT 1 FROM audit_logs WHERE actor_id=owner_id AND entity_id=aid AND action='registration.reopen' AND details->>'reason'='Owner exception') THEN RAISE EXCEPTION 'Reopen history or audit mismatch'; END IF;
+ -- Independently test broker lifecycle using synthetic preapproved KYC.
+ UPDATE parties SET kyc_status='approved',kyc_verified_at=now(),date_of_birth='1990-01-01',nationality_id=country,residence_country_id=country WHERE id=pid;
+ x:=iam_create_draft_application(uid,'manager_registration'); aid:=(x->>'id')::uuid;
+ x:=manager_submit_registration(uid,aid,1,country,docs[3],true,snap,'test',h);req:=(x->>'approvalRequestId')::uuid;
+ PERFORM manager_decide_registration(owner_id,req,1,'return','Correction',NULL,NULL,NULL);
+ SELECT version INTO ver FROM applications WHERE id=aid;
+ IF (SELECT status FROM applications WHERE id=aid)<>'returned' THEN RAISE EXCEPTION 'Broker return mismatch'; END IF;
+ x:=manager_submit_registration(uid,aid,ver,country,docs[3],true,snap,'test',h);req:=(x->>'approvalRequestId')::uuid;
+ PERFORM manager_decide_registration(owner_id,req,1,'reject','Rejected',NULL,NULL,NULL);
+ SELECT version INTO ver FROM applications WHERE id=aid;
+ BEGIN PERFORM manager_submit_registration(uid,aid,ver,country,docs[3],true,snap,'test',h); RAISE EXCEPTION 'Broker rejected resubmission accepted'; EXCEPTION WHEN serialization_failure THEN NULL; END;
+ BEGIN PERFORM iam_create_draft_application(uid,'manager_registration'); RAISE EXCEPTION 'Broker duplicate bypass accepted'; EXCEPTION WHEN unique_violation THEN NULL; END;
+ PERFORM registration_reopen(owner_id,aid,ver,'Owner exception');
+ IF (SELECT status FROM applications WHERE id=aid)<>'returned' THEN RAISE EXCEPTION 'Broker reopen mismatch'; END IF;
+ IF NOT has_function_privilege('shehnat_api_staff_review','public.registration_reopen(uuid,uuid,integer,text)','EXECUTE') OR has_function_privilege('shehnat_api_onboarding','public.registration_reopen(uuid,uuid,integer,text)','EXECUTE') THEN RAISE EXCEPTION 'Reopen grant mismatch'; END IF;
+END $$;
+ROLLBACK;

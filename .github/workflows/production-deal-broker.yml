@@ -1,0 +1,163 @@
+name: Production Deal Broker validation
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+permissions:
+  contents: read
+concurrency:
+  group: deal-broker-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  app-present:
+    runs-on: ubuntu-24.04
+    outputs:
+      present: ${{ steps.check.outputs.present }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+          sparse-checkout: production/deal_broker/pubspec.yaml
+          sparse-checkout-cone-mode: false
+      - id: check
+        run: |
+          if test -f production/deal_broker/pubspec.yaml; then echo present=true; else echo present=false; echo 'Required Deal Broker app is missing.' >&2; exit 1; fi >> "$GITHUB_OUTPUT"
+  native-policy:
+    needs: app-present
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      run_android: ${{ steps.plan.outputs.run_android }}
+      run_ios: ${{ steps.plan.outputs.run_ios }}
+      run_validation: ${{ steps.plan.outputs.run_validation }}
+      run_web: ${{ steps.plan.outputs.run_web }}
+      mode: ${{ steps.plan.outputs.mode }}
+      synchronized: ${{ steps.plan.outputs.synchronized }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+      - run: node --test .github/scripts/native-acceptance.test.mjs
+      - name: Plan exact-revision native acceptance
+        id: plan
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node .github/scripts/native-acceptance.mjs plan deal_broker
+  validation:
+    needs: native-policy
+    if: needs.native-policy.outputs.run_validation == 'true'
+    outputs:
+      web_result: ${{ steps.web.outcome }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: production/deal_broker
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          flutter-version: '3.50.2'
+          channel: stable
+      - run: flutter pub get --enforce-lockfile
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: deal-broker-resolved-lockfile
+          path: production/deal_broker/pubspec.lock
+          if-no-files-found: error
+      - run: flutter analyze --no-pub
+      - run: flutter test --no-pub
+      - id: web
+        if: needs.native-policy.outputs.run_web == 'true'
+        run: flutter build web --no-pub --release --base-href /deal-broker/
+
+  android:
+    needs: [native-policy, validation]
+    if: needs.native-policy.outputs.run_android == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: production/deal_broker
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          flutter-version: '3.50.2'
+          channel: stable
+      - run: flutter pub get --enforce-lockfile
+      - name: Resolve Flutter Gradle plugins from Maven Central
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          cp "$GITHUB_WORKSPACE/.github/gradle/plugin-repositories.init.gradle" "$HOME/.gradle/init.d/plugin-repositories.init.gradle"
+      - name: Compile Deal Broker Android debug
+        run: flutter build apk --debug --no-pub
+  ios:
+    needs: [native-policy, validation]
+    if: needs.native-policy.outputs.run_ios == 'true'
+    runs-on: macos-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: production/deal_broker
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          flutter-version: '3.50.2'
+          channel: stable
+      - run: flutter pub get --enforce-lockfile
+      - name: Compile Deal Broker iOS simulator
+        run: flutter build ios --simulator --debug --no-codesign --no-pub
+  native-acceptance:
+    name: Deal Broker native acceptance policy gate
+    needs: [native-policy, android, ios, validation]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+      - name: Enforce applicable native acceptance
+        env:
+          GATE_SCOPE: all
+          POLICY_RESULT: ${{ needs.native-policy.result }}
+          PLAN_MODE: ${{ needs.native-policy.outputs.mode }}
+          SYNCHRONIZED: ${{ needs.native-policy.outputs.synchronized }}
+          RUN_WEB: ${{ needs.native-policy.outputs.run_web }}
+          RUN_ANDROID: ${{ needs.native-policy.outputs.run_android }}
+          RUN_IOS: ${{ needs.native-policy.outputs.run_ios }}
+          ANDROID_RESULT: ${{ needs.android.result }}
+          IOS_RESULT: ${{ needs.ios.result }}
+          RUN_VALIDATION: ${{ needs.native-policy.outputs.run_validation }}
+          VALIDATION_RESULT: ${{ needs.validation.result }}
+          WEB_RESULT: ${{ needs.validation.outputs.web_result || 'skipped' }}
+        run: node .github/scripts/native-acceptance.mjs gate

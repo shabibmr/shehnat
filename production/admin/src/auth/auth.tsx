@@ -90,6 +90,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [enrollment, setEnrollment] = useState<TotpSecret | null>(null);
 
   const generation = useRef(0);
+  const acceptedScope = useRef<string|null>(null);
+  const endApiSession = useCallback(() => {
+    generation.current++;
+    acceptedScope.current = null;
+    invalidateApiSession();
+  }, []);
   const refresh = useCallback(async () => {
     const attempt = ++generation.current;
     const stillCurrent = () => generation.current === attempt;
@@ -97,11 +103,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       token = await currentToken();
     } catch (e) {
-      if (stillCurrent()) setState({ status: 'signedOut', error: 'Sign-in could not be verified.' });
+      if (stillCurrent()) {
+        endApiSession();
+        setState({ status: 'signedOut', error: 'Sign-in could not be verified.' });
+      }
       return;
     }
     if (!stillCurrent()) return;
     if (!token) {
+      endApiSession();
       setState({ status: 'signedOut' });
       return;
     }
@@ -109,14 +119,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const me = await api.me();
       if (!stillCurrent()) return;
       if (me.accountType !== 'staff') {
+        endApiSession();
         clearAllDrafts();
         setState({ status: 'signedOut', error: 'This account is not a staff account.' });
         return;
       }
+      const scope = JSON.stringify([me.id, [...me.permissions].sort(), me.canReopenRegistrations===true]);
+      // A changed server-authorized scope also invalidates in-flight response bodies.
+      if (acceptedScope.current!==null && acceptedScope.current!==scope) invalidateApiSession();
+      acceptedScope.current = scope;
       bindDraftOwner(sessionStorage, me.id);
       setState({ status: 'signedIn', me });
     } catch (e) {
       if (!stillCurrent()) return;
+      endApiSession();
       if (e instanceof ApiError && e.code === 'staff_mfa_required' && authMode === 'firebase') {
         setState({ status: 'signedOut', mfaRequired: true });
         return;
@@ -129,16 +145,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             : 'The server could not be reached.';
       setState({ status: 'signedOut', error: msg });
     }
-  }, []);
+  }, [endApiSession]);
 
   // A 401 mid-review shows the sign-in screen in place; the URL and any
   // drafts are kept, so the reviewer returns to the same page.
   useEffect(() => {
     setUnauthorizedHandler((code) => {
-      setState((s) => s.status !== 'signedIn' ? s : { status: 'signedOut', ...(code === 'staff_mfa_required' && authMode === 'firebase' ? {mfaRequired:true} : {error:'Your session has ended. Sign in again.'}) });
+      // During initial sign-in, refresh owns the error and its MFA/customer messaging.
+      if (acceptedScope.current===null) return;
+      endApiSession();
+      setState({ status: 'signedOut', ...(code === 'staff_mfa_required' && authMode === 'firebase' ? {mfaRequired:true} : {error:'Your session has ended. Sign in again.'}) });
     });
     return () => setUnauthorizedHandler(() => {});
-  }, []);
+  }, [endApiSession]);
 
   useEffect(() => {
     void refresh();
@@ -154,8 +173,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return onAuthStateChanged(a, (u) => {
       const next = u?.uid ?? null;
       if (previous !== undefined && previous !== next) {
-        generation.current++;
-        invalidateApiSession();
+        endApiSession();
         setResolver(null);
         setEnrollment(null);
         clearAllDrafts();
@@ -164,7 +182,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       previous = next;
     });
-  }, [refresh]);
+  }, [refresh, endApiSession]);
 
   const value = useMemo<AuthApi>(
     () => ({
@@ -237,14 +255,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       },
       signInWithToken: async (token: string) => {
-        invalidateApiSession();
+        if (authMode !== 'dev') throw new Error('Token sign-in is disabled.');
+        endApiSession();
         sessionStorage.setItem(DEV_TOKEN_KEY, token.trim());
         setState({ status: 'loading' });
         await refresh();
       },
       signOut: async () => {
-        generation.current++;
-        invalidateApiSession();
+        endApiSession();
         setState({ status: 'signedOut' });
         clearAllDrafts();
         setResolver(null);
@@ -258,7 +276,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setState({ status: 'signedOut' });
       },
     }),
-    [state, refresh, resolver, enrollment],
+    [state, refresh, resolver, enrollment, endApiSession],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

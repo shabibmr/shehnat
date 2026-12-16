@@ -88,9 +88,13 @@ A Listing that has been live for 5 days or more at Stage 0 without being fully f
 
 Money added to a Wallet through a payment gateway payment that the user starts for a stated USD amount. The gateway's signed confirmation credits exactly that amount, once per payment. The user always receives the full amount, and the gateway's fee is the Platform's cost.
 
+Until a gateway is chosen (ADR 0025), a Top-up is a bank transfer to the company account that one staff member records and a different one approves; the amount that arrives is credited. A wrong entry is reversed the same way, never edited.
+
 ## Withdrawal
 
 A request to move money out of a Wallet. The amount is held at once. Finance, or the owner for USD 10,000 and above, approves it, and only then is it paid out through the payment gateway. If the payout fails, the held money returns to the Wallet automatically and the user is told, and they can request again.
+
+Until a gateway is chosen (ADR 0025), finance claims an approved Withdrawal, sends the bank transfer and records it, and a different staff member confirms it as paid or failed.
 
 ## Settlement
 
