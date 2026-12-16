@@ -108,7 +108,8 @@ void main() {
         await tester.pumpWidget(frame(repo, bloc, const LoginPage(),
           mint: mint, scale: 2, direction: TextDirection.rtl));
         await tester.pumpAndSettle();
-        expect(find.byType(ShehnatLogo), findsOneWidget);
+        expect(find.byKey(const Key('login-svg-logo')), findsOneWidget);
+        expect(find.byType(ShehnatLogo), findsNothing);
         expect(find.byType(ShehnatIllustration), findsNothing);
         final ship = find.byKey(const Key('login-reference-ship'));
         final footer = find.byKey(const Key('login-reference-footer'));
@@ -156,7 +157,7 @@ void main() {
     final ship = find.byKey(const Key('login-reference-ship'));
     final heading = find.text(const InvestorStrings().loginReferenceTitle);
     final subtitle = find.text(const InvestorStrings().loginReferenceSubtitle);
-    final logo = find.byType(ShehnatLogo);
+    final logo = find.byKey(const Key('login-svg-logo'));
     for (final mint in [false, true]) {
       for (final size in [
         const Size(320, 568),

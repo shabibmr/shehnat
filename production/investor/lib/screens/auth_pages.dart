@@ -12,6 +12,7 @@ import 'package:shehnat_investor/l10n/information_strings.dart';
 import 'package:shehnat_investor/screens/scaffold_page.dart';
 import 'package:shehnat_investor/widgets/investor_layout.dart';
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
+import 'package:shehnat_investor/widgets/login_svg_logo.dart';
 
 bool _locked(AuthState state) {
   if (state is AuthRegistrationRequired) return state.submitting;
@@ -158,10 +159,9 @@ class _LoginReferenceViewport extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           const SizedBox(height: 16),
-                          // The shehnat_ui asset is byte-identical to
-                          // docs/design-system/assets/Logos/
-                          // shehnat-logo-original.png. Do not redraw it.
-                          const ShehnatLogo(width: 160),
+                          // Use the attached SVG's original vector geometry.
+                          // Keep the login-only logo's existing layout extent.
+                          const LoginSvgLogo(),
                           const SizedBox(height: 4),
                           Image.asset(
                             'assets/brand/login-ship.webp',
