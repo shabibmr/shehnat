@@ -5,14 +5,17 @@ import 'package:shehnat_investor/router/screens.dart';
 import 'package:shehnat_investor/session/session.dart';
 
 void main() {
-  test('catalog is 17 investor screens plus 3 equity screens', () {
-    expect(investorScreens, hasLength(17));
+  test('catalog is 18 investor destinations plus 3 equity destinations', () {
+    expect(investorScreens, hasLength(18));
     expect(equityScreens, hasLength(3));
     final ids = [
       ...investorScreens,
       ...equityScreens,
     ].map((screen) => screen.id);
-    expect(ids.toSet(), hasLength(20));
+    expect(ids.toSet(), hasLength(21));
+    expect(screenById('PROF-DOCS').path, '/profile/documents');
+    expect(screenById('EQ-04').path, '/profile/equity/capital');
+    expect([...investorScreens, ...equityScreens].map((screen) => screen.path).toSet(), hasLength(21));
     expect(
       equityScreens.every((screen) => screen.group == ScreenGroup.equity),
       isTrue,

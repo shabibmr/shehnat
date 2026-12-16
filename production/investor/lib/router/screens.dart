@@ -99,9 +99,14 @@ const investorScreens = <AppScreen>[
     path: '/profile/notifications',
     group: ScreenGroup.investor,
   ),
+  AppScreen(
+    id: 'PROF-DOCS',
+    path: '/profile/documents',
+    group: ScreenGroup.investor,
+  ),
 ];
 
-/// Two extra routes, shown only when equity access is on.
+/// Three extra routes, shown only when equity access is on.
 const equityScreens = <AppScreen>[
   AppScreen(
     id: 'EQ-01',

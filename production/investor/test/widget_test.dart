@@ -21,10 +21,11 @@ void main() {
       ShehnatInvestorApp(sessionRepository: RejectingSessionRepository()),
     );
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Continue with Google'));
-    await tester.tap(find.text('Continue with Google'));
+    await tester.ensureVisible(find.text('Development sign-in'));
+    await tester.tap(find.text('Development sign-in'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('dev-token')), 'bad-token');
+    await tester.ensureVisible(find.text('Continue'));
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('login-auth-error')), findsOneWidget);
@@ -66,23 +67,20 @@ void main() {
     await _finishRestore(tester);
     expect(find.byKey(const Key('screen-AUTH-02')), findsOneWidget);
 
-    await tester.ensureVisible(find.text('Create an account'));
-    await tester.tap(find.text('Create an account'));
-    await _settle(tester);
-    expect(find.byKey(const Key('screen-REG-01')), findsOneWidget);
-    await tester.pageBack();
-    await _settle(tester);
+    expect(find.text('Create an account'), findsNothing);
+    // The development fixture has no verified Google registration capability.
 
-    await tester.ensureVisible(find.text('Continue with Google'));
-    await tester.tap(find.text('Continue with Google'));
+    await tester.ensureVisible(find.text('Development sign-in'));
+    await tester.tap(find.text('Development sign-in'));
     await _settle(tester);
     expect(find.byKey(const Key('screen-AUTH-03')), findsOneWidget);
     await tester.enterText(find.byKey(const Key('dev-token')), 'dev-token');
+    await tester.ensureVisible(find.text('Continue'));
     await tester.tap(find.text('Continue'));
     await _settle(tester);
     expect(find.byKey(const Key('screen-DASH-01')), findsOneWidget);
 
-    await _openTab(tester, 'Shipments');
+    await _openTab(tester, 'Explore');
     expect(find.byKey(const Key('screen-SHP-01')), findsOneWidget);
     await tester.tap(find.text('View opportunity'));
     await _settle(tester);
@@ -96,7 +94,7 @@ void main() {
     await tester.pageBack();
     await _settle(tester);
 
-    await _openTab(tester, 'Portfolio');
+    await _openTab(tester, 'Investments');
     expect(find.byKey(const Key('screen-INV-01')), findsOneWidget);
     await reveal(tester, find.text('View contribution'));
     await tester.tap(find.text('View contribution'));
@@ -120,7 +118,7 @@ void main() {
     await tester.pageBack();
     await _settle(tester);
 
-    await _openTab(tester, 'Profile');
+    await _openTab(tester, 'You');
     expect(find.byKey(const Key('screen-PROF-01')), findsOneWidget);
     await reveal(tester, find.text('Bank accounts'));
     await tester.tap(find.text('Bank accounts'));
@@ -181,11 +179,10 @@ Future<void> _settle(WidgetTester tester) async {
 }
 
 Future<void> _openTab(WidgetTester tester, String label) async {
-  final target = find.descendant(
-    of: find.byType(NavigationBar),
-    matching: find.text(label),
-  );
-  await tester.tap(target);
+  const labels = ['Home', 'Explore', 'Investments', 'Wallet', 'You'];
+  final index = labels.indexOf(label);
+  expect(index, greaterThanOrEqualTo(0));
+  await tester.tap(find.byKey(ValueKey('investor-destination-$index')));
   await _settle(tester);
 }
 

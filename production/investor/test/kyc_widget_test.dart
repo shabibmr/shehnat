@@ -54,6 +54,18 @@ Future<void> revealKyc(WidgetTester tester,Finder target) async {
   expect(target.hitTestable(),findsOneWidget);
 }
 void main(){
+ testWidgets('guided sections expose existing requirements and no approval claim',(tester) async{
+  await mountKyc(tester);
+  expect(find.byKey(const Key('kyc-preparation-progress')),findsOneWidget);
+  final step=find.byKey(const ValueKey('kyc-step-evidence'));
+  await revealKyc(tester,step);
+  await tester.tap(step);
+  await tester.pumpAndSettle();
+  expect(find.text('Identity and address evidence'),findsWidgets);
+  expect(find.text('No clean scanned version selected'),findsWidgets);
+  expect(find.text('Submit identity verification'),findsNothing);
+  expect(tester.takeException(),isNull);
+ });
  testWidgets('same application revision retains edits but changed revision reloads owned profile',(tester) async{
   var version=2;
   var name='Amina';

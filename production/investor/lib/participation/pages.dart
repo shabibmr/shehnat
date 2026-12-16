@@ -23,6 +23,7 @@ import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/models/records.dart';
 import 'package:shehnat_investor/money.dart';
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
+import 'package:shehnat_investor/widgets/investor_companion.dart';
 import 'package:shehnat_investor/widgets/investor_financial.dart';
 import 'package:shehnat_investor/widgets/investor_layout.dart';
 import 'package:shehnat_investor/widgets/investor_funding_progress.dart';
@@ -242,6 +243,8 @@ class HomePage extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        const InvestorCompanionHeader(),
+        _gap,
         if (c.read<DemoEntry?>() case final entry? when entry.showInvitation) ...[
           DemoInvitationCard(onPressed: entry.enter),
           _gap,
@@ -261,10 +264,14 @@ class HomePage extends StatelessWidget {
               ShehnatPanel(child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  ShehnatDataGrid(maxColumns: 2, children: [
-                    ShehnatFact(InvestorStrings.of(c).withdrawalHoldsUsd(_amount(w.withdrawalHoldCents))),
-                    ShehnatFact(InvestorStrings.of(c).complianceHoldsUsd(_amount(w.complianceHoldCents))),
-                  ]),
+                  InvestorPairedGroup(
+                    first: InvestorMoneyFact(
+                      label: InvestorStrings.of(c).moneyReservedForWithdrawal,
+                      cents: w.withdrawalHoldCents, currency: w.currency),
+                    second: InvestorMoneyFact(
+                      label: InvestorStrings.of(c).moneyReservedForCompliance,
+                      cents: w.complianceHoldCents, currency: w.currency),
+                  ),
                 ],
               )),
             ],

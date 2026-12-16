@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
+import 'package:shehnat_investor/widgets/investor_dimensions.dart';
 
 /// The transparent vector ship overlaps the upper edge; its allocated top
 /// space avoids clipping or covering adjacent content in a scrolling page.
@@ -10,6 +11,7 @@ class DemoInvitationCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final copy = InvestorStrings.of(context);
+    final tokens = ShehnatTokens.of(context);
     return Center(child: ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 560),
       child: Stack(clipBehavior: Clip.none, alignment: Alignment.topCenter, children: [
@@ -19,23 +21,22 @@ class DemoInvitationCard extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 58, 16, 16),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(18),
-            gradient: const LinearGradient(colors: [Color(0xFF155A49), Color(0xFF06392F)]),
+            color: tokens.surface,
+            border: Border.all(color: tokens.line),
           ),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Text(copy.demoInvitationTitle, textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(color: Colors.white)),
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(color: tokens.ink)),
             const SizedBox(height: 5),
             Text(copy.demoInvitationBody, textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: const Color(0xFFCADDD1))),
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: tokens.inkMuted)),
             const SizedBox(height: 10),
             FilledButton(
               key: const Key('try-demo'),
-              style: FilledButton.styleFrom(backgroundColor: const Color(0xFFE5D0A6),
-                foregroundColor: const Color(0xFF073F35)),
+              style: FilledButton.styleFrom(backgroundColor: tokens.primary,
+                foregroundColor: tokens.onPrimary),
               onPressed: onPressed,
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Text(copy.tryTheDemo), const SizedBox(width: 8), const Icon(Icons.arrow_forward, size: 16),
-              ]),
+              child: Text(copy.tryTheDemo, textAlign: TextAlign.center),
             ),
           ]),
         ),
@@ -89,68 +90,84 @@ class _TradeShipPainter extends CustomPainter {
   bool shouldRepaint(covariant _TradeShipPainter oldDelegate) => false;
 }
 
-/// Locally drawn commodity artwork on a deliberate pastel tile, not a
-/// fetched photograph. Unknown commodities use the established container art.
+/// Locally drawn, transparent commodity art. Names choose decorative imagery
+/// only; they never establish product category or evidence of actual goods.
 class CommodityArt extends StatelessWidget {
   const CommodityArt({super.key, required this.name});
   final String name;
+
   @override
   Widget build(BuildContext context) {
     final lower = name.toLowerCase();
-    final kind = RegExp(r'rice|grain|wheat').hasMatch(lower) ? 0 :
-      RegExp(r'coffee|spice|pepper|cardamom').hasMatch(lower) ? 1 :
-      RegExp(r'cotton|textile|fabric|towel').hasMatch(lower) ? 2 : 3;
-    return ExcludeSemantics(child: Container(
-      width: 84, height: 84,
-      decoration: BoxDecoration(
-        color: [const Color(0xFFF1EBDD), const Color(0xFFEEE5DC), const Color(0xFFE5ECE5), const Color(0xFFE5ECE5)][kind],
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: kind == 3 ? const Center(child: ShehnatIllustration(ShehnatArt.container,size: 68)) :
-        CustomPaint(painter: _CommodityPainter(kind)),
-    ));
+    final art = switch (lower) {
+      final s when RegExp(r'coffee|tea').hasMatch(s) => InvestorDimension.coffeeTea,
+      final s when RegExp(r'spice|pepper|cardamom').hasMatch(s) => InvestorDimension.spices,
+      final s when RegExp(r'cotton|textile|fabric|towel').hasMatch(s) => InvestorDimension.textiles,
+      final s when RegExp(r'rice|grain|wheat').hasMatch(s) => InvestorDimension.grains,
+      final s when RegExp(r'pulse|lentil|chickpea').hasMatch(s) => InvestorDimension.pulses,
+      final s when RegExp(r'oil').hasMatch(s) => InvestorDimension.oils,
+      final s when RegExp(r'fruit|apple|orange|mango').hasMatch(s) => InvestorDimension.fruit,
+      _ => null,
+    };
+    final originalKind = switch (art) {
+      InvestorDimension.grains => 0,
+      InvestorDimension.spices || InvestorDimension.coffeeTea => 1,
+      InvestorDimension.textiles => 2,
+      _ => null,
+    };
+    if (originalKind != null) {
+      return ExcludeSemantics(child: SizedBox.square(
+        dimension: 84,
+        child: CustomPaint(painter: _CommodityPainter(
+          originalKind, InvestorDimensionsPalette.of(context))),
+      ));
+    }
+    return art == null
+        ? const ShehnatIllustration(ShehnatArt.container, size: 84)
+        : InvestorDimensionArt(art, size: 84);
   }
 }
 
 class _CommodityPainter extends CustomPainter {
-  const _CommodityPainter(this.kind);
+  const _CommodityPainter(this.kind, this.palette);
   final int kind;
+  final InvestorDimensionsPalette palette;
   @override
   void paint(Canvas c, Size s) {
     c.save(); c.scale(s.width/90,s.height/90);
     final p=Paint()..isAntiAlias=true;
-    p.color=const Color(0x227A644B);
+    p.color=palette.edge.withValues(alpha: .14);
     c.drawOval(const Rect.fromLTWH(14,72,62,8),p);
     if (kind==2) {
       for (var i=0;i<3;i++) {
         final y=55.0-i*18;
-        p.color=Color([0xFF568B77,0xFFC9B58F,0xFF87AB9A][i]);
+        p.color=[palette.right,palette.accent,palette.left][i];
         c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(17,y,48,19),const Radius.circular(4)),p);
-        p.color=Color([0xFF9FC2B1,0xFFE7D8B8,0xFFC1D7CA][i]);
+        p.color=[palette.top,palette.paper,palette.top][i];
         c.drawOval(Rect.fromLTWH(52,y,24,19),p);
-        p.color=const Color(0xFF5A7869);
+        p.color=palette.edge;
         c.drawOval(Rect.fromLTWH(60,y+6,8,7),p);
       }
     } else {
-      p.color=const Color(0xFFBA9B6D);
+      p.color=palette.accentSide;
       final bag=Path()..moveTo(25,30)..quadraticBezierTo(12,61,24,71)
         ..quadraticBezierTo(45,85,66,71)..quadraticBezierTo(78,61,64,30)..close();
       c.drawPath(bag,p);
-      p.color=kind==0?const Color(0xFFEEE1BA):const Color(0xFF79543C);
+      p.color=kind==0?palette.paper:palette.accentSide;
       c.drawOval(const Rect.fromLTWH(22,19,45,24),p);
       for(var i=0;i<24;i++){
         final x=29.0+(i%6)*5.8, y=25.0+(i~/6)*4;
         c.save(); c.translate(x,y); c.rotate(i.isEven?-.5:.5);
-        p.color=kind==0?const Color(0xFFFFF5D8):const Color(0xFFA27753);
+        p.color=kind==0?palette.paper:palette.accent;
         c.drawOval(Rect.fromCenter(center:Offset.zero,width:kind==0?6:5,height:kind==0?2.3:8),p);
         c.restore();
       }
-      p.color=const Color(0xFF8F704C); p.strokeWidth=3; p.style=PaintingStyle.stroke;
+      p.color=palette.edge; p.strokeWidth=3; p.style=PaintingStyle.stroke;
       c.drawPath(Path()..moveTo(24,39)..quadraticBezierTo(45,48,66,39),p);
       p.style=PaintingStyle.fill;
     }
     c.restore();
   }
   @override
-  bool shouldRepaint(covariant _CommodityPainter oldDelegate)=>oldDelegate.kind!=kind;
+  bool shouldRepaint(covariant _CommodityPainter oldDelegate)=>oldDelegate.kind!=kind || oldDelegate.palette.dark!=palette.dark;
 }

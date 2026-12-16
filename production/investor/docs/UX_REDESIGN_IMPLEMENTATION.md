@@ -1,0 +1,118 @@
+# Investor user-centric experience implementation
+
+Design baseline: manual-test b47e1b5668fae603325da109dc0b9503099ec044. Scope: frontend only.
+The original 71 logical screens, 18 INV parent tasks and 134 findings remain canonical in the existing navigation specification, TASKS.md, LOGICAL_SCREEN_RECONCILIATION.md, B12_SCREEN_AUDIT.md and FINDINGS_REGISTER.md. This tracker adds UX work and does not change their dispositions. Original logo, API contracts, migrations, financial rules, authorization and deployment gates remain unchanged.
+
+## UX-01 — Product personality and design principles
+
+| ID | Implementation evidence | Acceptance remaining |
+| --- | --- | --- |
+| UX-01-01 | InvestorStrings welcome copy, capital-loss warning and trade journey language | Product/compliance copy review; Arabic review |
+| UX-01-02 | Preserve original trackers; scope and group register below | Reconcile latest integrated main at final gate; individual screen acceptance |
+| UX-01-03 | CompanionStatus and localized account/status messaging, existing receipt and recovery semantics retained | Exact-head tests, device review |
+| UX-01-04 | Current-account greeting and deterministic verification guidance in Home; contributions after refunds and reserved withdrawal wording | Home persona and full responsive acceptance in UX-06 |
+| UX-01-05 | Regression tests for identity, status, capital risk and compact text; visual protocol below | CI, screenshots, compliance/design acceptance |
+
+All five tasks have implementation or planning evidence in this candidate; none is marked engineering-accepted. Existing routes and commands are unchanged. The existing legal agreement and authentication flow is retained. No unsupported language or feature is enabled.
+
+## Voice and state matrix
+
+- Personal greeting only from matching current account and owned party. Loading, unavailable and identity change must not expose previous account data.
+- Verification: distinguish incomplete, pending review, correction, rejection/restriction, and approved but inactive. Existing authorization remains decisive.
+- Money: contributions after refunds are not present asset value or outstanding capital; posted profit/loss only from authoritative allocations; no new financial computations.
+- Request received, proof submitted, verified credit, approval and confirmed external payout are different outcomes. Keep existing receipt validation and replay handling. Unknown outcome means recover the saved command, not submit a new one.
+- Trade stages must derive from recorded server information. No invented operational status, ETA or investment projection.
+- Plain and respectful language; risk copy visible before participation; never suggest guaranteed returns. Preserve approved legal content and exact revision acknowledgements.
+- Synthetic examples must be visibly labeled, never use real investor details, and stay separate from live data.
+
+## Design and test protocol
+
+Use existing Light/Mint tokens, original PNG and Dimensions geometry. Transparent illustration backgrounds; all large art alpha-transparent. Right-align financial figures with tabular numerals; use balanced logical start/end groups, wrapping at narrow widths/200% text. One dominant action, no gamification, no decorative financial charts. Record exact revision, fixture, platform, viewport, locale, theme, accessibility text scale, screenshot and reviewer. Never represent conceptual layouts or synthetic fixtures as real account evidence.
+
+## Remaining groups
+
+| Group | Scope | State |
+| --- | --- | --- |
+| UX-01 | Personality and design principles | Candidate; acceptance pending |
+| UX-02 | Design system and Dimensions | Investor candidate; shared concurrence and acceptance pending |
+| UX-03 | Navigation and adaptive shell | Implementation candidate; acceptance pending |
+| UX-04 | Welcome and authentication | Implementation candidate; engineering acceptance pending |
+| UX-05 | Guided verification | Implementation candidate; policy, scanner and acceptance pending |
+| UX-06 | Personalized Home | Pending; header foundation in UX-01 |
+| UX-07 | Explore | Pending |
+| UX-08 | Participation review | Pending |
+| UX-09 | Investment journeys | Pending |
+| UX-10 | Wallet | Pending |
+| UX-11 | Notifications and activity | Pending |
+| UX-12 | You and local preferences | Pending |
+| UX-13 | Equity | Pending |
+| UX-14 | Guide and learning | Pending |
+| UX-15 | Simulator and demo | Pending |
+| UX-16 | Language, RTL, accessibility, appearance | Pending; Arabic approval outstanding |
+| UX-17 | Motion, performance and recovery | Pending |
+| UX-18 | Visual regression and usability | Pending |
+
+Execute whole groups, preserve original requirements, and record source and exact CI evidence. No skipped checks count as passes. Follow AGENTS.md and CI_POLICY_V2.md; do not merge, deploy or activate gates. No staging writes.
+
+## UX-02 — design foundations (Investor-owned candidate)
+
+Source: comprehensive Investor Experience Specification §6 and UX-02. Coordination request: PR #188 comment 7768241009. Original shared package remains byte-identical on this branch. No competing shared-package file changes found in the returned 16 open PR file lists. B01 PR #152 is merged; package-owner approval remains unverified.
+
+| Task | Evidence / outstanding |
+| --- | --- |
+| UX-02-01 | Original logo Git blob 4e8833398e2ad1c2afd78afbff9cf63ad77b1934; 12 original SVG assets retained. |
+| UX-02-02 | Original painter and SVG polygon/ellipse counts agree (8/28/11/12/9/7/31/8/6/8/14/6). No full-canvas rect in sources. All 12 shape sequences, fill colors, coordinates and light contour values compared at 5b2feeff: zero mismatches. Rendered parity pending. |
+| UX-02-03 | InvestorDimensionsPalette: Light/Mint and explicit signature contrast roles. Existing shared art still uses original fixed fills; shared refinement awaits concurrence. |
+| UX-02-04 | 28 new art concepts, transparent 120-unit vector geometry, original commodity painter retained and transparent; new categories wired into CommodityArt. Demo invitation flat token surface; original transparent ship retained. New art visual/alpha golden acceptance pending. |
+| UX-02-05 | InvestorMoneyText, InvestorPairedGroup, InvestorMoneyFact, InvestorLedgerRow/Kpi and Home holds integrated. Exact cents, signs, source/time retained. Shared MoneyRow/Kpi/Fact and other screen migrations still pending. |
+| UX-02-06 | Original ShehnatLogo and asset unchanged. Rendered logo contrast, lockup/device acceptance pending. |
+| UX-02-07 | Widget gallery for all original/new art, enabled/disabled/signature variants, commodity fallback, precision and responsive paired layout; executed acceptance pending. |
+
+UX-01 and UX-02 remain candidates. Existing main-only PR workflows do not automatically run against manual-test. Existing disconnected manual-test evidence workflow supports dispatch but this connector has no dispatch action. No policy or workflow edits; local Flutter SDK unavailable. Require actual exact-head analysis/test/build evidence before acceptance. No backend, API, database, finance gate or deployment changes.
+
+
+## UX-03 — navigation and adaptive application shell
+
+Source: comprehensive design specification UX-03 (six tasks). Existing router source remains byte-identical: no alias route, redirect, query, branch order or authorization edits. The runtime document inventory route was missing only from the catalogue.
+
+| Task | Candidate evidence |
+| --- | --- |
+| UX-03-01 | 18 investor + 3 equity destinations reconciled in screens.dart and NAVIGATION.md. 71 logical product screens remain separate. |
+| UX-03-02 | Dedicated localized shell labels: Home / Explore / Investments / Wallet / You. Existing screen-specific copy and route paths retained. |
+| UX-03-03 | Original Dimensions, selected rail/bar treatment and measured label fit. Compact text fallback and large-text selected rail caption retain five accessible controls; existing safe-area behavior retained. |
+| UX-03-04 | Original StatefulShellRoute.indexedStack, goBranch reselect behavior, versionId/group/statement query forwarding unchanged. Widget regression added for tab switching and branch stack preservation. |
+| UX-03-05 | Existing signed-out, registration, bank, equity and wallet redirect contracts retained. Actual browser reload and device back validation not executed. |
+| UX-03-06 | Adaptive tests cover phone/tablet/desktop, 200% text, RTL, focus and selected state. Execution pending. |
+
+Coordination comment 7768241009 has no response as of this inspection; shared UX-02 modifications remain blocked. UX-01/02/03 exact-head Flutter acceptance unavailable: no recorded runs; manual dispatch unavailable through connector; no workflow modifications. All remain unaccepted candidates.
+
+
+## UX-04 — Welcome, authentication and onboarding
+
+Specification UX-04 six implementation tasks; AUTH-01–06 and REG-01. Original provider, session fencing, eligibility, registration recovery, router and legal revision receipt code remain unchanged.
+
+- Startup and Welcome: adaptive single/two-column layout, original logo and transparent shipment illustration, capital-risk copy before entry, responsive trade steps, loading announcement.
+- Provider entry: capability-based Google, eligible registration and development-only buttons; unconfigured repository cannot advertise a usable method. Existing developer credential guard retained; credential field cleared after submission.
+- Registration: original names only, matching identity, bounds aligned with existing AuthBloc, ephemeral controllers, legal consent explicitly deferred to actual identity verification, no new acceptance claim.
+- Session recovery: shared sanitized error and existing retry events; logout-pending state disables alternative sign-in and registration commands. Ambiguous registration uses existing eligibility recheck rather than new endpoint.
+- Regressions: capability, cancellation, registration validation, identity change, narrow/wide text and prior UX-03 walkthrough label changes. Existing AuthBloc concurrency and provider tests retained; no tests executed in this environment.
+- Gated methods and POL-01 retained. Actual provider configuration, signed device UAT, legal/compliance review and all platform acceptance outstanding. Coordination comment 7768241009 still unanswered; no shared edits. No exact-head CI runs or authorized dispatch tool found.
+
+
+## UX-05 — guided identity verification
+
+Source: comprehensive specification UX-05; REG-02–12 plus PROF-DOCS. Inspected actual KycDraft required fields, country/type values, repository clean scan and exact submission receipt checks, KycBloc revision recovery and existing owner-scoped document/consent readers. Seven implementation tasks:
+
+| Task | Candidate / residual |
+| --- | --- |
+| UX-05-01 | Existing required fields and evidence audited; no additional data fields, bank step or digital signature. POL-02/03 remain open. |
+| UX-05-02 | Five preparation sections plus review; in-memory progress and scroll navigation. Presence indicator is not validation; KycDraft.payload remains decisive. Existing revision prefill reset retained. |
+| UX-05-03 | File constraints, explicit clean-scan selection/reuse, request processing and refresh-before-retry guidance. Existing picker fencing, scan receipt and evidence distinctness unchanged. Real scanner UAT pending. |
+| UX-05-04 | Published English document revision identity, explicit unchecked consent, selected-for-submission language. Existing legal payload and review validation unchanged. |
+| UX-05-05 | Returned reasons and participant comment reader retained; correction CTA, validated submission reference/version and status navigation. Inventory remains metadata only; optional existing consent receipt reader, no signature or historical document reconstruction. |
+| UX-05-06 | Session guard before publishing form/inventory, existing late picker and reload-required controls retained. No persistence added. |
+| UX-05-07 | Three preparation model tests plus guided-section widget regression; existing revision, revoked access, legal, scanner, comment and receipt tests retained. Tests not executed. |
+
+No new backend/API contracts, migrations, shared UI files or auth/financial gate changes. Existing source repository, KycBloc, KycDraft, legal and receipt reader implementation preserved. UX-02 concurrence comment 7768241009 still unanswered. No exact-head workflows or local Flutter tooling; all acceptance pending.
+
+Follow-up UX-05: grouped frozen review values by personal/address/financial/evidence/legal section, and distinguished an individual selected clean scan from the complete two-scan preparation step. Progress wording explicitly counts entered values and selections, not validated completeness. No command or receipt behavior changed.
