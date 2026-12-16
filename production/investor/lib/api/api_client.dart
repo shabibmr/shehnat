@@ -231,6 +231,16 @@ class InvestorApi {
   }) => _client.getJson(
     _pagePath('/api/v1/me/returns', offset, snapshot: snapshot),
   );
+  Future<Map<String, dynamic>> postedReturnsSummary({String? snapshot}) {
+    final query = <String, String>{'snapshot': ?snapshot};
+    final path = query.isEmpty
+        ? '/api/v1/me/returns/summary'
+        : Uri(
+            path: '/api/v1/me/returns/summary',
+            queryParameters: query,
+          ).toString();
+    return _client.getJson(path);
+  }
 
   Future<Map<String, dynamic>> countries() =>
       _client.getJson('/api/v1/meta/countries');

@@ -86,7 +86,8 @@ const investorScreens = <AppScreen>[
     id: 'INV-01',
     path: '/portfolio',
     title: 'Portfolio',
-    purpose: 'Active, completed and ended holdings.',
+    purpose:
+        'Active, completed and cancelled holdings, plus posted settlements.',
     group: ScreenGroup.investor,
   ),
   AppScreen(
