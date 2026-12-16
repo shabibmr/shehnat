@@ -326,7 +326,7 @@ class HomePage extends StatelessWidget {
         _gap,
         const AccountActivityPanel(),
         _gap,
-        Text(InvestorStrings.of(c).exploreOpportunities, style: Theme.of(c).textTheme.titleLarge),
+        ShehnatHeading(InvestorStrings.of(c).exploreOpportunities),
         const SizedBox(height: 16),
         InvestorReadView(
           bloc: c.watch<FinancialScope>().listings,
@@ -501,7 +501,7 @@ class _DiscoveryViewState extends State<_DiscoveryView> {
                   ),
                 ],
               ),
-            if (state.loading) const LinearProgressIndicator(),
+            if (state.loading) const InvestorLoading(),
             if (state.failed) ...[
               const ShehnatCallout(
                 lead: 'Unable to load',
@@ -816,10 +816,7 @@ class _InvestState extends State<_InvestForm> {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  data.detail.listing.name,
-                  style: Theme.of(c).textTheme.titleLarge,
-                ),
+                ShehnatHeading(data.detail.listing.name),
                 const SizedBox(height: 16),
                 Text(
                   'Available wallet balance · USD ${_amount(data.wallet.walletBalanceCents)}',
@@ -916,10 +913,7 @@ class _InvestState extends State<_InvestForm> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          'Participation amount · USD ${_amount(reviewAmount)}',
-                          style: Theme.of(c).textTheme.titleLarge,
-                        ),
+                        ShehnatHeading('Participation amount · USD ${_amount(reviewAmount)}'),
                         const SizedBox(height: 12),
                         Text(InvestorStrings.of(c).walletDebitUsd(_amount(reviewAmount))),
                         const SizedBox(height: 12),
@@ -1254,7 +1248,7 @@ class InvestmentDetailPage extends StatelessWidget {
           },
         ),
         _gap,
-        Text(InvestorStrings.of(c).shipmentProgress, style: Theme.of(c).textTheme.titleLarge),
+        ShehnatHeading(InvestorStrings.of(c).shipmentProgress),
         InvestorReadView(
           bloc: c.watch<FinancialScope>().progress(
             listingId,
@@ -1411,10 +1405,7 @@ class WalletPage extends StatelessWidget {
           message: 'Wallet and escrow balances are internal ledger records. They do not themselves confirm external transfers or custody of actual funds.',
         ),
         _gap,
-        Text(
-          'Wallet transaction history',
-          style: Theme.of(c).textTheme.titleLarge,
-        ),
+        ShehnatHeading('Wallet transaction history'),
         const SizedBox(height: 16),
         WalletStatementView(
           key: ObjectKey(c.watch<FinancialScope>().walletStatement),

@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/api/support_reference.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/models/json_read.dart';
@@ -240,6 +241,7 @@ class BankAccountsCubit extends Cubit<BankAccountsState> {
   }
 
   String _describe(Object error, String fallback) =>
-      error is ApiException ? _messages[error.code] ?? fallback :
-      error is BankDetailsException ? _messages[error.code] ?? fallback : fallback;
+      (error is ApiException ? _messages[error.code] ?? fallback :
+      error is BankDetailsException ? _messages[error.code] ?? fallback : fallback) +
+      safeSupportReference(error);
 }

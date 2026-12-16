@@ -1,3 +1,5 @@
+import 'package:shehnat_ui/shehnat_ui.dart';
+import 'package:shehnat_investor/widgets/investor_feedback.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_investor/api/api_client.dart';
@@ -34,11 +36,11 @@ class _KycReviewCommentsState extends State<KycReviewComments> {
         builder:(context,state) {
           if(!widget.isCurrent())return const SizedBox.shrink();
           return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-            Text(copy.reviewCommentsTitle,style:Theme.of(context).textTheme.titleLarge),
+            ShehnatHeading(copy.reviewCommentsTitle),
             Text(copy.reviewCommentsScope),
             switch(state) {
-              ReadLoading<KycCommentPage>()=>const LinearProgressIndicator(),
-              ReadFailed<KycCommentPage>()=>Text(copy.reviewCommentsFailed),
+              ReadLoading<KycCommentPage>()=>const InvestorLoading(),
+              ReadFailed<KycCommentPage>()=>InvestorNotice(message:copy.reviewCommentsFailed),
               ReadReady<KycCommentPage>(:final value,:final loadingMore,:final pageError)=>Column(
                 crossAxisAlignment:CrossAxisAlignment.stretch,children:[
                   if(value.items.isEmpty)Text(copy.reviewCommentsEmpty),
@@ -49,8 +51,8 @@ class _KycReviewCommentsState extends State<KycReviewComments> {
                         Text(formatUtcInstant(context,comment.createdAt)),
                         SelectableText(comment.body),
                       ])),
-                  if(pageError!=null)Text(copy.reviewCommentsMoreFailed),
-                  if(loadingMore)const LinearProgressIndicator(),
+                  if(pageError!=null)InvestorNotice(message:copy.reviewCommentsMoreFailed),
+                  if(loadingMore)const InvestorLoading(more:true,showLabel:false),
                   if(value.nextBefore!=null)TextButton(onPressed:loadingMore?null:()=>context.read<ReadBloc<KycCommentPage>>().add(const ReadMoreRequested()),child:Text(copy.reviewCommentsLoadMore)),
                 ]),
             },

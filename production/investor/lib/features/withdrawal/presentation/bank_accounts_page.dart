@@ -1,3 +1,4 @@
+import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -100,18 +101,15 @@ class BankAccountsPage extends StatelessWidget {
   }
 
   Future<void> _confirmRemove(BuildContext context, BankAccountsCubit cubit, OwnBankAccount account) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialog) => AlertDialog(
-        title: Text('Remove ${account.bankName}?'),
-        content: Text(InvestorStrings.of(context).youWillNotBeAble),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialog, false), child: Text(InvestorStrings.of(context).keep)),
-          TextButton(onPressed: () => Navigator.pop(dialog, true), child: Text(InvestorStrings.of(context).remove)),
-        ],
-      ),
+    final confirmed = await showShehnatConfirmation(
+      context,
+      title: 'Remove ${account.bankName}?',
+      summary: InvestorStrings.of(context).youWillNotBeAble,
+      cancelLabel: InvestorStrings.of(context).keep,
+      confirmLabel: InvestorStrings.of(context).remove,
+      destructive: true,
     );
-    if (confirmed == true && !cubit.isClosed) await cubit.remove(account);
+    if (confirmed && !cubit.isClosed) await cubit.remove(account);
   }
 }
 

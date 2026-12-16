@@ -1,3 +1,5 @@
+import 'package:shehnat_ui/shehnat_ui.dart';
+import 'package:shehnat_investor/widgets/investor_feedback.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
@@ -33,11 +35,11 @@ class _LegalContent extends StatelessWidget {
     builder: (context, state) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(InvestorStrings.of(context).legalDocuments, style: Theme.of(context).textTheme.titleLarge),
+        ShehnatHeading(InvestorStrings.of(context).legalDocuments),
         const SizedBox(height: 8),
         switch (state) {
-          ReadLoading<LegalDocuments>() => const LinearProgressIndicator(),
-          ReadFailed<LegalDocuments>() => Text(InvestorStrings.of(context).unableToLoadCurrentLegal),
+          ReadLoading<LegalDocuments>() => const InvestorLoading(),
+          ReadFailed<LegalDocuments>() => InvestorNotice(message: InvestorStrings.of(context).unableToLoadCurrentLegal),
           ReadReady<LegalDocuments>(:final value) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

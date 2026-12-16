@@ -1,3 +1,4 @@
+import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -61,7 +62,7 @@ class _ProfileFormState extends State<_ProfileForm>{
       final address=identity?['address'];
       final mobile=identity?['mobile'];
       return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-        Text(InvestorStrings.of(context).personalDetails,style:Theme.of(context).textTheme.titleLarge),
+        ShehnatHeading(InvestorStrings.of(context).personalDetails),
         if(state.busy)const InvestorLoading(showLabel:false),
         if(state.message!=null)Semantics(liveRegion:true,child:Text(state.message!,key:const Key('profile-message'))),
         if(data!=null)...[

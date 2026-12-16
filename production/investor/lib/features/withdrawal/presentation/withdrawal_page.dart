@@ -50,14 +50,12 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
     String cents;
     try{cents=validatedWithdrawalAmount(input,data);}
     catch(_){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(InvestorStrings.of(context).enterAValidUsdAmount)));return;}
-    final approved=await showDialog<bool>(context:context,builder:(context)=>AlertDialog(
-      scrollable:true,
-      title:Text(InvestorStrings.of(context).reviewWithdrawalRequest),
-      content:Text('${usdFromCents(cents)} to ${bank.label}. The server will place an internal hold if accepted. Approval is required and no external payout is executed here.'),
-      actions:[TextButton(onPressed:()=>Navigator.pop(context,false),child:Text(InvestorStrings.of(context).back)),
-        FilledButton(onPressed:()=>Navigator.pop(context,true),child:Text(InvestorStrings.of(context).confirmRequest))],
-    ));
-    if(mounted&&approved==true)await cubit.confirm(bank:bank,input:input);
+    final approved=await showShehnatConfirmation(context,
+      title:InvestorStrings.of(context).reviewWithdrawalRequest,
+      summary:'${usdFromCents(cents)} to ${bank.label}. The server will place an internal hold if accepted. Approval is required and no external payout is executed here.',
+      cancelLabel:InvestorStrings.of(context).back,
+      confirmLabel:InvestorStrings.of(context).confirmRequest);
+    if(mounted&&approved)await cubit.confirm(bank:bank,input:input);
   }
 
   @override

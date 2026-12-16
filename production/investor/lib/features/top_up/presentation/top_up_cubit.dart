@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/api/support_reference.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/models/json_read.dart';
@@ -179,7 +180,7 @@ class TopUpCubit extends Cubit<TopUpState> {
     emit(
       TopUpState(
         receipt: receipt,
-        message: _message(error, creating: creating),
+        message: _message(error, creating: creating) + safeSupportReference(error),
       ),
     );
   }

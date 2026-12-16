@@ -83,3 +83,19 @@ Totals: 71 screens — B: 14, O: 8, P: 49. P = partial, O = open, B = blocked.
 - Presentation work owned here: GAP-086 to GAP-091, GAP-093, GAP-094. GAP-092 (Arabic/RTL) is deferred to Phase 2 under POL-17.
 - No screen is marked complete: acceptance needs device, screen-reader and staged-journey evidence that tests cannot supply.
 - Automated route sweep (`test/route_accessibility_sweep_test.dart`): 10 routes at 320 px and 200% text show no overflow and meet the Android tap-target and labelled-target guidelines. The `/wallet/withdraw` check ran on the fixture's initial state.
+
+## Layout, shared states, dialogs and accessibility results
+
+| Task | Result |
+|---|---|
+| B12-03 to B12-05 layout | Sweep `test/route_accessibility_sweep_test.dart`: 10 routes × 5 viewports (phone 320/390, tablet portrait/landscape, desktop 1440) × text 100%/200% = 100 cases. Each shows tab bar below 840 px and rail from 840 px, no overflow, and passes tap-target, label and text-contrast guidelines. No layout change was needed. Content stays capped at 720 px (INV-17). |
+| B12-07 states | Eight ad hoc loaders/errors in consent history, KYC comments, legal documents, equity and participation now use `InvestorLoading`/`InvestorNotice` (live-region announcements). |
+| B12-08 dialogs | `showShehnatConfirmation` in `shehnat_ui` replaces the withdrawal and bank-removal dialogs: safe action focused first, heading title, destructive styling, scrolls under large text. Tested in `test/shehnat_confirmation_test.dart`. The participation review is an inline page, not a dialog, and is unchanged. |
+| B12-09 support reference | Top-up, bank-account and statement-export errors now append the same bounded `Reference: …` as the other read and write paths. Covered for top-up by a test. |
+| B12-10 shared widgets | `ShehnatHeading` and `showShehnatConfirmation` moved into `shehnat_ui` (used by several screens). Other widgets stay in the investor app. |
+| B12-12 disposal | Inspection found every `TextEditingController`, `StreamSubscription`, `Timer`, router and bloc has a matching dispose/cancel/close (`app.dart`, `app_router.dart`, 11 form states, 9 blocs/cubits). No gap found. Not a leak profile. |
+| B12-13 semantics | `ShehnatPanel` titles and 11 section headings are exposed as headings (previously plain text). Tested. |
+| B12-14 keyboard | Every shell destination is reachable and activated by Tab and Enter on phone and desktop layouts. Dialog focus starts on the safe action. Not verified: focus order inside long forms. |
+| B12-15 contrast | Text-contrast guideline passes on all swept routes and sizes in the light theme. Dark theme and error/disabled states are not covered. |
+
+Not verified by these tests: TalkBack/VoiceOver, real browser zoom, physical devices (Batch 14). `/wallet/withdraw` and similar routes were checked in the fixture's initial data state.

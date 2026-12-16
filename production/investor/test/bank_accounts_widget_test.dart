@@ -42,7 +42,7 @@ void main(){
     final remove=find.byTooltip('Remove Fixture Bank');
     await press(tester,remove);
     expect(f.removedBanks,isEmpty);
-    await tester.tap(find.widgetWithText(TextButton,'Remove'));await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton,'Remove'));await tester.pumpAndSettle();
     expect(f.removedBanks,['/api/v1/me/bank-accounts/bank-1/remove']);
     await tester.drag(find.byType(ListView).last,const Offset(0,2000));await tester.pumpAndSettle();
     expect(find.text('Account removed.'),findsOneWidget);

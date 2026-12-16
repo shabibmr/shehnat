@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/api/support_reference.dart';
 import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
@@ -66,7 +67,7 @@ class _WalletStatementViewState extends State<WalletStatementView> {
       if(!mounted)return;
       setState(()=>_exportError=error.code=='statement_too_large'
         ?'This period is too large to download in one file.'
-        :'The statement file is not available.');
+        :'The statement file is not available.${safeSupportReference(error)}');
     }catch(_){
       if(!mounted)return;
       setState(()=>_exportError='The statement file is not available.');

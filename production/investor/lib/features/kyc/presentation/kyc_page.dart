@@ -1,3 +1,4 @@
+import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
 import 'package:file_selector/file_selector.dart';
@@ -176,7 +177,7 @@ class _KycFormState extends State<_KycForm> {
             ()=>context.read<KycBloc>().add(KycReviewRequested(KycDraft({for(final e in _fields.entries)e.key:e.value.text},_nationality,_residence,_idType))):null),
         ],
         if(snapshot!=null&&review!=null&&app?.canSubmit==true&&!state.confirmed)...[
-          Text(InvestorStrings.of(context).reviewYourApplication,style:Theme.of(context).textTheme.titleLarge),
+          ShehnatHeading(InvestorStrings.of(context).reviewYourApplication),
           Text(InvestorStrings.of(context).verifyAllDetailsEvidenceAnd),
           for(final entry in const {
             'firstName':'First name','lastName':'Last name','dateOfBirth':'Date of birth','mobile':'Mobile number',

@@ -1,3 +1,5 @@
+import 'package:shehnat_ui/shehnat_ui.dart';
+import 'package:shehnat_investor/widgets/investor_feedback.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_investor/api/api_client.dart';
@@ -77,11 +79,11 @@ class LegalConsentHistoryView extends StatelessWidget {
       builder:(context,state){
         final copy=InvestorStrings.of(context);
         return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-        Text(copy.consentHistoryTitle,style:Theme.of(context).textTheme.titleLarge),
+        ShehnatHeading(copy.consentHistoryTitle),
         Text(copy.consentHistoryScope),
         switch(state){
-          ReadLoading<LegalConsentHistory>()=>const LinearProgressIndicator(),
-          ReadFailed<LegalConsentHistory>()=>Text(copy.consentHistoryFailed),
+          ReadLoading<LegalConsentHistory>()=>const InvestorLoading(),
+          ReadFailed<LegalConsentHistory>()=>InvestorNotice(message:copy.consentHistoryFailed),
           ReadReady<LegalConsentHistory>(:final value,:final loadingMore,:final pageError)=>Column(
             crossAxisAlignment:CrossAxisAlignment.stretch,children:[
               if(value.items.isEmpty)Text(copy.consentHistoryEmpty),
@@ -89,8 +91,8 @@ class LegalConsentHistoryView extends StatelessWidget {
                 ExpansionTile(title:Text(copy.consentReceiptTitle(receipt.code,'${receipt.revision}')),
                   subtitle:Text(copy.consentAccepted(formatUtcInstant(context,receipt.acceptedAt))),
                   children:[SelectableText('Document ID: ${receipt.documentId}\nReceipt ID: ${receipt.id}\nLocale: ${receipt.locale}\nContent hash: ${receipt.contentHash}')]),
-              if(pageError!=null)Text(copy.consentHistoryMoreFailed),
-              if(loadingMore)const LinearProgressIndicator(),
+              if(pageError!=null)InvestorNotice(message:copy.consentHistoryMoreFailed),
+              if(loadingMore)const InvestorLoading(more:true,showLabel:false),
               if(value.nextBefore!=null)TextButton(onPressed:loadingMore?null:()=>context.read<ReadBloc<LegalConsentHistory>>().add(const ReadMoreRequested()),child:Text(copy.consentHistoryLoadMore)),
             ]),
         },
