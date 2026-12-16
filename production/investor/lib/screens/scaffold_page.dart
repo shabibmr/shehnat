@@ -32,7 +32,7 @@ class ScaffoldPage extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            LayoutBuilder(builder: (context, constraints) {
+            LayoutBuilder(key: const Key('investor-page-introduction'), builder: (context, constraints) {
               final message = Text(purpose, style: text.bodyMedium);
               if (illustration == null) return message;
               final art = ShehnatIllustration(illustration!, size: 88);

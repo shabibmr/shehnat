@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'package:http/http.dart' as http;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -12,6 +14,23 @@ import 'package:shehnat_investor/features/authentication/domain/repositories/ses
 import 'package:shehnat_investor/demo/demo_app.dart';
 import 'package:shehnat_investor/demo/demo_engine.dart';
 import 'package:shehnat_investor/demo/demo_stores.dart';
+
+class _UnverifiedRealFixture extends DemoBackend {
+  _UnverifiedRealFixture(super.engine, {required super.clock});
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final response = await super.send(request);
+    if (request.method != 'GET' || !request.url.path.endsWith('/me/party')) {
+      return response;
+    }
+    final body = jsonDecode(await response.stream.bytesToString()) as Map<String, dynamic>;
+    body['kyc_status'] = 'draft';
+    body['equity_eligible'] = false;
+    return http.StreamedResponse(Stream.value(utf8.encode(jsonEncode(body))),
+      response.statusCode, headers: response.headers);
+  }
+}
 
 void main() {
   test('Home demo invitation persists until KYC approval after first use', () {
@@ -78,6 +97,35 @@ void main() {
     expect(find.byKey(const Key('try-demo')), findsNothing);
     expect(find.byKey(const Key('demo-banner')), findsNothing);
     expect(find.byKey(const Key('screen-AUTH-02')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('returning non-KYC account can enter demo again from Home and Profile', (tester) async {
+    await tall(tester);
+    await prefs.setBool('${demoPrefixFor(demoAccountId)}invited', true);
+    await tester.pumpWidget(DemoRoot(prefs: prefs, clock: () => now,
+      real: (_) => ShehnatInvestorApp(
+        sessionRepository: const DemoSessionRepository(),
+        createClient: (token) => ApiClient(baseUrl: 'https://demo.invalid',
+          token: token, httpClient: _UnverifiedRealFixture(
+            () => DemoEngine.fresh(now), clock: () => now)),
+      )));
+    await settle(tester);
+    expect(find.byKey(const Key('try-demo')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('try-demo')));
+    await settle(tester);
+    expect(find.byKey(const Key('demo-banner')), findsOneWidget);
+    await go(tester, '/profile');
+    await tester.tap(find.byKey(const Key('demo-mode-switch')));
+    await settle(tester);
+    expect(find.byKey(const Key('demo-banner')), findsNothing);
+    expect(find.byKey(const Key('try-demo')), findsOneWidget);
+    await go(tester, '/profile');
+    final toggle = find.byKey(const Key('demo-mode-switch'));
+    expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
+    await tester.tap(toggle);
+    await settle(tester);
+    expect(find.byKey(const Key('demo-banner')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 

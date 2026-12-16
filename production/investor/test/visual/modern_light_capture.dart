@@ -115,6 +115,17 @@ void main() {
           real: (_) => ShehnatInvestorApp(sessionRepository: registration)),
       ));
       await settle();
+      // Asset decoding is asynchronous in widget tests. Wait for the real
+      // branded image before taking the first screenshot, not merely layout.
+      await tester.runAsync(() async {
+        await precacheImage(const AssetImage('assets/images/logo.png',
+          package: 'shehnat_ui'), tester.element(find.byType(ShehnatLogo)));
+      });
+      await settle();
+      final logoImage = find.descendant(of: find.byType(ShehnatLogo),
+        matching: find.byType(RawImage));
+      expect(logoImage, findsOneWidget);
+      expect(tester.widget<RawImage>(logoImage).image, isNotNull);
       await capture('01-welcome');
       await go('/login');
       await capture('19-login');

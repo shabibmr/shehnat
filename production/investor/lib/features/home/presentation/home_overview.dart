@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/widgets/investor_art_panel.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -92,20 +93,18 @@ class HomeNextAction extends StatelessWidget {
             context.read<AccessBloc>().add(const AccessRefreshRequested());
             scope.refreshDashboardReads();
           }
-          return ShehnatPanel(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-            Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-              Expanded(child: ShehnatSectionHeader(title: copy.homeNextAction,
-                description: description)),
-              const SizedBox(width: 8),
-              ShehnatIllustration(switch (action) {
-                HomeAction.startVerification || HomeAction.resumeVerification ||
-                HomeAction.corrections || HomeAction.reviewStatus ||
-                HomeAction.restricted || HomeAction.refresh => ShehnatArt.verification,
-                HomeAction.explore || HomeAction.active => ShehnatArt.shipment,
-                _ => ShehnatArt.portfolio,
-              }, size: 64),
-            ]),
-            const SizedBox(height:ShehnatSpace.space2),
+          return InvestorArtPanel(
+            title: copy.homeNextAction,
+            illustration: switch (action) {
+              HomeAction.startVerification || HomeAction.resumeVerification ||
+              HomeAction.corrections || HomeAction.reviewStatus ||
+              HomeAction.restricted || HomeAction.refresh => ShehnatArt.verification,
+              HomeAction.explore || HomeAction.active => ShehnatArt.shipment,
+              _ => ShehnatArt.portfolio,
+            },
+            child: Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            Text(description, style: Theme.of(context).textTheme.bodySmall),
+            const SizedBox(height:ShehnatSpace.space1),
             ShehnatButton(label:title,onPressed:open),
             if(action==HomeAction.explore&&!access.canInvest)Text(copy.homeReviewOnly),
             if(demo!=null)TextButton(onPressed:demo.exit,child:Text(copy.homeExitDemo)),
@@ -154,7 +153,7 @@ class _HomeWalletOverviewState extends State<HomeWalletOverview> {
                   currency: w.currency, source: copy.internalWalletLedger,
                   signature: true, illustration: ShehnatArt.wallet)),
                 SizedBox(width: width, child: ShehnatPanel(title: copy.separateHolds,
-                  child: ShehnatMetricGroup(maxColumns: 2, items: [
+                  child: ShehnatMetricGroup(minimumCellWidth: 136, maxColumns: 2, items: [
                     ShehnatDisplayValue(copy.withdrawalBalance, usdFromCents(w.withdrawalHoldCents), numeric: true),
                     ShehnatDisplayValue(copy.complianceBalance, usdFromCents(w.complianceHoldCents), numeric: true),
                   ]))),
@@ -192,10 +191,10 @@ class HomePostedOverview extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               if (summary.allocationCount == '0') Text(copy.noPostedSettlements)
               else ...[
-                ShehnatMetricGroup(maxColumns: 1, items: [
+                ShehnatMetricGroup(minimumCellWidth: 136, maxColumns: 1, items: [
                   ShehnatDisplayValue(copy.infoRecordedPayout, usdFromCents(summary.payoutCents), numeric: true, total: true),
                 ]),
-                ShehnatMetricGroup(items: [
+                ShehnatMetricGroup(minimumCellWidth: 136, items: [
                   ShehnatDisplayValue(copy.infoPostedCapital, usdFromCents(summary.capitalCents), numeric: true),
                   ShehnatDisplayValue(copy.infoPostedProfitLoss, usdFromCents(summary.profitLossCents), numeric: true),
                   ShehnatDisplayValue(copy.infoPostedAllocations, summary.allocationCount, numeric: true),

@@ -112,6 +112,7 @@ class ProfilePage extends StatelessWidget {
             type: MaterialType.transparency,
             child: SwitchListTile(
             key: const Key('demo-mode-switch'),
+            contentPadding: EdgeInsets.zero,
             value: false,
             title: Text(InvestorStrings.of(context).demoMode),
             subtitle: Text(InvestorStrings.of(context).demoModeDescription),
@@ -122,6 +123,7 @@ class ProfilePage extends StatelessWidget {
             type: MaterialType.transparency,
             child: SwitchListTile(
             key: const Key('demo-mode-switch'),
+            contentPadding: EdgeInsets.zero,
             value: true,
             title: Text(InvestorStrings.of(context).demoMode),
             subtitle: Text(InvestorStrings.of(context).demoBanner),

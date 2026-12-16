@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/widgets/investor_art_panel.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
@@ -30,6 +31,7 @@ void main() {
           screenId: 'VISUAL',
           title: 'Verification',
           purpose: 'Review your details.',
+          illustration: ShehnatArt.verification,
           children: [
             ShehnatTextField(label: 'Name'),
             ScreenButton(label: 'Continue', onPressed: null),
@@ -38,11 +40,44 @@ void main() {
       ));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('screen-VISUAL')), findsOneWidget);
-      expect(find.byType(ShehnatPanel), findsOneWidget);
+      expect(find.byKey(const Key('investor-page-introduction')), findsOneWidget);
+      expect(find.text('Review your details.'), findsOneWidget);
+      expect(find.byType(ShehnatIllustration), findsOneWidget);
+      expect(find.text('Name'), findsOneWidget);
+      expect(find.text('Continue').hitTestable(), findsOneWidget);
+      final introduction = tester.getRect(find.byKey(const Key('investor-page-introduction')));
+      final art = tester.getRect(find.byType(ShehnatIllustration));
+      expect(introduction.contains(art.center), isTrue);
       final frame = tester.getSize(find.byKey(const ValueKey('investor-content-frame')));
       expect(frame.width, lessThanOrEqualTo(720));
       expect(frame.width, lessThan(width));
       expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets('transparent panel art crosses only its own surface edge', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    for (final width in [320.0, 390.0, 768.0]) {
+      tester.view.physicalSize = Size(width, 900);
+      for (final scale in [1.0, 2.0]) {
+        await tester.pumpWidget(MaterialApp(theme: shehnatTheme(),
+          home: Builder(builder: (context) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
+            child: const Scaffold(body: SingleChildScrollView(child: InvestorArtPanel(
+              title: 'Funding overview', illustration: ShehnatArt.wallet,
+              child: Text('Exact amount: 90071992547412.93'),
+            ))),
+          ))));
+        await tester.pumpAndSettle();
+        final art = tester.getRect(find.byType(ShehnatIllustration));
+        final heading = tester.getRect(find.text('Funding overview'));
+        final body = tester.getRect(find.text('Exact amount: 90071992547412.93'));
+        expect(art.overlaps(heading), isFalse);
+        expect(art.overlaps(body), isFalse);
+        expect(art.top, lessThan(heading.bottom));
+        expect(tester.takeException(), isNull);
+      }
     }
   });
 

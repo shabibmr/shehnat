@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/widgets/investor_art_panel.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -101,10 +102,12 @@ class ShehnatPersonalHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final copy = InvestorStrings.of(context);
     final name=presentation.name;
-    return ShehnatPanel(key:const Key('investor-companion-header'),child:Column(
-      crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-        ShehnatSectionHeader(title:name==null?copy.companionWelcome:copy.companionGreeting(name)),
-        Semantics(liveRegion:true,child:Text(presentation.message(copy))),
+    return InvestorArtPanel(key:const Key('investor-companion-header'),
+      title: name==null?copy.companionWelcome:copy.companionGreeting(name),
+      illustration: presentation.showVerification ? ShehnatArt.verification : ShehnatArt.home,
+      child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        Semantics(liveRegion:true,child:Text(presentation.message(copy),
+          style: Theme.of(context).textTheme.bodySmall)),
         if(showAction&&presentation.showVerification)
           ShehnatButton(label:copy.companionStatusAction,variant:ShehnatButtonVariant.secondary,onPressed:onViewVerification),
       ]));

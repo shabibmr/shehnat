@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/widgets/investor_art_panel.dart';
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart' show BlocProvider,BlocBuilder,BlocListener,ReadContext,WatchContext,Cubit;
@@ -45,13 +46,10 @@ class EquityPage extends StatelessWidget {
           if(state is ReadLoading<EquityAccess>)const InvestorLoading(),
           if(state is ReadFailed<EquityAccess>)InvestorNotice(message:strings.equityAccessFailed,tone:ShehnatCalloutTone.error),
           if(state is ReadReady<EquityAccess> && state.value.eligible)...[
-            ShehnatPanel(title: strings.infoShareholderScope, child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Text(strings.equityCapitalScope),
-                const SizedBox(height: ShehnatSpace.space1),
-                Text(strings.infoOwnershipUnavailable),
-                const SizedBox(height: ShehnatSpace.space1),
-                Text(strings.infoReserveTreasuryScope),
+            InvestorArtPanel(title: strings.infoShareholderScope, illustration: ShehnatArt.portfolio,
+              child: InvestorDisclosureList(items: [
+                strings.equityCapitalScope, strings.infoOwnershipUnavailable,
+                strings.infoReserveTreasuryScope,
               ])),
             _DashboardSummary(api:api,auth:auth,session:session,access:context.read<AccessBloc>()),
             ScreenButton(label:strings.equityCapitalBalance,illustration:ShehnatArt.bank,onPressed:()=>context.push('/profile/equity/capital')),
