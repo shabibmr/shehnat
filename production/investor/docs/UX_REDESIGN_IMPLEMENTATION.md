@@ -43,7 +43,7 @@ Use existing Light/Mint tokens, original PNG and Dimensions geometry. Transparen
 | UX-08 | Participation review | Implementation candidate; exact-head acceptance pending |
 | UX-09 | Investment journeys | Implementation candidate; exact-head acceptance pending |
 | UX-10 | Wallet | Implementation candidate; exact-head acceptance pending |
-| UX-11 | Notifications and activity | Pending |
+| UX-11 | Notifications and activity | Partial candidate; shared integration and acceptance pending |
 | UX-12 | You and local preferences | Pending |
 | UX-13 | Equity | Pending |
 | UX-14 | Guide and learning | Pending |
@@ -198,3 +198,8 @@ Specification UX-10-01–07, WAL-01–11, REG-07, DASH-01. Existing data/command
 Remaining: complete UX-10 wallet and journal integration after bounded concurrence, then full acceptance. No shared package/localization, backend/API/database or financial activation changes. UX-11–18 remain pending.
 
 UX-10 bounded owner authorization #188/7770935773; notified #163/7770936657, #139/7770937562, #144/7770938468, #135/7770939307. Refreshed all open PR changed-file inventories before edits. Wallet balance privacy is a local display-only state keyed by current FinancialScope; balances and both holds are removed from the widget tree when hidden, withdrawal restriction remains visible, statement and commands unchanged. Existing read bloc, refresh, filters, pagination, period/export gates and account scope retained. Expanded journal now displays exact signed net cents with the existing direction and ledger code/time/reference/scope. Added a route-level privacy and no-write regression to the dedicated UX-10 test. UX-10 implementation candidate integrated; exact-head, design/device and policy acceptance outstanding. UX-02 shared package stays untouched. No competing branch edits or financial activation.
+
+
+## UX-11 — notifications and activity (partial candidate)
+
+Inspected the actual InboxItem allowlist, delivery/read timestamps, InboxCubit authoritative counts and acknowledgement refresh, and typed account event projection/filter. Independent Investor-only InboxDeliveryCard and RecordedAccountActivityRow added with responsive source-specific illustration, raw validated labels, recorded timestamps, exact cents and distinct request/posting/inbox semantics. No optimistic read marker, no notification financial inference, no new route or provider. Three candidate widget regressions cover exact-id acknowledgement, disabled action and typed signed amounts. Existing shared notification page, activity panel, data/Cubit, filters and read contracts unchanged. Active #163/#144/#135 overlap notifications_page.dart; #163/#139 overlap account_activity_panel.dart. Integration needs bounded coordination, then exact-head acceptance. UX-12–18 pending. No shared package or financial changes.
