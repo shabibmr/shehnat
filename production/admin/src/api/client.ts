@@ -19,15 +19,29 @@ export function setTokenProvider(fn: TokenProvider): void {
 }
 
 // Lets the auth layer react when the backend says the session is over.
-let onUnauthorized: () => void = () => {};
-export function setUnauthorizedHandler(fn: () => void): void {
+let onUnauthorized: (code: string) => void = () => {};
+let sessionEpoch = 0;
+export function invalidateApiSession(): void { sessionEpoch++; }
+// Bind multi-step UI actions to the session in which they started. A file read
+// or another local await may finish before the next HTTP request even begins.
+export function captureApiSession(): () => void {
+  const epoch=sessionEpoch;
+  return () => { if (epoch!==sessionEpoch) throw new ApiError(401,'session_changed'); };
+}
+export function setUnauthorizedHandler(fn: (code: string) => void): void {
   onUnauthorized = fn;
 }
 
-async function send(method: string, path: string, body?: unknown): Promise<Response> {
+async function send(method: string, path: string, body?: unknown, idempotencyKey?: string): Promise<Response> {
+  const epoch = sessionEpoch;
   const token = await tokenProvider();
+  if (epoch !== sessionEpoch) throw new ApiError(401, 'session_changed');
   const headers: Record<string, string> = {};
   if (token) headers.Authorization = `Bearer ${token}`;
+  if (idempotencyKey !== undefined) {
+    if (method !== 'POST' || !/^[A-Za-z0-9_.:-]{1,100}$/.test(idempotencyKey)) throw new ApiError(400, 'invalid_idempotency_key');
+    headers['Idempotency-Key'] = idempotencyKey;
+  }
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   const res = await fetch(path, {
     method,
@@ -36,30 +50,55 @@ async function send(method: string, path: string, body?: unknown): Promise<Respo
     cache: 'no-store',
     credentials: 'omit',
   });
+  if (epoch !== sessionEpoch) throw new ApiError(401, 'session_changed');
   if (!res.ok) {
     let code = `http_${res.status}`;
-    let requestId: string | undefined;
+    let requestId = safeRequestId(res.headers.get('X-Request-ID'));
     try {
       const j = (await res.json()) as { code?: string; requestId?: string };
-      if (j.code) code = j.code;
-      requestId = j.requestId;
+      if (typeof j.code === 'string' && /^[a-z][a-z0-9_]{0,79}$/.test(j.code)) code = j.code;
+      requestId = requestId ?? safeRequestId(j.requestId);
     } catch {
       /* body was not JSON */
     }
-    if (res.status === 401) onUnauthorized();
+    if (epoch !== sessionEpoch) throw new ApiError(401, 'session_changed');
+    if (res.status === 401 || (res.status === 403 && ['account_not_active','staff_mfa_required','staff_required'].includes(code))) onUnauthorized(code);
     throw new ApiError(res.status, code, requestId);
   }
   return res;
 }
 
-export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const res = await send(method, path, body);
-  if (res.status === 204) return undefined as T;
-  return (await res.json()) as T;
+export async function request<T>(method: string, path: string, body?: unknown, idempotencyKey?: string): Promise<T> {
+  const epoch = sessionEpoch;
+  const res = await send(method, path, body, idempotencyKey);
+  if (res.status === 204) {
+    if (epoch !== sessionEpoch) throw new ApiError(401, 'session_changed');
+    return undefined as T;
+  }
+  const data: unknown = await res.json();
+  // A response body may finish after sign-out or a different staff sign-in.
+  if (epoch !== sessionEpoch) throw new ApiError(401, 'session_changed');
+  return data as T;
 }
 
 export async function requestBlob(path: string): Promise<Blob> {
-  return (await send('GET', path)).blob();
+  const epoch = sessionEpoch;
+  const res = await send('GET', path);
+  const blob = await res.blob();
+  if (epoch !== sessionEpoch) throw new ApiError(401, 'session_changed');
+  return blob;
+}
+
+// Support references must be bounded identifiers, never arbitrary server text.
+export function safeRequestId(value: unknown): string | undefined {
+  return typeof value === 'string' && /^[A-Za-z0-9_.:-]{1,100}$/.test(value) ? value : undefined;
+}
+
+export function supportReport(error: unknown): string {
+  if (!(error instanceof ApiError)) return 'SHEHNAT Admin — connection or client error (no server reference).';
+  const id = safeRequestId(error.requestId);
+  const status = Number.isInteger(error.status) && error.status >= 100 && error.status <= 599 ? error.status : 'unknown';
+  return `SHEHNAT Admin — HTTP ${status}${id ? `; request ID: ${id}` : '; no server reference'}`;
 }
 
 // Plain-language messages for codes the backend is known to return.
@@ -73,18 +112,42 @@ const messages: Record<string, string> = {
   assigned_reviewer_required: 'Assign this review to yourself before acting on it.',
   stale_version: 'Someone else changed this record. Reload and try again.',
   stale_review: 'This review is out of date. Reload and try again.',
+  review_command_busy: 'Another change to this review is still being reconciled. Wait for it to finish.',
   assignment_rejected: 'This assignment is not allowed by the approval workflow.',
   invalid_assignment: 'The assignment request was incomplete.',
   not_found: 'This record was not found, or it is no longer waiting for review.',
   invalid_request: 'Some of the information sent was not accepted.',
+  independent_approval_required: 'A different staff member must approve or reject this entry.',
+  owner_approval_required: 'USD 10,000 and above must be approved by the owner.',
+  duplicate_bank_reference: 'This bank reference is already recorded for that receiving account.',
+  topup_not_reversible: 'This entry cannot be reversed again.',
+  insufficient_wallet_funds: 'The Wallet no longer holds this amount. Take it to the owner; nothing is recovered automatically.',
+  stale_topup: 'This entry changed. Reload and check it again.',
+  party_restricted: 'This party has a restriction that blocks deposits.',
+  invalid_receiving_account: 'That receiving account is not active.',
+  invalid_topup_proof: 'Attach the proof again.',
+  financial_execution_disabled: 'This money action is switched off.',
+  payout_claimed_by_another: 'Another staff member has claimed this payout.',
+  stale_withdrawal: 'This withdrawal changed. Reload and check it again.',
+  destination_changed: 'The destination bank account changed. Do not send money; reject the withdrawal instead.',
+  invalid_payout_proof: 'Attach the proof again.',
+  stale_bank_account: 'This bank account changed. Reload and check it again.',
+  bank_country_restricted: 'Banking in this country is restricted.',
+  invalid_bank_proof: 'The proof document is missing or no longer valid.',
+  party_not_eligible: 'This party is not currently eligible for this action.',
+  session_changed: 'Your staff session changed. Reload and try again.',
+  staff_management_blocked: 'This staff change is blocked. Resolve pending assignments or role requirements first.',
+  broker_lifecycle_blocked: 'This Deal Broker change is blocked by current commitments or eligibility requirements.',
+  audit_export_too_large: 'The audit interval contains more than 1,000 events. Narrow the date range or filters and try again.',
   rate_limited: 'Too many requests. Wait a minute and try again.',
   internal_error: 'Something went wrong on the server.',
 };
 
 export function errorMessage(e: unknown): string {
   if (e instanceof ApiError) {
-    const base = messages[e.code] ?? `The request failed (${e.code}).`;
-    return e.requestId ? `${base} Reference: ${e.requestId}` : base;
+    const base = Object.hasOwn(messages, e.code) ? messages[e.code]! : 'The request failed.';
+    const id = safeRequestId(e.requestId);
+    return id ? `${base} Reference: ${id}` : base;
   }
   return 'The server could not be reached.';
 }

@@ -1,0 +1,2 @@
+# Provider lookup comparison
+Added a provider-independent authenticated lookup interface and conservative evidence comparison (identity, exact amount, fee, outcome). Not-found, unknown, malformed and transport failures remain unresolved; matching evidence does not establish external finality. No configured provider, real webhook, payout, wallet credit, credentials or gate activation. Test code authored, not executed. Provider-specific verification, authenticated transport, settlement finality and approved payment policy remain dependencies.

@@ -1,0 +1,6 @@
+<!-- @dsCard group="Status" height=140 -->
+<div id="root" style="padding:16px"></div>
+<script>
+var S = window.Shehnat, h = React.createElement;
+ReactDOM.createRoot(document.getElementById('root')).render(h('div',{style:{display:'flex',gap:12,flexWrap:'wrap'}},['Draft','Pending','In Review','Approved','Funded','In Transit','Completed','Settled','Failed','Cancelled'].map(function(s){return h(S.StatusChip,{key:s,status:s});})));
+</script>

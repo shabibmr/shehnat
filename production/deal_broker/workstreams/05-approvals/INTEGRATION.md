@@ -1,0 +1,3 @@
+# Integration
+
+Mount ListingReviewPage only with the current approved identity generation; inject current BrokerApiClient and post. Dispose on logout or identity change. onEdit opens Group 03 owned detail for the same ID and loads current version before Group 04 full-plan save. Reopened listings require a new revision before resubmission, enforced by backend. Accepting revised terms already creates a new revision and submits for approval; never submit it again automatically. Do not interpret the indicative capital estimate as a payable deposit, or status as proof of withdrawal eligibility. No staff mutations exposed. Compile/test after integration; full reviewer history and withdrawal eligibility remain backend dependencies.

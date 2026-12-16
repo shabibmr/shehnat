@@ -1,0 +1,1455 @@
+{
+  "validation_method": "Independent connector-side structural validation of exact fetched JSON; not execution of Python against full private files.",
+  "local_python_tests": {
+    "methods": 13,
+    "passed": 13,
+    "git_blob_verified": true,
+    "scope": "exact six committed source/test files at 9629a23bd5cd9cbd02ad498f684f2cc5ad46d68a; synthetic fixtures and disposable local Git repo"
+  },
+  "canonical": {
+    "source_head": "8f556b6b9bbdb5959637225211e1d8c05e9bc0df",
+    "source_blob": "1db1dca70e14827572228d0c647a723ed742ac22",
+    "dataset_blob": "1a4949c4d600a16490364fa6638b279a1e582c53",
+    "canonical_ids": 35,
+    "recorded_ids": 35,
+    "changed_or_missing": [],
+    "partial_reviews": 7,
+    "unverified": 28,
+    "comparison_records": 6,
+    "semantic_acceptance": "not_established"
+  },
+  "migration_inventory": {
+    "source_blob": "305bd539292f6f2b87c31446b0771066a6fdbbe9",
+    "source_head": "8f556b6b9bbdb5959637225211e1d8c05e9bc0df",
+    "observed_at": "2026-12-15T04:47:00+05:30",
+    "refs": 180,
+    "sets": 71,
+    "main_files": 151,
+    "max_id": 216,
+    "variant_ids": [
+      41,
+      42,
+      43,
+      44,
+      52,
+      65
+    ],
+    "structural_errors": 0,
+    "freshness": "not independently checked"
+  },
+  "writers": {
+    "expected_prs": [
+      118,
+      121,
+      122,
+      124,
+      126,
+      132,
+      135,
+      139,
+      142,
+      143,
+      144,
+      146,
+      147,
+      148,
+      149,
+      150,
+      151,
+      152,
+      153,
+      154,
+      155,
+      156,
+      158,
+      159,
+      160,
+      161
+    ],
+    "observed_prs": [
+      118,
+      121,
+      122,
+      124,
+      126,
+      132,
+      135,
+      139,
+      142,
+      143,
+      144,
+      146,
+      147,
+      148,
+      149,
+      150,
+      151,
+      152,
+      153,
+      154,
+      155,
+      156,
+      158,
+      159,
+      160,
+      161
+    ],
+    "head_binding": "not verified; sequential filename snapshots; self paths reflect pre-report candidate",
+    "total_path_observations": 570,
+    "overlap_count": 160,
+    "overlaps": {
+      ".github/workflows/investor-native-smoke.yml": [
+        132,
+        156
+      ],
+      ".github/workflows/production-admin-integration.yml": [
+        142,
+        143
+      ],
+      ".github/workflows/production-deal-broker.yml": [
+        132,
+        156
+      ],
+      ".github/workflows/production-investor.yml": [
+        132,
+        156
+      ],
+      "AGENTS.md": [
+        139,
+        154
+      ],
+      "database/migrations/149_shipment_step_evidence_and_assignees.sql": [
+        124,
+        152
+      ],
+      "database/migrations/150_shipment_expense_evidence.sql": [
+        124,
+        152
+      ],
+      "database/migrations/170_shipment_operations_read_reconciliation.sql": [
+        124,
+        152
+      ],
+      "database/migrations/184_configuration_rule_proposals.sql": [
+        121,
+        152
+      ],
+      "database/migrations/185_configuration_template_drafts.sql": [
+        121,
+        152
+      ],
+      "database/migrations/211_investor_posted_returns_receipt_projection.sql": [
+        151,
+        152
+      ],
+      "database/migrations/212_staff_settlement_command_outcome.sql": [
+        147,
+        152
+      ],
+      "database/migrations/214_investor_withdrawal_command_fence.sql": [
+        150,
+        152
+      ],
+      "database/migrations/215_investor_notification_inbox_consistency.sql": [
+        152,
+        155
+      ],
+      "database/tests/065_shipment_structural_and_writeoff_smoke.sql": [
+        124,
+        152
+      ],
+      "database/tests/070_investor_withdrawal_review_smoke.sql": [
+        150,
+        152
+      ],
+      "database/tests/070_withdrawal_upgrade.sh": [
+        150,
+        152
+      ],
+      "database/tests/071_investor_inbox_smoke.sql": [
+        152,
+        155
+      ],
+      "database/tests/074_outbox_worker_smoke.sql": [
+        152,
+        155
+      ],
+      "database/tests/079_worker_queue_isolation_smoke.sql": [
+        152,
+        155
+      ],
+      "database/tests/080_owner_configuration_catalogue_smoke.sql": [
+        121,
+        152
+      ],
+      "database/tests/084_worker_financial_notice_smoke.sql": [
+        152,
+        155
+      ],
+      "database/tests/184_configuration_rule_proposals_smoke.sql": [
+        121,
+        152
+      ],
+      "database/tests/185_configuration_consumer_pinning_smoke.sql": [
+        121,
+        152
+      ],
+      "database/tests/185_configuration_template_drafts_smoke.sql": [
+        121,
+        152
+      ],
+      "database/tests/step_operations_http_fixture.sql": [
+        124,
+        152
+      ],
+      "docs/development/CI_POLICY_V2.md": [
+        132,
+        139,
+        156
+      ],
+      "production/admin/COMPLETION_PLAN.md": [
+        121,
+        152
+      ],
+      "production/admin/docs/uat-scenarios.md": [
+        126,
+        154
+      ],
+      "production/admin/e2e/review.spec.mjs": [
+        124,
+        152
+      ],
+      "production/admin/src/api/adminReviewModels.test.ts": [
+        124,
+        152
+      ],
+      "production/admin/src/api/adminReviewModels.ts": [
+        124,
+        152
+      ],
+      "production/admin/src/api/amendmentCommands.test.ts": [
+        124,
+        152
+      ],
+      "production/admin/src/api/configuration-proposal-model.test.ts": [
+        121,
+        152
+      ],
+      "production/admin/src/api/configuration-proposal-model.ts": [
+        121,
+        152
+      ],
+      "production/admin/src/api/configuration-proposals.ts": [
+        121,
+        152
+      ],
+      "production/admin/src/api/configuration-templates.ts": [
+        121,
+        152
+      ],
+      "production/admin/src/api/configuration.test.ts": [
+        121,
+        152
+      ],
+      "production/admin/src/api/configuration.ts": [
+        121,
+        152
+      ],
+      "production/admin/src/api/expenseEvidence.test.ts": [
+        124,
+        152
+      ],
+      "production/admin/src/api/expenseEvidence.ts": [
+        124,
+        152
+      ],
+      "production/admin/src/api/operations.test.ts": [
+        124,
+        152
+      ],
+      "production/admin/src/api/operations.ts": [
+        124,
+        152
+      ],
+      "production/admin/src/api/operationsEvidence.test.ts": [
+        124,
+        152
+      ],
+      "production/admin/src/api/operationsEvidence.ts": [
+        124,
+        152
+      ],
+      "production/admin/src/api/schema.d.ts": [
+        121,
+        124,
+        152
+      ],
+      "production/admin/src/api/stepOperations.test.ts": [
+        124,
+        152
+      ],
+      "production/admin/src/api/stepOperations.ts": [
+        124,
+        152
+      ],
+      "production/admin/src/components/ConfigurationCatalogue.tsx": [
+        121,
+        152
+      ],
+      "production/admin/src/components/ConfigurationProposals.tsx": [
+        121,
+        152
+      ],
+      "production/admin/src/components/ConfigurationTemplates.tsx": [
+        121,
+        152
+      ],
+      "production/admin/src/components/ExpenseEvidencePanel.tsx": [
+        124,
+        152
+      ],
+      "production/admin/src/components/IncidentProposal.tsx": [
+        124,
+        152
+      ],
+      "production/admin/src/components/OperationsEvidenceInput.tsx": [
+        124,
+        152
+      ],
+      "production/admin/src/components/RemainingReports.tsx": [
+        124,
+        152
+      ],
+      "production/admin/src/components/ShipmentAmendmentCommands.tsx": [
+        124,
+        152
+      ],
+      "production/admin/src/components/ShipmentOperations.tsx": [
+        124,
+        152
+      ],
+      "production/admin/src/components/StepEvidenceHistory.tsx": [
+        124,
+        152
+      ],
+      "production/admin/src/components/StepEvidencePanel.tsx": [
+        124,
+        152
+      ],
+      "production/admin/src/components/UnplannedExpenseProposal.tsx": [
+        124,
+        152
+      ],
+      "production/admin/src/lib/configuration-command-outcome.ts": [
+        121,
+        152
+      ],
+      "production/admin/src/lib/configuration-template-draft.ts": [
+        121,
+        152
+      ],
+      "production/admin/src/lib/proposal-recovery.test.ts": [
+        121,
+        152
+      ],
+      "production/admin/src/lib/proposal-recovery.ts": [
+        121,
+        152
+      ],
+      "production/admin/src/lib/template-recovery.test.ts": [
+        121,
+        152
+      ],
+      "production/admin/src/lib/template-recovery.ts": [
+        121,
+        152
+      ],
+      "production/admin/src/pages/SettingsPage.tsx": [
+        121,
+        152
+      ],
+      "production/admin/TASKS.md": [
+        121,
+        152,
+        154
+      ],
+      "production/admin/workstreams/configuration/TASKS.md": [
+        121,
+        152,
+        154
+      ],
+      "production/admin/workstreams/operations/TASKS.md": [
+        124,
+        152,
+        154
+      ],
+      "production/admin/workstreams/treasury/TASKS.md": [
+        122,
+        154
+      ],
+      "production/backend/scripts/EVIDENCE_INVENTORY.md": [
+        124,
+        152
+      ],
+      "production/backend/scripts/evidence-inventory.mjs": [
+        124,
+        152
+      ],
+      "production/backend/src/admin-audit-inbox.ts": [
+        152,
+        155
+      ],
+      "production/backend/src/admin-batch2-read-models.ts": [
+        151,
+        152
+      ],
+      "production/backend/src/admin-queue.ts": [
+        151,
+        152
+      ],
+      "production/backend/src/app.ts": [
+        121,
+        152
+      ],
+      "production/backend/src/bank-accounts.ts": [
+        150,
+        152
+      ],
+      "production/backend/src/configuration-command-outcome.ts": [
+        121,
+        152
+      ],
+      "production/backend/src/configuration-proposal-history.ts": [
+        121,
+        152
+      ],
+      "production/backend/src/configuration-proposal-routes.ts": [
+        121,
+        152
+      ],
+      "production/backend/src/configuration-proposal.ts": [
+        121,
+        152
+      ],
+      "production/backend/src/configuration-template-draft.ts": [
+        121,
+        152
+      ],
+      "production/backend/src/configuration-template-routes.ts": [
+        121,
+        152
+      ],
+      "production/backend/src/db.ts": [
+        121,
+        124,
+        152
+      ],
+      "production/backend/src/domain-notice-worker.ts": [
+        152,
+        155
+      ],
+      "production/backend/src/expense-evidence.ts": [
+        124,
+        152
+      ],
+      "production/backend/src/expenses.ts": [
+        124,
+        152
+      ],
+      "production/backend/src/external-notification-port.ts": [
+        152,
+        155
+      ],
+      "production/backend/src/financial-lifecycle-reconciliation.ts": [
+        150,
+        152
+      ],
+      "production/backend/src/financial-notice-worker.ts": [
+        152,
+        155
+      ],
+      "production/backend/src/investor-read.ts": [
+        151,
+        152
+      ],
+      "production/backend/src/listings.ts": [
+        121,
+        152
+      ],
+      "production/backend/src/local-worker-service.ts": [
+        152,
+        155
+      ],
+      "production/backend/src/manual-payouts.ts": [
+        150,
+        152
+      ],
+      "production/backend/src/manual-topups.ts": [
+        150,
+        152
+      ],
+      "production/backend/src/notifications.ts": [
+        152,
+        155
+      ],
+      "production/backend/src/outbox-loop.ts": [
+        152,
+        155
+      ],
+      "production/backend/src/outbox-worker.ts": [
+        152,
+        155
+      ],
+      "production/backend/src/shipment-execution.ts": [
+        124,
+        152
+      ],
+      "production/backend/src/step-operations.ts": [
+        124,
+        152
+      ],
+      "production/backend/src/wallet.ts": [
+        150,
+        152
+      ],
+      "production/backend/src/worker-runtime.ts": [
+        152,
+        155
+      ],
+      "production/backend/TASKS.md": [
+        147,
+        152
+      ],
+      "production/backend/tests/a04-investor-posted-returns.test.mjs": [
+        151,
+        152
+      ],
+      "production/backend/tests/admin-iam-permission-matrix.test.mjs": [
+        121,
+        152
+      ],
+      "production/backend/tests/admin-queue-page-contract.test.mjs": [
+        151,
+        152
+      ],
+      "production/backend/tests/configuration-command-outcome.test.mjs": [
+        121,
+        152
+      ],
+      "production/backend/tests/configuration-proposal-history.test.mjs": [
+        121,
+        152
+      ],
+      "production/backend/tests/configuration-proposal-routes.test.mjs": [
+        121,
+        152
+      ],
+      "production/backend/tests/configuration-proposal.test.mjs": [
+        121,
+        152
+      ],
+      "production/backend/tests/configuration-template-draft.test.mjs": [
+        121,
+        152
+      ],
+      "production/backend/tests/configuration-template-routes.test.mjs": [
+        121,
+        152
+      ],
+      "production/backend/tests/domain-notice-worker.test.mjs": [
+        152,
+        155
+      ],
+      "production/backend/tests/evidence-inventory.test.mjs": [
+        124,
+        152
+      ],
+      "production/backend/tests/financial-notice-worker.test.mjs": [
+        152,
+        155
+      ],
+      "production/backend/tests/investor-read.postgres.test.mjs": [
+        151,
+        152
+      ],
+      "production/backend/tests/investor-read.test.mjs": [
+        151,
+        152
+      ],
+      "production/backend/tests/listings.test.mjs": [
+        121,
+        152
+      ],
+      "production/backend/tests/local-worker-service.test.mjs": [
+        152,
+        155
+      ],
+      "production/backend/tests/manual-payouts.test.mjs": [
+        150,
+        152
+      ],
+      "production/backend/tests/notification-inbox-projection.test.mjs": [
+        152,
+        155
+      ],
+      "production/backend/tests/notification-templates.test.mjs": [
+        152,
+        155
+      ],
+      "production/backend/tests/outbox-loop.test.mjs": [
+        152,
+        155
+      ],
+      "production/backend/tests/outbox-worker.test.mjs": [
+        152,
+        155
+      ],
+      "production/backend/tests/payment-reconciliation-contract.test.mjs": [
+        150,
+        152
+      ],
+      "production/backend/tests/restricted-admin-iam-matrix.test.mjs": [
+        121,
+        152
+      ],
+      "production/backend/tests/restricted-withdrawal-fence.test.mjs": [
+        150,
+        152
+      ],
+      "production/backend/tests/restricted-worker-login.test.mjs": [
+        152,
+        155
+      ],
+      "production/backend/tests/settlement-v11-general-financial-approval.test.mjs": [
+        151,
+        152
+      ],
+      "production/backend/tests/staff-notification-inbox-projection.test.mjs": [
+        152,
+        155
+      ],
+      "production/backend/tests/step-operations-restricted.test.mjs": [
+        124,
+        152
+      ],
+      "production/backend/tests/step-operations.test.mjs": [
+        124,
+        152
+      ],
+      "production/backend/tests/worker-runtime.test.mjs": [
+        152,
+        155
+      ],
+      "production/backend/workstreams/A01.md": [
+        147,
+        148
+      ],
+      "production/backend/workstreams/A02.md": [
+        147,
+        149
+      ],
+      "production/backend/workstreams/A03.md": [
+        147,
+        150
+      ],
+      "production/backend/workstreams/A04.md": [
+        147,
+        151
+      ],
+      "production/backend/workstreams/A06.md": [
+        147,
+        155
+      ],
+      "production/backend/workstreams/A10.md": [
+        147,
+        161
+      ],
+      "production/backend/workstreams/B01.md": [
+        147,
+        152
+      ],
+      "production/backend/workstreams/MIGRATION-RESERVATIONS.md": [
+        147,
+        152
+      ],
+      "production/deal_broker/TASKS.md": [
+        118,
+        154
+      ],
+      "production/investor/COMPLETION_PLAN.md": [
+        135,
+        139,
+        144,
+        154
+      ],
+      "production/investor/docs/DASHBOARD_BATCH06.md": [
+        135,
+        139
+      ],
+      "production/investor/docs/FINDINGS_REGISTER.md": [
+        135,
+        139
+      ],
+      "production/investor/docs/RELEASE_ACCEPTANCE.md": [
+        135,
+        139
+      ],
+      "production/investor/lib/features/discovery/data/discovery_repository.dart": [
+        135,
+        139
+      ],
+      "production/investor/lib/features/notifications/presentation/inbox_cubit.dart": [
+        135,
+        144
+      ],
+      "production/investor/lib/features/notifications/presentation/notifications_page.dart": [
+        135,
+        144
+      ],
+      "production/investor/lib/features/wallet_statement/presentation/bloc/wallet_statement_bloc.dart": [
+        135,
+        144
+      ],
+      "production/investor/lib/features/wallet_statement/presentation/wallet_statement_view.dart": [
+        135,
+        144
+      ],
+      "production/investor/lib/participation/data.dart": [
+        135,
+        139
+      ],
+      "production/investor/TASKS.md": [
+        135,
+        139,
+        144,
+        154
+      ],
+      "production/investor/test/discovery_test.dart": [
+        135,
+        139
+      ],
+      "production/investor/test/notification_inbox_test.dart": [
+        135,
+        144
+      ],
+      "production/investor/test/participation_fixtures.dart": [
+        135,
+        139
+      ],
+      "production/investor/test/participation_test.dart": [
+        135,
+        144
+      ],
+      "production/investor/test/wallet_statement_bloc_test.dart": [
+        135,
+        144
+      ],
+      "TASKS.md": [
+        146,
+        154
+      ]
+    },
+    "active_writers": [
+      {
+        "pr": 118,
+        "paths": [
+          "production/deal_broker/TASKS.md",
+          "production/deal_broker/lib/app.dart",
+          "production/deal_broker/lib/features/expenses/data/expense_evidence_contract.dart",
+          "production/deal_broker/lib/features/expenses/data/expense_repository.dart",
+          "production/deal_broker/lib/features/expenses/data/secure_expense_store.dart",
+          "production/deal_broker/lib/features/expenses/domain/expenses.dart",
+          "production/deal_broker/lib/features/expenses/presentation/bloc/expense_bloc.dart",
+          "production/deal_broker/lib/features/expenses/presentation/bloc/expense_event.dart",
+          "production/deal_broker/lib/features/expenses/presentation/bloc/expense_state.dart",
+          "production/deal_broker/lib/features/expenses/presentation/expense_draft_form.dart",
+          "production/deal_broker/lib/features/expenses/presentation/shipment_expenses_page.dart",
+          "production/deal_broker/lib/features/listings/presentation/listing_detail_page.dart",
+          "production/deal_broker/lib/features/operations/presentation/shipment_pages.dart",
+          "production/deal_broker/lib/features/sales/data/sales_repository.dart",
+          "production/deal_broker/lib/features/sales/data/secure_sales_store.dart",
+          "production/deal_broker/lib/features/sales/domain/sales.dart",
+          "production/deal_broker/lib/features/sales/presentation/bloc/sales_bloc.dart",
+          "production/deal_broker/lib/features/sales/presentation/bloc/sales_event.dart",
+          "production/deal_broker/lib/features/sales/presentation/bloc/sales_state.dart",
+          "production/deal_broker/lib/features/sales/presentation/sales_draft_form.dart",
+          "production/deal_broker/lib/features/sales/presentation/shipment_sales_page.dart",
+          "production/deal_broker/lib/features/settlement/data/settlement_repository.dart",
+          "production/deal_broker/lib/features/settlement/domain/completion.dart",
+          "production/deal_broker/lib/features/settlement/presentation/bloc/settlement_bloc.dart",
+          "production/deal_broker/lib/features/settlement/presentation/bloc/settlement_event.dart",
+          "production/deal_broker/lib/features/settlement/presentation/bloc/settlement_state.dart",
+          "production/deal_broker/lib/features/settlement/presentation/settlement_pages.dart",
+          "production/deal_broker/test/batch3_effective_read_test.dart",
+          "production/deal_broker/test/batch4_expense_consistency_test.dart",
+          "production/deal_broker/test/batch4_expense_read_test.dart",
+          "production/deal_broker/test/batch4_runtime_read_test.dart",
+          "production/deal_broker/test/batch4_sales_read_test.dart",
+          "production/deal_broker/test/batch4_settlement_consistency_test.dart",
+          "production/deal_broker/test/expense_correction_test.dart",
+          "production/deal_broker/test/expenses_domain_test.dart",
+          "production/deal_broker/test/foundation_test.dart",
+          "production/deal_broker/test/sales_correction_test.dart",
+          "production/deal_broker/test/sales_domain_test.dart",
+          "production/deal_broker/test/settlement_completion_test.dart",
+          "production/deal_broker/test/settlement_correction_test.dart",
+          "production/deal_broker/workstreams/08-expenses/INTEGRATION.md",
+          "production/deal_broker/workstreams/08-expenses/TASKS.md",
+          "production/deal_broker/workstreams/09-sales/INTEGRATION.md",
+          "production/deal_broker/workstreams/09-sales/TASKS.md",
+          "production/deal_broker/workstreams/10-settlement/INTEGRATION.md",
+          "production/deal_broker/workstreams/10-settlement/TASKS.md"
+        ]
+      },
+      {
+        "pr": 121,
+        "paths": [
+          "database/migrations/184_configuration_rule_proposals.sql",
+          "database/migrations/185_configuration_template_drafts.sql",
+          "database/tests/080_owner_configuration_catalogue_smoke.sql",
+          "database/tests/184_configuration_rule_proposals_smoke.sql",
+          "database/tests/185_configuration_consumer_pinning_smoke.sql",
+          "database/tests/185_configuration_template_drafts_smoke.sql",
+          "production/admin/COMPLETION_PLAN.md",
+          "production/admin/TASKS.md",
+          "production/admin/src/api/configuration-proposal-model.test.ts",
+          "production/admin/src/api/configuration-proposal-model.ts",
+          "production/admin/src/api/configuration-proposals.ts",
+          "production/admin/src/api/configuration-templates.ts",
+          "production/admin/src/api/configuration.test.ts",
+          "production/admin/src/api/configuration.ts",
+          "production/admin/src/api/schema.d.ts",
+          "production/admin/src/components/ConfigurationCatalogue.tsx",
+          "production/admin/src/components/ConfigurationProposals.tsx",
+          "production/admin/src/components/ConfigurationTemplates.tsx",
+          "production/admin/src/lib/configuration-command-outcome.ts",
+          "production/admin/src/lib/configuration-template-draft.ts",
+          "production/admin/src/lib/proposal-recovery.test.ts",
+          "production/admin/src/lib/proposal-recovery.ts",
+          "production/admin/src/lib/template-recovery.test.ts",
+          "production/admin/src/lib/template-recovery.ts",
+          "production/admin/src/pages/SettingsPage.tsx",
+          "production/admin/workstreams/configuration/TASKS.md",
+          "production/backend/src/app.ts",
+          "production/backend/src/configuration-command-outcome.ts",
+          "production/backend/src/configuration-proposal-history.ts",
+          "production/backend/src/configuration-proposal-routes.ts",
+          "production/backend/src/configuration-proposal.ts",
+          "production/backend/src/configuration-template-draft.ts",
+          "production/backend/src/configuration-template-routes.ts",
+          "production/backend/src/db.ts",
+          "production/backend/src/listings.ts",
+          "production/backend/tests/admin-iam-permission-matrix.test.mjs",
+          "production/backend/tests/configuration-command-outcome.test.mjs",
+          "production/backend/tests/configuration-proposal-history.test.mjs",
+          "production/backend/tests/configuration-proposal-routes.test.mjs",
+          "production/backend/tests/configuration-proposal.test.mjs",
+          "production/backend/tests/configuration-template-draft.test.mjs",
+          "production/backend/tests/configuration-template-routes.test.mjs",
+          "production/backend/tests/listings.test.mjs",
+          "production/backend/tests/restricted-admin-iam-matrix.test.mjs",
+          "production/deal_broker/lib/features/planning/data/planning_repository.dart",
+          "production/deal_broker/lib/features/planning/domain/listing_plan.dart",
+          "production/deal_broker/lib/features/planning/presentation/bloc/planning_bloc.dart",
+          "production/deal_broker/lib/features/planning/presentation/bloc/planning_event.dart",
+          "production/deal_broker/lib/features/planning/presentation/shipment_plan_editor.dart",
+          "production/deal_broker/test/listing_plan_test.dart"
+        ]
+      },
+      {
+        "pr": 122,
+        "paths": [
+          "database/tests/014_treasury_execution_smoke.sql",
+          "production/admin/src/api/settlementDiagnostics.test.ts",
+          "production/admin/src/api/settlementDiagnostics.ts",
+          "production/admin/src/components/CancellationWorkspace.tsx",
+          "production/admin/src/components/TreasuryOverview.tsx",
+          "production/admin/src/components/TreasuryRequestActions.tsx",
+          "production/admin/src/components/TreasurySettlementDiagnostics.tsx",
+          "production/admin/src/lib/cancellationEvidence.test.ts",
+          "production/admin/src/lib/cancellationEvidence.ts",
+          "production/admin/src/lib/overrunOutcomeEvidence.test.ts",
+          "production/admin/src/lib/overrunOutcomeEvidence.ts",
+          "production/admin/src/lib/treasuryEvidence.test.ts",
+          "production/admin/src/lib/treasuryEvidence.ts",
+          "production/admin/src/lib/treasuryPolicy.ts",
+          "production/admin/src/lib/treasuryQueueRecovery.test.ts",
+          "production/admin/src/lib/treasuryQueueRecovery.ts",
+          "production/admin/src/lib/treasuryRecovery.test.ts",
+          "production/admin/src/lib/treasuryRecovery.ts",
+          "production/admin/src/lib/useTreasuryQueueRecovery.ts",
+          "production/admin/src/lib/withdrawalPolicy.test.ts",
+          "production/admin/src/lib/withdrawalPolicy.ts",
+          "production/admin/src/pages/OverrunPage.tsx",
+          "production/admin/src/pages/TreasuryPage.tsx",
+          "production/admin/workstreams/treasury/TASKS.md",
+          "production/backend/tests/restricted-treasury.test.mjs"
+        ]
+      },
+      {
+        "pr": 124,
+        "paths": [
+          "database/migrations/149_shipment_step_evidence_and_assignees.sql",
+          "database/migrations/150_shipment_expense_evidence.sql",
+          "database/migrations/170_shipment_operations_read_reconciliation.sql",
+          "database/tests/065_shipment_structural_and_writeoff_smoke.sql",
+          "database/tests/step_operations_http_fixture.sql",
+          "production/admin/e2e/review.spec.mjs",
+          "production/admin/src/api/adminReviewModels.test.ts",
+          "production/admin/src/api/adminReviewModels.ts",
+          "production/admin/src/api/amendmentCommands.test.ts",
+          "production/admin/src/api/expenseEvidence.test.ts",
+          "production/admin/src/api/expenseEvidence.ts",
+          "production/admin/src/api/operations.test.ts",
+          "production/admin/src/api/operations.ts",
+          "production/admin/src/api/operationsEvidence.test.ts",
+          "production/admin/src/api/operationsEvidence.ts",
+          "production/admin/src/api/schema.d.ts",
+          "production/admin/src/api/stepOperations.test.ts",
+          "production/admin/src/api/stepOperations.ts",
+          "production/admin/src/components/ExpenseEvidencePanel.tsx",
+          "production/admin/src/components/IncidentProposal.tsx",
+          "production/admin/src/components/OperationsEvidenceInput.tsx",
+          "production/admin/src/components/RemainingReports.tsx",
+          "production/admin/src/components/ShipmentAmendmentCommands.tsx",
+          "production/admin/src/components/ShipmentOperations.tsx",
+          "production/admin/src/components/StepEvidenceHistory.tsx",
+          "production/admin/src/components/StepEvidencePanel.tsx",
+          "production/admin/src/components/UnplannedExpenseProposal.tsx",
+          "production/admin/workstreams/operations/TASKS.md",
+          "production/backend/scripts/EVIDENCE_INVENTORY.md",
+          "production/backend/scripts/evidence-inventory.mjs",
+          "production/backend/src/db.ts",
+          "production/backend/src/expense-evidence.ts",
+          "production/backend/src/expenses.ts",
+          "production/backend/src/shipment-execution.ts",
+          "production/backend/src/step-operations.ts",
+          "production/backend/tests/evidence-inventory.test.mjs",
+          "production/backend/tests/step-operations-restricted.test.mjs",
+          "production/backend/tests/step-operations.test.mjs"
+        ]
+      },
+      {
+        "pr": 126,
+        "paths": [
+          "production/admin/docs/uat-scenarios.md"
+        ]
+      },
+      {
+        "pr": 132,
+        "paths": [
+          ".github/workflows/investor-native-smoke.yml",
+          ".github/workflows/production-deal-broker.yml",
+          ".github/workflows/production-investor.yml",
+          "docs/development/CI_POLICY_V2.md"
+        ]
+      },
+      {
+        "pr": 135,
+        "paths": [
+          "production/investor/COMPLETION_PLAN.md",
+          "production/investor/TASKS.md",
+          "production/investor/docs/ACCESSIBILITY_ACCEPTANCE.md",
+          "production/investor/docs/AUTHENTICATION_BATCH02.md",
+          "production/investor/docs/BANK_ACCOUNTS_BATCH04.md",
+          "production/investor/docs/DASHBOARD_BATCH06.md",
+          "production/investor/docs/FINDINGS_REGISTER.md",
+          "production/investor/docs/KYC_BATCH03.md",
+          "production/investor/docs/LOGICAL_SCREEN_RECONCILIATION.md",
+          "production/investor/docs/NAVIGATION.md",
+          "production/investor/docs/PORTFOLIO_BATCH07.md",
+          "production/investor/docs/RELEASE_ACCEPTANCE.md",
+          "production/investor/docs/WALLET_FUNDING_BATCH05.md",
+          "production/investor/lib/features/authentication/presentation/bloc/auth_bloc.dart",
+          "production/investor/lib/features/discovery/data/discovery_repository.dart",
+          "production/investor/lib/features/kyc/data/kyc_repository.dart",
+          "production/investor/lib/features/kyc/presentation/bloc/kyc_bloc.dart",
+          "production/investor/lib/features/kyc/presentation/kyc_page.dart",
+          "production/investor/lib/features/notifications/presentation/inbox_cubit.dart",
+          "production/investor/lib/features/notifications/presentation/notifications_page.dart",
+          "production/investor/lib/features/wallet_statement/presentation/bloc/wallet_statement_bloc.dart",
+          "production/investor/lib/features/wallet_statement/presentation/wallet_statement_view.dart",
+          "production/investor/lib/l10n/investor_strings.dart",
+          "production/investor/lib/participation/data.dart",
+          "production/investor/lib/router/screens.dart",
+          "production/investor/test/auth_bloc_test.dart",
+          "production/investor/test/bank_accounts_widget_test.dart",
+          "production/investor/test/discovery_test.dart",
+          "production/investor/test/discovery_widget_test.dart",
+          "production/investor/test/kyc_bloc_test.dart",
+          "production/investor/test/kyc_repository_test.dart",
+          "production/investor/test/kyc_widget_test.dart",
+          "production/investor/test/notification_inbox_test.dart",
+          "production/investor/test/participation_fixtures.dart",
+          "production/investor/test/participation_test.dart",
+          "production/investor/test/portfolio_pagination_test.dart",
+          "production/investor/test/wallet_statement_bloc_test.dart",
+          "production/investor/test/withdrawal_cubit_cases.dart",
+          "production/investor/test/withdrawal_data_test.dart",
+          "production/investor_demo/README.md",
+          "production/investor_demo/lib/demo_session.dart",
+          "production/investor_demo/lib/main.dart",
+          "production/investor_demo/test/demo_session_test.dart",
+          "production/investor_demo/test/demo_widget_test.dart"
+        ]
+      },
+      {
+        "pr": 139,
+        "paths": [
+          ".github/scripts/native-acceptance.mjs",
+          ".github/scripts/native-acceptance.test.mjs",
+          "AGENTS.md",
+          "docs/development/CI_POLICY_V2.md",
+          "production/backend/tests/restricted-waiver.test.mjs",
+          "production/investor/COMPLETION_PLAN.md",
+          "production/investor/TASKS.md",
+          "production/investor/docs/ACCELERATED_A03.md",
+          "production/investor/docs/DASHBOARD_BATCH06.md",
+          "production/investor/docs/FINDINGS_REGISTER.md",
+          "production/investor/docs/RELEASE_ACCEPTANCE.md",
+          "production/investor/lib/features/activity/data/account_activity.dart",
+          "production/investor/lib/features/activity/presentation/account_activity_panel.dart",
+          "production/investor/lib/features/discovery/data/approved_listing_page.dart",
+          "production/investor/lib/features/discovery/data/discovery_repository.dart",
+          "production/investor/lib/features/discovery/presentation/bloc/discovery_bloc.dart",
+          "production/investor/lib/features/investor_data/presentation/bloc/read_bloc.dart",
+          "production/investor/lib/features/investor_data/presentation/financial_scope.dart",
+          "production/investor/lib/features/participation/presentation/bloc/participation_bloc.dart",
+          "production/investor/lib/participation/data.dart",
+          "production/investor/lib/participation/pages.dart",
+          "production/investor/lib/participation/submission.dart",
+          "production/investor/test/accelerated_a03_activity_test.dart",
+          "production/investor/test/accelerated_a03_balance_revalidation_test.dart",
+          "production/investor/test/accelerated_a03_commodity_test.dart",
+          "production/investor/test/accelerated_a03_durable_store_test.dart",
+          "production/investor/test/accelerated_a03_funding_allocation_test.dart",
+          "production/investor/test/accelerated_a03_integrity_test.dart",
+          "production/investor/test/accelerated_a03_logistics_test.dart",
+          "production/investor/test/accelerated_a03_operational_plan_test.dart",
+          "production/investor/test/accelerated_a03_receipt_test.dart",
+          "production/investor/test/accelerated_a03_risk_disclosure_test.dart",
+          "production/investor/test/accelerated_a03_test.dart",
+          "production/investor/test/contribution_lock_browser.dart",
+          "production/investor/test/discovery_test.dart",
+          "production/investor/test/participation_fixtures.dart"
+        ]
+      },
+      {
+        "pr": 142,
+        "paths": [
+          ".github/scripts/install-playwright-ci.sh",
+          ".github/workflows/production-admin-integration.yml"
+        ]
+      },
+      {
+        "pr": 143,
+        "paths": [
+          ".github/scripts/install-playwright-chromium.sh",
+          ".github/workflows/production-admin-integration.yml"
+        ]
+      },
+      {
+        "pr": 144,
+        "paths": [
+          "production/investor/COMPLETION_PLAN.md",
+          "production/investor/TASKS.md",
+          "production/investor/docs/COMMUNICATIONS_BATCH10.md",
+          "production/investor/lib/features/documents/data/document_inventory.dart",
+          "production/investor/lib/features/documents/presentation/document_inventory_page.dart",
+          "production/investor/lib/features/notifications/data/inbox.dart",
+          "production/investor/lib/features/notifications/presentation/inbox_cubit.dart",
+          "production/investor/lib/features/notifications/presentation/notifications_page.dart",
+          "production/investor/lib/features/wallet_statement/presentation/bloc/wallet_statement_bloc.dart",
+          "production/investor/lib/features/wallet_statement/presentation/wallet_statement_view.dart",
+          "production/investor/lib/registration/legal_consent_history.dart",
+          "production/investor/lib/router/app_router.dart",
+          "production/investor/lib/screens/investor_pages.dart",
+          "production/investor/test/document_inventory_test.dart",
+          "production/investor/test/legal_consent_history_test.dart",
+          "production/investor/test/notification_inbox_test.dart",
+          "production/investor/test/participation_test.dart",
+          "production/investor/test/router_test.dart",
+          "production/investor/test/statement_totals_test.dart",
+          "production/investor/test/wallet_statement_bloc_test.dart"
+        ]
+      },
+      {
+        "pr": 146,
+        "paths": [
+          "TASKS.md",
+          "docs/production/BACKEND-RECONCILIATION-20261214.md"
+        ]
+      },
+      {
+        "pr": 147,
+        "paths": [
+          "database/migrations/212_staff_settlement_command_outcome.sql",
+          "database/migrations/217_settlement_v11_shareholder_source.sql",
+          "production/backend/TASKS.md",
+          "production/backend/src/financial-command-recovery.ts",
+          "production/backend/src/settlement-reconciliation-diagnostics.ts",
+          "production/backend/tests/settlement-reconciliation-diagnostics.test.mjs",
+          "production/backend/tests/settlement-v11-a05-producer-receipts.test.mjs",
+          "production/backend/tests/settlement-v11-a05-shareholder-source.test.mjs",
+          "production/backend/tests/settlement-v11-reserve-transfer.test.mjs",
+          "production/backend/tests/settlement-v11-retention.test.mjs",
+          "production/backend/workstreams/A01.md",
+          "production/backend/workstreams/A02.md",
+          "production/backend/workstreams/A03.md",
+          "production/backend/workstreams/A04.md",
+          "production/backend/workstreams/A05.md",
+          "production/backend/workstreams/A06.md",
+          "production/backend/workstreams/A07.md",
+          "production/backend/workstreams/A08.md",
+          "production/backend/workstreams/A09.md",
+          "production/backend/workstreams/A10.md",
+          "production/backend/workstreams/B01.md",
+          "production/backend/workstreams/B02.md",
+          "production/backend/workstreams/B03.md",
+          "production/backend/workstreams/MIGRATION-RESERVATIONS.md"
+        ]
+      },
+      {
+        "pr": 148,
+        "paths": [
+          "database/migrations/213_kyc_evidence_history_page.sql",
+          "database/migrations/216_kyc_own_application_permission.sql",
+          "production/backend/src/admin-iam.ts",
+          "production/backend/src/auth.ts",
+          "production/backend/src/kyc-admin.ts",
+          "production/backend/src/kyc-routes.ts",
+          "production/backend/src/manager.ts",
+          "production/backend/tests/auth-session.test.mjs",
+          "production/backend/tests/kyc-admin.test.mjs",
+          "production/backend/tests/staff-iam.test.mjs",
+          "production/backend/workstreams/A01.md"
+        ]
+      },
+      {
+        "pr": 149,
+        "paths": [
+          "production/backend/src/application-comments.ts",
+          "production/backend/src/common-service-projection.ts",
+          "production/backend/src/legal-consent.ts",
+          "production/backend/src/staff-application-comments.ts",
+          "production/backend/tests/application-comment-page.test.mjs",
+          "production/backend/tests/common-service-projection.test.mjs",
+          "production/backend/tests/legal-consent-receipt.test.mjs",
+          "production/backend/tests/restricted-staff-comments.test.mjs",
+          "production/backend/tests/staff-comment-page.test.mjs",
+          "production/backend/workstreams/A02.md"
+        ]
+      },
+      {
+        "pr": 150,
+        "paths": [
+          "database/migrations/214_investor_withdrawal_command_fence.sql",
+          "database/tests/070_investor_withdrawal_review_smoke.sql",
+          "database/tests/070_withdrawal_upgrade.sh",
+          "production/backend/src/bank-accounts.ts",
+          "production/backend/src/financial-lifecycle-reconciliation.ts",
+          "production/backend/src/manual-payouts.ts",
+          "production/backend/src/manual-topups.ts",
+          "production/backend/src/wallet.ts",
+          "production/backend/tests/manual-payouts.test.mjs",
+          "production/backend/tests/payment-reconciliation-contract.test.mjs",
+          "production/backend/tests/restricted-withdrawal-fence.test.mjs",
+          "production/backend/workstreams/A03.md"
+        ]
+      },
+      {
+        "pr": 151,
+        "paths": [
+          "database/migrations/211_investor_posted_returns_receipt_projection.sql",
+          "production/backend/src/admin-batch2-read-models.ts",
+          "production/backend/src/admin-queue.ts",
+          "production/backend/src/investor-read.ts",
+          "production/backend/tests/a04-investor-posted-returns.test.mjs",
+          "production/backend/tests/admin-queue-page-contract.test.mjs",
+          "production/backend/tests/investor-read.postgres.test.mjs",
+          "production/backend/tests/investor-read.test.mjs",
+          "production/backend/tests/settlement-v11-general-financial-approval.test.mjs",
+          "production/backend/workstreams/A04.md"
+        ]
+      },
+      {
+        "pr": 152,
+        "paths": [
+          "database/migrations/149_shipment_step_evidence_and_assignees.sql",
+          "database/migrations/150_shipment_expense_evidence.sql",
+          "database/migrations/170_shipment_operations_read_reconciliation.sql",
+          "database/migrations/184_configuration_rule_proposals.sql",
+          "database/migrations/185_configuration_template_drafts.sql",
+          "database/migrations/211_investor_posted_returns_receipt_projection.sql",
+          "database/migrations/212_staff_settlement_command_outcome.sql",
+          "database/migrations/214_investor_withdrawal_command_fence.sql",
+          "database/migrations/215_investor_notification_inbox_consistency.sql",
+          "database/tests/065_shipment_structural_and_writeoff_smoke.sql",
+          "database/tests/070_investor_withdrawal_review_smoke.sql",
+          "database/tests/070_withdrawal_upgrade.sh",
+          "database/tests/071_investor_inbox_smoke.sql",
+          "database/tests/074_outbox_worker_smoke.sql",
+          "database/tests/079_worker_queue_isolation_smoke.sql",
+          "database/tests/080_owner_configuration_catalogue_smoke.sql",
+          "database/tests/084_worker_financial_notice_smoke.sql",
+          "database/tests/184_configuration_rule_proposals_smoke.sql",
+          "database/tests/185_configuration_consumer_pinning_smoke.sql",
+          "database/tests/185_configuration_template_drafts_smoke.sql",
+          "database/tests/step_operations_http_fixture.sql",
+          "production/admin/COMPLETION_PLAN.md",
+          "production/admin/TASKS.md",
+          "production/admin/e2e/review.spec.mjs",
+          "production/admin/src/api/adminReviewModels.test.ts",
+          "production/admin/src/api/adminReviewModels.ts",
+          "production/admin/src/api/amendmentCommands.test.ts",
+          "production/admin/src/api/configuration-proposal-model.test.ts",
+          "production/admin/src/api/configuration-proposal-model.ts",
+          "production/admin/src/api/configuration-proposals.ts",
+          "production/admin/src/api/configuration-templates.ts",
+          "production/admin/src/api/configuration.test.ts",
+          "production/admin/src/api/configuration.ts",
+          "production/admin/src/api/expenseEvidence.test.ts",
+          "production/admin/src/api/expenseEvidence.ts",
+          "production/admin/src/api/operations.test.ts",
+          "production/admin/src/api/operations.ts",
+          "production/admin/src/api/operationsEvidence.test.ts",
+          "production/admin/src/api/operationsEvidence.ts",
+          "production/admin/src/api/schema.d.ts",
+          "production/admin/src/api/stepOperations.test.ts",
+          "production/admin/src/api/stepOperations.ts",
+          "production/admin/src/components/ConfigurationCatalogue.tsx",
+          "production/admin/src/components/ConfigurationProposals.tsx",
+          "production/admin/src/components/ConfigurationTemplates.tsx",
+          "production/admin/src/components/ExpenseEvidencePanel.tsx",
+          "production/admin/src/components/IncidentProposal.tsx",
+          "production/admin/src/components/OperationsEvidenceInput.tsx",
+          "production/admin/src/components/RemainingReports.tsx",
+          "production/admin/src/components/ShipmentAmendmentCommands.tsx",
+          "production/admin/src/components/ShipmentOperations.tsx",
+          "production/admin/src/components/StepEvidenceHistory.tsx",
+          "production/admin/src/components/StepEvidencePanel.tsx",
+          "production/admin/src/components/UnplannedExpenseProposal.tsx",
+          "production/admin/src/lib/configuration-command-outcome.ts",
+          "production/admin/src/lib/configuration-template-draft.ts",
+          "production/admin/src/lib/proposal-recovery.test.ts",
+          "production/admin/src/lib/proposal-recovery.ts",
+          "production/admin/src/lib/template-recovery.test.ts",
+          "production/admin/src/lib/template-recovery.ts",
+          "production/admin/src/pages/SettingsPage.tsx",
+          "production/admin/workstreams/configuration/TASKS.md",
+          "production/admin/workstreams/operations/TASKS.md",
+          "production/backend/TASKS.md",
+          "production/backend/scripts/EVIDENCE_INVENTORY.md",
+          "production/backend/scripts/evidence-inventory.mjs",
+          "production/backend/src/admin-audit-inbox.ts",
+          "production/backend/src/admin-batch2-read-models.ts",
+          "production/backend/src/admin-queue.ts",
+          "production/backend/src/app.ts",
+          "production/backend/src/bank-accounts.ts",
+          "production/backend/src/configuration-command-outcome.ts",
+          "production/backend/src/configuration-proposal-history.ts",
+          "production/backend/src/configuration-proposal-routes.ts",
+          "production/backend/src/configuration-proposal.ts",
+          "production/backend/src/configuration-template-draft.ts",
+          "production/backend/src/configuration-template-routes.ts",
+          "production/backend/src/db.ts",
+          "production/backend/src/domain-notice-worker.ts",
+          "production/backend/src/expense-evidence.ts",
+          "production/backend/src/expenses.ts",
+          "production/backend/src/external-notification-port.ts",
+          "production/backend/src/financial-command-outcome-routes.ts",
+          "production/backend/src/financial-lifecycle-reconciliation.ts",
+          "production/backend/src/financial-notice-worker.ts",
+          "production/backend/src/investor-read.ts",
+          "production/backend/src/listings.ts",
+          "production/backend/src/local-worker-service.ts",
+          "production/backend/src/manual-payouts.ts",
+          "production/backend/src/manual-topups.ts",
+          "production/backend/src/notifications.ts",
+          "production/backend/src/outbox-loop.ts",
+          "production/backend/src/outbox-worker.ts",
+          "production/backend/src/shipment-execution.ts",
+          "production/backend/src/step-operations.ts",
+          "production/backend/src/wallet.ts",
+          "production/backend/src/worker-runtime.ts",
+          "production/backend/tests/a04-investor-posted-returns.test.mjs",
+          "production/backend/tests/admin-iam-permission-matrix.test.mjs",
+          "production/backend/tests/admin-queue-page-contract.test.mjs",
+          "production/backend/tests/configuration-command-outcome.test.mjs",
+          "production/backend/tests/configuration-proposal-history.test.mjs",
+          "production/backend/tests/configuration-proposal-routes.test.mjs",
+          "production/backend/tests/configuration-proposal.test.mjs",
+          "production/backend/tests/configuration-template-draft.test.mjs",
+          "production/backend/tests/configuration-template-routes.test.mjs",
+          "production/backend/tests/domain-notice-worker.test.mjs",
+          "production/backend/tests/evidence-inventory.test.mjs",
+          "production/backend/tests/financial-notice-worker.test.mjs",
+          "production/backend/tests/investor-read.postgres.test.mjs",
+          "production/backend/tests/investor-read.test.mjs",
+          "production/backend/tests/listings.test.mjs",
+          "production/backend/tests/local-worker-service.test.mjs",
+          "production/backend/tests/manual-payouts.test.mjs",
+          "production/backend/tests/notification-inbox-projection.test.mjs",
+          "production/backend/tests/notification-templates.test.mjs",
+          "production/backend/tests/outbox-loop.test.mjs",
+          "production/backend/tests/outbox-worker.test.mjs",
+          "production/backend/tests/payment-reconciliation-contract.test.mjs",
+          "production/backend/tests/restricted-admin-iam-matrix.test.mjs",
+          "production/backend/tests/restricted-financial-command-outcomes.test.mjs",
+          "production/backend/tests/restricted-withdrawal-fence.test.mjs",
+          "production/backend/tests/restricted-worker-login.test.mjs",
+          "production/backend/tests/runtime-privileges.test.mjs",
+          "production/backend/tests/settlement-v11-general-financial-approval.test.mjs",
+          "production/backend/tests/staff-notification-inbox-projection.test.mjs",
+          "production/backend/tests/step-operations-restricted.test.mjs",
+          "production/backend/tests/step-operations.test.mjs",
+          "production/backend/tests/worker-runtime.test.mjs",
+          "production/backend/workstreams/B01.md",
+          "production/backend/workstreams/MIGRATION-RESERVATIONS.md",
+          "production/backend/workstreams/evidence/B01-RETAINED-MIGRATION-INVENTORY.json",
+          "production/backend/workstreams/evidence/B01-STAGING-APPLIED-HISTORY.json"
+        ]
+      },
+      {
+        "pr": 153,
+        "paths": [
+          "production/local/README.md",
+          "production/local/identity.mjs",
+          "production/local/investor-proxy.mjs",
+          "production/local/journey.mjs",
+          "production/local/journey.sql",
+          "production/local/start.sh"
+        ]
+      },
+      {
+        "pr": 154,
+        "paths": [
+          "AGENTS.md",
+          "CLAUDE.md",
+          "PROJECT_CONTEXT.md",
+          "TASKS.md",
+          "docs/production/specifications/iam/STAFF_OPERATIONS.md",
+          "docs/production/specifications/onboarding/DEAL_BROKER_EXPOSURE.md",
+          "production/admin/README.md",
+          "production/admin/TASKS.md",
+          "production/admin/docs/ADM-006-IMPLEMENTATION.md",
+          "production/admin/docs/GROUP-01-RECONCILIATION.md",
+          "production/admin/docs/reviewer-guide.md",
+          "production/admin/docs/uat-scenarios.md",
+          "production/admin/src/api/endpoints.ts",
+          "production/admin/workstreams/api-tooling/TASKS.md",
+          "production/admin/workstreams/audit-notifications/TASKS.md",
+          "production/admin/workstreams/configuration/TASKS.md",
+          "production/admin/workstreams/deal-broker/TASKS.md",
+          "production/admin/workstreams/iam/TASKS.md",
+          "production/admin/workstreams/kyc/TASKS.md",
+          "production/admin/workstreams/listings/TASKS.md",
+          "production/admin/workstreams/operations/TASKS.md",
+          "production/admin/workstreams/review-queue/TASKS.md",
+          "production/admin/workstreams/treasury/TASKS.md",
+          "production/deal_broker/TASKS.md",
+          "production/deal_broker/workstreams/01-auth/TASKS.md",
+          "production/deal_broker/workstreams/02-onboarding/TASKS.md",
+          "production/deal_broker/workstreams/03-listings/TASKS.md",
+          "production/deal_broker/workstreams/04-planning/TASKS.md",
+          "production/deal_broker/workstreams/05-approvals/TASKS.md",
+          "production/deal_broker/workstreams/06-funding/TASKS.md",
+          "production/deal_broker/workstreams/07-operations/TASKS.md",
+          "production/investor/COMPLETION_PLAN.md",
+          "production/investor/TASKS.md"
+        ]
+      },
+      {
+        "pr": 155,
+        "paths": [
+          "database/migrations/215_investor_notification_inbox_consistency.sql",
+          "database/tests/071_investor_inbox_smoke.sql",
+          "database/tests/074_outbox_worker_smoke.sql",
+          "database/tests/079_worker_queue_isolation_smoke.sql",
+          "database/tests/084_worker_financial_notice_smoke.sql",
+          "production/backend/src/admin-audit-inbox.ts",
+          "production/backend/src/domain-notice-worker.ts",
+          "production/backend/src/external-notification-port.ts",
+          "production/backend/src/financial-notice-worker.ts",
+          "production/backend/src/local-worker-service.ts",
+          "production/backend/src/notifications.ts",
+          "production/backend/src/outbox-loop.ts",
+          "production/backend/src/outbox-worker.ts",
+          "production/backend/src/worker-runtime.ts",
+          "production/backend/tests/domain-notice-worker.test.mjs",
+          "production/backend/tests/financial-notice-worker.test.mjs",
+          "production/backend/tests/local-worker-service.test.mjs",
+          "production/backend/tests/notification-inbox-projection.test.mjs",
+          "production/backend/tests/notification-templates.test.mjs",
+          "production/backend/tests/outbox-loop.test.mjs",
+          "production/backend/tests/outbox-worker.test.mjs",
+          "production/backend/tests/restricted-worker-login.test.mjs",
+          "production/backend/tests/staff-notification-inbox-projection.test.mjs",
+          "production/backend/tests/worker-runtime.test.mjs",
+          "production/backend/workstreams/A06.md"
+        ]
+      },
+      {
+        "pr": 156,
+        "paths": [
+          ".github/workflows/investor-native-smoke.yml",
+          ".github/workflows/production-deal-broker.yml",
+          ".github/workflows/production-investor.yml",
+          "docs/development/CI_POLICY_V2.md"
+        ]
+      },
+      {
+        "pr": 158,
+        "paths": [
+          "production/backend/src/a07-wallet-statement-export.ts",
+          "production/backend/src/a07-wallet-statement-pdf.ts",
+          "production/backend/src/a07-wallet-statement.ts",
+          "production/backend/src/listing-activity-report.ts",
+          "production/backend/src/operational-activity-reports.ts",
+          "production/backend/tests/a07-listing-export-integrity.test.mjs",
+          "production/backend/tests/a07-treasury-export-integrity.test.mjs",
+          "production/backend/tests/a07-wallet-statement-export.test.mjs",
+          "production/backend/tests/a07-wallet-statement-pdf.test.mjs",
+          "production/backend/tests/a07-wallet-statement.test.mjs"
+        ]
+      },
+      {
+        "pr": 159,
+        "paths": [
+          "database/a09_cross_cluster_restore.py",
+          "database/test_a09_cross_cluster_restore.py",
+          "production/backend/src/readiness-probe.ts",
+          "production/backend/src/request-telemetry.ts",
+          "production/backend/tests/a09-readiness-deadline.test.mjs",
+          "production/backend/tests/request-telemetry.test.mjs"
+        ]
+      },
+      {
+        "pr": 160,
+        "paths": [
+          "production/backend/docs/A08_EXCEPTIONAL_RECOVERY_CONTRACT_PROPOSAL.md",
+          "production/backend/src/amendments.ts",
+          "production/backend/tests/a08-resale-receipt.test.mjs",
+          "production/backend/tests/restricted-amendments.test.mjs"
+        ]
+      },
+      {
+        "pr": 161,
+        "paths": [
+          "production/backend/workstreams/A10-RETAINED-EVIDENCE.md",
+          "production/backend/workstreams/A10.md",
+          "production/backend/workstreams/a10_tools/ibd-checkpoint.json",
+          "production/backend/workstreams/a10_tools/inventory.py",
+          "production/backend/workstreams/a10_tools/reconcile.py",
+          "production/backend/workstreams/a10_tools/registers.py",
+          "production/backend/workstreams/a10_tools/test_inventory.py",
+          "production/backend/workstreams/a10_tools/test_reconcile.py",
+          "production/backend/workstreams/a10_tools/test_registers.py",
+          "production/backend/workstreams/a10_tools/writers-01.json",
+          "production/backend/workstreams/a10_tools/writers-02.json",
+          "production/backend/workstreams/a10_tools/writers-03.json"
+        ]
+      }
+    ]
+  }
+}

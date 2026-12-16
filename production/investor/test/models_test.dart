@@ -90,6 +90,31 @@ void main() {
     expect(funding.remainingCents, '1500000');
   });
 
+  test('shareholder disclosures are anonymous, exact and consistent', () {
+    final fields = <String, dynamic>{
+      'shareholder_listing': true,
+      'deposit_waived': true,
+      'stand_in_cents': '20000',
+      'stand_in_bps': 2000,
+      'shareholder_share_bps': 7500,
+      'reserve_share_bps': 2500,
+      'buyer_party_id': 'private-party',
+      'waiver_authorized_by': 'private-staff',
+    };
+    final terms = ShareholderDisclosure.fromJson(fields);
+    expect(terms.isShareholderListing, isTrue);
+    expect(terms.depositWaived, isTrue);
+    expect(terms.standInCents, '20000');
+    expect(terms.standInBps, 2000);
+    expect(terms.shareholderShareBps, 7500);
+    expect(terms.reserveShareBps, 2500);
+    expect(ShareholderDisclosure.fromJson({}).isShareholderListing, isFalse);
+    expect(() => ShareholderDisclosure.fromJson({...fields, 'stand_in_cents': 20000}), throwsFormatException);
+    expect(() => ShareholderDisclosure.fromJson({...fields, 'reserve_share_bps': 2000}), throwsFormatException);
+    expect(() => ShareholderDisclosure.fromJson({...fields, 'shareholder_listing': false}), throwsFormatException);
+    expect(() => ShareholderDisclosure.fromJson({...fields, 'stand_in_cents': null}), throwsFormatException);
+  });
+
   test('reads the wallet and one transaction line', () {
     final wallet = WalletSnapshot.fromJson({
       'currency': 'USD',
@@ -116,6 +141,26 @@ void main() {
     });
     expect(page.items.single.amountCents, '-250');
     expect(page.nextCursor, isNull);
+  });
+
+  test('wallet rejects unsupported currency and negative balances or holds', () {
+    final valid = <String, dynamic>{
+      'currency': 'USD',
+      'walletBalanceCents': '9007199254740993',
+      'withdrawalHoldCents': '100',
+      'complianceHoldCents': '0',
+      'withdrawalRestricted': false,
+      'financialExecutionEnabled': false,
+    };
+    expect(WalletSnapshot.fromJson(valid).walletBalanceCents, '9007199254740993');
+    expect(() => WalletSnapshot.fromJson({...valid, 'currency': 'EUR'}),
+        throwsFormatException);
+    for (final field in ['walletBalanceCents', 'withdrawalHoldCents', 'complianceHoldCents']) {
+      expect(() => WalletSnapshot.fromJson({...valid, field: '-1'}),
+          throwsFormatException, reason: field);
+    }
+    expect(WalletSnapshot.fromJson({...valid, 'walletBalanceCents': '0'})
+        .walletBalanceCents, '0');
   });
 
   test('rejects a cent amount sent as a JSON number', () {

@@ -1,0 +1,2 @@
+# Iteration 8
+Provider recovery now requires current consent and unchanged destination, then authoritative lookup of the durable notification identity. Unknown outcomes never trigger a second send; confirmed acceptance is reused. Worker startup rejects public schema/routine ownership and raw sequence privileges in addition to existing protections. No actual consent store, external queue, provider credentials or send activation. Consent, destination registration, durable attempt state and provider-specific finality require reviewed integration. Tests authored, not executed.

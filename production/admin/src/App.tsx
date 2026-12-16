@@ -1,6 +1,10 @@
-import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router';
+import { useEffect, useState } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { ApiError } from './api/client';
+import { DraftOwnerContext } from './lib/draft';
+import { BrowserRouter, Link, Route, Routes } from 'react-router';
 import { useAuth } from './auth/auth';
-import { Layout } from './components/Layout';
+import { AdminLanding, Layout } from './components/Layout';
 import { Loading, Page } from './components/ui';
 import { ApprovalsPage } from './pages/ApprovalsPage';
 import { KycReviewPage } from './pages/KycReviewPage';
@@ -9,8 +13,31 @@ import { ListingReviewPage } from './pages/ListingReviewPage';
 import { ListingsPage } from './pages/ListingsPage';
 import { LoginPage } from './pages/LoginPage';
 import { ManagerReviewPage } from './pages/ManagerReviewPage';
+import { RejectedRegistrationsPage } from './pages/RejectedRegistrationsPage';
+import { ShareholdersPage } from './pages/ShareholdersPage';
+import { SalesProceedsPage } from './pages/SalesProceedsPage';
+import { OverrunPage } from './pages/OverrunPage';
+import { TreasuryPage } from './pages/TreasuryPage';
 import { SettingsPage } from './pages/SettingsPage';
+import {ManualTopupsPage} from './pages/ManualTopupsPage';
+import {BankAccountsPage} from './pages/BankAccountsPage';
+import {StaffDirectoryPage} from './pages/StaffDirectoryPage';
+import {DealBrokersPage} from './pages/DealBrokersPage';
+import {AuditLogPage} from './pages/AuditLogPage';
+import {StaffNotificationsPage} from './pages/StaffNotificationsPage';
 
+// A fresh cache for each mounted authorized session; never share prior staff data.
+function StaffSession({owner}:{owner:string}){
+ const {refresh}=useAuth();
+ // Re-read server permissions when returning to the workspace; never infer them from the UI.
+ useEffect(()=>{
+  const onFocus=()=>{if(document.visibilityState==='visible')void refresh();};
+  window.addEventListener('focus',onFocus);
+  return ()=>window.removeEventListener('focus',onFocus);
+ },[refresh]);
+ const [client]=useState(()=>new QueryClient({defaultOptions:{queries:{staleTime:15000,refetchOnWindowFocus:true,retry:(count,e)=>!(e instanceof ApiError&&e.status<500)&&count<2},mutations:{retry:false}}}));
+ return <DraftOwnerContext.Provider value={owner}><QueryClientProvider client={client}><Layout /></QueryClientProvider></DraftOwnerContext.Provider>;
+}
 function Protected() {
   const { state } = useAuth();
   if (state.status === 'loading') {
@@ -21,14 +48,16 @@ function Protected() {
     );
   }
   if (state.status === 'signedOut') return <LoginPage />;
-  return <Layout />;
+  // Discard cached protected data when the server reports a changed access scope.
+  const accessScope=JSON.stringify([state.me.id,[...state.me.permissions].sort(),state.me.canReopenRegistrations===true]);
+  return <StaffSession key={accessScope} owner={state.me.id} />;
 }
 
 function NotFound() {
   return (
     <Page title="Page not found">
       <p>
-        <Link to="/approvals">Go to the review queue</Link>
+        <Link to="/">Go to your Admin workspace</Link>
       </p>
     </Page>
   );
@@ -39,14 +68,25 @@ export function App() {
     <BrowserRouter>
       <Routes>
         <Route element={<Protected />}>
-          <Route index element={<Navigate to="/approvals" replace />} />
+          <Route index element={<AdminLanding />} />
           <Route path="approvals" element={<ApprovalsPage />} />
           <Route path="kyc/:id" element={<KycReviewPage />} />
           <Route path="deal-broker-registrations/:id" element={<ManagerReviewPage />} />
           <Route path="listing-reviews/:id" element={<ListingReviewPage />} />
           <Route path="listings" element={<ListingsPage />} />
           <Route path="listings/:id" element={<ListingDetailPage />} />
+          <Route path="rejected-registrations" element={<RejectedRegistrationsPage />} />
+          <Route path="shareholders" element={<ShareholdersPage />} />
+          <Route path="sales-proceeds" element={<SalesProceedsPage />} />
+          <Route path="overrun" element={<OverrunPage />} />
+          <Route path="treasury" element={<TreasuryPage />} />
+          <Route path="manual-topups" element={<ManualTopupsPage />} />
+          <Route path="bank-accounts" element={<BankAccountsPage />} />
           <Route path="settings" element={<SettingsPage />} />
+          <Route path="staff-directory" element={<StaffDirectoryPage />} />
+          <Route path="deal-brokers" element={<DealBrokersPage />} />
+          <Route path="audit-log" element={<AuditLogPage />} />
+          <Route path="notifications" element={<StaffNotificationsPage />} />
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>
