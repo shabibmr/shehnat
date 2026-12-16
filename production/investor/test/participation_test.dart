@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'information_assertions.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shehnat_investor/app.dart';
 import 'package:shehnat_investor/participation/submission.dart';
@@ -161,7 +162,7 @@ void main() {
       expect(posted.queryParameters['statement'], 'posted');
       expect(find.text('Posted settlement summary'), findsOneWidget);
       expect(find.text('No posted settlements'), findsWidgets);
-      expect(find.text('Posted capital · \$0.00'), findsNothing);
+      expect(find.text('Posted capital'), findsNothing);
     },
   );
 
@@ -196,10 +197,7 @@ void main() {
       await tester.pumpAndSettle();
       await reveal(tester, find.text('Collection status · Fully paid'));
       expect(find.text('Collection closed · No'), findsOneWidget);
-      expect(
-        find.text('Recorded shipment receipts · \$90071992547409.93'),
-        findsOneWidget,
-      );
+      expectMetric(tester, 'Recorded shipment receipts', r'$90071992547409.93', count: 1);
       expect(
         find.text(
           'Shipment-wide collection only; this is not your settlement or personal return.',
@@ -247,10 +245,7 @@ void main() {
       await tester.pumpAndSettle();
       await reveal(tester, find.text('Collection status · Written off'));
       expect(find.text('Collection closed · Yes'), findsOneWidget);
-      expect(
-        find.text('Recorded shipment receipts · \$0.00'),
-        findsOneWidget,
-      );
+      expectMetric(tester, 'Recorded shipment receipts', r'$0.00', count: 1);
       expect(find.textContaining('Confirmed shipment invoice'), findsNothing);
       expect(
         find.textContaining('Outstanding shipment collection'),
@@ -384,7 +379,7 @@ void main() {
       expect(f.portfolioQueries.any((q) => q['offset'] == '1'), isTrue);
       await reveal(tester, find.text('Second shipment'));
       await reveal(tester, find.text('Posted settlement'));
-      expect(find.text('Profit / loss · -\$1.01'), findsOneWidget);
+      expectMetric(tester, 'Profit / loss', r'-$1.01', count: 1);
       router.go('/portfolio/$fixtureListingId');
       await tester.pumpAndSettle();
       await reveal(tester, find.text('Shipment progress'));

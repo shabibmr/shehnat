@@ -35,4 +35,19 @@ extension InvestorInformationStrings on InvestorStrings {
   String get infoPostedProfitLoss => 'Posted profit / loss';
   String get infoPostedAllocations => 'Posted allocations';
   String infoOperationalCompletion(String date) => 'Operational completion · $date';
+  String get infoAccountHoldings => 'Account holdings';
+  String get infoLoadedHoldings => 'Holdings shown';
+  String get infoCancelledOtherHoldings => 'Cancelled and other listing statuses';
+  String get infoCapital => 'Capital';
+  String get infoProfitLoss => 'Profit / loss';
+  String get infoContributed => 'Contributed';
+  String get infoExpectedShipmentSale => 'Expected shipment sale';
+  String get infoConfirmedShipmentInvoice => 'Confirmed shipment invoice';
+  String get infoRecordedShipmentReceipts => 'Recorded shipment receipts';
+  String get infoApprovedShipmentShortfall => 'Approved shipment shortfall';
+  String get infoOutstandingShipmentCollection => 'Outstanding shipment collection';
+  String get infoShipmentCollection => 'Shipment collection';
+  String get infoOperationalAmounts => 'Shipment-wide recorded amounts';
+  String get infoVisibleHoldings => 'Holdings matching this filter';
+  String infoVisibleCount(int visible, int loaded) => '$visible of $loaded loaded holdings';
 }

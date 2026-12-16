@@ -90,11 +90,14 @@ class PostedSettlementView extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    ShehnatFact(copy.recordedPayoutUsd(usdAmountFromCents(row.payoutCents)), emphasis: true),
-                    const SizedBox(height: 8),
-                    ShehnatDataGrid(maxColumns: 2, children: [
-                      ShehnatFact(copy.capitalUsd(usdAmountFromCents(row.capitalCents))),
-                      ShehnatFact(copy.profitLossUsd(usdAmountFromCents(row.profitLossCents))),
+                    ShehnatMetricGroup(maxColumns: 1, items: [
+                      ShehnatDisplayValue(copy.infoRecordedPayout, usdFromCents(row.payoutCents),
+                        numeric: true, total: true),
+                    ]),
+                    const Divider(),
+                    ShehnatMetricGroup(maxColumns: 2, items: [
+                      ShehnatDisplayValue(copy.infoCapital, usdFromCents(row.capitalCents), numeric: true),
+                      ShehnatDisplayValue(copy.infoProfitLoss, usdFromCents(row.profitLossCents), numeric: true),
                     ]),
                     const SizedBox(height: ShehnatSpace.space1),
                     Text(row.postedAt, style: Theme.of(context).textTheme.bodySmall),

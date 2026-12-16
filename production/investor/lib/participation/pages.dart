@@ -165,12 +165,12 @@ class JourneyPage extends StatelessWidget {
     body: InvestorContent(
       storageKey: ValueKey('$id:$title'),
       layout: switch (id) {
-        'DASH-01' || 'SHP-01' => InvestorPageLayout.dashboard,
-        'SHP-03' => InvestorPageLayout.detail,
+        'DASH-01' || 'SHP-01' || 'INV-01' => InvestorPageLayout.dashboard,
+        'SHP-03' || 'INV-03' => InvestorPageLayout.detail,
         'SHP-11' => InvestorPageLayout.detailedForm,
         _ => InvestorPageLayout.legacy,
       },
-      maxWidth: const {'INV-01', 'WAL-01'}.contains(id) ? 1120 : null,
+      maxWidth: id == 'WAL-01' ? 1120 : null,
       child: illustration == null ? child : Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1374,17 +1374,17 @@ class PortfolioPage extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              InvestorStrings.of(c).contributedUsd(_amount(h.contributedCents)),
-                            ),
-                            Text(
-                              InvestorStrings.of(c)
-                                  .portfolioRefunded(_amount(h.refundedCents)),
-                            ),
-                            Text(
-                              InvestorStrings.of(c)
-                                  .portfolioNet(_amount(h.netContributedCents)),
-                            ),
+                            ShehnatMetricGroup(maxColumns: 1, items: [
+                              ShehnatDisplayValue(InvestorStrings.of(c).infoNetCapital,
+                                usdFromCents(h.netContributedCents), numeric: true, total: true),
+                            ]),
+                            const Divider(),
+                            ShehnatMetricGroup(maxColumns: 2, items: [
+                              ShehnatDisplayValue(InvestorStrings.of(c).infoContributed,
+                                usdFromCents(h.contributedCents), numeric: true),
+                              ShehnatDisplayValue(InvestorStrings.of(c).recordedRefunds,
+                                usdFromCents(h.refundedCents), numeric: true),
+                            ]),
                             const SizedBox(height: 8),
                             Text(InvestorStrings.of(c).listingStatus(h.status)),
                             Text(InvestorStrings.of(c).shipmentStage('${h.stage}')),
@@ -1462,26 +1462,23 @@ class ShipmentCollectionView extends StatelessWidget {
         const SizedBox(height: 12),
         Text(InvestorStrings.of(context).collectionStatus(value.label)),
         Text(InvestorStrings.of(context).collectionClosed(value.closed ? InvestorStrings.of(context).yes : InvestorStrings.of(context).no)),
-        if (value.expectedSaleCents != null)
-          Text(
-            InvestorStrings.of(context).expectedShipmentSaleUsd(_amount(value.expectedSaleCents!)),
-          ),
-        if (value.invoiceAmountCents != null)
-          Text(
-            InvestorStrings.of(context).confirmedShipmentInvoiceUsd(_amount(value.invoiceAmountCents!)),
-          ),
-        if (value.receivedCents != null)
-          Text(
-            InvestorStrings.of(context).recordedShipmentReceiptsUsd(_amount(value.receivedCents!)),
-          ),
-        if (value.approvedShortfallCents != null)
-          Text(
-            InvestorStrings.of(context).approvedShipmentShortfallUsd(_amount(value.approvedShortfallCents!)),
-          ),
-        if (value.outstandingCents != null)
-          Text(
-            InvestorStrings.of(context).outstandingShipmentCollectionUsd(_amount(value.outstandingCents!)),
-          ),
+        ShehnatMetricGroup(maxColumns: 2, items: [
+          if (value.expectedSaleCents != null)
+            ShehnatDisplayValue(InvestorStrings.of(context).infoExpectedShipmentSale,
+              usdFromCents(value.expectedSaleCents!), numeric: true),
+          if (value.invoiceAmountCents != null)
+            ShehnatDisplayValue(InvestorStrings.of(context).infoConfirmedShipmentInvoice,
+              usdFromCents(value.invoiceAmountCents!), numeric: true),
+          if (value.receivedCents != null)
+            ShehnatDisplayValue(InvestorStrings.of(context).infoRecordedShipmentReceipts,
+              usdFromCents(value.receivedCents!), numeric: true),
+          if (value.approvedShortfallCents != null)
+            ShehnatDisplayValue(InvestorStrings.of(context).infoApprovedShipmentShortfall,
+              usdFromCents(value.approvedShortfallCents!), numeric: true),
+          if (value.outstandingCents != null)
+            ShehnatDisplayValue(InvestorStrings.of(context).infoOutstandingShipmentCollection,
+              usdFromCents(value.outstandingCents!), numeric: true),
+        ]),
         ShehnatCallout(
           message: InvestorStrings.of(context).shipmentWideCollectionOnlyThis,
         ),
@@ -1528,41 +1525,44 @@ class InvestmentDetailPage extends StatelessWidget {
                 if (h.versionId != null)
                   SelectableText(InvestorStrings.of(c).holdingRevision('${h.versionId}')),
                 _gap,
-                InvestorLedgerKpi(
-                  label: InvestorStrings.of(c).totalContributed,
-                  cents: h.contributedCents,
-                  currency: 'USD',
-                  asOf: h.lastContributionAt,
-                  timestampLabel: InvestorStrings.of(c).lastContribution,
-                  source: InvestorStrings.of(c).yourRecordedContributions,
-                  signature: true,
-                  illustration: ShehnatArt.portfolio,
+                ShehnatSummaryCard(
+                  title: InvestorStrings.of(c).yourContributionRecords,
+                  primary: ShehnatDisplayValue(InvestorStrings.of(c).infoNetCapital,
+                    usdFromCents(h.netContributedCents), numeric: true),
+                  metrics: [
+                    ShehnatDisplayValue(InvestorStrings.of(c).totalContributed,
+                      usdFromCents(h.contributedCents), numeric: true),
+                    ShehnatDisplayValue(InvestorStrings.of(c).recordedRefunds,
+                      usdFromCents(h.refundedCents), numeric: true),
+                  ],
+                  metadata: [
+                    InvestorStrings.of(c).yourRecordedContributions,
+                    h.lastContributionAt == null
+                        ? InvestorStrings.of(c).timestampUnavailable
+                        : '${InvestorStrings.of(c).lastContribution}: ${h.lastContributionAt}',
+                    InvestorStrings.of(c).portfolioScope,
+                  ],
                 ),
                 _gap,
-                InvestorLedgerRow(
-                  label: InvestorStrings.of(c).recordedRefunds,
-                  cents: h.refundedCents,
-                  currency: 'USD',
-                  source: InvestorStrings.of(c).yourContributionRecords,
-                ),
                 Text(InvestorStrings.of(c).shipmentStage('${h.stage}')),
                 _gap,
                 if (json.hasMore)
                   ShehnatCallout(
                     message: InvestorStrings.of(c).moreContributionReferencesAreAvailable,
                   ),
-                for (final row in contributions)
-                  ShehnatPanel(
-                    title: InvestorStrings.of(c).usdAmount(_amount(row.amountCents)),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(row.createdAt),
-                        SelectableText(InvestorStrings.of(c).contribution(row.id)),
-                        SelectableText(InvestorStrings.of(c).ledgerReference(row.journalId)),
-                      ],
-                    ),
-                  ),
+                ShehnatPanel(title: InvestorStrings.of(c).yourRecordedContributions,
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    for (final row in contributions) ...[
+                      ShehnatTransactionTile(
+                        title: InvestorStrings.of(c).infoContributed,
+                        amount: usdFromCents(row.amountCents),
+                        timestamp: row.createdAt,
+                        reference: InvestorStrings.of(c).contribution(row.id),
+                      ),
+                      SelectableText(InvestorStrings.of(c).ledgerReference(row.journalId)),
+                      const Divider(),
+                    ],
+                  ])),
                 _gap,
                 ShehnatCallout(
                   message: InvestorStrings.of(c).contributionsAndRefundsAreRecorded,
@@ -1578,7 +1578,7 @@ class InvestmentDetailPage extends StatelessWidget {
           },
         ),
         _gap,
-        ShehnatHeading(InvestorStrings.of(c).shipmentProgress),
+        ShehnatSectionHeader(title: InvestorStrings.of(c).shipmentProgress),
         InvestorReadView(
           bloc: c.watch<FinancialScope>().progress(
             listingId,
@@ -1633,12 +1633,13 @@ class InvestmentDetailPage extends StatelessWidget {
                     ],
                   ),
                 ),
-                Text(
-                  InvestorStrings.of(c).recordedPaidExpensesUsd(_amount(progress.paidExpenseCents)),
-                ),
-                Text(
-                  InvestorStrings.of(c).recordedReceivedSalesUsd(_amount(progress.receivedSaleCents)),
-                ),
+                ShehnatPanel(title: InvestorStrings.of(c).infoOperationalAmounts,
+                  child: ShehnatMetricGroup(maxColumns: 2, items: [
+                    ShehnatDisplayValue(InvestorStrings.of(c).infoPaidExpenses,
+                      usdFromCents(progress.paidExpenseCents), numeric: true),
+                    ShehnatDisplayValue(InvestorStrings.of(c).infoReceivedSales,
+                      usdFromCents(progress.receivedSaleCents), numeric: true),
+                  ])),
                 ShehnatCallout(
                   message: InvestorStrings.of(c).shipmentWideOperationalAmountsAre,
                 ),
@@ -1665,13 +1666,13 @@ class InvestmentDetailPage extends StatelessWidget {
                           if (shipment.milestones.isEmpty)
                             Text(InvestorStrings.of(c).noMilestones)
                           else
-                            for (final milestone in shipment.milestones)
-                              Text(
-                                InvestorStrings.of(c).milestone(
-                                  milestone.stage,
-                                  milestone.recordedAt,
+                            ShehnatTimeline(steps: [
+                              for (final milestone in shipment.milestones)
+                                ShehnatMilestone(
+                                  title: InvestorStrings.of(c).milestone(milestone.stage, milestone.recordedAt),
+                                  state: ShehnatStepState.done,
                                 ),
-                              ),
+                            ]),
                           ShipmentCollectionView(
                             collection: shipment.collection,
                           ),

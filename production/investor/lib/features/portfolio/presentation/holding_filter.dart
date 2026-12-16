@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
+import 'package:shehnat_investor/l10n/information_strings.dart';
 import 'package:shehnat_investor/participation/data.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
 
@@ -32,10 +33,8 @@ class HoldingFilter extends StatelessWidget {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                copy.listingFilter,
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
+              ShehnatSectionHeader(title: copy.listingFilter),
+              const SizedBox(height: ShehnatSpace.space1),
               Wrap(
                 spacing: 8,
                 runSpacing: 4,
@@ -54,7 +53,22 @@ class HoldingFilter extends StatelessWidget {
               if (portfolio.hasMore)
                 ShehnatCallout(message: copy.loadedHoldingsOnly),
               if (visible.isEmpty) ShehnatEmptyState(title: copy.noMatchingHoldings, illustration: ShehnatArt.portfolio),
-              for (final holding in visible) tile(holding),
+              if (visible.isNotEmpty) ...[
+                ShehnatSectionHeader(title: copy.infoVisibleHoldings),
+                Text(copy.infoVisibleCount(visible.length, portfolio.items.length)),
+                const SizedBox(height: ShehnatSpace.space1),
+                LayoutBuilder(builder: (context, box) {
+                  final columns = box.maxWidth >= 860 &&
+                    MediaQuery.textScalerOf(context).scale(16) <= 22 ? 2 : 1;
+                  final width = (box.maxWidth - (columns - 1) * ShehnatSpace.space2) / columns;
+                  return Wrap(spacing: ShehnatSpace.space2, runSpacing: ShehnatSpace.space1,
+                    children: [
+                      for (final holding in visible)
+                        SizedBox(key: ValueKey((holding.id, holding.versionId)),
+                          width: width, child: tile(holding)),
+                    ]);
+                }),
+              ],
             ],
           );
         },

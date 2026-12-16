@@ -8,7 +8,7 @@ Baseline: manual-test e27e1a5acf23218d2e8287c20691a8737ac7b436. Scope is additiv
 | UI-01 | Typed display values, grouped metrics, details, financial rows, event/receipt presentation, layout modes, compatibility and tests | 9a5c040: analysis, 562 Flutter tests, 14 browser tests, Web passed; Android/iOS passed; screenshot capture failed |
 | UI-02 | Home and account-wide/loaded portfolio summaries | Candidate: dashboard layout, wallet/hold composition, typed portfolio and settlement metrics, actions and account activity; exact-head acceptance pending |
 | UI-03 | Shipments, detail, funding, participation review and outcome | Candidate: semantic opportunity cards, route/funding/terms/operations, review and verified receipt; exact-head acceptance pending |
-| UI-04 | Portfolio, investment details, posted settlements and historical versions | Pending |
+| UI-04 | Portfolio, investment details, posted settlements and historical versions | Candidate: semantic summaries, responsive holdings, recorded contribution references, operational timeline and settlement detail metrics |
 | UI-05 | Wallet, statement, top-up, bank instructions, withdrawal and receipts | Pending |
 | UI-06 | Equity, capital and Treasury distribution history | Pending |
 | UI-07 | Profile, bank accounts, KYC and registration | Pending |
@@ -68,3 +68,9 @@ Baseline run 49780543571: analysis, widget tests, browser lock test, Web, Androi
 
 ### Confirmed UI-02 CI failures and corrective candidate
 Exact-head dc89baa, run 49786868091, job 153386552060: analysis passed; Flutter 556 passed / 6 failed (localization guard, operational completion text, posted statement presentation and three dashboard metric assertions). Browser/Web/visual steps were not reached. Corrective code moves new copy to the Investor locale boundary and assertions verify exact label/value association, retained warning and history conflict hiding. UI-03 operational projection assertions retain both separately scoped expected margins. No claim of a successful rerun; verify exact new HEAD. Full visual acceptance remains open. No changes to localization guard itself.
+
+## UI-04 candidate and integration boundary
+- Account-wide versus loaded summary preserved with exact BigInt net capital; filtering never changes account totals. Holding cards remain keyed by listing and version, with existing status query, pagination and navigation. Detail uses historical version in both reads and refresh, exact capital/refunds and actual contribution/journal references.
+- Recorded shipment milestones only (no invented future milestones), optional collection values remain omitted when missing, recorded shipment-wide amounts are not personal payouts. Settlement history remains hidden on conflict, signed profit/loss and posted capital remain distinct from payout. Regression assertions cover huge exact-cent totals, filtered scope, optional collection values and statement conflict.
+- PR #188 at a70c5565 now rewrites Home, including session-bound HomeNextAction, HomeWalletOverview, HomePostedOverview, active holding history reads and notice. Shared pages.dart conflict is substantial; this candidate intentionally leaves its Home edits untouched. Integration must preserve both semantic summaries and new session/eligibility guards, version-scoped active reads, notice and navigation, reconcile its tests and keep both branches. No merge performed.
+- UI-02 dc89baa iOS passed; Android still running at last observation. UI-03 exact-head run 49788283562 pending at inspection. No screenshot artifacts available; UI-01–03 visual acceptance remains open. This group is a source candidate, not acceptance.

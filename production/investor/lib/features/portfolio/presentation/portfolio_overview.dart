@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
+import 'package:shehnat_investor/l10n/information_strings.dart';
 import 'package:shehnat_investor/money.dart';
 import 'package:shehnat_investor/participation/data.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
@@ -17,31 +18,31 @@ class PortfolioOverview extends StatelessWidget {
     final refunds = summary?.refundedCents ?? portfolio.loadedRefundedCents;
     final net = (BigInt.parse(gross) - BigInt.parse(refunds)).toString();
     final counts = summary?.statusCounts;
-    final text = Theme.of(context).textTheme;
-    return ShehnatPanel(
-      title: summary == null ? copy.loadedPortfolioTitle : copy.accountPortfolioTitle,
-      illustration: ShehnatArt.portfolio,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ShehnatFact(copy.portfolioNet(usdAmountFromCents(net)), emphasis: true),
-          const SizedBox(height: ShehnatSpace.space1),
-          ShehnatDataGrid(maxColumns: 2, children: [
-            ShehnatFact(copy.portfolioGross(usdAmountFromCents(gross))),
-            ShehnatFact(copy.portfolioRefunded(usdAmountFromCents(refunds))),
-            if (summary != null) ShehnatFact(copy.accountHoldingCount(summary.holdingCount), separator: ': '),
-            if (counts != null) ...[
-              ShehnatFact(copy.activeHoldingCount(counts.live), separator: ': '),
-              ShehnatFact(copy.completedHoldingCount(counts.completed), separator: ': '),
-              ShehnatFact(copy.remainingStatusCount(counts.other), separator: ': '),
-            ],
-            ShehnatFact(copy.loadedHoldingCount(portfolio.items.length), separator: ': '),
-          ]),
-          const SizedBox(height: ShehnatSpace.space2),
-          if (summary == null) Text(copy.portfolioLoadedScope),
-          Text(copy.portfolioScope, style: text.bodySmall),
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      ShehnatSummaryCard(
+        title: summary == null ? copy.loadedPortfolioTitle : copy.accountPortfolioTitle,
+        primary: ShehnatDisplayValue(copy.infoNetCapital, usdFromCents(net), numeric: true),
+        metrics: [
+          ShehnatDisplayValue(copy.infoContributions, usdFromCents(gross), numeric: true),
+          ShehnatDisplayValue(copy.recordedRefunds, usdFromCents(refunds), numeric: true),
+        ],
+        metadata: [
+          if (summary == null) copy.portfolioLoadedScope,
+          copy.portfolioScope,
         ],
       ),
-    );
+      const SizedBox(height: ShehnatSpace.space2),
+      ShehnatPanel(title: copy.portfolio, child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (summary != null) Text(copy.accountHoldingCount(summary.holdingCount)),
+          if (counts != null) ShehnatMetricGroup(items: [
+            ShehnatDisplayValue(copy.infoActiveHoldings, counts.live, numeric: true),
+            ShehnatDisplayValue(copy.infoCompletedHoldings, counts.completed, numeric: true),
+            ShehnatDisplayValue(copy.infoCancelledOtherHoldings, counts.other, numeric: true),
+          ]),
+          Text(copy.loadedHoldingCount(portfolio.items.length)),
+        ],
+      )),
+    ]);
   }
 }

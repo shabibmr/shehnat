@@ -7,6 +7,8 @@ import 'package:shehnat_investor/features/portfolio/presentation/portfolio_overv
 import 'package:shehnat_investor/participation/data.dart';
 
 import 'participation_fixtures.dart';
+import 'information_assertions.dart';
+import 'package:shehnat_ui/shehnat_ui.dart';
 
 Map<String, dynamic> row(String revision, String status, String gross, String refund) => {
   ...holdingFixture(),
@@ -82,7 +84,11 @@ void main() {
     expect(find.text('Account-wide portfolio summary'), findsOneWidget);
     expect(find.text('Account holdings: 2'), findsOneWidget);
     expect(find.text('Holdings shown: 1'), findsOneWidget);
-    expect(find.text('Cancelled and other listing statuses: 1'), findsOneWidget);
+    expectMetric(tester, 'Cancelled and other listing statuses', '1', count: 1);
+    final card = tester.widget<ShehnatSummaryCard>(find.byType(ShehnatSummaryCard));
+    expect(card.primary.value, r'$90071992547458.91');
+    expectMetric(tester, 'Recorded contributions', r'$90071992547459.93', count: 1);
+    expectMetric(tester, 'Recorded refunds', r'$1.02', count: 1);
     expect(find.text('v1'), findsNothing);
     expect(ListingGroup.fromQuery('cancelled'), ListingGroup.cancelled);
     expect(ListingGroup.fromQuery('settled'), ListingGroup.all);
