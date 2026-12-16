@@ -1136,6 +1136,43 @@ Merged origin/main `67b95b16` into draft PR #131 at merge `85d608db`. Main alrea
 - `182_settlement_v11_atomic_execution.sql` → `209_settlement_v11_atomic_execution.sql` (blob `6e6572b509da791a8f7d9952f925286f720eafa1`)
 - `183_settlement_v11_scoped_writer_synchronization.sql` → `210_settlement_v11_scoped_writer_synchronization.sql` (blob `89a95064b1f926eb17ea1c4d57f0b8b7db767e4d`)
 
+## A-05 owner decisions recorded (2026-12-16)
+Owner decisions D1 to D18 for A-05 (settlement and financial engine) are recorded in [docs/production/settlement/A05-OWNER-DECISIONS.md](docs/production/settlement/A05-OWNER-DECISIONS.md). They answer the late-recovery, refund, retention, loss-beyond-capital, active-listing-transition and shareholder-floor policy approvals listed as outstanding in the BE-20 section above. The 2026-12-16 owner questionnaire (PR #168, `docs/production/OWNER_DECISIONS_20261216.md`) is newer: it updated D6 and superseded D11, D12 and D15. D11 (signed specification) and D13 (related-party documents and independent reviewer) are then recorded as handled by the owner outside the system, so no A-05 owner decision is open. Implementation steps are in [A05-COMPLETION-PLAN.md](docs/production/settlement/A05-COMPLETION-PLAN.md). Documentation only: no migration, deployment or gate change.
+
+## Backend code-status audit (2026-12-16)
+Source-level check of the open backend items above, against this branch (`a05-shs01`, 70 ahead and 67 behind main) and `origin/main`. It confirms an item exists in source, tests or migrations. It does not run tests and does not accept anything; no checkbox above is ticked on this basis. Per-workstream detail for A-05 is in `production/backend/workstreams/A05.md`.
+
+**Built (exists in code; CI and UAT acceptance still apply)**
+- Reject-final vs return-resubmittable (migrations 041, 042) and owner-only registration reopen with a reason (`POST /staff/registrations/:id/reopen`).
+- Deal Broker default exposure setting and owner override (044). Reviewer approval of registrations was not confirmed.
+- Reviewers list for an approval (`GET /staff/approvals/:id/reviewers`).
+- Shareholder administration, listing-review shareholder step, waiver assessment and waiver funding (053, 059, 063), with `shareholder_funding_enabled()`.
+- Owner master data: country restrictions, prohibited goods, categories (045).
+- Staff provisioning CLI (`scripts/staff-provision.mjs`, runbook, Postgres test).
+- Staff MFA required in production, staging-only exception; database TLS `verify-full` enforced. The server still binds `0.0.0.0` unless `LISTEN_HOST` is set.
+- Outbox worker with leases, attempt caps and queue-health metrics (110 to 139); reports, notification inbox, templates, legal-consent receipts.
+- Financial, source, lifecycle and unified reconciliation modules and tests.
+- Manual top-ups, payouts, reversals and review (153 to 161); payment-provider port and diagnostics (no provider chosen).
+- Settlement SQL 198 to 210: allocation candidates, correction evidence, recoverables, late recovery, post-settlement receipts, general approval, atomic `execute_v11_general_settlement`; SHS-04 approval (224; prefix 221 is withdrawal cancellation on main) with behavioral tests.
+- The manager draft test asserts 201 follows commit (`manager.test.mjs`).
+
+**Partly built**
+- Settlement execution: SQL executor exists, no HTTP route (only diagnostics are exposed).
+- Shareholder release gate: function exists; "false by default, true only in staging" setting not confirmed.
+- Staff response schemas: read contracts exist, full coverage not checked.
+- Dead-letter handling: attempt caps and queue metrics exist, no dedicated dead-letter state found.
+- Restricted-runtime verification: many `restricted-*.test.mjs` files exist, pass status not checked.
+
+**Not built**
+- SHS-05 shareholder atomic executor (new additive migration); SHS-01, 02, 03, 06, 07, 08, 10 only have groundwork.
+- Corrections and late recovery with real posted fixtures; BE-20-R1 to R5 (resale, reclassification, insurance, salvage, late recovery).
+- Payment provider, signed webhooks, wallet credit, external payout, chargebacks (BE-25).
+- Live OIDC and staff MFA (Identity Platform upgrade), dependency vulnerability scan, secret manager, production ClamAV.
+- Staging UAT, restore drills, production authorization, signed release.
+
+**Bookkeeping**
+- `main` already uses migrations 211, 213, 216, 218, 219, 220, 221 (withdrawal cancellation), 222 and 223. This branch adds 212, 217 and 224. The older note that 218 is a shared review in progress is out of date; 218 is the staff comment binding.
+
 ---
 
 ## Owner Decisions Register (2026-12-16)
