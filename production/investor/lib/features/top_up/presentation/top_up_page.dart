@@ -1,4 +1,6 @@
 import 'package:shehnat_investor/l10n/investor_strings.dart';
+import 'package:shehnat_investor/l10n/information_strings.dart';
+import 'package:shehnat_investor/widgets/investor_layout.dart';
 import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
@@ -91,6 +93,7 @@ class _TopUpView extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ScaffoldPage(
     screenId: 'WAL-02', illustration: ShehnatArt.addFunds,
+    layout: InvestorPageLayout.detailedForm,
     title: InvestorStrings.of(context).addFunds,
     purpose: InvestorStrings.of(context).aTransferRequestDoesNot,
     children: current()
@@ -143,7 +146,7 @@ class _TopUpView extends StatelessWidget {
                 context.go('/profile/bank-accounts');
               },
             ),
-            Text(InvestorStrings.of(context).paymentRequestHistory),
+            ShehnatSectionHeader(title: InvestorStrings.of(context).paymentRequestHistory),
             const SizedBox(height: 12),
             BlocBuilder<ReadBloc<TopUpHistory>, ReadState<TopUpHistory>>(
               builder: (context, state) => switch (state) {
@@ -168,22 +171,26 @@ class _TopUpView extends StatelessWidget {
                         Padding(
                           padding: const EdgeInsets.only(bottom: 12),
                           child: ShehnatPanel(
-                            title: usdFromCents(item.amountCents),
+                            title: InvestorStrings.of(context).infoRequestDetails,
                             illustration: ShehnatArt.addFunds,
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                ShehnatFact(InvestorStrings.of(context).recordedRequestStatus(item.status)), 
+                                ShehnatTransactionTile(
+                                  title: InvestorStrings.of(context).infoRequestAmount,
+                                  amount: usdFromCents(item.amountCents),
+                                  timestamp: item.createdAt,
+                                  status: Text(InvestorStrings.of(context).recordedRequestStatus(item.status)),
+                                ),
                                 Text(item.statusExplanation),
                                 if (item.paymentReference != null)
                                   SelectableText(
                                     InvestorStrings.of(context).transferReferenceLine('${item.paymentReference}'),
                                   ),
-                                ShehnatDataGrid(maxColumns: 2, children: [
-                                  ShehnatFact(item.createdAt),
-                                  if (item.expiresAt != null)
-                                    ShehnatFact(InvestorStrings.of(context).expires('${item.expiresAt}')),
-                                ]),
+                                if (item.expiresAt != null)
+                                  ShehnatMetricGroup(maxColumns: 1, items: [
+                                    ShehnatDisplayValue(InvestorStrings.of(context).infoExpiresAt, item.expiresAt!),
+                                  ]),
                                 SelectableText(InvestorStrings.of(context).request(item.id)),
                                 if (item.creditJournalId != null)
                                   SelectableText(
@@ -289,13 +296,17 @@ class _TransferRequest extends StatelessWidget {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              ShehnatDataGrid(maxColumns: 2, children: [
-                ShehnatFact(InvestorStrings.of(context).beneficiary(instructions.beneficiaryName), separator: ': '),
-                ShehnatFact(InvestorStrings.of(context).bank(instructions.bankName), separator: ': '),
-              ]),
-              SelectableText(InvestorStrings.of(context).account(instructions.accountNumber)),
-              if (instructions.swiftCode != null)
-                SelectableText(InvestorStrings.of(context).swift('${instructions.swiftCode}')),
+              ShehnatPanel(
+                title: InvestorStrings.of(context).infoBankInstructions,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Text(InvestorStrings.of(context).beneficiary(instructions.beneficiaryName)),
+                  Text(InvestorStrings.of(context).bank(instructions.bankName)),
+                  const Divider(),
+                  SelectableText(InvestorStrings.of(context).account(instructions.accountNumber)),
+                  if (instructions.swiftCode != null)
+                    SelectableText(InvestorStrings.of(context).swift('${instructions.swiftCode}')),
+                ]),
+              ),
               ShehnatCallout(
                 message: InvestorStrings.of(context).sendTheExactAmountFrom,
               ),
@@ -383,8 +394,15 @@ class _ReceiptPanel extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      ShehnatFact(usdFromCents(receipt.amountCents),emphasis:true),
-      SelectableText(InvestorStrings.of(context).transferReference(receipt.paymentReference)),
+      ShehnatReceiptCard(
+        title: InvestorStrings.of(context).infoRequestDetails,
+        amount: ShehnatDisplayValue(InvestorStrings.of(context).infoRequestAmount,
+          usdFromCents(receipt.amountCents), numeric: true),
+        referenceLabel: InvestorStrings.of(context).infoTransferReference,
+        reference: receipt.paymentReference,
+        status: Text(InvestorStrings.of(context).recordedRequestStatus(receipt.status)),
+        details: [ShehnatDisplayValue(InvestorStrings.of(context).infoRequestReference, receipt.id)],
+      ),
       Text(
         InvestorStrings.of(context).sendThatExactAmountWith,
       ),
@@ -407,8 +425,15 @@ class _OpenTransfer extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      ShehnatFact(usdFromCents(item.amountCents),emphasis:true),
-      SelectableText(InvestorStrings.of(context).transferReference('${item.paymentReference}')),
+      ShehnatReceiptCard(
+        title: InvestorStrings.of(context).infoRequestDetails,
+        amount: ShehnatDisplayValue(InvestorStrings.of(context).infoRequestAmount,
+          usdFromCents(item.amountCents), numeric: true),
+        referenceLabel: InvestorStrings.of(context).infoTransferReference,
+        reference: item.paymentReference!,
+        status: Text(InvestorStrings.of(context).recordedRequestStatus(item.status)),
+        details: [ShehnatDisplayValue(InvestorStrings.of(context).infoRequestReference, item.id)],
+      ),
       Text(item.statusExplanation),
       if (item.status == 'pending')
         _ProofButton(requestId: item.id, busy: busy, current: current)

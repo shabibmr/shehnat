@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shehnat_ui/shehnat_ui.dart';
+import 'information_assertions.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/features/wallet_statement/domain/statement_period.dart';
@@ -274,9 +276,12 @@ void main() {
         ),
       ),
     );
-    expect(find.text('\$90071992547412.93'), findsOneWidget);
-    expect(find.text('\$0.05'), findsOneWidget);
-    expect(find.text('\$0.06'), findsOneWidget);
+    final card = tester.widget<ShehnatSummaryCard>(find.byType(ShehnatSummaryCard));
+    expect(card.primary.label, 'Closing balance to date');
+    expect(card.primary.value, r'$90071992547412.93');
+    expectMetric(tester, 'Withdrawal holds', r'$0.05', count: 1);
+    expectMetric(tester, 'Compliance holds', r'$0.06', count: 1);
+    expect(find.text(read({}).totals!.snapshot, findRichText: true), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

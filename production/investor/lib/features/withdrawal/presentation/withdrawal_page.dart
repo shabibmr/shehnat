@@ -1,4 +1,6 @@
 import 'package:shehnat_investor/l10n/investor_strings.dart';
+import 'package:shehnat_investor/l10n/information_strings.dart';
+import 'package:shehnat_investor/widgets/investor_layout.dart';
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart' show BlocProvider,BlocBuilder,BlocListener,ReadContext,WatchContext;
@@ -53,7 +55,7 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
     final approved=await showShehnatConfirmation(context,
       title:InvestorStrings.of(context).reviewWithdrawalRequest,
       illustration:ShehnatArt.withdraw,
-      summary:'${usdFromCents(cents)} to ${bank.label}. The server will place an internal hold if accepted. Approval is required and no external payout is executed here.',
+      summary:InvestorStrings.of(context).infoWithdrawalReviewMessage(usdFromCents(cents),bank.label),
       cancelLabel:InvestorStrings.of(context).back,
       confirmLabel:InvestorStrings.of(context).confirmRequest);
     if(mounted&&approved)await cubit.confirm(bank:bank,input:input);
@@ -74,19 +76,32 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
           data?.options.banks.where((b)=>b.id==_bank?.id&&b.version==_bank?.version).firstOrNull;
         final canRequest=data!=null&&data.canRequest&&context.watch<AccessBloc>().state.canOpenWalletCommands;
         return ScaffoldPage(illustration:ShehnatArt.withdraw,screenId:'WAL-05',title:InvestorStrings.of(context).withdraw,
+          layout: InvestorPageLayout.detailedForm,
           purpose:InvestorStrings.of(context).requestAnInternalWithdrawalHold,
           children:[
             if(state.busy)const InvestorLoading(showLabel:false),
             if(state.error!=null)InvestorNotice(message:state.error!,tone:ShehnatCalloutTone.error),
             if(state.receipt!=null)...[
-              ShehnatCallout(lead:InvestorStrings.of(context).requestRecorded,message:InvestorStrings.of(context).referenceStatusNoExternalPayout(state.receipt!.id, state.receipt!.status)),
+              ShehnatPanel(
+                title: InvestorStrings.of(context).requestRecorded,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  ShehnatMetricGroup(maxColumns: 1, items: [
+                    ShehnatDisplayValue(InvestorStrings.of(context).infoRequestReference, state.receipt!.id),
+                  ]),
+                  ShehnatCallout(message:InvestorStrings.of(context).referenceStatusNoExternalPayout(state.receipt!.id, state.receipt!.status)),
+                ]),
+              ),
               ScreenButton(label:InvestorStrings.of(context).returnToWallet,illustration:ShehnatArt.wallet,onPressed:()=>context.go('/wallet')),
             ]else if(state.intent!=null)...[
               ShehnatCallout(lead:InvestorStrings.of(context).savedWithdrawalRequest,message:InvestorStrings.of(context).bankReferenceResolveThisRequest(usdFromCents(state.intent!.amountCents), state.intent!.bankId)),
               ScreenButton(label:InvestorStrings.of(context).checkRecordedOutcome,onPressed:state.busy?null:cubit.recoverRecorded),
               ScreenButton(label:InvestorStrings.of(context).retrySavedRequest,illustration:ShehnatArt.withdraw,onPressed:state.busy?null:()=>cubit.confirm()),
             ]else if(data!=null)...[
-              ShehnatFact(InvestorStrings.of(context).availableBalance(usdFromCents(data.wallet.walletBalanceCents)),emphasis:true,separator: ': '),
+              ShehnatSummaryCard(
+                title: InvestorStrings.of(context).withdraw,
+                primary: ShehnatDisplayValue(InvestorStrings.of(context).availableWalletBalance,
+                  usdFromCents(data.wallet.walletBalanceCents), numeric: true),
+              ),
               if(!data.options.enabled)ShehnatCallout(message:InvestorStrings.of(context).withdrawalRequestsAreDisabledBy,tone:ShehnatCalloutTone.attention),
               if(data.wallet.withdrawalRestricted)ShehnatCallout(message:InvestorStrings.of(context).yourAccountHasAWithdrawal,tone:ShehnatCalloutTone.attention),
               if(data.options.banks.isEmpty)...[
@@ -100,6 +115,7 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
               ],
               if(data.options.hasMoreBanks)
                 ScreenButton(label:InvestorStrings.of(context).loadMoreVerifiedBanks,onPressed:state.busy?null:cubit.loadMoreBanks),
+              ShehnatSectionHeader(title: InvestorStrings.of(context).infoWithdrawalBeneficiary),
               DropdownButton<VerifiedBank>(isExpanded:true,value:bank,
                 hint:Text(InvestorStrings.of(context).selectVerifiedBank),
                 items:[for(final b in data.options.banks)DropdownMenuItem(value:b,child:Text(b.isDefault==true?'${b.label} · Default':b.label,maxLines:2,overflow:TextOverflow.ellipsis))],
@@ -111,18 +127,24 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
             ],
             ScreenButton(label:InvestorStrings.of(context).refreshWithdrawalInformation,onPressed:state.busy?null:cubit.load),
             if(data!=null)...[
-              Text(InvestorStrings.of(context).withdrawalHistory),
+              ShehnatSectionHeader(title: InvestorStrings.of(context).withdrawalHistory),
               if(data.history.items.isEmpty)ShehnatEmptyState(title:InvestorStrings.of(context).noRecordedWithdrawals,illustration:ShehnatArt.withdraw),
               for(final item in data.history.items)
-                ShehnatPanel(title:usdFromCents(item.amountCents),illustration:ShehnatArt.withdraw,child:Column(
-                  crossAxisAlignment:CrossAxisAlignment.start,
-                  children:[ShehnatFact(InvestorStrings.of(context).statusHold(item.status, item.holdStatus)),
+                ShehnatPanel(title:InvestorStrings.of(context).infoRequestDetails,illustration:ShehnatArt.withdraw,child:Column(
+                  crossAxisAlignment:CrossAxisAlignment.stretch,
+                  children:[
+                    ShehnatTransactionTile(
+                      title: InvestorStrings.of(context).infoRequestAmount,
+                      amount: usdFromCents(item.amountCents),
+                      timestamp: item.createdAt,
+                      reference: item.id,
+                      status: Text(InvestorStrings.of(context).statusHold(item.status, item.holdStatus)),
+                    ),
                     Text(item.statusExplanation),
-                    ShehnatDataGrid(maxColumns: 2, children: [
-                      ShehnatFact('${item.bankName??InvestorStrings.of(context).bankFallback} ${item.lastFour??''}'),
-                      ShehnatFact(item.createdAt),
+                    ShehnatMetricGroup(maxColumns: 1, items: [
+                      ShehnatDisplayValue(InvestorStrings.of(context).infoWithdrawalBeneficiary,
+                        '${item.bankName??InvestorStrings.of(context).bankFallback} ${item.lastFour??''}'),
                     ]),
-                    SelectableText(item.id),
                     if(item.payoutJournalId!=null)...[
                       ShehnatDataGrid(maxColumns: 2, children: [
                         ShehnatFact(InvestorStrings.of(context).bankTransferRecorded('${item.payoutSentOn}')),

@@ -50,4 +50,21 @@ extension InvestorInformationStrings on InvestorStrings {
   String get infoOperationalAmounts => 'Shipment-wide recorded amounts';
   String get infoVisibleHoldings => 'Holdings matching this filter';
   String infoVisibleCount(int visible, int loaded) => '$visible of $loaded loaded holdings';
+  String get infoStatementFilters => 'Statement filters';
+  String get infoStatementDownloads => 'Statement downloads';
+  String get infoBeneficiary => 'Beneficiary';
+  String get infoBank => 'Bank';
+  String get infoTransferReference => 'Transfer reference';
+  String get infoRequestAmount => 'Requested amount';
+  String get infoRequestReference => 'Request reference';
+  String get infoBankInstructions => 'Bank transfer instructions';
+  String get infoRequestDetails => 'Recorded request details';
+  String get infoCreatedAt => 'Created';
+  String get infoExpiresAt => 'Expires';
+  String get infoLedgerCode => 'Ledger code';
+  String get infoPostedAt => 'Posted';
+  String get infoWithdrawalBeneficiary => 'Verified beneficiary';
+  String get infoWithdrawalReview => 'Review withdrawal request';
+  String infoWithdrawalReviewMessage(String amount, String bank) =>
+      '$amount to $bank. The server will place an internal hold if accepted. Approval is required and no external payout is executed here.';
 }

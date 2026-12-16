@@ -165,12 +165,11 @@ class JourneyPage extends StatelessWidget {
     body: InvestorContent(
       storageKey: ValueKey('$id:$title'),
       layout: switch (id) {
-        'DASH-01' || 'SHP-01' || 'INV-01' => InvestorPageLayout.dashboard,
+        'DASH-01' || 'SHP-01' || 'INV-01' || 'WAL-01' => InvestorPageLayout.dashboard,
         'SHP-03' || 'INV-03' => InvestorPageLayout.detail,
         'SHP-11' => InvestorPageLayout.detailedForm,
         _ => InvestorPageLayout.legacy,
       },
-      maxWidth: id == 'WAL-01' ? 1120 : null,
       child: illustration == null ? child : Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1713,17 +1712,22 @@ class WalletPage extends StatelessWidget {
                 illustration: ShehnatArt.wallet,
               ),
               _gap,
-              InvestorLedgerRow(
-                label: InvestorStrings.of(c).withdrawalHold,
-                cents: w.withdrawalHoldCents,
-                currency: w.currency,
-                source: InvestorStrings.of(c).internalLedger,
-              ),
-              InvestorLedgerRow(
-                label: InvestorStrings.of(c).complianceHold,
-                cents: w.complianceHoldCents,
-                currency: w.currency,
-                source: InvestorStrings.of(c).internalLedger,
+              ShehnatPanel(
+                title: InvestorStrings.of(c).separateHolds,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  InvestorLedgerRow(
+                    label: InvestorStrings.of(c).withdrawalHold,
+                    cents: w.withdrawalHoldCents,
+                    currency: w.currency,
+                    source: InvestorStrings.of(c).internalLedger,
+                  ),
+                  InvestorLedgerRow(
+                    label: InvestorStrings.of(c).complianceHold,
+                    cents: w.complianceHoldCents,
+                    currency: w.currency,
+                    source: InvestorStrings.of(c).internalLedger,
+                  ),
+                ]),
               ),
               if (w.withdrawalRestricted)
                 ShehnatCallout(
@@ -1739,7 +1743,7 @@ class WalletPage extends StatelessWidget {
           message: InvestorStrings.of(c).walletAndEscrowBalancesAre,
         ),
         _gap,
-        ShehnatHeading(InvestorStrings.of(c).walletTransactionHistory),
+        ShehnatSectionHeader(title: InvestorStrings.of(c).walletTransactionHistory),
         const SizedBox(height: 16),
         WalletStatementView(
           key: ObjectKey(c.watch<FinancialScope>().walletStatement),

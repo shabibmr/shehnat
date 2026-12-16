@@ -5,6 +5,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/features/wallet_statement/domain/statement_period.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
+import 'package:shehnat_investor/l10n/information_strings.dart';
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart' show BlocBuilder;
@@ -82,6 +83,9 @@ class _WalletStatementViewState extends State<WalletStatementView> {
     builder: (context, state) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        ShehnatPanel(
+          title: InvestorStrings.of(context).infoStatementFilters,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         DropdownButton<String>(
           key: const Key('wallet-direction-filter'),
           isExpanded: true,
@@ -129,6 +133,9 @@ class _WalletStatementViewState extends State<WalletStatementView> {
             }, child: Text(InvestorStrings.of(context).clearFilters)),
           ],
         ),
+          ]),
+        ),
+        const SizedBox(height: ShehnatSpace.space2),
         if (state.period case final period?)
           Text(InvestorStrings.of(context).appliedPeriod(period.from,period.through)),
         if (state.totals case final totals?)
@@ -136,6 +143,8 @@ class _WalletStatementViewState extends State<WalletStatementView> {
         else if (state.period != null && !state.loading && state.error == null)
           ShehnatCallout(message: InvestorStrings.of(context).totalsUnavailable),
         if(widget.onExport!=null&&state.statementExportReady)...[
+          const SizedBox(height: ShehnatSpace.space2),
+          ShehnatSectionHeader(title: InvestorStrings.of(context).infoStatementDownloads),
           ShehnatCallout(message:InvestorStrings.of(context).theFileIsTheServer),
           if(_exportError!=null)InvestorNotice(message:_exportError!),
           Wrap(spacing:12,runSpacing:8,children:[
@@ -152,10 +161,17 @@ class _WalletStatementViewState extends State<WalletStatementView> {
         ],
         if (!state.loading && state.error == null && state.items.isEmpty)
           ShehnatEmptyState(illustration: ShehnatArt.wallet, title: state.filtered ? InvestorStrings.of(context).noMatchingTransactions : InvestorStrings.of(context).noRecordedWalletActivity),
-        for (final item in state.items) ...[
-          _PostedWalletRow(item: item),
-          _JournalDetails(key: ObjectKey(item), item: item),
-        ],
+        for (final item in state.items)
+          Padding(
+            padding: const EdgeInsets.only(bottom: ShehnatSpace.space1),
+            child: ShehnatPanel(child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _PostedWalletRow(item: item),
+                _JournalDetails(key: ObjectKey(item), item: item),
+              ],
+            )),
+          ),
         if (state.pageError != null)
           InvestorNotice(lead: InvestorStrings.of(context).unableToLoadOlderRecords, message: participationError(state.pageError!), tone: ShehnatCalloutTone.attention),
         if (state.loadingMore) const InvestorLoading(showLabel:false,more:true),
@@ -245,10 +261,10 @@ class _JournalDetails extends StatelessWidget {
       title: Text(copy.journalDetails),
       expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ShehnatDataGrid(maxColumns: 2, children: [
-          ShehnatFact(copy.journalDirection(BigInt.parse(item.amountCents).sign)),
-          ShehnatFact(copy.journalCode(item.kind)),
-          ShehnatFact(copy.journalTime(item.postedAt)),
+        Text(copy.journalDirection(BigInt.parse(item.amountCents).sign)),
+        ShehnatMetricGroup(maxColumns: 2, items: [
+          ShehnatDisplayValue(copy.infoLedgerCode, item.kind),
+          ShehnatDisplayValue(copy.infoPostedAt, item.postedAt),
         ]),
         const SizedBox(height: 8),
         SelectableText(copy.journalReference(item.id)),
