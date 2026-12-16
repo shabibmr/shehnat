@@ -154,6 +154,7 @@ void main() {
     expect(find.text('-\$2500.00'), findsOneWidget);
     await tester.pageBack();
     await _settle(tester);
+    await reveal(tester, find.text('Posted treasury distributions'));
     await tester.tap(find.text('Posted treasury distributions'));
     await _settle(tester);
     expect(find.byKey(const Key('screen-EQ-07')), findsOneWidget);

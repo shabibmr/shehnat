@@ -15,7 +15,7 @@ class StatementTotalsPanel extends StatelessWidget {
     final copy = InvestorStrings.of(context);
     final text = Theme.of(context).textTheme;
     Widget amount(String label, String cents, {bool emphasis = false}) =>
-      ShehnatFact('$label · ${copy.usdAmount(usdAmountFromCents(cents))}', emphasis: emphasis);
+      ShehnatFact(label, value: copy.usdAmount(usdAmountFromCents(cents)), emphasis: emphasis);
     return ShehnatPanel(
       title: copy.periodBalances,
       illustration: ShehnatArt.wallet,

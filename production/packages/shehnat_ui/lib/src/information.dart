@@ -6,8 +6,10 @@ import 'tokens.dart';
 /// The first known copy separator receives a typographic distinction.
 class ShehnatFact extends StatelessWidget {
   const ShehnatFact(this.text, {super.key, this.emphasis = false,
-    this.separator = ' · '});
+    this.separator = ' · ', this.value});
   final String text, separator;
+  /// Optional separately provided value, for existing label/value contracts.
+  final String? value;
   final bool emphasis;
 
   @override
@@ -16,7 +18,7 @@ class ShehnatFact extends StatelessWidget {
     final theme = Theme.of(context).textTheme;
     final split = text.indexOf(separator);
     final label = split > 0 ? text.substring(0, split + separator.length) : '';
-    final value = split > 0 ? text.substring(split + separator.length) : text;
+    final shown = split > 0 ? text.substring(split + separator.length) : text;
     return Semantics(container: true, child: Container(
       width: double.infinity,
       padding: const EdgeInsets.all(12),
@@ -25,10 +27,15 @@ class ShehnatFact extends StatelessWidget {
         border: Border.all(color: emphasis ? t.lineStrong : t.line),
         borderRadius: BorderRadius.circular(ShehnatRadius.card),
       ),
-      child: Text.rich(TextSpan(children: [
+      child: value != null ? Column(crossAxisAlignment: CrossAxisAlignment.start,
+        children: [Text(text, style: theme.bodySmall?.copyWith(color: t.inkMuted)),
+          const SizedBox(height: 4), Text(value!, textDirection: TextDirection.ltr,
+            style: (emphasis ? theme.titleLarge : theme.bodyLarge)?.copyWith(
+              color: t.ink, fontFeatures: const [FontFeature.tabularFigures()], fontWeight: FontWeight.w600))])
+        : Text.rich(TextSpan(children: [
         if (label.isNotEmpty) TextSpan(text: label,
           style: theme.bodySmall?.copyWith(color: t.inkMuted)),
-        TextSpan(text: value, style: (emphasis ? theme.titleLarge : theme.bodyLarge)
+        TextSpan(text: shown, style: (emphasis ? theme.titleLarge : theme.bodyLarge)
           ?.copyWith(color: t.ink, fontWeight: FontWeight.w600,
             fontFeatures: const [FontFeature.tabularFigures()])),
       ]), softWrap: true),
