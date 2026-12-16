@@ -6,6 +6,7 @@ import 'package:shehnat_investor/participation/data.dart';
 import 'package:shehnat_investor/theme/shehnat_theme.dart';
 
 import 'participation_fixtures.dart';
+import 'information_assertions.dart';
 
 String _token(String digit) => List.filled(64, digit).join();
 
@@ -164,9 +165,10 @@ void main() {
         ),
       ),
     );
-    expect(find.text('Posted capital · \$50.00'), findsOneWidget);
-    expect(find.text('Posted profit / loss · -\$1.01'), findsOneWidget);
-    expect(find.text('Recorded payout · \$48.99'), findsNWidgets(2));
+    expectMetric(tester, 'Posted capital', r'$50.00', count: 1);
+    expectMetric(tester, 'Posted profit / loss', r'-$1.01', count: 1);
+    expectMetric(tester, 'Recorded payout', r'$48.99', count: 1);
+    expect(find.text('Recorded payout · \$48.99'), findsOneWidget);
     expect(find.text('Posted settlement'), findsOneWidget);
     expect(find.text('Capital · \$50.00'), findsOneWidget);
 
@@ -185,8 +187,9 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('Posted capital · \$50.00'), findsOneWidget);
-    expect(find.text('Recorded payout · \$48.99'), findsOneWidget);
+    expectMetric(tester, 'Posted capital', r'$50.00', count: 1);
+    expectMetric(tester, 'Recorded payout', r'$48.99', count: 1);
+    expect(find.text('Recorded payout · \$48.99'), findsNothing);
     expect(find.text('Posted settlement'), findsNothing);
     expect(find.text('Capital · \$50.00'), findsNothing);
   });

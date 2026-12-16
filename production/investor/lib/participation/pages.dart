@@ -3,6 +3,7 @@ import 'package:shehnat_investor/features/portfolio/presentation/portfolio_overv
 import 'package:shehnat_investor/features/portfolio/presentation/posted_statement.dart';
 import 'package:shehnat_investor/features/portfolio/domain/listing_group.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
+import 'package:shehnat_investor/l10n/information_strings.dart';
 import 'package:shehnat_investor/features/access/presentation/bloc/access_bloc.dart';
 
 import 'dart:async';
@@ -225,7 +226,7 @@ class _ListingTile extends StatelessWidget {
           ShehnatMetricGroup(maxColumns: 2, items: [
             ShehnatDisplayValue(copy.fundingTarget, usdFromCents(listing.fundingTargetCents), numeric: true),
             ShehnatDisplayValue(copy.minimumParticipation, usdFromCents(listing.minimumInvestmentCents), numeric: true),
-            ShehnatDisplayValue('Expected listing margin',
+            ShehnatDisplayValue(copy.infoExpectedMargin,
               usdFromCents((BigInt.parse(listing.expectedSaleCents) - BigInt.parse(listing.fundingTargetCents)).toString()),
               numeric: true),
           ]),
@@ -313,12 +314,12 @@ class HomePage extends StatelessWidget {
                       ? (p.hasMore ? copy.portfolioLoadedPage : copy.portfolioLoadedRecords)
                       : copy.portfolioSummary,
                   primary: ShehnatDisplayValue(
-                    'Net contributed capital',
+                    copy.infoNetCapital,
                     usdFromCents((BigInt.parse(gross) - BigInt.parse(refunds)).toString()),
                     numeric: true,
                   ),
                   metrics: [
-                    ShehnatDisplayValue('Recorded contributions', usdFromCents(gross), numeric: true),
+                    ShehnatDisplayValue(copy.infoContributions, usdFromCents(gross), numeric: true),
                     ShehnatDisplayValue(copy.recordedRefunds, usdFromCents(refunds), numeric: true),
                   ],
                   metadata: [
@@ -337,9 +338,9 @@ class HomePage extends StatelessWidget {
                       if (statusCounts != null) ...[
                         const SizedBox(height: ShehnatSpace.space1),
                         ShehnatMetricGroup(items: [
-                          ShehnatDisplayValue('Active holdings', statusCounts.live, numeric: true),
-                          ShehnatDisplayValue('Completed holdings', statusCounts.completed, numeric: true),
-                          ShehnatDisplayValue('Holdings with other listing statuses', statusCounts.other, numeric: true),
+                          ShehnatDisplayValue(copy.infoActiveHoldings, statusCounts.live, numeric: true),
+                          ShehnatDisplayValue(copy.infoCompletedHoldings, statusCounts.completed, numeric: true),
+                          ShehnatDisplayValue(copy.infoOtherHoldings, statusCounts.other, numeric: true),
                         ]),
                         Wrap(spacing: 8, runSpacing: 4, children: [
                           TextButton(onPressed: () => c.go('/portfolio?group=active'),
@@ -353,7 +354,7 @@ class HomePage extends StatelessWidget {
                       Text(copy.holdingsShown('${p.items.length}')),
                       TextButton(onPressed: () => c.go('/portfolio'), child: Text(copy.viewAllHoldings)),
                       const Divider(),
-                      const Text('Operational completion below is not a settlement or payment date.'),
+                      Text(copy.infoCompletionWarning),
                       const SizedBox(height: ShehnatSpace.space1),
                   for (final holding in p.items)
                     InvestorReadView(
@@ -362,11 +363,11 @@ class HomePage extends StatelessWidget {
                         final when = progress.schedule?.revisedExpectedAt;
                         return Padding(
                           padding: const EdgeInsets.symmetric(vertical: ShehnatSpace.space1),
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          child: Column(key: ValueKey('dashboard-operational-${holding.id}'), crossAxisAlignment: CrossAxisAlignment.start, children: [
                             Text(holding.name, style: Theme.of(c).textTheme.titleSmall),
                             Text(when == null
-                                ? 'Operational completion date unavailable.'
-                                : 'Operational completion · $when'),
+                                ? copy.infoCompletionUnavailable
+                                : copy.infoOperationalCompletion(when)),
                           ]),
                         );
                       },
@@ -727,8 +728,8 @@ class ShipmentDetailPage extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 ShehnatMetricGroup(maxColumns: 2, items: [
-                  ShehnatDisplayValue('Approved origin country', d.origin),
-                  ShehnatDisplayValue('Approved destination country', d.destination),
+                  ShehnatDisplayValue(InvestorStrings().infoApprovedOrigin, d.origin),
+                  ShehnatDisplayValue(InvestorStrings().infoApprovedDestination, d.destination),
                 ]),
                 const SizedBox(height: 12),
                 Text(InvestorStrings().theseAreTheCountriesRecorded),
@@ -772,14 +773,14 @@ class ShipmentDetailPage extends StatelessWidget {
               children: [
                 ShehnatMetricGroup(maxColumns: 2, items: [
                   _money(InvestorStrings.of(c).minimumParticipation, d.listing.minimumInvestmentCents),
-                  ShehnatDisplayValue('Investor share of net profit', '${d.listing.investorProfitPct}%',
-                    numeric: true, metadata: 'Allocated across contributions'),
-                  ShehnatDisplayValue('Planned cycle after full funding', InvestorStrings.of(c).demoCycleDays(d.listing.cycleDays)),
+                  ShehnatDisplayValue(InvestorStrings().infoInvestorProfitShare, '${d.listing.investorProfitPct}%',
+                    numeric: true, metadata: InvestorStrings().infoProfitShareScope),
+                  ShehnatDisplayValue(InvestorStrings().infoPlannedCycle, InvestorStrings.of(c).demoCycleDays(d.listing.cycleDays)),
                 ]),
                 const Divider(),
                 ShehnatMetricGroup(maxColumns: 2, items: [
-                  _money('Expected sale proceeds', d.listing.expectedSaleCents),
-                  _money('Expected listing margin',
+                  _money(InvestorStrings().infoExpectedProceeds, d.listing.expectedSaleCents),
+                  _money(InvestorStrings().infoExpectedMargin,
                     (BigInt.parse(d.listing.expectedSaleCents) - BigInt.parse(d.listing.fundingTargetCents)).toString()),
                 ]),
                 const SizedBox(height: 8),
@@ -840,13 +841,13 @@ class ShipmentDetailPage extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   ShehnatMetricGroup(items: [
-                    _money('Current target', allocation.progress.targetCents),
-                    _money('Current net raised', allocation.progress.raisedCents),
-                    _money('Current remaining', allocation.progress.remainingCents),
+                    _money(InvestorStrings().infoCurrentTarget, allocation.progress.targetCents),
+                    _money(InvestorStrings().infoCurrentRaised, allocation.progress.raisedCents),
+                    _money(InvestorStrings().infoCurrentRemaining, allocation.progress.remainingCents),
                     if (allocation.depositWaived)
-                      _money('Required Treasury stand-in', allocation.treasuryStandInCents!)
+                      _money(InvestorStrings().infoTreasuryStandIn, allocation.treasuryStandInCents!)
                     else
-                      _money('Required broker deposit', allocation.progress.managerDepositCents),
+                      _money(InvestorStrings().infoBrokerDeposit, allocation.progress.managerDepositCents),
                   ]),
                   if (allocation.depositWaived)
                     Text(InvestorStrings().brokerDepositRequirementWaived),
@@ -862,7 +863,7 @@ class ShipmentDetailPage extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 ShehnatMetricGroup(maxColumns: 1, items: [
-                  ShehnatDisplayValue('Product category reference', d.listing.categoryId),
+                  ShehnatDisplayValue(InvestorStrings().infoProductCategory, d.listing.categoryId),
                 ]),
                 Text(InvestorStrings().approvedItemDescriptionsQuantitiesAnd),
               ],
@@ -902,15 +903,15 @@ class _CurrentOpportunityPlan extends StatelessWidget {
               children: [
                 Text(InvestorStrings().currentOperationalStage('${progress.stage}')),
                 ShehnatMetricGroup(items: [
-                  ShehnatDisplayValue('Expected cost', usdFromCents(progress.expectedCostCents), numeric: true),
-                  ShehnatDisplayValue('Expected sale', usdFromCents(progress.expectedSaleCents), numeric: true),
-                  ShehnatDisplayValue('Expected listing margin', usdFromCents(progress.expectedMarginCents), numeric: true),
+                  ShehnatDisplayValue(InvestorStrings().infoExpectedCost, usdFromCents(progress.expectedCostCents), numeric: true),
+                  ShehnatDisplayValue(InvestorStrings().infoExpectedSale, usdFromCents(progress.expectedSaleCents), numeric: true),
+                  ShehnatDisplayValue(InvestorStrings().infoExpectedMargin, usdFromCents(progress.expectedMarginCents), numeric: true),
                 ]),
                 Text(InvestorStrings().expectedSaleMinusExpectedCost),
                 const Divider(),
                 ShehnatMetricGroup(maxColumns: 2, items: [
-                  ShehnatDisplayValue('Recorded paid expenses', usdFromCents(progress.paidExpenseCents), numeric: true),
-                  ShehnatDisplayValue('Recorded received sales', usdFromCents(progress.receivedSaleCents), numeric: true),
+                  ShehnatDisplayValue(InvestorStrings().infoPaidExpenses, usdFromCents(progress.paidExpenseCents), numeric: true),
+                  ShehnatDisplayValue(InvestorStrings().infoReceivedSales, usdFromCents(progress.receivedSaleCents), numeric: true),
                 ]),
                 Text(InvestorStrings().shipmentWideOperationalAmountsAre2),
                 Text(InvestorStrings().operationalCompletionIsNotA),
@@ -1057,7 +1058,7 @@ class _InvestState extends State<_InvestForm> {
                 numeric: true,
                 metadata: InvestorStrings.of(c).timestampUnavailable,
               ),
-              referenceLabel: 'Contribution reference',
+              referenceLabel: InvestorStrings().infoContributionReference,
               reference: receipt.contributionId,
               status: const ShehnatStatusChip(status: ShehnatStatus.funded),
             ),
@@ -1241,7 +1242,7 @@ class _InvestState extends State<_InvestForm> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         ShehnatMetricGroup(maxColumns: 1, items: [
-                          ShehnatDisplayValue(pending == null ? 'Wallet debit' : 'Requested wallet debit',
+                          ShehnatDisplayValue(pending == null ? InvestorStrings().infoWalletDebit : InvestorStrings().infoRequestedWalletDebit,
                             usdFromCents(reviewAmount), numeric: true, total: true),
                         ]),
                         const SizedBox(height: 12),

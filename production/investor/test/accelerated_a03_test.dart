@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'information_assertions.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_event.dart';
@@ -27,10 +28,12 @@ void main() {
   testWidgets('legacy empty posted response does not imply account-wide zero',
       (tester) async {
     await start(tester, InvestorFixture());
-    expect(find.text('Posted profit / loss · \$0.00'), findsNothing);
-    expect(find.text('Expected listing margin · \$200.00'), findsOneWidget);
+    expect(find.text('Posted profit / loss'), findsNothing);
+    expectMetric(tester, 'Expected listing margin', r'$200.00', count: 1);
     expect(find.text('Expected sale minus expected cost. Not an investor entitlement.'), findsOneWidget);
-    expect(find.text('Agricultural goods: operational completion date unavailable.'), findsOneWidget);
+    final holding = find.byKey(const Key('dashboard-operational-$fixtureListingId'));
+    expect(find.descendant(of: holding, matching: find.text('Agricultural goods')), findsOneWidget);
+    expect(find.descendant(of: holding, matching: find.text('Operational completion date unavailable.')), findsOneWidget);
   });
 
   testWidgets('refreshed funding limits disable a new confirmation',

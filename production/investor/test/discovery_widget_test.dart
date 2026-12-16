@@ -8,14 +8,7 @@ import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_
 import 'participation_fixtures.dart';
 import 'participation_test.dart' show start, review, click;
 
-/// Assert label and exact value on the same structured item, not merely two
-/// unrelated text matches elsewhere on the dashboard.
-void expectMetric(WidgetTester tester, String label, String value) {
-  final groups = tester.widgetList<ShehnatMetricGroup>(find.byType(ShehnatMetricGroup));
-  final matching = groups.expand((group) => group.items)
-      .where((item) => item.label == label && item.value == value);
-  expect(matching, isNotEmpty, reason: '$label must retain exact value $value');
-}
+import 'information_assertions.dart';
 
 void main() {
   testWidgets(

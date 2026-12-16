@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
+import 'package:shehnat_investor/l10n/information_strings.dart';
 import 'package:shehnat_investor/money.dart';
 import 'package:shehnat_investor/participation/data.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
@@ -47,14 +48,14 @@ class PostedSettlementView extends StatelessWidget {
                 Text(InvestorStrings.of(context).noPostedSettlements)
               else ...[
                 ShehnatMetricGroup(maxColumns: 1, items: [
-                  ShehnatDisplayValue('Recorded payout', usdFromCents(summary.payoutCents),
+                  ShehnatDisplayValue(copy.infoRecordedPayout, usdFromCents(summary.payoutCents),
                     numeric: true, total: true),
                 ]),
                 const Divider(),
                 ShehnatMetricGroup(items: [
-                  ShehnatDisplayValue('Posted capital', usdFromCents(summary.capitalCents), numeric: true),
-                  ShehnatDisplayValue('Posted profit / loss', usdFromCents(summary.profitLossCents), numeric: true),
-                  ShehnatDisplayValue('Posted allocations', summary.allocationCount, numeric: true),
+                  ShehnatDisplayValue(copy.infoPostedCapital, usdFromCents(summary.capitalCents), numeric: true),
+                  ShehnatDisplayValue(copy.infoPostedProfitLoss, usdFromCents(summary.profitLossCents), numeric: true),
+                  ShehnatDisplayValue(copy.infoPostedAllocations, summary.allocationCount, numeric: true),
                 ]),
               ],
               const SizedBox(height: ShehnatSpace.space2),
