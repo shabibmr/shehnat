@@ -1,0 +1,7 @@
+# Copy to android/key.properties on the authorized build machine.
+# Use an existing approved signing key; do not generate a replacement for an existing distributed app.
+# Java properties paths are relative to android/ or absolute; use forward slashes.
+storeFile=
+storePassword=
+keyAlias=
+keyPassword=

@@ -1,0 +1,5 @@
+// Copy to InvestorFirebase.local.xcconfig; fill values from the actual iOS Firebase app.
+// Encoded App ID supports the existing Firebase Auth signInWithProvider flow.
+FIREBASE_IOS_ENCODED_APP_ID =
+// REVERSED_CLIENT_ID from the iOS GoogleService-Info.plist.
+FIREBASE_IOS_REVERSED_CLIENT_ID =

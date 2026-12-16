@@ -1,11 +1,18 @@
+import { CounterpartyReviewPanel } from '../components/CounterpartyReviewPanel';
+import { TermsOfferPanel } from '../components/TermsOfferPanel';
 import { useState } from 'react';
+import { captureApiSession } from '../api/client';
+import { createReviewCommandLock, type ReviewCommandRunner } from '../lib/reviewCommandLock';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router';
-import { clearDrafts, useDraft } from '../lib/draft';
+import { useClearDrafts, useDraft } from '../lib/draft';
 import { api, type AssessmentOutcome, type DecisionAction } from '../api/endpoints';
+import { ShareholderReviewPanel } from '../components/ShareholderReviewPanel';
 import { ListingPlanView } from '../components/ListingPlanView';
 import { Card, DecisionForm, Empty, ErrorNote, Loading, Page, Status } from '../components/ui';
-import { dateTime, usd, usdToCents } from '../lib/format';
+import { downloadEvidence } from '../lib/downloadEvidence';
+import { dateTime, usd, usdToCents, bytes } from '../lib/format';
+import { shareholderApprovalError } from '../lib/reviewPolicy';
 
 const outcomes: { value: AssessmentOutcome; label: string }[] = [
   { value: 'acceptable', label: 'Acceptable' },
@@ -17,6 +24,7 @@ export function ListingReviewPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const qc = useQueryClient();
+  const clearDrafts = useClearDrafts();
   const key = ['listing-review', id];
   const q = useQuery({ queryKey: key, queryFn: () => api.listingReview(id) });
   const listingId = q.data?.listingId;
@@ -26,33 +34,65 @@ export function ListingReviewPage() {
     enabled: Boolean(listingId),
   });
 
+  const download = useMutation({mutationFn:(doc:{id:string;mime_type:string})=>downloadEvidence(()=>api.listingEvidence(id,doc.id),doc.mime_type),onError:()=>qc.invalidateQueries({queryKey:key})});
   const [price, setPrice] = useDraft(`listing:${id}:price`);
   const [outcome, setOutcome] = useState<AssessmentOutcome>('acceptable');
   const [notes, setNotes] = useDraft(`listing:${id}:assessment`);
   const priceCents = price.trim() ? usdToCents(price) : null;
   const priceOk = priceCents !== null && priceCents !== '0';
+  const [commandPending,setCommandPending] = useState(false);
+  const [commandLock] = useState(() => createReviewCommandLock(setCommandPending));
+  // A review has one versioned command in flight, including its authoritative
+  // cache reconciliation. Separate mutations must not compete from the same view.
+  const runCommand: ReviewCommandRunner = command => commandLock.run(async () => {
+    const assertSession = captureApiSession();
+    try {
+      const receipt = await command();
+      assertSession();
+      return receipt;
+    } finally {
+      let current = true;
+      try { assertSession(); } catch { current = false; }
+      if (current) {
+        await Promise.all([
+          qc.invalidateQueries({queryKey:key}),
+          qc.invalidateQueries({queryKey:['shareholder-review',id]}),
+          qc.invalidateQueries({queryKey:['staff-listing',listingId]}),
+          qc.invalidateQueries({queryKey:['approvals']}),
+          qc.invalidateQueries({queryKey:['staff-listings']}),
+        ]);
+        assertSession();
+      }
+    }
+  });
 
   const assess = useMutation({
-    mutationFn: () =>
-      api.listingAssessment(id, {
-        version: q.data!.version,
+    mutationFn: () => runCommand(() => {
+      if (!q.data || q.isFetching || q.error || !priceOk || !notes.trim()) throw new Error('Review the current assessment.');
+      return api.listingAssessment(id, {
+        version: q.data.version,
         marketPriceCents: priceCents!,
         assessment: notes.trim(),
         outcome,
-      }),
+      });
+    }),
+    retry: false,
     onSuccess: () => {
       setPrice('');
       setNotes('');
     },
-    onSettled: () => qc.invalidateQueries({ queryKey: key }),
   });
 
+  const shareholder = useQuery({queryKey:['shareholder-review',id],queryFn:()=>api.shareholderReview(id),retry:false});
+  const approvalError=shareholderApprovalError(shareholder.data,q.data?.version,shareholder.isPending||shareholder.isFetching||Boolean(shareholder.error)||q.isFetching||Boolean(q.error));
   const decide = useMutation({
-    mutationFn: (v: { action: DecisionAction; reason?: string }) =>
-      api.listingDecision(id, { version: q.data!.version, ...v }),
-    onSuccess: async () => {
-      await qc.invalidateQueries({ queryKey: ['approvals'] });
-      await qc.invalidateQueries({ queryKey: ['staff-listings'] });
+    mutationFn: (v: { action: DecisionAction; reason?: string }) => runCommand(() => {
+      if (!q.data || q.isFetching || q.error) throw new Error('Review the current version.');
+      if(v.action==='approve'&&approvalError)throw new Error(approvalError);
+      return api.listingDecision(id, { version: q.data.version, ...v });
+    }),
+    retry: false,
+    onSuccess: () => {
       clearDrafts(`listing:${id}`);
       navigate('/approvals');
     },
@@ -61,6 +101,7 @@ export function ListingReviewPage() {
   if (q.isPending) return <Page title="Listing review"><Loading /></Page>;
   if (q.error) return <Page title="Listing review"><ErrorNote error={q.error} /></Page>;
   const r = q.data;
+  const commandBusy = commandPending || assess.isPending || decide.isPending || q.isFetching || shareholder.isFetching;
   const expectedSale = detail.data?.plan?.expected_sale_cents;
 
   return (
@@ -77,6 +118,16 @@ export function ListingReviewPage() {
       ) : (
         <ListingPlanView detail={detail.data} />
       )}
+
+      {detail.isSuccess&&!detail.isFetching&&<CounterpartyReviewPanel detail={detail.data} reviewRevision={r.revision}/>}
+      <ShareholderReviewPanel key={id} id={id} reviewVersion={r.version} disabled={commandBusy} runCommand={runCommand} />
+      <Card title="Listing evidence">
+        <p className="muted">Clean, authorized documents linked to review revision {r.revision}. Downloads are audited.</p>
+        {r.documents===undefined ? <Empty>Secure evidence metadata is unavailable.</Empty> : !r.documents.length ? <Empty>No downloadable evidence is linked to this revision.</Empty> : <ul className="list">
+          {r.documents.map((doc,index)=><li key={doc.id} className="list-row"><span>Evidence {index+1} · {doc.mime_type} · {bytes(doc.size_bytes)}</span><button type="button" className="btn btn-secondary btn-sm" disabled={q.isFetching||download.isPending||decide.isPending} aria-label={`Download listing evidence ${index+1}`} onClick={()=>download.mutate(doc)}>Download</button></li>)}
+        </ul>}
+        {download.error&&<ErrorNote error={download.error}/>}
+      </Card>
 
       <Card title="Market assessment">
         <p className="muted small">
@@ -112,13 +163,14 @@ export function ListingReviewPage() {
           className="inline-form"
           onSubmit={(e) => {
             e.preventDefault();
-            if (priceOk && notes.trim()) assess.mutate();
+            if (!commandBusy && priceOk && notes.trim()) assess.mutate();
           }}
         >
           <label className="field">
             <span className="label">Market price in USD</span>
             <input
               inputMode="decimal"
+              disabled={commandBusy}
               value={price}
               onChange={(e) => setPrice(e.target.value)}
               placeholder="48,000.00"
@@ -133,7 +185,7 @@ export function ListingReviewPage() {
           </label>
           <label className="field">
             <span className="label">Outcome</span>
-            <select value={outcome} onChange={(e) => setOutcome(e.target.value as AssessmentOutcome)}>
+            <select aria-label="Outcome" disabled={commandBusy} value={outcome} onChange={(e) => setOutcome(e.target.value as AssessmentOutcome)}>
               {outcomes.map((o) => (
                 <option key={o.value} value={o.value}>
                   {o.label}
@@ -143,21 +195,24 @@ export function ListingReviewPage() {
           </label>
           <label className="field field-grow">
             <span className="label">Assessment (required)</span>
-            <input value={notes} maxLength={2000} onChange={(e) => setNotes(e.target.value)} placeholder="Sources and reasoning" />
+            <input disabled={commandBusy} value={notes} maxLength={2000} onChange={(e) => setNotes(e.target.value)} placeholder="Sources and reasoning" />
           </label>
-          <button type="submit" className="btn btn-secondary" disabled={!priceOk || !notes.trim() || assess.isPending}>
+          <button type="submit" className="btn btn-secondary" disabled={!priceOk || !notes.trim() || commandBusy}>
             {assess.isPending ? 'Saving…' : 'Record assessment'}
           </button>
         </form>
         {assess.error && <ErrorNote error={assess.error} />}
       </Card>
 
+      <TermsOfferPanel key={`${id}:${r.version}`} id={id} version={r.version} disabled={commandBusy} runCommand={runCommand} onOffered={async()=>{clearDrafts(`listing:${id}`);navigate('/approvals');}} />
       <Card title="Decision">
         <DecisionForm
           draftKey={`listing:${id}`}
-          pending={decide.isPending}
+          approvalError={approvalError}
+          extra={shareholder.data?.waiverRequested?<p role="note">Approval locks the waiver and immediately transfers {usd(shareholder.data.standInCents)} from treasury to escrow. The server rejects the entire approval if any check fails.</p>:undefined}
+          pending={commandBusy}
           error={decide.error ?? undefined}
-          onSubmit={(action, reason) => decide.mutate({ action, reason })}
+          onSubmit={(action, reason) => {if(!commandBusy)decide.mutate({ action, reason });}}
         />
       </Card>
     </Page>

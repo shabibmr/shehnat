@@ -1,0 +1,88 @@
+import 'package:shehnat_ui/shehnat_ui.dart';
+import 'package:shehnat_investor/l10n/investor_strings.dart';
+import 'package:shehnat_investor/widgets/investor_feedback.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shehnat_investor/api/api_client.dart';
+import 'package:shehnat_investor/features/authentication/domain/repositories/session_repository.dart';
+import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_bloc.dart';
+import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_state.dart';
+import 'package:shehnat_investor/features/access/presentation/bloc/access_bloc.dart';
+import 'package:shehnat_investor/features/access/presentation/bloc/access_event.dart';
+import 'package:shehnat_investor/screens/scaffold_page.dart';
+import '../data/profile_repository.dart';
+import 'bloc/profile_bloc.dart';
+import 'bloc/profile_event.dart';
+import 'bloc/profile_state.dart';
+
+class ProfileDetails extends StatelessWidget {
+  const ProfileDetails({super.key});
+  @override
+  Widget build(BuildContext context){
+    final auth=context.watch<AuthBloc>().state;
+    if(auth is! AuthAuthenticated)return const SizedBox.shrink();
+    final account=auth.account;
+    final api=context.watch<InvestorApi>();
+    final authBloc=context.read<AuthBloc>();
+    final session=context.read<SessionRepository?>();
+    return BlocProvider(
+      key:ObjectKey(api),
+      create:(_)=>ProfileBloc(ProfileRepository(api,account.accountId),isCurrent:(){
+        final now=authBloc.state;
+        return now is AuthAuthenticated&&identical(now.account,account)&&
+          (session is! ObservableGoogleSessionRepository||session.currentIdentity==account.providerUid);
+      })..add(const ProfileRefreshRequested()),
+      child:const _ProfileForm(),
+    );
+  }
+}
+class _ProfileForm extends StatefulWidget{
+  const _ProfileForm();
+  @override
+  State<_ProfileForm> createState()=>_ProfileFormState();
+}
+class _ProfileFormState extends State<_ProfileForm>{
+  final _name=TextEditingController();
+  ProfileSnapshot? _shown;
+  @override
+  void dispose(){_name.dispose();super.dispose();}
+  Widget _detail(String label,Object? value)=>Padding(
+    padding:const EdgeInsets.symmetric(vertical:6),
+    child:Text('$label: ${value is String&&value.trim().isNotEmpty?value:"Not provided"}'));
+  @override
+  Widget build(BuildContext context)=>BlocConsumer<ProfileBloc,ProfileState>(
+    listener:(context,state){
+      if(state.saved)context.read<AccessBloc>().add(const AccessRefreshRequested());
+    },
+    builder:(context,state){
+      final data=state.snapshot;
+      if(data!=null&&!identical(data,_shown)){_shown=data;_name.text=data.party.displayName;}
+      if(data==null){_shown=null;_name.clear();}
+      final identity=data?.identity;
+      final address=identity?['address'];
+      final mobile=identity?['mobile'];
+      return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        ShehnatHeading(InvestorStrings.of(context).personalDetails),
+        if(state.busy)const InvestorLoading(showLabel:false),
+        if(state.message!=null)Semantics(liveRegion:true,child:Text(state.message!,key:const Key('profile-message'))),
+        if(data!=null)...[
+          TextField(key:const Key('profile-display-name'),controller:_name,enabled:state.canEdit,maxLength:200,
+            decoration:InputDecoration(labelText:InvestorStrings.of(context).displayName)),
+          ScreenButton(label:InvestorStrings.of(context).saveDisplayName,onPressed:state.canEdit?
+            ()=>context.read<ProfileBloc>().add(ProfileDisplayNameSaved(_name.text)):null),
+          Text(InvestorStrings.of(context).verifiedIdentityFieldsAreRead),
+          _detail(InvestorStrings.of(context).firstName,data.party.firstName),
+          _detail(InvestorStrings.of(context).lastName,data.party.lastName),
+          _detail(InvestorStrings.of(context).dateOfBirth,identity?['dateOfBirth']),
+          _detail(InvestorStrings.of(context).nationalityLabel,data.countryName(identity?['nationalityId'])),
+          _detail(InvestorStrings.of(context).residenceLabel,data.countryName(identity?['residenceId'])),
+          _detail(InvestorStrings.of(context).mobile,mobile is Map?mobile['value']:null),
+          _detail(InvestorStrings.of(context).mobileVerification,mobile is Map&&mobile['verified']==true?InvestorStrings.of(context).verified:InvestorStrings.of(context).notVerified),
+          _detail(InvestorStrings.of(context).address,address is Map?[address['line1'],address['line2'],address['city'],address['region'],address['postalCode']].whereType<String>().where((s)=>s.isNotEmpty).join(', '):null),
+          _detail(InvestorStrings.of(context).occupation,identity?['occupation']),
+          _detail(InvestorStrings.of(context).sourceOfFunds,identity?['sourceOfFunds']),
+        ],
+        ScreenButton(label:InvestorStrings.of(context).refreshPersonalDetails,onPressed:state.busy?null:()=>context.read<ProfileBloc>().add(const ProfileRefreshRequested())),
+      ]);
+    });
+}

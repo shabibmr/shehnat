@@ -4,9 +4,12 @@ cd "$(dirname "$0")"
 : "${STAGING_ENV_FILE:?absolute path to private staging env required}"
 [[ "$STAGING_ENV_FILE" = /* && -f "$STAGING_ENV_FILE" ]] || { echo 'Missing staging env'; exit 1; }
 [[ "$(stat -c %a "$STAGING_ENV_FILE")" = 600 ]] || { echo 'Staging env must have mode 600'; exit 1; }
+test -s ../admin/investor-web/index.html || { echo "Missing Investor web artifact"; exit 1; }
 export STAGING_ENV_FILE
 dc=(docker compose --project-name shehnat-staging --env-file "$STAGING_ENV_FILE" -f compose.yml)
-"${dc[@]}" config --quiet
+command -v node >/dev/null || { echo "Node.js is required on the staging deployment host for effective configuration validation"; exit 1; }
+# Pipe directly: rendered Compose JSON contains credentials. Never write it to logs or disk.
+"${dc[@]}" config --format json | node compose-preflight.mjs
 "${dc[@]}" build
 # Initialize/update signatures before accepting evidence. Fail closed on failure.
 "${dc[@]}" stop scanner-update

@@ -1,0 +1,2 @@
+# Backend integration BE-02–07
+Based on main c18c04c. Combines PRs 16, 19, 21, 23, 25, 28, 29. Main 041/042 preserved; PR29 read migration 043 retained; 044 exposure, 045 master data, 046 listing lifecycle; IAM renumbered 047, KYC profile 048, history 049. Only history from duplicate PR19 DDL retained. Main owner reopen route preserved. Do not apply original PRs independently. No deployment or financial gate change. CI and staging UAT required.

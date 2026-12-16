@@ -1,6 +1,6 @@
 # Production backend
 
-Node >=24, strict TypeScript, Fastify and PostgreSQL. `npm install`, `npm run build`, `npm test`. Environment configuration and restricted runtime database privileges are required. Use a disposable migrated database for `DATABASE_URL` when running integration tests; tests otherwise explicitly skip those cases.
+Node >=24, strict TypeScript, Fastify and PostgreSQL. `npm ci`, `npm run build`, `npm test`. Environment configuration and restricted runtime database privileges are required. Use a disposable migrated database for `DATABASE_URL` when running integration tests; tests otherwise explicitly skip those cases.
 
 ## Investor participation slice
 
@@ -10,7 +10,10 @@ The existing contribution POST and `fund_listing` remain the only write path use
 
 OIDC provider setup, database policy/runtime grant validation, approved financial disclosures and consent storage, external payments and production deployment remain release work. The backend has no cross-origin browser configuration; use an approved same-origin proxy or add an explicit origin allowlist before deploying the web client.
 
-The repository ignores `package-lock.json`; this slice respects that convention. Dependency audit currently reports findings in the optional Swagger UI/static dependency chain and glob/minimatch. An upgrade must be reviewed before public documentation hosting is enabled.
+Production lockfiles are committed (ADM-007); use npm ci. Dependency audit currently reports findings in the optional Swagger UI/static dependency chain and glob/minimatch. An upgrade must be reviewed before public documentation hosting is enabled.
+
+## Local ADM-006 integration
+See [local runbook](../local/README.md). LISTEN_HOST may be set to 127.0.0.1 for isolated local startup; default remains 0.0.0.0. Actual JWT verification and restricted runtime checks remain mandatory.
 
 ## Historical initial-slice notes
 

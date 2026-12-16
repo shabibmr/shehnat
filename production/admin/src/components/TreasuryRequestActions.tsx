@@ -1,0 +1,21 @@
+import {useState} from 'react';
+import {useMutation,useQueryClient} from '@tanstack/react-query';
+import {useMe} from '../auth/auth';
+import {treasury,type TreasuryDetail,type TreasuryRequest} from '../api/treasury';
+import {treasuryActions,type TreasuryAction} from '../lib/treasuryPolicy';
+import {ErrorNote} from './ui';
+import {usd} from '../lib/format';
+const labels:Record<TreasuryAction,string>={assign:'Assign to me',unassign:'Unassign',approve:'Approve',reject:'Reject',return:'Return',execute:'Execute approved funding',cancel:'Cancel approved reservation'};
+export function TreasuryRequestActions({row,detail,refreshing}:{row:TreasuryRequest;detail:TreasuryDetail;refreshing:boolean}){
+ const me=useMe(),qc=useQueryClient(),[action,setAction]=useState<TreasuryAction|null>(null),[reason,setReason]=useState(''),[confirm,setConfirm]=useState(false);
+ const choices=treasuryActions(row,detail,me.id);
+ const valid=action!==null&&choices.includes(action)&&detail.version!==null&&reason.trim().length<=1000&&(!['reject','return','cancel'].includes(action)||!!reason.trim());
+ const m=useMutation({mutationFn:async()=>{
+  if(!valid||!confirm||refreshing||!action||detail.version===null)throw Error('Refresh and confirm the current request.');
+  if(action==='execute')return treasury.execute(detail.id);
+  if(action==='cancel')return treasury.cancel(detail.id,{version:detail.version,reason:reason.trim()});
+  return treasury.review(detail.id,{version:detail.version,action,...(action==='assign'?{assigneeId:me.id}:{}),...(reason.trim()?{reason:reason.trim()}:{})});
+ },retry:false,onSuccess:()=>{setConfirm(false);setAction(null);setReason('');},onSettled:async()=>{await Promise.all([qc.invalidateQueries({queryKey:['treasury-detail',detail.id]}),qc.invalidateQueries({queryKey:['treasury-requests']}),qc.invalidateQueries({queryKey:['treasury-overdue']})]);}});
+ const busy=refreshing||m.isPending;
+ return <section aria-label="Treasury request actions"><h3>Review and execution</h3><p>Requester cannot review or execute their own request. Server checks current role, assignment, approval, funding and execution gates. Cancellation is not a refund.</p>{choices.length?<form onSubmit={e=>{e.preventDefault();if(valid&&confirm&&!busy)m.mutate();}}><fieldset disabled={busy}><legend>Action</legend>{choices.map(v=><label key={v} className="checkbox"><input type="radio" name="treasury-action" checked={action===v} onChange={()=>{setAction(v);setConfirm(false);}}/>{labels[v]}</label>)}{action&&action!=='execute'&&<label className="field"><span className="label">Reason (required for rejection, return or cancellation)</span><textarea maxLength={1000} value={reason} onChange={e=>{setReason(e.target.value);setConfirm(false);}}/></label>}<label className="checkbox"><input type="checkbox" checked={confirm} disabled={!valid} onChange={e=>setConfirm(e.target.checked)}/>Confirm {action?labels[action].toLowerCase():'action'} for {usd(detail.amountCents)} and current version {detail.version}</label></fieldset><button className="btn btn-primary" type="submit" disabled={!valid||!confirm||busy}>Submit confirmed action</button></form>:<p>No available action for this request and current assignment.</p>}{m.error&&<ErrorNote error={m.error}/>}</section>;
+}

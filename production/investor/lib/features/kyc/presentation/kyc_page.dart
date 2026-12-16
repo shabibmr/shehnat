@@ -1,0 +1,201 @@
+import 'package:shehnat_ui/shehnat_ui.dart';
+import 'package:shehnat_investor/l10n/investor_strings.dart';
+import 'package:shehnat_investor/widgets/investor_feedback.dart';
+import 'package:file_selector/file_selector.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shehnat_investor/api/api_client.dart';
+import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_bloc.dart';
+import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_state.dart';
+import 'package:shehnat_investor/router/screens.dart';
+import 'package:shehnat_investor/screens/scaffold_page.dart';
+import 'package:shehnat_investor/registration/registration_state.dart';
+import '../data/kyc_repository.dart';
+import '../domain/kyc_data.dart';
+import 'bloc/kyc_bloc.dart';
+import 'bloc/kyc_event.dart';
+import 'bloc/kyc_state.dart';
+import 'kyc_review_comments.dart';
+
+class KycPage extends StatelessWidget {
+  const KycPage({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final auth=context.watch<AuthBloc>().state;
+    if(auth is! AuthAuthenticated) return const SizedBox.shrink();
+    final api=context.watch<InvestorApi>();
+    final bloc=context.read<AuthBloc>();
+    final account=auth.account;
+    return BlocProvider(
+      key:ObjectKey(api),
+      create:(_) => KycBloc(KycRepository(api),isCurrent:()=>bloc.isCurrentSession(account))
+        ..add(const KycLoad()),
+      child:_KycForm(api:api,isCurrent:()=>bloc.isCurrentSession(account)),
+    );
+  }
+}
+
+class _KycForm extends StatefulWidget {
+  const _KycForm({required this.api,required this.isCurrent});
+  final InvestorApi api;
+  final bool Function() isCurrent;
+  @override
+  State<_KycForm> createState()=>_KycFormState();
+}
+class _KycFormState extends State<_KycForm> {
+  final _fields={for(final key in KycDraft.limits.keys)key:TextEditingController()};
+  String? _nationality,_residence,_idType;
+  (String?, int?, String?)? _prefilledApplication;
+  bool _picking=false;
+  @override
+  void dispose(){for(final controller in _fields.values){controller.dispose();}super.dispose();}
+  void _prefill(KycSnapshot snapshot){
+    final app=snapshot.application;
+    final scope=(app?.id,app?.version,app?.status);
+    if(_prefilledApplication==scope)return;
+    _prefilledApplication=scope;
+    // Unsaved personal details belong to one application revision only.
+    // On a changed revision, restart from the owned server profile.
+    _nationality=null;
+    _residence=null;
+    _idType=null;
+    final profile=snapshot.profile;
+    final address=profile['address'];
+    final mobile=profile['mobile'];
+    for(final entry in _fields.entries){
+      final key=entry.key;
+      final value=key=='mobile'&&mobile is Map?mobile['value']:
+        address is Map&&address.containsKey(key)?address[key]:profile[key];
+      entry.value.text=value is String?value:'';
+    }
+    final ids=snapshot.countries.map((c)=>c.id).toSet();
+    if(ids.contains(profile['nationalityId']))_nationality=profile['nationalityId'] as String;
+    if(ids.contains(profile['residenceId']))_residence=profile['residenceId'] as String;
+  }
+  Future<void> _pick(String type) async {
+    if (_picking || !widget.isCurrent()) return;
+    final bloc=context.read<KycBloc>();
+    final initial=bloc.state;
+    final app=initial.snapshot?.application;
+    if (app?.canSubmit != true || initial.busy || initial.requiresReload ||
+        initial.confirmed || initial.review != null) {
+      return;
+    }
+    bool stillCurrent() => mounted && !bloc.isClosed && widget.isCurrent() &&
+        identical(bloc.state, initial);
+    setState(()=>_picking=true);
+    try {
+      final file=await openFile(acceptedTypeGroups:[
+        XTypeGroup(label:InvestorStrings.of(context).pdfAndImages,extensions:['pdf','jpg','jpeg','png'],mimeTypes:['application/pdf','image/jpeg','image/png'],uniformTypeIdentifiers:['com.adobe.pdf','public.jpeg','public.png'])
+      ]);
+      if(file==null||!stillCurrent())return;
+      final length=await file.length();
+      if(!stillCurrent())return;
+      if(length<=0||length>5*1024*1024||file.name.isEmpty||file.name.length>200||
+          !RegExp(r'\.(pdf|jpe?g|png)$',caseSensitive:false).hasMatch(file.name)) {
+        throw ArgumentError('File size or type');
+      }
+      final bytes=await file.readAsBytes();
+      if(!stillCurrent())return;
+      if(bytes.length!=length||bytes.isEmpty||bytes.length>5*1024*1024)throw ArgumentError('File changed');
+      bloc.add(KycUpload(type,file.name,bytes));
+    }catch(_){
+      if(mounted&&widget.isCurrent())ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(InvestorStrings.of(context).selectAPdfJpegOr)));
+    }finally{
+      if(mounted)setState(()=>_picking=false);
+    }
+  }
+  Widget _field(String key,String label,bool enabled)=>Padding(
+    padding:const EdgeInsets.only(bottom:12),
+    child:TextField(controller:_fields[key],enabled:enabled,maxLength:KycDraft.limits[key],
+      decoration:InputDecoration(labelText:label,counterText:'')));
+  @override
+  Widget build(BuildContext context)=>BlocBuilder<KycBloc,KycState>(
+    builder:(context,state){
+      final screen=screenById('REG-04');
+      final snapshot=state.snapshot;
+      if(snapshot!=null)_prefill(snapshot);
+      final app=snapshot?.application;
+      final enabled=!_picking&&!state.busy&&!state.requiresReload&&!state.confirmed&&widget.isCurrent();
+      final editable=enabled&&app?.canSubmit==true;
+      final review=state.review;
+      final countries=snapshot?.countries??const <KycCountry>[];
+      final ids=countries.map((c)=>c.id).toSet();
+      return ScaffoldPage(screenId:screen.id,title:InvestorStrings.of(context).screenTitle(screen.id),purpose:InvestorStrings.of(context).screenPurpose(screen.id),children:[
+        if(state.busy||_picking)const InvestorLoading(showLabel:false),
+        if(state.error!=null)Semantics(liveRegion:true,child:Text(state.error!,key:const Key('kyc-error'))),
+        if(state.confirmed&&app!=null)...[
+          Text(InvestorStrings.of(context).applicationSubmittedAwaitTheReview),
+          SelectableText(InvestorStrings.of(context).applicationReference(app.id)),
+          Text(InvestorStrings.of(context).acknowledgedApplicationVersion('${app.version+1}')),
+          Text(InvestorStrings.of(context).submissionIsNotApprovalRefresh),
+        ],
+        if(app!=null)Text(InvestorStrings.of(context).statusLabel(state.confirmed?InvestorStrings.of(context).submitted:registrationStatusLabel(app.status))),
+        if(app?.decisionReason!=null)Text(app!.decisionReason!),
+        if(app!=null&&!state.requiresReload&&!state.busy)
+          KycReviewComments(key:ValueKey((widget.api,app.id,app.version)),api:widget.api,
+            applicationId:app.id,isCurrent:widget.isCurrent),
+        if(snapshot!=null&&app==null)
+          ScreenButton(label:InvestorStrings.of(context).startIdentityVerification,onPressed:enabled?()=>context.read<KycBloc>().add(const KycCreate()):null),
+        if(app!=null&&!app.canSubmit)Text(registrationActionMessage(app)),
+        if(snapshot!=null&&app?.canSubmit==true&&!state.confirmed&&review==null)...[
+          _field('firstName',InvestorStrings.of(context).firstName,editable),_field('lastName',InvestorStrings.of(context).lastName,editable),
+          _field('dateOfBirth',InvestorStrings.of(context).dateOfBirthYyyyMm,editable),_field('mobile',InvestorStrings.of(context).mobileNumberCountryCode,editable),
+          DropdownButtonFormField<String>(key:ValueKey(('nationality',_prefilledApplication)),initialValue:ids.contains(_nationality)?_nationality:null,
+            decoration:InputDecoration(labelText:InvestorStrings.of(context).nationalityLabel),
+            items: countries.map((c)=>DropdownMenuItem(value:c.id,child:Text(c.name))).toList(),
+            onChanged:editable?(v)=>setState(()=>_nationality=v):null,isExpanded:true),
+          const SizedBox(height:12),
+          DropdownButtonFormField<String>(key:ValueKey(('residence',_prefilledApplication)),initialValue:ids.contains(_residence)?_residence:null,
+            decoration:InputDecoration(labelText:InvestorStrings.of(context).residenceLabel),
+            items:countries.map((c)=>DropdownMenuItem(value:c.id,child:Text(c.name))).toList(),
+            onChanged:editable?(v)=>setState(()=>_residence=v):null,isExpanded:true),
+          const SizedBox(height:12),
+          _field('line1',InvestorStrings.of(context).addressLine,editable),_field('line2',InvestorStrings.of(context).addressLineOptional,editable),
+          _field('city',InvestorStrings.of(context).city,editable),_field('region',InvestorStrings.of(context).regionOptional,editable),
+          _field('postalCode',InvestorStrings.of(context).postalCodeOptional,editable),
+          _field('occupation',InvestorStrings.of(context).occupation,editable),_field('sourceOfFunds',InvestorStrings.of(context).sourceOfFunds,editable),
+          DropdownButtonFormField<String>(key:ValueKey(('idType',_prefilledApplication)),initialValue:_idType,decoration:InputDecoration(labelText:InvestorStrings.of(context).identityDocumentType),
+            items:{'passport':InvestorStrings.of(context).passport,'national_id':InvestorStrings.of(context).nationalId,'drivers_licence':InvestorStrings.of(context).drivingLicence,'residence_permit':InvestorStrings.of(context).residencePermit}.entries.map((e)=>DropdownMenuItem(value:e.key,child:Text(e.value))).toList(),
+            onChanged:editable?(v)=>setState(()=>_idType=v):null,isExpanded:true),
+          SizedBox(height:12),_field('idNumber',InvestorStrings.of(context).identificationNumber,editable),
+          for(final entry in {'photo_id':InvestorStrings.of(context).photoIdentification,'proof_of_address':InvestorStrings.of(context).proofOfAddress}.entries)...[
+            if(state.evidence[entry.key]!=null)Text(InvestorStrings.of(context).scanned(entry.value, state.evidence[entry.key]!.filename)),
+            for(final item in snapshot.recovered.where((e)=>e.type==entry.key))
+              ScreenButton(label:InvestorStrings.of(context).reuse(item.filename),onPressed:editable?()=>context.read<KycBloc>().add(KycRecover(item.versionId)):null),
+            ScreenButton(label:InvestorStrings.of(context).upload(entry.value),onPressed:editable?()=>_pick(entry.key):null),
+          ],
+          if(snapshot.legal.ready)...[
+            for(final doc in snapshot.legal.items)...[
+              ExpansionTile(title:Text(doc.title),subtitle:Text(InvestorStrings.of(context).revisionLabel('${doc.revision}')),
+                children:[Padding(padding:EdgeInsets.all(12),child:SelectableText(doc.body))]),
+              CheckboxListTile(title:Text(InvestorStrings.of(context).iAcceptRevision(doc.title, '${doc.revision}')),
+                value:state.accepted.contains(doc.id),onChanged:editable?(v)=>context.read<KycBloc>().add(KycConsentChanged(doc.id,v??false)):null),
+            ],
+          ]else Text(InvestorStrings.of(context).legalDocumentsUnavailableBlocked),
+          ScreenButton(label:InvestorStrings.of(context).reviewIdentityVerification,onPressed:editable&&snapshot.legal.ready?
+            ()=>context.read<KycBloc>().add(KycReviewRequested(KycDraft({for(final e in _fields.entries)e.key:e.value.text},_nationality,_residence,_idType))):null),
+        ],
+        if(snapshot!=null&&review!=null&&app?.canSubmit==true&&!state.confirmed)...[
+          ShehnatHeading(InvestorStrings.of(context).reviewYourApplication),
+          Text(InvestorStrings.of(context).verifyAllDetailsEvidenceAnd),
+          for(final entry in {
+            'firstName':InvestorStrings.of(context).firstName,'lastName':InvestorStrings.of(context).lastName,'dateOfBirth':InvestorStrings.of(context).dateOfBirth,'mobile':InvestorStrings.of(context).mobileNumber,
+            'line1':InvestorStrings.of(context).addressLine,'line2':InvestorStrings.of(context).addressLine2,'city':InvestorStrings.of(context).city,'region':InvestorStrings.of(context).region,
+            'postalCode':InvestorStrings.of(context).postalCode,'occupation':InvestorStrings.of(context).occupation,'sourceOfFunds':InvestorStrings.of(context).sourceOfFunds,'idNumber':InvestorStrings.of(context).identificationNumber
+          }.entries)
+            Text('${entry.value}: ${review.value(entry.key).isEmpty?"Not provided":review.value(entry.key)}'),
+          Text(InvestorStrings.of(context).nationality(countries.firstWhere((c)=>c.id==review.nationality).name)),
+          Text(InvestorStrings.of(context).countryOfResidence(countries.firstWhere((c)=>c.id==review.residence).name)),
+          Text(InvestorStrings.of(context).identityDocument(InvestorStrings.of(context).idTypeLabel(review.idType))),
+          for(final entry in {'photo_id':InvestorStrings.of(context).photoIdentification,'proof_of_address':InvestorStrings.of(context).proofOfAddress}.entries)
+            Text(InvestorStrings.of(context).scanned(entry.value, state.evidence[entry.key]!.filename)),
+          for(final doc in snapshot.legal.items)
+            Text(InvestorStrings.of(context).revisionAccepted(doc.title, '${doc.revision}')),
+          ScreenButton(label:InvestorStrings.of(context).editApplication,onPressed:enabled?()=>context.read<KycBloc>().add(const KycReviewCancelled()):null),
+          ScreenButton(label:InvestorStrings.of(context).submitIdentityVerification,onPressed:enabled?()=>context.read<KycBloc>().add(const KycSubmit()):null),
+        ],
+        ScreenButton(label:InvestorStrings.of(context).refreshVerificationStatus,onPressed:state.busy||_picking||!widget.isCurrent()?null:()=>context.read<KycBloc>().add(const KycLoad())),
+      ]);
+    });
+}

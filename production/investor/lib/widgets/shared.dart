@@ -1,8 +1,9 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/models/records.dart';
 import 'package:shehnat_investor/money.dart';
-import 'package:shehnat_investor/theme/shehnat_theme.dart';
+import 'package:shehnat_ui/shehnat_ui.dart';
+import 'package:shehnat_investor/participation/data.dart' show participationError;
+import 'package:shehnat_investor/l10n/investor_strings.dart';
 
 enum StatusTone { neutral, success, warning, danger }
 
@@ -19,17 +20,24 @@ class StatusLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = switch (tone) {
-      StatusTone.neutral => ShehnatColors.muted,
-      StatusTone.success => ShehnatColors.success,
-      StatusTone.warning => ShehnatColors.warning,
-      StatusTone.danger => ShehnatColors.danger,
+    // Use readable foreground for all statuses; icons and explicit words
+    // communicate tone without relying on low-contrast status colors.
+    final t = ShehnatTokens.of(context);
+    final (color,icon) = switch (tone) {
+      StatusTone.neutral => (t.inkMuted,Icons.info_outline),
+      StatusTone.success => (t.statusPositive,Icons.check_circle_outline),
+      StatusTone.warning => (t.statusAttention,Icons.warning_amber_outlined),
+      StatusTone.danger => (t.statusNegative,Icons.error_outline),
     };
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: Text(
-        label,
-        style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: color),
+      child: Semantics(
+        liveRegion: true,
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start,children:[
+          ExcludeSemantics(child:Icon(icon,color:color,size:20)),
+          const SizedBox(width:ShehnatSpace.space1),
+          Expanded(child:Text(label,style:Theme.of(context).textTheme.bodyLarge?.copyWith(color:t.ink))),
+        ]),
       ),
     );
   }
@@ -43,16 +51,16 @@ class MoneyText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final shown = _shown(cents);
-    return Text(shown, style: style ?? Theme.of(context).textTheme.bodyLarge);
+    final shown = _shown(cents, InvestorStrings.of(context).amountUnavailable);
+    return Text(shown,textDirection:TextDirection.ltr,style:style ?? Theme.of(context).textTheme.bodyLarge);
   }
 }
 
-String _shown(String cents) {
+String _shown(String cents, String unavailable) {
   try {
     return usdFromCents(cents);
   } on FormatException {
-    return cents;
+    return unavailable;
   }
 }
 
@@ -66,15 +74,15 @@ class FigureRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 48),
-      child: Row(
-        children: [
-          Expanded(child: Text(label)),
-          MoneyText(
-            cents: cents,
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-        ],
-      ),
+      child: LayoutBuilder(builder: (context, constraints) {
+        final amount = MoneyText(cents: cents, style: Theme.of(context).textTheme.titleMedium);
+        if (constraints.maxWidth < 340 || MediaQuery.textScalerOf(context).scale(16) > 22) {
+          return Column(crossAxisAlignment: CrossAxisAlignment.start,
+            children: [Text(label), const SizedBox(height: 8), amount]);
+        }
+        return Row(children: [Expanded(child: Text(label)), const SizedBox(width: 12),
+          Flexible(child: amount)]);
+      }),
     );
   }
 }
@@ -100,9 +108,11 @@ class ListingRow extends StatelessWidget {
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 4),
-              Text('Stage ${listing.stage}'),
+              Text(InvestorStrings.of(context).stage('${listing.stage}')),
+              if (listing.shareholder.isShareholderListing) Text(InvestorStrings.of(context).shareholderListing),
+              if (listing.shareholder.depositWaived) Text(InvestorStrings.of(context).depositWaived),
               FigureRow(
-                label: 'Funding target',
+                label: InvestorStrings.of(context).fundingTarget,
                 cents: listing.fundingTargetCents,
               ),
             ],
@@ -122,24 +132,20 @@ class TransactionRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 48),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(transaction.kind),
-                Text(
-                  transaction.postedAt,
-                  style: Theme.of(context).textTheme.bodyMedium
-                      ?.copyWith(color: ShehnatColors.muted),
-                ),
-              ],
-            ),
-          ),
-          MoneyText(cents: transaction.amountCents),
-        ],
-      ),
+      child: LayoutBuilder(builder: (context, constraints) {
+        final caption = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(transaction.kind),
+          Text(transaction.postedAt, style: Theme.of(context).textTheme.bodyMedium
+            ?.copyWith(color: ShehnatTokens.of(context).inkMuted)),
+        ]);
+        final amount = MoneyText(cents: transaction.amountCents);
+        if (constraints.maxWidth < 340 || MediaQuery.textScalerOf(context).scale(16) > 22) {
+          return Column(crossAxisAlignment: CrossAxisAlignment.start,
+            children: [caption, const SizedBox(height: 8), amount]);
+        }
+        return Row(children: [Expanded(child: caption), const SizedBox(width: 12),
+          Flexible(child: amount)]);
+      }),
     );
   }
 }
@@ -164,22 +170,26 @@ class AsyncBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (loading) {
-      return const Padding(
-        padding: EdgeInsets.only(bottom: 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            LinearProgressIndicator(),
-            SizedBox(height: 12),
-            Text('Loading'),
-          ],
+      final loading = InvestorStrings.of(context).loading;
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Semantics(
+          liveRegion: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              LinearProgressIndicator(semanticsLabel: loading),
+              const SizedBox(height: 12),
+              Text(loading),
+            ],
+          ),
         ),
       );
     }
     if (error != null) {
       return Padding(
         padding: const EdgeInsets.only(bottom: 12),
-        child: Text(errorText(error!)),
+        child: Semantics(liveRegion:true, child:Text(errorText(error!))),
       );
     }
     if (empty) {
@@ -193,6 +203,5 @@ class AsyncBody extends StatelessWidget {
 }
 
 String errorText(Object error) {
-  if (error is ApiException) return error.code;
-  return 'The request failed';
+  return participationError(error);
 }

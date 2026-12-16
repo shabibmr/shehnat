@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,writeFile,readdir,rm} from 'node:fs/promises';
+import {mkdtemp,writeFile,readdir,rm,readFile,lstat} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {evidenceStore} from '../dist/kyc-evidence.js';
@@ -23,6 +23,18 @@ test('scanner exit status controls persistence and rejection',async()=>{
   await writeFile(scanner,'#!/bin/sh\ncat >/dev/null\nexit 0\n',{mode:0o700});
   const saved=await store.save(bytes,'application/pdf');
   assert.deepEqual(await store.read(saved.storageKey,saved.keyId,saved.sha256),bytes);
+  const file=join(storage,saved.storageKey);
+  assert.equal((await lstat(file)).mode&0o777,0o600);
+  const ciphertext=await readFile(file);
+  assert.equal(ciphertext.includes(bytes),false);
+  await assert.rejects(store.read(saved.storageKey,'wrong-key-id',saved.sha256),e=>e.statusCode===503&&e.code==='evidence_key_unavailable');
+  const wrongStore=evidenceStore({...env,KYC_ENCRYPTION_KEY_HEX:'cd'.repeat(32)});
+  await assert.rejects(wrongStore.read(saved.storageKey,saved.keyId,saved.sha256),e=>e.statusCode===503&&e.code==='evidence_corrupt');
+  await assert.rejects(store.read(saved.storageKey,saved.keyId,'0'.repeat(64)),e=>e.statusCode===503&&e.code==='evidence_corrupt');
+  assert.deepEqual(await store.read(saved.storageKey,saved.keyId,saved.sha256),bytes);
+  const tampered=Buffer.from(ciphertext);tampered[12]^=1;
+  await writeFile(file,tampered);
+  await assert.rejects(store.read(saved.storageKey,saved.keyId,saved.sha256),e=>e.statusCode===503&&e.code==='evidence_corrupt');
   await store.remove(saved.storageKey);
   assert.deepEqual(await readdir(storage),[]);
  } finally {await Promise.all([rm(root,{recursive:true,force:true}),rm(storage,{recursive:true,force:true})]);}
