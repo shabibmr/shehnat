@@ -1,4 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shehnat_investor/widgets/investor_financial.dart';
+import 'participation_test.dart' show start, reveal;
 import 'package:shehnat_investor/features/access/presentation/bloc/access_state.dart';
 import 'package:shehnat_investor/features/home/presentation/home_overview.dart';
 import 'package:shehnat_investor/models/records.dart';
@@ -19,6 +22,35 @@ PostedReturnsSummary posted()=>PostedReturnsSummary.fromJson({
 });
 
 void main(){
+  testWidgets('wallet privacy removes exact amounts from the Home wallet panel only',(tester)async{
+    final fixture=InvestorFixture();
+    final router=await start(tester,fixture);
+    final panel=find.byType(HomeWalletOverview);
+    final toggle=find.byKey(const Key('home-wallet-privacy'));
+    await reveal(tester,toggle);
+    expect(find.descendant(of:panel,matching:find.text(r'$1000.00')),findsOneWidget);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(find.descendant(of:panel,matching:find.byType(InvestorMoneyText)),findsNothing);
+    expect(find.byKey(const Key('home-wallet-hidden')),findsOneWidget);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(find.descendant(of:panel,matching:find.text(r'$1000.00')),findsOneWidget);
+    final open=find.text('Open wallet');
+    await reveal(tester,open);
+    await tester.tap(open);
+    await tester.pumpAndSettle();
+    expect(router.routeInformationProvider.value.uri.path,'/wallet');
+    expect(fixture.postedKeys,isEmpty);
+  });
+  testWidgets('unverified Home omits money command shortcuts',(tester)async{
+    final fixture=InvestorFixture(verified:false);
+    await start(tester,fixture);
+    expect(find.text('Add funds'),findsNothing);
+    expect(find.text('Withdraw'),findsNothing);
+    expect(find.text('Open wallet'),findsOneWidget);
+    expect(fixture.postedKeys,isEmpty);
+  });
   HomeAction action(AccessState a,{PortfolioData? portfolio,PostedReturnsSummary? returns,
       String? id='account',bool demo=false})=>chooseHomeAction(access:a,accountId:id,
         portfolio:portfolio,returns:returns,demo:demo);

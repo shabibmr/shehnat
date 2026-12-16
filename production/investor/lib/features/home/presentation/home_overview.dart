@@ -84,8 +84,8 @@ class HomeNextAction extends StatelessWidget {
             HomeAction.corrections=>(copy.homeReviewCorrections,'/kyc',copy.companionCorrection),
             HomeAction.restricted=>(copy.companionStatusAction,'/kyc/status',copy.companionRestricted),
             HomeAction.explore=>(copy.homeExploreFirst,'/shipments',copy.homeFirstInvestmentHint),
-            HomeAction.active=>(copy.viewActiveHoldings,'/portfolio?group=active',copy.homeOperationalScope),
-            HomeAction.posted=>(copy.viewPostedSettlements,'/portfolio?statement=posted',copy.homePostedScope),
+            HomeAction.active=>(copy.homeFollowActive,'/portfolio?group=active',copy.homeOperationalScope),
+            HomeAction.posted=>(copy.homeReviewPosted,'/portfolio?statement=posted',copy.homePostedScope),
             HomeAction.investments=>(copy.homeReadInvestments,'/portfolio',copy.portfolioScope),
             HomeAction.demo=>(copy.homeReadInvestments,'/portfolio',copy.homeDemoHint),
           };
@@ -126,6 +126,8 @@ class _HomeWalletOverviewState extends State<HomeWalletOverview>{
     final copy=InvestorStrings.of(context);
     final scope=context.watch<FinancialScope>();
     return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      BlocBuilder<ReadBloc<WalletSnapshot>,ReadState<WalletSnapshot>>(bloc:scope.wallet,builder:(context,state)=>
+        state is ReadFailed<WalletSnapshot>?Text(copy.homeBalanceUnknown):const SizedBox.shrink()),
       InvestorReadView<WalletSnapshot>(bloc:scope.wallet,builder:(w)=>Column(
         crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           TextButton(key:const Key('home-wallet-privacy'),onPressed:()=>setState(()=>hidden=!hidden),

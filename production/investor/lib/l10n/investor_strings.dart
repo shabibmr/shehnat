@@ -512,6 +512,10 @@ class InvestorStrings {
   String get homeReviewCorrections => 'Review requested corrections';
   String get homeRefreshAccess => 'Refresh account information';
   String get homeReadInvestments => 'View your investments';
+  String get homeFollowActive => 'Follow your active investments';
+  String get homeReviewPosted => 'Review your recorded results';
+  String get homeOpenLatestNotice => 'Read delivered notices';
+  String get homeOpenHolding => 'Open investment journey';
   String get homeExploreFirst => 'Explore your first opportunity';
   String get homeFirstInvestmentHint => 'Review the trade, its terms and the risk of loss before deciding.';
   String get homeReviewOnly => 'You can review opportunities. Participation requires current permission and enabled financial execution.';
@@ -520,7 +524,7 @@ class InvestorStrings {
   String get homeWalletHidden => 'Wallet balance and holds hidden on Home. Other financial records remain visible.';
   String get homeWalletOpen => 'Open wallet';
   String get homeLedgerScope => 'Internal ledger balance and separate holds. Not a bank balance or proof of external custody.';
-  String get homeFundsUnavailable => 'Financial execution is not enabled. Review information without assuming a transfer can be completed.';
+  String get homeFundsUnavailable => 'New investment confirmation is not enabled in this wallet response. Other request availability is checked separately.';
   String get homeBalanceUnknown => 'Wallet balance unavailable';
   String get homeContributionLabel => 'Contributions after refunds';
   String get homeGrossLabel => 'Recorded contributions';

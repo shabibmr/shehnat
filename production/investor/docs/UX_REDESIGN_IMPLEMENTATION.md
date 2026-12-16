@@ -133,3 +133,5 @@ Specification §8 and UX-06: ten personas, seven tasks. Source inspection of exi
 | UX-06-07 | Ten-persona deterministic unit regression plus unknown/partial and stage label regressions. Real visual/device, end-to-end persona, timing and exact-head engineering acceptance outstanding. |
 
 Shared coordination 7768241009 unresolved. No Flutter SDK or dispatch access; no executed tests. No API/backend/database/shared package modifications. POL-17 remains deferred. Source stage meanings verified against docs/production/trade-management/SHIPMENTS.md; no new stage calculation.
+
+UX-06 follow-up: explicit AccessReady import; verified party status vocabulary in migrations 002/041; withdrawal navigation uses its independent options contract, not the investment execution flag. Unique next-action/notice/holding labels retain existing regression selectors; latest notice UTC formatting; exact-revision active progress refreshed explicitly. Added two Home widget regressions for wallet amount removal/restoration and unverified commands. Tests remain unexecuted. No code changes to migration or withdrawal rules.

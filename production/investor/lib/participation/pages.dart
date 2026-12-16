@@ -4,6 +4,8 @@ import 'package:shehnat_investor/features/portfolio/presentation/posted_statemen
 import 'package:shehnat_investor/features/portfolio/domain/listing_group.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/features/access/presentation/bloc/access_bloc.dart';
+import 'package:shehnat_investor/features/access/presentation/bloc/access_state.dart';
+import 'package:shehnat_investor/l10n/instant_format.dart';
 
 import 'dart:async';
 
@@ -251,7 +253,15 @@ class HomePage extends StatelessWidget {
     final copy=InvestorStrings.of(c);
     return JourneyPage(
       id:'DASH-01',title:copy.overview,
-      refresh:()=>scope.refreshDashboardReads(),
+      refresh:(){
+        scope.refreshDashboardReads();
+        final portfolio=scope.portfolio.state;
+        if(portfolio is ReadReady<PortfolioData>){
+          for(final holding in portfolio.value.items.where((h)=>h.status=='live').take(3)){
+            scope.progress(holding.id,versionId:holding.versionId).add(const ReadRequested());
+          }
+        }
+      },
       child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         const InvestorCompanionHeader(showAction:false),
         _gap,
@@ -350,7 +360,6 @@ class _HomeHoldingRow extends StatelessWidget{
     return Padding(padding:const EdgeInsets.symmetric(vertical:8),
       child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         Text(holding.name,style:Theme.of(c).textTheme.titleMedium),
-        Text(copy.homeStage(holding.stage)),
         InvestorReadView(bloc:c.watch<FinancialScope>().progress(holding.id,versionId:holding.versionId),
           builder:(progress){
             // Historical revision reads must match the holding. The repository
@@ -365,7 +374,7 @@ class _HomeHoldingRow extends StatelessWidget{
             ]);
           }),
         TextButton(onPressed:()=>c.go(_holdingLocation(holding.id,versionId:holding.versionId)),
-          child:Text(copy.viewContribution)),
+          child:Text(copy.homeOpenHolding)),
       ]));
   }
 }
@@ -383,8 +392,8 @@ class _HomeLatestNotice extends StatelessWidget{
         return Padding(padding:const EdgeInsets.only(bottom:ShehnatSpace.space2),
           child:ShehnatPanel(title:copy.homeLatestNotice,illustration:ShehnatArt.notification,
             child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-              Text(notices.first.occurredAt.toIso8601String()),
-              TextButton(onPressed:()=>c.go('/profile/notifications'),child:Text(copy.openNotificationInbox)),
+              Text(formatUtcInstant(context,notices.first.occurredAt)),
+              TextButton(onPressed:()=>c.go('/profile/notifications'),child:Text(copy.homeOpenLatestNotice)),
             ])));
       });
   }
@@ -407,7 +416,7 @@ class _DashboardActions extends StatelessWidget {
     return BlocBuilder<ReadBloc<WalletSnapshot>,ReadState<WalletSnapshot>>(
       bloc:wallet,builder:(context,state){
     final canWithdraw = allowed && state is ReadReady<WalletSnapshot> &&
-        !state.value.withdrawalRestricted && state.value.financialExecutionEnabled;
+        !state.value.withdrawalRestricted; // Request options are checked by the withdrawal screen.
     final actions = [
       if (allowed)
       ShehnatQuickAction(label: copy.addFunds,
