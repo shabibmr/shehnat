@@ -1,3 +1,5 @@
+import 'package:shehnat_investor/features/wallet_statement/presentation/recorded_transaction_tracker.dart';
+import 'package:shehnat_investor/widgets/investor_financial.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
 import 'package:material_ui/material_ui.dart';
@@ -86,7 +88,8 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
               ScreenButton(label:InvestorStrings.of(context).checkRecordedOutcome,onPressed:state.busy?null:cubit.recoverRecorded),
               ScreenButton(label:InvestorStrings.of(context).retrySavedRequest,illustration:ShehnatArt.withdraw,onPressed:state.busy?null:()=>cubit.confirm()),
             ]else if(data!=null)...[
-              ShehnatFact(InvestorStrings.of(context).availableBalance(usdFromCents(data.wallet.walletBalanceCents)),emphasis:true,separator: ': '),
+              InvestorMoneyFact(label: InvestorStrings.of(context).availableWalletBalance,
+                cents: data.wallet.walletBalanceCents, currency: data.wallet.currency),
               if(!data.options.enabled)ShehnatCallout(message:InvestorStrings.of(context).withdrawalRequestsAreDisabledBy,tone:ShehnatCalloutTone.attention),
               if(data.wallet.withdrawalRestricted)ShehnatCallout(message:InvestorStrings.of(context).yourAccountHasAWithdrawal,tone:ShehnatCalloutTone.attention),
               if(data.options.banks.isEmpty)...[
@@ -114,10 +117,9 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
               Text(InvestorStrings.of(context).withdrawalHistory),
               if(data.history.items.isEmpty)ShehnatEmptyState(title:InvestorStrings.of(context).noRecordedWithdrawals,illustration:ShehnatArt.withdraw),
               for(final item in data.history.items)
-                ShehnatPanel(title:usdFromCents(item.amountCents),illustration:ShehnatArt.withdraw,child:Column(
+                ShehnatPanel(child:Column(
                   crossAxisAlignment:CrossAxisAlignment.start,
-                  children:[ShehnatFact(InvestorStrings.of(context).statusHold(item.status, item.holdStatus)),
-                    Text(item.statusExplanation),
+                  children:[RecordedTransactionTracker.withdrawal(item: item),
                     ShehnatDataGrid(maxColumns: 2, children: [
                       ShehnatFact('${item.bankName??InvestorStrings.of(context).bankFallback} ${item.lastFour??''}'),
                       ShehnatFact(item.createdAt),

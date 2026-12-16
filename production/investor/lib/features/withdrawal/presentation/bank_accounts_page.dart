@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/widgets/investor_dimensions.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:file_selector/file_selector.dart';
@@ -54,6 +55,12 @@ class BankAccountsPage extends StatelessWidget {
                       if (!state.busy && !state.loadFailed && state.accounts.isEmpty) ShehnatEmptyState(title:InvestorStrings.of(context).noBankAccountsAddedYet,illustration:ShehnatArt.bank),
                       for (final account in state.accounts)...[
                         ListTile(
+                          leading: InvestorDimensionArt(
+                            switch (account.status) {
+                              'verified' => InvestorDimension.security,
+                              'returned' || 'rejected' => InvestorDimension.correction,
+                              _ => InvestorDimension.statement,
+                            }, size: 40),
                           title: Text(account.bankName),
                           subtitle: Text([
                             account.lastFour == null ? InvestorStrings.of(context).accountSuffixUnavailable : '•••• ${account.lastFour}',

@@ -42,7 +42,7 @@ Use existing Light/Mint tokens, original PNG and Dimensions geometry. Transparen
 | UX-07 | Explore | Implementation candidate; exact-head acceptance pending |
 | UX-08 | Participation review | Implementation candidate; exact-head acceptance pending |
 | UX-09 | Investment journeys | Implementation candidate; exact-head acceptance pending |
-| UX-10 | Wallet | Pending |
+| UX-10 | Wallet | Partial candidate; shared wallet/statement integration and acceptance pending |
 | UX-11 | Notifications and activity | Pending |
 | UX-12 | You and local preferences | Pending |
 | UX-13 | Equity | Pending |
@@ -184,3 +184,15 @@ Specification UX-09-01–06: INV-01–08, DASH-02–06, SHP-07. Audited actual s
 UX-09 follow-up: correct false no-posted-settlements copy when authoritative count is nonzero but the legacy history read is empty, and avoid an empty-account assertion when history includes rows. Keep original summary/snapshot agreement and read contracts. Money alignment is physically right in RTL. Added three candidate regressions for empty partial history, exact historical navigation callback and RTL money alignment. Direct narrow integration concurrence requested on #163 comment 7770602116 and #139 comment 7770603192, linked to #188 comment 7770380287. No shared page/localization/package edits. No Flutter/Dart executable or supported dispatch; exact-head engineering acceptance remains outstanding. UX-09 remains partial.
 
 UX-09 owner-authorized integration: #188 comment 7770803322, notified #163/7770804224 and #139/7770805135. Refreshed competing changed-file inventories; prior actual patches #163/#139 did not change InvestmentDetailPage's intended milestone block. Wired RecordedInvestmentJourney only to existing shipment.milestones in InvestmentDetailPage, retained original collection/schedule, scope/version/refresh/route contracts, and added exact existing contribution-after-refund and listing status presentation. Portfolio card and shipment-wide monetary facts use existing exact-cent formatting with right alignment. Added route-level historical-revision, sparse/empty milestone and no-write regression in the dedicated UX-09 test file. UX-09 implementation candidate now integrated; engineering, visual/device and policy acceptance remain pending. UX-02 shared package request not authorized. No competing branch, API, backend, database, command or gate changes.
+
+
+## UX-10 — wallet and transaction tracking (partial candidate)
+
+Specification UX-10-01–07, WAL-01–11, REG-07, DASH-01. Existing data/command boundaries retained: wallet ledger and separate holds, top-up capability plus validated instructions, owned bank status/version, withdrawal receipt/internal hold and exact saved-intent recovery, authoritative period totals and snapshot. Open #163/#144/#135 modify wallet_statement_view.dart, wallet statement BLoC and associated tests; #163/#139 modify participation/pages.dart. Owner's 7770803322 authorization is UX-09 only.
+
+- UX-10-02/03: existing wallet signature/holds retained; independent statement totals and withdrawal balance presentation use exact-cent right-aligned InvestorMoneyFact. Full wallet privacy, net journal detail and shared statement screen refinement remain pending.
+- UX-10-04/06: Investor-only RecordedTransactionTracker integrated into deposit and withdrawal history, using only current server status, hold and evidence. No inferred intermediate steps or successful external payment. Existing instructions, proof, bank selection, review, locks, receipt and saved-intent recovery unchanged.
+- UX-10-05: masked bank list artwork reflects recorded verification status, preserving existing labels and actions.
+- UX-10-07: three candidate regressions for exact large cents/legacy credited caveat, held approval versus paid without receipt, and disabled deposit controls with history. Existing recovery and account scope tests retained; not executed.
+
+Remaining: complete UX-10 wallet and journal integration after bounded concurrence, then full acceptance. No shared package/localization, backend/API/database or financial activation changes. UX-11–18 remain pending.

@@ -1,3 +1,5 @@
+import 'package:shehnat_investor/features/wallet_statement/presentation/recorded_transaction_tracker.dart';
+import 'package:shehnat_investor/widgets/investor_financial.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'dart:typed_data';
 
@@ -168,13 +170,10 @@ class _TopUpView extends StatelessWidget {
                         Padding(
                           padding: const EdgeInsets.only(bottom: 12),
                           child: ShehnatPanel(
-                            title: usdFromCents(item.amountCents),
-                            illustration: ShehnatArt.addFunds,
-                            child: Column(
+                                                        child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                ShehnatFact(InvestorStrings.of(context).recordedRequestStatus(item.status)), 
-                                Text(item.statusExplanation),
+                                RecordedTransactionTracker.deposit(item: item),
                                 if (item.paymentReference != null)
                                   SelectableText(
                                     InvestorStrings.of(context).transferReferenceLine('${item.paymentReference}'),
@@ -383,7 +382,7 @@ class _ReceiptPanel extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      ShehnatFact(usdFromCents(receipt.amountCents),emphasis:true),
+      InvestorMoneyText(amount: usdFromCents(receipt.amountCents)),
       SelectableText(InvestorStrings.of(context).transferReference(receipt.paymentReference)),
       Text(
         InvestorStrings.of(context).sendThatExactAmountWith,
@@ -407,7 +406,7 @@ class _OpenTransfer extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      ShehnatFact(usdFromCents(item.amountCents),emphasis:true),
+      InvestorMoneyText(amount: usdFromCents(item.amountCents)),
       SelectableText(InvestorStrings.of(context).transferReference('${item.paymentReference}')),
       Text(item.statusExplanation),
       if (item.status == 'pending')
