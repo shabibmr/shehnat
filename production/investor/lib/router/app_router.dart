@@ -177,6 +177,10 @@ GoRouter createInvestorRouter({
                   builder: (context, state) => const EquityPage(),
                   routes: [
                     GoRoute(
+                      path: 'capital',
+                      builder: (context, state) => const EquityCapitalPage(),
+                    ),
+                    GoRoute(
                       path: 'treasury',
                       builder: (context, state) => const TreasuryProfitPage(),
                     ),

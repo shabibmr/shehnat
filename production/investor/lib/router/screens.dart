@@ -151,6 +151,13 @@ const equityScreens = <AppScreen>[
     group: ScreenGroup.equity,
   ),
   AppScreen(
+    id: 'EQ-04',
+    path: '/profile/equity/capital',
+    title: 'Equity capital',
+    purpose: 'View the capital balance and history recorded for your account.',
+    group: ScreenGroup.equity,
+  ),
+  AppScreen(
     id: 'EQ-07',
     path: '/profile/equity/treasury',
     title: 'Treasury profit',

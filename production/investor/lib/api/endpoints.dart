@@ -211,6 +211,12 @@ const investorEndpoints = <ApiEndpoint>[
   ApiEndpoint('GET', '/api/v1/me/equity', EndpointStatus.live, 'Equity'),
   ApiEndpoint(
     'GET',
+    '/api/v1/me/equity/capital',
+    EndpointStatus.live,
+    'Equity capital',
+  ),
+  ApiEndpoint(
+    'GET',
     '/api/v1/me/equity/treasury',
     EndpointStatus.live,
     'Treasury profit',

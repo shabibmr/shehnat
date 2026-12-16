@@ -10,8 +10,11 @@ import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_
 import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_bloc.dart';
 import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_event.dart';
 import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_state.dart';
+import 'package:shehnat_investor/money.dart';
 import 'package:shehnat_investor/screens/scaffold_page.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
+import '../data/equity_capital.dart';
+import '../data/equity_history_selection.dart';
 import '../data/equity_statement.dart';
 import 'equity_history_panel.dart';
 
@@ -39,6 +42,8 @@ class EquityPage extends StatelessWidget {
           if(state is ReadFailed<EquityAccess>)Text(strings.equityAccessFailed),
           if(state is ReadReady<EquityAccess> && state.value.eligible)...[
             ShehnatCallout(message:strings.equityCapitalScope),
+            _DashboardSummary(api:api,auth:auth,session:session,access:context.read<AccessBloc>()),
+            ScreenButton(label:strings.equityCapitalBalance,onPressed:()=>context.push('/profile/equity/capital')),
             ScreenButton(label:strings.equityPostedDistributions,onPressed:()=>context.push('/profile/equity/treasury')),
           ],
           ScreenButton(label:strings.equityRefreshAccess,onPressed:()=>context.read<ReadBloc<EquityAccess>>().add(const ReadRequested())),
@@ -108,6 +113,110 @@ class TreasuryProfitPage extends StatelessWidget {
             if(state.value!.nextCursor!=null)ScreenButton(label:strings.equityHistoryLoadMore,onPressed:state.busy?null:()=>context.read<_StatementCubit>().load(more:true)),
           ],
           ScreenButton(label:strings.equityRefreshStatement,onPressed:state.busy?null:()=>context.read<_StatementCubit>().load()),
+        ],
+      )),
+    );
+  }
+}
+
+/// Summary of the first page of own posted distributions. Counts and totals
+/// cover loaded rows only and are never presented as a capital balance.
+class _DashboardSummary extends StatelessWidget {
+  const _DashboardSummary({required this.api,required this.auth,required this.session,required this.access});
+  final InvestorApi api;
+  final AuthBloc auth;
+  final AuthAuthenticated session;
+  final AccessBloc access;
+  @override
+  Widget build(BuildContext context){
+    final strings=InvestorStrings.of(context);
+    return BlocProvider<_StatementCubit>(key:ObjectKey(api),
+      create:(_)=>_StatementCubit(api,()=>auth.isCurrentSession(session.account)&&!access.isClosed&&access.state.canAccessEquity,()=>access.add(const AccessRefreshRequested()))..load(),
+      child:BlocBuilder<_StatementCubit,_StatementState>(builder:(context,state){
+        final value=state.value;
+        return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          if(state.busy)const LinearProgressIndicator(),
+          if(state.error!=null)Text(strings.equityStatementFailed),
+          if(value!=null)...[
+            if(value.items.isEmpty)Text(strings.equityNoDistributions)
+            else ...[
+              Text(strings.equityDashboardCount(value.items.length,value.nextCursor!=null)),
+              Text(strings.equityDashboardAmount(usdFromCents(EquityHistorySelection(value).totalCents))),
+              if(value.nextCursor!=null)Text(strings.equityDashboardPartial),
+            ],
+          ],
+        ]);
+      }),
+    );
+  }
+}
+
+class _CapitalState {
+  const _CapitalState({this.value,this.busy=false,this.error});
+  final EquityCapital? value;
+  final bool busy;
+  final String? error;
+}
+
+class _CapitalCubit extends Cubit<_CapitalState> {
+  _CapitalCubit(this.api,this.current,this.onForbidden):super(const _CapitalState(busy:true));
+  final InvestorApi api;
+  final bool Function() current;
+  final void Function() onForbidden;
+  int _generation=0;
+  bool _retired=false;
+  @override
+  Future<void> close(){_retired=true;_generation++;return super.close();}
+  Future<void> load({bool more=false})async{
+    if(_retired||!current()||isClosed)return;
+    final prior=state.value;
+    if(more&&(state.busy||prior?.nextCursor==null))return;
+    final gen=++_generation;
+    emit(_CapitalState(value:more?prior:null,busy:true));
+    try{
+      final page=EquityCapital.fromJson(await api.equityCapital(before:more?prior!.nextCursor:null));
+      if(!_retired&&!isClosed&&current()&&gen==_generation)emit(_CapitalState(value:more?prior!.append(page):page));
+    }catch(error){
+      if(!_retired&&!isClosed&&current()&&gen==_generation){
+        // Fail closed: no stale protected data is kept after a failed request.
+        emit(const _CapitalState(error:'capital_unavailable'));
+        if(error is ApiException && error.status==403) onForbidden();
+      }
+    }
+  }
+}
+
+/// Read-only capital balance and history that the owner records for this
+/// investor. It is not a ledger balance, valuation or ownership percentage.
+class EquityCapitalPage extends StatelessWidget {
+  const EquityCapitalPage({super.key});
+  @override
+  Widget build(BuildContext context){
+    final strings=InvestorStrings.of(context);
+    final access=context.watch<AccessBloc>();
+    final auth=context.watch<AuthBloc>();
+    final session=auth.state;
+    if(!access.state.canAccessEquity||session is! AuthAuthenticated||!auth.isCurrentSession(session.account))return ScaffoldPage(screenId:'EQ-04',title:strings.equityCapitalTitle,purpose:strings.equityAccessRequired);
+    final api=context.watch<InvestorApi>();
+    return BlocProvider<_CapitalCubit>(key:ObjectKey(api),
+      create:(_)=>_CapitalCubit(api,()=>auth.isCurrentSession(session.account)&&!access.isClosed&&access.state.canAccessEquity,()=>access.add(const AccessRefreshRequested()))..load(),
+      child:BlocBuilder<_CapitalCubit,_CapitalState>(builder:(context,state)=>ScaffoldPage(
+        screenId:'EQ-04',title:strings.equityCapitalTitle,purpose:strings.equityCapitalPurpose,
+        children:[
+          ShehnatCallout(message:strings.equityCapitalRecordedScope),
+          if(state.busy)const LinearProgressIndicator(),
+          if(state.error!=null)Text(strings.equityCapitalFailed),
+          if(state.value!=null)...[
+            Text(strings.equityCapitalBalanceAmount(usdFromCents(state.value!.balanceCents))),
+            if(state.value!.items.isEmpty)Text(strings.equityCapitalNone),
+            for(final row in state.value!.items)
+              ShehnatPanel(title:usdFromCents(row.amountCents),child:Column(
+                crossAxisAlignment:CrossAxisAlignment.start,
+                children:[Text(strings.equityCapitalKind(row.kind)),Text(strings.equityCapitalEffective(row.effectiveDate)),SelectableText(strings.equityCapitalReference(row.id))],
+              )),
+            if(state.value!.nextCursor!=null)ScreenButton(label:strings.equityCapitalLoadMore,onPressed:state.busy?null:()=>context.read<_CapitalCubit>().load(more:true)),
+          ],
+          ScreenButton(label:strings.equityCapitalRefresh,onPressed:state.busy?null:()=>context.read<_CapitalCubit>().load()),
         ],
       )),
     );
