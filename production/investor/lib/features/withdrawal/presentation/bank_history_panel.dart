@@ -47,7 +47,6 @@ class _BankHistoryPanelState extends State<BankHistoryPanel> {
             final bloc=context.read<ReadBloc<BankHistoryPage>>();
             return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
               ShehnatSectionHeader(title: InvestorStrings.of(context).infoBankReviewHistory),
-              Text(InvestorStrings.of(context).recordedReviewEventsIncludingRemoved, style: Theme.of(context).textTheme.bodySmall),
               if(state is ReadLoading<BankHistoryPage>)const InvestorLoading(showLabel:false),
               if(state is ReadFailed<BankHistoryPage>)InvestorNotice(message:InvestorStrings.of(context).unableToLoadAccountHistory),
               if(state is ReadReady<BankHistoryPage>)...[
@@ -59,7 +58,6 @@ class _BankHistoryPanelState extends State<BankHistoryPanel> {
                     ShehnatDisplayValue(InvestorStrings.of(context).infoAccountSuffix, row.currentLastFour??InvestorStrings.of(context).suffixUnavailable),
                     ShehnatDisplayValue(InvestorStrings.of(context).infoBankAccountState, row.currentlyActive?InvestorStrings.of(context).activeAccount:InvestorStrings.of(context).inactiveAccount),
                     ShehnatDisplayValue(InvestorStrings.of(context).infoEquityRecordedAt, row.event.recordedAt),
-                    ShehnatDisplayValue(InvestorStrings.of(context).infoRecordVersion, '${row.event.version}'),
                   ])),
                 if(state.pageError!=null)InvestorNotice(message:InvestorStrings.of(context).unableToLoadOlderEvents),
                 if(state.value.nextCursor!=null)ScreenButton(label:InvestorStrings.of(context).loadOlderAccountEvents,

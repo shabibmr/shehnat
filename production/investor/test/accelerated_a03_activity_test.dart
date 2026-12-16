@@ -44,12 +44,14 @@ void main() {
       (tester) async {
     final fixture = InvestorFixture()..accountEvents = [walletEvent, inboxEvent];
     final router = await start(tester, fixture);
-    expect(find.text('2 of 2 recent events shown'), findsOneWidget);
+    router.go('/profile');
+    await tester.pumpAndSettle();
+    await reveal(tester, find.text('2 of 2 recent events shown'));
     final activityTiles = find.descendant(of:find.byType(AccountActivityPanel),matching:find.byType(ShehnatTransactionTile));
     final tile = tester.widget<ShehnatTransactionTile>(activityTiles);
     expect(tile.title,'Wallet entry posted');
     expect(tile.amount,r'-$50.00');
-    expect(find.text('Request status is not proof of external payment. Refer to the wallet ledger for posted balances.'),findsOneWidget);
+    expect(find.text('Request status is not proof of external payment. Refer to the wallet ledger for posted balances.'),findsNothing);
     final filter = find.byKey(const ValueKey('activity-source-inbox'));
     await reveal(tester, filter);
     await tester.tap(filter);

@@ -32,10 +32,10 @@ void main() {
     final router = await start(tester, f);
     router.go('/shipments/$fixtureListingId');
     await tester.pumpAndSettle();
-    await reveal(tester, find.text('Current funding allocation'));
+    await reveal(tester, find.text('Funding overview'));
     expectMetric(tester, 'Required broker deposit', r'$200.00', count: 1);
-    expectMetric(tester, 'Current remaining', r'$800.00', count: 1);
-    expect(find.text('Current funding projection, read separately from the approved review. Required amounts are not evidence of payment or a breakdown of actual contributions.'), findsOneWidget);
+    expectMetric(tester, 'Remaining', r'$800.00', count: 1);
+    expect(find.text('Current funding projection, read separately from the approved review. Required amounts are not evidence of payment or a breakdown of actual contributions.'), findsNothing);
     expect(f.postedKeys, isEmpty);
   });
 
@@ -44,7 +44,7 @@ void main() {
     final router = await start(tester, f);
     router.go('/shipments/$fixtureListingId');
     await tester.pumpAndSettle();
-    await reveal(tester, find.text('Current funding allocation'));
+    await reveal(tester, find.text('Funding overview'));
     expect(find.text('Broker deposit requirement waived'), findsOneWidget);
     expectMetric(tester, 'Required Treasury stand-in', r'$200.00', count: 1);
     expect(find.text('Required broker deposit'), findsNothing);

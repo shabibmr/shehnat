@@ -83,8 +83,8 @@ void main(){
     const copy=InvestorStrings();
     expect(copy.homeStage(0),'Funding open');
     expect(copy.homeStage(5),'Goods sold');
-    expect(copy.homeStage(6),contains('recorded stage'));
-    expect(copy.homeStage(7),'Recorded stage 7');
-    expect(copy.homeOperationalScope,contains('not a settlement or external payment'));
+    expect(copy.homeStage(6),'Settled');
+    expect(copy.homeStage(7),'Stage 7');
+    expect(copy.homeOperationalScope,'Follow your shipments.');
   });
 }

@@ -191,15 +191,6 @@ class _TopUpView extends StatelessWidget {
                                   ShehnatMetricGroup(maxColumns: 1, items: [
                                     ShehnatDisplayValue(InvestorStrings.of(context).infoExpiresAt, item.expiresAt!),
                                   ]),
-                                SelectableText(InvestorStrings.of(context).request(item.id)),
-                                if (item.creditJournalId != null)
-                                  SelectableText(
-                                    InvestorStrings.of(context).postedCreditJournal('${item.creditJournalId}'),
-                                  ),
-                                if (item.reversalJournalId != null)
-                                  SelectableText(
-                                    InvestorStrings.of(context).postedReversalJournal('${item.reversalJournalId}'),
-                                  ),
                               ],
                             ),
                           ),
@@ -227,9 +218,6 @@ class _TopUpView extends StatelessWidget {
                                   );
                                 },
                         ),
-                      ShehnatCallout(
-                        message: InvestorStrings.of(context).requestStatusIsNotProof,
-                      ),
                     ],
                   ),
               },

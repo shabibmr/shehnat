@@ -145,14 +145,11 @@ class _KycFormState extends State<_KycForm> {
         if(state.confirmed&&app!=null)...[
           ShehnatCallout(message: InvestorStrings.of(context).applicationSubmittedAwaitTheReview,
             tone: ShehnatCalloutTone.info),
-          SelectableText(InvestorStrings.of(context).applicationReference(app.id)),
-          Text(InvestorStrings.of(context).acknowledgedApplicationVersion('${app.version+1}')),
           Text(InvestorStrings.of(context).submissionIsNotApprovalRefresh),
         ],
         if(app!=null)InvestorCompactPanel(title: InvestorStrings.of(context).infoApplicationStatus,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text(InvestorStrings.of(context).statusLabel(state.confirmed?InvestorStrings.of(context).submitted:registrationStatusLabel(app.status))),
-            if(!state.confirmed) SelectableText(InvestorStrings.of(context).applicationReference(app.id)),
           ])),
         if(app?.decisionReason!=null)InvestorNotice(message:app!.decisionReason!,tone:ShehnatCalloutTone.attention),
         if(app!=null&&!state.requiresReload&&!state.busy)

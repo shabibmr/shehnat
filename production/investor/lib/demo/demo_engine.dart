@@ -61,7 +61,7 @@ class DemoEngine {
     }
   }
 
-  static const version = 2;
+  static const version = 3;
   final Json state;
   String encode() => jsonEncode(state);
 
@@ -91,6 +91,9 @@ class DemoEngine {
   }
 
   int _stepDelay() => _random(demoStepMinMs, demoStepMaxMs);
+  int _dealDelay(Json d) => d['fundedAt'] == null && !invested(d)
+      ? _random(demoOpenStepMinMs, demoOpenStepMaxMs)
+      : _stepDelay();
   static String iso(int ms) =>
       DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true).toIso8601String();
 
@@ -133,7 +136,7 @@ class DemoEngine {
       // Different funding levels, with room left to invest.
       final target = created['target'] as int;
       created['others'] = target * (10 + i * 15) ~/ 100;
-      created['nextAt'] = at + _stepDelay() + i * 2000;
+      created['nextAt'] = at + _dealDelay(created) + i * 2000;
     }
   }
 
@@ -222,9 +225,9 @@ class DemoEngine {
       'demoDollarsPerTonne': food.dollarsPerTonne,
       'demoHandlingDollarsPerLot': food.handlingDollars,
       'expectedSale': target * _random(108, 125) ~/ 100,
-      'minimum': _random(1, 10) * 10000, // USD 100 - 1,000
-      'managerPct': _random(10, 25),
-      'poolPct': _random(40, 95),
+      'minimum': demoMinimumCents,
+      'managerPct': _random(demoBrokerDepositMinPct, demoBrokerDepositMaxPct),
+      'poolPct': _random(demoInvestorShareMinPct, demoInvestorShareMaxPct),
       'cycleDays': _random(30, 120),
       'createdAt': at,
       'others': 0,
@@ -235,7 +238,8 @@ class DemoEngine {
       'fundedAt': null,
       'sale': null,
       'settledAt': null,
-      'nextAt': at + _stepDelay(),
+      'nextAt': at + demoOpenStepMinMs +
+          _random(0, demoOpenStepMaxMs - demoOpenStepMinMs),
     };
     (state['deals'] as List).add(created);
     return created;
@@ -258,14 +262,15 @@ class DemoEngine {
 
   void _stepDeal(Json d, int at, DemoChanges changes) {
     changes.market = true;
-    d['nextAt'] = at + _stepDelay();
     if (d['fundedAt'] == null) {
       final step = (d['target'] as int) * _random(5, 15) ~/ 100;
       final left = remaining(d);
       d['others'] = (d['others'] as int) + (step < left ? step : left);
       if (remaining(d) == 0) _funded(d, at);
+      d['nextAt'] = at + _dealDelay(d);
       return;
     }
+    d['nextAt'] = at + _stepDelay();
     final stage = (d['stage'] as int) + 1;
     d['stage'] = stage;
     (d['milestones'] as List).add(<String, dynamic>{'stage': stage, 'at': at});
@@ -442,6 +447,7 @@ class DemoEngine {
           'journalId': journal,
         });
         if (remaining(d) == 0) _funded(d, now);
+        d['nextAt'] = now + _stepDelay();
         return <String, dynamic>{
           'contributionId': id,
           'journalId': journal,

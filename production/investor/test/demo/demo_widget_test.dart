@@ -114,7 +114,7 @@ void main() {
     expect(find.byKey(const Key('try-demo')), findsOneWidget);
     await tester.tap(find.byKey(const Key('try-demo')));
     await settle(tester);
-    expect(find.byKey(const Key('demo-banner')), findsOneWidget);
+    expect(find.byKey(const Key('demo-banner')), findsNothing);
     await go(tester, '/profile');
     await tester.tap(find.byKey(const Key('demo-mode-switch')));
     await settle(tester);
@@ -125,21 +125,21 @@ void main() {
     expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
     await tester.tap(toggle);
     await settle(tester);
-    expect(find.byKey(const Key('demo-banner')), findsOneWidget);
+    expect(find.byKey(const Key('demo-banner')), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('enter, survive a refresh, exit, then reset', (tester) async {
     await tall(tester);
     await enter(tester);
-    expect(find.byKey(const Key('demo-banner')), findsOneWidget);
+    expect(find.byKey(const Key('demo-banner')), findsNothing);
     expect(find.byKey(const Key('screen-AUTH-02')), findsNothing);
     final saved = DemoEngine.restore(prefs.getString('${demoPrefixFor(demoAccountId)}state'))!;
 
     // A rebuild from storage, as after a page refresh.
     await tester.pumpWidget(root(key: UniqueKey()));
     await settle(tester);
-    expect(find.byKey(const Key('demo-banner')), findsOneWidget);
+    expect(find.byKey(const Key('demo-banner')), findsNothing);
     expect(
       DemoEngine.restore(prefs.getString('${demoPrefixFor(demoAccountId)}state'))!.state['rng'],
       saved.state['rng'],
@@ -200,8 +200,8 @@ void main() {
     ]) {
       await go(tester, location);
       expect(tester.takeException(), isNull, reason: location);
-      expect(find.byKey(const Key('demo-banner')), findsOneWidget, reason: location);
-      expect(find.text('Simulated records only. No real-money transactions.'), findsOneWidget, reason: location);
+      expect(find.byKey(const Key('demo-banner')), findsNothing, reason: location);
+      expect(find.text('Simulated records only. No real-money transactions.'), findsNothing, reason: location);
       expect(find.textContaining('Unable to'), findsNothing, reason: location);
       final router = GoRouter.of(tester.element(find.byType(Scaffold).last));
       expect('${router.routeInformationProvider.value.uri}', location);
@@ -212,7 +212,7 @@ void main() {
       );
       final failures = [
         for (final text in tester.widgetList<Text>(find.byType(Text)))
-          if (RegExp(
+              if (RegExp(
             r'unable|could not|cannot|unavailable|not available|failed|disabled|required',
             caseSensitive: false,
           ).hasMatch(text.data ?? ''))

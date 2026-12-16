@@ -99,7 +99,7 @@ void main() {
       portfolio: page([b], more: false, authoritative: false),
     ))));
     expect(find.text('Loaded holdings summary'), findsOneWidget);
-    expect(find.text('Loaded records only; account-wide totals are unavailable.'), findsOneWidget);
+    expect(find.text('Loaded records only; account-wide totals are unavailable.'), findsNothing);
     expect(find.textContaining('Account holdings:'), findsNothing);
   });
 }

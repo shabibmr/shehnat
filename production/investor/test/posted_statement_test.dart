@@ -183,7 +183,7 @@ void main() {
     );
     expect(
       find.text(
-        'Posted history does not match the account statement. Refresh before relying on individual rows.',
+        'These records do not match your statement yet. Refresh before relying on them.',
       ),
       findsOneWidget,
     );

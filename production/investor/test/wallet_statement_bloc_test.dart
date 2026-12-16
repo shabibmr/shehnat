@@ -295,13 +295,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Load older transactions'), findsOneWidget);
     expect(find.text('Download CSV'), findsNothing);
-    expect(find.textContaining('Ledger ${id(3)}'), findsOneWidget);
+    expect(find.textContaining('Ledger ${id(3)}'), findsNothing);
     await tester.ensureVisible(find.text('Transaction details'));
     await tester.tap(find.text('Transaction details'));
     await tester.pumpAndSettle();
     expect(find.text('Wallet debit'), findsOneWidget);
-    expectMetric(tester, 'Ledger code', 'funding', count: 1);
-    expect(find.text('Journal reference · ${id(3)}'), findsOneWidget);
+    expect(find.text('Ledger code'), findsNothing);
+    expect(find.text('Journal reference · ${id(3)}'), findsNothing);
     bloc.add(const WalletStatementFilterChanged(direction: 'credit'));
     await tester.pumpAndSettle();
     expect(find.text('No matching transactions'), findsOneWidget);
@@ -480,8 +480,7 @@ void main() {
     expect(find.text('Download CSV'), findsOneWidget);
     expect(find.text('Download PDF'), findsOneWidget);
     expect(
-      find.textContaining('server statement for the whole period'),
-      findsOneWidget,
+      find.textContaining('statement for the whole period'), findsOneWidget,
     );
     await tester.ensureVisible(find.text('Download CSV'));
     await tester.tap(find.text('Download CSV'));
@@ -497,7 +496,7 @@ void main() {
     expect(find.text('Download CSV'), findsNothing);
     expect(
       find.text(
-        'Load the remaining journals before downloading the statement.',
+        'Load all transactions before downloading.',
       ),
       findsOneWidget,
     );
@@ -507,7 +506,7 @@ void main() {
     expect(find.text('Download CSV'), findsNothing);
     expect(
       find.text(
-        'Load the remaining journals before downloading the statement.',
+        'Load all transactions before downloading.',
       ),
       findsNothing,
     );

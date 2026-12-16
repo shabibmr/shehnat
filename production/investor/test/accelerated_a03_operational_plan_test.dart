@@ -23,10 +23,10 @@ void main() {
     router.go('/shipments/$fixtureListingId');
     await tester.pumpAndSettle();
     await reveal(tester, find.text('Current operational shipment plan'));
-    expect(find.text('Current operational information is read separately from the investment review. It does not establish the reviewed terms revision or a settlement date.'), findsOneWidget);
-    expectMetric(tester, 'Expected listing margin', r'$200.00', count: 2);
-    expect(find.text('Expected sale minus expected cost. Not an investor entitlement.'), findsNWidgets(2));
-    expect(find.text('Operational completion is not a settlement or payment date.'), findsOneWidget);
+    expect(find.text('Current operational information is read separately from the investment review. It does not establish the reviewed terms revision or a settlement date.'), findsNothing);
+    expectMetric(tester, 'Expected listing margin', r'$200.00', count: 1);
+    expect(find.text('For the whole shipment, not your return.'), findsOneWidget);
+    expect(find.text('Operational completion is not a settlement or payment date.'), findsNothing);
     expect(find.text('Expected operational completion · 2026-11-15T00:00:00Z'), findsOneWidget);
     expect(find.text('Collection information unavailable.'), findsOneWidget);
     expect(find.text('Approved operational shipment'), findsOneWidget);

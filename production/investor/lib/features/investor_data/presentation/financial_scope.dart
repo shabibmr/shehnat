@@ -37,6 +37,12 @@ final class FinancialScope {
     return _activity ??= _start(_repository.activity);
   }
 
+  ReadBloc<String>? _unread;
+  ReadBloc<String> get unreadNotifications {
+    _ensureOpen();
+    return _unread ??= _start(_repository.unreadNotifications);
+  }
+
   ReadBloc<WalletSnapshot>? _wallet;
   WalletStatementBloc? _recentWalletActivity;
   WalletStatementBloc? _statement;
@@ -195,6 +201,7 @@ final class FinancialScope {
     _ensureOpen();
     _discovery?.add(const DiscoveryRefreshRequested());
     _recentWalletActivity?.add(const WalletStatementRefreshRequested());
+    _unread?.add(const ReadRequested(silent: true));
     _activity?.add(const ReadRequested());
     _wallet?.add(const ReadRequested());
     _listings?.add(const ReadRequested());
@@ -239,7 +246,7 @@ final class FinancialScope {
       _listings, _portfolio, _returns, _returnsSummary,
       ..._details.values, ..._funding.values, ..._progress.values,
       ..._holdings.values, ..._participations.values,
-      if (account) ...[_wallet, _activity],
+      if (account) ...[_wallet, _activity, _unread],
     ]) {
       bloc?.add(read);
     }
@@ -278,6 +285,7 @@ final class FinancialScope {
       if (_discovery != null) _discovery!.close(),
       if (_listings != null) _listings!.close(),
       if (_activity != null) _activity!.close(),
+      if (_unread != null) _unread!.close(),
       if (_wallet != null) _wallet!.close(),
       if (_recentWalletActivity != null) _recentWalletActivity!.close(),
       if (_statement != null) _statement!.close(),
@@ -298,6 +306,7 @@ final class FinancialScope {
     _discovery = null;
     _listings = null;
     _activity = null;
+    _unread = null;
     _wallet = null;
     _recentWalletActivity = null;
     _statement = null;

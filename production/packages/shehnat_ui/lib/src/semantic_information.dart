@@ -210,9 +210,10 @@ class ShehnatTransactionTile extends StatelessWidget {
 /// Receipt identity is explicit. No default success state or inferred receipt.
 class ShehnatReceiptCard extends StatelessWidget {
   const ShehnatReceiptCard({super.key, required this.title, required this.amount,
-    required this.referenceLabel, required this.reference, required this.status,
+    this.referenceLabel, this.reference, required this.status,
     this.details = const []});
-  final String title, referenceLabel, reference;
+  final String title;
+  final String? referenceLabel, reference;
   final ShehnatDisplayValue amount;
   final Widget status;
   final List<ShehnatDisplayValue> details;
@@ -224,7 +225,7 @@ class ShehnatReceiptCard extends StatelessWidget {
       if (amount.metadata != null) Text(amount.metadata!),
       const Divider(),
       for (final detail in details) _InformationRow(detail),
-      Text(referenceLabel, style: Theme.of(context).textTheme.bodySmall),
-      SelectableText(reference),
+      if (referenceLabel != null) Text(referenceLabel!, style: Theme.of(context).textTheme.bodySmall),
+      if (reference != null) SelectableText(reference!),
     ]));
 }

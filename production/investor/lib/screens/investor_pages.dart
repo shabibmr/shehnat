@@ -1,3 +1,6 @@
+import 'package:shehnat_investor/features/investor_data/presentation/financial_scope.dart';
+import 'package:shehnat_investor/features/wallet_statement/presentation/wallet_statement_view.dart';
+import 'package:shehnat_investor/features/activity/presentation/account_activity_panel.dart';
 import 'package:shehnat_investor/widgets/investor_art_panel.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/l10n/information_strings.dart';
@@ -69,7 +72,7 @@ class _KycStatusView extends StatelessWidget {
               for (final item in value.applications)
                 Padding(padding: const EdgeInsets.only(top: ShehnatSpace.space1),
                   child: InvestorCompactPanel(
-                    title: InvestorStrings.of(context).applicationRevision('${item.currentRevision}'),
+                    title: InvestorStrings.of(context).application,
                     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                       StatusLine(label: registrationStatusLabel(item.status)),
                       if ((item.status == 'returned' || item.status == 'rejected') && item.decisionReason != null)
@@ -127,7 +130,7 @@ class ProfilePage extends StatelessWidget {
             contentPadding: EdgeInsets.zero,
             value: true,
             title: Text(InvestorStrings.of(context).demoMode),
-            subtitle: Text(InvestorStrings.of(context).demoBanner),
+            subtitle: Text(InvestorStrings.of(context).demoModeDescription),
             onChanged: (enabled) { if (!enabled) demo.exit(); },
           ))),
         const SizedBox(height: 12),
@@ -155,6 +158,13 @@ class ProfilePage extends StatelessWidget {
             label: InvestorStrings.of(context).equityDashboard, illustration: ShehnatArt.portfolio,
             onPressed: () => context.push('/profile/equity'),
           ),
+        const SizedBox(height: ShehnatSpace.space2),
+        const AccountActivityPanel(),
+        RecentWalletActivityView(
+          bloc: context.watch<FinancialScope>().recentWalletActivity,
+          onViewStatement: () => context.go('/wallet'),
+        ),
+        const SizedBox(height: ShehnatSpace.space2),
         if (context.read<DemoControls?>() case final demo?) ...[
           ScreenButton(
             label: InvestorStrings.of(context).resetDemo,

@@ -29,11 +29,9 @@ void main() {
       (tester) async {
     await start(tester, InvestorFixture());
     expect(find.text('Posted profit / loss'), findsNothing);
-    expectMetric(tester, 'Expected listing margin', r'$200.00', count: 1);
-    expect(find.text('Expected sale minus expected cost. Not an investor entitlement.'), findsOneWidget);
     final holding = find.byKey(const Key('dashboard-operational-$fixtureListingId'));
     expect(find.descendant(of: holding, matching: find.text('Agricultural goods')), findsOneWidget);
-    expect(find.descendant(of: holding, matching: find.text('Operational completion date unavailable.')), findsOneWidget);
+    expect(find.descendant(of: holding, matching: find.text('Completion date unavailable.')), findsOneWidget);
   });
 
   testWidgets('refreshed funding limits disable a new confirmation',
@@ -66,10 +64,9 @@ void main() {
     final router = await start(tester, fixture);
     router.go('/shipments/$fixtureListingId/invest');
     await tester.pumpAndSettle();
-    expect(find.textContaining('Original reviewed revision: version-1'),
-        findsOneWidget);
+    expect(find.textContaining('Retrying sends your saved request'), findsOneWidget);
     expect(find.textContaining('Investor share ·'), findsNothing);
-    expect(find.text('Original terms are not available in the current response. Current listing terms are not substituted.'),
+    expect(find.text('The original terms are not available.'),
         findsOneWidget);
     await reveal(tester, find.byType(Checkbox));
     await tester.tap(find.byType(Checkbox));

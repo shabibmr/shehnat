@@ -139,7 +139,7 @@ void main() {
     'a funded deal advances one stage every 5 to 10 seconds to completion',
     () {
       final id = demo.engine.deals.first['id'] as String;
-      for (var i = 0; i < 400; i++) {
+      for (var i = 0; i < 2000; i++) {
         demo.pass(const Duration(seconds: 1));
       }
       final deal = demo.engine.deal(id);

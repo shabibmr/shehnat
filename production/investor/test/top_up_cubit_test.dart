@@ -86,7 +86,7 @@ void main() {
     await cubit.requestReference('25.00');
     expect(cubit.state.receipt, isNull);
     expect(cubit.state.submissionUnconfirmed, isFalse);
-    expect(cubit.state.message, contains('Do not send money'));
+    expect(cubit.state.message, contains('not available'));
     await cubit.requestReference('25.00');
     expect(posts, 2);
     await cubit.close();

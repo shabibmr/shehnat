@@ -59,7 +59,7 @@ void main() {
       expect(f.topUpQueries.last['before'], newest);
       expect(find.text('Recorded request status: expired'), findsOneWidget);
       expect(
-        find.textContaining('Do not infer that external funds were returned'),
+        find.textContaining('This request has expired.'),
         findsOneWidget,
       );
       final reads = f.walletReads;
@@ -67,7 +67,7 @@ void main() {
       await click(tester, 'Refresh history');
       expect(find.text('Recorded request status: credited'), findsOneWidget);
       expect(
-        find.textContaining('Check the posted wallet ledger independently'),
+        find.textContaining('Credit recorded.'),
         findsOneWidget,
       );
       expect(f.walletReads, greaterThan(reads));
@@ -99,19 +99,19 @@ void main() {
       expect(find.text('No payment requests'), findsOneWidget);
       expect(
         find.textContaining(
-          'Manual bank top-ups are recorded and independently verified',
+          'Payments are not available here.',
         ),
         findsOneWidget,
       );
       expect(
         find.textContaining('Do not send money using this screen'),
-        findsOneWidget,
+        findsNothing,
       );
       expect(
         find.textContaining(
           'Do not send another transfer to resolve missing history',
         ),
-        findsOneWidget,
+        findsNothing,
       );
       expect(find.text('Pay now'), findsNothing);
       expect(f.postedKeys, isEmpty);
@@ -131,9 +131,9 @@ void main() {
       final router = await start(tester, f);
       router.go('/wallet/add');
       await tester.pumpAndSettle();
-      expect(find.text('Posted credit journal: $credit'), findsOneWidget);
+      expect(find.textContaining(credit), findsNothing);
       expect(
-        find.textContaining('A posted credit journal is linked'),
+        find.textContaining('Added to your wallet.'),
         findsOneWidget,
       );
       f.topUps = [
@@ -144,10 +144,10 @@ void main() {
         },
       ];
       await click(tester, 'Refresh history');
-      expect(find.text('Posted credit journal: $credit'), findsOneWidget);
-      expect(find.text('Posted reversal journal: $reversal'), findsOneWidget);
+      expect(find.textContaining(credit), findsNothing);
+      expect(find.textContaining(reversal), findsNothing);
       expect(
-        find.textContaining('A posted reversal journal is linked'),
+        find.textContaining('Reversed.'),
         findsOneWidget,
       );
       expect(f.writes, 0);
@@ -200,7 +200,7 @@ void main() {
     await tester.enterText(find.byType(TextField), '25.00');
     await click(tester, 'Get transfer reference');
     expect(find.textContaining('SN0123456789ABCDEF'), findsWidgets);
-    expect(find.textContaining('does not credit the wallet'), findsWidgets);
+    expect(find.textContaining('does not credit the wallet'), findsNothing);
     expect(f.fundingPosts, 1);
     expect(f.writes, 0);
     expect(f.postedKeys, isEmpty);

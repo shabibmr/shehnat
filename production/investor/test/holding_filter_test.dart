@@ -59,7 +59,7 @@ void main() {
       await tester.tap(find.text('Cancelled'));
       await tester.pumpAndSettle();
       expect(find.textContaining('No matching holdings'), findsOneWidget);
-      expect(find.textContaining('Filters apply'), findsOneWidget);
+      expect(find.textContaining('Filters apply'), findsNothing);
       await tester.pumpWidget(view(first.append(page(['cancelled']))));
       expect(find.text('row-cancelled'), findsOneWidget);
       expect(find.text('row-live'), findsNothing);

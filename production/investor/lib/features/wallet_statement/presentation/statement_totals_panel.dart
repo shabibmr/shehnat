@@ -28,10 +28,6 @@ class StatementTotalsPanel extends StatelessWidget {
             amount(copy.postedCredits, totals.credits),
             amount(copy.postedDebits, totals.debits),
           ],
-          metadata: [
-            copy.allJournals(totals.count),
-            copy.balanceAsOf(formatUtcInstant(context, totals.asOf)),
-          ],
         ),
         const SizedBox(height: ShehnatSpace.space2),
         InvestorCompactPanel(child: Column(
@@ -43,9 +39,6 @@ class StatementTotalsPanel extends StatelessWidget {
               amount(copy.withdrawalBalance, totals.withdrawal),
               amount(copy.complianceBalance, totals.compliance),
             ]),
-            const Divider(),
-            Text(copy.statementIdentity, style: text.bodySmall),
-            SelectableText(totals.snapshot, style: text.bodySmall),
           ],
         )),
       ],

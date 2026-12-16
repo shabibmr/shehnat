@@ -5,8 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/app.dart';
-import 'package:shehnat_investor/l10n/investor_strings.dart';
-import 'package:shehnat_investor/theme/shehnat_theme.dart';
 
 import 'demo_backend.dart';
 import 'demo_controls.dart';
@@ -111,35 +109,5 @@ class _DemoAppState extends State<DemoApp> {
     ),
     demo: widget.controls,
     liveChanges: _changes.stream,
-    builder: (context, child) => Column(
-      children: [
-        Material(
-          color: ShehnatColors.deepEmerald,
-          child: SafeArea(
-            bottom: false,
-            child: SizedBox(
-              width: double.infinity,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6,horizontal:12),
-                child: Column(mainAxisSize:MainAxisSize.min,children:[
-                  Text(InvestorStrings.of(context).demoBanner,
-                    key:const Key('demo-banner'),textAlign:TextAlign.center,
-                    style:const TextStyle(color:ShehnatColors.ivory)),
-                  Text(InvestorStrings.of(context).homeDemoHint,textAlign:TextAlign.center,
-                    style:const TextStyle(color:ShehnatColors.ivory,fontSize:12)),
-                ]),
-              ),
-            ),
-          ),
-        ),
-        Expanded(
-          child: MediaQuery.removePadding(
-            context: context,
-            removeTop: true,
-            child: child!,
-          ),
-        ),
-      ],
-    ),
   );
 }

@@ -37,7 +37,6 @@ class _KycReviewCommentsState extends State<KycReviewComments> {
           if(!widget.isCurrent())return const SizedBox.shrink();
           return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
             ShehnatSectionHeader(title: copy.reviewCommentsTitle),
-            Text(copy.reviewCommentsScope),
             switch(state) {
               ReadLoading<KycCommentPage>()=>const InvestorLoading(),
               ReadFailed<KycCommentPage>()=>InvestorNotice(message:copy.reviewCommentsFailed),

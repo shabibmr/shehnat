@@ -50,8 +50,6 @@ class HoldingFilter extends StatelessWidget {
                     ),
                 ],
               ),
-              if (portfolio.hasMore)
-                ShehnatCallout(message: copy.loadedHoldingsOnly),
               if (visible.isEmpty) ShehnatEmptyState(title: copy.noMatchingHoldings, illustration: ShehnatArt.portfolio),
               if (visible.isNotEmpty) ...[
                 ShehnatSectionHeader(title: copy.infoVisibleHoldings),

@@ -1,7 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:shehnat_investor/features/investor_data/presentation/financial_scope.dart';
+import 'package:shehnat_investor/features/wallet_statement/presentation/wallet_statement_view.dart';
+
 import 'participation_fixtures.dart';
-import 'participation_test.dart' show click, start;
+import 'participation_test.dart' show click, reveal, start;
 
 Map<String, dynamic> postedRow(int number, {String accountKind = 'wallet'}) => {
   'id': '00000000-0000-4000-8000-${number.toString().padLeft(12, '0')}',
@@ -20,6 +24,10 @@ void main() {
           for (var number = 6; number > 0; number--) postedRow(number),
         ];
       final router = await start(tester, fixture);
+      expect(find.text('Recent wallet activity'), findsNothing);
+      router.go('/profile');
+      await tester.pumpAndSettle();
+      await reveal(tester, find.text('View wallet statement'));
 
       expect(fixture.statementQueries, [
         {'limit': '5'},
@@ -43,10 +51,13 @@ void main() {
     'dashboard refresh replaces activity and rejects rows outside the wallet',
     (tester) async {
       final fixture = InvestorFixture()..recentWalletItems = [postedRow(2)];
-      await start(tester, fixture);
-      expect(find.text('posted 2'), findsOneWidget);
+      final router = await start(tester, fixture);
+      router.go('/profile');
+      await tester.pumpAndSettle();
+      await reveal(tester, find.text('posted 2'));
       fixture.recentWalletItems = [postedRow(3, accountKind: 'escrow')];
-      await tester.tap(find.byTooltip('Refresh'));
+      tester.element(find.byType(RecentWalletActivityView))
+          .read<FinancialScope>().refreshDashboardReads();
       await tester.pumpAndSettle();
       expect(find.text('posted 2'), findsNothing);
       expect(find.text('posted 3'), findsNothing);

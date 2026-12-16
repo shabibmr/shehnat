@@ -27,8 +27,6 @@ class PortfolioOverview extends StatelessWidget {
           ShehnatDisplayValue(copy.recordedRefunds, usdFromCents(refunds), numeric: true),
         ],
         metadata: [
-          if (summary == null) copy.portfolioLoadedScope,
-          copy.portfolioScope,
         ],
       ),
       const SizedBox(height: ShehnatSpace.space2),

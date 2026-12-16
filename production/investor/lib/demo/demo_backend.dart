@@ -262,11 +262,12 @@ class DemoBackend extends http.BaseClient {
     'stage': d['stage'],
   };
 
-  /// Live deals, those still open to investment first, newest first.
+  /// Only deals still open to investment, newest first.
   Json _listings(DemoEngine e, Map<String, String> q) {
     final search = (q['q'] ?? '').toLowerCase();
     bool wanted(Json d) =>
         d['status'] == 'live' &&
+        d['fundedAt'] == null &&
         (search.isEmpty ||
             (d['name'] as String).toLowerCase().contains(search)) &&
         (q['categoryId'] == null || d['categoryId'] == q['categoryId']) &&
@@ -274,11 +275,7 @@ class DemoBackend extends http.BaseClient {
             d['originId'] == q['originCountryId']) &&
         (q['destinationCountryId'] == null ||
             d['destinationId'] == q['destinationCountryId']);
-    final live = e.deals.reversed.where(wanted).toList();
-    final rows = [
-      ...live.where((d) => d['fundedAt'] == null),
-      ...live.where((d) => d['fundedAt'] != null),
-    ];
+    final rows = e.deals.reversed.where(wanted).toList();
     final offset = int.tryParse(q['offset'] ?? '') ?? 0;
     return _items(
       [for (final d in rows.skip(offset).take(100)) _summary(e, d)],

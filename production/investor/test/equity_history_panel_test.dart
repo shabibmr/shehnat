@@ -21,13 +21,13 @@ void main() {
     ))));
     expect(find.text('From: Any date'), findsOneWidget);
     expect(find.text('Through: Any date'), findsOneWidget);
-    expect(find.text('Filter loaded distributions by UTC posting date. Results are not a complete period statement.'), findsOneWidget);
+    expect(find.text('Filter loaded distributions by UTC posting date. Results are not a complete period statement.'), findsNothing);
     expect(find.text(r'$123.45'), findsOneWidget);
-    expect(find.text('Distribution: 00000000-0000-0000-0000-000000000001'), findsOneWidget);
+    expect(find.text('Distribution: 00000000-0000-0000-0000-000000000001'), findsNothing);
     await tester.tap(find.text('Clear dates'));
     await tester.pump();
     expect(find.text('From: Any date'), findsOneWidget);
-    expect(find.text('Ledger: 00000000-0000-0000-0000-000000000099', findRichText: true), findsOneWidget);
+    expect(find.text('Ledger: 00000000-0000-0000-0000-000000000099', findRichText: true), findsNothing);
     final tile = tester.widget<ShehnatTransactionTile>(find.byType(ShehnatTransactionTile));
     expect(tile.amount, r'$123.45');
     expect(tile.timestamp, 'Posted · 2026-12-10T00:00:00Z');

@@ -74,7 +74,7 @@ void main() {
     GoRouter.of(tester.element(find.byKey(const Key('screen-AUTH-02')))).push('/register');
     await _settle(tester);
     expect(find.byKey(const Key('screen-REG-01')),findsOneWidget);
-    expect(find.text('Account creation is unavailable in this build.'),findsOneWidget);
+    expect(find.text('Account creation is not available right now.'),findsOneWidget);
     expect(find.text('Create investor account'),findsNothing);
     await tester.pageBack();
     await _settle(tester);
@@ -98,8 +98,8 @@ void main() {
     await tester.tap(find.text('View opportunity').hitTestable());
     await _settle(tester);
     expect(find.byKey(const Key('screen-SHP-03')), findsOneWidget);
-    await reveal(tester, find.text('Review participation'));
-    await tester.tap(find.text('Review participation'));
+    await reveal(tester, find.text('Invest'));
+    await tester.tap(find.text('Invest'));
     await _settle(tester);
     expect(find.byKey(const Key('screen-SHP-11')), findsOneWidget);
     await tester.pageBack();

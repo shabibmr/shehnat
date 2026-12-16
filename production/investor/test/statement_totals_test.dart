@@ -281,7 +281,7 @@ void main() {
     expect(card.primary.value, r'$90071992547412.93');
     expectMetric(tester, 'Withdrawal holds', r'$0.05', count: 1);
     expectMetric(tester, 'Compliance holds', r'$0.06', count: 1);
-    expect(find.text(read({}).totals!.snapshot, findRichText: true), findsOneWidget);
+    expect(find.text(read({}).totals!.snapshot, findRichText: true), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

@@ -124,16 +124,16 @@ void main() {
       ...history(),'items':rows,'hasMore':more,'nextCursor':more?rows.last['id']:null,
     };
     final first=TopUpHistory.fromJson(page([row(newest,credit)],more:true));
-    expect(first.items.single.statusExplanation,contains('not proof of external payment'));
+    expect(first.items.single.statusExplanation,'Added to your wallet.');
     final second=TopUpHistory.fromJson(page([row(older,reversal)]));
     expect(first.append(second).items.length,2);
     expect(()=>TopUpHistory.fromJson(page([row(newest,credit),row(older,credit.toUpperCase())])),throwsFormatException);
     expect(()=>first.append(TopUpHistory.fromJson(page([row(older,reversal,reversed:credit.toUpperCase())]))),throwsFormatException);
     expect(()=>TopUpHistory.fromJson(page([row(newest,credit,reversed:credit.toUpperCase())])),throwsFormatException);
     final linked=TopUpHistory.fromJson(page([row(newest,credit,reversed:reversal)]));
-    expect(linked.items.single.statusExplanation,contains('posted reversal journal is linked'));
+    expect(linked.items.single.statusExplanation,startsWith('Reversed.'));
     final unlinked=TopUpHistory.fromJson(page([ {...row(newest,credit),'status':'reversed','credit_journal_id':null} ]));
-    expect(unlinked.items.single.statusExplanation,contains('no reversal journal is linked'));
+    expect(unlinked.items.single.statusExplanation,startsWith('A reversal is recorded.'));
   });
 
   test('top-up history is a bearer-authenticated GET only', () async {

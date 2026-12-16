@@ -90,12 +90,12 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
                   ShehnatMetricGroup(maxColumns: 1, items: [
                     ShehnatDisplayValue(InvestorStrings.of(context).infoRequestReference, state.receipt!.id),
                   ]),
-                  ShehnatCallout(message:InvestorStrings.of(context).referenceStatusNoExternalPayout(state.receipt!.id, state.receipt!.status)),
+                  ShehnatCallout(message:InvestorStrings.of(context).requestSubmittedForReview),
                 ]),
               ),
               ScreenButton(label:InvestorStrings.of(context).returnToWallet,illustration:ShehnatArt.wallet,onPressed:()=>context.go('/wallet')),
             ]else if(state.intent!=null)...[
-              ShehnatCallout(lead:InvestorStrings.of(context).savedWithdrawalRequest,message:InvestorStrings.of(context).bankReferenceResolveThisRequest(usdFromCents(state.intent!.amountCents), state.intent!.bankId)),
+              ShehnatCallout(lead:InvestorStrings.of(context).savedWithdrawalRequest,message:InvestorStrings.of(context).savedRequestPending(usdFromCents(state.intent!.amountCents))),
               ScreenButton(label:InvestorStrings.of(context).checkRecordedOutcome,onPressed:state.busy?null:cubit.recoverRecorded),
               ScreenButton(label:InvestorStrings.of(context).retrySavedRequest,illustration:ShehnatArt.withdraw,onPressed:state.busy?null:()=>cubit.confirm()),
             ]else if(data!=null)...[
@@ -142,7 +142,6 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
                       title: InvestorStrings.of(context).infoRequestAmount,
                       amount: usdFromCents(item.amountCents),
                       timestamp: item.createdAt,
-                      reference: item.id,
                       status: Text(InvestorStrings.of(context).statusHold(item.status, item.holdStatus)),
                     ),
                     Text(item.statusExplanation, style: Theme.of(context).textTheme.bodySmall),
@@ -155,8 +154,6 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
                         ShehnatFact(InvestorStrings.of(context).bankTransferRecorded('${item.payoutSentOn}')),
                         ShehnatFact(InvestorStrings.of(context).independentlyConfirmed('${item.payoutConfirmedAt}')),
                       ]),
-                      SelectableText(InvestorStrings.of(context).postedPayoutJournal('${item.payoutJournalId}')),
-                      Text(InvestorStrings.of(context).recordedPayoutConfirmationNotAn),
                     ]],
                 )),
               if(data.history.canLoadMore)

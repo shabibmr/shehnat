@@ -54,13 +54,13 @@ void main(){
       'id':'w-1','amount_cents':'1001','status':status,'hold_status':hold,
       'created_at':'2026-01-01T00:00:00Z',
     });
-    expect(record('approved','held').statusExplanation,contains('payment is not confirmed'));
-    expect(record('processing','held').statusExplanation,contains('payment is not confirmed'));
-    expect(record('paid','consumed').statusExplanation,contains('no payout journal is linked'));
-    expect(record('failed','released').statusExplanation,contains('hold was released'));
-    expect(record('cancelled','released').statusExplanation,contains('hold was released'));
-    expect(record('cancelled','held').statusExplanation,contains('cannot establish'));
-    expect(record('paid','held').statusExplanation,contains('cannot establish'));
+    expect(record('approved','held').statusExplanation,'Approved. Payment is pending.');
+    expect(record('processing','held').statusExplanation,'Payment is processing.');
+    expect(record('paid','consumed').statusExplanation,'Paid.');
+    expect(record('failed','released').statusExplanation,contains('back in your wallet'));
+    expect(record('cancelled','released').statusExplanation,contains('back in your wallet'));
+    expect(record('cancelled','held').statusExplanation,contains('status is unclear'));
+    expect(record('paid','held').statusExplanation,contains('status is unclear'));
   });
   test('durable request retains exact bank version and amount',(){
     const intent=WithdrawalIntent('00000000-0000-0000-0000-000000000001',3,'1001','saved-key');

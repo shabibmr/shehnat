@@ -21,6 +21,8 @@ import 'package:shehnat_investor/participation/data.dart';
 import 'package:shehnat_investor/widgets/investor_companion.dart';
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
 import 'package:shehnat_investor/widgets/investor_financial.dart';
+import 'package:shehnat_investor/widgets/investor_layout.dart';
+import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_event.dart';
 
 enum HomeAction { refresh, startVerification, resumeVerification, reviewStatus,
   corrections, restricted, explore, active, posted, investments, demo }
@@ -106,7 +108,6 @@ class HomeNextAction extends StatelessWidget {
             Text(description, style: Theme.of(context).textTheme.bodySmall),
             const SizedBox(height:ShehnatSpace.space1),
             ShehnatButton(label:title,onPressed:open),
-            if(action==HomeAction.explore&&!access.canInvest)Text(copy.homeReviewOnly),
             if(demo!=null)TextButton(onPressed:demo.exit,child:Text(copy.homeExitDemo)),
             if(demo==null&&access is AccessReady&&access.account.id==account.accountId&&access.canAccessEquity)
               TextButton(onPressed:()=>context.go('/profile/equity'),child:Text(copy.homeOwnership)),
@@ -129,43 +130,106 @@ class _HomeWalletOverviewState extends State<HomeWalletOverview> {
   Widget build(BuildContext context) {
     final copy = InvestorStrings.of(context);
     final scope = context.watch<FinancialScope>();
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      BlocBuilder<ReadBloc<WalletSnapshot>, ReadState<WalletSnapshot>>(
-        bloc: scope.wallet,
-        builder: (context, state) => state is ReadFailed<WalletSnapshot>
-            ? Text(copy.homeBalanceUnknown) : const SizedBox.shrink(),
-      ),
-      InvestorReadView<WalletSnapshot>(bloc: scope.wallet, builder: (w) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          TextButton(key: const Key('home-wallet-privacy'),
+    final access = context.watch<AccessBloc>().state;
+    final auth = context.watch<AuthBloc>();
+    final session = auth.state;
+    final allowed = access is AccessReady && session is AuthAuthenticated &&
+        auth.isCurrentSession(session.account) && access.account.id == session.account.accountId &&
+        access.canOpenWalletCommands;
+    return InvestorCompactPanel(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Expanded(child: Semantics(header: true,
+            child: Text(copy.wallet, style: Theme.of(context).textTheme.titleMedium))),
+          IconButton(
+            key: const Key('home-wallet-privacy'),
+            tooltip: hidden ? copy.homePrivacyShow : copy.homePrivacyHide,
+            icon: Icon(hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined),
             onPressed: () => setState(() => hidden = !hidden),
-            child: Text(hidden ? copy.homePrivacyShow : copy.homePrivacyHide)),
-          if (hidden)
-            ShehnatPanel(title: copy.availableWalletBalance,
-              child: Text(copy.homeWalletHidden, key: const Key('home-wallet-hidden')))
-          else
-            LayoutBuilder(builder: (context, box) {
-              final wide = box.maxWidth >= 760 && MediaQuery.textScalerOf(context).scale(16) <= 22;
-              final width = wide ? (box.maxWidth - ShehnatSpace.space2) / 2 : box.maxWidth;
-              return Wrap(spacing: ShehnatSpace.space2, runSpacing: ShehnatSpace.space2, children: [
-                SizedBox(width: width, child: InvestorLedgerKpi(
-                  label: copy.availableWalletBalance, cents: w.walletBalanceCents,
-                  currency: w.currency, source: copy.internalWalletLedger,
-                  signature: true, illustration: ShehnatArt.wallet)),
-                SizedBox(width: width, child: ShehnatPanel(title: copy.separateHolds,
-                  child: ShehnatMetricGroup(minimumCellWidth: 136, maxColumns: 2, items: [
-                    ShehnatDisplayValue(copy.withdrawalBalance, usdFromCents(w.withdrawalHoldCents), numeric: true),
-                    ShehnatDisplayValue(copy.complianceBalance, usdFromCents(w.complianceHoldCents), numeric: true),
-                  ]))),
-              ]);
-            }),
-          Text(copy.homeLedgerScope),
-          if (w.withdrawalRestricted) InvestorNotice(message: copy.withdrawalsRestricted, tone: ShehnatCalloutTone.attention),
-          if (!w.financialExecutionEnabled) InvestorNotice(message: copy.homeFundsUnavailable),
-        ],
-      )),
-      TextButton(onPressed: () => context.go('/wallet'), child: Text(copy.homeWalletOpen)),
-    ]);
+          ),
+        ]),
+        BlocBuilder<ReadBloc<WalletSnapshot>, ReadState<WalletSnapshot>>(
+          bloc: scope.wallet,
+          builder: (context, state) => state is ReadFailed<WalletSnapshot>
+              ? Text(copy.homeBalanceUnknown) : const SizedBox.shrink(),
+        ),
+        InvestorReadView<WalletSnapshot>(bloc: scope.wallet, builder: (w) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (hidden)
+              Text(copy.homeWalletHidden, key: const Key('home-wallet-hidden'))
+            else
+              BlocBuilder<ReadBloc<PortfolioData>, ReadState<PortfolioData>>(
+                bloc: scope.portfolio,
+                builder: (context, state) {
+                  final portfolio = state is ReadReady<PortfolioData> ? state.value : null;
+                  // Capital in shipments that have not settled.
+                  final held = portfolio?.items.where((h) => h.status == 'live').fold(
+                      BigInt.zero, (sum, h) => sum + BigInt.parse(h.netContributedCents));
+                  return ShehnatMetricGroup(minimumCellWidth: 136, maxColumns: 2, items: [
+                    ShehnatDisplayValue(copy.homeAvailable,
+                        usdFromCents(w.walletBalanceCents), numeric: true),
+                    ShehnatDisplayValue(
+                        portfolio?.hasMore == true ? copy.homeHoldingsPartial : copy.homeHoldings,
+                        held == null ? '—' : usdFromCents('$held'), numeric: true),
+                    if (w.withdrawalHoldCents != '0')
+                      ShehnatDisplayValue(copy.withdrawalBalance,
+                          usdFromCents(w.withdrawalHoldCents), numeric: true),
+                    if (w.complianceHoldCents != '0')
+                      ShehnatDisplayValue(copy.complianceBalance,
+                          usdFromCents(w.complianceHoldCents), numeric: true),
+                  ]);
+                },
+              ),
+            if (w.withdrawalRestricted) InvestorNotice(message: copy.withdrawalsRestricted, tone: ShehnatCalloutTone.attention),
+            if (!w.financialExecutionEnabled) InvestorNotice(message: copy.homeFundsUnavailable),
+            const SizedBox(height: ShehnatSpace.space1),
+            Wrap(spacing: ShehnatSpace.space1, runSpacing: ShehnatSpace.space1, children: [
+              if (allowed) FilledButton.icon(
+                onPressed: () => context.push('/wallet/add'),
+                icon: const Icon(Icons.add), label: Text(copy.addFunds)),
+              if (allowed && !w.withdrawalRestricted) OutlinedButton.icon(
+                onPressed: () => context.push('/wallet/withdraw'),
+                icon: const Icon(Icons.arrow_upward), label: Text(copy.withdraw)),
+            ]),
+          ],
+        )),
+        Align(alignment: AlignmentDirectional.centerStart,
+          child: TextButton(onPressed: () => context.go('/wallet'), child: Text(copy.homeWalletOpen))),
+      ]),
+    );
+  }
+}
+
+/// Unread count comes from the server; the badge is omitted if it cannot be read.
+class HomeNotificationBell extends StatelessWidget {
+  const HomeNotificationBell({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final copy = InvestorStrings.of(context);
+    final scope = context.watch<FinancialScope>();
+    if (scope.isClosed) return const SizedBox.shrink();
+    return BlocBuilder<ReadBloc<String>, ReadState<String>>(
+      bloc: scope.unreadNotifications,
+      builder: (context, state) {
+        final count = state is ReadReady<String> ? BigInt.parse(state.value) : BigInt.zero;
+        return IconButton(
+          key: const Key('home-notifications'),
+          tooltip: copy.notifications,
+          onPressed: () async {
+            await context.push('/profile/notifications');
+            if (!scope.isClosed) {
+              scope.unreadNotifications.add(const ReadRequested(silent: true));
+            }
+          },
+          icon: Badge(
+            isLabelVisible: count > BigInt.zero,
+            label: Text(count > BigInt.from(99) ? '99+' : '$count'),
+            child: const Icon(Icons.notifications_outlined),
+          ),
+        );
+      },
+    );
   }
 }
 
@@ -200,7 +264,6 @@ class HomePostedOverview extends StatelessWidget {
                   ShehnatDisplayValue(copy.infoPostedAllocations, summary.allocationCount, numeric: true),
                 ]),
               ],
-              Text(copy.homePostedScope),
               InvestorReadView<PostedReturns>(bloc: scope.postedReturns,
                 builder: (_) => const SizedBox.shrink()),
               ShehnatButton(label: copy.viewPostedSettlements,

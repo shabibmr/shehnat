@@ -1,10 +1,16 @@
 /// Every tunable number of the instant demo.
 const demoDealInterval = Duration(minutes: 2);
 const demoStepMinMs = 5000, demoStepMaxMs = 10000;
+
+/// Other investors arrive more slowly until you have invested in a deal.
+const demoOpenStepMinMs = 45000, demoOpenStepMaxMs = 90000;
 const demoMaxCatchUpDeals = 10;
 const demoKeptCompletedDeals = 50;
 const demoKeptNotices = 200;
 const demoOpeningBalanceCents = 5000000;
+const demoMinimumCents = 10000; // USD 100 on every deal
+const demoInvestorShareMinPct = 25, demoInvestorShareMaxPct = 40;
+const demoBrokerDepositMinPct = 20, demoBrokerDepositMaxPct = 30;
 const demoStartDeals = 4;
 const demoLastStage = 6;
 const demoWithdrawalLimitCents = 1000000000;

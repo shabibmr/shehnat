@@ -171,12 +171,13 @@ class ShehnatKpiCard extends StatelessWidget {
     required this.label,
     required this.value,
     required this.currency,
-    required this.asOf,
-    required this.source,
+    this.asOf,
+    this.source,
     this.signature = false,
     this.illustration,
   });
-  final String label, value, currency, asOf, source;
+  final String label, value, currency;
+  final String? asOf, source;
   final bool signature;
   final ShehnatArt? illustration;
   @override
@@ -229,14 +230,14 @@ class ShehnatKpiCard extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 8),
-            Text(
+            if (asOf != null) const SizedBox(height: 8),
+            if (asOf != null) Text(
               'As of $asOf',
               style: Theme.of(c).textTheme.bodySmall?.copyWith(
                 color: signature ? t.signatureMuted : t.inkMuted,
               ),
             ),
-            Text(
+            if (source != null) Text(
               'Source: $source',
               style: Theme.of(c).textTheme.bodySmall?.copyWith(
                 color: signature ? t.signatureMuted : t.inkMuted,
@@ -257,11 +258,12 @@ class ShehnatMoneyRow extends StatelessWidget {
     required this.label,
     required this.amount,
     required this.currency,
-    required this.asOf,
-    required this.source,
+    this.asOf,
+    this.source,
     this.kind = ShehnatMoneyKind.line,
   });
-  final String label, amount, currency, asOf, source;
+  final String label, amount, currency;
+  final String? asOf, source;
   final ShehnatMoneyKind kind;
   @override
   Widget build(BuildContext c) {
@@ -270,8 +272,8 @@ class ShehnatMoneyRow extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(label, style: Theme.of(c).textTheme.bodyLarge),
-        Text(
-          '$asOf · $source',
+        if (asOf != null || source != null) Text(
+          [asOf, source].nonNulls.join(' · '),
           style: Theme.of(c).textTheme.bodySmall?.copyWith(color: t.inkMuted),
         ),
       ],

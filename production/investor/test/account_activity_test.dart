@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shehnat_investor/features/activity/data/account_activity.dart';
 
 import 'participation_fixtures.dart';
-import 'participation_test.dart' show start;
+import 'participation_test.dart' show start, reveal;
 
 const event = {
   'id': '00000000-0000-4000-8000-000000000001',
@@ -41,7 +41,7 @@ void main() {
   testWidgets('dashboard distinguishes requests, inbox and posted funds', (
     tester,
   ) async {
-    await start(
+    final router = await start(
       tester,
       InvestorFixture()
         ..accountEvents = [
@@ -51,13 +51,15 @@ void main() {
           {...event, 'kind': 'top_up_request', 'amount_cents': '345'},
         ],
     );
+    router.go('/profile');
+    await tester.pumpAndSettle();
     for (final label in [
       'Wallet entry posted',
       'Inbox notification delivered',
       'Withdrawal requested',
       'Top-up requested',
     ]) {
-      expect(find.text(label), findsOneWidget);
+      await reveal(tester, find.text(label));
     }
   });
 }

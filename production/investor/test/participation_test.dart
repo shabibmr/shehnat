@@ -111,7 +111,8 @@ void main() {
           'statusCounts': {'live': '1', 'completed': '0', 'other': '0'},
         };
       final router = await start(tester, fixture);
-      await click(tester, 'View completed holdings');
+      router.go('/portfolio?group=completed');
+      await tester.pumpAndSettle();
       expect(router.routeInformationProvider.value.uri.path, '/portfolio');
       expect(
         router.routeInformationProvider.value.uri.queryParameters['group'],
@@ -145,7 +146,9 @@ void main() {
       expect(fixture.postedKeys, isEmpty);
       router.go('/home');
       await tester.pumpAndSettle();
-      await click(tester, 'View cancelled holdings');
+      await click(tester, 'View all holdings');
+      router.go('/portfolio?group=cancelled');
+      await tester.pumpAndSettle();
       expect(
         router.routeInformationProvider.value.uri.queryParameters['group'],
         'cancelled',
@@ -202,7 +205,7 @@ void main() {
         find.text(
           'Shipment-wide collection only; this is not your settlement or personal return.',
         ),
-        findsOneWidget,
+        findsNothing,
       );
       expect(find.text('Recorded milestones'), findsOneWidget);
       expect(
@@ -284,7 +287,7 @@ void main() {
       expect(find.text('Effective planned cycle · 45 days'), findsOneWidget);
       expect(
         find.text(
-          'Approved schedule change. The effective cycle is the revised plan for this revision.',
+          'The shipment schedule was updated.',
         ),
         findsOneWidget,
       );
@@ -295,14 +298,14 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.text('The server reports that the shipment schedule is overdue.'),
+        find.text('The shipment is overdue.'),
         findsOneWidget,
       );
       expect(
         find.text(
           'This is an operational shipment estimate, not a settlement or payment date.',
         ),
-        findsOneWidget,
+        findsNothing,
       );
     },
   );
@@ -323,7 +326,7 @@ void main() {
       expect(find.text('Original planned cycle · 30 days'), findsOneWidget);
       expect(
         find.text(
-          'Approved schedule change. The effective cycle is the revised plan for this revision.',
+          'The shipment schedule was updated.',
         ),
         findsOneWidget,
       );
@@ -360,7 +363,7 @@ void main() {
     await reveal(tester, find.text('Shipment schedule'));
     expect(
       find.text(
-        'Approved schedule change. The effective cycle is the revised plan for this revision.',
+        'The shipment schedule was updated.',
       ),
       findsNothing,
     );
@@ -467,7 +470,7 @@ void main() {
       await tester.pumpAndSettle();
       await click(tester, 'View opportunity');
       await capture(tester, 'opportunity');
-      await click(tester, 'Review participation');
+      await click(tester, 'Invest');
       await tester.enterText(find.byType(TextFormField), '50.00');
       await click(tester, 'Review contribution');
       expect(f.postedKeys, isEmpty); // Reviewing is never a money command.
@@ -490,7 +493,7 @@ void main() {
       await click(tester, 'View in portfolio');
       expect(
         find.text('Contribution: contribution-1', findRichText: true),
-        findsOneWidget,
+        findsNothing,
       );
       container.go('/wallet');
       await tester.pumpAndSettle();
@@ -516,7 +519,7 @@ void main() {
         'Shareholder / Reserve split of treasury profit · 75.00% / 25.00%',
       ),
     );
-    await click(tester, 'Review participation');
+    await click(tester, 'Invest');
     await tester.enterText(find.byType(TextFormField), '50.00');
     await click(tester, 'Review contribution');
     await reveal(tester, find.text('Deal Broker deposit waived'));
@@ -557,7 +560,7 @@ void main() {
       expect(find.byType(TextFormField), findsNothing);
       await reveal(
         tester,
-        find.textContaining('Original reviewed revision: version-1'),
+        find.textContaining('Retrying sends your saved request'),
       );
       await reveal(tester, find.byType(Checkbox));
       await tester.tap(find.byType(Checkbox));

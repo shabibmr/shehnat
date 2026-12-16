@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_bloc.dart';
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_event.dart';
@@ -36,16 +35,14 @@ void main() {
   ) async {
     final f = InvestorFixture()..portfolioHasMore = true;
     await start(tester, f);
-    final summary = tester.widget<ShehnatSummaryCard>(find.byType(ShehnatSummaryCard));
-    expect(summary.primary.label, 'Net contributed capital');
-    expect(summary.primary.value, r'$50.00');
+    expectMetric(tester, 'In active shipments (loaded)', r'$50.00');
     expectMetric(tester, 'Recorded contributions', r'$50.00');
-    expectMetric(tester, 'Recorded refunds', r'$0.00');
+    expect(find.text('Recorded refunds'), findsNothing);
     expect(
-      find.text('Partial summary — more holdings are available.'),
+      find.text('Showing part of your holdings.'),
       findsOneWidget,
     );
-    expectMetric(tester, 'Withdrawal holds', r'$0.00', count: 1);
+    expect(find.text('Withdrawal holds'), findsNothing);
   });
   testWidgets(
     'dashboard uses account-wide status counts with more holdings available',
@@ -59,11 +56,9 @@ void main() {
           'statusCounts': {'live': '2', 'completed': '2', 'other': '1'},
         };
       await start(tester, f);
-      expect(find.text('Account holdings: 5'), findsOneWidget);
-      expectMetric(tester, 'Active holdings', '2');
-      expectMetric(tester, 'Completed holdings', '2');
-      expectMetric(tester, 'Holdings with other listing statuses', '1');
-      expect(find.text('Holdings shown: 1'), findsOneWidget);
+      expectMetric(tester, 'Active', '2');
+      expectMetric(tester, 'Completed', '2');
+      expectMetric(tester, 'Other', '1');
     },
   );
   testWidgets('dashboard distinguishes posted loss from projected proceeds', (
@@ -79,7 +74,7 @@ void main() {
       find.text(
         'All posted allocations in this statement are loaded. Expected returns are not included. Recorded payout is not proof of external payment.',
       ),
-      findsOneWidget,
+      findsNothing,
     );
   });
   testWidgets(
@@ -163,7 +158,6 @@ void main() {
     router.go('/shipments/$fixtureListingId');
     await tester.pumpAndSettle();
     expectMetric(tester, 'Expected cost', r'$1000.00');
-    expectMetric(tester, 'Expected sale', r'$1200.00');
     expectMetric(tester, 'Recorded paid expenses', r'$10.00');
     expectMetric(tester, 'Recorded received sales', r'$0.00');
     expect(f.writes, 0);

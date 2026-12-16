@@ -57,7 +57,6 @@ class _InboxView extends StatelessWidget {
             Padding(key:ValueKey(item.id),padding:const EdgeInsets.only(bottom:12),
               child:RecordedNoticeCard(item:item,onMarkRead:state.busy?null:()=>cubit.markRead(item.id))),
           if(state.cursor!=null)ScreenButton(label:InvestorStrings.of(context).loadOlderNotifications,onPressed:state.busy?null:cubit.more),
-          ShehnatCallout(message:InvestorStrings.of(context).theTitleIsTheStored),
         ]);
     },
   );

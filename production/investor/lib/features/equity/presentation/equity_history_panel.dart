@@ -63,8 +63,6 @@ class _EquityHistoryPanelState extends State<EquityHistoryPanel> {
       children: [
         InvestorCompactPanel(title: strings.infoEquityHistoryFilters, child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(strings.equityHistoryFilterScope, style: Theme.of(context).textTheme.bodySmall),
-        const SizedBox(height:ShehnatSpace.space2),
         TextField(controller: _reference, onChanged: (_) => setState(() {}),
           decoration: InputDecoration(labelText: strings.equityHistoryReferenceSearch)),
         Material(type: MaterialType.transparency, child: SwitchListTile(
@@ -103,9 +101,7 @@ class _EquityHistoryPanelState extends State<EquityHistoryPanel> {
                   title: strings.infoRecordedDistribution,
                   amount: usdFromCents(row.amountCents),
                   timestamp: strings.journalTime(row.postedAt),
-                  reference: strings.equityDistributionReference(row.id),
                 ),
-                SelectableText(strings.equityLedgerReference(row.journalId), style: Theme.of(context).textTheme.bodySmall),
               ],
             )),
           ),

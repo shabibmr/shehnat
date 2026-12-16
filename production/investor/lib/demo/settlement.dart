@@ -53,7 +53,8 @@ Settlement settle({
   required BigInt poolPctMillionths,
 }) {
   final million = BigInt.from(1000000);
-  if (poolPctMillionths < BigInt.from(400000) ||
+  // The demo offers shares below the platform's 40% floor.
+  if (poolPctMillionths < BigInt.from(250000) ||
       poolPctMillionths > BigInt.from(950000)) {
     throw StateError('pool percentage outside range');
   }

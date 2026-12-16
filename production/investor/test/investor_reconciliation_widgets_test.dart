@@ -24,7 +24,7 @@ void main() {
       ]))),
     ));
     expect(find.text(r'$10.50'), findsOneWidget);
-    expect(find.textContaining('Server timestamp not supplied'), findsOneWidget);
+    expect(find.textContaining('Server timestamp not supplied'), findsNothing);
     expect(find.textContaining('2026-12-10T00:00:00Z'), findsOneWidget);
     expect(find.text('-\$2.50'), findsOneWidget);
     expect(find.text('Verification pending'), findsOneWidget);

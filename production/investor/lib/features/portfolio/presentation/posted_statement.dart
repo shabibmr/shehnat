@@ -31,11 +31,6 @@ class PostedSettlementView extends StatelessWidget {
     final empty =
         summary.allocationCount == '0' && returns.items.isEmpty &&
         agreement != PostedStatementAgreement.conflict;
-    final scope = switch (agreement) {
-      PostedStatementAgreement.matches => copy.postedStatementMatched,
-      PostedStatementAgreement.partial => copy.postedStatementPartial,
-      PostedStatementAgreement.conflict => copy.postedStatementConflict,
-    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -60,12 +55,11 @@ class PostedSettlementView extends StatelessWidget {
                 ]),
               ],
               const SizedBox(height: ShehnatSpace.space2),
-              ShehnatCallout(
-                message: scope,
-                tone: agreement == PostedStatementAgreement.conflict
-                    ? ShehnatCalloutTone.attention
-                    : ShehnatCalloutTone.info,
-              ),
+              if (agreement == PostedStatementAgreement.conflict)
+                ShehnatCallout(
+                  message: copy.postedStatementConflict,
+                  tone: ShehnatCalloutTone.attention,
+                ),
               if (onOpen != null)
                 ShehnatButton(
                   label: copy.viewPostedSettlements,
@@ -79,10 +73,8 @@ class PostedSettlementView extends StatelessWidget {
           const SizedBox(height: 16),
           ShehnatHeading(InvestorStrings.of(context).postedSettlementReturns),
           const SizedBox(height: 8),
-          ShehnatCallout(message: copy.postedHistoryScope),
           if (returns.items.isEmpty)
             ShehnatEmptyState(title: empty ? copy.noPostedSettlements : copy.postedSettlementReturns,
-              body: empty ? null : copy.postedStatementPartial,
               illustration: ShehnatArt.portfolio),
           for (final row in returns.items)
             Padding(
@@ -103,10 +95,6 @@ class PostedSettlementView extends StatelessWidget {
                     ]),
                     const SizedBox(height: ShehnatSpace.space1),
                     Text(row.postedAt, style: Theme.of(context).textTheme.bodySmall),
-                    SelectableText(InvestorStrings.of(context).allocation(row.id), style: Theme.of(context).textTheme.bodySmall),
-                    SelectableText(InvestorStrings.of(context).contribution(row.contributionId), style: Theme.of(context).textTheme.bodySmall),
-                    if (row.versionId != null)
-                      SelectableText(InvestorStrings.of(context).holdingRevision('${row.versionId}'), style: Theme.of(context).textTheme.bodySmall),
                     if (onOpenHolding != null)
                       ShehnatButton(
                         label: InvestorStrings.of(context).viewContribution,

@@ -12,7 +12,6 @@ import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_s
 
 import 'dart:async';
 
-import 'package:shehnat_investor/features/activity/presentation/account_activity_panel.dart';
 import 'package:shehnat_investor/features/activity/domain/account_event.dart';
 import 'package:shehnat_investor/l10n/instant_format.dart';
 import 'package:shehnat_investor/features/home/presentation/home_overview.dart';
@@ -49,7 +48,7 @@ import 'package:shehnat_investor/features/investor_data/presentation/financial_s
 import 'package:shehnat_investor/features/wallet_statement/presentation/wallet_statement_view.dart';
 
 import 'submission.dart';
-import 'data.dart' show ShipmentCollection, PortfolioData, ParticipationContext;
+import 'data.dart' show ShipmentCollection, PortfolioData, ParticipationContext, ListingDetail;
 
 String _amount(String cents) => usdAmountFromCents(cents);
 const _gap = SizedBox(height: 12);
@@ -151,7 +150,9 @@ class JourneyPage extends StatelessWidget {
     required this.child,
     this.refresh,
     this.illustration,
+    this.actions = const [],
   });
+  final List<Widget> actions;
   final String id, title;
   final ShehnatArt? illustration;
   final Widget child;
@@ -168,6 +169,7 @@ class JourneyPage extends StatelessWidget {
             onPressed: refresh,
             icon: const Icon(Icons.refresh),
           ),
+        ...actions,
       ],
     ),
     body: InvestorContent(
@@ -247,6 +249,65 @@ class _ListingTile extends StatelessWidget {
   }
 }
 
+class _HomeListingTile extends StatelessWidget {
+  const _HomeListingTile(this.listing);
+  final ListingSummary listing;
+  @override
+  Widget build(BuildContext c) {
+    final copy = InvestorStrings.of(c);
+    final theme = Theme.of(c);
+    final share = listing.investorProfitPct.replaceFirst(RegExp(r'\.0+$'), '');
+    return Card(
+      margin: const EdgeInsets.only(bottom: ShehnatSpace.space1),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        key: ValueKey('home-listing-${listing.id}'),
+        onTap: () => c.push('/shipments/${listing.id}'),
+        child: Padding(
+          padding: const EdgeInsets.all(ShehnatSpace.space2),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: ShehnatSpace.space1,
+              runSpacing: ShehnatSpace.space1,
+              children: [
+                Text(listing.name, style: theme.textTheme.titleMedium),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.primary,
+                    borderRadius: BorderRadius.circular(ShehnatSpace.space1),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: ShehnatSpace.space1, vertical: 4),
+                    child: Text(copy.homeProfitShare(share),
+                        style: theme.textTheme.titleMedium?.copyWith(color: theme.colorScheme.onPrimary)),
+                  ),
+                ),
+              ],
+            ),
+            Text(copy.homeListingTerms(
+                usdFromCents(listing.minimumInvestmentCents), '${listing.cycleDays}'),
+                style: theme.textTheme.bodySmall),
+            if (listing.shareholder.isShareholderListing) Text(copy.shareholderListing2),
+            if (listing.shareholder.depositWaived) Text(copy.depositWaived2),
+            InvestorReadView(
+              bloc: c.watch<FinancialScope>().fundingAllocation(listing.id),
+              builder: (allocation) => ShehnatFundingProgress(
+                basisPoints: fundingBasisPoints(
+                    allocation.progress.raisedCents, allocation.progress.targetCents),
+                label: copy.fundingProgressRoundedDown,
+                unavailableLabel: copy.fundingProgressUnavailable,
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
   @override
@@ -267,6 +328,7 @@ class HomePage extends StatelessWidget {
     return JourneyPage(
     id: 'DASH-01',
     title: InvestorStrings.of(c).overview,
+    actions: const [HomeNotificationBell()],
     refresh: () {
       scope.refreshDashboardReads();
       final portfolio = scope.portfolio.state;
@@ -279,6 +341,8 @@ class HomePage extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        HomeWalletOverview(key: ObjectKey(scope)),
+        _gap,
         if (c.read<DemoEntry?>() case final entry? when entry.showOnHome(knownUnverified: knownUnverified)) ...[
           DemoInvitationCard(onPressed: entry.enter),
           _gap,
@@ -287,132 +351,80 @@ class HomePage extends StatelessWidget {
         _gap,
         const HomeNextAction(),
         _gap,
-        HomeWalletOverview(key: ObjectKey(scope)),
-        _gap,
-        const _DashboardActions(),
-        _gap,
         InvestorReadView(
           bloc: c.watch<FinancialScope>().portfolio,
           builder: (p) {
             final summary = p.summary;
             final statusCounts = summary?.statusCounts;
             final active = p.items.where((h) => h.status == 'live').take(3).toList();
-            final gross =
-                summary?.contributedCents ??
-                p.items
-                    .fold(
-                      BigInt.zero,
-                      (sum, h) => sum + BigInt.parse(h.contributedCents),
-                    )
-                    .toString();
-            final refunds =
-                summary?.refundedCents ??
-                p.items
-                    .fold(
-                      BigInt.zero,
-                      (sum, h) => sum + BigInt.parse(h.refundedCents),
-                    )
-                    .toString();
+            final gross = summary?.contributedCents ??
+                p.items.fold(BigInt.zero, (sum, h) => sum + BigInt.parse(h.contributedCents)).toString();
+            final refunds = summary?.refundedCents ??
+                p.items.fold(BigInt.zero, (sum, h) => sum + BigInt.parse(h.refundedCents)).toString();
             final copy = InvestorStrings.of(c);
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                ShehnatSummaryCard(
-                  title: summary == null
-                      ? (p.hasMore ? copy.portfolioLoadedPage : copy.portfolioLoadedRecords)
-                      : copy.portfolioSummary,
-                  primary: ShehnatDisplayValue(
-                    copy.infoNetCapital,
-                    usdFromCents((BigInt.parse(gross) - BigInt.parse(refunds)).toString()),
-                    numeric: true,
-                  ),
-                  metrics: [
+            return InvestorCompactPanel(
+              title: summary == null
+                  ? (p.hasMore ? copy.portfolioLoadedPage : copy.portfolioLoadedRecords)
+                  : copy.portfolioSummary,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ShehnatMetricGroup(minimumCellWidth: 96, maxColumns: 3, items: [
                     ShehnatDisplayValue(copy.infoContributions, usdFromCents(gross), numeric: true),
-                    ShehnatDisplayValue(copy.recordedRefunds, usdFromCents(refunds), numeric: true),
-                  ],
-                  metadata: [
-                    copy.contributionsLessRefundsNotOutstanding,
-                    if (summary == null && p.hasMore) copy.partialSummaryMoreHoldingsAre,
-                    if (summary == null) copy.portfolioLoadedScope,
-                  ],
-                ),
-                const SizedBox(height: ShehnatSpace.space2),
-                ShehnatPanel(
-                  title: copy.portfolio,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (summary != null) Text(copy.accountHoldingCount(summary.holdingCount)),
-                      if (statusCounts != null) ...[
-                        const SizedBox(height: ShehnatSpace.space1),
-                        ShehnatMetricGroup(minimumCellWidth: 136, items: [
-                          ShehnatDisplayValue(copy.infoActiveHoldings, statusCounts.live, numeric: true),
-                          ShehnatDisplayValue(copy.infoCompletedHoldings, statusCounts.completed, numeric: true),
-                          ShehnatDisplayValue(copy.infoOtherHoldings, statusCounts.other, numeric: true),
-                        ]),
-                      ],
-                        Wrap(spacing: 8, runSpacing: 4, children: [
-                          TextButton(onPressed: () => c.go('/portfolio?group=active'),
-                            child: Text(copy.viewActiveHoldings)),
-                          TextButton(onPressed: () => c.go('/portfolio?group=completed'),
-                            child: Text(copy.viewCompletedHoldings)),
-                          TextButton(onPressed: () => c.go('/portfolio?group=cancelled'),
-                            child: Text(copy.viewCancelledHoldings)),
-                        ]),
-                      if (summary?.holdingCount == '0' ||
-                          (summary == null && !p.hasMore && p.items.isEmpty))
-                        Text(copy.homeNoHoldings),
-                      Text(copy.holdingsShown('${p.items.length}')),
-                      TextButton(onPressed: () => c.go('/portfolio'), child: Text(copy.viewAllHoldings)),
-                      const Divider(),
-                      ShehnatSectionHeader(title: copy.homeActiveTitle),
-                      Text(copy.homeActiveLoaded),
-                      if (active.isEmpty) Text(copy.homeNoActiveLoaded),
-                      Text(copy.infoCompletionWarning),
-                      const SizedBox(height: ShehnatSpace.space1),
-                  for (final holding in active)
-                    DetailReadLease(key: ValueKey((holding.id, holding.versionId)), listingId: holding.id,
-                    child: InvestorReadView(
-                      bloc: scope.progress(holding.id, versionId: holding.versionId),
-                      builder: (progress) {
-                        final when = progress.schedule?.revisedExpectedAt;
-                        return Padding(
-                          padding: const EdgeInsets.symmetric(vertical: ShehnatSpace.space1),
-                          child: Column(key: ValueKey('dashboard-operational-${holding.id}'), crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text(holding.name, style: Theme.of(c).textTheme.titleSmall),
-                            Text(copy.homeStage(progress.stage)),
-                            Text(when == null
-                                ? copy.infoCompletionUnavailable
-                                : copy.infoOperationalCompletion(when)),
-                            for (final shipment in progress.shipments)
-                              for (final milestone in shipment.milestones.where((m) => m.stage == shipment.stage))
-                                Text(copy.stageRecorded(milestone.stage.toString(), milestone.recordedAt)),
-                            TextButton(onPressed: () => c.go(_holdingLocation(holding.id, versionId: holding.versionId)),
-                              child: Text(copy.homeOpenHolding)),
-                          ]),
-                        );
-                      },
-                    )),
-                    Text(copy.homeOperationalScope),
-                    Text(copy.homeNoSettlementSchedule),
+                    if (refunds != '0')
+                      ShehnatDisplayValue(copy.recordedRefunds, usdFromCents(refunds), numeric: true),
+                    if (statusCounts != null) ...[
+                      ShehnatDisplayValue(copy.overviewActive, statusCounts.live, numeric: true),
+                      ShehnatDisplayValue(copy.overviewCompleted, statusCounts.completed, numeric: true),
+                      if (statusCounts.other != '0')
+                        ShehnatDisplayValue(copy.overviewOther, statusCounts.other, numeric: true),
                     ],
-                  ),
-                ),
-              ],
+                  ]),
+                  if (summary == null && p.hasMore) Text(copy.partialSummaryMoreHoldingsAre),
+                  if (summary?.holdingCount == '0' ||
+                      (summary == null && !p.hasMore && p.items.isEmpty))
+                    Text(copy.homeNoHoldings),
+                  for (final holding in active)
+                    DetailReadLease(
+                      key: ValueKey((holding.id, holding.versionId)),
+                      listingId: holding.id,
+                      child: InvestorReadView(
+                        bloc: scope.progress(holding.id, versionId: holding.versionId),
+                        builder: (progress) {
+                          final when = progress.schedule?.revisedExpectedAt;
+                          return Material(
+                            type: MaterialType.transparency,
+                            child: ListTile(
+                              key: ValueKey('dashboard-operational-${holding.id}'),
+                              contentPadding: EdgeInsets.zero,
+                              dense: true,
+                              title: Text(holding.name),
+                              subtitle: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(copy.homeStage(progress.stage)),
+                                  Text(when == null
+                                      ? copy.infoCompletionUnavailable
+                                      : copy.infoOperationalCompletion(when)),
+                                ],
+                              ),
+                              trailing: const Icon(Icons.chevron_right),
+                              onTap: () => c.go(_holdingLocation(holding.id, versionId: holding.versionId)),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  TextButton(onPressed: () => c.go('/portfolio'), child: Text(copy.viewAllHoldings)),
+                ],
+              ),
             );
           },
         ),
         _gap,
         const HomePostedOverview(),
         _gap,
-        RecentWalletActivityView(
-          bloc: c.watch<FinancialScope>().recentWalletActivity,
-          onViewStatement: () => c.go('/wallet'),
-        ),
-        _gap,
         const _HomeLatestNotice(),
-        const AccountActivityPanel(),
-        _gap,
         ShehnatSectionHeader(title: InvestorStrings.of(c).exploreOpportunities),
         const SizedBox(height: 16),
         InvestorReadView(
@@ -426,7 +438,7 @@ class HomePage extends StatelessWidget {
               : Column(
                   children: [
                     for (final item in items.take(3))
-                      DetailReadLease(listingId: item.id, child: _ListingTile(item, showFunding: true)),
+                      DetailReadLease(listingId: item.id, child: _HomeListingTile(item)),
                   ],
                 ),
         ),
@@ -459,60 +471,6 @@ class _HomeLatestNotice extends StatelessWidget {
               TextButton(onPressed: () => context.go('/profile/notifications'),
                 child: Text(copy.homeOpenLatestNotice)),
             ])));
-      },
-    );
-  }
-}
-
-/// Navigation only: retains the same wallet-command access condition as WalletPage.
-class _DashboardActions extends StatelessWidget {
-  const _DashboardActions();
-
-  @override
-  Widget build(BuildContext context) {
-    final copy = InvestorStrings.of(context);
-    final access = context.watch<AccessBloc>().state;
-    final auth = context.watch<AuthBloc>();
-    final session = auth.state;
-    final allowed = access is AccessReady && session is AuthAuthenticated &&
-        auth.isCurrentSession(session.account) && access.account.id == session.account.accountId &&
-        access.canOpenWalletCommands;
-    final wallet = context.watch<FinancialScope>().wallet;
-    return BlocBuilder<ReadBloc<WalletSnapshot>, ReadState<WalletSnapshot>>(
-      bloc: wallet,
-      builder: (context, state) {
-    final canWithdraw = allowed && state is ReadReady<WalletSnapshot> &&
-        !state.value.withdrawalRestricted;
-    final actions = [
-      if (allowed) ShehnatQuickAction(label: copy.addFunds,
-        icon: Icons.add_circle_outline,
-        illustration: ShehnatArt.addFunds,
-        onPressed: () => context.push('/wallet/add')),
-      if (canWithdraw) ShehnatQuickAction(label: copy.withdraw,
-        icon: Icons.arrow_upward,
-        illustration: ShehnatArt.withdraw,
-        onPressed: () => context.push('/wallet/withdraw')),
-      ShehnatQuickAction(label: copy.browseShipmentsShortcut,
-        icon: Icons.inventory_2_outlined,
-        illustration: ShehnatArt.container,
-        onPressed: () => context.go('/shipments')),
-      ShehnatQuickAction(label: copy.openPortfolioShortcut,
-        icon: Icons.pie_chart_outline,
-        illustration: ShehnatArt.portfolio,
-        onPressed: () => context.go('/portfolio')),
-    ];
-    return LayoutBuilder(builder: (context, box) {
-      final largeText = MediaQuery.textScalerOf(context).scale(16) > 22;
-      final columns = largeText || box.maxWidth < 260 ? 1 : box.maxWidth >= 640 ? 4 : 2;
-      final width = (box.maxWidth - (columns - 1) * ShehnatSpace.space1) / columns;
-      return Wrap(
-        spacing: ShehnatSpace.space1,
-        runSpacing: ShehnatSpace.space1,
-        children: [
-          for (final action in actions) SizedBox(width: width, child: action),
-        ],
-      );
-    });
       },
     );
   }
@@ -734,187 +692,212 @@ class _DiscoveryViewState extends State<_DiscoveryView> {
 class ShipmentDetailPage extends StatelessWidget {
   const ShipmentDetailPage({super.key, required this.listingId});
   final String listingId;
+
+  static bool _open(ListingDetail d) =>
+      d.status == 'live' && BigInt.parse(d.remainingCents) > BigInt.zero;
+
   @override
-  Widget build(BuildContext c) => JourneyPage(
-    id: 'SHP-03',
-    title: InvestorStrings.of(c).opportunityDetails,
-        refresh: () {
-      final scope = c.read<FinancialScope>();
-      scope.listing(listingId).add(const ReadRequested());
-      scope.fundingAllocation(listingId).add(const ReadRequested());
-      scope.progress(listingId).add(const ReadRequested());
-    },
-    child: InvestorReadView(
-      bloc: c.watch<FinancialScope>().listing(listingId),
-      builder: (d) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: ShehnatIllustration(ShehnatArt.shipment, size: 112),
+  Widget build(BuildContext c) {
+    final copy = InvestorStrings.of(c);
+    final listing = c.watch<FinancialScope>().listing(listingId);
+    return BlocBuilder<ReadBloc<ListingDetail>, ReadState<ListingDetail>>(
+      bloc: listing,
+      builder: (c, state) {
+        final ready = state is ReadReady<ListingDetail> ? state.value : null;
+        return Scaffold(
+          key: const Key('screen-SHP-03'),
+          appBar: AppBar(
+            title: Semantics(header: true, child: Text(copy.opportunityDetails)),
+            actions: [
+              IconButton(
+                tooltip: copy.refresh,
+                onPressed: () {
+                  final scope = c.read<FinancialScope>();
+                  scope.listing(listingId).add(const ReadRequested());
+                  scope.fundingAllocation(listingId).add(const ReadRequested());
+                  scope.progress(listingId).add(const ReadRequested());
+                },
+                icon: const Icon(Icons.refresh),
+              ),
+            ],
           ),
-          Text(d.listing.name, style: Theme.of(c).textTheme.headlineSmall),
-          const SizedBox(height: 8),
-          Text('${d.origin} → ${d.destination}'),
-          _gap,
-          InvestorArtPanel(
-            title: InvestorStrings().routeAndLogistics,
-            illustration: ShehnatArt.shipment,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          body: LayoutBuilder(
+            builder: (c, box) => Column(
               children: [
-                ShehnatMetricGroup(minimumCellWidth: 136, maxColumns: 2, items: [
-                  ShehnatDisplayValue(InvestorStrings().infoApprovedOrigin, d.origin),
-                  ShehnatDisplayValue(InvestorStrings().infoApprovedDestination, d.destination),
-                ]),
-                const SizedBox(height: 12),
-                Text(InvestorStrings().theseAreTheCountriesRecorded),
-                ShehnatCallout(message: InvestorStrings().detailedRouteFreightTransportAnd),
-              ],
-            ),
-          ),
-          if (d.listingNumber case final reference?)
-            SelectableText(InvestorStrings().listingReference(reference)),
-          _gap,
-          InvestorArtPanel(
-            title: InvestorStrings.of(c).fundingOverview, illustration: ShehnatArt.wallet,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  d.status == 'live' &&
-                          BigInt.parse(d.remainingCents) > BigInt.zero
-                      ? InvestorStrings.of(c).fundingOpen
-                      : InvestorStrings.of(c).fundingUnavailable,
-                ),
-                ShehnatFundingProgress(
-                  basisPoints: fundingBasisPoints(d.raisedCents, d.listing.fundingTargetCents),
-                  label: InvestorStrings.of(c).fundingProgressRoundedDown,
-                  unavailableLabel: InvestorStrings.of(c).fundingProgressUnavailable,
-                ),
-                const SizedBox(height: 8),
-                ShehnatMetricGroup(minimumCellWidth: 136, items: [
-                  _money(InvestorStrings.of(c).fundingTarget, d.listing.fundingTargetCents),
-                  _money(InvestorStrings.of(c).fundsRaised, d.raisedCents),
-                  _money(InvestorStrings.of(c).remainingFunding, d.remainingCents),
-                ]),
-              ],
-            ),
-          ),
-          _gap,
-          InvestorArtPanel(
-            title: InvestorStrings.of(c).participationTerms, illustration: ShehnatArt.portfolio,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                ShehnatMetricGroup(minimumCellWidth: 136, maxColumns: 2, items: [
-                  _money(InvestorStrings.of(c).minimumParticipation, d.listing.minimumInvestmentCents),
-                  ShehnatDisplayValue(InvestorStrings().infoInvestorProfitShare, '${d.listing.investorProfitPct}%',
-                    numeric: true, metadata: InvestorStrings().infoProfitShareScope),
-                  ShehnatDisplayValue(InvestorStrings().infoPlannedCycle, InvestorStrings.of(c).demoCycleDays(d.listing.cycleDays)),
-                ]),
-                const Divider(),
-                ShehnatMetricGroup(minimumCellWidth: 136, maxColumns: 2, items: [
-                  _money(InvestorStrings().infoExpectedProceeds, d.listing.expectedSaleCents),
-                  _money(InvestorStrings().infoExpectedMargin,
-                    (BigInt.parse(d.listing.expectedSaleCents) - BigInt.parse(d.listing.fundingTargetCents)).toString()),
-                ]),
-                const SizedBox(height: 8),
-                Text(InvestorStrings().expectedSaleMinusExpectedCost),
-                const SizedBox(height: 12),
-                if (!d.listing.shareholder.depositWaived)
-                  Text(
-                    InvestorStrings.of(c).dealBrokerDepositOfThe(d.listing.managerCapitalPct),
+                if (ready != null)
+                  // Capped so large text or short screens still leave room below.
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxHeight: box.maxHeight * .5),
+                    child: _OpportunityOverview(ready),
                   ),
-                if (d.listing.shareholder.isShareholderListing)
-                  _ShareholderTerms(d.listing.shareholder),
+                Expanded(
+                  child: InvestorContent(
+                    storageKey: const ValueKey('SHP-03'),
+                    layout: InvestorPageLayout.detail,
+                    child: InvestorReadView(
+                      bloc: listing,
+                      builder: (d) => _details(c, d),
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
-          _gap,
-          ShehnatCallout(
-            lead: InvestorStrings.of(c).understandTheRisk,
-            tone: ShehnatCalloutTone.attention,
-            message: InvestorStrings.of(c).expectedFiguresAreProjectionsNot,
+          bottomNavigationBar: ready == null
+              ? null
+              : SafeArea(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    child: Center(
+                      heightFactor: 1,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 480),
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: ShehnatButton(
+                            label: copy.invest,
+                            onPressed: _open(ready)
+                                ? () => c.push('/shipments/$listingId/invest')
+                                : null,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+        );
+      },
+    );
+  }
+
+  Widget _details(BuildContext c, ListingDetail d) {
+    final copy = InvestorStrings.of(c);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        InvestorCompactPanel(
+          title: copy.participationTerms,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ShehnatMetricGroup(minimumCellWidth: 136, maxColumns: 2, items: [
+                _money(InvestorStrings().infoExpectedProceeds, d.listing.expectedSaleCents),
+                _money(InvestorStrings().infoExpectedMargin,
+                  (BigInt.parse(d.listing.expectedSaleCents) - BigInt.parse(d.listing.fundingTargetCents)).toString()),
+              ]),
+              const SizedBox(height: 4),
+              Text(InvestorStrings().expectedSaleMinusExpectedCost),
+              if (!d.listing.shareholder.depositWaived)
+                Text(copy.dealBrokerDepositOfThe(d.listing.managerCapitalPct)),
+              if (d.listing.shareholder.isShareholderListing)
+                _ShareholderTerms(d.listing.shareholder),
+            ],
           ),
-          const SizedBox(height: 16),
-          InvestorArtPanel(
-            title: InvestorStrings().riskAndComplianceInformation, illustration: ShehnatArt.documents,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                InvestorDisclosureList(items: [
-                  InvestorStrings().theGeneralCapitalRiskWarning,
-                  InvestorStrings().projectedSaleProceedsAreFor,
-                  InvestorStrings().investmentSpecificRiskDisclosuresDetailed,
-                  'A financial rule reference alone does not establish Sharia approval or authorization to execute a financial transaction.',
-                ]),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            InvestorStrings.of(c).approvedTermsReference(d.approvedVersionId),
-            style: Theme.of(c).textTheme.bodySmall,
-          ),
-          Text(
-            InvestorStrings.of(c).financialRulesRevision(d.ruleCode, '${d.ruleRevision}'),
-            style: Theme.of(c).textTheme.bodySmall,
-          ),
-          _gap,
-          ShehnatButton(
-            label: InvestorStrings.of(c).reviewParticipation, illustration: ShehnatArt.portfolio,
-            onPressed:
-                d.status == 'live' &&
-                    BigInt.parse(d.remainingCents) > BigInt.zero
-                ? () => c.push('/shipments/$listingId/invest')
-                : null,
-          ),
-          _gap,
-          InvestorArtPanel(
-            title: InvestorStrings().currentFundingAllocation, illustration: ShehnatArt.wallet,
-            child: InvestorReadView(
-              bloc: c.watch<FinancialScope>().fundingAllocation(listingId),
-              builder: (allocation) => Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  ShehnatMetricGroup(minimumCellWidth: 136, items: [
-                    _money(InvestorStrings().infoCurrentTarget, allocation.progress.targetCents),
-                    _money(InvestorStrings().infoCurrentRaised, allocation.progress.raisedCents),
-                    _money(InvestorStrings().infoCurrentRemaining, allocation.progress.remainingCents),
+        ),
+        _gap,
+        InvestorCompactPanel(
+          title: copy.fundingOverview,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ShehnatMetricGroup(minimumCellWidth: 136, maxColumns: 2, items: [
+                _money(copy.fundingTarget, d.listing.fundingTargetCents),
+                _money(copy.fundsRaised, d.raisedCents),
+              ]),
+              InvestorReadView(
+                bloc: c.watch<FinancialScope>().fundingAllocation(listingId),
+                builder: (allocation) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ShehnatMetricGroup(minimumCellWidth: 136, maxColumns: 2, items: [
+                      if (allocation.depositWaived)
+                        _money(InvestorStrings().infoTreasuryStandIn, allocation.treasuryStandInCents!)
+                      else
+                        _money(InvestorStrings().infoBrokerDeposit, allocation.progress.managerDepositCents),
+                    ]),
                     if (allocation.depositWaived)
-                      _money(InvestorStrings().infoTreasuryStandIn, allocation.treasuryStandInCents!)
-                    else
-                      _money(InvestorStrings().infoBrokerDeposit, allocation.progress.managerDepositCents),
+                      Text(InvestorStrings().brokerDepositRequirementWaived),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        _gap,
+        _CurrentOpportunityPlan(listingId: listingId),
+        _gap,
+        ShehnatCallout(
+          lead: copy.understandTheRisk,
+          tone: ShehnatCalloutTone.attention,
+          message: '${copy.expectedFiguresAreProjectionsNot} '
+              '${InvestorStrings().projectedSaleProceedsAreFor}',
+        ),
+        if (d.listingNumber case final reference?) ...[
+          _gap,
+          SelectableText(
+            InvestorStrings().listingReference(reference),
+            style: Theme.of(c).textTheme.bodySmall,
+          ),
+        ],
+      ],
+    );
+  }
+
+  ShehnatDisplayValue _money(String label, String cents) =>
+    ShehnatDisplayValue(label, usdFromCents(cents), numeric: true);
+}
+
+/// The figures that stay on screen while the details scroll.
+class _OpportunityOverview extends StatelessWidget {
+  const _OpportunityOverview(this.d);
+  final ListingDetail d;
+
+  @override
+  Widget build(BuildContext context) {
+    final copy = InvestorStrings.of(context);
+    final text = Theme.of(context).textTheme;
+    final tokens = ShehnatTokens.of(context);
+    return DecoratedBox(
+      key: const Key('opportunity-overview'),
+      decoration: BoxDecoration(
+        color: tokens.surface,
+        border: Border(bottom: BorderSide(color: tokens.line)),
+      ),
+      child: SafeArea(
+        top: false,
+        bottom: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: InvestorPageLayout.detail.maximumWidth),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(d.listing.name, style: text.titleMedium),
+                  Text('${d.origin} → ${d.destination}', style: text.bodySmall),
+                  const SizedBox(height: 4),
+                  if (!ShipmentDetailPage._open(d))
+                    Text(copy.fundingUnavailable),
+                  ShehnatFundingProgress(
+                    basisPoints: fundingBasisPoints(d.raisedCents, d.listing.fundingTargetCents),
+                    label: copy.fundingProgressRoundedDown,
+                    unavailableLabel: copy.fundingProgressUnavailable,
+                  ),
+                  ShehnatMetricGroup(minimumCellWidth: 136, maxColumns: 4, items: [
+                    ShehnatDisplayValue(copy.overviewRemaining, usdFromCents(d.remainingCents), numeric: true),
+                    ShehnatDisplayValue(copy.overviewMinimum, usdFromCents(d.listing.minimumInvestmentCents), numeric: true),
+                    ShehnatDisplayValue(copy.overviewProfitShare, '${d.listing.investorProfitPct}%', numeric: true),
+                    ShehnatDisplayValue(copy.overviewCycle, copy.demoCycleDays(d.listing.cycleDays)),
                   ]),
-                  if (allocation.depositWaived)
-                    Text(InvestorStrings().brokerDepositRequirementWaived),
-                  Text(InvestorStrings().currentFundingProjectionReadSeparately),
                 ],
               ),
             ),
           ),
-          _gap,
-          InvestorArtPanel(
-            title: InvestorStrings().commodityDetails, illustration: ShehnatArt.container,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                ShehnatMetricGroup(minimumCellWidth: 136, maxColumns: 1, items: [
-                  ShehnatDisplayValue(InvestorStrings().infoProductCategory, d.listing.categoryId),
-                ]),
-                Text(InvestorStrings().approvedItemDescriptionsQuantitiesAnd),
-              ],
-            ),
-          ),
-          _gap,
-          _CurrentOpportunityPlan(listingId: listingId),
-        ],
+        ),
       ),
-    ),
-  );
-  ShehnatDisplayValue _money(String label, String cents) =>
-    ShehnatDisplayValue(label, usdFromCents(cents), numeric: true);
+    );
+  }
 }
 
 /// Independent current operational projection, not a pinned investment review.
@@ -923,13 +906,11 @@ class _CurrentOpportunityPlan extends StatelessWidget {
   final String listingId;
 
   @override
-  Widget build(BuildContext context) => InvestorArtPanel(
-    title: InvestorStrings().currentOperationalShipmentPlan, illustration: ShehnatArt.shipment,
+  Widget build(BuildContext context) => InvestorCompactPanel(
+    title: InvestorStrings().currentOperationalShipmentPlan,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(InvestorStrings().currentOperationalInformationIsRead),
-        const SizedBox(height: 12),
         InvestorReadView(
           bloc: context.watch<FinancialScope>().progress(listingId),
           builder: (progress) {
@@ -942,17 +923,12 @@ class _CurrentOpportunityPlan extends StatelessWidget {
                 Text(InvestorStrings().currentOperationalStage('${progress.stage}')),
                 ShehnatMetricGroup(minimumCellWidth: 136, items: [
                   ShehnatDisplayValue(InvestorStrings().infoExpectedCost, usdFromCents(progress.expectedCostCents), numeric: true),
-                  ShehnatDisplayValue(InvestorStrings().infoExpectedSale, usdFromCents(progress.expectedSaleCents), numeric: true),
-                  ShehnatDisplayValue(InvestorStrings().infoExpectedMargin, usdFromCents(progress.expectedMarginCents), numeric: true),
                 ]),
-                Text(InvestorStrings().expectedSaleMinusExpectedCost),
                 const Divider(),
                 ShehnatMetricGroup(minimumCellWidth: 136, maxColumns: 2, items: [
                   ShehnatDisplayValue(InvestorStrings().infoPaidExpenses, usdFromCents(progress.paidExpenseCents), numeric: true),
                   ShehnatDisplayValue(InvestorStrings().infoReceivedSales, usdFromCents(progress.receivedSaleCents), numeric: true),
                 ]),
-                Text(InvestorStrings().shipmentWideOperationalAmountsAre2),
-                Text(InvestorStrings().operationalCompletionIsNotA),
                 if (original != null)
                   Text(InvestorStrings().originalPlannedCycleDays2(original.toString())),
                 if (effective != null)
@@ -1112,23 +1088,10 @@ class _InvestState extends State<_InvestForm> {
                 InvestorStrings.of(c).fundsCommitted,
                 usdFromCents(state.pending!.amountCents),
                 numeric: true,
-                metadata: InvestorStrings.of(c).timestampUnavailable,
               ),
-              referenceLabel: InvestorStrings().infoContributionReference,
-              reference: receipt.contributionId,
               status: const ShehnatStatusChip(status: ShehnatStatus.funded),
             ),
             _gap,
-            const SizedBox(height: 12),
-            SelectableText(InvestorStrings.of(c).ledgerReference(receipt.journalId)),
-            const SizedBox(height: 12),
-            SelectableText(InvestorStrings().listingReference(widget.listingId)),
-            if (state.pending?.review case final reviewed?) ...[
-              SelectableText(InvestorStrings().submittedReviewRevision(reviewed.listingVersionId)),
-              SelectableText(InvestorStrings().submittedRuleRevision(reviewed.ruleCode, '${reviewed.ruleRevision}')),
-              Text(InvestorStrings().theseAreTheReferencesSent),
-            ] else
-              Text(InvestorStrings().originalReviewReferenceUnavailableFor),
             if (receipt.replayed) ...[
               const SizedBox(height: 12),
               Text(
@@ -1136,9 +1099,6 @@ class _InvestState extends State<_InvestForm> {
               ),
             ],
             _gap,
-            ShehnatCallout(
-              message: InvestorStrings.of(context).thisConfirmationRecordsAnInternal,
-            ),
             _gap,
             ShehnatButton(
               label: InvestorStrings.of(context).viewInPortfolio, illustration: ShehnatArt.portfolio,
@@ -1292,7 +1252,7 @@ class _InvestState extends State<_InvestForm> {
                       lead: InvestorStrings.of(context).savedRequest,
                       message: pinned == null
                           ? InvestorStrings.of(context).legacyRequestRecoveryOnlyNo
-                          : InvestorStrings.of(context).originalReviewedRevisionRevisionCurrent(pinned.listingVersionId, pinned.ruleCode, '${pinned.ruleRevision}'),
+                          : InvestorStrings.of(context).retryUsesSavedRequest,
                     ),
                   if (pending == null && !newReviewValid)
                     ShehnatCallout(lead: InvestorStrings().currentFundingOrEligibilityChanged,
@@ -1449,10 +1409,6 @@ class PortfolioPage extends StatelessWidget {
                             const SizedBox(height: 8),
                             Text(InvestorStrings.of(c).listingStatus(h.status)),
                             Text(InvestorStrings.of(c).shipmentStage('${h.stage}')),
-                            if (h.versionId != null)
-                              SelectableText(
-                                InvestorStrings.of(c).holdingRevisionLine('${h.versionId}'),
-                              ),
                             const SizedBox(height: 16),
                             ShehnatButton(
                               label: InvestorStrings.of(c).viewContribution,
@@ -1540,9 +1496,6 @@ class ShipmentCollectionView extends StatelessWidget {
             ShehnatDisplayValue(InvestorStrings.of(context).infoOutstandingShipmentCollection,
               usdFromCents(value.outstandingCents!), numeric: true),
         ]),
-        ShehnatCallout(
-          message: InvestorStrings.of(context).shipmentWideCollectionOnlyThis,
-        ),
       ],
     );
   }
@@ -1583,8 +1536,6 @@ class InvestmentDetailPage extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(h.name, style: Theme.of(c).textTheme.headlineSmall),
-                if (h.versionId != null)
-                  SelectableText(InvestorStrings.of(c).holdingRevision('${h.versionId}')),
                 _gap,
                 ShehnatSummaryCard(
                   title: InvestorStrings.of(c).yourContributionRecords,
@@ -1599,7 +1550,6 @@ class InvestmentDetailPage extends StatelessWidget {
                   metadata: [
                     InvestorStrings.of(c).yourRecordedContributions,
                     '${InvestorStrings.of(c).lastContribution}: ${h.lastContributionAt}',
-                    InvestorStrings.of(c).portfolioScope,
                   ],
                 ),
                 _gap,
@@ -1616,16 +1566,11 @@ class InvestmentDetailPage extends StatelessWidget {
                         title: InvestorStrings.of(c).infoContributed,
                         amount: usdFromCents(row.amountCents),
                         timestamp: row.createdAt,
-                        reference: InvestorStrings.of(c).contribution(row.id),
                       ),
-                      SelectableText(InvestorStrings.of(c).ledgerReference(row.journalId)),
                       const Divider(),
                     ],
                   ])),
                 _gap,
-                ShehnatCallout(
-                  message: InvestorStrings.of(c).contributionsAndRefundsAreRecorded,
-                ),
                 _gap,
                 ShehnatButton(
                   label: InvestorStrings.of(c).viewListing,
@@ -1653,9 +1598,7 @@ class InvestmentDetailPage extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  versionId == null
-                      ? InvestorStrings.of(c).currentApprovedListingStage('${progress.stage}')
-                      : InvestorStrings.of(c).holdingRevisionStage('${progress.stage}'),
+                  InvestorStrings.of(c).currentApprovedListingStage('${progress.stage}'),
                 ),
                 InvestorArtPanel(
                   title: InvestorStrings.of(c).shipmentSchedule, illustration: ShehnatArt.shipment,
@@ -1686,9 +1629,6 @@ class InvestmentDetailPage extends StatelessWidget {
                             message: InvestorStrings.of(c).theServerReportsThatThe,
                           ),
                       ],
-                      ShehnatCallout(
-                        message: InvestorStrings.of(c).thisIsAnOperationalShipment,
-                      ),
                     ],
                   ),
                 ),
@@ -1699,9 +1639,6 @@ class InvestmentDetailPage extends StatelessWidget {
                     ShehnatDisplayValue(InvestorStrings.of(c).infoReceivedSales,
                       usdFromCents(progress.receivedSaleCents), numeric: true),
                   ])),
-                ShehnatCallout(
-                  message: InvestorStrings.of(c).shipmentWideOperationalAmountsAre,
-                ),
                 if (progress.shipments.isEmpty)
                   ShehnatEmptyState(
                     illustration: ShehnatArt.shipment,
@@ -1767,7 +1704,6 @@ class WalletPage extends StatelessWidget {
                 label: InvestorStrings.of(c).availableWalletBalance,
                 cents: w.walletBalanceCents,
                 currency: w.currency,
-                source: InvestorStrings.of(c).internalLedger,
                 signature: true,
                 illustration: ShehnatArt.wallet,
               ),
@@ -1779,13 +1715,11 @@ class WalletPage extends StatelessWidget {
                     label: InvestorStrings.of(c).withdrawalHold,
                     cents: w.withdrawalHoldCents,
                     currency: w.currency,
-                    source: InvestorStrings.of(c).internalLedger,
                   ),
                   InvestorLedgerRow(
                     label: InvestorStrings.of(c).complianceHold,
                     cents: w.complianceHoldCents,
                     currency: w.currency,
-                    source: InvestorStrings.of(c).internalLedger,
                   ),
                 ]),
               ),
@@ -1799,9 +1733,6 @@ class WalletPage extends StatelessWidget {
           ),
         ),
         _gap,
-        ShehnatCallout(
-          message: InvestorStrings.of(c).walletAndEscrowBalancesAre,
-        ),
         _gap,
         ShehnatSectionHeader(title: InvestorStrings.of(c).walletTransactionHistory),
         const SizedBox(height: 16),

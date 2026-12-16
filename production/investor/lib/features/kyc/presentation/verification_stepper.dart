@@ -69,7 +69,6 @@ class VerificationStepper extends StatelessWidget {
     final total=KycJourney.preparation.length;
     return ShehnatPanel(title:copy.kycJourneyTitle,child:Column(
       crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-        Text(copy.kycJourneyHint),
         Semantics(liveRegion:true,child:Text(copy.kycJourneyProgress(count,total),
           key:const Key('kyc-preparation-progress'))),
         const SizedBox(height:ShehnatSpace.space1),

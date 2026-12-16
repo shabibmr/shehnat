@@ -46,9 +46,7 @@ class AccountActivityPanel extends StatelessWidget {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  InvestorDisclosureList(items: [copy.activityScope, copy.requestStatusIsNotProof]),
                   ShehnatSectionHeader(title:copy.infoActivityFilters),
-                  Text(InvestorStrings().sourceFiltersApplyOnlyTo, style: Theme.of(context).textTheme.bodySmall),
                   Wrap(
                     spacing: 8,
                     runSpacing: 4,

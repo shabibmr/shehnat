@@ -12,14 +12,12 @@ void main() {
     final router = await start(tester, f);
     await review(tester, router);
     await click(tester, 'Confirm contribution');
-    await reveal(tester, find.text('Submitted review revision: version-1', findRichText: true));
-    expect(find.text('Submitted rule: listing_settlement · revision 1', findRichText: true), findsOneWidget);
+    await reveal(tester, find.byType(ShehnatReceiptCard));
+    expect(find.textContaining('Submitted', findRichText: true), findsNothing);
     final card = tester.widget<ShehnatReceiptCard>(find.byType(ShehnatReceiptCard));
-    expect(card.referenceLabel, 'Contribution reference');
-    expect(card.reference, 'contribution-1');
-    expect(find.descendant(of: find.byType(ShehnatReceiptCard),
-      matching: find.text('contribution-1', findRichText: true)), findsOneWidget);
-    expect(find.text('These are the references sent with the saved request, not a separate server-issued legal agreement receipt.'), findsOneWidget);
+    expect(card.reference, isNull);
+    expect(find.textContaining('contribution-1', findRichText: true), findsNothing);
+    expect(find.text('These are the references sent with the saved request, not a separate server-issued legal agreement receipt.'), findsNothing);
     expect(f.writes, 1);
   });
 
@@ -40,9 +38,9 @@ void main() {
     await tester.pumpAndSettle();
     await click(tester, 'Retry same contribution');
     expect(find.text('Contribution confirmed'), findsOneWidget);
-    expect(find.text('Listing reference: $fixtureListingId', findRichText: true), findsOneWidget);
-    expect(find.text('Ledger reference: journal-1', findRichText: true), findsOneWidget);
-    expect(find.text('Submitted review revision: version-1', findRichText: true), findsOneWidget);
+    expect(find.text('Listing reference: $fixtureListingId', findRichText: true), findsNothing);
+    expect(find.text('Ledger reference: journal-1', findRichText: true), findsNothing);
+    expect(find.text('Submitted review revision: version-1', findRichText: true), findsNothing);
     expect(find.text('Submitted review revision: version-2', findRichText: true), findsNothing);
     expect(find.text('The existing contribution was recovered. It was not posted again.'), findsOneWidget);
     expect(f.postedKeys, ['saved-receipt']);
@@ -51,7 +49,7 @@ void main() {
     await click(tester, 'View in portfolio');
     expect(router.routeInformationProvider.value.uri.path, '/portfolio/$fixtureListingId');
     expect(router.routeInformationProvider.value.uri.queryParameters['versionId'], 'version-1');
-    expect(find.text('Contribution: contribution-1', findRichText: true), findsOneWidget);
+    expect(find.text('Contribution: contribution-1', findRichText: true), findsNothing);
   });
 
   testWidgets('B06-25 legacy recovery discloses missing revision and opens portfolio without guessing', (tester) async {
@@ -67,7 +65,7 @@ void main() {
     await tester.pumpAndSettle();
     await click(tester, 'Retry same contribution');
     expect(find.text('Contribution confirmed'), findsOneWidget);
-    expect(find.text('Original review reference unavailable for this recovered request.'), findsOneWidget);
+    expect(find.text('Original review reference unavailable for this recovered request.'), findsNothing);
     expect(find.textContaining('Submitted review revision:'), findsNothing);
     expect(f.postedReviews.single, isNull);
     expect(f.writes, 0);

@@ -249,7 +249,6 @@ class _PostedWalletRow extends StatelessWidget {
     timestampLabel: InvestorStrings.of(context).posted,
     currency: 'USD',
     asOf: item.postedAt,
-    source: InvestorStrings.of(context).ledger(item.id),
   );
 }
 
@@ -267,12 +266,8 @@ class _JournalDetails extends StatelessWidget {
       children: [
         Text(copy.journalDirection(BigInt.parse(item.amountCents).sign)),
         ShehnatMetricGroup(minimumCellWidth: 136, maxColumns: 2, items: [
-          ShehnatDisplayValue(copy.infoLedgerCode, item.kind),
           ShehnatDisplayValue(copy.infoPostedAt, item.postedAt),
         ]),
-        const SizedBox(height: 8),
-        SelectableText(copy.journalReference(item.id)),
-        Text(copy.journalScope, style: Theme.of(context).textTheme.bodySmall),
       ],
     ));
   }
