@@ -11,7 +11,7 @@ This is the consolidated engineering backlog, not a production release certifica
 ## Delivery scope and milestones
 - [x] Document management-level scope for Investor App and Deal Broker App (iOS, Android, web), Admin App (web).
 - [x] Document internal ledger wallet/escrow, Sharia-compliant operating context and separate financial rules specification.
-- [x] P0 Confirm mapping of business Deal Broker to manager role and exact responsibilities. *(Confirmed 2026-12-16: Deal Broker maps to `manager`/`company` in API/DB with split v1 scope; see [Owner Decisions Register](docs/production/OWNER_DECISIONS_20261216.md).)*
+- [ ] P0 Confirm mapping of business Deal Broker to manager role and exact responsibilities.
 - [ ] P0 Deliver and obtain acceptance for Investor App, minimal Admin and minimal Deal Broker by 15 December 2026 (target, not achieved).
 - [ ] P0 Deliver and obtain acceptance for complete Deal Broker and Admin by 31 December 2026 (target, not achieved).
 - [ ] Reconfirm delivery scope and dates against actual readiness; no live financial operation merely to meet schedule.
@@ -299,7 +299,7 @@ Interim route until a payment gateway is ready: two-person approval, off by defa
 - [x] P1 MB-36 Deal Broker Wallet history and Withdrawal screens — built and tested locally on `feat/manual-bank-accounts`; not merged or deployed.
 - [x] P0 MB-40–45 Acceptance tests — pass locally on `feat/manual-bank-accounts`; CI not run.
 - [ ] P0 MB-46 Staging run and daily bank-to-ledger reconciliation.
-- [ ] P0 MB-02 Legal confirmation on holding client funds before real money. *(2026-12-16 owner ruling: handled outside the system and does not block engineering or staging; company USD receiving account per MB-03 kept configurable and seeded synthetically on staging — see [Owner Decisions Register](docs/production/OWNER_DECISIONS_20261216.md).)*
+- [ ] P0 MB-02 Legal confirmation on holding client funds before real money.
 
 ## Reference
 - [Business requirements](business-req/BUSINESS_REQUIREMENTS.md)
@@ -1133,13 +1133,39 @@ Merged origin/main `67b95b16` into draft PR #131 at merge `85d608db`. Main alrea
 - `182_settlement_v11_atomic_execution.sql` → `209_settlement_v11_atomic_execution.sql` (blob `6e6572b509da791a8f7d9952f925286f720eafa1`)
 - `183_settlement_v11_scoped_writer_synchronization.sql` → `210_settlement_v11_scoped_writer_synchronization.sql` (blob `89a95064b1f926eb17ea1c4d57f0b8b7db767e4d`)
 
----
+## A-05 owner decisions recorded (2026-12-16)
+Owner decisions D1 to D18 for A-05 (settlement and financial engine) are recorded in [docs/production/settlement/A05-OWNER-DECISIONS.md](docs/production/settlement/A05-OWNER-DECISIONS.md). They answer the late-recovery, refund, retention, loss-beyond-capital, active-listing-transition and shareholder-floor policy approvals listed as outstanding in the BE-20 section above. The 2026-12-16 owner questionnaire (PR #168, `docs/production/OWNER_DECISIONS_20261216.md`) is newer: it updated D6 and superseded D11, D12 and D15. D11 (signed specification) and D13 (related-party documents and independent reviewer) are then recorded as handled by the owner outside the system, so no A-05 owner decision is open. Implementation steps are in [A05-COMPLETION-PLAN.md](docs/production/settlement/A05-COMPLETION-PLAN.md). Documentation only: no migration, deployment or gate change.
 
-## Owner Decisions Register (2026-12-16)
-All 59 pending owner policy, scope, financial, PR-wave, and staging decisions were finalized on 2026-12-16 and recorded in [Owner Decisions Register (2026-12-16)](docs/production/OWNER_DECISIONS_20261216.md) (baseline `main` commit `9a471f7e`). Engineering tasks remain checked (`[x]`) only when implemented and verified in CI; policy approval does not mark unbuilt items complete.
+## Backend code-status audit (2026-12-16)
+Source-level check of the open backend items above, against this branch (`a05-shs01`, 70 ahead and 67 behind main) and `origin/main`. It confirms an item exists in source, tests or migrations. It does not run tests and does not accept anything; no checkbox above is ticked on this basis. Per-workstream detail for A-05 is in `production/backend/workstreams/A05.md`.
 
-Key launch rulings now governing remaining implementation and release waves:
-- **V1 launch scope (`POL-18`, `#24`, `#25`, `#44`):** Full Investor + Admin + Split Deal Broker v1 scope (Shareholder shipment settlement `#147`, PDF receipts, Email/FCM Push, Manual Bank Top-up/Withdrawal per `ADR 0025`). Investor **Equity tab stays read-only for v1**; automated Payment Gateway moves to Phase 2; Deal Broker app covers Onboarding, Listing Submission, Counter-Offers, and Deposit/Wallet in v1 while Admin Ops records shipment progress, expenses, and sales (`DBR-050–085` moves to Phase 2).
-- **Financial & legal boundaries (`#10`–`#23`):** `SHEHNAT-FBR-001 v1.1` (19 items + `A05 D1–D18`) stands complete for v1.1 build; uncapped loss beyond capital goes directly to Treasury with Owner + Finance approval; Migration `054` 2-person emergency cancel/refund stands; Sharia mandate (`A05 D12`) and legal client-funds confirmation (`MB-02`) are handled outside the system; company USD receiving account (`MB-03`) stays configurable (synthetic on staging); no minimum or maximum deposit limit and exact `bank_reference` reuse allowed after reversal (`IBD-M2`); buyer-default resales (`BE-20-R1`) handled manually outside the app in v1.
-- **Auth, UX & Localization (`#26`–`#43`):** Google Sign-In + Email/Password (with forgot-password) at launch (`POL-01`); 7-day compliance validity + manual sanctions lookup note (`ADM-037-038`); English-only at v1 launch (Arabic RTL Phase 2); React Admin web portal retained; authoritative brand tokens stored in [docs/design-system/](docs/design-system/README.md).
-- **CI, Staging & Governance (`#01`–`#09`, `#45`–`#54`):** Manual `main` merge control (`GH-BRANCH-PROT`); temporary staging MFA bypass retained during development with Identity Platform TOTP enabled at final pre-launch freeze (`STG-06-MFA`); clean staging DB rebuild from migrations (`000`–`219+`); Web staging verified across Admin, Investor, and Deal Broker prior to native store signing.
+**Built (exists in code; CI and UAT acceptance still apply)**
+- Reject-final vs return-resubmittable (migrations 041, 042) and owner-only registration reopen with a reason (`POST /staff/registrations/:id/reopen`).
+- Deal Broker default exposure setting and owner override (044). Reviewer approval of registrations was not confirmed.
+- Reviewers list for an approval (`GET /staff/approvals/:id/reviewers`).
+- Shareholder administration, listing-review shareholder step, waiver assessment and waiver funding (053, 059, 063), with `shareholder_funding_enabled()`.
+- Owner master data: country restrictions, prohibited goods, categories (045).
+- Staff provisioning CLI (`scripts/staff-provision.mjs`, runbook, Postgres test).
+- Staff MFA required in production, staging-only exception; database TLS `verify-full` enforced. The server still binds `0.0.0.0` unless `LISTEN_HOST` is set.
+- Outbox worker with leases, attempt caps and queue-health metrics (110 to 139); reports, notification inbox, templates, legal-consent receipts.
+- Financial, source, lifecycle and unified reconciliation modules and tests.
+- Manual top-ups, payouts, reversals and review (153 to 161); payment-provider port and diagnostics (no provider chosen).
+- Settlement SQL 198 to 210: allocation candidates, correction evidence, recoverables, late recovery, post-settlement receipts, general approval, atomic `execute_v11_general_settlement`; SHS-04 approval (221) with behavioral tests.
+- The manager draft test asserts 201 follows commit (`manager.test.mjs`).
+
+**Partly built**
+- Settlement execution: SQL executor exists, no HTTP route (only diagnostics are exposed).
+- Shareholder release gate: function exists; "false by default, true only in staging" setting not confirmed.
+- Staff response schemas: read contracts exist, full coverage not checked.
+- Dead-letter handling: attempt caps and queue metrics exist, no dedicated dead-letter state found.
+- Restricted-runtime verification: many `restricted-*.test.mjs` files exist, pass status not checked.
+
+**Not built**
+- SHS-05 shareholder atomic executor (new additive migration); SHS-01, 02, 03, 06, 07, 08, 10 only have groundwork.
+- Corrections and late recovery with real posted fixtures; BE-20-R1 to R5 (resale, reclassification, insurance, salvage, late recovery).
+- Payment provider, signed webhooks, wallet credit, external payout, chargebacks (BE-25).
+- Live OIDC and staff MFA (Identity Platform upgrade), dependency vulnerability scan, secret manager, production ClamAV.
+- Staging UAT, restore drills, production authorization, signed release.
+
+**Bookkeeping**
+- `main` already uses migrations 211, 213, 216, 218 and 219. 212, 217 and 221 exist only on this branch. The older note that 218 is a shared review in progress is out of date; 218 is the staff comment binding.
