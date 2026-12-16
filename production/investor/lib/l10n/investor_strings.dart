@@ -313,6 +313,8 @@ class InvestorStrings {
   String applicationRevision(String value) => 'Application · Revision $value';
   String treasuryStandInUsd(String value) => 'Treasury stand-in · ${_dollar(value)}';
   String fundingTargetUsd(String value) => 'Funding target · ${_dollar(value)}';
+  String get moneyReservedForWithdrawal => 'Money reserved for withdrawal';
+  String get moneyReservedForCompliance => 'Compliance holds';
   String withdrawalHoldsUsd(String value) => 'Money reserved for withdrawal · ${_dollar(value)}';
   String complianceHoldsUsd(String value) => 'Compliance holds · ${_dollar(value)}';
   String holdingsShown(String value) => 'Holdings shown: $value';

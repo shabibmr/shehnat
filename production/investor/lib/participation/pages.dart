@@ -266,10 +266,14 @@ class HomePage extends StatelessWidget {
               ShehnatPanel(child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  ShehnatDataGrid(maxColumns: 2, children: [
-                    ShehnatFact(InvestorStrings.of(c).withdrawalHoldsUsd(_amount(w.withdrawalHoldCents))),
-                    ShehnatFact(InvestorStrings.of(c).complianceHoldsUsd(_amount(w.complianceHoldCents))),
-                  ]),
+                  InvestorPairedGroup(
+                    first: InvestorMoneyFact(
+                      label: InvestorStrings.of(c).moneyReservedForWithdrawal,
+                      cents: w.withdrawalHoldCents, currency: w.currency),
+                    second: InvestorMoneyFact(
+                      label: InvestorStrings.of(c).moneyReservedForCompliance,
+                      cents: w.complianceHoldCents, currency: w.currency),
+                  ),
                 ],
               )),
             ],

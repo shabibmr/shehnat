@@ -34,7 +34,7 @@ Use existing Light/Mint tokens, original PNG and Dimensions geometry. Transparen
 | Group | Scope | State |
 | --- | --- | --- |
 | UX-01 | Personality and design principles | Candidate; acceptance pending |
-| UX-02 | Design system and Dimensions | Pending; coordinate shared package |
+| UX-02 | Design system and Dimensions | Investor candidate; shared concurrence and acceptance pending |
 | UX-03 | Navigation and adaptive shell | Pending |
 | UX-04 | Welcome and authentication | Pending; initial risk/voice copy in UX-01 |
 | UX-05 | Guided verification | Pending |
@@ -53,3 +53,19 @@ Use existing Light/Mint tokens, original PNG and Dimensions geometry. Transparen
 | UX-18 | Visual regression and usability | Pending |
 
 Execute whole groups, preserve original requirements, and record source and exact CI evidence. No skipped checks count as passes. Follow AGENTS.md and CI_POLICY_V2.md; do not merge, deploy or activate gates. No staging writes.
+
+## UX-02 — design foundations (Investor-owned candidate)
+
+Source: comprehensive Investor Experience Specification §6 and UX-02. Coordination request: PR #188 comment 7768241009. Original shared package remains byte-identical on this branch. No competing shared-package file changes found in the returned 16 open PR file lists. B01 PR #152 is merged; package-owner approval remains unverified.
+
+| Task | Evidence / outstanding |
+| --- | --- |
+| UX-02-01 | Original logo Git blob 4e8833398e2ad1c2afd78afbff9cf63ad77b1934; 12 original SVG assets retained. |
+| UX-02-02 | Original painter and SVG polygon/ellipse counts agree (8/28/11/12/9/7/31/8/6/8/14/6). No full-canvas rect in sources. Full coordinate parity and rendered parity pending further evidence. |
+| UX-02-03 | InvestorDimensionsPalette: Light/Mint and explicit signature contrast roles. Existing shared art still uses original fixed fills; shared refinement awaits concurrence. |
+| UX-02-04 | 28 new art concepts, transparent 120-unit vector geometry, original commodity painter retained and transparent; new categories wired into CommodityArt. Demo invitation flat token surface; original transparent ship retained. New art visual/alpha golden acceptance pending. |
+| UX-02-05 | InvestorMoneyText, InvestorPairedGroup, InvestorMoneyFact, InvestorLedgerRow/Kpi and Home holds integrated. Exact cents, signs, source/time retained. Shared MoneyRow/Kpi/Fact and other screen migrations still pending. |
+| UX-02-06 | Original ShehnatLogo and asset unchanged. Rendered logo contrast, lockup/device acceptance pending. |
+| UX-02-07 | Widget gallery for all original/new art, enabled/disabled/signature variants, commodity fallback, precision and responsive paired layout; executed acceptance pending. |
+
+UX-01 and UX-02 remain candidates. Existing main-only PR workflows do not automatically run against manual-test. Existing disconnected manual-test evidence workflow supports dispatch but this connector has no dispatch action. No policy or workflow edits; local Flutter SDK unavailable. Require actual exact-head analysis/test/build evidence before acceptance. No backend, API, database, finance gate or deployment changes.
