@@ -87,3 +87,18 @@ it('requires the incident receipt status to match the exact requested decision',
  vi.stubGlobal('fetch',vi.fn(async()=>Response.json({id:step,status:'reviewed',version:2,replayed:true})));
  await expect(decideIncident(step,body)).resolves.toMatchObject({status:'reviewed',replayed:true});
 });
+
+it('sends all nine amendment types with the exact reviewed revisions, evidence and recovery key',async()=>{
+ const added={id:'01900000-0000-7000-8000-000000000005',name:'Inspection',ownerKind:'operations' as const,durationDays:2,stage:3,costCents:'25',verificationRequired:true,requiredDocuments:['inspection_report']};
+ const cases:Array<[Parameters<typeof buildIntent>[5],Parameters<typeof buildIntent>[6],unknown]>=[
+  ['duration','7',7],['owner','operations','operations'],['assigned_user',doc,doc],['cost','100','100'],['stage','3',3],['reorder','2',2],['add',added,added],['remove','',null],['skip','',null]
+ ];
+ const f=vi.fn(async()=>Response.json({id:step,version:1,status:'proposed',replayed:false}));vi.stubGlobal('fetch',f);
+ for(const [kind,value,expected] of cases){
+  const intent=buildIntent(shipment,key,step,4,9,kind,value,'Reviewed change',doc);
+  expect(intent.body).toEqual({stepId:step,documentVersionId:doc,planRevision:4,executionVersion:9,reason:'Reviewed change',kind,value:expected});
+  await submitAmendment(decodeIntent(JSON.parse(JSON.stringify(intent)),shipment));
+  expect(f).toHaveBeenLastCalledWith('/api/v1/shipments/'+shipment+'/amendments',expect.objectContaining({method:'POST',body:JSON.stringify(intent.body),headers:expect.objectContaining({'Idempotency-Key':key})}));
+ }
+ expect(f).toHaveBeenCalledTimes(9);
+});

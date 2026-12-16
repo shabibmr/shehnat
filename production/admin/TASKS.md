@@ -528,3 +528,7 @@ ADM-058 first candidate 140/140 Admin tests, strict API and PG18 passed. ADM-049
 
 ### Group 05 final scoped engineering checkpoint — 2026-12-13
 ADM-049/058: exact `1254f23a5fa855e7401fd760a8bbe9cb1f0c4f4e` verified PG17/18 240/240 each and Admin 141/141, restricted exposure race/history and listing review command guards passed. Final synchronized PR #120 acceptance pending; no canonical closure (57/102). ADM-055/056/059/064/066 and all policy/operator/live residuals remain open. Main browser checkpoint `2bd7e04da817edeb3803fb15ecd8c5c21f1268ca` passed all three actual jobs; later exact-release acceptance mandatory. See completion plan for exact evidence.
+
+
+### Group 05 integrated / Group 06 started — 2026-12-13
+PR #120 merged `16504ae3e6b09a5af460ed5bc6ba1ba42e7e447d` ([final acceptance](https://github.com/shabibmr/shehnat/pull/120#issuecomment-7663475935)); LST-01/02/06 scoped engineering integrated, canonical ADM-049/058 unchanged pending remaining acceptance. Group 06 initial CFG-03/08 defensive catalogue, owner isolation and immutable historical configuration regressions authored, CI pending. ADM-065/072/073 remain open, no policy approval or publication, canonical 57/102 unchanged.

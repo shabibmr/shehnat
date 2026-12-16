@@ -11,3 +11,8 @@ export function treasuryActions(row:TreasuryRequest,d:TreasuryDetail,actor:strin
  if(d.status==='approved'&&d.approvalStatus==='approved'&&d.canCancel===true&&!d.journalId&&!d.contributionId)out.push('cancel');
  return out;
 }
+
+// Confirm the exact command-relevant evidence, excluding unrelated history pagination.
+export function treasuryFingerprint(row:TreasuryRequest,d:TreasuryDetail):string {
+ return JSON.stringify([row.id,row.listing_id,row.listing_version_id,row.requested_by,row.assigned_to,row.current_step_id,row.status,row.amount_cents,row.approval_version,d.id,d.listingId,d.status,d.approvalStatus,d.version,d.amountCents,d.remainingCents,d.treasuryBalanceCents,d.amountStillMatches,d.hasSufficientBalance,d.executionEnabled,d.contributionId,d.journalId,d.canCancel]);
+}

@@ -37,7 +37,12 @@ test('restricted treasury lifecycle: independent review, gates, execution and re
  await setup.query("UPDATE system_settings SET value='true'::jsonb WHERE key IN ('finance.internal_funding_enabled','finance.treasury_funding_enabled')");
  assert.equal((await call('POST',route+'/execute',maker)).statusCode,409);
  await setup.query("SELECT ledger_post('synthetic_test_credit','test:'||uuidv7(),jsonb_build_array(jsonb_build_object('account_id',$1::uuid,'amount_cents','-5000'),jsonb_build_object('account_id',$2::uuid,'amount_cents','5000')))",[f.external_id,f.treasury_id]);
- const executed=await call('POST',route+'/execute',checker);assert.equal(executed.statusCode,200,executed.body);
+ const [executed,concurrent]=await Promise.all([call('POST',route+'/execute',checker),call('POST',route+'/execute',checker)]);
+ for(const response of [executed,concurrent])assert.equal(response.statusCode,200,response.body);
+ assert.equal(concurrent.json().contributionId,executed.json().contributionId);
+ assert.equal(concurrent.json().journalId,executed.json().journalId);
+ assert.deepEqual([executed.json().replayed,concurrent.json().replayed].sort(),[false,true]);
+ assert.equal((await setup.query('SELECT count(*)::int n FROM ledger_transactions WHERE idempotency_key=$1',['treasury:'+id])).rows[0].n,1);
  const replay=await call('POST',route+'/execute',checker);assert.equal(replay.statusCode,200,replay.body);assert.equal(replay.json().contributionId,executed.json().contributionId);assert.equal(replay.json().replayed,true);
  assert.equal((await setup.query('SELECT count(*)::int n FROM contributions WHERE funding_request_id=$1',[id])).rows[0].n,1);
  assert.equal((await setup.query('SELECT balance_cents FROM ledger_balances WHERE account_id=$1',[f.escrow_id])).rows[0].balance_cents,'100001');
