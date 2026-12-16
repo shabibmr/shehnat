@@ -1038,6 +1038,7 @@ class _InvestState extends State<_InvestForm> {
   }
 
   Widget _buildState(BuildContext c, ParticipationState state) {
+    if(widget.scope.isClosed||!c.read<AuthBloc>().isCurrentSession(widget.account))return const SizedBox.shrink();
     final copy = InvestorStrings.of(c);
     final busy = state.busy;
     final accepted = state.accepted;
@@ -1128,9 +1129,18 @@ class _InvestState extends State<_InvestForm> {
             : () => widget.scope
                   .participation(widget.listingId)
                   .add(const ReadRequested()),
-        child: InvestorReadView(
+        child: Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          BlocBuilder<ReadBloc<ParticipationContext>,ReadState<ParticipationContext>>(
+            bloc:widget.scope.participation(widget.listingId),builder:(context,read){
+              if(read is! ReadFailed<ParticipationContext>)return const SizedBox.shrink();
+              return InvestorNotice(message:copy.contributionPendingRefreshHint);
+            }),
+          InvestorReadView(
           bloc: widget.scope.participation(widget.listingId),
           builder: (data) {
+            if (widget.scope.isClosed || !c.read<AuthBloc>().isCurrentSession(widget.account)) {
+              return const SizedBox.shrink();
+            }
             if (data.account.id != widget.account.accountId ||
                 data.detail.listing.id != widget.listingId) {
               return InvestorNotice(message:copy.contributionIdentityUnavailable,
@@ -1139,7 +1149,7 @@ class _InvestState extends State<_InvestForm> {
             final pending = state.pending ?? data.pending,
                 reviewAmount = pending?.amountCents ?? state.reviewAmount;
             final access = c.watch<AccessBloc>().state;
-            final pinned = pending?.review ?? state.review;
+            final pinned = pending == null ? state.review : pending.review;
             final termsChanged =
                 pending == null &&
                 pinned != null &&
@@ -1344,6 +1354,7 @@ class _InvestState extends State<_InvestForm> {
             );
           },
         ),
+        ]),
       ),
     );
   }
