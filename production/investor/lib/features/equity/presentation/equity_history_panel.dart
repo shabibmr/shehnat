@@ -77,9 +77,9 @@ class _EquityHistoryPanelState extends State<EquityHistoryPanel> {
           if (selection.rows.isEmpty) Text(strings.equityHistoryNoMatches),
         ],
         for (final row in selection.rows)
-          ShehnatPanel(title: usdFromCents(row.amountCents), child: Column(
+          ShehnatPanel(title: usdFromCents(row.amountCents), illustration: ShehnatArt.documents, child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: [Text(row.postedAt), SelectableText(strings.equityDistributionReference(row.id)), SelectableText(strings.equityLedgerReference(row.journalId))],
+            children: [ShehnatFact(row.postedAt), const SizedBox(height: 8), SelectableText(strings.equityDistributionReference(row.id)), SelectableText(strings.equityLedgerReference(row.journalId))],
           )),
       ],
     );

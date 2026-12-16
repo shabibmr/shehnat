@@ -187,6 +187,7 @@ class RecentWalletActivityView extends StatelessWidget {
         bloc: bloc,
         builder: (context, state) => ShehnatPanel(
           title: InvestorStrings.of(context).recentWalletActivity,
+          illustration: ShehnatArt.wallet,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -244,9 +245,12 @@ class _JournalDetails extends StatelessWidget {
       title: Text(copy.journalDetails),
       expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(copy.journalDirection(BigInt.parse(item.amountCents).sign)),
-        Text(copy.journalCode(item.kind)),
-        Text(copy.journalTime(item.postedAt)),
+        ShehnatDataGrid(maxColumns: 2, children: [
+          ShehnatFact(copy.journalDirection(BigInt.parse(item.amountCents).sign)),
+          ShehnatFact(copy.journalCode(item.kind)),
+          ShehnatFact(copy.journalTime(item.postedAt)),
+        ]),
+        const SizedBox(height: 8),
         SelectableText(copy.journalReference(item.id)),
         Text(copy.journalScope, style: Theme.of(context).textTheme.bodySmall),
       ],

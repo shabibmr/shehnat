@@ -169,18 +169,21 @@ class _TopUpView extends StatelessWidget {
                           padding: const EdgeInsets.only(bottom: 12),
                           child: ShehnatPanel(
                             title: usdFromCents(item.amountCents),
+                            illustration: ShehnatArt.addFunds,
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(InvestorStrings.of(context).recordedRequestStatus(item.status)),
+                                ShehnatFact(InvestorStrings.of(context).recordedRequestStatus(item.status)), 
                                 Text(item.statusExplanation),
                                 if (item.paymentReference != null)
                                   SelectableText(
                                     InvestorStrings.of(context).transferReferenceLine('${item.paymentReference}'),
                                   ),
-                                Text(item.createdAt),
-                                if (item.expiresAt != null)
-                                  Text(InvestorStrings.of(context).expires('${item.expiresAt}')),
+                                ShehnatDataGrid(maxColumns: 2, children: [
+                                  ShehnatFact(item.createdAt),
+                                  if (item.expiresAt != null)
+                                    ShehnatFact(InvestorStrings.of(context).expires('${item.expiresAt}')),
+                                ]),
                                 SelectableText(InvestorStrings.of(context).request(item.id)),
                                 if (item.creditJournalId != null)
                                   SelectableText(
@@ -286,8 +289,10 @@ class _TransferRequest extends StatelessWidget {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(InvestorStrings.of(context).beneficiary(instructions.beneficiaryName)),
-              Text(InvestorStrings.of(context).bank(instructions.bankName)),
+              ShehnatDataGrid(maxColumns: 2, children: [
+                ShehnatFact(InvestorStrings.of(context).beneficiary(instructions.beneficiaryName), separator: ': '),
+                ShehnatFact(InvestorStrings.of(context).bank(instructions.bankName), separator: ': '),
+              ]),
               SelectableText(InvestorStrings.of(context).account(instructions.accountNumber)),
               if (instructions.swiftCode != null)
                 SelectableText(InvestorStrings.of(context).swift('${instructions.swiftCode}')),

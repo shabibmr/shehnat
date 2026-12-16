@@ -78,11 +78,8 @@ class AccountActivityPanel extends StatelessWidget {
                             Text(copy.activityLabel(event.kind),
                               style: Theme.of(context).textTheme.titleSmall),
                             if (event.amountCents case final amount?)
-                              Text(InvestorStrings.of(context).usd(usdAmountFromCents(amount))),
-                            Text(
-                              formatUtcInstant(context, event.occurredAt),
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
+                              ShehnatFact(copy.usd(usdAmountFromCents(amount)), emphasis: true),
+                            ShehnatFact(formatUtcInstant(context, event.occurredAt)),
                           ],
                         ),
                       ),

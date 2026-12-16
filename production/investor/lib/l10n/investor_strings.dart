@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 /// English is the only supported locale until complete reviewed translations
 /// (including legal and financial copy) are available.
 String _dollar(String amount) => amount.startsWith('-')
-    ? '-\${amount.substring(1)}' : '\$amount';
+    ? r'-$' + amount.substring(1) : r'$' + amount;
 
 class InvestorStrings {
   const InvestorStrings();

@@ -1,6 +1,7 @@
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/features/authentication/domain/repositories/session_repository.dart';
 import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_bloc.dart';
@@ -48,9 +49,9 @@ class _BankHistoryPanelState extends State<BankHistoryPanel> {
               if(state is ReadFailed<BankHistoryPage>)InvestorNotice(message:InvestorStrings.of(context).unableToLoadAccountHistory),
               if(state is ReadReady<BankHistoryPage>)...[
                 if(state.value.items.isEmpty)Text(InvestorStrings.of(context).noRecordedAccountHistory),
-                for(final row in state.value.items)ListTile(
-                  title:Text(row.event.label),
-                  subtitle:Text(InvestorStrings.of(context).holdingRowDetails(row.currentBankName, row.currentLastFour??InvestorStrings.of(context).suffixUnavailable, row.currentlyActive?InvestorStrings.of(context).activeAccount:InvestorStrings.of(context).inactiveAccount, row.event.recordedAt, '${row.event.version}'))),
+                for(final row in state.value.items)ShehnatPanel(
+                  title:row.event.label,
+                  child:ShehnatFact(InvestorStrings.of(context).holdingRowDetails(row.currentBankName, row.currentLastFour??InvestorStrings.of(context).suffixUnavailable, row.currentlyActive?InvestorStrings.of(context).activeAccount:InvestorStrings.of(context).inactiveAccount, row.event.recordedAt, '${row.event.version}'))),
                 if(state.pageError!=null)InvestorNotice(message:InvestorStrings.of(context).unableToLoadOlderEvents),
                 if(state.value.nextCursor!=null)ScreenButton(label:InvestorStrings.of(context).loadOlderAccountEvents,
                   onPressed:state.loadingMore?null:()=>bloc.add(const ReadMoreRequested())),

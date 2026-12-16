@@ -114,14 +114,20 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
               Text(InvestorStrings.of(context).withdrawalHistory),
               if(data.history.items.isEmpty)ShehnatEmptyState(title:InvestorStrings.of(context).noRecordedWithdrawals,illustration:ShehnatArt.withdraw),
               for(final item in data.history.items)
-                ShehnatPanel(title:usdFromCents(item.amountCents),child:Column(
+                ShehnatPanel(title:usdFromCents(item.amountCents),illustration:ShehnatArt.withdraw,child:Column(
                   crossAxisAlignment:CrossAxisAlignment.start,
-                  children:[Text(InvestorStrings.of(context).statusHold(item.status, item.holdStatus)),
+                  children:[ShehnatFact(InvestorStrings.of(context).statusHold(item.status, item.holdStatus)),
                     Text(item.statusExplanation),
-                    Text('${item.bankName??InvestorStrings.of(context).bankFallback} ${item.lastFour??''}'),Text(item.createdAt),SelectableText(item.id),
+                    ShehnatDataGrid(maxColumns: 2, children: [
+                      ShehnatFact('${item.bankName??InvestorStrings.of(context).bankFallback} ${item.lastFour??''}'),
+                      ShehnatFact(item.createdAt),
+                    ]),
+                    SelectableText(item.id),
                     if(item.payoutJournalId!=null)...[
-                      Text(InvestorStrings.of(context).bankTransferRecorded('${item.payoutSentOn}')),
-                      Text(InvestorStrings.of(context).independentlyConfirmed('${item.payoutConfirmedAt}')),
+                      ShehnatDataGrid(maxColumns: 2, children: [
+                        ShehnatFact(InvestorStrings.of(context).bankTransferRecorded('${item.payoutSentOn}')),
+                        ShehnatFact(InvestorStrings.of(context).independentlyConfirmed('${item.payoutConfirmedAt}')),
+                      ]),
                       SelectableText(InvestorStrings.of(context).postedPayoutJournal('${item.payoutJournalId}')),
                       Text(InvestorStrings.of(context).recordedPayoutConfirmationNotAn),
                     ]],

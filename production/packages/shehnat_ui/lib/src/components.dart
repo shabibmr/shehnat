@@ -5,7 +5,7 @@ import 'tokens.dart';
 const _numbers = [FontFeature.tabularFigures()];
 
 String _displayMoney(String currency, String amount) => currency == 'USD'
-    ? (amount.startsWith('-') ? '-\${amount.substring(1)}' : '\$amount')
+    ? (amount.startsWith('-') ? r'-$' + amount.substring(1) : r'$' + amount)
     : '$currency $amount';
 TextStyle? _numberStyle(BuildContext c) => Theme.of(c).textTheme.bodyLarge
     ?.copyWith(fontFeatures: _numbers, fontWeight: FontWeight.w600);

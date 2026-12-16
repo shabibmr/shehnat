@@ -48,7 +48,7 @@ class _KycReviewCommentsState extends State<KycReviewComments> {
                     Padding(padding:const EdgeInsets.symmetric(vertical:8),child:Column(
                       crossAxisAlignment:CrossAxisAlignment.stretch,children:[
                         Text(comment.authoredByMe?copy.commentAuthorYou:copy.commentAuthorTeam,style:Theme.of(context).textTheme.titleSmall),
-                        Text(formatUtcInstant(context,comment.createdAt)),
+                        ShehnatFact(formatUtcInstant(context,comment.createdAt)),
                         SelectableText(comment.body),
                       ])),
                   if(pageError!=null)InvestorNotice(message:copy.reviewCommentsMoreFailed),
