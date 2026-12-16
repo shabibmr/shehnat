@@ -102,10 +102,14 @@ class InvestorFixture {
   List<Map<String,dynamic>> moreOwnBanks=[];
   bool ownBanksFailure=false;
   String? addBankError;
+  Completer<void>? bankUploadResponse;
+  final bankUploadArrived=Completer<void>();
+  bool badBankReceipt=false;
   int ownBankReads=0;
   final bankUploads=<Map<String,dynamic>>[];
   final addedBanks=<Map<String,dynamic>>[];
   final removedBanks=<String>[];
+  final defaultBanks=<Map<String,dynamic>>[];
   bool topUpHasMore=false;
   bool topUpInitiationEnabled=false;
   String? topUpCursor;
@@ -160,11 +164,19 @@ class InvestorFixture {
           'nextCursor':after==null&&moreOwnBanks.isNotEmpty&&ownBanks.isNotEmpty?ownBanks.last['id']:null};
       }else if(path=='/api/v1/me/documents'&&r.method=='POST'){
         bankUploads.add(Map<String,dynamic>.from(jsonDecode(r.body) as Map));
+        if(!bankUploadArrived.isCompleted)bankUploadArrived.complete();
+        final delayed=bankUploadResponse;
+        if(delayed!=null)await delayed.future;
         body={'documentVersionId':'proof-version-1'};
       }else if(path=='/api/v1/me/bank-accounts'&&r.method=='POST'){
         if(addBankError!=null)return http.Response(jsonEncode({'code':addBankError}),409);
         addedBanks.add(Map<String,dynamic>.from(jsonDecode(r.body) as Map));
-        body={'id':'bank-new','status':'pending','version':1,'replayed':false};
+        body={'id':'bank-new','status':badBankReceipt?'verified':'pending','version':1,'replayed':false};
+      }else if(path.startsWith('/api/v1/me/bank-accounts/')&&path.endsWith('/default')){
+        final posted=Map<String,dynamic>.from(jsonDecode(r.body) as Map);
+        defaultBanks.add(posted);
+        final id=path.substring('/api/v1/me/bank-accounts/'.length,path.length-'/default'.length);
+        body={'id':id,'version':posted['version'],'isDefault':true,'replayed':false};
       }else if(path.startsWith('/api/v1/me/bank-accounts/')&&path.endsWith('/remove')){
         removedBanks.add(path);ownBanks=[];
         body={'id':'bank-1','version':2,'removed':true};

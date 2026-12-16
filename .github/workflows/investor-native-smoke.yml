@@ -68,6 +68,10 @@ jobs:
           flutter config --jdk-dir="$JAVA_HOME"
           java -version
           flutter doctor -v
+      - name: Resolve Flutter Gradle plugins from Maven Central
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          cp "$GITHUB_WORKSPACE/.github/gradle/plugin-repositories.init.gradle" "$HOME/.gradle/init.d/plugin-repositories.init.gradle"
       - name: Compile Android debug without release key
         run: flutter build apk --debug
       - name: Require release signing when no key exists

@@ -13,7 +13,15 @@ class KycRepository {
     final apps = KycApplication.listFromJson(results[0]).where((a)=>a.applicationType=='identity_kyc').toList();
     // The backend guarantees at most one open identity application. Prefer it
     // over older terminal history; never open a second draft automatically.
-    apps.sort((a,b) => _priority(a).compareTo(_priority(b)));
+    // The read contract orders history newest first (migration 043). A sort
+    // with equal priorities need not preserve that ordering in Dart.
+    final unresolved=apps.where(_unresolved).toList();
+    if(unresolved.length>1 || apps.map((a)=>a.id).toSet().length!=apps.length) {
+      throw StateError('Ambiguous identity application history');
+    }
+    final ordered=List<KycApplication>.unmodifiable([
+      ...unresolved, ...apps.where((a)=>!_unresolved(a)),
+    ]);
     final countries = (results[1]['items'] as List).map((c) =>
       KycCountry(c['id'] as String,c['name'] as String)).toList(growable:false);
     final recovered = <KycEvidence>[];
@@ -26,9 +34,9 @@ class KycRepository {
         recovered.add(KycEvidence(type as String,id,name));
       }
     }
-    return KycSnapshot(apps,countries,LegalDocuments.fromJson(results[2]),results[3],recovered:List.unmodifiable(recovered));
+    return KycSnapshot(ordered,countries,LegalDocuments.fromJson(results[2]),results[3],recovered:List.unmodifiable(recovered));
   }
-  int _priority(KycApplication a) => const {'draft','returned','submitted','under_review','rejected','pending'}.contains(a.status)?0:1;
+  bool _unresolved(KycApplication a) => const {'draft','returned','submitted','under_review','rejected','pending'}.contains(a.status);
   Future<KycSnapshot> create() async {
     try { await api.createApplication('identity_kyc'); }
     on ApiException catch(e) { if(e.code!='open_application_exists') rethrow; }

@@ -19,7 +19,7 @@ describe('bank account verification',()=>{
   const html=render();expect(html).toContain('do not have permission');expect(html).not.toContain('Synthetic party');
  });
  it('shows the full number and a removed marker in the opened account',()=>{
-  const html=renderToStaticMarkup(<BankAccountFacts account={{id:'a',partyNumber:'P-1',partyName:'Synthetic party',partyLegalName:'Synthetic Person',bankName:'Synthetic Bank',bankCountry:'India',accountHolderName:'Synthetic Person',swiftCode:'ABCDINAA',lastFour:'3456',status:'pending',version:1,isActive:false,decisionReason:null,submittedAt:'2026-12-14T00:00:00Z',accountNumber:'0001113456',iban:null,proofMimeType:'application/pdf'}}/>);
-  expect(html).toContain('0001113456');expect(html).toContain('Removed by the party');
+  const html=renderToStaticMarkup(<BankAccountFacts account={{id:'a',partyNumber:'P-1',partyName:'Synthetic party',partyLegalName:'Synthetic Person',bankName:'Synthetic Bank',bankBranch:'Synthetic Main Branch',bankCountry:'India',accountHolderName:'Synthetic Person',swiftCode:'ABCDINAA',lastFour:'3456',status:'pending',version:1,isActive:false,decisionReason:null,submittedAt:'2026-12-14T00:00:00Z',accountNumber:'0001113456',iban:null,proofMimeType:'application/pdf'}}/>);
+  expect(html).toContain('Synthetic Main Branch');expect(html).toContain('0001113456');expect(html).toContain('Removed by the party');
  });
 });

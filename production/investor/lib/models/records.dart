@@ -273,11 +273,21 @@ class WalletSnapshot {
   });
 
   factory WalletSnapshot.fromJson(Map<String, dynamic> json) {
+    final currency = reqString(json, 'currency');
+    final wallet = reqCents(json, 'walletBalanceCents');
+    final withdrawal = reqCents(json, 'withdrawalHoldCents');
+    final compliance = reqCents(json, 'complianceHoldCents');
+    // Migration 004 restricts these accounts to USD and forbids negative
+    // balances. Never display or use a contradictory financial projection.
+    if (currency != 'USD' ||
+        [wallet, withdrawal, compliance].any((v) => BigInt.parse(v) < BigInt.zero)) {
+      throw const FormatException('Invalid wallet balance projection');
+    }
     return WalletSnapshot(
-      currency: reqString(json, 'currency'),
-      walletBalanceCents: reqCents(json, 'walletBalanceCents'),
-      withdrawalHoldCents: reqCents(json, 'withdrawalHoldCents'),
-      complianceHoldCents: reqCents(json, 'complianceHoldCents'),
+      currency: currency,
+      walletBalanceCents: wallet,
+      withdrawalHoldCents: withdrawal,
+      complianceHoldCents: compliance,
       withdrawalRestricted: reqBool(json, 'withdrawalRestricted'),
       financialExecutionEnabled: reqBool(json, 'financialExecutionEnabled'),
     );

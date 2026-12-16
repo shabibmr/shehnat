@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -37,6 +38,7 @@ void main(){
     await press(tester,more);
     expect(find.text('•••• 5678 · Rejected · Name does not match'),findsOneWidget);
     expect(find.text('Fixture Bank'),findsOneWidget);
+    expect(find.textContaining('A rejected account requires a new submission'),findsOneWidget);
     final remove=find.byTooltip('Remove Fixture Bank');
     await press(tester,remove);
     expect(f.removedBanks,isEmpty);
@@ -77,6 +79,50 @@ void main(){
     expect(f.ownBankReads,0);
   });
 
+  testWidgets('approved investor can continue from KYC status to bank setup',(tester) async {
+    final f=InvestorFixture()
+      ..ownBanks=[{...bank('bank-1','Fixture Bank','1234','verified'),'bankBranch':'Main branch'}];
+    final router=await start(tester,f);
+    router.go('/kyc/status');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('screen-REG-12')),findsOneWidget);
+    await press(tester,find.text('Set up verified bank accounts'));
+    expect(find.byKey(const Key('screen-WAL-04')),findsOneWidget);
+    expect(find.text('•••• 1234 · Verified · Main branch'),findsOneWidget);
+    expect(f.ownBankReads,greaterThan(0));
+  });
+
+  testWidgets('pending KYC status does not offer bank setup',(tester) async {
+    final f=InvestorFixture(verified:false);
+    final router=await start(tester,f);
+    router.go('/kyc/status');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('screen-REG-12')),findsOneWidget);
+    expect(find.text('Set up verified bank accounts'),findsNothing);
+    expect(f.ownBankReads,0);
+  });
+
+  test('branch metadata is optional and trimmed before submission',(){
+    final withBranch=NewBankAccount(countryId:request.countryId,bankName:request.bankName,
+      holderName:request.holderName,bankBranch:' Main branch ',iban:request.iban,
+      accountNumber:request.accountNumber,swiftCode:request.swiftCode,proofName:request.proofName,
+      proofBytes:request.proofBytes);
+    expect(withBranch.body('proof')['bankBranch'],'Main branch');
+    expect(request.body('proof').containsKey('bankBranch'),isFalse);
+    expect(OwnBankAccount.fromJson({...bank('bank-1','Bank','1234','pending'),
+      'bankBranch':'Main branch'}).bankBranch,'Main branch');
+    expect(OwnBankAccount.fromJson(bank('bank-1','Bank','1234','pending')).bankBranch,isNull);
+  });
+
+  test('explains a server-rejected IBAN jurisdiction without reporting success',() async {
+    final f=InvestorFixture()..addBankError='iban_country_mismatch';
+    final cubit=BankAccountsCubit(InvestorApi(f.client()),isCurrent:()=>true);
+    await cubit.load();
+    expect(await cubit.add(request),isFalse);
+    expect(cubit.state.message,'The IBAN country does not match the selected bank country.');
+    await cubit.close();
+  });
+
   group('submitting an account',(){
     test('uploads the proof first, then sends the account that uses it',() async{
       final f=InvestorFixture();
@@ -98,6 +144,139 @@ void main(){
       await cubit.load();
       expect(await cubit.add(request),isFalse);
       expect(cubit.state.message,'This account is already on your list.');
+      await cubit.close();
+    });
+    test('refresh and duplicate submission cannot overtake an in-flight proof upload',() async{
+      final f=InvestorFixture()..bankUploadResponse=Completer<void>();
+      final cubit=BankAccountsCubit(InvestorApi(f.client()),isCurrent:()=>true);
+      await cubit.load();
+      final pending=cubit.add(request);
+      await f.bankUploadArrived.future;
+      final reads=f.ownBankReads;
+      await cubit.load();
+      expect(f.ownBankReads,reads);
+      expect(await cubit.add(request),isFalse);
+      expect(f.bankUploads.length,1);
+      f.bankUploadResponse!.complete();
+      expect(await pending,isTrue);
+      expect(f.addedBanks.length,1);
+      await cubit.close();
+    });
+    test('revocation during proof upload prevents account command',() async{
+      final f=InvestorFixture()..bankUploadResponse=Completer<void>();
+      var current=true;
+      final cubit=BankAccountsCubit(InvestorApi(f.client()),isCurrent:()=>current);
+      await cubit.load();
+      final pending=cubit.add(request);
+      await f.bankUploadArrived.future;
+      current=false;
+      f.bankUploadResponse!.complete();
+      expect(await pending,isFalse);
+      expect(f.addedBanks,isEmpty);
+      expect(cubit.state.accounts,isEmpty);
+      await cubit.close();
+    });
+    test('rejects missing bank and holder names before uploading proof',() async{
+      final f=InvestorFixture();
+      final cubit=BankAccountsCubit(InvestorApi(f.client()),isCurrent:()=>true);
+      await cubit.load();
+      final invalid=NewBankAccount(countryId:request.countryId,bankName:' ',holderName:request.holderName,
+        iban:request.iban,accountNumber:request.accountNumber,swiftCode:request.swiftCode,
+        proofName:request.proofName,proofBytes:request.proofBytes);
+      expect(await cubit.add(invalid),isFalse);
+      expect(cubit.state.message,contains('bank and account holder names'));
+      expect(f.bankUploads,isEmpty);
+      expect(f.addedBanks,isEmpty);
+      await cubit.close();
+    });
+    test('rejects a checksum-valid national IBAN mismatch before proof upload',() async{
+      final f=InvestorFixture();
+      final cubit=BankAccountsCubit(InvestorApi(f.client()),isCurrent:()=>true);
+      await cubit.load();
+      // Same vector as bank-accounts.test.mjs: mod-97 passes, AE length does not.
+      final invalid=NewBankAccount(countryId:request.countryId,bankName:request.bankName,
+        holderName:request.holderName,iban:'AE70123456789012345678',
+        accountNumber:'',swiftCode:request.swiftCode,proofName:request.proofName,
+        proofBytes:request.proofBytes);
+      expect(await cubit.add(invalid),isFalse);
+      expect(cubit.state.message,contains('IBAN is not valid'));
+      expect(f.bankUploads,isEmpty);
+      expect(f.addedBanks,isEmpty);
+      await cubit.close();
+    });
+    test('rejects invalid bank details before proof upload',() async{
+      final f=InvestorFixture();
+      final cubit=BankAccountsCubit(InvestorApi(f.client()),isCurrent:()=>true);
+      await cubit.load();
+      final invalid=NewBankAccount(countryId:request.countryId,bankName:request.bankName,
+        holderName:request.holderName,iban:'AE000000000000000000000',
+        accountNumber:'',swiftCode:request.swiftCode,proofName:request.proofName,
+        proofBytes:request.proofBytes);
+      expect(await cubit.add(invalid),isFalse);
+      expect(cubit.state.message,contains('IBAN is not valid'));
+      expect(f.bankUploads,isEmpty);
+      expect(f.addedBanks,isEmpty);
+      await cubit.close();
+    });
+    test('rejects unsupported proof before upload',() async{
+      final f=InvestorFixture();
+      final cubit=BankAccountsCubit(InvestorApi(f.client()),isCurrent:()=>true);
+      await cubit.load();
+      final invalid=NewBankAccount(countryId:request.countryId,bankName:request.bankName,
+        holderName:request.holderName,iban:request.iban,accountNumber:request.accountNumber,
+        swiftCode:request.swiftCode,proofName:'statement.exe',proofBytes:request.proofBytes);
+      expect(await cubit.add(invalid),isFalse);
+      expect(f.bankUploads,isEmpty);
+      expect(f.addedBanks,isEmpty);
+      await cubit.close();
+    });
+    test('contradictory submission receipt is not reported as success',() async{
+      final f=InvestorFixture()..badBankReceipt=true;
+      final cubit=BankAccountsCubit(InvestorApi(f.client()),isCurrent:()=>true);
+      await cubit.load();
+      expect(await cubit.add(request),isFalse);
+      expect(cubit.state.message,contains('not confirmed'));
+      expect(cubit.state.submissionUnconfirmed,isTrue);
+      expect(await cubit.add(request),isFalse);
+      expect(f.bankUploads.length,1);
+      f.ownBanksFailure=true;
+      await cubit.load();
+      expect(cubit.state.submissionUnconfirmed,isTrue);
+      expect(await cubit.add(request),isFalse);
+      f.ownBanksFailure=false;
+      await cubit.load();
+      expect(cubit.state.submissionUnconfirmed,isFalse);
+      expect(cubit.state.message,contains('Review the list'));
+      expect(f.bankUploads.length,1);
+      await cubit.close();
+    });
+    test('duplicate continuation invalidates bank projection and requires refresh',() async{
+      final f=InvestorFixture()..ownBanks=[bank('bank-1','Fixture Bank','1234','pending')]
+        ..moreOwnBanks=[bank('bank-1','Fixture Bank','1234','pending')];
+      final cubit=BankAccountsCubit(InvestorApi(f.client()),isCurrent:()=>true);
+      await cubit.load();
+      await cubit.more();
+      expect(cubit.state.loadFailed,isTrue);
+      expect(cubit.state.accounts,isEmpty);
+      await cubit.close();
+    });
+    test('default preference is sent only for a verified account that is not already preferred',() async{
+      final f=InvestorFixture()..ownBanks=[
+        {...bank('bank-1','Fixture Bank','1234','verified'),'isDefault':false},
+        {...bank('bank-2','Other Bank','5678','pending'),'isDefault':false},
+        {...bank('bank-3','Home Bank','9012','verified'),'isDefault':true},
+      ];
+      final cubit=BankAccountsCubit(InvestorApi(f.client()),isCurrent:()=>true);
+      await cubit.load();
+      final accounts=cubit.state.accounts;
+      await cubit.setDefault(accounts[1]);
+      await cubit.setDefault(accounts[2]);
+      expect(f.defaultBanks,isEmpty);
+      await cubit.setDefault(accounts[0]);
+      expect(f.defaultBanks,[{'version':1}]);
+      expect(cubit.state.message,'Default bank preference updated.');
+      expect(f.addedBanks,isEmpty);
+      expect(f.removedBanks,isEmpty);
       await cubit.close();
     });
     test('sends nothing once access has changed',() async{

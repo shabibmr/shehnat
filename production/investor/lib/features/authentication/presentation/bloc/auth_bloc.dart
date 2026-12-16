@@ -37,6 +37,15 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
 
   final SessionRepository _repository;
   bool _registrationQueued = false;
+  AuthRegistrationRequired? _registrationOrigin;
+  int? _registrationGeneration;
+
+  void _clearRegistrationIntent() {
+    _registrationQueued = false;
+    _registrationOrigin = null;
+    _registrationGeneration = null;
+  }
+
   bool _logoutPending = false;
   bool _logoutRequested = false;
   SessionAccount? _revocationPending;
@@ -89,10 +98,16 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
       if (identical(_revocationPending, event.account)) return;
       _revocationPending = event.account;
     }
-    // Suppress repeated clicks while a registration command is queued or running.
+    // A registration command is bound to the identity state that queued it.
     if (event is AuthRegistrationSubmitted) {
-      if (_logoutRequested || _logoutPending || _registrationQueued || state is! AuthRegistrationRequired) return;
+      final origin = state;
+      if (_logoutRequested || _logoutPending || _registrationQueued || origin is! AuthRegistrationRequired ||
+          !_validOutcome(origin.providerUid, _publishedGeneration)) {
+        return;
+      }
       _registrationQueued = true;
+      _registrationOrigin = origin;
+      _registrationGeneration = _identityGeneration;
     }
     super.add(event);
   }
@@ -107,6 +122,14 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
   }
 
   Future<void> _handle(AuthEvent event, Emitter<AuthState> emit) async {
+    try {
+      await _handleEvent(event, emit);
+    } finally {
+      if (event is AuthRegistrationSubmitted) _clearRegistrationIntent();
+    }
+  }
+
+  Future<void> _handleEvent(AuthEvent event, Emitter<AuthState> emit) async {
     final generation = _identityGeneration;
     if (event is AuthSignOutRequested) {
       _logoutRequested = false;
@@ -116,7 +139,6 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
     }
     if ((_logoutRequested || _revocationPending != null) &&
         event is! AuthIdentityChanged && event is! AuthSessionRevoked) {
-      if (event is AuthRegistrationSubmitted) _registrationQueued = false;
       return;
     }
     if (_logoutPending && event is! AuthIdentityChanged && event is! AuthSessionRevoked) {
@@ -162,10 +184,12 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
       return;
     }
     if (event is AuthRegistrationSubmitted) {
-      try {
       final current = state;
       final repository = _repository;
-      if (current is! AuthRegistrationRequired || repository is! InvestorRegistrationRepository) return;
+      if (current is! AuthRegistrationRequired || repository is! InvestorRegistrationRepository ||
+          !identical(current, _registrationOrigin) || generation != _registrationGeneration) {
+        return;
+      }
       if (!_validOutcome(current.providerUid, _publishedGeneration)) {
         emit(const AuthSignedOut());
         return;
@@ -194,7 +218,6 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
         }
       }
       return;
-      } finally { _registrationQueued = false; }
     }
     emit(const AuthLoading());
     try {

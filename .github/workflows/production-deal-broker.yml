@@ -107,6 +107,10 @@ jobs:
           flutter-version: '3.50.2'
           channel: stable
       - run: flutter pub get --enforce-lockfile
+      - name: Resolve Flutter Gradle plugins from Maven Central
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          cp "$GITHUB_WORKSPACE/.github/gradle/plugin-repositories.init.gradle" "$HOME/.gradle/init.d/plugin-repositories.init.gradle"
       - name: Compile Deal Broker Android debug
         run: flutter build apk --debug --no-pub
   ios:
