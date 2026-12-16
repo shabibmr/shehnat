@@ -5,6 +5,7 @@ import 'package:shehnat_investor/features/activity/domain/account_event.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_investor/features/investor_data/presentation/financial_scope.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
+import 'package:shehnat_investor/l10n/information_strings.dart';
 import 'package:shehnat_investor/money.dart';
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
@@ -21,6 +22,7 @@ class AccountActivityPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final copy = InvestorStrings.of(context);
     final scope = context.watch<FinancialScope>();
+    if(scope.isClosed)return const SizedBox.shrink();
     return ShehnatPanel(
       title: copy.recentAccountActivity,
       illustration: ShehnatArt.documents,
@@ -33,17 +35,19 @@ class AccountActivityPanel extends StatelessWidget {
             builder: (context, source) {
               final visible = events.where((event) =>
                   source == null || event.kind == source).toList();
-              const labels = <AccountEventKind?, String>{
-                null: 'All activity',
-                AccountEventKind.wallet: 'Posted wallet',
-                AccountEventKind.topUpRequest: 'Top-up requests',
-                AccountEventKind.withdrawalRequest: 'Withdrawal requests',
-                AccountEventKind.inbox: 'Inbox deliveries',
+              final labels = <AccountEventKind?, String>{
+                null: copy.infoAllActivity,
+                AccountEventKind.wallet: copy.infoPostedWallet,
+                AccountEventKind.topUpRequest: copy.infoTopUpRequests,
+                AccountEventKind.withdrawalRequest: copy.infoWithdrawalRequests,
+                AccountEventKind.inbox: copy.infoInboxDeliveries,
               };
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(copy.activityScope),
+                  Text(copy.requestStatusIsNotProof),
+                  ShehnatSectionHeader(title:copy.infoActivityFilters),
                   Text(InvestorStrings().sourceFiltersApplyOnlyTo),
                   Wrap(
                     spacing: 8,
@@ -61,7 +65,7 @@ class AccountActivityPanel extends StatelessWidget {
                   ),
                   Semantics(
                     liveRegion: true,
-                    child: Text('${visible.length} of ${events.length} recent events shown'),
+                    child: Text(copy.infoRecentEventsShown(visible.length,events.length)),
                   ),
                   if (events.isEmpty)
                     ShehnatEmptyState(title: copy.emptyActivity)
@@ -84,7 +88,8 @@ class AccountActivityPanel extends StatelessWidget {
                         ]),
                       ),
                   ],
-                  if (source == null || source == AccountEventKind.wallet)
+                  if (source == null || source == AccountEventKind.wallet ||
+                      source == AccountEventKind.topUpRequest || source == AccountEventKind.withdrawalRequest)
                     TextButton(
                       onPressed: () => context.go('/wallet'),
                       child: Text(InvestorStrings().openWalletHistory),

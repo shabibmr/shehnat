@@ -52,7 +52,9 @@ HomeAction chooseHomeAction({required AccessState access, required String? accou
   }
   if ((summary?.statusCounts?.live != null &&
           summary!.statusCounts!.live != '0') ||
-      portfolio.items.any((h)=>h.status=='live')) return HomeAction.active;
+      portfolio.items.any((h)=>h.status=='live')) {
+    return HomeAction.active;
+  }
   if (returns != null && returns.allocationCount != '0') return HomeAction.posted;
   return HomeAction.investments;
 }

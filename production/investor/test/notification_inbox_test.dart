@@ -1,5 +1,8 @@
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shehnat_investor/features/notifications/presentation/notifications_page.dart';
+import 'information_assertions.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shehnat_investor/api/api_client.dart';
@@ -9,6 +12,23 @@ import 'package:shehnat_investor/features/notifications/presentation/inbox_cubit
 const id='00000000-0000-0000-0000-000000000001';
 Map<String,dynamic> row({String? readAt,String notice='account_notice'})=>{'id':id,'created_at':'2026-12-10T00:00:00Z','delivered_at':'2026-12-10T00:01:00Z','read_at':readAt,'notice':notice};
 void main(){
+ testWidgets('notice card renders only recorded delivery and read state',(tester)async{
+   var taps=0;
+   Future<void> show(String? readAt) => tester.pumpWidget(MaterialApp(home:Scaffold(body:
+     RecordedNoticeCard(item:InboxItem.fromJson(row(readAt:readAt)),onMarkRead:()=>taps++))));
+   await show(null);
+   expectMetric(tester,'Read status','Unread',count:1);
+   expectMetric(tester,'Delivered at','2026-12-10T00:01:00Z',count:1);
+   expect(find.text('Read at'),findsNothing);
+   await tester.tap(find.text('Mark as read'));
+   expect(taps,1);
+   await show('2026-12-10T01:00:00Z');
+   expectMetric(tester,'Read status','Read',count:1);
+   expectMetric(tester,'Read at','2026-12-10T01:00:00Z',count:1);
+   expect(find.text('Mark as read'),findsNothing);
+   expect(tester.takeException(),isNull);
+ });
+
  test('invalid notification timestamps rejected',(){
   for(final field in ['created_at','delivered_at','read_at']){
    expect(()=>InboxItem.fromJson({...row(),field:'not a timestamp'}),throwsFormatException);
