@@ -21,4 +21,5 @@ export const treasury={
  withdrawals:(offset:number)=>request<Withdrawals>('GET',`/api/v1/staff/withdrawals?offset=${offset}`),
  propose:(body:Propose['requestBody']['content']['application/json'])=>request<Propose['responses'][201]['content']['application/json']>('POST','/api/v1/staff/treasury/requests',body),
  withdrawalDecision:(id:string,body:WithdrawDecision['requestBody']['content']['application/json'])=>request<WithdrawDecision['responses'][200]['content']['application/json']>('POST',`/api/v1/staff/withdrawals/${id}/decision`,body),
+ withdrawalAudit:(id:string)=>request<paths['/api/v1/staff/withdrawals/{id}/approval-history']['get']['responses'][200]['content']['application/json']>('GET',`/api/v1/staff/withdrawals/${id}/approval-history`),
 };
