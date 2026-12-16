@@ -28,13 +28,16 @@ void main() {
   for (final mint in [false, true]) {
     testWidgets('emphasized fact label meets text contrast mint=$mint', (tester) async {
       final handle = tester.ensureSemantics();
-      addTearDown(handle.dispose);
-      await tester.pumpWidget(MaterialApp(
-        theme: shehnatTheme(mint: mint),
-        home: const Scaffold(body: ShehnatFact(
-          'Net contributed capital · \$50.00', emphasis: true)),
-      ));
-      await expectLater(tester, meetsGuideline(textContrastGuideline));
+      try {
+        await tester.pumpWidget(MaterialApp(
+          theme: shehnatTheme(mint: mint),
+          home: const Scaffold(body: ShehnatFact(
+            'Net contributed capital · \$50.00', emphasis: true)),
+        ));
+        await expectLater(tester, meetsGuideline(textContrastGuideline));
+      } finally {
+        handle.dispose();
+      }
     });
   }
 }

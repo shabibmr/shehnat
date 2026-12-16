@@ -106,7 +106,23 @@ jobs:
           mkdir -p "$HOME/.gradle/init.d"
           cp "$GITHUB_WORKSPACE/.github/gradle/plugin-repositories.init.gradle" "$HOME/.gradle/init.d/plugin-repositories.init.gradle"
       - name: Compile Android debug without release key
-        run: flutter build apk --debug
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/investor-android-debug.log"
+          # Retry only the observed external Gradle plugin resolution failure.
+          # All other errors fail immediately; the second build must pass.
+          if flutter build apk --debug 2>&1 | tee "$log"; then
+            exit 0
+          fi
+          if ! grep -Fq "org.gradle.kotlin.kotlin-dsl" "$log" ||
+             ! grep -Fq "could not resolve plugin artifact" "$log"; then
+            exit 1
+          fi
+          echo "::warning::Gradle Kotlin DSL plugin resolution failed; retrying once with refreshed dependencies"
+          # Resolve the same pinned plugin through the configured repositories.
+          # No SDK/Gradle downgrade, mirror, or dependency-check bypass.
+          (cd android && ./gradlew :app:assembleDebug --refresh-dependencies --stacktrace --info)
+          flutter build apk --debug
       - name: Require release signing when no key exists
         run: |
           test ! -f android/key.properties

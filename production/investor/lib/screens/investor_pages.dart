@@ -106,21 +106,25 @@ class ProfilePage extends StatelessWidget {
         ScreenButton(label:InvestorStrings.of(context).refreshVerification,onPressed:()=>context.read<AccessBloc>().add(const AccessRefreshRequested())),
         const ShehnatPanel(child: ProfileDetails()),
         if (context.read<DemoEntry?>() case final entry?)
-          ShehnatPanel(child: SwitchListTile(
+          ShehnatPanel(child: Material(
+            type: MaterialType.transparency,
+            child: SwitchListTile(
             key: const Key('demo-mode-switch'),
             value: false,
             title: Text(InvestorStrings.of(context).demoMode),
             subtitle: Text(InvestorStrings.of(context).demoModeDescription),
             onChanged: (enabled) { if (enabled) entry.enter(); },
-          )),
+          ))),
         if (context.read<DemoControls?>() case final demo?)
-          ShehnatPanel(child: SwitchListTile(
+          ShehnatPanel(child: Material(
+            type: MaterialType.transparency,
+            child: SwitchListTile(
             key: const Key('demo-mode-switch'),
             value: true,
             title: Text(InvestorStrings.of(context).demoMode),
             subtitle: Text(InvestorStrings.of(context).demoBanner),
             onChanged: (enabled) { if (!enabled) demo.exit(); },
-          )),
+          ))),
         const SizedBox(height: ShehnatSpace.space2),
         if(context.watch<AccessBloc>().state.canOpenWalletCommands)
           ScreenButton(label:InvestorStrings.of(context).bankAccounts,illustration:ShehnatArt.bank,onPressed:()=>context.push('/profile/bank-accounts')),
