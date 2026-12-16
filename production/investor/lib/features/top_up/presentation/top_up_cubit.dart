@@ -1,3 +1,5 @@
+import 'package:shehnat_investor/l10n/investor_strings.dart';
+import 'package:shehnat_investor/api/support_reference.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/models/json_read.dart';
@@ -66,8 +68,8 @@ class TopUpCubit extends Cubit<TopUpState> {
     }
     if (!RegExp(r'^[1-9][0-9]{0,11}$').hasMatch(cents)) {
       emit(
-        const TopUpState(
-          message: 'Enter a USD amount within the supported limit.',
+        TopUpState(
+          message: InvestorStrings().enterAUsdAmountWithin,
         ),
       );
       return;
@@ -115,7 +117,7 @@ class TopUpCubit extends Cubit<TopUpState> {
       emit(
         TopUpState(
           receipt: kept,
-          message: 'Choose a PDF, JPEG or PNG file up to 5 MiB.',
+          message: InvestorStrings().chooseAPdfJpegOr,
         ),
       );
       return;
@@ -143,7 +145,7 @@ class TopUpCubit extends Cubit<TopUpState> {
         emit(
           TopUpState(
             receipt: kept,
-            message: 'Proof received. It does not credit the wallet. Staff still have to record it, and a different person has to approve it.',
+            message: InvestorStrings().proofReceivedNoCredit,
           ),
         );
       }
@@ -169,8 +171,8 @@ class TopUpCubit extends Cubit<TopUpState> {
           receipt: receipt,
           submissionUnconfirmed: true,
           message: creating
-              ? 'The transfer reference was not confirmed. Refresh history before trying again.'
-              : 'The proof was not confirmed. Refresh history before uploading again.',
+              ? const InvestorStrings().theTransferReferenceWasNot
+              : const InvestorStrings().theProofWasNotConfirmed,
         ),
       );
       return;
@@ -179,7 +181,7 @@ class TopUpCubit extends Cubit<TopUpState> {
     emit(
       TopUpState(
         receipt: receipt,
-        message: _message(error, creating: creating),
+        message: _message(error, creating: creating) + safeSupportReference(error),
       ),
     );
   }
@@ -188,25 +190,25 @@ class TopUpCubit extends Cubit<TopUpState> {
     if (error is ApiException) {
       return switch (error.code) {
         'instructions_unavailable' =>
-          'Transfer instructions are not available. Do not send money.',
-        'financial_execution_disabled' => 'Bank transfers are not available.',
+          const InvestorStrings().transferInstructionsAreNotAvailable,
+        'financial_execution_disabled' => const InvestorStrings().bankTransfersAreNotAvailable,
         'party_not_eligible' ||
         'party_restricted' ||
         'bank_country_restricted' =>
-          'This account cannot request a transfer right now.',
+          const InvestorStrings().thisAccountCannotRequestA,
         'proof_already_uploaded' =>
-          'Proof is already with staff. Refresh history.',
+          const InvestorStrings().proofIsAlreadyWithStaff,
         'funding_request_closed' =>
-          'This request is already with staff. Refresh history.',
-        'stale_funding_request' => 'This request does not match the earlier amount. Refresh history before trying again.',
+          const InvestorStrings().thisRequestIsAlreadyWith,
+        'stale_funding_request' => const InvestorStrings().thisRequestDoesNotMatch,
         _ =>
           creating
-              ? 'The transfer reference was not created. Check the amount and try again.'
-              : 'The proof was not accepted. Check the file and try again.',
+              ? const InvestorStrings().transferReferenceNotCreated
+              : const InvestorStrings().theProofWasNotAccepted,
       };
     }
     return creating
-        ? 'The transfer reference was not created. Check the amount and try again.'
-        : 'The proof was not accepted. Check the file and try again.';
+        ? const InvestorStrings().transferReferenceNotCreated
+        : const InvestorStrings().theProofWasNotAccepted;
   }
 }

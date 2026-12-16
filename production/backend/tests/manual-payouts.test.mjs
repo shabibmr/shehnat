@@ -13,7 +13,7 @@ test('an approved Withdrawal is paid or returned only after a second person conf
  const cfg={databaseUrl:process.env.DATABASE_URL,issuer,audience:'ci',jwksUrl:issuer+'jwks',port:8080,swagger:false};
  const app=await buildApp(cfg,runtime,async token=>({issuer,subject:token+run,email:token+run+'@example.invalid',emailVerified:true}));
  const as=who=>(method,url,payload,headers={})=>app.inject({method,url,headers:{authorization:'Bearer '+who,...headers},...(payload?{payload}:{})});
- const party=as('party'),maker=as('maker'),checker=as('checker'),reviewer=as('reviewer');
+ const party=as('party'),maker=as('maker'),checker=as('checker'),releaser=as('releaser'),reviewer=as('reviewer');
  const enable=on=>pool.query("UPDATE system_settings SET value=$1 WHERE key IN ('finance.manual_bank_enabled','finance.withdrawal_requests_enabled')",[JSON.stringify(on)]);
  try{
   const country=(await pool.query("SELECT id FROM countries WHERE iso2='AE'")).rows[0].id;
@@ -21,7 +21,7 @@ test('an approved Withdrawal is paid or returned only after a second person conf
   assert.equal(registered.statusCode,201,registered.body);const {partyId}=registered.json();
   await pool.query("UPDATE parties SET kyc_status='approved',kyc_verified_at=now(),date_of_birth='1990-01-01',nationality_id=$1,residence_country_id=$1 WHERE id=$2",[country,partyId]);
   const staffIds={};
-  for(const [who,role] of [['maker','finance'],['checker','finance'],['reviewer','reviewer']]){
+  for(const [who,role] of [['maker','finance'],['checker','finance'],['releaser','finance'],['reviewer','reviewer']]){
    staffIds[who]=(await pool.query("INSERT INTO users(email,password_hash,account_type,status,oidc_issuer,oidc_subject) VALUES($1,'test','staff','active',$2,$3) RETURNING id",[who+run+'@example.invalid',issuer,who+run])).rows[0].id;
    await pool.query('INSERT INTO user_roles(user_id,role_id) SELECT $1,id FROM roles WHERE code=$2',[staffIds[who],role]);
   }
@@ -40,7 +40,24 @@ test('an approved Withdrawal is paid or returned only after a second person conf
    assert.equal(approved.statusCode,200,approved.body);
    return {id:res.json().id,url:`/api/v1/staff/withdrawals/${res.json().id}/payout`,replay:()=>party('POST','/api/v1/me/withdrawals/reviewed',body,headers)};
   };
-  const paid=await ask('400','a'),failed=await ask('300','b');
+  const paid=await ask('400','a'),failed=await ask('300','b'),held=await ask('200','c');
+  assert.equal((await checker('GET',held.url)).json().canCancel,true);
+  assert.equal((await checker('GET',held.url)).json().bankVersion,bank.version);
+  assert.equal((await maker('GET',held.url)).json().canCancel,false);
+  assert.equal((await party('POST',`/api/v1/staff/withdrawals/${held.id}/decision`,{version:2,action:'cancel',reason:'Customer cannot release a hold'})).statusCode,403);
+  assert.equal((await maker('POST',`/api/v1/staff/withdrawals/${held.id}/decision`,{version:2,action:'cancel',reason:'Approver cannot release the hold'})).json().code,'independent_approval_required');
+  const cancelled=await checker('POST',`/api/v1/staff/withdrawals/${held.id}/decision`,{version:2,action:'cancel',reason:'Synthetic cancel'});
+  assert.equal(cancelled.json().status,'cancelled',cancelled.body);
+  assert.equal((await checker('POST',`/api/v1/staff/withdrawals/${held.id}/decision`,{version:2,action:'cancel',reason:'Synthetic cancel'})).statusCode,409);
+  assert.equal((await held.replay()).json().status,'cancelled');
+  const audit=await checker('GET',`/api/v1/staff/withdrawals/${held.id}/approval-history`);
+  assert.equal(audit.statusCode,200,audit.body);
+  assert.equal(audit.headers['cache-control'],'no-store');
+  assert.equal(audit.json().items.filter(x=>x.action==='withdrawal.cancel').length,1);
+  assert.equal(audit.json().items.find(x=>x.action==='withdrawal.cancel').reason,'Synthetic cancel');
+  assert.ok(!audit.body.includes('ciphertext'));
+  assert.equal((await party('GET',`/api/v1/staff/withdrawals/${held.id}/approval-history`)).statusCode,403);
+  assert.equal((await pool.query('SELECT count(*)::text AS n FROM ledger_transactions WHERE idempotency_key=$1',['withdrawal-release:'+held.id])).rows[0].n,'1');
   const pdf=Buffer.from('%PDF-1.7 synthetic transfer advice');
   const send=async(w,reference)=>{
    const up=await maker('POST',w.url+'/proof',{filename:'sent.pdf',mimeType:'application/pdf',base64:pdf.toString('base64')});assert.equal(up.statusCode,201,up.body);
@@ -49,6 +66,10 @@ test('an approved Withdrawal is paid or returned only after a second person conf
   assert.equal((await reviewer('GET',paid.url)).statusCode,403);
   assert.equal((await maker('GET',paid.url)).json().canClaim,true);
   const claim=(who,w)=>who('POST',w.url,{version:2,action:'claim'});
+  const claimed=await ask('100','d');
+  assert.equal((await claim(maker,claimed)).json().status,'processing');
+  assert.equal((await maker('POST',`/api/v1/staff/withdrawals/${claimed.id}/decision`,{version:3,action:'cancel',reason:'Claimant cannot release'})).json().code,'independent_approval_required');
+  assert.equal((await releaser('POST',`/api/v1/staff/withdrawals/${claimed.id}/decision`,{version:3,action:'cancel',reason:'Unsent claim cancelled'})).json().status,'cancelled');
   assert.equal((await claim(maker,paid)).json().status,'processing');
   assert.equal((await claim(checker,paid)).json().code,'stale_withdrawal');
   const reject=await checker('POST',`/api/v1/staff/withdrawals/${paid.id}/decision`,{version:3,action:'reject',reason:'Synthetic'});
@@ -65,7 +86,15 @@ test('an approved Withdrawal is paid or returned only after a second person conf
   assert.equal(processingRow.payout_journal_id,null);
   assert.equal(processingRow.payout_sent_on,null);
   assert.equal(processingRow.payout_confirmed_at,null);
+  assert.equal((await party('POST',paid.url,{version:4,action:'confirm'})).statusCode,403);
+  assert.equal((await pool.query('SELECT h.status FROM withdrawals w JOIN fund_holds h ON h.id=w.fund_hold_id WHERE w.id=$1',[paid.id])).rows[0].status,'held');
+  assert.equal((await checker('POST',`/api/v1/staff/withdrawals/${paid.id}/decision`,{version:4,action:'cancel',reason:'Too late'})).statusCode,409);
   const done=await checker('POST',paid.url,{version:4,action:'confirm'});assert.equal(done.json().status,'paid',done.body);
+  const replayedConfirm=await checker('POST',paid.url,{version:4,action:'confirm'});
+  assert.equal(replayedConfirm.json().replayed,true);
+  assert.equal(replayedConfirm.json().status,'paid');
+  assert.equal((await pool.query('SELECT count(*)::text AS n FROM ledger_transactions WHERE idempotency_key=$1',['withdrawal-payout:'+paid.id])).rows[0].n,'1');
+  assert.equal((await pool.query('SELECT provider_payout_ref FROM withdrawals WHERE id=$1',[paid.id])).rows[0].provider_payout_ref,null);
   assert.equal((await paid.replay()).json().status,'paid');
 
   assert.equal((await claim(maker,failed)).statusCode,200);
@@ -81,7 +110,7 @@ test('an approved Withdrawal is paid or returned only after a second person conf
   assert.equal(historyResponse.statusCode,200,historyResponse.body);
   assert.equal(historyResponse.headers['cache-control'],'no-store');
   const history=historyResponse.json().items;
-  assert.deepEqual(history.map(x=>[x.status,x.hold_status]).sort(),[['failed','released'],['paid','consumed']]);
+  assert.deepEqual(history.map(x=>[x.status,x.hold_status]).sort(),[['cancelled','released'],['cancelled','released'],['failed','released'],['paid','consumed']]);
   const paidRow=history.find(x=>x.id===paid.id),failedRow=history.find(x=>x.id===failed.id);
   const journal=(await pool.query('SELECT h.resolution_transaction_id FROM withdrawals w JOIN fund_holds h ON h.id=w.fund_hold_id WHERE w.id=$1',[paid.id])).rows[0].resolution_transaction_id;
   const confirmation=(await pool.query('SELECT confirmed_at FROM withdrawal_payouts WHERE withdrawal_id=$1',[paid.id])).rows[0].confirmed_at;
@@ -99,7 +128,7 @@ test('an approved Withdrawal is paid or returned only after a second person conf
   assert.deepEqual((await other('GET','/api/v1/me/withdrawals')).json().items,[]);
   assert.equal((await maker('GET','/api/v1/me/withdrawals')).statusCode,403);
   const {exceptions}=await reconcileFinancialLifecycle(pool,100);
-  assert.deepEqual(exceptions.filter(x=>x.entity_id===paid.id||x.entity_id===failed.id),[]);
+  assert.deepEqual(exceptions.filter(x=>[paid.id,failed.id,held.id,claimed.id].includes(x.entity_id)),[]);
  }finally{
   await enable(false);
   await app.close();await pool.end();if(runtime!==pool)await runtime.end();await rm(root,{recursive:true,force:true});

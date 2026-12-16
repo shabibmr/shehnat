@@ -82,6 +82,12 @@ const investorEndpoints = <ApiEndpoint>[
   ),
   ApiEndpoint(
     'GET',
+    '/api/v1/me/wallet/statement',
+    EndpointStatus.live,
+    'Wallet',
+  ),
+  ApiEndpoint(
+    'GET',
     '/api/v1/listings/:id',
     EndpointStatus.live,
     'Shipment detail',
@@ -129,6 +135,12 @@ const investorEndpoints = <ApiEndpoint>[
     '/api/v1/me/returns',
     EndpointStatus.live,
     'Posted returns',
+  ),
+  ApiEndpoint(
+    'GET',
+    '/api/v1/me/returns/summary',
+    EndpointStatus.live,
+    'Posted settlement statement',
   ),
   ApiEndpoint(
     'GET',
@@ -197,6 +209,12 @@ const investorEndpoints = <ApiEndpoint>[
     'Notifications',
   ),
   ApiEndpoint('GET', '/api/v1/me/equity', EndpointStatus.live, 'Equity'),
+  ApiEndpoint(
+    'GET',
+    '/api/v1/me/equity/capital',
+    EndpointStatus.live,
+    'Equity capital',
+  ),
   ApiEndpoint(
     'GET',
     '/api/v1/me/equity/treasury',

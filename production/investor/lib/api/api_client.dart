@@ -114,6 +114,21 @@ class ApiClient {
     return _decode(response);
   }
 
+  Future<http.Response> getBytes(String path) async {
+    final headers = await _headers();
+    headers['Accept'] = '*/*';
+    _checkCurrent();
+    final response = await _http
+        .get(_uri(path), headers: headers)
+        .timeout(const Duration(seconds: 20));
+    _checkCurrent();
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      _decode(response);
+      throw ApiException(response.statusCode, 'request_failed');
+    }
+    return response;
+  }
+
   Future<Map<String, dynamic>> sendJson(
     String method,
     String path,
@@ -231,6 +246,16 @@ class InvestorApi {
   }) => _client.getJson(
     _pagePath('/api/v1/me/returns', offset, snapshot: snapshot),
   );
+  Future<Map<String, dynamic>> postedReturnsSummary({String? snapshot}) {
+    final query = <String, String>{'snapshot': ?snapshot};
+    final path = query.isEmpty
+        ? '/api/v1/me/returns/summary'
+        : Uri(
+            path: '/api/v1/me/returns/summary',
+            queryParameters: query,
+          ).toString();
+    return _client.getJson(path);
+  }
 
   Future<Map<String, dynamic>> countries() =>
       _client.getJson('/api/v1/meta/countries');
@@ -444,6 +469,16 @@ class InvestorApi {
               ).toString(),
       );
 
+  Future<Map<String, dynamic>> equityCapital({String? before}) =>
+      _client.getJson(
+        before == null
+            ? '/api/v1/me/equity/capital'
+            : Uri(
+                path: '/api/v1/me/equity/capital',
+                queryParameters: {'before': before},
+              ).toString(),
+      );
+
   Future<Map<String, dynamic>> accountActivity() =>
       _client.getJson('/api/v1/me/activity');
 
@@ -517,5 +552,25 @@ class InvestorApi {
             queryParameters: query,
           ).toString();
     return _client.getJson(path);
+  }
+
+  Future<List<int>> walletStatement({
+    required String from,
+    required String through,
+    required String format,
+  }) async {
+    if (format != 'csv' && format != 'pdf') {
+      throw ArgumentError.value(format, 'format');
+    }
+    final path = Uri(
+      path: '/api/v1/me/wallet/statement',
+      queryParameters: {'from': from, 'through': through, 'format': format},
+    ).toString();
+    final response = await _client.getBytes(path);
+    final sha = response.headers['x-statement-sha256'] ?? '';
+    if (!RegExp(r'^[0-9a-f]{64}$').hasMatch(sha)) {
+      throw ApiException(503, 'statement_unavailable');
+    }
+    return response.bodyBytes;
   }
 }

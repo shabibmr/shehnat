@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/api/support_reference.dart';
@@ -78,7 +79,7 @@ final class InboxCubit extends Cubit<InboxState> {
       final retain=more&&!_denied(error);
       if(!retain)_loadedPages=0;
       emit(InboxState(items:retain?prior.items:const [],cursor:retain?cursor:null,
-        unreadOnly:unread,unreadCount:retain?prior.unreadCount:'0',error:'Unable to load notifications. Try again.${safeSupportReference(error)}'));
+        unreadOnly:unread,unreadCount:retain?prior.unreadCount:'0',error:InvestorStrings().unableToLoadNotificationsTry(safeSupportReference(error))));
     }
   }
 
@@ -95,33 +96,40 @@ final class InboxCubit extends Cubit<InboxState> {
         throw const FormatException('Invalid read receipt');
       }
       if(!_active||gen!=_generation)return;
-      // Fetch an authoritative count without dropping older loaded pages.
-      // Keep the existing continuation boundary; explicit refresh starts a new traversal.
-      final fresh=InboxPage.fromJson(await api.notifications(unread:prior.unreadOnly));
-      if(!_active||gen!=_generation)return;
-      if(prior.unreadOnly&&fresh.items.any((item)=>item.readAt!=null)){
-        throw const FormatException('Unexpected read item');
-      }
-      final merged=<String,InboxItem>{
-        for(final item in prior.items)item.id:item,
-        for(final item in fresh.items)item.id:item,
-      };
-      if(prior.unreadOnly){
-        merged.remove(id);
-      }else{
-        final item=merged[id];
-        if(item!=null)merged[id]=item.read(readAt);
-      }
-      final items=merged.values.where((item)=>!prior.unreadOnly||item.readAt==null).toList()
-        ..sort((a,b)=>b.id.toLowerCase().compareTo(a.id.toLowerCase()));
-      emit(InboxState(items:items,cursor:prior.cursor,unreadOnly:prior.unreadOnly,
-        unreadCount:fresh.unreadCount));
+      // Re-read every loaded page. A mark on this device must not keep an older
+      // page's local unread marker after another device has already read it.
+      final merged=<String,InboxItem>{};
+      var before=null as String?;
+      var loaded=0;
+      var count='0';
+      do{
+        final page=InboxPage.fromJson(await api.notifications(before:before,unread:prior.unreadOnly));
+        if(!_active||gen!=_generation)return;
+        var previous=before?.toLowerCase();
+        for(final item in page.items){
+          final key=item.id.toLowerCase();
+          if(previous!=null&&key.compareTo(previous)>=0){
+            throw const FormatException('Non-advancing notification page');
+          }
+          if(prior.unreadOnly&&item.readAt!=null)throw const FormatException('Unexpected read item');
+          if(merged.containsKey(item.id))throw const FormatException('Repeated notification');
+          merged[item.id]=item;
+          previous=key;
+        }
+        if(before!=null&&page.nextCursor!=null&&page.nextCursor!.toLowerCase().compareTo(before.toLowerCase())>=0){
+          throw const FormatException('Non-advancing cursor');
+        }
+        before=page.nextCursor;
+        count=page.unreadCount;
+        loaded++;
+      }while(loaded<_loadedPages&&before!=null);
+      emit(InboxState(items:merged.values.toList(),cursor:before,unreadOnly:prior.unreadOnly,unreadCount:count));
     }catch(error){
       if(!_active||gen!=_generation)return;
       final retain=!_denied(error);
       if(!retain)_loadedPages=0;
       emit(InboxState(items:retain?prior.items:const [],cursor:retain?prior.cursor:null,
-        unreadOnly:prior.unreadOnly,unreadCount:retain?prior.unreadCount:'0',error:'Read status not confirmed. Refresh or retry.${safeSupportReference(error)}'));
+        unreadOnly:prior.unreadOnly,unreadCount:retain?prior.unreadCount:'0',error:InvestorStrings().readStatusNotConfirmedRefresh(safeSupportReference(error))));
     }
   }
 }

@@ -8,6 +8,8 @@ import 'package:shehnat_investor/features/authentication/domain/repositories/ses
 import 'package:shehnat_investor/participation/submission.dart';
 
 const fixtureListingId = '00000000-0000-4000-8000-000000000001';
+final emptyReturnsSnapshot = List.filled(64, 'a').join();
+final statementReturnsSnapshot = List.filled(64, 'b').join();
 Map<String, dynamic> listingFixture() => {
   'id': fixtureListingId,
   'name': 'Agricultural goods',
@@ -370,6 +372,33 @@ class InvestorFixture {
           'capitalStatementAvailable': false,
           'financialExecutionEnabled': false,
         };
+      } else if (path == '/api/v1/me/equity/capital') {
+        if (!equityEligible) {
+          return http.Response(jsonEncode({'code': 'equity_forbidden'}), 403);
+        }
+        body = {
+          'items': [
+            {
+              'id': '00000000-0000-0000-0000-000000000002',
+              'entry_kind': 'withdrawal',
+              'amount_cents': '-250000',
+              'effective_date': '2026-12-02',
+              'recorded_at': '2026-12-02T00:00:00Z',
+            },
+            {
+              'id': '00000000-0000-0000-0000-000000000001',
+              'entry_kind': 'opening_balance',
+              'amount_cents': '1000000',
+              'effective_date': '2026-12-01',
+              'recorded_at': '2026-12-01T00:00:00Z',
+            },
+          ],
+          'nextCursor': null,
+          'balanceCents': '750000',
+          'currency': 'USD',
+          'source': 'admin_recorded',
+          'ledgerPosted': false,
+        };
       } else if (path == '/api/v1/me/equity/treasury') {
         if (!equityEligible) {
           return http.Response(jsonEncode({'code': 'equity_forbidden'}), 403);
@@ -495,6 +524,25 @@ class InvestorFixture {
             };
           }
         }
+      } else if (path == '/api/v1/me/returns/summary') {
+        final snapshot = statementJourney
+            ? statementReturnsSnapshot
+            : emptyReturnsSnapshot;
+        body = statementJourney
+            ? {
+                'allocationCount': '1',
+                'capitalCents': '5000',
+                'profitLossCents': '-101',
+                'payoutCents': '4899',
+                'snapshot': snapshot,
+              }
+            : {
+                'allocationCount': '0',
+                'capitalCents': '0',
+                'profitLossCents': '0',
+                'payoutCents': '0',
+                'snapshot': snapshot,
+              };
       } else if (path == '/api/v1/me/returns') {
         body = {
           'items': [
@@ -511,6 +559,9 @@ class InvestorFixture {
               },
           ],
           'hasMore': false,
+          'snapshot': statementJourney
+              ? statementReturnsSnapshot
+              : emptyReturnsSnapshot,
         };
       } else if (path == '/api/v1/listings/$fixtureListingId/progress') {
         body = {
