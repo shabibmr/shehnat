@@ -12,14 +12,14 @@ void main() {
         home: const Scaffold(body: SingleChildScrollView(child: ShehnatPanel(
           title: 'Recorded settlement', illustration: ShehnatArt.documents,
           child: ShehnatDataGrid(children: [
-            ShehnatFact('Posted profit / loss · USD -1.01'),
-            ShehnatFact('Closing balance', value: 'USD 90071992547412.93', emphasis: true),
+            ShehnatFact('Posted profit / loss · -\$1.01'),
+            ShehnatFact('Closing balance', value: '\$10071992547412.93', emphasis: true),
             ShehnatFact('Country of residence: United Arab Emirates', separator: ': '),
           ]),
         ))),
       ));
-      expect(find.text('Posted profit / loss · USD -1.01'), findsOneWidget);
-      expect(find.text('USD 90071992547412.93'), findsOneWidget);
+      expect(find.text('Posted profit / loss · -\$1.01'), findsOneWidget);
+      expect(find.text('\$10071992547412.93'), findsOneWidget);
       expect(find.text('Country of residence: United Arab Emirates'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });

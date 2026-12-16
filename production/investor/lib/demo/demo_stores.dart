@@ -8,7 +8,8 @@ import 'package:shehnat_investor/participation/submission.dart';
 
 import 'demo_rules.dart';
 
-const demoKeyPrefix = 'shehnat.demo.v1.';
+// New food-only seed namespace; leave the old synthetic ledger intact.
+const demoKeyPrefix = 'shehnat.demo.v2.';
 const demoStateKey = '${demoKeyPrefix}state';
 const demoActiveKey = '${demoKeyPrefix}active';
 

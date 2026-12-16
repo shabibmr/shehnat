@@ -61,7 +61,7 @@ class DemoEngine {
     }
   }
 
-  static const version = 1;
+  static const version = 2;
   final Json state;
   String encode() => jsonEncode(state);
 
@@ -198,12 +198,17 @@ class DemoEngine {
   Json _createDeal(int at) {
     final category = _random(0, demoCategories.length - 1);
     final countries = demoCountries.keys.toList();
-    final origin = _random(0, countries.length - 1);
+    final samples = demoFoodLots[category];
+    final food = samples[_random(0, samples.length - 1)];
+    final origin = food.originIndex;
     final destination =
         (origin + _random(1, countries.length - 1)) % countries.length;
-    final goods =
-        demoGoods[category][_random(0, demoGoods[category].length - 1)];
-    final target = _random(20, 500) * 100000; // USD 20,000 - 500,000
+    final goods = food.name;
+    final lotCost = food.dollarsPerTonne * food.tonnesPerLot + food.handlingDollars;
+    final minimumLots = (demoMinShipmentDollars + lotCost - 1) ~/ lotCost;
+    final maximumLots = demoMaxShipmentDollars ~/ lotCost;
+    final lots = _random(minimumLots, maximumLots);
+    final target = lots * lotCost * 100;
     final created = <String, dynamic>{
       'id': newId(),
       'versionId': newId(),
@@ -212,6 +217,10 @@ class DemoEngine {
       'originId': countries[origin],
       'destinationId': countries[destination],
       'target': target,
+      'demoLotCount': lots,
+      'demoTonnesPerLot': food.tonnesPerLot,
+      'demoDollarsPerTonne': food.dollarsPerTonne,
+      'demoHandlingDollarsPerLot': food.handlingDollars,
       'expectedSale': target * _random(108, 125) ~/ 100,
       'minimum': _random(1, 10) * 10000, // USD 100 - 1,000
       'managerPct': _random(10, 25),

@@ -13,10 +13,10 @@ const demoAccountId = 'demo-investor';
 const demoCategories = <String, String>{
   '00000000-0000-7000-9000-000000000001': 'Rice and grains',
   '00000000-0000-7000-9000-000000000002': 'Spices',
-  '00000000-0000-7000-9000-000000000003': 'Textiles',
-  '00000000-0000-7000-9000-000000000004': 'Building materials',
+  '00000000-0000-7000-9000-000000000003': 'Coffee and tea',
+  '00000000-0000-7000-9000-000000000004': 'Edible oils and nuts',
   '00000000-0000-7000-9000-000000000005': 'Fruit and dates',
-  '00000000-0000-7000-9000-000000000006': 'Machinery parts',
+  '00000000-0000-7000-9000-000000000006': 'Pulses and processed foods',
 };
 
 /// Fictional sample only; never includes a blocked country.
@@ -33,11 +33,42 @@ const demoCountries = <String, String>{
   '00000000-0000-7000-a000-000000000010': 'United Kingdom',
 };
 
-const demoGoods = <List<String>>[
-  ['Basmati rice', 'Sona masoori rice', 'Wheat flour'],
-  ['Cardamom', 'Black pepper', 'Turmeric'],
-  ['Cotton fabric', 'Bath towels', 'Work uniforms'],
-  ['Ceramic tiles', 'Marble slabs', 'Steel rebar'],
-  ['Medjool dates', 'Mangoes', 'Dried figs'],
-  ['Pump spares', 'Conveyor belts', 'Bearings'],
+/// Fictional cost assumptions, anchored where available to APEDA March 2026
+/// rice export prices and World Bank June 2026 Pink Sheet commodity prices.
+/// Handling is a synthetic bundled freight/packing/insurance allowance, not a quote.
+/// One funding opportunity can contain multiple container lots.
+const demoFoodLots = <List<({String name, int originIndex, int dollarsPerTonne,
+  int tonnesPerLot, int handlingDollars})>>[
+  [
+    (name: 'Basmati rice', originIndex: 1, dollarsPerTonne: 1075, tonnesPerLot: 24, handlingDollars: 2600),
+    (name: 'Sona masoori rice', originIndex: 1, dollarsPerTonne: 700, tonnesPerLot: 24, handlingDollars: 2300),
+    (name: 'Vietnamese jasmine rice', originIndex: 2, dollarsPerTonne: 650, tonnesPerLot: 24, handlingDollars: 2400),
+  ],
+  [
+    (name: 'Cardamom', originIndex: 1, dollarsPerTonne: 18000, tonnesPerLot: 8, handlingDollars: 3200),
+    (name: 'Black pepper', originIndex: 2, dollarsPerTonne: 6500, tonnesPerLot: 18, handlingDollars: 3200),
+    (name: 'Turmeric', originIndex: 1, dollarsPerTonne: 2200, tonnesPerLot: 20, handlingDollars: 2600),
+  ],
+  [
+    (name: 'Arabica coffee beans', originIndex: 7, dollarsPerTonne: 7000, tonnesPerLot: 19, handlingDollars: 3200),
+    (name: 'Robusta coffee beans', originIndex: 2, dollarsPerTonne: 3700, tonnesPerLot: 19, handlingDollars: 2900),
+    (name: 'Black tea', originIndex: 3, dollarsPerTonne: 2300, tonnesPerLot: 18, handlingDollars: 2700),
+  ],
+  [
+    (name: 'Coconut oil', originIndex: 8, dollarsPerTonne: 2240, tonnesPerLot: 20, handlingDollars: 2700),
+    (name: 'Palm cooking oil', originIndex: 8, dollarsPerTonne: 1140, tonnesPerLot: 22, handlingDollars: 2500),
+    (name: 'Shelled groundnuts', originIndex: 1, dollarsPerTonne: 1250, tonnesPerLot: 22, handlingDollars: 2500),
+  ],
+  [
+    (name: 'Medjool dates', originIndex: 4, dollarsPerTonne: 4200, tonnesPerLot: 18, handlingDollars: 4200),
+    (name: 'Fresh mangoes', originIndex: 1, dollarsPerTonne: 1750, tonnesPerLot: 20, handlingDollars: 5200),
+    (name: 'Dried figs', originIndex: 6, dollarsPerTonne: 4800, tonnesPerLot: 18, handlingDollars: 3000),
+  ],
+  [
+    (name: 'Chickpeas', originIndex: 6, dollarsPerTonne: 1100, tonnesPerLot: 24, handlingDollars: 2500),
+    (name: 'Red lentils', originIndex: 6, dollarsPerTonne: 980, tonnesPerLot: 24, handlingDollars: 2500),
+    (name: 'Refined sugar', originIndex: 7, dollarsPerTonne: 400, tonnesPerLot: 24, handlingDollars: 2400),
+  ],
 ];
+const demoMinShipmentDollars = 40000;
+const demoMaxShipmentDollars = 300000;

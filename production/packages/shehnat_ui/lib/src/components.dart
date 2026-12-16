@@ -3,6 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import 'tokens.dart';
 
 const _numbers = [FontFeature.tabularFigures()];
+
+String _displayMoney(String currency, String amount) => currency == 'USD'
+    ? (amount.startsWith('-') ? '-\${amount.substring(1)}' : '\$amount')
+    : '$currency $amount';
 TextStyle? _numberStyle(BuildContext c) => Theme.of(c).textTheme.bodyLarge
     ?.copyWith(fontFeatures: _numbers, fontWeight: FontWeight.w600);
 
@@ -211,14 +215,7 @@ class ShehnatKpiCard extends StatelessWidget {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(
-                  currency,
-                  textDirection: TextDirection.ltr,
-                  style: Theme.of(c).textTheme.bodyLarge?.copyWith(
-                    color: signature ? t.signatureInk : t.ink,
-                  ),
-                ),
-                Text(
-                  value,
+                  _displayMoney(currency, value),
                   textDirection: TextDirection.ltr,
                   style: Theme.of(c).textTheme.displaySmall?.copyWith(
                     fontFamily: 'Inter',
@@ -279,7 +276,7 @@ class ShehnatMoneyRow extends StatelessWidget {
       ],
     );
     final value = Text(
-      '${kind == ShehnatMoneyKind.deduction ? '− ' : ''}$currency $amount',
+      '${kind == ShehnatMoneyKind.deduction ? '− ' : ''}${_displayMoney(currency, amount)}',
       style: _numberStyle(c),
       textDirection: TextDirection.ltr,
     );
@@ -429,7 +426,7 @@ class ShehnatShipmentCard extends StatelessWidget {
         const SizedBox(height: 16),
         Text('Target amount · $asOf', style: Theme.of(c).textTheme.bodySmall),
         Text(
-          '$currency $targetAmount',
+          _displayMoney(currency, targetAmount),
           style: _numberStyle(c),
           textDirection: TextDirection.ltr,
         ),

@@ -5,6 +5,9 @@ import 'package:material_ui/material_ui.dart';
 /// Common application copy, separated from widgets for future translation.
 /// English is the only supported locale until complete reviewed translations
 /// (including legal and financial copy) are available.
+String _dollar(String amount) => amount.startsWith('-')
+    ? '-\${amount.substring(1)}' : '\$amount';
+
 class InvestorStrings {
   const InvestorStrings();
   static InvestorStrings of(BuildContext context) =>
@@ -136,9 +139,9 @@ class InvestorStrings {
   String get accountPortfolioTitle => 'Account-wide portfolio summary';
   String get loadedPortfolioTitle => 'Loaded holdings summary';
   String portfolioGross(String amount) =>
-      'Recorded contributions · USD $amount';
-  String portfolioRefunded(String amount) => 'Recorded refunds · USD $amount';
-  String portfolioNet(String amount) => 'Net contributed capital · USD $amount';
+      'Recorded contributions · ${_dollar(amount)}';
+  String portfolioRefunded(String amount) => 'Recorded refunds · ${_dollar(amount)}';
+  String portfolioNet(String amount) => 'Net contributed capital · ${_dollar(amount)}';
   String accountHoldingCount(String count) => 'Account holdings: $count';
   String loadedHoldingCount(int count) => 'Holdings shown: $count';
   String activeHoldingCount(String count) => 'Active holdings: $count';
@@ -242,7 +245,7 @@ class InvestorStrings {
   String get keep => 'Keep';
   String get remove => 'Remove';
   String get aRecentBankStatementOr => 'A recent bank statement or bank letter showing your name and the account number.';
-  String get enterAValidUsdAmount => 'Enter a valid USD amount within your available balance and request limit.';
+  String get enterAValidUsdAmount => 'Enter a valid dollar amount within your available balance and request limit.';
   String get reviewWithdrawalRequest => 'Review withdrawal request';
   String get back => 'Back';
   String get confirmRequest => 'Confirm request';
@@ -287,7 +290,7 @@ class InvestorStrings {
   String account(String value) => 'Account: $value';
   String swift(String value) => 'SWIFT: $value';
   String transferReference(String value) => 'Transfer reference: $value';
-  String usd(String value) => 'USD $value';
+  String usd(String value) => '${_dollar(value)}';
   String proof(String value) => 'Proof: $value';
   String get addABankAccount => 'Add a bank account';
   String availableBalance(String value) => 'Available balance · $value';
@@ -302,14 +305,14 @@ class InvestorStrings {
   String unread(String value) => 'Unread: $value';
   String delivered(String value) => 'Delivered: $value';
   String applicationRevision(String value) => 'Application · Revision $value';
-  String treasuryStandInUsd(String value) => 'Treasury stand-in · USD $value';
-  String fundingTargetUsd(String value) => 'Funding target · USD $value';
-  String withdrawalHoldsUsd(String value) => 'Withdrawal holds · USD $value';
-  String complianceHoldsUsd(String value) => 'Compliance holds · USD $value';
+  String treasuryStandInUsd(String value) => 'Treasury stand-in · ${_dollar(value)}';
+  String fundingTargetUsd(String value) => 'Funding target · ${_dollar(value)}';
+  String withdrawalHoldsUsd(String value) => 'Withdrawal holds · ${_dollar(value)}';
+  String complianceHoldsUsd(String value) => 'Compliance holds · ${_dollar(value)}';
   String holdingsShown(String value) => 'Holdings shown: $value';
   String contributionReference(String value) => 'Contribution reference: $value';
   String ledgerReference(String value) => 'Ledger reference: $value';
-  String walletDebitUsd(String value) => 'Wallet debit · USD $value';
+  String walletDebitUsd(String value) => 'Wallet debit · ${_dollar(value)}';
   String shipmentStage(String value) => 'Shipment stage $value';
   String collectionStatus(String value) => 'Collection status · $value';
   String recordedFundingTime(String value) => 'Recorded funding time · $value';
@@ -336,7 +339,7 @@ class InvestorStrings {
   String get addFunds => 'Add funds';
   String get paymentsNotAvailable => 'Payments not available';
   String get paymentInitiationIsNotAvailable => 'Payment initiation is not available here. Manual bank top-ups are recorded and independently verified by authorized staff. Do not send money using this screen or an unverified payment instruction.';
-  String get manualBankFundingRequiresStaff => 'Manual bank funding requires staff verification of a USD transfer from an account in your own name. Managing a bank account does not initiate a payment.';
+  String get manualBankFundingRequiresStaff => 'Manual bank funding requires staff verification of a dollar transfer from an account in your own name. Managing a bank account does not initiate a payment.';
   String get aStaffRecordedTransferMay => 'A staff-recorded transfer may not appear here until it is approved. If a transfer is missing, refresh history and contact support with your existing transfer reference. Do not send another transfer to resolve missing history.';
   String get manageBankAccounts => 'Manage bank accounts';
   String unableToLoadPaymentHistory(String p1) => 'Unable to load payment history. No payment was initiated.$p1';
@@ -349,15 +352,15 @@ class InvestorStrings {
   String get refreshHistory => 'Refresh history';
   String get returnToWallet => 'Return to wallet';
   String get sendTheExactAmountFrom => 'Send the exact amount from an account in your own name. A bank charge taken before the money arrives is your cost. Uploading proof does not credit the wallet.';
-  String get amountToTransferUsd => 'Amount to transfer (USD)';
+  String get amountToTransferUsd => 'Amount to transfer (\$)';
   String get getTransferReference => 'Get transfer reference';
   String get thisGivesYouAReference => 'This gives you a reference. It does not send money and it does not credit the wallet.';
   String get sendThatExactAmountWith => 'Send that exact amount with this reference, then upload the proof. Uploading proof does not credit the wallet.';
   String get uploadTransferProof => 'Upload transfer proof';
-  String get enterAUsdAmountWithin => 'Enter a USD amount within the supported limit.';
+  String get enterAUsdAmountWithin => 'Enter a dollar amount within the supported limit.';
   String get chooseAPdfJpegOr => 'Choose a PDF, JPEG or PNG file up to 5 MiB.';
   String get proofReceivedNoCredit => 'Proof received. It does not credit the wallet. Staff still have to record it, and a different person has to approve it.';
-  String usdAmount(String p1) => 'USD $p1';
+  String usdAmount(String p1) => '${_dollar(p1)}';
   String get transactionTypeExactLedgerCode => 'Transaction type (exact ledger code)';
   String get leaveBlankForAllTypes => 'Leave blank for all types.';
   String get yyyyMmDd => 'YYYY-MM-DD';
@@ -393,7 +396,7 @@ class InvestorStrings {
   String get yourAccountHasAWithdrawal => 'Your account has a withdrawal restriction.';
   String get noEligibleVerifiedBankAccount => 'No eligible verified bank account. Add an account and wait for verification, then refresh withdrawal information.';
   String get loadMoreVerifiedBanks => 'Load more verified banks';
-  String get amountUsd => 'Amount (USD)';
+  String get amountUsd => 'Amount (\$)';
   String get reviewRequest => 'Review request';
   String get refreshWithdrawalInformation => 'Refresh withdrawal information';
   String statusHold(String p1, String p2) => 'Status: $p1 · hold: $p2';
@@ -406,7 +409,7 @@ class InvestorStrings {
   String unableToLoadMoreBanks(String p1) => 'Unable to load more banks. Refresh before continuing.$p1';
   String get noRecordedOutcomeFoundThe => 'No recorded outcome found. The original result is unresolved; keep this saved request.';
   String unableToConfirmTheSaved(String p1) => 'Unable to confirm the saved request. Do not create another.$p1';
-  String get enterAPositiveUsdAmount => 'Enter a positive USD amount within the available balance and request limit.';
+  String get enterAPositiveUsdAmount => 'Enter a positive dollar amount within the available balance and request limit.';
   String get unableToLoadAccountHistory => 'Unable to load account history. Refresh to try again.';
   String holdingRowDetails(String p1, String p2, String p3, String p4, String p5) => '$p1 · $p2 · $p3\n$p4 · version $p5';
   String get unableToLoadOlderEvents => 'Unable to load older events. Retry or refresh.';
@@ -417,12 +420,12 @@ class InvestorStrings {
   String get refreshPersonalDetails => 'Refresh personal details';
   String get enterADisplayNameOf => 'Enter a display name of 1 to 200 characters.';
   String get displayNameUpdated => 'Display name updated.';
-  String postedCapitalUsd(String p1) => 'Posted capital · USD $p1';
-  String postedProfitLossUsd(String p1) => 'Posted profit / loss · USD $p1';
-  String recordedPayoutUsd(String p1) => 'Recorded payout · USD $p1';
+  String postedCapitalUsd(String p1) => 'Posted capital · ${_dollar(p1)}';
+  String postedProfitLossUsd(String p1) => 'Posted profit / loss · ${_dollar(p1)}';
+  String recordedPayoutUsd(String p1) => 'Recorded payout · ${_dollar(p1)}';
   String get postedSettlement => 'Posted settlement';
-  String capitalUsd(String p1) => 'Capital · USD $p1';
-  String profitLossUsd(String p1) => 'Profit / loss · USD $p1';
+  String capitalUsd(String p1) => 'Capital · ${_dollar(p1)}';
+  String profitLossUsd(String p1) => 'Profit / loss · ${_dollar(p1)}';
   String get viewContribution => 'View contribution';
   String get enterValidNames => 'Enter valid names.';
   String get registrationCouldNotBeConfirmed => 'Registration could not be confirmed. Please retry or sign in again.';
@@ -451,7 +454,7 @@ class InvestorStrings {
   String get heroLead => 'Invest together. ';
   String get heroAccent => 'Grow';
   String get heroTail => ' together.';
-  String get heroSubtitle => 'Halal container-export investments, settled in USD.';
+  String get heroSubtitle => 'Halal container-export investments, settled in US dollars.';
   String get stepFund => 'Fund';
   String get stepFundCaption => 'Pick a shipment to back';
   String get stepShip => 'Ship';
@@ -476,11 +479,11 @@ class InvestorStrings {
   String get signOut => 'Sign out';
   String get shehnat => 'Shehnat';
   String standInShareOfFunding(String p1) => 'Stand-in share of funding target · $p1';
-  String minimumParticipationUsd(String p1) => 'Minimum participation · USD $p1';
+  String minimumParticipationUsd(String p1) => 'Minimum participation · ${_dollar(p1)}';
   String get viewOpportunity => 'View opportunity';
   String get overview => 'Overview';
   String get availableWalletBalance => 'Available wallet balance';
-  String netContributedCapitalUsd(String p1) => 'Net contributed capital · USD $p1';
+  String netContributedCapitalUsd(String p1) => 'Net contributed capital · ${_dollar(p1)}';
   String get contributionsLessRefundsNotOutstanding => 'Contributions less refunds; not outstanding exposure after settlement.';
   String holdingsWithOtherListingStatuses(String p1) => 'Holdings with other listing statuses: $p1';
   String get partialSummaryMoreHoldingsAre => 'Partial summary — more holdings are available.';
@@ -500,14 +503,14 @@ class InvestorStrings {
   String get participationTerms => 'Participation terms';
   String investorShareOfNetProfit(String p1) => 'Investor share · $p1% of net profit allocated across contributions';
   String plannedCycleDaysAfterFull(String p1) => 'Planned cycle · $p1 days after full funding';
-  String expectedSaleProceedsUsd(String p1) => 'Expected sale proceeds · USD $p1';
+  String expectedSaleProceedsUsd(String p1) => 'Expected sale proceeds · ${_dollar(p1)}';
   String dealBrokerDepositOfThe(String p1) => 'Deal Broker deposit · $p1% of the funding target';
   String get understandTheRisk => 'Understand the risk';
   String get expectedFiguresAreProjectionsNot => 'Expected figures are projections, not guaranteed outcomes. Capital is at risk. Fees and profit or loss allocation follow the listing’s approved financial rules.';
   String approvedTermsReference(String p1) => 'Approved terms reference: $p1';
   String financialRulesRevision(String p1, String p2) => 'Financial rules: $p1 · revision $p2';
   String get reviewParticipation => 'Review participation';
-  String labelUsdAmount(String p1, String p2) => '$p1 · USD $p2';
+  String labelUsdAmount(String p1, String p2) => '$p1 · ${_dollar(p2)}';
   String get contributionConfirmed => 'Contribution confirmed';
   String get fundsCommitted => 'Funds committed';
   String get theExistingContributionWasRecovered => 'The existing contribution was recovered. It was not posted again.';
@@ -515,8 +518,8 @@ class InvestorStrings {
   String get viewInPortfolio => 'View in portfolio';
   String get viewWallet => 'View wallet';
   String get participate => 'Participate';
-  String availableWalletBalanceUsd(String p1) => 'Available wallet balance · USD $p1';
-  String remainingFundingUsd(String p1) => 'Remaining funding · USD $p1';
+  String availableWalletBalanceUsd(String p1) => 'Available wallet balance · ${_dollar(p1)}';
+  String remainingFundingUsd(String p1) => 'Remaining funding · ${_dollar(p1)}';
   String get verificationRequired => 'Verification required';
   String get anActiveApprovedInvestorAccount => 'An active, approved investor account is required to participate.';
   String get participationIsNotAvailableYet => 'Participation is not available yet';
@@ -524,8 +527,8 @@ class InvestorStrings {
   String get unconfirmedSubmission => 'Unconfirmed submission';
   String get aPreviousRequestMayHave => 'A previous request may have reached the server. Retry the same contribution to retrieve its result. Do not submit a different amount until it is resolved.';
   String get notConfirmed => 'Not confirmed';
-  String get participationAmountUsd => 'Participation amount (USD)';
-  String minimumUsdYouMayFund(String p1) => 'Minimum USD $p1. You may fund the exact remainder if it is below the minimum.';
+  String get participationAmountUsd => 'Participation amount (\$)';
+  String minimumUsdYouMayFund(String p1) => 'Minimum ${_dollar(p1)}. You may fund the exact remainder if it is below the minimum.';
   String get reviewContribution => 'Review contribution';
   String get approvedTermsChanged => 'Approved terms changed';
   String get editTheAmountAndReview => 'Edit the amount and review the current approved terms again.';
@@ -535,14 +538,14 @@ class InvestorStrings {
   String get noProjectedPayoutIsPromised => 'No projected payout is promised. Settlement fees and profit or loss follow the approved terms.';
   String get iHaveReviewedTheTerms => 'I have reviewed the terms and understand that capital is at risk.';
   String get noContributionsYet => 'No contributions yet';
-  String contributedUsd(String p1) => 'Contributed · USD $p1';
+  String contributedUsd(String p1) => 'Contributed · ${_dollar(p1)}';
   String holdingRevisionLine(String p1) => 'Holding revision: $p1';
   String collectionClosed(String p1) => 'Collection closed · $p1';
-  String expectedShipmentSaleUsd(String p1) => 'Expected shipment sale · USD $p1';
-  String confirmedShipmentInvoiceUsd(String p1) => 'Confirmed shipment invoice · USD $p1';
-  String recordedShipmentReceiptsUsd(String p1) => 'Recorded shipment receipts · USD $p1';
-  String approvedShipmentShortfallUsd(String p1) => 'Approved shipment shortfall · USD $p1';
-  String outstandingShipmentCollectionUsd(String p1) => 'Outstanding shipment collection · USD $p1';
+  String expectedShipmentSaleUsd(String p1) => 'Expected shipment sale · ${_dollar(p1)}';
+  String confirmedShipmentInvoiceUsd(String p1) => 'Confirmed shipment invoice · ${_dollar(p1)}';
+  String recordedShipmentReceiptsUsd(String p1) => 'Recorded shipment receipts · ${_dollar(p1)}';
+  String approvedShipmentShortfallUsd(String p1) => 'Approved shipment shortfall · ${_dollar(p1)}';
+  String outstandingShipmentCollectionUsd(String p1) => 'Outstanding shipment collection · ${_dollar(p1)}';
   String get shipmentWideCollectionOnlyThis => 'Shipment-wide collection only; this is not your settlement or personal return.';
   String get yourContribution => 'Your contribution';
   String get totalContributed => 'Total contributed';
@@ -557,8 +560,8 @@ class InvestorStrings {
   String revisedExpectedShipmentCompletion(String p1) => 'Revised expected shipment completion · $p1';
   String get theServerReportsThatThe => 'The server reports that the shipment schedule is overdue.';
   String get thisIsAnOperationalShipment => 'This is an operational shipment estimate, not a settlement or payment date.';
-  String recordedPaidExpensesUsd(String p1) => 'Recorded paid expenses · USD $p1';
-  String recordedReceivedSalesUsd(String p1) => 'Recorded received sales · USD $p1';
+  String recordedPaidExpensesUsd(String p1) => 'Recorded paid expenses · ${_dollar(p1)}';
+  String recordedReceivedSalesUsd(String p1) => 'Recorded received sales · ${_dollar(p1)}';
   String get shipmentWideOperationalAmountsAre => 'Shipment-wide operational amounts are not your personal return.';
   String get noShipmentProgressRecorded => 'No shipment progress recorded';
   String shipmentStageLine(String p1, String p2) => 'Shipment $p1 · stage $p2';
@@ -759,7 +762,7 @@ class InvestorStrings {
   String get minimumParticipation => 'Minimum participation';
   String get legacyRequestRecoveryOnlyNo => 'Legacy request: recovery only; no new contribution can be posted.';
   String originalReviewedRevisionRevisionCurrent(String p1, String p2, String p3) => 'Original reviewed revision: $p1, $p2 revision $p3. Current details below may differ; retry uses only the saved request.';
-  String participationAmountUsdTitle(String p1) => 'Participation amount · USD $p1';
+  String participationAmountUsdTitle(String p1) => 'Participation amount · ${_dollar(p1)}';
   String get lastContribution => 'Last contribution';
   String get yourRecordedContributions => 'Your recorded contributions';
   String get yourContributionRecords => 'Your contribution records';
@@ -851,7 +854,7 @@ class InvestorStrings {
     'residence_permit' => 'Residence permit',
     _ => type ?? '',
   };
-  String get enterAUsdAmountWithUpTo => 'Enter a USD amount with up to two decimal places.';
+  String get enterAUsdAmountWithUpTo => 'Enter a dollar amount with up to two decimal places.';
   String screenTitle(String id) => switch (id) {
     'AUTH-02' => 'Welcome',
     'AUTH-03' => 'Login',
@@ -884,7 +887,7 @@ class InvestorStrings {
     'DASH-01' => 'Investor home. Live listings come from the discovery API.',
     'SHP-01' => 'Browse live shipment opportunities.',
     'SHP-03' => 'Review shipment figures, funding progress and current investment terms.',
-    'SHP-11' => 'Enter a USD contribution and review the approved terms before confirming.',
+    'SHP-11' => 'Enter a dollar contribution and review the approved terms before confirming.',
     'INV-01' => 'Active, completed and cancelled holdings, plus posted settlements.',
     'INV-03' => 'View shipment progress and posted return information for this holding.',
     'WAL-01' => 'View your available balance, holds and transaction history.',
@@ -914,9 +917,9 @@ class InvestorStrings {
   String get depositWaived2 =>
       'Deposit waived';
   String fundingTargetUsd2(String a) =>
-      'Funding target · USD $a';
+      'Funding target · ${_dollar(a)}';
   String expectedListingMarginUsd(String a) =>
-      'Expected listing margin · USD $a';
+      'Expected listing margin · ${_dollar(a)}';
   String get expectedSaleMinusExpectedCost =>
       'Expected sale minus expected cost. Not an investor entitlement.';
   String get routeAndLogistics =>
@@ -958,13 +961,13 @@ class InvestorStrings {
   String currentOperationalStage(String a) =>
       'Current operational stage · $a';
   String expectedCostUsd(String a) =>
-      'Expected cost · USD $a';
+      'Expected cost · ${_dollar(a)}';
   String expectedSaleUsd(String a) =>
-      'Expected sale · USD $a';
+      'Expected sale · ${_dollar(a)}';
   String recordedPaidExpensesUsd2(String a) =>
-      'Recorded paid expenses · USD $a';
+      'Recorded paid expenses · ${_dollar(a)}';
   String recordedReceivedSalesUsd2(String a) =>
-      'Recorded received sales · USD $a';
+      'Recorded received sales · ${_dollar(a)}';
   String get shipmentWideOperationalAmountsAre2 =>
       'Shipment-wide operational amounts are not your personal return.';
   String get operationalCompletionIsNotA =>
@@ -1002,7 +1005,7 @@ class InvestorStrings {
   String get walletUnavailableForParticipation =>
       'Wallet unavailable for participation';
   String get refreshToObtainAValid =>
-      'Refresh to obtain a valid USD wallet balance before confirming.';
+      'Refresh to obtain a valid dollar wallet balance before confirming.';
   String get currentFundingOrEligibilityChanged =>
       'Current funding or eligibility changed';
   String get originalTermsAreNotAvailable =>

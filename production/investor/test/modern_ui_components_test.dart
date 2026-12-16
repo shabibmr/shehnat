@@ -95,7 +95,7 @@ void main() {
       ),
       direction: TextDirection.rtl,
     ));
-    final amount = find.text('− USD 87.60');
+    final amount = find.text('− \$17.60');
     expect(amount, findsOneWidget);
     expect(tester.widget<Text>(amount).textDirection, TextDirection.ltr);
     expect(find.text('16 Dec 2026 · Sample receipt'), findsOneWidget);

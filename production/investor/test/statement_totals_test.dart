@@ -274,9 +274,9 @@ void main() {
         ),
       ),
     );
-    expect(find.text('USD 90071992547412.93'), findsOneWidget);
-    expect(find.text('USD 0.05'), findsOneWidget);
-    expect(find.text('USD 0.06'), findsOneWidget);
+    expect(find.text('\$10071992547412.93'), findsOneWidget);
+    expect(find.text('\$1.05'), findsOneWidget);
+    expect(find.text('\$1.06'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

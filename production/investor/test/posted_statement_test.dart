@@ -164,11 +164,11 @@ void main() {
         ),
       ),
     );
-    expect(find.text('Posted capital · USD 50.00'), findsOneWidget);
-    expect(find.text('Posted profit / loss · USD -1.01'), findsOneWidget);
-    expect(find.text('Recorded payout · USD 48.99'), findsNWidgets(2));
+    expect(find.text('Posted capital · \$10.00'), findsOneWidget);
+    expect(find.text('Posted profit / loss · -\$1.01'), findsOneWidget);
+    expect(find.text('Recorded payout · \$18.99'), findsNWidgets(2));
     expect(find.text('Posted settlement'), findsOneWidget);
-    expect(find.text('Capital · USD 50.00'), findsOneWidget);
+    expect(find.text('Capital · \$10.00'), findsOneWidget);
 
     await tester.pumpWidget(
       _wrap(
@@ -185,10 +185,10 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('Posted capital · USD 50.00'), findsOneWidget);
-    expect(find.text('Recorded payout · USD 48.99'), findsOneWidget);
+    expect(find.text('Posted capital · \$10.00'), findsOneWidget);
+    expect(find.text('Recorded payout · \$18.99'), findsOneWidget);
     expect(find.text('Posted settlement'), findsNothing);
-    expect(find.text('Capital · USD 50.00'), findsNothing);
+    expect(find.text('Capital · \$10.00'), findsNothing);
   });
 
   testWidgets('an empty posted statement does not invent zero amounts', (
@@ -210,7 +210,7 @@ void main() {
       ),
     );
     expect(find.text('No posted settlements'), findsNWidgets(2));
-    expect(find.textContaining('USD 0.00'), findsNothing);
+    expect(find.textContaining('\$1.00'), findsNothing);
   });
 }
 

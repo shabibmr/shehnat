@@ -1178,7 +1178,7 @@ class _InvestState extends State<_InvestForm> {
                       children: [
                         ShehnatHeading(InvestorStrings.of(context).participationAmountUsdTitle(_amount(reviewAmount))),
                         const SizedBox(height: 12),
-                        ShehnatFact('${pending == null ? 'Wallet debit' : 'Requested wallet debit'} · USD ${_amount(reviewAmount)}', emphasis: true),
+                        ShehnatFact('${pending == null ? 'Wallet debit' : 'Requested wallet debit'} · ${InvestorStrings.of(context).usdAmount(_amount(reviewAmount))}', emphasis: true),
                         const SizedBox(height: 12),
                         if (showReviewedTerms) ...[
                           Text(

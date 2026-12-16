@@ -36,6 +36,21 @@ class _NoStore implements PendingStore {
 }
 
 void main() {
+  test('food-only demo shipment targets match bounded lot economics', () {
+    final now = DateTime.utc(2027, 1, 10);
+    for (var seed = 1; seed <= 100; seed++) {
+      final engine = DemoEngine.fresh(now, seed: seed);
+      engine.advance(now.add(const Duration(minutes: 12)));
+      for (final deal in engine.deals) {
+        final target = deal['target'] as int;
+        expect(target, inInclusiveRange(4000000, 30000000));
+        expect(target, (deal['demoLotCount'] as int) *
+          ((deal['demoTonnesPerLot'] as int) * (deal['demoDollarsPerTonne'] as int) +
+          (deal['demoHandlingDollarsPerLot'] as int)) * 100);
+        expect(deal['originId'], isNot(deal['destinationId']));
+      }
+    }
+  });
   late DemoHarness demo;
   setUp(() => demo = DemoHarness());
 
