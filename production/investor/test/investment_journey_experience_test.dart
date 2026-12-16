@@ -61,4 +61,46 @@ void main() {
     expect(find.text('Profit / loss · -\$1.01'), findsNothing);
     expect(find.text('Posted profit / loss · -\$1.01'), findsOneWidget);
   });
+  testWidgets('empty legacy history is not a claim of no posted allocations',
+      (tester) async {
+    final emptyLegacy = PostedReturns.fromJson({
+      'items': <Map<String, dynamic>>[], 'hasMore': false,
+    });
+    await tester.pumpWidget(host(PostedSettlementView(
+      summary: summary(), returns: emptyLegacy, showHistory: true,
+    )));
+    expect(find.text('No posted settlements'), findsNothing);
+    expect(find.text('Posted profit / loss · -\$1.01'), findsOneWidget);
+    expect(find.textContaining('Loaded history may be a partial page'), findsWidgets);
+  });
+
+  testWidgets('posted history opens exact historical holding revision',
+      (tester) async {
+    String? listingId;
+    String? versionId;
+    await tester.pumpWidget(host(PostedSettlementView(
+      summary: summary(), returns: history(snapshot), showHistory: true,
+      onOpenHolding: (id, version) {
+        listingId = id;
+        versionId = version;
+      },
+    )));
+    final action = find.text('View contribution');
+    await tester.ensureVisible(action);
+    await tester.tap(action);
+    await tester.pump();
+    expect(listingId, 'listing-1');
+    expect(versionId, 'historical-v1');
+  });
+
+  testWidgets('money alignment remains physically right in RTL',
+      (tester) async {
+    await tester.pumpWidget(host(const Directionality(
+      textDirection: TextDirection.rtl,
+      child: PortfolioRecordedFact('Profit / loss · -\$1.01'),
+    )));
+    final amount = tester.widget<Text>(find.text('Profit / loss · -\$1.01'));
+    expect(amount.textAlign, TextAlign.right);
+  });
+
 }

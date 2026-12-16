@@ -63,7 +63,7 @@ class PortfolioRecordedFact extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SizedBox(
     width: double.infinity,
-    child: Text(value, textAlign: TextAlign.end, softWrap: true,
+    child: Text(value, textAlign: TextAlign.right, softWrap: true,
       style: (emphasis ? Theme.of(context).textTheme.titleLarge
           : Theme.of(context).textTheme.bodyLarge)?.copyWith(
         fontFeatures: const [FontFeature.tabularFigures()],
