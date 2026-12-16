@@ -20,27 +20,24 @@ class PortfolioOverview extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     return ShehnatPanel(
       title: summary == null ? copy.loadedPortfolioTitle : copy.accountPortfolioTitle,
+      illustration: ShehnatArt.portfolio,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(copy.portfolioGross(usdAmountFromCents(gross))),
-          Text(copy.portfolioRefunded(usdAmountFromCents(refunds))),
+          ShehnatFact(copy.portfolioNet(usdAmountFromCents(net)), emphasis: true),
           const SizedBox(height: ShehnatSpace.space1),
-          const Divider(),
-          Text(
-            copy.portfolioNet(usdAmountFromCents(net)),
-            style: text.titleLarge?.copyWith(
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          ),
-          const SizedBox(height: ShehnatSpace.space1),
-          if (summary != null) Text(copy.accountHoldingCount(summary.holdingCount)),
-          if (counts != null) ...[
-            Text(copy.activeHoldingCount(counts.live)),
-            Text(copy.completedHoldingCount(counts.completed)),
-            Text(copy.remainingStatusCount(counts.other)),
-          ],
-          Text(copy.loadedHoldingCount(portfolio.items.length)),
+          ShehnatDataGrid(maxColumns: 2, children: [
+            ShehnatFact(copy.portfolioGross(usdAmountFromCents(gross))),
+            ShehnatFact(copy.portfolioRefunded(usdAmountFromCents(refunds))),
+            if (summary != null) ShehnatFact(copy.accountHoldingCount(summary.holdingCount), separator: ': '),
+            if (counts != null) ...[
+              ShehnatFact(copy.activeHoldingCount(counts.live), separator: ': '),
+              ShehnatFact(copy.completedHoldingCount(counts.completed), separator: ': '),
+              ShehnatFact(copy.remainingStatusCount(counts.other), separator: ': '),
+            ],
+            ShehnatFact(copy.loadedHoldingCount(portfolio.items.length), separator: ': '),
+          ]),
+          const SizedBox(height: ShehnatSpace.space2),
           if (summary == null) Text(copy.portfolioLoadedScope),
           Text(copy.portfolioScope, style: text.bodySmall),
         ],

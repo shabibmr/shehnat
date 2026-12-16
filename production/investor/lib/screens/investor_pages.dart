@@ -63,7 +63,7 @@ class _KycStatusView extends StatelessWidget {
               if (value.applications.isEmpty) ShehnatEmptyState(title:InvestorStrings.of(context).noIdentityApplicationHasBeen,illustration:ShehnatArt.verification),
               for (final item in value.applications) ...[
                 const SizedBox(height: 12),
-                Text(InvestorStrings.of(context).applicationRevision('${item.currentRevision}')),
+                ShehnatFact(InvestorStrings.of(context).applicationRevision('${item.currentRevision}'),separator: ': '),
                 StatusLine(label: registrationStatusLabel(item.status)),
                 if ((item.status == 'returned' || item.status == 'rejected') && item.decisionReason != null)
                   Text(item.decisionReason!),

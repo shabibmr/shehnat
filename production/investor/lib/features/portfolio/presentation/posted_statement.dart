@@ -39,22 +39,20 @@ class PostedSettlementView extends StatelessWidget {
       children: [
         ShehnatPanel(
           title: copy.postedStatementTitle,
+          illustration: ShehnatArt.documents,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (empty)
                 Text(InvestorStrings.of(context).noPostedSettlements)
               else ...[
-                Text(
-                  InvestorStrings.of(context).postedCapitalUsd(usdAmountFromCents(summary.capitalCents)),
-                ),
-                Text(
-                  InvestorStrings.of(context).postedProfitLossUsd(usdAmountFromCents(summary.profitLossCents)),
-                ),
-                Text(
-                  InvestorStrings.of(context).recordedPayoutUsd(usdAmountFromCents(summary.payoutCents)),
-                ),
-                Text(copy.postedAllocationCount(summary.allocationCount)),
+                ShehnatFact(copy.recordedPayoutUsd(usdAmountFromCents(summary.payoutCents)), emphasis: true),
+                const SizedBox(height: ShehnatSpace.space1),
+                ShehnatDataGrid(maxColumns: 2, children: [
+                  ShehnatFact(copy.postedCapitalUsd(usdAmountFromCents(summary.capitalCents))),
+                  ShehnatFact(copy.postedProfitLossUsd(usdAmountFromCents(summary.profitLossCents))),
+                  ShehnatFact(copy.postedAllocationCount(summary.allocationCount), separator: ': '),
+                ]),
               ],
               const SizedBox(height: ShehnatSpace.space2),
               ShehnatCallout(
@@ -84,6 +82,7 @@ class PostedSettlementView extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 16),
               child: ShehnatPanel(
                 title: InvestorStrings.of(context).postedSettlement,
+                illustration: ShehnatArt.documents,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [

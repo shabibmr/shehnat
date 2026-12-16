@@ -14,24 +14,11 @@ class StatementTotalsPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final copy = InvestorStrings.of(context);
     final text = Theme.of(context).textTheme;
-    Widget amount(String label, String cents) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Semantics(
-        container: true,
-        child: Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          spacing: 12,
-          children: [
-            Text(label),
-            Text(InvestorStrings.of(context).usdAmount(usdAmountFromCents(cents)), style: text.titleSmall?.copyWith(
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ), textDirection: TextDirection.ltr),
-          ],
-        ),
-      ),
-    );
+    Widget amount(String label, String cents, {bool emphasis = false}) =>
+      ShehnatFact('$label · ${copy.usdAmount(usdAmountFromCents(cents))}', emphasis: emphasis);
     return ShehnatPanel(
       title: copy.periodBalances,
+      illustration: ShehnatArt.wallet,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -41,15 +28,19 @@ class StatementTotalsPanel extends StatelessWidget {
             style: text.bodySmall,
           ),
           const SizedBox(height: 12),
-          amount(copy.openingBalance, totals.opening),
-          amount(copy.postedCredits, totals.credits),
-          amount(copy.postedDebits, totals.debits),
-          const Divider(),
-          amount(copy.closingBalance, totals.closing),
+          amount(copy.closingBalance, totals.closing, emphasis: true),
+          const SizedBox(height: 8),
+          ShehnatDataGrid(children: [
+            amount(copy.openingBalance, totals.opening),
+            amount(copy.postedCredits, totals.credits),
+            amount(copy.postedDebits, totals.debits),
+          ]),
           const SizedBox(height: 12),
           Text(copy.separateHolds, style: text.bodySmall),
-          amount(copy.withdrawalBalance, totals.withdrawal),
-          amount(copy.complianceBalance, totals.compliance),
+          ShehnatDataGrid(maxColumns: 2, children: [
+            amount(copy.withdrawalBalance, totals.withdrawal),
+            amount(copy.complianceBalance, totals.compliance),
+          ]),
           const SizedBox(height: 12),
           Text(copy.statementIdentity, style: text.bodySmall),
           SelectableText(totals.snapshot, style: text.bodySmall),

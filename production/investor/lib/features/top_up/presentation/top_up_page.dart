@@ -378,7 +378,7 @@ class _ReceiptPanel extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Text(usdFromCents(receipt.amountCents)),
+      ShehnatFact(usdFromCents(receipt.amountCents),emphasis:true),
       SelectableText(InvestorStrings.of(context).transferReference(receipt.paymentReference)),
       Text(
         InvestorStrings.of(context).sendThatExactAmountWith,
@@ -402,7 +402,7 @@ class _OpenTransfer extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Text(usdFromCents(item.amountCents)),
+      ShehnatFact(usdFromCents(item.amountCents),emphasis:true),
       SelectableText(InvestorStrings.of(context).transferReference('${item.paymentReference}')),
       Text(item.statusExplanation),
       if (item.status == 'pending')

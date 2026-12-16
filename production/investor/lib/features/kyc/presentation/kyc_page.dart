@@ -186,7 +186,7 @@ class _KycFormState extends State<_KycForm> {
             'line1':InvestorStrings.of(context).addressLine,'line2':InvestorStrings.of(context).addressLine2,'city':InvestorStrings.of(context).city,'region':InvestorStrings.of(context).region,
             'postalCode':InvestorStrings.of(context).postalCode,'occupation':InvestorStrings.of(context).occupation,'sourceOfFunds':InvestorStrings.of(context).sourceOfFunds,'idNumber':InvestorStrings.of(context).identificationNumber
           }.entries)
-            Text('${entry.value}: ${review.value(entry.key).isEmpty?"Not provided":review.value(entry.key)}'),
+            ShehnatFact('${entry.value}: ${review.value(entry.key).isEmpty?"Not provided":review.value(entry.key)}',separator: ': '),
           Text(InvestorStrings.of(context).nationality(countries.firstWhere((c)=>c.id==review.nationality).name)),
           Text(InvestorStrings.of(context).countryOfResidence(countries.firstWhere((c)=>c.id==review.residence).name)),
           Text(InvestorStrings.of(context).identityDocument(InvestorStrings.of(context).idTypeLabel(review.idType))),

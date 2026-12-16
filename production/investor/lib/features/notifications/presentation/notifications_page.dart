@@ -46,7 +46,7 @@ class _InboxView extends StatelessWidget {
             Padding(key:ValueKey(item.id),padding:const EdgeInsets.only(bottom:12),child:ShehnatPanel(
               title:item.label,
               child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-                Text(InvestorStrings.of(context).delivered(item.deliveredAt)),
+                ShehnatFact(InvestorStrings.of(context).delivered(item.deliveredAt),separator: ': '),
                 Text(item.readAt==null?InvestorStrings.of(context).unreadLabel:InvestorStrings.of(context).read),
                 if(item.readAt==null)TextButton(onPressed:state.busy?null:()=>cubit.markRead(item.id),child:Text(InvestorStrings.of(context).markAsRead)),
               ]),

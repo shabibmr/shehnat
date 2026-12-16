@@ -141,8 +141,10 @@ class _DashboardSummary extends StatelessWidget {
           if(value!=null)...[
             if(value.items.isEmpty)ShehnatEmptyState(title:strings.equityNoDistributions,illustration:ShehnatArt.documents)
             else ...[
-              Text(strings.equityDashboardCount(value.items.length,value.nextCursor!=null)),
-              Text(strings.equityDashboardAmount(usdFromCents(EquityHistorySelection(value).totalCents))),
+              ShehnatDataGrid(maxColumns:2,children:[
+                ShehnatFact(strings.equityDashboardCount(value.items.length,value.nextCursor!=null),separator: ': '),
+                ShehnatFact(strings.equityDashboardAmount(usdFromCents(EquityHistorySelection(value).totalCents)),emphasis:true),
+              ]),
               if(value.nextCursor!=null)Text(strings.equityDashboardPartial),
             ],
           ],
@@ -208,7 +210,7 @@ class EquityCapitalPage extends StatelessWidget {
           if(state.busy)const LinearProgressIndicator(),
           if(state.error!=null)InvestorNotice(message:strings.equityCapitalFailed,tone:ShehnatCalloutTone.error),
           if(state.value!=null)...[
-            Text(strings.equityCapitalBalanceAmount(usdFromCents(state.value!.balanceCents))),
+            ShehnatFact(strings.equityCapitalBalanceAmount(usdFromCents(state.value!.balanceCents)),emphasis:true),
             if(state.value!.items.isEmpty)ShehnatEmptyState(title:strings.equityCapitalNone,illustration:ShehnatArt.bank),
             for(final row in state.value!.items)
               ShehnatPanel(title:usdFromCents(row.amountCents),child:Column(

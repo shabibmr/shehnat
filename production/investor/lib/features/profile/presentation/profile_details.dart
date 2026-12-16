@@ -46,9 +46,8 @@ class _ProfileFormState extends State<_ProfileForm>{
   ProfileSnapshot? _shown;
   @override
   void dispose(){_name.dispose();super.dispose();}
-  Widget _detail(String label,Object? value)=>Padding(
-    padding:const EdgeInsets.symmetric(vertical:6),
-    child:Text('$label: ${value is String&&value.trim().isNotEmpty?value:"Not provided"}'));
+  Widget _detail(String label,Object? value)=>ShehnatFact(
+    '$label: ${value is String&&value.trim().isNotEmpty?value:"Not provided"}', separator: ': ');
   @override
   Widget build(BuildContext context)=>BlocConsumer<ProfileBloc,ProfileState>(
     listener:(context,state){
@@ -71,6 +70,7 @@ class _ProfileFormState extends State<_ProfileForm>{
           ScreenButton(label:InvestorStrings.of(context).saveDisplayName,onPressed:state.canEdit?
             ()=>context.read<ProfileBloc>().add(ProfileDisplayNameSaved(_name.text)):null),
           Text(InvestorStrings.of(context).verifiedIdentityFieldsAreRead),
+          ShehnatDataGrid(maxColumns:2,children:[
           _detail(InvestorStrings.of(context).firstName,data.party.firstName),
           _detail(InvestorStrings.of(context).lastName,data.party.lastName),
           _detail(InvestorStrings.of(context).dateOfBirth,identity?['dateOfBirth']),
@@ -81,6 +81,7 @@ class _ProfileFormState extends State<_ProfileForm>{
           _detail(InvestorStrings.of(context).address,address is Map?[address['line1'],address['line2'],address['city'],address['region'],address['postalCode']].whereType<String>().where((s)=>s.isNotEmpty).join(', '):null),
           _detail(InvestorStrings.of(context).occupation,identity?['occupation']),
           _detail(InvestorStrings.of(context).sourceOfFunds,identity?['sourceOfFunds']),
+          ]),
         ],
         ScreenButton(label:InvestorStrings.of(context).refreshPersonalDetails,onPressed:state.busy?null:()=>context.read<ProfileBloc>().add(const ProfileRefreshRequested())),
       ]);

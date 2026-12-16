@@ -320,7 +320,9 @@ class ShehnatPanel extends StatelessWidget {
     this.eyebrow,
     required this.child,
     this.deep = false,
+    this.illustration,
   });
+  final ShehnatArt? illustration;
   final String? title, eyebrow;
   final Widget child;
   final bool deep;
@@ -362,15 +364,16 @@ class ShehnatPanel extends StatelessWidget {
                 const SizedBox(height: 8),
               ],
               if (title != null) ...[
-                Semantics(
-                  header: true,
-                  child: Text(
-                    title!,
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      color: deep ? t.signatureInk : t.ink,
-                    ),
-                  ),
-                ),
+                Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+                  if (illustration != null) ...[
+                    ShehnatIllustration(illustration!, size: 44),
+                    const SizedBox(width: ShehnatSpace.space1),
+                  ],
+                  Expanded(child: Semantics(header: true, child: Text(
+                    title!, style: theme.textTheme.titleLarge?.copyWith(
+                      color: deep ? t.signatureInk : t.ink),
+                  ))),
+                ]),
                 const SizedBox(height: 16),
               ],
               child,

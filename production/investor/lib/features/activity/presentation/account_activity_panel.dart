@@ -23,6 +23,7 @@ class AccountActivityPanel extends StatelessWidget {
     final scope = context.watch<FinancialScope>();
     return ShehnatPanel(
       title: copy.recentAccountActivity,
+      illustration: ShehnatArt.documents,
       child: BlocProvider(
         key: ObjectKey(scope),
         create: (_) => _ActivitySourceCubit(),

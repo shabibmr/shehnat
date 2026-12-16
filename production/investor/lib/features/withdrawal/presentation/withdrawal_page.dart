@@ -86,7 +86,7 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
               ScreenButton(label:InvestorStrings.of(context).checkRecordedOutcome,onPressed:state.busy?null:cubit.recoverRecorded),
               ScreenButton(label:InvestorStrings.of(context).retrySavedRequest,illustration:ShehnatArt.withdraw,onPressed:state.busy?null:()=>cubit.confirm()),
             ]else if(data!=null)...[
-              Text(InvestorStrings.of(context).availableBalance(usdFromCents(data.wallet.walletBalanceCents))),
+              ShehnatFact(InvestorStrings.of(context).availableBalance(usdFromCents(data.wallet.walletBalanceCents)),emphasis:true,separator: ': '),
               if(!data.options.enabled)ShehnatCallout(message:InvestorStrings.of(context).withdrawalRequestsAreDisabledBy,tone:ShehnatCalloutTone.attention),
               if(data.wallet.withdrawalRestricted)ShehnatCallout(message:InvestorStrings.of(context).yourAccountHasAWithdrawal,tone:ShehnatCalloutTone.attention),
               if(data.options.banks.isEmpty)...[

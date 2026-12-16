@@ -73,8 +73,7 @@ class _EquityHistoryPanelState extends State<EquityHistoryPanel> {
           ],
         ),
         if (_from != null || _through != null || _reference.text.trim().isNotEmpty) ...[
-          Text(strings.equityHistoryCount(selection.rows.length)),
-          Text(strings.equityHistoryAmount(usdFromCents(selection.totalCents))),
+          ShehnatDataGrid(maxColumns:2,children:[ShehnatFact(strings.equityHistoryCount(selection.rows.length)),ShehnatFact(strings.equityHistoryAmount(usdFromCents(selection.totalCents)),emphasis:true)]),
           if (selection.rows.isEmpty) Text(strings.equityHistoryNoMatches),
         ],
         for (final row in selection.rows)
