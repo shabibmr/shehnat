@@ -85,8 +85,8 @@ class _KycFormState extends State<_KycForm> {
         identical(bloc.state, initial);
     setState(()=>_picking=true);
     try {
-      final file=await openFile(acceptedTypeGroups:const [
-        XTypeGroup(label:'PDF and images',extensions:['pdf','jpg','jpeg','png'],mimeTypes:['application/pdf','image/jpeg','image/png'],uniformTypeIdentifiers:['com.adobe.pdf','public.jpeg','public.png'])
+      final file=await openFile(acceptedTypeGroups:[
+        XTypeGroup(label:InvestorStrings.of(context).pdfAndImages,extensions:['pdf','jpg','jpeg','png'],mimeTypes:['application/pdf','image/jpeg','image/png'],uniformTypeIdentifiers:['com.adobe.pdf','public.jpeg','public.png'])
       ]);
       if(file==null||!stillCurrent())return;
       final length=await file.length();
@@ -130,24 +130,24 @@ class _KycFormState extends State<_KycForm> {
           Text(InvestorStrings.of(context).acknowledgedApplicationVersion('${app.version+1}')),
           Text(InvestorStrings.of(context).submissionIsNotApprovalRefresh),
         ],
-        if(app!=null)Text('Status: ${state.confirmed?'Submitted':registrationStatusLabel(app.status)}'),
+        if(app!=null)Text(InvestorStrings.of(context).status2(state.confirmed?'Submitted':registrationStatusLabel(app.status))),
         if(app?.decisionReason!=null)Text(app!.decisionReason!),
         if(app!=null&&!state.requiresReload&&!state.busy)
           KycReviewComments(key:ValueKey((widget.api,app.id,app.version)),api:widget.api,
             applicationId:app.id,isCurrent:widget.isCurrent),
         if(snapshot!=null&&app==null)
-          ScreenButton(label:'Start identity verification',onPressed:enabled?()=>context.read<KycBloc>().add(const KycCreate()):null),
+          ScreenButton(label:InvestorStrings.of(context).startIdentityVerification,onPressed:enabled?()=>context.read<KycBloc>().add(const KycCreate()):null),
         if(app!=null&&!app.canSubmit)Text(registrationActionMessage(app)),
         if(snapshot!=null&&app?.canSubmit==true&&!state.confirmed&&review==null)...[
           _field('firstName','First name',editable),_field('lastName','Last name',editable),
           _field('dateOfBirth','Date of birth (YYYY-MM-DD)',editable),_field('mobile','Mobile number (+country code)',editable),
           DropdownButtonFormField<String>(key:ValueKey(('nationality',_prefilledApplication)),initialValue:ids.contains(_nationality)?_nationality:null,
-            decoration:const InputDecoration(labelText:'Nationality'),
+            decoration:InputDecoration(labelText:InvestorStrings.of(context).nationality2),
             items: countries.map((c)=>DropdownMenuItem(value:c.id,child:Text(c.name))).toList(),
             onChanged:editable?(v)=>setState(()=>_nationality=v):null,isExpanded:true),
           const SizedBox(height:12),
           DropdownButtonFormField<String>(key:ValueKey(('residence',_prefilledApplication)),initialValue:ids.contains(_residence)?_residence:null,
-            decoration:const InputDecoration(labelText:'Country of residence'),
+            decoration:InputDecoration(labelText:InvestorStrings.of(context).countryOfResidence2),
             items:countries.map((c)=>DropdownMenuItem(value:c.id,child:Text(c.name))).toList(),
             onChanged:editable?(v)=>setState(()=>_residence=v):null,isExpanded:true),
           const SizedBox(height:12),
@@ -155,25 +155,25 @@ class _KycFormState extends State<_KycForm> {
           _field('city','City',editable),_field('region','Region (optional)',editable),
           _field('postalCode','Postal code (optional)',editable),
           _field('occupation','Occupation',editable),_field('sourceOfFunds','Source of funds',editable),
-          DropdownButtonFormField<String>(key:ValueKey(('idType',_prefilledApplication)),initialValue:_idType,decoration:const InputDecoration(labelText:'Identity document type'),
+          DropdownButtonFormField<String>(key:ValueKey(('idType',_prefilledApplication)),initialValue:_idType,decoration:InputDecoration(labelText:InvestorStrings.of(context).identityDocumentType),
             items:const {'passport':'Passport','national_id':'National ID','drivers_licence':'Driving licence','residence_permit':'Residence permit'}.entries.map((e)=>DropdownMenuItem(value:e.key,child:Text(e.value))).toList(),
             onChanged:editable?(v)=>setState(()=>_idType=v):null,isExpanded:true),
           const SizedBox(height:12),_field('idNumber','Identification number',editable),
           for(final entry in const {'photo_id':'Photo identification','proof_of_address':'Proof of address'}.entries)...[
-            if(state.evidence[entry.key]!=null)Text('${entry.value}: ${state.evidence[entry.key]!.filename} — scanned'),
+            if(state.evidence[entry.key]!=null)Text(InvestorStrings.of(context).scanned(entry.value, state.evidence[entry.key]!.filename)),
             for(final item in snapshot.recovered.where((e)=>e.type==entry.key))
-              ScreenButton(label:'Reuse ${item.filename}',onPressed:editable?()=>context.read<KycBloc>().add(KycRecover(item.versionId)):null),
-            ScreenButton(label:'Upload ${entry.value}',onPressed:editable?()=>_pick(entry.key):null),
+              ScreenButton(label:InvestorStrings.of(context).reuse(item.filename),onPressed:editable?()=>context.read<KycBloc>().add(KycRecover(item.versionId)):null),
+            ScreenButton(label:InvestorStrings.of(context).upload(entry.value),onPressed:editable?()=>_pick(entry.key):null),
           ],
           if(snapshot.legal.ready)...[
             for(final doc in snapshot.legal.items)...[
               ExpansionTile(title:Text(doc.title),subtitle:Text(InvestorStrings.of(context).revision2('${doc.revision}')),
                 children:[Padding(padding:const EdgeInsets.all(12),child:SelectableText(doc.body))]),
-              CheckboxListTile(title:Text('I accept ${doc.title}, revision ${doc.revision}'),
+              CheckboxListTile(title:Text(InvestorStrings.of(context).iAcceptRevision(doc.title, '${doc.revision}')),
                 value:state.accepted.contains(doc.id),onChanged:editable?(v)=>context.read<KycBloc>().add(KycConsentChanged(doc.id,v??false)):null),
             ],
           ]else Text(InvestorStrings.of(context).requiredLegalDocumentsAreUnavailable2),
-          ScreenButton(label:'Review identity verification',onPressed:editable&&snapshot.legal.ready?
+          ScreenButton(label:InvestorStrings.of(context).reviewIdentityVerification,onPressed:editable&&snapshot.legal.ready?
             ()=>context.read<KycBloc>().add(KycReviewRequested(KycDraft({for(final e in _fields.entries)e.key:e.value.text},_nationality,_residence,_idType))):null),
         ],
         if(snapshot!=null&&review!=null&&app?.canSubmit==true&&!state.confirmed)...[
@@ -189,13 +189,13 @@ class _KycFormState extends State<_KycForm> {
           Text(InvestorStrings.of(context).countryOfResidence(countries.firstWhere((c)=>c.id==review.residence).name)),
           Text(InvestorStrings.of(context).identityDocument('${const {'passport':'Passport','national_id':'National ID','drivers_licence':'Driving licence','residence_permit':'Residence permit'}[review.idType]}')),
           for(final entry in const {'photo_id':'Photo identification','proof_of_address':'Proof of address'}.entries)
-            Text('${entry.value}: ${state.evidence[entry.key]!.filename} — scanned'),
+            Text(InvestorStrings.of(context).scanned(entry.value, state.evidence[entry.key]!.filename)),
           for(final doc in snapshot.legal.items)
-            Text('${doc.title} — revision ${doc.revision} accepted'),
-          ScreenButton(label:'Edit application',onPressed:enabled?()=>context.read<KycBloc>().add(const KycReviewCancelled()):null),
-          ScreenButton(label:'Submit identity verification',onPressed:enabled?()=>context.read<KycBloc>().add(const KycSubmit()):null),
+            Text(InvestorStrings.of(context).revisionAccepted(doc.title, '${doc.revision}')),
+          ScreenButton(label:InvestorStrings.of(context).editApplication,onPressed:enabled?()=>context.read<KycBloc>().add(const KycReviewCancelled()):null),
+          ScreenButton(label:InvestorStrings.of(context).submitIdentityVerification,onPressed:enabled?()=>context.read<KycBloc>().add(const KycSubmit()):null),
         ],
-        ScreenButton(label:'Refresh verification status',onPressed:state.busy||_picking||!widget.isCurrent()?null:()=>context.read<KycBloc>().add(const KycLoad())),
+        ScreenButton(label:InvestorStrings.of(context).refreshVerificationStatus,onPressed:state.busy||_picking||!widget.isCurrent()?null:()=>context.read<KycBloc>().add(const KycLoad())),
       ]);
     });
 }

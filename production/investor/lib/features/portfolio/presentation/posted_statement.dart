@@ -46,13 +46,13 @@ class PostedSettlementView extends StatelessWidget {
                 Text(InvestorStrings.of(context).noPostedSettlements)
               else ...[
                 Text(
-                  'Posted capital · USD ${usdAmountFromCents(summary.capitalCents)}',
+                  InvestorStrings.of(context).postedCapitalUsd(usdAmountFromCents(summary.capitalCents)),
                 ),
                 Text(
-                  'Posted profit / loss · USD ${usdAmountFromCents(summary.profitLossCents)}',
+                  InvestorStrings.of(context).postedProfitLossUsd(usdAmountFromCents(summary.profitLossCents)),
                 ),
                 Text(
-                  'Recorded payout · USD ${usdAmountFromCents(summary.payoutCents)}',
+                  InvestorStrings.of(context).recordedPayoutUsd(usdAmountFromCents(summary.payoutCents)),
                 ),
                 Text(copy.postedAllocationCount(summary.allocationCount)),
               ],
@@ -72,23 +72,23 @@ class PostedSettlementView extends StatelessWidget {
           const SizedBox(height: 8),
           ShehnatCallout(message: copy.postedHistoryScope),
           if (returns.items.isEmpty)
-            const ShehnatEmptyState(title: 'No posted settlements'),
+            ShehnatEmptyState(title: InvestorStrings.of(context).noPostedSettlements),
           for (final row in returns.items)
             Padding(
               padding: const EdgeInsets.only(bottom: 16),
               child: ShehnatPanel(
-                title: 'Posted settlement',
+                title: InvestorStrings.of(context).postedSettlement,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Capital · USD ${usdAmountFromCents(row.capitalCents)}',
+                      InvestorStrings.of(context).capitalUsd(usdAmountFromCents(row.capitalCents)),
                     ),
                     Text(
-                      'Profit / loss · USD ${usdAmountFromCents(row.profitLossCents)}',
+                      InvestorStrings.of(context).profitLossUsd(usdAmountFromCents(row.profitLossCents)),
                     ),
                     Text(
-                      'Recorded payout · USD ${usdAmountFromCents(row.payoutCents)}',
+                      InvestorStrings.of(context).recordedPayoutUsd(usdAmountFromCents(row.payoutCents)),
                     ),
                     Text(row.postedAt),
                     SelectableText(InvestorStrings.of(context).allocation(row.id)),
@@ -97,7 +97,7 @@ class PostedSettlementView extends StatelessWidget {
                       SelectableText(InvestorStrings.of(context).holdingRevision('${row.versionId}')),
                     if (onOpenHolding != null)
                       ShehnatButton(
-                        label: 'View contribution',
+                        label: InvestorStrings.of(context).viewContribution,
                         onPressed: () =>
                             onOpenHolding!(row.listingId, row.versionId),
                         variant: ShehnatButtonVariant.secondary,

@@ -36,9 +36,9 @@ class AddFundsPage extends StatelessWidget {
     if (session is! AuthAuthenticated ||
         !allowed ||
         !auth.isCurrentSession(session.account)) {
-      return const ScaffoldPage(
+      return ScaffoldPage(
         screenId: 'WAL-02',
-        title: 'Add funds',
+        title: InvestorStrings.of(context).addFunds,
         purpose: 'Verified investor access is required.',
       );
     }
@@ -90,7 +90,7 @@ class _TopUpView extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ScaffoldPage(
     screenId: 'WAL-02',
-    title: 'Add funds',
+    title: InvestorStrings.of(context).addFunds,
     purpose: 'A transfer request does not credit the wallet.',
     children: current()
         ? [
@@ -110,19 +110,19 @@ class _TopUpView extends StatelessWidget {
                       if (page == null ||
                           !page.initiationEnabled ||
                           instructions == null) {
-                        return const Column(
+                        return Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             ShehnatCallout(
-                              lead: 'Payments not available',
-                              message: 'Payment initiation is not available here. Manual bank top-ups are recorded and independently verified by authorized staff. Do not send money using this screen or an unverified payment instruction.',
+                              lead: InvestorStrings.of(context).paymentsNotAvailable,
+                              message: InvestorStrings.of(context).paymentInitiationIsNotAvailable,
                             ),
                             SizedBox(height: 16),
                             Text(
-                              'Manual bank funding requires staff verification of a USD transfer from an account in your own name. Managing a bank account does not initiate a payment.',
+                              InvestorStrings.of(context).manualBankFundingRequiresStaff,
                             ),
                             ShehnatCallout(
-                              message: 'A staff-recorded transfer may not appear here until it is approved. If a transfer is missing, refresh history and contact support with your existing transfer reference. Do not send another transfer to resolve missing history.',
+                              message: InvestorStrings.of(context).aStaffRecordedTransferMay,
                             ),
                           ],
                         );
@@ -136,7 +136,7 @@ class _TopUpView extends StatelessWidget {
                   ),
             ),
             ScreenButton(
-              label: 'Manage bank accounts',
+              label: InvestorStrings.of(context).manageBankAccounts,
               onPressed: () {
                 if (!current()) return;
                 context.go('/profile/bank-accounts');
@@ -151,7 +151,7 @@ class _TopUpView extends StatelessWidget {
                 ),
                 ReadFailed<TopUpHistory>(:final error) => InvestorNotice(
                   message:
-                      'Unable to load payment history. No payment was initiated.${safeSupportReference(error)}',
+                      InvestorStrings.of(context).unableToLoadPaymentHistory(safeSupportReference(error)),
                 ),
                 ReadReady<TopUpHistory>(
                   :final value,
@@ -162,7 +162,7 @@ class _TopUpView extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       if (value.items.isEmpty)
-                        const ShehnatEmptyState(title: 'No payment requests'),
+                        ShehnatEmptyState(title: InvestorStrings.of(context).noPaymentRequests),
                       for (final item in value.items)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 12),
@@ -175,7 +175,7 @@ class _TopUpView extends StatelessWidget {
                                 Text(item.statusExplanation),
                                 if (item.paymentReference != null)
                                   SelectableText(
-                                    'Transfer reference: ${item.paymentReference}',
+                                    InvestorStrings.of(context).transferReference2('${item.paymentReference}'),
                                   ),
                                 Text(item.createdAt),
                                 if (item.expiresAt != null)
@@ -183,11 +183,11 @@ class _TopUpView extends StatelessWidget {
                                 SelectableText(InvestorStrings.of(context).request(item.id)),
                                 if (item.creditJournalId != null)
                                   SelectableText(
-                                    'Posted credit journal: ${item.creditJournalId}',
+                                    InvestorStrings.of(context).postedCreditJournal('${item.creditJournalId}'),
                                   ),
                                 if (item.reversalJournalId != null)
                                   SelectableText(
-                                    'Posted reversal journal: ${item.reversalJournalId}',
+                                    InvestorStrings.of(context).postedReversalJournal('${item.reversalJournalId}'),
                                   ),
                               ],
                             ),
@@ -198,7 +198,7 @@ class _TopUpView extends StatelessWidget {
                       if (pageError != null)
                         InvestorNotice(
                           message:
-                              'Unable to load older payment requests. Retry or refresh.${safeSupportReference(pageError)}',
+                              InvestorStrings.of(context).unableToLoadOlderPayment(safeSupportReference(pageError)),
                         ),
                       if (loadingMore)
                         const InvestorLoading(showLabel: false, more: true),
@@ -216,8 +216,8 @@ class _TopUpView extends StatelessWidget {
                                   );
                                 },
                         ),
-                      const ShehnatCallout(
-                        message: 'Request status is not proof of external payment. Refer to the wallet ledger for posted balances.',
+                      ShehnatCallout(
+                        message: InvestorStrings.of(context).requestStatusIsNotProof,
                       ),
                     ],
                   ),
@@ -225,7 +225,7 @@ class _TopUpView extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             ScreenButton(
-              label: 'Refresh history',
+              label: InvestorStrings.of(context).refreshHistory,
               onPressed: () {
                 if (!current()) return;
                 context.read<ReadBloc<TopUpHistory>>().add(
@@ -235,7 +235,7 @@ class _TopUpView extends StatelessWidget {
               },
             ),
             ScreenButton(
-              label: 'Return to wallet',
+              label: InvestorStrings.of(context).returnToWallet,
               onPressed: () {
                 if (!current()) return;
                 refreshWallet();
@@ -290,8 +290,8 @@ class _TransferRequest extends StatelessWidget {
               SelectableText(InvestorStrings.of(context).account(instructions.accountNumber)),
               if (instructions.swiftCode != null)
                 SelectableText(InvestorStrings.of(context).swift('${instructions.swiftCode}')),
-              const ShehnatCallout(
-                message: 'Send the exact amount from an account in your own name. A bank charge taken before the money arrives is your cost. Uploading proof does not credit the wallet.',
+              ShehnatCallout(
+                message: InvestorStrings.of(context).sendTheExactAmountFrom,
               ),
               if (state.message != null)
                 InvestorNotice(message: state.message!),
@@ -344,12 +344,12 @@ class _AmountFormState extends State<_AmountForm> {
         controller: _amount,
         enabled: !widget.busy,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        decoration: const InputDecoration(
-          labelText: 'Amount to transfer (USD)',
+        decoration: InputDecoration(
+          labelText: InvestorStrings.of(context).amountToTransferUsd,
         ),
       ),
       ScreenButton(
-        label: 'Get transfer reference',
+        label: InvestorStrings.of(context).getTransferReference,
         onPressed: widget.busy
             ? null
             : () {
@@ -357,8 +357,8 @@ class _AmountFormState extends State<_AmountForm> {
                 context.read<TopUpCubit>().requestReference(_amount.text);
               },
       ),
-      const Text(
-        'This gives you a reference. It does not send money and it does not credit the wallet.',
+      Text(
+        InvestorStrings.of(context).thisGivesYouAReference,
       ),
     ],
   );
@@ -379,8 +379,8 @@ class _ReceiptPanel extends StatelessWidget {
     children: [
       Text(usdFromCents(receipt.amountCents)),
       SelectableText(InvestorStrings.of(context).transferReference(receipt.paymentReference)),
-      const Text(
-        'Send that exact amount with this reference, then upload the proof. Uploading proof does not credit the wallet.',
+      Text(
+        InvestorStrings.of(context).sendThatExactAmountWith,
       ),
       if (receipt.status == 'awaiting_proof')
         _ProofButton(requestId: receipt.id, busy: busy, current: current),
@@ -426,9 +426,9 @@ class _ProofButton extends StatelessWidget {
     if (busy || !current()) return;
     try {
       final file = await openFile(
-        acceptedTypeGroups: const [
+        acceptedTypeGroups: [
           XTypeGroup(
-            label: 'PDF and images',
+            label: InvestorStrings.of(context).pdfAndImages,
             extensions: ['pdf', 'jpg', 'jpeg', 'png'],
             mimeTypes: ['application/pdf', 'image/jpeg', 'image/png'],
             uniformTypeIdentifiers: [
@@ -485,7 +485,7 @@ class _ProofButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ScreenButton(
-    label: 'Upload transfer proof',
+    label: InvestorStrings.of(context).uploadTransferProof,
     onPressed: busy ? null : () => _pick(context),
   );
 }

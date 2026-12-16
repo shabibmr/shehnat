@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -197,7 +198,7 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
       final first = event.firstName.trim();
       final display = event.displayName.trim();
       if (first.isEmpty || first.length > 100 || display.isEmpty || display.length > 200) {
-        emit(AuthRegistrationRequired(current.providerUid, error: 'Enter valid names.'));
+        emit(AuthRegistrationRequired(current.providerUid, error: InvestorStrings().enterValidNames));
         return;
       }
       emit(AuthRegistrationRequired(current.providerUid, submitting: true));
@@ -214,7 +215,7 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
         if (!_validOutcome(current.providerUid, generation)) {
           emit(const AuthSignedOut());
         } else {
-          emit(AuthRegistrationRequired(current.providerUid, error: 'Registration could not be confirmed. Please retry or sign in again.'));
+          emit(AuthRegistrationRequired(current.providerUid, error: InvestorStrings().registrationCouldNotBeConfirmed));
         }
       }
       return;

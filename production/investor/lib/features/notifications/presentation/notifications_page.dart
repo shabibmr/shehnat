@@ -16,7 +16,7 @@ class NotificationsPage extends StatelessWidget {
     final api=context.watch<InvestorApi>();
     final auth=context.read<AuthBloc>();
     final session=auth.state;
-    if(session is! AuthAuthenticated)return const ScaffoldPage(screenId:'PROF-NOTIF',title:'Notifications',purpose:'Sign in to continue.');
+    if(session is! AuthAuthenticated)return ScaffoldPage(screenId:'PROF-NOTIF',title:InvestorStrings.of(context).notifications,purpose:'Sign in to continue.');
     return BlocProvider<InboxCubit>(
       key:ObjectKey(api),
       create:(_)=>InboxCubit(api,current:()=>auth.isCurrentSession(session.account))..refresh(),
@@ -31,13 +31,13 @@ class _InboxView extends StatelessWidget {
   Widget build(BuildContext context)=>BlocBuilder<InboxCubit,InboxState>(
     builder:(context,state){
       final cubit=context.read<InboxCubit>();
-      return ScaffoldPage(screenId:'PROF-NOTIF',title:'Notifications',
+      return ScaffoldPage(screenId:'PROF-NOTIF',title:InvestorStrings.of(context).notifications,
         purpose:'Your delivered in-app account notices.',
         children:[
           Semantics(liveRegion:true,child:Text(InvestorStrings.of(context).unread(state.unreadCount))),
           SwitchListTile(title:Text(InvestorStrings.of(context).unreadOnly),value:state.unreadOnly,
             onChanged:state.busy?null:(value)=>cubit.refresh(unread:value)),
-          ScreenButton(label:'Refresh notifications',onPressed:state.busy?null:()=>cubit.refresh()),
+          ScreenButton(label:InvestorStrings.of(context).refreshNotifications,onPressed:state.busy?null:()=>cubit.refresh()),
           if(state.loading||state.busy)const InvestorLoading(showLabel:false),
           if(state.error!=null)InvestorNotice(message:state.error!),
           if(!state.loading&&state.error==null&&state.items.isEmpty)
@@ -51,8 +51,8 @@ class _InboxView extends StatelessWidget {
                 if(item.readAt==null)TextButton(onPressed:state.busy?null:()=>cubit.markRead(item.id),child:Text(InvestorStrings.of(context).markAsRead)),
               ]),
             )),
-          if(state.cursor!=null)ScreenButton(label:'Load older notifications',onPressed:state.busy?null:cubit.more),
-          const ShehnatCallout(message:'The title is the stored event. Amounts, bank details and reasons are not included. This screen does not confirm an external payment. Push and email are not available.'),
+          if(state.cursor!=null)ScreenButton(label:InvestorStrings.of(context).loadOlderNotifications,onPressed:state.busy?null:cubit.more),
+          ShehnatCallout(message:InvestorStrings.of(context).theTitleIsTheStored),
         ]);
     },
   );

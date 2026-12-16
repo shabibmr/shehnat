@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/api/support_reference.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shehnat_investor/api/api_client.dart';
@@ -67,8 +68,8 @@ class TopUpCubit extends Cubit<TopUpState> {
     }
     if (!RegExp(r'^[1-9][0-9]{0,11}$').hasMatch(cents)) {
       emit(
-        const TopUpState(
-          message: 'Enter a USD amount within the supported limit.',
+        TopUpState(
+          message: InvestorStrings().enterAUsdAmountWithin,
         ),
       );
       return;
@@ -116,7 +117,7 @@ class TopUpCubit extends Cubit<TopUpState> {
       emit(
         TopUpState(
           receipt: kept,
-          message: 'Choose a PDF, JPEG or PNG file up to 5 MiB.',
+          message: InvestorStrings().chooseAPdfJpegOr,
         ),
       );
       return;
@@ -144,7 +145,7 @@ class TopUpCubit extends Cubit<TopUpState> {
         emit(
           TopUpState(
             receipt: kept,
-            message: 'Proof received. It does not credit the wallet. Staff still have to record it, and a different person has to approve it.',
+            message: InvestorStrings().proofReceivedItDoesNot,
           ),
         );
       }

@@ -67,8 +67,8 @@ class _ProfileFormState extends State<_ProfileForm>{
         if(state.message!=null)Semantics(liveRegion:true,child:Text(state.message!,key:const Key('profile-message'))),
         if(data!=null)...[
           TextField(key:const Key('profile-display-name'),controller:_name,enabled:state.canEdit,maxLength:200,
-            decoration:const InputDecoration(labelText:'Display name')),
-          ScreenButton(label:'Save display name',onPressed:state.canEdit?
+            decoration:InputDecoration(labelText:InvestorStrings.of(context).displayName)),
+          ScreenButton(label:InvestorStrings.of(context).saveDisplayName,onPressed:state.canEdit?
             ()=>context.read<ProfileBloc>().add(ProfileDisplayNameSaved(_name.text)):null),
           Text(InvestorStrings.of(context).verifiedIdentityFieldsAreRead),
           _detail('First name',data.party.firstName),
@@ -82,7 +82,7 @@ class _ProfileFormState extends State<_ProfileForm>{
           _detail('Occupation',identity?['occupation']),
           _detail('Source of funds',identity?['sourceOfFunds']),
         ],
-        ScreenButton(label:'Refresh personal details',onPressed:state.busy?null:()=>context.read<ProfileBloc>().add(const ProfileRefreshRequested())),
+        ScreenButton(label:InvestorStrings.of(context).refreshPersonalDetails,onPressed:state.busy?null:()=>context.read<ProfileBloc>().add(const ProfileRefreshRequested())),
       ]);
     });
 }

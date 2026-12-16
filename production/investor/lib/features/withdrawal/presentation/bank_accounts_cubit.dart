@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/api/support_reference.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shehnat_investor/api/api_client.dart';
@@ -125,7 +126,7 @@ class BankAccountsCubit extends Cubit<BankAccountsState> {
             (error is ApiException && (error.status == 401 || error.status == 403))) {
           emit(const BankAccountsState(busy: false, loadFailed: true));
         } else {
-          emit(_with(busy: false, message: 'Unable to load more accounts. Try again.'));
+          emit(_with(busy: false, message: InvestorStrings().unableToLoadMoreAccounts));
         }
       }
     } finally {
@@ -156,7 +157,7 @@ class BankAccountsCubit extends Cubit<BankAccountsState> {
         throw const FormatException('Invalid bank submission receipt');
       }
       reqBool(receipt, 'replayed');
-      await _reload(message: 'Account submitted. It can be used after verification.');
+      await _reload(message: InvestorStrings().accountSubmittedItCanBe);
       return true;
     } catch (error) {
       if (!isClosed) {
@@ -200,7 +201,7 @@ class BankAccountsCubit extends Cubit<BankAccountsState> {
         throw const FormatException('Invalid default bank receipt');
       }
       reqBool(receipt,'replayed');
-      await _reload(message:'Default bank preference updated.');
+      await _reload(message:InvestorStrings().defaultBankPreferenceUpdated);
     } catch(error) {
       if (!isClosed && isCurrent()) {
         await _reload(message:_describe(error,'Default preference was not confirmed. Review the refreshed list.'));
@@ -228,7 +229,7 @@ class BankAccountsCubit extends Cubit<BankAccountsState> {
           reqInt(receipt, 'version') != account.version + 1) {
         throw const FormatException('Invalid bank removal receipt');
       }
-      await _reload(message: 'Account removed.');
+      await _reload(message: InvestorStrings().accountRemoved);
     } catch (error) {
       if (_allowed) {
         await _reload(message: _describe(error, 'The removal was not confirmed. Check the list.'));

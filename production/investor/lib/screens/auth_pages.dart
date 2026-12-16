@@ -41,11 +41,11 @@ class WelcomePage extends StatelessWidget {
               ),
             ],
             ScreenButton(
-              label: 'Login',
+              label: InvestorStrings.of(context).login,
               onPressed: busy || (state is AuthFailure && state.logoutPending) ? null : () => context.push('/login'),
             ),
             ScreenButton(
-              label: 'Create account',
+              label: InvestorStrings.of(context).createAccount,
               onPressed: busy || (state is AuthFailure && state.logoutPending) ? null : () => context.push('/register'),
             ),
           ],
@@ -85,24 +85,24 @@ class _LoginPageState extends State<LoginPage> {
           title: screen.title,
           purpose: screen.purpose,
           children: [
-            if (busy) const InvestorLoading(showLabel:false),
+            if (busy) InvestorLoading(showLabel:false),
             if (context.read<SessionRepository>() is GoogleSessionRepository)
-              ScreenButton(label: 'Continue with Google', onPressed: busy ? null : () => context.read<AuthBloc>().add(const AuthGoogleRequested())),
+              ScreenButton(label: InvestorStrings.of(context).continueWithGoogle, onPressed: busy ? null : () => context.read<AuthBloc>().add(AuthGoogleRequested())),
             if (devTokenEnabled && context.read<SessionRepository>() is! GoogleSessionRepository) ...[
               Text(InvestorStrings.of(context).developmentSignInUseA),
-              const SizedBox(height: 12),
+              SizedBox(height: 12),
               TextField(
-                key: const Key('dev-token'),
+                key: Key('dev-token'),
                 controller: _token,
                 obscureText: true,
                 autocorrect: false,
                 enableSuggestions: false,
                 enabled: !busy,
-                decoration: const InputDecoration(labelText: 'Access token'),
+                decoration: InputDecoration(labelText: InvestorStrings.of(context).accessToken),
               ),
-              const SizedBox(height: 12),
+              SizedBox(height: 12),
               ScreenButton(
-                label: 'Continue',
+                label: InvestorStrings.of(context).continueLabel,
                 onPressed: busy ? null : () {
                   context.read<AuthBloc>().add(
                     AuthCredentialSubmitted(_token.text),
@@ -144,10 +144,10 @@ class RegisterPage extends StatelessWidget {
           else ...[
             Text(InvestorStrings.of(context).signInWithGoogleTo),
             if (state is AuthFailure) Text(state.message),
-            ScreenButton(label: 'Continue with Google', onPressed: !_busy(state) && repository is GoogleSessionRepository
+            ScreenButton(label: InvestorStrings.of(context).continueWithGoogle, onPressed: !_busy(state) && repository is GoogleSessionRepository
                 ? () => context.read<AuthBloc>().add(const AuthGoogleRequested()) : null),
           ],
-          ScreenButton(label: 'Cancel registration', onPressed: _busy(state) || (state is AuthRegistrationRequired && state.submitting) ? null : () {
+          ScreenButton(label: InvestorStrings.of(context).cancelRegistration, onPressed: _busy(state) || (state is AuthRegistrationRequired && state.submitting) ? null : () {
             context.read<AuthBloc>().add(const AuthSignOutRequested());
             context.go('/welcome');
           }),
@@ -183,14 +183,14 @@ class _RegistrationFormState extends State<_RegistrationForm> {
         Text(InvestorStrings.of(context).googleIdentityVerifiedCreateYour),
         const SizedBox(height: 16),
         TextFormField(controller: _first, enabled: !busy, maxLength: 100,
-          decoration: const InputDecoration(labelText: 'First name'),
+          decoration: InputDecoration(labelText: InvestorStrings.of(context).firstName),
           validator: (value) => value == null || value.trim().isEmpty ? 'Enter your first name' : null),
         TextFormField(controller: _display, enabled: !busy, maxLength: 200,
-          decoration: const InputDecoration(labelText: 'Display name'),
+          decoration: InputDecoration(labelText: InvestorStrings.of(context).displayName),
           validator: (value) => value == null || value.trim().isEmpty ? 'Enter your display name' : null),
         if (busy) const InvestorLoading(showLabel:false),
         if (widget.state.error != null) Semantics(liveRegion:true,child:Text(widget.state.error!, key: const Key('registration-error'))),
-        ScreenButton(label: 'Create investor account', onPressed: busy ? null : () {
+        ScreenButton(label: InvestorStrings.of(context).createInvestorAccount, onPressed: busy ? null : () {
           if (_form.currentState!.validate()) {
             context.read<AuthBloc>().add(AuthRegistrationSubmitted(firstName: _first.text, displayName: _display.text));
           }

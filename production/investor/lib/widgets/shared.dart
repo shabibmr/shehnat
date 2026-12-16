@@ -112,7 +112,7 @@ class ListingRow extends StatelessWidget {
               if (listing.shareholder.isShareholderListing) Text(InvestorStrings.of(context).shareholderListing),
               if (listing.shareholder.depositWaived) Text(InvestorStrings.of(context).depositWaived),
               FigureRow(
-                label: 'Funding target',
+                label: InvestorStrings.of(context).fundingTarget,
                 cents: listing.fundingTargetCents,
               ),
             ],

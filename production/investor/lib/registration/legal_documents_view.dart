@@ -48,7 +48,7 @@ class _LegalContent extends StatelessWidget {
                 for (final doc in value.items)
                   ExpansionTile(
                     title: Text(doc.title),
-                    subtitle: Text('Revision ${doc.revision} · ${doc.accepted ? "Accepted" : "Not yet accepted"}'),
+                    subtitle: Text(InvestorStrings.of(context).revision3('${doc.revision}', doc.accepted ? "Accepted" : "Not yet accepted")),
                     children: [Padding(padding: const EdgeInsets.all(12), child: SelectableText(doc.body))],
                   ),
                 Text(value.accepted ? 'Current versions accepted on the server.' :

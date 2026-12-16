@@ -51,11 +51,11 @@ class _KycStatusView extends StatelessWidget {
         BlocBuilder<ReadBloc<RegistrationStates>, ReadState<RegistrationStates>>(
           builder: (context, state) => switch (state) {
           ReadLoading<RegistrationStates>() => const InvestorLoading(showLabel:false),
-          ReadFailed<RegistrationStates>() => const InvestorNotice(message:'Unable to load verification status. Sign in again if your session expired.'),
+          ReadFailed<RegistrationStates>() => InvestorNotice(message:InvestorStrings.of(context).unableToLoadVerificationStatus),
           ReadReady<RegistrationStates>(:final value) => Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              StatusLine(label: 'Identity verification: ${registrationStatusLabel(value.party.kycStatus)}'),
+              StatusLine(label: InvestorStrings.of(context).identityVerification(registrationStatusLabel(value.party.kycStatus))),
               if (value.applications.isEmpty) Text(InvestorStrings.of(context).noIdentityApplicationHasBeen),
               for (final item in value.applications) ...[
                 const SizedBox(height: 12),
@@ -71,8 +71,8 @@ class _KycStatusView extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         if(context.watch<AccessBloc>().state.canOpenWalletCommands)
-          ScreenButton(label:'Set up verified bank accounts',onPressed:()=>context.push('/profile/bank-accounts')),
-        ScreenButton(label: 'Refresh status', onPressed: () {
+          ScreenButton(label:InvestorStrings.of(context).setUpVerifiedBankAccounts,onPressed:()=>context.push('/profile/bank-accounts')),
+        ScreenButton(label: InvestorStrings.of(context).refreshStatus, onPressed: () {
           context.read<ReadBloc<RegistrationStates>>().add(const ReadRequested());
           context.read<AccessBloc>().add(const AccessRefreshRequested());
         }),
@@ -98,27 +98,27 @@ class ProfilePage extends StatelessWidget {
         BlocBuilder<AccessBloc,AccessState>(builder:(context,access)=>StatusLine(label:
           access is AccessReady?'Identity verification: ${registrationStatusLabel(access.party.kycStatus)}':
           access is AccessLoading?'Loading verification status':'Verification status unavailable')),
-        ScreenButton(label:'Refresh verification',onPressed:()=>context.read<AccessBloc>().add(const AccessRefreshRequested())),
+        ScreenButton(label:InvestorStrings.of(context).refreshVerification,onPressed:()=>context.read<AccessBloc>().add(const AccessRefreshRequested())),
         const ProfileDetails(),
         if(context.watch<AccessBloc>().state.canOpenWalletCommands)
-          ScreenButton(label:'Bank accounts',onPressed:()=>context.push('/profile/bank-accounts')),
-        ScreenButton(label:'Notifications',onPressed:()=>context.push('/profile/notifications')),
+          ScreenButton(label:InvestorStrings.of(context).bankAccounts,onPressed:()=>context.push('/profile/bank-accounts')),
+        ScreenButton(label:InvestorStrings.of(context).notifications,onPressed:()=>context.push('/profile/notifications')),
         const SizedBox(height: 12),
         ScreenButton(
-          label: 'KYC documents',
+          label: InvestorStrings.of(context).kycDocuments,
           onPressed: () => context.push('/kyc'),
         ),
         ScreenButton(
-          label: 'KYC status',
+          label: InvestorStrings.of(context).kycStatus,
           onPressed: () => context.push('/kyc/status'),
         ),
         if (equityAccess)
           ScreenButton(
-            label: 'Equity dashboard',
+            label: InvestorStrings.of(context).equityDashboard,
             onPressed: () => context.push('/profile/equity'),
           ),
         ScreenButton(
-          label: 'Sign out',
+          label: InvestorStrings.of(context).signOut,
           onPressed: () => BlocProvider.of<AuthBloc>(context).add(
             const AuthSignOutRequested(),
           ),

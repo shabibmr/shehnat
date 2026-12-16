@@ -45,17 +45,17 @@ class _BankHistoryPanelState extends State<BankHistoryPanel> {
             return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
               Text(InvestorStrings.of(context).recordedReviewEventsIncludingRemoved),
               if(state is ReadLoading<BankHistoryPage>)const InvestorLoading(showLabel:false),
-              if(state is ReadFailed<BankHistoryPage>)const InvestorNotice(message:'Unable to load account history. Refresh to try again.'),
+              if(state is ReadFailed<BankHistoryPage>)InvestorNotice(message:InvestorStrings.of(context).unableToLoadAccountHistory),
               if(state is ReadReady<BankHistoryPage>)...[
                 if(state.value.items.isEmpty)Text(InvestorStrings.of(context).noRecordedAccountHistory),
                 for(final row in state.value.items)ListTile(
                   title:Text(row.event.label),
-                  subtitle:Text('${row.currentBankName} · ${row.currentLastFour??'Suffix unavailable'} · ${row.currentlyActive?'Active account':'Inactive account'}\n${row.event.recordedAt} · version ${row.event.version}')),
-                if(state.pageError!=null)const InvestorNotice(message:'Unable to load older events. Retry or refresh.'),
-                if(state.value.nextCursor!=null)ScreenButton(label:'Load older account events',
+                  subtitle:Text(InvestorStrings.of(context).nVersion(row.currentBankName, row.currentLastFour??'Suffix unavailable', row.currentlyActive?'Active account':'Inactive account', row.event.recordedAt, '${row.event.version}'))),
+                if(state.pageError!=null)InvestorNotice(message:InvestorStrings.of(context).unableToLoadOlderEvents),
+                if(state.value.nextCursor!=null)ScreenButton(label:InvestorStrings.of(context).loadOlderAccountEvents,
                   onPressed:state.loadingMore?null:()=>bloc.add(const ReadMoreRequested())),
               ],
-              ScreenButton(label:'Refresh account history',onPressed:()=>bloc.add(const ReadRequested())),
+              ScreenButton(label:InvestorStrings.of(context).refreshAccountHistory,onPressed:()=>bloc.add(const ReadRequested())),
             ]);
           },
         ),

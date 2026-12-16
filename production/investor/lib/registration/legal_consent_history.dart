@@ -90,7 +90,7 @@ class LegalConsentHistoryView extends StatelessWidget {
               for(final receipt in value.items)
                 ExpansionTile(title:Text(copy.consentReceiptTitle(receipt.code,'${receipt.revision}')),
                   subtitle:Text(copy.consentAccepted(formatUtcInstant(context,receipt.acceptedAt))),
-                  children:[SelectableText('Document ID: ${receipt.documentId}\nReceipt ID: ${receipt.id}\nLocale: ${receipt.locale}\nContent hash: ${receipt.contentHash}')]),
+                  children:[SelectableText(InvestorStrings.of(context).documentIdNreceiptIdNlocale(receipt.documentId, receipt.id, receipt.locale, receipt.contentHash))]),
               if(pageError!=null)InvestorNotice(message:copy.consentHistoryMoreFailed),
               if(loadingMore)const InvestorLoading(more:true,showLabel:false),
               if(value.nextBefore!=null)TextButton(onPressed:loadingMore?null:()=>context.read<ReadBloc<LegalConsentHistory>>().add(const ReadMoreRequested()),child:Text(copy.consentHistoryLoadMore)),
