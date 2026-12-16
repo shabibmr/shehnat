@@ -130,7 +130,7 @@ class _KycFormState extends State<_KycForm> {
           Text(InvestorStrings.of(context).acknowledgedApplicationVersion('${app.version+1}')),
           Text(InvestorStrings.of(context).submissionIsNotApprovalRefresh),
         ],
-        if(app!=null)Text(InvestorStrings.of(context).status2(state.confirmed?'Submitted':registrationStatusLabel(app.status))),
+        if(app!=null)Text(InvestorStrings.of(context).status2(state.confirmed?InvestorStrings.of(context).submitted:registrationStatusLabel(app.status))),
         if(app?.decisionReason!=null)Text(app!.decisionReason!),
         if(app!=null&&!state.requiresReload&&!state.busy)
           KycReviewComments(key:ValueKey((widget.api,app.id,app.version)),api:widget.api,
@@ -156,10 +156,10 @@ class _KycFormState extends State<_KycForm> {
           _field('postalCode','Postal code (optional)',editable),
           _field('occupation','Occupation',editable),_field('sourceOfFunds','Source of funds',editable),
           DropdownButtonFormField<String>(key:ValueKey(('idType',_prefilledApplication)),initialValue:_idType,decoration:InputDecoration(labelText:InvestorStrings.of(context).identityDocumentType),
-            items:const {'passport':'Passport','national_id':'National ID','drivers_licence':'Driving licence','residence_permit':'Residence permit'}.entries.map((e)=>DropdownMenuItem(value:e.key,child:Text(e.value))).toList(),
+            items:{'passport':'Passport','national_id':'National ID','drivers_licence':'Driving licence','residence_permit':'Residence permit'}.entries.map((e)=>DropdownMenuItem(value:e.key,child:Text(e.value))).toList(),
             onChanged:editable?(v)=>setState(()=>_idType=v):null,isExpanded:true),
-          const SizedBox(height:12),_field('idNumber','Identification number',editable),
-          for(final entry in const {'photo_id':'Photo identification','proof_of_address':'Proof of address'}.entries)...[
+          SizedBox(height:12),_field('idNumber','Identification number',editable),
+          for(final entry in {'photo_id':'Photo identification','proof_of_address':'Proof of address'}.entries)...[
             if(state.evidence[entry.key]!=null)Text(InvestorStrings.of(context).scanned(entry.value, state.evidence[entry.key]!.filename)),
             for(final item in snapshot.recovered.where((e)=>e.type==entry.key))
               ScreenButton(label:InvestorStrings.of(context).reuse(item.filename),onPressed:editable?()=>context.read<KycBloc>().add(KycRecover(item.versionId)):null),
@@ -168,7 +168,7 @@ class _KycFormState extends State<_KycForm> {
           if(snapshot.legal.ready)...[
             for(final doc in snapshot.legal.items)...[
               ExpansionTile(title:Text(doc.title),subtitle:Text(InvestorStrings.of(context).revision2('${doc.revision}')),
-                children:[Padding(padding:const EdgeInsets.all(12),child:SelectableText(doc.body))]),
+                children:[Padding(padding:EdgeInsets.all(12),child:SelectableText(doc.body))]),
               CheckboxListTile(title:Text(InvestorStrings.of(context).iAcceptRevision(doc.title, '${doc.revision}')),
                 value:state.accepted.contains(doc.id),onChanged:editable?(v)=>context.read<KycBloc>().add(KycConsentChanged(doc.id,v??false)):null),
             ],
@@ -179,10 +179,10 @@ class _KycFormState extends State<_KycForm> {
         if(snapshot!=null&&review!=null&&app?.canSubmit==true&&!state.confirmed)...[
           ShehnatHeading(InvestorStrings.of(context).reviewYourApplication),
           Text(InvestorStrings.of(context).verifyAllDetailsEvidenceAnd),
-          for(final entry in const {
-            'firstName':'First name','lastName':'Last name','dateOfBirth':'Date of birth','mobile':'Mobile number',
-            'line1':'Address line 1','line2':'Address line 2','city':'City','region':'Region',
-            'postalCode':'Postal code','occupation':'Occupation','sourceOfFunds':'Source of funds','idNumber':'Identification number'
+          for(final entry in {
+            'firstName':InvestorStrings.of(context).firstName,'lastName':InvestorStrings.of(context).lastName,'dateOfBirth':InvestorStrings.of(context).dateOfBirth,'mobile':InvestorStrings.of(context).mobileNumber,
+            'line1':InvestorStrings.of(context).addressLine,'line2':InvestorStrings.of(context).addressLine2,'city':InvestorStrings.of(context).city,'region':InvestorStrings.of(context).region,
+            'postalCode':InvestorStrings.of(context).postalCode,'occupation':InvestorStrings.of(context).occupation,'sourceOfFunds':InvestorStrings.of(context).sourceOfFunds,'idNumber':InvestorStrings.of(context).identificationNumber
           }.entries)
             Text('${entry.value}: ${review.value(entry.key).isEmpty?"Not provided":review.value(entry.key)}'),
           Text(InvestorStrings.of(context).nationality(countries.firstWhere((c)=>c.id==review.nationality).name)),

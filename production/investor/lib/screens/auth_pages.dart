@@ -187,7 +187,7 @@ class _RegistrationFormState extends State<_RegistrationForm> {
           validator: (value) => value == null || value.trim().isEmpty ? 'Enter your first name' : null),
         TextFormField(controller: _display, enabled: !busy, maxLength: 200,
           decoration: InputDecoration(labelText: InvestorStrings.of(context).displayName),
-          validator: (value) => value == null || value.trim().isEmpty ? 'Enter your display name' : null),
+          validator: (value) => value == null || value.trim().isEmpty ? InvestorStrings.of(context).enterYourDisplayName : null),
         if (busy) const InvestorLoading(showLabel:false),
         if (widget.state.error != null) Semantics(liveRegion:true,child:Text(widget.state.error!, key: const Key('registration-error'))),
         ScreenButton(label: InvestorStrings.of(context).createInvestorAccount, onPressed: busy ? null : () {

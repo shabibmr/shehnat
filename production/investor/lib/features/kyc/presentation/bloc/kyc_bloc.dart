@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shehnat_investor/api/api_client.dart';
 import '../../data/kyc_repository.dart';
@@ -137,7 +138,7 @@ final class KycBloc extends Bloc<KycEvent,KycState> {
         error:code=='legal_version_changed'?'Legal documents changed. Refresh and accept the current versions.':
         event is KycSubmit?'Submission could not be confirmed. Refresh application status before retrying.':
         event is KycUpload?'Upload was not confirmed. Refresh verification status to recover scanned evidence before retrying.':
-        'Unable to load or create verification. Refresh before retrying.'));
+        const InvestorStrings().unableToLoadOrCreate));
     } finally { if(event is! KycConsentChanged) _queued=false; }
   }
 }

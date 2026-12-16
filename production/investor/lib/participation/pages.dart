@@ -122,9 +122,10 @@ class _ShareholderTerms extends StatelessWidget {
       ],
       if (terms.shareholderShareBps != null && terms.reserveShareBps != null)
         Text(
-          'Shareholder / Reserve split of treasury profit · '
-          '${_bpsPercent(terms.shareholderShareBps!)} / '
-          '${_bpsPercent(terms.reserveShareBps!)}',
+          InvestorStrings.of(context).shareholderReserveSplit(
+            _bpsPercent(terms.shareholderShareBps!),
+            _bpsPercent(terms.reserveShareBps!),
+          ),
         ),
     ],
   );
@@ -209,7 +210,7 @@ class HomePage extends StatelessWidget {
                 label: InvestorStrings.of(c).availableWalletBalance,
                 cents: w.walletBalanceCents,
                 currency: w.currency,
-                source: 'Internal wallet ledger',
+                source: InvestorStrings.of(c).internalWalletLedger,
                 signature: true,
               ),
               Text(InvestorStrings.of(c).withdrawalHoldsUsd(_amount(w.withdrawalHoldCents))),
@@ -242,9 +243,9 @@ class HomePage extends StatelessWidget {
             return ShehnatPanel(
               title: summary == null
                   ? (p.hasMore
-                        ? 'Portfolio · loaded page'
-                        : 'Portfolio · loaded records')
-                  : 'Portfolio summary',
+                        ? InvestorStrings.of(c).portfolioLoadedPage
+                        : InvestorStrings.of(c).portfolioLoadedRecords)
+                  : InvestorStrings.of(c).portfolioSummary,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -475,19 +476,19 @@ class _DiscoveryViewState extends State<_DiscoveryView> {
                     onChanged: (v) => change(query: v),
                   ),
                   filter(
-                    'Category',
+                    InvestorStrings.of(context).category,
                     options.categories,
                     filters.category,
                     (v) => change(category: v),
                   ),
                   filter(
-                    'Origin country',
+                    InvestorStrings.of(context).originCountry,
                     options.countries,
                     filters.origin,
                     (v) => change(origin: v),
                   ),
                   filter(
-                    'Destination country',
+                    InvestorStrings.of(context).destinationCountry,
                     options.countries,
                     filters.destination,
                     (v) => change(destination: v),
@@ -519,9 +520,9 @@ class _DiscoveryViewState extends State<_DiscoveryView> {
               if (data.listings.isEmpty)
                 ShehnatEmptyState(
                   title: filters == allOpportunities
-                      ? 'No opportunities available'
-                      : 'No matching opportunities',
-                  body: 'Refresh or change your filters.',
+                      ? InvestorStrings.of(context).noOpportunitiesAvailable
+                      : InvestorStrings.of(context).noMatchingOpportunities,
+                  body: InvestorStrings.of(context).refreshOrChangeYourFilters,
                 ),
               for (final item in data.listings) _ListingTile(item),
               if (state.pageFailed)
@@ -575,12 +576,12 @@ class ShipmentDetailPage extends StatelessWidget {
                 Text(
                   d.status == 'live' &&
                           BigInt.parse(d.remainingCents) > BigInt.zero
-                      ? 'Funding open'
-                      : 'Funding unavailable',
+                      ? InvestorStrings.of(c).fundingOpen
+                      : InvestorStrings.of(c).fundingUnavailable,
                 ),
-                _line(c, 'Funding target', d.listing.fundingTargetCents),
-                _line(c, 'Funds raised', d.raisedCents),
-                _line(c, 'Remaining funding', d.remainingCents),
+                _line(c, InvestorStrings.of(c).fundingTarget, d.listing.fundingTargetCents),
+                _line(c, InvestorStrings.of(c).fundsRaised, d.raisedCents),
+                _line(c, InvestorStrings.of(c).remainingFunding, d.remainingCents),
               ],
             ),
           ),
@@ -591,7 +592,7 @@ class ShipmentDetailPage extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _line(c,
-                  'Minimum participation',
+                  InvestorStrings.of(c).minimumParticipation,
                   d.listing.minimumInvestmentCents,
                 ),
                 Text(
@@ -905,15 +906,15 @@ class _InvestState extends State<_InvestForm> {
                     ShehnatCallout(
                       lead: InvestorStrings.of(context).savedRequest,
                       message: pinned == null
-                          ? 'Legacy request: recovery only; no new contribution can be posted.'
-                          : 'Original reviewed revision: ${pinned.listingVersionId}, ${pinned.ruleCode} revision ${pinned.ruleRevision}. Current details below may differ; retry uses only the saved request.',
+                          ? InvestorStrings.of(context).legacyRequestRecoveryOnlyNo
+                          : InvestorStrings.of(context).originalReviewedRevisionRevisionCurrent(pinned.listingVersionId, pinned.ruleCode, '${pinned.ruleRevision}'),
                     ),
                   ShehnatPanel(
                     title: InvestorStrings.of(context).reviewYourContribution,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        ShehnatHeading('Participation amount · USD ${_amount(reviewAmount)}'),
+                        ShehnatHeading(InvestorStrings.of(context).participationAmountUsd2(_amount(reviewAmount))),
                         const SizedBox(height: 12),
                         Text(InvestorStrings.of(c).walletDebitUsd(_amount(reviewAmount))),
                         const SizedBox(height: 12),
@@ -1204,8 +1205,8 @@ class InvestmentDetailPage extends StatelessWidget {
                   cents: h.contributedCents,
                   currency: 'USD',
                   asOf: h.lastContributionAt,
-                  timestampLabel: 'Last contribution',
-                  source: 'Your recorded contributions',
+                  timestampLabel: InvestorStrings.of(c).lastContribution,
+                  source: InvestorStrings.of(c).yourRecordedContributions,
                   signature: true,
                 ),
                 _gap,
@@ -1213,7 +1214,7 @@ class InvestmentDetailPage extends StatelessWidget {
                   label: InvestorStrings.of(c).recordedRefunds,
                   cents: h.refundedCents,
                   currency: 'USD',
-                  source: 'Your contribution records',
+                  source: InvestorStrings.of(c).yourContributionRecords,
                 ),
                 Text(InvestorStrings.of(c).shipmentStage('${h.stage}')),
                 _gap,
@@ -1265,8 +1266,8 @@ class InvestmentDetailPage extends StatelessWidget {
               children: [
                 Text(
                   versionId == null
-                      ? 'Current approved listing stage ${progress.stage}'
-                      : 'Holding revision stage ${progress.stage}',
+                      ? InvestorStrings.of(c).currentApprovedListingStage('${progress.stage}')
+                      : InvestorStrings.of(c).holdingRevisionStage('${progress.stage}'),
                 ),
                 ShehnatPanel(
                   title: InvestorStrings.of(c).shipmentSchedule,
@@ -1376,7 +1377,7 @@ class WalletPage extends StatelessWidget {
                 label: InvestorStrings.of(c).availableWalletBalance,
                 cents: w.walletBalanceCents,
                 currency: w.currency,
-                source: 'Internal ledger',
+                source: InvestorStrings.of(c).internalLedger,
                 signature: true,
               ),
               _gap,
@@ -1384,13 +1385,13 @@ class WalletPage extends StatelessWidget {
                 label: InvestorStrings.of(c).withdrawalHold,
                 cents: w.withdrawalHoldCents,
                 currency: w.currency,
-                source: 'Internal ledger',
+                source: InvestorStrings.of(c).internalLedger,
               ),
               InvestorLedgerRow(
                 label: InvestorStrings.of(c).complianceHold,
                 cents: w.complianceHoldCents,
                 currency: w.currency,
-                source: 'Internal ledger',
+                source: InvestorStrings.of(c).internalLedger,
               ),
               if (w.withdrawalRestricted)
                 ShehnatCallout(
@@ -1405,7 +1406,7 @@ class WalletPage extends StatelessWidget {
           message: InvestorStrings.of(c).walletAndEscrowBalancesAre,
         ),
         _gap,
-        ShehnatHeading('Wallet transaction history'),
+        ShehnatHeading(InvestorStrings.of(c).walletTransactionHistory),
         const SizedBox(height: 16),
         WalletStatementView(
           key: ObjectKey(c.watch<FinancialScope>().walletStatement),

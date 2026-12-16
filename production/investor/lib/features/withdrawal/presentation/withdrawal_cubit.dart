@@ -50,8 +50,8 @@ class WithdrawalCubit extends Cubit<WithdrawalState> {
     } catch (error) {
       if(_valid&&generation==_generation){
         emit(WithdrawalState(receipt:receipt,error:receipt==null
-          ?'Unable to load withdrawal information. Refresh before continuing.${safeSupportReference(error)}'
-          :'Request recorded; withdrawal history could not be refreshed. Refresh information to view it.${safeSupportReference(error)}'));
+          ?const InvestorStrings().unableToLoadWithdrawalInformation(safeSupportReference(error))
+          :const InvestorStrings().requestRecordedWithdrawalHistoryCould(safeSupportReference(error))));
       }
     }
   }
@@ -133,7 +133,7 @@ class WithdrawalCubit extends Cubit<WithdrawalState> {
       });
       if(_valid&&state.busy){
         emit(WithdrawalState(data:before.data,intent:intent,
-          error:acquired?'Outcome not confirmed. Refresh access and keep the saved request.':'Another window is resolving this request. Refresh before continuing.'));
+          error:acquired?const InvestorStrings().outcomeNotConfirmedRefreshAccess:const InvestorStrings().anotherWindowIsResolvingThis));
       }
     } catch(error) {
       if(_valid){
@@ -204,14 +204,14 @@ class WithdrawalCubit extends Cubit<WithdrawalState> {
         }
       });
       if(_valid&&state.busy){emit(WithdrawalState(data:data,intent:retained,
-        error:acquired?'Request not dispatched. Refresh access before continuing.':'Another window is resolving a withdrawal. Refresh before continuing.'));}
+        error:acquired?const InvestorStrings().requestNotDispatchedRefreshAccess:const InvestorStrings().anotherWindowIsResolvingA));}
     } catch (error) {
       if(_valid){
         final refusedReplay=retry!=null&&retained!=null&&error is ApiException&&error.status>=400&&error.status<500&&
           const {'withdrawal_rejected','withdrawal_forbidden','financial_execution_disabled','invalid_request'}.contains(error.code);
-        final message=retained==null?'Request was not confirmed. Refresh before trying again.':refusedReplay
-          ?'The server refused this retry. The original outcome remains unresolved. Check the recorded outcome or contact support; do not create another.'
-          :'Result is unresolved. Retry only this saved request; do not create another.';
+        final message=retained==null?const InvestorStrings().requestWasNotConfirmedRefresh:refusedReplay
+          ?const InvestorStrings().theServerRefusedThisRetry
+          :const InvestorStrings().resultIsUnresolvedRetryOnly;
         emit(WithdrawalState(data:data,intent:retained,error:'$message${safeSupportReference(error)}'));
       }
     } finally {_commandInFlight=false;_active.remove(account);}

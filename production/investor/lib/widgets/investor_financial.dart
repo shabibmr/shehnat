@@ -28,7 +28,7 @@ class InvestorLedgerKpi extends StatelessWidget {
   Widget build(BuildContext context){
     final copy=InvestorStrings.of(context);
     return ShehnatKpiCard(label:label,value:usdAmountFromCents(cents),currency:currency,
-      asOf:asOf??copy.timestampUnavailable,source:asOf==null||timestampLabel=='As of'?source:'$source · $timestampLabel: $asOf',
+      asOf:asOf??copy.timestampUnavailable,source:asOf==null||timestampLabel==InvestorStrings.of(context).asOf?source:'$source · $timestampLabel: $asOf',
       signature:signature);
   }
 }

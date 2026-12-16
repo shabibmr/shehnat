@@ -66,11 +66,11 @@ class _WalletStatementViewState extends State<WalletStatementView> {
     }on ApiException catch(error){
       if(!mounted)return;
       setState(()=>_exportError=error.code=='statement_too_large'
-        ?'This period is too large to download in one file.'
-        :'The statement file is not available.${safeSupportReference(error)}');
+        ?InvestorStrings.of(context).thisPeriodIsTooLarge
+        :InvestorStrings.of(context).theStatementFileIsNot(safeSupportReference(error)));
     }catch(_){
       if(!mounted)return;
-      setState(()=>_exportError='The statement file is not available.');
+      setState(()=>_exportError=InvestorStrings.of(context).theStatementFileIsNot2);
     }finally{
       if(mounted)setState(()=>_saving=false);
     }
@@ -225,10 +225,10 @@ class _PostedWalletRow extends StatelessWidget {
   Widget build(BuildContext context) => InvestorLedgerRow(
     label: item.kind.replaceAll('_', ' '),
     cents: item.amountCents,
-    timestampLabel: 'Posted',
+    timestampLabel: InvestorStrings.of(context).posted,
     currency: 'USD',
     asOf: item.postedAt,
-    source: 'Ledger ${item.id}',
+    source: InvestorStrings.of(context).ledger(item.id),
   );
 }
 

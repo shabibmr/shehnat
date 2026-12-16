@@ -28,7 +28,7 @@ class BankAccountsPage extends StatelessWidget {
     final allowed = context.watch<AccessBloc>().state.canOpenWalletCommands;
     final screen = screenById('WAL-04');
     if (session is! AuthAuthenticated || !allowed || !auth.isCurrentSession(session.account)) {
-      return ScaffoldPage(screenId: screen.id, title: screen.title, purpose: 'Verified investor access is required.');
+      return ScaffoldPage(screenId: screen.id, title: screen.title, purpose: InvestorStrings.of(context).verifiedInvestorAccessIsRequired);
     }
     final api = context.watch<InvestorApi>();
     bool current() => auth.isCurrentSession(session.account) && !access.isClosed && access.state.canOpenWalletCommands;
@@ -54,10 +54,10 @@ class BankAccountsPage extends StatelessWidget {
                         ListTile(
                           title: Text(account.bankName),
                           subtitle: Text([
-                            account.lastFour == null ? 'Account suffix unavailable' : '•••• ${account.lastFour}',
+                            account.lastFour == null ? InvestorStrings.of(context).accountSuffixUnavailable : '•••• ${account.lastFour}',
                             account.statusLabel,
                             if(account.bankBranch!=null) account.bankBranch!,
-                            if(account.isDefault==true) 'Default bank',
+                            if(account.isDefault==true) InvestorStrings.of(context).defaultBank,
                             if (account.status == 'rejected' || account.status == 'returned') ?account.decisionReason,
                           ].join(' · ')),
                           trailing: IconButton(
@@ -147,7 +147,7 @@ class _AddAccountFormState extends State<_AddAccountForm> {
       ]);
       if (file != null && mounted) setState(() => _proof = file);
     } catch (_) {
-      if (mounted) setState(() => _error = 'Unable to choose the proof document. Try again.');
+      if (mounted) setState(() => _error = InvestorStrings.of(context).unableToChooseTheProof);
     } finally {
       if (mounted) setState(() => _preparing = false);
     }
@@ -162,7 +162,7 @@ class _AddAccountFormState extends State<_AddAccountForm> {
     if (country == null || !widget.countries.any((c) => c.id == country) ||
         proof == null || [bank, holder, swift].any((v) => v.trim().isEmpty) ||
         (iban.trim().isEmpty && number.trim().isEmpty)) {
-      setState(() => _error = 'Fill in the country, bank, holder, SWIFT/BIC, an IBAN or account number, and attach proof.');
+      setState(() => _error = InvestorStrings.of(context).fillInTheCountryBank);
       return;
     }
     final cubit = context.read<BankAccountsCubit>();
@@ -172,13 +172,13 @@ class _AddAccountFormState extends State<_AddAccountForm> {
       final length = await proof.length();
       if (!const {'pdf', 'jpg', 'jpeg', 'png'}.contains(extension) ||
           proof.name.length > 200 || length <= 0 || length > 5 * 1024 * 1024) {
-        if (mounted) setState(() => _error = 'Choose a PDF, JPEG or PNG file up to 5 MiB.');
+        if (mounted) setState(() => _error = InvestorStrings.of(context).chooseAPdfJpegOr);
         return;
       }
       final bytes = await proof.readAsBytes();
       if (!mounted || cubit.isClosed || widget.busy) return;
       if (bytes.isEmpty || bytes.length > 5 * 1024 * 1024 || bytes.length != length) {
-        setState(() => _error = 'The proof file changed or could not be read. Choose it again.');
+        setState(() => _error = InvestorStrings.of(context).theProofFileChangedOr);
         return;
       }
       final accepted = await cubit.add(NewBankAccount(
@@ -192,7 +192,7 @@ class _AddAccountFormState extends State<_AddAccountForm> {
         setState(() { _country = null; _proof = null; });
       }
     } catch (_) {
-      if (mounted) setState(() => _error = 'Unable to read the proof document. Choose it again.');
+      if (mounted) setState(() => _error = InvestorStrings.of(context).unableToReadTheProof);
     } finally {
       if (mounted) setState(() => _preparing = false);
     }

@@ -44,9 +44,9 @@ final class ProfileBloc extends Bloc<ProfileEvent,ProfileState> {
       if(!isCurrent()||emit.isDone)return;
       final conflict=error is ApiException&&error.code=='stale_version';
       emit(ProfileState(requiresReload:true,message:conflict?
-        'Your profile changed. Refresh and review the latest details before saving.':
-        event is ProfileDisplayNameSaved?'Update could not be confirmed. Refresh before retrying.':
-        'Unable to load profile. Refresh to retry.'));
+        const InvestorStrings().yourProfileChangedRefreshAnd:
+        event is ProfileDisplayNameSaved?const InvestorStrings().updateCouldNotBeConfirmed:
+        const InvestorStrings().unableToLoadProfileRefresh));
     }finally{_queued=false;}
   }
 }

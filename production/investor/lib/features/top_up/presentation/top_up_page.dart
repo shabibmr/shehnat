@@ -39,7 +39,7 @@ class AddFundsPage extends StatelessWidget {
       return ScaffoldPage(
         screenId: 'WAL-02',
         title: InvestorStrings.of(context).addFunds,
-        purpose: 'Verified investor access is required.',
+        purpose: InvestorStrings.of(context).verifiedInvestorAccessIsRequired,
       );
     }
     final api = context.watch<InvestorApi>();
@@ -91,7 +91,7 @@ class _TopUpView extends StatelessWidget {
   Widget build(BuildContext context) => ScaffoldPage(
     screenId: 'WAL-02',
     title: InvestorStrings.of(context).addFunds,
-    purpose: 'A transfer request does not credit the wallet.',
+    purpose: InvestorStrings.of(context).aTransferRequestDoesNot,
     children: current()
         ? [
             BlocListener<ReadBloc<TopUpHistory>, ReadState<TopUpHistory>>(

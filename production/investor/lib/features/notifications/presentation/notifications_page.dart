@@ -16,7 +16,7 @@ class NotificationsPage extends StatelessWidget {
     final api=context.watch<InvestorApi>();
     final auth=context.read<AuthBloc>();
     final session=auth.state;
-    if(session is! AuthAuthenticated)return ScaffoldPage(screenId:'PROF-NOTIF',title:InvestorStrings.of(context).notifications,purpose:'Sign in to continue.');
+    if(session is! AuthAuthenticated)return ScaffoldPage(screenId:'PROF-NOTIF',title:InvestorStrings.of(context).notifications,purpose:InvestorStrings.of(context).signInToContinue);
     return BlocProvider<InboxCubit>(
       key:ObjectKey(api),
       create:(_)=>InboxCubit(api,current:()=>auth.isCurrentSession(session.account))..refresh(),
@@ -32,7 +32,7 @@ class _InboxView extends StatelessWidget {
     builder:(context,state){
       final cubit=context.read<InboxCubit>();
       return ScaffoldPage(screenId:'PROF-NOTIF',title:InvestorStrings.of(context).notifications,
-        purpose:'Your delivered in-app account notices.',
+        purpose:InvestorStrings.of(context).yourDeliveredInAppAccount,
         children:[
           Semantics(liveRegion:true,child:Text(InvestorStrings.of(context).unread(state.unreadCount))),
           SwitchListTile(title:Text(InvestorStrings.of(context).unreadOnly),value:state.unreadOnly,

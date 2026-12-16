@@ -171,8 +171,8 @@ class TopUpCubit extends Cubit<TopUpState> {
           receipt: receipt,
           submissionUnconfirmed: true,
           message: creating
-              ? 'The transfer reference was not confirmed. Refresh history before trying again.'
-              : 'The proof was not confirmed. Refresh history before uploading again.',
+              ? const InvestorStrings().theTransferReferenceWasNot
+              : const InvestorStrings().theProofWasNotConfirmed,
         ),
       );
       return;
@@ -190,25 +190,25 @@ class TopUpCubit extends Cubit<TopUpState> {
     if (error is ApiException) {
       return switch (error.code) {
         'instructions_unavailable' =>
-          'Transfer instructions are not available. Do not send money.',
-        'financial_execution_disabled' => 'Bank transfers are not available.',
+          const InvestorStrings().transferInstructionsAreNotAvailable,
+        'financial_execution_disabled' => const InvestorStrings().bankTransfersAreNotAvailable,
         'party_not_eligible' ||
         'party_restricted' ||
         'bank_country_restricted' =>
-          'This account cannot request a transfer right now.',
+          const InvestorStrings().thisAccountCannotRequestA,
         'proof_already_uploaded' =>
-          'Proof is already with staff. Refresh history.',
+          const InvestorStrings().proofIsAlreadyWithStaff,
         'funding_request_closed' =>
-          'This request is already with staff. Refresh history.',
-        'stale_funding_request' => 'This request does not match the earlier amount. Refresh history before trying again.',
+          const InvestorStrings().thisRequestIsAlreadyWith,
+        'stale_funding_request' => const InvestorStrings().thisRequestDoesNotMatch,
         _ =>
           creating
-              ? 'The transfer reference was not created. Check the amount and try again.'
-              : 'The proof was not accepted. Check the file and try again.',
+              ? const InvestorStrings().theTransferReferenceWasNot2
+              : const InvestorStrings().theProofWasNotAccepted,
       };
     }
     return creating
-        ? 'The transfer reference was not created. Check the amount and try again.'
-        : 'The proof was not accepted. Check the file and try again.';
+        ? const InvestorStrings().theTransferReferenceWasNot2
+        : const InvestorStrings().theProofWasNotAccepted;
   }
 }

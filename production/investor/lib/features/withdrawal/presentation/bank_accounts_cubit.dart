@@ -23,19 +23,19 @@ class BankAccountsState {
   final bool busy, loadFailed, submissionUnconfirmed;
 }
 
-const _messages = {
-  'invalid_bank_names': 'Enter the bank and account holder names, up to 200 characters each.',
-  'iban_country_mismatch': 'The IBAN country does not match the selected bank country.',
-  'fresh_bank_proof_required': 'Choose fresh supporting proof before submitting again.',
-  'invalid_iban': 'The IBAN is not valid. Check it against your statement.',
-  'invalid_account_number': 'The account number is not valid.',
-  'account_number_or_iban_required': 'Enter an IBAN or an account number.',
-  'invalid_swift_code': 'The SWIFT/BIC code is not valid.',
-  'bank_country_restricted': 'Accounts in this country cannot be accepted.',
-  'invalid_bank_proof': 'The proof document could not be used. Choose it again.',
-  'bank_account_exists': 'This account is already on your list.',
-  'withdrawal_open': 'This account has an open withdrawal and cannot be removed yet.',
-  'stale_bank_account': 'This account changed. The list has been refreshed.',
+final _messages = {
+  'invalid_bank_names': InvestorStrings().enterTheBankAndAccount,
+  'iban_country_mismatch': InvestorStrings().theIbanCountryDoesNot,
+  'fresh_bank_proof_required': InvestorStrings().chooseFreshSupportingProofBefore,
+  'invalid_iban': InvestorStrings().theIbanIsNotValid,
+  'invalid_account_number': InvestorStrings().theAccountNumberIsNot,
+  'account_number_or_iban_required': InvestorStrings().enterAnIbanOrAn,
+  'invalid_swift_code': InvestorStrings().theSwiftBicCodeIs,
+  'bank_country_restricted': InvestorStrings().accountsInThisCountryCannot,
+  'invalid_bank_proof': InvestorStrings().theProofDocumentCouldNot,
+  'bank_account_exists': InvestorStrings().thisAccountIsAlreadyOn,
+  'withdrawal_open': InvestorStrings().thisAccountHasAnOpen,
+  'stale_bank_account': const InvestorStrings().thisAccountChangedTheList,
 };
 
 class BankAccountsCubit extends Cubit<BankAccountsState> {
@@ -89,7 +89,7 @@ class BankAccountsCubit extends Cubit<BankAccountsState> {
             (id: c['id'] as String, name: c['name'] as String),
         ],
         busy: false,
-        message: message ?? (recovery ? 'Bank accounts refreshed. Review the list before submitting another account.' : null),
+        message: message ?? (recovery ? const InvestorStrings().bankAccountsRefreshedReviewThe : null),
       ));
     } catch (_) {
       if (!isClosed) emit(BankAccountsState(busy: false, loadFailed: true, submissionUnconfirmed: recovery));
@@ -172,8 +172,8 @@ class BankAccountsCubit extends Cubit<BankAccountsState> {
                 'invalid_bank_proof', 'party_not_eligible', 'bank_account_exists', 'iban_country_mismatch', 'fresh_bank_proof_required'}.contains(error.code);
           final uncertain = dispatched && !refused;
           emit(_with(busy: false, submissionUnconfirmed: uncertain,
-            message: uncertain ? 'The account was not confirmed. Refresh bank accounts and review the list before submitting again.'
-                : _describe(error, 'The account was not confirmed. Check the list, then try again.')));
+            message: uncertain ? const InvestorStrings().theAccountWasNotConfirmed
+                : _describe(error, const InvestorStrings().theAccountWasNotConfirmed2)));
         }
       }
       return false;
@@ -204,7 +204,7 @@ class BankAccountsCubit extends Cubit<BankAccountsState> {
       await _reload(message:InvestorStrings().defaultBankPreferenceUpdated);
     } catch(error) {
       if (!isClosed && isCurrent()) {
-        await _reload(message:_describe(error,'Default preference was not confirmed. Review the refreshed list.'));
+        await _reload(message:_describe(error,const InvestorStrings().defaultPreferenceWasNotConfirmed));
       } else if (!isClosed) {
         emit(const BankAccountsState(busy:false,loadFailed:true));
       }
@@ -232,7 +232,7 @@ class BankAccountsCubit extends Cubit<BankAccountsState> {
       await _reload(message: InvestorStrings().accountRemoved);
     } catch (error) {
       if (_allowed) {
-        await _reload(message: _describe(error, 'The removal was not confirmed. Check the list.'));
+        await _reload(message: _describe(error, const InvestorStrings().theRemovalWasNotConfirmed));
       } else if (!isClosed) {
         emit(const BankAccountsState(busy: false, loadFailed: true));
       }

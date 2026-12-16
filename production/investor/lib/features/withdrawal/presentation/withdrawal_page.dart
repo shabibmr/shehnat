@@ -22,7 +22,7 @@ class WithdrawPage extends StatelessWidget {
     final auth=context.read<AuthBloc>();
     final access=context.read<AccessBloc>();
     final session=auth.state;
-    if(session is! AuthAuthenticated)return ScaffoldPage(screenId:'WAL-05',title:InvestorStrings.of(context).withdraw,purpose:'Sign in to continue.');
+    if(session is! AuthAuthenticated)return ScaffoldPage(screenId:'WAL-05',title:InvestorStrings.of(context).withdraw,purpose:InvestorStrings.of(context).signInToContinue);
     return BlocProvider<WithdrawalCubit>(
       key:ObjectKey(api),
       create:(_)=>WithdrawalCubit(api,session.account.accountId,const SecureWithdrawalStore(),
@@ -73,7 +73,7 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
           data?.options.banks.where((b)=>b.id==_bank?.id&&b.version==_bank?.version).firstOrNull;
         final canRequest=data!=null&&data.canRequest&&context.watch<AccessBloc>().state.canOpenWalletCommands;
         return ScaffoldPage(screenId:'WAL-05',title:InvestorStrings.of(context).withdraw,
-          purpose:'Request an internal withdrawal hold. Approval is not an external payment.',
+          purpose:InvestorStrings.of(context).requestAnInternalWithdrawalHold,
           children:[
             if(state.busy)const InvestorLoading(showLabel:false),
             if(state.error!=null)InvestorNotice(message:state.error!),
