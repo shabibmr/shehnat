@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/features/portfolio/presentation/recorded_investment_journey.dart';
 import 'package:shehnat_investor/features/portfolio/presentation/holding_filter.dart';
 import 'package:shehnat_investor/features/portfolio/presentation/portfolio_overview.dart';
 import 'package:shehnat_investor/features/portfolio/presentation/posted_statement.dart';
@@ -1419,17 +1420,11 @@ class PortfolioPage extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              InvestorStrings.of(c).contributedUsd(_amount(h.contributedCents)),
-                            ),
-                            Text(
-                              InvestorStrings.of(c)
-                                  .portfolioRefunded(_amount(h.refundedCents)),
-                            ),
-                            Text(
-                              InvestorStrings.of(c)
-                                  .portfolioNet(_amount(h.netContributedCents)),
-                            ),
+                            PortfolioRecordedFact(InvestorStrings.of(c).contributedUsd(_amount(h.contributedCents)),),
+                            PortfolioRecordedFact(InvestorStrings.of(c)
+                                  .portfolioRefunded(_amount(h.refundedCents)),),
+                            PortfolioRecordedFact(InvestorStrings.of(c)
+                                  .portfolioNet(_amount(h.netContributedCents)),),
                             const SizedBox(height: 8),
                             Text(InvestorStrings.of(c).listingStatus(h.status)),
                             Text(InvestorStrings.of(c).shipmentStage('${h.stage}')),
@@ -1590,6 +1585,11 @@ class InvestmentDetailPage extends StatelessWidget {
                   currency: 'USD',
                   source: InvestorStrings.of(c).yourContributionRecords,
                 ),
+                PortfolioRecordedFact(
+                  InvestorStrings.of(c).portfolioNet(_amount(h.netContributedCents)),
+                  emphasis: true,
+                ),
+                Text(InvestorStrings.of(c).listingStatus(h.status)),
                 Text(InvestorStrings.of(c).shipmentStage('${h.stage}')),
                 _gap,
                 if (json.hasMore)
@@ -1678,12 +1678,8 @@ class InvestmentDetailPage extends StatelessWidget {
                     ],
                   ),
                 ),
-                Text(
-                  InvestorStrings.of(c).recordedPaidExpensesUsd(_amount(progress.paidExpenseCents)),
-                ),
-                Text(
-                  InvestorStrings.of(c).recordedReceivedSalesUsd(_amount(progress.receivedSaleCents)),
-                ),
+                PortfolioRecordedFact(InvestorStrings.of(c).recordedPaidExpensesUsd(_amount(progress.paidExpenseCents)),),
+                PortfolioRecordedFact(InvestorStrings.of(c).recordedReceivedSalesUsd(_amount(progress.receivedSaleCents)),),
                 ShehnatCallout(
                   message: InvestorStrings.of(c).shipmentWideOperationalAmountsAre,
                 ),
@@ -1706,17 +1702,9 @@ class InvestmentDetailPage extends StatelessWidget {
                           Text(
                             InvestorStrings.of(c).plannedStartDay('${shipment.plannedStartDays}'),
                           ),
-                          Text(InvestorStrings.of(c).recordedMilestones),
-                          if (shipment.milestones.isEmpty)
-                            Text(InvestorStrings.of(c).noMilestones)
-                          else
-                            for (final milestone in shipment.milestones)
-                              Text(
-                                InvestorStrings.of(c).milestone(
-                                  milestone.stage,
-                                  milestone.recordedAt,
-                                ),
-                              ),
+                          RecordedInvestmentJourney(
+                            milestones: shipment.milestones,
+                          ),
                           ShipmentCollectionView(
                             collection: shipment.collection,
                           ),

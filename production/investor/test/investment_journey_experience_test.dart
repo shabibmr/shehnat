@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'participation_fixtures.dart';
+import 'participation_test.dart' show start, reveal;
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_investor/features/portfolio/presentation/recorded_investment_journey.dart';
 import 'package:shehnat_investor/features/portfolio/presentation/posted_statement.dart';
@@ -101,6 +103,40 @@ void main() {
     )));
     final amount = tester.widget<Text>(find.text('Profit / loss · -\$1.01'));
     expect(amount.textAlign, TextAlign.right);
+  });
+
+  testWidgets('historical investment route renders only recorded shipment milestones',
+      (tester) async {
+    final fixture = InvestorFixture()
+      ..approvedVersion = 'version-2'
+      ..progressScheduleFields = {
+        'shipments': [
+          {
+            'number': 1, 'name': 'Recorded shipment',
+            'plannedStartDays': 0, 'stage': 5,
+            'milestones': [
+              {'stage': 2, 'recordedAt': '2026-12-01T00:00:00Z'},
+            ],
+          },
+          {
+            'number': 2, 'name': 'Historical shipment',
+            'plannedStartDays': 1, 'stage': 1, 'milestones': [],
+          },
+        ],
+      };
+    final router = await start(tester, fixture);
+    router.go('/portfolio/$fixtureListingId?versionId=version-1');
+    await tester.pumpAndSettle();
+    expect(find.text('Holding revision: version-1', findRichText: true), findsOneWidget);
+    expect(find.text('Holding revision: version-2', findRichText: true), findsNothing);
+    expect(find.text('Contributions after refunds · \$50.00'), findsOneWidget);
+    await reveal(tester, find.text('Stage 2 recorded 2026-12-01T00:00:00Z', findRichText: true));
+    expect(find.byType(RecordedInvestmentJourney), findsNWidgets(2));
+    expect(find.text('Loaded'), findsOneWidget);
+    expect(find.text('Goods purchased'), findsNothing);
+    expect(find.text('Goods sold'), findsNothing);
+    expect(find.text('No milestones recorded for this shipment.'), findsOneWidget);
+    expect(fixture.postedKeys, isEmpty);
   });
 
 }
