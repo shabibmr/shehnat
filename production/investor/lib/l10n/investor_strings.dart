@@ -184,6 +184,32 @@ class InvestorStrings {
       'Find loaded distribution or ledger reference';
   String get equityHistorySort =>
       'Newest posting date first (loaded records only)';
+  String equityDashboardCount(int count, bool more) =>
+      'Posted distributions loaded: $count${more ? '+' : ''}';
+  String equityDashboardAmount(String amount) =>
+      'Loaded posted amount: $amount';
+  String get equityDashboardPartial =>
+      'More posted distributions exist. These figures cover loaded records only, not a total or balance.';
+  String get equityCapitalBalance => 'Capital balance and history';
+  String get equityCapitalTitle => 'Equity capital';
+  String get equityCapitalPurpose => 'The capital recorded for your account.';
+  String get equityCapitalRecordedScope =>
+      'These figures are recorded by Shehnat administration. They are not a ledger balance, valuation, ownership percentage or projected return, and they cannot be changed here.';
+  String equityCapitalBalanceAmount(String amount) =>
+      'Recorded capital balance: $amount';
+  String get equityCapitalNone => 'No capital has been recorded for your account.';
+  String get equityCapitalFailed =>
+      'Unable to verify or load your capital record. Refresh to retry.';
+  String get equityCapitalLoadMore => 'Load more entries';
+  String get equityCapitalRefresh => 'Refresh capital record';
+  String equityCapitalKind(String kind) => switch (kind) {
+        'opening_balance' => 'Opening balance',
+        'contribution' => 'Contribution',
+        'withdrawal' => 'Withdrawal',
+        _ => 'Adjustment',
+      };
+  String equityCapitalEffective(String date) => 'Effective: $date';
+  String equityCapitalReference(String id) => 'Entry: $id';
   String get equityHistoryOrder =>
       'Records are paginated by reference, not posting date.';
   String get unableToLoadCurrentLegal => 'Unable to load current legal documents.';
@@ -351,7 +377,7 @@ class InvestorStrings {
   String get submitForVerification => 'Submit for verification';
   String get withdraw => 'Withdraw';
   String get requestRecorded => 'Request recorded';
-  String referenceStatusNoExternalPayout(String p1, String p2) => 'Reference: $p1 · status: $p2. No external payout confirmed.';
+  String referenceStatusNoExternalPayout(String p1, String p2) => 'Reference: $p1 · status: $p2. No external payout is confirmed, and this screen does not release the hold or complete the ledger.';
   String get savedWithdrawalRequest => 'Saved withdrawal request';
   String bankReferenceResolveThisRequest(String p1, String p2) => '$p1 · bank reference $p2. Resolve this request before creating another.';
   String get checkRecordedOutcome => 'Check recorded outcome';
@@ -819,6 +845,7 @@ class InvestorStrings {
     'PROF-02' => 'Notifications',
     'EQ-01' => 'Equity',
     'EQ-07' => 'Treasury profit',
+    'EQ-04' => 'Equity capital',
     _ => id,
   };
   String screenPurpose(String id) => switch (id) {
@@ -841,8 +868,10 @@ class InvestorStrings {
     'PROF-02' => 'View your notifications and mark them as read.',
     'EQ-01' => 'View the equity information available to your account.',
     'EQ-07' => 'View the Treasury distributions posted to your account.',
+    'EQ-04' => 'View the capital balance and history recorded for your account.',
     _ => '',
   };
+  String get requestCancelledTheWithdrawalHold => 'Request cancelled. The withdrawal hold was released; check the wallet ledger.';
 }
 
 class _InvestorStringsDelegate extends LocalizationsDelegate<InvestorStrings> {

@@ -109,6 +109,11 @@ const equityScreens = <AppScreen>[
     group: ScreenGroup.equity,
   ),
   AppScreen(
+    id: 'EQ-04',
+    path: '/profile/equity/capital',
+    group: ScreenGroup.equity,
+  ),
+  AppScreen(
     id: 'EQ-07',
     path: '/profile/equity/treasury',
     group: ScreenGroup.equity,

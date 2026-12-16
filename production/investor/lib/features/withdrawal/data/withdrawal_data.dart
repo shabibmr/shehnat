@@ -80,6 +80,7 @@ class WithdrawalRecord {
     ('paid','consumed') => payoutJournalId == null ? const InvestorStrings().payoutRecordedAsPaidNo : const InvestorStrings().payoutConfirmedByTheServer,
     ('failed','released') => const InvestorStrings().payoutFailureConfirmedTheWithdrawal,
     ('rejected','released') => const InvestorStrings().requestRejectedTheWithdrawalHold,
+    ('cancelled','released') => const InvestorStrings().requestCancelledTheWithdrawalHold,
     _ => const InvestorStrings().theRecordedStatusAndHold,
   };
 }
@@ -167,7 +168,7 @@ class SecureWithdrawalStore implements WithdrawalStore {
 class WithdrawalReceipt {
   WithdrawalReceipt.fromJson(Map<String,dynamic> json)
     : id=reqString(json,'id'),status=reqString(json,'status'),replayed=reqBool(json,'replayed'),version=reqInt(json,'version') {
-    if(id.isEmpty || version<1 || !const {'pending','review','approved','rejected','processing','paid','failed'}.contains(status)) {
+    if(id.isEmpty || version<1 || !const {'pending','review','approved','rejected','processing','paid','failed','cancelled'}.contains(status)) {
       throw const FormatException('Invalid withdrawal receipt');
     }
   }
