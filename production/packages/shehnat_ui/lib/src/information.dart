@@ -29,15 +29,15 @@ class ShehnatFact extends StatelessWidget {
     final shown = split > 0 ? text.substring(split + separator.length) : text;
     return Semantics(container: true, child: Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(12),
+      padding: emphasis ? const EdgeInsets.all(12) : const EdgeInsets.symmetric(vertical: 4),
       decoration: BoxDecoration(
-        color: background,
-        border: Border.all(color: emphasis ? t.lineStrong : t.line),
+        color: emphasis ? background : null,
+        border: emphasis ? Border.all(color: t.lineStrong) : null,
         borderRadius: BorderRadius.circular(ShehnatRadius.card),
       ),
       child: value != null ? Column(crossAxisAlignment: CrossAxisAlignment.start,
         children: [Text(text, style: theme.bodySmall?.copyWith(color: labelColor)),
-          const SizedBox(height: 4), Text(value!, textDirection: TextDirection.ltr,
+          const SizedBox(height: 4), Text(value!,
             style: (emphasis ? theme.titleLarge : theme.bodyLarge)?.copyWith(
               color: t.ink, fontFeatures: const [FontFeature.tabularFigures()], fontWeight: FontWeight.w600))])
         : Text.rich(TextSpan(children: [

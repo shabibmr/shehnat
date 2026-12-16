@@ -10,11 +10,13 @@ class ScaffoldPage extends StatelessWidget {
     required this.purpose,
     this.children = const [],
     this.illustration,
+    this.layout = InvestorPageLayout.legacy,
   });
 
   final String screenId;
   final String title;
   final String purpose;
+  final InvestorPageLayout layout;
   final List<Widget> children;
   final ShehnatArt? illustration;
 
@@ -25,6 +27,7 @@ class ScaffoldPage extends StatelessWidget {
       key: Key('screen-$screenId'),
       appBar: AppBar(title: Semantics(header: true, child: Text(title))),
       body: InvestorContent(
+        layout: layout,
         storageKey: PageStorageKey('screen-$screenId'),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
