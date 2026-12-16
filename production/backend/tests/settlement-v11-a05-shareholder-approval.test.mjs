@@ -158,7 +158,11 @@ test('A05 migration 221 shareholder approval and owner documentary exception beh
    const sum=plan.journalLines.reduce((n,l)=>n+BigInt(l.amount_cents),0n);assert.equal(sum,0n);
    const share=plan.distributions.filter(d=>d.kind==='shareholder_share').reduce((n,d)=>n+BigInt(d.amountCents),0n);
    assert.equal(share,BigInt(c.candidate.calculation.shareholder));
-   assert.equal(plan.distributions.filter(d=>d.kind==='reserve').reduce((n,d)=>n+BigInt(d.amountCents),0n),BigInt(c.candidate.calculation.reserve));
+   // Every typed line must be a kind the settlement table accepts, or SHS-05 cannot insert it.
+   const allowedKinds=['capital_and_result','treasury_capital_and_result','manager_share','service_fee','shareholder_share','reserve_share'];
+   assert.deepEqual(plan.distributions.filter(d=>!allowedKinds.includes(d.kind)),[]);
+   assert.ok(BigInt(c.candidate.calculation.reserve)>0n,'fixture must exercise a positive Reserve line');
+   assert.equal(plan.distributions.filter(d=>d.kind==='reserve_share').reduce((n,d)=>n+BigInt(d.amountCents),0n),BigInt(c.candidate.calculation.reserve));
    const d1=await decide(approver,'approve_settlement',s.exceptionDigest);
    assert.equal(d1.financialApproval,true);assert.equal(d1.postingAuthorized,false);assert.equal(d1.settlementStateChanged,false);
    assert.equal(await audits('settlement.v11.shareholder_documentary_exception_accepted'),1);assert.equal(await audits('settlement.v11.shareholder_financial_decision'),1);

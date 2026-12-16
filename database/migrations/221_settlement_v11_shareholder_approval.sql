@@ -54,7 +54,7 @@ BEGIN
  UNION ALL SELECT 'treasury_capital_and_result',NULL::uuid,NULL::uuid,'treasury',treasury_payout
  UNION ALL SELECT 'shareholder_share',NULL::uuid,(b->>'partyId')::uuid,'wallet',(b->>'amount')::numeric
  FROM jsonb_array_elements(p_calc->'shareholderBeneficiaries') b
- UNION ALL SELECT 'reserve',NULL::uuid,NULL::uuid,'reserve',reserve
+ UNION ALL SELECT 'reserve_share',NULL::uuid,NULL::uuid,'reserve',reserve
  UNION ALL SELECT 'manager_share',NULL::uuid,p_manager,'wallet',(p_calc->>'manager')::numeric
  UNION ALL SELECT 'service_fee',NULL::uuid,NULL::uuid,'revenue',(p_calc->>'fee')::numeric
  ), resolved AS (
