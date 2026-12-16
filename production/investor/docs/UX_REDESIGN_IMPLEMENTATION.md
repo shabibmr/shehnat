@@ -40,7 +40,7 @@ Use existing Light/Mint tokens, original PNG and Dimensions geometry. Transparen
 | UX-05 | Guided verification | Implementation candidate; policy, scanner and acceptance pending |
 | UX-06 | Personalized Home | Implementation candidate; exact-head and persona UAT pending |
 | UX-07 | Explore | Implementation candidate; exact-head acceptance pending |
-| UX-08 | Participation review | Pending |
+| UX-08 | Participation review | Implementation candidate; exact-head acceptance pending |
 | UX-09 | Investment journeys | Pending |
 | UX-10 | Wallet | Pending |
 | UX-11 | Notifications and activity | Pending |
@@ -154,3 +154,17 @@ Reopened comprehensive specification UX-07 and SHP-01–10/SHP-11 entry. Actual 
 Policy-specific risk/fees, quantities, documents and counterparties remain residuals. No new data or authorization; existing SHP-11 review/command rules unchanged. Shared coordination 7768241009 unanswered. No local Flutter or dispatch. No backend/API/database/shared package/workflow changes.
 
 UX-07 source follow-up: corrected unmatched responsive-test delimiter identified by readback; keyed the Home detail lease by listing ID to keep reordered catalogue entries from retaining the wrong listing read. Flutter execution remains outstanding.
+
+
+## UX-08 — investment review and confirmation (SHP-11–15)
+
+Specification six tasks, inspected actual ParticipationContext, ParticipationBloc, exact cents validator, pending store and receipt decoder. No monetary rules or mutation contracts changed.
+
+- UX-08-01: immutable reviewed listing/rule identity and existing independent limits audited.
+- UX-08-02: exact USD input guidance and paired current wallet/remaining/minimum display; retain exact remainder exception and original validator.
+- UX-08-03: grouped reviewed/requested debit and amount, exact version and rule, profit allocation terms only if matched, no itemized fee or payout inference; unchecked acknowledgement for new review retained.
+- UX-08-04: stale revision revokes acknowledgement; current account/access and read identity checked at dispatch UI boundary; processing-only screen, no duplicate/alternate action. Existing locks and server preflight unchanged.
+- UX-08-05: recorded contribution rather than listing-funded status; validated contribution and journal references, submitted revision (not legal receipt), historic/legacy recovery navigation unchanged; separate unresolved recovery copy and original amount/key.
+- UX-08-06: regression tests to follow in same group. Existing duplicate, timeout, malformed receipt, permission and session tests retained. No executable acceptance environment.
+
+Shared coordination 7768241009 unanswered. Exact-head CI absent. No new financial calculations, funding methods, legal documents, backend/API/database changes or shared edits. Itemized fees and investment-specific disclosures remain policy/data residuals.

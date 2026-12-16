@@ -18,7 +18,7 @@ import 'package:shehnat_investor/features/discovery/presentation/bloc/discovery_
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart'
-    show BlocBuilder, BlocConsumer, BlocProvider, ReadContext, WatchContext;
+    show BlocBuilder, BlocConsumer, BlocListener, BlocProvider, ReadContext, WatchContext;
 import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_event.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
@@ -38,6 +38,8 @@ import 'package:shehnat_investor/demo/demo_controls.dart';
 import 'package:shehnat_investor/widgets/trade_art.dart';
 
 import 'package:shehnat_investor/features/participation/presentation/bloc/participation_bloc.dart';
+import 'package:shehnat_investor/widgets/investor_dimensions.dart';
+import 'package:shehnat_investor/features/participation/presentation/contribution_review_widgets.dart';
 import 'package:shehnat_investor/features/participation/presentation/bloc/participation_event.dart';
 import 'package:shehnat_investor/features/participation/presentation/bloc/participation_state.dart';
 import 'package:shehnat_investor/features/authentication/domain/repositories/session_repository.dart';
@@ -48,7 +50,7 @@ import 'package:shehnat_investor/features/investor_data/presentation/financial_s
 import 'package:shehnat_investor/features/wallet_statement/presentation/wallet_statement_view.dart';
 
 import 'submission.dart';
-import 'data.dart' show ShipmentCollection, PortfolioData, Holding;
+import 'data.dart' show ShipmentCollection, PortfolioData, Holding, ParticipationContext;
 
 String _amount(String cents) => usdAmountFromCents(cents);
 const _gap = SizedBox(height: 24);
@@ -936,6 +938,7 @@ class InvestPage extends StatelessWidget {
     final api = context.watch<InvestorApi>();
     final store = context.read<PendingStore>();
     final scope = context.watch<FinancialScope>();
+    if (scope.isClosed) return const SizedBox.shrink();
     return _InvestForm(
       key: ValueKey((listingId, scope)),
       scope: scope,
@@ -980,7 +983,11 @@ class _InvestState extends State<_InvestForm> {
       api: widget.api,
       store: widget.store,
       listingId: widget.listingId,
-      canDispatch: () => !access.isClosed && access.state.canInvest,
+      canDispatch: () {
+        final current = access.state;
+        return !access.isClosed && current is AccessReady &&
+            current.account.id == widget.account.accountId && current.canInvest;
+      },
       sessionIsCurrent: () =>
           mounted &&
           !widget.scope.isClosed &&
@@ -996,8 +1003,28 @@ class _InvestState extends State<_InvestForm> {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      BlocConsumer<ParticipationBloc, ParticipationState>(
+  Widget build(BuildContext context) {
+    final auth = context.watch<AuthBloc>();
+    if (widget.scope.isClosed || !auth.isCurrentSession(widget.account)) {
+      return const SizedBox.shrink();
+    }
+    final reader = widget.scope.participation(widget.listingId);
+    return BlocListener<ReadBloc<ParticipationContext>, ReadState<ParticipationContext>>(
+      bloc: reader,
+      listener: (context, state) {
+        // A stale fresh review loses its acknowledgement, even if a later
+        // read happens to restore the earlier revision. Recovery keeps its
+        // original intent and separate explicit acknowledgement.
+        final current = _bloc.state;
+        if (_bloc.isClosed || current.busy || current.pending != null ||
+            !current.accepted || current.review == null ||
+            current is ParticipationSucceeded) return;
+        if (state is ReadReady<ParticipationContext> &&
+            state.value.pending == null && current.review != state.value.detail.review) {
+          _bloc.add(const RiskAcknowledged(false));
+        }
+      },
+      child: BlocConsumer<ParticipationBloc, ParticipationState>(
         bloc: _bloc,
         listenWhen: (previous, current) => current is ParticipationSucceeded,
         listener: (context, state) {
@@ -1006,9 +1033,12 @@ class _InvestState extends State<_InvestForm> {
           }
         },
         builder: _buildState,
-      );
+      ),
+    );
+  }
 
   Widget _buildState(BuildContext c, ParticipationState state) {
+    final copy = InvestorStrings.of(c);
     final busy = state.busy;
     final accepted = state.accepted;
     final error = state.error;
@@ -1019,7 +1049,8 @@ class _InvestState extends State<_InvestForm> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const ShehnatStatusChip(status: ShehnatStatus.funded),
+            ContributionStep(label:copy.contributionStepReceipt,art:InvestorDimension.success),
+            Text(copy.contributionReceiptHint),
             _gap,
             InvestorLedgerKpi(
               label: InvestorStrings.of(context).fundsCommitted,
@@ -1030,6 +1061,7 @@ class _InvestState extends State<_InvestForm> {
               illustration: ShehnatArt.documents,
             ),
             _gap,
+            ShehnatHeading(copy.contributionReceiptScope),
             SelectableText(InvestorStrings.of(c).contributionReference(receipt.contributionId)),
             const SizedBox(height: 12),
             SelectableText(InvestorStrings.of(c).ledgerReference(receipt.journalId)),
@@ -1072,6 +1104,20 @@ class _InvestState extends State<_InvestForm> {
         ),
       );
     }
+    if (busy) {
+      // An in-memory intent exists before persistence is proved. Do not label
+      // it as a saved request or show a success/retry action during processing.
+      return PopScope(canPop:false, child:JourneyPage(
+        id:'SHP-11', title:copy.participate,
+        child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          ContributionStep(label:copy.contributionStepProcessing,art:InvestorDimension.pending),
+          if(state.reviewAmount case final amount?)
+            InvestorMoneyFact(label:copy.contributionReviewAmountLabel,cents:amount,currency:'USD'),
+          const InvestorLoading(showLabel:false),
+          InvestorNotice(message:copy.contributionProcessingHint),
+        ]),
+      ));
+    }
     return PopScope(
       canPop: !busy,
       child: JourneyPage(
@@ -1085,6 +1131,11 @@ class _InvestState extends State<_InvestForm> {
         child: InvestorReadView(
           bloc: widget.scope.participation(widget.listingId),
           builder: (data) {
+            if (data.account.id != widget.account.accountId ||
+                data.detail.listing.id != widget.listingId) {
+              return InvestorNotice(message:copy.contributionIdentityUnavailable,
+                tone:ShehnatCalloutTone.attention);
+            }
             final pending = state.pending ?? data.pending,
                 reviewAmount = pending?.amountCents ?? state.reviewAmount;
             final access = c.watch<AccessBloc>().state;
@@ -1093,8 +1144,10 @@ class _InvestState extends State<_InvestForm> {
                 pending == null &&
                 pinned != null &&
                 pinned != data.detail.review;
+            final ownedAccess = access is AccessReady &&
+                access.account.id == data.account.id && access.party.id == data.party.id && access.canInvest;
             final canReview =
-                access.canInvest && data.eligible &&
+                ownedAccess && data.eligible &&
                 data.validWallet &&
                 data.detail.status == 'live' &&
                 BigInt.parse(data.detail.remainingCents) > BigInt.zero;
@@ -1108,13 +1161,14 @@ class _InvestState extends State<_InvestForm> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 ShehnatHeading(data.detail.listing.name),
+                ContributionStep(label:pending!=null?copy.contributionStepRecovery:
+                  reviewAmount==null?copy.contributionStepAmount:copy.contributionStepReview,
+                  art:pending!=null?InvestorDimension.recovery:InvestorDimension.contribution),
                 const SizedBox(height: 16),
-                ShehnatDataGrid(maxColumns: 2, children: [
-                  ShehnatFact(InvestorStrings.of(context).availableWalletBalanceUsd(_amount(data.wallet.walletBalanceCents))),
-                  ShehnatFact(InvestorStrings.of(context).remainingFundingUsd(_amount(data.detail.remainingCents))),
-                ]),
+                ContributionLimits(data:data),
+                if(pending==null)Text(copy.contributionReviewHint),
                 _gap,
-                if (!access.canInvest || !data.eligible)
+                if (!ownedAccess || !data.eligible)
                   ShehnatCallout(
                     lead: InvestorStrings.of(context).verificationRequired,
                     message: InvestorStrings.of(context).anActiveApprovedInvestorAccount,
@@ -1134,6 +1188,9 @@ class _InvestState extends State<_InvestForm> {
                     lead: InvestorStrings.of(context).unconfirmedSubmission,
                     message: InvestorStrings.of(context).aPreviousRequestMayHave,
                   ),
+                  Text(copy.contributionRecoveryHelp),
+                  if(!ownedAccess||!data.eligible||!data.validWallet||!data.wallet.financialExecutionEnabled)
+                    InvestorNotice(message:copy.contributionRecoveryBlocked,tone:ShehnatCalloutTone.attention),
                   const SizedBox(height: 16),
                 ],
                 if (reviewAmount == null && error != null)
@@ -1144,6 +1201,7 @@ class _InvestState extends State<_InvestForm> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        Text(copy.contributionExactEntry),
                         ShehnatTextField(
                           key: const Key('participation-amount'),
                           label: InvestorStrings.of(context).participationAmountUsd,
@@ -1173,6 +1231,7 @@ class _InvestState extends State<_InvestForm> {
                           onPressed: canReview
                               ? () {
                                   if (_form.currentState!.validate()) {
+                                    FocusScope.of(c).unfocus();
                                     _bloc.add(
                                       AmountReviewed(
                                         centsFromUsd(_amountController.text),
@@ -1201,32 +1260,32 @@ class _InvestState extends State<_InvestForm> {
                     ),
                   if (pending == null && !newReviewValid)
                     ShehnatCallout(lead: InvestorStrings().currentFundingOrEligibilityChanged,
-                      message: currentLimitError ?? 'Refresh and review an eligible opportunity before confirming.'),
+                      message: currentLimitError ?? copy.contributionReviewAgain),
                   ShehnatPanel(
                     title: InvestorStrings.of(context).reviewYourContribution, illustration: ShehnatArt.documents,
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        ShehnatHeading(InvestorStrings.of(context).participationAmountUsdTitle(_amount(reviewAmount))),
-                        const SizedBox(height: 12),
-                        ShehnatFact('${pending == null ? 'Wallet debit' : 'Requested wallet debit'} · ${InvestorStrings.of(context).usdAmount(_amount(reviewAmount))}', emphasis: true),
+                        InvestorMoneyFact(key:const Key('reviewed-contribution-amount'),
+                          label:pending==null?copy.contributionReviewAmountLabel:copy.contributionSavedAmountLabel,
+                          cents:reviewAmount,currency:'USD'),
+                        InvestorMoneyFact(label:pending==null?copy.contributionDebitLabel:copy.contributionSavedDebitLabel,
+                          cents:reviewAmount,currency:'USD'),
                         const SizedBox(height: 12),
                         if (showReviewedTerms) ...[
-                          Text(
-                            'Investor share · ${data.detail.listing.investorProfitPct}% of net profit allocated across contributions',
-                          ),
+                          SelectableText(copy.approvedTermsReference(pinned!.listingVersionId)),
+                          Text(copy.investorShareOfNetProfit(data.detail.listing.investorProfitPct)),
                           const SizedBox(height: 12),
                           if (data.detail.listing.shareholder.isShareholderListing)
                             _ShareholderTerms(data.detail.listing.shareholder),
-                          Text(
-                            'Financial rules · ${data.detail.ruleCode}, revision ${data.detail.ruleRevision}',
-                          ),
+                          SelectableText(copy.financialRulesRevisionLine(data.detail.ruleCode,'${data.detail.ruleRevision}')),
                         ] else
                           Text(InvestorStrings().originalTermsAreNotAvailable),
                         const SizedBox(height: 12),
                         Text(
                           InvestorStrings.of(context).noProjectedPayoutIsPromised,
                         ),
+                        Text(copy.contributionFeesUnavailable),
                       ],
                     ),
                   ),
@@ -1234,10 +1293,10 @@ class _InvestState extends State<_InvestForm> {
                   CheckboxListTile(
                     contentPadding: EdgeInsets.zero,
                     title: Text(pending == null
-                        ? 'I have reviewed the terms and understand that capital is at risk.'
-                        : 'I want to resolve the saved request using its original amount and terms.'),
-                    value: accepted && !termsChanged,
-                    onChanged: busy || termsChanged
+                        ? copy.contributionRiskAcknowledgment
+                        : copy.contributionRecoveryAcknowledgment),
+                    value: accepted && !termsChanged && (pending!=null||newReviewValid),
+                    onChanged: busy || termsChanged || (pending==null&&!newReviewValid)
                         ? null
                         : (v) => _bloc.add(RiskAcknowledged(v ?? false)),
                   ),
@@ -1255,11 +1314,19 @@ class _InvestState extends State<_InvestForm> {
                         !busy &&
                             accepted && !termsChanged &&
                             (pending != null || newReviewValid) &&
-                            access.canInvest && data.eligible &&
+                            ownedAccess && data.eligible &&
                             data.wallet.financialExecutionEnabled &&
                             data.validWallet
                         ? () {
-                            if (c.read<AccessBloc>().state.canInvest) {
+                            if(widget.scope.isClosed||!c.read<AuthBloc>().isCurrentSession(widget.account))return;
+                            final latest = widget.scope.participation(widget.listingId).state;
+                            final current = c.read<AccessBloc>().state;
+                            if (!widget.scope.isClosed &&
+                                c.read<AuthBloc>().isCurrentSession(widget.account) &&
+                                current is AccessReady && current.account.id==data.account.id &&
+                                current.party.id==data.party.id && current.canInvest &&
+                                latest is ReadReady<ParticipationContext> &&
+                                identical(latest.value,data)) {
                               _bloc.add(ContributionConfirmed(data));
                             }
                           }
@@ -1270,6 +1337,8 @@ class _InvestState extends State<_InvestForm> {
                       onPressed: () => _bloc.add(const AmountEditRequested()),
                       child: Text(InvestorStrings.of(context).editAmount),
                     ),
+                  TextButton(onPressed:()=>widget.scope.participation(widget.listingId).add(const ReadRequested()),
+                    child:Text(copy.contributionRefreshReview)),
                 ],
               ],
             );
