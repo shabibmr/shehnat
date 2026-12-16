@@ -67,4 +67,17 @@ extension InvestorInformationStrings on InvestorStrings {
   String get infoWithdrawalReview => 'Review withdrawal request';
   String infoWithdrawalReviewMessage(String amount, String bank) =>
       '$amount to $bank. The server will place an internal hold if accepted. Approval is required and no external payout is executed here.';
+  String get infoShareholderScope => 'Shareholder account information';
+  String get infoOwnershipUnavailable => 'Ownership percentage and valuation are not available in this view.';
+  String get infoReserveTreasuryScope => 'Only your posted shareholder distributions are shown. Platform Treasury and Reserve Fund balances and allocations are not supplied by this statement.';
+  String get infoLoadedPostedAmount => 'Loaded posted amount';
+  String get infoLoadedDistributionCount => 'Posted distributions loaded';
+  String get infoMatchingLoadedAmount => 'Matching loaded amount';
+  String get infoMatchingLoadedRecords => 'Matching loaded records';
+  String get infoEquityHistoryFilters => 'Filter loaded distributions';
+  String get infoRecordedCapitalBalance => 'Recorded capital balance';
+  String get infoCapitalSource => 'Source: Shehnat administration; not posted to the wallet ledger.';
+  String get infoRecordedCapitalEntries => 'Recorded capital entries';
+  String get infoRecordedDistribution => 'Posted shareholder distribution';
+  String get infoEquityRecordedAt => 'Recorded at';
 }

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/money.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
+import 'package:shehnat_investor/l10n/information_strings.dart';
 import '../data/equity_statement.dart';
 import '../data/equity_history_selection.dart';
 
@@ -57,8 +58,10 @@ class _EquityHistoryPanelState extends State<EquityHistoryPanel> {
     final strings = InvestorStrings.of(context);
     final selection = EquityHistorySelection(widget.statement, from: _from, through: _through, reference: _reference.text, newestFirst: _newestFirst);
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        ShehnatPanel(title: strings.infoEquityHistoryFilters, child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(strings.equityHistoryFilterScope),
         TextField(controller: _reference, onChanged: (_) => setState(() {}),
           decoration: InputDecoration(labelText: strings.equityHistoryReferenceSearch)),
@@ -72,15 +75,36 @@ class _EquityHistoryPanelState extends State<EquityHistoryPanel> {
             TextButton(onPressed: () => setState(() { _from = null; _through = null; }), child: Text(strings.equityHistoryClear)),
           ],
         ),
+          ],
+        )),
+        const SizedBox(height: ShehnatSpace.space2),
         if (_from != null || _through != null || _reference.text.trim().isNotEmpty) ...[
-          ShehnatDataGrid(maxColumns:2,children:[ShehnatFact(strings.equityHistoryCount(selection.rows.length)),ShehnatFact(strings.equityHistoryAmount(usdFromCents(selection.totalCents)),emphasis:true)]),
+          ShehnatSummaryCard(
+            title: strings.infoEquityHistoryFilters,
+            primary: ShehnatDisplayValue(strings.infoMatchingLoadedAmount,
+              usdFromCents(selection.totalCents), numeric: true),
+            metrics: [ShehnatDisplayValue(strings.infoMatchingLoadedRecords,
+              '${selection.rows.length}', numeric: true)],
+            metadata: [strings.equityHistoryFilterScope],
+          ),
           if (selection.rows.isEmpty) Text(strings.equityHistoryNoMatches),
         ],
         for (final row in selection.rows)
-          ShehnatPanel(title: usdFromCents(row.amountCents), illustration: ShehnatArt.documents, child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [ShehnatFact(row.postedAt), const SizedBox(height: 8), SelectableText(strings.equityDistributionReference(row.id)), SelectableText(strings.equityLedgerReference(row.journalId))],
-          )),
+          Padding(
+            padding: const EdgeInsets.only(bottom: ShehnatSpace.space1),
+            child: ShehnatPanel(key: ValueKey(row.id), child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ShehnatTransactionTile(
+                  title: strings.infoRecordedDistribution,
+                  amount: usdFromCents(row.amountCents),
+                  timestamp: strings.journalTime(row.postedAt),
+                  reference: strings.equityDistributionReference(row.id),
+                ),
+                SelectableText(strings.equityLedgerReference(row.journalId)),
+              ],
+            )),
+          ),
       ],
     );
   }

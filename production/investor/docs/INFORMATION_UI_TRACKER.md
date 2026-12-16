@@ -10,7 +10,7 @@ Baseline: manual-test e27e1a5acf23218d2e8287c20691a8737ac7b436. Scope is additiv
 | UI-03 | Shipments, detail, funding, participation review and outcome | Candidate: semantic opportunity cards, route/funding/terms/operations, review and verified receipt; exact-head acceptance pending |
 | UI-04 | Portfolio, investment details, posted settlements and historical versions | Candidate: semantic summaries, responsive holdings, recorded contribution references, operational timeline and settlement detail metrics |
 | UI-05 | Wallet, statement, top-up, bank instructions, withdrawal and receipts | Candidate: wallet hold separation, semantic period totals, journal grouping, funding and withdrawal request presentation |
-| UI-06 | Equity, capital and Treasury distribution history | Pending |
+| UI-06 | Equity, capital and Treasury distribution history | Candidate: shareholder scope, capital records, loaded posted distributions, filters and history |
 | UI-07 | Profile, bank accounts, KYC and registration | Pending |
 | UI-08 | Notifications, documents, account activity and support references | Pending |
 | UI-09 | Welcome/login, shell, demo invitation/reset, parity | Pending |
@@ -85,3 +85,8 @@ Run 49788836454 job 153391545565: strict analysis failed on unnecessary null com
 
 ### PR #188 Home safety reconciliation (partial)
 Ported current-auth/session and scope-closed Home guards, current access account identity check, wallet-ready/nonrestricted withdrawal shortcut, and version-specific progress reads and refresh from PR #188 head a70c5565 into the semantic Home layout. Both branches remain intact. This is not a merge: companion header, next-action presentation, privacy toggle, recent notice and bounded preview design still require integration review and test reconciliation. Existing disabled shortcut behavior is retained rather than hiding controls. Verify actual current-session and historical regression results before acceptance.
+
+## UI-06 implementation evidence
+- Equity access/statement/capital cubits, generation checks, 403 refresh, cursor order, exact cents and capability flags are unchanged. Dashboard and filtered history use loaded-only totals; no inferred valuation or ownership percentage. Treasury and Reserve Fund platform balances/allocations are explicitly unavailable from the shareholder statement. Capital record is administration-recorded, not a wallet ledger balance. Signed capital entries retain effective and recorded timestamps and actual entry IDs. Distribution rows retain actual posted timestamp and immutable distribution/journal IDs; no external payment inference.
+- Existing UTC date/reference filters, order, cursor continuation, denial/refresh behavior retained. Regression asserts exact loaded amount, count, posted date and reference identity. UI-06 is a source candidate, not accepted.
+- At initial inspection: UI-04 iOS passed, Android still running; UI-04 analysis failed previously and corrections are committed. Runs 49789684543, 49789459344, 49788283562 have no jobs available yet. No candidate screenshots available. Prior UI-02 native successes retained; no visual acceptance claimed.

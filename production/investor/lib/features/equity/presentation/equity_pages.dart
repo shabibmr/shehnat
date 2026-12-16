@@ -14,6 +14,8 @@ import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_s
 import 'package:shehnat_investor/money.dart';
 import 'package:shehnat_investor/screens/scaffold_page.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
+import 'package:shehnat_investor/l10n/information_strings.dart';
+import 'package:shehnat_investor/widgets/investor_layout.dart';
 import '../data/equity_capital.dart';
 import '../data/equity_history_selection.dart';
 import '../data/equity_statement.dart';
@@ -38,11 +40,19 @@ class EquityPage extends StatelessWidget {
         },
         child:BlocBuilder<ReadBloc<EquityAccess>,ReadState<EquityAccess>>(builder:(context,state)=>ScaffoldPage(
         screenId:'EQ-01',illustration:ShehnatArt.portfolio,title:strings.equityTitle,purpose:strings.equityAccountPurpose,
+        layout: InvestorPageLayout.detail,
         children:[
           if(state is ReadLoading<EquityAccess>)const InvestorLoading(),
           if(state is ReadFailed<EquityAccess>)InvestorNotice(message:strings.equityAccessFailed,tone:ShehnatCalloutTone.error),
           if(state is ReadReady<EquityAccess> && state.value.eligible)...[
-            ShehnatCallout(message:strings.equityCapitalScope),
+            ShehnatPanel(title: strings.infoShareholderScope, child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text(strings.equityCapitalScope),
+                const SizedBox(height: ShehnatSpace.space1),
+                Text(strings.infoOwnershipUnavailable),
+                const SizedBox(height: ShehnatSpace.space1),
+                Text(strings.infoReserveTreasuryScope),
+              ])),
             _DashboardSummary(api:api,auth:auth,session:session,access:context.read<AccessBloc>()),
             ScreenButton(label:strings.equityCapitalBalance,illustration:ShehnatArt.bank,onPressed:()=>context.push('/profile/equity/capital')),
             ScreenButton(label:strings.equityPostedDistributions,illustration:ShehnatArt.documents,onPressed:()=>context.push('/profile/equity/treasury')),
@@ -103,8 +113,10 @@ class TreasuryProfitPage extends StatelessWidget {
       create:(_)=>_StatementCubit(api,()=>auth.isCurrentSession(session.account)&&!access.isClosed&&access.state.canAccessEquity,()=>access.add(const AccessRefreshRequested()))..load(),
       child:BlocBuilder<_StatementCubit,_StatementState>(builder:(context,state)=>ScaffoldPage(
         screenId:'EQ-07',illustration:ShehnatArt.documents,title:strings.equityTreasuryTitle,purpose:strings.equityTreasuryPurpose,
+        layout: InvestorPageLayout.detail,
         children:[
           ShehnatCallout(message:strings.equityTreasuryScope),
+          ShehnatCallout(message:strings.infoReserveTreasuryScope),
           if(state.busy)const InvestorLoading(),
           if(state.error!=null)InvestorNotice(message:strings.equityStatementFailed,tone:ShehnatCalloutTone.error),
           if(state.value!=null)...[
@@ -141,11 +153,19 @@ class _DashboardSummary extends StatelessWidget {
           if(value!=null)...[
             if(value.items.isEmpty)ShehnatEmptyState(title:strings.equityNoDistributions,illustration:ShehnatArt.documents)
             else ...[
-              ShehnatDataGrid(maxColumns:2,children:[
-                ShehnatFact(strings.equityDashboardCount(value.items.length,value.nextCursor!=null),separator: ': '),
-                ShehnatFact(strings.equityDashboardAmount(usdFromCents(EquityHistorySelection(value).totalCents)),emphasis:true),
-              ]),
-              if(value.nextCursor!=null)Text(strings.equityDashboardPartial),
+              ShehnatSummaryCard(
+                title: strings.equityPostedDistributions,
+                primary: ShehnatDisplayValue(strings.infoLoadedPostedAmount,
+                  usdFromCents(EquityHistorySelection(value).totalCents), numeric: true),
+                metrics: [
+                  ShehnatDisplayValue(strings.infoLoadedDistributionCount,
+                    '${value.items.length}${value.nextCursor != null ? '+' : ''}', numeric: true),
+                ],
+                metadata: [
+                  strings.equityTreasuryScope,
+                  if (value.nextCursor != null) strings.equityDashboardPartial,
+                ],
+              ),
             ],
           ],
         ]);
@@ -205,18 +225,36 @@ class EquityCapitalPage extends StatelessWidget {
       create:(_)=>_CapitalCubit(api,()=>auth.isCurrentSession(session.account)&&!access.isClosed&&access.state.canAccessEquity,()=>access.add(const AccessRefreshRequested()))..load(),
       child:BlocBuilder<_CapitalCubit,_CapitalState>(builder:(context,state)=>ScaffoldPage(
         screenId:'EQ-04',illustration:ShehnatArt.bank,title:strings.equityCapitalTitle,purpose:strings.equityCapitalPurpose,
+        layout: InvestorPageLayout.detail,
         children:[
           ShehnatCallout(message:strings.equityCapitalRecordedScope),
           if(state.busy)const LinearProgressIndicator(),
           if(state.error!=null)InvestorNotice(message:strings.equityCapitalFailed,tone:ShehnatCalloutTone.error),
           if(state.value!=null)...[
-            ShehnatFact(strings.equityCapitalBalanceAmount(usdFromCents(state.value!.balanceCents)),emphasis:true),
-            if(state.value!.items.isEmpty)ShehnatEmptyState(title:strings.equityCapitalNone,illustration:ShehnatArt.bank),
-            for(final row in state.value!.items)
-              ShehnatPanel(title:usdFromCents(row.amountCents),child:Column(
-                crossAxisAlignment:CrossAxisAlignment.start,
-                children:[Text(strings.equityCapitalKind(row.kind)),Text(strings.equityCapitalEffective(row.effectiveDate)),SelectableText(strings.equityCapitalReference(row.id))],
-              )),
+            ShehnatSummaryCard(
+              title: strings.equityCapitalTitle,
+              primary: ShehnatDisplayValue(strings.infoRecordedCapitalBalance,
+                usdFromCents(state.value!.balanceCents), numeric: true),
+              metadata: [strings.infoCapitalSource, strings.equityCapitalRecordedScope],
+            ),
+            if(state.value!.items.isEmpty)ShehnatEmptyState(title:strings.equityCapitalNone,illustration:ShehnatArt.bank)
+            else ...[
+              ShehnatSectionHeader(title: strings.infoRecordedCapitalEntries),
+              for(final row in state.value!.items)
+                ShehnatPanel(key: ValueKey(row.id), child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ShehnatTransactionTile(
+                      title: strings.equityCapitalKind(row.kind),
+                      amount: usdFromCents(row.amountCents),
+                      timestamp: strings.equityCapitalEffective(row.effectiveDate),
+                      reference: strings.equityCapitalReference(row.id),
+                    ),
+                    Text('${strings.infoEquityRecordedAt}: ${row.recordedAt}',
+                      style: Theme.of(context).textTheme.bodySmall),
+                  ],
+                )),
+            ],
             if(state.value!.nextCursor!=null)ScreenButton(label:strings.equityCapitalLoadMore,onPressed:state.busy?null:()=>context.read<_CapitalCubit>().load(more:true)),
           ],
           ScreenButton(label:strings.equityCapitalRefresh,onPressed:state.busy?null:()=>context.read<_CapitalCubit>().load()),
