@@ -10,6 +10,14 @@ import 'features/access/data/broker_access_repository.dart';
 import 'features/onboarding/domain/registration.dart';
 import 'features/listings/data/listings_repository.dart';
 import 'core/data/api_client.dart';
+import 'features/expenses/data/expense_repository.dart';
+import 'features/expenses/data/secure_expense_store.dart';
+import 'features/expenses/presentation/shipment_expenses_page.dart';
+import 'features/sales/data/sales_repository.dart';
+import 'features/sales/data/secure_sales_store.dart';
+import 'features/sales/presentation/shipment_sales_page.dart';
+import 'features/settlement/data/settlement_repository.dart';
+import 'features/settlement/presentation/settlement_pages.dart';
 import 'features/funding/data/funding_repository.dart';
 import 'features/funding/data/secure_deposit_store.dart';
 import 'features/funding/domain/funding.dart';
@@ -132,7 +140,7 @@ class _DealBrokerAppState extends State<DealBrokerApp> {
               await context.push('/listings/$id/saved-revision',extra:_SavedRevisionHandoff(planner,saved));
               return planner.isCurrent;
             },
-            onFunding:()=>context.push('/listings/$id/funding'),onPlan:()=>context.push('/listings/$id/plan'),onSavedRevision:()async{await context.push('/listings/$id/saved-revision');});
+            onCompletion:()=>context.push('/listings/$id/completion'),onFunding:()=>context.push('/listings/$id/funding'),onPlan:()=>context.push('/listings/$id/plan'),onSavedRevision:()async{await context.push('/listings/$id/saved-revision');});
         }),
         GoRoute(path:'/listings/:id/edit-plan',builder:(context,state){
           final repo=planning,extra=state.extra,id=state.pathParameters['id']!;
@@ -172,7 +180,36 @@ class _DealBrokerAppState extends State<DealBrokerApp> {
           if(api==null||!api.session.isCurrent)return const _AccessPage();
           return Scaffold(appBar:AppBar(title:Text(_label(context,'Shipment execution','تنفيذ الشحنة'))),
             body:_Batch3ReadScope(key:ValueKey((api,id,shipment)),api:api,builder:(actor)=>
-              ShipmentExecutionPage(repository:_readShipments(api,actor),listingId:id,shipmentId:shipment)));
+              ShipmentExecutionPage(repository:_readShipments(api,actor),listingId:id,shipmentId:shipment,
+                onExpenses:()=>context.push('/listings/$id/shipments/$shipment/expenses'),onSales:()=>context.push('/listings/$id/shipments/$shipment/sales'))));
+        }),
+        for(final expenses in [true,false])
+          GoRoute(path:expenses?'/listings/:id/shipments/:shipmentId/expenses':'/listings/:id/shipments/:shipmentId/sales',builder:(context,state){
+            final api=widget.profileRepository?.api,id=state.pathParameters['id']!,shipment=state.pathParameters['shipmentId']!;
+            if(api==null||!api.session.isCurrent)return const _AccessPage();
+            return Scaffold(appBar:AppBar(title:Text(expenses?_label(context,'Expenses','المصروفات'):_label(context,'Sales','المبيعات'))),
+              body:_Batch3ReadScope(key:ValueKey((api,id,shipment,expenses)),api:api,builder:(actor)=>expenses
+                ?ShipmentExpensesPage(repository:ExpenseRepository(api,(_,_,{idempotencyKey})async=>throw StateError('Expense commands disabled'),
+                    actorId:actor,store:const SecureExpenseIntentStore(PlatformExpenseStorage()),newKey:()=>throw StateError('Expense commands disabled')),
+                    listingId:id,shipmentId:shipment)
+                :ShipmentSalesPage(repository:SalesRepository(api,post:(_,_,{idempotencyKey})async=>throw StateError('Sales commands disabled'),
+                    patch:(_,_)async=>throw StateError('Sales commands disabled'),actorId:actor,
+                    store:const SecureSalesIntentStore(PlatformSalesStorage()),newKey:()=>throw StateError('Sales commands disabled')),
+                    listingId:id,shipmentId:shipment)));
+          }),
+        GoRoute(path:'/listings/:id/completion',builder:(context,state){
+          final api=widget.profileRepository?.api,id=state.pathParameters['id']!;
+          if(api==null||!api.session.isCurrent)return const _AccessPage();
+          return Scaffold(appBar:AppBar(title:Text(_label(context,'Financial summary','الملخص المالي'))),
+            body:_Batch3ReadScope(key:ValueKey((api,id,'completion')),api:api,builder:(actor)=>
+              ListingCompletionPage(repository:SettlementRepository(api,actorId:actor),listingId:id)));
+        }),
+        GoRoute(path:'/financial-history',builder:(context,state){
+          final api=widget.profileRepository?.api;
+          if(api==null||!api.session.isCurrent)return const _AccessPage();
+          return Scaffold(appBar:AppBar(title:Text(_label(context,'Financial history','السجل المالي'))),
+            body:_Batch3ReadScope(key:ValueKey((api,'financial-history')),api:api,builder:(actor)=>
+              SettlementHistoryPage(repository:SettlementRepository(api,actorId:actor),onOpen:(id)=>context.push('/listings/$id/completion'))));
         }),
         GoRoute(path: '/listings/:id/review', builder: (context,state) {
           final repo=reviews,id=state.pathParameters['id']!;
@@ -287,7 +324,7 @@ class _WorkspacePage extends StatelessWidget {
     final section = _sections[index];
     void select(int next) => context.go(_sections[next].path);
     return Scaffold(
-      appBar: AppBar(title: Text(_label(context, section.en, section.ar)),actions:[if(showProfile) TextButton(onPressed:()=>context.go('/profile'),child:Text(_label(context,'Profile','الملف الشخصي'))),if(onSignOut!=null) TextButton(onPressed:onSignOut,child:Text(_label(context,'Sign out','تسجيل الخروج')))]),
+      appBar: AppBar(title: Text(_label(context, section.en, section.ar)),actions:[if(api!=null&&api!.session.isCurrent)TextButton(onPressed:()=>context.push('/financial-history'),child:Text(_label(context,'Financial history','السجل المالي'))),if(showProfile) TextButton(onPressed:()=>context.go('/profile'),child:Text(_label(context,'Profile','الملف الشخصي'))),if(onSignOut!=null) TextButton(onPressed:onSignOut,child:Text(_label(context,'Sign out','تسجيل الخروج')))]),
       body: LayoutBuilder(builder: (context, constraints) {
         final wide = constraints.maxWidth >= 840;
         final repo=listings;
