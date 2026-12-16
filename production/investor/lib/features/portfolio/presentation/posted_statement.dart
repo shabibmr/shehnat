@@ -46,12 +46,15 @@ class PostedSettlementView extends StatelessWidget {
               if (empty)
                 Text(InvestorStrings.of(context).noPostedSettlements)
               else ...[
-                ShehnatFact(copy.recordedPayoutUsd(usdAmountFromCents(summary.payoutCents)), emphasis: true),
-                const SizedBox(height: ShehnatSpace.space1),
-                ShehnatDataGrid(maxColumns: 2, children: [
-                  ShehnatFact(copy.postedCapitalUsd(usdAmountFromCents(summary.capitalCents))),
-                  ShehnatFact(copy.postedProfitLossUsd(usdAmountFromCents(summary.profitLossCents))),
-                  ShehnatFact(copy.postedAllocationCount(summary.allocationCount), separator: ': '),
+                ShehnatMetricGroup(maxColumns: 1, items: [
+                  ShehnatDisplayValue('Recorded payout', usdFromCents(summary.payoutCents),
+                    numeric: true, total: true),
+                ]),
+                const Divider(),
+                ShehnatMetricGroup(items: [
+                  ShehnatDisplayValue('Posted capital', usdFromCents(summary.capitalCents), numeric: true),
+                  ShehnatDisplayValue('Posted profit / loss', usdFromCents(summary.profitLossCents), numeric: true),
+                  ShehnatDisplayValue('Posted allocations', summary.allocationCount, numeric: true),
                 ]),
               ],
               const SizedBox(height: ShehnatSpace.space2),

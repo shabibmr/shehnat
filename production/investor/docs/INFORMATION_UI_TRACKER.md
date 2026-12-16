@@ -5,8 +5,8 @@ Baseline: manual-test e27e1a5acf23218d2e8287c20691a8737ac7b436. Scope is additiv
 ## Groups
 | Group | Scope | Status |
 |---|---|---|
-| UI-01 | Typed display values, grouped metrics, details, financial rows, event/receipt presentation, layout modes, compatibility and tests | Candidate; exact-head CI and screenshots pending |
-| UI-02 | Home and account-wide/loaded portfolio summaries | Pending |
+| UI-01 | Typed display values, grouped metrics, details, financial rows, event/receipt presentation, layout modes, compatibility and tests | 9a5c040: analysis, 562 Flutter tests, 14 browser tests, Web passed; native and visual acceptance pending |
+| UI-02 | Home and account-wide/loaded portfolio summaries | Candidate: dashboard layout, wallet/hold composition, typed portfolio and settlement metrics, actions and account activity; exact-head acceptance pending |
 | UI-03 | Shipments, detail, funding, participation review and outcome | Pending |
 | UI-04 | Portfolio, investment details, posted settlements and historical versions | Pending |
 | UI-05 | Wallet, statement, top-up, bank instructions, withdrawal and receipts | Pending |
@@ -53,3 +53,8 @@ Also cover posted statement query, holding/version filters, wallet statements an
 
 ## Evidence and acceptance
 Baseline run 49780543571: analysis, widget tests, browser lock test, Web, Android and iOS passed; screenshot capture failed (mobile and desktop); prior evidence cannot accept this candidate. Flutter SDK unavailable in current local execution environment. New semantic component tests must pass on actual CI. Do not claim visual acceptance until candidate screenshots are generated, inspected and approved; do not overwrite approved goldens. Test 320/390/768/1440 widths, both themes, RTL, enlarged text, exact monetary strings, source/scope, focus/semantics and all states. No CI bypass, merge, deployment, staging writes or financial activation.
+
+## UI-02 implementation evidence
+- Baseline CI 49785364397: 562 Flutter tests and 14 browser lock tests passed; Web compiled. Candidate capture failed mobile obscured checkbox and desktop reset dialog. Center and verify hit-testability before tapping, assert risk acknowledgement and confirmed receipt; keep reset dialog assertion and all 21 routes. No golden acceptance claimed.
+- Concurrent draft PR #188 head 1c8d6ec0: greeting and wallet hold inner paired group edits retained in its own branch. This change preserves the original hold inner block and changes its surrounding layout, not the concurrent patch. Reconcile shared page file before integration; no merge authorization.
+- Dashboard uses explicit page scope, original BigInt totals, no exposure/profit reinterpretation, account count and loaded disclaimers, status navigation and operational-date warning. Posted settlement reconciliation gate and history suppression retained. Missing activity amounts stay absent; no invented zero. Quick actions retain access predicate. New display labels use current English copy; extract additional localized labels during UI-10/localization (no translation approval inferred).

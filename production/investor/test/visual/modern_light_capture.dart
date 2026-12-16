@@ -59,8 +59,11 @@ void main() {
         expect(router().routeInformationProvider.value.uri.toString(), location);
       }
       Future<void> tapVisible(Finder target) async {
-        await tester.ensureVisible(target);
-        await tester.tap(target);
+        expect(target, findsOneWidget);
+        await Scrollable.ensureVisible(tester.element(target), alignment: .5);
+        await settle();
+        expect(target.hitTestable(), findsOneWidget, reason: 'Action must be visible and unobscured');
+        await tester.tap(target.hitTestable());
         await settle();
       }
       // All authentication inputs are local fixtures; no Firebase or live session.
@@ -137,8 +140,10 @@ void main() {
       await tester.enterText(amount, '1000');
       await tapVisible(find.text(copy.reviewContribution));
       await capture('23-contribution-review');
-      await tapVisible(find.byType(Checkbox));
+      await tapVisible(find.byType(CheckboxListTile));
+      expect(tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value, isTrue);
       await tapVisible(find.text(copy.confirmContribution));
+      expect(find.text(copy.contributionConfirmed), findsOneWidget);
       await capture('24-contribution-receipt');
       await go('/profile');
       await tapVisible(find.text(copy.resetDemo));

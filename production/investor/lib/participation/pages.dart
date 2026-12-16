@@ -163,8 +163,8 @@ class JourneyPage extends StatelessWidget {
     ),
     body: InvestorContent(
       storageKey: ValueKey('$id:$title'),
-      maxWidth: const {'DASH-01', 'SHP-01', 'INV-01', 'WAL-01'}.contains(id)
-          ? 1120 : 720,
+      layout: id == 'DASH-01' ? InvestorPageLayout.dashboard : InvestorPageLayout.legacy,
+      maxWidth: const {'SHP-01', 'INV-01', 'WAL-01'}.contains(id) ? 1120 : null,
       child: illustration == null ? child : Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -248,8 +248,7 @@ class HomePage extends StatelessWidget {
         ],
         InvestorReadView(
           bloc: c.watch<FinancialScope>().wallet,
-          builder: (w) => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+          builder: (w) => _DashboardWalletLayout(
             children: [
               InvestorLedgerKpi(
                 label: InvestorStrings.of(c).availableWalletBalance,
@@ -259,7 +258,6 @@ class HomePage extends StatelessWidget {
                 signature: true,
                 illustration: ShehnatArt.wallet,
               ),
-              const SizedBox(height: ShehnatSpace.space2),
               ShehnatPanel(child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -296,85 +294,77 @@ class HomePage extends StatelessWidget {
                       (sum, h) => sum + BigInt.parse(h.refundedCents),
                     )
                     .toString();
-            return ShehnatPanel(
-              title: summary == null
-                  ? (p.hasMore
-                        ? InvestorStrings.of(c).portfolioLoadedPage
-                        : InvestorStrings.of(c).portfolioLoadedRecords)
-                  : InvestorStrings.of(c).portfolioSummary,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  ShehnatFact(InvestorStrings.of(c).netContributedCapitalUsd(_amount((BigInt.parse(gross) - BigInt.parse(refunds)).toString())), emphasis: true),
-                  const SizedBox(height: 8),
-                  ShehnatDataGrid(maxColumns: 2, children: [
-                    ShehnatFact(InvestorStrings.of(c).portfolioGross(_amount(gross))),
-                    ShehnatFact(InvestorStrings.of(c).portfolioRefunded(_amount(refunds))),
-                  ]),
-                  Text(
-                    InvestorStrings.of(c).contributionsLessRefundsNotOutstanding,
+            final copy = InvestorStrings.of(c);
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ShehnatSummaryCard(
+                  title: summary == null
+                      ? (p.hasMore ? copy.portfolioLoadedPage : copy.portfolioLoadedRecords)
+                      : copy.portfolioSummary,
+                  primary: ShehnatDisplayValue(
+                    'Net contributed capital',
+                    usdFromCents((BigInt.parse(gross) - BigInt.parse(refunds)).toString()),
+                    numeric: true,
                   ),
-                  if (summary != null)
-                    Text(InvestorStrings.of(c).accountHoldingCount(summary.holdingCount)),
-                  if (statusCounts != null) ...[
-                    ShehnatDataGrid(children: [
-                      ShehnatFact(InvestorStrings.of(c).activeHoldingCount(statusCounts.live), separator: ': '),
-                      ShehnatFact(InvestorStrings.of(c).completedHoldingCount(statusCounts.completed), separator: ': '),
-                      ShehnatFact(InvestorStrings.of(c).holdingsWithOtherListingStatuses(statusCounts.other), separator: ': '),
-                    ]),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 4,
-                      children: [
-                        TextButton(
-                          onPressed: () => c.go('/portfolio?group=active'),
-                          child: Text(InvestorStrings.of(c).viewActiveHoldings),
-                        ),
-                        TextButton(
-                          onPressed: () => c.go('/portfolio?group=completed'),
-                          child: Text(
-                            InvestorStrings.of(c).viewCompletedHoldings,
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: () => c.go('/portfolio?group=cancelled'),
-                          child: Text(
-                            InvestorStrings.of(c).viewCancelledHoldings,
-                          ),
-                        ),
-                      ],
-                    ),
+                  metrics: [
+                    ShehnatDisplayValue('Recorded contributions', usdFromCents(gross), numeric: true),
+                    ShehnatDisplayValue(copy.recordedRefunds, usdFromCents(refunds), numeric: true),
                   ],
-                  Text(InvestorStrings.of(c).holdingsShown('${p.items.length}')),
-                  TextButton(
-                    onPressed: () => c.go('/portfolio'),
-                    child: Text(InvestorStrings.of(c).viewAllHoldings),
-                  ),
-                  if (summary == null && p.hasMore)
-                    Text(
-                      InvestorStrings.of(c).partialSummaryMoreHoldingsAre,
-                    ),
-                  if (summary == null && !p.hasMore)
-                    Text(
-                      InvestorStrings.of(c).portfolioLoadedScope,
-                    ),
-                  const Text(
-                    'Operational completion below is not a settlement or payment date.',
-                  ),
+                  metadata: [
+                    copy.contributionsLessRefundsNotOutstanding,
+                    if (summary == null && p.hasMore) copy.partialSummaryMoreHoldingsAre,
+                    if (summary == null && !p.hasMore) copy.portfolioLoadedScope,
+                  ],
+                ),
+                const SizedBox(height: ShehnatSpace.space2),
+                ShehnatPanel(
+                  title: copy.portfolio,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (summary != null) Text(copy.accountHoldingCount(summary.holdingCount)),
+                      if (statusCounts != null) ...[
+                        const SizedBox(height: ShehnatSpace.space1),
+                        ShehnatMetricGroup(items: [
+                          ShehnatDisplayValue('Active holdings', statusCounts.live, numeric: true),
+                          ShehnatDisplayValue('Completed holdings', statusCounts.completed, numeric: true),
+                          ShehnatDisplayValue('Holdings with other listing statuses', statusCounts.other, numeric: true),
+                        ]),
+                        Wrap(spacing: 8, runSpacing: 4, children: [
+                          TextButton(onPressed: () => c.go('/portfolio?group=active'),
+                            child: Text(copy.viewActiveHoldings)),
+                          TextButton(onPressed: () => c.go('/portfolio?group=completed'),
+                            child: Text(copy.viewCompletedHoldings)),
+                          TextButton(onPressed: () => c.go('/portfolio?group=cancelled'),
+                            child: Text(copy.viewCancelledHoldings)),
+                        ]),
+                      ],
+                      Text(copy.holdingsShown('${p.items.length}')),
+                      TextButton(onPressed: () => c.go('/portfolio'), child: Text(copy.viewAllHoldings)),
+                      const Divider(),
+                      const Text('Operational completion below is not a settlement or payment date.'),
+                      const SizedBox(height: ShehnatSpace.space1),
                   for (final holding in p.items)
                     InvestorReadView(
                       bloc: c.watch<FinancialScope>().progress(holding.id),
                       builder: (progress) {
                         final when = progress.schedule?.revisedExpectedAt;
-                        return Text(
-                          when == null
-                              ? '${holding.name}: operational completion date unavailable.'
-                              : '${holding.name}: operational completion · $when',
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: ShehnatSpace.space1),
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(holding.name, style: Theme.of(c).textTheme.titleSmall),
+                            Text(when == null
+                                ? 'Operational completion date unavailable.'
+                                : 'Operational completion · $when'),
+                          ]),
                         );
                       },
                     ),
-                ],
-              ),
+                    ],
+                  ),
+                ),
+              ],
             );
           },
         ),
@@ -399,7 +389,7 @@ class HomePage extends StatelessWidget {
         _gap,
         const AccountActivityPanel(),
         _gap,
-        ShehnatHeading(InvestorStrings.of(c).exploreOpportunities),
+        ShehnatSectionHeader(title: InvestorStrings.of(c).exploreOpportunities),
         const SizedBox(height: 16),
         InvestorReadView(
           bloc: c.watch<FinancialScope>().listings,
@@ -424,6 +414,20 @@ class HomePage extends StatelessWidget {
       ],
     ),
   );
+}
+
+/// The signature balance and separate hold group stay distinct. Keep their
+/// existing children and identity across responsive changes.
+class _DashboardWalletLayout extends StatelessWidget {
+  const _DashboardWalletLayout({required this.children});
+  final List<Widget> children;
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+    final wide = box.maxWidth >= 760 && MediaQuery.textScalerOf(context).scale(16) <= 22;
+    final width = wide ? (box.maxWidth - ShehnatSpace.space2) / 2 : box.maxWidth;
+    return Wrap(spacing: ShehnatSpace.space2, runSpacing: ShehnatSpace.space2,
+      children: [for (final child in children) SizedBox(width: width, child: child)]);
+  });
 }
 
 /// Navigation only: retains the same wallet-command access condition as WalletPage.
@@ -453,8 +457,8 @@ class _DashboardActions extends StatelessWidget {
         onPressed: () => context.go('/portfolio')),
     ];
     return LayoutBuilder(builder: (context, box) {
-      final columns = box.maxWidth >= 640 &&
-          MediaQuery.textScalerOf(context).scale(16) <= 22 ? 4 : 2;
+      final largeText = MediaQuery.textScalerOf(context).scale(16) > 22;
+      final columns = largeText || box.maxWidth < 260 ? 1 : box.maxWidth >= 640 ? 4 : 2;
       final width = (box.maxWidth - (columns - 1) * ShehnatSpace.space1) / columns;
       return Wrap(
         spacing: ShehnatSpace.space1,

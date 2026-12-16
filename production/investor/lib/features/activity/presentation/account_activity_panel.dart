@@ -67,23 +67,23 @@ class AccountActivityPanel extends StatelessWidget {
                     ShehnatEmptyState(title: copy.emptyActivity)
                   else if (visible.isEmpty)
                     Text(InvestorStrings().noMatchingEventsInThis),
-                  for (final event in visible)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      child: Semantics(
-                        container: true,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(copy.activityLabel(event.kind),
-                              style: Theme.of(context).textTheme.titleSmall),
-                            if (event.amountCents case final amount?)
-                              ShehnatFact(copy.usd(usdAmountFromCents(amount)), emphasis: true),
-                            ShehnatFact(formatUtcInstant(context, event.occurredAt)),
-                          ],
-                        ),
+                  for (final event in visible) ...[
+                    const Divider(height: 1),
+                    if (event.amountCents case final amount?)
+                      ShehnatTransactionTile(
+                        title: copy.activityLabel(event.kind),
+                        amount: copy.usd(usdAmountFromCents(amount)),
+                        timestamp: formatUtcInstant(context, event.occurredAt),
+                      )
+                    else
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: ShehnatSpace.space1),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(copy.activityLabel(event.kind), style: Theme.of(context).textTheme.titleSmall),
+                          Text(formatUtcInstant(context, event.occurredAt)),
+                        ]),
                       ),
-                    ),
+                  ],
                   if (source == null || source == AccountEventKind.wallet)
                     TextButton(
                       onPressed: () => context.go('/wallet'),
