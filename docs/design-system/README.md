@@ -69,3 +69,7 @@ The home proposal also shows a greeting, a notification bell, quick actions and 
 | Shadows on the logo tile and buttons | Sign-in | No shadows |
 | Filled icons | Home proposal | Outline icons |
 | Gold `#B39144` and sand surfaces instead of `#BD9E41` and ivory | `docs/design-system.md` (web spec, ADR 0005) | The two specifications disagree; not yet decided |
+
+## Modern Light v2 candidate (manual-test)
+
+See [the versioned modern design system](modern-v2/README.md) and [component gallery](modern-v2/preview.html). This additive candidate preserves the production Light palette and original logo; it does not replace this system until explicitly adopted.

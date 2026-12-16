@@ -1,0 +1,48 @@
+/* Exact production Light color roles; typography from theme.dart. */
+@font-face{font-family:Manrope;src:url('../../../production/packages/shehnat_ui/assets/fonts/Manrope.ttf') format('truetype');font-weight:200 800;font-display:swap}
+@font-face{font-family:Inter;src:url('../../../production/packages/shehnat_ui/assets/fonts/Inter.ttf') format('truetype');font-weight:100 900;font-display:swap}
+@font-face{font-family:'IBM Plex Sans Arabic';src:url('../../../production/packages/shehnat_ui/assets/fonts/IBMPlexSansArabic-Regular.ttf') format('truetype');font-weight:400;font-display:swap}
+:root{
+ --focus-ring: #06503A;
+ --bg: #F7F8F5;
+ --surface: #FFFFFF;
+ --surface-subtle: #E7EDE8;
+ --ink: #202923;
+ --ink-muted: #66736B;
+ --line: #DCE3DD;
+ --line-strong: #66736B;
+ --primary: #06503A;
+ --on-primary: #FFFFFF;
+ --primary-hover: #043B2B;
+ --accent-text: #06503A;
+ --signature-bg: #043B2B;
+ --signature-ink: #FFFFFF;
+ --signature-muted: #E7EDE8;
+ --signature-accent: #BD9E41;
+ --on-signature-accent: #202923;
+ --signature-line: #BD9E41;
+ --status-positive: #287A52;
+ --status-attention: #A66B16;
+ --status-negative: #B33A36;
+ --on-status-negative: #FFFFFF;
+ --type-display: 600 40px/48px "Manrope",system-ui,sans-serif;
+ --type-page: 600 24px/36px "Manrope",system-ui,sans-serif;
+ --type-section: 600 20px/28px "Manrope",system-ui,sans-serif;
+ --type-subheading: 600 18px/28px "Manrope",system-ui,sans-serif;
+ --type-body: 400 16px/24px "Inter",system-ui,sans-serif;
+ --type-body-small: 400 14px/20px "Inter",system-ui,sans-serif;
+ --type-caption: 500 13px/18px "Inter",system-ui,sans-serif;
+ --type-label: 600 14px/20px "Inter",system-ui,sans-serif;
+ --type-kpi: 600 36px/44px "Inter",system-ui,sans-serif;
+ --type-arabic: 400 16px/28px "IBM Plex Sans Arabic",system-ui,sans-serif;
+ --space-8: 8px;
+ --space-16: 16px;
+ --space-24: 24px;
+ --space-32: 32px;
+ --space-40: 40px;
+ --space-48: 48px;
+ --space-64: 64px;
+ --space-80: 80px;
+ --radius-control:8px;--radius-card:12px;--radius-panel:20px;--touch-target:44px;--button-min:48px;--motion:200ms;--focus-width:2px;--focus-offset:2px;
+}
+@media(prefers-reduced-motion:reduce){:root{--motion:0ms}}
