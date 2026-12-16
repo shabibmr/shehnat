@@ -2,100 +2,173 @@
 
 ## Decision being implemented
 
-`docs/production/OWNER_DECISIONS_20261216.md` #26, amended 2026-12-16: an instant demo started from the sign-in screen, with pretend money, never touching real accounts, resetting daily, on phone and web. #01: remove the standalone `production/investor_demo/`.
+`docs/production/OWNER_DECISIONS_20261216.md` #26, amended 2026-12-16: an instant demo started from the sign-in screen, with pretend money, never touching real accounts, on phone and web. #01: remove the standalone `production/investor_demo/`.
+
+Further owner answers, 2026-12-16:
+
+- The demo investor skips KYC: the profile is already filled in and approved.
+- All demo data is kept in local storage, so a page refresh or app restart continues where the user left off.
+- The demo resets **only** when the user taps "Reset demo". This replaces "resets daily" in #26; the decision record must be amended (task 9).
+- A mock of the backend API serves synthetic data. Every Investor feature works against it.
+- New shipment deals appear at random, one every 2 minutes. Some are already open at first sign-in.
+- Every deal moves by itself. Pretend other investors fill its funding. Once a deal is funded, its stage advances every 5–10 seconds until profit is paid out.
+- Every shipment ends in profit.
+- The demo investor starts with a USD 50,000 pretend balance and an empty portfolio.
+- Calculations follow the real rules.
 
 ## Approach: run the demo inside the app, with no server
 
 `ShehnatInvestorApp` already accepts `sessionRepository`, `pendingStore` and `createClient`, and `ApiClient` accepts an `http.Client`. The demo supplies all of these:
 
-- a session repository that returns a fixed fictional investor, without Firebase;
-- an `http.Client` that answers `/api/v1/...` from memory;
-- in-memory stores instead of secure storage.
+- a session repository that returns the fixed demo investor, without Firebase;
+- an `http.Client` that answers every `/api/v1/...` call from a local **demo engine**;
+- local stores instead of secure storage.
 
 The real screens, blocs and parsers run unchanged. No request leaves the device.
 
-**Backend: no change.** Why not demo accounts on the server:
+**Backend: no change.** Every customer route needs a verified Firebase identity and a `users` row. Server-side demo accounts would make "never touches real accounts" depend on filtering in every query and staff screen, and a reset would mean deleting ledger rows.
 
-- Every customer route needs a verified Firebase identity and a `users` row (`backend/src/auth.ts`). There is no demo concept anywhere.
-- "Never touches real accounts" would then depend on filtering in every query, command and staff screen.
-- A daily reset would mean deleting ledger and audit rows, which the design protects against change.
+**Cost:** the mock is a second description of the API and can drift from the real one. Task 8 guards against that. The demo does not prove that the backend works.
 
-**Cost of this approach:** the fake server is a second description of the API and can drift from the real one. Tasks 2 and 6 guard against that. The demo does not prove that the backend works.
+## Rules the engine follows
 
-## Assumptions to confirm
+All values are constants in one file, `lib/demo/demo_rules.dart`, so they can be tuned.
 
-1. "Resets daily" means at midnight UAE time (UTC+4).
-2. Within a day, practice state survives closing the app or refreshing the page.
-3. The demo investor is already KYC-approved and equity-eligible, so every screen is reachable.
-4. Investor app only. Deal Broker and Admin have no demo.
-5. Outcomes are scripted sample data. The demo does not recalculate settlement rules.
+### Start state (first entry, or after Reset)
+
+- Demo investor: fictional name, date of birth, nationality, residence, address, phone and email. Party `status: active`, `kyc_status: approved`, `equityEligible: true`, with permission `investment.create`.
+- KYC application approved, the ID document and proof of address listed as accepted, legal consents accepted.
+- One verified default bank account.
+- Wallet: USD 50,000.00, posted as one "Demo opening balance" credit so the history adds up to the balance.
+- Portfolio empty.
+- 4 open deals at different funding levels, so some can be invested in at once.
+- Read-only sample equity: holding, capital history and treasury distributions (Equity stays read-only in v1).
+
+### Deals
+
+- A new deal is created every 2 minutes, with random but valid values: category, origin and destination from the country list (never a blocked country), name, funding target USD 20,000–500,000, minimum investment, expected sale price 8–25% above cost, cycle days, manager capital % and pool % (40–95%, the range the rules allow).
+- A random generator with a seed stored in the state, so tests are repeatable.
+
+### Funding
+
+- Every 5–10 seconds, pretend investors add 5–15% of the target to each open deal, never more than what remains.
+- The demo user invests through the real Invest screen. Normal checks apply: minimum, the amount still open, wallet balance, idempotency key.
+- A deal leaves funding when the target is reached.
+
+### Stages
+
+- Once funded, the deal advances one stage every 5–10 seconds through the stages in `database/seeds/004_trade_management.sql`: 1 Goods purchased, 2 Loaded at port, 3 At sea, 4 Customs cleared, 5 Goods sold, 6 Profit paid out. Each change appears in the progress screen.
+- At "Goods sold" the sale price is fixed: 95–110% of the expected sale, and never at or below cost, so every deal makes a profit.
+- At "Profit paid out" the deal is settled (below) and the status becomes `completed`.
+
+### Settlement calculation
+
+A Dart port of `calculateV11` in `production/financial-rules/calculator-v1.1.mjs`, using `BigInt` cents (a Dart `int` on web is limited to 53 bits):
+
+- capital = all contributions: demo user, one combined "other investors" row, manager capital, treasury if any;
+- gross profit = sale receipts − paid costs (paid costs = capital spent on goods and expenses);
+- fee = 1% of receipts, rounded, capped at gross profit;
+- manager share = net × (100% − pool %);
+- pool = net − manager share, shared pro rata over capital with the same largest-remainder rule as `allocate()` in `calculator.mjs`;
+- the demo user is credited with capital + share of the pool, which appears in wallet transactions, posted returns and the portfolio;
+- check: payouts + manager share + fee = escrow, or the engine throws.
+
+### Wallet
+
+- Investing debits the wallet at once. The deal's raised amount, the portfolio and the transaction list must agree.
+- **Add funds** follows the real flow: request a reference, upload proof (a built-in sample document), then a simulated approval 5–10 seconds later credits the wallet. The screen says it is simulated.
+- **Withdraw** follows the real flow: the request places a hold, it is approved after 5–10 seconds, then paid. The balance moves to the hold, then out.
+- **Bank accounts**: a new account is verified after 5–10 seconds. Set default and remove work.
+- **Statement** download: CSV and PDF built from the transactions, with the `x-statement-sha256` header the client requires.
+
+### Notifications
+
+Generated by events: new deal, funding complete, every stage change on a deal the user invested in, profit credited, funds added, withdrawal paid, bank account verified. Mark as read works.
+
+### Time and storage
+
+- The engine has one method, `advance(now)`, that applies everything due up to `now`. While the app is open, a 1-second timer calls it. When the app starts or resumes, it catches up.
+- Catch-up limit: after a long absence, at most the 10 latest missed deals are created. Each deal still passes through every stage, with no skipping.
+- Storage: deals that the user never invested in and that are completed are pruned to the latest 50. Deals the user invested in are always kept. The pretend investors are stored as one combined total per deal, not one row each.
+- Storage uses `shared_preferences` (browser local storage on web, platform preferences on phones) under the keys `shehnat.demo.v1.state` and `shehnat.demo.v1.active`. The state is saved after every command and after every `advance` that changed something. The state carries a schema version; an unknown version starts fresh.
+- Screens refresh when the engine changes something: the demo root listens to the engine and calls the existing `FinancialScope` refresh methods. Where a screen has no refresh hook (shipment detail funding and progress), add one to `FinancialScope`; real users see no change because nothing else calls it.
 
 ## Tasks, in order
 
-The uncommitted sign-in rework in `auth_pages.dart` must be committed first; task 5 builds on it.
-
 Paths are under `production/investor/`.
 
-### 1. Make the remaining storage and file access replaceable
+### 1. Make storage and file access replaceable
 
 - `features/withdrawal/presentation/withdrawal_page.dart` creates `SecureWithdrawalStore` itself. Read `WithdrawalStore` from a provider instead.
-- KYC, top-up proof, bank proof and statement export call `file_selector` directly. Put one small file-access interface in front, so the demo can hand back a built-in sample document and never open the user's files.
-- Check `participation/contribution_lock_web.dart` uses account-scoped keys, so demo and real locks cannot collide.
+- KYC, top-up proof, bank proof and statement export call `file_selector` directly. Put one small file-access interface in front. The demo returns a built-in sample document for picking and keeps the real save dialog for statement export.
+- Add `shared_preferences` and `crypto` (the statement hash) to `pubspec.yaml`. Both are official Flutter/Dart packages.
 
 Verify: existing `flutter test` passes, with no behaviour change for real users.
 
-### 2. Capture sample data from a real backend
+### 2. Port the calculation
 
-- Run the backend on a disposable local database, seed one fictional investor with shipments in each stage, and save the responses as `lib/demo/fixtures/`.
-- Include one open shipment to invest in, one running, one settled with profit and one with a loss.
+- `lib/demo/settlement.dart`: the `calculateV11` port above, plus `allocate`.
+- Tests: copy the cases in `calculator.test.mjs` and `calculator-v1.1.test.mjs` and expect the same outputs. Add a property test on random deals: payouts conserve, there is no negative payout, and the demo user's result is greater than zero.
 
-Verify: every fixture parses with the app's `fromJson` models.
+### 3. Record the response shapes
 
-### 3. Build the fake server and practice state
+- Run the backend on the disposable local stack (`production/local`, `journey.mjs`) and save one real response per route as `test/demo_contract/`. These are shape references for the tests, not the demo's data.
 
-- New `lib/demo/`: `demo_backend.dart` (the `http.Client`), `demo_state.dart`, `demo_session_repository.dart`, `demo_stores.dart`.
-- Cover every route in `api/api_client.dart` and `api/endpoints.dart`. An unknown route returns 404.
-- Commands that change state: invest, add funds, upload proof, add, set default and remove bank account, withdraw, mark notification read, change display name.
-- After an investment: wallet, transactions, portfolio and shipment funding agree. Money is integer cents.
-- "Add funds" credits after a labelled simulated approval.
-- The statement download sends the `x-statement-sha256` header the client requires.
+Verify: every saved response parses with the app's `fromJson` models.
 
-Verify: one test per route; one journey test (invest, then check wallet, history and portfolio); repeating an idempotency key does not charge twice.
+### 4. Build the engine and the mock API
 
-### 4. Daily reset
+- New `lib/demo/`: `demo_rules.dart`, `demo_state.dart` (JSON-serialisable), `demo_engine.dart` (generator, funding, stages, settlement, wallet, notifications, `advance(now)`), `demo_backend.dart` (the `http.Client`), `demo_session_repository.dart`, `demo_stores.dart`.
+- Answer every method in `InvestorApi`, including `register`, `submitKyc` and `registration-eligibility`, which the demo user never reaches. An unknown route returns 404 with the backend's error shape.
+- Dates in the start state are relative to the first entry, so history never looks stale.
 
-- Save practice state on the device with its UAE date. On start or resume, if the date changed, discard it.
-- Add "Reset demo" and "Exit demo".
+Verify:
+- one test per route, compared with the shape in `test/demo_contract/`;
+- an injected clock: a deal appears at 2:00; stages advance only 5–10 s apart; a funded deal is completed within about a minute;
+- a journey: invest, then wallet, transactions, portfolio and deal funding agree; after "Profit paid out" the wallet equals 50,000 − invested + payout, to the cent;
+- repeating an idempotency key does not charge twice;
+- save and reload mid-journey gives the same state; catch-up after 1 hour creates 10 deals, not 30.
 
-Verify: tests with an injected clock either side of midnight UTC+4.
+### 5. Entry, exit and reset
 
-### 5. Entry and labelling
-
-- "Try the demo" button on the welcome screen (`screens/auth_pages.dart`), shown only when signed out.
-- A root widget in `main.dart` swaps the whole app between real and demo. Do not nest a second router.
-- The demo must start when Firebase is not configured or the network is down.
+- "Try the demo" on the welcome screen (`screens/auth_pages.dart`), shown only when signed out.
+- A root widget in `main.dart` reads `shehnat.demo.v1.active` **before** Firebase starts. If it is set, it builds the demo app and never initialises Firebase, so a refresh stays in the demo, with no network. Do not nest a second router.
+- Entering goes to `/home`. "Exit demo" (Profile) clears the active flag, keeps the practice data and returns to `/welcome`. Entering again continues.
+- "Reset demo" (Profile) asks for confirmation, wipes the state and starts fresh.
 - A permanent "Demo — pretend money" banner on every screen.
 - New text goes in `l10n/investor_strings.dart`.
 
-Verify: widget test from button to home and back to sign-in; `no_hardcoded_strings_test` passes.
+Verify: a widget test from the button to home, then refresh (rebuild from storage) lands back in the demo, then exit to sign-in; `no_hardcoded_strings_test` passes.
 
-### 6. Isolation and drift guards
+### 6. Make sure every feature works
 
-- Test that a full demo journey makes no real network call and writes nothing to the real secure-storage keys.
+Walk every route in `router/app_router.dart` in the demo: home, shipments and filters, shipment detail, invest, portfolio and groups, investment detail and posted statement, wallet, add funds, withdraw, profile and display name change, bank accounts, documents, notifications, equity, capital, treasury. `/register` and the KYC form are not reachable; KYC status shows approved.
+
+Verify: one widget test per route with the demo backend, with no error or empty-state screens where data is expected.
+
+### 7. Isolation
+
+- A full demo journey makes no real network call and writes nothing to the real secure-storage keys.
 - `lib/demo/` must not import Firebase or create a default `http.Client`.
-- When a route is added to `InvestorApi` without a demo answer, a test fails.
-- Refresh fixtures (task 2) whenever an API response shape changes.
+- The demo account ID starts with `demo-`, so the web contribution lock (`shehnat:participation:<account>:...`) cannot collide with a real one.
+
+### 8. Drift guards
+
+- Make `investorEndpoints` in `api/endpoints.dart` complete. Today it misses bank account history, set default and withdrawal outcome.
+- A test calls every `InvestorApi` method against a recording client and checks the request matches an entry in `investorEndpoints`, and that the demo backend answers it. A new method without both fails.
+- A backend CI check compares `test/demo_contract/` with fresh responses, so a changed shape fails a build instead of relying on someone remembering.
 
 Verify: these tests run in the existing Investor CI workflow.
 
-### 7. Remove the old demo and update records
+### 9. Remove the old demo and update records
 
-- Delete `production/investor_demo/` and `.github/workflows/investor-demo.yml`.
-- Update `GAP-082` in `docs/FINDINGS_REGISTER.md`, batch 11 in `COMPLETION_PLAN.md`, and add `lib/demo/` notes to the README.
+- Delete `production/investor_demo/` and `.github/workflows/investor-demo.yml`. Remove `investor_demo` from the path list in `.github/scripts/native-acceptance.mjs`.
+- Amend #26 and the POL-16 row in `docs/production/OWNER_DECISIONS_20261216.md`: reset by button only, no daily reset.
+- Update `GAP-082` and `GAP-084` in `docs/FINDINGS_REGISTER.md`, batch 11 and the POL-16 checkbox in `COMPLETION_PLAN.md`, and the README's demo link, and add `lib/demo/` notes to the README.
 
-Verify: `rg investor_demo` finds only history.
+Verify: `rg investor_demo` finds only history and backend evidence files.
 
-### 8. Acceptance
+### 10. Acceptance
 
-- Web: browser run of the journey, with the network log showing only static files.
-- Android and iOS: the same journey on a device or simulator, including in airplane mode, then relaunch on the next day.
+- Web: browser run of the journey (enter, invest, watch the stages to profit paid out, add funds, withdraw, refresh mid-way). The network log after entering the demo shows only static files.
+- Android and iOS: the same journey on a device or simulator, including in airplane mode, then close and reopen the app and confirm the data is still there.
