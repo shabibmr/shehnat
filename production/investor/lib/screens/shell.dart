@@ -16,7 +16,7 @@ class AppShell extends StatelessWidget {
       onSelected: (index) => navigationShell.goBranch(
         index, initialLocation: index == navigationShell.currentIndex,
       ),
-      labels: [copy.home, copy.shipments, copy.portfolio, copy.wallet, copy.profile],
+      labels: [copy.home, copy.navExplore, copy.navInvestments, copy.wallet, copy.navYou],
       body: navigationShell,
     );
   }
@@ -41,23 +41,45 @@ class AdaptiveInvestorShell extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, constraints) {
     final wide = constraints.maxWidth >= 840 && constraints.maxHeight >= 480;
     final largeText = MediaQuery.textScalerOf(context).scale(14) >= 25;
-    final showLabels = !largeText && constraints.maxWidth >= 360;
+    // Five equal destinations: use full labels only when their longest label
+    // fits the actual tab width at the current text scale. At compact sizes
+    // keep a visible selected destination caption and all five tooltips.
+    final labelStyle = Theme.of(context).textTheme.bodySmall ?? const TextStyle(fontSize: 13);
+    final tabWidth = constraints.maxWidth / labels.length;
+    final showLabels = !largeText && labels.every((label) {
+      final painter = TextPainter(text: TextSpan(text: label, style: labelStyle),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context), maxLines: 1)..layout();
+      final fits = painter.width + 12 <= tabWidth;
+      painter.dispose();
+      return fits;
+    });
+    final extended = wide && constraints.maxWidth >= 1200 && !largeText;
+    final railWidth = extended ? 200.0 : 96.0;
     final tokens = ShehnatTokens.of(context);
     return Scaffold(
       body: Row(
         children: [
           SizedBox(
-            width: wide ? (constraints.maxWidth >= 1200 && !largeText ? 200 : 96) : 0,
+            width: wide ? railWidth : 0,
             child: wide ? Semantics(
               container: true, label: InvestorStrings.of(context).navigation,
               child: SafeArea(
                 child: NavigationRail(
                   backgroundColor: tokens.surface,
                   indicatorColor: tokens.surfaceSubtle,
+                  useIndicator: true,
                   selectedIndex: selectedIndex, onDestinationSelected: onSelected,
-                  extended: constraints.maxWidth >= 1200 && !largeText,
-                  labelType: constraints.maxWidth >= 1200 && !largeText
+                  extended: extended,
+                  labelType: extended || largeText
                     ? NavigationRailLabelType.none : NavigationRailLabelType.selected,
+                  leading: largeText ? Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                    child: ExcludeSemantics(child: Text(labels[selectedIndex],
+                      key: const Key('rail-current-destination'),
+                      textAlign: TextAlign.center, softWrap: true,
+                      style: labelStyle.copyWith(color: tokens.ink))),
+                  ) : null,
                   scrollable: true,
                   destinations: [
                     for (var i = 0; i < labels.length; i++)
@@ -84,15 +106,37 @@ class AdaptiveInvestorShell extends StatelessWidget {
           decoration: BoxDecoration(
             border: Border(top: BorderSide(color: tokens.line)),
           ),
-          child: NavigationBar(
-          selectedIndex: selectedIndex, onDestinationSelected: onSelected,
-          labelBehavior: showLabels ? NavigationDestinationLabelBehavior.alwaysShow :
-              NavigationDestinationLabelBehavior.alwaysHide,
-          destinations: [
-            for (var i = 0; i < labels.length; i++)
-              NavigationDestination(icon: ShehnatIllustration(_art[i], size: 28), selectedIcon: ShehnatIllustration(_art[i], size: 32),
-                label: labels[i], tooltip: labels[i]),
-          ],
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (!showLabels)
+                ColoredBox(
+                  color: tokens.surface,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+                    child: ExcludeSemantics(child: Text(labels[selectedIndex],
+                      key: const Key('compact-current-destination'),
+                      textAlign: TextAlign.center,
+                      style: labelStyle.copyWith(color: tokens.ink))),
+                  ),
+                ),
+              NavigationBar(
+                key: const Key('investor-bottom-navigation'),
+                selectedIndex: selectedIndex, onDestinationSelected: onSelected,
+                indicatorColor: tokens.surfaceSubtle,
+                labelBehavior: showLabels ? NavigationDestinationLabelBehavior.alwaysShow :
+                    NavigationDestinationLabelBehavior.alwaysHide,
+                destinations: [
+                  for (var i = 0; i < labels.length; i++)
+                    NavigationDestination(
+                      key: ValueKey('investor-destination-$i'),
+                      icon: ShehnatIllustration(_art[i], size: 28),
+                      selectedIcon: ShehnatIllustration(_art[i], size: 32),
+                      label: labels[i], tooltip: labels[i]),
+                ],
+              ),
+            ],
           ),
         ),
       ),

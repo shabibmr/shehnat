@@ -35,7 +35,7 @@ Use existing Light/Mint tokens, original PNG and Dimensions geometry. Transparen
 | --- | --- | --- |
 | UX-01 | Personality and design principles | Candidate; acceptance pending |
 | UX-02 | Design system and Dimensions | Investor candidate; shared concurrence and acceptance pending |
-| UX-03 | Navigation and adaptive shell | Pending |
+| UX-03 | Navigation and adaptive shell | Implementation candidate; acceptance pending |
 | UX-04 | Welcome and authentication | Pending; initial risk/voice copy in UX-01 |
 | UX-05 | Guided verification | Pending |
 | UX-06 | Personalized Home | Pending; header foundation in UX-01 |
@@ -61,7 +61,7 @@ Source: comprehensive Investor Experience Specification §6 and UX-02. Coordinat
 | Task | Evidence / outstanding |
 | --- | --- |
 | UX-02-01 | Original logo Git blob 4e8833398e2ad1c2afd78afbff9cf63ad77b1934; 12 original SVG assets retained. |
-| UX-02-02 | Original painter and SVG polygon/ellipse counts agree (8/28/11/12/9/7/31/8/6/8/14/6). No full-canvas rect in sources. Full coordinate parity and rendered parity pending further evidence. |
+| UX-02-02 | Original painter and SVG polygon/ellipse counts agree (8/28/11/12/9/7/31/8/6/8/14/6). No full-canvas rect in sources. All 12 shape sequences, fill colors, coordinates and light contour values compared at 5b2feeff: zero mismatches. Rendered parity pending. |
 | UX-02-03 | InvestorDimensionsPalette: Light/Mint and explicit signature contrast roles. Existing shared art still uses original fixed fills; shared refinement awaits concurrence. |
 | UX-02-04 | 28 new art concepts, transparent 120-unit vector geometry, original commodity painter retained and transparent; new categories wired into CommodityArt. Demo invitation flat token surface; original transparent ship retained. New art visual/alpha golden acceptance pending. |
 | UX-02-05 | InvestorMoneyText, InvestorPairedGroup, InvestorMoneyFact, InvestorLedgerRow/Kpi and Home holds integrated. Exact cents, signs, source/time retained. Shared MoneyRow/Kpi/Fact and other screen migrations still pending. |
@@ -69,3 +69,19 @@ Source: comprehensive Investor Experience Specification §6 and UX-02. Coordinat
 | UX-02-07 | Widget gallery for all original/new art, enabled/disabled/signature variants, commodity fallback, precision and responsive paired layout; executed acceptance pending. |
 
 UX-01 and UX-02 remain candidates. Existing main-only PR workflows do not automatically run against manual-test. Existing disconnected manual-test evidence workflow supports dispatch but this connector has no dispatch action. No policy or workflow edits; local Flutter SDK unavailable. Require actual exact-head analysis/test/build evidence before acceptance. No backend, API, database, finance gate or deployment changes.
+
+
+## UX-03 — navigation and adaptive application shell
+
+Source: comprehensive design specification UX-03 (six tasks). Existing router source remains byte-identical: no alias route, redirect, query, branch order or authorization edits. The runtime document inventory route was missing only from the catalogue.
+
+| Task | Candidate evidence |
+| --- | --- |
+| UX-03-01 | 18 investor + 3 equity destinations reconciled in screens.dart and NAVIGATION.md. 71 logical product screens remain separate. |
+| UX-03-02 | Dedicated localized shell labels: Home / Explore / Investments / Wallet / You. Existing screen-specific copy and route paths retained. |
+| UX-03-03 | Original Dimensions, selected rail/bar treatment and measured label fit. Compact text fallback and large-text selected rail caption retain five accessible controls; existing safe-area behavior retained. |
+| UX-03-04 | Original StatefulShellRoute.indexedStack, goBranch reselect behavior, versionId/group/statement query forwarding unchanged. Widget regression added for tab switching and branch stack preservation. |
+| UX-03-05 | Existing signed-out, registration, bank, equity and wallet redirect contracts retained. Actual browser reload and device back validation not executed. |
+| UX-03-06 | Adaptive tests cover phone/tablet/desktop, 200% text, RTL, focus and selected state. Execution pending. |
+
+Coordination comment 7768241009 has no response as of this inspection; shared UX-02 modifications remain blocked. UX-01/02/03 exact-head Flutter acceptance unavailable: no recorded runs; manual dispatch unavailable through connector; no workflow modifications. All remain unaccepted candidates.

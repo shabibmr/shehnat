@@ -102,6 +102,9 @@ class InvestorStrings {
   String get loading => 'Loading';
   String get retry => 'Try again';
   String get navigation => 'Main navigation';
+  String get navExplore => 'Explore';
+  String get navInvestments => 'Investments';
+  String get navYou => 'You';
   String get unableToLoad => 'We couldn’t load your information';
   String get loadingMore => 'Loading more records';
   String get loadMore => 'Load more';
