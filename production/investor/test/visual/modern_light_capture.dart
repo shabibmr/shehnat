@@ -16,6 +16,9 @@ import 'package:shehnat_investor/features/authentication/domain/repositories/ses
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
 import '../investor_registration_test.dart' show RegistrationRepo;
+import 'package:shehnat_investor/demo/demo_learning.dart';
+import 'package:shehnat_investor/features/guide/domain/guide_catalog.dart';
+import 'package:shehnat_investor/features/guide/presentation/guide_learning_panel.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -32,7 +35,7 @@ void main() {
     'mobile': const Size(390, 844),
     'desktop': const Size(1440, 1000),
   }.entries) {
-    testWidgets('capture all 21 Investor routes ${viewport.key}', (tester) async {
+    testWidgets('capture 21 original routes and local Guide ${viewport.key}', (tester) async {
       tester.view.physicalSize = viewport.value;
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -123,12 +126,32 @@ void main() {
         '16-equity': '/profile/equity',
         '17-capital': '/profile/equity/capital',
         '18-treasury': '/profile/equity/treasury',
+        '28-guide': '/profile/guide',
       };
       for (final screen in screens.entries) {
         await go(screen.value);
         expect(find.byKey(const Key('demo-banner')), findsOneWidget);
         await capture(screen.key);
       }
+      await go('/profile/guide?context=demo');
+      await capture('29-guide-context');
+      await tapVisible(find.byKey(const Key('demo-first-trade')));
+      await capture('30-demo-practice');
+      final rate = find.byKey(const Key('hypothetical-rate'));
+      await tester.ensureVisible(rate);
+      await tester.enterText(rate, '-10');
+      await settle();
+      await tester.ensureVisible(find.text(r'$900.00'));
+      await settle();
+      await capture('31-hypothetical-loss');
+      await tapVisible(find.byKey(const Key('demo-first-trade')));
+      await go('/profile');
+      await tapVisible(find.byKey(const Key('local-mint-appearance')));
+      await capture('32-profile-mint');
+      await go('/profile/guide');
+      await capture('33-guide-mint');
+      await go('/profile');
+      await tapVisible(find.byKey(const Key('local-mint-appearance')));
       await go('/shipments/$id/invest');
       final amount = find.descendant(
         of: find.byKey(const Key('participation-amount')),
@@ -187,4 +210,47 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
   }
+  // Explicit candidate-only component captures: no approved baseline is written.
+  for (final mint in [false, true]) {
+    for (final viewport in <String, Size>{
+      'compact': const Size(320, 700),
+      'tablet': const Size(768, 1024),
+      'wide': const Size(1440, 900),
+    }.entries) {
+      testWidgets('capture local extension components ${viewport.key} mint=$mint at 200%',
+          (tester) async {
+        tester.view.physicalSize = viewport.value;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final progress = GuideProgressCubit();
+        addTearDown(progress.close);
+        const boundary = ValueKey('local-extension-candidate');
+        final prefix = 'candidates/${viewport.key}-${mint ? 'mint' : 'light'}-200';
+        Widget host(Widget body) => RepaintBoundary(key: boundary,
+          child: MaterialApp(theme: shehnatTheme(mint: mint),
+            home: Builder(builder: (context) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(2)),
+              child: Scaffold(body: SingleChildScrollView(
+                padding: const EdgeInsets.all(16), child: body)),
+            )),
+          ));
+        await tester.pumpWidget(host(GuideLearningPanel(
+          catalog: GuideCatalog(guideEditorialDrafts), progress: progress,
+          canOpen: (_) => false, onOpen: (_) {},
+        )));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        await expectLater(find.byKey(boundary), matchesGoldenFile('$prefix-guide.png'));
+        await tester.pumpWidget(host(const DemoLearningPanel(
+          snapshot: DemoJourneySnapshot(contributed: false, funded: false,
+            stages: [], posted: false),
+        )));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        await expectLater(find.byKey(boundary), matchesGoldenFile('$prefix-demo.png'));
+        await tester.pumpWidget(const SizedBox());
+      });
+    }
+  }
+
 }

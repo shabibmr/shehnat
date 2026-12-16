@@ -50,7 +50,7 @@ Use existing Light/Mint tokens, original PNG and Dimensions geometry. Transparen
 | UX-15 | Simulator and demo | Implementation candidate; isolation and device acceptance pending |
 | UX-16 | Language, RTL, accessibility, appearance | Partial candidate; Arabic, shared copy and device acceptance pending |
 | UX-17 | Motion, performance and recovery | Partial candidate; shared read safety and measurements pending |
-| UX-18 | Visual regression and usability | Pending |
+| UX-18 | Visual regression and usability | Partial candidate; actual acceptance pending |
 
 Execute whole groups, preserve original requirements, and record source and exact CI evidence. No skipped checks count as passes. Follow AGENTS.md and CI_POLICY_V2.md; do not merge, deploy or activate gates. No staging writes.
 
@@ -243,3 +243,8 @@ Original specification p52 UX-16-01–07. Extracted the new Investor-owned Guide
 ## UX-17 — Motion, performance and recovery (partial candidate)
 
 Original specification p53 UX-17-01–07. Inspected InvestorLoading/InvestorNotice/InvestorReadView, startup recovery and shared ReadBloc. InvestorLoading now respects MediaQuery.disableAnimations, rendering a stable accessible pending label even when the visual label was suppressed; no fabricated progress fraction or financial command retries. Fixed local stage-copy interpolation during source readback. Added candidate reduced-motion/read-only retry and copy tests. Existing command locks, persisted intent, session fencing and error contracts remain unchanged. Confirmed source edge: ReadBloc._onRead catches quiet refresh errors without clearing ready data even for SessionRevoked/401/403/404/snapshot conflicts; _onMore already fails closed for these. Active #163/#139 modify read_bloc.dart, so no unauthorized correction; request bounded cross-domain coordination to reconcile actual denial behavior and tests. Startup/render/scroll benchmarks, bundle size, lifecycle/device measurements, offline and exact-head acceptance remain outstanding. UX-18 retained.
+
+
+## UX-18 — Visual regression and usability (partial candidate)
+
+Added UX18_ACCEPTANCE_MATRIX.md: checked 71 unique original logical screen rows (49 P, 14 B, 8 O inherited), 18 parent rows and 134 unique findings; all preserved without reclassifying completion. 21 original runtime routes + 1 local Guide extension retained, demo overlay separate. Extended the existing manual-test candidate capture harness with Guide/context, practice, hypothetical loss and Mint captures, plus compact/tablet/wide 200% Light/Mint local-component capture cases. Existing workflow command unchanged. No generated or approved golden baselines, no executed tests, no screenshots or timed usability/device/compliance acceptance. Arabic, prior shared-file/editorial blockers, full exact-head CI, full route/state matrix and staging UAT remain open.
