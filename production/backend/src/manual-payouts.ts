@@ -4,7 +4,7 @@ import {actor,staff,ApiError,type Verify} from './auth.js';
 import {tx} from './db.js';
 import {decodeEvidence,evidenceStore,type EvidenceStore} from './kyc-evidence.js';
 import {apiErrorResponse} from './admin-read-contracts.js';
-import {sendEvidence} from './bank-accounts.js';
+import {sendEvidence,validateBankingReceipt,validateProofReceipt,validateBankingInput} from './bank-accounts.js';
 
 const uuid={type:'string',pattern:'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'};
 const string={type:'string'},boolean={type:'boolean'},integer={type:'integer'},nullableString={type:'string',nullable:true};
@@ -60,11 +60,13 @@ export function registerManualPayouts(app:FastifyInstance,pool:Pool,verify:Verif
   response:{201:object({documentVersionId:uuid}),...errors}}},async(req,reply)=>{
   const a=await finance(req,reply);
   if(!store)throw new ApiError(503,'document_storage_unavailable');
-  const b=req.body,data=decodeEvidence(b.base64,b.mimeType);
+  const b=req.body,filename=b.filename.replace(/[\\/\x00-\x1f]/g,'_');
+  validateBankingInput([filename]);
+  const data=decodeEvidence(b.base64,b.mimeType);
   const saved=await store.save(data,b.mimeType);
   // Like every evidence route, leave the stored object if the commit outcome is unknown.
-  const result=await call(async c=>(await c.query('SELECT public.withdrawal_payout_upload_proof($1,$2,$3,$4,$5,$6,$7,$8) result',
-   [a.id,req.params.id,b.filename.replace(/[\\/\x00-\x1f]/g,'_'),b.mimeType,data.length,saved.sha256,saved.storageKey,saved.keyId])).rows[0].result);
+  const result=await call(async c=>validateProofReceipt((await c.query('SELECT public.withdrawal_payout_upload_proof($1,$2,$3,$4,$5,$6,$7,$8) result',
+   [a.id,req.params.id,filename,b.mimeType,data.length,saved.sha256,saved.storageKey,saved.keyId])).rows[0].result));
   return reply.code(201).send(result);
  });
 
@@ -73,7 +75,8 @@ export function registerManualPayouts(app:FastifyInstance,pool:Pool,verify:Verif
    sentOn:{type:'string',format:'date'},proofDocumentVersionId:uuid,reason:{type:'string',minLength:1,maxLength:1000}},['version','action']),
   response:ok(object({id:uuid,status,version:integer,replayed:boolean}))}},async(req,reply)=>{
   const a=await finance(req,reply),b=req.body;
-  return call(async c=>(await c.query('SELECT public.withdrawal_payout_command($1,$2,$3,$4,$5,$6,$7,$8,$9) result',
-   [a.id,req.params.id,b.version,b.action,b.bankReference??null,b.sentOn??null,b.proofDocumentVersionId??null,b.reason??null,req.id])).rows[0].result);
+  validateBankingInput([b.bankReference,b.reason],b.sentOn,b.version);
+  return call(async c=>validateBankingReceipt((await c.query('SELECT public.withdrawal_payout_command($1,$2,$3,$4,$5,$6,$7,$8,$9) result',
+   [a.id,req.params.id,b.version,b.action,b.bankReference??null,b.sentOn??null,b.proofDocumentVersionId??null,b.reason??null,req.id])).rows[0].result,['pending','review','approved','rejected','processing','paid','failed','cancelled'],req.params.id));
  });
 }

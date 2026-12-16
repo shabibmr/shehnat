@@ -449,3 +449,17 @@ Unresolved expense-adjustment fee, recovery offset, active-listing transition, p
 - [ ] Maintain canonical root tracker, cycle matrix and policy register through reviewed evidence; coordinate open #146 without replacing its work. No release or staging acceptance by documentation alone.
 
 No code, migrations, deployment or financial gates changed by creation of this file.
+
+
+## B01 working coordination overlay — 2026-12-14
+
+Imported verbatim from #147 planning HEAD `dc123604959fc50a2cacac37933fe82c21689b1f` (blob `f756610b1b230a7ee6a42dfac6f4ce2dddbdff9d`), plus this overlay only. See [B01](workstreams/B01.md) and [reservation ledger](workstreams/MIGRATION-RESERVATIONS.md), draft #152. Existing 34 A01–A05 source/test leases retained; 16 additional A06–A09 source/test leases and one A10 evidence path. Cumulative 50 source/test paths + 1 evidence path, 12 SQL intent reservations, zero migration allocations. A01 #148, A02 #149, A03 #150, A04 #151, A05 #147; A06–A10 may activate designated branches with scope limits and fresh conflict check. All ten have bounded independent work available; shared/SQL/financial policy/acceptance gates remain. B01 controls master/ledger/B01; semantically reconcile #147 and retain every original row and individual execution evidence. No implementation/engineering completion implied.
+
+
+## B01 third coordination overlay — 2026-12-14
+
+Draft #152: 177 verified branch heads (172 scanned plus 5 newly activated from same exact main), 151 main SQL files, max retained ID 210, fresh staging 51 receipts/39 exact numbered. Reserved new additive IDs 211 A04 #151 and 212 A05 #147, 26 cumulative exact SQL ownership intents, no new live migration. Existing 51 file reservations preserved; B01 exclusive integration guard/test adds two shared paths. A06–A10 branches created at exact main, no draft PRs yet. [Ledger](workstreams/MIGRATION-RESERVATIONS.md) controls scope, handoffs, shared-write decisions, bootstrap blocker and prior CI. No canonical requirement or acceptance count changed.
+
+## B01 coordination overlay — 2026-12-15
+
+Current owner mandate supersedes individual domain-file leases; shared coordination remains B01. See [tenth ledger checkpoint](workstreams/MIGRATION-RESERVATIONS.md). A01 confirmed fixture correction assigned #148; IBD-24 A03/A07 producer-consumer contract assigned, IBD-12 additive review pending. B01 shared runtime guard now includes three merged immutable settlement/Reserve relations with real restricted-grant regression authored; fresh exact-head acceptance required. Existing 211–216 preserved. No canonical parent, residual, financial policy or staging acceptance count changed. Prior B01 main synchronized at `0be2f5ab36c241908fae6ffb8e8f771539ead5d6`.

@@ -8,7 +8,7 @@ import {capturePreparationEvidence,reviewPreparationEvidence,captureV11Allocatio
 const db=process.env.DATABASE_URL,restricted=process.env.RESTRICTED_ONBOARDING_DATABASE_URL;
 const id=n=>'00000000-0000-7000-8000-'+String(n).padStart(12,'0');
 
-test('A05 migration 221 shareholder approval and owner documentary exception behave exactly as approved',{skip:!db||!restricted},async()=>{
+test('A05 migration 224 shareholder approval and owner documentary exception behave exactly as approved',{skip:!db||!restricted},async()=>{
  for(const url of [db,restricted]){const address=new URL(url);assert.ok(['localhost','127.0.0.1','[::1]'].includes(address.hostname));assert.ok(['/shehnat_ci','/adm006_validation'].includes(address.pathname));}
  const owner=new Pool({connectionString:db}),runtime=new Pool({connectionString:restricted}),tx=await owner.connect();
  const gates=['finance.shareholder_funding_enabled','finance.internal_funding_enabled','finance.treasury_funding_enabled','trade.shipment_execution_enabled','finance.sale_receipts_enabled','finance.treasury_overrun_enabled','finance.expense_payments_enabled','finance.v11_general_settlement_approval_enabled'];

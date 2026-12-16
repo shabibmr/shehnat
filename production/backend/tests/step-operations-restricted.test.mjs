@@ -45,7 +45,22 @@ test('restricted PostgreSQL HTTP Step evidence: concurrent replay, encrypted sto
   const check=async(token,method,url,status,payload)=>{const res=await call(token,method,url,payload);assert.equal(res.statusCode,status,res.body);return res};
   const q2='?planRevision=0&executionVersion=2';
   const eligible=await check(f.owner_token,'GET',path(f.second_step)+'/eligible-assignees'+q2,200);
-  assert.equal(eligible.headers['cache-control'],'no-store');assert.ok(eligible.json().items.some(x=>x.id===f.owner_id));assert.ok(!eligible.json().items.some(x=>x.id===f.finance_id||x.id===f.manager_id));
+  assert.equal(eligible.headers['cache-control'],'no-store');
+  // The integrated suite creates many eligible staff before this fixture.
+  // Exercise the actual bounded cursor contract rather than assume the new
+  // UUIDv7 actor is on the first page. Keep all authorization assertions.
+  const assignees=[...eligible.json().items];let page=eligible.json();
+  while(page.hasMore){
+   assert.ok(page.items.length>0);
+   const cursor=page.items.at(-1).id;
+   const response=await check(f.owner_token,'GET',path(f.second_step)+'/eligible-assignees'+q2+'&after='+cursor,200);
+   assert.equal(response.headers['cache-control'],'no-store');
+   page=response.json();assert.ok(page.items.every(x=>x.id>cursor));
+   assignees.push(...page.items);
+  }
+  assert.equal(new Set(assignees.map(x=>x.id)).size,assignees.length);
+  assert.ok(assignees.some(x=>x.id===f.owner_id));
+  assert.ok(!assignees.some(x=>x.id===f.finance_id||x.id===f.manager_id));
   await check(f.finance_token,'GET',path(f.second_step)+'/eligible-assignees'+q2,403);
   await check(f.manager_token,'GET',path(f.second_step)+'/eligible-assignees'+q2,403);
   await check(f.owner_token,'GET',path(f.first_step)+'/evidence?planRevision=0&executionVersion=1',409);

@@ -1,6 +1,7 @@
 BEGIN;
--- B01 reservation 221 (register 4eb5fb4e): dedicated, immutable, independent shareholder
--- settlement approval with a verified owner documentary exception. Dependency order 201, 208, 217, 221.
+-- B01 reserved 221 (register 4eb5fb4e). Main already has 221_withdrawal_cancellation_and_audit.sql,
+-- so this file is 224. Dedicated, immutable, independent shareholder settlement approval
+-- with a verified owner documentary exception. Dependency order 201, 208, 217, 224.
 -- No posting, journal, source freeze, ledger change, runtime grant or financial activation.
 -- All functions are SECURITY INVOKER (operator-only). Gate default off, not editable.
 INSERT INTO public.system_settings(key,value,value_type,category,is_editable)

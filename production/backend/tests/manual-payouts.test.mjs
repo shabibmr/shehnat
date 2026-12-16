@@ -38,9 +38,16 @@ test('an approved Withdrawal is paid or returned only after a second person conf
    const res=await party('POST','/api/v1/me/withdrawals/reviewed',body,headers);assert.equal(res.statusCode,201,res.body);
    const approved=await maker('POST',`/api/v1/staff/withdrawals/${res.json().id}/decision`,{version:1,action:'finance_approve',reason:'Synthetic'});
    assert.equal(approved.statusCode,200,approved.body);
-   return {id:res.json().id,url:`/api/v1/staff/withdrawals/${res.json().id}/payout`,replay:()=>party('POST','/api/v1/me/withdrawals/reviewed',body,headers)};
+   return {id:res.json().id,url:`/api/v1/staff/withdrawals/${res.json().id}/payout`,replay:()=>party('POST','/api/v1/me/withdrawals/reviewed',body,headers),outcome:()=>party('POST','/api/v1/me/withdrawals/outcome',body,headers)};
   };
   const paid=await ask('400','a'),failed=await ask('300','b'),held=await ask('200','c');
+  const recover=async(w,status,version)=>{
+   const response=await w.outcome();
+   assert.equal(response.statusCode,200,response.body);
+   assert.equal(response.headers['cache-control'],'no-store');
+   assert.deepEqual(response.json(),{state:'recorded',executionAuthorized:false,receipt:{id:w.id,status,version}});
+  };
+  await recover(paid,'approved',2);
   assert.equal((await checker('GET',held.url)).json().canCancel,true);
   assert.equal((await checker('GET',held.url)).json().bankVersion,bank.version);
   assert.equal((await maker('GET',held.url)).json().canCancel,false);
@@ -71,6 +78,7 @@ test('an approved Withdrawal is paid or returned only after a second person conf
   assert.equal((await maker('POST',`/api/v1/staff/withdrawals/${claimed.id}/decision`,{version:3,action:'cancel',reason:'Claimant cannot release'})).json().code,'independent_approval_required');
   assert.equal((await releaser('POST',`/api/v1/staff/withdrawals/${claimed.id}/decision`,{version:3,action:'cancel',reason:'Unsent claim cancelled'})).json().status,'cancelled');
   assert.equal((await claim(maker,paid)).json().status,'processing');
+  await recover(paid,'processing',3);
   assert.equal((await claim(checker,paid)).json().code,'stale_withdrawal');
   const reject=await checker('POST',`/api/v1/staff/withdrawals/${paid.id}/decision`,{version:3,action:'reject',reason:'Synthetic'});
   assert.equal(reject.statusCode,409,reject.body);
@@ -96,6 +104,7 @@ test('an approved Withdrawal is paid or returned only after a second person conf
   assert.equal((await pool.query('SELECT count(*)::text AS n FROM ledger_transactions WHERE idempotency_key=$1',['withdrawal-payout:'+paid.id])).rows[0].n,'1');
   assert.equal((await pool.query('SELECT provider_payout_ref FROM withdrawals WHERE id=$1',[paid.id])).rows[0].provider_payout_ref,null);
   assert.equal((await paid.replay()).json().status,'paid');
+  await recover(paid,'paid',done.json().version);
 
   assert.equal((await claim(maker,failed)).statusCode,200);
   assert.equal((await send(failed,'OUT-A-'+run)).json().code,'duplicate_bank_reference');
@@ -106,6 +115,10 @@ test('an approved Withdrawal is paid or returned only after a second person conf
   const balance=await party('GET','/api/v1/me/wallet');
   assert.equal(balance.json().walletBalanceCents,'600',balance.body);assert.equal(balance.json().withdrawalHoldCents,'0');
   await enable(false);
+  await recover(paid,'paid',done.json().version);
+  await recover(failed,'failed',returned.json().version);
+  assert.equal((await failed.replay()).json().id,failed.id);
+  assert.equal((await party('GET','/api/v1/me/wallet')).json().walletBalanceCents,'600');
   const historyResponse=await party('GET','/api/v1/me/withdrawals');
   assert.equal(historyResponse.statusCode,200,historyResponse.body);
   assert.equal(historyResponse.headers['cache-control'],'no-store');
@@ -133,4 +146,78 @@ test('an approved Withdrawal is paid or returned only after a second person conf
   await enable(false);
   await app.close();await pool.end();if(runtime!==pool)await runtime.end();await rm(root,{recursive:true,force:true});
  }
+});
+
+ 
+// The actual transaction helper must roll back a command whose returned
+// identity or receipt is invalid, even when the SQL statement succeeded.
+test('banking receipt validation rejects malformed results and rolls back before commit',async()=>{
+ const {validateBankingReceipt}=await import('../dist/bank-accounts.js');
+ const {tx}=await import('../dist/db.js');
+ const id='12345678-1234-1234-1234-123456789abc';
+ const good={id,status:'processing',version:3,replayed:false};
+ assert.equal(validateBankingReceipt(good,['processing'],id),good);
+ const replay={...good,replayed:true};
+ assert.equal(validateBankingReceipt(replay,['processing'],id),replay);
+ for(const bad of [null,[],{}, {...good,id:'87654321-1234-1234-1234-123456789abc'}, {...good,status:'unknown'}, {...good,version:0}, {...good,version:1.5}, {...good,replayed:'false'}]){
+  const statements=[];
+  const client={query:async(sql)=>{statements.push(sql);return {rows:[{result:bad}]}},release(){}};
+  const pool={connect:async()=>client};
+  await assert.rejects(tx(pool,async c=>validateBankingReceipt((await c.query('synthetic command')).rows[0].result,['processing'],id)));
+  assert.deepEqual(statements,['BEGIN ISOLATION LEVEL READ COMMITTED','synthetic command','ROLLBACK']);
+ }
+});
+
+ test('banking input validation rejects PostgreSQL-invalid text and out-of-range versions',async()=>{
+ const {validateBankingInput}=await import('../dist/bank-accounts.js');
+ for(const text of ['a\u0000b','\ud800','\udc00']) assert.throws(()=>validateBankingInput([text]));
+ for(const version of [0,-1,1.5,2147483648]) assert.throws(()=>validateBankingInput([],undefined,version));
+ assert.doesNotThrow(()=>validateBankingInput(['valid 😀',undefined],'2024-02-29',2147483647));
+ assert.throws(()=>validateBankingInput([],'2025-02-29'));
+});
+
+
+test('banking proof and party search reject invalid Unicode before domain SQL or storage',async()=>{
+ const {default:Fastify}=await import('fastify');
+ const {registerManualTopups}=await import('../dist/manual-topups.js');
+ const {registerManualPayouts}=await import('../dist/manual-payouts.js');
+ const app=Fastify();
+ const id='12345678-1234-1234-1234-123456789abc';
+ const domain=[],saved=[];
+ const client={async query(sql,args){if(/^(BEGIN|COMMIT|ROLLBACK)/.test(sql))return {rows:[]};domain.push([sql,args]);return {rows:[{result:{documentVersionId:id}}]}},release(){}};
+ const pool={async query(sql,args){
+  if(sql.includes('FROM users u'))return {rowCount:1,rows:[{id,account_type:'staff',party_id:null,permissions:['treasury.manage']}]};
+  domain.push([sql,args]);
+  return {rows:[{result:sql.includes('manual_topup_options')?{enabled:true}:{items:[]}}]};
+ },async connect(){return client}};
+ const store={async save(...args){saved.push(args);return {sha256:'a'.repeat(64),storageKey:'synthetic',keyId:'test'}}};
+ const verify=async()=>({issuer:'https://test.invalid',subject:'finance',emailVerified:true});
+ app.setErrorHandler((e,req,reply)=>reply.code(e.statusCode??500).send({code:e.code??'internal_error',requestId:req.id}));
+ registerManualTopups(app,pool,verify,store);
+ registerManualPayouts(app,pool,verify,store);
+ const headers={authorization:'Bearer test'};
+ const base='/api/v1/staff/manual-topups';
+ const proof={mimeType:'application/pdf',base64:Buffer.from('%PDF-1.7 synthetic').toString('base64')};
+ try{
+  for(const [url,extra] of [[base+'/proof',{partyId:id}],['/api/v1/staff/withdrawals/'+id+'/payout/proof',{}]]){
+   for(const filename of ['bad\ud800.pdf','bad\udc00.pdf']){
+    const result=await app.inject({method:'POST',url,headers,payload:{...proof,...extra,filename}});
+    assert.equal(result.statusCode,400,result.body);
+    assert.equal(result.json().code,'invalid_request');
+    assert.equal(domain.length,0);assert.equal(saved.length,0);
+   }
+  }
+  const badSearch=await app.inject({method:'GET',url:base+'/parties?q=ab%00cd',headers});
+  assert.equal(badSearch.statusCode,400,badSearch.body);
+  assert.equal(badSearch.json().code,'invalid_request');assert.equal(domain.length,0);
+  const search='മലയാളം 😀';
+  const goodSearch=await app.inject({method:'GET',url:base+'/parties?q='+encodeURIComponent(search),headers});
+  assert.equal(goodSearch.statusCode,200,goodSearch.body);assert.equal(domain.at(-1)[1][1],search);
+  const filename='كشف/😀\u0000.pdf',sanitized='كشف_😀_.pdf';
+  for(const [url,extra] of [[base+'/proof',{partyId:id}],['/api/v1/staff/withdrawals/'+id+'/payout/proof',{}]]){
+   const result=await app.inject({method:'POST',url,headers,payload:{...proof,...extra,filename}});
+   assert.equal(result.statusCode,201,result.body);assert.equal(domain.at(-1)[1][2],sanitized);
+  }
+  assert.equal(saved.length,2);
+ }finally{await app.close()}
 });
