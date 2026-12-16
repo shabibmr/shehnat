@@ -16,6 +16,7 @@ import 'package:shehnat_investor/features/authentication/domain/repositories/ses
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/theme/shehnat_theme.dart';
+import 'package:shehnat_investor/widgets/investor_layout.dart';
 import '../investor_registration_test.dart' show RegistrationRepo;
 
 void main() {
@@ -59,6 +60,39 @@ void main() {
         expect(tester.takeException(), isNull, reason: name);
         await expectLater(find.byKey(boundary),
           matchesGoldenFile('candidates/${viewport.key}-$name.png'));
+      }
+      // Capture the actual visible scrollable viewport with overlapping
+      // intervals, not a stitched or synthesized full-page image. Rewind
+      // after capture so subsequent route interactions are unchanged.
+      Future<void> captureFinancialScroll(String name) async {
+        final content=find.byType(InvestorContent).last;
+        expect(content,findsOneWidget,reason:'$name content frame');
+        final viewport=find.descendant(of:content,matching:find.byType(Scrollable)).first;
+        expect(viewport,findsOneWidget);
+        final position=tester.state<ScrollableState>(viewport).position;
+        expect(position.hasContentDimensions,isTrue);
+        expect(position.axis,Axis.vertical);
+        final original=position.pixels;
+        var page=0;
+        position.jumpTo(position.minScrollExtent);
+        await settle();
+        await capture('$name-scroll-00');
+        while(position.pixels < position.maxScrollExtent-.5){
+          final before=position.pixels;
+          final next=(before+position.viewportDimension*.8)
+              .clamp(position.minScrollExtent,position.maxScrollExtent).toDouble();
+          position.jumpTo(next);
+          await settle();
+          expect(position.pixels,greaterThan(before),reason:'$name scroll must advance');
+          page++;
+          await capture('$name-scroll-${page.toString().padLeft(2,'0')}');
+          // A runaway fixture or nonterminating scroll is a failed capture,
+          // not a reason to silently omit the remaining content.
+          expect(page,lessThanOrEqualTo(40),reason:'$name capture exceeded bounded fixture length');
+        }
+        expect(position.pixels,closeTo(position.maxScrollExtent,.5));
+        position.jumpTo(original.clamp(position.minScrollExtent,position.maxScrollExtent).toDouble());
+        await settle();
       }
       GoRouter router() => GoRouter.of(tester.element(find.byType(Scaffold).last));
       Future<void> go(String location) async {
@@ -139,6 +173,14 @@ void main() {
         await go(screen.value);
         expect(find.byKey(const Key('demo-banner')), findsOneWidget);
         await capture(screen.key);
+        if(const {
+          '02-home','03-shipments','04-shipment','05-participation','06-portfolio',
+          '21-investment-detail','07-wallet','08-top-up','09-withdrawal',
+          '10-profile','11-bank-accounts','12-documents','15-kyc','16-equity',
+          '17-capital','18-treasury',
+        }.contains(screen.key)){
+          await captureFinancialScroll(screen.key);
+        }
       }
       await go('/shipments/$id/invest');
       final amount = find.descendant(
@@ -148,11 +190,13 @@ void main() {
       await tester.enterText(amount, '1000');
       await tapVisible(find.text(copy.reviewContribution));
       await capture('23-contribution-review');
+      await captureFinancialScroll('23-contribution-review');
       await tapVisible(find.byType(CheckboxListTile));
       expect(tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value, isTrue);
       await tapVisible(find.text(copy.confirmContribution));
       expect(find.text(copy.contributionConfirmed), findsOneWidget);
       await capture('24-contribution-receipt');
+      await captureFinancialScroll('24-contribution-receipt');
       await go('/profile');
       await tapVisible(find.text(copy.resetDemo));
       expect(find.byType(AlertDialog), findsOneWidget);
