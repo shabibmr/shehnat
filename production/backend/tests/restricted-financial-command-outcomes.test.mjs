@@ -9,6 +9,7 @@ test('financial outcome route declares exact read-only response and rejects call
  await app.ready();const spec=app.swagger().paths[endpoint].post;
  assert.deepEqual(spec.responses['200'].content['application/json'].schema.properties.executionAuthorized.enum,[false]);
  const body=spec.requestBody.content['application/json'].schema;
+ assert.deepEqual(body.properties.family.enum,['sales','overrun','settlement']);
  assert.equal(body.additionalProperties,false);assert.equal(Object.hasOwn(body.properties,'actorId'),false);
  }finally{await app.close()}
 });
