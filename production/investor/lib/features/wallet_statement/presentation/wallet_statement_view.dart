@@ -1,3 +1,7 @@
+import 'dart:typed_data';
+
+import 'package:file_selector/file_selector.dart';
+import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/features/wallet_statement/domain/statement_period.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
@@ -14,8 +18,9 @@ import 'bloc/wallet_statement_state.dart';
 import 'statement_totals_panel.dart';
 
 class WalletStatementView extends StatefulWidget {
-  const WalletStatementView({super.key, required this.bloc});
+  const WalletStatementView({super.key, required this.bloc, this.onExport});
   final WalletStatementBloc bloc;
+  final Future<List<int>> Function(String from, String through, String format)? onExport;
   @override
   State<WalletStatementView> createState() => _WalletStatementViewState();
 }
@@ -24,6 +29,8 @@ class _WalletStatementViewState extends State<WalletStatementView> {
   late final _from = TextEditingController(text:widget.bloc.state.period?.from);
   late final _through = TextEditingController(text:widget.bloc.state.period?.through);
   bool _invalidDates=false;
+  bool _saving=false;
+  String? _exportError;
   late final _kind = TextEditingController(text: widget.bloc.state.kind ?? '');
   @override
   void dispose() {
@@ -40,6 +47,32 @@ class _WalletStatementViewState extends State<WalletStatementView> {
     if (_invalidDates != invalid) setState(() => _invalidDates = invalid);
     if (invalid) return;
     widget.bloc.add(WalletStatementFilterChanged(kind:_kind.text,direction:direction,period:period));
+  }
+
+  Future<void> _download(String format) async {
+    final export=widget.onExport;
+    final current=widget.bloc.state;
+    final period=current.period;
+    if(export==null||period==null||!current.statementExportReady||_saving)return;
+    setState((){_saving=true;_exportError=null;});
+    try{
+      final bytes=await export(period.from,period.through,format);
+      if(!mounted)return;
+      final name='wallet-statement-${period.from}-${period.through}.$format';
+      final location=await getSaveLocation(suggestedName:name);
+      if(location==null||!mounted)return;
+      await XFile.fromData(Uint8List.fromList(bytes),mimeType:format=='pdf'?'application/pdf':'text/csv',name:name).saveTo(location.path);
+    }on ApiException catch(error){
+      if(!mounted)return;
+      setState(()=>_exportError=error.code=='statement_too_large'
+        ?'This period is too large to download in one file.'
+        :'The statement file is not available.');
+    }catch(_){
+      if(!mounted)return;
+      setState(()=>_exportError='The statement file is not available.');
+    }finally{
+      if(mounted)setState(()=>_saving=false);
+    }
   }
 
   @override
@@ -101,6 +134,16 @@ class _WalletStatementViewState extends State<WalletStatementView> {
           StatementTotalsPanel(totals: totals)
         else if (state.period != null && !state.loading && state.error == null)
           ShehnatCallout(message: InvestorStrings.of(context).totalsUnavailable),
+        if(widget.onExport!=null&&state.statementExportReady)...[
+          const ShehnatCallout(message:'The file is the server statement for the whole period and is produced only when the server totals reconcile.'),
+          if(_exportError!=null)InvestorNotice(message:_exportError!),
+          Wrap(spacing:12,runSpacing:8,children:[
+            ShehnatButton(label:'Download CSV',variant:ShehnatButtonVariant.secondary,onPressed:_saving?null:()=>_download('csv')),
+            ShehnatButton(label:'Download PDF',variant:ShehnatButtonVariant.secondary,onPressed:_saving?null:()=>_download('pdf')),
+          ]),
+        ],
+        if(widget.onExport!=null&&state.statementExportBlocked)
+          const ShehnatCallout(message:'Load the remaining journals before downloading the statement.'),
         if (state.loading) const InvestorLoading(showLabel:false),
         if (state.error != null) ...[
           InvestorNotice(lead: 'Unable to load statement', message: participationError(state.error!)),

@@ -22,4 +22,18 @@ final class WalletStatementState {
   final bool loading, loadingMore;
   final Object? error, pageError;
   bool get filtered => period != null || kind != null || direction != null;
+
+  bool get _reconciledPeriod =>
+      period != null &&
+      kind == null &&
+      direction == null &&
+      totals != null &&
+      totals!.matches(period) &&
+      !loading &&
+      error == null;
+
+  bool get statementExportReady => _reconciledPeriod && nextCursor == null;
+
+  bool get statementExportBlocked => _reconciledPeriod && nextCursor != null;
 }
+

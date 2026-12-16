@@ -1419,6 +1419,11 @@ class WalletPage extends StatelessWidget {
         WalletStatementView(
           key: ObjectKey(c.watch<FinancialScope>().walletStatement),
           bloc: c.watch<FinancialScope>().walletStatement,
+          onExport: (from, through, format) => c.read<InvestorApi>().walletStatement(
+            from: from,
+            through: through,
+            format: format,
+          ),
         ),
         _gap,
         ShehnatButton(

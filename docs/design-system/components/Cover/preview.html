@@ -1,0 +1,40 @@
+<!-- @dsCard height=320 -->
+<style>
+  html, body { margin: 0; background: var(--ivory); }
+  .cover { position: relative; width: 960px; height: 320px; overflow: hidden; background: var(--ivory); }
+  .cover svg { position: absolute; left: 0; top: 0; }
+  .blk { rx: var(--radius-md); }
+  .b-emerald { fill: var(--emerald); }
+  .b-gold { fill: var(--gold); }
+  .b-deep { fill: var(--deep-emerald); }
+  .b-sage { fill: var(--sage); }
+  .leaf { fill: var(--gold); }
+  .txt { position: absolute; left: 48px; bottom: 32px; width: 440px; }
+  .name { margin: 0; font: 700 96px/0.95 var(--font-display); color: var(--emerald); letter-spacing: 0; }
+  .tag { margin: 8px 0 0; font: 400 14px/20px var(--font-sans); color: var(--muted); }
+</style>
+<div class="cover">
+  <!--
+    Derivation
+    blocks: emerald 240x232 (large, identity), gold 248x136, deep-emerald 248x208, sage 240x112 (relief); sizes are spacing multiples of 8.
+    arrangement: staggered 2x2 slabs from x=480, bleeding off the top, right and bottom edges; corners radius-md.
+    pattern: literal plant motif; leaves are lenses cut by two quarter-circles of radius space-6 (48), 12 of them in a 4x3 grid at a 48 pitch on the emerald block, alternate rows mirrored.
+    steps and radii: space-1 gap 8, space-6 pitch 48, radius-md 12; the name is Manrope 96px, the longest line 7 letters.
+  -->
+  <svg width="960" height="320" viewBox="0 0 960 320" aria-hidden="true">
+    <defs><path id="leaf" d="M0 48 A48 48 0 0 1 48 0 A48 48 0 0 1 0 48Z"/></defs>
+    <rect class="blk b-emerald" x="488" y="-24" width="240" height="232"/>
+    <rect class="blk b-gold" x="736" y="-24" width="248" height="136"/>
+    <rect class="blk b-deep" x="736" y="120" width="248" height="208"/>
+    <rect class="blk b-sage" x="488" y="216" width="240" height="112"/>
+    <g class="leaf">
+      <use href="#leaf" x="512" y="32"/><use href="#leaf" x="560" y="32"/><use href="#leaf" x="608" y="32"/><use href="#leaf" x="656" y="32"/>
+      <g transform="translate(704 80) scale(-1 1)"><use href="#leaf" x="0" y="0"/></g><g transform="translate(656 80) scale(-1 1)"><use href="#leaf" x="0" y="0"/></g><g transform="translate(608 80) scale(-1 1)"><use href="#leaf" x="0" y="0"/></g><g transform="translate(560 80) scale(-1 1)"><use href="#leaf" x="0" y="0"/></g>
+      <use href="#leaf" x="512" y="128"/><use href="#leaf" x="560" y="128"/><use href="#leaf" x="608" y="128"/><use href="#leaf" x="656" y="128"/>
+    </g>
+  </svg>
+  <div class="txt">
+    <h1 class="name">Shehnat</h1>
+    <p class="tag">Participate with clarity. Track every step.</p>
+  </div>
+</div>
