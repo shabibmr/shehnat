@@ -103,13 +103,15 @@ class ProfilePage extends StatelessWidget {
       purpose: InvestorStrings.of(context).screenPurpose(screen.id),
       children: [
         const SizedBox(height: 12),
-        ShehnatHeading('Identity and verification'),
+        ShehnatHeading('Your account'),
         BlocBuilder<AccessBloc,AccessState>(builder:(context,access)=>StatusLine(label:
           access is AccessReady?InvestorStrings.of(context).identityVerification(registrationStatusLabel(access.party.kycStatus)):
           access is AccessLoading?InvestorStrings.of(context).loadingVerificationStatus:InvestorStrings.of(context).verificationStatusUnavailable)),
         ScreenButton(label:InvestorStrings.of(context).refreshVerification,onPressed:()=>context.read<AccessBloc>().add(const AccessRefreshRequested())),
         const ShehnatPanel(child: ProfileDetails()),
+        ShehnatHeading('Make it yours'),
         const LocalAppearancePanel(),
+        ShehnatHeading('Explore and learn'),
         if (context.read<DemoEntry?>() case final entry?)
           ShehnatPanel(child: SwitchListTile(
             key: const Key('demo-mode-switch'),
@@ -141,12 +143,14 @@ class ProfilePage extends StatelessWidget {
           label: InvestorStrings.of(context).kycStatus, illustration: ShehnatArt.verification,
           onPressed: () => context.push('/kyc/status'),
         ),
-        if (equityAccess)
+        if (equityAccess) ...[
+          ShehnatHeading('Your ownership'),
           ScreenButton(
             label: InvestorStrings.of(context).equityDashboard, illustration: ShehnatArt.portfolio,
             onPressed: () => context.push('/profile/equity'),
           ),
-        ShehnatHeading('Session'),
+        ],
+        ShehnatHeading('Account controls'),
         if (context.read<DemoControls?>() case final demo?) ...[
           ScreenButton(
             label: InvestorStrings.of(context).resetDemo,

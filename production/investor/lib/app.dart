@@ -61,8 +61,7 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
   late final SessionRepository _repository;
   DemoSettings? _demoSettings;
   bool _demoActive = false;
-  bool _mintAppearance = false;
-  static const _appearanceKey = 'investor.appearance.mint';
+  late final PreferencesCubit _preferences;
   int _demoRun = 0;
   late final AuthBloc _auth;
   late final InvestorRouter _router;
@@ -83,7 +82,7 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     _demoSettings = widget.demo == null ? context.read<DemoSettings?>() : null;
-    _mintAppearance = _demoSettings?.prefs.getBool(_appearanceKey) ?? false;
+    _preferences = PreferencesCubit(prefs: _demoSettings?.prefs);
     _repository = widget.sessionRepository ??
         (devTokenEnabled ? ApiSessionRepository(baseUrl: apiBaseUrl, tokenStore: SecureTokenStore()) : const UnconfiguredSessionRepository());
     _auth = AuthBloc(_repository);
@@ -228,23 +227,6 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
     _auth.add(const AuthSignOutRequested());
   }
 
-  void _setAppearance(bool mint) {
-    if (_mintAppearance == mint) return;
-    setState(() => _mintAppearance = mint);
-    final prefs = _demoSettings?.prefs;
-    if (prefs != null) {
-      unawaited(_persistAppearance(mint));
-    }
-  }
-
-  Future<void> _persistAppearance(bool mint) async {
-    try {
-      await _demoSettings?.prefs.setBool(_appearanceKey, mint);
-    } catch (_) {
-      // Display preference only; never alter an account or financial scope.
-    }
-  }
-
   @override
   void dispose() {
     _accessRefreshTimer?.cancel();
@@ -257,6 +239,7 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
     _api.close();
     unawaited(_financial.close());
     unawaited(_auth.close());
+    unawaited(_preferences.close());
     super.dispose();
   }
 
@@ -276,10 +259,6 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
     }
     return MultiRepositoryProvider(
     providers: [
-      RepositoryProvider<LocalAppearancePreferences>.value(
-        value: LocalAppearancePreferences(mint: _mintAppearance,
-          onChanged: _setAppearance),
-      ),
       RepositoryProvider<SessionRepository>.value(value: _repository),
       RepositoryProvider<PendingStore>.value(value: widget.pendingStore),
       RepositoryProvider<InvestorApi>.value(value: _api.api),
@@ -297,15 +276,34 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
     ],
     child: BlocProvider<AuthBloc>.value(
       value: _auth,
-      child: BlocProvider<AccessBloc>.value(value:_access,child: MaterialApp.router(
-        title: InvestorStrings.of(context).shehnat,
-        localizationsDelegates: const [InvestorStrings.delegate],
-        supportedLocales: const [Locale('en')],
-        theme: shehnatTheme(mint: _mintAppearance),
-        locale: const Locale('en'),
-        routerConfig: _router.router,
-        builder: widget.builder,
-      )),
+      child: BlocProvider<AccessBloc>.value(
+        value: _access,
+        child: BlocProvider<PreferencesCubit>.value(
+          value: _preferences,
+          child: BlocBuilder<PreferencesCubit, LocalAppearancePreferences>(
+            builder: (context, preference) => MaterialApp.router(
+              title: InvestorStrings.of(context).shehnat,
+              localizationsDelegates: const [InvestorStrings.delegate],
+              supportedLocales: const [Locale('en')],
+              theme: shehnatTheme(mint: preference.mint),
+              locale: const Locale('en'),
+              themeAnimationDuration: preference.reduceMotion
+                  ? Duration.zero : const Duration(milliseconds: 200),
+              routerConfig: _router.router,
+              builder: (context, child) {
+                final built = widget.builder?.call(context, child) ?? child!;
+                final media = MediaQuery.of(context);
+                return MediaQuery(
+                  data: media.copyWith(
+                    disableAnimations: media.disableAnimations || preference.reduceMotion,
+                  ),
+                  child: built,
+                );
+              },
+            ),
+          ),
+        ),
+      ),
     ),
   );
   }
