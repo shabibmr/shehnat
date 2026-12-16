@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/models/json_read.dart';
 
 class TopUpRequest {
@@ -46,27 +47,27 @@ class TopUpRequest {
   // Describes only the recorded server state, never provider finality or a credit command.
   String get statusExplanation {
     if (paymentReference != null && status == 'pending') {
-      return 'Send the exact amount with reference $paymentReference from an account in your own name. Uploading proof does not credit the wallet.';
+      return const InvestorStrings().sendTheExactAmountWith('$paymentReference');
     }
     if (paymentReference != null && status == 'review') {
-      return 'Proof is with staff. The wallet is not credited until a different person approves the transfer.';
+      return const InvestorStrings().proofIsWithStaffThe;
     }
     return switch (status) {
       'pending' =>
-        'Awaiting recorded payment confirmation. No payment is initiated here.',
-      'processing' => 'Processing is recorded. Refresh to check for updates; do not send another payment based on this status.',
-      'review' => 'Under review. A recorded request is not proof of payment.',
+        const InvestorStrings().awaitingRecordedPaymentConfirmationNo,
+      'processing' => const InvestorStrings().processingIsRecordedRefreshTo,
+      'review' => const InvestorStrings().underReviewARecordedRequest,
       'credited' =>
         creditJournalId == null
-            ? 'Credit is recorded on the request. Check the posted wallet ledger independently.'
-            : 'A posted credit journal is linked. Check the wallet ledger for your current balance; this is not proof of external payment.',
+            ? const InvestorStrings().creditIsRecordedOnThe
+            : const InvestorStrings().aPostedCreditJournalIs,
       'reversed' =>
         reversalJournalId == null
-            ? 'A reversal is recorded, but no reversal journal is linked here. Check the wallet ledger and contact support if unexpected.'
-            : 'A posted reversal journal is linked. Check the wallet ledger and contact support if unexpected.',
-      'failed' => 'Failure is recorded. This screen cannot establish whether an external transfer occurred.',
+            ? const InvestorStrings().aReversalIsRecordedBut
+            : const InvestorStrings().aPostedReversalJournalIs,
+      'failed' => const InvestorStrings().failureIsRecordedThisScreen,
       'expired' =>
-        'Expiry is recorded. Do not infer that external funds were returned.',
+        const InvestorStrings().expiryIsRecordedDoNot,
       _ => throw StateError('Unknown payment request status'),
     };
   }

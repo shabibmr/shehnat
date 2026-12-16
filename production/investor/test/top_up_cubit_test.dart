@@ -59,6 +59,21 @@ void main() {
     await cubit.close();
   });
 
+  test('a refused request shows the bounded support reference', () async {
+    final cubit = _cubit(
+      (request) async => http.Response(
+        jsonEncode({
+          'code': 'instructions_unavailable',
+          'requestId': 'req-ab12',
+        }),
+        422,
+      ),
+    );
+    await cubit.requestReference('25.00');
+    expect(cubit.state.message, endsWith('Reference: req-ab12.'));
+    await cubit.close();
+  });
+
   test('a refused request is not an unconfirmed credit', () async {
     var posts = 0;
     final cubit = _cubit((request) async {
