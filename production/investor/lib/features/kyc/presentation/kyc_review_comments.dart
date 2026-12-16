@@ -36,7 +36,7 @@ class _KycReviewCommentsState extends State<KycReviewComments> {
         builder:(context,state) {
           if(!widget.isCurrent())return const SizedBox.shrink();
           return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-            ShehnatHeading(copy.reviewCommentsTitle),
+            ShehnatSectionHeader(title: copy.reviewCommentsTitle),
             Text(copy.reviewCommentsScope),
             switch(state) {
               ReadLoading<KycCommentPage>()=>const InvestorLoading(),
@@ -45,12 +45,12 @@ class _KycReviewCommentsState extends State<KycReviewComments> {
                 crossAxisAlignment:CrossAxisAlignment.stretch,children:[
                   if(value.items.isEmpty)Text(copy.reviewCommentsEmpty),
                   for(final comment in value.items)
-                    Padding(padding:const EdgeInsets.symmetric(vertical:8),child:Column(
+                    Padding(padding:const EdgeInsets.symmetric(vertical:8),child:ShehnatPanel(child:Column(
                       crossAxisAlignment:CrossAxisAlignment.stretch,children:[
                         Text(comment.authoredByMe?copy.commentAuthorYou:copy.commentAuthorTeam,style:Theme.of(context).textTheme.titleSmall),
-                        ShehnatFact(formatUtcInstant(context,comment.createdAt)),
+                        Text(formatUtcInstant(context,comment.createdAt), style: Theme.of(context).textTheme.bodySmall),
                         SelectableText(comment.body),
-                      ])),
+                      ]))),
                   if(pageError!=null)InvestorNotice(message:copy.reviewCommentsMoreFailed),
                   if(loadingMore)const InvestorLoading(more:true,showLabel:false),
                   if(value.nextBefore!=null)TextButton(onPressed:loadingMore?null:()=>context.read<ReadBloc<KycCommentPage>>().add(const ReadMoreRequested()),child:Text(copy.reviewCommentsLoadMore)),

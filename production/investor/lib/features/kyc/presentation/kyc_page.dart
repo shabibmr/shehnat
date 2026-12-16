@@ -1,5 +1,7 @@
 import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
+import 'package:shehnat_investor/l10n/information_strings.dart';
+import 'package:shehnat_investor/widgets/investor_layout.dart';
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:shehnat_investor/features/documents/pick_file.dart';
@@ -122,7 +124,7 @@ class _KycFormState extends State<_KycForm> {
       final review=state.review;
       final countries=snapshot?.countries??const <KycCountry>[];
       final ids=countries.map((c)=>c.id).toSet();
-      return ScaffoldPage(illustration:ShehnatArt.verification,screenId:screen.id,title:InvestorStrings.of(context).screenTitle(screen.id),purpose:InvestorStrings.of(context).screenPurpose(screen.id),children:[
+      return ScaffoldPage(illustration:ShehnatArt.verification,layout:InvestorPageLayout.detailedForm,screenId:screen.id,title:InvestorStrings.of(context).screenTitle(screen.id),purpose:InvestorStrings.of(context).screenPurpose(screen.id),children:[
         if(state.busy||_picking)const InvestorLoading(showLabel:false),
         if(state.error!=null)Semantics(liveRegion:true,child:Text(state.error!,key:const Key('kyc-error'))),
         if(state.confirmed&&app!=null)...[
@@ -132,7 +134,11 @@ class _KycFormState extends State<_KycForm> {
           Text(InvestorStrings.of(context).acknowledgedApplicationVersion('${app.version+1}')),
           Text(InvestorStrings.of(context).submissionIsNotApprovalRefresh),
         ],
-        if(app!=null)Text(InvestorStrings.of(context).statusLabel(state.confirmed?InvestorStrings.of(context).submitted:registrationStatusLabel(app.status))),
+        if(app!=null)ShehnatPanel(title: InvestorStrings.of(context).infoApplicationStatus,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(InvestorStrings.of(context).statusLabel(state.confirmed?InvestorStrings.of(context).submitted:registrationStatusLabel(app.status))),
+            if(!state.confirmed) SelectableText(InvestorStrings.of(context).applicationReference(app.id)),
+          ])),
         if(app?.decisionReason!=null)InvestorNotice(message:app!.decisionReason!,tone:ShehnatCalloutTone.attention),
         if(app!=null&&!state.requiresReload&&!state.busy)
           KycReviewComments(key:ValueKey((widget.api,app.id,app.version)),api:widget.api,
@@ -141,6 +147,7 @@ class _KycFormState extends State<_KycForm> {
           ScreenButton(label:InvestorStrings.of(context).startIdentityVerification,illustration:ShehnatArt.verification,onPressed:enabled?()=>context.read<KycBloc>().add(const KycCreate()):null),
         if(app!=null&&!app.canSubmit)Text(registrationActionMessage(app)),
         if(snapshot!=null&&app?.canSubmit==true&&!state.confirmed&&review==null)...[
+          ShehnatSectionHeader(title: InvestorStrings.of(context).infoIdentitySection),
           _field('firstName',InvestorStrings.of(context).firstName,editable),_field('lastName',InvestorStrings.of(context).lastName,editable),
           _field('dateOfBirth',InvestorStrings.of(context).dateOfBirthYyyyMm,editable),_field('mobile',InvestorStrings.of(context).mobileNumberCountryCode,editable),
           DropdownButtonFormField<String>(key:ValueKey(('nationality',_prefilledApplication)),initialValue:ids.contains(_nationality)?_nationality:null,
@@ -153,10 +160,12 @@ class _KycFormState extends State<_KycForm> {
             items:countries.map((c)=>DropdownMenuItem(value:c.id,child:Text(c.name))).toList(),
             onChanged:editable?(v)=>setState(()=>_residence=v):null,isExpanded:true),
           const SizedBox(height:12),
+          ShehnatSectionHeader(title: InvestorStrings.of(context).infoResidenceSection),
           _field('line1',InvestorStrings.of(context).addressLine,editable),_field('line2',InvestorStrings.of(context).addressLineOptional,editable),
           _field('city',InvestorStrings.of(context).city,editable),_field('region',InvestorStrings.of(context).regionOptional,editable),
           _field('postalCode',InvestorStrings.of(context).postalCodeOptional,editable),
           _field('occupation',InvestorStrings.of(context).occupation,editable),_field('sourceOfFunds',InvestorStrings.of(context).sourceOfFunds,editable),
+          ShehnatSectionHeader(title: InvestorStrings.of(context).infoEvidenceSection),
           DropdownButtonFormField<String>(key:ValueKey(('idType',_prefilledApplication)),initialValue:_idType,decoration:InputDecoration(labelText:InvestorStrings.of(context).identityDocumentType),
             items:{'passport':InvestorStrings.of(context).passport,'national_id':InvestorStrings.of(context).nationalId,'drivers_licence':InvestorStrings.of(context).drivingLicence,'residence_permit':InvestorStrings.of(context).residencePermit}.entries.map((e)=>DropdownMenuItem(value:e.key,child:Text(e.value))).toList(),
             onChanged:editable?(v)=>setState(()=>_idType=v):null,isExpanded:true),
@@ -167,6 +176,7 @@ class _KycFormState extends State<_KycForm> {
               ScreenButton(label:InvestorStrings.of(context).reuse(item.filename),onPressed:editable?()=>context.read<KycBloc>().add(KycRecover(item.versionId)):null),
             ScreenButton(label:InvestorStrings.of(context).upload(entry.value),onPressed:editable?()=>_pick(entry.key):null),
           ],
+          ShehnatSectionHeader(title: InvestorStrings.of(context).infoConsentSection),
           if(snapshot.legal.ready)...[
             for(final doc in snapshot.legal.items)...[
               ExpansionTile(title:Text(doc.title),subtitle:Text(InvestorStrings.of(context).revisionLabel('${doc.revision}')),
@@ -179,14 +189,17 @@ class _KycFormState extends State<_KycForm> {
             ()=>context.read<KycBloc>().add(KycReviewRequested(KycDraft({for(final e in _fields.entries)e.key:e.value.text},_nationality,_residence,_idType))):null),
         ],
         if(snapshot!=null&&review!=null&&app?.canSubmit==true&&!state.confirmed)...[
-          ShehnatHeading(InvestorStrings.of(context).reviewYourApplication),
+          ShehnatSectionHeader(title: InvestorStrings.of(context).reviewYourApplication),
           Text(InvestorStrings.of(context).verifyAllDetailsEvidenceAnd),
+          ShehnatDetailSection(title: InvestorStrings.of(context).infoReviewDetails, items: [
           for(final entry in {
             'firstName':InvestorStrings.of(context).firstName,'lastName':InvestorStrings.of(context).lastName,'dateOfBirth':InvestorStrings.of(context).dateOfBirth,'mobile':InvestorStrings.of(context).mobileNumber,
             'line1':InvestorStrings.of(context).addressLine,'line2':InvestorStrings.of(context).addressLine2,'city':InvestorStrings.of(context).city,'region':InvestorStrings.of(context).region,
             'postalCode':InvestorStrings.of(context).postalCode,'occupation':InvestorStrings.of(context).occupation,'sourceOfFunds':InvestorStrings.of(context).sourceOfFunds,'idNumber':InvestorStrings.of(context).identificationNumber
           }.entries)
-            ShehnatFact('${entry.value}: ${review.value(entry.key).isEmpty?"Not provided":review.value(entry.key)}',separator: ': '),
+            ShehnatDisplayValue(entry.value, review.value(entry.key).isEmpty
+              ? InvestorStrings.of(context).infoNotProvided : review.value(entry.key)),
+          ]),
           Text(InvestorStrings.of(context).nationality(countries.firstWhere((c)=>c.id==review.nationality).name)),
           Text(InvestorStrings.of(context).countryOfResidence(countries.firstWhere((c)=>c.id==review.residence).name)),
           Text(InvestorStrings.of(context).identityDocument(InvestorStrings.of(context).idTypeLabel(review.idType))),

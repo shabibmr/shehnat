@@ -1,5 +1,7 @@
 import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
+import 'package:shehnat_investor/l10n/information_strings.dart';
+import 'package:shehnat_investor/widgets/investor_layout.dart';
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -399,6 +401,7 @@ class RegisterPage extends StatelessWidget {
       final repository = context.read<SessionRepository>();
       return ScaffoldPage(
         screenId: screen.id,
+        layout: InvestorPageLayout.authentication,
         illustration: ShehnatArt.documents,
         title: InvestorStrings.of(context).screenTitle(screen.id),
         purpose: InvestorStrings.of(context).screenPurpose(screen.id),
@@ -444,7 +447,9 @@ class _RegistrationFormState extends State<_RegistrationForm> {
     return Form(
       key: _form,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        ShehnatSectionHeader(title: InvestorStrings.of(context).infoRegistrationIdentity),
         Text(InvestorStrings.of(context).googleIdentityVerifiedCreateYour),
+        ShehnatCallout(message: InvestorStrings.of(context).infoRegistrationScope),
         const SizedBox(height: 16),
         TextFormField(controller: _first, enabled: !busy, maxLength: 100,
           decoration: InputDecoration(labelText: InvestorStrings.of(context).firstName),

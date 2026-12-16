@@ -1,4 +1,5 @@
 import 'package:shehnat_investor/l10n/investor_strings.dart';
+import 'package:shehnat_investor/l10n/information_strings.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
@@ -44,6 +45,7 @@ class _BankHistoryPanelState extends State<BankHistoryPanel> {
             if(!widget.current())return const SizedBox.shrink();
             final bloc=context.read<ReadBloc<BankHistoryPage>>();
             return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+              ShehnatSectionHeader(title: InvestorStrings.of(context).infoBankReviewHistory),
               Text(InvestorStrings.of(context).recordedReviewEventsIncludingRemoved),
               if(state is ReadLoading<BankHistoryPage>)const InvestorLoading(showLabel:false),
               if(state is ReadFailed<BankHistoryPage>)InvestorNotice(message:InvestorStrings.of(context).unableToLoadAccountHistory),
@@ -51,7 +53,13 @@ class _BankHistoryPanelState extends State<BankHistoryPanel> {
                 if(state.value.items.isEmpty)Text(InvestorStrings.of(context).noRecordedAccountHistory),
                 for(final row in state.value.items)ShehnatPanel(
                   title:row.event.label,
-                  child:ShehnatFact(InvestorStrings.of(context).holdingRowDetails(row.currentBankName, row.currentLastFour??InvestorStrings.of(context).suffixUnavailable, row.currentlyActive?InvestorStrings.of(context).activeAccount:InvestorStrings.of(context).inactiveAccount, row.event.recordedAt, '${row.event.version}'))),
+                  child:ShehnatMetricGroup(maxColumns: 2, items: [
+                    ShehnatDisplayValue(InvestorStrings.of(context).bankName, row.currentBankName),
+                    ShehnatDisplayValue(InvestorStrings.of(context).infoAccountSuffix, row.currentLastFour??InvestorStrings.of(context).suffixUnavailable),
+                    ShehnatDisplayValue(InvestorStrings.of(context).infoBankAccountState, row.currentlyActive?InvestorStrings.of(context).activeAccount:InvestorStrings.of(context).inactiveAccount),
+                    ShehnatDisplayValue(InvestorStrings.of(context).infoEquityRecordedAt, row.event.recordedAt),
+                    ShehnatDisplayValue(InvestorStrings.of(context).infoRecordVersion, '${row.event.version}'),
+                  ])),
                 if(state.pageError!=null)InvestorNotice(message:InvestorStrings.of(context).unableToLoadOlderEvents),
                 if(state.value.nextCursor!=null)ScreenButton(label:InvestorStrings.of(context).loadOlderAccountEvents,
                   onPressed:state.loadingMore?null:()=>bloc.add(const ReadMoreRequested())),

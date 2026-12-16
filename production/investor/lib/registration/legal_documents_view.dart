@@ -1,6 +1,7 @@
 import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
+import 'package:shehnat_investor/l10n/information_strings.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_investor/api/api_client.dart';
@@ -35,7 +36,7 @@ class _LegalContent extends StatelessWidget {
     builder: (context, state) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ShehnatHeading(InvestorStrings.of(context).legalDocuments),
+        ShehnatSectionHeader(title: InvestorStrings.of(context).legalDocuments),
         const SizedBox(height: 8),
         switch (state) {
           ReadLoading<LegalDocuments>() => const InvestorLoading(),
@@ -46,11 +47,11 @@ class _LegalContent extends StatelessWidget {
               if (!value.ready) Text(InvestorStrings.of(context).requiredLegalDocumentsAreUnavailable)
               else ...[
                 for (final doc in value.items)
-                  ExpansionTile(
+                  ShehnatPanel(child: Material(type: MaterialType.transparency, child: ExpansionTile(
                     title: Text(doc.title),
-                    subtitle: Text(InvestorStrings.of(context).revisionWithStatus('${doc.revision}', doc.accepted ? "Accepted" : "Not yet accepted")),
+                    subtitle: Text(InvestorStrings.of(context).revisionWithStatus('${doc.revision}', doc.accepted ? InvestorStrings.of(context).infoAccepted : InvestorStrings.of(context).infoNotYetAccepted)),
                     children: [Padding(padding: const EdgeInsets.all(12), child: SelectableText(doc.body))],
-                  ),
+                  ))),
                 Text(value.accepted ? InvestorStrings.of(context).currentVersionsAcceptedOnThe :
                   InvestorStrings.of(context).acceptanceIsRecordedOnlyWhen),
               ],

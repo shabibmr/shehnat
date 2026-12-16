@@ -1,5 +1,6 @@
 import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
+import 'package:shehnat_investor/l10n/information_strings.dart';
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
@@ -46,8 +47,8 @@ class _ProfileFormState extends State<_ProfileForm>{
   ProfileSnapshot? _shown;
   @override
   void dispose(){_name.dispose();super.dispose();}
-  Widget _detail(String label,Object? value)=>ShehnatFact(
-    '$label: ${value is String&&value.trim().isNotEmpty?value:"Not provided"}', separator: ': ');
+  ShehnatDisplayValue _detail(BuildContext context,String label,Object? value)=>ShehnatDisplayValue(
+    label, value is String&&value.trim().isNotEmpty?value:InvestorStrings.of(context).infoNotProvided);
   @override
   Widget build(BuildContext context)=>BlocConsumer<ProfileBloc,ProfileState>(
     listener:(context,state){
@@ -61,26 +62,30 @@ class _ProfileFormState extends State<_ProfileForm>{
       final address=identity?['address'];
       final mobile=identity?['mobile'];
       return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-        ShehnatHeading(InvestorStrings.of(context).personalDetails),
+        ShehnatSectionHeader(title: InvestorStrings.of(context).personalDetails),
         if(state.busy)const InvestorLoading(showLabel:false),
         if(state.message!=null)Semantics(liveRegion:true,child:Text(state.message!,key:const Key('profile-message'))),
         if(data!=null)...[
+          ShehnatPanel(title: InvestorStrings.of(context).infoProfileName, child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           TextField(key:const Key('profile-display-name'),controller:_name,enabled:state.canEdit,maxLength:200,
             decoration:InputDecoration(labelText:InvestorStrings.of(context).displayName)),
           ScreenButton(label:InvestorStrings.of(context).saveDisplayName,onPressed:state.canEdit?
             ()=>context.read<ProfileBloc>().add(ProfileDisplayNameSaved(_name.text)):null),
+          ])),
+          const SizedBox(height: ShehnatSpace.space2),
           Text(InvestorStrings.of(context).verifiedIdentityFieldsAreRead),
-          ShehnatDataGrid(maxColumns:2,children:[
-          _detail(InvestorStrings.of(context).firstName,data.party.firstName),
-          _detail(InvestorStrings.of(context).lastName,data.party.lastName),
-          _detail(InvestorStrings.of(context).dateOfBirth,identity?['dateOfBirth']),
-          _detail(InvestorStrings.of(context).nationalityLabel,data.countryName(identity?['nationalityId'])),
-          _detail(InvestorStrings.of(context).residenceLabel,data.countryName(identity?['residenceId'])),
-          _detail(InvestorStrings.of(context).mobile,mobile is Map?mobile['value']:null),
-          _detail(InvestorStrings.of(context).mobileVerification,mobile is Map&&mobile['verified']==true?InvestorStrings.of(context).verified:InvestorStrings.of(context).notVerified),
-          _detail(InvestorStrings.of(context).address,address is Map?[address['line1'],address['line2'],address['city'],address['region'],address['postalCode']].whereType<String>().where((s)=>s.isNotEmpty).join(', '):null),
-          _detail(InvestorStrings.of(context).occupation,identity?['occupation']),
-          _detail(InvestorStrings.of(context).sourceOfFunds,identity?['sourceOfFunds']),
+          ShehnatDetailSection(title: InvestorStrings.of(context).infoVerifiedIdentity, items:[
+          _detail(context,InvestorStrings.of(context).firstName,data.party.firstName),
+          _detail(context,InvestorStrings.of(context).lastName,data.party.lastName),
+          _detail(context,InvestorStrings.of(context).dateOfBirth,identity?['dateOfBirth']),
+          _detail(context,InvestorStrings.of(context).nationalityLabel,data.countryName(identity?['nationalityId'])),
+          _detail(context,InvestorStrings.of(context).residenceLabel,data.countryName(identity?['residenceId'])),
+          _detail(context,InvestorStrings.of(context).mobile,mobile is Map?mobile['value']:null),
+          _detail(context,InvestorStrings.of(context).mobileVerification,mobile is Map&&mobile['verified']==true?InvestorStrings.of(context).verified:InvestorStrings.of(context).notVerified),
+          _detail(context,InvestorStrings.of(context).address,address is Map?[address['line1'],address['line2'],address['city'],address['region'],address['postalCode']].whereType<String>().where((s)=>s.isNotEmpty).join(', '):null),
+          _detail(context,InvestorStrings.of(context).occupation,identity?['occupation']),
+          _detail(context,InvestorStrings.of(context).sourceOfFunds,identity?['sourceOfFunds']),
           ]),
         ],
         ScreenButton(label:InvestorStrings.of(context).refreshPersonalDetails,onPressed:state.busy?null:()=>context.read<ProfileBloc>().add(const ProfileRefreshRequested())),

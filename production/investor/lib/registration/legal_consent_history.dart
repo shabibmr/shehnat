@@ -79,7 +79,7 @@ class LegalConsentHistoryView extends StatelessWidget {
       builder:(context,state){
         final copy=InvestorStrings.of(context);
         return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-        ShehnatHeading(copy.consentHistoryTitle),
+        ShehnatSectionHeader(title: copy.consentHistoryTitle),
         Text(copy.consentHistoryScope),
         switch(state){
           ReadLoading<LegalConsentHistory>()=>const InvestorLoading(),
@@ -88,9 +88,10 @@ class LegalConsentHistoryView extends StatelessWidget {
             crossAxisAlignment:CrossAxisAlignment.stretch,children:[
               if(value.items.isEmpty)Text(copy.consentHistoryEmpty),
               for(final receipt in value.items)
-                ExpansionTile(title:Text(copy.consentReceiptTitle(receipt.code,'${receipt.revision}')),
+                ShehnatPanel(child: Material(type: MaterialType.transparency, child: ExpansionTile(
+                  title:Text(copy.consentReceiptTitle(receipt.code,'${receipt.revision}')),
                   subtitle:Text(copy.consentAccepted(formatUtcInstant(context,receipt.acceptedAt))),
-                  children:[SelectableText(InvestorStrings.of(context).consentReceiptDetails(receipt.documentId, receipt.id, receipt.locale, receipt.contentHash))]),
+                  children:[SelectableText(InvestorStrings.of(context).consentReceiptDetails(receipt.documentId, receipt.id, receipt.locale, receipt.contentHash))]))),
               if(pageError!=null)InvestorNotice(message:copy.consentHistoryMoreFailed),
               if(loadingMore)const InvestorLoading(more:true,showLabel:false),
               if(value.nextBefore!=null)TextButton(onPressed:loadingMore?null:()=>context.read<ReadBloc<LegalConsentHistory>>().add(const ReadMoreRequested()),child:Text(copy.consentHistoryLoadMore)),

@@ -1,5 +1,7 @@
 import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
+import 'package:shehnat_investor/l10n/information_strings.dart';
+import 'package:shehnat_investor/widgets/investor_layout.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:shehnat_investor/features/documents/pick_file.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -43,6 +45,7 @@ class BankAccountsPage extends StatelessWidget {
             final cubit = context.read<BankAccountsCubit>();
             return ScaffoldPage(
               illustration: ShehnatArt.bank,
+              layout: InvestorPageLayout.detail,
               screenId: screen.id,
               title: InvestorStrings.of(context).screenTitle(screen.id),
               purpose: InvestorStrings.of(context).screenPurpose(screen.id),
@@ -53,21 +56,23 @@ class BankAccountsPage extends StatelessWidget {
                       if (state.loadFailed) InvestorNotice(message: InvestorStrings.of(context).unableToLoadBankAccounts,tone:ShehnatCalloutTone.error),
                       if (!state.busy && !state.loadFailed && state.accounts.isEmpty) ShehnatEmptyState(title:InvestorStrings.of(context).noBankAccountsAddedYet,illustration:ShehnatArt.bank),
                       for (final account in state.accounts)...[
-                        ListTile(
-                          title: Text(account.bankName),
-                          subtitle: Text([
-                            account.lastFour == null ? InvestorStrings.of(context).accountSuffixUnavailable : '•••• ${account.lastFour}',
-                            account.statusLabel,
-                            if(account.bankBranch!=null) account.bankBranch!,
-                            if(account.isDefault==true) InvestorStrings.of(context).defaultBank,
-                            if (account.status == 'rejected' || account.status == 'returned') ?account.decisionReason,
-                          ].join(' · ')),
-                          trailing: IconButton(
+                        ShehnatPanel(title: account.bankName, child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                            ShehnatMetricGroup(maxColumns: 2, items: [
+                              ShehnatDisplayValue(InvestorStrings.of(context).infoAccountSuffix,
+                                account.lastFour == null ? InvestorStrings.of(context).accountSuffixUnavailable : '•••• ${account.lastFour}'),
+                              ShehnatDisplayValue(InvestorStrings.of(context).infoBankAccountStatus, account.statusLabel),
+                              if(account.bankBranch!=null) ShehnatDisplayValue(InvestorStrings.of(context).infoBankBranch, account.bankBranch!),
+                            ]),
+                            if(account.isDefault==true) Text(InvestorStrings.of(context).defaultBank),
+                            if ((account.status == 'rejected' || account.status == 'returned') && account.decisionReason != null)
+                              InvestorNotice(message: account.decisionReason!, tone: ShehnatCalloutTone.attention),
+                            Align(alignment: AlignmentDirectional.centerEnd, child: IconButton(
                             tooltip: InvestorStrings.of(context).removeAccountTooltip(account.bankName),
                             icon: const Icon(Icons.delete_outline),
                             onPressed: state.busy ? null : () => _confirmRemove(context, cubit, account),
-                          ),
-                        ),
+                          )),
+                        ])),
                         if(account.status=='returned')
                           Text(InvestorStrings.of(context).correctTheDetailsBelowAnd),
                         if(account.status=='rejected')
@@ -212,7 +217,7 @@ class _AddAccountFormState extends State<_AddAccountForm> {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Text(InvestorStrings.of(context).addABankAccount, style: Theme.of(context).textTheme.titleMedium),
+      ShehnatSectionHeader(title: InvestorStrings.of(context).addABankAccount),
       DropdownButtonFormField<String>(
         initialValue: widget.countries.any((c) => c.id == _country) ? _country : null,
         isExpanded: true,
@@ -226,7 +231,7 @@ class _AddAccountFormState extends State<_AddAccountForm> {
       _field(_holder, InvestorStrings.of(context).accountHolderName, 200),
       _field(_iban, InvestorStrings.of(context).ibanIfTheAccountHas, 50),
       _field(_number, InvestorStrings.of(context).accountNumberIfThereIs, 50),
-      _field(_swift, 'SWIFT/BIC', 20),
+      _field(_swift, InvestorStrings.of(context).infoSwiftBic, 20),
       if (_proof != null) Text(InvestorStrings.of(context).proof(_proof!.name)),
       ScreenButton(label: InvestorStrings.of(context).chooseBankProof, illustration: ShehnatArt.documents, onPressed: _busy ? null : _pick),
       Text(InvestorStrings.of(context).aRecentBankStatementOr),

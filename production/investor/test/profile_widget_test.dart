@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_bloc.dart';
@@ -29,8 +30,12 @@ void main(){
     expect(f.profilePatches,[{'displayName':'New display name','version':1}]);
     expect(f.profileName,'New display name');
     expect(find.text('Display name updated.'),findsOneWidget);
-    await revealProfile(tester,find.text('Nationality: India'));
-    await revealProfile(tester,find.text('Country of residence: United Arab Emirates'));
+    final details = find.byType(ShehnatDetailSection);
+    final section = tester.widget<ShehnatDetailSection>(details);
+    expect(section.items.where((item) => item.label == 'Nationality' && item.value == 'India'), hasLength(1));
+    expect(section.items.where((item) => item.label == 'Country of residence' && item.value == 'United Arab Emirates'), hasLength(1));
+    await revealProfile(tester,find.descendant(of: details, matching: find.text('India')));
+    await revealProfile(tester,find.descendant(of: details, matching: find.text('United Arab Emirates')));
     expect(find.byType(TextField).evaluate().length,lessThanOrEqualTo(1));
   });
   testWidgets('stale version prevents another save until explicit refresh',(tester) async{

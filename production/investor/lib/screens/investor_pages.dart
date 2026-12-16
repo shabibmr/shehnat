@@ -1,4 +1,6 @@
 import 'package:shehnat_investor/l10n/investor_strings.dart';
+import 'package:shehnat_investor/l10n/information_strings.dart';
+import 'package:shehnat_investor/widgets/investor_layout.dart';
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
 export 'package:shehnat_investor/features/withdrawal/presentation/withdrawal_page.dart';
 export 'package:shehnat_investor/features/withdrawal/presentation/bank_accounts_page.dart';
@@ -49,6 +51,7 @@ class _KycStatusView extends StatelessWidget {
     return ScaffoldPage(
       screenId: screen.id,
       illustration: ShehnatArt.documents,
+      layout: InvestorPageLayout.detail,
       title: InvestorStrings.of(context).screenTitle(screen.id),
       purpose: InvestorStrings.of(context).screenPurpose(screen.id),
       children: [
@@ -59,16 +62,20 @@ class _KycStatusView extends StatelessWidget {
           ReadReady<RegistrationStates>(:final value) => Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              StatusLine(label: InvestorStrings.of(context).identityVerification(registrationStatusLabel(value.party.kycStatus))),
+              ShehnatPanel(title: InvestorStrings.of(context).infoApplicationStatus, child:
+                StatusLine(label: InvestorStrings.of(context).identityVerification(registrationStatusLabel(value.party.kycStatus)))),
               if (value.applications.isEmpty) ShehnatEmptyState(title:InvestorStrings.of(context).noIdentityApplicationHasBeen,illustration:ShehnatArt.verification),
-              for (final item in value.applications) ...[
-                const SizedBox(height: 12),
-                ShehnatFact(InvestorStrings.of(context).applicationRevision('${item.currentRevision}'),separator: ': '),
-                StatusLine(label: registrationStatusLabel(item.status)),
-                if ((item.status == 'returned' || item.status == 'rejected') && item.decisionReason != null)
-                  Text(item.decisionReason!),
-                Text(registrationActionMessage(item)),
-              ],
+              for (final item in value.applications)
+                Padding(padding: const EdgeInsets.only(top: ShehnatSpace.space1),
+                  child: ShehnatPanel(
+                    title: InvestorStrings.of(context).applicationRevision('${item.currentRevision}'),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      StatusLine(label: registrationStatusLabel(item.status)),
+                      if ((item.status == 'returned' || item.status == 'rejected') && item.decisionReason != null)
+                        InvestorNotice(message: item.decisionReason!, tone: ShehnatCalloutTone.attention),
+                      Text(registrationActionMessage(item)),
+                    ]),
+                  )),
             ],
           ),
           },
@@ -96,6 +103,7 @@ class ProfilePage extends StatelessWidget {
     return ScaffoldPage(
       screenId: screen.id,
       illustration: ShehnatArt.profile,
+      layout: InvestorPageLayout.detail,
       title: InvestorStrings.of(context).screenTitle(screen.id),
       purpose: InvestorStrings.of(context).screenPurpose(screen.id),
       children: [
@@ -104,7 +112,7 @@ class ProfilePage extends StatelessWidget {
           access is AccessReady?InvestorStrings.of(context).identityVerification(registrationStatusLabel(access.party.kycStatus)):
           access is AccessLoading?InvestorStrings.of(context).loadingVerificationStatus:InvestorStrings.of(context).verificationStatusUnavailable)),
         ScreenButton(label:InvestorStrings.of(context).refreshVerification,onPressed:()=>context.read<AccessBloc>().add(const AccessRefreshRequested())),
-        const ShehnatPanel(child: ProfileDetails()),
+        const ProfileDetails(),
         if (context.read<DemoEntry?>() case final entry?)
           ShehnatPanel(child: Material(
             type: MaterialType.transparency,

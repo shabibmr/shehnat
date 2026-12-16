@@ -80,4 +80,24 @@ extension InvestorInformationStrings on InvestorStrings {
   String get infoRecordedCapitalEntries => 'Recorded capital entries';
   String get infoRecordedDistribution => 'Posted shareholder distribution';
   String get infoEquityRecordedAt => 'Recorded at';
+  String get infoNotProvided => 'Not provided';
+  String get infoVerifiedIdentity => 'Recorded identity information';
+  String get infoProfileName => 'Profile display name';
+  String get infoApplicationStatus => 'Application status';
+  String get infoIdentitySection => 'Identity and contact information';
+  String get infoResidenceSection => 'Residential and financial background';
+  String get infoEvidenceSection => 'Identity evidence';
+  String get infoConsentSection => 'Current legal revisions';
+  String get infoReviewDetails => 'Details for submission';
+  String get infoBankAccountStatus => 'Verification status';
+  String get infoAccountSuffix => 'Account ending';
+  String get infoBankReviewHistory => 'Recorded bank review events';
+  String get infoBankAccountState => 'Account state';
+  String get infoRecordVersion => 'Recorded version';
+  String get infoBankBranch => 'Bank branch';
+  String get infoSwiftBic => 'SWIFT/BIC';
+  String get infoRegistrationIdentity => 'Account identity';
+  String get infoRegistrationScope => 'Creating a profile does not complete identity verification or authorize investing. Legal acceptance is recorded through the verification process.';
+  String get infoAccepted => 'Accepted';
+  String get infoNotYetAccepted => 'Not yet accepted';
 }
