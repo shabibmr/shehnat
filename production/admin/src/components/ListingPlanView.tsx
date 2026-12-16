@@ -88,18 +88,20 @@ export function ListingPlanView({ detail }: { detail: ListingDetail }) {
 }
 
 function ShipmentCard({ shipment: s }: { shipment: Shipment }) {
-  const stepTotal = s.steps.reduce((sum, st) => sum + BigInt(st.planned_cost_cents), 0n);
+  // A malformed response must not crash the review or be rounded/replaced with zero.
+  const stepTotal = s.steps.every(st=>typeof st.planned_cost_cents==='string'&&/^[0-9]+$/.test(st.planned_cost_cents))
+    ? s.steps.reduce((sum, st) => sum + BigInt(st.planned_cost_cents), 0n) : null;
   return (
     <Card title={`Shipment ${s.shipment_number}: ${s.name}`}>
       <dl className="details">
         <Row label="Planned start">{s.planned_start_days} days after full funding</Row>
         <Row label="Expected cost of goods">{usd(s.expected_goods_cost_cents)}</Row>
-        <Row label="Planned Step costs">{usd(stepTotal)}</Row>
+        <Row label="Planned Step costs">{usd(stepTotal)}{stepTotal===null&&<span role="status" className="muted"> · Invalid cost data</span>}</Row>
         <Row label="Expected sale price">{usd(s.expected_sale_cents)}</Row>
         <Row label="Container">{s.container_description ?? '—'}</Row>
         <Row label="Goods">
           {s.items.length
-            ? s.items.map((it) => `${it.description} (${Number(it.quantity)} ${it.unit})`).join('; ')
+            ? s.items.map((it) => `${it.description} (${it.quantity} ${it.unit})`).join('; ')
             : '—'}
         </Row>
       </dl>

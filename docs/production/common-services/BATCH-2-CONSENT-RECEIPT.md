@@ -1,0 +1,2 @@
+# Exact acceptance receipt
+Validate the returned consent identifier, requested document and digest, and acceptance timestamp inside the existing transaction before commit. Return only allowlisted receipt fields. Malformed evidence rolls back, rather than being reported as a successful acceptance. No change to publication, policy text, authenticated actor checks or consent semantics. Tests authored, not executed.

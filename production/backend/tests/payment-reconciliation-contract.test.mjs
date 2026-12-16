@@ -1,0 +1,87 @@
+import {test} from 'node:test';import {Pool} from 'pg';import {randomUUID} from 'node:crypto';import assert from 'node:assert/strict';import {reconcileFinancialLifecycleOnClient} from '../dist/financial-lifecycle-reconciliation.js';
+test('internal payment findings share existing deterministic pagination without exposing provider secrets',async()=>{const row={domain:'payment_transaction',entity_id:'00000000-0000-7000-8000-000000000001',reason:'credit_present_while_adapter_gated'};let query,params;const c={async query(sql,args){query=sql;params=args;return {rows:[row]}}};const r=await reconcileFinancialLifecycleOnClient(c,10,row);assert.deepEqual(params,[11,row.domain,row.entity_id,row.reason]);assert.match(query,/payment_webhook_events/);assert.match(query,/payout_present_while_adapter_gated/);assert.doesNotMatch(query,/payload_encrypted|destination_snapshot_encrypted|provider_transaction_ref/);assert.deepEqual(r.exceptions,[row]);assert.equal(r.coverage,'partial');assert.ok(r.limitations.includes('external_provider_finality'))});
+
+
+test('manual top-up diagnostics check missing payment linkage and both exact reversal legs',async()=>{
+ let query;const c={async query(sql){query=sql;return {rows:[]}}};
+ const result=await reconcileFinancialLifecycleOnClient(c,10);
+ assert.match(query,/approved_payment_link_mismatch/);
+ assert.match(query,/reversal_state_mismatch/);
+ const reversal=query.slice(query.indexOf("'reversal_journal_mismatch'"),query.indexOf("'request_identity_mismatch'"));
+ assert.match(reversal,/a\.party_id=m\.party_id/);
+ assert.match(reversal,/e\.amount_cents=-m\.amount_cents/);
+ assert.match(reversal,/a\.code='external:clearing'/);
+ assert.match(reversal,/e\.amount_cents=m\.amount_cents/);
+ assert.equal(result.coverage,'partial');
+ assert.deepEqual(result.exceptions,[]);
+});
+
+
+// Execute the actual diagnostic SQL on isolated PostgreSQL copies of the migrated
+// relation shapes. Never alter posted journals, disable triggers, or corrupt public rows.
+test('manual top-up negative reconciliation fixtures detect missing links and invalid reversal legs',{skip:!process.env.DATABASE_URL},async()=>{
+ const pool=new Pool({connectionString:process.env.DATABASE_URL});
+ const c=await pool.connect();
+ const tables=['funding_requests','contributions','ledger_accounts','withdrawals','fund_holds','ledger_transactions','ledger_entries','shipment_expenses','sale_proceeds_utilizations','contribution_refunds','payment_requests','manual_topups','payment_transactions','external_incoming_payment_claims','external_incoming_payment_recredits','manual_topup_reversals','payment_webhook_events'];
+ const [party,other,topup,request,payment,credit,reversal,reverseJournal,wallet,external,foreignWallet]=Array.from({length:11},()=>randomUUID());
+ const amount='2500000';
+ try{
+  await c.query('BEGIN');
+  for(const name of tables)await c.query('CREATE TEMP TABLE '+name+' ON COMMIT DROP AS SELECT * FROM public.'+name+' WITH NO DATA');
+  // Only the schema qualifier changes; run the entire production query, not a copied predicate.
+  const diagnostic={async query(sql,args){
+   const used=new Set([...sql.matchAll(/public\.([a-z_]+)/g)].map(m=>m[1]));
+   assert.deepEqual([...used].sort(),[...tables].sort());
+   return c.query(sql.replace(/public\.([a-z_]+)/g,'pg_temp.$1'),args);
+  }};
+  const insert=async(table,columns,values)=>{
+   assert.ok(tables.includes(table));
+   await c.query('INSERT INTO pg_temp.'+table+' ('+columns.join(',')+') VALUES ('+values.map((_,i)=>'$'+(i+1)).join(',')+')',values);
+  };
+  const account=async(id,owner,kind,code)=>insert('ledger_accounts',['id','party_id','kind','code','currency_code'],[id,owner,kind,code,'USD']);
+  await account(wallet,party,'wallet','fixture-wallet');
+  await account(foreignWallet,other,'wallet','fixture-foreign');
+  await account(external,null,'external','external:clearing');
+  await insert('ledger_transactions',['id','kind','status'],[credit,'wallet_topup','posted']);
+  await insert('ledger_transactions',['id','kind','status','reverses_transaction_id'],[reverseJournal,'wallet_topup_reversal','posted',credit]);
+  const leg=async(journal,accountId,cents)=>insert('ledger_entries',['transaction_id','account_id','amount_cents'],[journal,accountId,cents]);
+  await leg(credit,wallet,amount);await leg(credit,external,'-'+amount);
+  await leg(reverseJournal,wallet,'-'+amount);await leg(reverseJournal,external,amount);
+  await insert('manual_topups',['id','party_id','amount_cents','status','ledger_transaction_id','receiving_account_ref','bank_reference','reversed_at'],[topup,party,amount,'approved',credit,'fixture-account','fixture-reference','2026-12-14T00:00:00Z']);
+  const insertRequest=()=>insert('payment_requests',['id','party_id','provider_code','merchant_reference','amount_cents','currency_code','status'],[request,party,'manual_bank','manual_bank:'+topup,amount,'USD','credited']);
+  await insertRequest();
+  await insert('payment_transactions',['id','payment_request_id','provider_code','amount_cents','fee_cents','currency_code','status','ledger_transaction_id','receiving_account_ref','verified_external_reference'],[payment,request,'manual_bank',amount,'0','USD','credited',credit,'fixture-account','fixture-reference']);
+  await insert('external_incoming_payment_claims',['source_kind','source_id','journal_id'],['wallet_topup',payment,credit]);
+  await insert('manual_topup_reversals',['id','topup_id','status','ledger_transaction_id'],[reversal,topup,'approved',reverseJournal]);
+  const check=async(expected)=>{
+   const result=await reconcileFinancialLifecycleOnClient(diagnostic,200);
+   assert.equal(result.coverage,'partial');
+   assert.equal(result.truncated,false);
+   assert.deepEqual(result.exceptions.filter(x=>x.entity_id===topup).map(x=>x.reason).sort(),[...expected].sort());
+   return result;
+  };
+  assert.deepEqual((await check([])).exceptions,[]);
+  // Missing linked request: reverse-side diagnostics must discover the approved deposit.
+  await c.query('DELETE FROM pg_temp.payment_requests WHERE id=$1',[request]);
+  await check(['approved_payment_link_mismatch']);
+  await insertRequest();
+  // A reversal approval without its marker (and the converse) is inconsistent.
+  await c.query('UPDATE pg_temp.manual_topups SET reversed_at=NULL WHERE id=$1',[topup]);
+  await check(['reversal_state_mismatch']);
+  await c.query('UPDATE pg_temp.manual_topups SET reversed_at=now() WHERE id=$1',[topup]);
+  await c.query("UPDATE pg_temp.manual_topup_reversals SET status='pending' WHERE id=$1",[reversal]);
+  await check(['reversal_state_mismatch','reversal_journal_mismatch']);
+  await c.query("UPDATE pg_temp.manual_topup_reversals SET status='approved' WHERE id=$1",[reversal]);
+  // Balanced but attributed to the wrong investor.
+  await c.query('UPDATE pg_temp.ledger_entries SET account_id=$1 WHERE transaction_id=$2 AND account_id=$3',[foreignWallet,reverseJournal,wallet]);
+  await check(['reversal_journal_mismatch']);
+  await c.query('UPDATE pg_temp.ledger_entries SET account_id=$1 WHERE transaction_id=$2 AND account_id=$3',[wallet,reverseJournal,foreignWallet]);
+  // Wrong external amount and missing external leg each fail.
+  await c.query('UPDATE pg_temp.ledger_entries SET amount_cents=1 WHERE transaction_id=$1 AND account_id=$2',[reverseJournal,external]);
+  await check(['reversal_journal_mismatch']);
+  await c.query('DELETE FROM pg_temp.ledger_entries WHERE transaction_id=$1 AND account_id=$2',[reverseJournal,external]);
+  await check(['reversal_journal_mismatch']);
+  await leg(reverseJournal,external,amount);
+  assert.deepEqual((await check([])).exceptions,[]);
+ }finally{try{await c.query('ROLLBACK')}finally{c.release();await pool.end()}}
+});

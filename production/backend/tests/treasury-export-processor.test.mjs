@@ -1,0 +1,4 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {processTreasuryExports} from '../dist/treasury-export-processor.js';
+const id='00000000-0000-7000-8000-000000000001';
+test('operator drains bounded jobs and returns terminal metadata only',async()=>{let n=0;const p={async query(sql){assert.match(sql,/process_next_treasury_export/);return {rows:[{result:++n===1?{id,state:'ready'}:null}]}}};const r=await processTreasuryExports(p,new AbortController().signal);assert.equal(n,2);assert.equal(r.idle,true);assert.deepEqual(r.processed,[{id,state:'ready'}])});
+test('abort and invalid result refuse further claims',async()=>{const c=new AbortController();c.abort();const p={async query(){assert.fail()}};assert.equal((await processTreasuryExports(p,c.signal)).aborted,true);await assert.rejects(processTreasuryExports({async query(){return {rows:[{result:{id,state:'queued'}}]}}},new AbortController().signal),/invalid export processor/)});

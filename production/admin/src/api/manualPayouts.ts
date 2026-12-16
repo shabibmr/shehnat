@@ -1,0 +1,11 @@
+import {request,requestBlob} from './client';
+import type {paths} from './schema';
+type Json<T>=T extends {responses:{200:{content:{'application/json':infer B}}}}?B:never;
+export type PayoutDetail=Json<paths['/api/v1/staff/withdrawals/{id}/payout']['get']>;
+export type PayoutCommand=paths['/api/v1/staff/withdrawals/{id}/payout']['post']['requestBody']['content']['application/json'];
+type Proof=paths['/api/v1/staff/withdrawals/{id}/payout/proof']['post']['requestBody']['content']['application/json'];
+const path=(id:string)=>'/api/v1/staff/withdrawals/'+encodeURIComponent(id)+'/payout';
+export const payoutDetail=(id:string)=>request<PayoutDetail>('GET',path(id));
+export const payoutProof=(id:string)=>requestBlob(path(id)+'/proof');
+export const uploadPayoutProof=(id:string,body:Proof)=>request<{documentVersionId:string}>('POST',path(id)+'/proof',body);
+export const payoutCommand=(id:string,body:PayoutCommand)=>request<{id:string}>('POST',path(id),body);

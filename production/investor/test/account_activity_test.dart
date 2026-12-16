@@ -1,0 +1,63 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shehnat_investor/features/activity/data/account_activity.dart';
+
+import 'participation_fixtures.dart';
+import 'participation_test.dart' show start;
+
+const event = {
+  'id': '00000000-0000-4000-8000-000000000001',
+  'kind': 'wallet',
+  'amount_cents': '-9007199254740993',
+  'occurred_at': '2026-12-13T10:00:00+04:00',
+};
+final notice = {...event, 'kind': 'inbox', 'amount_cents': null};
+
+void main() {
+  test('preserves exact signed cents and normalizes timezone across distinct sources', () {
+    final items = readAccountActivity({
+      'items': [event, notice],
+    });
+    expect(items.first.amountCents, '-9007199254740993');
+    expect(items.last.amountCents, isNull);
+    expect(items.first.occurredAt, DateTime.utc(2026, 12, 13, 6));
+  });
+  test('rejects unknown, duplicated, misordered and inconsistent events', () {
+    for (final row in [
+      event,
+      {...event, 'kind': 'other'},
+      {...event, 'kind': 'top_up_request'},
+      {...event, 'kind': 'inbox'},
+      {...notice, 'occurred_at': '2026-12-13T10:00:00Z'},
+      {...notice, 'occurred_at': '2026-12-13T06:00:00'},
+    ]) {
+      expect(
+        () => readAccountActivity({
+          'items': [event, row],
+        }),
+        throwsFormatException,
+      );
+    }
+  });
+  testWidgets('dashboard distinguishes requests, inbox and posted funds', (
+    tester,
+  ) async {
+    await start(
+      tester,
+      InvestorFixture()
+        ..accountEvents = [
+          event,
+          notice,
+          {...event, 'kind': 'withdrawal_request', 'amount_cents': '123'},
+          {...event, 'kind': 'top_up_request', 'amount_cents': '345'},
+        ],
+    );
+    for (final label in [
+      'Wallet entry posted',
+      'Inbox notification delivered',
+      'Withdrawal requested',
+      'Top-up requested',
+    ]) {
+      expect(find.text(label), findsOneWidget);
+    }
+  });
+}

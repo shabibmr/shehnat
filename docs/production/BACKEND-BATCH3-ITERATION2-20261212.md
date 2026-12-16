@@ -1,0 +1,15 @@
+# Backend Batch 3 iteration 2 checkpoint
+
+Base candidate 5b85b701dba3a03bb68e7fb7cf1e9b3f80e54558; main 17871646beae8041da10d0013600eb769c9e4dbb. Five existing workstreams advanced without deleting original branches.
+
+- BE-23-R1 87484eb8a15bdef901ec94bea57e93dcb7126b21: real amendment command inside rollback subtransaction; assert event exists before rollback and neither outbox nor applied overlay survives. Existing successful dispatch and competing-amendment tests preserved. Broader domain event inventory still requires reconciliation; no external or financial notice policy invented.
+- BE-28-R1/R2 29a3a5b87e9cdb5877dc05dc27ba80290653ea52: exact reachable SECURITY DEFINER command allowlist for worker runtime, explicit queue diagnostic grant check, strict ISO sample timestamp and fixed-label metric text without listener/transport, restricted-login positive/negative tests including mixed report capability. Production exporter transport, alert routing and service supervision remain unapproved.
+- BE-24-R1/R2 5f36ec1598585297b2435c9fcb8486c968487769: separate actual disposable processor login, HTTP enqueue/replay/change conflict, requester discovery/read/download isolation, cancel and revoked requester behavior, restricted privilege negatives; public schema ownership denied by processor guard. No retention policy, performance certification or production scheduler.
+- BE-27-R1 e82263de9508cab9d3f9ce48ad21a2886ff4d18d: compare extracted package inventories for two clean npm installs and production/staging image npm artifacts; inventory relative npm executable links and reject unsafe targets. OS version inventory retained; OS vulnerability scan/provenance remain outstanding. Do not equate npm audit with OS certification.
+- BE-CS-R2 b6239929101479ba133f29b31e91a313840458c7: test held review-row reassignment versus in-flight comment write, deny former assignee after commit and assert no extra body/audit/notice; keyset pagination, timestamp validation and strict projection. Actual CI required.
+
+Integration: preserve 109 historical migrations and candidate 139–142; historical Batch 2 upgrade pinned to its accepted merge and exact delta; add dedicated PG17/18 Batch 3 upgrade regression using historical row and gate snapshots. Provision disposable worker and report test identities only in existing PG17/18 jobs. Original browser policy and API drift checks unchanged.
+
+Open PR #89 head ff21f5792e9f76b4f8d41bc8093e5af160a7386b reserves the same migration prefix 139. PR #87 head 45c111c8a7d42cb52f2447722d3563b009100180 has no 139+ migration. Preserve both 139 files in their separate candidates; no renumbering without applied-history evidence and reservation coordination. New candidate migrations have not been deployed by this iteration.
+
+No tests have been executed in this connector session. Exact generated API schema is outstanding; no guessed declarations. Keep all 25 residual requirements open. Legacy ancillary reconciliation and distinct investor-registration/renewal policy remain unresolved. No deployments, live migration, provider, worker, legal or financial activation.

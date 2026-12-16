@@ -32,7 +32,7 @@ void main() {
         );
       }),
     );
-    expect(
+    await expectLater(
       client.getJson('/api/v1/listings'),
       throwsA(
         isA<ApiException>()
