@@ -100,6 +100,15 @@ test('restricted legal HTTP lifecycle preserves immutable receipts, actor isolat
    assert.equal((await owner.query('SELECT count(*)::int n FROM public.audit_logs WHERE entity_id=$1 AND actor_id=$2 AND action IN (\'legal.draft.create\',\'legal.publish\')',[id,publisher])).rows[0].n,2);
    return {legalDocumentId:id,contentHash};
   };
+  // P01–P03: runtime must not acquire operator administration privileges.
+  for(const signature of [
+   'public.create_legal_document_draft(uuid,text,text,text,text,text)',
+   'public.publish_legal_document_draft(uuid,uuid,text,text)',
+   'public.legal_admin_command(uuid,text,jsonb,text,text)'
+  ]){
+   const acl=await runtime.query('SELECT has_function_privilege(current_user,$1,\'EXECUTE\') allowed',[signature]);
+   assert.equal(acl.rows[0].allowed,false,signature);
+  }
   const first=await makeRevision(1,'Synthetic disposable consent revision one — café');
   const effective='/api/v1/legal/'+code+'?locale=en',current='/api/v1/me/consents/'+code+'?locale=en',history='/api/v1/me/consents',accept='/api/v1/me/consents';
   const published=await request('GET',effective);assert.equal(published.statusCode,200,published.body);assert.equal(published.json().id,first.legalDocumentId);assert.equal(published.json().contentHash,first.contentHash);

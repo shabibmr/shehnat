@@ -9,12 +9,12 @@ const response={200:{type:'object',additionalProperties:false,required:['command
  outcome:{type:'object',nullable:true,additionalProperties:true,properties:{status:{type:'string'}},required:['status']},
  state:{type:'string',enum:['unresolved','prepared','recorded','abandoned']}}},
  ...Object.fromEntries([400,401,403,404,409,422,429,500,503].map(n=>[n,apiErrorResponse]))};
-type Intent={family:'sales'|'overrun';key:string;kind:string;targetId:string;payload:Record<string,unknown>};
+type Intent={family:'sales'|'overrun'|'settlement';key:string;kind:string;targetId:string;payload:Record<string,unknown>};
 export function registerFinancialCommandOutcomes(app:FastifyInstance,pool:Pool,verify:Verify){
  // POST carries the original payload in the body, not URL/query logs. This is a read-only lookup.
  app.post<{Body:Intent}>('/api/v1/staff/financial-command-outcomes',{bodyLimit:32768,schema:{security,response,body:{
   type:'object',additionalProperties:false,required:['family','key','kind','targetId','payload'],properties:{
-   family:{type:'string',enum:['sales','overrun']},key:{type:'string',pattern:'^[A-Za-z0-9_.:-]{1,100}$'},
+   family:{type:'string',enum:['sales','overrun','settlement']},key:{type:'string',pattern:'^[A-Za-z0-9_.:-]{1,100}$'},
    kind:{type:'string',minLength:1,maxLength:40},targetId:uuid,payload:{type:'object',maxProperties:6}
   }}}},async(req,reply)=>{
   const a=await actor(req,pool,verify);if(a.account_type!=='staff')throw new ApiError(403,'staff_required');

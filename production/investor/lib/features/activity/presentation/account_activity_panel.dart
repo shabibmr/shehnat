@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/l10n/instant_format.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_investor/features/investor_data/presentation/financial_scope.dart';
@@ -35,9 +36,9 @@ class AccountActivityPanel extends StatelessWidget {
                               style: Theme.of(context).textTheme.titleSmall,
                             ),
                             if (event.amountCents case final amount?)
-                              Text('USD ${usdAmountFromCents(amount)}'),
+                              Text(InvestorStrings.of(context).usd(usdAmountFromCents(amount))),
                             Text(
-                              event.occurredAt.toIso8601String(),
+                              formatUtcInstant(context, event.occurredAt),
                               style: Theme.of(context).textTheme.bodySmall,
                             ),
                           ],

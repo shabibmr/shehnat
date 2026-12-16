@@ -1,9 +1,10 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';import {Pool} from 'pg';import {readFile} from 'node:fs/promises';import {randomUUID} from 'node:crypto';
 import {capturePreparationEvidence,captureV11AllocationCandidate,reviewV11AllocationCandidate} from '../dist/settlement-preparation-evidence.js';
+import {recoverRetentionAuthorization} from '../dist/financial-command-recovery.js';
 const db=process.env.DATABASE_URL,restricted=process.env.RESTRICTED_ONBOARDING_DATABASE_URL;
 const gate='finance.v11_retention_creation_enabled';
 test('PostgreSQL: gated retention rejects historical rule and protects actual approved expense under ledger locks',{skip:!db||!restricted},async()=>{
- const address=new URL(db);assert.ok(['localhost','127.0.0.1','[::1]'].includes(address.hostname));assert.ok(['/shehnat_ci','/adm006_validation'].includes(address.pathname));
+ for(const url of [db,restricted]){const address=new URL(url);assert.ok(['localhost','127.0.0.1','[::1]'].includes(address.hostname));assert.ok(['/shehnat_ci','/adm006_validation'].includes(address.pathname));}
  const owner=new Pool({connectionString:db}),runtime=new Pool({connectionString:restricted});
  const prepare=async(listing,maker,reviewer)=>{
   const prior=(await owner.query('SELECT coalesce(max(revision),0)::int n FROM public.settlement_diagnostic_revisions WHERE listing_id=$1',[listing])).rows[0].n;
@@ -42,6 +43,19 @@ test('PostgreSQL: gated retention rejects historical rule and protects actual ap
   const current=await prepare(n.listing_id,n.operations_id,n.finance_id);
   const count=async()=> (await owner.query('SELECT count(*)::text n FROM public.ledger_transactions')).rows[0].n;
   const before=await count();
+  const intent={actorId:n.finance_id,diagnosticId:current.p.diagnosticId,candidateHash:current.x.candidateHash,reason:'Disposable independent retention authorization'};
+  const absent={state:'unresolved',commandId:null,outcome:null,executionAuthorized:false};
+  const snapshot=async(client)=>(await client.query("SELECT (SELECT count(*) FROM public.listing_expense_retention_commitments)::text commitments,(SELECT count(*) FROM public.ledger_transactions)::text journals,(SELECT count(*) FROM public.audit_logs)::text audit,(SELECT count(*) FROM public.outbox_events)::text outbox")).rows[0];
+  const original=await snapshot(owner);
+  assert.deepEqual(await recoverRetentionAuthorization(owner,intent),absent);
+  await tx.query('BEGIN');
+  await tx.query("UPDATE public.system_settings SET value='true'::jsonb WHERE key=$1",[gate]);
+  const provisional=(await authorize(tx,n.finance_id,current.p,current.x)).rows[0].result;
+  assert.deepEqual(await recoverRetentionAuthorization(tx,intent),{state:'recorded',commandId:intent.diagnosticId,outcome:provisional,executionAuthorized:false});
+  assert.deepEqual(await recoverRetentionAuthorization(owner,intent),absent);
+  await tx.query('ROLLBACK');
+  assert.deepEqual(await recoverRetentionAuthorization(owner,intent),absent);
+  assert.deepEqual(await snapshot(owner),original);
   await tx.query('BEGIN');
   await tx.query("UPDATE public.system_settings SET value='true'::jsonb WHERE key=$1",[gate]);
   const receipt=(await authorize(tx,n.finance_id,current.p,current.x)).rows[0].result;
@@ -52,6 +66,16 @@ test('PostgreSQL: gated retention rejects historical rule and protects actual ap
   assert.equal(await count(),before);
   const floor=async()=> (await owner.query('SELECT public.listing_retention_remaining($1)::text n',[n.escrow_id])).rows[0].n;
   assert.equal(await floor(),'110000');
+  const expected={state:'recorded',commandId:intent.diagnosticId,outcome:receipt,executionAuthorized:false};
+  const committed=await snapshot(owner);
+  assert.deepEqual(await recoverRetentionAuthorization(owner,intent),expected);
+  assert.deepEqual(await recoverRetentionAuthorization(owner,{...intent,reason:' '+intent.reason+' '}),expected);
+  assert.deepEqual(await recoverRetentionAuthorization(owner,{...intent,actorId:n.operations_id}),absent);
+  assert.deepEqual(await recoverRetentionAuthorization(owner,{...intent,diagnosticId:randomUUID()}),absent);
+  await assert.rejects(recoverRetentionAuthorization(owner,{...intent,candidateHash:'0'.repeat(64)}),/outcome evidence conflict/);
+  await assert.rejects(recoverRetentionAuthorization(owner,{...intent,reason:'Other authorization'}),/outcome evidence conflict/);
+  await assert.rejects(recoverRetentionAuthorization(runtime,intent),/permission denied/i);
+  assert.deepEqual(await snapshot(owner),committed);
   const external=(await owner.query("SELECT id FROM public.ledger_accounts WHERE code='external:clearing'")).rows[0].id;
   // Existing ledger_post cannot spend the retained cash through an unrelated journal.
   const key='retention-negative:'+randomUUID();
@@ -71,6 +95,15 @@ test('PostgreSQL: gated retention rejects historical rule and protects actual ap
   assert.equal(await floor(),'0');assert.equal(await count(),(BigInt(before)+1n).toString());
   assert.equal((await owner.query('SELECT balance_cents::text n FROM public.ledger_balances WHERE account_id=$1',[n.escrow_id])).rows[0].n,'0');
   assert.equal((await owner.query('SELECT actual_amount_cents::text n FROM public.shipment_expenses WHERE id=$1',[n.first_expense])).rows[0].n,'110000');
+  const afterPayment=await snapshot(owner);
+  assert.deepEqual(await recoverRetentionAuthorization(owner,intent),expected);
+  await tx.query('BEGIN');
+  await tx.query("UPDATE public.users SET status='suspended' WHERE id=$1",[n.finance_id]);
+  assert.deepEqual(await recoverRetentionAuthorization(tx,intent),absent);
+  await tx.query('ROLLBACK');
+  assert.deepEqual(await recoverRetentionAuthorization(owner,intent),expected);
+  assert.deepEqual(await snapshot(owner),afterPayment);
+  assert.equal((await owner.query('SELECT value FROM public.system_settings WHERE key=$1',[gate])).rows[0].value,false);
   await assert.rejects(owner.query('DELETE FROM public.listing_expense_retention_commitments WHERE listing_id=$1',[n.listing_id]));
  }finally{
   await tx.query('ROLLBACK').catch(()=>{});tx.release();

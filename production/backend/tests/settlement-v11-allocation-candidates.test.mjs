@@ -15,6 +15,10 @@ test('PostgreSQL v1.1 allocation independently agrees with reference BigInt calc
  [[c(1,'investor','1',id(11)),c(2,'manager','1',id(12)),c(3,'treasury','1',null)],'0','2','0','1','600000',null,null,null],
  [rows,'0','10000','0','0','600000',null,null,null],
  [rows,'0','10000','1','0','600000',null,null,null],
+ // SHS-03 boundaries: share 0 and 100 percent, and profits of a few cents (odd-cent buyer, same beneficiary).
+ ...[['20',0],['20',10000],['1',7500],['3',7500],['7',7500],['107',7500],['107',1],['107',9999]].flatMap(([r,b])=>[
+  [[c(1,'treasury','100',null)],r,'0','0',String(100+Number(r)),'950000',b,id(11),id(12)],
+  [[c(1,'treasury','100',null)],r,'0','0',String(100+Number(r)),'950000',b,id(11),id(11)]]),
  [[c(1,'treasury','100',null)],'105','0','0','205','950000',7500,id(11),id(12)],
  [[c(1,'treasury','100',null)],'5','0','0','105','950000',7500,id(11),id(12)],
  [[c(1,'treasury','100',null)],'0','1','0','99','950000',7500,id(11),id(11)],
@@ -28,6 +32,20 @@ test('PostgreSQL v1.1 allocation independently agrees with reference BigInt calc
   const expected=calculateV11({listingId:id(21),contributions:contributions.map(x=>({id:x.id,source:x.source,capitalCents:x.amount_cents,partyId:x.party_id})),receiptsCents:receipts,paidCostCents:paid,escrowCents:escrow,poolPctMillionths:pct,expenseLiabilities:unpaid==='0'?[]:[{id:id(31),listingId:id(21),approved:true,approvedCents:unpaid,paidCents:'0'}],shareholderTerms:bps===null?{qualifying:false}:{qualifying:true,shareholderShareBps:String(bps),buyerPartyId:buyer,managerPartyId:manager}});
   for(const k of keys)if(Object.hasOwn(expected,k))assert.deepEqual(actual[k],expected[k],k+' case '+JSON.stringify(args));
   assert.equal(actual.executionEnabled,false);assert.equal(actual.eligibleForApproval,false);
+ }
+ // Invariants for every shareholder case above, independent of the reference calculator.
+ for(const [contributions,receipts,paid,unpaid,escrow,pct,bps,buyer,manager] of cases.filter(x=>x[6]!==null)){
+  const r=(await owner.query(sql,[JSON.stringify(contributions),receipts,paid,unpaid,escrow,pct,bps,buyer,manager])).rows[0].result;
+  const label=JSON.stringify([receipts,bps,buyer===manager]);
+  const profit=BigInt(r.treasuryProfit),share=BigInt(r.shareholder),reserve=BigInt(r.reserve);
+  const parts=r.shareholderBeneficiaries.map(x=>BigInt(x.amount));
+  if(profit>0n){assert.equal(share,profit*BigInt(bps)/10000n,'floor share '+label);assert.equal(share+reserve,profit,'profit split '+label);}
+  else assert.equal(share+reserve,0n,'no share without profit '+label);
+  assert.equal(parts.reduce((n,x)=>n+x,0n),share,'beneficiaries sum '+label);
+  assert.ok(parts.every(x=>x>0n),'no zero beneficiary '+label);
+  assert.equal(new Set(r.shareholderBeneficiaries.map(x=>x.partyId)).size,r.shareholderBeneficiaries.length,'one row per beneficiary '+label);
+  if(buyer!==manager&&share>0n){assert.equal(r.shareholderBeneficiaries[0].partyId,buyer,'buyer first '+label);if(parts.length===2){assert.ok(parts[0]-parts[1]===0n||parts[0]-parts[1]===1n,'odd cent to buyer '+label);}}
+  assert.equal(BigInt(r.participantPayout)+BigInt(r.treasuryPayout)+share+reserve+BigInt(r.manager)+BigInt(r.fee),BigInt(r.distributable),'conservation '+label);
  }
  // SHS-03: exact positive Treasury profit, odd-cent buyer allocation,
  // principal protection, loss and same-beneficiary handling. Arithmetic only;

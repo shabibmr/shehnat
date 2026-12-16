@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -46,10 +47,10 @@ class OwnBankAccount {
   final bool verificationHistoryHasMore;
 
   String get statusLabel => switch (status) {
-    'verified' => 'Verified',
-    'rejected' => 'Rejected',
-    'returned' => 'Returned for correction',
-    _ => 'Waiting for verification',
+    'verified' => const InvestorStrings().verified,
+    'rejected' => const InvestorStrings().rejected,
+    'returned' => const InvestorStrings().returnedForCorrection,
+    _ => const InvestorStrings().waitingForVerification,
   };
 }
 
@@ -66,12 +67,12 @@ class BankVerificationEvent {
   final String event,recordedAt;
   final int version;
   String get label=>switch(event){
-    'bank_account.add'=>'Submitted for verification',
-    'bank_account.resubmit'=>'Resubmitted for verification',
-    'bank_account.verify'=>'Verified',
-    'bank_account.reject'=>'Rejected',
-    'bank_account.return'=>'Returned for correction',
-    'bank_account.remove'=>'Removed',
+    'bank_account.add'=>const InvestorStrings().submittedForVerification,
+    'bank_account.resubmit'=>const InvestorStrings().resubmittedForVerification,
+    'bank_account.verify'=>const InvestorStrings().verified,
+    'bank_account.reject'=>const InvestorStrings().rejected,
+    'bank_account.return'=>const InvestorStrings().returnedForCorrection,
+    'bank_account.remove'=>const InvestorStrings().removed,
     _=>throw StateError('Unknown bank verification event'),
   };
 }

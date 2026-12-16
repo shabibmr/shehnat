@@ -41,6 +41,14 @@ const routes=[
   write('POST','/listing-reviews/'+target+'/terms-offer','listing.approve',{version:1,managerCapitalPct:20,investorProfitPct:40,minimumInvestmentCents:'100',reason:'Synthetic'}),
   write('POST','/listing-reviews/'+target+'/decision','listing.approve',{version:1,action:'return',reason:'Synthetic'}),
   read('/configuration/financial-rules','settings.manage'),
+  read('/configuration/proposals','settings.manage'),
+  read('/configuration/proposals/baseline','settings.manage'),
+  read('/configuration/templates/workflow/'+target,'settings.manage'),
+  read('/configuration/templates/options','settings.manage'),
+  write('POST','/configuration/proposals','settings.manage',{requestId:target,baseId:target,baseRevision:1,changes:{shareholderShareBps:7501},reason:'Synthetic denial',supersedesId:null}),
+  write('POST','/configuration/proposals/reconcile','settings.manage',{requestId:target,baseId:target,baseRevision:1,changes:{shareholderShareBps:7501},reason:'Synthetic denial',supersedesId:null}),
+  write('POST','/configuration/templates/drafts','settings.manage',{requestId:target,kind:'step',code:'synthetic',name:'Synthetic',subjectType:null,expected:null,items:[{sequence:1,name:'Synthetic Step',plannedDurationDays:1,stageId:null,verificationRequired:false}],reason:'Synthetic denial'}),
+  write('POST','/configuration/templates/reconcile','settings.manage',{requestId:target,kind:'step',code:'synthetic',name:'Synthetic',subjectType:null,expected:null,items:[{sequence:1,name:'Synthetic Step',plannedDurationDays:1,stageId:null,verificationRequired:false}],reason:'Synthetic denial'}),
   read('/master-data/product-categories','settings.manage'),
   write('POST','/master-data/product-categories/categories','settings.manage',{code:'synthetic',name:'Synthetic',active:true,sortOrder:0,reason:'Synthetic'}),
   write('POST','/master-data/country-restrictions','settings.manage',{countryId:target,restrictionType:'registration',reason:'Synthetic'}),
@@ -50,6 +58,7 @@ const routes=[
   read('/shareholder-candidates','settings.manage'),
   write('PATCH','/shareholders/'+target,'settings.manage',{version:1,active:false,reason:'Synthetic'}),
   write('POST','/shareholders/'+target,'settings.manage',{version:1,status:'suspended',reason:'Synthetic'}),
+  write('POST','/shareholders/'+target+'/capital','settings.manage',{kind:'opening_balance',amountCents:'100',effectiveDate:'2026-12-01',reason:'Synthetic'}),
   write('PATCH','/settings/manager-default-exposure','settings.manage',{version:1,exposureLimitCents:'100',reason:'Synthetic'}),
   read('/listings/'+target+'/waiver-assessment?buyerPartyId='+target,'treasury.manage'),
   read('/treasury/overdue','treasury.manage'),
@@ -254,7 +263,7 @@ test('staff authorization fixture inventory reconciles every registered staff op
     const expected=[];
     for(const [path,methods] of Object.entries(app.swagger().paths)){
       if(!path.startsWith(base+'/'))continue;
-      const concrete=path.replace(/\{kind\}/g,path.includes('/configuration/')?'financial-rules':'product-categories').replace(/\{[^}]+\}/g,target);
+      const concrete=path.replace(/\{kind\}/g,path.includes('/configuration/templates/')?'workflow':path.includes('/configuration/')?'financial-rules':'product-categories').replace(/\{[^}]+\}/g,target);
       for(const method of Object.keys(methods)){
         if(['get','post','patch','put','delete'].includes(method))expected.push(method.toUpperCase()+' '+concrete);
       }

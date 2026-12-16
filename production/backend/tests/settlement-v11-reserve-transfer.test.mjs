@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {Pool} from 'pg';
 import {randomUUID} from 'node:crypto';
+import {recoverReserveTransferExecution} from '../dist/financial-command-recovery.js';
 const db=process.env.DATABASE_URL,restricted=process.env.RESTRICTED_ONBOARDING_DATABASE_URL;
 test('PostgreSQL owner-authorized Reserve transfer domain contention, conservation and immutable replay',{skip:!db||!restricted},async()=>{
  const address=new URL(db);assert.ok(['localhost','127.0.0.1','[::1]'].includes(address.hostname));assert.ok(['/shehnat_ci','/adm006_validation'].includes(address.pathname));
@@ -50,6 +51,10 @@ test('PostgreSQL owner-authorized Reserve transfer domain contention, conservati
   const prepared=await counts();assert.equal(BigInt(prepared.requests)-BigInt(baseline.requests),3n);assert.equal(BigInt(prepared.audit)-BigInt(baseline.audit),3n);assert.equal(prepared.journals,baseline.journals);
   const execArgs=[checker,requestId,p.planHash,'Disposable independent owner approval'];
   const otherArgs=[alternate,otherId,q.planHash,'Competing owner approval'];
+  const intent={actorId:checker,requestId,planHash:p.planHash,approvalReason:execArgs[3]};
+  const absent={state:'unresolved',commandId:null,outcome:null,executionAuthorized:false};
+  assert.deepEqual(await recoverReserveTransferExecution(owner,intent),absent);
+  await assert.rejects(recoverReserveTransferExecution(runtime,intent),/permission denied/i);
   await assert.rejects(owner.query(execute,execArgs),e=>e.code==='55000');
   await assert.rejects(runtime.query(execute,execArgs),/permission denied/i);
   await owner.query("UPDATE public.system_settings SET value='true'::jsonb WHERE key=ANY($1)",[gateKeys]);
@@ -91,16 +96,29 @@ test('PostgreSQL owner-authorized Reserve transfer domain contention, conservati
    assert.equal(x.approvedBy,checker);assert.equal(x.executionRecorded,true);
    assert.deepEqual((await tx.query(execute,execArgs)).rows[0].result,x);
    await verifyJournal(tx,x);assert.deepEqual(await counts(),prepared);assert.deepEqual(await balance(),funded);
+   assert.deepEqual(await recoverReserveTransferExecution(owner,intent),absent);
    await rejectIn(race,execute,execArgs,busy);
    await rejectIn(race,execute,otherArgs,busy);
    await tx.query('SET CONSTRAINTS ALL IMMEDIATE');
   }finally{await rollback(race);await rollback(tx)}
   assert.deepEqual(await counts(),prepared);assert.deepEqual(await balance(),funded);
+  assert.deepEqual(await recoverReserveTransferExecution(owner,intent),absent);
   const x=(await owner.query(execute,execArgs)).rows[0].result;
   await verifyJournal(owner,x);
   assert.deepEqual((await owner.query(execute,execArgs)).rows[0].result,x);
   assert.deepEqual((await owner.query(proposal,args)).rows[0].result,p);
   const completed=await counts();for(const key of ['executions','journals','audit'])assert.equal(BigInt(completed[key])-BigInt(prepared[key]),1n);
+  const recovered={state:'recorded',commandId:requestId,outcome:x,executionAuthorized:false};
+  assert.deepEqual(await recoverReserveTransferExecution(owner,intent),recovered);
+  assert.deepEqual(await recoverReserveTransferExecution(owner,{...intent,approvalReason:' '+intent.approvalReason+' '}),recovered);
+  assert.deepEqual(await recoverReserveTransferExecution(owner,{...intent,actorId:alternate}),absent);
+  assert.deepEqual(await recoverReserveTransferExecution(owner,{...intent,actorId:maker}),absent);
+  assert.deepEqual(await recoverReserveTransferExecution(owner,{...intent,requestId:randomUUID()}),absent);
+  await assert.rejects(recoverReserveTransferExecution(owner,{...intent,planHash:'0'.repeat(64)}),/outcome evidence conflict/);
+  await assert.rejects(recoverReserveTransferExecution(owner,{...intent,approvalReason:'Conflicting approval'}),/outcome evidence conflict/);
+  await assert.rejects(recoverReserveTransferExecution(owner,{...intent,planHash:'invalid'}),/invalid Reserve transfer outcome identity/);
+  await assert.rejects(recoverReserveTransferExecution(runtime,intent),/permission denied/i);
+  assert.deepEqual(await counts(),completed);
   assert.equal(completed.requests,prepared.requests);
   await assert.rejects(owner.query(execute,[alternate,...execArgs.slice(1)]),e=>e.code==='40001');
   await assert.rejects(owner.query(execute,[...execArgs.slice(0,3),'Conflicting approval']),e=>e.code==='40001');
@@ -134,6 +152,15 @@ test('PostgreSQL owner-authorized Reserve transfer domain contention, conservati
   await owner.query("UPDATE public.system_settings SET value='false'::jsonb WHERE key=ANY($1)",[gateKeys]);
   assert.deepEqual(await settings(),originalSettings);
   await assert.rejects(owner.query(execute,execArgs),e=>e.code==='55000');
+  assert.deepEqual(await recoverReserveTransferExecution(owner,intent),recovered);
+  // Historical evidence survives a closed execution gate, but current
+  // authority is still required. The revocation here is disposable only.
+  await tx.query('BEGIN');
+  await tx.query("UPDATE public.users SET status='suspended' WHERE id=$1",[checker]);
+  assert.deepEqual(await recoverReserveTransferExecution(tx,intent),absent);
+  await tx.query('ROLLBACK');
+  assert.deepEqual(await recoverReserveTransferExecution(owner,intent),recovered);
+  assert.deepEqual(await counts(),completed);await verifyJournal(owner,x);
  }finally{
   await tx.query('ROLLBACK').catch(()=>{});await race.query('ROLLBACK').catch(()=>{});
   tx.release();race.release();

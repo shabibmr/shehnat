@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/api/support_reference.dart';
@@ -78,7 +79,7 @@ final class InboxCubit extends Cubit<InboxState> {
       final retain=more&&!_denied(error);
       if(!retain)_loadedPages=0;
       emit(InboxState(items:retain?prior.items:const [],cursor:retain?cursor:null,
-        unreadOnly:unread,unreadCount:retain?prior.unreadCount:'0',error:'Unable to load notifications. Try again.${safeSupportReference(error)}'));
+        unreadOnly:unread,unreadCount:retain?prior.unreadCount:'0',error:InvestorStrings().unableToLoadNotificationsTry(safeSupportReference(error))));
     }
   }
 
@@ -128,7 +129,7 @@ final class InboxCubit extends Cubit<InboxState> {
       final retain=!_denied(error);
       if(!retain)_loadedPages=0;
       emit(InboxState(items:retain?prior.items:const [],cursor:retain?prior.cursor:null,
-        unreadOnly:prior.unreadOnly,unreadCount:retain?prior.unreadCount:'0',error:'Read status not confirmed. Refresh or retry.${safeSupportReference(error)}'));
+        unreadOnly:prior.unreadOnly,unreadCount:retain?prior.unreadCount:'0',error:InvestorStrings().readStatusNotConfirmedRefresh(safeSupportReference(error))));
     }
   }
 }

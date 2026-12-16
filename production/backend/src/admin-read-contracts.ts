@@ -70,6 +70,7 @@ export const adminMasterResponses={
  shareholders:read(paged(object({party_id:string,display_name:nullableString,status:string,
   version:integer,approved_at:nullableString,reason:nullableString}))),
  shareholderSave:read(object({partyId:string,status:string,version:integer})),
+ equityCapitalRecord:read(object({id:string,partyId:string,entryKind:string,amountCents:string,balanceCents:string})),
  waiverAssessment:read(object({listingId:string,listingVersionId:string,listingStatus:string,
   buyerPartyId:string,eligibleShareholderBuyer:boolean,draftEligible:boolean,managerDepositPct:string,
   executionEnabled:boolean,approvalRequired:boolean,financialRulesAndShariaReviewRequired:boolean})),

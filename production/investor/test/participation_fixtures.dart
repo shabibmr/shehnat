@@ -372,6 +372,33 @@ class InvestorFixture {
           'capitalStatementAvailable': false,
           'financialExecutionEnabled': false,
         };
+      } else if (path == '/api/v1/me/equity/capital') {
+        if (!equityEligible) {
+          return http.Response(jsonEncode({'code': 'equity_forbidden'}), 403);
+        }
+        body = {
+          'items': [
+            {
+              'id': '00000000-0000-0000-0000-000000000002',
+              'entry_kind': 'withdrawal',
+              'amount_cents': '-250000',
+              'effective_date': '2026-12-02',
+              'recorded_at': '2026-12-02T00:00:00Z',
+            },
+            {
+              'id': '00000000-0000-0000-0000-000000000001',
+              'entry_kind': 'opening_balance',
+              'amount_cents': '1000000',
+              'effective_date': '2026-12-01',
+              'recorded_at': '2026-12-01T00:00:00Z',
+            },
+          ],
+          'nextCursor': null,
+          'balanceCents': '750000',
+          'currency': 'USD',
+          'source': 'admin_recorded',
+          'ledgerPosted': false,
+        };
       } else if (path == '/api/v1/me/equity/treasury') {
         if (!equityEligible) {
           return http.Response(jsonEncode({'code': 'equity_forbidden'}), 403);
