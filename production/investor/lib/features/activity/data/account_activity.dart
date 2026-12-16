@@ -15,6 +15,9 @@ List<AccountEvent> readAccountActivity(Map<String, dynamic> json) {
       _ => throw const FormatException('Unknown account event'),
     };
     final time = DateTime.parse(reqString(row, 'occurred_at'));
+    if (!row.containsKey('amount_cents')) {
+      throw const FormatException('Missing account event amount field');
+    }
     final cents = row['amount_cents'] == null
         ? null
         : reqCents(row, 'amount_cents');

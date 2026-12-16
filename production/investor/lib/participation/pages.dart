@@ -161,8 +161,9 @@ class JourneyPage extends StatelessWidget {
 }
 
 class _ListingTile extends StatelessWidget {
-  const _ListingTile(this.listing);
+  const _ListingTile(this.listing, {this.categoryName});
   final ListingSummary listing;
+  final String? categoryName;
   @override
   Widget build(BuildContext c) => Padding(
     padding: const EdgeInsets.only(bottom: 16),
@@ -171,10 +172,13 @@ class _ListingTile extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (listing.shareholder.isShareholderListing)
-            Text(InvestorStrings.of(c).shareholderListing),
-          if (listing.shareholder.depositWaived) Text(InvestorStrings.of(c).depositWaived),
-          Text(InvestorStrings.of(c).fundingTargetUsd(_amount(listing.fundingTargetCents))),
+          if (categoryName case final name? when name.trim().isNotEmpty)
+            Text(InvestorStrings().productCategory('${name}')),
+          if (listing.shareholder.isShareholderListing) Text(InvestorStrings().shareholderListing2),
+          if (listing.shareholder.depositWaived) Text(InvestorStrings().depositWaived2),
+          Text(InvestorStrings().fundingTargetUsd2('${_amount(listing.fundingTargetCents)}')),
+          Text(InvestorStrings().expectedListingMarginUsd('${_amount((BigInt.parse(listing.expectedSaleCents) - BigInt.parse(listing.fundingTargetCents)).toString())}')),
+          Text(InvestorStrings().expectedSaleMinusExpectedCost),
           const SizedBox(height: 8),
           Text(
             InvestorStrings.of(c).minimumParticipationUsd(_amount(listing.minimumInvestmentCents)),
@@ -300,6 +304,21 @@ class HomePage extends StatelessWidget {
                   if (summary == null && !p.hasMore)
                     Text(
                       InvestorStrings.of(c).portfolioLoadedScope,
+                    ),
+                  const Text(
+                    'Operational completion below is not a settlement or payment date.',
+                  ),
+                  for (final holding in p.items)
+                    InvestorReadView(
+                      bloc: c.watch<FinancialScope>().progress(holding.id),
+                      builder: (progress) {
+                        final when = progress.schedule?.revisedExpectedAt;
+                        return Text(
+                          when == null
+                              ? '${holding.name}: operational completion date unavailable.'
+                              : '${holding.name}: operational completion · $when',
+                        );
+                      },
                     ),
                 ],
               ),
@@ -524,7 +543,11 @@ class _DiscoveryViewState extends State<_DiscoveryView> {
                       : InvestorStrings.of(context).noMatchingOpportunities,
                   body: InvestorStrings.of(context).refreshOrChangeYourFilters,
                 ),
-              for (final item in data.listings) _ListingTile(item),
+              for (final item in data.listings)
+                _ListingTile(
+                  item,
+                  categoryName: data.options.categories[item.categoryId],
+                ),
               if (state.pageFailed)
                 InvestorNotice(
                   message:
@@ -557,8 +580,12 @@ class ShipmentDetailPage extends StatelessWidget {
   Widget build(BuildContext c) => JourneyPage(
     id: 'SHP-03',
     title: InvestorStrings.of(c).opportunityDetails,
-    refresh: () =>
-        c.read<FinancialScope>().listing(listingId).add(const ReadRequested()),
+        refresh: () {
+      final scope = c.read<FinancialScope>();
+      scope.listing(listingId).add(const ReadRequested());
+      scope.fundingAllocation(listingId).add(const ReadRequested());
+      scope.progress(listingId).add(const ReadRequested());
+    },
     child: InvestorReadView(
       bloc: c.watch<FinancialScope>().listing(listingId),
       builder: (d) => Column(
@@ -567,6 +594,21 @@ class ShipmentDetailPage extends StatelessWidget {
           Text(d.listing.name, style: Theme.of(c).textTheme.headlineSmall),
           const SizedBox(height: 8),
           Text('${d.origin} → ${d.destination}'),
+          _gap,
+          ShehnatPanel(
+            title: InvestorStrings().routeAndLogistics,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(InvestorStrings().approvedOriginCountry('${d.origin}')),
+                Text(InvestorStrings().approvedDestinationCountry('${d.destination}')),
+                Text(InvestorStrings().theseAreTheCountriesRecorded),
+                Text(InvestorStrings().detailedRouteFreightTransportAnd),
+              ],
+            ),
+          ),
+          if (d.listingNumber case final reference?)
+            SelectableText(InvestorStrings().listingReference('${reference}')),
           _gap,
           ShehnatPanel(
             title: InvestorStrings.of(c).fundingOverview,
@@ -606,6 +648,8 @@ class ShipmentDetailPage extends StatelessWidget {
                 Text(
                   InvestorStrings.of(c).expectedSaleProceedsUsd(_amount(d.listing.expectedSaleCents)),
                 ),
+                Text(InvestorStrings().expectedListingMarginUsd('${_amount((BigInt.parse(d.listing.expectedSaleCents) - BigInt.parse(d.listing.fundingTargetCents)).toString())}')),
+                Text(InvestorStrings().expectedSaleMinusExpectedCost),
                 const SizedBox(height: 12),
                 if (!d.listing.shareholder.depositWaived)
                   Text(
@@ -620,6 +664,19 @@ class ShipmentDetailPage extends StatelessWidget {
           ShehnatCallout(
             lead: InvestorStrings.of(c).understandTheRisk,
             message: InvestorStrings.of(c).expectedFiguresAreProjectionsNot,
+          ),
+          const SizedBox(height: 16),
+          ShehnatPanel(
+            title: InvestorStrings().riskAndComplianceInformation,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(InvestorStrings().theGeneralCapitalRiskWarning),
+                Text(InvestorStrings().projectedSaleProceedsAreFor),
+                Text(InvestorStrings().investmentSpecificRiskDisclosuresDetailed),
+                Text('A financial rule reference alone does not establish Sharia approval or authorization to execute a financial transaction.'),
+              ],
+            ),
           ),
           const SizedBox(height: 16),
           Text(
@@ -639,6 +696,40 @@ class ShipmentDetailPage extends StatelessWidget {
                 ? () => c.push('/shipments/$listingId/invest')
                 : null,
           ),
+          _gap,
+          ShehnatPanel(
+            title: InvestorStrings().currentFundingAllocation,
+            child: InvestorReadView(
+              bloc: c.watch<FinancialScope>().fundingAllocation(listingId),
+              builder: (allocation) => Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _line(c, 'Current target', allocation.progress.targetCents),
+                  _line(c, 'Current net raised', allocation.progress.raisedCents),
+                  _line(c, 'Current remaining', allocation.progress.remainingCents),
+                  if (allocation.depositWaived) ...[
+                    Text(InvestorStrings().brokerDepositRequirementWaived),
+                    _line(c, 'Required Treasury stand-in', allocation.treasuryStandInCents!),
+                  ] else
+                    _line(c, 'Required broker deposit', allocation.progress.managerDepositCents),
+                  Text(InvestorStrings().currentFundingProjectionReadSeparately),
+                ],
+              ),
+            ),
+          ),
+          _gap,
+          ShehnatPanel(
+            title: InvestorStrings().commodityDetails,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(InvestorStrings().productCategoryReference('${d.listing.categoryId}')),
+                Text(InvestorStrings().approvedItemDescriptionsQuantitiesAnd),
+              ],
+            ),
+          ),
+          _gap,
+          _CurrentOpportunityPlan(listingId: listingId),
         ],
       ),
     ),
@@ -646,6 +737,77 @@ class ShipmentDetailPage extends StatelessWidget {
   Widget _line(BuildContext context, String label, String cents) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 8),
     child: Text(InvestorStrings.of(context).labelUsdAmount(label, _amount(cents))),
+  );
+}
+
+/// Independent current operational projection, not a pinned investment review.
+class _CurrentOpportunityPlan extends StatelessWidget {
+  const _CurrentOpportunityPlan({required this.listingId});
+  final String listingId;
+
+  @override
+  Widget build(BuildContext context) => ShehnatPanel(
+    title: InvestorStrings().currentOperationalShipmentPlan,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(InvestorStrings().currentOperationalInformationIsRead),
+        const SizedBox(height: 12),
+        InvestorReadView(
+          bloc: context.watch<FinancialScope>().progress(listingId),
+          builder: (progress) {
+            final schedule = progress.schedule;
+            final original = progress.originalCycleDays ?? schedule?.originalCycleDays;
+            final effective = progress.effectiveCycleDays ?? schedule?.effectiveCycleDays;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(InvestorStrings().currentOperationalStage('${progress.stage}')),
+                Text(InvestorStrings().expectedCostUsd('${_amount(progress.expectedCostCents)}')),
+                Text(InvestorStrings().expectedSaleUsd('${_amount(progress.expectedSaleCents)}')),
+                Text(InvestorStrings().expectedListingMarginUsd('${_amount(progress.expectedMarginCents)}')),
+                Text(InvestorStrings().expectedSaleMinusExpectedCost),
+                Text(InvestorStrings().recordedPaidExpensesUsd2('${_amount(progress.paidExpenseCents)}')),
+                Text(InvestorStrings().recordedReceivedSalesUsd2('${_amount(progress.receivedSaleCents)}')),
+                Text(InvestorStrings().shipmentWideOperationalAmountsAre2),
+                Text(InvestorStrings().operationalCompletionIsNotA),
+                if (original != null)
+                  Text(InvestorStrings().originalPlannedCycleDays2('${original}')),
+                if (effective != null)
+                  Text(InvestorStrings().effectivePlannedCycleDays2('${effective}')),
+                if (schedule == null || schedule.fundedAt == null)
+                  Text(InvestorStrings().fundingBasedShipmentForecastUnavailable)
+                else ...[
+                  Text(InvestorStrings().recordedFundingTime2('${schedule.fundedAt}')),
+                  Text(InvestorStrings().expectedOperationalCompletion('${schedule.revisedExpectedAt}')),
+                  if (schedule.late)
+                    ShehnatCallout(message: InvestorStrings().theServerReportsTheOperational),
+                ],
+                if (progress.shipments.isEmpty)
+                  Text(InvestorStrings().noShipmentMilestonesReturned),
+                for (final shipment in progress.shipments)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(shipment.name),
+                        Text(InvestorStrings().shipmentStage2('${shipment.number}', '${shipment.stage}')),
+                        Text(InvestorStrings().plannedStartDay2('${shipment.plannedStartDays}')),
+                        if (shipment.milestones.isEmpty)
+                          Text(InvestorStrings().noRecordedMilestonesForThis),
+                        for (final milestone in shipment.milestones)
+                          Text(InvestorStrings().stageRecorded('${milestone.stage}', '${milestone.recordedAt}')),
+                        ShipmentCollectionView(collection: shipment.collection),
+                      ],
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+      ],
+    ),
   );
 }
 
@@ -757,6 +919,14 @@ class _InvestState extends State<_InvestForm> {
             SelectableText(InvestorStrings.of(c).contributionReference(receipt.contributionId)),
             const SizedBox(height: 12),
             SelectableText(InvestorStrings.of(c).ledgerReference(receipt.journalId)),
+            const SizedBox(height: 12),
+            SelectableText(InvestorStrings().listingReference('${widget.listingId}')),
+            if (state.pending?.review case final reviewed?) ...[
+              SelectableText(InvestorStrings().submittedReviewRevision('${reviewed.listingVersionId}')),
+              SelectableText(InvestorStrings().submittedRuleRevision('${reviewed.ruleCode}', '${reviewed.ruleRevision}')),
+              Text(InvestorStrings().theseAreTheReferencesSent),
+            ] else
+              Text(InvestorStrings().originalReviewReferenceUnavailableFor),
             if (receipt.replayed) ...[
               const SizedBox(height: 12),
               Text(
@@ -770,12 +940,13 @@ class _InvestState extends State<_InvestForm> {
             _gap,
             ShehnatButton(
               label: InvestorStrings.of(context).viewInPortfolio,
-              onPressed: () => c.go(
-                _holdingLocation(
-                  widget.listingId,
-                  versionId: state.pending?.review?.listingVersionId,
-                ),
-              ),
+              onPressed: () {
+                final review = state.pending?.review;
+                // Legacy recoveries do not identify an exact historical
+                // version. Do not guess a holding or substitute live terms.
+                c.go(review == null ? '/portfolio' :
+                    _holdingLocation(widget.listingId, versionId: review.listingVersionId));
+              },
             ),
             const SizedBox(height: 16),
             ShehnatButton(
@@ -809,11 +980,16 @@ class _InvestState extends State<_InvestForm> {
                 pinned != null &&
                 pinned != data.detail.review;
             final canReview =
-                access.canInvest &&
-                data.eligible &&
-                data.wallet.currency == 'USD' &&
+                access.canInvest && data.eligible &&
+                data.validWallet &&
                 data.detail.status == 'live' &&
                 BigInt.parse(data.detail.remainingCents) > BigInt.zero;
+            final currentLimitError = pending == null && reviewAmount != null
+                ? validateContribution(reviewAmount, data.wallet.walletBalanceCents,
+                    data.detail.remainingCents, data.detail.listing.minimumInvestmentCents)
+                : null;
+            final showReviewedTerms = pinned != null && pinned == data.detail.review;
+            final newReviewValid = canReview && currentLimitError == null;
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -832,6 +1008,9 @@ class _InvestState extends State<_InvestForm> {
                     lead: InvestorStrings.of(context).verificationRequired,
                     message: InvestorStrings.of(context).anActiveApprovedInvestorAccount,
                   ),
+                if (!data.validWallet)
+                  ShehnatCallout(lead: InvestorStrings().walletUnavailableForParticipation,
+                    message: InvestorStrings().refreshToObtainAValid),
                 if (!data.wallet.financialExecutionEnabled) ...[
                   ShehnatCallout(
                     lead: InvestorStrings.of(context).participationIsNotAvailableYet,
@@ -909,6 +1088,9 @@ class _InvestState extends State<_InvestForm> {
                           ? InvestorStrings.of(context).legacyRequestRecoveryOnlyNo
                           : InvestorStrings.of(context).originalReviewedRevisionRevisionCurrent(pinned.listingVersionId, pinned.ruleCode, '${pinned.ruleRevision}'),
                     ),
+                  if (pending == null && !newReviewValid)
+                    ShehnatCallout(lead: InvestorStrings().currentFundingOrEligibilityChanged,
+                      message: currentLimitError ?? 'Refresh and review an eligible opportunity before confirming.'),
                   ShehnatPanel(
                     title: InvestorStrings.of(context).reviewYourContribution,
                     child: Column(
@@ -916,21 +1098,20 @@ class _InvestState extends State<_InvestForm> {
                       children: [
                         ShehnatHeading(InvestorStrings.of(context).participationAmountUsdTitle(_amount(reviewAmount))),
                         const SizedBox(height: 12),
-                        Text(InvestorStrings.of(c).walletDebitUsd(_amount(reviewAmount))),
+                        Text('${pending == null ? 'Wallet debit' : 'Requested wallet debit'} · USD ${_amount(reviewAmount)}'),
                         const SizedBox(height: 12),
-                        Text(
-                          InvestorStrings.of(context).investorShareOfNetProfit(data.detail.listing.investorProfitPct),
-                        ),
-                        const SizedBox(height: 12),
-                        if (data
-                            .detail
-                            .listing
-                            .shareholder
-                            .isShareholderListing)
-                          _ShareholderTerms(data.detail.listing.shareholder),
-                        Text(
-                          InvestorStrings.of(context).financialRulesRevisionLine(data.detail.ruleCode, '${data.detail.ruleRevision}'),
-                        ),
+                        if (showReviewedTerms) ...[
+                          Text(
+                            'Investor share · ${data.detail.listing.investorProfitPct}% of net profit allocated across contributions',
+                          ),
+                          const SizedBox(height: 12),
+                          if (data.detail.listing.shareholder.isShareholderListing)
+                            _ShareholderTerms(data.detail.listing.shareholder),
+                          Text(
+                            'Financial rules · ${data.detail.ruleCode}, revision ${data.detail.ruleRevision}',
+                          ),
+                        ] else
+                          Text(InvestorStrings().originalTermsAreNotAvailable),
                         const SizedBox(height: 12),
                         Text(
                           InvestorStrings.of(context).noProjectedPayoutIsPromised,
@@ -941,9 +1122,9 @@ class _InvestState extends State<_InvestForm> {
                   const SizedBox(height: 16),
                   CheckboxListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: Text(
-                      InvestorStrings.of(context).iHaveReviewedTheTerms,
-                    ),
+                    title: Text(pending == null
+                        ? 'I have reviewed the terms and understand that capital is at risk.'
+                        : 'I want to resolve the saved request using its original amount and terms.'),
                     value: accepted && !termsChanged,
                     onChanged: busy || termsChanged
                         ? null
@@ -960,12 +1141,11 @@ class _InvestState extends State<_InvestForm> {
                     loading: busy,
                     onPressed:
                         !busy &&
-                            accepted &&
-                            !termsChanged &&
-                            access.canInvest &&
-                            data.eligible &&
+                            accepted && !termsChanged &&
+                            (pending != null || newReviewValid) &&
+                            access.canInvest && data.eligible &&
                             data.wallet.financialExecutionEnabled &&
-                            data.wallet.currency == 'USD'
+                            data.validWallet
                         ? () {
                             if (c.read<AccessBloc>().state.canInvest) {
                               _bloc.add(ContributionConfirmed(data));

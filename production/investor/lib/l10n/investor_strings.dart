@@ -872,6 +872,114 @@ class InvestorStrings {
     _ => '',
   };
   String get requestCancelledTheWithdrawalHold => 'Request cancelled. The withdrawal hold was released; check the wallet ledger.';
+  String get sourceFiltersApplyOnlyTo =>
+      'Source filters apply only to this recent activity window.';
+  String get noMatchingEventsInThis =>
+      'No matching events in this recent activity window.';
+  String get openWalletHistory =>
+      'Open wallet history';
+  String get openNotificationInbox =>
+      'Open notification inbox';
+  String productCategory(String a) =>
+      'Product category · $a';
+  String get shareholderListing2 =>
+      'Shareholder Listing';
+  String get depositWaived2 =>
+      'Deposit waived';
+  String fundingTargetUsd2(String a) =>
+      'Funding target · USD $a';
+  String expectedListingMarginUsd(String a) =>
+      'Expected listing margin · USD $a';
+  String get expectedSaleMinusExpectedCost =>
+      'Expected sale minus expected cost. Not an investor entitlement.';
+  String get routeAndLogistics =>
+      'Route and logistics';
+  String approvedOriginCountry(String a) =>
+      'Approved origin country · $a';
+  String approvedDestinationCountry(String a) =>
+      'Approved destination country · $a';
+  String get theseAreTheCountriesRecorded =>
+      'These are the countries recorded in the approved listing, not a confirmed transport itinerary.';
+  String get detailedRouteFreightTransportAnd =>
+      'Detailed route, freight, transport and container information is unavailable in the current investor disclosure.';
+  String listingReference(String a) =>
+      'Listing reference: $a';
+  String get riskAndComplianceInformation =>
+      'Risk and compliance information';
+  String get theGeneralCapitalRiskWarning =>
+      'The general capital-risk warning is not an investment-specific legal disclosure.';
+  String get projectedSaleProceedsAreFor =>
+      'Projected sale proceeds are for the listing, not an individual investor payout.';
+  String get investmentSpecificRiskDisclosuresDetailed =>
+      'Investment-specific risk disclosures, detailed fee terms and compliance approval evidence are not provided by the current listing disclosure.';
+  String get currentFundingAllocation =>
+      'Current funding allocation';
+  String get brokerDepositRequirementWaived =>
+      'Broker deposit requirement waived';
+  String get currentFundingProjectionReadSeparately =>
+      'Current funding projection, read separately from the approved review. Required amounts are not evidence of payment or a breakdown of actual contributions.';
+  String get commodityDetails =>
+      'Commodity details';
+  String productCategoryReference(String a) =>
+      'Product category reference · $a';
+  String get approvedItemDescriptionsQuantitiesAnd =>
+      'Approved item descriptions, quantities and measurement units are not available in the current investor disclosure.';
+  String get currentOperationalShipmentPlan =>
+      'Current operational shipment plan';
+  String get currentOperationalInformationIsRead =>
+      'Current operational information is read separately from the investment review. It does not establish the reviewed terms revision or a settlement date.';
+  String currentOperationalStage(String a) =>
+      'Current operational stage · $a';
+  String expectedCostUsd(String a) =>
+      'Expected cost · USD $a';
+  String expectedSaleUsd(String a) =>
+      'Expected sale · USD $a';
+  String recordedPaidExpensesUsd2(String a) =>
+      'Recorded paid expenses · USD $a';
+  String recordedReceivedSalesUsd2(String a) =>
+      'Recorded received sales · USD $a';
+  String get shipmentWideOperationalAmountsAre2 =>
+      'Shipment-wide operational amounts are not your personal return.';
+  String get operationalCompletionIsNotA =>
+      'Operational completion is not a settlement or payment date.';
+  String originalPlannedCycleDays2(String a) =>
+      'Original planned cycle · $a days';
+  String effectivePlannedCycleDays2(String a) =>
+      'Effective planned cycle · $a days';
+  String get fundingBasedShipmentForecastUnavailable =>
+      'Funding-based shipment forecast unavailable.';
+  String recordedFundingTime2(String a) =>
+      'Recorded funding time · $a';
+  String expectedOperationalCompletion(String a) =>
+      'Expected operational completion · $a';
+  String get theServerReportsTheOperational =>
+      'The server reports the operational schedule is overdue.';
+  String get noShipmentMilestonesReturned =>
+      'No shipment milestones returned.';
+  String shipmentStage2(String a, String b) =>
+      'Shipment $a · stage $b';
+  String plannedStartDay2(String a) =>
+      'Planned start · day $a';
+  String get noRecordedMilestonesForThis =>
+      'No recorded milestones for this shipment.';
+  String stageRecorded(String a, String b) =>
+      'Stage $a recorded $b';
+  String submittedReviewRevision(String a) =>
+      'Submitted review revision: $a';
+  String submittedRuleRevision(String a, String b) =>
+      'Submitted rule: $a · revision $b';
+  String get theseAreTheReferencesSent =>
+      'These are the references sent with the saved request, not a separate server-issued legal agreement receipt.';
+  String get originalReviewReferenceUnavailableFor =>
+      'Original review reference unavailable for this recovered request.';
+  String get walletUnavailableForParticipation =>
+      'Wallet unavailable for participation';
+  String get refreshToObtainAValid =>
+      'Refresh to obtain a valid USD wallet balance before confirming.';
+  String get currentFundingOrEligibilityChanged =>
+      'Current funding or eligibility changed';
+  String get originalTermsAreNotAvailable =>
+      'Original terms are not available in the current response. Current listing terms are not substituted.';
 }
 
 class _InvestorStringsDelegate extends LocalizationsDelegate<InvestorStrings> {

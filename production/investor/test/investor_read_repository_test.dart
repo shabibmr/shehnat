@@ -116,4 +116,113 @@ void main() {
     expect(context.wallet.financialExecutionEnabled, isFalse);
     expect(fixture.postedKeys, isEmpty);
   });
+
+  test('posted returns summary rejects a broken realized identity', () async {
+    final fixture = InvestorFixture()..returnsSummary = {
+      'allocationCount': '1',
+      'capitalCents': '5000',
+      'profitLossCents': '-101',
+      'payoutCents': '5000',
+      'snapshot': 'ab' * 32,
+    };
+    final client = fixture.client();
+    addTearDown(client.close);
+    final repo = InvestorReadRepository(InvestorApi(client));
+    await expectLater(repo.postedReturnsSummary(), throwsFormatException);
+    fixture.returnsSummary = {
+      'allocationCount': '0',
+      'capitalCents': '0',
+      'profitLossCents': '0',
+      'payoutCents': '0',
+      'snapshot': '00' * 32,
+    };
+    final empty = await repo.postedReturnsSummary();
+    expect(empty.allocationCount, '0');
+    expect(empty.profitLossCents, '0');
+    fixture.returnsSummary = {
+      'allocationCount': '1',
+      'capitalCents': '5000',
+      'profitLossCents': '100',
+      'payoutCents': '5100',
+      'snapshot': 'cd' * 32,
+    };
+    final realized = await repo.postedReturnsSummary();
+    expect(realized.capitalCents, '5000');
+    expect(realized.payoutCents, '5100');
+    expect(fixture.postedKeys, isEmpty);
+  });
+
+  test('confirmed contribution refresh reloads the realized summary', () async {
+    final fixture = InvestorFixture();
+    final client = fixture.client();
+    addTearDown(client.close);
+    final scope = FinancialScope(InvestorReadRepository(InvestorApi(client)), fixture.store);
+    addTearDown(scope.close);
+    final bloc = scope.postedReturnsSummary;
+    final first = await bloc.stream.firstWhere((state) => state is ReadReady<PostedReturnsSummary>);
+    expect((first as ReadReady<PostedReturnsSummary>).value.allocationCount, '0');
+    fixture.returnsSummary = {
+      'allocationCount': '1',
+      'capitalCents': '5000',
+      'profitLossCents': '100',
+      'payoutCents': '5100',
+      'snapshot': 'ef' * 32,
+    };
+    scope.refreshAfterContribution(fixtureListingId);
+    final next = await bloc.stream.firstWhere((state) =>
+      state is ReadReady<PostedReturnsSummary> && state.value.allocationCount == '1');
+    expect((next as ReadReady<PostedReturnsSummary>).value.payoutCents, '5100');
+    expect(fixture.postedKeys, isEmpty);
+  });
+
+  test('listing margin and loaded profit months use exact cents', () {
+    final progress = ListingProgress.fromJson({
+      'listingId': fixtureListingId,
+      'stage': 1,
+      'expectedCostCents': '100000',
+      'expectedSaleCents': '120000',
+      'paidExpenseCents': '1000',
+      'receivedSaleCents': '0',
+      'shipments': <Object?>[],
+    });
+    expect(progress.expectedMarginCents, '20000');
+
+    final returns = PostedReturns.fromJson({
+      'items': [
+        {
+          'allocation_id': 'a1',
+          'listing_id': fixtureListingId,
+          'contribution_id': 'c1',
+          'capital_cents': '5000',
+          'profit_loss_cents': '-101',
+          'payout_cents': '4899',
+          'posted_at': '2026-12-10T10:00:00Z',
+        },
+        {
+          'allocation_id': 'a2',
+          'listing_id': fixtureListingId,
+          'contribution_id': 'c2',
+          'capital_cents': '1000',
+          'profit_loss_cents': '50',
+          'payout_cents': '1050',
+          'posted_at': '2026-12-31T23:00:00Z',
+        },
+        {
+          'allocation_id': 'a3',
+          'listing_id': fixtureListingId,
+          'contribution_id': 'c3',
+          'capital_cents': '2000',
+          'profit_loss_cents': '25',
+          'payout_cents': '2025',
+          'posted_at': '2026-11-01T00:00:00Z',
+        },
+      ],
+      'hasMore': true,
+    });
+    expect(returns.loadedProfitByMonth, [
+      (month: '2026-11', profitLossCents: '25'),
+      (month: '2026-12', profitLossCents: '-51'),
+    ]);
+    expect(PostedReturns.fromJson({'items': <Object?>[], 'hasMore': false}).loadedProfitByMonth, isEmpty);
+  });
 }
