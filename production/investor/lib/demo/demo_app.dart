@@ -11,6 +11,7 @@ import 'package:shehnat_investor/theme/shehnat_theme.dart';
 import 'demo_backend.dart';
 import 'demo_controls.dart';
 import 'demo_engine.dart';
+import 'demo_learning.dart';
 import 'demo_stores.dart';
 
 /// Supplies local demo configuration to the authenticated Investor app.
@@ -74,6 +75,8 @@ class _DemoAppState extends State<DemoApp> {
   );
   final _changes = StreamController<bool>.broadcast();
   Timer? _timer;
+  bool _showJourney = false;
+  final _journeyRevision = ValueNotifier<int>(0);
 
   @override
   void initState() {
@@ -88,12 +91,15 @@ class _DemoAppState extends State<DemoApp> {
     });
   }
 
-  void _save() =>
-      unawaited(widget.prefs.setString('${widget.prefix}state', _engine.encode()));
+  void _save() {
+    unawaited(widget.prefs.setString('${widget.prefix}state', _engine.encode()));
+    if (mounted) _journeyRevision.value++;
+  }
 
   @override
   void dispose() {
     _timer?.cancel();
+    _journeyRevision.dispose();
     unawaited(_changes.close());
     super.dispose();
   }
@@ -121,11 +127,29 @@ class _DemoAppState extends State<DemoApp> {
               width: double.infinity,
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Text(
-                  InvestorStrings.of(context).demoBanner,
-                  key: const Key('demo-banner'),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: ShehnatColors.ivory),
+                child: Column(
+                  children: [
+                    Text(
+                      InvestorStrings.of(context).demoBanner,
+                      key: const Key('demo-banner'),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: ShehnatColors.ivory),
+                    ),
+                    Wrap(alignment: WrapAlignment.center, children: [
+                      TextButton(
+                        key: const Key('demo-first-trade'),
+                        style: TextButton.styleFrom(foregroundColor: ShehnatColors.ivory),
+                        onPressed: () => setState(() => _showJourney = !_showJourney),
+                        child: Text(_showJourney ? 'Close practice guide' : 'Your first trade'),
+                      ),
+                      TextButton(
+                        key: const Key('demo-exit-always'),
+                        style: TextButton.styleFrom(foregroundColor: ShehnatColors.ivory),
+                        onPressed: () { widget.controls.exit(); },
+                        child: Text(InvestorStrings.of(context).exitDemo),
+                      ),
+                    ]),
+                  ],
                 ),
               ),
             ),
@@ -135,7 +159,21 @@ class _DemoAppState extends State<DemoApp> {
           child: MediaQuery.removePadding(
             context: context,
             removeTop: true,
-            child: child!,
+            child: Stack(fit: StackFit.expand, children: [
+              ExcludeSemantics(excluding: _showJourney, child: IgnorePointer(
+                ignoring: _showJourney, child: child!,
+              )),
+              if (_showJourney)
+                Material(child: SafeArea(child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(16),
+                  child: ValueListenableBuilder<int>(
+                    valueListenable: _journeyRevision,
+                    builder: (context, _, __) => DemoLearningPanel(
+                      snapshot: DemoJourneySnapshot.read(_engine),
+                    ),
+                  ),
+                ))),
+            ]),
           ),
         ),
       ],
