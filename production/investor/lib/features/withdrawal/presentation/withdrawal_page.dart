@@ -79,7 +79,7 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
             if(state.busy)const InvestorLoading(showLabel:false),
             if(state.error!=null)InvestorNotice(message:state.error!),
             if(state.receipt!=null)...[
-              ShehnatCallout(lead:'Request recorded',message:'Reference: ${state.receipt!.id} · status: ${state.receipt!.status}. No external payout confirmed.'),
+              ShehnatCallout(lead:'Request recorded',message:'Reference: ${state.receipt!.id} · status: ${state.receipt!.status}. No external payout is confirmed, and this screen does not release the hold or complete the ledger.'),
               ScreenButton(label:'Return to wallet',onPressed:()=>context.go('/wallet')),
             ]else if(state.intent!=null)...[
               ShehnatCallout(lead:'Saved withdrawal request',message:'${usdFromCents(state.intent!.amountCents)} · bank reference ${state.intent!.bankId}. Resolve this request before creating another.'),

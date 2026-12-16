@@ -58,6 +58,8 @@ void main(){
     expect(record('processing','held').statusExplanation,contains('payment is not confirmed'));
     expect(record('paid','consumed').statusExplanation,contains('no payout journal is linked'));
     expect(record('failed','released').statusExplanation,contains('hold was released'));
+    expect(record('cancelled','released').statusExplanation,contains('hold was released'));
+    expect(record('cancelled','held').statusExplanation,contains('cannot establish'));
     expect(record('paid','held').statusExplanation,contains('cannot establish'));
   });
   test('durable request retains exact bank version and amount',(){
