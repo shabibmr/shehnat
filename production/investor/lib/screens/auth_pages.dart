@@ -217,8 +217,10 @@ class _LoginReferenceViewport extends StatelessWidget {
                             child: SizedBox(
                               key: const Key('login-reference-footer'),
                               height: footerHeight,
-                              child: const CustomPaint(
-                                painter: _LoginFooterWaves(),
+                              child: CustomPaint(
+                                painter: _LoginFooterWaves(
+                                  MediaQuery.sizeOf(context).width,
+                                ),
                               ),
                             ),
                           ),
@@ -246,12 +248,15 @@ class _LoginReferenceViewport extends StatelessWidget {
 /// text are painted. The three layers follow the reference's rising gold
 /// sweep and green foreground, with a softer mint wave behind.
 class _LoginFooterWaves extends CustomPainter {
-  const _LoginFooterWaves();
+  const _LoginFooterWaves(this.screenWidth);
+
+  final double screenWidth;
 
   @override
   void paint(Canvas canvas, Size size) {
     canvas.save();
-    canvas.scale(size.width / 400, size.height / 102);
+    canvas.translate((size.width - screenWidth) / 2, 0);
+    canvas.scale(screenWidth / 400, size.height / 102);
     const rect = Rect.fromLTWH(0, 0, 400, 102);
     final mint = Path()
       ..moveTo(0, 20)
@@ -306,7 +311,8 @@ class _LoginFooterWaves extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _LoginFooterWaves oldDelegate) => false;
+  bool shouldRepaint(covariant _LoginFooterWaves oldDelegate) =>
+      oldDelegate.screenWidth != screenWidth;
 }
 
 class WelcomePage extends StatelessWidget {

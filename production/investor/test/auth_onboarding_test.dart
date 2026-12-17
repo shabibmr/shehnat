@@ -222,6 +222,9 @@ void main() {
         const Size(412, 915),
         const Size(430, 932),
         const Size(768, 1024),
+        const Size(1280, 600),
+        const Size(1366, 650),
+        const Size(1920, 960),
       ]) {
         final bottom = size.height < 700 ? 16.0 : 34.0;
         final insets = FakeViewPadding(top: 24, bottom: bottom);
