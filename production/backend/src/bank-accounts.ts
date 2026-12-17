@@ -115,6 +115,12 @@ export function validateBankingInput(texts:(string|undefined)[],day?:string,vers
 }
 interface NewAccount{bankCountryId:string;bankName:string;accountHolderName:string;bankBranch?:string;accountNumber?:string;iban?:string;swiftCode:string;proofDocumentVersionId:string}
 
+/** Issue #136 gap 8b: records a refused proof download of a known version. It runs in its own statement, because the refusal rolled back its transaction. */
+export type ProofKind='topup'|'bank_account'|'payout';
+export async function logDeniedProofAccess(pool:Pool,actorId:string,kind:ProofKind,id:string,requestId:string){
+ await pool.query('SELECT public.manual_bank_proof_access_denied($1,$2,$3,$4)',[actorId,kind,id,requestId]);
+}
+
 export function registerBankAccounts(app:FastifyInstance,pool:Pool,verify:Verify,store:EvidenceStore|undefined=evidenceStore()){
  const call=async(sql:string,values:unknown[])=>{try{return (await pool.query(sql,values)).rows[0].result}catch(e){fail(e)}};
  const after={type:'object',additionalProperties:false,properties:{after:uuid}};
@@ -175,8 +181,11 @@ export function registerBankAccounts(app:FastifyInstance,pool:Pool,verify:Verify
  });
 
  app.get<{Params:{id:string}}>('/api/v1/staff/bank-accounts/:id/proof',{schema:{security,params,response:responses.proof}},async(req,reply)=>{
-  const a=await actor(req,pool,verify);staff(a,'bank.verify');reply.header('Cache-Control','no-store');
-  const v=await call('SELECT public.bank_account_proof($1,$2,$3) result',[a.id,req.params.id,req.id]);
+  const a=await actor(req,pool,verify);
+  try{staff(a,'bank.verify')}catch(e){if(e instanceof ApiError&&e.statusCode===403)await logDeniedProofAccess(pool,a.id,'bank_account',req.params.id,req.id);throw e}
+  reply.header('Cache-Control','no-store');
+  let v;try{v=await call('SELECT public.bank_account_proof($1,$2,$3) result',[a.id,req.params.id,req.id])}
+  catch(e){if(e instanceof ApiError&&e.statusCode===403)await logDeniedProofAccess(pool,a.id,'bank_account',req.params.id,req.id);throw e}
   return sendEvidence(reply,store,v,'bank-proof');
  });
 

@@ -3,7 +3,7 @@ import type {Pool} from 'pg';
 import {actor,staff,ApiError,type Verify} from './auth.js';
 import {tx} from './db.js';
 import {decodeEvidence,evidenceStore,type EvidenceStore} from './kyc-evidence.js';
-import {sendEvidence,validateBankingReceipt,validateProofReceipt,validateBankingInput} from './bank-accounts.js';
+import {logDeniedProofAccess,sendEvidence,validateBankingReceipt,validateProofReceipt,validateBankingInput} from './bank-accounts.js';
 import {apiErrorResponse} from './admin-read-contracts.js';
 const security=[{bearerAuth:[]}];
 const uuid={type:'string',pattern:'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'};
@@ -110,8 +110,12 @@ export function registerManualTopups(app:FastifyInstance,pool:Pool,verify:Verify
  });
 
  app.get<{Params:{id:string}}>(base+'/:id/proof',{schema:{security,params,response:responses.download}},async(req,reply)=>{
-  const a=await finance(req);reply.header('Cache-Control','no-store');
-  return sendEvidence(reply,store,await call('SELECT public.manual_topup_proof($1,$2,$3) result',[a.id,req.params.id,req.id]),'topup-proof');
+  const a=await actor(req,pool,verify);
+  const denied=()=>logDeniedProofAccess(pool,a.id,'topup',req.params.id,req.id);
+  try{staff(a,'treasury.manage')}catch(e){if(e instanceof ApiError&&e.statusCode===403)await denied();throw e}
+  reply.header('Cache-Control','no-store');
+  let v;try{v=await call('SELECT public.manual_topup_proof($1,$2,$3) result',[a.id,req.params.id,req.id])}catch(e){if(e instanceof ApiError&&e.statusCode===403)await denied();throw e}
+  return sendEvidence(reply,store,v,'topup-proof');
  });
 
  app.post<{Params:{id:string};Body:Decision}>(base+'/:id/decision',{schema:{security,params,response:responses.decision,body:{type:'object',additionalProperties:false,required:['version','action'],properties:{version,action:{type:'string',enum:['approve','reject']},reason:{type:'string',maxLength:1000},payerNameConfirmed:{type:'boolean'}}}}},async(req,reply)=>{
