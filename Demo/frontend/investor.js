@@ -23,7 +23,7 @@ views.explore = {
     const places = countryOpts().slice(1);
     return `<h1>Explore shipments</h1><p class="sub">Funded shipments settle in the cycle shown. Profit is shared between investors, the manager and the platform. All amounts are in US dollars.</p>${gate()}
     <div class="cols" style="gap:8px;margin:10px 0"><input type="text" placeholder="Search by name" value="${esc(S.form.fq || '')}" data-bind="fq" data-on="applyFilter" aria-label="Search">${sel('fcat', 'All categories', CATS)}${sel('ffrom', 'Sourced from', places)}${sel('fto', 'Sold in', places)}</div>
-    ${d.listings.length ? d.listings.map((l) => card(l, 'openDetail')).join('') : '<div class="empty">No shipments match right now. Check back soon.</div>'}`;
+    ${d.listings.length ? d.listings.map((l) => `<div><p>Deal Amount (total trade cost): <b>${usd(l.target)}</b></p>${card(l, 'openDetail')}</div>`).join('') : '<div class="empty">No shipments match right now. Check back soon.</div>'}`;
   },
 };
 acts.applyFilter = () => reload();
@@ -38,6 +38,7 @@ views.detail = {
     return `<button class="ghost" data-act="nav" data-arg="${S.me && S.user.role === 'investor' ? (S.form.from === 'portfolio' ? 'portfolio' : 'explore') : 'explore'}">← Back</button>
     <div style="margin-top:10px">${door(l, 'big')}</div><h1>${esc(l.name)}</h1><div class="rt">${route(l)}</div>
     <div class="kpi" style="margin:12px 0"><div class="k1">${roiK(l)}</div><div class="k2"><b>${l.cycle_days}<small> days</small></b><span>Total cycle</span></div><div class="k2"><b>${l.investor_share_pct}%</b><span>Your profit share</span></div></div>
+    <p>Deal Amount (total trade cost): <b>${usd(l.target)}</b></p>
     <div class="bar"><i style="width:${l.funded_pct}%"></i></div><div class="row fb"><span>${usd(l.raised)} of ${usd(l.target)}</span><span>${l.funded_pct}% funded</span></div>
     ${l.my_invested ? `<div class="note">You have invested <b>${usd(l.my_invested)}</b> in this shipment.</div>` : ''}
     ${table('Terms', [['Goods sourced from', `${esc(cname(l.from_country))}`], ['Sold to a buyer in', `${esc(cname(l.to_country))}`], ['Minimum investment', usd(l.min_invest)], ['Your share of profit', l.investor_share_pct + '%'], ['Expected return', `${l.roi_annual_pct}% a year (${l.roi_cycle_pct}% over ${l.cycle_days} days)`], ['Platform service charge', '1% of invoice value, only if the trade makes a profit'], ['Structure', 'Profit-sharing: profit is shared as agreed, and losses are borne by the people who put in capital']])}

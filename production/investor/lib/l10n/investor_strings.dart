@@ -787,6 +787,8 @@ class InvestorStrings {
   String get yourAccountCurrentlyHasA =>
       'Your account currently has a withdrawal restriction. Contact support for details.';
   String get fundingTarget => 'Funding target';
+  String get dealAmount => 'Deal Amount (total planned trade cost)';
+  String dealAmountUsd(String value) => 'Deal Amount (total planned trade cost) · USD $value';
   String get startingInvestor => 'Starting Investor';
   String get investorCouldNotStartCheck =>
       'Investor could not start. Check your connection and try again.';

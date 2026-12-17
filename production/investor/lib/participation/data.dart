@@ -502,6 +502,9 @@ class ListingProgress {
   /// Expected sale minus expected cost. The progress API records expected cost as the funding target.
   String get expectedMarginCents =>
       (BigInt.parse(expectedSaleCents) - BigInt.parse(expectedCostCents)).toString();
+  /// Approved planned cost for this exact listing/holding revision.
+  String get dealAmountCents => expectedCostCents;
+
   final String? versionId;
   final int stage;
   final int? originalCycleDays, effectiveCycleDays;
