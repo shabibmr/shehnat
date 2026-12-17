@@ -83,6 +83,7 @@ function held(x) {
   return `<div class="ship held st${stage}" tabindex="0" data-act="openTrack" data-arg="${l.id}">
     <div class="hull">${door(l)}<div class="sb"><div class="row"><div class="nm">${esc(l.name)}</div><span class="chip">${esc(l.stage_name || ST[stage][0])}</span></div>
     <div class="rt">${route(l)}</div>
+    <p>Deal Amount (total trade cost): <b>${usd(l.target)}</b></p>
     <div class="kpi"><div class="k1"><b>${usd(x.invested)}</b><span>You invested</span></div>${fig}</div>
     <div class="bar"><i style="width:${pct}%"></i></div>
     <div class="fb">${esc(ST[stage][1])}</div></div></div><span class="mot" aria-hidden="true"></span></div>`;
@@ -98,7 +99,7 @@ views.portfolio = {
 acts.openTrack = (el) => go('track', { id: el.dataset.arg });
 views.track = {
   load: async (p) => { const [l, pf] = await Promise.all([api('GET', '/listings/' + p.id), api('GET', '/portfolio')]); return { l, mine: pf.portfolio.find((x) => x.listing.id === l.id) }; },
-  html: ({ l, mine }) => `<button class="ghost" data-act="nav" data-arg="portfolio">← Portfolio</button><h1>${esc(l.name)}</h1><div class="rt">${route(l)}</div>${voy(l, progress(l, l.updates))}${stages(l, l.updates)}
+  html: ({ l, mine }) => `<button class="ghost" data-act="nav" data-arg="portfolio">← Portfolio</button><h1>${esc(l.name)}</h1><div class="rt">${route(l)}</div><p>Deal Amount (total trade cost): <b>${usd(l.target)}</b></p>${voy(l, progress(l, l.updates))}${stages(l, l.updates)}
     ${mine ? table('Your investment', [['Invested', usd(mine.invested)], [l.status === 'completed' ? 'Profit received' : 'Expected profit', usd(l.status === 'completed' ? mine.profit : mine.expected_profit)], ...(l.status === 'completed' ? [['Paid to wallet', usd(mine.paid_out)]] : [])]) : ''}
     ${l.settlement ? table('How the profit was worked out', [['Sale price', usd(l.settlement.revenue)], ['Cost of goods', usd(l.settlement.cost)], ['Gross profit', usd(l.settlement.gross)], ['Platform service charge (1% of invoice)', usd(l.settlement.fee)], ['Net profit', usd(l.settlement.net)], ['Shared among investors', usd(l.settlement.investor_pool)]]) : ''}`,
 };
