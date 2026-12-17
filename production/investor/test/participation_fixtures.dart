@@ -343,8 +343,9 @@ class InvestorFixture {
           ...fundingOverrides,
         };
       } else if (path == '/api/v1/listings/$fixtureListingId') {
-        if (participationDetailDenied)
+        if (participationDetailDenied) {
           return http.Response(jsonEncode({'code': 'forbidden'}), 403);
+        }
         body = {...disclosedListing(), ...participationListingOverrides};
       } else if (path == '/api/v1/meta/categories') {
         body = {

@@ -282,10 +282,11 @@ class _AddAccountFormState extends State<_AddAccountForm> {
       );
       if (file != null && mounted) setState(() => _proof = file);
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(
           () => _error = InvestorStrings.of(context).unableToChooseTheProof,
         );
+      }
     } finally {
       if (mounted) setState(() => _preparing = false);
     }
@@ -323,8 +324,9 @@ class _AddAccountFormState extends State<_AddAccountForm> {
           proof.name.length > 200 ||
           length <= 0 ||
           length > 5 * 1024 * 1024) {
-        if (mounted)
+        if (mounted) {
           setState(() => _error = InvestorStrings.of(context).chooseAPdfJpegOr);
+        }
         return;
       }
       final bytes = await proof.readAsBytes();
@@ -367,10 +369,11 @@ class _AddAccountFormState extends State<_AddAccountForm> {
         });
       }
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(
           () => _error = InvestorStrings.of(context).unableToReadTheProof,
         );
+      }
     } finally {
       if (mounted) setState(() => _preparing = false);
     }

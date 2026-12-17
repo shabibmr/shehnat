@@ -74,8 +74,9 @@ class _ProfileFormState extends State<_ProfileForm> {
   @override
   Widget build(BuildContext context) => BlocConsumer<ProfileBloc, ProfileState>(
     listener: (context, state) {
-      if (state.saved)
+      if (state.saved) {
         context.read<AccessBloc>().add(const AccessRefreshRequested());
+      }
     },
     builder: (context, state) {
       final data = state.snapshot;

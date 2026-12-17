@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 
 /// The transparent vector ship overlaps the upper edge; its allocated top

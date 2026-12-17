@@ -186,8 +186,9 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
           session != null &&
           _auth.isCurrentSession(session),
     );
-    if (session != null && !_demoActive)
+    if (session != null && !_demoActive) {
       _access.add(const AccessRefreshRequested());
+    }
   }
 
   void _listenAccess() {
@@ -198,8 +199,9 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
     final token = state is AuthAuthenticated ? state.account.credential : null;
     final account = state is AuthAuthenticated ? state.account.accountId : null;
     final session = state is AuthAuthenticated ? state.account : null;
-    if (token == _token && account == _account && identical(session, _session))
+    if (token == _token && account == _account && identical(session, _session)) {
       return;
+    }
     final settings = _demoSettings;
     final previous = _account;
     final active =
@@ -238,8 +240,9 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
   Future<void> _switchDemo(bool active) async {
     final settings = _demoSettings;
     final session = _session;
-    if (settings == null || session == null || !_auth.isCurrentSession(session))
+    if (settings == null || session == null || !_auth.isCurrentSession(session)) {
       return;
+    }
     final prefix = demoPrefixFor(session.accountId);
     await settings.prefs.setBool('${prefix}active', active);
     if (active) await settings.prefs.setBool('${prefix}invited', true);
@@ -294,8 +297,9 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
   Future<void> _resetDemo() async {
     final settings = _demoSettings;
     final session = _session;
-    if (settings == null || session == null || !_auth.isCurrentSession(session))
+    if (settings == null || session == null || !_auth.isCurrentSession(session)) {
       return;
+    }
     final prefix = demoPrefixFor(session.accountId);
     for (final key in settings.prefs.getKeys().toList()) {
       if (key.startsWith(prefix) &&
@@ -385,7 +389,7 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
         child: BlocProvider<AccessBloc>.value(
           value: _access,
           child: MaterialApp.router(
-            title: 'Shehnat Halal Investments', // Same as web/index.html.
+            title: InvestorStrings.brandName,
             localizationsDelegates: const [InvestorStrings.delegate],
             supportedLocales: const [Locale('en')],
             theme: investorTheme(),

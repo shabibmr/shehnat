@@ -81,8 +81,9 @@ class _WalletStatementViewState extends State<WalletStatementView> {
     if (export == null ||
         period == null ||
         !current.statementExportReady ||
-        _saving)
+        _saving) {
       return;
+    }
     setState(() {
       _saving = true;
       _exportError = null;

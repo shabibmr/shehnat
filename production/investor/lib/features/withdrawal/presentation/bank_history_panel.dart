@@ -31,8 +31,9 @@ class _BankHistoryPanelState extends State<BankHistoryPanel> {
     final page = BankHistoryPage.fromJson(
       await api.bankHistory(before: before),
     );
-    if (!mounted || !widget.current() || !identical(api, widget.api))
+    if (!mounted || !widget.current() || !identical(api, widget.api)) {
       throw const SessionRevoked();
+    }
     return page;
   }
 

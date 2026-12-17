@@ -137,17 +137,18 @@ void main() {
       final loginScroll = tester.state<ScrollableState>(find.byType(Scrollable).first).position;
       expect(loginScroll.maxScrollExtent, lessThanOrEqualTo(1),
         reason: 'Normal login must fit the viewport');
-      final loginLogo = tester.getRect(find.byType(ShehnatLogo));
-      final loginCopy = InvestorStrings.of(tester.element(find.byType(Scaffold).last));
-      final bottomAction = find.text(loginCopy.authReturnToWelcome);
-      expect(bottomAction.hitTestable(), findsOneWidget);
-      expect(tester.getRect(bottomAction).center.dy, greaterThan(viewport.value.height * .8));
+      final loginLogo = tester.getRect(find.byKey(const Key('login-svg-logo')));
+      // The reference login has no "Return to welcome" action: Google,
+      // create account and the footer sit at the bottom of the screen.
+      final createAccount = find.byKey(const Key('login-create-account'));
+      expect(createAccount.hitTestable(), findsOneWidget);
+      expect(tester.getRect(createAccount).center.dy, greaterThan(viewport.value.height * .6));
       expect(loginLogo.top, lessThan(viewport.value.height * .15));
       await capturePageScroll('19-login');
       registration.uid = 'google-user';
       registration.failure = const RegistrationRequired('google-user');
       final copy = InvestorStrings.of(tester.element(find.byType(Scaffold).last));
-      await tapVisible(find.text(copy.continueWithGoogle));
+      await tapVisible(find.byKey(const Key('login-google')));
       expect(router().routeInformationProvider.value.uri.path, '/register');
       await capture('20-registration');
       await capturePageScroll('20-registration');
