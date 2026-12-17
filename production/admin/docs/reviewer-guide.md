@@ -32,7 +32,7 @@ To audit earlier actions on an Investor or Deal Broker registration, choose **Sh
 
 1. Read the submitted details. Countries are shown by name.
 2. Open each document. Every view is recorded in the audit log.
-3. Record the identity, address and sanctions checks, each with a result and notes. Manual checks are your attestation. They do not replace an approved screening service.
+3. Record a result and notes for identity and address. Run the sanctions lookup manually, then record its result and reference. New checks expire after seven days. Approval requires the latest check of each type on this revision to be a current pass, with a lookup reference for sanctions.
 4. Decide: approve, return or reject.
 
 ## 4. Deal Broker registration

@@ -91,7 +91,7 @@ export const adminReviewResponses={
  reviewSave:read(object({buyerPartyId:nullableString,waiverRequested:boolean,version:integer,financialExecutionEnabled:boolean})),
  kycDetail:read(object({applicationId:string,revision:integer,version:integer,displayName:nullableString,
   submission:snapshot,documents:array(object({...documentFields,size_bytes:cents})),
-  checks:array(object({id:string,notes:nullableString,created_at:nullableString,check_type:string,result:nullableString,status:string,reviewed_by:nullableString,reviewed_at:nullableString,expires_at:nullableString},['check_type','result','status','reviewed_by','reviewed_at','expires_at']))})),
+  checks:array(object({id:string,notes:nullableString,lookup_reference:nullableString,created_at:nullableString,check_type:string,result:nullableString,status:string,reviewed_by:nullableString,reviewed_at:nullableString,expires_at:nullableString},['check_type','result','status','reviewed_by','reviewed_at','expires_at']))})),
  managerDetail:read(object({applicationId:string,version:integer,profile:snapshot,documents:array(object(documentFields)),
   defaultExposureLimitCents:{...cents,nullable:true},exposureSettingVersion:nullableInteger,canOverrideExposureLimit:boolean})),
 };
