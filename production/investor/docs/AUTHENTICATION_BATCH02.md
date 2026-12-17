@@ -42,3 +42,15 @@ Issue #93 B02-01–20. Reviewed against main `0be2f5ab36c241908fae6ffb8e8f771539
 - A registration submitted against the identity state that is then replaced by restore does not call `registerInvestor`. A later submission against the replacement state does.
 
 Run all applicable CI, preserve exact-revision consolidated browser acceptance, signed-device checks, operator migration history, staging UAT and all financial gates. No live provider configuration changes or deployment authorized. Record final evidence on the PR and do not mark policy-dependent requirements complete.
+
+
+### Accelerated A01 — authentication intent isolation
+
+B02-12/13/15/17/19, B03-10, DEF-13/GAP-008, AUTH-03/REG-01: bind queued registration to the exact eligible UI state and identity generation observed on submission; reject stale intent after restore or session change before any registration command. Always clear queued intent on handler exit, including logout/revocation early returns. Coalesce concurrent Google sign-in requests and reject interactive dispatch while logout is pending. Two regression cases authored in test/auth_bloc_test.dart. Prior d4505347 Demo run 49177348540 passed; strict analysis failure already corrected; iOS selected compilation ongoing at inspection. Fresh exact-head acceptance required. No new provider, policy, contract, migration or financial behavior; existing findings classifications and staging gates retained.
+
+
+### A01 exact-head engineering evidence — ac39face
+
+Investor run 49178298481/job 151284907099: strict analysis passed, 282/283 tests passed, all nine new A01 auth/KYC regressions individually passed (two auth, seven KYC). The sole failure is participation_test.dart:201 expecting the obsolete wallet pagination notice 'Unable to load older records'; runtime deliberately uses 'Unable to load more records' because reference ordering is not chronological. Correct assertion and additionally check retained posted row, exact cursor on failure/retry and cleared error. No production behavior or financial safeguards changed. Demo 49178298486/job 151284857864 passed; Deal Broker 49178298517 succeeded with non-applicable app builds; Android/iOS on 49178298530 pending at inspection. Full suite/Web and exact-head native verification remain open. Findings classifications unchanged; no skipped checks treated as passes.
+
+A01 residual classification: B02-05–11 remain policy/provider blocked (POL-01; B02-09 existing same-provider duplicate protection, cross-provider linking blocked). B02-02–04/12–20 retain configured Firebase, browser tabs, device and staging acceptance; no new authentication method authorized. B02-01 and implemented session fences have scoped regression evidence, not full workstream acceptance.

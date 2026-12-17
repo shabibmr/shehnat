@@ -40,6 +40,7 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
   bool _registrationQueued = false;
   AuthRegistrationRequired? _registrationOrigin;
   int? _registrationGeneration;
+  bool _googleQueued = false;
 
   void _clearRegistrationIntent() {
     _registrationQueued = false;
@@ -99,6 +100,12 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
       if (identical(_revocationPending, event.account)) return;
       _revocationPending = event.account;
     }
+    // Suppress repeated clicks while a Google sign-in is queued or running.
+    if (isClosed) return;
+    if (event is AuthGoogleRequested) {
+      if (_googleQueued || _logoutRequested || _logoutPending) return;
+      _googleQueued = true;
+    }
     // A registration command is bound to the identity state that queued it.
     if (event is AuthRegistrationSubmitted) {
       final origin = state;
@@ -126,6 +133,7 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
     try {
       await _handleEvent(event, emit);
     } finally {
+      if (event is AuthGoogleRequested) _googleQueued = false;
       if (event is AuthRegistrationSubmitted) _clearRegistrationIntent();
     }
   }

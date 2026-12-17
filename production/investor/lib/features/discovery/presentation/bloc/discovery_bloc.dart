@@ -111,6 +111,7 @@ final class DiscoveryBloc extends Bloc<DiscoveryEvent, DiscoveryState> {
     } catch (error) {
       if (_ownsRequest(generation, emit)) {
         final invalidate =
+            error is FormatException ||
             error is SessionRevoked ||
             (error is ApiException &&
                 (error.status == 401 ||

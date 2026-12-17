@@ -26,6 +26,23 @@ Migration 070 and `wallet.ts` expose owned, active, verified, country-eligible b
 Audit IDs DEF-11, GAP-015 and GAP-052–056 are retained; B03-13 remains blocked. No new financial commands, raw beneficiary fields, policy or legacy migration changes. Additive migration 148 reserved after scanning 132 retained heads (two contain no migrations); 146/147 preserved. API declarations require exact generator/drift verification. POL-01–03, POL-06 and all unresolved policies retained, as are 134 findings and 25 backend residuals. Candidate tests cover masked/default presentation with disabled withdrawal gate, failure clearing, pending-access denial and navigation. Exact-head CI, mandatory consolidated browser acceptance and staging UAT remain required.
 
 
+Merged PR #109 at `7fef865d08f60ff7fd244d9ac3b8d2e34c18ddde`; exact head `3235193fefc1d04d6ceff13dcaf609c6fb1fe61b` passed all 11 workflows, including Investor 49020743511, native 49020743517, restricted backend 49020743526, database 49020743498, API drift 49020743558 and PG18 49020743509. B04-13 is engineering verified; all blocked or partial lifecycle items and staging UAT remain.
+
+## Latest merged manual-bank overlay — 14 December 2026
+
+PR #133 supersedes the read-only baseline for B04-01/02/03/04/06/07/09/10/11/12: Investor add/view, country, bank/holder, IBAN or account number, SWIFT, bank proof, remove and status/rejection reason are present; staff verifies/rejects. Retain historical #109 pagination acceptance B04-13. B04-05 country-specific validation remains partial (country eligibility exists; full format policy to reconcile). B04-08 default mutation, B04-09 controlled edit/replacement, B04-11 complete review history, B04-12 return/correction and B04-14 registration integration require further verification. All 14 IDs remain; no complete lifecycle or staging acceptance asserted. See [ADR 0025](../../../docs/adr/0025-manual-bank-money-movement.md), [manual bank tasks](../../../docs/production/financial-engine/MANUAL_BANK_TASKS.md) and [PR #133](https://github.com/shabibmr/shehnat/pull/133). MB-02/03/46 open. POL-06 remaining decisions retained.
+
+### Cycle 2 candidate
+
+Verified migration 152 pending/rejected/verified states, same fingerprint rejected/removed resubmission and versioned remove. Add form captures immutable input before proof read and validates bounded proof; serializes async preparation. Cubit serializes commands and refresh, validates projection/continuation and mutation receipts, fences access and stale removals. Five new tests authored; exact-head CI pending. B04-02/07/09/11/13 partial; no new endpoint or country rule. No UAT closure.
+
+### Cycle 3 candidate
+
+B04-04/05/07/12: client mirrors existing server IBAN checksum, account-number and SWIFT format checks before uploading proof; no country rules invented. Rejection guidance points to existing rejected/removed resubmission semantics in 152. Full verification history, default mutation, edit policy and staged acceptance remain open. Regression authored; CI pending.
+
+### Cycle 10 candidate — ambiguous bank submission
+
+B04-02/03/07/11/12 and WAL-11: reject empty or oversized bank/holder names before proof upload using the merged HTTP limits. If the dispatched add request has an uncertain outcome (including a contradictory receipt), prohibit a second proof upload/submission in the current Cubit until a successful owned-list refresh; a failed refresh retains the fence. Known explicit validation/duplicate refusals remain retryable. This is in-memory protection and does not prove the previous command outcome or guarantee full-list reconciliation; no persistence of identifiers or evidence, automatic replay, or new API. Durable cross-session recovery remains dependent on an approved actor-bound outcome contract. One new regression plus expanded receipt regression authored, fresh CI required.
 Merged PR #109 at `7fef865d08f60ff7fd244d9ac3b8d2e34c18ddde`; exact head `3235193fefc1d04d6ceff13dcaf609c6fb1fe61b` passed all 11 workflows, including Investor 49020743511, native 49020743517, restricted backend 49020743526, database 49020743498, API drift 49020743558 and PG18 49020743509. B04-13 is engineering verified; staging UAT remains.
 
 ## Current engineering evidence

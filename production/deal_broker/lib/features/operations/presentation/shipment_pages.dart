@@ -47,13 +47,15 @@ class _ShipmentListState extends State<_ShipmentList>{
 /// return actual authorized version IDs; no arbitrary upload or fake scan.
 typedef StepEvidencePicker=Future<List<ExecutionEvidence>?> Function(ExecutionStep step,Set<String> requiredTypes,Set<String> allowedTypes);
 class ShipmentExecutionPage extends StatelessWidget{
- const ShipmentExecutionPage({super.key,required this.repository,required this.listingId,required this.shipmentId,this.pickEvidence});
+ const ShipmentExecutionPage({super.key,required this.repository,required this.listingId,required this.shipmentId,this.pickEvidence,this.onExpenses,this.onSales});
  final ShipmentRepository repository;final String listingId,shipmentId;final StepEvidencePicker? pickEvidence;
+ final VoidCallback? onExpenses,onSales;
  @override Widget build(BuildContext context)=>BlocProvider(key:ValueKey((repository,listingId,shipmentId)),
-   create:(_)=>OperationsBloc(repository,listingId,shipmentId)..add(const OperationsLoad()),child:_ExecutionBody(pickEvidence:pickEvidence));
+   create:(_)=>OperationsBloc(repository,listingId,shipmentId)..add(const OperationsLoad()),child:_ExecutionBody(pickEvidence:pickEvidence,onExpenses:onExpenses,onSales:onSales));
 }
 class _ExecutionBody extends StatefulWidget{
- const _ExecutionBody({this.pickEvidence});final StepEvidencePicker? pickEvidence;
+ const _ExecutionBody({this.pickEvidence,this.onExpenses,this.onSales});final StepEvidencePicker? pickEvidence;
+ final VoidCallback? onExpenses,onSales;
  @override State<_ExecutionBody> createState()=>_ExecutionBodyState();
 }
 class _ExecutionBodyState extends State<_ExecutionBody>{
@@ -106,6 +108,8 @@ class _ExecutionBodyState extends State<_ExecutionBody>{
    final activation=actualEvent(e,'activate'),effective=w.effective;
    return ListView(padding:const EdgeInsets.all(ShehnatSpace.space2),children:[
      ShehnatDocHeader(title:w.summary.name,subtitle:'${tr('Server stage','مرحلة الخادم')} ${e.stage} · v${e.version}'),
+     if(widget.onExpenses!=null)ShehnatButton(label:tr('Shipment expenses','مصروفات الشحنة'),onPressed:s.busy?null:widget.onExpenses),
+     if(widget.onSales!=null)ShehnatButton(label:tr('Sales and collections','المبيعات والتحصيل'),onPressed:s.busy?null:widget.onSales),
      if(!bloc.repo.allowWrites)ShehnatCallout(message:tr('Read-only execution. Commands are disabled.','التنفيذ للقراءة فقط. الأوامر معطلة.')),
      if(s.busy)const LinearProgressIndicator(),
      if(s.requiresRefresh)ShehnatCallout(message:tr('Action outcome uncertain or state changed. Refresh and inspect history; never automatically replay.','نتيجة الإجراء غير مؤكدة أو تغيرت الحالة. حدّث وافحص السجل.')),

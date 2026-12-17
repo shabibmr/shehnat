@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'participation_fixtures.dart' show holdingFixture;
 import 'package:shehnat_investor/api/api_client.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_bloc.dart';
@@ -133,6 +134,31 @@ void main() {
     expect(combined.loadedCapitalCents, '18014398509481986');
     expect(combined.loadedProfitLossCents, '-200');
     expect(combined.loadedPayoutCents, '18014398509481786');
+  });
+
+  test('legacy overlapping allocation cannot replace immutable posted amounts', () {
+    final first=PostedReturns.fromJson({'items':[allocation('a')],'hasMore':true});
+    final conflict=PostedReturns.fromJson({'items':[
+      {...allocation('a'),'profit_loss_cents':'-101','payout_cents':'9007199254740892'}
+    ],'hasMore':false});
+    expect(()=>first.append(conflict),throwsA(isA<ApiException>().having(
+      (error)=>error.code,'code','financial_snapshot_changed')));
+    expect(first.loadedProfitLossCents,'-100');
+    expect(()=>PostedReturns.fromJson({'items':[allocation('a'),allocation('a')],
+      'hasMore':false}),throwsFormatException);
+  });
+
+  test('holding continuation rejects changed projection with identical snapshot', () {
+    final snapshot=List.filled(64,'a').join();
+    final first=HoldingData.fromJson({...holdingFixture(),'snapshot':snapshot,'hasMore':true});
+    final next=HoldingData.fromJson({...holdingFixture(),'snapshot':snapshot,
+      'status':'completed','hasMore':false,'contributions':[
+        {'id':'contribution-2','amount_cents':'100','created_at':'2026-12-09T00:00:00Z',
+         'ledger_transaction_id':'journal-2'}
+      ]});
+    expect(()=>first.append(next),throwsA(isA<ApiException>().having(
+      (error)=>error.code,'code','financial_snapshot_changed')));
+    expect(first.holding.status,'live');
   });
 
   test('posted return model rejects inconsistent exact-cent allocations', () {
