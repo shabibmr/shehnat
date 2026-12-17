@@ -6,7 +6,7 @@ on:
     # Count every merged PR, including documentation-only changes.
   pull_request:
     branches: [main]
-    paths: ['production/local/**','production/admin/**','production/backend/**','database/**','.github/workflows/production-admin-integration.yml','.github/scripts/browser-acceptance*.mjs','.github/scripts/install-playwright-ci.sh']
+    paths: ['production/local/**','production/admin/**','production/backend/**','database/**','.github/workflows/production-admin-integration.yml','.github/scripts/browser-acceptance*.mjs','.github/scripts/install-playwright-ci.sh','.github/scripts/install-playwright-ci.test.mjs']
 permissions:
   contents: read
 # One run per PR: a new push cancels that PR's older run. Runs on main finish.
@@ -31,6 +31,7 @@ jobs:
         with:
           node-version: '24'
       - run: bash -n .github/scripts/install-playwright-ci.sh
+      - run: node --test .github/scripts/install-playwright-ci.test.mjs
       - run: node --test .github/scripts/browser-acceptance.test.mjs
       - name: Decide browser acceptance and record deferred status
         id: plan
