@@ -9,7 +9,7 @@ Future<void> main()async{
   try{
     AppConfig.parseOrigin(AppConfig.apiOrigin);
     final auth=await initializeBrokerFirebase();
-    if(auth!=null){runApp(BrokerAuthShell(identity:BrokerIdentity(auth,AppConfig.apiOrigin)));return;}
+    if(auth!=null){runApp(BrokerAuthShell(identity:BrokerIdentity.firebase(auth,AppConfig.apiOrigin)));return;}
   }catch(_){/* Fail closed; never log credentials or provider response bodies. */}
   runApp(const DealBrokerApp());
 }
