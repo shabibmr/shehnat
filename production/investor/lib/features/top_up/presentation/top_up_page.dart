@@ -344,14 +344,21 @@ class _TransferRequest extends StatelessWidget {
                       InvestorStrings.of(context).bank(instructions.bankName),
                     ),
                     const Divider(),
-                    SelectableText(
-                      InvestorStrings.of(context)
-                          .account(instructions.accountNumber),
+                    // Selectable lines are long-press targets: keep 48 dp.
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: SelectableText(
+                        InvestorStrings.of(context)
+                            .account(instructions.accountNumber),
+                      ),
                     ),
                     if (instructions.swiftCode != null)
-                      SelectableText(
-                        InvestorStrings.of(context)
-                            .swift('${instructions.swiftCode}'),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 48),
+                        child: SelectableText(
+                          InvestorStrings.of(context)
+                              .swift('${instructions.swiftCode}'),
+                        ),
                       ),
                   ],
                 ),

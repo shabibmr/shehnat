@@ -15,6 +15,9 @@ class InvestorStrings {
       const InvestorStrings();
   static const delegate = _InvestorStringsDelegate();
 
+  /// The brand name is never translated; same as web/index.html.
+  static const brandName = 'Shehnat Halal Investments';
+
   String get periodBalances => 'Wallet balances for this period';
   String get openingBalance => 'Opening balance';
   String get postedCredits => 'Credits';

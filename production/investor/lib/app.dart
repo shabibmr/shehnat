@@ -389,7 +389,7 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
         child: BlocProvider<AccessBloc>.value(
           value: _access,
           child: MaterialApp.router(
-            title: 'Shehnat Halal Investments', // Same as web/index.html.
+            title: InvestorStrings.brandName,
             localizationsDelegates: const [InvestorStrings.delegate],
             supportedLocales: const [Locale('en')],
             theme: investorTheme(),
