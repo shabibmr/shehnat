@@ -1,5 +1,7 @@
 import {snapshotText,snapshotNumber} from '../lib/snapshot';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { captureApiSession } from '../api/client';
+import { tradingEvidenceReviewKey } from '../lib/tradingEvidenceReview';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router';
 import { api, type DealBrokerRegistration, type DecisionAction } from '../api/endpoints';
@@ -39,7 +41,11 @@ export function ManagerReviewPage() {
 
   const [limit, setLimit] = useDraft(`dealbroker:${id}:limit`);
   const [override, setOverride] = useState(false);
-  const [tradingVerified, setTradingVerified] = useState(false);
+  const [verification, setVerification] = useState<{ key: string; assertSession: () => void } | null>(null);
+  const evidenceKey = tradingEvidenceReviewKey(id, q.data);
+  const tradingVerified = evidenceKey !== null && verification?.key === evidenceKey;
+  // An attestation belongs to the exact request, version and evidence set.
+  useEffect(() => { setVerification(null); }, [evidenceKey]);
   const [docError, setDocError] = useState<unknown>(null);
   const limitCents = limit.trim() ? usdToCents(limit) : undefined;
 
@@ -51,6 +57,10 @@ export function ManagerReviewPage() {
 
   const decide = useMutation({
     mutationFn: (v: { action: DecisionAction; reason?: string }) => {
+      if (v.action === 'approve') {
+        if (q.isFetching || !tradingVerified || !verification) throw new Error('Review the current trading evidence before approving.');
+        verification.assertSession();
+      }
       const checked = exposureDecision(defaultCents, canOverride, useOverride, limit, tradingVerified, v.reason ?? '');
       if (v.action === 'approve' && checked.error) throw new Error(checked.error);
       return api.managerDecision(id, {
@@ -157,7 +167,7 @@ export function ManagerReviewPage() {
                 </label>}
               </div>
               <label className="checkbox">
-                <input type="checkbox" checked={tradingVerified} onChange={(e) => setTradingVerified(e.target.checked)} />
+                <input type="checkbox" checked={tradingVerified} disabled={evidenceKey === null || q.isFetching || decide.isPending} onChange={(e) => setVerification(e.target.checked && evidenceKey !== null ? { key: evidenceKey, assertSession: captureApiSession() } : null)} />
                 Trading evidence verified
               </label>
             </div>
