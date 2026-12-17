@@ -7,6 +7,7 @@ import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_state.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shehnat_investor/features/portfolio/domain/listing_group.dart';
+import 'package:shehnat_investor/features/participation/domain/investment_projection.dart';
 import 'package:shehnat_investor/screens/auth_pages.dart';
 import 'package:shehnat_investor/screens/investor_pages.dart';
 import 'package:shehnat_investor/screens/shell.dart';
@@ -108,7 +109,11 @@ GoRouter createInvestorRouter({
                         final id = state.pathParameters['id']!;
                         return DetailReadLease(
                           listingId: id,
-                          child: InvestPage(listingId: id),
+                          child: InvestPage(
+                            listingId: id,
+                            calculatorDraft: state.extra is InvestmentCalculatorDraft
+                                ? state.extra as InvestmentCalculatorDraft : null,
+                          ),
                         );
                       },
                     ),
