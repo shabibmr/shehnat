@@ -25,4 +25,18 @@ Coordinator: B01. Baseline main `93cf8c11c57db42eedb43f6669c12423ff6aeb92`. PR #
 
 No genuine new owner decision has been established by this bounded pass; existing policy/legal/external blockers remain open. Do not treat the above as exhaustive request discovery. Pending: remaining PR/issue/review histories, tracker and continuation reconciliation, #142/#143/#156 CI policy coordination, historical acceptance/restore, exact API and SQL producer designs, read-only staging checksum/upgrade reconciliation. All financial gates stay off; no live migration, staging write, deployment, merge, or skipped CI.
 
-Response links will be appended after publication. All entries remain open unless exact implementation and engineering evidence justify CLOSED — VERIFIED.
+## Published response evidence
+
+| Request | Originating PR response(s) |
+|---|---|
+| R001 / R002 | [A05 #147](https://github.com/shabibmr/shehnat/pull/147#issuecomment-7815554926); prior [#195 grant](https://github.com/shabibmr/shehnat/pull/195#issuecomment-7791416894) |
+| R003 | [Admin #190](https://github.com/shabibmr/shehnat/pull/190#issuecomment-7815547403) |
+| R004 | [Admin #191](https://github.com/shabibmr/shehnat/pull/191#issuecomment-7815546085) |
+| R005 | [A03 #199](https://github.com/shabibmr/shehnat/pull/199#issuecomment-7815548402) |
+| R006 | [A06 #194](https://github.com/shabibmr/shehnat/pull/194#issuecomment-7815549591), dependency notice to [#199](https://github.com/shabibmr/shehnat/pull/199#issuecomment-7815548402) |
+| R007 | [A02 #172](https://github.com/shabibmr/shehnat/pull/172#issuecomment-7815550700) |
+| R008 | [Admin request on #195](https://github.com/shabibmr/shehnat/pull/195#issuecomment-7815551680) |
+| R009 | [B01 #192](https://github.com/shabibmr/shehnat/pull/192#issuecomment-7815552843), [Investor #204](https://github.com/shabibmr/shehnat/pull/204#issuecomment-7815553825) |
+| R010 | Pending source review and response |
+
+Decision commit: `41c79cd92a20b36381f7c58f3011cb20420c169e` ([draft #205](https://github.com/shabibmr/shehnat/pull/205)). Response posting returned nine comment IDs; exact-head acceptance of this documentation candidate is not established. All entries remain open unless exact implementation and engineering evidence justify CLOSED — VERIFIED.
