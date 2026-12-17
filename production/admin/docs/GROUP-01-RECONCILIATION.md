@@ -67,7 +67,7 @@ For previously checked tasks, retain the original scope and historical evidence 
 | ADM-037 | Policy blocked | Compliance check window remains a proposal, no approved duration. | IAM-04 |
 | ADM-038 | Policy blocked | Approved AML provider and results/evidence policy absent; manual attestation not a screening result. | IAM-05 |
 | ADM-039 | Engineering complete | Inline authenticated PDF/image preview: EvidencePreview.tsx, evidencePreview.test.ts, ReviewPresentation.test.tsx; PR #84/current CI. Live scanner and visual/browser acceptance separate. | Fresh browser/staging as applicable |
-| ADM-040 | Partial | ApprovalHistory.tsx and history endpoint wired into review; latest 100 actions only, explicit partial warning; complete audit/history scope and fresh acceptance remain. | IAM-07 |
+| ADM-040 | Partial (paging candidate) | ApprovalHistory.tsx and history endpoint wired into review. PR #191 (migration 227) adds Older, Newer and Latest paging through older actions with pages bounded to 100 and a request-bound cursor, replacing the earlier latest-100-actions-only view. Complete audit/history scope, exact-head CI and fresh hosted browser/staging acceptance remain. | IAM-07 |
 | ADM-041 | Previously complete | Registration detail, documents, decision with exposure limit and trading-verified flag.; retain historical tracker evidence. | Retest where applicable |
 | ADM-042 | Previously complete | Screens say "Deal Broker registration"; route `/deal-broker-registrations/:id`.; retain historical tracker evidence. | Retest where applicable |
 | ADM-043 | Live UAT | Assigned reviewer final Broker approval staging test pending. | LST-08 |

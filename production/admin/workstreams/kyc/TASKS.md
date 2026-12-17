@@ -12,7 +12,7 @@ Canonical tracker: [Admin TASKS.md](../../TASKS.md). This file is a scoped execu
 
 - [x] **ADM-039** — P1 — Inline document preview (PDF/image). **[DEV]** — *Development:* pending; *CI:* supporting workflow pass A8; not full acceptance; *Main:* prerequisite only; task not complete; *Staging UAT:* not accepted / live evidence outstanding. — **Current reconciliation (2026-12-13):** Merged private PDF/image preview with response and session guards; PR #84 and Admin unit/build. Live PDF/image and scanner acceptance separate. Historical wording before this checkpoint is superseded for scoped engineering status. See canonical Admin TASKS and Group 01 evidence at `7622786e407d5bf2605f642b11d7cb3df569e290` (browser 49009193645). Staging UAT and exact-final-main release acceptance remain separate.
 
-- [ ] **ADM-040** — P1 — Review history and audit view per registration. Database history command exists (049); verify API and integrate UI. **[DEV-PARTIAL]** — *Development:* partial; *CI:* workflow pass B31; partial slice only; *Main:* supporting slice merged; task incomplete; *Staging UAT:* not accepted / live evidence outstanding.
+- [ ] **ADM-040** — P1 — Review history and audit view per registration. Database history command exists (049); verify API and integrate UI. **[DEV-CANDIDATE]** — *Development:* paging candidate in draft PR #191 (migration 227); *CI:* workflow pass B31; partial slice only; *Main:* supporting slice merged; task incomplete; *Staging UAT:* not accepted / live evidence outstanding.
 
 ## Implementation sequence and coordination
 
@@ -40,6 +40,7 @@ Preserve authenticated evidence access and avoid public URLs or caching sensitiv
 
 - ADM-039: Private, explicit PDF/JPEG/PNG preview in KYC and Deal Broker review pages; validates MIME, bounded size and signature, revokes Blob URLs on close/unmount and discards late responses. Sandboxed PDF with existing open/download fallback. Unit regressions authored; actual browser PDF rendering, permission-denial and session-change integration checks remain outstanding.
 - ADM-040: Existing migration 049 and generated history contract reused in both registration review pages; explicit on-demand scoped history, status/version, truncation notice and error/refresh states. No API or DB changes. Restricted-runtime history and real browser acceptance still required.
+- ADM-040 (PR #191 candidate): History is no longer limited to the latest 100 actions. The panel adds Older, Newer and Latest controls; the API accepts an optional `before` UUID cursor and returns `nextCursor`, with pages bounded to 100 actions and database timestamp precision. Migration 227 adds the three-argument `staff_approval_history`, which rechecks reviewer permission and assignment on every page and rejects unknown cursors; the two-argument call and payload remain available. Exact-head CI, hosted browser and staging acceptance remain open.
 - Both tasks remain unchecked. No local dependency execution available in this environment; CI and staging UAT pending. Main baseline synchronized in this candidate; no live changes.
 
 ## Design-system first pass — 2026-12-11
