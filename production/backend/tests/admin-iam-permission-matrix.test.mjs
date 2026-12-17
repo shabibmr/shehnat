@@ -114,7 +114,7 @@ function assertError(res,status,code,label){
   assert.ok(body.requestId,label);
 }
 async function denyBeforeDomain(name,account,selected,status,code,verifyIdentity=verify,authHeaders=headers){
-  let lookups=0,domainCalls=0;
+  let lookups=0,domainCalls=0,denialLogs=0;
   const pool={
     query:async(sql,args)=>{
       if(sql.includes('FROM users u')){
@@ -122,6 +122,8 @@ async function denyBeforeDomain(name,account,selected,status,code,verifyIdentity
         assert.deepEqual(args,[config.issuer,'verified-subject']);
         return account?{rowCount:1,rows:[account]}:{rowCount:0,rows:[]};
       }
+      // Issue #136 gap 8b: a refused proof download records the denial, and reads nothing else.
+      if(sql.includes('manual_bank_proof_access_denied')){denialLogs++;return {rowCount:1,rows:[{}]};}
       domainCalls++;throw Error('Unexpected domain query');
     },
     connect:async()=>{domainCalls++;throw Error('Unexpected domain transaction');}
@@ -132,9 +134,11 @@ async function denyBeforeDomain(name,account,selected,status,code,verifyIdentity
       assertError(await app.inject({...route,headers:authHeaders}),status,code,name+' '+route.method+' '+route.url);
     }
     assert.equal(domainCalls,0,name+' must not access the domain');
+    assert.equal(denialLogs,['forbidden','staff_required'].includes(code)?selected.filter(r=>r.method==='GET'&&proofDownloads.includes(r.url)).length:0,name+' logs one denial per refused proof download');
     assert.equal(lookups,status===401?0:selected.length,name+' fresh actor lookup per authenticated request');
   }finally{await app.close()}
 }
+const proofDownloads=['/api/v1/staff/bank-accounts/'+target+'/proof','/api/v1/staff/manual-topups/'+target+'/proof','/api/v1/staff/withdrawals/'+target+'/payout/proof'];
 for(const [role,permissions] of Object.entries({owner,reviewer,operations,finance})){
   const denied=routes.filter(r=>r.permission&&!permissions.includes(r.permission));
   if(denied.length)test(role+' cannot reach other permission domains',()=>denyBeforeDomain(role,staff(permissions),denied,403,'forbidden'));

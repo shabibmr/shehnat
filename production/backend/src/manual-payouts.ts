@@ -4,7 +4,7 @@ import {actor,staff,ApiError,type Verify} from './auth.js';
 import {tx} from './db.js';
 import {decodeEvidence,evidenceStore,type EvidenceStore} from './kyc-evidence.js';
 import {apiErrorResponse} from './admin-read-contracts.js';
-import {sendEvidence,validateBankingReceipt,validateProofReceipt,validateBankingInput} from './bank-accounts.js';
+import {logDeniedProofAccess,sendEvidence,validateBankingReceipt,validateProofReceipt,validateBankingInput} from './bank-accounts.js';
 
 const uuid={type:'string',pattern:'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'};
 const string={type:'string'},boolean={type:'boolean'},integer={type:'integer'},nullableString={type:'string',nullable:true};
@@ -49,8 +49,12 @@ export function registerManualPayouts(app:FastifyInstance,pool:Pool,verify:Verif
  });
 
  app.get<{Params:{id:string}}>(base+'/payout/proof',{schema:{security,params,response:download}},async(req,reply)=>{
-  const a=await finance(req,reply);
-  const v=await call(async c=>(await c.query('SELECT public.withdrawal_payout_proof($1,$2,$3) result',[a.id,req.params.id,req.id])).rows[0].result);
+  const a=await actor(req,pool,verify);
+  const denied=()=>logDeniedProofAccess(pool,a.id,'payout',req.params.id,req.id);
+  try{staff(a,'treasury.manage')}catch(e){if(e instanceof ApiError&&e.statusCode===403)await denied();throw e}
+  reply.header('Cache-Control','no-store');
+  let v;try{v=await call(async c=>(await c.query('SELECT public.withdrawal_payout_proof($1,$2,$3) result',[a.id,req.params.id,req.id])).rows[0].result)}
+  catch(e){if(e instanceof ApiError&&e.statusCode===403)await denied();throw e}
   return sendEvidence(reply,store,v,'payout-proof');
  });
 
