@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shehnat_investor/app.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/features/authentication/domain/repositories/session_repository.dart';
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_bloc.dart';
@@ -31,18 +32,20 @@ class FailingRestoreRegistrationRepo extends RegistrationRepo {
 }
 
 void main() {
-  testWidgets('failed automatic restoration leaves the normal login actions without retry', (tester) async {
+  testWidgets('failed automatic restoration opens the actual app login without retry', (tester) async {
     final repo = FailingRestoreRegistrationRepo();
-    final bloc = AuthBloc(repo)..add(const AuthRestoreRequested());
     addTearDown(repo.changes.close);
-    addTearDown(bloc.close);
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(390, 844);
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(frame(repo, bloc, const LoginPage()));
+    await tester.pumpWidget(ShehnatInvestorApp(sessionRepository: repo));
     await tester.pumpAndSettle();
     expect(repo.restores, 2);
-    expect(bloc.state, isA<AuthSignedOut>());
+    final login = find.byKey(const Key('screen-AUTH-03'));
+    expect(login, findsOneWidget);
+    final context = tester.element(login);
+    expect(context.read<AuthBloc>().state, isA<AuthSignedOut>());
+    expect(GoRouter.of(context).routeInformationProvider.value.uri.path, '/login');
     expect(find.byKey(const Key('login-svg-logo')), findsOneWidget);
     expect(find.byKey(const Key('login-google')).hitTestable(), findsOneWidget);
     expect(find.byKey(const Key('login-create-account')).hitTestable(), findsOneWidget);

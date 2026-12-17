@@ -13,12 +13,17 @@ import 'package:shehnat_investor/screens/shell.dart';
 import 'package:shehnat_investor/session/session.dart';
 
 final class InvestorRouter {
-  InvestorRouter(AuthBloc auth, {AccessState Function()? access}) {
+  InvestorRouter(
+    AuthBloc auth, {
+    AccessState Function()? access,
+    String entryLocation = '/welcome',
+  }) {
     _subscription = auth.stream.listen((_) => _refresh.value++);
     router = createInvestorRouter(
       refresh: _refresh,
       session: () => sessionFromAuth(auth.state),
       access: access,
+      entryLocation: entryLocation,
     );
   }
 
@@ -39,14 +44,16 @@ GoRouter createInvestorRouter({
   required Listenable refresh,
   required Session Function() session,
   AccessState Function()? access,
+  String entryLocation = '/welcome',
 }) => GoRouter(
-  initialLocation: '/welcome',
+  initialLocation: entryLocation,
   refreshListenable: refresh,
   redirect: (context, state) =>
       redirectFor(
         session(),
         state.matchedLocation,
         serverAccess: access != null,
+        entryLocation: entryLocation,
       ) ??
       accessRedirect(access?.call(), state.matchedLocation),
   routes: [
@@ -203,14 +210,15 @@ String? redirectFor(
   Session session,
   String location, {
   bool serverAccess = false,
+  String entryLocation = '/welcome',
 }) {
   final auth =
       location == '/welcome' || location == '/login' || location == '/register';
   if (session.registrationRequired) {
     return location == '/register' ? null : '/register';
   }
-  if (session.restoring) return auth ? null : '/welcome';
-  if (!session.signedIn && !auth) return '/welcome';
+  if (session.restoring) return auth ? null : entryLocation;
+  if (!session.signedIn && !auth) return entryLocation;
   if (session.signedIn && auth) return '/home';
   if (location.startsWith('/profile/equity') && !serverAccess) {
     return '/profile';

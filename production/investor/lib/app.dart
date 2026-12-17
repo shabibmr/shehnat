@@ -95,7 +95,11 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
     _replaceScope(null, null);
     // Update dependencies before notifying the router of a session change.
     _subscription = _auth.stream.listen(_onAuth);
-    _router = InvestorRouter(_auth, access: () => _access.state);
+    _router = InvestorRouter(
+      _auth,
+      access: () => _access.state,
+      entryLocation: _repository is GoogleSessionRepository ? '/login' : '/welcome',
+    );
     _listenAccess();
     _liveSubscription = widget.liveChanges?.listen(
       (account) => _financial.refreshLive(account: account),
