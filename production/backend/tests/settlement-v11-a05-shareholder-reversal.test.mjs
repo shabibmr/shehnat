@@ -8,9 +8,9 @@ const db=process.env.DATABASE_URL,restricted=process.env.RESTRICTED_ONBOARDING_D
 
 // SHS-09: a direct generic reversal of a journal that belongs to a shareholder
 // listing. Everything runs in a transaction that is rolled back; gates end false.
-test('A05 SHS-09 generic reversal of the shareholder Treasury stand-in journal',{skip:!db||!restricted,todo:'SHS-09: required denial needs a guard migration; waiting on a B01 reservation. Today the ledger accepts this reversal.'},async()=>{
+test('A05 SHS-09 generic reversal of the shareholder Treasury stand-in journal',{skip:!db||!restricted},async()=>{
  for(const url of [db,restricted]){const address=new URL(url);assert.ok(['localhost','127.0.0.1','[::1]'].includes(address.hostname));assert.ok(['/shehnat_ci','/adm006_validation'].includes(address.pathname));}
- const owner=new Pool({connectionString:db}),tx=await owner.connect();
+ const owner=new Pool({connectionString:db}),restrictedPool=new Pool({connectionString:restricted}),tx=await owner.connect(),race=await owner.connect(),second=await owner.connect();
  const gates=['finance.shareholder_funding_enabled','finance.internal_funding_enabled','finance.treasury_funding_enabled','trade.shipment_execution_enabled','finance.sale_receipts_enabled','finance.treasury_overrun_enabled','finance.expense_payments_enabled'];
  try{
   const template=await readFile(new URL('./fixtures/restricted-waiver.sql',import.meta.url),'utf8');
@@ -21,6 +21,7 @@ test('A05 SHS-09 generic reversal of the shareholder Treasury stand-in journal',
    .replace(anchor,()=>"'{"+"\"shareholderShareBps\":7500,\"waiverStandInBps\":2000,\"policy\":\"SHEHNAT-FBR-001-v1.1\"}','SHEHNAT-FBR-001-v1.1','approved'");
   await owner.query(fixture);
   const f=(await owner.query('SELECT * FROM public.'+table)).rows[0];assert.ok(f);
+  await assert.rejects(restrictedPool.query('SELECT public.check_v11_shareholder_stand_in_reversal()'),/permission denied/i);
   await tx.query('BEGIN');
   await tx.query("UPDATE public.system_settings SET value='true'::jsonb WHERE key=ANY($1::text[])",[gates.slice(0,5)]);
   const approved=(await tx.query("SELECT public.listing_decide_review($1,$2,2,'approve',NULL) result",[f.checker_id,f.request_id])).rows[0].result;
@@ -44,5 +45,16 @@ test('A05 SHS-09 generic reversal of the shareholder Treasury stand-in journal',
   assert.deepEqual(await orig(),before);
   // Required behaviour: a generic reversal of shareholder funding is refused at commit.
   assert.match(outcome,/^denied:23514:/,'generic reversal of the shareholder stand-in journal must be denied');
- }finally{await tx.query('ROLLBACK').catch(()=>{});tx.release();await owner.end();}
+  // Two independent sessions must both fail closed against the same immutable
+  // contribution identity; the deferred check takes no business locks.
+  const rejectConcurrent=async(client,suffix)=>{
+   await client.query('BEGIN');
+   try{
+    await client.query("SELECT public.ledger_post('generic_reversal',$1,$2::jsonb,$3,NULL,$4,$5)",['shs09-concurrent:'+suffix+':'+randomUUID(),JSON.stringify(negated),before.reference,f.checker_id,jid]);
+    await assert.rejects(client.query('SET CONSTRAINTS ALL IMMEDIATE'),e=>e.code==='23514');
+   }finally{await client.query('ROLLBACK').catch(()=>{});}
+  };
+  await Promise.all([rejectConcurrent(race,'a'),rejectConcurrent(second,'b')]);
+  assert.deepEqual(await orig(),before);
+ }finally{await tx.query('ROLLBACK').catch(()=>{});tx.release();race.release();second.release();await restrictedPool.end();await owner.end();}
 });
