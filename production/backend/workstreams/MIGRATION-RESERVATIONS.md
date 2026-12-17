@@ -2,6 +2,22 @@
 
 Coordinator: B01. Only B01 may update this file after initial creation. No migration IDs are assigned by this planning commit.
 
+## 2026-12-17 — central request processing, additive identity dispositions
+
+Reviewed main `93cf8c11c57db42eedb43f6669c12423ff6aeb92` (171 migration files, highest numbered 225), manual-test `98d1ebb453c611e59ffe7bc505d5dda5611bb623`, all 21 initially open PR write sets (20 open on refresh after #190 merged), 213 retained branch heads (152 unchanged from the recorded 180-ref inventory and 61 refreshed at exact SHAs), and a second read-only Supabase migration receipt listing (183 receipts, no 226–229). Re-enumeration immediately before preparation found no unscanned head. The retained check examined migration directory identities and blobs; historical bootstrap/checksum and full staging upgrade acceptance are not established. See [central request register](B01-REQUEST-REGISTER.md). These are coordination decisions, not deployment or engineering acceptance. Keep the separate owner-approved #195 draft reservation of 228 intact.
+
+| ID | Exclusive disposition | Dependencies / scope | Status |
+|---|---|---|---|
+| 218 | `218_staff_comment_application_binding.sql` on main and staging receipt 20261216060165; prior A05 late-recovery reservation remains suspended and cannot use the occupied ID | No rewrite, renumber or reuse of 218; A05 must submit corrected late-recovery design for a fresh identity after suspension is lifted | CONFLICT — preserve both historical records |
+| 221 | `221_withdrawal_cancellation_and_audit.sql` on main and staging receipt 20261216060168 | A05 shareholder approval is 224, not 221 | Preserve applied |
+| 224, 225 | `224_settlement_v11_shareholder_approval.sql`, `225_shareholder_settlement_uncapped_loss.sql`, staging receipts 20261216060171/172 | A05 SHS-05 must use 224/225 | Preserve applied |
+| 226 | `226_admin_kyc_compliance.sql`, #190, blob `413330ad6f1bbbc290464d26996bbc384626d4a3`, now landed in manual-test | Preserve this identity for ADM-037/038, owner decision 30; no retroactive authorization or main/staging acceptance | LANDED on manual-test, reserve identity against collisions |
+| 227 | `227_adm040_approval_history_pagination.sql`, exclusively Admin/A01 #191, blob `09c75ace6dfea8da228743fd42ffa9bcde83a000`, exact head `95ab117c4df92c7bf0349dc343d0c2a602d2e480` | 049 approval history and existing staff-review capability; integrate after the already-landed manual-test 226 without claiming a semantic dependency; new `staff_approval_history(uuid,uuid,uuid)` and compatibility wrapper `staff_approval_history(uuid,uuid)`; no raw table grants; retain request-bound UUID cursor and precise timestamp ordering; exact schema regeneration and PG17/18 restricted tests | RESERVED — awaiting engineering acceptance |
+| 228 | `228_settlement_v11_shareholder_execution.sql`, A05, separate owner-approved draft [#195](https://github.com/shabibmr/shehnat/pull/195#issuecomment-7791416894) | 201 → 208 → 209 → 217 → 224 → 225 → 228; retain all #195 conditions | Prior grant verified; no duplicate grant |
+| 229 | `229_manual_bank_denied_access_log.sql`, exclusive A03/#199 identity, candidate blob `57348797ca5d7f31196614a50095946d1c059647` | Existing manual top-up, bank-account and withdrawal-payout proof producers and document_access_logs; after 225 on main. No dependency on 226–228. Exact producer migration order and effective ACL must be confirmed on corrected head. Number only: proposed SECURITY DEFINER `manual_bank_proof_access_denied(uuid,text,uuid,text)` and grant are NOT accepted; correct denial attribution, replay, audit error behavior and capability before approval | RESERVED — contract rejected as submitted; awaiting corrected design |
+
+No additional identity is allocated to quantity disclosure, legal administration or Buyer/Supplier review until exact proposed SQL signatures, producers, dependencies, privileges and affected contracts are reviewed. Neither the legacy ledger nor a candidate file may override the applied history or #195's 228 reservation.
+
 ## Known active reservations (refresh before allocation)
 
 | PR | Migration IDs | Status |
