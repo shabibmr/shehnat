@@ -4,6 +4,7 @@ import 'package:shehnat_investor/models/records.dart';
 import 'package:shehnat_investor/session/token_store.dart';
 
 import '../../domain/repositories/session_repository.dart';
+import '../restore_failure.dart';
 
 /// Validates registered customer sessions against the server before persistence.
 /// Provider sign-in, token refresh and new-account registration are separate.
@@ -26,10 +27,18 @@ final class ApiSessionRepository implements SessionRepository {
       return await _validate(token.trim());
     } on ApiException catch (error) {
       // A definitive denial is not a session. Preserve credentials on
-      // transient network/server failures so the user can retry restoration.
+      // temporary failures for one automatic revalidation attempt.
       if (error.status == 401 || error.status == 403) {
         await signOut();
         return null;
+      }
+      if (isTransientRestoreTransportFailure(error)) {
+        throw const TransientSessionRestoreFailure();
+      }
+      rethrow;
+    } catch (error) {
+      if (isTransientRestoreTransportFailure(error)) {
+        throw const TransientSessionRestoreFailure();
       }
       rethrow;
     }

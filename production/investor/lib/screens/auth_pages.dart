@@ -33,9 +33,11 @@ class AuthEntryCapabilities {
 }
 
 class _SessionNotice extends StatelessWidget {
-  const _SessionNotice(this.state,this.errorKey);
+  const _SessionNotice(this.state,this.errorKey,
+    {this.allowSessionRetry = true});
   final AuthState state;
   final String errorKey;
+  final bool allowSessionRetry;
   @override
   Widget build(BuildContext context) {
     final copy=InvestorStrings.of(context);
@@ -43,7 +45,8 @@ class _SessionNotice extends StatelessWidget {
     if(current is AuthFailure) {
       return ShehnatPanel(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         Semantics(liveRegion:true,child:Text(current.message,key:Key(errorKey))),
-        ScreenButton(label:current.logoutPending?copy.retrySignOut:copy.retrySession,
+        if (current.logoutPending || allowSessionRetry)
+          ScreenButton(label:current.logoutPending?copy.retrySignOut:copy.retrySession,
           onPressed:()=>context.read<AuthBloc>().add(current.logoutPending
             ?const AuthSignOutRequested():const AuthRestoreRequested())),
       ]));
@@ -346,7 +349,7 @@ class WelcomePage extends StatelessWidget {
         ShehnatSectionHeader(title: copy.welcomeTitle),
         Text(copy.secureSignIn, style: text.bodySmall),
         const SizedBox(height: 8),
-        _SessionNotice(state, 'welcome-auth-error'),
+        _SessionNotice(state, 'welcome-auth-error', allowSessionRetry: false),
         if (methods.google) ScreenButton(label: copy.continueWithGoogle,
           onPressed: locked ? null : () => context.read<AuthBloc>().add(const AuthGoogleRequested())),
         if (methods.development) ScreenButton(label: copy.authDevelopmentEntry,
@@ -428,7 +431,7 @@ class _LoginPageState extends State<LoginPage> {
       actions: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _SessionNotice(state, 'login-auth-error'),
+          _SessionNotice(state, 'login-auth-error', allowSessionRetry: false),
           if (methods.google)
             OutlinedButton(
               key: const Key('login-google'),

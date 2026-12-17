@@ -22,7 +22,59 @@ Widget frame(SessionRepository repo, AuthBloc bloc, Widget page, {bool mint = fa
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
           child: Directionality(textDirection: direction, child: page))))));
 
+class FailingRestoreRegistrationRepo extends RegistrationRepo {
+  @override
+  Future<SessionAccount?> restore() async {
+    restores++;
+    throw const TransientSessionRestoreFailure();
+  }
+}
+
 void main() {
+  testWidgets('failed automatic restoration leaves the normal login actions without retry', (tester) async {
+    final repo = FailingRestoreRegistrationRepo();
+    final bloc = AuthBloc(repo)..add(const AuthRestoreRequested());
+    addTearDown(repo.changes.close);
+    addTearDown(bloc.close);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(frame(repo, bloc, const LoginPage()));
+    await tester.pumpAndSettle();
+    expect(repo.restores, 2);
+    expect(bloc.state, isA<AuthSignedOut>());
+    expect(find.byKey(const Key('login-svg-logo')), findsOneWidget);
+    expect(find.byKey(const Key('login-google')).hitTestable(), findsOneWidget);
+    expect(find.byKey(const Key('login-create-account')).hitTestable(), findsOneWidget);
+    expect(find.text(const InvestorStrings().retrySession), findsNothing);
+    expect(find.text(const InvestorStrings().retrySignOut), findsNothing);
+    expect(find.byKey(const Key('login-auth-error')), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('interactive sign-in errors retain a message but no retry session action', (tester) async {
+    final repo = RegistrationRepo()..uid = null;
+    final bloc = AuthBloc(repo)..add(const AuthRestoreRequested());
+    addTearDown(repo.changes.close);
+    addTearDown(bloc.close);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(frame(repo, bloc, const LoginPage()));
+    await tester.pumpAndSettle();
+    repo.failure = StateError('private provider error');
+    await tester.tap(find.byKey(const Key('login-google')));
+    await tester.pumpAndSettle();
+    expect(bloc.state, isA<AuthFailure>());
+    expect(find.byKey(const Key('login-auth-error')), findsOneWidget);
+    expect(find.text('private provider error'), findsNothing);
+    expect(find.text(const InvestorStrings().retrySession), findsNothing);
+    expect(tester.widget<OutlinedButton>(find.byKey(const Key('login-google'))).onPressed, isNotNull);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   test('unconfigured and non-Google capabilities never advertise unsupported methods', () {
     final unconfigured = AuthEntryCapabilities.forRepository(
       const UnconfiguredSessionRepository(), allowDevelopment: true);
