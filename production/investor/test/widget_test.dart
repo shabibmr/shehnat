@@ -86,6 +86,7 @@ void main() {
 
     await _openTab(tester, 'Portfolio');
     expect(find.byKey(const Key('screen-INV-01')), findsOneWidget);
+    await reveal(tester, find.text('View contribution'));
     await tester.tap(find.text('View contribution'));
     await _settle(tester);
     expect(find.byKey(const Key('screen-INV-03')), findsOneWidget);
@@ -133,6 +134,14 @@ void main() {
     await tester.tap(find.text('Equity dashboard'));
     await _settle(tester);
     expect(find.byKey(const Key('screen-EQ-01')), findsOneWidget);
+    expect(find.text('No posted shareholder distributions'), findsOneWidget);
+    await tester.tap(find.text('Capital balance and history'));
+    await _settle(tester);
+    expect(find.byKey(const Key('screen-EQ-04')), findsOneWidget);
+    expect(find.text('Recorded capital balance: \$7500.00'), findsOneWidget);
+    expect(find.text('-\$2500.00'), findsOneWidget);
+    await tester.pageBack();
+    await _settle(tester);
     await tester.tap(find.text('Posted treasury distributions'));
     await _settle(tester);
     expect(find.byKey(const Key('screen-EQ-07')), findsOneWidget);

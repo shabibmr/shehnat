@@ -3,6 +3,7 @@ import type {Pool} from 'pg';
 import {actor,ApiError,type Verify} from './auth.js';
 import {tx} from './db.js';
 import {apiErrorResponse} from './admin-read-contracts.js';
+import {projectStaffNotificationInbox,projectNotificationRead} from './notifications.js';
 const string={type:'string'},nullableString={type:'string',nullable:true};
 const uuid={type:'string',pattern:'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'};
 const date={type:'string',format:'date-time',maxLength:40};
@@ -16,7 +17,7 @@ const inbox=response({items:{type:'array',items:object({id:uuid,created_at:strin
 const marker=response({id:uuid,readAt:string});
 interface AuditQuery{action?:string;entityType?:string;entityId?:string;from?:string;to?:string;beforeAt?:string;beforeId?:string;limit?:string}
 function mapError(e:unknown):never{
- const code=(e as {code?:string}).code;
+ const code=(e as {code?:string}|null)?.code;
  if(code==='42501')throw new ApiError(403,'forbidden');if(code==='P0002')throw new ApiError(404,'not_found');
  if(code==='54000')throw new ApiError(422,'audit_export_too_large');
  if(code==='22023'||code==='22007'||code==='22008')throw new ApiError(400,'invalid_request');throw e;
@@ -33,10 +34,10 @@ export function registerAdminAuditInbox(app:FastifyInstance,pool:Pool,verify:Ver
  });
  app.get<{Querystring:{before?:string;unread?:string}}>('/api/v1/staff/notifications',{schema:{security,response:inbox,querystring:object({before:uuid,unread:{type:'string',enum:['true','false']}},[])}},async(req,reply)=>{
   const a=await actor(req,pool,verify);if(a.account_type!=='staff')throw new ApiError(403,'staff_required');reply.header('Cache-Control','no-store');
-  try{return (await pool.query('SELECT public.staff_notification_inbox($1,$2,$3) result',[a.id,req.query.before??null,req.query.unread==='true'])).rows[0].result;}catch(e){return mapError(e);}
+  try{const {rows}=await pool.query('SELECT public.staff_notification_inbox($1,$2,$3) result',[a.id,req.query.before??null,req.query.unread==='true']);if(rows.length!==1)throw new ApiError(503,'notification_inbox_unavailable');return projectStaffNotificationInbox(rows[0].result,req.query.before,req.query.unread==='true');}catch(e){return mapError(e);}
  });
  app.post<{Params:{id:string}}>('/api/v1/staff/notifications/:id/read',{schema:{security,response:marker,params:object({id:uuid})}},async(req,reply)=>{
   const a=await actor(req,pool,verify);if(a.account_type!=='staff')throw new ApiError(403,'staff_required');reply.header('Cache-Control','no-store');
-  try{return await tx(pool,async c=>(await c.query('SELECT public.staff_notification_read($1,$2) result',[a.id,req.params.id])).rows[0].result);}catch(e){return mapError(e);}
+  try{return await tx(pool,async c=>{const {rows}=await c.query('SELECT public.staff_notification_read($1,$2) result',[a.id,req.params.id]);if(rows.length!==1)throw new ApiError(503,'notification_inbox_unavailable');return projectNotificationRead(rows[0].result,req.params.id);});}catch(e){return mapError(e);}
  });
 }

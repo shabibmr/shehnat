@@ -1,6 +1,10 @@
+import 'package:shehnat_ui/shehnat_ui.dart';
+import 'package:shehnat_investor/widgets/investor_feedback.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_investor/api/api_client.dart';
+import 'package:shehnat_investor/l10n/investor_strings.dart';
+import 'package:shehnat_investor/l10n/instant_format.dart';
 import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_bloc.dart';
 import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_event.dart';
 import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_state.dart';
@@ -72,26 +76,28 @@ class LegalConsentHistoryView extends StatelessWidget {
     create:(_)=>ReadBloc<LegalConsentHistory>(()=>LegalConsentHistory.load(api),loadMore:(history)=>history.more(api))
       ..add(const ReadRequested()),
     child:BlocBuilder<ReadBloc<LegalConsentHistory>,ReadState<LegalConsentHistory>>(
-      builder:(context,state)=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-        Text('Accepted legal document history',style:Theme.of(context).textTheme.titleLarge),
-        const Text('Acceptance receipts identify the exact revision. Historical document text is not available here.'),
+      builder:(context,state){
+        final copy=InvestorStrings.of(context);
+        return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        ShehnatHeading(copy.consentHistoryTitle),
+        Text(copy.consentHistoryScope),
         switch(state){
-          ReadLoading<LegalConsentHistory>()=>const LinearProgressIndicator(),
-          ReadFailed<LegalConsentHistory>()=>const Text('Unable to load consent history.'),
+          ReadLoading<LegalConsentHistory>()=>const InvestorLoading(),
+          ReadFailed<LegalConsentHistory>()=>InvestorNotice(message:copy.consentHistoryFailed),
           ReadReady<LegalConsentHistory>(:final value,:final loadingMore,:final pageError)=>Column(
             crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-              if(value.items.isEmpty)const Text('No recorded acceptance receipts.'),
+              if(value.items.isEmpty)Text(copy.consentHistoryEmpty),
               for(final receipt in value.items)
-                ExpansionTile(title:Text('${receipt.code} — revision ${receipt.revision}'),
-                  subtitle:Text('Accepted ${receipt.acceptedAt.toUtc().toIso8601String()} UTC'),
-                  children:[SelectableText('Document ID: ${receipt.documentId}\nReceipt ID: ${receipt.id}\nLocale: ${receipt.locale}\nContent hash: ${receipt.contentHash}')]),
-              if(pageError!=null)const Text('Unable to load more receipts. Retry or refresh.'),
-              if(loadingMore)const LinearProgressIndicator(),
-              if(value.nextBefore!=null)TextButton(onPressed:loadingMore?null:()=>context.read<ReadBloc<LegalConsentHistory>>().add(const ReadMoreRequested()),child:const Text('Load more acceptance receipts')),
+                ExpansionTile(title:Text(copy.consentReceiptTitle(receipt.code,'${receipt.revision}')),
+                  subtitle:Text(copy.consentAccepted(formatUtcInstant(context,receipt.acceptedAt))),
+                  children:[SelectableText(InvestorStrings.of(context).consentReceiptDetails(receipt.documentId, receipt.id, receipt.locale, receipt.contentHash))]),
+              if(pageError!=null)InvestorNotice(message:copy.consentHistoryMoreFailed),
+              if(loadingMore)const InvestorLoading(more:true,showLabel:false),
+              if(value.nextBefore!=null)TextButton(onPressed:loadingMore?null:()=>context.read<ReadBloc<LegalConsentHistory>>().add(const ReadMoreRequested()),child:Text(copy.consentHistoryLoadMore)),
             ]),
         },
-        TextButton(onPressed:()=>context.read<ReadBloc<LegalConsentHistory>>().add(const ReadRequested()),child:const Text('Refresh consent history')),
-      ]),
+        TextButton(onPressed:()=>context.read<ReadBloc<LegalConsentHistory>>().add(const ReadRequested()),child:Text(copy.consentHistoryRefresh)),
+      ]);},
     ),
   );
 }

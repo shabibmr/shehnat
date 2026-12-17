@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/participation/data.dart';
@@ -80,7 +81,7 @@ final class ParticipationBloc
 
     final commandScope = (data.account.id, listingId);
     if (!_activeCommands.add(commandScope)) {
-      emit(ParticipationDraft(reviewAmount:current.reviewAmount,review:current.review,pending:current.pending,error:'Another contribution request is being resolved. Refresh before retrying.'));
+      emit(ParticipationDraft(reviewAmount:current.reviewAmount,review:current.review,pending:current.pending,error:InvestorStrings().anotherContributionRequestIsBeing));
       return;
     }
     try {
@@ -89,11 +90,11 @@ final class ParticipationBloc
         await _confirmLocked(data,current,emit);
       });
       if (!acquired && !emit.isDone && !_closing && _sessionIsCurrent()) {
-        emit(ParticipationDraft(reviewAmount:current.reviewAmount,review:current.review,pending:current.pending,error:'Another tab is resolving this contribution. Refresh before retrying.'));
+        emit(ParticipationDraft(reviewAmount:current.reviewAmount,review:current.review,pending:current.pending,error:InvestorStrings().anotherTabIsResolvingThis));
       }
     } catch (_) {
       if (!emit.isDone && !_closing && _sessionIsCurrent()) {
-        emit(ParticipationDraft(reviewAmount:current.reviewAmount,review:current.review,pending:current.pending,error:'Unable to safely lock this contribution. Refresh or use a supported secure browser.'));
+        emit(ParticipationDraft(reviewAmount:current.reviewAmount,review:current.review,pending:current.pending,error:InvestorStrings().unableToSafelyLockThis));
       }
     } finally {
       _activeCommands.remove(commandScope);
@@ -113,7 +114,7 @@ final class ParticipationBloc
     if (amount == null) return;
     final existing = current.pending ?? data.pending;
     if (existing==null && (current.review==null || current.review!=data.detail.review)) {
-      emit(const ParticipationDraft(error:'Approved terms changed. Review the contribution again.'));
+      emit(ParticipationDraft(error:InvestorStrings().approvedTermsChangedReviewThe));
       return;
     }
     final intent = existing ?? PendingContribution(amountCents: amount, key: newContributionKey(),review:current.review);
@@ -128,7 +129,7 @@ final class ParticipationBloc
       final saved = await _store.read(data.account.id, listingId);
       savedBeforeDispatch = saved != null;
       if (existing != null && saved == null) {
-        emit(const ParticipationDraft(error:'The saved request is no longer present. Refresh before making another contribution.'));
+        emit(ParticipationDraft(error:InvestorStrings().theSavedRequestIsNo));
         return;
       }
       if (saved != null &&
@@ -136,7 +137,7 @@ final class ParticipationBloc
         emit(ParticipationDraft(
           pending: saved,
           reviewAmount: saved.amountCents,
-          error: 'An existing contribution must be reviewed before retrying.',
+          error: InvestorStrings().anExistingContributionMustBe,
         ));
         return;
       }
@@ -149,7 +150,7 @@ final class ParticipationBloc
           emit(ParticipationDraft(
             reviewAmount: amount,
             review: intent.review,
-            error: 'Review the current funding limits before confirming.',
+            error: InvestorStrings().reviewTheCurrentFundingLimits,
           ));
           return;
         }
@@ -161,7 +162,7 @@ final class ParticipationBloc
       retained = intent;
       if (emit.isDone || _closing || !_sessionIsCurrent()) return;
       if (!_canDispatch()) {
-        emit(ParticipationDraft(reviewAmount:amount,pending:intent,error:'Verification or permissions changed. Refresh access before retrying.'));
+        emit(ParticipationDraft(reviewAmount:amount,pending:intent,error:InvestorStrings().verificationOrPermissionsChangedRefresh));
         return;
       }
       dispatched = true;

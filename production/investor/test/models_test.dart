@@ -143,6 +143,26 @@ void main() {
     expect(page.nextCursor, isNull);
   });
 
+  test('wallet rejects unsupported currency and negative balances or holds', () {
+    final valid = <String, dynamic>{
+      'currency': 'USD',
+      'walletBalanceCents': '9007199254740993',
+      'withdrawalHoldCents': '100',
+      'complianceHoldCents': '0',
+      'withdrawalRestricted': false,
+      'financialExecutionEnabled': false,
+    };
+    expect(WalletSnapshot.fromJson(valid).walletBalanceCents, '9007199254740993');
+    expect(() => WalletSnapshot.fromJson({...valid, 'currency': 'EUR'}),
+        throwsFormatException);
+    for (final field in ['walletBalanceCents', 'withdrawalHoldCents', 'complianceHoldCents']) {
+      expect(() => WalletSnapshot.fromJson({...valid, field: '-1'}),
+          throwsFormatException, reason: field);
+    }
+    expect(WalletSnapshot.fromJson({...valid, 'walletBalanceCents': '0'})
+        .walletBalanceCents, '0');
+  });
+
   test('rejects a cent amount sent as a JSON number', () {
     expect(
       () => WalletSnapshot.fromJson({

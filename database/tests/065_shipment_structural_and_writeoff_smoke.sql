@@ -8,6 +8,7 @@ DECLARE
  listing_id_v uuid; version_id_v uuid; shipment_id_v uuid; workflow_id_v uuid; step_id_v uuid; subject_id_v uuid; request_id_v uuid;
  manager_wallet uuid; investor_wallet uuid; other_wallet uuid; external_id uuid; escrow_id uuid;
  result jsonb; replay jsonb; denied boolean; n int; stage_id_v uuid;
+ scope_doc uuid; scope_key uuid; scope_step uuid; scope_result jsonb; scope_run integer; scope_plan integer; scope_storage text;
  finance_user uuid; proof uuid; incident_proof uuid; step2 uuid; step4 uuid; step5 uuid; added uuid; cid uuid; incident uuid; exp uuid; run_v integer; prior_cash bigint; prior_journals bigint; restricted_id uuid; resale_incident uuid; resale_doc uuid;
 BEGIN
  SELECT id INTO origin FROM countries WHERE iso2='IN';
@@ -94,6 +95,31 @@ BEGIN
  PERFORM amendment_decide(staff_id,cid,1,'approve','Review cost');
  PERFORM amendment_decide(finance_user,cid,2,'finance_approve','Approve effective cost only');
  IF (SELECT effective_cost_cents FROM shipment_effective_steps WHERE id=step5)<>2000 OR (SELECT planned_cost_cents FROM shipment_steps WHERE id=step5)<>0 THEN RAISE EXCEPTION 'cost overlay failed'; END IF;
+ -- Current role and party eligibility, not UUID shape or broad staff access.
+ IF NOT amendment_assignee_valid(shipment_id_v,'manager',manager_user)
+    OR amendment_assignee_valid(shipment_id_v,'manager',investor_user)
+    OR amendment_assignee_valid(shipment_id_v,'operations',manager_user)
+    OR amendment_assignee_valid(shipment_id_v,'operations',finance_user)
+    OR NOT amendment_assignee_valid(shipment_id_v,'operations',staff_id) THEN RAISE EXCEPTION 'assignee eligibility matrix mismatch'; END IF;
+ scope_result:=ops_step_assignees(staff_id,shipment_id_v,step2,2,0,NULL,1);
+ IF scope_result->>'ownerKind'<>'manager' OR jsonb_array_length(scope_result->'items')<>1 OR scope_result->'items'->0->>'id'<>manager_user::text OR scope_result->>'hasMore'<>'false' OR (scope_result->'items'->0 ? 'email') THEN RAISE EXCEPTION 'manager assignee discovery mismatch'; END IF;
+ scope_result:=ops_step_assignees(staff_id,shipment_id_v,added,2,0,NULL,100);
+ IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(scope_result->'items') x WHERE x->>'id'=staff_id::text)
+    OR EXISTS(SELECT 1 FROM jsonb_array_elements(scope_result->'items') x WHERE x->>'id' IN (finance_user::text,manager_user::text,investor_user::text) OR x ? 'email')
+ THEN RAISE EXCEPTION 'operations assignee discovery mismatch'; END IF;
+ denied:=false; BEGIN PERFORM ops_step_assignees(finance_user,shipment_id_v,step2,2,0,NULL,100); EXCEPTION WHEN insufficient_privilege THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'finance-only assignee discovery accepted'; END IF;
+ denied:=false; BEGIN PERFORM ops_step_assignees(manager_user,shipment_id_v,step2,2,0,NULL,100); EXCEPTION WHEN insufficient_privilege THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'customer staff-assignee discovery accepted'; END IF;
+ denied:=false; BEGIN PERFORM ops_step_assignees(staff_id,shipment_id_v,step2,1,0,NULL,100); EXCEPTION WHEN serialization_failure THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'stale assignee discovery accepted'; END IF;
+ denied:=false; BEGIN PERFORM ops_step_evidence(staff_id,shipment_id_v,added,2,0,NULL,100); EXCEPTION WHEN serialization_failure THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'pending Step evidence discovery accepted'; END IF;
+ IF has_table_privilege('shehnat_api_trade','public.shipment_step_evidence_uploads','SELECT,INSERT,UPDATE,DELETE,TRUNCATE') OR has_function_privilege('shehnat_api_trade','public.ops_step_context(uuid,uuid,uuid,integer,integer,text)','EXECUTE') THEN RAISE EXCEPTION 'raw Step evidence capability exposed'; END IF;
+ denied:=false; BEGIN PERFORM amendment_propose(finance_user,shipment_id_v,step2,2,0,'assigned_user',to_jsonb(manager_user),'Unauthorized maker',proof,'finance-maker'); EXCEPTION WHEN insufficient_privilege THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'finance-only amendment maker accepted'; END IF;
+ denied:=false; BEGIN PERFORM amendment_propose(manager_user,shipment_id_v,step2,2,0,'assigned_user',to_jsonb(investor_user),'Wrong party',proof,'wrong-assignee'); EXCEPTION WHEN check_violation THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'unrelated investor assignment accepted'; END IF;
  result:=amendment_propose(manager_user,shipment_id_v,step2,2,0,'assigned_user',to_jsonb(manager_user),'Assign manager explicitly',proof,'assign-user');
  PERFORM amendment_decide(staff_id,(result->>'id')::uuid,1,'approve','Review assignee');
  IF (SELECT effective_owner_user_id FROM shipment_effective_steps WHERE id=step2) IS DISTINCT FROM manager_user OR (SELECT owner_user_id FROM shipment_steps WHERE id=step2) IS NOT NULL THEN RAISE EXCEPTION 'assignment overlay failed'; END IF;
@@ -133,6 +159,14 @@ BEGIN
  UPDATE system_settings SET value='true'::jsonb WHERE key='trade.shipment_execution_enabled';
  result:=shipment_execute(staff_id,shipment_id_v,NULL,0,'activate','[]');
  IF result->>'version'<>'1' THEN RAISE EXCEPTION 'activation failed'; END IF;
+ -- The synthetic fully funded, activated shipment must still deny unrelated
+ -- investors and finance-only staff before any execution state is changed.
+ SELECT id INTO step_id_v FROM shipment_steps WHERE shipment_id=shipment_id_v AND sequence_no=1;
+ denied:=false; BEGIN PERFORM shipment_execute(investor_user,shipment_id_v,step_id_v,1,'start','[]'); EXCEPTION WHEN insufficient_privilege THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'investor transition accepted'; END IF;
+ denied:=false; BEGIN PERFORM shipment_execute(finance_user,shipment_id_v,step_id_v,1,'start','[]'); EXCEPTION WHEN insufficient_privilege THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'finance-only transition accepted'; END IF;
+ IF (SELECT version FROM shipment_execution_runs WHERE shipment_id=shipment_id_v)<>1 OR (SELECT status FROM shipment_steps WHERE id=step_id_v)<>'pending' THEN RAISE EXCEPTION 'unauthorized transition changed shipment'; END IF;
  SELECT id INTO step_id_v FROM shipment_steps WHERE shipment_id=shipment_id_v AND sequence_no=2;
  denied:=false; BEGIN PERFORM shipment_execute(manager_user,shipment_id_v,step_id_v,1,'start','[]'); EXCEPTION WHEN raise_exception THEN denied:=true; END;
  IF NOT denied THEN RAISE EXCEPTION 'out of sequence accepted'; END IF;
@@ -162,6 +196,47 @@ BEGIN
  replay:=expense_decide(staff_id,subject_id_v,2,'pay','Synthetic payment','test-ref');
  IF replay->>'replayed'<>'true' OR replay->>'journalId'<>result->>'journalId' THEN RAISE EXCEPTION 'payment replay failed'; END IF;
 
+ -- Roll back this isolated Step evidence exercise, preserving the original
+ -- structural removal, takeover and financial test.
+ BEGIN
+  SELECT public.shipment_plan_revision(shipment_id_v) INTO scope_plan;
+  FOR n IN 2..4 LOOP
+   SELECT id INTO scope_step FROM shipment_steps WHERE shipment_id=shipment_id_v AND sequence_no=n;
+   SELECT version INTO scope_run FROM shipment_execution_runs WHERE shipment_id=shipment_id_v;
+   PERFORM shipment_execute(manager_user,shipment_id_v,scope_step,scope_run,'start','[]');
+   SELECT version INTO scope_run FROM shipment_execution_runs WHERE shipment_id=shipment_id_v;
+   PERFORM shipment_execute(manager_user,shipment_id_v,scope_step,scope_run,'complete','[]');
+  END LOOP;
+  SELECT version INTO scope_run FROM shipment_execution_runs WHERE shipment_id=shipment_id_v;
+  PERFORM shipment_execute(staff_id,shipment_id_v,added,scope_run,'start','[]');
+  SELECT version INTO scope_run FROM shipment_execution_runs WHERE shipment_id=shipment_id_v;
+  scope_result:=ops_step_evidence(staff_id,shipment_id_v,added,scope_plan,scope_run,NULL,10);
+  IF scope_result->'requirements' IS DISTINCT FROM jsonb_build_array(jsonb_build_object('documentType','inspection_report','required',true)) OR jsonb_array_length(scope_result->'items')<>0 THEN RAISE EXCEPTION 'initial Step evidence projection mismatch'; END IF;
+  scope_key:=uuidv7(); scope_storage:=replace(gen_random_uuid()::text||gen_random_uuid()::text,'-','');
+  denied:=false; BEGIN PERFORM ops_step_evidence_upload(finance_user,shipment_id_v,added,scope_plan,scope_run,'inspection_report',scope_key,'inspection.pdf','application/pdf',10,repeat('a',64),scope_storage,'test'); EXCEPTION WHEN insufficient_privilege THEN denied:=true; END;
+  IF NOT denied THEN RAISE EXCEPTION 'finance-only Step upload accepted'; END IF;
+  denied:=false; BEGIN PERFORM ops_step_evidence_upload(staff_id,shipment_id_v,added,scope_plan,scope_run,'photo_id',scope_key,'inspection.pdf','application/pdf',10,repeat('a',64),scope_storage,'test'); EXCEPTION WHEN check_violation THEN denied:=true; END;
+  IF NOT denied THEN RAISE EXCEPTION 'unrequired Step upload type accepted'; END IF;
+  denied:=false; BEGIN PERFORM ops_step_evidence_upload(staff_id,shipment_id_v,added,scope_plan,scope_run-1,'inspection_report',scope_key,'inspection.pdf','application/pdf',10,repeat('a',64),scope_storage,'test'); EXCEPTION WHEN serialization_failure THEN denied:=true; END;
+  IF NOT denied THEN RAISE EXCEPTION 'stale Step upload accepted'; END IF;
+  scope_result:=ops_step_evidence_upload(staff_id,shipment_id_v,added,scope_plan,scope_run,'inspection_report',scope_key,'inspection.pdf','application/pdf',10,repeat('a',64),scope_storage,'test');
+  scope_doc:=(scope_result->>'documentVersionId')::uuid;
+  IF scope_result->>'scanStatus'<>'clean' OR scope_result->>'replayed'<>'false' OR scope_result->>'stepId'<>added::text THEN RAISE EXCEPTION 'Step upload receipt mismatch'; END IF;
+  replay:=ops_step_evidence_upload(staff_id,shipment_id_v,added,scope_plan,scope_run,'inspection_report',scope_key,'inspection.pdf','application/pdf',10,repeat('a',64),scope_storage,'test');
+  IF replay->>'documentVersionId'<>scope_doc::text OR replay->>'replayed'<>'true' THEN RAISE EXCEPTION 'Step evidence replay mismatch'; END IF;
+  denied:=false; BEGIN PERFORM ops_step_evidence_upload(staff_id,shipment_id_v,added,scope_plan,scope_run,'inspection_report',scope_key,'changed.pdf','application/pdf',10,repeat('a',64),scope_storage,'test'); EXCEPTION WHEN serialization_failure THEN denied:=true; END;
+  IF NOT denied THEN RAISE EXCEPTION 'changed Step upload replay accepted'; END IF;
+  scope_result:=ops_step_evidence(staff_id,shipment_id_v,added,scope_plan,scope_run,NULL,10);
+  IF jsonb_array_length(scope_result->'items')<>1 OR scope_result->'items'->0->>'documentVersionId'<>scope_doc::text OR (scope_result->'items'->0 ? 'storageKey') OR (scope_result->'items'->0 ? 'sha256') THEN RAISE EXCEPTION 'Step evidence discovery scope mismatch'; END IF;
+  IF NOT EXISTS(SELECT 1 FROM document_versions v JOIN documents d ON d.id=v.document_id WHERE v.id=scope_doc AND d.document_type='shipment_step_evidence') OR expense_evidence_valid(scope_doc,manager_party) THEN RAISE EXCEPTION 'Step proof crossed evidence purpose'; END IF;
+  IF (SELECT version FROM shipment_execution_runs WHERE shipment_id=shipment_id_v)<>scope_run OR EXISTS(SELECT 1 FROM shipment_execution_evidence WHERE step_id=added) THEN RAISE EXCEPTION 'upload changed execution'; END IF;
+  denied:=false; BEGIN PERFORM shipment_execute(staff_id,shipment_id_v,added,scope_run,'complete',jsonb_build_array(jsonb_build_object('documentType','inspection_report','documentVersionId',proof))); EXCEPTION WHEN raise_exception THEN denied:=true; END;
+  IF NOT denied THEN RAISE EXCEPTION 'amendment proof substituted for Step proof'; END IF;
+  PERFORM shipment_execute(staff_id,shipment_id_v,added,scope_run,'complete',jsonb_build_array(jsonb_build_object('documentType','inspection_report','documentVersionId',scope_doc)));
+  IF NOT EXISTS(SELECT 1 FROM shipment_execution_evidence WHERE step_id=added AND document_version_id=scope_doc) THEN RAISE EXCEPTION 'Step evidence completion link missing'; END IF;
+  RAISE EXCEPTION USING ERRCODE='PZ001',MESSAGE='rollback isolated Step evidence fixture';
+ EXCEPTION WHEN SQLSTATE 'PZ001' THEN NULL;
+ END;
  SELECT version INTO run_v FROM shipment_execution_runs WHERE shipment_id=shipment_id_v;
  result:=amendment_propose(manager_user,shipment_id_v,added,3,run_v,'remove','null','Remove unused added step',proof,'remove-added');
  cid:=(result->>'id')::uuid;

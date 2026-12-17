@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shehnat_investor/api/api_client.dart';
@@ -35,6 +36,10 @@ class WithdrawalOptions {
   final String maxAmountCents;
   final List<VerifiedBank> banks;
   final String? nextBankCursor;
+  VerifiedBank? get preferredBank {
+    final defaults=banks.where((b)=>b.isDefault==true);
+    return defaults.length==1?defaults.single:null;
+  }
   WithdrawalOptions append(WithdrawalOptions page){
     final after=nextBankCursor;
     if(after==null||page.banks.any((b)=>b.id.compareTo(after)<=0)){
@@ -50,9 +55,34 @@ class WithdrawalRecord {
     : id=reqString(json,'id'), amountCents=reqCents(json,'amount_cents'),
       status=reqString(json,'status'), holdStatus=reqString(json,'hold_status'),
       bankName=optString(json,'bank_name_snapshot'),
-      lastFour=optString(json,'bank_last_four_snapshot'), createdAt=reqString(json,'created_at');
+      lastFour=optString(json,'bank_last_four_snapshot'), createdAt=reqString(json,'created_at'),
+      payoutJournalId=optString(json,'payout_journal_id'),
+      payoutSentOn=optString(json,'payout_sent_on'),
+      payoutConfirmedAt=optString(json,'payout_confirmed_at') {
+    if (payoutJournalId != null || payoutSentOn != null || payoutConfirmedAt != null) {
+      if (status != 'paid' || holdStatus != 'consumed' ||
+          payoutJournalId == null || !_journalId.hasMatch(payoutJournalId!) ||
+          payoutSentOn == null || !_day.hasMatch(payoutSentOn!) ||
+          DateTime.tryParse(payoutSentOn!) == null ||
+          payoutConfirmedAt == null || DateTime.tryParse(payoutConfirmedAt!) == null) {
+        throw const FormatException('Invalid payout confirmation');
+      }
+    }
+  }
+  static final _journalId=RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
+  static final _day=RegExp(r'^\d{4}-\d{2}-\d{2}$');
   final String id,amountCents,status,holdStatus,createdAt;
-  final String? bankName,lastFour;
+  final String? bankName,lastFour,payoutJournalId,payoutSentOn,payoutConfirmedAt;
+  String get statusExplanation => switch ((status,holdStatus)) {
+    ('pending','held') || ('review','held') => const InvestorStrings().awaitingApprovalFundsAreHeld,
+    ('approved','held') => const InvestorStrings().approvedForPayoutFundsRemain,
+    ('processing','held') => const InvestorStrings().payoutProcessingIsRecordedFunds,
+    ('paid','consumed') => payoutJournalId == null ? const InvestorStrings().payoutRecordedAsPaidNo : const InvestorStrings().payoutConfirmedByTheServer,
+    ('failed','released') => const InvestorStrings().payoutFailureConfirmedTheWithdrawal,
+    ('rejected','released') => const InvestorStrings().requestRejectedTheWithdrawalHold,
+    ('cancelled','released') => const InvestorStrings().requestCancelledTheWithdrawalHold,
+    _ => const InvestorStrings().theRecordedStatusAndHold,
+  };
 }
 
 class WithdrawalHistory {
@@ -138,7 +168,7 @@ class SecureWithdrawalStore implements WithdrawalStore {
 class WithdrawalReceipt {
   WithdrawalReceipt.fromJson(Map<String,dynamic> json)
     : id=reqString(json,'id'),status=reqString(json,'status'),replayed=reqBool(json,'replayed'),version=reqInt(json,'version') {
-    if(id.isEmpty || version<1 || !const {'pending','review','approved','rejected'}.contains(status)) {
+    if(id.isEmpty || version<1 || !const {'pending','review','approved','rejected','processing','paid','failed','cancelled'}.contains(status)) {
       throw const FormatException('Invalid withdrawal receipt');
     }
   }

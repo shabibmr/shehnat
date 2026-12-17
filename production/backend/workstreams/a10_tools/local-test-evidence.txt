@@ -1,0 +1,36 @@
+A10 saved local regression execution, retrieved and checked 2026-12-15 IST.
+Source revision a3a03e6c4250ba24d15fac8a410e19bb23f84c94.
+Eight local Git blobs independently checked against committed identities:
+github_observe.py 3de3c6c877d3e4b89ee861e2f5e37022096c245d
+inventory.py fcc073bf2f68b5069db093d23db89f05c8665213
+reconcile.py e2580f64f7111e00969d58f6c53533126418ce8c
+registers.py 377a498a448c07a1231938d9f4b2605c45617b86
+test_github_observe.py 1c26598a789099b35849c95d614d7a7ef485ec33
+test_inventory.py 491693633e62951dd49faa63361ce8a6c9578981
+test_reconcile.py d7032793f743d2c74c18968a196e5233670f9a63
+test_registers.py 0d100e3ff47dc0bf50946d65f980713894b5a51c
+No rerun; previous saved output below. No live observation or operational acceptance claimed.
+
+test_capture (test_github_observe.ObserveTests.test_capture) ... ok
+test_duplicate_files (test_github_observe.ObserveTests.test_duplicate_files) ... ok
+test_moved_base_head_closed_or_incomplete (test_github_observe.ObserveTests.test_moved_base_head_closed_or_incomplete) ... ok
+test_pagination (test_github_observe.ObserveTests.test_pagination) ... ok
+test_rename_and_stable_head (test_github_observe.ObserveTests.test_rename_and_stable_head) ... ok
+test_deterministic (test_inventory.InventoryTests.test_deterministic) ... ok
+test_expand_and_variants (test_inventory.InventoryTests.test_expand_and_variants) ... ok
+test_freshness (test_inventory.InventoryTests.test_freshness) ... ok
+test_real_git_objects (test_inventory.InventoryTests.test_real_git_objects) ... ok
+test_reject_invalid (test_inventory.InventoryTests.test_reject_invalid) ... ok
+test_blob_relations (test_reconcile.ReconciliationTests.test_blob_relations) ... ok
+test_deterministic_order (test_reconcile.ReconciliationTests.test_deterministic_order) ... ok
+test_duplicates_and_unknown (test_reconcile.ReconciliationTests.test_duplicates_and_unknown) ... ok
+test_missing_coverage_and_conflicts (test_reconcile.ReconciliationTests.test_missing_coverage_and_conflicts) ... ok
+test_stale_evidence (test_reconcile.ReconciliationTests.test_stale_evidence) ... ok
+test_canonical (test_registers.RegisterTests.test_canonical) ... ok
+test_duplicate_or_missing_register (test_registers.RegisterTests.test_duplicate_or_missing_register) ... ok
+test_writer_coverage (test_registers.RegisterTests.test_writer_coverage) ... ok
+
+----------------------------------------------------------------------
+Ran 18 tests in 0.032s
+
+OK

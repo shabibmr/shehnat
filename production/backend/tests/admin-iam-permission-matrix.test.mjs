@@ -41,6 +41,14 @@ const routes=[
   write('POST','/listing-reviews/'+target+'/terms-offer','listing.approve',{version:1,managerCapitalPct:20,investorProfitPct:40,minimumInvestmentCents:'100',reason:'Synthetic'}),
   write('POST','/listing-reviews/'+target+'/decision','listing.approve',{version:1,action:'return',reason:'Synthetic'}),
   read('/configuration/financial-rules','settings.manage'),
+  read('/configuration/proposals','settings.manage'),
+  read('/configuration/proposals/baseline','settings.manage'),
+  read('/configuration/templates/workflow/'+target,'settings.manage'),
+  read('/configuration/templates/options','settings.manage'),
+  write('POST','/configuration/proposals','settings.manage',{requestId:target,baseId:target,baseRevision:1,changes:{shareholderShareBps:7501},reason:'Synthetic denial',supersedesId:null}),
+  write('POST','/configuration/proposals/reconcile','settings.manage',{requestId:target,baseId:target,baseRevision:1,changes:{shareholderShareBps:7501},reason:'Synthetic denial',supersedesId:null}),
+  write('POST','/configuration/templates/drafts','settings.manage',{requestId:target,kind:'step',code:'synthetic',name:'Synthetic',subjectType:null,expected:null,items:[{sequence:1,name:'Synthetic Step',plannedDurationDays:1,stageId:null,verificationRequired:false}],reason:'Synthetic denial'}),
+  write('POST','/configuration/templates/reconcile','settings.manage',{requestId:target,kind:'step',code:'synthetic',name:'Synthetic',subjectType:null,expected:null,items:[{sequence:1,name:'Synthetic Step',plannedDurationDays:1,stageId:null,verificationRequired:false}],reason:'Synthetic denial'}),
   read('/master-data/product-categories','settings.manage'),
   write('POST','/master-data/product-categories/categories','settings.manage',{code:'synthetic',name:'Synthetic',active:true,sortOrder:0,reason:'Synthetic'}),
   write('POST','/master-data/country-restrictions','settings.manage',{countryId:target,restrictionType:'registration',reason:'Synthetic'}),
@@ -50,6 +58,7 @@ const routes=[
   read('/shareholder-candidates','settings.manage'),
   write('PATCH','/shareholders/'+target,'settings.manage',{version:1,active:false,reason:'Synthetic'}),
   write('POST','/shareholders/'+target,'settings.manage',{version:1,status:'suspended',reason:'Synthetic'}),
+  write('POST','/shareholders/'+target+'/capital','settings.manage',{kind:'opening_balance',amountCents:'100',effectiveDate:'2026-12-01',reason:'Synthetic'}),
   write('PATCH','/settings/manager-default-exposure','settings.manage',{version:1,exposureLimitCents:'100',reason:'Synthetic'}),
   read('/listings/'+target+'/waiver-assessment?buyerPartyId='+target,'treasury.manage'),
   read('/treasury/overdue','treasury.manage'),
@@ -62,13 +71,36 @@ const routes=[
   write('POST','/listings/'+target+'/cancellation','treasury.manage',{version:1,action:'propose',reason:'Synthetic'}),
   read('/reports/treasury-exposure','treasury.manage'),
   read('/withdrawals','treasury.manage'),
+  read('/withdrawals/'+target+'/approval-history','treasury.manage'),
   write('POST','/withdrawals/'+target+'/decision','treasury.manage',{version:1,action:'reject',reason:'Synthetic'}),
   write('POST','/expenses/'+target+'/decision','treasury.manage',{version:1,action:'reject',reason:'Synthetic'}),
+  read('/bank-accounts','bank.verify'),
+  read('/bank-accounts/'+target,'bank.verify'),
+  read('/bank-accounts/'+target+'/proof','bank.verify'),
+  write('POST','/bank-accounts/'+target+'/decision','bank.verify',{version:1,action:'reject',reason:'Synthetic'}),
+  read('/manual-topups/options','treasury.manage'),
+  read('/manual-topups/parties?q=synthetic','treasury.manage'),
+  write('POST','/manual-topups/proof','treasury.manage',{partyId:target,filename:'proof.pdf',mimeType:'application/pdf',base64:'JVBERi0='}),
+  write('POST','/manual-topups','treasury.manage',{partyId:target,amountCents:'100',receivingAccountRef:'SYNTHETIC',bankReference:'SYNTHETIC',payerName:'Synthetic',receivedOn:'2026-12-01',proofDocumentVersionId:target}),
+  read('/manual-topups','treasury.manage'),
+  read('/manual-topups/'+target,'treasury.manage'),
+  read('/manual-topups/funding-requests','treasury.manage'),
+  read('/manual-topups/funding-requests/'+target+'/proof','treasury.manage'),
+  read('/manual-topups/'+target+'/proof','treasury.manage'),
+  write('POST','/manual-topups/'+target+'/decision','treasury.manage',{version:1,action:'approve'}),
+  read('/withdrawals/'+target+'/payout','treasury.manage'),
+  read('/withdrawals/'+target+'/payout/proof','treasury.manage'),
+  write('POST','/withdrawals/'+target+'/payout/proof','treasury.manage',{filename:'proof.pdf',mimeType:'application/pdf',base64:'JVBERi0='}),
+  write('POST','/withdrawals/'+target+'/payout','treasury.manage',{version:1,action:'confirm'}),
+  read('/manual-topups/reversals','treasury.manage'),
+  read('/manual-topups/'+target+'/reversal','treasury.manage'),
+  write('POST','/manual-topups/'+target+'/reversal','treasury.manage',{reason:'Synthetic'}),
+  write('POST','/manual-topups/reversals/'+target+'/decision','treasury.manage',{version:1,action:'approve'}),
   read('/identity',null),
   read('/directory',null),
   write('PATCH','/directory/'+target,null,{version:1,action:'grant_role',value:'reviewer',reason:'Synthetic reason'}),
 ];
-const owner=['application.review','application.approve','listing.review','listing.approve','settings.manage','treasury.manage'];
+const owner=['application.review','application.approve','listing.review','listing.approve','settings.manage','treasury.manage','bank.verify'];
 const reviewer=['application.review','application.approve','listing.review','listing.approve'];
 const finance=['treasury.manage','bank.verify'];
 const operations=[];
@@ -177,6 +209,7 @@ const delegated=[
   write('POST','/shipment-incidents/'+target+'/decision','sql',{...versioned,action:'reject'}),
   write('POST','/shipment-incidents/'+target+'/execute-zero-writeoff','sql',versioned),
   write('POST','/shipment-incidents/'+target+'/resale-preflight','sql',{version:1,buyerName:'Synthetic',buyerCountryId:target,amountCents:'100',documentVersionId:target}),
+  write('POST','/financial-command-outcomes','staff_required',{family:'sales',key:'synthetic',kind:'receipt_decision',targetId:target,payload:{...versioned,action:'confirm'}}),
   read('/overrun/capabilities','staff_required'),
   read('/overrun/discovery','staff_required'),
   write('POST','/expenses/'+target+'/overrun-requests','sql',{expenseVersion:1,reason,documentVersionId:target,quoteDigest:'a'.repeat(64)}),
@@ -230,7 +263,7 @@ test('staff authorization fixture inventory reconciles every registered staff op
     const expected=[];
     for(const [path,methods] of Object.entries(app.swagger().paths)){
       if(!path.startsWith(base+'/'))continue;
-      const concrete=path.replace(/\{kind\}/g,path.includes('/configuration/')?'financial-rules':'product-categories').replace(/\{[^}]+\}/g,target);
+      const concrete=path.replace(/\{kind\}/g,path.includes('/configuration/templates/')?'workflow':path.includes('/configuration/')?'financial-rules':'product-categories').replace(/\{[^}]+\}/g,target);
       for(const method of Object.keys(methods)){
         if(['get','post','patch','put','delete'].includes(method))expected.push(method.toUpperCase()+' '+concrete);
       }

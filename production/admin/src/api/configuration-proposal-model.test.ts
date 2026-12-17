@@ -1,0 +1,16 @@
+import {test,expect} from 'vitest';
+import {decodeProposalBaseline,decodeProposalPage,decodeProposalReceipt,buildProposalIntent} from './configuration-proposal-model';
+const id=(n:number)=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
+const settings={shareholderShareBps:7500,waiverStandInBps:2000,reserveShareBps:2500};
+const base={id:id(1),revision:2,settings};
+const ready={baseline:base,reason:null,publicationAuthority:false};
+const row={id:id(2),revision:1,proposerId:id(3),baseId:base.id,baseRevision:2,supersedesId:null,correctionId:null,before:settings,after:{...settings,shareholderShareBps:7501,reserveShareBps:2499},changes:[{key:'shareholderShareBps',before:7500,after:7501}],reason:'proposal',createdAt:'2026-12-14T01:00:00Z',review:null,executionAuthority:false,publicationAuthority:false};
+const page=(items:unknown[],nextCursor:string|null=null)=>({items,nextCursor});
+test('approved baseline and explicit unavailable state',()=>{expect(decodeProposalBaseline(ready).baseline).toEqual(base);expect(decodeProposalBaseline({baseline:null,reason:'no_approved_rule',publicationAuthority:false}).baseline).toBeNull();});
+test('reject baseline authority, wrong reserve, and unknown reason',()=>{for(const r of [{...ready,publicationAuthority:true},{...ready,baseline:{...base,settings:{...settings,reserveShareBps:1}}},{baseline:null,reason:'unknown',publicationAuthority:false}])expect(()=>decodeProposalBaseline(r)).toThrow(/Invalid/);});
+test('build exact basis-point patch, preserve unchanged inputs',()=>{expect(buildProposalIntent(base,id(4),'7501','2000',' reason ')).toEqual({requestId:id(4),baseId:base.id,baseRevision:2,changes:{shareholderShareBps:7501},reason:'reason',supersedesId:null});expect(buildProposalIntent(base,id(4),'7500','2000','reason')).toBeNull();});
+test('reject decimals, invalid counts, and empty reason',()=>{for(const [s,w,reason] of [['75.01','2000','reason'],['10001','2000','reason'],['7500','0','reason'],['7501','2000',' '],['07501','2000','reason']] as const)expect(buildProposalIntent(base,id(4),s,w,reason)).toBeNull();});
+test('decode normalized historical changes and cursor',()=>{const p=decodeProposalPage(page([row],row.id),null,1);expect(p.nextCursor).toBe(row.id);expect(p.items[0]?.changes).toEqual(row.changes);});
+test('reject hidden or inconsistent changes, authority, and duplicate identities',()=>{for(const r of [{...row,executionAuthority:true},{...row,changes:[{key:'shareholderShareBps',before:7500,after:7502}]},{...row,after:{...row.after,waiverStandInBps:2001}}])expect(()=>decodeProposalPage(page([r]),null,2)).toThrow(/Invalid/);expect(()=>decodeProposalPage(page([row,row]),null,2)).toThrow(/Invalid/);});
+test('reject self review and invalid correction',()=>{const review={id:id(5),reviewerId:row.proposerId,proposalRevision:1,decision:'return',reason:'correct',createdAt:row.createdAt};expect(()=>decodeProposalPage(page([{...row,review}]),null,2)).toThrow(/Invalid/);expect(()=>decodeProposalPage(page([{...row,correctionId:id(6)}]),null,2)).toThrow(/Invalid/);});
+test('receipt must deny execution authority',()=>{expect(decodeProposalReceipt({id:id(4),revision:1,executionAuthority:false})).toEqual({id:id(4),revision:1});expect(()=>decodeProposalReceipt({id:id(4),revision:1,executionAuthority:true})).toThrow(/Invalid/);});

@@ -111,6 +111,9 @@ test('actual restricted runtime enforces single-role Admin IAM boundaries and cu
       ['/reports/financial-overview',['owner','finance']],
       ['/overrun/discovery',['owner','operations','finance']],
       ['/deal-brokers?limit=1',['owner']],
+      ...['financial-rules','approval-workflows','step-templates'].map(kind=>['/configuration/'+kind,['owner']]),
+      ['/configuration/proposals/baseline',['owner']],
+      ['/configuration/proposals?limit=1',['owner']],
       ['/audit-log?limit=1',['owner']],
     ];
     for(const [suffix,allowed] of reportMatrix){
@@ -118,6 +121,59 @@ test('actual restricted runtime enforces single-role Admin IAM boundaries and cu
         await check(role,staff+suffix,allowed.includes(role)?200:403,allowed.includes(role)?undefined:'forbidden');
       }
     }
+    for(const kind of ['financial-rules','approval-workflows','step-templates']){
+      const url=staff+'/configuration/'+kind;
+      const res=await check('owner',url,200);
+      assert.equal(res.headers['cache-control'],'no-store');
+      assert.ok(res.json().items.length<=100);
+      for(const row of res.json().items)assert.deepEqual(Object.keys(row).sort(),['code','context','effective_from','effective_to','id','name','revision','status'].sort());
+      await check('customer',url,403);
+      await check('owner',url+'?offset=100001',400);
+    }
+    const templateRoot=staff+'/configuration/templates';
+    const editorOptions=await check('owner',templateRoot+'/options',200);
+    assert.equal(editorOptions.headers['cache-control'],'no-store');
+    assert.equal(editorOptions.json().publicationAuthority,false);
+    assert.ok(editorOptions.json().stages.every(s=>s.number>=1&&s.number<=5));
+    for(const role of ['reviewer','operations','finance','customer'])await check(role,templateRoot+'/options',403);
+    const templateId=(await owner.query("SELECT id FROM public.step_templates WHERE code='standard_export' ORDER BY revision DESC LIMIT 1")).rows[0].id;
+    const templateUrl=templateRoot+'/step/'+templateId;
+    const snapshot=(await check('owner',templateUrl,200)).json();
+    assert.equal(snapshot.id,templateId);assert.equal(snapshot.publicationAuthority,false);
+    for(const role of ['reviewer','operations','finance','customer'])await check(role,templateUrl,403);
+    await check('owner',templateRoot+'/step/'+randomUUID(),404,'not_found');
+    const draft={requestId:randomUUID(),kind:'step',code:'cfg_ci_'+randomUUID().replaceAll('-',''),name:'Synthetic restricted draft',subjectType:null,expected:null,items:snapshot.items,reason:'Synthetic restricted draft fixture'};
+    for(const role of ['reviewer','operations','finance','customer'])await check(role,templateRoot+'/drafts',403,undefined,'POST',draft);
+    assert.deepEqual((await check('owner',templateRoot+'/reconcile',200,undefined,'POST',draft)).json(),{state:'not_observed',receipt:null,publicationAuthority:false});
+    for(const role of ['reviewer','operations','finance','customer'])await check(role,templateRoot+'/reconcile',403,undefined,'POST',draft);
+    const saved=await check('owner',templateRoot+'/drafts',200,undefined,'POST',draft);
+    const first=saved.json();
+    assert.deepEqual((await check('owner',templateRoot+'/reconcile',200,undefined,'POST',draft)).json(),{state:'recorded',receipt:first,publicationAuthority:false});
+    await check('owner',templateRoot+'/reconcile',409,'configuration_request_conflict','POST',{...draft,reason:'Conflicting request'});
+    assert.equal(first.status,'draft');assert.equal(first.revision,1);assert.equal(first.publicationAuthority,false);
+    assert.deepEqual((await check('owner',templateRoot+'/drafts',200,undefined,'POST',draft)).json(),first);
+    await check('owner',templateRoot+'/drafts',409,'stale_version','POST',{...draft,requestId:randomUUID()});
+    const next={...draft,requestId:randomUUID(),name:'Synthetic revised draft',expected:first};
+    const revised=await check('owner',templateRoot+'/drafts',200,undefined,'POST',next);
+    assert.equal(revised.json().revision,2);assert.equal(revised.json().status,'draft');
+    assert.deepEqual((await check('owner',templateRoot+'/step/'+first.id,200)).json(),first);
+    assert.deepEqual((await check('owner',templateUrl,200)).json(),snapshot);
+    await check('owner',templateRoot+'/publish',404,undefined,'POST',draft);
+    const proposalRoot=staff+'/configuration/proposals';
+    const current=await check('owner',proposalRoot+'/baseline',200);
+    assert.equal(current.headers['cache-control'],'no-store');
+    assert.equal(current.json().publicationAuthority,false);
+    const proposalPage=await check('owner',proposalRoot+'?limit=1',200);
+    assert.equal(proposalPage.headers['cache-control'],'no-store');
+    assert.ok(proposalPage.json().items.length<=1);
+    await check('owner',proposalRoot+'?limit=101',400);
+    const invalidBase={requestId:randomUUID(),baseId:randomUUID(),baseRevision:1,changes:{shareholderShareBps:7501},reason:'Synthetic stale baseline',supersedesId:null};
+    assert.deepEqual((await check('owner',proposalRoot+'/reconcile',200,undefined,'POST',invalidBase)).json(),{state:'not_observed',receipt:null,publicationAuthority:false});
+    for(const role of ['reviewer','finance','operations','customer'])await check(role,proposalRoot+'/reconcile',403,undefined,'POST',invalidBase);
+    await check('owner',proposalRoot,409,'stale_version','POST',invalidBase);
+    assert.deepEqual((await check('owner',proposalRoot+'/reconcile',200,undefined,'POST',invalidBase)).json(),{state:'not_observed',receipt:null,publicationAuthority:false});
+    for(const role of ['reviewer','finance','operations','customer'])await check(role,proposalRoot,403,undefined,'POST',invalidBase);
+    await check('owner',proposalRoot+'/review',404,undefined,'POST',invalidBase);
     for(const role of ['owner','reviewer','operations','finance']){
       const caps=(await check(role,staff+'/overrun/capabilities',200)).json();
       assert.equal(caps.operations,['owner','operations'].includes(role));
@@ -163,7 +219,7 @@ test('actual restricted runtime enforces single-role Admin IAM boundaries and cu
     await check('reviewer',staff+'/approvals',403,'forbidden');
     assert.equal((await check('reviewer','/api/v1/me',200)).json().permissions.includes('application.review'),false);
     // The restricted login cannot bypass domain commands with raw writes.
-    for(const sql of ['UPDATE public.users SET status=status WHERE false','UPDATE public.user_roles SET revoked_at=revoked_at WHERE false']){
+    for(const sql of ['UPDATE public.users SET status=status WHERE false','UPDATE public.user_roles SET revoked_at=revoked_at WHERE false','UPDATE public.financial_rule_versions SET status=status WHERE false','UPDATE public.approval_workflows SET status=status WHERE false','UPDATE public.approval_workflow_steps SET name=name WHERE false','UPDATE public.step_templates SET status=status WHERE false','UPDATE public.step_template_items SET name=name WHERE false','UPDATE public.configuration_rule_proposals SET reason=reason WHERE false','DELETE FROM public.configuration_rule_reviews WHERE false']){
       await assert.rejects(runtime.query(sql),e=>e.code==='42501');
     }
   }finally{

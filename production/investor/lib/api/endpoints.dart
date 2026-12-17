@@ -41,7 +41,12 @@ const investorEndpoints = <ApiEndpoint>[
     'KYC status',
   ),
   ApiEndpoint('POST', '/api/v1/me/applications', EndpointStatus.live, 'KYC'),
-  ApiEndpoint('GET', '/api/v1/applications/:id/comments', EndpointStatus.live, 'KYC participant review comments'),
+  ApiEndpoint(
+    'GET',
+    '/api/v1/applications/:id/comments',
+    EndpointStatus.live,
+    'KYC participant review comments',
+  ),
   ApiEndpoint(
     'POST',
     '/api/v1/me/applications/:id/submit',
@@ -77,6 +82,12 @@ const investorEndpoints = <ApiEndpoint>[
   ),
   ApiEndpoint(
     'GET',
+    '/api/v1/me/wallet/statement',
+    EndpointStatus.live,
+    'Wallet',
+  ),
+  ApiEndpoint(
+    'GET',
     '/api/v1/listings/:id',
     EndpointStatus.live,
     'Shipment detail',
@@ -101,7 +112,12 @@ const investorEndpoints = <ApiEndpoint>[
     'Recover submitted KYC evidence',
   ),
   ApiEndpoint('GET', '/api/v1/me/kyc/profile', EndpointStatus.live, 'KYC'),
-  ApiEndpoint('GET', '/api/v1/me/consents', EndpointStatus.live, 'Own legal consent history'),
+  ApiEndpoint(
+    'GET',
+    '/api/v1/me/consents',
+    EndpointStatus.live,
+    'Own legal consent history',
+  ),
   ApiEndpoint(
     'GET',
     '/api/v1/me/kyc/legal-documents',
@@ -122,6 +138,12 @@ const investorEndpoints = <ApiEndpoint>[
   ),
   ApiEndpoint(
     'GET',
+    '/api/v1/me/returns/summary',
+    EndpointStatus.live,
+    'Posted settlement statement',
+  ),
+  ApiEndpoint(
+    'GET',
     '/api/v1/me/wallet/top-ups',
     EndpointStatus.live,
     'Add funds history',
@@ -129,14 +151,38 @@ const investorEndpoints = <ApiEndpoint>[
   ApiEndpoint(
     'POST',
     '/api/v1/me/wallet/top-ups',
-    EndpointStatus.proposed,
-    'Create deposit',
+    EndpointStatus.live,
+    'Request a transfer reference',
+  ),
+  ApiEndpoint(
+    'POST',
+    '/api/v1/me/wallet/top-ups/{id}/proof',
+    EndpointStatus.live,
+    'Upload transfer proof',
   ),
   ApiEndpoint(
     'GET',
     '/api/v1/me/withdrawals/options/page',
     EndpointStatus.live,
     'Verified bank selection',
+  ),
+  ApiEndpoint(
+    'GET',
+    '/api/v1/me/bank-accounts',
+    EndpointStatus.live,
+    'Own bank accounts',
+  ),
+  ApiEndpoint(
+    'POST',
+    '/api/v1/me/bank-accounts',
+    EndpointStatus.live,
+    'Add bank account',
+  ),
+  ApiEndpoint(
+    'POST',
+    '/api/v1/me/bank-accounts/{id}/remove',
+    EndpointStatus.live,
+    'Remove bank account',
   ),
   ApiEndpoint(
     'GET',
@@ -163,6 +209,12 @@ const investorEndpoints = <ApiEndpoint>[
     'Notifications',
   ),
   ApiEndpoint('GET', '/api/v1/me/equity', EndpointStatus.live, 'Equity'),
+  ApiEndpoint(
+    'GET',
+    '/api/v1/me/equity/capital',
+    EndpointStatus.live,
+    'Equity capital',
+  ),
   ApiEndpoint(
     'GET',
     '/api/v1/me/equity/treasury',
