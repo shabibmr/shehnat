@@ -16,13 +16,13 @@ async function scenario({denied=false,badDigest=false,uncertain=false,filename='
   calls.push({sql,args});
   if(sql.includes('sale_read')&&denied)throw Object.assign(Error('denied'),{code:'42501'});
   if(sql==='COMMIT'&&uncertain&&calls.some(x=>x.sql.includes('sale_evidence_upload')))throw Error('connection lost');
-  return {rows:[{result:{documentVersionId:shipmentId}}]};
+  return {rows:[{result:{documentVersionId:shipmentId,scanStatus:'clean'}}]};
  };
  const pool={query,connect:async()=>({query,release(){}})};
  let saves=0;
  const store={save:async()=>{saves++;return {storageKey:'synthetic',keyId:'test',sha256:badDigest?'0'.repeat(64):sha256}},remove:async key=>{removed.push(key)}};
  const app=Fastify();
- app.setErrorHandler((e,req,reply)=>reply.code(e instanceof ApiError?e.statusCode:500).send({code:e instanceof ApiError?e.code:'internal_error'}));
+ app.setErrorHandler((e,req,reply)=>reply.code(e instanceof ApiError?e.statusCode:500).send({code:e instanceof ApiError?e.code:'internal_error',requestId:req.id}));
  registerSales(app,pool,async()=>({issuer:'test',subject:'broker',emailVerified:true}),store);
  try{
   const response=await app.inject({method:'POST',url:'/api/v1/shipments/'+shipmentId+'/sale-evidence',headers:{authorization:'Bearer synthetic'},payload:{documentType:'sale_invoice',filename,mimeType:'application/pdf',base64:data.toString('base64')}});
@@ -44,7 +44,7 @@ test('sale evidence binds verified digest and authenticated actor to metadata',a
  assert.equal(call.args[0],actorId);assert.equal(call.args[1],shipmentId);assert.equal(call.args[6],sha256);assert.deepEqual(x.removed,[]);
 });
 test('sale evidence retains storage on uncertain metadata commit',async()=>{
- const x=await scenario({uncertain:true});assert.equal(x.response.statusCode,500);assert.deepEqual(x.removed,[]);
+ const x=await scenario({uncertain:true});assert.equal(x.response.statusCode,500);assert.equal(x.response.json().code,'internal_error');assert.ok(x.calls.some(c=>c.sql.includes('sale_evidence_upload')));assert.ok(x.calls.some(c=>c.sql==='ROLLBACK'));assert.deepEqual(x.removed,[]);
 });
 test('sale evidence rejects whitespace-only filename before saving',async()=>{
  const x=await scenario({filename:'   '});assert.equal(x.response.statusCode,400);assert.equal(x.saves,0);
