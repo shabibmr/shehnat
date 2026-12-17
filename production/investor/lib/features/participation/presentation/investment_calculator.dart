@@ -17,7 +17,7 @@ String _usd(BigInt cents) {
     if (i != 0 && (whole.length - i) % 3 == 0) grouped.write(',');
     grouped.write(whole[i]);
   }
-  return '${cents.isNegative ? '-' : ''}\$grouped.${parts.substring(parts.length - 2)}';
+  return '${cents.isNegative ? '-' : ''}\$$grouped.${parts.substring(parts.length - 2)}';
 }
 String _amount(BigInt cents) => usdAmountFromCents(cents.toString());
 
@@ -162,16 +162,28 @@ class _InvestmentCalculatorView extends State<InvestmentCalculator> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(copy.calculatorReturn, style: text.bodyMedium?.copyWith(color: tokens.signatureInk)),
-                    Text(_usd(p.payout), key: const Key('calculator-return'),
-                      style: text.headlineMedium?.copyWith(color: tokens.signatureInk, fontWeight: FontWeight.w700)),
+                    Semantics(
+                      container: true,
+                      label: '${copy.calculatorReturn}: ${_usd(p.payout)}',
+                      child: ExcludeSemantics(
+                        child: Text(_usd(p.payout), key: const Key('calculator-return'),
+                          style: text.headlineMedium?.copyWith(color: tokens.signatureInk, fontWeight: FontWeight.w700)),
+                      ),
+                    ),
                     const SizedBox(height: 12),
                     Text(copy.calculatorProfit, style: text.bodyMedium?.copyWith(color: tokens.signatureInk)),
                     Text(_usd(p.yourResult), key: const Key('calculator-profit'),
                       style: text.titleLarge?.copyWith(color: tokens.signatureAccent)),
                     const SizedBox(height: 8),
                     Text(copy.calculatorRoi, style: text.bodyMedium?.copyWith(color: tokens.signatureInk)),
-                    Text(p.roi, key: const Key('calculator-roi'),
-                      style: text.headlineMedium?.copyWith(color: tokens.signatureAccent, fontWeight: FontWeight.w700)),
+                    Semantics(
+                      container: true,
+                      label: '${copy.calculatorRoi}: ${p.roi}',
+                      child: ExcludeSemantics(
+                        child: Text(p.roi, key: const Key('calculator-roi'),
+                          style: text.headlineMedium?.copyWith(color: tokens.signatureAccent, fontWeight: FontWeight.w700)),
+                      ),
+                    ),
                     const SizedBox(height: 8),
                     Text(copy.calculatorCycle(widget.detail.listing.cycleDays),
                       style: text.bodySmall?.copyWith(color: tokens.signatureInk)),
