@@ -8,6 +8,8 @@ import { Card, DecisionForm, Details, Empty, ErrorNote, Loading, Page } from '..
 import { useClearDrafts, useDraft } from '../lib/draft';
 import { humanize, usd, usdToCents } from '../lib/format';
 import { exposureDecision } from '../lib/reviewPolicy';
+import { tradingEvidenceKey } from '../lib/tradingEvidence';
+import { captureApiSession } from '../api/client';
 import { openBlob } from '../lib/openBlob';
 import { EvidencePreview } from '../components/EvidencePreview';
 import { ApprovalHistory } from '../components/ApprovalHistory';
@@ -39,7 +41,12 @@ export function ManagerReviewPage() {
 
   const [limit, setLimit] = useDraft(`dealbroker:${id}:limit`);
   const [override, setOverride] = useState(false);
-  const [tradingVerified, setTradingVerified] = useState(false);
+  const [attestation, setAttestation] = useState<{key: string; assertSession: () => void} | null>(null);
+  const evidenceKey = tradingEvidenceKey(id, q.data);
+  let tradingVerified = false;
+  if (attestation && evidenceKey !== null && attestation.key === evidenceKey) {
+    try { attestation.assertSession(); tradingVerified = true; } catch { /* stale session */ }
+  }
   const [docError, setDocError] = useState<unknown>(null);
   const limitCents = limit.trim() ? usdToCents(limit) : undefined;
 
@@ -50,11 +57,28 @@ export function ManagerReviewPage() {
   const approvalError = validation.error;
 
   const decide = useMutation({
-    mutationFn: (v: { action: DecisionAction; reason?: string }) => {
+    mutationFn: async (v: { action: DecisionAction; reason?: string }) => {
+      const assertSession = captureApiSession();
+      const displayed = q.data!;
+      if (v.action === 'approve') {
+        if (!tradingVerified || !attestation) throw new Error('Verify the current trading evidence before approving.');
+        const fresh = await api.managerApplication(id);
+        assertSession();
+        attestation.assertSession();
+        if (tradingEvidenceKey(id, fresh) !== attestation.key ||
+            fresh.defaultExposureLimitCents !== displayed.defaultExposureLimitCents ||
+            fresh.exposureSettingVersion !== displayed.exposureSettingVersion ||
+            fresh.canOverrideExposureLimit !== displayed.canOverrideExposureLimit) {
+          setAttestation(null);
+          await qc.invalidateQueries({ queryKey: ['manager-application', id] });
+          throw new Error('Registration or exposure settings changed. Review the current details and evidence again.');
+        }
+      }
       const checked = exposureDecision(defaultCents, canOverride, useOverride, limit, tradingVerified, v.reason ?? '');
       if (v.action === 'approve' && checked.error) throw new Error(checked.error);
+      assertSession();
       return api.managerDecision(id, {
-        version: q.data!.version,
+        version: displayed.version,
         ...v,
         ...(v.action === 'approve' && checked.exposureLimitCents ? { exposureLimitCents: checked.exposureLimitCents } : {}),
         ...(v.action === 'approve' ? { tradingVerified } : {}),
@@ -101,6 +125,8 @@ export function ManagerReviewPage() {
           )}
         </Card>
         <Card title="Trading evidence">
+          <p className="muted">Manual review of the current submitted evidence is required. Uploads alone do not verify trading eligibility.</p>
+          {evidenceKey === null && <p role="status">The current trading profile evidence is unavailable or does not match this registration. Approval is unavailable; return or reject remains possible.</p>}
           {docError !== null && <ErrorNote error={docError} />}
           {!documents.length ? (
             <Empty>No clean documents are linked to this registration.</Empty>
@@ -157,7 +183,7 @@ export function ManagerReviewPage() {
                 </label>}
               </div>
               <label className="checkbox">
-                <input type="checkbox" checked={tradingVerified} onChange={(e) => setTradingVerified(e.target.checked)} />
+                <input type="checkbox" checked={tradingVerified} disabled={evidenceKey === null || q.isFetching || decide.isPending} onChange={(e) => setAttestation(e.target.checked && evidenceKey !== null ? {key: evidenceKey, assertSession: captureApiSession()} : null)} />
                 Trading evidence verified
               </label>
             </div>
