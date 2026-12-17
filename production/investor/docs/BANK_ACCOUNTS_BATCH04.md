@@ -1,6 +1,6 @@
 # Investor Batch 04 — Bank accounts (Issue #93)
 
-Candidate baseline: `e3997b74bbb9464411ece968c0472f677f21222c` (merged PR #104). This is a read-only engineering increment, not complete bank onboarding or verification.
+Candidate baseline: `e3997b74bbb9464411ece968c0472f677f21222c` (merged PR #104). The table in this section is that earlier read-only candidate. Current evidence is under [Current engineering evidence](#current-engineering-evidence).
 
 ## Reconciliation
 
@@ -43,3 +43,27 @@ B04-04/05/07/12: client mirrors existing server IBAN checksum, account-number an
 ### Cycle 10 candidate — ambiguous bank submission
 
 B04-02/03/07/11/12 and WAL-11: reject empty or oversized bank/holder names before proof upload using the merged HTTP limits. If the dispatched add request has an uncertain outcome (including a contradictory receipt), prohibit a second proof upload/submission in the current Cubit until a successful owned-list refresh; a failed refresh retains the fence. Known explicit validation/duplicate refusals remain retryable. This is in-memory protection and does not prove the previous command outcome or guarantee full-list reconciliation; no persistence of identifiers or evidence, automatic replay, or new API. Durable cross-session recovery remains dependent on an approved actor-bound outcome contract. One new regression plus expanded receipt regression authored, fresh CI required.
+Merged PR #109 at `7fef865d08f60ff7fd244d9ac3b8d2e34c18ddde`; exact head `3235193fefc1d04d6ceff13dcaf609c6fb1fe61b` passed all 11 workflows, including Investor 49020743511, native 49020743517, restricted backend 49020743526, database 49020743498, API drift 49020743558 and PG18 49020743509. B04-13 is engineering verified; staging UAT remains.
+
+## Current engineering evidence
+
+Reviewed against main `bea207d6f8e057f06605b162dadb7805115da8eb`. The owned add, branch, masked last-four, default preference, staff decision, return, and history commands were already on that main. This pull request makes the Investor client reject the same maintained national IBAN formats as `validIban` before it uploads proof. Exact-head CI is pending. No deployment, no new migration, and no financial gate change.
+
+| Task | Status | Evidence / remaining requirement |
+|---|---|---|
+| B04-01 | Engineering, UAT open | Profile, KYC status, and the wallet-command guard. Browser UAT pending. |
+| B04-02 | Engineering, UAT open | Proof upload then owned submission. Browser UAT pending. |
+| B04-03 | Engineering, UAT open | Country, bank, holder, and optional branch. Browser UAT pending. |
+| B04-04 | Engineering, UAT open | IBAN, account number, and SWIFT/BIC. Customer list exposes the last four. Browser UAT pending. |
+| B04-05 | Engineering, UAT open | AE, GB, DE, SA, BH, QA, KW, and OM formats match the server. Unlisted countries stay generic. No new eligibility policy. |
+| B04-06 | Blocked | POL-06 ownership method. Staff proof review is not that method. |
+| B04-07 | Engineering, acceptance open | Owned clean `bank_proof` is required. Configured scanner, encryption, and storage acceptance remain open. |
+| B04-08 | Engineering, UAT open | Default preference only, for a verified account that is not already preferred. No withdrawal is submitted. |
+| B04-09 | Engineering, UAT open | Versioned removal. Resubmission clears verification. A verified active account cannot be edited in place. |
+| B04-10 | Engineering, UAT open | Staff with `bank.verify` decide. The customer cannot. No second-person rule is added. |
+| B04-11 | Engineering, UAT open | Latest account events and the inactive-account archive. Browser UAT pending. |
+| B04-12 | Engineering, UAT open | Return and rejection stay distinct. A rejected account asks for a new submission. |
+| B04-13 | Engineering verified | PR #109. Staging UAT pending. |
+| B04-14 | Engineering, UAT open | Links from KYC status, wallet funding, and withdrawals. Bank capture before identity approval remains GAP-015. |
+
+A changed beneficiary does not keep a previous verification: an active verified account cannot be rewritten, and a returned, rejected, or removed identity comes back as pending with verification cleared. POL-06, GAP-015, browser UAT, and staging UAT remain open.

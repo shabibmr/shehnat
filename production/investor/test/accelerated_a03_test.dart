@@ -27,7 +27,7 @@ void main() {
   testWidgets('legacy empty posted response does not imply account-wide zero',
       (tester) async {
     await start(tester, InvestorFixture());
-    expect(find.text('No posted allocations returned; account-wide totals are unavailable.'),
+    expect(find.text('No posted settlements'),
         findsOneWidget);
     expect(find.text('Posted profit / loss · USD 0.00'), findsNothing);
   });

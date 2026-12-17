@@ -12,5 +12,10 @@ BEGIN
  PERFORM public.deliver_registration_in_app(50);
  IF NOT EXISTS(SELECT 1 FROM public.notifications WHERE id=notif AND status='delivered' AND delivered_at IS NOT NULL) OR NOT EXISTS(SELECT 1 FROM public.notifications WHERE id=ext AND status='pending') THEN RAISE EXCEPTION 'incorrect channel delivery'; END IF;
  IF has_function_privilege('shehnat_api_trade','public.deliver_registration_in_app(integer)','EXECUTE') THEN RAISE EXCEPTION 'worker API privilege leak'; END IF;
+ -- A crashed eighth registration claim must move to dead, not be retried or delivered.
+ UPDATE public.outbox_events SET attempt_count=8,lease_until=clock_timestamp()-interval '1 second' WHERE id=known;
+ PERFORM public.outbox_claim_registration(60);
+ IF NOT EXISTS(SELECT 1 FROM public.outbox_events WHERE id=known AND status='dead' AND last_error_code='lease_exhausted' AND lease_token IS NULL AND lease_until IS NULL) THEN RAISE EXCEPTION 'registration exhausted lease not recovered'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.outbox_events WHERE id=target AND status='pending' AND attempt_count=0) THEN RAISE EXCEPTION 'recovery crossed event family'; END IF;
 END $$;
 ROLLBACK;

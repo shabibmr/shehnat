@@ -27,6 +27,17 @@ test('signed JWT verifier rejects stale, future, expired, foreign and tampered t
   await assert.rejects(verify('invalid'),e=>e.statusCode===401);
   const req={headers:{authorization:'Bearer '+valid}};
   await assert.rejects(actor(req,{query:async()=>({rowCount:0,rows:[]})},verify),e=>e.statusCode===403&&e.code==='account_not_active');
+  const staffRow={id:'01900000-0000-7000-8000-000000000001',account_type:'staff',party_id:null,permissions:['application.review']};
+  let currentPermissions=staffRow.permissions;
+  const staffPool={query:async()=>({rowCount:1,rows:[{...staffRow,permissions:currentPermissions}]})};
+  const resolveStaff=async (token=valid)=>actor({headers:{authorization:'Bearer '+token}},staffPool,verify);
+  staff(await resolveStaff(),'application.review');
+  for(const firebase of [undefined,{sign_in_second_factor:'phone'}]){
+   await assert.rejects(resolveStaff(await signed({firebase})),e=>e.statusCode===403&&e.code==='staff_mfa_required');
+  }
+  currentPermissions=[];
+  const revoked=await resolveStaff();
+  assert.throws(()=>staff(revoked,'application.review'),e=>e.statusCode===403&&e.code==='forbidden');
   const customer=await actor(req,{query:async()=>({rowCount:1,rows:[{id:'01900000-0000-7000-8000-000000000001',account_type:'customer',party_id:'01900000-0000-7000-8000-000000000002',permissions:['application.review']}]})},verify);
   assert.throws(()=>staff(customer,'application.review'),e=>e.statusCode===403&&e.code==='staff_required');
  }finally{await new Promise(resolve=>server.close(resolve));}
@@ -87,6 +98,13 @@ test('malformed bearer framing and ambiguous actor rows fail closed before autho
 });
 
 
+test('staff actor lookup denies authorization when the current account store is unavailable',async()=>{
+ const req={headers:{authorization:'Bearer synthetic'}};
+ const verify=async()=>({issuer:'issuer',subject:'uid',emailVerified:true,requireStaffMfa:true,secondFactor:'totp'});
+ const pool={query:async()=>{throw Error('database unavailable')}};
+ await assert.rejects(actor(req,pool,verify),e=>e.statusCode===503&&e.code==='authentication_unavailable');
+});
+
 test('inconsistent actor lookup cannot be interpreted as an inactive account or a valid actor',async()=>{
  const req={headers:{authorization:'Bearer synthetic'}};
  const verify=async()=>({issuer:'issuer',subject:'uid',emailVerified:true});
@@ -102,7 +120,7 @@ test('registration recovery binds verified identity, returns only exact IDs and 
  const row={userId:'01900000-0000-7000-8000-000000000001',partyId:'01900000-0000-7000-8000-000000000002'};
  const pool={query:async(sql,args)=>{assert.deepEqual(args,['issuer','uid']);assert.match(sql,/u\.account_type='customer'/);assert.match(sql,/u\.status='active'/);assert.match(sql,/p\.status='active'/);assert.match(sql,/p\.user_id=u\.id/);assert.doesNotMatch(sql,/email|INSERT|UPDATE|DELETE/i);return {rowCount:1,rows:[{...row,secret:'excluded'}]}}};
  assert.deepEqual(await recoverRegistrationOutcome(req,pool,verify),row);
- for(const result of [{rowCount:0,rows:[row]},{rowCount:1,rows:[]},{rowCount:2,rows:[row,row]},{rowCount:null,rows:[]},{rowCount:1,rows:[{...row,partyId:null}]}]){
+ for(const result of [{rowCount:0,rows:[row]},{rowCount:1,rows:[]},{rowCount:2,rows:[row,row]},{rowCount:null,rows:[]},{rowCount:1,rows:[null]},{rowCount:1,rows:[[]]},{rowCount:1,rows:[{...row,partyId:null}]}]){
   await assert.rejects(recoverRegistrationOutcome(req,{query:async()=>result},verify),e=>e.statusCode===503);
  }
  await assert.rejects(recoverRegistrationOutcome(req,{query:async()=>({rowCount:0,rows:[]})},verify),e=>e.statusCode===403);

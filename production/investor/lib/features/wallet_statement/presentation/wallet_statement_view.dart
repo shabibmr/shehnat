@@ -1,3 +1,8 @@
+import 'package:shehnat_investor/api/support_reference.dart';
+import 'dart:typed_data';
+
+import 'package:file_selector/file_selector.dart';
+import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/features/wallet_statement/domain/statement_period.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
@@ -14,8 +19,9 @@ import 'bloc/wallet_statement_state.dart';
 import 'statement_totals_panel.dart';
 
 class WalletStatementView extends StatefulWidget {
-  const WalletStatementView({super.key, required this.bloc});
+  const WalletStatementView({super.key, required this.bloc, this.onExport});
   final WalletStatementBloc bloc;
+  final Future<List<int>> Function(String from, String through, String format)? onExport;
   @override
   State<WalletStatementView> createState() => _WalletStatementViewState();
 }
@@ -24,6 +30,8 @@ class _WalletStatementViewState extends State<WalletStatementView> {
   late final _from = TextEditingController(text:widget.bloc.state.period?.from);
   late final _through = TextEditingController(text:widget.bloc.state.period?.through);
   bool _invalidDates=false;
+  bool _saving=false;
+  String? _exportError;
   late final _kind = TextEditingController(text: widget.bloc.state.kind ?? '');
   @override
   void dispose() {
@@ -42,15 +50,39 @@ class _WalletStatementViewState extends State<WalletStatementView> {
     widget.bloc.add(WalletStatementFilterChanged(kind:_kind.text,direction:direction,period:period));
   }
 
+  Future<void> _download(String format) async {
+    final export=widget.onExport;
+    final current=widget.bloc.state;
+    final period=current.period;
+    if(export==null||period==null||!current.statementExportReady||_saving)return;
+    setState((){_saving=true;_exportError=null;});
+    try{
+      final bytes=await export(period.from,period.through,format);
+      if(!mounted)return;
+      final name='wallet-statement-${period.from}-${period.through}.$format';
+      final location=await getSaveLocation(suggestedName:name);
+      if(location==null||!mounted)return;
+      await XFile.fromData(Uint8List.fromList(bytes),mimeType:format=='pdf'?'application/pdf':'text/csv',name:name).saveTo(location.path);
+    }on ApiException catch(error){
+      if(!mounted)return;
+      setState(()=>_exportError=error.code=='statement_too_large'
+        ?InvestorStrings.of(context).thisPeriodIsTooLarge
+        :InvestorStrings.of(context).theStatementFileIsNot(safeSupportReference(error)));
+    }catch(_){
+      if(!mounted)return;
+      setState(()=>_exportError=InvestorStrings.of(context).statementFileUnavailable);
+    }finally{
+      if(mounted)setState(()=>_saving=false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => BlocBuilder<WalletStatementBloc, WalletStatementState>(
     bloc: widget.bloc,
     builder: (context, state) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Semantics(
-          label: InvestorStrings.of(context).transactionDirection,
-          child: DropdownButton<String>(
+        DropdownButton<String>(
           key: const Key('wallet-direction-filter'),
           isExpanded: true,
           value: state.direction ?? '',
@@ -60,27 +92,26 @@ class _WalletStatementViewState extends State<WalletStatementView> {
             DropdownMenuItem(value: 'debit', child: Text(InvestorStrings.of(context).postedDebits)),
           ],
           onChanged: (value) => _filter(value == '' ? null : value),
-          ),
         ),
         TextField(
           key: const Key('wallet-kind-filter'),
           controller: _kind,
           maxLength: 100,
           decoration: InputDecoration(
-            labelText: InvestorStrings.of(context).transactionType,
-            helperText: InvestorStrings.of(context).allTransactionTypesHint,
+            labelText: InvestorStrings.of(context).transactionTypeExactLedgerCode,
+            helperText: InvestorStrings.of(context).leaveBlankForAllTypes,
           ),
           onSubmitted: (_) => _filter(state.direction),
         ),
         TextField(
           key: const Key('statement-from'),
           controller: _from,
-          decoration: InputDecoration(labelText: InvestorStrings.of(context).fromDay, hintText:'YYYY-MM-DD'),
+          decoration: InputDecoration(labelText: InvestorStrings.of(context).fromDay, hintText:InvestorStrings.of(context).yyyyMmDd),
         ),
         TextField(
           key: const Key('statement-through'),
           controller: _through,
-          decoration: InputDecoration(labelText: InvestorStrings.of(context).throughDay, hintText:'YYYY-MM-DD',
+          decoration: InputDecoration(labelText: InvestorStrings.of(context).throughDay, hintText:InvestorStrings.of(context).yyyyMmDd,
             errorMaxLines: 4, errorText:_invalidDates ? InvestorStrings.of(context).invalidPeriod : null),
           onSubmitted: (_) => _filter(state.direction),
         ),
@@ -117,23 +148,33 @@ class _WalletStatementViewState extends State<WalletStatementView> {
           StatementTotalsPanel(totals: totals)
         else if (state.period != null && !state.loading && state.error == null)
           ShehnatCallout(message: InvestorStrings.of(context).totalsUnavailable),
+        if(widget.onExport!=null&&state.statementExportReady)...[
+          ShehnatCallout(message:InvestorStrings.of(context).theFileIsTheServer),
+          if(_exportError!=null)InvestorNotice(message:_exportError!),
+          Wrap(spacing:12,runSpacing:8,children:[
+            ShehnatButton(label:InvestorStrings.of(context).downloadCsv,variant:ShehnatButtonVariant.secondary,onPressed:_saving?null:()=>_download('csv')),
+            ShehnatButton(label:InvestorStrings.of(context).downloadPdf,variant:ShehnatButtonVariant.secondary,onPressed:_saving?null:()=>_download('pdf')),
+          ]),
+        ],
+        if(widget.onExport!=null&&state.statementExportBlocked)
+          ShehnatCallout(message:InvestorStrings.of(context).loadTheRemainingJournalsBefore),
         if (state.loading) const InvestorLoading(showLabel:false),
         if (state.error != null) ...[
-          InvestorNotice(lead: InvestorStrings.of(context).statementLoadFailed, message: participationError(state.error!)),
+          InvestorNotice(lead: InvestorStrings.of(context).unableToLoadStatement, message: participationError(state.error!)),
           ShehnatButton(label: InvestorStrings.of(context).retry, onPressed: () => widget.bloc.add(const WalletStatementRefreshRequested())),
         ],
         if (!state.loading && state.error == null && state.items.isEmpty)
-          ShehnatEmptyState(title: state.filtered ? InvestorStrings.of(context).noMatchingTransactions : InvestorStrings.of(context).noWalletActivity),
+          ShehnatEmptyState(title: state.filtered ? InvestorStrings.of(context).noMatchingTransactions : InvestorStrings.of(context).noRecordedWalletActivity),
         for (final item in state.items) ...[
           _PostedWalletRow(item: item),
           _JournalDetails(key: ObjectKey(item), item: item),
         ],
         if (state.pageError != null)
-          InvestorNotice(lead: InvestorStrings.of(context).olderTransactionsFailed, message: participationError(state.pageError!)),
+          InvestorNotice(lead: InvestorStrings.of(context).unableToLoadOlderRecords, message: participationError(state.pageError!)),
         if (state.loadingMore) const InvestorLoading(showLabel:false,more:true),
         if (state.nextCursor != null)
           ShehnatButton(
-            label: state.pageError == null ? InvestorStrings.of(context).loadOlderTransactions : InvestorStrings.of(context).retryOlderTransactions,
+            label: state.pageError == null ? InvestorStrings.of(context).loadOlderTransactions : InvestorStrings.of(context).retryLoadingOlderTransactions,
             variant: ShehnatButtonVariant.secondary,
             onPressed: state.loadingMore ? null : () => widget.bloc.add(const WalletStatementMoreRequested()),
           ),
@@ -166,7 +207,7 @@ class RecentWalletActivityView extends StatelessWidget {
                 const InvestorLoading(showLabel: false)
               else if (state.error case final error?) ...[
                 InvestorNotice(
-                  lead: InvestorStrings.of(context).walletActivityFailed,
+                  lead: InvestorStrings.of(context).unableToLoadWalletActivity,
                   message: participationError(error),
                 ),
                 ShehnatButton(
@@ -174,7 +215,7 @@ class RecentWalletActivityView extends StatelessWidget {
                   onPressed: () => bloc.add(const WalletStatementRefreshRequested()),
                 ),
               ] else if (state.items.isEmpty)
-                ShehnatEmptyState(title: InvestorStrings.of(context).noWalletActivity)
+                ShehnatEmptyState(title: InvestorStrings.of(context).noRecordedWalletActivity)
               else
                 for (final item in state.items) _PostedWalletRow(item: item),
               ShehnatButton(
@@ -200,7 +241,7 @@ class _PostedWalletRow extends StatelessWidget {
     timestampLabel: InvestorStrings.of(context).posted,
     currency: 'USD',
     asOf: item.postedAt,
-    source: InvestorStrings.of(context).ledgerReference(item.id),
+    source: InvestorStrings.of(context).ledger(item.id),
   );
 }
 

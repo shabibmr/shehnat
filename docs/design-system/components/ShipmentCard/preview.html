@@ -1,0 +1,6 @@
+<!-- @dsCard group="Data" height=280 -->
+<div id="root" style="padding:16px"></div>
+<script>
+var S = window.Shehnat, h = React.createElement;
+ReactDOM.createRoot(document.getElementById('root')).render(h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(300px,1fr))',gap:16}},h(S.ShipmentCard,{commodity:'Basmati rice',origin:'Karachi',destination:'Jebel Ali',targetAmount:'250,000.00',currency:'AED',status:'In Transit',participation:'Funds committed: AED 5,000.00',terms:[{label:'Closes',value:'20 Dec 2026'}],reference:'SHP-000123'}),h(S.ShipmentCard,{commodity:'Raw sugar',origin:'Santos',destination:'Khalifa Port',targetAmount:'400,000.00',currency:'AED',status:'Draft'})));
+</script>

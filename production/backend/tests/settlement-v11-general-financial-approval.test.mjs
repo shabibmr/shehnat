@@ -4,6 +4,61 @@ import {validatePostedReturnsPage,validatePostedReturnsSummary} from '../dist/in
 import {buildApp} from '../dist/app.js';
 const db=process.env.DATABASE_URL,restricted=process.env.RESTRICTED_ONBOARDING_DATABASE_URL;
 const gate='finance.v11_general_settlement_approval_enabled';
+
+async function assertSettlementHttpRecovery(owner,runtime,args,kind,expected,foreignActor){
+ const [executor,diagnosticId,candidateHash,planHash]=args;
+ const cfg={databaseUrl:restricted,issuer:'https://settlement-outcome-ci.invalid/',audience:'ci',jwksUrl:'https://settlement-outcome-ci.invalid/jwks',port:8080,swagger:false};
+ const ids=[executor,foreignActor];assert.notEqual(executor,foreignActor);
+ const original=(await owner.query('SELECT id,oidc_issuer,oidc_subject FROM public.users WHERE id=ANY($1::uuid[])',[ids])).rows;
+ assert.equal(original.length,2);
+ const tokens=new Map(ids.map(id=>[id,randomUUID()]));
+ const app=await buildApp(cfg,runtime,async token=>({issuer:cfg.issuer,subject:token,emailVerified:true}));
+ const endpoint='/api/v1/staff/financial-command-outcomes';
+ const body={family:'settlement',key:diagnosticId,kind,targetId:diagnosticId,payload:{candidateHash,planHash}};
+ const call=(id,b=body)=>app.inject({method:'POST',url:endpoint,headers:id?{authorization:'Bearer '+tokens.get(id)}:{},payload:b});
+ const count=async()=>(await owner.query("SELECT (SELECT count(*) FROM public.ledger_transactions)::text journals,(SELECT count(*) FROM public.outbox_events)::text outbox,(SELECT count(*) FROM public.settlement_v11_execution_receipts)::text receipts")).rows[0];
+ try{
+  for(const id of ids)await owner.query('UPDATE public.users SET oidc_issuer=$1,oidc_subject=$2 WHERE id=$3',[cfg.issuer,tokens.get(id),id]);
+  const gates=(await owner.query("SELECT key,value FROM public.system_settings WHERE key=ANY($1)",[['finance.v11_general_settlement_execution_enabled','finance.v11_shortfall_settlement_execution_enabled']])).rows;
+  assert.equal(gates.length,2);assert.ok(gates.every(x=>x.value===false));
+  const before=await count();
+  const good=await call(executor);assert.equal(good.statusCode,200,good.body);assert.equal(good.headers['cache-control'],'no-store');
+  const result=good.json();assert.equal(result.state,'recorded');assert.equal(result.executionAuthorized,false);assert.equal(result.commandId,diagnosticId);
+  for(const key of ['settlementId','settlementVersionId','journalId','zeroDistribution','listingStatus','stage','status'])assert.deepEqual(result.outcome[key],expected[key],key);
+  assert.equal(result.outcome.candidateHash,candidateHash);assert.equal(result.outcome.planHash,planHash);
+  if(kind==='shortfall_execute')assert.equal(result.outcome.listingClosureAuthorized,false);
+  const foreign=await call(foreignActor);assert.equal(foreign.statusCode,200,foreign.body);assert.deepEqual(foreign.json(),{state:'unresolved',commandId:null,outcome:null,executionAuthorized:false});
+  const absent=await call(executor,{...body,key:randomUUID()});assert.equal(absent.statusCode,200,absent.body);assert.equal(absent.json().state,'unresolved');
+  for(const invalid of [{...body,key:'invalid'},{...body,payload:{candidateHash:'bad',planHash}},{...body,payload:{candidateHash,planHash,extra:true}},{...body,kind:'unknown'}]){
+   const r=await call(executor,invalid);assert.equal(r.statusCode,400,r.body);
+  }
+  for(const conflict of [{...body,targetId:randomUUID()},{...body,kind:kind==='execute'?'shortfall_execute':'execute'},{...body,payload:{candidateHash:(candidateHash[0]==='0'?'1':'0')+candidateHash.slice(1),planHash}},{...body,payload:{candidateHash,planHash:(planHash[0]==='0'?'1':'0')+planHash.slice(1)}}]){
+   const r=await call(executor,conflict);assert.equal(r.statusCode,409,r.body);
+  }
+  assert.equal((await call(null)).statusCode,401);
+  // Revoke only this disposable actor's currently effective Treasury memberships.
+  // Restore the exact original active memberships even when an assertion fails.
+  const memberships=(await owner.query("SELECT DISTINCT ur.role_id FROM public.user_roles ur JOIN public.roles ro ON ro.id=ur.role_id AND ro.is_active JOIN public.role_permissions rp ON rp.role_id=ro.id JOIN public.permissions pm ON pm.id=rp.permission_id WHERE ur.user_id=$1 AND ur.revoked_at IS NULL AND pm.code='treasury.manage'",[executor])).rows.map(r=>r.role_id);
+  assert.ok(memberships.length>0);
+  const revocation=(await owner.query("SELECT clock_timestamp()::text t")).rows[0].t;
+  try{
+   const changed=await owner.query('UPDATE public.user_roles SET revoked_at=$3 WHERE user_id=$1 AND role_id=ANY($2::uuid[]) AND revoked_at IS NULL',[executor,memberships,revocation]);
+   assert.equal(changed.rowCount,memberships.length);
+   const denied=await call(executor);assert.equal(denied.statusCode,403,denied.body);
+   assert.deepEqual(await count(),before);
+  }finally{
+   await owner.query('UPDATE public.user_roles SET revoked_at=NULL WHERE user_id=$1 AND role_id=ANY($2::uuid[]) AND revoked_at=$3',[executor,memberships,revocation]);
+  }
+  const restored=await call(executor);assert.equal(restored.statusCode,200,restored.body);assert.deepEqual(restored.json(),result);
+
+  await assert.rejects(runtime.query('SELECT * FROM public.settlement_v11_execution_receipts LIMIT 1'),/permission denied/i);
+  assert.deepEqual(await count(),before);
+ }finally{
+  await app.close();
+  for(const row of original)await owner.query('UPDATE public.users SET oidc_issuer=$1,oidc_subject=$2 WHERE id=$3',[row.oidc_issuer,row.oidc_subject,row.id]);
+ }
+}
+
 test('PostgreSQL typed independent general settlement approval over a fully collected disposable v1.1 listing',{skip:!db||!restricted},async()=>{
  const address=new URL(db);assert.ok(['localhost','127.0.0.1','[::1]'].includes(address.hostname));assert.ok(['/shehnat_ci','/adm006_validation'].includes(address.pathname));
  const owner=new Pool({connectionString:db}),runtime=new Pool({connectionString:restricted}),tx=await owner.connect();
@@ -311,6 +366,7 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
   await tx.query("UPDATE public.system_settings SET value='false'::jsonb WHERE key=$1",[scopedGate]);
   await tx.query('SET CONSTRAINTS ALL IMMEDIATE');await close();await tx.query('COMMIT');
   assert.deepEqual((await owner.query(executionSql,execArgs)).rows[0].result,executed);
+  // B01 migration 212 HTTP recovery is checked after both genuine executors exist.
   assert.equal((await owner.query('SELECT status FROM public.settlements WHERE id=$1',[executed.settlementId])).rows[0].status,'posted');
   await assert.rejects(owner.query('UPDATE public.settlements SET version=version+1 WHERE id=$1',[executed.settlementId]),/posted settlement immutable/);
   await assert.rejects(owner.query('UPDATE public.listings SET version=version+1 WHERE id=$1',[n.listing_id]),/completed listing immutable/);
@@ -356,7 +412,6 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
   await assert.rejects(runtime.query('SELECT public.investor_posted_returns_page($1,0,100)',[n.finance_id]),e=>e.code==='42501');
   await assert.rejects(runtime.query('SELECT public.investor_posted_returns_page($1,0,101)',[n.investor_id]),e=>e.code==='22023');
   await assert.rejects(runtime.query('SELECT public.investor_posted_returns_summary($1)',[n.finance_id]),e=>e.code==='42501');
-
 
   // Actual posted correction source, not a fabricated journal. The existing
   // listing row lock must serialize concurrent same-listing capture attempts.
@@ -961,6 +1016,9 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
   assert.equal(BigInt(postedCounts.journals),BigInt(sfExecutionBefore.journals)+1n);
   assert.equal(BigInt(postedCounts.settlements),BigInt(sfExecutionBefore.settlements)+1n);
   assert.deepEqual((await owner.query(sfExecute,sfExecArgs)).rows[0].result,durableShortfall);
+  // Both actors are genuine Treasury executors on different original settlements.
+  await assertSettlementHttpRecovery(owner,runtime,execArgs,'execute',executed,sfExecArgs[0]);
+  await assertSettlementHttpRecovery(owner,runtime,sfExecArgs,'shortfall_execute',durableShortfall,execArgs[0]);
   const freshDoc=(await owner.query("SELECT public.sale_evidence_upload($1,$2,'sale_receipt','synthetic-recovery.pdf','application/pdf',10,$3,$4,'test') result",[sf.maker,sf.shipment_id,'e'.repeat(64),randomUUID().replaceAll('-','')+randomUUID().replaceAll('-','')])).rows[0].result.documentVersionId;
   const receiptId=randomUUID(),bankRef='ci-recovery-'+receiptId;
   const received=(await owner.query('SELECT clock_timestamp()::text t')).rows[0].t;

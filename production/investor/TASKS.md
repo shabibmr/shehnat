@@ -323,6 +323,8 @@ Candidate read-only status guidance, explicit session/access fences and independ
 
 Batch 04 merged PR #109 at `7fef865d08f60ff7fd244d9ac3b8d2e34c18ddde` with 11/11 candidate workflows, 206 Flutter tests, 14 database jobs and exact API/native acceptance (comment 7659155022); B04-13/DEF-11 merged engineering scope, staging UAT still pending. All partial and blocked bank lifecycle tasks retained.
 
+Later main already contains the owned bank register, proof submission, branch, default preference, staff decision, return, and history. This batch mirrors the maintained national IBAN formats in the Investor client before proof upload. B04-06 and bank capture before identity approval stay open. Exact-head CI for this head is pending. No deployment.
+
 ## Investor Batch 06 — dashboard and opportunities (Issue #93)
 
 Initial candidate: exact net contribution (gross less refunds, not outstanding exposure), separate loaded posted capital/profit-loss/payout dashboard panel and dashboard refresh of existing posted returns. See [Batch 06 matrix](docs/DASHBOARD_BATCH06.md). Remaining disclosure, schedule, account-wide activity, performance and financial/browser acceptance requirements remain open. Engineering acceptance pending.
@@ -632,3 +634,9 @@ Built on PR #135 HEAD `138ab832` without rewriting it; targets the #135 branch s
 ## Investor Demo removal — 15 December 2026 (PR #163)
 
 The owner decided the Investor Demo app is no longer needed and asked for it to be removed as part of #163. Removed: `production/investor_demo/` (app, tests, web, README, `scripts/check_isolation.py`, `scripts/browser_acceptance.py`) and `.github/workflows/investor-demo.yml` (job `demo`). Updated: `native-acceptance.mjs` path list, Investor README link, FINDINGS_REGISTER GAP-080–085 marked removed by owner decision. G07 Demo (issue #145), INV-16 and Batch 11 are recorded as removed by owner decision; historical log entries that mention past Demo CI runs are kept unchanged. The shared `production/packages/shehnat_ui` package stays because the real Investor app uses it.
+
+## Merge of main `4601830f` into `feat/investor-completion` — 17 December 2026 (PR #163)
+
+- Merged current `main` (`4601830f`) into this branch. Kept this branch's A03 work (account activity source filters, current funding allocation, route/logistics, category, listing reference, receipt references, refreshed contribution constraints, stricter snapshot checks, notification timestamp and duplicate checks) and main's later Investor work (Batch 09 equity capital, Batch 12 localization and UTC formatting, posted settlement summary, stored notice labels, withdrawal cancellation, statement download).
+- **Investor Demo restored.** This branch removed `production/investor_demo/` and `.github/workflows/investor-demo.yml` on 15 December 2026 (section above). `main` later merged PR #173 and recorded owner decisions on 16 December 2026 (`7beac005`, `0cc219d1`) that keep the isolated demo package until the production sign-in demo exists and remove it afterwards; both say the change does not delete the package. The merge therefore keeps main's demo package, its workflow and `investor_demo` in the native-acceptance classifier, and restores main's GAP-080–085 rows. The owner should confirm whether the 15 December removal or the 16 December decisions apply.
+- FINDINGS_REGISTER rows and totals follow main's later reconciliation: 10 engineering verified, 56 partial, 20 open, 47 blocked, 1 deferred (Phase 2) (134).

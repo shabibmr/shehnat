@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/participation/data.dart';
@@ -120,7 +121,7 @@ final class ParticipationBloc
     if (amount == null) return;
     final existing = current.pending ?? data.pending;
     if (existing==null && (current.review==null || current.review!=data.detail.review)) {
-      emit(const ParticipationDraft(error:'Approved terms changed. Review the contribution again.'));
+      emit(ParticipationDraft(error:InvestorStrings().approvedTermsChangedReviewThe));
       return;
     }
     final intent = existing ?? PendingContribution(amountCents: amount, key: newContributionKey(),review:current.review);
@@ -141,7 +142,7 @@ final class ParticipationBloc
         emit(ParticipationDraft(
           pending: saved,
           reviewAmount: saved.amountCents,
-          error: 'An existing contribution must be reviewed before retrying.',
+          error: InvestorStrings().anExistingContributionMustBe,
         ));
         return;
       }
@@ -161,11 +162,11 @@ final class ParticipationBloc
         if (fresh.pending case final savedDuringRefresh?) {
           emit(ParticipationDraft(reviewAmount: savedDuringRefresh.amountCents,
             review: savedDuringRefresh.review, pending: savedDuringRefresh,
-            error: 'An existing contribution must be reviewed before retrying.'));
+            error: InvestorStrings().anExistingContributionMustBe));
           return;
         }
         if (fresh.detail.review != intent.review) {
-          emit(const ParticipationDraft(error: 'Approved terms changed. Review the contribution again.'));
+          emit(ParticipationDraft(error: InvestorStrings().approvedTermsChangedReviewThe));
           return;
         }
         final limitError = validateContribution(amount, fresh.wallet.walletBalanceCents,

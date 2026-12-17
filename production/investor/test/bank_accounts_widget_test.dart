@@ -42,7 +42,7 @@ void main(){
     final remove=find.byTooltip('Remove Fixture Bank');
     await press(tester,remove);
     expect(f.removedBanks,isEmpty);
-    await tester.tap(find.widgetWithText(TextButton,'Remove'));await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton,'Remove'));await tester.pumpAndSettle();
     expect(f.removedBanks,['/api/v1/me/bank-accounts/bank-1/remove']);
     await tester.drag(find.byType(ListView).last,const Offset(0,2000));await tester.pumpAndSettle();
     expect(find.text('Account removed.'),findsOneWidget);
@@ -189,6 +189,21 @@ void main(){
       expect(f.addedBanks,isEmpty);
       await cubit.close();
     });
+    test('rejects a checksum-valid national IBAN mismatch before proof upload',() async{
+      final f=InvestorFixture();
+      final cubit=BankAccountsCubit(InvestorApi(f.client()),isCurrent:()=>true);
+      await cubit.load();
+      // Same vector as bank-accounts.test.mjs: mod-97 passes, AE length does not.
+      final invalid=NewBankAccount(countryId:request.countryId,bankName:request.bankName,
+        holderName:request.holderName,iban:'AE70123456789012345678',
+        accountNumber:'',swiftCode:request.swiftCode,proofName:request.proofName,
+        proofBytes:request.proofBytes);
+      expect(await cubit.add(invalid),isFalse);
+      expect(cubit.state.message,contains('IBAN is not valid'));
+      expect(f.bankUploads,isEmpty);
+      expect(f.addedBanks,isEmpty);
+      await cubit.close();
+    });
     test('rejects invalid bank details before proof upload',() async{
       final f=InvestorFixture();
       final cubit=BankAccountsCubit(InvestorApi(f.client()),isCurrent:()=>true);
@@ -243,6 +258,25 @@ void main(){
       await cubit.more();
       expect(cubit.state.loadFailed,isTrue);
       expect(cubit.state.accounts,isEmpty);
+      await cubit.close();
+    });
+    test('default preference is sent only for a verified account that is not already preferred',() async{
+      final f=InvestorFixture()..ownBanks=[
+        {...bank('bank-1','Fixture Bank','1234','verified'),'isDefault':false},
+        {...bank('bank-2','Other Bank','5678','pending'),'isDefault':false},
+        {...bank('bank-3','Home Bank','9012','verified'),'isDefault':true},
+      ];
+      final cubit=BankAccountsCubit(InvestorApi(f.client()),isCurrent:()=>true);
+      await cubit.load();
+      final accounts=cubit.state.accounts;
+      await cubit.setDefault(accounts[1]);
+      await cubit.setDefault(accounts[2]);
+      expect(f.defaultBanks,isEmpty);
+      await cubit.setDefault(accounts[0]);
+      expect(f.defaultBanks,[{'version':1}]);
+      expect(cubit.state.message,'Default bank preference updated.');
+      expect(f.addedBanks,isEmpty);
+      expect(f.removedBanks,isEmpty);
       await cubit.close();
     });
     test('sends nothing once access has changed',() async{

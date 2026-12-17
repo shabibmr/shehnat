@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shehnat_investor/api/api_client.dart';
@@ -17,7 +18,7 @@ class DocumentInventoryPage extends StatelessWidget {
     final auth=context.read<AuthBloc>();
     final session=context.watch<AuthBloc>().state;
     if(session is! AuthAuthenticated||!auth.isCurrentSession(session.account)) {
-      return const ScaffoldPage(screenId:'PROF-DOCS',title:'My documents',purpose:'Sign in to continue.');
+      return ScaffoldPage(screenId:'PROF-DOCS',title:InvestorStrings.of(context).myDocuments,purpose:InvestorStrings.of(context).signInToContinue);
     }
     return BlocProvider<ReadBloc<DocumentInventory>>(
       key:ObjectKey(api),
@@ -38,33 +39,33 @@ class _InventoryViewState extends State<_InventoryView> {
   @override
   Widget build(BuildContext context)=>BlocBuilder<ReadBloc<DocumentInventory>,ReadState<DocumentInventory>>(
     builder:(context,state)=>ScaffoldPage(
-      screenId:'PROF-DOCS',title:'My documents',
+      screenId:'PROF-DOCS',title:InvestorStrings.of(context).myDocuments,
       purpose:'Recorded documents belonging to your account. File retrieval and verification evidence are not provided by this inventory.',
       children:[
-        ScreenButton(label:'Refresh documents',onPressed:state is ReadLoading<DocumentInventory>?null:(){
+        ScreenButton(label:InvestorStrings.of(context).refreshDocuments,onPressed:state is ReadLoading<DocumentInventory>?null:(){
           setState(()=>category=null);
           context.read<ReadBloc<DocumentInventory>>().add(const ReadRequested());
         }),
         switch(state){
           ReadLoading<DocumentInventory>()=>const LinearProgressIndicator(),
-          ReadFailed<DocumentInventory>()=>const Text('Unable to load documents. Refresh or sign in again.'),
+          ReadFailed<DocumentInventory>()=>Text(InvestorStrings.of(context).unableToLoadDocumentsRefreshOr),
           ReadReady<DocumentInventory>(:final value)=>Column(
             crossAxisAlignment:CrossAxisAlignment.stretch,
             children:[
-              if(value.mayBeTruncated)const Text('Showing up to 100 recorded documents. Additional records may exist.'),
+              if(value.mayBeTruncated)Text(InvestorStrings.of(context).showingUpToRecordedDocumentsAdditional),
               DropdownButton<String>(
                 isExpanded:true,
                 value:value.categories.contains(category)?category:'',
-                items:[const DropdownMenuItem(value:'',child:Text('All categories')),
+                items:[DropdownMenuItem(value:'',child:Text(InvestorStrings.of(context).allCategories)),
                   for(final code in value.categories)DropdownMenuItem(value:code,child:Text(code.replaceAll('_',' ')))],
                 onChanged:(selection)=>setState(()=>category=selection==''?null:selection),
               ),
               if(value.matching(value.categories.contains(category)?category:null).isEmpty)
-                const Text('No matching recorded documents.'),
+                Text(InvestorStrings.of(context).noMatchingRecordedDocuments),
               for(final item in value.matching(value.categories.contains(category)?category:null))
                 ExpansionTile(key:ValueKey(item.id),title:Text(item.documentType.replaceAll('_',' ')),
-                  subtitle:Text('Recorded status: ${item.status}'),
-                  children:[Text('Created: ${item.createdAt}'),SelectableText('Document reference: ${item.id}')]),
+                  subtitle:Text(InvestorStrings.of(context).recordedStatus(item.status)),
+                  children:[Text(InvestorStrings.of(context).createdAtValue(item.createdAt)),SelectableText(InvestorStrings.of(context).documentReference(item.id))]),
             ],
           ),
         },

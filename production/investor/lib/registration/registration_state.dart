@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/models/records.dart';
 
@@ -18,23 +19,23 @@ Future<RegistrationStates> loadRegistrationStates(InvestorApi api) async {
 }
 
 String registrationStatusLabel(String status) => switch (status) {
-  'not_submitted' => 'Not submitted',
-  'draft' => 'Draft',
-  'submitted' => 'Submitted',
-  'pending' || 'under_review' => 'Under review',
-  'returned' => 'Returned for correction',
-  'rejected' => 'Rejected',
-  'approved' => 'Approved',
-  'withdrawn' => 'Withdrawn',
-  'expired' => 'Expired',
-  _ => 'Status unavailable',
+  'not_submitted' => const InvestorStrings().notSubmitted,
+  'draft' => const InvestorStrings().draft,
+  'submitted' => const InvestorStrings().submitted,
+  'pending' || 'under_review' => const InvestorStrings().underReview,
+  'returned' => const InvestorStrings().returnedForCorrection,
+  'rejected' => const InvestorStrings().rejected,
+  'approved' => const InvestorStrings().approved,
+  'withdrawn' => const InvestorStrings().withdrawn,
+  'expired' => const InvestorStrings().expired,
+  _ => const InvestorStrings().statusUnavailable,
 };
 
 String registrationActionMessage(KycApplication application) => switch (application.status) {
-  'draft' => 'Complete the identity application before submitting.',
-  'returned' => 'Correct the requested details and evidence before resubmission.',
-  'rejected' => 'Resubmission is unavailable. Contact support for exceptional owner reopening.',
-  'submitted' || 'under_review' => 'Await the review decision.',
-  'approved' => 'Identity verification completed.',
-  _ => 'No submission action is available.',
+  'draft' => const InvestorStrings().completeTheIdentityApplicationBefore,
+  'returned' => const InvestorStrings().correctTheRequestedDetailsAnd,
+  'rejected' => const InvestorStrings().resubmissionIsUnavailableContactSupport,
+  'submitted' || 'under_review' => const InvestorStrings().awaitTheReviewDecision,
+  'approved' => const InvestorStrings().identityVerificationCompleted,
+  _ => const InvestorStrings().noSubmissionActionIsAvailable,
 };

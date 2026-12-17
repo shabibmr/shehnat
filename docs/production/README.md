@@ -43,3 +43,6 @@ Status: initial specifications and SQL drafts, not runtime-validated. Future com
 
 ## Engineering follow-up (2026-12-10)
 [Validation and hardening](database/VALIDATION_HARDENING.md) · [Financial rules candidate](financial-rules/FINANCIAL_BUSINESS_RULES.md) · [Technical architecture](architecture/TECHNICAL_ARCHITECTURE.md) · [Initial execution adapters](architecture/EXECUTION_ADAPTERS.md). Migrations 008–009 add no tables. CI results must be checked separately; full adapters and policy sign-off remain release gates.
+
+## Owner Decisions Register (2026-12-16)
+- [Finalized 59-Docket Owner Decisions Register](OWNER_DECISIONS_20261216.md) — records all owner scope, financial, policy (`POL-01`–`POL-18`), Deal Broker, PR-wave, and staging rulings finalized on 2026-12-16 against `main` (`9a471f7e`).

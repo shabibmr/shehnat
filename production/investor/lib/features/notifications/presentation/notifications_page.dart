@@ -1,5 +1,5 @@
-import 'package:shehnat_investor/widgets/investor_feedback.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
+import 'package:shehnat_investor/widgets/investor_feedback.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart' show BlocProvider,BlocBuilder,ReadContext,WatchContext;
 import 'package:shehnat_ui/shehnat_ui.dart';
@@ -31,31 +31,30 @@ class _InboxView extends StatelessWidget {
   Widget build(BuildContext context)=>BlocBuilder<InboxCubit,InboxState>(
     builder:(context,state){
       final cubit=context.read<InboxCubit>();
-      final copy=InvestorStrings.of(context);
-      return ScaffoldPage(screenId:'PROF-NOTIF',title:'Notifications',
-        purpose:copy.notificationPurpose,
+      return ScaffoldPage(screenId:'PROF-NOTIF',title:InvestorStrings.of(context).notifications,
+        purpose:InvestorStrings.of(context).yourDeliveredInAppAccount,
         children:[
           Semantics(liveRegion:true,child:Text(state.countFresh
-            ? copy.unreadCount(state.unreadCount)
-            : state.loading ? copy.loadingUnreadCount : copy.unreadCountUnavailable)),
-          SwitchListTile(title:Text(copy.unreadOnly),value:state.unreadOnly,
+            ? InvestorStrings.of(context).unread(state.unreadCount)
+            : state.loading ? InvestorStrings.of(context).loadingUnreadCount : InvestorStrings.of(context).unreadCountUnavailable)),
+          SwitchListTile(title:Text(InvestorStrings.of(context).unreadOnly),value:state.unreadOnly,
             onChanged:state.busy?null:(value)=>cubit.refresh(unread:value)),
-          ScreenButton(label:copy.refreshNotifications,onPressed:state.busy?null:()=>cubit.refresh()),
+          ScreenButton(label:InvestorStrings.of(context).refreshNotifications,onPressed:state.busy?null:()=>cubit.refresh()),
           if(state.loading||state.busy)const InvestorLoading(showLabel:false),
           if(state.error!=null)InvestorNotice(message:state.error!),
           if(!state.loading&&state.error==null&&state.items.isEmpty)
-            ShehnatEmptyState(title:state.unreadOnly?copy.noUnreadNotifications:copy.noNotifications),
+            ShehnatEmptyState(title:state.unreadOnly?InvestorStrings.of(context).noUnreadNotifications:InvestorStrings.of(context).noNotifications),
           for(final item in state.items)
             Padding(key:ValueKey(item.id),padding:const EdgeInsets.only(bottom:12),child:ShehnatPanel(
-              title:copy.accountNotice,
+              title:item.label,
               child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-                Text(copy.deliveredAt(item.deliveredAt)),
-                Text(item.readAt==null?copy.unread:copy.read),
-                if(item.readAt==null)TextButton(onPressed:state.busy?null:()=>cubit.markRead(item.id),child:Text(copy.markAsRead)),
+                Text(InvestorStrings.of(context).delivered(item.deliveredAt)),
+                Text(item.readAt==null?InvestorStrings.of(context).unreadLabel:InvestorStrings.of(context).read),
+                if(item.readAt==null)TextButton(onPressed:state.busy?null:()=>cubit.markRead(item.id),child:Text(InvestorStrings.of(context).markAsRead)),
               ]),
             )),
-          if(state.cursor!=null)ScreenButton(label:copy.loadOlderNotifications,onPressed:state.busy?null:cubit.more),
-          ShehnatCallout(message:copy.notificationScope),
+          if(state.cursor!=null)ScreenButton(label:InvestorStrings.of(context).loadOlderNotifications,onPressed:state.busy?null:cubit.more),
+          ShehnatCallout(message:InvestorStrings.of(context).theTitleIsTheStored),
         ]);
     },
   );

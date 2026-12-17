@@ -1,0 +1,467 @@
+{
+  "required_ids": [
+    "IBD-27",
+    "IBD-28",
+    "IBD-22",
+    "IBD-M1",
+    "IBD-M2",
+    "IBD-26",
+    "IBD-01",
+    "IBD-02",
+    "IBD-03",
+    "IBD-04",
+    "IBD-05",
+    "IBD-06",
+    "IBD-07",
+    "IBD-08",
+    "IBD-09",
+    "IBD-21",
+    "IBD-10",
+    "IBD-11",
+    "IBD-12",
+    "IBD-13",
+    "IBD-23",
+    "IBD-24",
+    "IBD-25",
+    "IBD-29",
+    "IBD-30",
+    "IBD-14",
+    "IBD-16",
+    "IBD-17",
+    "IBD-18",
+    "IBD-19",
+    "IBD-15",
+    "IBD-M4",
+    "IBD-20",
+    "IBD-M3",
+    "IBD-M5"
+  ],
+  "current_heads": {
+    "main": "0be2f5ab36c241908fae6ffb8e8f771539ead5d6",
+    "be23": "a9eed8fae78fbc60e36d3472a4828b1ffd05b694",
+    "a04": "3d27888f7411e0a479af081db49abacb435630db",
+    "a06": "c26ccd5b839f035082c95c16c00295b0d58ee255",
+    "a07": "c391409e8f5746071ccc97322be1d0e2dd7ecfdb",
+    "a09": "1dc84369b7a0cde37b74d353040691310eda9ac2",
+    "secure_listing": "e4d2dd9d633f2c9ffaa581592f70917859615c5c",
+    "clamav": "d46251522e444fa0e23d9aa0af0dfdb9865b87f8"
+  },
+  "active_writers": [
+    {
+      "pr": 151,
+      "paths": [
+        "production/backend/src/investor-read.ts"
+      ]
+    },
+    {
+      "pr": 155,
+      "paths": [
+        "production/backend/tests/outbox-loop.test.mjs"
+      ]
+    },
+    {
+      "pr": 159,
+      "paths": [
+        "production/backend/src/readiness-probe.ts"
+      ]
+    },
+    {
+      "pr": 147,
+      "paths": [
+        "production/backend/workstreams/A10.md"
+      ]
+    },
+    {
+      "pr": 161,
+      "paths": [
+        "production/backend/workstreams/A10.md"
+      ]
+    }
+  ],
+  "requirements": [
+    {
+      "id": "IBD-27",
+      "owner": "A01",
+      "requirement": "Configurable jurisdiction KYC fields, expiry, renewal and restrictions",
+      "review": "A01 migration 216 blob 064de32501124213aec85fdbd41b4af80fb8b2c3 enforces active own application and unrevoked application.submit permission. Jurisdiction fields, expiry, renewal and actual execution remain open; A01 staff projection recovery coordination 7719118548.",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-28",
+      "owner": "A02",
+      "requirement": "Versioned legal publication, consent history/reacceptance and investment disclosure binding",
+      "review": "A02 d70ce6ddbe894b7e69f0b59075b6f83300528135 legal-consent-receipt.test.mjs blob 3f5b99ca84e4da3edb76ffa0fa42f89152dc2340 asserts publication, retirement, reacceptance, exact digest, actor isolation and rollback. Actual job 152026252410 run 49394201550 passed 292/292 zero skipped including restricted legal HTTP lifecycle. Investment-specific binding and legal approval open.",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-22",
+      "owner": "A03",
+      "requirement": "Durable actor-bound outcome discovery for ambiguous money commands",
+      "review": "A03 90f06b56940ce5929ebdd980ac3f1459cf38fb40 restricted-withdrawal-fence.test.mjs blob 85ef8deb9e82540d59ce7277e2c9a78bb01da5f9 asserts actual restricted ACL, immutable identity, races, rollback and suspension. PG17 job 152093844145 and PG18 152093844272 each 284/284 zero skipped explicitly passed fence regression. Other money outcomes open.",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-M1",
+      "owner": "A03",
+      "requirement": "Legal authority to hold funds, actual receiving accounts/authorized staff, synthetic staging acceptance and daily reconciliation. Both existing financial switches remain off.",
+      "review": "A03 reconciliation wrapper uses repeatable-read read-only transaction and reports partial coverage. Actual receiving accounts, legal authority, authorized operators and daily operational reconciliation open; gates remain off.",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-M2",
+      "owner": "A03",
+      "requirement": "Resolve misclassified reversed top-up bank-reference treatment only under approved rule; repeated withdrawal refusal recovery; comprehensive reconciliation operator tooling. Coordinate Admin payout claim fix #134.",
+      "review": "A03 payment-reconciliation-contract.test.mjs blob 41e8bf539b7f83b74c266ef4067e722e8370bdb0 tests actual diagnostic SQL on temp tables, exact reversal legs, original claim identity and namespace. PG17 job 152093844145 and PG18 152093844272 each 284/284 zero skipped explicitly passed negative reconciliation fixtures. Reuse policy, repeated refusal recovery and operator completeness open.",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-26",
+      "owner": "A04",
+      "requirement": "Secure approved shipment/investment documents and historical versions",
+      "review": "Historical staff listing-review evidence SQL and regression retained identically; HTTP authorization, clean linked evidence, integrity checks and negative regressions retained in inspected main paths. This does not establish Investor-specific approved historical document access. A04 tracker A04.md blob c07d39ccc8587ab668a91d95e024a1df789f8cae explicitly retains Investor historical shipment/investment document authority as unresolved; KYC pagination is not shipment authority.",
+      "comparisons": [
+        {
+          "path": "database/migrations/052_listing_evidence_access.sql",
+          "historical": "secure_listing",
+          "current": "main",
+          "historical_head": "e4d2dd9d633f2c9ffaa581592f70917859615c5c",
+          "current_head": "0be2f5ab36c241908fae6ffb8e8f771539ead5d6",
+          "historical_blob": "5e35617ff1dc91dba925fcac1293d9236f6e7a05",
+          "current_blob": "5e35617ff1dc91dba925fcac1293d9236f6e7a05"
+        },
+        {
+          "path": "database/tests/052_listing_evidence_smoke.sql",
+          "historical": "secure_listing",
+          "current": "main",
+          "historical_head": "e4d2dd9d633f2c9ffaa581592f70917859615c5c",
+          "current_head": "0be2f5ab36c241908fae6ffb8e8f771539ead5d6",
+          "historical_blob": "c27f5917a652e687e79eaf552c1d5ac3c87962b7",
+          "current_blob": "c27f5917a652e687e79eaf552c1d5ac3c87962b7"
+        },
+        {
+          "path": "production/backend/src/listing-review.ts",
+          "historical": "secure_listing",
+          "current": "main",
+          "historical_head": "e4d2dd9d633f2c9ffaa581592f70917859615c5c",
+          "current_head": "0be2f5ab36c241908fae6ffb8e8f771539ead5d6",
+          "historical_blob": "dc8ee8ce1e0bb2940bd9475742d1aa9c2a984dfa",
+          "current_blob": "0f67dffaec6bd350247d60804044a55d3c08201c"
+        },
+        {
+          "path": "production/backend/tests/listings.test.mjs",
+          "historical": "secure_listing",
+          "current": "main",
+          "historical_head": "e4d2dd9d633f2c9ffaa581592f70917859615c5c",
+          "current_head": "0be2f5ab36c241908fae6ffb8e8f771539ead5d6",
+          "historical_blob": "54fa95161cef5715356a388e5b9a74498673d6f6",
+          "current_blob": "4f0054388fac80d552965eb5ef77f20c08b348a1"
+        }
+      ]
+    },
+    {
+      "id": "IBD-01",
+      "owner": "A05",
+      "requirement": "Immutable, amendment-aware settlement inputs; independently reviewed and approved exact version",
+      "review": "Typed independent general settlement approval and immutable receipt tests passed; amendment-aware input completeness still open. A05 exact candidate d4252adaaf54a67ab060d85c653286df0fb6de5c PG17 job 152146086089 and PG18 job 152146087465 each 283/283, zero failures/skips. Scoped named test evidence only.",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-02",
+      "owner": "A05",
+      "requirement": "Typed independent financial approval bound to candidate, rule and source revision",
+      "review": "Typed independent general settlement approval explicitly passed; full candidate/source revision coverage open. A05 exact candidate d4252adaaf54a67ab060d85c653286df0fb6de5c PG17 job 152146086089 and PG18 job 152146087465 each 283/283, zero failures/skips. Scoped named test evidence only.",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-03",
+      "owner": "A05",
+      "requirement": "Atomic settlement posting, listing lifecycle, audit/outbox, immutable outcome",
+      "review": "Real positive/loss/zero/specialized receipt discovery with rollback and replay passed; full lifecycle/outbox acceptance open. A05 exact candidate d4252adaaf54a67ab060d85c653286df0fb6de5c PG17 job 152146086089 and PG18 job 152146087465 each 283/283, zero failures/skips. Scoped named test evidence only.",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-04",
+      "owner": "A05",
+      "requirement": "Authoritative capital return per original contributor",
+      "review": "Real settlement exact cents and original-weight late recovery passed; complete contributor capital return coverage open. A05 exact candidate d4252adaaf54a67ab060d85c653286df0fb6de5c PG17 job 152146086089 and PG18 job 152146087465 each 283/283, zero failures/skips. Scoped named test evidence only.",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-05",
+      "owner": "A05",
+      "requirement": "Profit allocation and wallet credit under pinned approved rules",
+      "review": "Real ordinary settlements and exact wallet/Reserve late recovery destinations passed; full profit policy integration open. A05 exact candidate d4252adaaf54a67ab060d85c653286df0fb6de5c PG17 job 152146086089 and PG18 job 152146087465 each 283/283, zero failures/skips. Scoped named test evidence only.",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-06",
+      "owner": "A05",
+      "requirement": "Loss, zero, exceptional and compliance-held allocation",
+      "review": "Migration 209 supports valid journal-free zero distribution; A04 migration 211 includes receipt-backed zero allocations. A04 candidate PG17 286/286, zero skipped. Specialized/held allocation remains open.",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-07",
+      "owner": "A05",
+      "requirement": "Approved service fee and manager share calculation and execution",
+      "review": "Ordinary settlement test passed; individual service fee and manager-share assertions require source-level verification. A05 exact candidate d4252adaaf54a67ab060d85c653286df0fb6de5c PG17 job 152146086089 and PG18 job 152146087465 each 283/283, zero failures/skips. Scoped named test evidence only.",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-08",
+      "owner": "A05",
+      "requirement": "Immutable settlement execution receipt",
+      "review": "Migration 209 persists matching version-bound execution receipt with zero_distribution=(journal_id IS NULL); A04 211 uses matching receipt. Actual candidate persisted receipt assertions and PG17 286/286; integrated acceptance pending.",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-09",
+      "owner": "A05",
+      "requirement": "Authoritative investor-visible settlement lifecycle and posted status",
+      "review": "Real settlement receipt discovery passed; Investor lifecycle status contract remains open. A05 exact candidate d4252adaaf54a67ab060d85c653286df0fb6de5c PG17 job 152146086089 and PG18 job 152146087465 each 283/283, zero failures/skips. Scoped named test evidence only.",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-21",
+      "owner": "A05",
+      "requirement": "Source, settlement, external bank and journal reconciliation",
+      "review": "Verified recovery receipt source and scoped settlement diagnostics passed; complete bank/source reconciliation open. A05 exact candidate d4252adaaf54a67ab060d85c653286df0fb6de5c PG17 job 152146086089 and PG18 job 152146087465 each 283/283, zero failures/skips. Scoped named test evidence only.",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-10",
+      "owner": "A04",
+      "requirement": "Own-participant capital, profit/loss, fees and posted allocation breakdown",
+      "review": "Migration 143 excluded journal-free allocations; A04 211 corrects receipt-backed zero distributions and retains actor ownership. Consumer test blob 4582ed1112c6f503d1c98fa1640b092c55a85dd8 includes actual persisted ordinary and zero settlements, snapshot changes and outsider exclusion. PG17 job 152100458004 286/286, zero skipped. Full integrated acceptance pending.",
+      "comparisons": [
+        {
+          "path": "production/backend/src/investor-read.ts",
+          "historical": "main",
+          "current": "a04",
+          "historical_head": "0be2f5ab36c241908fae6ffb8e8f771539ead5d6",
+          "current_head": "3d27888f7411e0a479af081db49abacb435630db",
+          "historical_blob": "b7e400159a06763b2ea6e01a0c8369d4b26c08eb",
+          "current_blob": "b52615f373059535a576dd38c5491c0bf80c1707"
+        }
+      ]
+    },
+    {
+      "id": "IBD-11",
+      "owner": "A04",
+      "requirement": "Authorized expected settlement date/status projection",
+      "review": "Main migration 143 blob 23806ccac834af9b310c755b3d6e06d869638ec2 provides actor-owned exact-version holding progress, schedule, effective cycle and milestones. A04 HTTP blob b52615f373059535a576dd38c5491c0bf80c1707 exposes authorized progress; explicit authoritative settlement-date/status contract not established.",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-12",
+      "owner": "A04",
+      "requirement": "Account-wide realized return aggregate",
+      "review": "A04 and B01 integrated investor-read.ts identical blob b52615f373059535a576dd38c5491c0bf80c1707; portfolio summary contains no realized aggregate; existing A04 request 7709400404 and B01 response 7717069465 specify exact actor-scoped same-snapshot aggregate; A07 concurrence and contract approval remain open.",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-13",
+      "owner": "A07",
+      "requirement": "Approved performance period metrics and analytics",
+      "review": "A07 c391409e8f5746071ccc97322be1d0e2dd7ecfdb listing-activity-report.ts 5a8879e189d57b47659b680cec704656a29c20f0 and operational-activity-reports.ts 0345eaa9fd837aad25ceea3dc2884a19d21acbcd implement activity counts/current status, not authoritative financial performance metrics. Listing CSV regression 236fe8402eac1d78e061b9682b2d3d89a5c5474a verifies dates and fixed fields. Financial metrics open.",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-23",
+      "owner": "A07",
+      "requirement": "Individual ledger-entry detail under own journal",
+      "review": "A03 #150 wallet.ts 9c14a3d0e70469ac3463c90f6ee67f7ddbf43227 provides actor-bound posted wallet journal aggregation, not individual ledger-entry detail under owned journal. Other domain routes and historical tests remain to be inspected.",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-24",
+      "owner": "A07",
+      "requirement": "Authoritative date-bound statements, PDF/CSV export and verifiable identity",
+      "review": "A03 #150 wallet-period.ts c72fa6f4cca5f864b55e864fa83c2055c1ada65c computes actor-party scoped net journal totals and page in one SQL statement; wallet.ts 9c14a3d0e70469ac3463c90f6ee67f7ddbf43227 exposes authenticated date-bound transaction page, not authoritative full statement export. Fingerprint includes IDs/totals not complete row content. A07 serializer/export and B01 existing coordination 7717068065/7717068749/7717069465; full unfiltered snapshot, current eligibility and HTTP export acceptance open.",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-25",
+      "owner": "A07",
+      "requirement": "Downloadable authoritative investment, settlement, wallet and payout receipts",
+      "review": "A05 candidate d4252adaaf54a67ab060d85c653286df0fb6de5c producer regression blob 9a135bcf2aec8c8515c05141a7480b1cd676056f asserts immutable execution receipts, journal identity, restricted raw-read denial and specialized recovery. Investor authorized downloadable receipt contract remains open; existing B01 7716932558.  A05 exact candidate d4252adaaf54a67ab060d85c653286df0fb6de5c PG17 job 152146086089 and PG18 job 152146087465 each 283/283, zero failures/skips. Scoped named test evidence only.",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-29",
+      "owner": "A06",
+      "requirement": "Domain notification producers, allowed content and own inbox",
+      "review": "historical registration worker tests identical on main; A06 preserves and extends them; remaining producers open A06 candidate f87c6efeb6689a7439f765b4c64d37a84fce3a25 backend job 152123611565 run 49421728684 passed 307/307 zero skipped; actual restricted login capability denial and lease contention/crash recovery tests explicitly passed. Provider and integrated supervision remain open. PG18 job 152123612767 run 49421728725 independently checked: 307/307, zero skipped, both restricted login and lease recovery assertions passed.",
+      "comparisons": [
+        {
+          "path": "production/backend/tests/outbox-loop.test.mjs",
+          "historical": "be23",
+          "current": "main",
+          "historical_head": "a9eed8fae78fbc60e36d3472a4828b1ffd05b694",
+          "current_head": "0be2f5ab36c241908fae6ffb8e8f771539ead5d6",
+          "historical_blob": "4b8993540ee3c3a821157f24fec74acf9d29f77c",
+          "current_blob": "4b8993540ee3c3a821157f24fec74acf9d29f77c"
+        },
+        {
+          "path": "production/backend/tests/outbox-loop.test.mjs",
+          "historical": "main",
+          "current": "a06",
+          "historical_head": "0be2f5ab36c241908fae6ffb8e8f771539ead5d6",
+          "current_head": "c26ccd5b839f035082c95c16c00295b0d58ee255",
+          "historical_blob": "4b8993540ee3c3a821157f24fec74acf9d29f77c",
+          "current_blob": "354c354a8f82a02a8b3c180715309ddef9995e56"
+        }
+      ]
+    },
+    {
+      "id": "IBD-30",
+      "owner": "A06",
+      "requirement": "Push/email provider, device token/preferences, retries and supervised worker",
+      "review": "registration shutdown regression present; external provider and restricted supervision pending A06 candidate f87c6efeb6689a7439f765b4c64d37a84fce3a25 backend job 152123611565 run 49421728684 passed 307/307 zero skipped; actual restricted login capability denial and lease contention/crash recovery tests explicitly passed. Provider and integrated supervision remain open. PG18 job 152123612767 run 49421728725 independently checked: 307/307, zero skipped, both restricted login and lease recovery assertions passed.",
+      "comparisons": [
+        {
+          "path": "production/backend/tests/outbox-loop.test.mjs",
+          "historical": "be23",
+          "current": "main",
+          "historical_head": "a9eed8fae78fbc60e36d3472a4828b1ffd05b694",
+          "current_head": "0be2f5ab36c241908fae6ffb8e8f771539ead5d6",
+          "historical_blob": "4b8993540ee3c3a821157f24fec74acf9d29f77c",
+          "current_blob": "4b8993540ee3c3a821157f24fec74acf9d29f77c"
+        },
+        {
+          "path": "production/backend/tests/outbox-loop.test.mjs",
+          "historical": "main",
+          "current": "a06",
+          "historical_head": "0be2f5ab36c241908fae6ffb8e8f771539ead5d6",
+          "current_head": "c26ccd5b839f035082c95c16c00295b0d58ee255",
+          "historical_blob": "4b8993540ee3c3a821157f24fec74acf9d29f77c",
+          "current_blob": "354c354a8f82a02a8b3c180715309ddef9995e56"
+        }
+      ]
+    },
+    {
+      "id": "IBD-14",
+      "owner": "A05",
+      "requirement": "Authoritative equity balances and approved valuation",
+      "review": "Restricted equity HTTP eligibility and foreign-input rejection passed; authoritative valuation not established. A05 exact candidate d4252adaaf54a67ab060d85c653286df0fb6de5c PG17 job 152146086089 and PG18 job 152146087465 each 283/283, zero failures/skips. Scoped named test evidence only.",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-16",
+      "owner": "A05",
+      "requirement": "Equity contribution, withdrawal or capital adjustment",
+      "review": "unverified",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-17",
+      "owner": "A05",
+      "requirement": "Authoritative Treasury profit and distributable amount",
+      "review": "A05 migration 217 blob 2c3edf4655748fccba0b125b07280e514b7aa58d verifies Treasury funding provenance and pinned rule/source. Shareholder regression blob efae9ef4d9cf7648ec76ba32e54095b564b15bcf asserts Treasury profit 15444 cents, shareholder 11583, Reserve 3861 and exact distributable conservation. Prior owner-supplied PG17/18 283/283 includes genuine shareholder fixture. Execution remains blocked; not authoritative posted profit.",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-18",
+      "owner": "A05",
+      "requirement": "Shareholder allocation, independent execution and receipts",
+      "review": "A05 migration 217 and regression blobs 2c3edf4655748fccba0b125b07280e514b7aa58d / efae9ef4d9cf7648ec76ba32e54095b564b15bcf verify original contributor, independent reviews, pinned classification, exact journal legs and split. Source returns executionEnabled and eligibleForApproval false; actual shareholder posting/receipt and documentary approval open.",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-19",
+      "owner": "A05",
+      "requirement": "Reserve allocation, approved use/transfer and reconciliation",
+      "review": "Late recovery wallet and Reserve destination regression passed; qualifying Reserve income and full reconciliation open. A05 exact candidate d4252adaaf54a67ab060d85c653286df0fb6de5c PG17 job 152146086089 and PG18 job 152146087465 each 283/283, zero failures/skips. Scoped named test evidence only.",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-15",
+      "owner": "A08",
+      "requirement": "Shareholder eligibility and ownership calculation",
+      "review": "Genuine shareholder waiver funding and blocked candidate passed; full shareholder eligibility and execution open. A05 exact candidate d4252adaaf54a67ab060d85c653286df0fb6de5c PG17 job 152146086089 and PG18 job 152146087465 each 283/283, zero failures/skips. Scoped named test evidence only.",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-M4",
+      "owner": "A08",
+      "requirement": "Resale, reclassification, insurance, salvage, late recovery, corrections, compliance holds and unpaid-expense retention. Use approved pinned v1.1 decisions; remaining policy and positive posting tests explicitly tracked.",
+      "review": "Specialized shortfall, late recovery and retention regressions passed; resale/insurance/salvage/corrections and policy residuals remain open. A05 exact candidate d4252adaaf54a67ab060d85c653286df0fb6de5c PG17 job 152146086089 and PG18 job 152146087465 each 283/283, zero failures/skips. Scoped named test evidence only.",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-20",
+      "owner": "A04",
+      "requirement": "Authorized Treasury-funded listing/detail/exposure reads",
+      "review": "candidate Treasury exposure conservation assertions inspected; authorized listing coverage unverified A07 Treasury CSV test 8a6dc066862855285b32e2a84d83776d5664fc0b covers exact cents and dates; export is activity requests, not certified exposure.",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-M3",
+      "owner": "A03",
+      "requirement": "Future provider selection, authenticated events, finality, fees, refunds/chargebacks, external payout and reconciliation. Track separately from manual banking; do not assume launch exclusion without approval.",
+      "review": "A03 reconciliation explicitly excludes external provider finality, provider receipt authenticity, external fee/partial payment policy; gated adapter contract only. Provider selection, authenticated events and external payout operational acceptance open.",
+      "comparisons": []
+    },
+    {
+      "id": "IBD-M5",
+      "owner": "A09",
+      "requirement": "Verified applied migration inventory, restricted roles, backups/restore, provenance, monitoring, exact-main CI/browser and staging UAT. No live migration or release authorization.",
+      "review": "A09 readiness assertions inspected; BE-26-R1 ACL fingerprint orders column ACL by cluster-local role OID; existing A09 request 7717117762; actual two-cluster acceptance open A09 candidate d1a8c91950e66ab871b81df4a6ba5889a28038d5 adds isolated restore harness blob ff99bd74dd3a32e4fdc48f66138d5a626047d51f and guard tests fc40a8aabf17c815c95de7245866f3046371d5c6. Backend job 152145674556 run 49428084648 passed 301/301 zero skipped, including operational healthy sample does not claim readiness or delivery. Real two-cluster execution not established by inspected log. Shared fingerprint and operator restore open. A09 comment 7718393791 reports six local restore guard tests passed against matching blobs; not independently executed by A10. PostgreSQL binaries reportedly absent; real PG17/18 execution and shared restore integration already requested in B01 comment 7718362660. Historical ClamAV three-file scope superseded by strengthened main scanner/storage integrity and reproducible build safeguards; operational scanner availability not established.",
+      "comparisons": [
+        {
+          "path": "production/backend/src/readiness-probe.ts",
+          "historical": "main",
+          "current": "a09",
+          "historical_head": "0be2f5ab36c241908fae6ffb8e8f771539ead5d6",
+          "current_head": "1dc84369b7a0cde37b74d353040691310eda9ac2",
+          "historical_blob": "0491a288f6fd1923efb4fe5e33c404341e64f077",
+          "current_blob": "59c8a02343f25278dc9917046e1099898aad6636"
+        },
+        {
+          "path": "production/backend/Dockerfile.staging",
+          "historical": "clamav",
+          "current": "main",
+          "historical_head": "d46251522e444fa0e23d9aa0af0dfdb9865b87f8",
+          "current_head": "0be2f5ab36c241908fae6ffb8e8f771539ead5d6",
+          "historical_blob": "ca67bad26cd7032539dd719c6a83ee8821cf7c17",
+          "current_blob": "ea9e52204f5d713f89ebeec153c62783d142025a"
+        },
+        {
+          "path": "production/backend/scripts/scanner-smoke.mjs",
+          "historical": "clamav",
+          "current": "main",
+          "historical_head": "d46251522e444fa0e23d9aa0af0dfdb9865b87f8",
+          "current_head": "0be2f5ab36c241908fae6ffb8e8f771539ead5d6",
+          "historical_blob": "e89c1abe8386ee8d9b23fa536e11326c3f6e66d5",
+          "current_blob": "7830bae858a1ce2971a9d52ad9cb514972253f0e"
+        },
+        {
+          "path": "production/backend/tests/scanner-security.test.mjs",
+          "historical": "clamav",
+          "current": "main",
+          "historical_head": "d46251522e444fa0e23d9aa0af0dfdb9865b87f8",
+          "current_head": "0be2f5ab36c241908fae6ffb8e8f771539ead5d6",
+          "historical_blob": "9d7bcdcea0f46c807674251e3b046c8500addb2e",
+          "current_blob": "e89c63dc9f4b6b18eee03212a2956469d3d222bd"
+        }
+      ]
+    }
+  ],
+  "scoped_evidence": {
+    "settlement": {
+      "main": "0be2f5ab36c241908fae6ffb8e8f771539ead5d6",
+      "candidate": "3d27888f7411e0a479af081db49abacb435630db",
+      "blobs": {
+        "143": "23806ccac834af9b310c755b3d6e06d869638ec2",
+        "209": "6e6572b509da791a8f7d9952f925286f720eafa1",
+        "211": "1729d452ea725b4ac75cb9dae090e9d94c1a1e8c",
+        "consumer_test": "4582ed1112c6f503d1c98fa1640b092c55a85dd8"
+      },
+      "run": 49415102595,
+      "job": 152100458004,
+      "passed": 286,
+      "skipped": 0,
+      "scope": "A04 candidate PG17, not integrated acceptance"
+    }
+  }
+}

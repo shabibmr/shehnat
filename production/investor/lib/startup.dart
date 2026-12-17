@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:material_ui/material_ui.dart';
 
 class InvestorStartup extends StatefulWidget {
@@ -17,11 +18,11 @@ class _InvestorStartupState extends State<InvestorStartup> {
     future: _startup,
     builder: (context, snapshot) {
       if (snapshot.connectionState != ConnectionState.done) {
-        return const MaterialApp(
+        return MaterialApp(
           home: Scaffold(
             body: Center(
               child: CircularProgressIndicator(
-                semanticsLabel: 'Starting Investor',
+                semanticsLabel: InvestorStrings.of(context).startingInvestor,
               ),
             ),
           ),
@@ -30,7 +31,7 @@ class _InvestorStartupState extends State<InvestorStartup> {
       if (snapshot.hasError) {
         return _StartupMessage(
           message:
-              'Investor could not start. Check your connection and try again.',
+              InvestorStrings.of(context).investorCouldNotStartCheck,
           retry: () {
             final startup = Future<Widget>.sync(widget.initialize);
             setState(() {
@@ -48,8 +49,8 @@ class InvestorConfigurationError extends StatelessWidget {
   const InvestorConfigurationError({super.key});
 
   @override
-  Widget build(BuildContext context) => const _StartupMessage(
-    message: 'This Investor build is unavailable. Contact support for access.',
+  Widget build(BuildContext context) => _StartupMessage(
+    message: InvestorStrings.of(context).thisInvestorBuildIsUnavailable,
   );
 }
 
@@ -70,7 +71,7 @@ class _StartupMessage extends StatelessWidget {
             children: [
               Text(message, textAlign: TextAlign.center),
               if (retry != null)
-                TextButton(onPressed: retry, child: const Text('Try again')),
+                TextButton(onPressed: retry, child: Text(InvestorStrings.of(context).retry)),
             ],
           ),
         ),

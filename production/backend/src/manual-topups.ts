@@ -3,7 +3,7 @@ import type {Pool} from 'pg';
 import {actor,staff,ApiError,type Verify} from './auth.js';
 import {tx} from './db.js';
 import {decodeEvidence,evidenceStore,type EvidenceStore} from './kyc-evidence.js';
-import {sendEvidence} from './bank-accounts.js';
+import {sendEvidence,validateBankingReceipt,validateProofReceipt,validateBankingInput} from './bank-accounts.js';
 import {apiErrorResponse} from './admin-read-contracts.js';
 const security=[{bearerAuth:[]}];
 const uuid={type:'string',pattern:'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'};
@@ -52,7 +52,7 @@ interface Decision{version:number;action:string;reason?:string;payerNameConfirme
 export function registerManualTopups(app:FastifyInstance,pool:Pool,verify:Verify,store:EvidenceStore|undefined=evidenceStore()){
  const base='/api/v1/staff/manual-topups';
  const call=async(sql:string,values:unknown[])=>{try{return (await pool.query(sql,values)).rows[0].result}catch(e){fail(e)}};
- const write=(sql:string,values:unknown[])=>tx(pool,async c=>{try{return (await c.query(sql,values)).rows[0].result}catch(e){fail(e)}});
+ const write=(sql:string,values:unknown[],expectedId?:string,checkReceipt=false)=>tx(pool,async c=>{try{const result=(await c.query(sql,values)).rows[0].result;return checkReceipt?validateBankingReceipt(result,['pending','approved','rejected'],expectedId):validateProofReceipt(result)}catch(e){fail(e)}});
  const finance=async(req:Parameters<typeof actor>[0])=>{const a=await actor(req,pool,verify);staff(a,'treasury.manage');return a};
 
  app.get(base+'/options',{schema:{security,response:responses.options}},async(req,reply)=>{
@@ -62,6 +62,7 @@ export function registerManualTopups(app:FastifyInstance,pool:Pool,verify:Verify
 
  app.get<{Querystring:{q:string}}>(base+'/parties',{schema:{security,response:responses.parties,querystring:{type:'object',additionalProperties:false,required:['q'],properties:{q:{type:'string',minLength:2,maxLength:100}}}}},async(req,reply)=>{
   const a=await finance(req);reply.header('Cache-Control','no-store');
+  validateBankingInput([req.query.q]);
   return call('SELECT public.manual_topup_parties($1,$2) result',[a.id,req.query.q]);
  });
 
@@ -69,11 +70,13 @@ export function registerManualTopups(app:FastifyInstance,pool:Pool,verify:Verify
  app.post<{Body:Proof}>(base+'/proof',{bodyLimit:7100000,config:{rateLimit:{max:8,timeWindow:'1 minute'}},schema:{security,response:responses.proof,body:{type:'object',additionalProperties:false,required:['partyId','filename','mimeType','base64'],properties:{partyId:uuid,filename:text(200),mimeType:{type:'string',enum:['application/pdf','image/jpeg','image/png']},base64:{type:'string',minLength:1,maxLength:6990508}}}}},async(req,reply)=>{
   const a=await finance(req);reply.header('Cache-Control','no-store');
   if(!store)throw new ApiError(503,'document_storage_unavailable');
+  const b=req.body,filename=b.filename.replace(/[\\/\x00-\x1f]/g,'_');
+  validateBankingInput([filename]);
   // Nothing is stored for a party that cannot be credited, or while the switch is off.
   if(!(await call('SELECT public.manual_topup_options($1) result',[a.id])).enabled)throw new ApiError(503,'financial_execution_disabled');
-  const b=req.body,data=decodeEvidence(b.base64,b.mimeType);
+  const data=decodeEvidence(b.base64,b.mimeType);
   const saved=await store.save(data,b.mimeType);
-  const result=await write('SELECT public.manual_topup_upload_proof($1,$2,$3,$4,$5,$6,$7,$8) result',[a.id,b.partyId,b.filename.replace(/[\\/\x00-\x1f]/g,'_'),b.mimeType,data.length,saved.sha256,saved.storageKey,saved.keyId]);
+  const result=await write('SELECT public.manual_topup_upload_proof($1,$2,$3,$4,$5,$6,$7,$8) result',[a.id,b.partyId,filename,b.mimeType,data.length,saved.sha256,saved.storageKey,saved.keyId]);
   return reply.code(201).send(result);
  });
 
@@ -82,8 +85,18 @@ export function registerManualTopups(app:FastifyInstance,pool:Pool,verify:Verify
   const key=req.headers['idempotency-key'];
   if(typeof key!=='string'||!/^[A-Za-z0-9_.:-]{1,100}$/.test(key))throw new ApiError(400,'idempotency_key_required');
   const b=req.body;
-  const result=await write('SELECT public.manual_topup_record($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) result',[a.id,b.partyId,b.amountCents,b.receivingAccountRef,b.bankReference,b.payerName,b.receivedOn,b.proofDocumentVersionId,key,req.id]);
+  validateBankingInput([b.receivingAccountRef,b.bankReference,b.payerName],b.receivedOn);
+  const result=await write('SELECT public.manual_topup_record($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) result',[a.id,b.partyId,b.amountCents,b.receivingAccountRef,b.bankReference,b.payerName,b.receivedOn,b.proofDocumentVersionId,key,req.id],undefined,true);
   return reply.code(result.replayed?200:201).send(result);
+ });
+
+ app.get(base+'/funding-requests',{schema:{security,response:{200:object({items:{type:'array',items:object({id:string,partyId:string,partyNumber:string,partyName:string,partyLegalName:string,amountCents:string,receivingAccountRef:string,paymentReference:string,proofDocumentVersionId:string,proofMimeType:string,createdAt:string})}}),...errors}}},async(req,reply)=>{
+  const a=await finance(req);reply.header('Cache-Control','no-store');
+  return call('SELECT public.manual_topup_funding_queue($1) result',[a.id]);
+ });
+ app.get<{Params:{id:string}}>(base+'/funding-requests/:id/proof',{schema:{security,params,response:responses.download}},async(req,reply)=>{
+  const a=await finance(req);reply.header('Cache-Control','no-store');
+  return sendEvidence(reply,store,await call('SELECT public.manual_topup_funding_proof($1,$2,$3) result',[a.id,req.params.id,req.id]),'funding-proof');
  });
 
  app.get<{Querystring:{status?:string;after?:string}}>(base,{schema:{security,response:responses.list,querystring:{type:'object',additionalProperties:false,properties:{status,after:uuid}}}},async(req,reply)=>{
@@ -103,7 +116,8 @@ export function registerManualTopups(app:FastifyInstance,pool:Pool,verify:Verify
 
  app.post<{Params:{id:string};Body:Decision}>(base+'/:id/decision',{schema:{security,params,response:responses.decision,body:{type:'object',additionalProperties:false,required:['version','action'],properties:{version,action:{type:'string',enum:['approve','reject']},reason:{type:'string',maxLength:1000},payerNameConfirmed:{type:'boolean'}}}}},async(req,reply)=>{
   const a=await finance(req);reply.header('Cache-Control','no-store');
-  return write('SELECT public.manual_topup_decide($1,$2,$3,$4,$5,$6,$7) result',[a.id,req.params.id,req.body.version,req.body.action,req.body.reason??null,req.id,req.body.payerNameConfirmed===true]);
+  validateBankingInput([req.body.reason],undefined,req.body.version);
+  return write('SELECT public.manual_topup_decide($1,$2,$3,$4,$5,$6,$7) result',[a.id,req.params.id,req.body.version,req.body.action,req.body.reason??null,req.id,req.body.payerNameConfirmed===true],req.params.id,true);
  });
 
  app.get(base+'/reversals',{schema:{security,response:responses.reversals}},async(req,reply)=>{
@@ -118,11 +132,13 @@ export function registerManualTopups(app:FastifyInstance,pool:Pool,verify:Verify
 
  app.post<{Params:{id:string};Body:{reason:string}}>(base+'/:id/reversal',{schema:{security,params,response:responses.decision,body:{type:'object',additionalProperties:false,required:['reason'],properties:{reason:text(1000)}}}},async(req,reply)=>{
   const a=await finance(req);reply.header('Cache-Control','no-store');
-  return write('SELECT public.manual_topup_reversal_request($1,$2,$3,$4) result',[a.id,req.params.id,req.body.reason,req.id]);
+  validateBankingInput([req.body.reason]);
+  return write('SELECT public.manual_topup_reversal_request($1,$2,$3,$4) result',[a.id,req.params.id,req.body.reason,req.id],undefined,true);
  });
 
  app.post<{Params:{id:string};Body:Decision}>(base+'/reversals/:id/decision',{schema:{security,params,response:responses.decision,body:{type:'object',additionalProperties:false,required:['version','action'],properties:{version,action:{type:'string',enum:['approve','reject']},reason:{type:'string',maxLength:1000}}}}},async(req,reply)=>{
   const a=await finance(req);reply.header('Cache-Control','no-store');
-  return write('SELECT public.manual_topup_reversal_decide($1,$2,$3,$4,$5,$6) result',[a.id,req.params.id,req.body.version,req.body.action,req.body.reason??null,req.id]);
+  validateBankingInput([req.body.reason],undefined,req.body.version);
+  return write('SELECT public.manual_topup_reversal_decide($1,$2,$3,$4,$5,$6) result',[a.id,req.params.id,req.body.version,req.body.action,req.body.reason??null,req.id],req.params.id,true);
  });
 }

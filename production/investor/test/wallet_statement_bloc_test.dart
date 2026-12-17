@@ -370,7 +370,8 @@ void main() {
     );
     bloc.add(const WalletStatementRefreshRequested());
     await tester.pumpAndSettle();
-    expect(find.text('Load more transactions'), findsOneWidget);
+    expect(find.text('Load older transactions'), findsOneWidget);
+    expect(find.text('Download CSV'), findsNothing);
     expect(find.textContaining('Ledger ${id(3)}'), findsOneWidget);
     await tester.ensureVisible(find.text('Transaction details'));
     await tester.tap(find.text('Transaction details'));
@@ -383,5 +384,209 @@ void main() {
     expect(find.text('No matching transactions'), findsOneWidget);
     expect(find.text('Journal reference · ${id(3)}'), findsNothing);
     expect(find.text('Load more transactions'), findsNothing);
+  });
+
+  StatementTotals reconciled(StatementPeriod period, {required String count}) =>
+      StatementTotals(
+        period: period,
+        asOf: DateTime.utc(2026, 12, 10),
+        snapshot: 'a' * 64,
+        opening: '100',
+        credits: '0',
+        debits: '100',
+        closing: '0',
+        withdrawal: '0',
+        compliance: '0',
+        count: count,
+      );
+
+  test('statement download keeps the server file and its digest', () async {
+    final sha = 'ab' * 32;
+    var rejected = false;
+    var calls = 0;
+    final client = ApiClient(
+      baseUrl: 'https://test.invalid',
+      token: 'test',
+      onSessionRejected: () => rejected = true,
+      httpClient: MockClient((request) async {
+        expect(request.method, 'GET');
+        expect(request.headers['Authorization'], 'Bearer test');
+        expect(request.url.path, '/api/v1/me/wallet/statement');
+        final format = request.url.queryParameters['format'];
+        expect(request.url.queryParameters['from'], '2026-12-01');
+        expect(request.url.queryParameters['through'], '2026-12-31');
+        calls++;
+        if (calls == 1) {
+          expect(format, 'csv');
+          return http.Response.bytes(
+            [9, 8, 7],
+            200,
+            headers: {'x-statement-sha256': sha},
+          );
+        }
+        if (calls == 2) {
+          expect(format, 'pdf');
+          return http.Response('{"code":"statement_too_large"}', 422);
+        }
+        expect(format, 'csv');
+        return http.Response('', 401);
+      }),
+    );
+    addTearDown(client.close);
+    final api = InvestorApi(client);
+    expect(
+      await api.walletStatement(
+        from: '2026-12-01',
+        through: '2026-12-31',
+        format: 'csv',
+      ),
+      [9, 8, 7],
+    );
+    await expectLater(
+      api.walletStatement(
+        from: '2026-12-01',
+        through: '2026-12-31',
+        format: 'pdf',
+      ),
+      throwsA(
+        isA<ApiException>().having(
+          (error) => error.code,
+          'code',
+          'statement_too_large',
+        ),
+      ),
+    );
+    await expectLater(
+      api.walletStatement(
+        from: '2026-12-01',
+        through: '2026-12-31',
+        format: 'csv',
+      ),
+      throwsA(
+        isA<ApiException>().having((error) => error.status, 'status', 401),
+      ),
+    );
+    expect(rejected, isTrue);
+    await expectLater(
+      api.walletStatement(
+        from: '2026-12-01',
+        through: '2026-12-31',
+        format: 'zip',
+      ),
+      throwsArgumentError,
+    );
+  });
+
+  test(
+    'statement download rejects a digest that is not lowercase hex',
+    () async {
+      final client = ApiClient(
+        baseUrl: 'https://test.invalid',
+        token: 'test',
+        httpClient: MockClient(
+          (request) async => http.Response.bytes(
+            [1],
+            200,
+            headers: {'x-statement-sha256': 'AB' * 32},
+          ),
+        ),
+      );
+      addTearDown(client.close);
+      await expectLater(
+        InvestorApi(client).walletStatement(
+          from: '2026-12-01',
+          through: '2026-12-31',
+          format: 'csv',
+        ),
+        throwsA(
+          isA<ApiException>().having(
+            (error) => error.code,
+            'code',
+            'statement_unavailable',
+          ),
+        ),
+      );
+    },
+  );
+
+  testWidgets('download is offered only for a reconciled unfiltered period', (
+    tester,
+  ) async {
+    final period = StatementPeriod.parse('2026-12-10', '2026-12-10')!;
+    var complete = true;
+    String? forcedKind;
+    final bloc = WalletStatementBloc(({
+      limit,
+      before,
+      kind,
+      direction,
+      period,
+    }) async {
+      final filtered = kind != null || direction != null;
+      return WalletTransactions(
+        items: [row(3, amount: '-100')],
+        nextCursor: complete || filtered ? null : id(3),
+        totals: period == null
+            ? null
+            : reconciled(period, count: complete || filtered ? '1' : '2'),
+      );
+    });
+    addTearDown(bloc.close);
+    var calls = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: WalletStatementView(
+              bloc: bloc,
+              onExport: (from, through, format) async {
+                calls++;
+                expect(from, period.from);
+                expect(through, period.through);
+                expect(format, 'csv');
+                throw ApiException(422, 'statement_too_large');
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Download CSV'), findsNothing);
+    bloc.add(WalletStatementFilterChanged(period: period));
+    await tester.pumpAndSettle();
+    expect(find.text('Download CSV'), findsOneWidget);
+    expect(find.text('Download PDF'), findsOneWidget);
+    expect(
+      find.textContaining('server statement for the whole period'),
+      findsOneWidget,
+    );
+    await tester.ensureVisible(find.text('Download CSV'));
+    await tester.tap(find.text('Download CSV'));
+    await tester.pumpAndSettle();
+    expect(calls, 1);
+    expect(
+      find.text('This period is too large to download in one file.'),
+      findsOneWidget,
+    );
+    complete = false;
+    bloc.add(const WalletStatementRefreshRequested());
+    await tester.pumpAndSettle();
+    expect(find.text('Download CSV'), findsNothing);
+    expect(
+      find.text(
+        'Load the remaining journals before downloading the statement.',
+      ),
+      findsOneWidget,
+    );
+    forcedKind = 'funding';
+    bloc.add(WalletStatementFilterChanged(period: period, kind: forcedKind));
+    await tester.pumpAndSettle();
+    expect(find.text('Download CSV'), findsNothing);
+    expect(
+      find.text(
+        'Load the remaining journals before downloading the statement.',
+      ),
+      findsNothing,
+    );
   });
 }

@@ -59,6 +59,8 @@ void main(){
     expect(record('paid','consumed').statusExplanation,contains('no payout journal is linked'));
     expect(record('failed','released').statusExplanation,contains('hold was released'));
     expect(record('rejected','released').statusExplanation,contains('hold was released'));
+    expect(record('cancelled','released').statusExplanation,contains('hold was released'));
+    expect(record('cancelled','held').statusExplanation,contains('cannot establish'));
     expect(record('paid','held').statusExplanation,contains('cannot establish'));
     expect(record('unknown','released').statusExplanation,contains('cannot establish'));
   });

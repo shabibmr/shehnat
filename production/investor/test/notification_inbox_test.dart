@@ -8,7 +8,7 @@ import 'package:shehnat_investor/features/notifications/data/inbox.dart';
 import 'package:shehnat_investor/features/notifications/presentation/inbox_cubit.dart';
 
 const id='00000000-0000-0000-0000-000000000001';
-Map<String,dynamic> row({String? readAt})=>{'id':id,'created_at':'2026-12-10T00:00:00Z','delivered_at':'2026-12-10T00:01:00Z','read_at':readAt};
+Map<String,dynamic> row({String? readAt,String notice='account_notice'})=>{'id':id,'created_at':'2026-12-10T00:00:00Z','delivered_at':'2026-12-10T00:01:00Z','read_at':readAt,'notice':notice};
 void main(){
  test('invalid notification timestamps rejected',(){
   for(final field in ['created_at','delivered_at','read_at']){
@@ -191,5 +191,41 @@ void main(){
   expect(cubit.state.cursor,isNull);
   expect(cubit.state.countFresh,isFalse);
   expect(cubit.state.error,isNotNull);
+ });
+ test('known notice label is used and an unknown code is rejected',(){
+  expect(InboxItem.fromJson(row(notice:'kyc.approved')).label,'Identity check approved');
+  expect(InboxItem.fromJson(row(notice:'withdrawal.paid')).label,'Withdrawal recorded as paid');
+  expect(()=>InboxItem.fromJson(row(notice:'synthetic')),throwsFormatException);
+  expect(()=>InboxItem.fromJson({...row()}..remove('notice')),throwsFormatException);
+ });
+ test('mark read adopts an older page that the server has already read',()async{
+  const newer='00000000-0000-0000-0000-000000000003';
+  const older='00000000-0000-0000-0000-000000000002';
+  var marked=false;
+  Map<String,dynamic> notice(String key,{String? readAt})=>{...row(readAt:readAt),'id':key};
+  final client=ApiClient(baseUrl:'https://test.invalid',token:'token',httpClient:MockClient((request)async{
+   if(request.method=='POST'){
+    marked=true;
+    return http.Response(jsonEncode({'id':newer,'readAt':'2026-12-10T01:00:00Z'}),200);
+   }
+   final before=request.url.queryParameters['before'];
+   return http.Response(jsonEncode({
+    'items':before==null
+      ?[notice(newer,readAt:marked?'2026-12-10T01:00:00Z':null)]
+      :[notice(older,readAt:marked?'2026-12-10T02:00:00Z':null)],
+    'nextCursor':before==null?newer:null,
+    'unreadCount':marked?'0':'2'}),200);
+  }));
+  final cubit=InboxCubit(InvestorApi(client),current:()=>true);
+  addTearDown(client.close);addTearDown(cubit.close);
+  await cubit.refresh();
+  await cubit.more();
+  expect(cubit.state.items.last.readAt,isNull);
+  await cubit.markRead(newer);
+  expect(cubit.state.items.map((item)=>item.id),[newer,older]);
+  expect(cubit.state.items.first.readAt,'2026-12-10T01:00:00Z');
+  expect(cubit.state.items.last.readAt,'2026-12-10T02:00:00Z');
+  expect(cubit.state.unreadCount,'0');
+  expect(cubit.state.cursor,isNull);
  });
 }

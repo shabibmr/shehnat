@@ -16,6 +16,9 @@ const fixtures=[
  ['cancel',{id,status:'cancelled',version:2}],
  ['withdrawalList',{items:[{id,party_id:id,amount_cents:amount,status:'pending',version:1,bank_name_snapshot:null,bank_last_four_snapshot:null,created_at:date,finance_approved_by:null,owner_approved_by:null,hold_status:'active'}],hasMore:false,externalPayoutEnabled:false}],
  ['withdrawalDecision',{id,status:'approved',version:2}],
+ ['withdrawalDecision',{id,status:'cancelled',version:3}],
+ ['withdrawalAudit',{items:[{id,action:'withdrawal.cancel',createdAt:date,actorId:id,reason:'Synthetic',version:3}],hasMore:false}],
+ ['withdrawalAudit',{items:[{id,action:'withdrawal.request',createdAt:date,actorId:id,reason:null,version:null}],hasMore:true}],
  ['expenseDecision',{id,status:'approved',version:2,journalId:null,replayed:false}],
  ['expenseDecision',{id,status:'paid',version:3,journalId:id,replayed:true}],
 ];
@@ -23,10 +26,10 @@ test('financial response serialization preserves exact cents, nulls and replay r
  const app=Fastify();fixtures.forEach(([key,value,status=200],i)=>app.get('/fixture/'+i,{schema:{response:schemas[key]}},async(req,reply)=>reply.code(status).send(value)));
  try{for(const [i,[key,value,status=200]] of fixtures.entries()){const r=await app.inject('/fixture/'+i);assert.equal(r.statusCode,status,key+' '+r.body);assert.deepEqual(r.json(),value,key)}}finally{await app.close()}
 });
-test('ten staff treasury, withdrawal and expense operations expose audited contracts',async()=>{
+test('staff treasury, withdrawal and expense operations expose audited contracts',async()=>{
  const app=await buildApp(config,{},async()=>{throw Error('unexpected auth')});
  try{await app.ready();const spec=app.swagger();
- for(const [method,path,key] of [["get","/api/v1/staff/treasury/overdue","overdue"],["post","/api/v1/staff/treasury/requests","propose"],["get","/api/v1/staff/treasury/requests","requests"],["post","/api/v1/staff/treasury/requests/{id}/decision","review"],["post","/api/v1/staff/treasury/requests/{id}/execute","execute"],["get","/api/v1/staff/treasury/requests/{id}","detail"],["post","/api/v1/staff/treasury/requests/{id}/cancel","cancel"],["post","/api/v1/staff/withdrawals/{id}/decision","withdrawalDecision"],["post","/api/v1/staff/expenses/{id}/decision","expenseDecision"],["get","/api/v1/staff/withdrawals","withdrawalList"]]){
+ for(const [method,path,key] of [["get","/api/v1/staff/treasury/overdue","overdue"],["post","/api/v1/staff/treasury/requests","propose"],["get","/api/v1/staff/treasury/requests","requests"],["post","/api/v1/staff/treasury/requests/{id}/decision","review"],["post","/api/v1/staff/treasury/requests/{id}/execute","execute"],["get","/api/v1/staff/treasury/requests/{id}","detail"],["post","/api/v1/staff/treasury/requests/{id}/cancel","cancel"],["post","/api/v1/staff/withdrawals/{id}/decision","withdrawalDecision"],["get","/api/v1/staff/withdrawals/{id}/approval-history","withdrawalAudit"],["post","/api/v1/staff/expenses/{id}/decision","expenseDecision"],["get","/api/v1/staff/withdrawals","withdrawalList"]]){
  const responses=spec.paths[path][method].responses;const status=key==='propose'?'201':'200';
  assert.ok(responses[status].content['application/json'].schema.required.length,method+' '+path);
  for(const error of ['400','401','403','404','409','422','429','500','503'])assert.deepEqual(responses[error].content['application/json'].schema.required.slice().sort(),['code','requestId']);
