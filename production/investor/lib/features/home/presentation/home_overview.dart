@@ -20,8 +20,6 @@ import 'package:shehnat_investor/models/records.dart';
 import 'package:shehnat_investor/participation/data.dart';
 import 'package:shehnat_investor/widgets/investor_companion.dart';
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
-import 'package:shehnat_investor/widgets/investor_financial.dart';
-import 'package:shehnat_investor/widgets/investor_layout.dart';
 import 'package:shehnat_investor/widgets/kyc_required.dart';
 import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_event.dart';
 
@@ -66,11 +64,13 @@ HomeAction chooseHomeAction({
   if (portfolio == null) return HomeAction.investments;
   final summary = portfolio.summary;
   if (summary?.holdingCount == '0' ||
-      (summary == null && !portfolio.hasMore && portfolio.items.isEmpty))
+      (summary == null && !portfolio.hasMore && portfolio.items.isEmpty)) {
     return HomeAction.explore;
+  }
   if (portfolio.items.any((item) => item.status == 'live') ||
-      (summary?.statusCounts?.live ?? '0') != '0')
+      (summary?.statusCounts?.live ?? '0') != '0') {
     return HomeAction.active;
+  }
   return (returns?.allocationCount ?? '0') != '0'
       ? HomeAction.posted
       : HomeAction.investments;
@@ -182,8 +182,9 @@ class HomeNextAction extends StatelessWidget {
                         ),
                       };
                       void open() {
-                        if (scope.isClosed || !auth.isCurrentSession(account))
+                        if (scope.isClosed || !auth.isCurrentSession(account)) {
                           return;
+                        }
                         if (destination != null) {
                           context.go(destination);
                           return;

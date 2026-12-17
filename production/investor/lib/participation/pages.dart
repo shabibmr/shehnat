@@ -17,7 +17,6 @@ import 'dart:async';
 import 'package:shehnat_investor/features/activity/domain/account_event.dart';
 import 'package:shehnat_investor/l10n/instant_format.dart';
 import 'package:shehnat_investor/features/home/presentation/home_overview.dart';
-import 'package:shehnat_investor/widgets/investor_companion.dart';
 import 'package:shehnat_investor/features/discovery/data/discovery_repository.dart';
 import 'package:shehnat_investor/features/discovery/presentation/bloc/discovery_bloc.dart';
 import 'package:shehnat_investor/features/discovery/presentation/bloc/discovery_event.dart';
@@ -502,8 +501,9 @@ class _HomeLatestNotice extends StatelessWidget {
     >(
       bloc: context.watch<FinancialScope>().activity,
       builder: (context, state) {
-        if (state is! ReadReady<List<AccountEvent>>)
+        if (state is! ReadReady<List<AccountEvent>>) {
           return const SizedBox.shrink();
+        }
         final notices = state.value.where(
           (e) => e.kind == AccountEventKind.inbox,
         );
@@ -1052,9 +1052,12 @@ class _ShipmentDetailBody extends StatelessWidget {
         ),
         if (d.listingNumber case final reference?) ...[
           _gap,
-          SelectableText(
-            InvestorStrings().listingReference(reference),
-            style: Theme.of(c).textTheme.bodySmall,
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: SelectableText(
+              InvestorStrings().listingReference(reference),
+              style: Theme.of(c).textTheme.bodySmall,
+            ),
           ),
         ],
       ],
@@ -1280,8 +1283,9 @@ class InvestPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final auth = context.watch<AuthBloc>().state;
     if (auth is! AuthAuthenticated ||
-        !context.read<AuthBloc>().isCurrentSession(auth.account))
+        !context.read<AuthBloc>().isCurrentSession(auth.account)) {
       return const SizedBox.shrink();
+    }
     final api = context.watch<InvestorApi>();
     final store = context.read<PendingStore>();
     final scope = context.watch<FinancialScope>();
@@ -1364,8 +1368,9 @@ class _InvestState extends State<_InvestForm> {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthBloc>();
-    if (widget.scope.isClosed || !auth.isCurrentSession(widget.account))
+    if (widget.scope.isClosed || !auth.isCurrentSession(widget.account)) {
       return const SizedBox.shrink();
+    }
     return BlocListener<
       ReadBloc<ParticipationContext>,
       ReadState<ParticipationContext>
@@ -1378,8 +1383,9 @@ class _InvestState extends State<_InvestForm> {
             current.pending != null ||
             !current.accepted ||
             current.review == null ||
-            current is ParticipationSucceeded)
+            current is ParticipationSucceeded) {
           return;
+        }
         if (state is ReadReady<ParticipationContext> &&
             state.value.pending == null &&
             current.review != state.value.detail.review) {
@@ -1401,8 +1407,9 @@ class _InvestState extends State<_InvestForm> {
 
   Widget _buildState(BuildContext c, ParticipationState state) {
     if (widget.scope.isClosed ||
-        !c.read<AuthBloc>().isCurrentSession(widget.account))
+        !c.read<AuthBloc>().isCurrentSession(widget.account)) {
       return const SizedBox.shrink();
+    }
     final busy = state.busy;
     final accepted = state.accepted;
     final error = state.error;
@@ -1475,8 +1482,9 @@ class _InvestState extends State<_InvestForm> {
           bloc: widget.scope.participation(widget.listingId),
           builder: (data) {
             if (widget.scope.isClosed ||
-                !c.read<AuthBloc>().isCurrentSession(widget.account))
+                !c.read<AuthBloc>().isCurrentSession(widget.account)) {
               return const SizedBox.shrink();
+            }
             if (data.account.id != widget.account.accountId ||
                 data.detail.listing.id != widget.listingId) {
               return InvestorNotice(
@@ -1912,8 +1920,9 @@ class ShipmentCollectionView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final value = collection;
-    if (value == null)
+    if (value == null) {
       return Text(InvestorStrings.of(context).collectionInformationUnavailable);
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

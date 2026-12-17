@@ -14,6 +14,7 @@ class InvestorStrings {
       Localizations.of<InvestorStrings>(context, InvestorStrings) ??
       const InvestorStrings();
   static const delegate = _InvestorStringsDelegate();
+  static const brandTitle = 'Shehnat Halal Investments';
 
   String get calculatorTitle => 'Investment calculator';
   String get calculatorAmount => 'Your preferred investment';

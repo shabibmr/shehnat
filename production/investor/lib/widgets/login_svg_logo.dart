@@ -3,6 +3,7 @@
 // All paths, circles, source order, fill colours, and even-odd fill rules
 // are preserved. No raster conversion, background fill or SVG dependency.
 import 'package:material_ui/material_ui.dart';
+import 'package:shehnat_investor/l10n/investor_strings.dart';
 
 /// Login-only SVG logo; matches the previous 160px logo and 16px padding.
 class LoginSvgLogo extends StatelessWidget {
@@ -12,7 +13,7 @@ class LoginSvgLogo extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     key: const Key('login-svg-logo'),
     image: true,
-    label: 'Shehnat Halal Investments',
+    label: InvestorStrings.brandTitle,
     child: const Padding(
       padding: EdgeInsets.all(16),
       child: SizedBox.square(

@@ -27,7 +27,6 @@ class InvestorLedgerKpi extends StatelessWidget {
   final ShehnatArt? illustration;
   @override
   Widget build(BuildContext context){
-    final copy=InvestorStrings.of(context);
     return ShehnatKpiCard(label:label,value:usdAmountFromCents(cents),currency:currency,
       asOf:asOf,source:source,
       signature:signature,illustration:illustration);

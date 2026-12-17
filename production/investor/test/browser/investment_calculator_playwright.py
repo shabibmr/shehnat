@@ -22,23 +22,68 @@ from playwright.sync_api import expect, sync_playwright
 VIEWPORTS = [(320, 568), (390, 844), (768, 1024), (1440, 900)]
 
 
-def reveal(page, locator, width, height):
-    """Scroll actual visible content, not a synthetic DOM mock."""
-    page.mouse.move(width / 2, height * 0.70)
-    for _ in range(40):
+def scroll_bounds(page, height):
+    """Exclude Flutter's sticky summary, header and navigation/action bar."""
+    top, bottom = 0, height
+    for locator in (
+        page.get_by_role("banner"),
+        page.locator('flt-semantics[role="group"]').filter(has_text="Premium Basmati Rice"),
+    ):
         if locator.count():
             box = locator.first.bounding_box()
-            if box and box["y"] >= 0 and box["y"] + box["height"] <= height:
-                return locator.first
-        page.mouse.wheel(0, 220)
-        page.wait_for_timeout(120)
-    raise AssertionError(f"Cannot reveal {locator}")
+            if box:
+                top = max(top, box["y"] + box["height"])
+    for locator in (
+        page.get_by_role("button", name="Invest", exact=True),
+        page.locator('flt-semantics[aria-label^="Main navigation"]'),
+    ):
+        if locator.count():
+            box = locator.last.bounding_box()
+            if box:
+                bottom = min(bottom, box["y"])
+    return top + 4, bottom - 4
+
+
+def scroll_top(page, width, height):
+    top, bottom = scroll_bounds(page, height)
+    page.mouse.move(width * 0.9, (top + bottom) / 2)
+    page.mouse.wheel(0, -5000)
+    page.wait_for_timeout(400)
+
+
+def reveal(page, locator, width, height):
+    """Scroll actual Flutter content into the unobstructed viewport."""
+    for _ in range(60):
+        top, bottom = scroll_bounds(page, height)
+        assert bottom > top, (top, bottom)
+        delta = min(140, (bottom - top) / 2)
+        if locator.count():
+            box = locator.first.bounding_box()
+            if box:
+                center = box["y"] + box["height"] / 2
+                # At short mobile heights, a clipped semantic rectangle can
+                # still be "visible"; center it in the real scroll area.
+                margin = 24 if height <= 640 else 0
+                if (box["y"] >= top and box["y"] + box["height"] <= bottom
+                        and top + margin <= center <= bottom - margin):
+                    return locator.first
+                if center < top + margin:
+                    delta = -delta
+        page.mouse.move(width * 0.9, (top + bottom) / 2)
+        page.mouse.wheel(0, delta)
+        page.wait_for_timeout(160)
+    raise AssertionError(f"Cannot reveal {locator}: {page.locator('body').aria_snapshot()}")
+
+
+def click_visible(page, locator):
+    """Perform a real pointer click, not a forced click on the semantic overlay."""
+    box = locator.bounding_box()
+    assert box, locator
+    page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
 
 
 def label(page, value):
-    return page.locator("[aria-label]").filter(
-        has_text=re.compile(re.escape(value))
-    ).or_(page.locator(f'[aria-label*="{value}"]'))
+    return page.get_by_text(re.compile(re.escape(value))).or_(page.locator(f'[aria-label*="{value}"]'))
 
 
 def main():
@@ -76,52 +121,63 @@ def main():
             page.route("**/*", restrict)
             page.goto(args.url, wait_until="load")
             expect(page).to_have_url(re.compile(r"/shipments/[^/]+$"), timeout=30000)
-            field = reveal(page, page.get_by_role("textbox"), width, height)
-            field.click()
+            field = reveal(page, page.get_by_role("textbox", name="Your preferred investment"), width, height)
+            click_visible(page, field)
             page.keyboard.press("Control+A")
             page.keyboard.type("10000")
-            page.keyboard.press("Tab")
+            page.keyboard.press("Enter")
+            page.mouse.click(width / 2, 90)
+            page.wait_for_timeout(250)
+            page.screenshot(path=str(output / f"{name}-amount.png"), animations="disabled")
+            print(f"{name}: entered 10000", flush=True)
             payout = reveal(page, label(page, "$11,128.00"), width, height)
             expect(payout).to_be_visible()
+            page.screenshot(path=str(output / f"{name}-payout.png"), animations="disabled")
+            print(f"{name}: payout verified", flush=True)
             roi = reveal(page, label(page, "11.28%"), width, height)
             expect(roi).to_be_visible()
+            print(f"{name}: ROI verified", flush=True)
             page.screenshot(path=str(output / f"{name}-expected.png"), animations="disabled")
             # Return to amount controls, change amount and test the loss example.
-            page.mouse.move(width / 2, height * 0.70)
-            page.mouse.wheel(0, -4000)
-            page.wait_for_timeout(400)
-            field = reveal(page, page.get_by_role("textbox"), width, height)
-            field.click()
-            page.keyboard.press("Control+A")
-            page.keyboard.type("25000")
-            page.keyboard.press("Tab")
+            scroll_top(page, width, height)
+            preset = reveal(page, page.get_by_role("checkbox", name="$25,000.00", exact=True), width, height)
+            click_visible(page, preset)
             expect(reveal(page, label(page, "$27,820.00"), width, height)).to_be_visible()
-            page.mouse.move(width / 2, height * 0.70)
-            page.mouse.wheel(0, -4000)
-            page.wait_for_timeout(400)
-            loss = reveal(page, label(page, "20% trading loss"), width, height)
-            loss.click()
+            print(f"{name}: updated payout verified", flush=True)
+            scroll_top(page, width, height)
+            loss = reveal(page, page.get_by_role("checkbox", name="20% trading loss"), width, height)
+            click_visible(page, loss)
             expect(reveal(page, label(page, "-20.00%"), width, height)).to_be_visible()
             page.screenshot(path=str(output / f"{name}-loss.png"), animations="disabled")
             # Existing Invest navigation must only prefill; do not submit.
-            invest = page.get_by_role("button", name="Invest", exact=True)
+            invest = page.get_by_role("button", name="Invest", exact=True).last
             expect(invest).to_be_enabled()
-            invest.click()
-            expect(page).to_have_url(re.compile(r"/shipments/[^/]+/invest$"))
-            amount = reveal(page, page.get_by_role("textbox"), width, height)
+            click_visible(page, invest)
+            # GoRouter.push preserves browser location; verify the actual new
+            # screen and review action, not an unrelated URL change.
+            expect(page.get_by_role("heading", name="Participate", exact=True)).to_be_visible()
+            amount = reveal(page, page.get_by_role("textbox", name="Amount ($)"), width, height)
             # Flutter's editable semantics may expose the value as text or a
             # nested input; assert via its real browser accessibility subtree.
-            actual = amount.evaluate(
-                """e => [e.value, e.getAttribute('aria-valuetext'),
-                          e.textContent, ...Array.from(e.querySelectorAll('input,textarea'),
-                          el => el.value)].filter(Boolean).join(' ')"""
+            page.screenshot(path=str(output / f"{name}-handoff.png"), animations="disabled")
+            # Flutter creates the actual editable HTML input on focus. Read
+            # the input without typing or modifying the handed-over amount.
+            click_visible(page, amount)
+            page.wait_for_timeout(250)
+            actual = page.locator("input:focus").evaluate_all(
+                "els => els.map(e => e.value).join(' ')"
             )
-            assert "25000" in actual, (name, actual)
+            assert re.search(r"\b25000(?:\.00)?\b", actual), (
+                name, actual, page.locator('body').aria_snapshot()
+            )
+            page.keyboard.press("Enter")
+            expect(reveal(page, page.get_by_role("button", name="Review contribution", exact=True), width, height)).to_be_visible()
+            expect(page.get_by_role("checkbox")).to_have_count(0)
             assert not errors, (name, errors)
             assert not external, (name, external)
             results.append({"viewport": name, "expected": "$11,128.00",
                             "updated": "$27,820.00", "loss_roi": "-20.00%",
-                            "handoff": "25000", "screenshots": 2})
+                            "handoff": "25000", "screenshots": 5})
             print(f"PASS {name}")
             context.close()
         browser.close()

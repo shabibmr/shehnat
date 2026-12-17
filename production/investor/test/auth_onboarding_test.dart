@@ -337,8 +337,10 @@ void main() {
     expect(router.routeInformationProvider.value.uri.path, '/login');
     await tester.tap(find.byKey(const Key('login-create-account')));
     await tester.pumpAndSettle();
-    expect(router.routeInformationProvider.value.uri.path, '/register');
+    // push() intentionally preserves the previous browser location and back stack.
+    expect(router.routerDelegate.currentConfiguration.last.matchedLocation, '/register');
     expect(find.byType(RegisterPage), findsOneWidget);
+    expect(router.canPop(), isTrue);
     expect(repo.calls, 0);
     await tester.pumpWidget(const SizedBox.shrink());
   });

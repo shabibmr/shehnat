@@ -142,7 +142,7 @@ final class ExceptionalProjectedLoss implements Exception {
 /// Reference V1.1: half-up capped fee, management share, signed capital pool.
 /// Cost is the approved funding target; the stress case changes only sales.
 InvestmentProjection projectInvestment(
-  ProjectionTerms terms, BigInt amount, {bool lossScenario = false},
+  ProjectionTerms terms, BigInt amount, {bool lossScenario = false}
 ) {
   if (amount < terms.minimum || amount > terms.maximum || amount <= BigInt.zero) {
     throw const FormatException('Invalid preferred investment');
@@ -190,7 +190,9 @@ InvestmentCalculatorDraft? draftForAmount(
   try {
     final cents = centsFromUsd(raw);
     if (validateContribution(cents, terms.maximum.toString(),
-        terms.maximum.toString(), terms.minimum.toString()) != null) return null;
+        terms.maximum.toString(), terms.minimum.toString()) != null) {
+      return null;
+    }
     return InvestmentCalculatorDraft(detail.listing.id, cents);
   } on FormatException {
     return null;
