@@ -113,7 +113,13 @@ class ContributionReceipt {
   ContributionReceipt.fromJson(Map<String, dynamic> json)
     : contributionId = reqString(json, 'contributionId'),
       journalId = reqString(json, 'journalId'),
-      replayed = reqBool(json, 'replayed');
+      replayed = reqBool(json, 'replayed') {
+    for (final id in [contributionId, journalId]) {
+      if (id.isEmpty || id.contains(RegExp(r'\s|[\x00-\x1f\x7f]'))) {
+        throw const FormatException('Invalid contribution receipt reference');
+      }
+    }
+  }
   final String contributionId, journalId;
   final bool replayed;
 }

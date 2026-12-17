@@ -113,3 +113,17 @@ test('owner-directed PR 131 draft native deferral preserves final acceptance and
  assert.equal(unaffected.mode,'not_applicable');
  assert.throws(()=>requirePlatformGate({mode:'iteration',validate:true,expected:{web:true,android:false,ios:false},actual:{web:'success',android:'skipped',ios:'skipped',validation:'success'},finalHeadSynchronized:true}),/DEFERRED/);
 });
+
+test('owner PR 139 draft exception selects only Web and preserves validation',()=>{
+  for(const app of Object.keys(APPS)) for(const ordinal of [1,2,3]) {
+    const changed=[c(APPS[app].root+'lib/dashboard.dart'),c('.github/scripts/native-acceptance.mjs')];
+    const result=iterationPlan({...draftPlan,app,prNumber:139,ordinal,cumulative:changed,iteration:changed});
+    assert.deepEqual(result,{mode:'iteration',selected:['web'],deferred:['android','ios'],validate:true});
+    assert.deepEqual(iterationPlan({...draftPlan,app,prNumber:138,ordinal,cumulative:changed,iteration:changed}).selected,BUILD_PLATFORMS);
+    assert.deepEqual(iterationPlan({...draftPlan,app,prNumber:139,draft:false,cumulative:changed,iteration:changed}).selected,BUILD_PLATFORMS);
+    for(const event of ['push','workflow_dispatch']) assert.deepEqual(iterationPlan({...draftPlan,app,prNumber:139,event,cumulative:changed,iteration:changed}).selected,BUILD_PLATFORMS);
+    assert.throws(()=>iterationPlan({...draftPlan,app,prNumber:139,draft:false,synchronized:false,cumulative:changed,iteration:changed}));
+  }
+  assert.equal(iterationPlan({...draftPlan,prNumber:139,cumulative:[c('production/admin/src/a.ts')],iteration:[]}).mode,'not_applicable');
+  assert.throws(()=>requirePlatformGate({mode:'iteration',validate:true,expected:{web:true,android:false,ios:false},actual:{web:'success',android:'skipped',ios:'skipped',validation:'success'},finalHeadSynchronized:true}),/DEFERRED/);
+});

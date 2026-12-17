@@ -1,5 +1,5 @@
 import 'package:shehnat_investor/api/api_client.dart';
-import 'package:shehnat_investor/models/json_read.dart';
+import 'package:shehnat_investor/features/discovery/data/approved_listing_page.dart';
 import 'package:shehnat_investor/models/records.dart';
 
 typedef DiscoveryFilters = ({
@@ -89,8 +89,8 @@ final class DiscoveryRepository {
       throw const FormatException('Discovery page limit exceeded');
     }
     final (rows, more) = await _page(current.filters, current.nextOffset);
-    final ids = current.listings.map((row) => row.id).toSet();
-    if (rows.isEmpty || rows.any((row) => ids.contains(row.id))) {
+    final ids = current.listings.map((row) => row.id.toLowerCase()).toSet();
+    if (rows.isEmpty || rows.any((row) => ids.contains(row.id.toLowerCase()))) {
       throw ApiException(409, 'discovery_page_changed');
     }
     return DiscoveryData(
@@ -112,11 +112,16 @@ final class DiscoveryRepository {
       originCountryId: filters.origin,
       destinationCountryId: filters.destination,
     );
-    final rows = ListingSummary.listFromJson(json);
-    final more = reqBool(json, 'hasMore');
-    if ((more && rows.isEmpty) ||
-        rows.map((row) => row.id).toSet().length != rows.length) {
-      throw const FormatException('Invalid discovery page');
+    final (rows, more) = readApprovedListingPage(json);
+    // Reuse A01's exact server predicates; free-text matching remains
+    // server-owned because the result does not include all metadata names.
+    bool matches(String? selected, String actual) =>
+        selected == null || selected.toLowerCase() == actual.toLowerCase();
+    if (rows.any((row) =>
+        !matches(filters.category, row.categoryId) ||
+        !matches(filters.origin, row.originCountryId) ||
+        !matches(filters.destination, row.destinationCountryId))) {
+      throw ApiException(409, 'discovery_page_changed');
     }
     return (rows, more);
   }
