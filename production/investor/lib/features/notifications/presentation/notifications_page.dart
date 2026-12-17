@@ -26,7 +26,7 @@ class NotificationsPage extends StatelessWidget {
     final auth = context.read<AuthBloc>();
     final session = context.watch<AuthBloc>().state;
     if (session is! AuthAuthenticated ||
-        !auth.isCurrentSession(session.account))
+        !auth.isCurrentSession(session.account)) {
       return ScaffoldPage(
         illustration: ShehnatArt.notification,
         layout: InvestorPageLayout.detail,
@@ -34,6 +34,7 @@ class NotificationsPage extends StatelessWidget {
         title: InvestorStrings.of(context).notifications,
         purpose: InvestorStrings.of(context).signInToContinue,
       );
+    }
     return BlocProvider<InboxCubit>(
       key: ObjectKey(api),
       create: (_) =>

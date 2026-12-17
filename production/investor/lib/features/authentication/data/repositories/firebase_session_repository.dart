@@ -7,6 +7,7 @@ import 'package:shehnat_investor/models/records.dart';
 import '../../domain/repositories/session_repository.dart';
 import '../token_refresh.dart';
 import '../logout_recovery.dart';
+import '../restore_failure.dart';
 
 /// Firebase retains the provider session. The backend remains the authority
 /// for customer account identity and eligibility.
@@ -42,9 +43,27 @@ final class FirebaseSessionRepository implements InvestorRegistrationRepository 
 
   @override
   Future<SessionAccount?> restore() async {
-    if (await _logout.recoverIfPending()) return null;
-    final user = await _auth.authStateChanges().first;
-    return user == null ? null : _verify(user);
+    // Cleanup failures are not ordinary verification failures. Keep the
+    // logout fence even when its persisted marker cannot be read.
+    try {
+      if (await _logout.recoverIfPending()) return null;
+    } catch (_) {
+      throw const PendingSessionLogoutRecovery();
+    }
+    try {
+      final user = await _auth.authStateChanges().first;
+      return user == null ? null : await _verify(user);
+    } on FirebaseAuthException catch (error) {
+      if (error.code == 'network-request-failed') {
+        throw const TransientSessionRestoreFailure();
+      }
+      rethrow;
+    } catch (error) {
+      if (isTransientRestoreTransportFailure(error)) {
+        throw const TransientSessionRestoreFailure();
+      }
+      rethrow;
+    }
   }
 
   @override

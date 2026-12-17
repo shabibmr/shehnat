@@ -104,6 +104,25 @@ Future<void> review(WidgetTester tester, GoRouter router) async {
 }
 
 void main() {
+  testWidgets('opportunity calculator amount prefills existing contribution review', (tester) async {
+    final fixture = InvestorFixture();
+    final router = await start(tester, fixture);
+    router.go('/shipments/$fixtureListingId');
+    await tester.pumpAndSettle();
+    final input = find.byKey(const Key('calculator-amount'));
+    await reveal(tester, input);
+    await tester.enterText(input, '50.25');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('calculator-roi')), findsOneWidget);
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    await click(tester, 'Invest');
+    final amount = find.byType(TextFormField);
+    expect(tester.widget<TextFormField>(amount).controller?.text, '50.25');
+    expect(find.text('Review contribution'), findsOneWidget);
+    expect(find.byType(Checkbox), findsNothing);
+  });
+
   testWidgets(
     'dashboard shortcuts open the requested portfolio listing group',
     (tester) async {

@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shehnat_investor/app.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/features/authentication/domain/repositories/session_repository.dart';
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_bloc.dart';
@@ -22,7 +23,61 @@ Widget frame(SessionRepository repo, AuthBloc bloc, Widget page, {bool mint = fa
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
           child: Directionality(textDirection: direction, child: page))))));
 
+class FailingRestoreRegistrationRepo extends RegistrationRepo {
+  @override
+  Future<SessionAccount?> restore() async {
+    restores++;
+    throw const TransientSessionRestoreFailure();
+  }
+}
+
 void main() {
+  testWidgets('failed automatic restoration opens the actual app login without retry', (tester) async {
+    final repo = FailingRestoreRegistrationRepo();
+    addTearDown(repo.changes.close);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(ShehnatInvestorApp(sessionRepository: repo));
+    await tester.pumpAndSettle();
+    expect(repo.restores, 2);
+    final login = find.byKey(const Key('screen-AUTH-03'));
+    expect(login, findsOneWidget);
+    final context = tester.element(login);
+    expect(context.read<AuthBloc>().state, isA<AuthSignedOut>());
+    expect(GoRouter.of(context).routeInformationProvider.value.uri.path, '/login');
+    expect(find.byKey(const Key('login-svg-logo')), findsOneWidget);
+    expect(find.byKey(const Key('login-google')).hitTestable(), findsOneWidget);
+    expect(find.byKey(const Key('login-create-account')).hitTestable(), findsOneWidget);
+    expect(find.text(const InvestorStrings().retrySession), findsNothing);
+    expect(find.text(const InvestorStrings().retrySignOut), findsNothing);
+    expect(find.byKey(const Key('login-auth-error')), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('interactive sign-in errors retain a message but no retry session action', (tester) async {
+    final repo = RegistrationRepo()..uid = null;
+    final bloc = AuthBloc(repo)..add(const AuthRestoreRequested());
+    addTearDown(repo.changes.close);
+    addTearDown(bloc.close);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(frame(repo, bloc, const LoginPage()));
+    await tester.pumpAndSettle();
+    repo.failure = StateError('private provider error');
+    await tester.tap(find.byKey(const Key('login-google')));
+    await tester.pumpAndSettle();
+    expect(bloc.state, isA<AuthFailure>());
+    expect(find.byKey(const Key('login-auth-error')), findsOneWidget);
+    expect(find.text('private provider error'), findsNothing);
+    expect(find.text(const InvestorStrings().retrySession), findsNothing);
+    expect(tester.widget<OutlinedButton>(find.byKey(const Key('login-google'))).onPressed, isNotNull);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   test('unconfigured and non-Google capabilities never advertise unsupported methods', () {
     final unconfigured = AuthEntryCapabilities.forRepository(
       const UnconfiguredSessionRepository(), allowDevelopment: true);
@@ -282,8 +337,10 @@ void main() {
     expect(router.routeInformationProvider.value.uri.path, '/login');
     await tester.tap(find.byKey(const Key('login-create-account')));
     await tester.pumpAndSettle();
-    expect(router.routeInformationProvider.value.uri.path, '/register');
+    // push() intentionally preserves the previous browser location and back stack.
+    expect(router.routerDelegate.currentConfiguration.last.matchedLocation, '/register');
     expect(find.byType(RegisterPage), findsOneWidget);
+    expect(router.canPop(), isTrue);
     expect(repo.calls, 0);
     await tester.pumpWidget(const SizedBox.shrink());
   });

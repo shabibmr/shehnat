@@ -36,7 +36,7 @@ void main() {
     expect(find.text('Rejected'), findsNothing);
   });
 
-  testWidgets('session restoration failure can be retried', (tester) async {
+  testWidgets('temporary session restoration failure is retried automatically', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -46,11 +46,8 @@ void main() {
       ShehnatInvestorApp(sessionRepository: repo),
     );
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('welcome-auth-error')), findsOneWidget);
-    await tester.ensureVisible(find.text('Retry session'));
-    await tester.tap(find.text('Retry session'));
-    await tester.pumpAndSettle();
     expect(repo.attempts, 2);
+    expect(find.text('Retry session'), findsNothing);
     expect(find.byKey(const Key('welcome-auth-error')), findsNothing);
     expect(find.byKey(const Key('screen-AUTH-02')), findsOneWidget);
   });
@@ -222,7 +219,7 @@ class RetrySessionRepository implements SessionRepository {
   @override
   Future<SessionAccount?> restore() async {
     attempts++;
-    if (attempts == 1) throw StateError('Temporary failure');
+    if (attempts == 1) throw const TransientSessionRestoreFailure();
     return null;
   }
 
