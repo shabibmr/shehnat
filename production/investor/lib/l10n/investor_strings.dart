@@ -543,6 +543,8 @@ class InvestorStrings {
   String get yourAccountCurrentlyHasA => 'Your account currently has a withdrawal restriction. Contact support for details.';
   String get walletAndEscrowBalancesAre => 'Wallet and escrow balances are internal ledger records. They do not themselves confirm external transfers or custody of actual funds.';
   String get fundingTarget => 'Funding target';
+  String get dealAmount => 'Deal Amount (total planned trade cost)';
+  String dealAmountUsd(String value) => 'Deal Amount (total planned trade cost) · USD $value';
   String get startingInvestor => 'Starting Investor';
   String get investorCouldNotStartCheck => 'Investor could not start. Check your connection and try again.';
   String get thisInvestorBuildIsUnavailable => 'This Investor build is unavailable. Contact support for access.';
