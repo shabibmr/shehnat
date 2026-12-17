@@ -36,17 +36,17 @@ No genuine new mandatory owner decision has been established by this bounded pas
 |---|---|
 | R001 / R002 | [A05 #147](https://github.com/shabibmr/shehnat/pull/147#issuecomment-7815554926); prior [#195 grant](https://github.com/shabibmr/shehnat/pull/195#issuecomment-7791416894) |
 | R003 | [Admin #190](https://github.com/shabibmr/shehnat/pull/190#issuecomment-7815547403) |
-| R004 | [Admin #191](https://github.com/shabibmr/shehnat/pull/191#issuecomment-7815546085) |
+| R004 | [Admin #191](https://github.com/shabibmr/shehnat/pull/191#issuecomment-7815546085), [manual-test landing recheck](https://github.com/shabibmr/shehnat/pull/191#issuecomment-7816360635) |
 | R005 | [A03 #199](https://github.com/shabibmr/shehnat/pull/199#issuecomment-7815548402) |
-| R006 | [A06 #194](https://github.com/shabibmr/shehnat/pull/194#issuecomment-7815549591), dependency notice to [#199](https://github.com/shabibmr/shehnat/pull/199#issuecomment-7815548402) |
+| R006 | [A06 #194](https://github.com/shabibmr/shehnat/pull/194#issuecomment-7815549591), dependency notice to [#199](https://github.com/shabibmr/shehnat/pull/199#issuecomment-7815548402), [#194 new failure evidence](https://github.com/shabibmr/shehnat/pull/194#issuecomment-7816359686) |
 | R007 | [A02 #172](https://github.com/shabibmr/shehnat/pull/172#issuecomment-7815550700) |
 | R008 | [Admin request on #195](https://github.com/shabibmr/shehnat/pull/195#issuecomment-7815551680) |
 | R009 | [B01 #192](https://github.com/shabibmr/shehnat/pull/192#issuecomment-7815552843), [Investor #204](https://github.com/shabibmr/shehnat/pull/204#issuecomment-7815553825) |
 | R010 | [A01 #167](https://github.com/shabibmr/shehnat/pull/167#issuecomment-7815979337) |
-| R011 | [#142](https://github.com/shabibmr/shehnat/pull/142#issuecomment-7815977050), [#143](https://github.com/shabibmr/shehnat/pull/143#issuecomment-7815978139) |
+| R011 | [#142](https://github.com/shabibmr/shehnat/pull/142#issuecomment-7815977050), [#143](https://github.com/shabibmr/shehnat/pull/143#issuecomment-7815978139), [#142 hosted acceptance follow-up](https://github.com/shabibmr/shehnat/pull/142#issuecomment-7816358765) |
 | R012 | [#124](https://github.com/shabibmr/shehnat/pull/124#issuecomment-7816054611), [#192](https://github.com/shabibmr/shehnat/pull/192#issuecomment-7816055669) |
 | R013 | [#132](https://github.com/shabibmr/shehnat/pull/132#issuecomment-7816108413) |
 | R014 | [#156](https://github.com/shabibmr/shehnat/pull/156#issuecomment-7816109541) |
-| R015 | Reservation published; response link to be recorded |
+| R015 | [A05 #147](https://github.com/shabibmr/shehnat/pull/147#issuecomment-7816356826), [#195](https://github.com/shabibmr/shehnat/pull/195#issuecomment-7816357847) |
 
-Decision commit: `41c79cd92a20b36381f7c58f3011cb20420c169e` ([draft #205](https://github.com/shabibmr/shehnat/pull/205)). Response posting returned sixteen comment IDs; exact-head acceptance of this documentation candidate is not established. All entries remain open unless exact implementation and engineering evidence justify CLOSED — VERIFIED.
+Decision commit: `41c79cd92a20b36381f7c58f3011cb20420c169e` ([draft #205](https://github.com/shabibmr/shehnat/pull/205)). Response posting returned twenty-one comment IDs; exact-head acceptance of this documentation candidate is not established. All entries remain open unless exact implementation and engineering evidence justify CLOSED — VERIFIED.
