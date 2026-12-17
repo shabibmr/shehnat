@@ -8,7 +8,17 @@ import 'package:shehnat_investor/money.dart';
 import 'package:shehnat_investor/participation/data.dart';
 import 'package:shehnat_investor/widgets/investor_art_panel.dart';
 
-String _usd(BigInt cents) => usdFromCents(cents.toString());
+String _usd(BigInt cents) {
+  // Group digits without floating-point formatting.
+  final parts = cents.abs().toString().padLeft(3, '0');
+  final whole = parts.substring(0, parts.length - 2);
+  final grouped = StringBuffer();
+  for (var i = 0; i < whole.length; i++) {
+    if (i != 0 && (whole.length - i) % 3 == 0) grouped.write(',');
+    grouped.write(whole[i]);
+  }
+  return '${cents.isNegative ? '-' : ''}\$grouped.${parts.substring(parts.length - 2)}';
+}
 String _amount(BigInt cents) => usdAmountFromCents(cents.toString());
 
 class InvestmentCalculator extends StatefulWidget {
@@ -169,7 +179,15 @@ class _InvestmentCalculatorView extends State<InvestmentCalculator> {
                 ),
               ),
               const SizedBox(height: 12),
-              _Breakdown(title: copy.calculatorCapital, rows: [
+              _Breakdown(
+                title: copy.calculatorCapital,
+                chart: _AllocationBar(parts: [
+                  (terms.brokerCapital, tokens.signatureAccent),
+                  (terms.treasuryCapital, tokens.lineStrong),
+                  (p.otherCapital, tokens.surfaceSubtle),
+                  (p.investment, tokens.primary),
+                ]),
+                rows: [
                 (copy.calculatorDeal, _usd(terms.target)),
                 (copy.calculatorOffer,
                   '${formatMillionthsPercent(BigInt.from(1000000)-terms.poolMillionths)} : ${formatMillionthsPercent(terms.poolMillionths)}'),
@@ -188,7 +206,15 @@ class _InvestmentCalculatorView extends State<InvestmentCalculator> {
                 (copy.calculatorNet, _usd(p.net)),
               ]),
               const SizedBox(height: 12),
-              _Breakdown(title: copy.calculatorDistribution, rows: [
+              _Breakdown(
+                title: copy.calculatorDistribution,
+                chart: _AllocationBar(parts: [
+                  (p.brokerMargin.abs(), tokens.signatureAccent),
+                  (p.otherResult.abs(), tokens.surfaceSubtle),
+                  (p.treasuryResult.abs(), tokens.lineStrong),
+                  (p.yourResult.abs(), tokens.primary),
+                ]),
+                rows: [
                 (copy.calculatorManagement, _usd(p.management)),
                 (copy.calculatorBrokerCapitalResult, _usd(p.brokerCapitalResult)),
                 (copy.calculatorBrokerMargin, _usd(p.brokerMargin)),
@@ -223,15 +249,20 @@ class _InvestmentCalculatorView extends State<InvestmentCalculator> {
 }
 
 class _Breakdown extends StatelessWidget {
-  const _Breakdown({required this.title, required this.rows});
+  const _Breakdown({required this.title, required this.rows, this.chart});
   final String title;
   final List<(String, String)> rows;
+  final Widget? chart;
 
   @override
   Widget build(BuildContext context) => InvestorCompactPanel(
     title: title,
     child: Column(
       children: [
+        if (chart != null) ...[
+          chart!,
+          const SizedBox(height: 8),
+        ],
         for (var i = 0; i < rows.length; i++) ...[
           if (i == rows.length - 1) const Divider(),
           Padding(
@@ -252,4 +283,36 @@ class _Breakdown extends StatelessWidget {
       ],
     ),
   );
+}
+
+class _AllocationBar extends StatelessWidget {
+  const _AllocationBar({required this.parts});
+  final List<(BigInt, Color)> parts;
+
+  @override
+  Widget build(BuildContext context) {
+    final total = parts.fold(BigInt.zero, (sum, part) => sum + part.$1);
+    if (total == BigInt.zero) return const SizedBox.shrink();
+    return ExcludeSemantics(
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(6),
+        child: SizedBox(
+          height: 10,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (amount, color) in parts)
+                if (amount > BigInt.zero)
+                  Expanded(
+                    // Visual proportions only; all monetary values are BigInt.
+                    flex: ((amount * BigInt.from(10000)) ~/ total)
+                        .toInt().clamp(1, 10000).toInt(),
+                    child: ColoredBox(color: color),
+                  ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

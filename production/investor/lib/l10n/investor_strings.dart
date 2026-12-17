@@ -27,9 +27,9 @@ class InvestorStrings {
   String get calculatorTrade => '02 · Trade calculation';
   String get calculatorDistribution => '03 · Profit distribution';
   String get calculatorDeal => 'Total deal amount';
-  String get calculatorOffer => 'Offer · Broker : capital pool';
+  String get calculatorOffer => 'Offer · Broker : Investors (capital pool)';
   String get calculatorBrokerCapital => 'Broker capital';
-  String get calculatorOtherCapital => 'Other investors’ assumed capital';
+  String get calculatorOtherCapital => 'Other / existing investor capital';
   String get calculatorYourCapital => 'Your investment';
   String get calculatorTreasuryCapital => 'Treasury stand-in capital';
   String get calculatorSale => 'Expected sales amount';
@@ -41,7 +41,7 @@ class InvestorStrings {
   String get calculatorManagement => 'Broker management profit';
   String get calculatorBrokerCapitalResult => 'Broker capital profit / loss';
   String get calculatorBrokerMargin => 'Broker margin (excluding shareholder benefit)';
-  String get calculatorOtherMargin => 'Other investors’ margin';
+  String get calculatorOtherMargin => 'Other / existing investors’ margin';
   String get calculatorYourMargin => 'Your margin';
   String get calculatorTreasuryMargin => 'Treasury capital profit / loss';
   String get calculatorShareholder => 'Shareholder distribution (aggregate)';
@@ -49,7 +49,7 @@ class InvestorStrings {
   String get calculatorTreasuryRetained => 'Treasury net profit / loss after split';
   String get calculatorUnavailable => 'Projection unavailable. Refresh the approved opportunity and funding details.';
   String get calculatorExceptional => 'Loss exceeds projected capital. Independent review is required; no payout is projected.';
-  String get calculatorDisclaimer => 'Illustration at full funding using approved expected costs and sales. Future contributions, Treasury funding, expenses and receipts may differ. Grouped estimates are rounded to cents; actual allocation depends on individual contributions at settlement. Capital is at risk; returns are not guaranteed.';
+  String get calculatorDisclaimer => 'Illustration at full funding using approved expected costs and sales. Future contributions, Treasury funding, expenses and receipts may differ. Your margin covers only this new contribution; other capital includes prior contributions, including your own if any. Grouped estimates are rounded to cents; actual allocation depends on individual contributions at settlement. Capital is at risk; returns are not guaranteed.';
   String get calculatorRuleNote => 'Reference calculation: Financial Policy V1.1. The listing rule revision is shown for transparency; its calculation parameters are not exposed by the read API. This is not a pinned settlement quote.';
   String calculatorPinnedRule(String code, int revision) => 'Listing rule: $code · revision $revision';
   String calculatorRange(String min, String max) => 'Minimum $min · Remaining eligible capital $max';
