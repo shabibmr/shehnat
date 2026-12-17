@@ -50,7 +50,7 @@ test('KYC submission to reviewed activation with disposable database and synthet
    'public.kyc_submit_identity(uuid,uuid,integer,date,uuid,uuid,text,text,uuid[],boolean,bytea,text,text)',
    'public.kyc_submit_complete(uuid,uuid,integer,date,uuid,uuid,text,text,uuid[],boolean,bytea,text,text,text,text,text,jsonb,uuid[],text)',
    'public.kyc_read_own_application(uuid,uuid)','public.kyc_decide_identity(uuid,uuid,integer,text,text,date,uuid,uuid)',
-   'public.kyc_record_check(uuid,uuid,integer,text,text,text)','public.kyc_recover_own_evidence(uuid)'
+   'public.kyc_record_check(uuid,uuid,integer,text,text,text)','public.kyc_record_check(uuid,uuid,integer,text,text,text,text)','public.kyc_recover_own_evidence(uuid)'
   ];
   for(const signature of signatures){
    const row=(await runtime.query("SELECT p.prosecdef, p.proconfig, has_function_privilege(current_user,p.oid,'EXECUTE') allowed, pg_has_role(current_user,p.proowner,'MEMBER') owner_member, EXISTS(SELECT 1 FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0 AND a.privilege_type='EXECUTE') public_execute FROM pg_proc p WHERE p.oid=$1::regprocedure",[signature])).rows[0];
@@ -217,7 +217,30 @@ test('KYC submission to reviewed activation with disposable database and synthet
  const concurrentChecks=await Promise.all([call('POST',checksUrl,reviewer,checkBody),call('POST',checksUrl,reviewer,checkBody)]);
  assert.deepEqual(concurrentChecks.map(r=>r.statusCode).sort(),[200,409]);
  ver=concurrentChecks.find(r=>r.statusCode===200).json().version;
- for(const checkType of ['address','sanctions']){const r=await call('POST',checksUrl,reviewer,{version:ver,checkType,result:'pass',notes:'Synthetic manual test'});assert.equal(r.statusCode,200,r.body);ver=r.json().version}
+ const address=await call('POST',checksUrl,reviewer,{version:ver,checkType:'address',result:'pass',notes:'Synthetic manual test'});
+ assert.equal(address.statusCode,200,address.body);ver=address.json().version;
+ const sanctions={version:ver,checkType:'sanctions',result:'pass'};
+ for(const input of [{notes:'Generic note only'},{lookupReference:' \t '}]) {
+  const rejected=await call('POST',checksUrl,reviewer,{...sanctions,...input});
+  assert.equal(rejected.statusCode,400,rejected.body);
+  assert.equal(rejected.json().code,'sanctions_lookup_reference_required');
+ }
+ await assert.rejects(runtime.query("SELECT public.kyc_record_check($1,$2,$3,'sanctions','pass','Legacy note')",[u,id,ver]),e=>e.code==='22023');
+ const reference='Synthetic sanctions lookup 42';
+ const recorded=await call('POST',checksUrl,reviewer,{...sanctions,lookupReference:' '+reference+' '});
+ assert.equal(recorded.statusCode,200,recorded.body);ver=recorded.json().version;
+ const sanctionsId=recorded.json().checkId;
+ const time=(await pool.query('SELECT extract(epoch from expires_at-reviewed_at)::integer seconds FROM compliance_checks WHERE id=$1',[sanctionsId])).rows[0];
+ assert.equal(time.seconds,604800);
+ const passingDecision=()=>call('POST','/api/v1/staff/kyc/'+id+'/decision',reviewer,{action:'approve',version:ver});
+ // Simulate an unexpired pre-policy sanctions record containing only a generic note.
+ await pool.query("UPDATE compliance_checks SET external_reference=NULL,notes='Legacy note' WHERE id=$1",[sanctionsId]);
+ const legacy=await passingDecision();
+ assert.equal(legacy.statusCode,422,legacy.body);assert.equal(legacy.json().code,'compliance_checks_required');
+ await pool.query("UPDATE compliance_checks SET external_reference=$2,notes=NULL,expires_at=now() WHERE id=$1",[sanctionsId,reference]);
+ const expired=await passingDecision();
+ assert.equal(expired.statusCode,422,expired.body);assert.equal(expired.json().code,'compliance_checks_required');
+ await pool.query("UPDATE compliance_checks SET expires_at=reviewed_at+interval '168 hours' WHERE id=$1",[sanctionsId]);
  // Scoped review projection must round-trip actual recorded notes and timestamps.
  const reviewed=await call('GET','/api/v1/staff/kyc/'+id,reviewer);
  assert.equal(reviewed.statusCode,200,reviewed.body);
@@ -226,7 +249,19 @@ test('KYC submission to reviewed activation with disposable database and synthet
  const checks=reviewed.json().checks;
  assert.equal(checks.length,3);
  assert.deepEqual(checks.map(c=>c.check_type).sort(),['address','identity','sanctions']);
- for(const c of checks){assert.match(c.id,/^[0-9a-f-]{36}$/i);assert.equal(c.notes,'Synthetic manual test');assert.equal(c.result,'pass');assert.ok(Number.isFinite(Date.parse(c.created_at)));assert.equal(c.created_at,c.reviewed_at);}
+ for(const c of checks){
+  assert.match(c.id,/^[0-9a-f-]{36}$/i);
+  assert.equal(c.notes,c.check_type==='sanctions'?null:'Synthetic manual test');
+  assert.equal(c.lookup_reference,c.check_type==='sanctions'?reference:null);
+  assert.equal(c.result,'pass');assert.ok(Number.isFinite(Date.parse(c.created_at)));assert.equal(c.created_at,c.reviewed_at);
+  assert.ok(Math.abs(Date.parse(c.expires_at)-Date.parse(c.reviewed_at)-7*24*60*60*1000)<=1);
+ }
+ const newestFail=await call('POST',checksUrl,reviewer,{...sanctions,version:ver,result:'review',lookupReference:'Synthetic sanctions unresolved'});
+ assert.equal(newestFail.statusCode,200,newestFail.body);ver=newestFail.json().version;
+ const unresolved=await passingDecision();
+ assert.equal(unresolved.statusCode,422,unresolved.body);assert.equal(unresolved.json().code,'compliance_checks_required');
+ const refreshed=await call('POST',checksUrl,reviewer,{...sanctions,version:ver,lookupReference:'Synthetic sanctions cleared'});
+ assert.equal(refreshed.statusCode,200,refreshed.body);ver=refreshed.json().version;
  assert.equal((await call('GET','/api/v1/staff/kyc/'+id,token)).statusCode,403);
  assert.equal((await call('GET','/api/v1/staff/kyc/'+id,other)).statusCode,403);
  const decisions=await Promise.all(Array.from({length:2},()=>call('POST','/api/v1/staff/kyc/'+id+'/decision',reviewer,{version:ver,action:'approve'})));

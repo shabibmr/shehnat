@@ -13,8 +13,8 @@ Canonical plan: [COMPLETION_PLAN.md](../../COMPLETION_PLAN.md), Group 04. Canoni
 | IAM-01 | Complete staff enrollment verification. | **Scoped enrollment engineering verified at `a9e27a25b6348b9a7108ecc9ffbb8529310c47ea`; operator/live acceptance remains open.** Verify issuer/subject binding, audit, duplicate and operator-only access; live provisioning/provider checks depend on Group 02. |
 | IAM-02 | Verify staff role assignment and revocation. | **Scoped engineering verified at `cc46d1ab2b101edc62d35a1bdf772be0a3f32f81`.** Existing non-owner staff management and operator reconciliation, role concurrency, pending-review assignment protection, final-role, versions and audit passed. Treasury-specific race and real operator recovery/acceptance remain open. |
 | IAM-03 | Verify server-side permission boundaries for every staff role. | **Engineering verified — all 111 staff operation fixtures and scoped actual role matrix on PG17/18.** Staging/live acceptance and exhaustive record-level combinations remain open. |
-| IAM-04 | Complete compliance-check validity handling against approved policy. | **Blocked — policy decision.** The proposed 24-hour window is not approved. Do not encode a duration or treat expired/manual checks as provider verification until approved. |
-| IAM-05 | Integrate approved AML and sanctions screening. | **Blocked — provider and compliance policy.** Manual attestations remain explicitly distinct from external screening results. No provider or result may be fabricated. |
+| IAM-04 | Complete compliance-check validity handling against approved policy. | **Implemented in the ADM-037/038 candidate.** Owner decision 30 approves seven days for new checks. The review shows the recorded expiry and the approval command uses the latest current pass on the submitted revision. |
+| IAM-05 | Integrate approved AML and sanctions screening. | **Manual workflow implemented in the ADM-037/038 candidate.** Owner decision 30 requires a manual sanctions lookup with a reference note. The reviewer records the result and reference. No provider integration is part of the approved workflow. |
 | IAM-06 | Complete trading verification requirements. | **Blocked — evidence policy.** Await approved evidence standard and reviewer authority; do not infer verification from uploaded documents or manual notes. |
 | IAM-07 | Validate KYC documents, secure preview and review history. | **Scoped backend/component engineering verified.** Authenticated assigned-reviewer history, denied access, no-store and private PDF response plus preview signature/size/type unit tests passed. Browser rendering/session transition and live scanner/storage acceptance remain open. |
 | IAM-08 | Verify Return, Reject, Resubmit and owner-only Reopen. | **Scoped HTTP lifecycle engineering verified at `cc46d1ab2b101edc62d35a1bdf772be0a3f32f81`.** KYC and Broker Return/resubmit, Reject, owner-only reasoned Reopen, stale/replay and revision history passed. Cross-app browser and staging acceptance remain separate. |
@@ -52,7 +52,7 @@ Static source inspection completed on the branch base. This is not runtime or ac
 3. Verify IAM-01/02 provisioning and staff-management invariants. Preserve Firebase UID binding, audited operator provisioning, no self/owner mutation, no owner grant, no final active-role removal, stale-version checks and pending-review/treasury assignment protection.
 4. Verify IAM-07 private document preview and approval history, including cross-party denial, session-change response discard, clean-only evidence, content type/size/signature and browser-specific PDF/image behavior.
 5. Verify IAM-08 lifecycle across Investor and Deal Broker: return/resubmit, final rejection, owner-only reopen with reason, stale versions, duplicate/replay and concurrent decisions.
-6. Keep IAM-04/05/06 blocked until the required written policy/provider decisions exist. Record decision owner and approved evidence when supplied; do not invent defaults.
+6. Verify IAM-04/05 against owner decision 30. Track Broker trading evidence under IAM-06 independently.
 7. Run locked install, generated API drift, typecheck, unit/component, backend, database/restricted-runtime and exact browser acceptance on the final candidate. Record exact workflow IDs and SHA.
 8. Update the canonical completion plan and task tracker only when the corresponding evidence exists. Open a PR for review; no self-merge.
 
@@ -78,8 +78,8 @@ Static source inspection completed on the branch base. This is not runtime or ac
 
 - Group 02: Firebase Identity Platform/MFA configuration and operator access.
 - Group 03: restricted staging deployment and synthetic staff/account provisioning.
-- Written compliance decisions for IAM-04 and IAM-06.
-- Approved AML/sanctions provider, integration contract and compliance operating procedure for IAM-05.
+- IAM-04/05 require native PostgreSQL, hosted browser and staging acceptance of the manual workflow. See owner decision 30.
+- Verify implementation of the company and individual Broker evidence requirements under IAM-06.
 
 ## IAM-03 engineering checkpoint — 2026-12-12
 
@@ -169,3 +169,8 @@ Scoped IAM-01/02/03/07/08 engineering is ready for final PR acceptance, not full
 
 ## Final merged engineering checkpoint — 2026-12-13
 PR #100 merged at `62098024bfc31a37750d231f5132bafa8f1ea812`, accepted head `6c9d382a1432d74e549343f770971bcffd524857`; all 12 final workflows passed ([evidence](https://github.com/shabibmr/shehnat/pull/100#issuecomment-7661421033)). Scoped IAM-01/02/03/07/08 integrated; IAM-04–06 remain blocked. Operator recovery, Treasury race, exhaustive record/action combinations, real provider and enrollment, browser rendering/session and cross-app staging UAT remain explicit. ADM-040/075 remain open; 57/102 unchanged. No policy, migration or financial activation.
+
+
+## ADM-037/038 candidate checkpoint — 2026-12-17
+
+The Admin now shows check expiry and records a dedicated manual sanctions lookup reference. The scoped approval command requires a current pass for all three checks on the application revision and rejects legacy sanctions notes without a recorded lookup reference. Existing timestamps and decisions are preserved. Admin build, 262 tests and API drift check passed locally. Embedded PostgreSQL 17.5 passed the migration chain, existing KYC smoke tests and targeted validity, reference, ACL and approval checks. Native PostgreSQL and real browser acceptance remain open. Migration 226 is a candidate identity pending integration coordination.

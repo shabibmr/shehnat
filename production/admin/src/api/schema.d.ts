@@ -14220,6 +14220,7 @@ export interface paths {
                                 created_at?: string | null;
                                 expires_at: string | null;
                                 id?: string;
+                                lookup_reference?: string | null;
                                 notes?: string | null;
                                 result: string | null;
                                 reviewed_at: string | null;
@@ -14388,7 +14389,8 @@ export interface paths {
                     "application/json": {
                         /** @enum {string} */
                         checkType: "identity" | "address" | "sanctions";
-                        notes: string;
+                        lookupReference?: string;
+                        notes?: string;
                         /** @enum {string} */
                         result: "pass" | "fail" | "review";
                         version: number;

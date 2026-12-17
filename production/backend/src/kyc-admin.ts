@@ -46,11 +46,14 @@ export function registerKycAdmin(app:FastifyInstance,pool:Pool,verify:Verify,sto
  return {bytes,mime:v.mime_type};});
  return reply.header('Cache-Control','no-store').header('Content-Disposition','attachment; filename="kyc-evidence"').header('X-Content-Type-Options','nosniff').type(data.mime).send(data.bytes);
  });
- app.post<{Params:{id:string};Body:{version:number;checkType:string;result:string;notes:string}}>('/api/v1/staff/kyc/:id/checks',{schema:{security,response:adminDomainResponses.kycCheck,params,body:schema({version,checkType:{type:'string',enum:['identity','address','sanctions']},result:{type:'string',enum:['pass','fail','review']},notes:{type:'string',minLength:1,maxLength:1000}},['version','checkType','result','notes'])}},async(req,reply)=>{
+ app.post<{Params:{id:string};Body:{version:number;checkType:string;result:string;notes?:string;lookupReference?:string}}>('/api/v1/staff/kyc/:id/checks',{schema:{security,response:adminDomainResponses.kycCheck,params,body:schema({version,checkType:{type:'string',enum:['identity','address','sanctions']},result:{type:'string',enum:['pass','fail','review']},notes:{type:'string',minLength:1,maxLength:1000},lookupReference:{type:'string',minLength:1,maxLength:200}},['version','checkType','result'])}},async(req,reply)=>{
  const a=await actor(req,pool,verify);staff(a,'application.approve');const b=req.body;
  reply.header('Cache-Control','no-store');
+ const notes=b.notes?.trim()||null,lookupReference=b.lookupReference?.trim()||null;
+ if(b.checkType==='sanctions'&&!lookupReference)throw new ApiError(400,'sanctions_lookup_reference_required');
+ if(b.checkType!=='sanctions'&&(!notes||b.lookupReference!==undefined))throw new ApiError(400,'invalid_check');
  return tx(pool,async c=>{
- try{return (await c.query('SELECT public.kyc_record_check($1,$2,$3,$4,$5,$6) result',[a.id,req.params.id,b.version,b.checkType,b.result,b.notes])).rows[0].result}
+ try{return (await c.query('SELECT public.kyc_record_check($1,$2,$3,$4,$5,$6,$7) result',[a.id,req.params.id,b.version,b.checkType,b.result,notes,lookupReference])).rows[0].result}
  catch(e){const code=(e as {code?:string}).code;if(code==='42501')throw new ApiError(403,'assigned_reviewer_required');if(code==='40001')throw new ApiError(409,'stale_version');if(code==='P0002')throw new ApiError(404,'not_found');if(code==='22023')throw new ApiError(400,'invalid_check');throw e}
 
  });
