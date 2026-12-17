@@ -6,6 +6,7 @@ import '../../../app.dart';
 import '../data/broker_identity.dart';
 import '../data/broker_access_repository.dart';
 import '../../onboarding/data/onboarding_repository.dart';
+import '../../onboarding/data/registration_progress_store.dart';
 import '../../onboarding/presentation/broker_onboarding_page.dart';
 import 'account_entry_panel.dart';
 import 'role_selection_page.dart';
@@ -32,7 +33,7 @@ class _BrokerAuthShellState extends State<BrokerAuthShell> with WidgetsBindingOb
     if(i.state==BrokerIdentityState.approved&&i.api!=null){access??=BrokerAccessRepository(i.api!);}else{access=null;}
     if(i.state==BrokerIdentityState.onboarding&&i.api!=null){
       final api=i.api!;
-      onboarding??=OnboardingRepository(api,(path,body)=>api.post(path,body));
+      onboarding??=OnboardingRepository(api,(path,body)=>api.post(path,body),progress:const SecureRegistrationProgressStore());
     }else{onboarding=null;}
     setState((){});
   }
