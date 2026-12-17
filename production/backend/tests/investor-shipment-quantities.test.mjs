@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Pool} from 'pg';
+import {readFile} from 'node:fs/promises';
+import {randomUUID} from 'node:crypto';
 import {readInvestorShipmentQuantities} from '../dist/investor-shipment-quantities.js';
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const actor=id(1),listing=id(2),version=id(3);
@@ -69,4 +71,73 @@ test('restricted database login has existing read privilege and rejects unrecogn
   await assert.rejects(readInvestorShipmentQuantities(pool,crypto.randomUUID(),crypto.randomUUID()),e=>e.statusCode===403);
   await assert.rejects(readInvestorShipmentQuantities(pool,crypto.randomUUID(),crypto.randomUUID(),crypto.randomUUID()),e=>e.statusCode===403);
  }finally{await pool.end();}
+});
+
+const db=process.env.DATABASE_URL,restricted=process.env.RESTRICTED_ONBOARDING_DATABASE_URL;
+function disposable(url){
+ const address=new URL(url);
+ assert.ok(['localhost','127.0.0.1','[::1]'].includes(address.hostname),'quantity fixture must use local disposable PostgreSQL');
+ assert.ok(['/shehnat_ci','/adm006_validation'].includes(address.pathname),'quantity fixture must use a recognized CI database');
+ return address;
+}
+test('restricted real quantity read binds approved live and owned holding versions, rejects nonowner and stale version',{skip:!db||!restricted},async()=>{
+ const ownerAddress=disposable(db),runtimeAddress=disposable(restricted);
+ assert.equal(runtimeAddress.pathname,ownerAddress.pathname);
+ assert.equal(runtimeAddress.port,ownerAddress.port);
+ const owner=new Pool({connectionString:db}),runtime=new Pool({connectionString:restricted});
+ const fixtureTable='ci_investor_quantity_fixture';
+ const gateSql="SELECT key,value FROM public.system_settings WHERE key='finance.internal_funding_enabled'";
+ const countsSql="SELECT (SELECT count(*) FROM public.ledger_transactions)::text journals,(SELECT count(*) FROM public.contributions)::text contributions,(SELECT count(*) FROM public.outbox_events)::text outbox";
+ try{
+  const gates=(await owner.query(gateSql)).rows;
+  assert.deepEqual(gates,[{key:'finance.internal_funding_enabled',value:false}]);
+  // Reuse the established disposable funding fixture; stop before the
+  // second investor contributes or any shipment/sale gate is touched.
+  // Only the local synthetic funding setup temporarily enables its gate.
+  const template=await readFile(new URL('../../../database/tests/sale_receipt_race_fixture.sql',import.meta.url),'utf8');
+  const definition=template.split('\n')[1];
+  assert.match(definition,/^CREATE TABLE public\.ci_sale_race_fixture\(/);
+  const stop=" denied:=false;\n BEGIN PERFORM fund_listing(listing_id_v,other_user,'investor',5001,'oversubscription');";
+  const anchor=' PERFORM trade_submit_draft(listing_id_v,manager_user,2);';
+  assert.equal(template.split(stop).length,2);
+  assert.equal(template.split(anchor).length,2);
+  const setup=template.split(stop)[0]
+   .replace(definition,'CREATE TABLE public.'+fixtureTable+'(listing_id uuid,version_id uuid,investor_id uuid,other_id uuid,manager_id uuid);')
+   .replaceAll('ci_sale_race_fixture',fixtureTable)
+   .replace(anchor,`
+ INSERT INTO shipment_items(shipment_id,description,quantity,unit) VALUES
+ (shipment_id_v,'Synthetic confidential description',999999999999.123456,'kg'),
+ (shipment_id_v,'Synthetic other item',2,'container'),
+ (second_shipment,'Synthetic second shipment',0.000001,'tonne');
+ `+anchor)+`
+ INSERT INTO ${fixtureTable} VALUES(listing_id_v,version_id_v,investor_user,other_user,manager_user);
+ UPDATE system_settings SET value='false'::jsonb WHERE key='finance.internal_funding_enabled';
+ END $$;
+ COMMIT;
+ `;
+  await owner.query(setup);
+  assert.deepEqual((await owner.query(gateSql)).rows,gates);
+  const f=(await owner.query('SELECT * FROM public.'+fixtureTable)).rows[0];
+  assert.ok(f);
+  const before=(await owner.query(countsSql)).rows[0];
+  const current=await readInvestorShipmentQuantities(runtime,f.other_id,f.listing_id);
+  assert.equal(current.listingId,f.listing_id);
+  assert.equal(current.listingVersionId,f.version_id);
+  assert.equal(current.currency,'USD');
+  assert.equal(current.dealAmountCents,'100001');
+  assert.deepEqual(current.shipments.map(s=>({number:s.number,items:[...s.items].sort((a,b)=>a.unit.localeCompare(b.unit))})),[
+   {number:1,items:[{quantity:'2.000000',unit:'container'},{quantity:'999999999999.123456',unit:'kg'}]},
+   {number:2,items:[{quantity:'0.000001',unit:'tonne'}]},
+  ]);
+  assert.deepEqual(await readInvestorShipmentQuantities(runtime,f.investor_id,f.listing_id,f.version_id),current);
+  await assert.rejects(readInvestorShipmentQuantities(runtime,f.other_id,f.listing_id,f.version_id),e=>e.statusCode===404);
+  await assert.rejects(readInvestorShipmentQuantities(runtime,f.investor_id,f.listing_id,randomUUID()),e=>e.statusCode===404);
+  await assert.rejects(readInvestorShipmentQuantities(runtime,f.manager_id,f.listing_id),e=>e.statusCode===404);
+  await assert.rejects(readInvestorShipmentQuantities(runtime,f.other_id,randomUUID()),e=>e.statusCode===404);
+  assert.deepEqual((await owner.query(countsSql)).rows[0],before);
+  assert.deepEqual((await owner.query(gateSql)).rows,gates);
+ }finally{
+  await owner.query('DROP TABLE IF EXISTS public.'+fixtureTable);
+  await runtime.end();await owner.end();
+ }
 });
