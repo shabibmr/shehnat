@@ -1,7 +1,7 @@
 BEGIN;
 -- B01 R015: exclusive A05 SHS-09 reservation 230.
--- Protect only immutable Treasury contribution journals belonging to a
--- shareholder-approved listing or the explicit waiver_stand_in request.
+-- Protect only the immutable 063 Treasury waiver stand-in contribution,
+-- bound to its original listing/version and shareholder approval.
 -- No gate dependency, mutable workflow-state dependency, grant, or ledger
 -- posting change. The deferred check acquires no business locks.
 CREATE FUNCTION public.check_v11_shareholder_stand_in_reversal() RETURNS trigger
@@ -42,7 +42,8 @@ END
 $shareholder_reversal$;
 
 REVOKE ALL ON FUNCTION public.check_v11_shareholder_stand_in_reversal()
- FROM PUBLIC,shehnat_api_trade,shehnat_api_staff_review,shehnat_api_onboarding;
+ FROM PUBLIC,shehnat_api_trade,shehnat_api_staff_review,shehnat_api_onboarding,
+      shehnat_financial_read,shehnat_funding_commands;
 
 CREATE CONSTRAINT TRIGGER check_v11_shareholder_stand_in_reversal
  AFTER INSERT OR UPDATE ON public.ledger_transactions

@@ -78,7 +78,7 @@ test('A05 SHS-09 generic reversal of the shareholder Treasury stand-in journal',
    const ordinary=(await control.query('SELECT id FROM public.ledger_transactions WHERE idempotency_key=$1',[ordinaryKey])).rows[0];
    assert.ok(ordinary?.id);
    const inverse=ordinaryLines.map(l=>({account_id:l.account_id,amount_cents:String(-BigInt(l.amount_cents))}));
-   await control.query("SELECT public.ledger_post('generic_reversal',$1,$2::jsonb,$3,NULL,$4,$5)",['shs09-unrelated-reversal:'+randomUUID(),JSON.stringify(inverse),'unrelated test reversal',f.checker_id,ordinary.id]);
+   await control.query("SELECT public.ledger_post('generic_reversal',$1,$2::jsonb,$3,NULL,$4,$5)",['shs09-unrelated-reversal:'+randomUUID(),JSON.stringify(inverse),'unrelated test journal',f.checker_id,ordinary.id]);
    await control.query('SET CONSTRAINTS ALL IMMEDIATE');
   }finally{await control.query('ROLLBACK').catch(()=>{});control.release();}
 
