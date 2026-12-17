@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import '../../../core/data/api_client.dart';
+import '../domain/identity_verification.dart';
 import '../domain/registration.dart';
 
 /// Inject the authenticated POST method from the auth workstream on integration.
@@ -58,7 +59,12 @@ final class OnboardingRepository {
     }
     final identity=await identityProfile();
     if(type=='manager_registration'&&identity['kycStatus']!='approved')throw StateError('Approved KYC required');
-    if(type=='identity_kyc'&&const {'approved','expired'}.contains(identity['kycStatus']))throw StateError('Identity reuse or renewal required');
+    // DBR-011: never create a second identity application or party. Approved
+    // KYC is reused; expired KYC needs the (not yet available) renewal contract.
+    if(type=='identity_kyc'&&planIdentityVerification(kycStatus:identity['kycStatus'],
+        application:existing.where((a)=>a.type=='identity_kyc'&&a.status!='withdrawn').firstOrNull)!=IdentityVerificationStage.start){
+      throw StateError('Identity reuse or renewal required');
+    }
     try {
       await post('/api/v1/me/applications', {'applicationType': type});
     } on ApiFailure catch (e) {
