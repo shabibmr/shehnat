@@ -506,6 +506,9 @@ class ListingProgress {
       expectedSaleCents,
       paidExpenseCents,
       receivedSaleCents;
+  /// Approved planned cost for this exact listing/holding revision.
+  String get dealAmountCents => expectedCostCents;
+
   final String? versionId;
   final int stage;
   final int? originalCycleDays, effectiveCycleDays;

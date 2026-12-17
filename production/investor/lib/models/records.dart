@@ -224,6 +224,10 @@ class ListingSummary {
   final String originCountryId;
   final String destinationCountryId;
   final String fundingTargetCents;
+
+  /// Owner-approved total planned trade cost: goods plus planned Step costs.
+  /// The server funding target already represents this exact amount.
+  String get dealAmountCents => fundingTargetCents;
   final String expectedSaleCents;
   final String minimumInvestmentCents;
   final String managerCapitalPct;

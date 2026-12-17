@@ -177,6 +177,7 @@ class _ListingTile extends StatelessWidget {
           if (listing.shareholder.isShareholderListing)
             Text(InvestorStrings.of(c).shareholderListing),
           if (listing.shareholder.depositWaived) Text(InvestorStrings.of(c).depositWaived),
+          Text(InvestorStrings.of(c).dealAmountUsd(_amount(listing.dealAmountCents))),
           Text(InvestorStrings.of(c).fundingTargetUsd(_amount(listing.fundingTargetCents))),
           const SizedBox(height: 8),
           Text(
@@ -602,6 +603,7 @@ class ShipmentDetailPage extends StatelessWidget {
                       ? InvestorStrings.of(c).fundingOpen
                       : InvestorStrings.of(c).fundingUnavailable,
                 ),
+                _line(c, InvestorStrings.of(c).dealAmount, d.listing.dealAmountCents),
                 _line(c, InvestorStrings.of(c).fundingTarget, d.listing.fundingTargetCents),
                 _line(c, InvestorStrings.of(c).fundsRaised, d.raisedCents),
                 _line(c, InvestorStrings.of(c).remainingFunding, d.remainingCents),
@@ -1070,6 +1072,8 @@ class _InvestState extends State<_InvestForm> {
                             : InvestorStrings.of(c).requestedWalletDebitUsd(_amount(reviewAmount))),
                         const SizedBox(height: 12),
                         if (showReviewedTerms) ...[
+                          Text(InvestorStrings.of(context).dealAmountUsd(_amount(data.detail.listing.dealAmountCents))),
+                          Text(InvestorStrings.of(context).fundingTargetUsd(_amount(data.detail.listing.fundingTargetCents))),
                           Text(
                             InvestorStrings.of(context).investorShareOfNetProfit(data.detail.listing.investorProfitPct),
                           ),
@@ -1459,6 +1463,7 @@ class InvestmentDetailPage extends StatelessWidget {
                     ],
                   ),
                 ),
+                Text(InvestorStrings.of(c).dealAmountUsd(_amount(progress.dealAmountCents))),
                 Text(
                   InvestorStrings.of(c).recordedPaidExpensesUsd(_amount(progress.paidExpenseCents)),
                 ),
