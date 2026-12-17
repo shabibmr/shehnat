@@ -14,29 +14,24 @@ BEGIN
     AND EXISTS (
       SELECT 1
       FROM public.contributions c
+      JOIN public.listing_versions v
+        ON v.id=c.listing_version_id AND v.listing_id=c.listing_id
+      JOIN public.listing_shareholder_approvals a
+        ON a.listing_version_id=v.id
+      JOIN public.funding_requests f
+        ON f.id=c.funding_request_id
+       AND f.listing_id=c.listing_id
+       AND f.listing_version_id=c.listing_version_id
+       AND f.approval_request_id=a.approval_request_id
+       AND f.request_type='waiver_stand_in'
       JOIN public.ledger_transactions source_journal
         ON source_journal.id=c.ledger_transaction_id
       WHERE c.ledger_transaction_id=NEW.reverses_transaction_id
         AND c.source='treasury'
         AND source_journal.kind='listing_treasury_funding'
-        AND source_journal.reference=c.funding_request_id::text
+        AND source_journal.reference=f.id::text
         AND source_journal.created_by=c.created_by
         AND source_journal.reverses_transaction_id IS NULL
-        AND (
-          EXISTS (
-            SELECT 1
-            FROM public.funding_requests f
-            WHERE f.id=c.funding_request_id
-              AND f.listing_id=c.listing_id
-              AND f.listing_version_id=c.listing_version_id
-              AND f.request_type='waiver_stand_in'
-          )
-          OR EXISTS (
-            SELECT 1
-            FROM public.listing_shareholder_approvals a
-            WHERE a.listing_version_id=c.listing_version_id
-          )
-        )
     )
  THEN
    RAISE EXCEPTION 'shareholder Treasury contribution reversal requires approved policy'

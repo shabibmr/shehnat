@@ -67,5 +67,20 @@ test('A05 SHS-09 generic reversal of the shareholder Treasury stand-in journal',
   };
   await Promise.all([rejectConcurrent(race,'a'),rejectConcurrent(second,'b')]);
   assert.deepEqual(await orig(),before);
+  // A balanced, unrelated journal remains eligible for the existing generic
+  // reversal path; this trigger is not a blanket ledger reversal prohibition.
+  const control=await owner.connect();
+  try{
+   await control.query('BEGIN');
+   const ordinaryKey='shs09-unrelated:'+randomUUID();
+   const ordinaryLines=before.lines.map(l=>({account_id:l.a,amount_cents:l.c}));
+   await control.query("SELECT public.ledger_post('ci_unrelated',$1,$2::jsonb,$3,NULL,$4,NULL)",[ordinaryKey,JSON.stringify(ordinaryLines),'unrelated test journal',f.checker_id]);
+   const ordinary=(await control.query('SELECT id FROM public.ledger_transactions WHERE idempotency_key=$1',[ordinaryKey])).rows[0];
+   assert.ok(ordinary?.id);
+   const inverse=ordinaryLines.map(l=>({account_id:l.account_id,amount_cents:String(-BigInt(l.amount_cents))}));
+   await control.query("SELECT public.ledger_post('generic_reversal',$1,$2::jsonb,$3,NULL,$4,$5)",['shs09-unrelated-reversal:'+randomUUID(),JSON.stringify(inverse),'unrelated test reversal',f.checker_id,ordinary.id]);
+   await control.query('SET CONSTRAINTS ALL IMMEDIATE');
+  }finally{await control.query('ROLLBACK').catch(()=>{});control.release();}
+
  }finally{await tx.query('ROLLBACK').catch(()=>{});tx.release();race.release();second.release();await restrictedPool.end();await owner.end();}
 });
