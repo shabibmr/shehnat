@@ -48,10 +48,15 @@ export function projectNotificationInbox(value:unknown,before?:string,unread=fal
 }
 /** Staff inbox has the same cursor and metadata contract plus a closed public kind. */
 export function projectStaffNotificationInbox(value:unknown,before?:string,unread=false){
- const page=projectNotificationInbox(value,before,unread);
- const rows=(value as {items:{kind?:unknown}[]}).items;
- return {...page,items:page.items.map((item,index)=>{
-  const kind=rows[index].kind;
+ // staff_notification_inbox emits a closed kind instead of an Investor notice.
+ // Supply a placeholder notice only so the shared page, cursor and count checks
+ // run, then drop it and validate the staff kind.
+ const rows=value&&typeof value==='object'&&'items' in value&&Array.isArray(value.items)?value.items:null;
+ const shared=rows&&typeof value==='object'?{...value,items:rows.map((row:unknown)=>row&&typeof row==='object'?{...row,notice:'account_notice'}:row)}:value;
+ const page=projectNotificationInbox(shared,before,unread);
+ return {...page,items:page.items.map(({notice,...item},index)=>{
+  const row:unknown=rows?.[index];
+  const kind=row&&typeof row==='object'&&'kind' in row?row.kind:undefined;
   if(kind!=='approval_assigned'&&kind!=='generic')throw unavailable();
   return {...item,kind};
  })};
