@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Synthetic design and regression fixtures only; not production policy or approved evidence requirements.",
+  "baseline": "93cf8c11c57db42eedb43f6669c12423ff6aeb92",
+  "request": {
+    "id": "10000000-0000-4000-8000-000000000001",
+    "version": 7,
+    "listingVersionId": "20000000-0000-4000-8000-000000000007",
+    "listingVersion": 7,
+    "status": "pending_review"
+  },
+  "parties": [
+    {
+      "id": "30000000-0000-4000-8000-000000000001",
+      "role": "buyer",
+      "countryId": "40000000-0000-4000-8000-000000000001",
+      "identityLabel": "Synthetic Buyer A"
+    },
+    {
+      "id": "30000000-0000-4000-8000-000000000002",
+      "role": "supplier",
+      "countryId": "40000000-0000-4000-8000-000000000002",
+      "identityLabel": "Synthetic Supplier B"
+    }
+  ],
+  "evidence": [
+    {
+      "documentVersionId": "50000000-0000-4000-8000-000000000001",
+      "partyId": "30000000-0000-4000-8000-000000000001",
+      "listingVersionId": "20000000-0000-4000-8000-000000000007",
+      "purpose": "buyer_purpose_unapproved_placeholder",
+      "owner": "broker_account_A",
+      "state": "clean_active"
+    },
+    {
+      "documentVersionId": "50000000-0000-4000-8000-000000000002",
+      "partyId": "30000000-0000-4000-8000-000000000002",
+      "listingVersionId": "20000000-0000-4000-8000-000000000007",
+      "purpose": "supplier_purpose_unapproved_placeholder",
+      "owner": "broker_account_A",
+      "state": "clean_active"
+    }
+  ],
+  "actors": {
+    "assignedReviewer": "staff_reviewer_A",
+    "unassignedReviewer": "staff_reviewer_B",
+    "listingOwner": "staff_owner_A",
+    "foreignBroker": "broker_account_B"
+  },
+  "commands": {
+    "buyerDecision": "60000000-0000-4000-8000-000000000001",
+    "supplierDecision": "60000000-0000-4000-8000-000000000002",
+    "reusedCommand": "60000000-0000-4000-8000-000000000003"
+  },
+  "notes": [
+    "Purpose values are placeholders and MUST NOT be treated as accepted policy.",
+    "Synthetic IDs and identities do not correspond to real customers or uploaded documents.",
+    "The fixture models exact party and revision linkage; it does not assert current production schema supports these links."
+  ]
+}
