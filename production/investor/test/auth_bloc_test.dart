@@ -29,6 +29,8 @@ class FakeRegistrationRepository implements InvestorRegistrationRepository {
   final changes = StreamController<String?>.broadcast();
   String? uid = 'provider-a';
   int registrations = 0;
+  int googleCalls = 0;
+  final googleResult = Completer<SessionAccount>();
 
   @override
   String? get currentIdentity => uid;
@@ -47,8 +49,10 @@ class FakeRegistrationRepository implements InvestorRegistrationRepository {
   Future<String> freshCredential(SessionAccount account) async => 'synthetic';
 
   @override
-  Future<SessionAccount> signInWithGoogle() async =>
-      throw StateError('Unavailable');
+  Future<SessionAccount> signInWithGoogle() {
+    googleCalls++;
+    return googleResult.future;
+  }
 
   @override
   Future<SessionAccount> registerInvestor({
@@ -101,6 +105,24 @@ void main() {
     );
     await registered;
     expect(repo.registrations, 1);
+    await bloc.close();
+  });
+
+  test('duplicate interactive sign-in requests share one provider operation', () async {
+    final repo = FakeRegistrationRepository();
+    final bloc = AuthBloc(repo);
+    addTearDown(repo.changes.close);
+    final authenticated = bloc.stream.firstWhere(
+      (state) => state is AuthAuthenticated,
+    );
+    bloc.add(const AuthGoogleRequested());
+    bloc.add(const AuthGoogleRequested());
+    repo.googleResult.complete(
+      const SessionAccount(accountId: 'a', providerUid: 'provider-a'),
+    );
+    await authenticated;
+    await Future<void>.delayed(Duration.zero);
+    expect(repo.googleCalls, 1);
     await bloc.close();
   });
 

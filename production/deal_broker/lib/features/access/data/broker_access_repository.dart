@@ -1,9 +1,11 @@
 import '../../../core/data/api_client.dart';
 import '../domain/access_repository.dart';
+import '../domain/account_access.dart';
 
-enum AccountAccess { registrationRequired, onboarding, approved, locked }
+export '../domain/account_access.dart' show AccountAccess;
 
 /// Single account eligibility policy shared by identity and legacy access adapter.
+/// Reads own-account resources only; the decision itself is [decideAccountAccess].
 Future<AccountAccess> resolveAccountAccess(BrokerApiClient api)async{
   final Map<String,dynamic> account;
   try{account=await api.get('/api/v1/me');}
@@ -18,12 +20,14 @@ Future<AccountAccess> resolveAccountAccess(BrokerApiClient api)async{
     return AccountAccess.locked;
   }
   final party=await api.get('/api/v1/me/party');
-  if(party['id']!=account['partyId']||party['status']!='active')return AccountAccess.locked;
   final profile=await api.get('/api/v1/me/manager-profile');
-  if(profile['role']=='suspended'||profile['role']=='revoked')return AccountAccess.locked;
-  final permissions=account['permissions'];
-  return party['kyc_status']=='approved'&&profile['role']=='active'&&profile['profile'] is Map&&
-    permissions is List&&permissions.contains('listing.create')?AccountAccess.approved:AccountAccess.onboarding;
+  List<Object?>? applications;
+  if(parseBrokerRole(profile['role'])==BrokerRoleStatus.none&&party['status']=='active'){
+    final items=(await api.get('/api/v1/me/applications'))['items'];
+    applications=items is List?List<Object?>.unmodifiable(items):null;
+  }
+  return decideAccountAccess(AccountFacts(account:account,party:party,
+    managerProfile:profile,applications:applications));
 }
 class BrokerAccessRepository implements AccessRepository{
   const BrokerAccessRepository(this.api);

@@ -5,6 +5,7 @@ export 'package:shehnat_investor/features/withdrawal/presentation/bank_accounts_
 export 'package:shehnat_investor/participation/pages.dart';
 export 'package:shehnat_investor/features/top_up/presentation/top_up_page.dart';
 export 'package:shehnat_investor/features/notifications/presentation/notifications_page.dart';
+export 'package:shehnat_investor/features/documents/presentation/document_inventory_page.dart';
 export 'package:shehnat_investor/features/equity/presentation/equity_pages.dart';
 import 'package:shehnat_investor/features/profile/presentation/profile_details.dart';
 import 'package:shehnat_investor/features/access/presentation/bloc/access_bloc.dart';
@@ -103,6 +104,7 @@ class ProfilePage extends StatelessWidget {
         if(context.watch<AccessBloc>().state.canOpenWalletCommands)
           ScreenButton(label:InvestorStrings.of(context).bankAccounts,onPressed:()=>context.push('/profile/bank-accounts')),
         ScreenButton(label:InvestorStrings.of(context).notifications,onPressed:()=>context.push('/profile/notifications')),
+        ScreenButton(label:InvestorStrings.of(context).myDocuments,onPressed:()=>context.push('/profile/documents')),
         const SizedBox(height: 12),
         ScreenButton(
           label: InvestorStrings.of(context).kycDocuments,

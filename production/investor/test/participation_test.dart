@@ -393,8 +393,18 @@ void main() {
       f.failStatementPage = true;
       await click(tester, 'Load older transactions');
       expect(find.text('Unable to load older records'), findsOneWidget);
+      expect(find.text('listing investor funding'), findsOneWidget);
+      expect(
+        f.statementQueries.last['before'],
+        '00000000-0000-4000-8000-000000000003',
+      );
       f.failStatementPage = false;
       await click(tester, 'Retry loading older transactions');
+      expect(
+        f.statementQueries.last['before'],
+        '00000000-0000-4000-8000-000000000003',
+      );
+      expect(find.text('Unable to load older records'), findsNothing);
       expect(
         f.statementQueries.any(
           (q) => q['before'] == '00000000-0000-4000-8000-000000000003',

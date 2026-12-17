@@ -90,6 +90,7 @@ class InvestorStrings {
   String listingStatus(String status) =>
       'Listing status · ${listingGroup(ListingGroup.fromStatus(status))}';
 
+
   String get home => 'Home';
   String get shipments => 'Shipments';
   String get portfolio => 'Portfolio';
@@ -871,6 +872,75 @@ class InvestorStrings {
     'EQ-04' => 'View the capital balance and history recorded for your account.',
     _ => '',
   };
+  String productCategoryName(String p1) => 'Product category · $p1';
+  String get routeAndLogistics => 'Route and logistics';
+  String approvedOriginCountry(String p1) => 'Approved origin country · $p1';
+  String approvedDestinationCountry(String p1) => 'Approved destination country · $p1';
+  String get theseAreTheCountriesRecordedIn => 'These are the countries recorded in the approved listing, not a confirmed transport itinerary.';
+  String get detailedRouteFreightTransportAndContainer => 'Detailed route, freight, transport and container information is unavailable in the current investor disclosure.';
+  String listingReferenceValue(String p1) => 'Listing reference: $p1';
+  String get riskAndComplianceInformation => 'Risk and compliance information';
+  String get theGeneralCapitalRiskWarningIs => 'The general capital-risk warning is not an investment-specific legal disclosure.';
+  String get projectedSaleProceedsAreForThe => 'Projected sale proceeds are for the listing, not an individual investor payout.';
+  String get investmentSpecificRiskDisclosuresDetailedFee => 'Investment-specific risk disclosures, detailed fee terms and compliance approval evidence are not provided by the current listing disclosure.';
+  String get aFinancialRuleReferenceAloneDoes => 'A financial rule reference alone does not establish Sharia approval or authorization to execute a financial transaction.';
+  String get currentFundingAllocation => 'Current funding allocation';
+  String get currentTarget => 'Current target';
+  String get currentNetRaised => 'Current net raised';
+  String get currentRemaining => 'Current remaining';
+  String get brokerDepositRequirementWaived => 'Broker deposit requirement waived';
+  String get requiredTreasuryStandIn => 'Required Treasury stand-in';
+  String get requiredBrokerDeposit => 'Required broker deposit';
+  String get currentFundingProjectionReadSeparatelyFrom => 'Current funding projection, read separately from the approved review. Required amounts are not evidence of payment or a breakdown of actual contributions.';
+  String get commodityDetails => 'Commodity details';
+  String get approvedItemDescriptionsQuantitiesAndMeasurement => 'Approved item descriptions, quantities and measurement units are not available in the current investor disclosure.';
+  String get currentOperationalShipmentPlan => 'Current operational shipment plan';
+  String get currentOperationalInformationIsReadSeparately => 'Current operational information is read separately from the investment review. It does not establish the reviewed terms revision or a settlement date.';
+  String currentOperationalStage(String p1) => 'Current operational stage · $p1';
+  String get fundingBasedShipmentForecastUnavailable => 'Funding-based shipment forecast unavailable.';
+  String expectedOperationalCompletion(String p1) => 'Expected operational completion · $p1';
+  String get theServerReportsTheOperationalSchedule => 'The server reports the operational schedule is overdue.';
+  String get noShipmentMilestonesReturned => 'No shipment milestones returned.';
+  String get noRecordedMilestonesForThisShipment => 'No recorded milestones for this shipment.';
+  String stageRecordedAt(int p1, String p2) => 'Stage $p1 recorded $p2';
+  String submittedReviewRevision(String p1) => 'Submitted review revision: $p1';
+  String submittedRuleRevision(String p1, String p2) => 'Submitted rule: $p1 · revision $p2';
+  String get theseAreTheReferencesSentWith => 'These are the references sent with the saved request, not a separate server-issued legal agreement receipt.';
+  String get originalReviewReferenceUnavailableFor => 'Original review reference unavailable for this recovered request.';
+  String originalReviewedRevisionRetryUsesSaved(String p1, String p2, String p3) => 'Original reviewed revision: $p1, $p2 revision $p3. Retry uses only the saved request.';
+  String get walletUnavailableForParticipation => 'Wallet unavailable for participation';
+  String get refreshToObtainAValidUsd => 'Refresh to obtain a valid USD wallet balance before confirming.';
+  String get currentFundingOrEligibilityChanged => 'Current funding or eligibility changed';
+  String get refreshAndReviewAnEligibleOpportunity => 'Refresh and review an eligible opportunity before confirming.';
+  String requestedWalletDebitUsd(String p1) => 'Requested wallet debit · USD $p1';
+  String get originalTermsAreNotAvailableIn => 'Original terms are not available in the current response. Current listing terms are not substituted.';
+  String get iWantToResolveTheSavedRequest => 'I want to resolve the saved request using its original amount and terms.';
+  String get loadingUnreadCount => 'Loading unread count';
+  String get unreadCountUnavailable => 'Unread count unavailable';
+  String readAcknowledgedCountRefreshFailed(String p1) => 'Read acknowledged. The unread count could not be refreshed. Refresh notifications.$p1';
+  String appliedStatementFilters(String direction, String? kind) =>
+      'Applied filters: $direction; ${kind ?? "all transaction types"}';
+  String get statementOrder => 'Transactions are paged by journal reference, not posting date.';
+  String get allStatementDates => 'All available posting dates';
+  String get myDocuments => 'My documents';
+  String get refreshDocuments => 'Refresh documents';
+  String get unableToLoadDocumentsRefreshOr => 'Unable to load documents. Refresh or sign in again.';
+  String get showingUpToRecordedDocumentsAdditional => 'Showing up to 100 recorded documents. Additional records may exist.';
+  String get allCategories => 'All categories';
+  String get noMatchingRecordedDocuments => 'No matching recorded documents.';
+  String recordedStatus(String p1) => 'Recorded status: $p1';
+  String createdAtValue(String p1) => 'Created: $p1';
+  String documentReference(String p1) => 'Document reference: $p1';
+  String get sourceFiltersApplyOnlyToThis => 'Source filters apply only to this recent activity window.';
+  String get noMatchingEventsInThisRecent => 'No matching events in this recent activity window.';
+  String get openWalletHistory => 'Open wallet history';
+  String get openNotificationInbox => 'Open notification inbox';
+  String get allActivity => 'All activity';
+  String get postedWallet => 'Posted wallet';
+  String get topUpRequests => 'Top-up requests';
+  String get withdrawalRequests => 'Withdrawal requests';
+  String get inboxDeliveries => 'Inbox deliveries';
+  String recentEventsShown(int p1, int p2) => '$p1 of $p2 recent events shown';
   String get requestCancelledTheWithdrawalHold => 'Request cancelled. The withdrawal hold was released; check the wallet ledger.';
 }
 

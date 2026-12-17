@@ -96,7 +96,7 @@ void main() {
     expect(find.text('Deal Broker access unavailable'), findsOneWidget);
     expect(find.text('Broker profile'), findsNothing);
   });
-  for(final suffix in ['plan','saved-revision','edit-plan','review','funding','shipments/22222222-2222-2222-2222-222222222222']){
+  for(final suffix in ['plan','saved-revision','edit-plan','review','funding','shipments/22222222-2222-2222-2222-222222222222','shipments/22222222-2222-2222-2222-222222222222/expenses','shipments/22222222-2222-2222-2222-222222222222/sales','completion']){
     testWidgets('listing $suffix deep link denies unapproved access',(tester)async{
       await tester.pumpWidget(DealBrokerApp(initialLocation:'/listings/11111111-1111-1111-1111-111111111111/$suffix'));
       await tester.pumpAndSettle();
@@ -104,6 +104,12 @@ void main() {
       expect(find.text('Save complete plan'),findsNothing);
     });
   }
+  testWidgets('financial history deep link denies unapproved access',(tester)async{
+    await tester.pumpWidget(const DealBrokerApp(initialLocation:'/financial-history'));
+    await tester.pumpAndSettle();
+    expect(find.text('Deal Broker access unavailable'),findsOneWidget);
+    expect(find.text('Listing financial history'),findsNothing);
+  });
   testWidgets('protected initial link is denied without approval', (tester) async {
     await tester.pumpWidget(const DealBrokerApp(initialLocation: '/wallet'));
     await tester.pumpAndSettle();

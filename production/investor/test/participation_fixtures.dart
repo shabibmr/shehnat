@@ -92,6 +92,10 @@ class InvestorFixture {
       'reserve_share_bps': 2500,
     },
   };
+  Map<String,dynamic> fundingOverrides = {};
+  Map<String,dynamic> participationWalletOverrides = {};
+  Map<String,dynamic> participationListingOverrides = {};
+  bool participationDetailDenied = false;
   bool? currentVerification;
   bool listingsFailure = false;
   List<Map<String, dynamic>> accountEvents = [];
@@ -134,6 +138,8 @@ class InvestorFixture {
   bool hideFundedListing = false;
   int listingReads = 0;
   bool discoveryHasMore = false;
+  String? discoveryContradictField;
+  bool discoveryContradictContinuationOnly=false;
   final discoveryQueries = <Map<String, String>>[];
   final discoveryResponses = <String, Completer<void>>{};
   final discoveryRequested = <String, Completer<void>>{};
@@ -152,6 +158,7 @@ class InvestorFixture {
   int writes = 0;
   bool committed = false;
   Completer<void>? contributionResponse;
+  Map<String, dynamic>? contributionReceiptOverride;
   final contributionCommitted = Completer<void>();
   ApiClient client() => ApiClient(
     baseUrl: 'https://test.invalid',
@@ -268,6 +275,7 @@ class InvestorFixture {
           'contributionId': 'contribution-1',
           'journalId': 'journal-1',
           'replayed': postedKeys.length > 1,
+          ...?contributionReceiptOverride,
         };
       } else if (path == '/api/v1/listings') {
         listingReads++;
@@ -309,12 +317,27 @@ class InvestorFixture {
             }).toList();
         final offset = int.parse(params['offset'] ?? '0');
         final limit = discoveryHasMore ? 1 : 100;
+        final pageRows=rows.skip(offset).take(limit).toList();
+        final field=discoveryContradictField;
+        if(field!=null&&pageRows.isNotEmpty&&(!discoveryContradictContinuationOnly||offset>0)){
+          pageRows[0]={...pageRows.first,field:'different'};
+        }
         body = {
-          'items': rows.skip(offset).take(limit).toList(),
+          'items': pageRows,
           'hasMore': rows.length > offset + limit,
         };
+      } else if (path == '/api/v1/listings/$fixtureListingId/funding') {
+        body = {
+          'id': fixtureListingId, 'status': 'live', 'target_cents': '100000',
+          'raised_cents': '20000', 'remaining_cents': '80000',
+          'manager_deposit_cents': shareholderWaived ? '0' : '20000',
+          'deposit_waived': shareholderWaived,
+          'stand_in_cents': shareholderWaived ? '20000' : null,
+          ...fundingOverrides,
+        };
       } else if (path == '/api/v1/listings/$fixtureListingId') {
-        body = disclosedListing();
+        if (participationDetailDenied) return http.Response(jsonEncode({'code':'forbidden'}),403);
+        body = {...disclosedListing(), ...participationListingOverrides};
       } else if (path == '/api/v1/meta/categories') {
         body = {
           'items': [
@@ -421,6 +444,7 @@ class InvestorFixture {
           'complianceHoldCents': '0',
           'withdrawalRestricted': false,
           'financialExecutionEnabled': enabled,
+          ...participationWalletOverrides,
         };
       } else if (path == '/api/v1/me/withdrawals/options/page') {
         bankOptionsReads++;

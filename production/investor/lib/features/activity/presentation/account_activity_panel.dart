@@ -1,5 +1,7 @@
 import 'package:shehnat_investor/l10n/instant_format.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+import 'package:shehnat_investor/features/activity/domain/account_event.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_investor/features/investor_data/presentation/financial_scope.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
@@ -7,23 +9,64 @@ import 'package:shehnat_investor/money.dart';
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
 
+final class _ActivitySourceCubit extends Cubit<AccountEventKind?> {
+  _ActivitySourceCubit() : super(null);
+  void select(AccountEventKind? source) => emit(source);
+}
+
 class AccountActivityPanel extends StatelessWidget {
   const AccountActivityPanel({super.key});
 
   @override
   Widget build(BuildContext context) {
     final copy = InvestorStrings.of(context);
+    final scope = context.watch<FinancialScope>();
     return ShehnatPanel(
       title: copy.recentAccountActivity,
-      child: InvestorReadView(
-        bloc: context.watch<FinancialScope>().activity,
-        builder: (events) => events.isEmpty
-            ? ShehnatEmptyState(title: copy.emptyActivity)
-            : Column(
+      child: BlocProvider(
+        key: ObjectKey(scope),
+        create: (_) => _ActivitySourceCubit(),
+        child: InvestorReadView(
+          bloc: scope.activity,
+          builder: (events) => BlocBuilder<_ActivitySourceCubit, AccountEventKind?>(
+            builder: (context, source) {
+              final visible = events.where((event) =>
+                  source == null || event.kind == source).toList();
+              final labels = <AccountEventKind?, String>{
+                null: copy.allActivity,
+                AccountEventKind.wallet: copy.postedWallet,
+                AccountEventKind.topUpRequest: copy.topUpRequests,
+                AccountEventKind.withdrawalRequest: copy.withdrawalRequests,
+                AccountEventKind.inbox: copy.inboxDeliveries,
+              };
+              return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(copy.activityScope),
-                  for (final event in events)
+                  Text(InvestorStrings.of(context).sourceFiltersApplyOnlyToThis),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      for (final option in labels.entries)
+                        ChoiceChip(
+                          key: ValueKey('activity-source-${option.key?.name ?? 'all'}'),
+                          label: Text(option.value),
+                          selected: source == option.key,
+                          onSelected: (_) => context.read<_ActivitySourceCubit>()
+                              .select(option.key),
+                        ),
+                    ],
+                  ),
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(copy.recentEventsShown(visible.length, events.length)),
+                  ),
+                  if (events.isEmpty)
+                    ShehnatEmptyState(title: copy.emptyActivity)
+                  else if (visible.isEmpty)
+                    Text(InvestorStrings.of(context).noMatchingEventsInThisRecent),
+                  for (final event in visible)
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 8),
                       child: Semantics(
@@ -31,22 +74,31 @@ class AccountActivityPanel extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              copy.activityLabel(event.kind),
-                              style: Theme.of(context).textTheme.titleSmall,
-                            ),
+                            Text(copy.activityLabel(event.kind),
+                              style: Theme.of(context).textTheme.titleSmall),
                             if (event.amountCents case final amount?)
                               Text(InvestorStrings.of(context).usd(usdAmountFromCents(amount))),
-                            Text(
-                              formatUtcInstant(context, event.occurredAt),
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
+                            Text(formatUtcInstant(context, event.occurredAt),
+                              style: Theme.of(context).textTheme.bodySmall),
                           ],
                         ),
                       ),
                     ),
+                  if (source == null || source == AccountEventKind.wallet)
+                    TextButton(
+                      onPressed: () => context.go('/wallet'),
+                      child: Text(InvestorStrings.of(context).openWalletHistory),
+                    ),
+                  if (source == null || source == AccountEventKind.inbox)
+                    TextButton(
+                      onPressed: () => context.go('/profile/notifications'),
+                      child: Text(InvestorStrings.of(context).openNotificationInbox),
+                    ),
                 ],
-              ),
+              );
+            },
+          ),
+        ),
       ),
     );
   }

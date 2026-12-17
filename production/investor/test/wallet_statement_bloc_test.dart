@@ -66,11 +66,27 @@ void main() {
         period,
       }) async {
         observed.add(period);
-        return before == null ? page([row(3)], cursor: id(3)) : page([row(2)]);
+        return WalletTransactions(
+          items: [before == null ? row(3) : row(2)],
+          nextCursor: before == null ? id(3) : null,
+          totals: period == null ? null : StatementTotals(
+            period: period,
+            asOf: DateTime.utc(2026,12,13),
+            snapshot: 'a' * 64,
+            opening: '200', credits: '0', debits: '200', closing: '0',
+            withdrawal: '0', compliance: '0', count: '2',
+          ),
+        );
       });
       addTearDown(bloc.close);
-      await settled(bloc, WalletStatementFilterChanged(period: requested));
-      await settled(bloc, const WalletStatementMoreRequested());
+      final first = await settled(bloc, WalletStatementFilterChanged(period: requested));
+      expect(first.error, isNull);
+      expect(first.nextCursor, id(3));
+      expect(first.totals!.count, '2');
+      final continued = await settled(bloc, const WalletStatementMoreRequested());
+      expect(continued.error, isNull);
+      expect(continued.items.length, 2);
+      expect(continued.totals!.closing, '0');
       await settled(bloc, const WalletStatementRefreshRequested());
       expect(observed, [requested, requested, requested]);
       final denied = await settled(
@@ -138,6 +154,21 @@ void main() {
     expect(next.items.map((x) => x.id), [id(3), id(2), id(1)]);
     expect(next.items.first.amountCents, '-9007199254740993');
     expect(next.nextCursor, isNull);
+  });
+
+  test('contradictory overlapping journal invalidates the entire statement', () async {
+    final bloc = WalletStatementBloc(({
+      limit, before, kind, direction, period,
+    }) async => before == null
+      ? page([row(3), row(2)], cursor: id(2))
+      : page([row(2, amount: '-101'), row(1)]));
+    addTearDown(bloc.close);
+    await settled(bloc, const WalletStatementRefreshRequested());
+    final result = await settled(bloc, const WalletStatementMoreRequested());
+    expect(result.items, isEmpty);
+    expect(result.nextCursor, isNull);
+    expect(result.error, isA<ApiException>());
+    expect((result.error as ApiException).code, 'financial_snapshot_changed');
   });
 
   test('filter reset discards stale page response and clears cursor', () async {
@@ -258,7 +289,70 @@ void main() {
     expect(wrongKind.error, isA<FormatException>());
   });
 
-  testWidgets('view shows rows, load-older and filtered-empty states', (
+  testWidgets('invalid UTC date input cannot replace the applied statement filters', (tester) async {
+    final requests=<StatementPeriod?>[];
+    final bloc=WalletStatementBloc(({limit,before,kind,direction,period}) async {
+      requests.add(period);
+      return page([row(3)]);
+    });
+    addTearDown(bloc.close);
+    await tester.pumpWidget(MaterialApp(home:Scaffold(
+      body:SingleChildScrollView(child:WalletStatementView(bloc:bloc)),
+    )));
+    bloc.add(const WalletStatementRefreshRequested());
+    await tester.pumpAndSettle();
+    final from=find.byKey(const Key('statement-from'));
+    final through=find.byKey(const Key('statement-through'));
+    await tester.ensureVisible(from);
+    await tester.enterText(from,'2026-12-10');
+    await tester.ensureVisible(through);
+    await tester.enterText(through,'2026-12-09');
+    final apply=find.text('Apply filters');
+    await tester.ensureVisible(apply);
+    await tester.tap(apply);
+    await tester.pumpAndSettle();
+    expect(requests,[null]);
+    expect(bloc.state.period,isNull);
+    expect(find.textContaining('Enter both dates'),findsOneWidget);
+    await tester.enterText(through,'2026-12-10');
+    await tester.ensureVisible(apply);
+    await tester.tap(apply);
+    await tester.pumpAndSettle();
+    expect(requests.length,2);
+    expect(requests.last?.from,'2026-12-10');
+    expect(bloc.state.period?.through,'2026-12-10');
+    expect(find.textContaining('Enter both dates'),findsNothing);
+  });
+
+  testWidgets('statement identifies applied filters separately from typed input', (tester) async {
+    final bloc=WalletStatementBloc(({limit,before,kind,direction,period}) async => page([]));
+    addTearDown(bloc.close);
+    await tester.pumpWidget(MaterialApp(home:Scaffold(
+      body:SingleChildScrollView(child:WalletStatementView(bloc:bloc)),
+    )));
+    bloc.add(const WalletStatementRefreshRequested());
+    await tester.pumpAndSettle();
+    final summary=find.byKey(const Key('statement-applied-filters'));
+    expect(tester.widget<Text>(summary).data, 'Applied filters: All directions; all transaction types');
+    final kind=find.byKey(const Key('wallet-kind-filter'));
+    await tester.ensureVisible(kind);
+    await tester.enterText(kind,'funding');
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(summary).data, 'Applied filters: All directions; all transaction types');
+    final apply=find.text('Apply filters');
+    await tester.ensureVisible(apply);
+    await tester.tap(apply);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(summary).data, 'Applied filters: All directions; funding');
+    expect(find.text('Transactions are paged by journal reference, not posting date.'),findsOneWidget);
+    final clear=find.text('Clear filters');
+    await tester.ensureVisible(clear);
+    await tester.tap(clear);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(summary).data, 'Applied filters: All directions; all transaction types');
+  });
+
+  testWidgets('view shows rows, load-more and filtered-empty states', (
     tester,
   ) async {
     final bloc = WalletStatementBloc(
@@ -289,7 +383,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('No matching transactions'), findsOneWidget);
     expect(find.text('Journal reference · ${id(3)}'), findsNothing);
-    expect(find.text('Load older transactions'), findsNothing);
+    expect(find.text('Load more transactions'), findsNothing);
   });
 
   StatementTotals reconciled(StatementPeriod period, {required String count}) =>

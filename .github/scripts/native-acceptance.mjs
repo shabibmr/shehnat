@@ -31,7 +31,7 @@ export function classify(app, changes) {
     if (/\.md$/i.test(path)) continue;
     const prefix = path.startsWith(config.root) ? config.root : path.startsWith(shared) ? shared : null;
     if (!prefix) {
-      if (/^(production\/(backend|admin|deal_broker|investor|investor_demo|deal-broker|financial-rules|local|staging)\/|database\/|docs\/|business-req\/|Demo\/|MockUI\/|\.agents\/|\.claude\/)/.test(path)) continue;
+      if (/^(production\/(backend|admin|deal_broker|investor|deal-broker|financial-rules|local|staging)\/|database\/|docs\/|business-req\/|Demo\/|MockUI\/|\.agents\/|\.claude\/)/.test(path)) continue;
       if (path.startsWith('.github/workflows/') && !/flutter|native|mobile|investor|deal-broker/i.test(path)) continue;
       mark(PLATFORMS, true); continue;
     }
@@ -164,6 +164,10 @@ export function iterationPlan({ app, event, draft, cumulative, iteration, ordina
   if (prNumber === 131 && headRef === 'feat/backend-batch4-financial-completion')
     return { mode:'iteration', selected:['web'], deferred:['android','ios'], validate:true };
   if (!Number.isSafeInteger(ordinal) || ordinal < 1) throw Error('Invalid first-parent iteration ordinal');
+  // Owner-authorized, PR-scoped acceleration. Never applies to ready PRs,
+  // main pushes, manual dispatch or other PRs. Final gates remain fail-closed.
+  if (event === 'pull_request' && draft === true && prNumber === 139)
+    return { mode:'iteration', selected:['web'], deferred:['android','ios'], validate:true };
   const affected = BUILD_PLATFORMS.filter(p => iteration.some(c => c.path.startsWith(root+p+'/')));
   const ordinary = iteration.filter(c => !BUILD_PLATFORMS.some(p => c.path.startsWith(root+p+'/')));
   const risk = classify(app,ordinary);

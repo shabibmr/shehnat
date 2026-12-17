@@ -10,6 +10,13 @@ Map<String,dynamic> receipt(int n)=>{'id':id(n),'legalDocumentId':id(100),
   'code':'terms_of_service','locale':'en','revision':2,'contentHash':'a'*64,'acceptedAt':'2026-12-10T12:00:00Z'};
 
 void main(){
+ test('consent acceptance requires an explicit timezone',(){
+  for(final value in ['2026-12-10T12:00:00','invalid']){
+   expect(()=>LegalConsentReceipt.fromJson({...receipt(1),'acceptedAt':value}),throwsFormatException);
+  }
+  final parsed=LegalConsentReceipt.fromJson({...receipt(1),'acceptedAt':'2026-12-10T16:00:00+04:00'});
+  expect(parsed.acceptedAt.toIso8601String(),'2026-12-10T12:00:00.000Z');
+ });
  test('owned receipt history preserves exact revision and cursor across pages',() async{
   final client=MockClient((request) async{
     expect(request.url.path,'/api/v1/me/consents');

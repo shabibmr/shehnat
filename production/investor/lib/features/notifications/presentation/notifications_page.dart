@@ -34,7 +34,9 @@ class _InboxView extends StatelessWidget {
       return ScaffoldPage(screenId:'PROF-NOTIF',title:InvestorStrings.of(context).notifications,
         purpose:InvestorStrings.of(context).yourDeliveredInAppAccount,
         children:[
-          Semantics(liveRegion:true,child:Text(InvestorStrings.of(context).unread(state.unreadCount))),
+          Semantics(liveRegion:true,child:Text(state.countFresh
+            ? InvestorStrings.of(context).unread(state.unreadCount)
+            : state.loading ? InvestorStrings.of(context).loadingUnreadCount : InvestorStrings.of(context).unreadCountUnavailable)),
           SwitchListTile(title:Text(InvestorStrings.of(context).unreadOnly),value:state.unreadOnly,
             onChanged:state.busy?null:(value)=>cubit.refresh(unread:value)),
           ScreenButton(label:InvestorStrings.of(context).refreshNotifications,onPressed:state.busy?null:()=>cubit.refresh()),

@@ -45,6 +45,7 @@ final class FinancialScope {
   ReadBloc<PostedReturnsSummary>? _returnsSummary;
   final _progress = <(String, String?), ReadBloc<ListingProgress>>{};
   final _details = <String, ReadBloc<ListingDetail>>{};
+  final _funding = <String, ReadBloc<CurrentFundingAllocation>>{};
   final _holdings = <(String, String?), ReadBloc<HoldingData>>{};
   final _listingLeases = <String, int>{};
   final _participations = <String, ReadBloc<ParticipationContext>>{};
@@ -133,6 +134,14 @@ final class FinancialScope {
     );
   }
 
+  ReadBloc<CurrentFundingAllocation> fundingAllocation(String id) {
+    _ensureOpen();
+    return _funding.putIfAbsent(
+      id,
+      () => _start(() => _repository.fundingAllocation(id)),
+    );
+  }
+
   ReadBloc<HoldingData> holding(String id, {String? versionId}) {
     _ensureOpen();
     return _holdings.putIfAbsent(
@@ -169,6 +178,8 @@ final class FinancialScope {
     }
     _listingLeases.remove(id);
     final detail = _details.remove(id);
+    final funding = _funding.remove(id);
+    if (funding != null) unawaited(funding.close());
     final participation = _participations.remove(id);
     if (detail != null) unawaited(detail.close());
     if (participation != null) unawaited(participation.close());
@@ -182,6 +193,7 @@ final class FinancialScope {
 
   void refreshDashboardReads() {
     _ensureOpen();
+    _discovery?.add(const DiscoveryRefreshRequested());
     _recentWalletActivity?.add(const WalletStatementRefreshRequested());
     _activity?.add(const ReadRequested());
     _wallet?.add(const ReadRequested());
@@ -226,6 +238,7 @@ final class FinancialScope {
     refreshWalletReads();
     refreshPortfolioReads();
     _details[listingId]?.add(const ReadRequested());
+    _funding[listingId]?.add(const ReadRequested());
     for (final entry in _progress.entries.where(
       (entry) => entry.key.$1 == listingId,
     )) {
@@ -253,11 +266,13 @@ final class FinancialScope {
       if (_returnsSummary != null) _returnsSummary!.close(),
       for (final bloc in _progress.values) bloc.close(),
       for (final bloc in _details.values) bloc.close(),
+      for (final bloc in _funding.values) bloc.close(),
       for (final bloc in _holdings.values) bloc.close(),
       for (final bloc in _participations.values) bloc.close(),
     ]);
     _listingLeases.clear();
     _details.clear();
+    _funding.clear();
     _holdings.clear();
     _participations.clear();
     _discovery = null;
