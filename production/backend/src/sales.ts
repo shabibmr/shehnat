@@ -1,6 +1,7 @@
 import {adminSalesResponses} from './admin-read-contracts.js';
 import type {FastifyInstance} from 'fastify';
 import type {Pool} from 'pg';
+import {createHash} from 'node:crypto';
 import {actor,ApiError,type Verify} from './auth.js';
 import {tx} from './db.js';
 import {decodeEvidence,evidenceStore,type EvidenceStore} from './kyc-evidence.js';
@@ -17,9 +18,21 @@ export function registerSales(app:FastifyInstance,pool:Pool,verify:Verify,store:
  // Scope check before scanning, and again within the metadata transaction.
  await command('SELECT public.sale_read($1,$2) result',[a.id,req.params.id]);
  if(!store)throw new ApiError(503,'document_storage_unavailable');
+ reply.header('Cache-Control','no-store');
+ const filename=b.filename.replace(/[\\/\x00-\x1f\x7f]/g,'_');
+ if(!filename.trim())throw new ApiError(400,'invalid_request');
  const data=decodeEvidence(b.base64,b.mimeType),saved=await store.save(data,b.mimeType);
- const result=await command('SELECT public.sale_evidence_upload($1,$2,$3,$4,$5,$6,$7,$8,$9) result',[a.id,req.params.id,b.documentType,b.filename.replace(/[\\/\x00-\x1f]/g,'_'),b.mimeType,data.length,saved.sha256,saved.storageKey,saved.keyId]);
- return reply.code(201).send(result);
+ if(saved.sha256!==createHash('sha256').update(data).digest('hex')){
+  try{await store.remove(saved.storageKey)}catch{req.log.warn({code:'sale_evidence_orphan_reconciliation_required',requestId:req.id})}
+  throw new ApiError(503,'evidence_corrupt');
+ }
+ // A database/commit failure may be ambiguous. Never delete a potentially
+ // referenced object; retain it for independent reconciliation.
+ try{
+  const result=await command('SELECT public.sale_evidence_upload($1,$2,$3,$4,$5,$6,$7,$8,$9) result',[a.id,req.params.id,b.documentType,filename,b.mimeType,data.length,saved.sha256,saved.storageKey,saved.keyId]);
+  return reply.code(201).send(result);
+ }catch(e){req.log.warn({code:'sale_evidence_storage_reconciliation_required',requestId:req.id});throw e}
+
  });
  app.get<{Params:{id:string;documentId:string}}>('/api/v1/shipments/:id/sale-evidence/:documentId',{schema:{security,response:adminSalesResponses.binary,params:body({id:uuid,documentId:uuid},['id','documentId'])}},async(req,reply)=>{
  const a=await actor(req,pool,verify);if(!store?.read)throw new ApiError(503,'document_storage_unavailable');const read=store.read.bind(store);
