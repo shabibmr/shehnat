@@ -8,7 +8,7 @@ const id='01900000-0000-7000-8000-000000000001';
 const fixtures=[
  ['assignment',{id,status:'pending',assigned_to:null,version:2}],
  ['reopen',{applicationId:id,status:'returned',version:3,revision:1}],
- ['history',{items:[{id,step_id:id,actor_id:id,action:'assign',assignee_id:id,reason:null,created_at:'2026-01-01T00:00:00+00:00'}],hasMore:false,status:'pending',version:2}],
+ ['history',{items:[{id,step_id:id,actor_id:id,action:'assign',assignee_id:id,reason:null,created_at:'2026-01-01T00:00:00+00:00'}],hasMore:false,nextCursor:null,status:'pending',version:2}],
  ['kycCheck',{checkId:id,version:2}],
  ['kycDecision',{status:'pending',version:2}],
  ['kycDecision',{status:'approved',version:3,investorActivated:true}],

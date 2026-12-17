@@ -117,6 +117,7 @@ const messages: Record<string, string> = {
   invalid_assignment: 'The assignment request was incomplete.',
   not_found: 'This record was not found, or it is no longer waiting for review.',
   invalid_request: 'Some of the information sent was not accepted.',
+  invalid_history_cursor: 'This history page is unavailable. Return to the latest history and try again.',
   sanctions_lookup_reference_required: 'Enter a reference for the manual sanctions lookup.',
   compliance_checks_required: 'Record a current passing identity, address and manual sanctions check before approving.',
   independent_approval_required: 'A different staff member must approve or reject this entry.',

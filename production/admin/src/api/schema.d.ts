@@ -9676,7 +9676,9 @@ export interface paths {
         };
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    before?: string;
+                };
                 header?: never;
                 path: {
                     id: string;
@@ -9704,6 +9706,7 @@ export interface paths {
                             } & {
                                 [key: string]: unknown;
                             })[];
+                            nextCursor: string | null;
                             status: string;
                             version: number;
                         } & {
