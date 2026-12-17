@@ -2,6 +2,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
+import '../domain/identity_verification.dart';
 import '../domain/registration.dart';
 import '../data/onboarding_repository.dart';
 import 'bloc/onboarding_bloc.dart';
@@ -80,7 +81,8 @@ class _OnboardingFormState extends State<_OnboardingForm>{
     prefill(snap);
     final identity=snap.application('identity_kyc'),manager=snap.application('manager_registration');
     final enabled=!s.busy&&!s.requiresRefresh&&!picking;
-    final kycEdit=enabled&&identity?.editable==true;
+    final stage=snap.identityStage;
+    final kycEdit=enabled&&identity?.editable==true&&snap.identityEditable;
     final traderEdit=enabled&&manager?.editable==true;
     final role=snap.profile['role'],profile=snap.profile['profile'];
     final docs=(snap.legal['items'] as List).whereType<Map>().toList();
@@ -106,9 +108,13 @@ class _OnboardingFormState extends State<_OnboardingForm>{
           ],
           if(a.finalRejection)Text(tr('Only the owner can reopen a rejected application.','يمكن للمالك فقط إعادة فتح الطلب المرفوض.')),
         ])),
+      if(stage==IdentityVerificationStage.reuseApproved&&role!='active')ShehnatCallout(message:tr('Your approved SHEHNAT identity is reused for Deal Broker registration. No new identity verification or separate account is created.','تُعاد استخدام هويتك المعتمدة في شهنات لتسجيل وسيط الصفقات. لن يتم إنشاء تحقق جديد أو حساب منفصل.')),
+      if(stage==IdentityVerificationStage.underReview)ShehnatCallout(message:tr('Your identity verification is under independent review. You will be able to continue once it is approved.','التحقق من هويتك قيد المراجعة المستقلة. يمكنك المتابعة بعد الموافقة.')),
+      if(stage==IdentityVerificationStage.correctReturned)ShehnatCallout(message:tr('Your identity verification was returned for correction. Update the details below and resubmit.','أُعيد طلب التحقق من الهوية للتصحيح. حدّث البيانات أدناه وأعد الإرسال.')),
+      if(stage==IdentityVerificationStage.unavailable)ShehnatCallout(message:tr('Identity status is being updated. Refresh before continuing.','حالة الهوية قيد التحديث. حدّث قبل المتابعة.')),
       if(snap.identityExpired)ShehnatCallout(message:tr('KYC expired. Renewal requires an authorized workflow.','انتهت صلاحية التحقق. يلزم إجراء تجديد معتمد.')),
       if(!snap.identityApproved&&!snap.identityExpired)...[
-        if(identity==null)ShehnatButton(label:tr('Start identity verification','بدء التحقق من الهوية'),onPressed:enabled?()=>bloc.add(const OnboardingCreate('identity_kyc')):null),
+        if(stage==IdentityVerificationStage.start)ShehnatButton(label:tr('Start identity verification','بدء التحقق من الهوية'),onPressed:enabled?()=>bloc.add(const OnboardingCreate('identity_kyc')):null),
         if(identity?.editable==true)...[
           field('firstName','First name','الاسم الأول',kycEdit),field('lastName','Last name','اسم العائلة',kycEdit),
           field('dateOfBirth','Birth date (YYYY-MM-DD)','تاريخ الميلاد',kycEdit),field('mobile','Mobile (+country code)','الهاتف مع رمز الدولة',kycEdit),
@@ -145,7 +151,7 @@ class _OnboardingFormState extends State<_OnboardingForm>{
               ()=>bloc.add(OnboardingSubmitIdentity(IdentityDraft({for(final e in fields.entries)e.key:e.value.text},nationality!,residence!,idType!))):null),
         ],
       ],
-      if(snap.identityApproved&&role!='active'&&!const {'suspended','revoked'}.contains(role))...[
+      if(snap.brokerRegistrationAllowed&&role!='active'&&!const {'suspended','revoked'}.contains(role))...[
         ShehnatPanel(title:tr('Trader type','نوع التاجر'),child:DropdownButtonFormField<bool>(
           initialValue:company,isExpanded:true,
           items:[
