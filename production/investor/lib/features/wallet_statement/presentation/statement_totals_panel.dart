@@ -1,5 +1,4 @@
 import 'package:shehnat_investor/widgets/investor_art_panel.dart';
-import 'package:shehnat_investor/l10n/instant_format.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/money.dart';
@@ -14,7 +13,6 @@ class StatementTotalsPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final copy = InvestorStrings.of(context);
-    final text = Theme.of(context).textTheme;
     ShehnatDisplayValue amount(String label, String cents) =>
         ShehnatDisplayValue(label, usdFromCents(cents), numeric: true);
     return Column(

@@ -487,7 +487,7 @@ class _LoginPageState extends State<LoginPage> {
             const SizedBox(height: 20),
             FilledButton(
               key: const Key('login-create-account'),
-              onPressed: locked ? null : () => context.push('/register'),
+              onPressed: locked ? null : () => context.go('/register'),
               style: FilledButton.styleFrom(
                 minimumSize: const Size(48, 56),
                 padding: const EdgeInsets.symmetric(

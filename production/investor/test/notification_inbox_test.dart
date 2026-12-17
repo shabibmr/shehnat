@@ -97,8 +97,9 @@ void main() {
       baseUrl: 'https://test.invalid',
       token: 'token',
       httpClient: MockClient((request) async {
-        if (request.method == 'POST')
+        if (request.method == 'POST') {
           return http.Response('{"error":"unavailable"}', 503);
+        }
         return http.Response(
           jsonEncode({
             'items': [row()],
@@ -287,8 +288,9 @@ void main() {
         token: 'token',
         httpClient: MockClient((request) async {
           final before = request.url.queryParameters['before'];
-          if (fail && before != null)
+          if (fail && before != null) {
             return http.Response('{"error":"forbidden"}', 403);
+          }
           return http.Response(
             jsonEncode({
               'items': before == null

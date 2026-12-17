@@ -28,13 +28,14 @@ class WithdrawPage extends StatelessWidget {
     final auth = context.read<AuthBloc>();
     final access = context.read<AccessBloc>();
     final session = auth.state;
-    if (session is! AuthAuthenticated)
+    if (session is! AuthAuthenticated) {
       return ScaffoldPage(
         illustration: ShehnatArt.withdraw,
         screenId: 'WAL-05',
         title: InvestorStrings.of(context).withdraw,
         purpose: InvestorStrings.of(context).signInToContinue,
       );
+    }
     return BlocProvider<WithdrawalCubit>(
       key: ObjectKey(api),
       create: (_) => WithdrawalCubit(

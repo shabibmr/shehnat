@@ -137,7 +137,7 @@ void main() {
       final loginScroll = tester.state<ScrollableState>(find.byType(Scrollable).first).position;
       expect(loginScroll.maxScrollExtent, lessThanOrEqualTo(1),
         reason: 'Normal login must fit the viewport');
-      final loginLogo = tester.getRect(find.byType(ShehnatLogo));
+      final loginLogo = tester.getRect(find.byKey(const Key('login-svg-logo')));
       final loginCopy = InvestorStrings.of(tester.element(find.byType(Scaffold).last));
       final bottomAction = find.text(loginCopy.authReturnToWelcome);
       expect(bottomAction.hitTestable(), findsOneWidget);

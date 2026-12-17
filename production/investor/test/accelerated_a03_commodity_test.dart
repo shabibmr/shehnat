@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'information_assertions.dart';
 
 import 'participation_fixtures.dart';
 import 'participation_test.dart' show start, reveal;
