@@ -13,7 +13,7 @@ function invalid():never{throw new Error('Invalid audit or notification response
 export type AuditCursor=NonNullable<AuditResponse['nextCursor']>;
 export interface AuditFilters{action:string;entityType:string;entityId:string;from:string;to:string}
 function auditRow(v:unknown):AuditResponse['items'][number]{
- if(!record(v)||!uuid(v.id)||!(v.actor_id===null||uuid(v.actor_id))||typeof v.actor_kind!=='string'||typeof v.action!=='string'||typeof v.entity_type!=='string'||!(v.entity_id===null||uuid(v.entity_id))||!time(v.created_at))return invalid();
+ if(!record(v)||!uuid(v.id)||!(v.actor_id===null||uuid(v.actor_id))||!((v.actor_kind==='system'&&v.actor_id===null)||(v.actor_kind==='user'&&uuid(v.actor_id)))||typeof v.action!=='string'||typeof v.entity_type!=='string'||!(v.entity_id===null||uuid(v.entity_id))||!time(v.created_at))return invalid();
  return {id:v.id,actor_id:v.actor_id,actor_kind:v.actor_kind,action:v.action,entity_type:v.entity_type,entity_id:v.entity_id,created_at:v.created_at};
 }
 export function decodeAuditPage(v:unknown):AuditResponse{
@@ -34,15 +34,31 @@ export function decodeInbox(v:unknown):InboxResponse{
  const items=v.items.map(notice);if(new Set(items.map(r=>r.id)).size!==items.length||(v.nextCursor!==null&&items.at(-1)?.id!==v.nextCursor))return invalid();
  return {items,nextCursor:v.nextCursor,unreadCount:v.unreadCount};
 }
+// Match migration 085: exact text/UUID predicates and a half-open UTC interval.
+function assertAuditScope(items:AuditResponse['items'],filters:AuditFilters):void{
+ const from=filters.from?Date.parse(filters.from):null,to=filters.to?Date.parse(filters.to):null;
+ if((from!==null&&!Number.isFinite(from))||(to!==null&&!Number.isFinite(to))||(from!==null&&to!==null&&from>=to))return invalid();
+ // Admin search normalizes date boundaries to whole UTC days; the original
+ // PostgreSQL microsecond timestamps remain untouched for cursor/download data.
+ for(const row of items){
+  const stamp=Date.parse(row.created_at);
+  if((filters.action&&row.action!==filters.action)||(filters.entityType&&row.entity_type!==filters.entityType)||
+   (filters.entityId&&row.entity_id?.toLowerCase()!==filters.entityId.toLowerCase())||
+   (from!==null&&stamp<from)||(to!==null&&stamp>=to))return invalid();
+ }
+}
 export async function auditPage(filters:AuditFilters,cursor:AuditCursor|null){
  const q=new URLSearchParams({limit:'100'});
  for(const [key,value] of Object.entries(filters))if(value)q.set(key,value);
  if(cursor){q.set('beforeAt',cursor.createdAt);q.set('beforeId',cursor.id);}
- return decodeAuditPage(await request<unknown>('GET','/api/v1/staff/audit-log?'+q));
+ const page=decodeAuditPage(await request<unknown>('GET','/api/v1/staff/audit-log?'+q));
+ assertAuditScope(page.items,filters);return page;
 }
 export async function notificationPage(unread:boolean,before:string|null){
  const q=new URLSearchParams({unread:String(unread)});if(before)q.set('before',before);
- return decodeInbox(await request<unknown>('GET','/api/v1/staff/notifications?'+q));
+ const page=decodeInbox(await request<unknown>('GET','/api/v1/staff/notifications?'+q));
+ if(page.items.some(row=>(unread&&row.read_at!==null)||(before!==null&&row.id.toLowerCase()===before.toLowerCase())))return invalid();
+ return page;
 }
 export async function markNotificationRead(id:string):Promise<MarkerResponse>{
  const v=await request<unknown>('POST','/api/v1/staff/notifications/'+encodeURIComponent(id)+'/read');
@@ -57,5 +73,6 @@ export function decodeAuditExport(v:unknown):ExportResponse{
 }
 export async function auditExport(filters:AuditFilters,reason:string){
  const body:ExportBody={from:filters.from,to:filters.to,reason,...(filters.action?{action:filters.action}:{}),...(filters.entityType?{entityType:filters.entityType}:{}),...(filters.entityId?{entityId:filters.entityId}:{})};
- return decodeAuditExport(await request<unknown>('POST','/api/v1/staff/audit-log/export',body));
+ const result=decodeAuditExport(await request<unknown>('POST','/api/v1/staff/audit-log/export',body));
+ assertAuditScope(result.items,filters);return result;
 }
