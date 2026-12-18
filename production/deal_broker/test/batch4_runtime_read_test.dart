@@ -175,7 +175,7 @@ void main(){
     expect(find.text('USD 0.10'),findsOneWidget);
     expect(find.text('Fuel'),findsOneWidget);
     expect(find.textContaining('Client comparison of server amounts'),findsWidgets);
-    expect(find.textContaining('Loaded expense page, not a server total'),findsWidgets);
+    expect(find.textContaining('Loaded expense history, not a server total'),findsWidgets);
     expect(find.textContaining(journal),findsNothing);
     expect(find.textContaining(contribution),findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
