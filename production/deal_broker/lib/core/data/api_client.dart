@@ -78,13 +78,7 @@ class BrokerApiClient {
   }
   /// Only the accepted scoped sale evidence GET may return binary data.
   Future<Uint8List> readSaleEvidence(String shipment,String version)async{
-    final id=RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}
-    if(_closed)return;
-    invalidate();
-    onUnauthorized?.call();
-  }
-}
-);
+    final id=RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
     if(!id.hasMatch(shipment)||!id.hasMatch(version))throw const FormatException('Invalid evidence identity');
     final response=await _send('GET','/api/v1/shipments/$shipment/sale-evidence/$version',accept:'application/pdf, image/jpeg, image/png');
     const max=5242880;
