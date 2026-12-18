@@ -57,7 +57,7 @@ class _ExpenseBodyState extends State<_ExpenseBody>{
    final enabled=s.canWrite&&s.storageReady&&!s.busy&&!confirming&&bloc.repo.isCurrent;
    final visibleActual=e.items.where((r)=>r.status!='rejected').fold(BigInt.zero,(n,r)=>n+(r.actual??BigInt.zero));
    Widget row(String label,BigInt amount,String source)=>ShehnatMoneyRow(label:label,amount:expenseMoney(amount),currency:'USD',asOf:'Latest refresh',source:source);
-   const serverSource='Approved plan / expense summary',clientSource='Client comparison of server amounts',pageSource='Loaded expense page, not a server total';
+   const serverSource='Approved plan / expense summary',clientSource='Client comparison of server amounts',pageSource='Loaded expense history, not a server total';
    return ListView(padding:const EdgeInsets.all(ShehnatSpace.space2),children:[
      ShehnatDocHeader(title:tr('Shipment expenses','مصروفات الشحنة')),
      if(s.busy)const LinearProgressIndicator(),
@@ -83,7 +83,7 @@ class _ExpenseBodyState extends State<_ExpenseBody>{
        onPressed:enabled&&(s.pending!=null||(!s.uncertain&&p.listingStatus=='live'&&widget.pickDraft!=null))?()=>propose(s):null),
      if(widget.pickDraft==null&&s.pending==null)ShehnatCallout(message:tr('Authorized category and evidence integration required.','يلزم ربط الفئة والمستندات المصرح بها.')),
      ShehnatButton(label:tr('Refresh','تحديث'),variant:ShehnatButtonVariant.secondary,onPressed:s.busy||confirming?null:()=>bloc.add(const ExpenseLoad())),
-     if(e.hasMore)ShehnatCallout(message:tr('Latest 100 expenses only; paid total is server-wide.','آخر ١٠٠ مصروف فقط؛ إجمالي المدفوع من الخادم.')),
+     if(e.hasMore)ShehnatCallout(message:tr('More expenses available; paid total is server-wide.','توجد مصروفات إضافية؛ إجمالي المدفوع من الخادم.')),
      for(final x in e.items)ShehnatPanel(title:x.description,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
        Text('${x.kind} · ${x.status}'),
        Text('${tr('Budget bucket USD','بند الميزانية بالدولار')}: ${expenseMoney(x.planned)}'),
@@ -91,6 +91,7 @@ class _ExpenseBodyState extends State<_ExpenseBody>{
        if(x.paymentConfirmed)Text('${tr('Paid USD','المدفوع بالدولار')}: ${expenseMoney(x.paid!)}'),
        if(x.status=='proposed')ShehnatButton(label:tr('Overrun assessment','تقييم التجاوز'),variant:ShehnatButtonVariant.secondary,onPressed:s.busy?null:()=>quote(x)),
      ])),
+     if(e.hasMore)ShehnatButton(label:tr('Load more expenses','تحميل المزيد من المصروفات'),variant:ShehnatButtonVariant.secondary,onPressed:s.busy||confirming?null:()=>bloc.add(const ExpenseMoreHistory())),
      if(s.receipts.isNotEmpty)ShehnatPanel(title:tr('Saved proposal receipts','إيصالات الاقتراح المحفوظة'),child:Column(children:[
        for(final saved in s.receipts)Text('${saved.intent.draft.description} · ${saved.receipt.id} · ${saved.receipt.status}'),
        ShehnatCallout(message:tr('Historical submission receipts, not current payment status.','إيصالات إرسال سابقة وليست حالة دفع حالية.')),
