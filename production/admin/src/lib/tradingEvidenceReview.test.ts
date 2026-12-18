@@ -16,4 +16,11 @@ describe('registration trading evidence attestation identity',()=>{
  it('does not allow attestations without a valid existing trading evidence projection',()=>{
   for(const invalid of [{...base,documents:[]},{...base,documents:[b]},{...base,documents:[a,a]},{...base,version:0},{...base,documents:[{...a,mime_type:''}]}])expect(key('request',invalid)).toBeNull();
  });
+ it('fails closed for malformed runtime evidence and whitespace-only identities',()=>{
+  for(const invalid of [null,undefined,0,'unexpected',{}, {...a,id:' '},{...a,document_type:' '},{...a,mime_type:' '}]){
+   expect(key('request',{...base,documents:[a,invalid] as unknown as typeof base.documents})).toBeNull();
+  }
+  expect(key('request',{...base,documents:[a,,b] as unknown as typeof base.documents})).toBeNull();
+  expect(key(' ',base)).toBeNull();expect(key('request',{...base,applicationId:' '})).toBeNull();
+ });
 });
