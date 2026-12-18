@@ -78,6 +78,36 @@ final class ExpenseRepository {
     await _recheck(party);
     return result;
   }
+  /// Migration 170's cursor is the last expense ID in the same shipment.
+  /// Re-read the entire displayed prefix on both sides of the next page;
+  /// this detects observed drift, not an atomic database snapshot.
+  Future<ExpenseSnapshot> moreExpenses(String shipmentId,ExpenseSnapshot base)async{
+    final party=await _managerParty();
+    if(!base.hasMore||base.items.isEmpty||base.items.length%100!=0){throw StateError('Invalid expense history prefix');}
+    final path='/api/v1/shipments/${expenseId(shipmentId)}/expenses';
+    Future<ExpenseSnapshot> read(String? after)async{
+      final page=ExpenseSnapshot.fromJson(await api.get('$path?limit=100${after==null?'':'&after=${Uri.encodeQueryComponent(after)}'}'));
+      if(!base.sameTotals(page)||page.items.length>100||(page.hasMore&&page.items.length!=100)){throw StateError('Expense history changed');}
+      await _recheck(party);
+      return page;
+    }
+    Future<void> verifyPrefix()async{
+      String? cursor;
+      for(var offset=0;offset<base.items.length;offset+=100){
+        final page=await read(cursor);
+        if(!page.hasMore||page.items.length!=100){throw StateError('Expense history changed');}
+        for(var i=0;i<100;i++){
+          if(!base.items[offset+i].sameRecord(page.items[i])){throw StateError('Expense history changed');}
+        }
+        cursor=page.items.last.id;
+      }
+    }
+    await verifyPrefix();
+    final result=base.append(await read(base.items.last.id));
+    await verifyPrefix();
+    await _recheck(party);
+    return result;
+  }
   Future<OverrunSummary> overruns(String listingId,{int offset=0})async{
     final party=await _managerParty();
     if(offset<0||offset>100000)throw ArgumentError('Invalid offset');

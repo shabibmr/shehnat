@@ -23,6 +23,9 @@ class ForbiddenStorage implements ExpenseRecordStorage {
 class Fixture {
   bool approved=true, revokeAfterRead=false, wrongOwner=false, inconsistentPaid=false;
   int expenseReads=0,historyReads=0;
+  bool pagedExpenses=false,expensePrefixChanged=false,duplicateExpense=false,wrongExpenseTotal=false,duplicateJournal=false,revokedOnNext=false;
+  final expenseCursors=<String?>[];
+  String expenseRowId(int n)=>'00000000-0000-0000-0000-${n.toString().padLeft(12,'0')}';
   bool paged=false,changePrefix=false,duplicateNext=false,amended=false,mismatchedRevision=false;
   ExpenseJson history(int offset){
     historyReads++;
@@ -45,16 +48,26 @@ class Fixture {
         '/api/v1/me/listings/$listing'=>{'listing':{'id':listing,'manager_party_id':wrongOwner?actor:party,'approved_version_id':revision,'status':'live'},'plan':{'id':revision},'shipments':[{'id':shipment,'expected_goods_cost_cents':'100','steps':amended?[{'id':addedStep,'name':'Added','planned_cost_cents':'30','amendment_origin_id':revision}]:[]}]},
         '/api/v1/shipments/$shipment/execution'=>{'shipmentId':shipment,'planRevision':amended?1:0,'steps':amended?[{'id':addedStep,'shipment_id':shipment,'amendment_origin_id':revision,'effective_cost_cents':25,'status':'pending'}]:[]},
         '/api/v1/shipments/$shipment/amendments'=>{'shipmentId':shipment,'planRevision':mismatchedRevision?2:(amended?1:0),'effectivePlan':{'steps':amended?[{'id':addedStep,'costCents':'25'}]:[]}},
-        '/api/v1/shipments/$shipment/expenses'=>expenseData(),
+        '/api/v1/shipments/$shipment/expenses'=>expenseData(request.url.queryParameters['after']),
         '/api/v1/listings/$listing/overrun-requests'=>history(int.parse(request.url.queryParameters['offset']!)),
         _=>throw StateError('Unexpected read: $path'),
       };
       return http.Response(jsonEncode(body),200,headers:{'content-type':'application/json'});
     })),(_,_,{idempotencyKey})async=>throw StateError('Mutation must remain disabled'),actorId:actor,
     store:SecureExpenseIntentStore(storage),newKey:()=>throw StateError('No key allowed'));
-  ExpenseJson expenseData(){
+  ExpenseJson expenseData(String? after){
     expenseReads++;
-    if(revokeAfterRead){approved=false;}
+    expenseCursors.add(after);
+    if(revokeAfterRead||(revokedOnNext&&after!=null)){approved=false;}
+    if(pagedExpenses){
+      if(after!=null)expect(after,expenseRowId(1));
+      final rows=List.generate(after==null?100:1,(i){
+        final n=after==null?100-i:(duplicateExpense?1:0);
+        final paid=n==100||after!=null;
+        return {'id':expenseRowId(n),'expense_kind':'goods','description':'Expense $n','status':paid?'closed':'proposed','version':expensePrefixChanged&&after==null&&i==0?2:1,'planned_amount_cents':'100','actual_amount_cents':'10','paid_cents':paid?'10':null,'ledger_transaction_id':paid?expenseRowId(n==100||duplicateJournal?201:202):null,'created_at':'2026-12-13T00:00:00Z'};
+      });
+      return {'items':rows,'hasMore':after==null,'executionEnabled':false,'paidCents':wrongExpenseTotal?'21':'20'};
+    }
     return {'items':[],'hasMore':false,'executionEnabled':false,'paidCents':inconsistentPaid?'1':'0'};
   }
 }
@@ -104,6 +117,40 @@ void main(){
     final f=Fixture()..amended=true..mismatchedRevision=true;
     final plan=await f.repo.plan(listing,shipment);
     await expectLater(f.repo.effectiveBudget(plan),throwsStateError);
+  });
+  test('expense cursor history uses server-wide total and rechecks prefix',()async{
+    final f=Fixture()..pagedExpenses=true;
+    final base=await f.repo.load(shipment);
+    final all=await f.repo.moreExpenses(shipment,base);
+    expect(all.items.length,101);
+    expect(all.hasMore,isFalse);
+    expect(all.totalPaid,BigInt.from(20));
+    expect(f.expenseCursors,[null,null,f.expenseRowId(1),null]);
+    expect(f.storage.accesses,0);
+  });
+  test('expense cursor rejects changed earlier record',()async{
+    final f=Fixture()..pagedExpenses=true;
+    final base=await f.repo.load(shipment);
+    f.expensePrefixChanged=true;
+    await expectLater(f.repo.moreExpenses(shipment,base),throwsStateError);
+  });
+  test('expense cursor rejects duplicate expense and duplicate journal across pages',()async{
+    final f=Fixture()..pagedExpenses=true;
+    final base=await f.repo.load(shipment);
+    f.duplicateExpense=true;
+    await expectLater(f.repo.moreExpenses(shipment,base),throwsStateError);
+    f.duplicateExpense=false;f.duplicateJournal=true;
+    await expectLater(f.repo.moreExpenses(shipment,base),throwsStateError);
+  });
+  test('terminal expense cursor must reconcile all paid cents',()async{
+    final f=Fixture()..pagedExpenses=true..wrongExpenseTotal=true;
+    final base=await f.repo.load(shipment);
+    await expectLater(f.repo.moreExpenses(shipment,base),throwsStateError);
+  });
+  test('revoked manager cannot append next expense page',()async{
+    final f=Fixture()..pagedExpenses=true..revokedOnNext=true;
+    final base=await f.repo.load(shipment);
+    await expectLater(f.repo.moreExpenses(shipment,base),throwsStateError);
   });
   test('stable overrun history appends only new rows',()async{
     final f=Fixture()..paged=true;

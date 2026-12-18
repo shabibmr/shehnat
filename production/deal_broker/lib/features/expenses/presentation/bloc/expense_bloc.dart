@@ -29,6 +29,13 @@ final class ExpenseBloc extends Bloc<ExpenseEvent,ExpenseState>{
        case ExpenseLoad():break;
        case ExpenseSubmit():await repo.submit(shipmentId,event.draft,reviewed:event.plan);
        case ExpenseRetry():await repo.retry(event.intent);
+       case ExpenseMoreHistory():
+         if(old.expenses==null||!old.expenses!.hasMore){if(!emit.isDone)emit(old);return;}
+         final history=await repo.moreExpenses(shipmentId,old.expenses!);
+         final confirmed=await repo.plan(listingId,shipmentId);
+         if(old.plan==null||!old.plan!.sameBudget(confirmed)||await repo.effectiveBudget(confirmed)!=old.effectiveBudget){throw StateError('Approved or effective budget changed');}
+         if(repo.isCurrent&&!emit.isDone)emit(ExpenseState(plan:old.plan,effectiveBudget:old.effectiveBudget,expenses:history,overruns:old.overruns,pending:old.pending,receipts:old.receipts,rows:old.rows,hasMore:old.hasMore,canWrite:old.canWrite,storageReady:old.storageReady,uncertain:old.uncertain));
+         return;
        case ExpenseMore():
          if(old.overruns==null||!old.hasMore){if(!emit.isDone)emit(old);return;}
          final base=old.overruns!,p=await repo.moreOverruns(listingId,base,old.rows);
@@ -40,7 +47,7 @@ final class ExpenseBloc extends Bloc<ExpenseEvent,ExpenseState>{
      final fresh=await load(uncertain:event is ExpenseLoad?old.uncertain:false);
      if(repo.isCurrent&&!emit.isDone)emit(fresh);
    }catch(_){
-     try{final fresh=await load(uncertain:true);if(repo.isCurrent&&!emit.isDone)emit(fresh);}
+     try{final fresh=await load(uncertain:event is ExpenseMoreHistory?old.uncertain:true);if(repo.isCurrent&&!emit.isDone)emit(fresh);}
      catch(_){if(repo.isCurrent&&!emit.isDone)emit(const ExpenseState(uncertain:true));}
    }finally{_busy=false;}
  }

@@ -25,6 +25,7 @@ String expenseText(String value,int max) {
 final class ExpenseRecord {
   ExpenseRecord.fromJson(ExpenseJson j):id=expenseId(j['id']),kind=j['expense_kind'] as String,
     description=j['description'] as String,status=j['status'] as String,version=j['version'] as int,
+    createdAt=j['created_at'] as String?,
     planned=expenseCents(j['planned_amount_cents']),
     actual=j['actual_amount_cents']==null?null:expenseCents(j['actual_amount_cents']),
     paid=j['paid_cents']==null?null:expenseCents(j['paid_cents']),
@@ -38,7 +39,8 @@ final class ExpenseRecord {
   final int version;
   final BigInt planned;
   final BigInt? actual,paid;
-  final String? journalId;
+  final String? journalId,createdAt;
+  bool sameRecord(ExpenseRecord other)=>id==other.id&&kind==other.kind&&description==other.description&&status==other.status&&version==other.version&&planned==other.planned&&actual==other.actual&&paid==other.paid&&journalId==other.journalId&&createdAt==other.createdAt;
   bool get paymentConfirmed=>status=='closed'&&paid!=null&&journalId!=null;
   /// The planned amount on each row is the bucket budget, not a line allocation.
   /// Never sum these repeated amounts across expense proposals.
@@ -49,9 +51,29 @@ final class ExpenseSnapshot {
     ExpenseRecord.fromJson(Map<String,dynamic>.from(e as Map)))),
     hasMore=j['hasMore'] as bool,executionEnabled=j['executionEnabled'] as bool,
     totalPaid=expenseCents(j['paidCents']);
+  ExpenseSnapshot._(List<ExpenseRecord> rows,this.hasMore,this.executionEnabled,this.totalPaid):items=List.unmodifiable(rows);
   final List<ExpenseRecord> items;
   final bool hasMore,executionEnabled;
   final BigInt totalPaid;
+  bool sameTotals(ExpenseSnapshot other)=>totalPaid==other.totalPaid&&executionEnabled==other.executionEnabled;
+
+  /// The server total covers the whole shipment, not the current cursor page.
+  ExpenseSnapshot append(ExpenseSnapshot next){
+    if(!hasMore||items.isEmpty||items.length%100!=0||!sameTotals(next)||next.items.isEmpty||next.items.length>100||(next.hasMore&&next.items.length!=100)){
+      throw StateError('Expense history changed');
+    }
+    final rows=[...items,...next.items],ids=<String>{},journals=<String>{};
+    var observed=BigInt.zero;
+    for(final row in rows){
+      if(!ids.add(row.id)||row.createdAt==null){throw StateError('Invalid expense history');}
+      if(row.paid!=null){
+        if(!journals.add(row.journalId!)){throw StateError('Duplicate expense payment');}
+        observed+=row.paid!;
+      }
+    }
+    if(observed>totalPaid||(!next.hasMore&&observed!=totalPaid)){throw StateError('Expense paid total inconsistent');}
+    return ExpenseSnapshot._(rows,next.hasMore,executionEnabled,totalPaid);
+  }
 }
 final class ExpenseCategory {
   ExpenseCategory({required this.id,required this.name}){expenseId(id);expenseText(name,100);}
