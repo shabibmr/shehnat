@@ -22,8 +22,23 @@ class _SalesBody extends StatefulWidget{
  @override State<_SalesBody> createState()=>_SalesBodyState();
 }
 class _SalesBodyState extends State<_SalesBody>{
- bool reviewing=false;String? error;
+ bool reviewing=false;String? error,evidenceMessage;SalesState? evidenceState;
  String tr(String en,String ar)=>Localizations.localeOf(context).languageCode=='ar'?ar:en;
+ Future<void> verifyEvidence(SalesState s,{ReceiptRecord? receipt,int offset=0})async{
+   if(reviewing)return;
+   final bloc=context.read<SalesBloc>();
+   setState((){reviewing=true;evidenceMessage=null;evidenceState=s;});
+   try{
+     await bloc.repo.verifyEvidence(bloc.listingId,s.snapshot!,receipt:receipt,offset:offset);
+     if(mounted&&!bloc.isClosed&&bloc.repo.isCurrent&&identical(bloc.state,s)){
+       setState(()=>evidenceMessage=tr('Stored evidence verified.','تم التحقق من المستند المخزن.'));
+     }
+   }catch(_){
+     if(mounted&&!bloc.isClosed&&bloc.repo.isCurrent&&identical(bloc.state,s)){
+       setState(()=>evidenceMessage=tr('Evidence unavailable or changed. Refresh and try again.','المستند غير متاح أو تغير. حدّث وحاول مجدداً.'));
+     }
+   }finally{if(mounted)setState(()=>reviewing=false);}
+ }
  Future<void> review(SalesState s,String kind,{SalesIntent? pending,ReceiptRecord? record})async{
    if(reviewing)return;final bloc=context.read<SalesBloc>(),snapshot=s.snapshot!;
    setState(()=>reviewing=true);
@@ -71,6 +86,7 @@ class _SalesBodyState extends State<_SalesBody>{
    return ListView(padding:const EdgeInsets.all(ShehnatSpace.space2),children:[
      ShehnatDocHeader(title:tr('Sales and collections','المبيعات والتحصيل')),
      if(error!=null)ShehnatCallout(message:error!),
+     if(evidenceMessage!=null&&identical(evidenceState,s))ShehnatCallout(message:evidenceMessage!),
      if(!bloc.repo.allowWrites)ShehnatCallout(message:tr('Read-only sales. Commands are disabled.','المبيعات للقراءة فقط. الأوامر معطلة.')),
      if(bloc.repo.allowWrites&&!s.storageReady)ShehnatCallout(message:tr('Secure command storage unavailable; submissions disabled.','تخزين الأوامر الآمن غير متاح؛ الإرسال معطل.')),
      if(s.uncertain||s.shipmentPending!=null||s.listingPending!=null)ShehnatCallout(message:tr('Previous command requires reconciliation; do not create another.','الأمر السابق يتطلب تسوية؛ لا تنشئ أمراً جديداً.')),
@@ -79,6 +95,7 @@ class _SalesBodyState extends State<_SalesBody>{
      if(sale==null||sale.canCorrect)ShehnatButton(label:sale==null?tr('Record invoice','تسجيل فاتورة'):tr('Correct invoice','تصحيح الفاتورة'),onPressed:fresh?()=>review(s,'invoice'):null),
      if(sale!=null)ShehnatPanel(title:tr('Invoice and collection','الفاتورة والتحصيل'),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
        Text('${sale.reference??''} · ${sale.status}'),Text(sale.collectionStatus),if(sale.reason!=null)Text(sale.reason!),
+       if(sale.evidenceVersionId!=null)ShehnatButton(label:tr('Verify stored invoice evidence','تحقق من مستند الفاتورة المخزن'),onPressed:reviewing||s.busy?null:()=>verifyEvidence(s)),
        for(final x in {tr('Expected sales','المبيعات المتوقعة'):sale.expected,tr('Invoice','الفاتورة'):sale.invoice,tr('Confirmed receipts','المقبوضات المؤكدة'):sale.received,tr('Approved shortfall','العجز المعتمد'):sale.shortfall,tr('Outstanding','المتبقي'):sale.outstanding}.entries)
          ShehnatMoneyRow(label:x.key,amount:salesMoney(x.value),currency:'USD',asOf:'Latest refresh',source:'Server sale summary'),
        if(sale.canSubmitReceipt)ShehnatButton(label:tr('Record buyer payment','تسجيل دفعة المشتري'),onPressed:fresh&&(widget.accounts.isNotEmpty||widget.pickReceipt!=null)?()=>review(s,'receipt'):null),
@@ -91,6 +108,7 @@ class _SalesBodyState extends State<_SalesBody>{
          Text('${raw['status']} · USD ${salesMoney(salesCents(raw['amount_cents']))}'),
          if(raw['decision_reason']!=null)Text(raw['decision_reason'] as String),
          if(raw['posted_receipt_id']!=null)SelectableText(raw['posted_receipt_id'] as String),
+         if(raw['evidence_version_id']!=null)ShehnatButton(label:tr('Verify stored receipt evidence','تحقق من مستند المقبوضات المخزن'),onPressed:reviewing||s.busy?null:()=>verifyEvidence(s,receipt:ReceiptRecord.fromJson(raw),offset:(s.receipts.indexOf(raw)~/100)*100)),
          if(raw['status']=='returned'&&raw['evidence_version_id']!=null)ShehnatButton(label:tr('Correct evidence','تصحيح المستند'),onPressed:fresh?()=>review(s,'receipt',record:ReceiptRecord.fromJson(raw)):null),
        ],
        if(s.receiptMore)ShehnatButton(label:tr('More receipts','مزيد من المقبوضات'),onPressed:reviewing?null:()=>bloc.add(const SalesMore('receipt'))),

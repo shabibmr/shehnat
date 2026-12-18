@@ -101,6 +101,31 @@ final class SalesRepository {
     await verify();
     return next;
   }
+  /// Verify only a currently visible invoice or actor-visible receipt version.
+  /// The backend checks document scope, scan status, storage integrity and audit.
+  /// Bytes are deliberately not persisted, cached, or exposed to a new session.
+  Future<void> verifyEvidence(String listing,SaleSnapshot reviewed,{ReceiptRecord? receipt,int offset=0})async{
+    final revision=await approvedScope(listing,reviewed.shipmentId);
+    final sale=reviewed.sale;
+    final version=receipt==null?sale?.evidenceVersionId:receipt.evidenceVersionId;
+    if(sale==null||version==null)throw StateError('Evidence unavailable');
+    Future<void> checkRecord()async{
+      if(!reviewed.sameRead(await load(reviewed.shipmentId)))throw StateError('Sale changed');
+      if(receipt!=null){
+        final page=await receipts(sale.id,offset:offset);
+        final matching=validateSalesPage(page).where((r)=>r['id']==receipt.id).toList();
+        if(matching.length!=1||matching.single['version']!=receipt.version||
+          matching.single['status']!=receipt.status||matching.single['evidence_version_id']!=version){
+          throw StateError('Receipt changed');
+        }
+      }
+      if(await approvedScope(listing,reviewed.shipmentId)!=revision)throw StateError('Listing changed');
+    }
+    await checkRecord();
+    await api.readSaleEvidence(reviewed.shipmentId,version);
+    await checkRecord();
+    if(!isCurrent)throw StateError('Session changed');
+  }
   Future<SalesEvidence> upload(String shipment,String type,String filename,Uint8List bytes)async{
     _requireWrites();
     await requireManager();salesId(shipment);
