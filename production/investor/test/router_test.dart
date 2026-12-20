@@ -41,6 +41,14 @@ void main() {
     expect(redirectFor(restoring, '/profile/documents'), '/welcome');
     expect(redirectFor(signedIn, '/profile/documents'), isNull);
     expect(redirectFor(signedIn, '/wallet'), isNull);
+    // The provider-entry target changes only where unauthenticated users land.
+    expect(redirectFor(restoring, '/wallet', entryLocation: '/login'), '/login');
+    expect(redirectFor(signedOut, '/home', entryLocation: '/login'), '/login');
+    expect(redirectFor(signedOut, '/welcome', entryLocation: '/login'), isNull);
+    expect(redirectFor(signedOut, '/login', entryLocation: '/login'), isNull);
+    expect(redirectFor(signedIn, '/login', entryLocation: '/login'), '/home');
+    expect(redirectFor(const Session.signedOut(registrationRequired: true),
+      '/wallet', entryLocation: '/login'), '/register');
   });
 
   test('endpoint list marks the live production routes', () {

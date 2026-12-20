@@ -209,11 +209,14 @@ class _TopUpView extends StatelessWidget {
                                   style: Theme.of(context).textTheme.bodySmall,
                                 ),
                                 if (item.paymentReference != null)
-                                  SelectableText(
-                                    InvestorStrings.of(context)
-                                        .transferReferenceLine(
-                                          '${item.paymentReference}',
-                                        ),
+                                  ConstrainedBox(
+                                    constraints: const BoxConstraints(minHeight: 48),
+                                    child: SelectableText(
+                                      InvestorStrings.of(context)
+                                          .transferReferenceLine(
+                                            '${item.paymentReference}',
+                                          ),
+                                    ),
                                   ),
                                 if (item.expiresAt != null)
                                   ShehnatMetricGroup(
@@ -344,14 +347,20 @@ class _TransferRequest extends StatelessWidget {
                       InvestorStrings.of(context).bank(instructions.bankName),
                     ),
                     const Divider(),
-                    SelectableText(
-                      InvestorStrings.of(context)
-                          .account(instructions.accountNumber),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: SelectableText(
+                        InvestorStrings.of(context)
+                            .account(instructions.accountNumber),
+                      ),
                     ),
                     if (instructions.swiftCode != null)
-                      SelectableText(
-                        InvestorStrings.of(context)
-                            .swift('${instructions.swiftCode}'),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 48),
+                        child: SelectableText(
+                          InvestorStrings.of(context)
+                              .swift('${instructions.swiftCode}'),
+                        ),
                       ),
                   ],
                 ),

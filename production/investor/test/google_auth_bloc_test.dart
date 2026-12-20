@@ -42,7 +42,172 @@ class FakeGoogleRepository implements ObservableGoogleSessionRepository {
   }
 }
 
+class RestoreSequenceRepository extends FakeGoogleRepository {
+  final outcomes = <Object?>[];
+  int interactiveCalls = 0;
+  final restoreStarted = Completer<void>();
+  Completer<SessionAccount?>? firstRestore;
+
+  @override
+  Future<SessionAccount?> restore() async {
+    restores++;
+    if (!restoreStarted.isCompleted) restoreStarted.complete();
+    if (restores == 1 && firstRestore != null) return firstRestore!.future;
+    final outcome = outcomes.removeAt(0);
+    if (outcome == null || outcome is SessionAccount) {
+      return outcome as SessionAccount?;
+    }
+    throw outcome;
+  }
+
+  @override
+  Future<SessionAccount> signInWithGoogle() {
+    interactiveCalls++;
+    return super.signInWithGoogle();
+  }
+}
+
 void main() {
+  const verified = SessionAccount(
+    accountId: 'customer',
+    credential: 'token',
+    providerUid: 'google-user',
+  );
+
+  test('temporary restore failure retries once and publishes only verified account', () async {
+    final repo = RestoreSequenceRepository()
+      ..outcomes.addAll([const TransientSessionRestoreFailure(), verified]);
+    final bloc = AuthBloc(repo);
+    final result = expectLater(bloc.stream,
+      emitsInOrder([isA<AuthLoading>(), isA<AuthAuthenticated>()]));
+    bloc.add(const AuthRestoreRequested());
+    await result;
+    expect(repo.restores, 2);
+    expect(repo.interactiveCalls, 0);
+    expect(bloc.isCurrentSession(verified), isTrue);
+    await bloc.close();
+    await repo.changes.close();
+  });
+
+  test('two transient failures settle signed out with no further retry', () async {
+    final repo = RestoreSequenceRepository()
+      ..outcomes.addAll([
+        const TransientSessionRestoreFailure(),
+        const TransientSessionRestoreFailure(),
+      ]);
+    final bloc = AuthBloc(repo);
+    final result = expectLater(bloc.stream,
+      emitsInOrder([isA<AuthLoading>(), isA<AuthSignedOut>()]));
+    bloc.add(const AuthRestoreRequested());
+    await result;
+    expect(repo.restores, 2);
+    expect(repo.interactiveCalls, 0);
+    expect(sessionFromAuth(bloc.state).signedIn, isFalse);
+    final signedIn = bloc.stream.firstWhere((s) => s is AuthAuthenticated);
+    bloc.add(const AuthGoogleRequested());
+    await signedIn;
+    expect(repo.interactiveCalls, 1);
+    await bloc.close();
+    await repo.changes.close();
+  });
+
+  test('revocation and unknown restore failures never retry', () async {
+    for (final failure in [const SessionRevoked(), StateError('denied')]) {
+      final repo = RestoreSequenceRepository()..outcomes.add(failure);
+      final bloc = AuthBloc(repo);
+      final result = expectLater(bloc.stream,
+        emitsInOrder([isA<AuthLoading>(), isA<AuthSignedOut>()]));
+      bloc.add(const AuthRestoreRequested());
+      await result;
+      expect(repo.restores, 1);
+      expect(repo.interactiveCalls, 0);
+      expect(sessionFromAuth(bloc.state).signedIn, isFalse);
+      await bloc.close();
+      await repo.changes.close();
+    }
+  });
+
+  test('transient retry preserves verified registration-required outcome', () async {
+    final repo = RestoreSequenceRepository()
+      ..outcomes.addAll([
+        const TransientSessionRestoreFailure(),
+        const RegistrationRequired('google-user'),
+      ]);
+    final bloc = AuthBloc(repo);
+    final result = bloc.stream.firstWhere((s) => s is AuthRegistrationRequired);
+    bloc.add(const AuthRestoreRequested());
+    expect((await result as AuthRegistrationRequired).providerUid, 'google-user');
+    expect(repo.restores, 2);
+    expect(sessionFromAuth(bloc.state).signedIn, isFalse);
+    await bloc.close();
+    await repo.changes.close();
+  });
+
+  test('queued sign-out suppresses retry after a temporary failure', () async {
+    final repo = RestoreSequenceRepository()
+      ..firstRestore = Completer<SessionAccount?>();
+    final bloc = AuthBloc(repo);
+    final states = <AuthState>[];
+    final sub = bloc.stream.listen(states.add);
+    bloc.add(const AuthRestoreRequested());
+    await repo.restoreStarted.future;
+    final done = bloc.stream.firstWhere((s) => s is AuthSignedOut && repo.logouts == 1);
+    bloc.add(const AuthSignOutRequested());
+    repo.firstRestore!.completeError(const TransientSessionRestoreFailure());
+    await done;
+    await bloc.close();
+    expect(repo.restores, 1);
+    expect(repo.logouts, 1);
+    expect(states.whereType<AuthAuthenticated>(), isEmpty);
+    expect(bloc.state, isA<AuthSignedOut>());
+    await sub.cancel();
+    await repo.changes.close();
+  });
+
+  test('A-B-A identity changes suppress retry of stale restore', () async {
+    final repo = RestoreSequenceRepository()
+      ..firstRestore = Completer<SessionAccount?>();
+    final bloc = AuthBloc(repo);
+    final result = bloc.stream.firstWhere((s) => s is AuthSignedOut);
+    bloc.add(const AuthRestoreRequested());
+    await repo.restoreStarted.future;
+    repo.uid = 'other';
+    repo.changes.add(repo.uid);
+    repo.uid = 'google-user';
+    repo.changes.add(repo.uid);
+    await Future<void>.delayed(Duration.zero);
+    repo.firstRestore!.completeError(const TransientSessionRestoreFailure());
+    await result;
+    expect(repo.restores, 1);
+    expect(sessionFromAuth(bloc.state).signedIn, isFalse);
+    await bloc.close();
+    await repo.changes.close();
+  });
+
+  test('persisted logout cleanup failure fences sign-in and restoration', () async {
+    final repo = RestoreSequenceRepository()
+      ..outcomes.add(const PendingSessionLogoutRecovery())
+      ..failLogout = true;
+    final bloc = AuthBloc(repo);
+    final failed = bloc.stream.firstWhere((s) => s is AuthFailure);
+    bloc.add(const AuthRestoreRequested());
+    expect((await failed as AuthFailure).logoutPending, isTrue);
+    bloc.add(const AuthGoogleRequested());
+    final retry = bloc.stream.firstWhere((s) => s is AuthFailure);
+    bloc.add(const AuthRestoreRequested());
+    expect((await retry as AuthFailure).logoutPending, isTrue);
+    expect(repo.restores, 1);
+    expect(repo.interactiveCalls, 0);
+    expect(sessionFromAuth(bloc.state).signedIn, isFalse);
+    repo.failLogout = false;
+    final cleaned = bloc.stream.firstWhere((s) => s is AuthSignedOut);
+    bloc.add(const AuthSignOutRequested());
+    await cleaned;
+    expect(repo.uid, isNull);
+    await bloc.close();
+    await repo.changes.close();
+  });
+
   test('definitive rejection fences immediately and suppresses earlier queued restore', () async {
     final repo = FakeGoogleRepository();
     final bloc = AuthBloc(repo);

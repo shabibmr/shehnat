@@ -6,6 +6,7 @@ import 'package:http/testing.dart';
 import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/features/authentication/data/repositories/api_session_repository.dart';
 import 'package:shehnat_investor/session/token_store.dart';
+import 'package:shehnat_investor/features/authentication/domain/repositories/session_repository.dart';
 
 void main() {
   late MemoryTokenStore store;
@@ -83,7 +84,20 @@ void main() {
     store.value = 'test-token';
     await expectLater(
       repository(503, {'code': 'unavailable'}).restore(),
+      throwsA(isA<TransientSessionRestoreFailure>()),
+    );
+    expect(store.value, 'test-token');
+  });
+
+  test('restore does not classify rate limits or malformed responses as transient', () async {
+    store.value = 'test-token';
+    await expectLater(
+      repository(429, {'code': 'rate_limited'}).restore(),
       throwsA(isA<ApiException>()),
+    );
+    await expectLater(
+      repository(200, {'id': 'account-1'}).restore(),
+      throwsA(isA<FormatException>()),
     );
     expect(store.value, 'test-token');
   });

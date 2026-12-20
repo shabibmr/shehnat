@@ -6,7 +6,6 @@ import 'package:shehnat_investor/features/investor_data/presentation/financial_s
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/models/records.dart';
 import 'package:shehnat_investor/money.dart';
-import 'package:shehnat_investor/participation/data.dart';
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
 import 'package:shehnat_investor/widgets/investor_funding_progress.dart';
 import 'package:shehnat_investor/widgets/scene_art.dart';

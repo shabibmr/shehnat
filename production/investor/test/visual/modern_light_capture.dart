@@ -119,6 +119,10 @@ void main() {
           real: (_) => ShehnatInvestorApp(sessionRepository: registration)),
       ));
       await settle();
+      // Google-capable startup now enters the redesigned login. Capture
+      // the retained Welcome route explicitly, not as the default entry.
+      expect(router().routeInformationProvider.value.uri.path, '/login');
+      await go('/welcome');
       // Asset decoding is asynchronous in widget tests. Wait for the real
       // branded image before taking the first screenshot, not merely layout.
       await tester.runAsync(() async {
@@ -133,21 +137,30 @@ void main() {
       await capture('01-welcome');
       await capturePageScroll('01-welcome');
       await go('/login');
+      await tester.runAsync(() async {
+        await precacheImage(const AssetImage('assets/brand/login-ship.webp'),
+          tester.element(find.byKey(const Key('login-reference-ship'))));
+      });
+      await settle();
       await capture('19-login');
       final loginScroll = tester.state<ScrollableState>(find.byType(Scrollable).first).position;
       expect(loginScroll.maxScrollExtent, lessThanOrEqualTo(1),
         reason: 'Normal login must fit the viewport');
-      final loginLogo = tester.getRect(find.byType(ShehnatLogo));
-      final loginCopy = InvestorStrings.of(tester.element(find.byType(Scaffold).last));
-      final bottomAction = find.text(loginCopy.authReturnToWelcome);
-      expect(bottomAction.hitTestable(), findsOneWidget);
-      expect(tester.getRect(bottomAction).center.dy, greaterThan(viewport.value.height * .8));
-      expect(loginLogo.top, lessThan(viewport.value.height * .15));
+      final loginLogo = tester.getRect(find.byKey(const Key('login-svg-logo')));
+      final google = find.byKey(const Key('login-google'));
+      final create = find.byKey(const Key('login-create-account'));
+      final footer = tester.getRect(find.byKey(const Key('login-reference-footer')));
+      expect(google.hitTestable(), findsOneWidget);
+      expect(create.hitTestable(), findsOneWidget);
+      expect(tester.getRect(google).bottom, lessThanOrEqualTo(tester.getRect(create).top));
+      expect(loginLogo.bottom, lessThan(tester.getRect(google).top));
+      expect(footer.bottom, closeTo(viewport.value.height, 1));
+      expect(find.text(const InvestorStrings().retrySession), findsNothing);
       await capturePageScroll('19-login');
       registration.uid = 'google-user';
       registration.failure = const RegistrationRequired('google-user');
       final copy = InvestorStrings.of(tester.element(find.byType(Scaffold).last));
-      await tapVisible(find.text(copy.continueWithGoogle));
+      await tapVisible(find.text(copy.signInWithGoogle));
       expect(router().routeInformationProvider.value.uri.path, '/register');
       await capture('20-registration');
       await capturePageScroll('20-registration');

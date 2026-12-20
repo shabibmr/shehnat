@@ -17,7 +17,6 @@ import 'dart:async';
 import 'package:shehnat_investor/features/activity/domain/account_event.dart';
 import 'package:shehnat_investor/l10n/instant_format.dart';
 import 'package:shehnat_investor/features/home/presentation/home_overview.dart';
-import 'package:shehnat_investor/widgets/investor_companion.dart';
 import 'package:shehnat_investor/features/discovery/data/discovery_repository.dart';
 import 'package:shehnat_investor/features/discovery/presentation/bloc/discovery_bloc.dart';
 import 'package:shehnat_investor/features/discovery/presentation/bloc/discovery_event.dart';
@@ -46,6 +45,9 @@ import 'package:shehnat_investor/demo/demo_controls.dart';
 import 'package:shehnat_investor/widgets/trade_art.dart';
 
 import 'package:shehnat_investor/features/participation/presentation/bloc/participation_bloc.dart';
+import 'package:shehnat_investor/features/participation/domain/investment_projection.dart';
+import 'package:shehnat_investor/features/participation/presentation/bloc/investment_calculator_cubit.dart';
+import 'package:shehnat_investor/features/participation/presentation/investment_calculator.dart';
 import 'package:shehnat_investor/features/participation/presentation/bloc/participation_event.dart';
 import 'package:shehnat_investor/features/participation/presentation/bloc/participation_state.dart';
 import 'package:shehnat_investor/features/authentication/domain/repositories/session_repository.dart';
@@ -57,7 +59,8 @@ import 'package:shehnat_investor/features/wallet_statement/presentation/wallet_s
 
 import 'submission.dart';
 import 'data.dart'
-    show ShipmentCollection, PortfolioData, ParticipationContext, ListingDetail;
+    show ShipmentCollection, PortfolioData, ParticipationContext, ListingDetail,
+        CurrentFundingAllocation;
 
 String _amount(String cents) => usdAmountFromCents(cents);
 const _gap = SizedBox(height: 12);
@@ -498,8 +501,9 @@ class _HomeLatestNotice extends StatelessWidget {
     >(
       bloc: context.watch<FinancialScope>().activity,
       builder: (context, state) {
-        if (state is! ReadReady<List<AccountEvent>>)
+        if (state is! ReadReady<List<AccountEvent>>) {
           return const SizedBox.shrink();
+        }
         final notices = state.value.where(
           (e) => e.kind == AccountEventKind.inbox,
         );
@@ -849,6 +853,21 @@ class ShipmentDetailPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext c) {
+    final scope = c.watch<FinancialScope>();
+    return BlocProvider(
+      key: ValueKey((scope, listingId)),
+      create: (_) => InvestmentCalculatorCubit(),
+      child: _ShipmentDetailBody(listingId: listingId),
+    );
+  }
+}
+
+class _ShipmentDetailBody extends StatelessWidget {
+  const _ShipmentDetailBody({required this.listingId});
+  final String listingId;
+
+  @override
+  Widget build(BuildContext c) {
     final copy = InvestorStrings.of(c);
     final listing = c.watch<FinancialScope>().listing(listingId);
     return BlocBuilder<ReadBloc<ListingDetail>, ReadState<ListingDetail>>(
@@ -913,8 +932,15 @@ class ShipmentDetailPage extends StatelessWidget {
                           width: double.infinity,
                           child: ShehnatButton(
                             label: copy.invest,
-                            onPressed: _open(ready)
-                                ? () => c.push('/shipments/$listingId/invest')
+                            onPressed: ShipmentDetailPage._open(ready)
+                                ? () {
+                                    final funding = c.read<FinancialScope>()
+                                        .fundingAllocation(listingId).state;
+                                    final draft = funding is ReadReady<CurrentFundingAllocation>
+                                        ? c.read<InvestmentCalculatorCubit>().draftFor(ready, funding.value)
+                                        : null;
+                                    c.push('/shipments/$listingId/invest', extra: draft);
+                                  }
                                 : null,
                           ),
                         ),
@@ -1005,6 +1031,15 @@ class ShipmentDetailPage extends StatelessWidget {
             ],
           ),
         ),
+        if (ShipmentDetailPage._open(d)) ...[
+          _gap,
+          InvestorReadView(
+            bloc: c.watch<FinancialScope>().fundingAllocation(listingId),
+            builder: (allocation) => InvestmentCalculator(
+              key: ValueKey(d.listing.id), detail: d, funding: allocation,
+            ),
+          ),
+        ],
         _gap,
         _CurrentOpportunityPlan(listingId: listingId),
         _gap,
@@ -1017,9 +1052,12 @@ class ShipmentDetailPage extends StatelessWidget {
         ),
         if (d.listingNumber case final reference?) ...[
           _gap,
-          SelectableText(
-            InvestorStrings().listingReference(reference),
-            style: Theme.of(c).textTheme.bodySmall,
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: SelectableText(
+              InvestorStrings().listingReference(reference),
+              style: Theme.of(c).textTheme.bodySmall,
+            ),
           ),
         ],
       ],
@@ -1237,15 +1275,17 @@ class _CurrentOpportunityPlan extends StatelessWidget {
 
 // Scope the draft to the authenticated session and listing.
 class InvestPage extends StatelessWidget {
-  const InvestPage({super.key, required this.listingId});
+  const InvestPage({super.key, required this.listingId, this.calculatorDraft});
   final String listingId;
+  final InvestmentCalculatorDraft? calculatorDraft;
 
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthBloc>().state;
     if (auth is! AuthAuthenticated ||
-        !context.read<AuthBloc>().isCurrentSession(auth.account))
+        !context.read<AuthBloc>().isCurrentSession(auth.account)) {
       return const SizedBox.shrink();
+    }
     final api = context.watch<InvestorApi>();
     final store = context.read<PendingStore>();
     final scope = context.watch<FinancialScope>();
@@ -1257,6 +1297,7 @@ class InvestPage extends StatelessWidget {
       listingId: listingId,
       api: api,
       store: store,
+      calculatorDraft: calculatorDraft,
     );
   }
 }
@@ -1269,8 +1310,10 @@ class _InvestForm extends StatefulWidget {
     required this.store,
     required this.scope,
     required this.account,
+    this.calculatorDraft,
   });
   final String listingId;
+  final InvestmentCalculatorDraft? calculatorDraft;
   final InvestorApi api;
   final PendingStore store;
   final FinancialScope scope;
@@ -1288,6 +1331,13 @@ class _InvestState extends State<_InvestForm> {
   @override
   void initState() {
     super.initState();
+    // Prefill only. The existing review still verifies current approved terms,
+    // available wallet, minimum, capacity, eligibility and risk consent.
+    final draft = widget.calculatorDraft;
+    if (draft != null && draft.listingId == widget.listingId &&
+        RegExp(r'^[1-9][0-9]{0,9}$').hasMatch(draft.amountCents)) {
+      _amountController.text = usdAmountFromCents(draft.amountCents);
+    }
     final auth = context.read<AuthBloc>();
     final access = context.read<AccessBloc>();
     _bloc = ParticipationBloc(
@@ -1318,8 +1368,9 @@ class _InvestState extends State<_InvestForm> {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthBloc>();
-    if (widget.scope.isClosed || !auth.isCurrentSession(widget.account))
+    if (widget.scope.isClosed || !auth.isCurrentSession(widget.account)) {
       return const SizedBox.shrink();
+    }
     return BlocListener<
       ReadBloc<ParticipationContext>,
       ReadState<ParticipationContext>
@@ -1332,8 +1383,9 @@ class _InvestState extends State<_InvestForm> {
             current.pending != null ||
             !current.accepted ||
             current.review == null ||
-            current is ParticipationSucceeded)
+            current is ParticipationSucceeded) {
           return;
+        }
         if (state is ReadReady<ParticipationContext> &&
             state.value.pending == null &&
             current.review != state.value.detail.review) {
@@ -1355,8 +1407,9 @@ class _InvestState extends State<_InvestForm> {
 
   Widget _buildState(BuildContext c, ParticipationState state) {
     if (widget.scope.isClosed ||
-        !c.read<AuthBloc>().isCurrentSession(widget.account))
+        !c.read<AuthBloc>().isCurrentSession(widget.account)) {
       return const SizedBox.shrink();
+    }
     final busy = state.busy;
     final accepted = state.accepted;
     final error = state.error;
@@ -1429,8 +1482,9 @@ class _InvestState extends State<_InvestForm> {
           bloc: widget.scope.participation(widget.listingId),
           builder: (data) {
             if (widget.scope.isClosed ||
-                !c.read<AuthBloc>().isCurrentSession(widget.account))
+                !c.read<AuthBloc>().isCurrentSession(widget.account)) {
               return const SizedBox.shrink();
+            }
             if (data.account.id != widget.account.accountId ||
                 data.detail.listing.id != widget.listingId) {
               return InvestorNotice(
@@ -1866,8 +1920,9 @@ class ShipmentCollectionView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final value = collection;
-    if (value == null)
+    if (value == null) {
       return Text(InvestorStrings.of(context).collectionInformationUnavailable);
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

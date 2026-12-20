@@ -40,13 +40,14 @@ class EquityPage extends StatelessWidget {
     final session = auth.state;
     if (session is! AuthAuthenticated ||
         !auth.isCurrentSession(session.account) ||
-        !context.watch<AccessBloc>().state.canAccessEquity)
+        !context.watch<AccessBloc>().state.canAccessEquity) {
       return ScaffoldPage(
         screenId: 'EQ-01',
         illustration: ShehnatArt.portfolio,
         title: strings.equityTitle,
         purpose: strings.equityAccessRequired,
       );
+    }
     final api = context.watch<InvestorApi>();
     return BlocProvider<ReadBloc<EquityAccess>>(
       key: ObjectKey(api),
@@ -139,8 +140,9 @@ class _StatementCubit extends Cubit<_StatementState> {
       final page = EquityStatement.fromJson(
         await api.equityStatement(before: more ? prior!.nextCursor : null),
       );
-      if (!_retired && !isClosed && current() && gen == _generation)
+      if (!_retired && !isClosed && current() && gen == _generation) {
         emit(_StatementState(value: more ? prior!.append(page) : page));
+      }
     } catch (error) {
       if (!_retired && !isClosed && current() && gen == _generation) {
         // Fail closed after any failed request; no stale protected data retained.
@@ -161,13 +163,14 @@ class TreasuryProfitPage extends StatelessWidget {
     final session = auth.state;
     if (!access.state.canAccessEquity ||
         session is! AuthAuthenticated ||
-        !auth.isCurrentSession(session.account))
+        !auth.isCurrentSession(session.account)) {
       return ScaffoldPage(
         screenId: 'EQ-07',
         illustration: ShehnatArt.documents,
         title: strings.equityTreasuryTitle,
         purpose: strings.equityAccessRequired,
       );
+    }
     final api = context.watch<InvestorApi>();
     return BlocProvider<_StatementCubit>(
       key: ObjectKey(api),
@@ -327,8 +330,9 @@ class _CapitalCubit extends Cubit<_CapitalState> {
       final page = EquityCapital.fromJson(
         await api.equityCapital(before: more ? prior!.nextCursor : null),
       );
-      if (!_retired && !isClosed && current() && gen == _generation)
+      if (!_retired && !isClosed && current() && gen == _generation) {
         emit(_CapitalState(value: more ? prior!.append(page) : page));
+      }
     } catch (error) {
       if (!_retired && !isClosed && current() && gen == _generation) {
         // Fail closed: no stale protected data is kept after a failed request.
@@ -351,13 +355,14 @@ class EquityCapitalPage extends StatelessWidget {
     final session = auth.state;
     if (!access.state.canAccessEquity ||
         session is! AuthAuthenticated ||
-        !auth.isCurrentSession(session.account))
+        !auth.isCurrentSession(session.account)) {
       return ScaffoldPage(
         screenId: 'EQ-04',
         illustration: ShehnatArt.bank,
         title: strings.equityCapitalTitle,
         purpose: strings.equityAccessRequired,
       );
+    }
     final api = context.watch<InvestorApi>();
     return BlocProvider<_CapitalCubit>(
       key: ObjectKey(api),

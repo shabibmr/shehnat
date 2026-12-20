@@ -128,6 +128,21 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
     emit(AuthAuthenticated(account));
   }
 
+  /// Retry only read-only verification, once, against the original identity.
+  Future<SessionAccount?> _restoreOnceWithRetry(int generation) async {
+    try {
+      return await _repository.restore();
+    } on TransientSessionRestoreFailure {
+      if (_logoutRequested ||
+          _logoutPending ||
+          _revocationPending != null ||
+          generation != _identityGeneration) {
+        return null;
+      }
+      return await _repository.restore();
+    }
+  }
+
   Future<void> _handle(AuthEvent event, Emitter<AuthState> emit) async {
     try {
       await _handleEvent(event, emit);
@@ -231,7 +246,7 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
     try {
       switch (event) {
         case AuthRestoreRequested():
-          final account = await _repository.restore();
+          final account = await _restoreOnceWithRetry(generation);
           if (account == null) {
             emit(const AuthSignedOut());
           } else {
@@ -262,6 +277,14 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
         case AuthSignOutRequested():
           return;
       }
+    } on PendingSessionLogoutRecovery {
+      // A persisted logout must never be treated as ordinary signed-out
+      // entry while its cleanup is unresolved. Preserve the existing fence.
+      _logoutPending = true;
+      emit(AuthFailure(
+        const InvestorStrings().signOutCouldNotBe,
+        logoutPending: true,
+      ));
     } on SessionRevoked {
       emit(const AuthSignedOut());
       // A provider may have switched while an old credential was checked.
@@ -279,8 +302,13 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
         emit(AuthRegistrationRequired(registration.providerUid));
       }
     } catch (_) {
-      // Never expose credentials or raw provider exceptions to the UI.
-      emit(AuthFailure(const InvestorStrings().unableToCompleteTheSession));
+      // A failed restore never authenticates or needs a manual retry.
+      // Pending logout and verified registration are handled separately.
+      if (event is AuthRestoreRequested) {
+        emit(const AuthSignedOut());
+      } else {
+        emit(AuthFailure(const InvestorStrings().unableToCompleteTheSession));
+      }
     }
   }
 }

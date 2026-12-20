@@ -34,6 +34,17 @@ final class RegistrationRequired implements Exception {
   final String providerUid;
 }
 
+/// A temporary transport or service failure during saved-session verification.
+final class TransientSessionRestoreFailure implements Exception {
+  const TransientSessionRestoreFailure();
+}
+
+/// The persisted logout fence could not be checked or cleared. No restore or
+/// interactive sign-in may bypass cleanup.
+final class PendingSessionLogoutRecovery implements Exception {
+  const PendingSessionLogoutRecovery();
+}
+
 /// A definitive loss of provider credentials, not a transient network error.
 final class SessionRevoked implements Exception {
   const SessionRevoked();
