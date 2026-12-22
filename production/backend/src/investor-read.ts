@@ -3,6 +3,7 @@ import type {FastifyInstance} from 'fastify';
 import type {Pool} from 'pg';
 import {actor, customer, ApiError, type Verify} from './auth.js';
 import {tx} from './db.js';
+import {invalidQuantityProjection,readInvestorShipmentQuantities} from './investor-shipment-quantities.js';
 
 const security = [{bearerAuth: []}];
 const params = {type: 'object', additionalProperties: false, required: ['id'], properties: {
@@ -15,6 +16,13 @@ type HoldingPage=Page&{versionId?:string};
 const holdingPagination={...pagination,properties:{...pagination.properties,versionId:params.properties.id}};
 const summaryQuery={type:'object',additionalProperties:false,properties:{snapshot:pagination.properties.snapshot}};
 const progressQuery={type:'object',additionalProperties:false,properties:{versionId:params.properties.id}};
+
+const text=(pattern:string)=>({type:'string',pattern});
+const closed=(properties:Record<string,unknown>)=>({type:'object',additionalProperties:false,required:Object.keys(properties),properties});
+const quantitiesResponse=closed({listingId:params.properties.id,listingVersionId:params.properties.id,
+  currency:{type:'string',enum:['USD']},dealAmountCents:text('^[1-9][0-9]{0,9}$'),
+  shipments:{type:'array',maxItems:20,items:closed({number:{type:'integer',minimum:1},
+    items:{type:'array',maxItems:100,items:closed({quantity:text('^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,6})?$'),unit:{type:'string',minLength:1,maxLength:40}})}})}});
 
 // Content fingerprint, not an authorization token. Deterministic hashes over
 // actor-scoped rows detect changes between separate HTTP page requests.
@@ -301,6 +309,11 @@ export function registerInvestorRead(app: FastifyInstance, pool: Pool, verify: V
     const a=await actor(req,pool,verify);customer(a);reply.header('Cache-Control','no-store');
     const version=req.query.versionId;
     try{return (version===undefined?await pool.query('SELECT public.investor_listing_progress($1,$2) result',[a.id,req.params.id]):await pool.query('SELECT public.investor_holding_progress($1,$2,$3) result',[a.id,req.params.id,version])).rows[0].result}catch(e){const code=(e as {code?:string}).code;if(code==='P0002')throw new ApiError(404,'not_found');if(code==='42501')throw new ApiError(403,'forbidden');throw e}
+  });
+  app.get<{Params:{id:string};Querystring:{versionId?:string}}>('/api/v1/listings/:id/quantities',{schema:{security,params,querystring:progressQuery,response:{200:quantitiesResponse}}},async(req,reply)=>{
+    const a=await actor(req,pool,verify);customer(a);reply.header('Cache-Control','no-store');
+    try{return await readInvestorShipmentQuantities(pool,a.id,req.params.id,req.query.versionId)}
+    catch(e){if(e instanceof Error&&e.message===invalidQuantityProjection)throw new ApiError(503,'quantities_unavailable');throw e}
   });
   app.get<{Querystring:{snapshot?:string}}>('/api/v1/me/returns/summary',{schema:{security,querystring:summaryQuery}},async(req,reply)=>{
     const a=await actor(req,pool,verify);customer(a);reply.header('Cache-Control','no-store');

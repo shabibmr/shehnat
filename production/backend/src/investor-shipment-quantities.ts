@@ -5,7 +5,8 @@ import {tx} from './db.js';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const decimal=/^(?:0|[1-9][0-9]{0,11})(?:\.[0-9]{1,6})?$/;
 const cents=/^[1-9][0-9]{0,9}$/;
-const invalid=()=>new Error('invalid investor shipment quantity projection');
+export const invalidQuantityProjection='invalid investor shipment quantity projection';
+const invalid=()=>new Error(invalidQuantityProjection);
 function object(value:unknown):Record<string,unknown>{
  if(value===null||typeof value!=='object'||Array.isArray(value))throw invalid();
  return value as Record<string,unknown>;
@@ -18,7 +19,6 @@ type Item={quantity:string;unit:string};
 type Shipment={number:number;items:Item[]};
 type Projection={listingId:string;listingVersionId:string;currency:'USD';dealAmountCents:string;shipments:Shipment[]};
 
-// Private reader only; no HTTP or generated schema contract is introduced.
 // Reuse the effective 065/143 authorization, then read the same approved or
 // exact owned revision in one read-only snapshot. Existing 038 grants suffice
 // in source; real restricted runtime still needs acceptance.
@@ -44,11 +44,12 @@ export async function readInvestorShipmentQuantities(pool:Pool,actorId:string,li
    const selected=row.listingVersionId,amount=row.dealAmountCents;
    if(typeof selected!=='string'||!uuid.test(selected)||(versionId!==undefined&&!sameUuid(selected,versionId))||
     typeof amount!=='string'||!cents.test(amount)||amount!==authorized.expectedCostCents||
-    BigInt(amount)<100000n||BigInt(amount)>1000000000n||!Array.isArray(row.shipments))throw invalid();
+    BigInt(amount)<100000n||BigInt(amount)>1000000000n||!Array.isArray(row.shipments)||row.shipments.length>20||
+    (authorized.listingVersionId!=null&&!sameUuid(selected,authorized.listingVersionId as string)))throw invalid();
    let previous=0;
    const shipments:Shipment[]=row.shipments.map((value:unknown)=>{
     const sh=object(value),number=sh.number;
-    if(typeof number!=='number'||!Number.isSafeInteger(number)||number<=previous||!Array.isArray(sh.items))throw invalid();
+    if(typeof number!=='number'||!Number.isSafeInteger(number)||number<=previous||!Array.isArray(sh.items)||sh.items.length>100)throw invalid();
     previous=number;
     const items:Item[]=sh.items.map((value:unknown)=>{
      const item=object(value),quantity=item.quantity,unit=item.unit;

@@ -74,6 +74,19 @@ test('restricted database login has existing read privilege and rejects unrecogn
  }finally{await pool.end();}
 });
 
+test('more than 20 shipments or 100 items is rejected, never truncated',async()=>{
+ const item={quantity:'1',unit:'kg'};
+ const shipments=(count,items)=>Array.from({length:count},(_,i)=>({number:i+1,items:Array(items).fill(item)}));
+ const read=value=>readInvestorShipmentQuantities(fake(undefined,{rows:[{...row,shipments:value}]}).pool,actor,listing);
+ assert.equal((await read(shipments(20,100))).shipments.length,20);
+ await assert.rejects(read(shipments(21,1)),/invalid investor shipment quantity/);
+ await assert.rejects(read(shipments(1,101)),/invalid investor shipment quantity/);
+});
+test('a current read must match the version the authorizer reported',async()=>{
+ const {pool}=fake({rows:[{result:{...auth,listingVersionId:id(9)}}]});
+ await assert.rejects(readInvestorShipmentQuantities(pool,actor,listing),/invalid investor shipment quantity/);
+});
+
 const db=process.env.DATABASE_URL,restricted=process.env.RESTRICTED_ONBOARDING_DATABASE_URL;
 function disposable(url){
  const address=new URL(url);
@@ -138,12 +151,37 @@ test('restricted real quantity read binds approved live and owned holding versio
   assert.deepEqual((await owner.query(countsSql)).rows[0],before);
   assert.deepEqual((await owner.query(gateSql)).rows,gates);
 
+  const config={databaseUrl:db,issuer:'https://quantity-ci.invalid/',audience:'ci',jwksUrl:'https://quantity-ci.invalid/jwks',port:8080,swagger:false};
+  const app=await buildApp(config,runtime,async token=>({issuer:config.issuer,subject:token,email:'quantity@example.invalid',emailVerified:true}));
+  try{
+  const signIn=async userId=>{
+   const subject=randomUUID();
+   await owner.query('UPDATE users SET oidc_issuer=$1,oidc_subject=$2 WHERE id=$3',[config.issuer,subject,userId]);
+   return {authorization:'Bearer '+subject};
+  };
+  const staffId=(await owner.query("SELECT id FROM users WHERE account_type='staff' AND status='active' LIMIT 1")).rows[0].id;
+  const holder=await signIn(f.investor_id),nonHolder=await signIn(f.other_id),manager=await signIn(f.manager_id),staff=await signIn(staffId);
+  const url='/api/v1/listings/'+f.listing_id+'/quantities';
+  const get=(headers,query='',target=url)=>app.inject({url:target+query,headers});
+  const status=async(expected,...args)=>{const r=await get(...args);assert.equal(r.statusCode,expected,r.body);return r;};
+  for(const headers of [holder,nonHolder]){
+   const r=await status(200,headers);
+   assert.equal(r.headers['cache-control'],'no-store');
+   assert.deepEqual(r.json(),current);
+  }
+  assert.deepEqual((await status(200,holder,'?versionId='+f.version_id)).json(),current);
+  await status(404,nonHolder,'?versionId='+f.version_id);
+  await status(404,holder,'?versionId='+randomUUID());
+  await status(404,manager);
+  await status(404,nonHolder,'','/api/v1/listings/'+randomUUID()+'/quantities');
+  await status(403,staff);
+  await status(401,{});
+  await status(400,holder,'?versionId=bad');
+  await status(400,holder,'','/api/v1/listings/bad/quantities');
+
   // A portfolio row reports the cost of the version the holding was bought on,
   // even if another version is later the approved one. A live listing's identity
   // is immutable, so only this disposable database forces that state.
-  const config={databaseUrl:db,issuer:'https://quantity-ci.invalid/',audience:'ci',jwksUrl:'https://quantity-ci.invalid/jwks',port:8080,swagger:false};
-  const subject=randomUUID(),headers={authorization:'Bearer '+subject};
-  await owner.query('UPDATE users SET oidc_issuer=$1,oidc_subject=$2 WHERE id=$3',[config.issuer,subject,f.investor_id]);
   const forced=await owner.connect();
   try{
    await forced.query('BEGIN');
@@ -152,14 +190,31 @@ test('restricted real quantity read binds approved live and owned holding versio
    await forced.query('UPDATE listings SET approved_version_id=$1 WHERE id=$2',[newer,f.listing_id]);
    await forced.query('COMMIT');
   }finally{forced.release();}
-  const app=await buildApp(config,runtime,async token=>({issuer:config.issuer,subject:token,email:'quantity@example.invalid',emailVerified:true}));
+  const list=await app.inject({url:'/api/v1/me/portfolio',headers:holder});
+  assert.equal(list.statusCode,200,list.body);
+  assert.deepEqual(list.json().items.map(i=>[i.listing_version_id,i.deal_amount_cents]),[[f.version_id,'100001']]);
+  const one=await app.inject({url:'/api/v1/me/portfolio/'+f.listing_id+'?versionId='+f.version_id,headers:holder});
+  assert.equal(one.statusCode,200,one.body);
+  assert.equal(one.json().deal_amount_cents,'100001');
+
+  // The holding keeps its own quantities; the newer version has none recorded.
+  assert.deepEqual((await status(200,holder,'?versionId='+f.version_id)).json(),current);
+  const newest=(await status(200,holder)).json();
+  assert.notEqual(newest.listingVersionId,f.version_id);
+  assert.equal(newest.dealAmountCents,'200000');
+  assert.deepEqual(newest.shipments,[]);
+
+  // Stored data past the limit is a safe 503 with nothing disclosed.
+  const extra=await owner.connect();
   try{
-   const list=await app.inject({url:'/api/v1/me/portfolio',headers});
-   assert.equal(list.statusCode,200,list.body);
-   assert.deepEqual(list.json().items.map(i=>[i.listing_version_id,i.deal_amount_cents]),[[f.version_id,'100001']]);
-   const one=await app.inject({url:'/api/v1/me/portfolio/'+f.listing_id+'?versionId='+f.version_id,headers});
-   assert.equal(one.statusCode,200,one.body);
-   assert.equal(one.json().deal_amount_cents,'100001');
+   await extra.query('BEGIN');
+   await extra.query("SET LOCAL session_replication_role='replica'");
+   await extra.query(`INSERT INTO shipment_items(shipment_id,description,quantity,unit) SELECT s.id,'Synthetic',1,'kg' FROM shipments s,generate_series(1,100) WHERE s.listing_version_id=$1 AND s.shipment_number=1`,[f.version_id]);
+   await extra.query('COMMIT');
+  }finally{extra.release();}
+  const broken=await status(503,holder,'?versionId='+f.version_id);
+  assert.deepEqual(Object.keys(broken.json()).sort(),['code','requestId']);
+  assert.equal(broken.json().code,'quantities_unavailable');
   }finally{await app.close();}
  }finally{
   await owner.query('DROP TABLE IF EXISTS public.'+fixtureTable);

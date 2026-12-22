@@ -49,7 +49,7 @@ PR #204 delivered the amount on the older screens and a backend quantity reader 
 
 ### Phase 2: Quantity on detail, review and holding
 
-- [ ] **Task 4: Quantity endpoint** (M), after 1
+- [x] **Task 4: Quantity endpoint** (M), after 1
   - Route with a closed response schema: `listingId`, `listingVersionId`, `currency: USD`,
     `dealAmountCents`, `shipments` (max 20; strictly increasing `number`; max 100 `items` each
     with `quantity` and `unit`).
