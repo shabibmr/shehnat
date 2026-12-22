@@ -75,6 +75,10 @@ class OpportunityCard extends StatelessWidget {
           if (listing.shareholder.isShareholderListing)
             Text(copy.shareholderListing2),
           if (listing.shareholder.depositWaived) Text(copy.depositWaived2),
+          Text(
+            copy.dealAmountUsd(usdAmountFromCents(listing.dealAmountCents)),
+            style: text.bodySmall,
+          ),
           const SizedBox(height: ShehnatSpace.space2),
           InvestorReadView(
             quietForKyc: true,

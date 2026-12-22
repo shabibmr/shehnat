@@ -1115,6 +1115,11 @@ class _OpportunityOverview extends StatelessWidget {
                     maxColumns: 4,
                     items: [
                       ShehnatDisplayValue(
+                        copy.dealAmount,
+                        usdFromCents(d.listing.dealAmountCents),
+                        numeric: true,
+                      ),
+                      ShehnatDisplayValue(
                         copy.overviewRemaining,
                         usdFromCents(d.remainingCents),
                         numeric: true,
@@ -1677,6 +1682,23 @@ class _InvestState extends State<_InvestForm> {
                         ),
                         const SizedBox(height: 12),
                         if (showReviewedTerms) ...[
+                          ShehnatMetricGroup(
+                            minimumCellWidth: 136,
+                            maxColumns: 2,
+                            items: [
+                              ShehnatDisplayValue(
+                                InvestorStrings.of(context).dealAmount,
+                                usdFromCents(data.detail.listing.dealAmountCents),
+                                numeric: true,
+                              ),
+                              ShehnatDisplayValue(
+                                InvestorStrings.of(context).fundingTarget,
+                                usdFromCents(data.detail.listing.fundingTargetCents),
+                                numeric: true,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
                           Text(
                             'Investor share · ${data.detail.listing.investorProfitPct}% of net profit allocated across contributions',
                           ),
@@ -2149,6 +2171,11 @@ class InvestmentDetailPage extends StatelessWidget {
                     minimumCellWidth: 136,
                     maxColumns: 2,
                     items: [
+                      ShehnatDisplayValue(
+                        InvestorStrings.of(c).dealAmount,
+                        usdFromCents(progress.dealAmountCents),
+                        numeric: true,
+                      ),
                       ShehnatDisplayValue(
                         InvestorStrings.of(c).infoPaidExpenses,
                         usdFromCents(progress.paidExpenseCents),

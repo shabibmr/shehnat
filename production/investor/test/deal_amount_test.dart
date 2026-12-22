@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart' show Key;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shehnat_investor/models/records.dart';
 import 'package:shehnat_investor/participation/data.dart';
@@ -5,22 +6,54 @@ import 'package:shehnat_investor/money.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 
 import 'participation_fixtures.dart';
-import 'participation_test.dart' show start, review;
+import 'participation_test.dart' show start, review, reveal;
+import 'information_assertions.dart';
+
+const label = 'Deal Amount (total planned trade cost)';
+const cardLine = '$label · USD 1000.00';
 
 void main() {
-  testWidgets('opportunity displays total deal cost and unchanged funding target', (tester) async {
+  testWidgets('opportunity card displays total deal cost beside the funding target', (tester) async {
     final router = await start(tester, InvestorFixture());
     router.go('/shipments');
     await tester.pumpAndSettle();
-    expect(find.text('Deal Amount (total planned trade cost) · USD 1000.00'), findsOneWidget);
-    expect(find.text('Funding target · USD 1000.00'), findsOneWidget);
+    expect(find.text(cardLine), findsOneWidget);
+    expect(find.text('Target'), findsOneWidget);
   });
 
-  testWidgets('review displays deal cost only for the matching reviewed terms', (tester) async {
+  testWidgets('home carousel card displays total deal cost', (tester) async {
+    await start(tester, InvestorFixture());
+    expect(find.text(cardLine, skipOffstage: false), findsOneWidget);
+  });
+
+  testWidgets('opportunity detail keeps total deal cost in the overview', (tester) async {
+    final router = await start(tester, InvestorFixture());
+    router.go('/shipments/$fixtureListingId');
+    await tester.pumpAndSettle();
+    expectMetric(tester, label, r'$1000.00', count: 1);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('opportunity-overview')),
+        matching: find.text(label),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('review displays deal cost and funding target for the reviewed terms', (tester) async {
     final router = await start(tester, InvestorFixture());
     await review(tester, router);
-    expect(find.text('Deal Amount (total planned trade cost) · USD 1000.00'), findsOneWidget);
-    expect(find.text('Funding target · USD 1000.00'), findsOneWidget);
+    await reveal(tester, find.text(label));
+    expectMetric(tester, label, r'$1000.00', count: 1);
+    expectMetric(tester, 'Funding target', r'$1000.00', count: 1);
+  });
+
+  testWidgets('holding displays the cost of its own approved version', (tester) async {
+    final router = await start(tester, InvestorFixture());
+    router.go('/portfolio/$fixtureListingId?versionId=version-1');
+    await tester.pumpAndSettle();
+    await reveal(tester, find.text(label));
+    expectMetric(tester, label, r'$1000.00', count: 1);
   });
 
   test('deal amount is exact approved total cost, not expected sale or minimum', () {
