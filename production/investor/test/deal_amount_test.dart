@@ -56,6 +56,23 @@ void main() {
     expectMetric(tester, label, r'$1000.00', count: 1);
   });
 
+  testWidgets('portfolio card displays the cost of the version held', (tester) async {
+    final router = await start(tester, InvestorFixture());
+    router.go('/portfolio');
+    await tester.pumpAndSettle();
+    await reveal(tester, find.text(label));
+    expectMetric(tester, label, r'$2500.00', count: 1);
+  });
+
+  test('a holding without a recorded deal amount shows none, never zero', () {
+    final row = holdingFixture()..remove('deal_amount_cents');
+    expect(Holding.fromJson(row).dealAmountCents, isNull);
+    expect(
+      () => Holding.fromJson({...row, 'deal_amount_cents': '12.5'}),
+      throwsFormatException,
+    );
+  });
+
   test('deal amount is exact approved total cost, not expected sale or minimum', () {
     final listing = ListingSummary.fromJson({
       'id': 'listing', 'name': 'Trade', 'category_id': 'goods',

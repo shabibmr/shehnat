@@ -373,6 +373,7 @@ class DemoBackend extends http.BaseClient {
       'id': d['id'],
       'name': d['name'],
       'listing_version_id': d['versionId'],
+      'deal_amount_cents': '${d['target']}',
       'status': d['status'],
       'contributed_cents': '${e.mine(d)}',
       'refunded_cents': '0',

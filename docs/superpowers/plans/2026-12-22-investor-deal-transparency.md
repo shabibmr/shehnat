@@ -27,19 +27,19 @@ PR #204 delivered the amount on the older screens and a backend quantity reader 
 
 ### Phase 1: Deal Amount
 
-- [ ] **Task 1: Bring over PR #204's commits** (M)
+- [x] **Task 1: Bring over PR #204's commits** (M)
   - Cherry-pick `6c91543e`, `506ad060`, `f8d06659`, `bef64872`, `20a20ba2` with `-x`.
   - `TASKS.md`: keep both sides. `data.dart`: keep both `expectedMarginCents` and
     `dealAmountCents`. `pages.dart`: resolve to the `manual-test` side; Task 2 places the lines.
   - Verify: backend builds, `investor-shipment-quantities.test.mjs` passes, app analyzes clean.
-- [ ] **Task 2: Deal Amount on the redesigned screens** (M), after 1
+- [x] **Task 2: Deal Amount on the redesigned screens** (M), after 1
   - `OpportunityCard` (full and Home compact), `_OpportunityOverview`, the investment review
     under `showReviewedTerms`, and `InvestmentDetailPage`.
   - The review shows the amount only for the version being confirmed.
   - All text goes through `InvestorStrings`.
   - Verify: `deal_amount_test.dart` covers each screen; layout and accessibility tests still pass
     at large text sizes.
-- [ ] **Task 3: Deal Amount on portfolio cards** (M), after 1
+- [x] **Task 3: Deal Amount on portfolio cards** (M), after 1
   - `/api/v1/me/portfolio` items gain `deal_amount_cents` for the holding's own version
     (additive). Update `Holding`, the portfolio card and the demo backend.
   - Verify: a holding on an older version shows that version's amount, not the current one;

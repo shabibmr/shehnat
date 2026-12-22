@@ -4,6 +4,7 @@ import {Pool} from 'pg';
 import {readFile} from 'node:fs/promises';
 import {randomUUID} from 'node:crypto';
 import {readInvestorShipmentQuantities} from '../dist/investor-shipment-quantities.js';
+import {buildApp} from '../dist/app.js';
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const actor=id(1),listing=id(2),version=id(3);
 const auth={listingId:listing,listingVersionId:version,expectedCostCents:'12000001'};
@@ -136,6 +137,30 @@ test('restricted real quantity read binds approved live and owned holding versio
   await assert.rejects(readInvestorShipmentQuantities(runtime,f.other_id,randomUUID()),e=>e.statusCode===404);
   assert.deepEqual((await owner.query(countsSql)).rows[0],before);
   assert.deepEqual((await owner.query(gateSql)).rows,gates);
+
+  // A portfolio row reports the cost of the version the holding was bought on,
+  // even if another version is later the approved one. A live listing's identity
+  // is immutable, so only this disposable database forces that state.
+  const config={databaseUrl:db,issuer:'https://quantity-ci.invalid/',audience:'ci',jwksUrl:'https://quantity-ci.invalid/jwks',port:8080,swagger:false};
+  const subject=randomUUID(),headers={authorization:'Bearer '+subject};
+  await owner.query('UPDATE users SET oidc_issuer=$1,oidc_subject=$2 WHERE id=$3',[config.issuer,subject,f.investor_id]);
+  const forced=await owner.connect();
+  try{
+   await forced.query('BEGIN');
+   await forced.query("SET LOCAL session_replication_role='replica'");
+   const newer=(await forced.query(`INSERT INTO listing_versions SELECT (jsonb_populate_record(v,jsonb_build_object('id',$2::text,'revision',v.revision+1,'funding_target_cents',200000))).* FROM listing_versions v WHERE v.id=$1 RETURNING id`,[f.version_id,randomUUID()])).rows[0].id;
+   await forced.query('UPDATE listings SET approved_version_id=$1 WHERE id=$2',[newer,f.listing_id]);
+   await forced.query('COMMIT');
+  }finally{forced.release();}
+  const app=await buildApp(config,runtime,async token=>({issuer:config.issuer,subject:token,email:'quantity@example.invalid',emailVerified:true}));
+  try{
+   const list=await app.inject({url:'/api/v1/me/portfolio',headers});
+   assert.equal(list.statusCode,200,list.body);
+   assert.deepEqual(list.json().items.map(i=>[i.listing_version_id,i.deal_amount_cents]),[[f.version_id,'100001']]);
+   const one=await app.inject({url:'/api/v1/me/portfolio/'+f.listing_id+'?versionId='+f.version_id,headers});
+   assert.equal(one.statusCode,200,one.body);
+   assert.equal(one.json().deal_amount_cents,'100001');
+  }finally{await app.close();}
  }finally{
   await owner.query('DROP TABLE IF EXISTS public.'+fixtureTable);
   await runtime.end();await owner.end();

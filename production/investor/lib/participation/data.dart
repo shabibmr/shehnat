@@ -74,6 +74,9 @@ class Holding {
     : id = reqString(json, 'id'),
       name = reqString(json, 'name'),
       versionId = optString(json, 'listing_version_id'),
+      dealAmountCents = optString(json, 'deal_amount_cents') == null
+          ? null
+          : reqCents(json, 'deal_amount_cents'),
       status = reqString(json, 'status'),
       contributedCents = reqCents(json, 'contributed_cents'),
       refundedCents = reqCents(json, 'refunded_cents'),
@@ -97,6 +100,9 @@ class Holding {
       lastContributionAt;
   final int count, stage;
   final String? versionId;
+
+  /// Total planned trade cost of the version held; null if not reported.
+  final String? dealAmountCents;
   (String, String?) get key => (id, versionId);
 }
 

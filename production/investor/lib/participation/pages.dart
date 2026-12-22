@@ -1868,6 +1868,12 @@ class PortfolioPage extends StatelessWidget {
                                   usdFromCents(h.refundedCents),
                                   numeric: true,
                                 ),
+                                if (h.dealAmountCents case final amount?)
+                                  ShehnatDisplayValue(
+                                    InvestorStrings.of(c).dealAmount,
+                                    usdFromCents(amount),
+                                    numeric: true,
+                                  ),
                               ],
                             ),
                             const SizedBox(height: 8),

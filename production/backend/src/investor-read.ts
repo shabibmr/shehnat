@@ -188,7 +188,7 @@ export function validatePortfolioContributions(holding:unknown,value:unknown,lim
 }
 
 // Every holdings query binds the authenticated party, never a request party id.
-const holdings = `SELECT l.id,l.status,v.name,v.id AS listing_version_id,
+const holdings = `SELECT l.id,l.status,v.name,v.id AS listing_version_id,v.funding_target_cents::text AS deal_amount_cents,
   coalesce(pr.derived_stage,0)::int AS stage,
   sum(c.amount_cents)::text AS contributed_cents,
   coalesce(sum(r.amount_cents),0)::text AS refunded_cents,
@@ -251,7 +251,7 @@ export function registerInvestorRead(app: FastifyInstance, pool: Pool, verify: V
     // Summary, page and change fingerprint come from a single statement snapshot.
     const limit=Number(req.query.limit??100),offset=Number(req.query.offset??0);
     const result=await pool.query(`WITH own AS MATERIALIZED (${holdings+group}),
-      page AS (SELECT h.id,h.status,h.name,h.listing_version_id,h.stage,h.contributed_cents,h.refunded_cents,h.contribution_count,h.last_contribution_at
+      page AS (SELECT h.id,h.status,h.name,h.listing_version_id,h.deal_amount_cents,h.stage,h.contributed_cents,h.refunded_cents,h.contribution_count,h.last_contribution_at
         FROM own h ORDER BY h.last_contribution_at DESC,h.id DESC,h.listing_version_id DESC OFFSET $2 LIMIT $3)
       SELECT coalesce((SELECT jsonb_agg(to_jsonb(p) ORDER BY p.last_contribution_at DESC,p.id DESC,p.listing_version_id DESC) FROM page p),'[]'::jsonb) items,
         (SELECT jsonb_build_object(

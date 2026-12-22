@@ -44,6 +44,7 @@ Map<String, dynamic> holdingFixture() => {
   'stage': 0,
   'contributed_cents': '5000',
   'refunded_cents': '0',
+  'deal_amount_cents': '250000',
   'contribution_count': 1,
   'last_contribution_at': '2026-12-10T10:00:00.000Z',
   'contributions': [
