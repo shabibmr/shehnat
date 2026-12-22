@@ -64,7 +64,7 @@ PR #204 delivered the amount on the older screens and a backend quantity reader 
     per-shipment quantity panel on the detail screen.
   - Loading, error and "no quantities recorded" states. Cleared on sign-out like other reads.
   - Verify: repository and widget tests, including mixed units and six decimal places.
-- [ ] **Task 6: Review and holding screens** (S), after 5
+- [x] **Task 6: Review and holding screens** (S), after 5
   - Review: fetch without `versionId` (a non-holder has no holding) and block confirmation if the
     returned version differs from the reviewed `approvedVersionId`, or if the fetch fails.
   - Holding: fetch with the holding's `versionId`.

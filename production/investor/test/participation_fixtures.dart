@@ -108,7 +108,9 @@ class InvestorFixture {
   Map<String, dynamic>? portfolioSummary;
   Map<String, dynamic>? progressScheduleFields;
   int quantitiesStatus = 200;
-  String quantitiesVersionId = 'version-1';
+  /// Overrides the version the quantity route answers with.
+  String? quantitiesVersionId;
+  final quantityRequests = <String?>[];
   List<Map<String, dynamic>> quantityShipments = [];
   bool topUpFailure = false;
   bool bankOptionsFailure = false;
@@ -603,6 +605,7 @@ class InvestorFixture {
               : emptyReturnsSnapshot,
         };
       } else if (path == '/api/v1/listings/$fixtureListingId/quantities') {
+        quantityRequests.add(r.url.queryParameters['versionId']);
         if (quantitiesStatus != 200) {
           return http.Response(
             jsonEncode({'code': 'quantities_unavailable'}),
@@ -611,7 +614,10 @@ class InvestorFixture {
         }
         body = {
           'listingId': fixtureListingId,
-          'listingVersionId': quantitiesVersionId,
+          'listingVersionId':
+              quantitiesVersionId ??
+              r.url.queryParameters['versionId'] ??
+              'version-1',
           'currency': 'USD',
           'dealAmountCents': '100000',
           'shipments': quantityShipments,

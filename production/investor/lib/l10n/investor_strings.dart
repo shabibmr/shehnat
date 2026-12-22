@@ -1239,6 +1239,8 @@ class InvestorStrings {
       'Product category reference · $a';
   String get shipmentQuantities => 'Shipment quantities';
   String shipmentNumber(String a) => 'Shipment $a';
+  String get quantitiesDoNotMatchTerms =>
+      'These quantities are for a different version of the terms. Refresh before confirming.';
   String get noQuantitiesRecorded => 'No quantities recorded.';
   String get noQuantitiesRecordedForThisShipment =>
       'No quantities recorded for this shipment.';

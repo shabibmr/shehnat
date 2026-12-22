@@ -1,9 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/participation/data.dart';
+import 'package:shehnat_ui/shehnat_ui.dart';
 
 import 'participation_fixtures.dart';
-import 'participation_test.dart' show start, reveal;
+import 'participation_test.dart' show start, review, reveal;
 
 const mixed = [
   {
@@ -34,7 +35,9 @@ void main() {
 
   test('rejects another version than the one requested', () async {
     expect(
-      repository(InvestorFixture()).quantities(
+      repository(
+        InvestorFixture()..quantitiesVersionId = 'version-1',
+      ).quantities(
         fixtureListingId,
         versionId: 'version-2',
       ),
@@ -101,5 +104,67 @@ void main() {
     await reveal(tester, find.text('Shipment quantities'));
     expect(find.text('Unable to load'), findsOneWidget);
     expect(find.text('No quantities recorded.'), findsNothing);
+  });
+
+  ShehnatButton confirmButton(WidgetTester tester) => tester.widget(
+    find.widgetWithText(ShehnatButton, 'Confirm contribution'),
+  );
+
+  testWidgets('review shows the quantities of the reviewed version', (
+    tester,
+  ) async {
+    final fixture = InvestorFixture()..quantityShipments = mixed;
+    final router = await start(tester, fixture);
+    await review(tester, router);
+    expect(
+      find.text('12.500001 MT', skipOffstage: false),
+      findsOneWidget,
+    );
+    await reveal(tester, find.text('Confirm contribution'));
+    expect(confirmButton(tester).onPressed, isNotNull);
+    expect(fixture.quantityRequests, [null]);
+  });
+
+  testWidgets('review blocks confirmation on another version', (tester) async {
+    final router = await start(
+      tester,
+      InvestorFixture()
+        ..quantityShipments = mixed
+        ..quantitiesVersionId = 'version-2',
+    );
+    await review(tester, router);
+    expect(find.text('12.500001 MT', skipOffstage: false), findsNothing);
+    expect(
+      find.textContaining('different version', skipOffstage: false),
+      findsOneWidget,
+    );
+    await reveal(tester, find.text('Confirm contribution'));
+    expect(confirmButton(tester).onPressed, isNull);
+  });
+
+  testWidgets('review blocks confirmation when quantities fail to load', (
+    tester,
+  ) async {
+    final router = await start(
+      tester,
+      InvestorFixture()..quantitiesStatus = 503,
+    );
+    await review(tester, router);
+    await reveal(tester, find.text('Confirm contribution'));
+    expect(confirmButton(tester).onPressed, isNull);
+  });
+
+  testWidgets('holding reads the quantities of the version held', (
+    tester,
+  ) async {
+    final fixture = InvestorFixture()
+      ..quantityShipments = mixed
+      ..participationListingOverrides = {'approved_version_id': 'version-2'};
+    final router = await start(tester, fixture);
+    fixture.quantityRequests.clear();
+    router.go('/portfolio/$fixtureListingId');
+    await tester.pumpAndSettle();
+    await reveal(tester, find.text('12.500001 MT'));
+    expect(fixture.quantityRequests, ['version-1']);
   });
 }
