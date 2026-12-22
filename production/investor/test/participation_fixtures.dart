@@ -107,6 +107,9 @@ class InvestorFixture {
   bool portfolioHasMore = false;
   Map<String, dynamic>? portfolioSummary;
   Map<String, dynamic>? progressScheduleFields;
+  int quantitiesStatus = 200;
+  String quantitiesVersionId = 'version-1';
+  List<Map<String, dynamic>> quantityShipments = [];
   bool topUpFailure = false;
   bool bankOptionsFailure = false;
   bool bankOptionsHasMore = false;
@@ -598,6 +601,20 @@ class InvestorFixture {
           'snapshot': statementJourney
               ? statementReturnsSnapshot
               : emptyReturnsSnapshot,
+        };
+      } else if (path == '/api/v1/listings/$fixtureListingId/quantities') {
+        if (quantitiesStatus != 200) {
+          return http.Response(
+            jsonEncode({'code': 'quantities_unavailable'}),
+            quantitiesStatus,
+          );
+        }
+        body = {
+          'listingId': fixtureListingId,
+          'listingVersionId': quantitiesVersionId,
+          'currency': 'USD',
+          'dealAmountCents': '100000',
+          'shipments': quantityShipments,
         };
       } else if (path == '/api/v1/listings/$fixtureListingId/progress') {
         body = {

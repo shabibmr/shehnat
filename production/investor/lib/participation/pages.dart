@@ -889,6 +889,7 @@ class _ShipmentDetailBody extends StatelessWidget {
                   scope.listing(listingId).add(const ReadRequested());
                   scope.fundingAllocation(listingId).add(const ReadRequested());
                   scope.progress(listingId).add(const ReadRequested());
+                  scope.quantities(listingId).add(const ReadRequested());
                 },
                 icon: const Icon(Icons.refresh),
               ),
@@ -1041,6 +1042,8 @@ class _ShipmentDetailBody extends StatelessWidget {
           ),
         ],
         _gap,
+        _ShipmentQuantitiesPanel(listingId: listingId),
+        _gap,
         _CurrentOpportunityPlan(listingId: listingId),
         _gap,
         ShehnatCallout(
@@ -1144,6 +1147,37 @@ class _OpportunityOverview extends StatelessWidget {
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ShipmentQuantitiesPanel extends StatelessWidget {
+  const _ShipmentQuantitiesPanel({required this.listingId});
+  final String listingId;
+
+  @override
+  Widget build(BuildContext context) {
+    final copy = InvestorStrings.of(context);
+    return InvestorCompactPanel(
+      title: copy.shipmentQuantities,
+      child: InvestorReadView(
+        bloc: context.watch<FinancialScope>().quantities(listingId),
+        builder: (quantities) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (quantities.shipments.isEmpty) Text(copy.noQuantitiesRecorded),
+            for (final shipment in quantities.shipments) ...[
+              ShehnatSectionHeader(
+                title: copy.shipmentNumber('${shipment.number}'),
+              ),
+              if (shipment.items.isEmpty)
+                Text(copy.noQuantitiesRecordedForThisShipment),
+              for (final item in shipment.items)
+                Text('${item.quantity} ${item.unit}'),
+            ],
+          ],
         ),
       ),
     );

@@ -518,6 +518,35 @@ class ListingProgress {
   final List<ShipmentProgress> shipments;
 }
 
+class ShipmentItemQuantity {
+  ShipmentItemQuantity.fromJson(Map<String, dynamic> json)
+    : quantity = reqDecimal(json, 'quantity'),
+      unit = reqString(json, 'unit');
+  /// Exactly as recorded. Units differ between items, so these are never summed.
+  final String quantity, unit;
+}
+
+class ShipmentQuantity {
+  ShipmentQuantity.fromJson(Map<String, dynamic> json)
+    : number = reqInt(json, 'number'),
+      items = List.unmodifiable(
+        reqItems(json, ShipmentItemQuantity.fromJson),
+      );
+  final int number;
+  final List<ShipmentItemQuantity> items;
+}
+
+class ListingQuantities {
+  ListingQuantities.fromJson(Map<String, dynamic> json)
+    : listingId = reqString(json, 'listingId'),
+      versionId = reqString(json, 'listingVersionId'),
+      shipments = List.unmodifiable(
+        reqItems({'items': json['shipments']}, ShipmentQuantity.fromJson),
+      );
+  final String listingId, versionId;
+  final List<ShipmentQuantity> shipments;
+}
+
 class PostedReturn {
   PostedReturn.fromJson(Map<String, dynamic> json)
     : id = reqString(json, 'allocation_id'),
@@ -834,6 +863,17 @@ final class InvestorReadRepository {
   Future<ListingProgress> progress(String id, {String? versionId}) async {
     final result = ListingProgress.fromJson(
       await _api.progress(id, versionId: versionId),
+    );
+    if (result.listingId != id ||
+        (versionId != null && result.versionId != versionId)) {
+      throw ApiException(409, 'portfolio_version_conflict');
+    }
+    return result;
+  }
+
+  Future<ListingQuantities> quantities(String id, {String? versionId}) async {
+    final result = ListingQuantities.fromJson(
+      await _api.quantities(id, versionId: versionId),
     );
     if (result.listingId != id ||
         (versionId != null && result.versionId != versionId)) {

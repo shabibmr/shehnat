@@ -240,6 +240,10 @@ class InvestorApi {
       _client.getJson(
         _pagePath('/api/v1/listings/$id/progress', 0, versionId: versionId),
       );
+  Future<Map<String, dynamic>> quantities(String id, {String? versionId}) =>
+      _client.getJson(
+        _pagePath('/api/v1/listings/$id/quantities', 0, versionId: versionId),
+      );
   Future<Map<String, dynamic>> postedReturns({
     int offset = 0,
     String? snapshot,

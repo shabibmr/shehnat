@@ -59,7 +59,7 @@ PR #204 delivered the amount on the older screens and a backend quantity reader 
     `npm run gen:api`.
   - Verify: HTTP tests for eligible non-holder, contributor, owned old version, non-owner and
     wrong version, on PostgreSQL 17 and 18 with the restricted login; `gen:api:check` passes.
-- [ ] **Task 5: App data and detail screen** (M), after 4
+- [x] **Task 5: App data and detail screen** (M), after 4
   - Endpoint entry, API call, model that rejects a mismatched listing or version, and a
     per-shipment quantity panel on the detail screen.
   - Loading, error and "no quantities recorded" states. Cleared on sign-out like other reads.
@@ -71,6 +71,7 @@ PR #204 delivered the amount on the older screens and a backend quantity reader 
   - Verify: widget tests for match, mismatch, failure and an older holding.
 - [ ] **Task 7: Demo account** (S), after 5
   - `demo_backend` serves quantities from each demo deal's existing lot count and tonnes per lot.
+    (Done with Task 5, which could not pass the demo tests without it.)
   - Legacy `Demo/frontend` keeps #204's amount lines and gets the same label as the app.
   - Verify: demo backend and widget tests; demo isolation test still passes.
 

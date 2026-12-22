@@ -31,6 +31,7 @@ void main() {
       'portfolio': () => api.portfolio(),
       'holding': () => api.holding(_id),
       'progress': () => api.progress(_id),
+      'quantities': () => api.quantities(_id),
       'postedReturns': () => api.postedReturns(),
       'postedReturnsSummary': () => api.postedReturnsSummary(),
       'countries': () => api.countries(),

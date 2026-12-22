@@ -1237,6 +1237,11 @@ class InvestorStrings {
       'Broker deposit requirement waived';
   String productCategoryReference(String a) =>
       'Product category reference · $a';
+  String get shipmentQuantities => 'Shipment quantities';
+  String shipmentNumber(String a) => 'Shipment $a';
+  String get noQuantitiesRecorded => 'No quantities recorded.';
+  String get noQuantitiesRecordedForThisShipment =>
+      'No quantities recorded for this shipment.';
   String get currentOperationalShipmentPlan =>
       'Current operational shipment plan';
   String currentOperationalStage(String a) => 'Current operational stage · $a';

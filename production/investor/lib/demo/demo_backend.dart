@@ -119,6 +119,7 @@ class DemoBackend extends http.BaseClient {
     ['listings', final id] => _detail(e, e.deal(id)),
     ['listings', final id, 'funding'] => _funding(e, e.deal(id)),
     ['listings', final id, 'progress'] => _progress(e, e.deal(id)),
+    ['listings', final id, 'quantities'] => _quantities(e.deal(id)),
     ['me', 'portfolio'] => _portfolio(e, q),
     ['me', 'portfolio', final id] => _holding(e, e.deal(id), q),
     ['me', 'returns'] => _returns(e, q),
@@ -312,6 +313,25 @@ class DemoBackend extends http.BaseClient {
     'remaining_cents': '${e.remaining(d)}',
     'manager_deposit_cents': '${e.managerCapital(d)}',
     'deposit_waived': false,
+  };
+
+  Json _quantities(Json d) => <String, dynamic>{
+    'listingId': d['id'],
+    'listingVersionId': d['versionId'],
+    'currency': 'USD',
+    'dealAmountCents': '${d['target']}',
+    'shipments': [
+      {
+        'number': 1,
+        'items': [
+          {
+            'quantity':
+                '${(d['demoLotCount'] as int) * (d['demoTonnesPerLot'] as int)}',
+            'unit': 'MT',
+          },
+        ],
+      },
+    ],
   };
 
   Json _progress(DemoEngine e, Json d) {
