@@ -84,6 +84,18 @@ PR #204 delivered the amount on the older screens and a backend quantity reader 
   - Proposal to put to B01: one request for up to 100 (listing, version) pairs, with the same
     authorization per pair and short per-item totals by shipment.
   - Verify: design agreed on the PR before any code.
+  - **Design (proposed, not yet agreed):**
+    - `POST /api/v1/listings/quantities`, a read with a body so 100 pairs fit. Body:
+      `items`, 1 to 100 of `{listingId, versionId?}`. Without `versionId` it means the current
+      approved version, as the single route does.
+    - Response: `items` of `{listingId, listingVersionId, lines, moreLines}`. `lines` holds the
+      first three items in shipment then item order, each `{quantity, unit}`; `moreLines` counts
+      the rest. Nothing is added together.
+    - One read-only repeatable-read snapshot. Each pair goes through the same authorizer as the
+      single route, under a savepoint so a refused pair is left out without ending the read.
+      Refused and unknown pairs look the same: absent.
+    - `no-store`, closed schema, customers only. An invalid stored record is left out, not guessed.
+    - Cards and portfolio send one request per page and show nothing for an absent pair.
 - [ ] **Task 9: Batched read, cards and portfolio** (L, split once Task 8 is agreed), after 8
   - Verify: one request per page of cards; a pair the investor may not see returns nothing for
     that pair; pagination tests pass.
