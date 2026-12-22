@@ -1200,8 +1200,13 @@ class _QuantityLines extends StatelessWidget {
       children: [
         if (quantities.shipments.isEmpty) Text(copy.noQuantitiesRecorded),
         for (final shipment in quantities.shipments) ...[
-          ShehnatSectionHeader(
-            title: copy.shipmentNumber('${shipment.number}'),
+          const SizedBox(height: ShehnatSpace.space1),
+          Semantics(
+            header: true,
+            child: Text(
+              copy.shipmentNumber('${shipment.number}'),
+              style: Theme.of(context).textTheme.labelLarge,
+            ),
           ),
           if (shipment.items.isEmpty)
             Text(copy.noQuantitiesRecordedForThisShipment),
