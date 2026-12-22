@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart' show ValueKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/participation/data.dart';
@@ -195,13 +196,20 @@ void main() {
   testWidgets('portfolio card asks for the version held', (tester) async {
     final fixture = InvestorFixture()..quantityShipments = mixed;
     final router = await start(tester, fixture);
-    fixture.summaryRequests.clear();
     router.go('/portfolio');
     await tester.pumpAndSettle();
     await reveal(tester, find.text(cardLine));
-    expect(fixture.summaryRequests.single, [
-      {'listingId': fixtureListingId, 'versionId': 'version-1'},
-    ]);
+    // Home holds the same one holding, so the two share one read.
+    expect(
+      fixture.summaryRequests.where(
+        (asked) => (asked.single! as Map).containsKey('versionId'),
+      ),
+      [
+        [
+          {'listingId': fixtureListingId, 'versionId': 'version-1'},
+        ],
+      ],
+    );
   });
 
   testWidgets('a card left out by the server shows no quantity line', (
@@ -218,5 +226,24 @@ void main() {
     await reveal(tester, find.text('View contribution'));
     expect(find.text(cardLine), findsNothing);
     expect(find.text('No quantities recorded.'), findsNothing);
+  });
+
+  testWidgets('home holding list shows deal amount and quantities', (
+    tester,
+  ) async {
+    await start(tester, InvestorFixture()..quantityShipments = mixed);
+    final row = find.byKey(
+      const ValueKey('dashboard-operational-$fixtureListingId'),
+    );
+    await reveal(tester, row);
+    for (final line in [
+      'Deal Amount (total planned trade cost) · USD 2500.00',
+      cardLine,
+    ]) {
+      expect(
+        find.descendant(of: row, matching: find.text(line)),
+        findsOneWidget,
+      );
+    }
   });
 }

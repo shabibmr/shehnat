@@ -378,6 +378,20 @@ class HomePage extends StatelessWidget {
                                 subtitle: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
+                                    if (holding.dealAmountCents
+                                        case final amount?)
+                                      Text(
+                                        copy.dealAmountUsd(
+                                          usdAmountFromCents(amount),
+                                        ),
+                                      ),
+                                    CardQuantities([
+                                      for (final card in active)
+                                        (
+                                          listingId: card.id,
+                                          versionId: card.versionId,
+                                        ),
+                                    ], active.indexOf(holding)),
                                     _StageDots(stage: progress.stage),
                                     Text(copy.homeStage(progress.stage)),
                                     Text(
