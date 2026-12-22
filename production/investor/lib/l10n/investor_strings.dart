@@ -787,6 +787,8 @@ class InvestorStrings {
   String get yourAccountCurrentlyHasA =>
       'Your account currently has a withdrawal restriction. Contact support for details.';
   String get fundingTarget => 'Funding target';
+  String get dealAmount => 'Deal Amount (total planned trade cost)';
+  String dealAmountUsd(String value) => 'Deal Amount (total planned trade cost) · USD $value';
   String get startingInvestor => 'Starting Investor';
   String get investorCouldNotStartCheck =>
       'Investor could not start. Check your connection and try again.';
@@ -1235,6 +1237,14 @@ class InvestorStrings {
       'Broker deposit requirement waived';
   String productCategoryReference(String a) =>
       'Product category reference · $a';
+  String get shipmentQuantities => 'Shipment quantities';
+  String shipmentNumber(String a) => 'Shipment $a';
+  String get quantitiesDoNotMatchTerms =>
+      'These quantities are for a different version of the terms. Refresh before confirming.';
+  String moreQuantities(int n) => '+$n more';
+  String get noQuantitiesRecorded => 'No quantities recorded.';
+  String get noQuantitiesRecordedForThisShipment =>
+      'No quantities recorded for this shipment.';
   String get currentOperationalShipmentPlan =>
       'Current operational shipment plan';
   String currentOperationalStage(String a) => 'Current operational stage · $a';

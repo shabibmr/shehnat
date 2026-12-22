@@ -74,6 +74,9 @@ class Holding {
     : id = reqString(json, 'id'),
       name = reqString(json, 'name'),
       versionId = optString(json, 'listing_version_id'),
+      dealAmountCents = optString(json, 'deal_amount_cents') == null
+          ? null
+          : reqCents(json, 'deal_amount_cents'),
       status = reqString(json, 'status'),
       contributedCents = reqCents(json, 'contributed_cents'),
       refundedCents = reqCents(json, 'refunded_cents'),
@@ -97,6 +100,9 @@ class Holding {
       lastContributionAt;
   final int count, stage;
   final String? versionId;
+
+  /// Total planned trade cost of the version held; null if not reported.
+  final String? dealAmountCents;
   (String, String?) get key => (id, versionId);
 }
 
@@ -502,11 +508,59 @@ class ListingProgress {
   /// Expected sale minus expected cost. The progress API records expected cost as the funding target.
   String get expectedMarginCents =>
       (BigInt.parse(expectedSaleCents) - BigInt.parse(expectedCostCents)).toString();
+  /// Approved planned cost for this exact listing/holding revision.
+  String get dealAmountCents => expectedCostCents;
+
   final String? versionId;
   final int stage;
   final int? originalCycleDays, effectiveCycleDays;
   final ListingSchedule? schedule;
   final List<ShipmentProgress> shipments;
+}
+
+class ShipmentItemQuantity {
+  ShipmentItemQuantity.fromJson(Map<String, dynamic> json)
+    : quantity = reqDecimal(json, 'quantity'),
+      unit = reqString(json, 'unit');
+  /// Exactly as recorded. Units differ between items, so these are never summed.
+  final String quantity, unit;
+}
+
+class ShipmentQuantity {
+  ShipmentQuantity.fromJson(Map<String, dynamic> json)
+    : number = reqInt(json, 'number'),
+      items = List.unmodifiable(
+        reqItems(json, ShipmentItemQuantity.fromJson),
+      );
+  final int number;
+  final List<ShipmentItemQuantity> items;
+}
+
+class ListingQuantities {
+  ListingQuantities.fromJson(Map<String, dynamic> json)
+    : listingId = reqString(json, 'listingId'),
+      versionId = reqString(json, 'listingVersionId'),
+      shipments = List.unmodifiable(
+        reqItems({'items': json['shipments']}, ShipmentQuantity.fromJson),
+      );
+  final String listingId, versionId;
+  final List<ShipmentQuantity> shipments;
+}
+
+/// A card's listing; without a version it means the current approved one.
+typedef QuantityPair = ({String listingId, String? versionId});
+
+class QuantitySummary {
+  QuantitySummary.fromJson(Map<String, dynamic> json)
+    : listingId = reqString(json, 'listingId'),
+      versionId = reqString(json, 'listingVersionId'),
+      lines = List.unmodifiable(
+        reqItems({'items': json['lines']}, ShipmentItemQuantity.fromJson),
+      ),
+      moreLines = reqInt(json, 'moreLines');
+  final String listingId, versionId;
+  final List<ShipmentItemQuantity> lines;
+  final int moreLines;
 }
 
 class PostedReturn {
@@ -831,6 +885,34 @@ final class InvestorReadRepository {
       throw ApiException(409, 'portfolio_version_conflict');
     }
     return result;
+  }
+
+  Future<ListingQuantities> quantities(String id, {String? versionId}) async {
+    final result = ListingQuantities.fromJson(
+      await _api.quantities(id, versionId: versionId),
+    );
+    if (result.listingId != id ||
+        (versionId != null && result.versionId != versionId)) {
+      throw ApiException(409, 'portfolio_version_conflict');
+    }
+    return result;
+  }
+
+  /// A pair the server left out has no entry.
+  Future<Map<QuantityPair, QuantitySummary>> quantitySummaries(
+    List<QuantityPair> pairs,
+  ) async {
+    final answers = reqItems(
+      await _api.quantitySummaries(pairs),
+      QuantitySummary.fromJson,
+    );
+    return {
+      for (final pair in pairs)
+        for (final answer in answers)
+          if (answer.listingId == pair.listingId &&
+              (pair.versionId == null || answer.versionId == pair.versionId))
+            pair: answer,
+    };
   }
 
   Future<PostedReturns> postedReturns({

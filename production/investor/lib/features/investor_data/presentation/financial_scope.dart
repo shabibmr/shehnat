@@ -50,6 +50,9 @@ final class FinancialScope {
   ReadBloc<PostedReturns>? _returns;
   ReadBloc<PostedReturnsSummary>? _returnsSummary;
   final _progress = <(String, String?), ReadBloc<ListingProgress>>{};
+  final _quantities = <(String, String?), ReadBloc<ListingQuantities>>{};
+  final _summaries =
+      <String, ReadBloc<Map<QuantityPair, QuantitySummary>>>{};
   final _details = <String, ReadBloc<ListingDetail>>{};
   final _funding = <String, ReadBloc<CurrentFundingAllocation>>{};
   final _holdings = <(String, String?), ReadBloc<HoldingData>>{};
@@ -132,6 +135,31 @@ final class FinancialScope {
     ), () => _start(() => _repository.progress(id, versionId: versionId)));
   }
 
+  ReadBloc<ListingQuantities> quantities(String id, {String? versionId}) {
+    _ensureOpen();
+    return _quantities.putIfAbsent((
+      id,
+      versionId,
+    ), () => _start(() => _repository.quantities(id, versionId: versionId)));
+  }
+
+  /// One read for a page of up to 100 cards.
+  ReadBloc<Map<QuantityPair, QuantitySummary>> quantitySummaries(
+    List<QuantityPair> page,
+  ) {
+    _ensureOpen();
+    return _summaries.putIfAbsent(
+      page.join(),
+      () => _start(() => _repository.quantitySummaries(page)),
+    );
+  }
+
+  void _refreshSummaries() {
+    for (final bloc in _summaries.values) {
+      bloc.add(const ReadRequested(silent: true));
+    }
+  }
+
   ReadBloc<ListingDetail> listing(String id) {
     _ensureOpen();
     return _details.putIfAbsent(
@@ -192,6 +220,9 @@ final class FinancialScope {
     for (final key in _progress.keys.where((key) => key.$1 == id).toList()) {
       unawaited(_progress.remove(key)!.close());
     }
+    for (final key in _quantities.keys.where((key) => key.$1 == id).toList()) {
+      unawaited(_quantities.remove(key)!.close());
+    }
     for (final key in _holdings.keys.where((key) => key.$1 == id).toList()) {
       unawaited(_holdings.remove(key)!.close());
     }
@@ -200,6 +231,7 @@ final class FinancialScope {
   void refreshDashboardReads() {
     _ensureOpen();
     _discovery?.add(const DiscoveryRefreshRequested());
+    _refreshSummaries();
     _recentWalletActivity?.add(const WalletStatementRefreshRequested());
     _unread?.add(const ReadRequested(silent: true));
     _activity?.add(const ReadRequested());
@@ -212,6 +244,7 @@ final class FinancialScope {
 
   void refreshPortfolioReads() {
     _ensureOpen();
+    _refreshSummaries();
     _portfolio?.add(const ReadRequested());
     _returns?.add(const ReadRequested());
     _returnsSummary?.add(const ReadRequested());
@@ -245,7 +278,8 @@ final class FinancialScope {
     for (final bloc in <ReadBloc<Object?>?>[
       _listings, _portfolio, _returns, _returnsSummary,
       ..._details.values, ..._funding.values, ..._progress.values,
-      ..._holdings.values, ..._participations.values,
+      ..._holdings.values, ..._participations.values, ..._quantities.values,
+      ..._summaries.values,
       if (account) ...[_wallet, _activity, _unread],
     ]) {
       bloc?.add(read);
@@ -293,6 +327,8 @@ final class FinancialScope {
       if (_returns != null) _returns!.close(),
       if (_returnsSummary != null) _returnsSummary!.close(),
       for (final bloc in _progress.values) bloc.close(),
+      for (final bloc in _quantities.values) bloc.close(),
+      for (final bloc in _summaries.values) bloc.close(),
       for (final bloc in _details.values) bloc.close(),
       for (final bloc in _funding.values) bloc.close(),
       for (final bloc in _holdings.values) bloc.close(),
@@ -314,5 +350,7 @@ final class FinancialScope {
     _returns = null;
     _returnsSummary = null;
     _progress.clear();
+    _quantities.clear();
+    _summaries.clear();
   }
 }

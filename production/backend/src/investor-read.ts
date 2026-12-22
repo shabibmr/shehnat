@@ -3,6 +3,7 @@ import type {FastifyInstance} from 'fastify';
 import type {Pool} from 'pg';
 import {actor, customer, ApiError, type Verify} from './auth.js';
 import {tx} from './db.js';
+import {invalidQuantityProjection,readInvestorShipmentQuantities,readInvestorQuantitySummaries,type QuantityPair} from './investor-shipment-quantities.js';
 
 const security = [{bearerAuth: []}];
 const params = {type: 'object', additionalProperties: false, required: ['id'], properties: {
@@ -15,6 +16,19 @@ type HoldingPage=Page&{versionId?:string};
 const holdingPagination={...pagination,properties:{...pagination.properties,versionId:params.properties.id}};
 const summaryQuery={type:'object',additionalProperties:false,properties:{snapshot:pagination.properties.snapshot}};
 const progressQuery={type:'object',additionalProperties:false,properties:{versionId:params.properties.id}};
+
+const text=(pattern:string)=>({type:'string',pattern});
+const closed=(properties:Record<string,unknown>)=>({type:'object',additionalProperties:false,required:Object.keys(properties),properties});
+const quantitiesResponse=closed({listingId:params.properties.id,listingVersionId:params.properties.id,
+  currency:{type:'string',enum:['USD']},dealAmountCents:text('^[1-9][0-9]{0,9}$'),
+  shipments:{type:'array',maxItems:20,items:closed({number:{type:'integer',minimum:1},
+    items:{type:'array',maxItems:100,items:closed({quantity:text('^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,6})?$'),unit:{type:'string',minLength:1,maxLength:40}})}})}});
+
+const quantityItem=closed({quantity:text('^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,6})?$'),unit:{type:'string',minLength:1,maxLength:40}});
+const summaryRequest={type:'object',additionalProperties:false,required:['items'],properties:{items:{type:'array',minItems:1,maxItems:100,
+  items:{type:'object',additionalProperties:false,required:['listingId'],properties:{listingId:params.properties.id,versionId:params.properties.id}}}}};
+const summaryResponse=closed({items:{type:'array',maxItems:100,items:closed({listingId:params.properties.id,listingVersionId:params.properties.id,
+  lines:{type:'array',maxItems:3,items:quantityItem},moreLines:{type:'integer',minimum:0}})}});
 
 // Content fingerprint, not an authorization token. Deterministic hashes over
 // actor-scoped rows detect changes between separate HTTP page requests.
@@ -188,7 +202,7 @@ export function validatePortfolioContributions(holding:unknown,value:unknown,lim
 }
 
 // Every holdings query binds the authenticated party, never a request party id.
-const holdings = `SELECT l.id,l.status,v.name,v.id AS listing_version_id,
+const holdings = `SELECT l.id,l.status,v.name,v.id AS listing_version_id,v.funding_target_cents::text AS deal_amount_cents,
   coalesce(pr.derived_stage,0)::int AS stage,
   sum(c.amount_cents)::text AS contributed_cents,
   coalesce(sum(r.amount_cents),0)::text AS refunded_cents,
@@ -251,7 +265,7 @@ export function registerInvestorRead(app: FastifyInstance, pool: Pool, verify: V
     // Summary, page and change fingerprint come from a single statement snapshot.
     const limit=Number(req.query.limit??100),offset=Number(req.query.offset??0);
     const result=await pool.query(`WITH own AS MATERIALIZED (${holdings+group}),
-      page AS (SELECT h.id,h.status,h.name,h.listing_version_id,h.stage,h.contributed_cents,h.refunded_cents,h.contribution_count,h.last_contribution_at
+      page AS (SELECT h.id,h.status,h.name,h.listing_version_id,h.deal_amount_cents,h.stage,h.contributed_cents,h.refunded_cents,h.contribution_count,h.last_contribution_at
         FROM own h ORDER BY h.last_contribution_at DESC,h.id DESC,h.listing_version_id DESC OFFSET $2 LIMIT $3)
       SELECT coalesce((SELECT jsonb_agg(to_jsonb(p) ORDER BY p.last_contribution_at DESC,p.id DESC,p.listing_version_id DESC) FROM page p),'[]'::jsonb) items,
         (SELECT jsonb_build_object(
@@ -301,6 +315,16 @@ export function registerInvestorRead(app: FastifyInstance, pool: Pool, verify: V
     const a=await actor(req,pool,verify);customer(a);reply.header('Cache-Control','no-store');
     const version=req.query.versionId;
     try{return (version===undefined?await pool.query('SELECT public.investor_listing_progress($1,$2) result',[a.id,req.params.id]):await pool.query('SELECT public.investor_holding_progress($1,$2,$3) result',[a.id,req.params.id,version])).rows[0].result}catch(e){const code=(e as {code?:string}).code;if(code==='P0002')throw new ApiError(404,'not_found');if(code==='42501')throw new ApiError(403,'forbidden');throw e}
+  });
+  app.get<{Params:{id:string};Querystring:{versionId?:string}}>('/api/v1/listings/:id/quantities',{schema:{security,params,querystring:progressQuery,response:{200:quantitiesResponse}}},async(req,reply)=>{
+    const a=await actor(req,pool,verify);customer(a);reply.header('Cache-Control','no-store');
+    try{return await readInvestorShipmentQuantities(pool,a.id,req.params.id,req.query.versionId)}
+    catch(e){if(e instanceof Error&&e.message===invalidQuantityProjection)throw new ApiError(503,'quantities_unavailable');throw e}
+  });
+  // A read with a body, so a page of up to 100 cards fits in one request.
+  app.post<{Body:{items:QuantityPair[]}}>('/api/v1/listings/quantities',{schema:{security,body:summaryRequest,response:{200:summaryResponse}}},async(req,reply)=>{
+    const a=await actor(req,pool,verify);customer(a);reply.header('Cache-Control','no-store');
+    return readInvestorQuantitySummaries(pool,a.id,req.body.items);
   });
   app.get<{Querystring:{snapshot?:string}}>('/api/v1/me/returns/summary',{schema:{security,querystring:summaryQuery}},async(req,reply)=>{
     const a=await actor(req,pool,verify);customer(a);reply.header('Cache-Control','no-store');

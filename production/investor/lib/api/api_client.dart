@@ -240,6 +240,19 @@ class InvestorApi {
       _client.getJson(
         _pagePath('/api/v1/listings/$id/progress', 0, versionId: versionId),
       );
+  Future<Map<String, dynamic>> quantities(String id, {String? versionId}) =>
+      _client.getJson(
+        _pagePath('/api/v1/listings/$id/quantities', 0, versionId: versionId),
+      );
+  /// A read: the body lets one request cover a page of cards.
+  Future<Map<String, dynamic>> quantitySummaries(
+    List<({String listingId, String? versionId})> pairs,
+  ) => _client.sendJson('POST', '/api/v1/listings/quantities', {
+    'items': [
+      for (final pair in pairs)
+        {'listingId': pair.listingId, 'versionId': ?pair.versionId},
+    ],
+  });
   Future<Map<String, dynamic>> postedReturns({
     int offset = 0,
     String? snapshot,

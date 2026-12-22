@@ -44,6 +44,7 @@ Map<String, dynamic> holdingFixture() => {
   'stage': 0,
   'contributed_cents': '5000',
   'refunded_cents': '0',
+  'deal_amount_cents': '250000',
   'contribution_count': 1,
   'last_contribution_at': '2026-12-10T10:00:00.000Z',
   'contributions': [
@@ -106,6 +107,12 @@ class InvestorFixture {
   bool portfolioHasMore = false;
   Map<String, dynamic>? portfolioSummary;
   Map<String, dynamic>? progressScheduleFields;
+  int quantitiesStatus = 200;
+  /// Overrides the version the quantity route answers with.
+  String? quantitiesVersionId;
+  final quantityRequests = <String?>[];
+  final summaryRequests = <List<Object?>>[];
+  List<Map<String, dynamic>> quantityShipments = [];
   bool topUpFailure = false;
   bool bankOptionsFailure = false;
   bool bankOptionsHasMore = false;
@@ -597,6 +604,40 @@ class InvestorFixture {
           'snapshot': statementJourney
               ? statementReturnsSnapshot
               : emptyReturnsSnapshot,
+        };
+      } else if (path == '/api/v1/listings/quantities') {
+        final asked = (jsonDecode(r.body) as Map)['items'] as List;
+        summaryRequests.add(asked);
+        final all = [for (final s in quantityShipments) ...s['items'] as List];
+        body = {
+          'items': [
+            for (final item in asked)
+              {
+                'listingId': (item as Map)['listingId'],
+                'listingVersionId':
+                    quantitiesVersionId ?? item['versionId'] ?? 'version-1',
+                'lines': all.take(3).toList(),
+                'moreLines': all.length > 3 ? all.length - 3 : 0,
+              },
+          ],
+        };
+      } else if (path == '/api/v1/listings/$fixtureListingId/quantities') {
+        quantityRequests.add(r.url.queryParameters['versionId']);
+        if (quantitiesStatus != 200) {
+          return http.Response(
+            jsonEncode({'code': 'quantities_unavailable'}),
+            quantitiesStatus,
+          );
+        }
+        body = {
+          'listingId': fixtureListingId,
+          'listingVersionId':
+              quantitiesVersionId ??
+              r.url.queryParameters['versionId'] ??
+              'version-1',
+          'currency': 'USD',
+          'dealAmountCents': '100000',
+          'shipments': quantityShipments,
         };
       } else if (path == '/api/v1/listings/$fixtureListingId/progress') {
         body = {

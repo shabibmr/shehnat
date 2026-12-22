@@ -15,3 +15,7 @@ Investors used to be shown less than the Manager: no Manager deposit, expected p
 
 - This reverses the "investor privacy" rule enforced by `listings.view` and described in `CLAUDE.md` and `PROJECT_CONTEXT.md`. Those stay as they are until the code changes.
 - It amends ADR 0001, which kept the Shareholder relationship hidden from Investors.
+
+## Owner clarification — 2026-12-17
+
+Any intervening target-only rule hiding total Deal Amount or shipment quantities is superseded. Investors must see the authoritative Deal Amount, shipment quantity and unit, and investment target separately. Existing financial rules, authorization, private documents and anonymisation remain unchanged. See [Investor policy decision](../../production/investor/docs/POLICY_DECISIONS.md). The historical rationale above is retained; implementation acceptance remains pending.

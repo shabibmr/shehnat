@@ -45,10 +45,16 @@ class DemoBackend extends http.BaseClient {
       final body = bytes.isEmpty
           ? <String, dynamic>{}
           : jsonDecode(utf8.decode(bytes)) as Json;
+      // Sent as POST for its body, but it changes nothing.
+      final read =
+          request.method == 'GET' ||
+          request.url.path.endsWith('/listings/quantities');
       final result = request.method == 'GET'
           ? _get(e, path, query)
+          : read
+          ? _summaries(e, body)
           : _command(e, path, body, request.headers['Idempotency-Key']);
-      if (request.method != 'GET') onCommand?.call();
+      if (!read) onCommand?.call();
       return _reply(200, utf8.encode(jsonEncode(result)));
     } on DemoError catch (error) {
       return _reply(
@@ -119,6 +125,7 @@ class DemoBackend extends http.BaseClient {
     ['listings', final id] => _detail(e, e.deal(id)),
     ['listings', final id, 'funding'] => _funding(e, e.deal(id)),
     ['listings', final id, 'progress'] => _progress(e, e.deal(id)),
+    ['listings', final id, 'quantities'] => _quantities(e.deal(id)),
     ['me', 'portfolio'] => _portfolio(e, q),
     ['me', 'portfolio', final id] => _holding(e, e.deal(id), q),
     ['me', 'returns'] => _returns(e, q),
@@ -314,6 +321,37 @@ class DemoBackend extends http.BaseClient {
     'deposit_waived': false,
   };
 
+  Json _quantities(Json d) => <String, dynamic>{
+    'listingId': d['id'],
+    'listingVersionId': d['versionId'],
+    'currency': 'USD',
+    'dealAmountCents': '${d['target']}',
+    'shipments': [
+      {
+        'number': 1,
+        'items': [
+          {
+            'quantity':
+                '${(d['demoLotCount'] as int) * (d['demoTonnesPerLot'] as int)}',
+            'unit': 'MT',
+          },
+        ],
+      },
+    ],
+  };
+
+  /// Unknown listings are left out, as the server leaves out refused ones.
+  Json _summaries(DemoEngine e, Json body) => _items([
+    for (final item in (body['items'] as List).cast<Json>())
+      for (final d in e.deals.where((d) => d['id'] == item['listingId']))
+        {
+          'listingId': d['id'],
+          'listingVersionId': d['versionId'],
+          'lines': (_quantities(d)['shipments'] as List).first['items'],
+          'moreLines': 0,
+        },
+  ]);
+
   Json _progress(DemoEngine e, Json d) {
     final stage = d['stage'] as int;
     final sold = stage >= 5;
@@ -373,6 +411,7 @@ class DemoBackend extends http.BaseClient {
       'id': d['id'],
       'name': d['name'],
       'listing_version_id': d['versionId'],
+      'deal_amount_cents': '${d['target']}',
       'status': d['status'],
       'contributed_cents': '${e.mine(d)}',
       'refunded_cents': '0',

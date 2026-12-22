@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/widgets/card_quantities.dart';
 import 'package:shehnat_investor/widgets/opportunity_card.dart';
 import 'package:shehnat_investor/widgets/kyc_required.dart';
 import 'package:shehnat_investor/widgets/investor_art_panel.dart';
@@ -60,7 +61,7 @@ import 'package:shehnat_investor/features/wallet_statement/presentation/wallet_s
 import 'submission.dart';
 import 'data.dart'
     show ShipmentCollection, PortfolioData, ParticipationContext, ListingDetail,
-        CurrentFundingAllocation;
+        CurrentFundingAllocation, HoldingData, ListingQuantities;
 
 String _amount(String cents) => usdAmountFromCents(cents);
 const _gap = SizedBox(height: 12);
@@ -377,6 +378,20 @@ class HomePage extends StatelessWidget {
                                 subtitle: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
+                                    if (holding.dealAmountCents
+                                        case final amount?)
+                                      Text(
+                                        copy.dealAmountUsd(
+                                          usdAmountFromCents(amount),
+                                        ),
+                                      ),
+                                    CardQuantities([
+                                      for (final card in active)
+                                        (
+                                          listingId: card.id,
+                                          versionId: card.versionId,
+                                        ),
+                                    ], active.indexOf(holding)),
                                     _StageDots(stage: progress.stage),
                                     Text(copy.homeStage(progress.stage)),
                                     Text(
@@ -435,12 +450,19 @@ class HomePage extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       spacing: 12,
                       children: [
-                        for (final item in items.take(3))
+                        for (final (index, item) in items.take(3).indexed)
                           SizedBox(
                             width: 272,
                             child: DetailReadLease(
                               listingId: item.id,
-                              child: OpportunityCard(item, compact: true),
+                              child: OpportunityCard(
+                                item,
+                                compact: true,
+                                quantities: CardQuantities([
+                                  for (final card in items.take(3))
+                                    (listingId: card.id, versionId: null),
+                                ], index),
+                              ),
                             ),
                           ),
                       ],
@@ -763,12 +785,16 @@ class _DiscoveryViewState extends State<_DiscoveryView> {
                     spacing: ShehnatSpace.space2,
                     runSpacing: ShehnatSpace.space1,
                     children: [
-                      for (final item in data.listings)
+                      for (final (index, item) in data.listings.indexed)
                         SizedBox(
                           key: ValueKey(item.id),
                           width: width,
                           child: OpportunityCard(
                             item,
+                            quantities: CardQuantities([
+                              for (final card in data.listings)
+                                (listingId: card.id, versionId: null),
+                            ], index),
                             categoryName:
                                 data.options.categories[item.categoryId],
                             origin:
@@ -889,6 +915,7 @@ class _ShipmentDetailBody extends StatelessWidget {
                   scope.listing(listingId).add(const ReadRequested());
                   scope.fundingAllocation(listingId).add(const ReadRequested());
                   scope.progress(listingId).add(const ReadRequested());
+                  scope.quantities(listingId).add(const ReadRequested());
                 },
                 icon: const Icon(Icons.refresh),
               ),
@@ -1031,6 +1058,8 @@ class _ShipmentDetailBody extends StatelessWidget {
             ],
           ),
         ),
+        _gap,
+        _ShipmentQuantitiesPanel(listingId: listingId),
         if (ShipmentDetailPage._open(d)) ...[
           _gap,
           InvestorReadView(
@@ -1115,6 +1144,11 @@ class _OpportunityOverview extends StatelessWidget {
                     maxColumns: 4,
                     items: [
                       ShehnatDisplayValue(
+                        copy.dealAmount,
+                        usdFromCents(d.listing.dealAmountCents),
+                        numeric: true,
+                      ),
+                      ShehnatDisplayValue(
                         copy.overviewRemaining,
                         usdFromCents(d.remainingCents),
                         numeric: true,
@@ -1141,6 +1175,59 @@ class _OpportunityOverview extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _ShipmentQuantitiesPanel extends StatelessWidget {
+  const _ShipmentQuantitiesPanel({required this.listingId, this.versionId});
+  final String listingId;
+  final String? versionId;
+
+  @override
+  Widget build(BuildContext context) {
+    final copy = InvestorStrings.of(context);
+    return InvestorCompactPanel(
+      title: copy.shipmentQuantities,
+      child: InvestorReadView(
+        quietForKyc: versionId != null,
+        bloc: context.watch<FinancialScope>().quantities(
+          listingId,
+          versionId: versionId,
+        ),
+        builder: _QuantityLines.new,
+      ),
+    );
+  }
+}
+
+/// One line per item. Units differ, so quantities are never totalled.
+class _QuantityLines extends StatelessWidget {
+  const _QuantityLines(this.quantities);
+  final ListingQuantities quantities;
+
+  @override
+  Widget build(BuildContext context) {
+    final copy = InvestorStrings.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (quantities.shipments.isEmpty) Text(copy.noQuantitiesRecorded),
+        for (final shipment in quantities.shipments) ...[
+          const SizedBox(height: ShehnatSpace.space1),
+          Semantics(
+            header: true,
+            child: Text(
+              copy.shipmentNumber('${shipment.number}'),
+              style: Theme.of(context).textTheme.labelLarge,
+            ),
+          ),
+          if (shipment.items.isEmpty)
+            Text(copy.noQuantitiesRecordedForThisShipment),
+          for (final item in shipment.items)
+            Text('${shownQuantity(item.quantity)} ${item.unit}'),
+        ],
+      ],
     );
   }
 }
@@ -1475,9 +1562,16 @@ class _InvestState extends State<_InvestForm> {
         title: InvestorStrings.of(context).participate,
         refresh: busy
             ? null
-            : () => widget.scope
-                  .participation(widget.listingId)
-                  .add(const ReadRequested()),
+            : () {
+                widget.scope
+                    .participation(widget.listingId)
+                    .add(const ReadRequested());
+                if (state.reviewAmount != null) {
+                  widget.scope
+                      .quantities(widget.listingId)
+                      .add(const ReadRequested());
+                }
+              },
         child: InvestorReadView(
           bloc: widget.scope.participation(widget.listingId),
           builder: (data) {
@@ -1677,6 +1771,39 @@ class _InvestState extends State<_InvestForm> {
                         ),
                         const SizedBox(height: 12),
                         if (showReviewedTerms) ...[
+                          ShehnatMetricGroup(
+                            minimumCellWidth: 136,
+                            maxColumns: 2,
+                            items: [
+                              ShehnatDisplayValue(
+                                InvestorStrings.of(context).dealAmount,
+                                usdFromCents(data.detail.listing.dealAmountCents),
+                                numeric: true,
+                              ),
+                              ShehnatDisplayValue(
+                                InvestorStrings.of(context).fundingTarget,
+                                usdFromCents(data.detail.listing.fundingTargetCents),
+                                numeric: true,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            InvestorStrings.of(context).shipmentQuantities,
+                            style: Theme.of(context).textTheme.titleSmall,
+                          ),
+                          InvestorReadView(
+                            bloc: widget.scope.quantities(widget.listingId),
+                            builder: (quantities) =>
+                                quantities.versionId ==
+                                    data.detail.approvedVersionId
+                                ? _QuantityLines(quantities)
+                                : ShehnatCallout(
+                                    message: InvestorStrings.of(context)
+                                        .quantitiesDoNotMatchTerms,
+                                  ),
+                          ),
+                          const SizedBox(height: 12),
                           Text(
                             'Investor share · ${data.detail.listing.investorProfitPct}% of net profit allocated across contributions',
                           ),
@@ -1720,27 +1847,40 @@ class _InvestState extends State<_InvestForm> {
                     ),
                     const SizedBox(height: 16),
                   ],
-                  ShehnatButton(
-                    illustration: ShehnatArt.portfolio,
-                    label: pending == null
-                        ? InvestorStrings.of(context).confirmContribution
-                        : InvestorStrings.of(context).retrySameContribution,
-                    loading: busy,
-                    onPressed:
-                        !busy &&
-                            accepted &&
-                            !termsChanged &&
-                            (pending != null || newReviewValid) &&
-                            ownedAccess &&
-                            data.eligible &&
-                            data.wallet.financialExecutionEnabled &&
-                            data.validWallet
-                        ? () {
-                            if (c.read<AccessBloc>().state.canInvest) {
-                              _bloc.add(ContributionConfirmed(data));
+                  BlocBuilder<
+                    ReadBloc<ListingQuantities>,
+                    ReadState<ListingQuantities>
+                  >(
+                    bloc: widget.scope.quantities(widget.listingId),
+                    builder: (context, quantities) =>
+                        ShehnatButton(
+                      illustration: ShehnatArt.portfolio,
+                      label: pending == null
+                          ? InvestorStrings.of(context).confirmContribution
+                          : InvestorStrings.of(context).retrySameContribution,
+                      loading: busy,
+                      onPressed:
+                          !busy &&
+                              accepted &&
+                              !termsChanged &&
+                              // A saved request is recovered on its own terms.
+                              // A new one needs the reviewed version's quantities.
+                              (pending != null ||
+                                  (newReviewValid &&
+                                      quantities is ReadReady<ListingQuantities> &&
+                                      quantities.value.versionId ==
+                                          data.detail.approvedVersionId)) &&
+                              ownedAccess &&
+                              data.eligible &&
+                              data.wallet.financialExecutionEnabled &&
+                              data.validWallet
+                          ? () {
+                              if (c.read<AccessBloc>().state.canInvest) {
+                                _bloc.add(ContributionConfirmed(data));
+                              }
                             }
-                          }
-                        : null,
+                          : null,
+                    ),
                   ),
                   if (pending == null && !busy)
                     TextButton(
@@ -1846,8 +1986,21 @@ class PortfolioPage extends StatelessWidget {
                                   usdFromCents(h.refundedCents),
                                   numeric: true,
                                 ),
+                                if (h.dealAmountCents case final amount?)
+                                  ShehnatDisplayValue(
+                                    InvestorStrings.of(c).dealAmount,
+                                    usdFromCents(amount),
+                                    numeric: true,
+                                  ),
                               ],
                             ),
+                            CardQuantities([
+                              for (final card in json.items)
+                                (
+                                  listingId: card.id,
+                                  versionId: card.versionId,
+                                ),
+                            ], json.items.indexOf(h)),
                             const SizedBox(height: 8),
                             Text(InvestorStrings.of(c).listingStatus(h.status)),
                             Text(
@@ -1995,6 +2148,12 @@ class InvestmentDetailPage extends StatelessWidget {
       scope
           .progress(listingId, versionId: versionId)
           .add(const ReadRequested());
+      final holding = scope.holding(listingId, versionId: versionId).state;
+      if (holding is ReadReady<HoldingData>) {
+        scope
+            .quantities(listingId, versionId: holding.value.holding.versionId)
+            .add(const ReadRequested());
+      }
     },
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2039,6 +2198,11 @@ class InvestmentDetailPage extends StatelessWidget {
                 ),
                 _gap,
                 Text(InvestorStrings.of(c).shipmentStage('${h.stage}')),
+                _gap,
+                _ShipmentQuantitiesPanel(
+                  listingId: listingId,
+                  versionId: h.versionId,
+                ),
                 _gap,
                 if (json.hasMore)
                   ShehnatCallout(
@@ -2149,6 +2313,11 @@ class InvestmentDetailPage extends StatelessWidget {
                     minimumCellWidth: 136,
                     maxColumns: 2,
                     items: [
+                      ShehnatDisplayValue(
+                        InvestorStrings.of(c).dealAmount,
+                        usdFromCents(progress.dealAmountCents),
+                        numeric: true,
+                      ),
                       ShehnatDisplayValue(
                         InvestorStrings.of(c).infoPaidExpenses,
                         usdFromCents(progress.paidExpenseCents),

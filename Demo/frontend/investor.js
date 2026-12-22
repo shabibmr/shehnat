@@ -23,7 +23,7 @@ views.explore = {
     const places = countryOpts().slice(1);
     return `<h1>Explore shipments</h1><p class="sub">Funded shipments settle in the cycle shown. Profit is shared between investors, the manager and the platform. All amounts are in US dollars.</p>${gate()}
     <div class="cols" style="gap:8px;margin:10px 0"><input type="text" placeholder="Search by name" value="${esc(S.form.fq || '')}" data-bind="fq" data-on="applyFilter" aria-label="Search">${sel('fcat', 'All categories', CATS)}${sel('ffrom', 'Sourced from', places)}${sel('fto', 'Sold in', places)}</div>
-    ${d.listings.length ? d.listings.map((l) => card(l, 'openDetail')).join('') : '<div class="empty">No shipments match right now. Check back soon.</div>'}`;
+    ${d.listings.length ? d.listings.map((l) => `<div><p>Deal Amount (total planned trade cost): <b>${usd(l.target)}</b></p>${card(l, 'openDetail')}</div>`).join('') : '<div class="empty">No shipments match right now. Check back soon.</div>'}`;
   },
 };
 acts.applyFilter = () => reload();
@@ -38,6 +38,7 @@ views.detail = {
     return `<button class="ghost" data-act="nav" data-arg="${S.me && S.user.role === 'investor' ? (S.form.from === 'portfolio' ? 'portfolio' : 'explore') : 'explore'}">← Back</button>
     <div style="margin-top:10px">${door(l, 'big')}</div><h1>${esc(l.name)}</h1><div class="rt">${route(l)}</div>
     <div class="kpi" style="margin:12px 0"><div class="k1">${roiK(l)}</div><div class="k2"><b>${l.cycle_days}<small> days</small></b><span>Total cycle</span></div><div class="k2"><b>${l.investor_share_pct}%</b><span>Your profit share</span></div></div>
+    <p>Deal Amount (total planned trade cost): <b>${usd(l.target)}</b></p>
     <div class="bar"><i style="width:${l.funded_pct}%"></i></div><div class="row fb"><span>${usd(l.raised)} of ${usd(l.target)}</span><span>${l.funded_pct}% funded</span></div>
     ${l.my_invested ? `<div class="note">You have invested <b>${usd(l.my_invested)}</b> in this shipment.</div>` : ''}
     ${table('Terms', [['Goods sourced from', `${esc(cname(l.from_country))}`], ['Sold to a buyer in', `${esc(cname(l.to_country))}`], ['Minimum investment', usd(l.min_invest)], ['Your share of profit', l.investor_share_pct + '%'], ['Expected return', `${l.roi_annual_pct}% a year (${l.roi_cycle_pct}% over ${l.cycle_days} days)`], ['Platform service charge', '1% of invoice value, only if the trade makes a profit'], ['Structure', 'Profit-sharing: profit is shared as agreed, and losses are borne by the people who put in capital']])}
@@ -82,6 +83,7 @@ function held(x) {
   return `<div class="ship held st${stage}" tabindex="0" data-act="openTrack" data-arg="${l.id}">
     <div class="hull">${door(l)}<div class="sb"><div class="row"><div class="nm">${esc(l.name)}</div><span class="chip">${esc(l.stage_name || ST[stage][0])}</span></div>
     <div class="rt">${route(l)}</div>
+    <p>Deal Amount (total planned trade cost): <b>${usd(l.target)}</b></p>
     <div class="kpi"><div class="k1"><b>${usd(x.invested)}</b><span>You invested</span></div>${fig}</div>
     <div class="bar"><i style="width:${pct}%"></i></div>
     <div class="fb">${esc(ST[stage][1])}</div></div></div><span class="mot" aria-hidden="true"></span></div>`;
@@ -97,7 +99,7 @@ views.portfolio = {
 acts.openTrack = (el) => go('track', { id: el.dataset.arg });
 views.track = {
   load: async (p) => { const [l, pf] = await Promise.all([api('GET', '/listings/' + p.id), api('GET', '/portfolio')]); return { l, mine: pf.portfolio.find((x) => x.listing.id === l.id) }; },
-  html: ({ l, mine }) => `<button class="ghost" data-act="nav" data-arg="portfolio">← Portfolio</button><h1>${esc(l.name)}</h1><div class="rt">${route(l)}</div>${voy(l, progress(l, l.updates))}${stages(l, l.updates)}
+  html: ({ l, mine }) => `<button class="ghost" data-act="nav" data-arg="portfolio">← Portfolio</button><h1>${esc(l.name)}</h1><div class="rt">${route(l)}</div><p>Deal Amount (total planned trade cost): <b>${usd(l.target)}</b></p>${voy(l, progress(l, l.updates))}${stages(l, l.updates)}
     ${mine ? table('Your investment', [['Invested', usd(mine.invested)], [l.status === 'completed' ? 'Profit received' : 'Expected profit', usd(l.status === 'completed' ? mine.profit : mine.expected_profit)], ...(l.status === 'completed' ? [['Paid to wallet', usd(mine.paid_out)]] : [])]) : ''}
     ${l.settlement ? table('How the profit was worked out', [['Sale price', usd(l.settlement.revenue)], ['Cost of goods', usd(l.settlement.cost)], ['Gross profit', usd(l.settlement.gross)], ['Platform service charge (1% of invoice)', usd(l.settlement.fee)], ['Net profit', usd(l.settlement.net)], ['Shared among investors', usd(l.settlement.investor_pool)]]) : ''}`,
 };

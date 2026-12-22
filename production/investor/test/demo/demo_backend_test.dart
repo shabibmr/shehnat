@@ -321,6 +321,32 @@ void main() {
     expect(response.body, contains('"code":"not_found"'));
   });
 
+  test('quantities are the lots times the tonnes in each lot', () async {
+    final deal = demo.engine.deals.first;
+    final response = await demo.get('/api/v1/listings/${deal['id']}/quantities');
+    final tonnes =
+        (deal['demoLotCount'] as int) * (deal['demoTonnesPerLot'] as int);
+    expect(response.statusCode, 200);
+    expect(
+      response.body,
+      contains('"items":[{"quantity":"$tonnes","unit":"MT"}]'),
+    );
+  });
+
+  test('card quantities answer known listings and save nothing', () async {
+    final deal = demo.engine.deals.first;
+    final response = await demo.post('/api/v1/listings/quantities', {
+      'items': [
+        {'listingId': deal['id']},
+        {'listingId': '00000000-0000-7000-8000-0000000000aa'},
+      ],
+    }, 'unused');
+    expect(
+      (response['items'] as List).map((i) => (i as Map)['listingId']),
+      [deal['id']],
+    );
+  });
+
   test('every listed live endpoint is answered', () async {
     final id = demo.engine.deals.first['id'] as String;
     for (final endpoint in investorEndpoints.where(
