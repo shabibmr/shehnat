@@ -11,7 +11,9 @@ const mixed = [
     'number': 1,
     'items': [
       {'quantity': '12.500001', 'unit': 'MT'},
-      {'quantity': '400', 'unit': 'cartons'},
+      {'quantity': '400.000000', 'unit': 'cartons'},
+      {'quantity': '8.250000', 'unit': 'pallets'},
+      {'quantity': '30', 'unit': 'drums'},
     ],
   },
   {'number': 2, 'items': <Object>[]},
@@ -28,7 +30,12 @@ void main() {
     expect(result.shipments.map((s) => s.number), [1, 2]);
     expect(
       result.shipments.first.items.map((i) => '${i.quantity} ${i.unit}'),
-      ['12.500001 MT', '400 cartons'],
+      [
+        '12.500001 MT',
+        '400.000000 cartons',
+        '8.250000 pallets',
+        '30 drums',
+      ],
     );
     expect(result.shipments.last.items, isEmpty);
   });
@@ -78,6 +85,8 @@ void main() {
     await tester.pumpAndSettle();
     await reveal(tester, find.text('12.500001 MT'));
     expect(find.text('400 cartons'), findsOneWidget);
+    expect(find.text('8.25 pallets'), findsOneWidget);
+    expect(find.text('30 drums'), findsOneWidget);
     expect(
       find.text('No quantities recorded for this shipment.'),
       findsOneWidget,

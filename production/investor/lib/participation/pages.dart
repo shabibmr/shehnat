@@ -1032,6 +1032,8 @@ class _ShipmentDetailBody extends StatelessWidget {
             ],
           ),
         ),
+        _gap,
+        _ShipmentQuantitiesPanel(listingId: listingId),
         if (ShipmentDetailPage._open(d)) ...[
           _gap,
           InvestorReadView(
@@ -1041,8 +1043,6 @@ class _ShipmentDetailBody extends StatelessWidget {
             ),
           ),
         ],
-        _gap,
-        _ShipmentQuantitiesPanel(listingId: listingId),
         _gap,
         _CurrentOpportunityPlan(listingId: listingId),
         _gap,
@@ -1175,6 +1175,11 @@ class _ShipmentQuantitiesPanel extends StatelessWidget {
   }
 }
 
+/// Drops the zeros the server pads decimals with; the value is unchanged.
+String _quantity(String value) => value.contains('.')
+    ? value.replaceFirst(RegExp(r'\.?0+$'), '')
+    : value;
+
 /// One line per item. Units differ, so quantities are never totalled.
 class _QuantityLines extends StatelessWidget {
   const _QuantityLines(this.quantities);
@@ -1194,7 +1199,7 @@ class _QuantityLines extends StatelessWidget {
           if (shipment.items.isEmpty)
             Text(copy.noQuantitiesRecordedForThisShipment),
           for (final item in shipment.items)
-            Text('${item.quantity} ${item.unit}'),
+            Text('${_quantity(item.quantity)} ${item.unit}'),
         ],
       ],
     );
