@@ -111,6 +111,7 @@ class InvestorFixture {
   /// Overrides the version the quantity route answers with.
   String? quantitiesVersionId;
   final quantityRequests = <String?>[];
+  final summaryRequests = <List<Object?>>[];
   List<Map<String, dynamic>> quantityShipments = [];
   bool topUpFailure = false;
   bool bankOptionsFailure = false;
@@ -603,6 +604,22 @@ class InvestorFixture {
           'snapshot': statementJourney
               ? statementReturnsSnapshot
               : emptyReturnsSnapshot,
+        };
+      } else if (path == '/api/v1/listings/quantities') {
+        final asked = (jsonDecode(r.body) as Map)['items'] as List;
+        summaryRequests.add(asked);
+        final all = [for (final s in quantityShipments) ...s['items'] as List];
+        body = {
+          'items': [
+            for (final item in asked)
+              {
+                'listingId': (item as Map)['listingId'],
+                'listingVersionId':
+                    quantitiesVersionId ?? item['versionId'] ?? 'version-1',
+                'lines': all.take(3).toList(),
+                'moreLines': all.length > 3 ? all.length - 3 : 0,
+              },
+          ],
         };
       } else if (path == '/api/v1/listings/$fixtureListingId/quantities') {
         quantityRequests.add(r.url.queryParameters['versionId']);

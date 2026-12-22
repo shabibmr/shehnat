@@ -547,6 +547,22 @@ class ListingQuantities {
   final List<ShipmentQuantity> shipments;
 }
 
+/// A card's listing; without a version it means the current approved one.
+typedef QuantityPair = ({String listingId, String? versionId});
+
+class QuantitySummary {
+  QuantitySummary.fromJson(Map<String, dynamic> json)
+    : listingId = reqString(json, 'listingId'),
+      versionId = reqString(json, 'listingVersionId'),
+      lines = List.unmodifiable(
+        reqItems({'items': json['lines']}, ShipmentItemQuantity.fromJson),
+      ),
+      moreLines = reqInt(json, 'moreLines');
+  final String listingId, versionId;
+  final List<ShipmentItemQuantity> lines;
+  final int moreLines;
+}
+
 class PostedReturn {
   PostedReturn.fromJson(Map<String, dynamic> json)
     : id = reqString(json, 'allocation_id'),
@@ -880,6 +896,23 @@ final class InvestorReadRepository {
       throw ApiException(409, 'portfolio_version_conflict');
     }
     return result;
+  }
+
+  /// A pair the server left out has no entry.
+  Future<Map<QuantityPair, QuantitySummary>> quantitySummaries(
+    List<QuantityPair> pairs,
+  ) async {
+    final answers = reqItems(
+      await _api.quantitySummaries(pairs),
+      QuantitySummary.fromJson,
+    );
+    return {
+      for (final pair in pairs)
+        for (final answer in answers)
+          if (answer.listingId == pair.listingId &&
+              (pair.versionId == null || answer.versionId == pair.versionId))
+            pair: answer,
+    };
   }
 
   Future<PostedReturns> postedReturns({

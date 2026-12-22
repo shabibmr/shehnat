@@ -137,6 +137,12 @@ const investorEndpoints = <ApiEndpoint>[
     'Shipment detail',
   ),
   ApiEndpoint(
+    'POST',
+    '/api/v1/listings/quantities',
+    EndpointStatus.live,
+    'Shipments, Home, Portfolio cards',
+  ),
+  ApiEndpoint(
     'GET',
     '/api/v1/me/returns',
     EndpointStatus.live,

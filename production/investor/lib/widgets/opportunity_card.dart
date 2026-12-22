@@ -22,10 +22,12 @@ class OpportunityCard extends StatelessWidget {
     this.origin,
     this.destination,
     this.compact = false,
+    this.quantities,
   });
   final ListingSummary listing;
   final String? categoryName, origin, destination;
   final bool compact;
+  final Widget? quantities;
 
   @override
   Widget build(BuildContext context) {
@@ -79,6 +81,7 @@ class OpportunityCard extends StatelessWidget {
             copy.dealAmountUsd(usdAmountFromCents(listing.dealAmountCents)),
             style: text.bodySmall,
           ),
+          ?quantities,
           const SizedBox(height: ShehnatSpace.space2),
           InvestorReadView(
             quietForKyc: true,

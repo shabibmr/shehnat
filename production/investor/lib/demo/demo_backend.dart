@@ -45,10 +45,16 @@ class DemoBackend extends http.BaseClient {
       final body = bytes.isEmpty
           ? <String, dynamic>{}
           : jsonDecode(utf8.decode(bytes)) as Json;
+      // Sent as POST for its body, but it changes nothing.
+      final read =
+          request.method == 'GET' ||
+          request.url.path.endsWith('/listings/quantities');
       final result = request.method == 'GET'
           ? _get(e, path, query)
+          : read
+          ? _summaries(e, body)
           : _command(e, path, body, request.headers['Idempotency-Key']);
-      if (request.method != 'GET') onCommand?.call();
+      if (!read) onCommand?.call();
       return _reply(200, utf8.encode(jsonEncode(result)));
     } on DemoError catch (error) {
       return _reply(
@@ -333,6 +339,18 @@ class DemoBackend extends http.BaseClient {
       },
     ],
   };
+
+  /// Unknown listings are left out, as the server leaves out refused ones.
+  Json _summaries(DemoEngine e, Json body) => _items([
+    for (final item in (body['items'] as List).cast<Json>())
+      for (final d in e.deals.where((d) => d['id'] == item['listingId']))
+        {
+          'listingId': d['id'],
+          'listingVersionId': d['versionId'],
+          'lines': (_quantities(d)['shipments'] as List).first['items'],
+          'moreLines': 0,
+        },
+  ]);
 
   Json _progress(DemoEngine e, Json d) {
     final stage = d['stage'] as int;

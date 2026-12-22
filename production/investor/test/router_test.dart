@@ -61,6 +61,7 @@ void main() {
         'POST /api/v1/listings/:id/contributions',
         'GET /api/v1/listings/:id/progress',
         'GET /api/v1/listings/:id/quantities',
+        'POST /api/v1/listings/quantities',
         'GET /api/v1/me/returns',
         'GET /api/v1/me/returns/summary',
         'GET /api/v1/me/withdrawals',

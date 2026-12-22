@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/widgets/card_quantities.dart';
 import 'package:shehnat_investor/widgets/opportunity_card.dart';
 import 'package:shehnat_investor/widgets/kyc_required.dart';
 import 'package:shehnat_investor/widgets/investor_art_panel.dart';
@@ -435,12 +436,19 @@ class HomePage extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       spacing: 12,
                       children: [
-                        for (final item in items.take(3))
+                        for (final (index, item) in items.take(3).indexed)
                           SizedBox(
                             width: 272,
                             child: DetailReadLease(
                               listingId: item.id,
-                              child: OpportunityCard(item, compact: true),
+                              child: OpportunityCard(
+                                item,
+                                compact: true,
+                                quantities: CardQuantities([
+                                  for (final card in items.take(3))
+                                    (listingId: card.id, versionId: null),
+                                ], index),
+                              ),
                             ),
                           ),
                       ],
@@ -763,12 +771,16 @@ class _DiscoveryViewState extends State<_DiscoveryView> {
                     spacing: ShehnatSpace.space2,
                     runSpacing: ShehnatSpace.space1,
                     children: [
-                      for (final item in data.listings)
+                      for (final (index, item) in data.listings.indexed)
                         SizedBox(
                           key: ValueKey(item.id),
                           width: width,
                           child: OpportunityCard(
                             item,
+                            quantities: CardQuantities([
+                              for (final card in data.listings)
+                                (listingId: card.id, versionId: null),
+                            ], index),
                             categoryName:
                                 data.options.categories[item.categoryId],
                             origin:
@@ -1175,11 +1187,6 @@ class _ShipmentQuantitiesPanel extends StatelessWidget {
   }
 }
 
-/// Drops the zeros the server pads decimals with; the value is unchanged.
-String _quantity(String value) => value.contains('.')
-    ? value.replaceFirst(RegExp(r'\.?0+$'), '')
-    : value;
-
 /// One line per item. Units differ, so quantities are never totalled.
 class _QuantityLines extends StatelessWidget {
   const _QuantityLines(this.quantities);
@@ -1199,7 +1206,7 @@ class _QuantityLines extends StatelessWidget {
           if (shipment.items.isEmpty)
             Text(copy.noQuantitiesRecordedForThisShipment),
           for (final item in shipment.items)
-            Text('${_quantity(item.quantity)} ${item.unit}'),
+            Text('${shownQuantity(item.quantity)} ${item.unit}'),
         ],
       ],
     );
@@ -1968,6 +1975,13 @@ class PortfolioPage extends StatelessWidget {
                                   ),
                               ],
                             ),
+                            CardQuantities([
+                              for (final card in json.items)
+                                (
+                                  listingId: card.id,
+                                  versionId: card.versionId,
+                                ),
+                            ], json.items.indexOf(h)),
                             const SizedBox(height: 8),
                             Text(InvestorStrings.of(c).listingStatus(h.status)),
                             Text(

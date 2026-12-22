@@ -32,6 +32,8 @@ void main() {
       'holding': () => api.holding(_id),
       'progress': () => api.progress(_id),
       'quantities': () => api.quantities(_id),
+      'quantitySummaries': () =>
+          api.quantitySummaries([(listingId: _id, versionId: null)]),
       'postedReturns': () => api.postedReturns(),
       'postedReturnsSummary': () => api.postedReturnsSummary(),
       'countries': () => api.countries(),

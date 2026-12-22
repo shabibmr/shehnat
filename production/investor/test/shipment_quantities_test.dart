@@ -176,4 +176,47 @@ void main() {
     await reveal(tester, find.text('12.500001 MT'));
     expect(fixture.quantityRequests, ['version-1']);
   });
+
+  const cardLine = '12.500001 MT · 400 cartons · 8.25 pallets · +1 more';
+
+  testWidgets('shipment cards show three items from one request', (
+    tester,
+  ) async {
+    final fixture = InvestorFixture()..quantityShipments = mixed;
+    final router = await start(tester, fixture);
+    router.go('/shipments');
+    await tester.pumpAndSettle();
+    await reveal(tester, find.text(cardLine));
+    // Home and the list hold the same one card, so they share one read.
+    expect(fixture.summaryRequests.where((asked) =>
+        !(asked.single! as Map).containsKey('versionId')), hasLength(1));
+  });
+
+  testWidgets('portfolio card asks for the version held', (tester) async {
+    final fixture = InvestorFixture()..quantityShipments = mixed;
+    final router = await start(tester, fixture);
+    fixture.summaryRequests.clear();
+    router.go('/portfolio');
+    await tester.pumpAndSettle();
+    await reveal(tester, find.text(cardLine));
+    expect(fixture.summaryRequests.single, [
+      {'listingId': fixtureListingId, 'versionId': 'version-1'},
+    ]);
+  });
+
+  testWidgets('a card left out by the server shows no quantity line', (
+    tester,
+  ) async {
+    final router = await start(
+      tester,
+      InvestorFixture()
+        ..quantityShipments = mixed
+        ..quantitiesVersionId = 'version-2',
+    );
+    router.go('/portfolio');
+    await tester.pumpAndSettle();
+    await reveal(tester, find.text('View contribution'));
+    expect(find.text(cardLine), findsNothing);
+    expect(find.text('No quantities recorded.'), findsNothing);
+  });
 }

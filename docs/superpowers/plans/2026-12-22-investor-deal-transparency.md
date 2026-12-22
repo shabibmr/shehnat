@@ -79,12 +79,12 @@ PR #204 delivered the amount on the older screens and a backend quantity reader 
 
 ### Phase 3: Quantity on cards and portfolio
 
-- [ ] **Task 8: Design the batched read** (S), after 4
+- [x] **Task 8: Design the batched read** (S), after 4
   - B01 R009 rules out one request per card and asks for a bounded batched design first.
   - Proposal to put to B01: one request for up to 100 (listing, version) pairs, with the same
     authorization per pair and short per-item totals by shipment.
   - Verify: design agreed on the PR before any code.
-  - **Design (proposed, not yet agreed):**
+  - **Design (approved by the owner, 22 December 2026):**
     - `POST /api/v1/listings/quantities`, a read with a body so 100 pairs fit. Body:
       `items`, 1 to 100 of `{listingId, versionId?}`. Without `versionId` it means the current
       approved version, as the single route does.
@@ -96,7 +96,7 @@ PR #204 delivered the amount on the older screens and a backend quantity reader 
       Refused and unknown pairs look the same: absent.
     - `no-store`, closed schema, customers only. An invalid stored record is left out, not guessed.
     - Cards and portfolio send one request per page and show nothing for an absent pair.
-- [ ] **Task 9: Batched read, cards and portfolio** (L, split once Task 8 is agreed), after 8
+- [x] **Task 9: Batched read, cards and portfolio** (L, split once Task 8 is agreed), after 8
   - Verify: one request per page of cards; a pair the investor may not see returns nothing for
     that pair; pagination tests pass.
 
@@ -119,6 +119,6 @@ PR #204 delivered the amount on the older screens and a backend quantity reader 
 
 ## Open questions
 
-- Task 8 needs B01's agreement. Phases 1 and 2 do not depend on it.
+- Task 8's design was approved by the owner; B01 has not reviewed it separately.
 - Deal Amount and funding target show the same number under two labels. This follows the recorded
   decision; say so if you want it shown differently.
