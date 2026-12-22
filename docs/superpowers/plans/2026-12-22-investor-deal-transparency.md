@@ -69,7 +69,7 @@ PR #204 delivered the amount on the older screens and a backend quantity reader 
     returned version differs from the reviewed `approvedVersionId`, or if the fetch fails.
   - Holding: fetch with the holding's `versionId`.
   - Verify: widget tests for match, mismatch, failure and an older holding.
-- [ ] **Task 7: Demo account** (S), after 5
+- [x] **Task 7: Demo account** (S), after 5
   - `demo_backend` serves quantities from each demo deal's existing lot count and tonnes per lot.
     (Done with Task 5, which could not pass the demo tests without it.)
   - Legacy `Demo/frontend` keeps #204's amount lines and gets the same label as the app.
