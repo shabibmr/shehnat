@@ -102,7 +102,7 @@ PR #204 delivered the amount on the older screens and a backend quantity reader 
 
 ### Phase 4: Close out
 
-- [ ] **Task 10: Full verification and trackers** (M), after 1 to 9
+- [x] **Task 10: Full verification and trackers** (M), after 1 to 9
   - Full backend and Investor test runs; web, Android and iOS builds; a browser pass on real and
     demo accounts.
   - Update `TASKS.md` and `COMPLETION_PLAN.md`. Close B06-09, GAP-028 and SHP-04 only if the
