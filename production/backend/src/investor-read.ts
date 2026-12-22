@@ -3,7 +3,7 @@ import type {FastifyInstance} from 'fastify';
 import type {Pool} from 'pg';
 import {actor, customer, ApiError, type Verify} from './auth.js';
 import {tx} from './db.js';
-import {invalidQuantityProjection,readInvestorShipmentQuantities} from './investor-shipment-quantities.js';
+import {invalidQuantityProjection,readInvestorShipmentQuantities,readInvestorQuantitySummaries,type QuantityPair} from './investor-shipment-quantities.js';
 
 const security = [{bearerAuth: []}];
 const params = {type: 'object', additionalProperties: false, required: ['id'], properties: {
@@ -23,6 +23,12 @@ const quantitiesResponse=closed({listingId:params.properties.id,listingVersionId
   currency:{type:'string',enum:['USD']},dealAmountCents:text('^[1-9][0-9]{0,9}$'),
   shipments:{type:'array',maxItems:20,items:closed({number:{type:'integer',minimum:1},
     items:{type:'array',maxItems:100,items:closed({quantity:text('^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,6})?$'),unit:{type:'string',minLength:1,maxLength:40}})}})}});
+
+const quantityItem=closed({quantity:text('^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,6})?$'),unit:{type:'string',minLength:1,maxLength:40}});
+const summaryRequest={type:'object',additionalProperties:false,required:['items'],properties:{items:{type:'array',minItems:1,maxItems:100,
+  items:{type:'object',additionalProperties:false,required:['listingId'],properties:{listingId:params.properties.id,versionId:params.properties.id}}}}};
+const summaryResponse=closed({items:{type:'array',maxItems:100,items:closed({listingId:params.properties.id,listingVersionId:params.properties.id,
+  lines:{type:'array',maxItems:3,items:quantityItem},moreLines:{type:'integer',minimum:0}})}});
 
 // Content fingerprint, not an authorization token. Deterministic hashes over
 // actor-scoped rows detect changes between separate HTTP page requests.
@@ -314,6 +320,11 @@ export function registerInvestorRead(app: FastifyInstance, pool: Pool, verify: V
     const a=await actor(req,pool,verify);customer(a);reply.header('Cache-Control','no-store');
     try{return await readInvestorShipmentQuantities(pool,a.id,req.params.id,req.query.versionId)}
     catch(e){if(e instanceof Error&&e.message===invalidQuantityProjection)throw new ApiError(503,'quantities_unavailable');throw e}
+  });
+  // A read with a body, so a page of up to 100 cards fits in one request.
+  app.post<{Body:{items:QuantityPair[]}}>('/api/v1/listings/quantities',{schema:{security,body:summaryRequest,response:{200:summaryResponse}}},async(req,reply)=>{
+    const a=await actor(req,pool,verify);customer(a);reply.header('Cache-Control','no-store');
+    return readInvestorQuantitySummaries(pool,a.id,req.body.items);
   });
   app.get<{Querystring:{snapshot?:string}}>('/api/v1/me/returns/summary',{schema:{security,querystring:summaryQuery}},async(req,reply)=>{
     const a=await actor(req,pool,verify);customer(a);reply.header('Cache-Control','no-store');

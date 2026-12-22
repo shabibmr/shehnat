@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {Pool} from 'pg';
 import {readFile} from 'node:fs/promises';
 import {randomUUID} from 'node:crypto';
-import {readInvestorShipmentQuantities} from '../dist/investor-shipment-quantities.js';
+import {readInvestorShipmentQuantities,readInvestorQuantitySummaries} from '../dist/investor-shipment-quantities.js';
 import {buildApp} from '../dist/app.js';
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const actor=id(1),listing=id(2),version=id(3);
@@ -85,6 +85,25 @@ test('more than 20 shipments or 100 items is rejected, never truncated',async()=
 test('a current read must match the version the authorizer reported',async()=>{
  const {pool}=fake({rows:[{result:{...auth,listingVersionId:id(9)}}]});
  await assert.rejects(readInvestorShipmentQuantities(pool,actor,listing),/invalid investor shipment quantity/);
+});
+
+test('card summaries keep three lines, count the rest and leave a refused pair out',async()=>{
+ const items=Array.from({length:5},(_,i)=>({quantity:String(i+1),unit:'kg'}));
+ const calls=[];
+ const query=async(sql,args)=>{
+  calls.push(sql);
+  if(sql.includes('investor_listing_progress')){
+   if(args[1]===id(8))throw Object.assign(new Error('missing'),{code:'P0002'});
+   return {rows:[{result:{...auth,listingId:args[1]}}]};
+  }
+  if(sql.includes('FROM public.listings'))return {rows:[{...row,shipments:[{number:1,items}]}]};
+  return {rows:[]};
+ };
+ const out=await readInvestorQuantitySummaries({connect:async()=>({query,release(){}})},actor,[{listingId:id(8)},{listingId:listing}]);
+ assert.deepEqual(out,{items:[{listingId:listing,listingVersionId:version,lines:items.slice(0,3),moreLines:2}]});
+ assert.equal(calls[0],'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+ assert.equal(calls.filter(s=>s==='ROLLBACK TO SAVEPOINT pair').length,1);
+ assert.equal(calls.filter(s=>s==='COMMIT').length,1);
 });
 
 const db=process.env.DATABASE_URL,restricted=process.env.RESTRICTED_ONBOARDING_DATABASE_URL;
@@ -178,6 +197,21 @@ test('restricted real quantity read binds approved live and owned holding versio
   await status(401,{});
   await status(400,holder,'?versionId=bad');
   await status(400,holder,'','/api/v1/listings/bad/quantities');
+
+  const batch=(headers,items)=>app.inject({method:'POST',url:'/api/v1/listings/quantities',headers,payload:{items}});
+  const unknown=randomUUID(),mine={listingId:f.listing_id,versionId:f.version_id};
+  const page=await batch(holder,[{listingId:unknown},mine,{listingId:f.listing_id}]);
+  assert.equal(page.statusCode,200,page.body);
+  assert.equal(page.headers['cache-control'],'no-store');
+  assert.deepEqual(page.json().items.map(i=>[i.listingId,i.listingVersionId,i.lines.length,i.moreLines]),
+   [[f.listing_id,f.version_id,3,0],[f.listing_id,f.version_id,3,0]]);
+  assert.deepEqual((await batch(nonHolder,[mine])).json(),{items:[]});
+  assert.deepEqual((await batch(manager,[{listingId:f.listing_id}])).json(),{items:[]});
+  assert.equal((await batch(staff,[mine])).statusCode,403);
+  assert.equal((await batch({},[mine])).statusCode,401);
+  assert.equal((await batch(holder,[])).statusCode,400);
+  assert.equal((await batch(holder,Array(101).fill(mine))).statusCode,400);
+  assert.equal((await batch(holder,[{listingId:'bad'}])).statusCode,400);
 
   // A portfolio row reports the cost of the version the holding was bought on,
   // even if another version is later the approved one. A live listing's identity
