@@ -2359,24 +2359,11 @@ class InvestmentDetailPage extends StatelessWidget {
                             ).plannedStartDay('${shipment.plannedStartDays}'),
                           ),
                           Text(InvestorStrings.of(c).recordedMilestones),
-                          if (shipment.milestones.isEmpty)
-                            Text(InvestorStrings.of(c).noMilestones)
-                          else
-                            ShehnatTimeline(
-                              steps: [
-                                for (final milestone in shipment.milestones)
-                                  ShehnatMilestone(
-                                    title: InvestorStrings.of(c).milestone(
-                                      milestone.stage,
-                                      formatInstantText(
-                                        c,
-                                        milestone.recordedAt,
-                                      ),
-                                    ),
-                                    state: ShehnatStepState.done,
-                                  ),
-                              ],
-                            ),
+                          ShipmentMilestoneTimeline(
+                            shipment: shipment,
+                            labelForStage: InvestorStrings.of(c).homeStage,
+                            emptyLabel: InvestorStrings.of(c).noMilestones,
+                          ),
                           ShipmentCollectionView(
                             collection: shipment.collection,
                           ),
