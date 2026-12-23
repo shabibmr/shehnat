@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shehnat_investor/widgets/investor_hero_art.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_bloc.dart';
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_event.dart';
@@ -10,6 +11,24 @@ import 'participation_test.dart' show start, review, click;
 import 'information_assertions.dart';
 
 void main() {
+  testWidgets('illustrated detail retains approved financial facts and no writes', (
+    tester,
+  ) async {
+    final f = InvestorFixture();
+    final router = await start(tester, f);
+    router.go('/shipments/$fixtureListingId');
+    await tester.pumpAndSettle();
+    final art = find.byKey(const Key('opportunity-detail-art'));
+    expect(art, findsOneWidget);
+    expect(tester.widget<InvestorHeroArt>(art).illustration,
+      InvestorIllustration.ship);
+    expect(find.byKey(const Key('opportunity-overview')), findsOneWidget);
+    expect(find.text('Understand the risk'), findsOneWidget);
+    expect(find.text('Investor profit share'), findsOneWidget);
+    expect(f.writes, 0);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'discovery searches beyond the first page without manually loading it',
     (tester) async {
