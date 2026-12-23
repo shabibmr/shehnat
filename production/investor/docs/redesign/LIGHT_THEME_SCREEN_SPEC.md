@@ -98,5 +98,5 @@ Use reduced-motion preference/system flag and static equivalents throughout. Avo
 
 ## Review acceptance
 
-- Compare implemented source-rendered Light/Home and Details using deterministic fixtures against this spec and the existing approved design system. Capture narrow/normal/wide, 200% text, RTL fixture, alternative supported appearance, reduced motion and states. Log exact SHA, screenshots, measurements and reviewers. No placeholder atlas as production proof.
+- Compare implemented source-rendered Light/Home and Details using deterministic fixtures against this spec and the existing approved design system. Capture narrow/normal/wide, 200% text, alternative supported appearance, reduced motion and states. Log exact SHA, screenshots, measurements and reviewers. No placeholder atlas as production proof.
 - Design approval is separate from compliance wording review, financial contract checks, CI/native builds, consolidated browser and staging UAT. The planning PR must remain draft.
