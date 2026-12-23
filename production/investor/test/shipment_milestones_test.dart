@@ -1,5 +1,7 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shehnat_investor/participation/data.dart';
+import 'package:shehnat_investor/participation/shipment_timeline.dart';
 
 void main() {
   test('shipment progress preserves server milestone order and timestamps', () {
@@ -80,3 +82,63 @@ void main() {
     );
   });
 }
+
+
+  testWidgets('timeline renders recorded milestones in API order and marks current stage', (tester) async {
+    final shipment = ShipmentProgress.fromJson({
+      'number': 1,
+      'name': 'Primary shipment',
+      'plannedStartDays': 0,
+      'stage': 2,
+      'milestones': [
+        {'stage': 0, 'recordedAt': 'not-a-date-1'},
+        {'stage': 2, 'recordedAt': 'not-a-date-2'},
+      ],
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ShipmentMilestoneTimeline(
+            shipment: shipment,
+            labelForStage: (stage) => 'Stage $stage',
+            emptyLabel: 'No recorded milestones',
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Stage 0\nnot-a-date-1'), findsOneWidget);
+    expect(find.text('Stage 2\nnot-a-date-2'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel('Stage 2, not-a-date-2, current stage'),
+      findsOneWidget,
+    );
+    expect(tester.getTopLeft(find.text('Stage 0\nnot-a-date-1')).dy,
+        lessThan(tester.getTopLeft(find.text('Stage 2\nnot-a-date-2')).dy));
+  });
+
+  testWidgets('timeline shows an explicit empty state without inventing events', (tester) async {
+    final shipment = ShipmentProgress.fromJson({
+      'number': 1,
+      'name': 'Empty shipment',
+      'plannedStartDays': 0,
+      'stage': 0,
+      'milestones': [],
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ShipmentMilestoneTimeline(
+            shipment: shipment,
+            labelForStage: (stage) => 'Stage $stage',
+            emptyLabel: 'No recorded milestones',
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('No recorded milestones'), findsOneWidget);
+    expect(find.textContaining('Stage '), findsNothing);
+  });
