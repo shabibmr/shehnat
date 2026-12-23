@@ -377,7 +377,7 @@ The canonical production declaration inventory and component ownership remain un
 - Route catalogue: explicit destination mapping and the existing live documents route, with no navigation/authorization behavior change.
 - Regression sources changed only; no new runtime, analyzer or visual result. IR-02.11, IR-02.13, CO-2, C2 and later stream gates remain open.
 
-## IR-02.11 gallery checks (2026-12-24, branch `redesign/pr212-gallery` from `72446952`)
+## IR-02.11 gallery checks (2026-12-24, branch `redesign/pr212-gallery` on `472b7d0f`)
 
 Flutter 3.50.2, local macOS. Candidate evidence only: no owner approval, catalogue freeze, device or screen-reader run, or CI result is claimed.
 

@@ -103,14 +103,20 @@ void main() {
     await tester.pump(const Duration(milliseconds: 250));
     expect(tester.takeException(), isNull);
     cubit.change(sampleState: GalleryState.success, replay: true);
+    // The stream delivers first; the next frame rebuilds.
+    await tester.pump();
     await tester.pump();
     expect(find.byKey(const ValueKey('decorative-confirmation')), findsOneWidget);
     expect(find.byKey(const ValueKey('decorative-entrance')), findsNothing);
     await tester.pump(const Duration(milliseconds: 250));
     cubit.change(reduced: true);
+    // The stream delivers first; the next frame rebuilds.
+    await tester.pump();
     await tester.pump();
     expect(find.byKey(const ValueKey('decorative-confirmation')), findsNothing);
     cubit.change(sampleState: GalleryState.error, reduced: false);
+    // The stream delivers first; the next frame rebuilds.
+    await tester.pump();
     await tester.pump();
     expect(find.byKey(const ValueKey('decorative-confirmation')), findsNothing);
     expect(tester.takeException(), isNull);

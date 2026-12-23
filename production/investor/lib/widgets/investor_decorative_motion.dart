@@ -21,7 +21,7 @@ class InvestorDecorativeMotion extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!enabled ||
         MediaQuery.of(context).disableAnimations ||
-        !TickerMode.of(context)) {
+        !TickerMode.valuesOf(context).enabled) {
       return child;
     }
     final confirmation = effect == InvestorMotionEffect.confirmation;
