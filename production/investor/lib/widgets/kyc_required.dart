@@ -7,6 +7,10 @@ import 'package:shehnat_investor/features/access/presentation/bloc/access_bloc.d
 import 'package:shehnat_investor/features/access/presentation/bloc/access_state.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 
+// Shareable widgets each live in a separately named part file.
+part 'widget_parts/kyc_required.dart';
+part 'widget_parts/investor_kyc_card.dart';
+
 String? _unfinishedKyc(BuildContext context) {
   final access = context.watch<AccessBloc?>()?.state;
   return access is AccessReady && access.party.kycStatus != 'approved'
@@ -22,76 +26,4 @@ bool refusedForKyc(BuildContext context, Object? error) {
 
 bool kycUnfinished(BuildContext context) => _unfinishedKyc(context) != null;
 
-/// Plain words and one next step, in place of a refused screen section.
-class KycRequired extends StatelessWidget {
-  const KycRequired({super.key});
 
-  @override
-  Widget build(BuildContext context) {
-    final copy = InvestorStrings.of(context);
-    final (title, body, action, path) = switch (_unfinishedKyc(context)) {
-      'pending' || 'submitted' || 'under_review' => (
-        copy.kycReviewTitle,
-        copy.kycReviewBody,
-        copy.kycViewStatus,
-        '/kyc/status',
-      ),
-      'returned' => (
-        copy.kycUpdateTitle,
-        copy.kycUpdateBody,
-        copy.kycUpdateAction,
-        '/kyc',
-      ),
-      'rejected' || 'withdrawn' => (
-        copy.kycCheckTitle,
-        copy.kycCheckBody,
-        copy.kycViewStatus,
-        '/kyc/status',
-      ),
-      _ => (copy.kycTitle, copy.kycBody, copy.kycAction, '/kyc'),
-    };
-    return InvestorKycCard(
-      title: title,
-      body: body,
-      action: action,
-      onPressed: () => context.push(path),
-    );
-  }
-}
-
-class InvestorKycCard extends StatelessWidget {
-  const InvestorKycCard({
-    super.key,
-    required this.title,
-    required this.body,
-    required this.action,
-    required this.onPressed,
-  });
-  final String title, body, action;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context).textTheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: ShehnatSpace.space1),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Semantics(
-            liveRegion: true,
-            child: ShehnatFitText(
-              title,
-              style: theme.titleLarge,
-              textAlign: TextAlign.center,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(body, style: theme.bodyMedium, textAlign: TextAlign.center),
-          const SizedBox(height: ShehnatSpace.space2),
-          ShehnatButton(label: action, onPressed: onPressed),
-        ],
-      ),
-    );
-  }
-}

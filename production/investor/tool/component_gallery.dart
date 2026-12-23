@@ -113,7 +113,7 @@ class _Gallery extends StatelessWidget {
             Wrap(spacing: 8, runSpacing: 8, children: [
               FilterChip(key: const Key('gallery-dark'), label: Text(tr('Dark Mint', 'داكن')),
                 selected: s.dark, onSelected: (v) => cubit.change(dark: v)),
-              FilterChip(key: const Key('gallery-arabic'), label: const Text('العربية / RTL'),
+              FilterChip(key: const Key('gallery-arabic'), label: Text(tr('Arabic / RTL', 'العربية / RTL')),
                 selected: s.arabic, onSelected: (v) => cubit.change(arabic: v)),
               FilterChip(key: const Key('gallery-reduced'), label: Text(tr('Reduced motion', 'تقليل الحركة')),
                 selected: s.reduced, onSelected: (v) => cubit.change(reduced: v)),

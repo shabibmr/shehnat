@@ -33,6 +33,10 @@ void main() {
           'packages/shehnat_ui/assets/fonts/$family.ttf'));
       await loader.load();
     }
+    final arabic=services.FontLoader('packages/shehnat_ui/IBM Plex Sans Arabic')
+      ..addFont(services.rootBundle.load(
+        'packages/shehnat_ui/assets/fonts/IBMPlexSansArabic-Regular.ttf'));
+    await arabic.load();
     final icons=services.FontLoader('MaterialIcons')
       ..addFont(services.rootBundle.load('fonts/MaterialIcons-Regular.otf'));
     await icons.load();

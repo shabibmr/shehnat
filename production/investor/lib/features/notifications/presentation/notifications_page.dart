@@ -18,6 +18,9 @@ import 'package:shehnat_investor/screens/scaffold_page.dart';
 
 import 'inbox_cubit.dart';
 
+// Shareable widgets each live in a separately named part file.
+part 'widget_parts/recorded_notice_card.dart';
+
 class NotificationsPage extends StatelessWidget {
   const NotificationsPage({super.key});
   @override
@@ -128,41 +131,4 @@ class _InboxView extends StatelessWidget {
   );
 }
 
-class RecordedNoticeCard extends StatelessWidget {
-  const RecordedNoticeCard({super.key, required this.item, this.onMarkRead});
-  final InboxItem item;
-  final VoidCallback? onMarkRead;
-  @override
-  Widget build(BuildContext context) {
-    final copy = InvestorStrings.of(context);
-    return InvestorCompactPanel(
-      title: item.label,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ShehnatMetricGroup(
-            minimumCellWidth: 136,
-            maxColumns: 2,
-            items: [
-              ShehnatDisplayValue(
-                copy.infoNoticeState,
-                item.readAt == null ? copy.unreadLabel : copy.read,
-              ),
-              ShehnatDisplayValue(
-                copy.infoNoticeDeliveredAt,
-                formatInstantText(context, item.deliveredAt),
-              ),
-              if (item.readAt case final readAt?)
-                ShehnatDisplayValue(
-                  copy.infoNoticeReadAt,
-                  formatInstantText(context, readAt),
-                ),
-            ],
-          ),
-          if (item.readAt == null)
-            TextButton(onPressed: onMarkRead, child: Text(copy.markAsRead)),
-        ],
-      ),
-    );
-  }
-}
+

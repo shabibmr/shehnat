@@ -9,6 +9,10 @@ import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_state.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 
+// Shareable widgets each live in a separately named part file.
+part 'widget_parts/investor_companion_header.dart';
+part 'widget_parts/shehnat_personal_header.dart';
+
 /// A presentation-only classification. Never use this to authorize a route or
 /// command. AccessBloc and the server remain authoritative.
 enum CompanionStatus { checking, unavailable, verification, review, correction, restricted, ready }
@@ -63,53 +67,4 @@ class CompanionPresentation {
   };
 }
 
-/// Reads only the current authenticated scope. No additional API call, cache,
-/// preference or permission is created.
-class InvestorCompanionHeader extends StatelessWidget {
-  const InvestorCompanionHeader({super.key, this.showAction = true});
-  final bool showAction;
 
-  @override
-  Widget build(BuildContext context) {
-    final auth = context.watch<AuthBloc>();
-    final session = auth.state;
-    final accountId = session is AuthAuthenticated &&
-            auth.isCurrentSession(session.account)
-        ? session.account.accountId : null;
-    final access = context.watch<AccessBloc>().state;
-    final presentation = CompanionPresentation.fromAccess(access, accountId);
-    return ShehnatPersonalHeader(
-      presentation: presentation,
-      onViewVerification: () => context.push('/kyc/status'),
-      showAction: showAction,
-    );
-  }
-}
-
-/// Quiet, transparent, wrap-safe presentation; no decorative status claim.
-class ShehnatPersonalHeader extends StatelessWidget {
-  const ShehnatPersonalHeader({
-    super.key,
-    required this.presentation,
-    required this.onViewVerification,
-    this.showAction = true,
-  });
-  final CompanionPresentation presentation;
-  final VoidCallback onViewVerification;
-  final bool showAction;
-
-  @override
-  Widget build(BuildContext context) {
-    final copy = InvestorStrings.of(context);
-    final name=presentation.name;
-    return InvestorArtPanel(key:const Key('investor-companion-header'),
-      title: name==null?copy.companionWelcome:copy.companionGreeting(name),
-      illustration: presentation.showVerification ? ShehnatArt.verification : ShehnatArt.home,
-      child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-        Semantics(liveRegion:true,child:Text(presentation.message(copy),
-          style: Theme.of(context).textTheme.bodySmall)),
-        if(showAction&&presentation.showVerification)
-          ShehnatButton(label:copy.companionStatusAction,variant:ShehnatButtonVariant.secondary,onPressed:onViewVerification),
-      ]));
-  }
-}
