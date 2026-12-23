@@ -1,4 +1,4 @@
-import 'package:shehnat_investor/widgets/investor_art_panel.dart';
+import 'package:shehnat_investor/widgets/investor_hero_art.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -195,19 +195,8 @@ class HomeNextAction extends StatelessWidget {
                         scope.refreshDashboardReads();
                       }
 
-                      return InvestorArtPanel(
+                      return InvestorCompactPanel(
                         title: copy.homeNextAction,
-                        illustration: switch (action) {
-                          HomeAction.startVerification ||
-                          HomeAction.resumeVerification ||
-                          HomeAction.corrections ||
-                          HomeAction.reviewStatus ||
-                          HomeAction.restricted ||
-                          HomeAction.refresh => ShehnatArt.verification,
-                          HomeAction.explore ||
-                          HomeAction.active => ShehnatArt.shipment,
-                          _ => ShehnatArt.portfolio,
-                        },
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
@@ -378,20 +367,46 @@ class _HomeWalletOverviewState extends State<HomeWalletOverview> {
                       textAlign: TextAlign.center,
                     )
                   else ...[
-                    ShehnatFitText(
-                      copy.availableUsd,
-                      textAlign: TextAlign.center,
-                      style: text.labelLarge?.copyWith(
-                        color: t.signatureAccent,
-                      ),
-                    ),
-                    ShehnatFitText(
-                      usdFromCents(w.walletBalanceCents),
-                      textAlign: TextAlign.center,
-                      style: text.displaySmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final showArt = constraints.maxWidth >= 240 &&
+                            MediaQuery.textScalerOf(context).scale(16) <= 24;
+                        return Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  ShehnatFitText(
+                                    copy.availableUsd,
+                                    style: text.labelLarge?.copyWith(
+                                      color: t.signatureAccent,
+                                    ),
+                                  ),
+                                  ShehnatFitText(
+                                    usdFromCents(w.walletBalanceCents),
+                                    style: text.displaySmall?.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (showArt) ...[
+                              const SizedBox(width: ShehnatSpace.space1),
+                              const InvestorHeroArt(
+                                InvestorIllustration.wallet,
+                                key: Key('home-wallet-art'),
+                                size: 92,
+                              ),
+                            ],
+                          ],
+                        );
+                      },
                     ),
                     const SizedBox(height: ShehnatSpace.space2),
                     Divider(color: t.signatureLine, height: 1),
