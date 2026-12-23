@@ -48,7 +48,7 @@ class AdaptiveInvestorShell extends StatelessWidget {
       body: Row(
         children: [
           SizedBox(
-            width: wide ? (constraints.maxWidth >= 1200 && !largeText ? 200 : 96) : 0,
+            width: wide ? (constraints.maxWidth >= 1200 && !largeText ? 200 : 104) : 0,
             child: wide ? Semantics(
               container: true, label: InvestorStrings.of(context).navigation,
               child: SafeArea(

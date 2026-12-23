@@ -40,6 +40,12 @@ ThemeData investorTheme({bool mint = false}) {
   );
   return base.copyWith(
     textTheme: complete,
+    // 12 keeps "Investments" on one line in a fifth of a 390-wide phone.
+    navigationBarTheme: base.navigationBarTheme.copyWith(
+      labelTextStyle: WidgetStatePropertyAll(
+        complete.bodySmall?.copyWith(fontSize: 12),
+      ),
+    ),
     navigationRailTheme: base.navigationRailTheme.copyWith(
       selectedLabelTextStyle: complete.labelLarge,
       unselectedLabelTextStyle: complete.bodySmall,
