@@ -1,0 +1,82 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shehnat_investor/participation/data.dart';
+
+void main() {
+  test('shipment progress preserves server milestone order and timestamps', () {
+    final shipment = ShipmentProgress.fromJson({
+      'number': 2,
+      'name': 'Second shipment',
+      'plannedStartDays': 14,
+      'stage': 3,
+      'milestones': [
+        {'stage': 0, 'recordedAt': '2026-01-02T10:30:00Z'},
+        {'stage': 2, 'recordedAt': '2026-01-08T12:00:00Z'},
+        {'stage': 3, 'recordedAt': '2026-01-10T09:15:00Z'},
+      ],
+    });
+
+    expect(shipment.number, 2);
+    expect(shipment.stage, 3);
+    expect(shipment.milestones.map((event) => event.stage), [0, 2, 3]);
+    expect(
+      shipment.milestones.map((event) => event.recordedAt),
+      [
+        '2026-01-02T10:30:00Z',
+        '2026-01-08T12:00:00Z',
+        '2026-01-10T09:15:00Z',
+      ],
+    );
+  });
+
+  test('multiple shipments remain distinct and collection stays independent', () {
+    final progress = ListingProgress.fromJson({
+      'listingId': 'listing-1',
+      'listingVersionId': 'version-1',
+      'stage': 3,
+      'expectedCostCents': '10000',
+      'expectedSaleCents': '12000',
+      'paidExpenseCents': '0',
+      'receivedSaleCents': '0',
+      'shipments': [
+        {
+          'number': 1,
+          'name': 'Shipment A',
+          'plannedStartDays': 0,
+          'stage': 3,
+          'milestones': [
+            {'stage': 1, 'recordedAt': '2026-01-01T00:00:00Z'},
+          ],
+        },
+        {
+          'number': 2,
+          'name': 'Shipment B',
+          'plannedStartDays': 10,
+          'stage': 1,
+          'milestones': [
+            {'stage': 0, 'recordedAt': '2026-01-03T00:00:00Z'},
+          ],
+        },
+      ],
+    });
+
+    expect(progress.shipments, hasLength(2));
+    expect(progress.shipments.map((shipment) => shipment.number), [1, 2]);
+    expect(progress.shipments.map((shipment) => shipment.name), [
+      'Shipment A',
+      'Shipment B',
+    ]);
+    expect(progress.shipments.first.collection, isNull);
+    expect(progress.shipments.last.collection, isNull);
+  });
+
+  test('invalid milestone stage or missing recorded timestamp fails closed', () {
+    expect(
+      () => ShipmentMilestone.fromJson({'stage': '2', 'recordedAt': 'today'}),
+      throwsFormatException,
+    );
+    expect(
+      () => ShipmentMilestone.fromJson({'stage': 2}),
+      throwsFormatException,
+    );
+  });
+}
