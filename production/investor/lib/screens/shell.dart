@@ -17,7 +17,7 @@ class AppShell extends StatelessWidget {
       onSelected: (index) => navigationShell.goBranch(
         index, initialLocation: index == navigationShell.currentIndex,
       ),
-      labels: [copy.home, copy.shipments, copy.portfolio, copy.wallet, copy.profile],
+      labels: [copy.home, copy.navExplore, copy.navInvestments, copy.wallet, copy.navAccount],
       body: navigationShell,
     );
   }
@@ -42,7 +42,7 @@ class AdaptiveInvestorShell extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, constraints) {
     final wide = constraints.maxWidth >= 840 && constraints.maxHeight >= 480;
     final largeText = MediaQuery.textScalerOf(context).scale(14) >= 25;
-    final showLabels = !largeText && constraints.maxWidth >= 400;
+    final showLabels = !largeText && constraints.maxWidth >= 390;
     final tokens = ShehnatTokens.of(context);
     return Scaffold(
       body: Row(
