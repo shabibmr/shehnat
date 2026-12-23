@@ -336,7 +336,7 @@ class InvestorStrings {
   String contributionReference(String value) =>
       'Contribution reference: $value';
   String walletDebitUsd(String value) => 'Wallet debit · ${_dollar(value)}';
-  String shipmentStage(String value) => 'Shipment stage $value';
+  String shipmentStage(String value) => 'Shipment stage · $value';
   String collectionStatus(String value) => 'Collection status · $value';
   String recordedFundingTime(String value) => 'Recorded funding time · $value';
   String get exploreOpportunities => 'Explore opportunities';
@@ -782,7 +782,7 @@ class InvestorStrings {
   String recordedReceivedSalesUsd(String p1) =>
       'Recorded received sales · ${_dollar(p1)}';
   String get noShipmentProgressRecorded => 'No shipment progress recorded';
-  String shipmentStageLine(String p1, String p2) => 'Shipment $p1 · stage $p2';
+  String shipmentStageLine(String p1, String p2) => 'Shipment $p1 · $p2';
   String plannedStartDay(String p1) => 'Planned start · day $p1';
   String get withdrawalHold => 'Withdrawal hold';
   String get complianceHold => 'Compliance hold';
@@ -1053,7 +1053,7 @@ class InvestorStrings {
   String get yourRecordedContributions => 'Your recorded contributions';
   String get yourContributionRecords => 'Your contribution records';
   String currentApprovedListingStage(String p1) =>
-      'Current approved listing stage $p1';
+      'Current approved listing stage · $p1';
   String get walletTransactionHistory => 'Wallet transaction history';
   String get awaitingConfirmedSale => 'Awaiting confirmed sale';
   String get awaitingPayment => 'Awaiting payment';
@@ -1268,7 +1268,7 @@ class InvestorStrings {
       'Expected operational completion · $a';
   String get theServerReportsTheOperational => 'The shipment is overdue.';
   String get noShipmentMilestonesReturned => 'No shipment milestones returned.';
-  String shipmentStage2(String a, String b) => 'Shipment $a · stage $b';
+  String shipmentStage2(String a, String b) => 'Shipment $a · $b';
   String plannedStartDay2(String a) => 'Planned start · day $a';
   String get noRecordedMilestonesForThis =>
       'No recorded milestones for this shipment.';

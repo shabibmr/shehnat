@@ -61,8 +61,15 @@ import 'package:shehnat_investor/features/wallet_statement/presentation/wallet_s
 import 'submission.dart';
 import 'shipment_timeline.dart';
 import 'data.dart'
-    show ShipmentCollection, PortfolioData, ParticipationContext, ListingDetail,
-        CurrentFundingAllocation, HoldingData, ListingQuantities;
+    show
+        ShipmentCollection,
+        PortfolioData,
+        ParticipationContext,
+        ListingDetail,
+        CurrentFundingAllocation,
+        HoldingData,
+        ListingQuantities,
+        ListingProgress;
 
 String _amount(String cents) => usdAmountFromCents(cents);
 const _gap = SizedBox(height: 12);
@@ -962,12 +969,23 @@ class _ShipmentDetailBody extends StatelessWidget {
                             label: copy.invest,
                             onPressed: ShipmentDetailPage._open(ready)
                                 ? () {
-                                    final funding = c.read<FinancialScope>()
-                                        .fundingAllocation(listingId).state;
-                                    final draft = funding is ReadReady<CurrentFundingAllocation>
-                                        ? c.read<InvestmentCalculatorCubit>().draftFor(ready, funding.value)
+                                    final funding = c
+                                        .read<FinancialScope>()
+                                        .fundingAllocation(listingId)
+                                        .state;
+                                    final draft =
+                                        funding
+                                            is ReadReady<
+                                              CurrentFundingAllocation
+                                            >
+                                        ? c
+                                              .read<InvestmentCalculatorCubit>()
+                                              .draftFor(ready, funding.value)
                                         : null;
-                                    c.push('/shipments/$listingId/invest', extra: draft);
+                                    c.push(
+                                      '/shipments/$listingId/invest',
+                                      extra: draft,
+                                    );
                                   }
                                 : null,
                           ),
@@ -1066,7 +1084,9 @@ class _ShipmentDetailBody extends StatelessWidget {
           InvestorReadView(
             bloc: c.watch<FinancialScope>().fundingAllocation(listingId),
             builder: (allocation) => InvestmentCalculator(
-              key: ValueKey(d.listing.id), detail: d, funding: allocation,
+              key: ValueKey(d.listing.id),
+              detail: d,
+              funding: allocation,
             ),
           ),
         ],
@@ -1257,7 +1277,7 @@ class _CurrentOpportunityPlan extends StatelessWidget {
               children: [
                 Text(
                   InvestorStrings().currentOperationalStage(
-                    '${progress.stage}',
+                    InvestorStrings.of(context).homeStage(progress.stage),
                   ),
                 ),
                 ShehnatMetricGroup(
@@ -1336,7 +1356,8 @@ class _CurrentOpportunityPlan extends StatelessWidget {
                         Text(
                           InvestorStrings().shipmentStage2(
                             '${shipment.number}',
-                            '${shipment.stage}',
+                            InvestorStrings.of(context)
+                                .homeStage(shipment.stage),
                           ),
                         ),
                         Text(
@@ -1424,7 +1445,8 @@ class _InvestState extends State<_InvestForm> {
     // Prefill only. The existing review still verifies current approved terms,
     // available wallet, minimum, capacity, eligibility and risk consent.
     final draft = widget.calculatorDraft;
-    if (draft != null && draft.listingId == widget.listingId &&
+    if (draft != null &&
+        draft.listingId == widget.listingId &&
         RegExp(r'^[1-9][0-9]{0,9}$').hasMatch(draft.amountCents)) {
       _amountController.text = usdAmountFromCents(draft.amountCents);
     }
@@ -1780,12 +1802,16 @@ class _InvestState extends State<_InvestForm> {
                             items: [
                               ShehnatDisplayValue(
                                 InvestorStrings.of(context).dealAmount,
-                                usdFromCents(data.detail.listing.dealAmountCents),
+                                usdFromCents(
+                                  data.detail.listing.dealAmountCents,
+                                ),
                                 numeric: true,
                               ),
                               ShehnatDisplayValue(
                                 InvestorStrings.of(context).fundingTarget,
-                                usdFromCents(data.detail.listing.fundingTargetCents),
+                                usdFromCents(
+                                  data.detail.listing.fundingTargetCents,
+                                ),
                                 numeric: true,
                               ),
                             ],
@@ -1855,8 +1881,7 @@ class _InvestState extends State<_InvestForm> {
                     ReadState<ListingQuantities>
                   >(
                     bloc: widget.scope.quantities(widget.listingId),
-                    builder: (context, quantities) =>
-                        ShehnatButton(
+                    builder: (context, quantities) => ShehnatButton(
                       illustration: ShehnatArt.portfolio,
                       label: pending == null
                           ? InvestorStrings.of(context).confirmContribution
@@ -1870,7 +1895,8 @@ class _InvestState extends State<_InvestForm> {
                               // A new one needs the reviewed version's quantities.
                               (pending != null ||
                                   (newReviewValid &&
-                                      quantities is ReadReady<ListingQuantities> &&
+                                      quantities
+                                          is ReadReady<ListingQuantities> &&
                                       quantities.value.versionId ==
                                           data.detail.approvedVersionId)) &&
                               ownedAccess &&
@@ -1999,15 +2025,14 @@ class PortfolioPage extends StatelessWidget {
                             ),
                             CardQuantities([
                               for (final card in json.items)
-                                (
-                                  listingId: card.id,
-                                  versionId: card.versionId,
-                                ),
+                                (listingId: card.id, versionId: card.versionId),
                             ], json.items.indexOf(h)),
                             const SizedBox(height: 8),
                             Text(InvestorStrings.of(c).listingStatus(h.status)),
                             Text(
-                              InvestorStrings.of(c).shipmentStage('${h.stage}'),
+                              InvestorStrings.of(c).shipmentStage(
+                                InvestorStrings.of(c).homeStage(h.stage),
+                              ),
                             ),
                             const SizedBox(height: 16),
                             ShehnatButton(
@@ -2208,7 +2233,10 @@ class InvestmentDetailPage extends StatelessWidget {
                   ],
                 ),
                 _gap,
-                Text(InvestorStrings.of(c).shipmentStage('${h.stage}')),
+                Text(
+                  InvestorStrings.of(c)
+                      .shipmentStage(InvestorStrings.of(c).homeStage(h.stage)),
+                ),
                 _gap,
                 _ShipmentQuantitiesPanel(
                   listingId: listingId,
@@ -2248,12 +2276,10 @@ class InvestmentDetailPage extends StatelessWidget {
           },
         ),
         _gap,
-        ShehnatSectionHeader(title: InvestorStrings.of(c).shipmentProgress),
         _HoldingRevision(
           listingId: listingId,
           versionId: versionId,
-          builder: (revision) => InvestorReadView(
-            quietForKyc: true,
+          builder: (revision) => _ProgressSection(
             bloc: c.watch<FinancialScope>().progress(
               listingId,
               versionId: revision,
@@ -2268,8 +2294,9 @@ class InvestmentDetailPage extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    InvestorStrings.of(c)
-                        .currentApprovedListingStage('${progress.stage}'),
+                    InvestorStrings.of(c).currentApprovedListingStage(
+                      InvestorStrings.of(c).homeStage(progress.stage),
+                    ),
                   ),
                   InvestorArtPanel(
                     title: InvestorStrings.of(c).shipmentSchedule,
@@ -2298,7 +2325,8 @@ class InvestmentDetailPage extends StatelessWidget {
                           )
                         else if (schedule.fundedAt == null)
                           Text(
-                            InvestorStrings.of(c).fundingBasedForecastUnavailable,
+                            InvestorStrings.of(c)
+                                .fundingBasedForecastUnavailable,
                           )
                         else ...[
                           Text(
@@ -2307,10 +2335,11 @@ class InvestmentDetailPage extends StatelessWidget {
                             ),
                           ),
                           Text(
-                            InvestorStrings.of(c)
-                                .revisedExpectedShipmentCompletion(
-                                  formatDateText('${schedule.revisedExpectedAt}'),
-                                ),
+                            InvestorStrings.of(
+                              c,
+                            ).revisedExpectedShipmentCompletion(
+                              formatDateText('${schedule.revisedExpectedAt}'),
+                            ),
                           ),
                           if (schedule.late)
                             ShehnatCallout(
@@ -2361,7 +2390,7 @@ class InvestmentDetailPage extends StatelessWidget {
                             Text(
                               InvestorStrings.of(c).shipmentStageLine(
                                 '${shipment.number}',
-                                '${shipment.stage}',
+                                InvestorStrings.of(c).homeStage(shipment.stage),
                               ),
                             ),
                             Text(
@@ -2392,6 +2421,32 @@ class InvestmentDetailPage extends StatelessWidget {
   );
 }
 
+/// A KYC refusal is asked for elsewhere on the page, so it leaves no heading.
+class _ProgressSection extends StatelessWidget {
+  const _ProgressSection({required this.bloc, required this.builder});
+  final ReadBloc<ListingProgress> bloc;
+  final Widget Function(ListingProgress) builder;
+
+  @override
+  Widget build(BuildContext context) =>
+      BlocBuilder<ReadBloc<ListingProgress>, ReadState<ListingProgress>>(
+        bloc: bloc,
+        builder: (context, state) =>
+            state is ReadFailed<ListingProgress> &&
+                refusedForKyc(context, state.error)
+            ? const SizedBox.shrink()
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ShehnatSectionHeader(
+                    title: InvestorStrings.of(context).shipmentProgress,
+                  ),
+                  InvestorReadView(bloc: bloc, builder: builder),
+                ],
+              ),
+      );
+}
+
 /// The route's version, else the version of the loaded holding, so progress
 /// is never read for a different revision than the one on screen.
 class _HoldingRevision extends StatelessWidget {
@@ -2415,7 +2470,6 @@ class _HoldingRevision extends StatelessWidget {
     );
   }
 }
-
 
 class WalletPage extends StatelessWidget {
   const WalletPage({super.key});

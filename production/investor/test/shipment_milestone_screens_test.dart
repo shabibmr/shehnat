@@ -352,6 +352,43 @@ void main() {
     expect(find.text('Newer revision'), findsNothing);
   });
 
+  testWidgets('both pages name stages instead of numbering them', (
+    tester,
+  ) async {
+    final p = _Progress();
+    final router = await _start(tester, p.fixture);
+    await _go(tester, router, _detail);
+    expect(find.text('Current operational stage · Loaded'), findsOneWidget);
+    expect(find.text('Shipment 2 · Goods purchased'), findsOneWidget);
+    await _go(tester, router, '/portfolio');
+    await _go(tester, router, _pinned);
+    expect(
+      find.text('Current approved listing stage · Loaded'),
+      findsOneWidget,
+    );
+    expect(find.text('Shipment 2 · Goods purchased'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'[Ss]tage( ·)? \d')), findsNothing);
+  });
+
+  testWidgets('a holding that fails to load leaves no progress heading', (
+    tester,
+  ) async {
+    final p = _Progress();
+    final progress = p.fixture.intercept!;
+    var failing = true;
+    p.fixture.intercept = (r) async =>
+        failing && r.url.path == '/api/v1/me/portfolio/$fixtureListingId'
+        ? _refused(503, 'unavailable')
+        : progress(r);
+    await _go(tester, await _start(tester, p.fixture), _holding);
+    expect(find.text('Shipment progress'), findsNothing);
+    failing = false;
+    await tester.tap(_retry);
+    await tester.pumpAndSettle();
+    expect(find.text('Shipment progress'), findsOneWidget);
+    expect(_timelineNumbers(tester), [1, 2]);
+  });
+
   testWidgets('Demo milestones reach both pages without real writes', (
     tester,
   ) async {
