@@ -39,6 +39,7 @@ jobs:
       run_web: ${{ steps.plan.outputs.run_web }}
       mode: ${{ steps.plan.outputs.mode }}
       synchronized: ${{ steps.plan.outputs.synchronized }}
+      ios_runner: ${{ steps.ios-runner.outputs.labels }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -54,6 +55,30 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node .github/scripts/native-acceptance.mjs plan deal_broker
+      - name: Select authorized iOS runner (hosted by default)
+        id: ios-runner
+        shell: bash
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          PR_HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+        run: |
+          set -euo pipefail
+          labels='["macos-latest"]'
+          if [[ "$GITHUB_REPOSITORY" == shabibmr/shehnat &&
+                "$GITHUB_ACTOR" == shabibmr && "$TRIGGERING_ACTOR" == shabibmr ]]; then
+            if [[ "$GITHUB_EVENT_NAME" == pull_request &&
+                  "$PR_NUMBER" == 213 && "$PR_AUTHOR" == shabibmr &&
+                  "$PR_HEAD_REPO" == "$GITHUB_REPOSITORY" &&
+                  "$PR_HEAD_REF" == ci/investor-supplemental-mac-mini ]] ||
+               [[ "$GITHUB_REF" == refs/heads/main &&
+                  ( "$GITHUB_EVENT_NAME" == push || "$GITHUB_EVENT_NAME" == workflow_dispatch ) ]]; then
+              labels='["self-hosted","macOS","ARM64","shehnat-mac-mini"]'
+            fi
+          fi
+          printf 'labels=%s\n' "$labels" >> "$GITHUB_OUTPUT"
   validation:
     needs: native-policy
     if: needs.native-policy.outputs.run_validation == 'true'
@@ -116,20 +141,43 @@ jobs:
   ios:
     needs: [native-policy, validation]
     if: needs.native-policy.outputs.run_ios == 'true'
-    runs-on: macos-latest
+    # Owner-authorized 2026-12-23: hosted macOS abandoned both PR #213
+    # attempts. Keep the same required simulator build and acceptance gate.
+    runs-on: ${{ fromJSON(needs.native-policy.outputs.ios_runner) }}
+    concurrency:
+      group: shehnat-mac-mini-deal-broker
+      cancel-in-progress: false
     timeout-minutes: 45
     defaults:
       run:
         working-directory: production/deal_broker
     steps:
+      - name: Verify selected Mac mini before candidate checkout
+        if: runner.environment == 'self-hosted'
+        working-directory: ${{ github.workspace }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$RUNNER_NAME" = shehnat-mac-mini
+          test "$(uname -m)" = arm64
+          command -v xcodebuild
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+          clean: true
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        if: runner.environment != 'self-hosted'
         with:
           flutter-version: '3.50.2'
           channel: stable
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        if: runner.environment == 'self-hosted'
+        with:
+          flutter-version: '3.50.2'
+          channel: stable
+          architecture: arm64
+          cache: false
       - run: flutter pub get --enforce-lockfile
       - name: Compile Deal Broker iOS simulator
         run: flutter build ios --simulator --debug --no-codesign --no-pub
