@@ -49,13 +49,13 @@ These already exist. They are not things to build: each screen task must leave t
 
 | Done | ID | Task | Files | Screens · findings | Done when |
 | --- | --- | --- | --- | --- | --- |
-| [ ] | IR-01.01 | Pin the branch heads, rules and tool versions | `docs/redesign/C0_BASELINE_RECONCILIATION.md` (on #214) | — | Heads are recorded and the untouched baseline passes on Flutter 3.50.2 |
+| [ ] | IR-01.01 | Pin the branch heads, rules and tool versions | `docs/redesign/C0_BASELINE_RECONCILIATION.md` | — | Heads are recorded and the untouched baseline passes on Flutter 3.50.2 |
 | [ ] | IR-01.02 | Confirm this register's screen and finding links against the code; replaces IR-P01 | `router/app_router.dart`, `router/screens.dart` | All 71 · GAP-086 | Every screen and finding has one confirmed home in the [trace table](#every-screen-and-finding-has-a-home) |
 | [ ] | IR-01.03 | Decide port or drop for #188, once per feature; replaces IR-P02 | [Decision table](IMPLEMENTATION_PLAN.md#21-older-redesign-188-decide-once-per-feature) | — | Every row has a decision, a reason and the tests that come with it |
 | [ ] | IR-01.04 | Settle #211, #193 and #204 | `participation/pages.dart`, `l10n/investor_strings.dart` | INV-03, SHP-04 · GAP-028, GAP-030 | #211 is in the integration branch; #193 and #204 each have a recorded decision |
 | [ ] | IR-01.05 | Capture "before" screenshots of `manual-test` | `test/visual/modern_light_capture.dart` | All parents · GAP-093 | Phone and desktop images exist for signed-in, restricted and demo states |
-| [ ] | IR-01.06 | Publish the baseline matrix | `docs/redesign/C0_BASELINE_RECONCILIATION.md` (on #214) | — | It lists heads, open items and owner decisions, with no test marked blocked that has since run |
-| [ ] | IR-01.07 | **New.** Split `pages.dart` (2,478 lines, seven screens) into one file per screen with no behaviour change | `participation/pages.dart` → `home_page.dart`†, `shipments_page.dart`†, `shipment_detail_page.dart`†, `invest_page.dart`†, `portfolio_page.dart`†, `investment_detail_page.dart`†, `wallet_page.dart`†, `journey_page.dart`† (shared parts) | — | `pages.dart` only re-exports; the diff is moves only; the full suite passes before and after |
+| [ ] | IR-01.06 | Publish the baseline matrix | `docs/redesign/C0_BASELINE_RECONCILIATION.md` | — | It lists heads, open items and owner decisions, with no test marked blocked that has since run |
+| [ ] | IR-01.07 | **New.** Split `pages.dart` (2,640 lines, seven screens) into one file per screen with no behaviour change | `participation/pages.dart` → `home_page.dart`†, `shipments_page.dart`†, `shipment_detail_page.dart`†, `invest_page.dart`†, `portfolio_page.dart`†, `investment_detail_page.dart`†, `wallet_page.dart`†, `journey_page.dart`† (shared parts) | — | `pages.dart` only re-exports; the diff is moves only; the full suite passes before and after |
 | [ ] | IR-01.08 | **New.** Split the shared text file by feature, keeping one `InvestorStrings` entry point | `l10n/investor_strings.dart` | DEF-15, GAP-091 | Each stream edits only its own text file; a test fails if two files define the same name |
 | [ ] | IR-01.09 | **New.** Bring `main` into `manual-test`, then into the integration branch, after the pilot review and before the four streams | 30 conflicting files at the last check, 18 of them Investor app or test files | GAP-082, GAP-083 | Conflicts are resolved file by file, the full suite passes, and the demo decision reads "after sign-in, reset by button" everywhere |
 | [ ] | IR-01.10 | **New.** Recheck the 27 "Blocked" findings that cite a POL decision, now that POL-01 to POL-18 are decided | `docs/FINDINGS_REGISTER.md`, `docs/POLICY_DECISIONS.md` | GAP-001–006, 012–014, 016, 017, 025, 032, 038, 040, 055, 057, 063, 069, 070, 074–077, 079, DEP-17, DEP-20 | Each has its true state (open, deferred by decision, or still blocked and by what); the Phase 2 performance instruction is written into the decision register |
@@ -66,8 +66,8 @@ These already exist. They are not things to build: each screen task must leave t
 | --- | --- | --- | --- | --- | --- |
 | [ ] | IR-02.01 | Check the existing colour tokens for contrast | `theme/shehnat_theme.dart` | GAP-090 | Contrast is recorded for each supported appearance and any failure is fixed |
 | [ ] | IR-02.02 | Set the shared patterns for spacing, headings, cards, buttons, amounts and status | `widgets/shared.dart`, `widgets/investor_layout.dart`, `widgets/investor_financial.dart` | — | Home and Details use them with no one-off copies |
-| [ ] | IR-02.03 | Export the five remaining illustrations with clean edges; #214 already has ship, coffee, rice and wallet | `assets/redesign/`† (on #214) | — | All nine exist as separate files with source recorded and edges checked at 1×, 2× and 3× |
-| [ ] | IR-02.04 | Set where each illustration may appear | `widgets/investor_hero_art.dart`† (on #214) | — | No picture implies growth, a guarantee or a confirmed result; unknown goods use the neutral ship |
+| [ ] | IR-02.03 | Export the five remaining illustrations with clean edges; #214 already has ship, coffee, rice and wallet | `assets/redesign/` | — | All nine exist as separate files with source recorded and edges checked at 1×, 2× and 3× |
+| [ ] | IR-02.04 | Set where each illustration may appear | `widgets/investor_hero_art.dart` | — | No picture implies growth, a guarantee or a confirmed result; unknown goods use the neutral ship |
 | [ ] | IR-02.05 | Build the shared illustration, empty, loading and status widgets | `widgets/investor_feedback.dart`, `widgets/investor_hero_art.dart`† | GAP-094 | Each has a size limit and a widget test |
 | [ ] | IR-02.06 | Owner confirms the reference design for Home and Details | `docs/redesign/LIGHT_THEME_SCREEN_SPEC.md` | DASH-01, SHP-03 | Approval and any differences are recorded |
 | [ ] | IR-02.07 | **New.** Show thousands separators: `$12,500.00`, not `$12500.00` | `money.dart` | DASH-01, WAL-01, SHP-03 | Every displayed amount is grouped; the amount typed or pre-filled in the Invest form still parses to the exact cent; `test/money_test.dart` covers negative, zero and large values |
@@ -91,7 +91,7 @@ These already exist. They are not things to build: each screen task must leave t
 
 ### IR-06 — Home · Pilot
 
-Current work: #216.
+Current work: #216, merged into this branch; not yet accepted.
 
 | Done | ID | Task | Files | Screens · findings | Done when |
 | --- | --- | --- | --- | --- | --- |
@@ -104,7 +104,7 @@ Current work: #216.
 
 ### IR-07 — Explore and opportunity details · Pilot
 
-Current work: #215.
+Current work: #215, merged into this branch; not yet accepted.
 
 | Done | ID | Task | Files | Screens · findings | Done when |
 | --- | --- | --- | --- | --- | --- |
@@ -157,7 +157,7 @@ Current work: #215.
 | Done | ID | Task | Files | Screens · findings | Done when |
 | --- | --- | --- | --- | --- | --- |
 | [ ] | IR-09.01 | Simplify the investments list with status, filters and exact amounts | `participation/portfolio_page.dart`†, `features/portfolio/presentation/holding_filter.dart` | INV-01, INV-04 · DEF-08, DEF-09 | Filters match the server totals, and a partly loaded list says so |
-| [ ] | IR-09.02 | Show the shipment timeline using the #211 widget | `participation/investment_detail_page.dart`†, `participation/shipment_timeline.dart`† (from #211) | INV-02, INV-03 · GAP-030 | It shows only recorded milestones, with no estimated position |
+| [ ] | IR-09.02 | Show the shipment timeline using the #211 widget | `participation/investment_detail_page.dart`†, `participation/shipment_timeline.dart` | INV-02, INV-03 · GAP-030 | It shows only recorded milestones, with no estimated position |
 | [ ] | IR-09.03 | Separate money invested, returned, pending and settled | `features/portfolio/presentation/posted_statement.dart`, `participation/investment_detail_page.dart`† | INV-04–08 · GAP-032–039 | Each figure comes from one server value and none is counted twice |
 | [ ] | IR-09.06 | Test active, settled, loss, refund, cancelled, late recovery and unavailable holdings | `test/posted_statement_test.dart`, `test/portfolio_overview_test.dart` | INV-01–08 | Each state has a passing test |
 

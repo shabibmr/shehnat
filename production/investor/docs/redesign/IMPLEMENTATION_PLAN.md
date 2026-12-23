@@ -1,9 +1,9 @@
 # SHEHNAT Investor — illustrated, user-centric redesign implementation plan
 
-**Status:** Planning / draft; implementation and acceptance not started in this branch.  
+**Status:** Draft. The pilot code (#214, #215, #216) is in this branch as of 24 December 2026; no task is accepted yet.  
 **Owner design direction:** 23 December 2026 — simplify Investor UX, retain complete functionality, adopt the approved light-theme Home and Opportunity Details concepts and the emerald/gold/ivory 2.5D illustration direction.  
 **Development branch:** `feat/investor-illustrated-redesign`  
-**Integration target for this draft:** `manual-test` at `f76ca777c22aefd09c236babdbad46c78f71d8eb` (PR #210 deal amount and quantities transparency already integrated).  
+**Integration target for this draft:** `manual-test` at `0042b96257ed35d4bee85573ff2496f83f002b9c` (#210 deal transparency and #211 shipment milestones included).  
 **Main observed:** `93cf8c11c57db42eedb43f6669c12423ff6aeb92` (PR #118 merged). This is not an assertion that manual-test is release-accepted or contains current main.  
 **Platforms:** Flutter Web, Android and iOS; native and web parity are mandatory.  
 **Task register:** [88 tasks, a keep-working checklist and a screen gate](TASK_REGISTER.md); all 118 earlier IDs are traced there.  
@@ -17,7 +17,7 @@ The Investor app should feel like a trusted consumer investment product, not an 
 
 1. Preserve the full platform target and all original requirements. At the pinned manual-test baseline, direct row counting verified **71 distinct logical product screen requirements**, **18 Investor parents**, **134 distinct audit findings**, and **21 GoRoute declarations** (static catalogue contains 20 entries; /profile/documents is a live route missing from the static list). The logical IDs are not the same as runtime screen IDs. Reconcile actual source and current producer contracts; never reduce, close, or silently reclassify existing items.
 2. Retain existing functionality, approved disclosures, versioned financial rules, authorization gates, immutable receipts, exact-cent amounts, stored-intent recovery, session generation and branch history.
-3. This PR is a presentation-led planning branch. No production source, API, backend, migrations, ledger, secrets, CI configuration or financial rule changes are included in this initial checkpoint. Missing functionality is recorded separately with its existing ID and authoritative owner; do not invent frontend financial producers.
+3. This PR is presentation-led. It changes Investor app screens, artwork and tests only: no API, backend, migrations, ledger, secrets, CI configuration or financial rule changes. Missing functionality is recorded separately with its existing ID and authoritative owner; do not invent frontend financial producers.
 4. Keep [AGENTS.md](../../../../AGENTS.md), [CI Policy V2](../../../../docs/development/CI_POLICY_V2.md), [product navigation specification](../../../../docs/investor-app/navigation-and-screen-specification.md), [TASKS.md](../../TASKS.md), [COMPLETION_PLAN.md](../../COMPLETION_PLAN.md), [FINDINGS_REGISTER.md](../FINDINGS_REGISTER.md), [logical reconciliation](../LOGICAL_SCREEN_RECONCILIATION.md), [B12 screen audit](../B12_SCREEN_AUDIT.md), [release acceptance](../RELEASE_ACCEPTANCE.md) and [Issue #93](https://github.com/shabibmr/shehnat/issues/93) authoritative. New IR IDs augment, not replace, the existing IDs. All requirements remain required; sequence reflects dependencies, not reduced scope or delivery dates.
 5. Preserve the full legal/compliance policy (including existing Sharia approvals and all unactivated financial gates); changing product presentation does not alter approved terms. No dark-pattern pressure, guaranteed returns, promotional urgency, misleading financial projections or pretend account data in the live context.
 
@@ -39,15 +39,15 @@ POL-01 to POL-18 were decided on 16 December 2026. The [owner decision register]
 ## 2. Baseline reconciliation and coordination — first executable work
 
 - **Tests are not blocked.** The earlier C0 record says they are, but that was a limit of the environment it ran in. On the owner's Mac on 23 December 2026, `manual-test` (`f76ca777`) passed 648 of 648 Investor tests in about 40 seconds and the screenshot tool ran. That used Flutter 3.50.0; repeat on the pinned 3.50.2 before calling it acceptance evidence.
-- **Pilot code exists as drafts:** [#214](https://github.com/shabibmr/shehnat/pull/214) (foundation), [#215](https://github.com/shabibmr/shehnat/pull/215) (Explore and Details) and [#216](https://github.com/shabibmr/shehnat/pull/216) (Home). #214 did not compile because it repeated two menu labels; that and a faulty test were fixed in `98bc86fd`, where 651 of 651 tests pass. #215 and #216 still carry the repeated labels until they take that commit; both merge with it without conflicts.
-- **[#211](https://github.com/shabibmr/shehnat/pull/211) (shipment milestones) goes first.** It rewrites a large part of `pages.dart`, and the investments timeline depends on it. Head at last check: `a46f44ee`.
+- **The pilot code is in this branch:** [#214](https://github.com/shabibmr/shehnat/pull/214) (foundation), [#215](https://github.com/shabibmr/shehnat/pull/215) (Explore and Details) and [#216](https://github.com/shabibmr/shehnat/pull/216) (Home), merged together on 24 December 2026 with the owner's approval, ahead of the exact-head checks and the owner's visual review. Both are still required. The combined code passes analysis and 705 of 705 tests on the owner's Mac (Flutter 3.50.0, not the pinned 3.50.2).
+- **[#211](https://github.com/shabibmr/shehnat/pull/211) (shipment milestones) is in.** It merged into `manual-test` as `0042b962` and is included here. The investments timeline (IR-09.02) builds on it.
 - **[#193](https://github.com/shabibmr/shehnat/pull/193) and [#204](https://github.com/shabibmr/shehnat/pull/204)** touch the same files and conflict with `manual-test`. Record one decision each (IR-01.04).
 - **`main` and `manual-test` have drifted apart:** 231 commits only on `main`, 190 only on `manual-test`, 30 conflicting files. Sync once after the pilot review (IR-01.09) and again before acceptance (IR-18.02).
 - Read `AGENTS.md` and the CI policy at the selected head. Read source and tests, not only PR descriptions. Never overwrite newer identity, session, money, paging or recovery fixes with older redesign code.
 
 ### 2.1 Older redesign (#188): decide once per feature
 
-[#188](https://github.com/shabibmr/shehnat/pull/188) (`38229059`, open draft) already has candidate code for most of this redesign: 71 files, about 5,400 added lines, 24 of the files tests. Decide **port** or **drop** for each row before anyone rebuilds that feature. Do not merge it whole, and do not close or change it without the owner's approval. The per-file comparison is in the C0 record on #214.
+[#188](https://github.com/shabibmr/shehnat/pull/188) (`38229059`, open draft) already has candidate code for most of this redesign: 71 files, about 5,400 added lines, 24 of the files tests. Decide **port** or **drop** for each row before anyone rebuilds that feature. Do not merge it whole, and do not close or change it without the owner's approval. The per-file comparison is in [the C0 record](C0_BASELINE_RECONCILIATION.md).
 
 | Feature | Candidate code in #188 (`lib/`) | Candidate tests (`test/`) | Decision |
 | --- | --- | --- | --- |
@@ -110,8 +110,8 @@ Use the pinned Flutter 3.50.2, GoRouter, flutter_bloc and the existing layers. P
 
 ```mermaid
 flowchart TD
-  F[Fix PR 214 - done] --> M[Land PR 211]
-  M --> G[Bring PRs 214, 215 and 216 into the integration branch]
+  F[Fix PR 214 - done] --> M[Land PR 211 - done]
+  M --> G[Bring PRs 214, 215 and 216 into the integration branch - done]
   G --> S[Split pages.dart and the text file: IR-01.07, .08]
   S --> H[Finish Home: IR-06]
   S --> E[Finish Explore and Details: IR-07]
@@ -201,4 +201,4 @@ Demo is a mode inside the real app, after sign-in. It is not a second login and 
 
 A task is done when its "Done when" line in the register is true, the screen gate passes and the relevant keep-working rows still pass. Each checked task must link the actual implementation/reuse commit and file, mapped UX and original requirement IDs, verified baseline, test name/run/source SHA and outcome, design capture/approval where relevant, any retained dependency, and non-regression evidence. Candidate ≠ implemented ≠ verified ≠ merged ≠ staging accepted. If a requirement depends on missing policy/producer, preserve its original ID and use the existing gated state; file a precise request with owner and acceptance contract without adding an invented feature. This plan, assets and mock values alone do not satisfy a single engineering acceptance gate.
 
-**Next step:** land #211 with the owner's approval, bring #214–#216 into the integration branch, then split the shared files (IR-01.07, IR-01.08).
+**Next step:** split the shared files (IR-01.07, IR-01.08), then finish Home and Details for the owner's review.
