@@ -6,7 +6,7 @@
 **Integration target for this draft:** `manual-test` at `f76ca777c22aefd09c236babdbad46c78f71d8eb` (PR #210 deal amount and quantities transparency already integrated).  
 **Main observed:** `93cf8c11c57db42eedb43f6669c12423ff6aeb92` (PR #118 merged). This is not an assertion that manual-test is release-accepted or contains current main.  
 **Platforms:** Flutter Web, Android and iOS; native and web parity are mandatory.  
-**Execution register:** [108 implementation and acceptance tasks](TASK_REGISTER.md).  
+**Execution register:** [118 tasks — 108 original implementation/acceptance + 10 coordination](TASK_REGISTER.md).  
 **UI design contract:** [Light theme screen specification](LIGHT_THEME_SCREEN_SPEC.md); [illustration atlas](assets/shehnat-illustration-atlas.webp).
 
 ## 1. Objective and non-negotiable scope
@@ -67,11 +67,11 @@ Motion: short, purposeful, native Flutter transitions. Recommended initial targe
 
 Use the existing Flutter SDK pin (README: Flutter 3.50.2; confirm toolchain/lock before work), GoRouter, flutter_bloc and existing clean boundaries. Split large screen composition only when it reduces coupling without changing command behavior. Keep domain/data/transport authoritative; presentation-only adapters derive labels and hierarchy, not new monetary truth. Each group must produce real source, behavioral regression tests and evidence, not documentation-only completion.
 
-1. **IR-01–03** reconciliation, visual contracts, tokens/asset ownership, reusable accessible layout, five-destination navigation, shell and safe paths.
-2. **IR-04–05** sign-in, registration and guided KYC, then **IR-06–08** Home, Explore, Opportunity Details, calculator and participation. The approved Home and Opportunity Details are the first visual implementation review after foundational work; all other functionality remains required. Review result with owner before broad visual propagation.
-3. **IR-09–13** holdings/milestones, settlement history, wallet and guided funding/withdrawal, inbox/activity, account/documents, equity. Coordinate the already-pending shipment timeline and exact authoritative producers. No duplicate source work.
-4. **IR-14–17** approved learning content, authenticated Demo parity, accessibility/localization/theme, performance and motion/retry hardening. Apply accessibility/state rules throughout, not deferred to the end. No unsupported locales enabled or editorials published without review.
-5. **IR-18** whole-app acceptance and reconciliation: all existing IDs and new tasks, exact-head CI including platform-specific requirements, independent product/design/compliance review, real-device tests and staging UAT under separate approval. Do not mark ready/merge just for a visual review.
+1. **IR-01** baseline/reuse and coordination inventory; run IR-02 design/assets and IR-03 shell/navigation in parallel where the shared contracts are agreed.
+2. After foundation contract freeze, implement **IR-06 Home and IR-07 Explore/Opportunity Details** in parallel on independent scoped branches. Preserve existing authentication/KYC and financial contracts. Present the implemented screens for owner approval before broad rollout.
+3. After approval, parallelize **IR-04/05/12 (A), IR-08/09/13 (B), IR-10/11 (C), IR-14–17 (D)** using the branch, dependency and ownership model below. IR-15–17 standards, fixtures and regression requirements apply from foundation onward; do not defer accessibility or Demo parity to the end.
+4. Integrate increments under the checkpoints and execute cross-stream tests without duplicating existing implementations.
+5. **IR-18** whole-app acceptance and reconciliation: all existing and coordination IDs, exact-head CI including platform-specific requirements, independent product/design/compliance review, real-device tests and staging UAT under separate approval. Do not mark ready/merge just for a visual review.
 
 Composition target (subject to verified existing file ownership):
 
@@ -82,6 +82,121 @@ Composition target (subject to verified existing file ownership):
 - `lib/features/participation/`, `lib/participation/`: reuse calculator domain, version-pinned terms, immutable receipts, browser locks and persisted intents. Presentation binds exact validated values.
 - `lib/features/portfolio/`, `lib/features/wallet_statement/`, `lib/features/top_up/`, `lib/features/withdrawal/`, `lib/features/activity/`, `lib/features/notifications/`, `lib/features/profile/`, `lib/features/documents/`, `lib/features/equity/`: reorganize read/history/action layouts and verified state-specific views. Treat current main/branch contracts as decisive; no unsupported backend fallbacks.
 - `lib/demo/`, `lib/l10n/`, `test/`, `test/visual/modern_light_capture.dart`: retain account-scoped isolation, typed copy, test fixtures, capture harness; add regression files where existing coverage is insufficient.
+
+### 5.1 Parallel execution model and dependency graph
+
+Parallelism is a controlled implementation strategy, not a change of scope or an authorization to merge, activate gates or skip acceptance. PR #212 is the single draft integration PR. Target `manual-test` for the existing owner visual workflow; reconcile latest main as well as the target before final engineering acceptance. Existing authentication/KYC/eligibility and financial contracts are mandatory for Home and Details; their entire visual redesign need not precede the first visual review.
+
+```mermaid
+flowchart TD
+  B[IR-01: reconcile baseline and earlier PRs] --> D[IR-02: visual contracts and assets]
+  B --> N[IR-03: navigation and shell]
+  D --> F[Freeze shared contracts]
+  N --> F
+  F --> H[IR-06: Home]
+  F --> E[IR-07: Explore and Details]
+  H --> V[Owner review of implemented Home and Details]
+  E --> V
+  V --> A[Stream A: IR-04, 05, 12]
+  V --> I[Stream B: IR-08, 09, 13]
+  V --> W[Stream C: IR-10, 11]
+  V --> Q[Stream D: IR-14, 15, 16, 17]
+  A --> X[Integrated regression and parity]
+  I --> X
+  W --> X
+  Q --> X
+  X --> Z[IR-18: integration and acceptance]
+```
+
+The graph represents delivery gates, not a blanket ban on independently safe read-only reconciliation, fixture preparation or test design before an implementation gate. IR-02 and IR-03 can overlap once shared token/route interfaces are agreed; their acceptance is a joint prerequisite for the pilot. IR-06 and IR-07 may proceed concurrently after that freeze, with a coordinated card contract and single writer for shared files. **Stop before broad visual implementation until the owner reviews actual source-rendered Home and Opportunity Details.** IR-04/05 preparation can occur earlier, but redesigning them is not a prerequisite for the pilot; existing signed-in, restricted and demo behaviors must work unchanged.
+
+After approval run at most four lead streams independently. Stream B may sequence or split its own discovery-dependent and historical/financial read work, but must serialize shared participation files; no assumption of unlimited workers. IR-15/16/17 standards and fixture work begin with foundation/pilot and continue in every feature; integrated parity, accessibility and performance verification must follow the respective feature changes.
+
+### 5.2 Dependency ledger and task-level gates
+
+All 108 original task IDs remain required. The following assigns all groups and establishes task-level edges; the detailed per-task producer/owner ledger is the deliverable of IR-P01, after source inspection. A range denotes all listed IDs within that range, not a requirement to finish unrelated tasks before safe independent work. An acceptance task depends on its applicable implementation tasks, including retained existing behavior. A missing authoritatively approved contract blocks only the affected path, not independently safe work; record its owner and continue the other streams.
+
+| Group | Required inputs and task-level execution gates | Parallel assignment |
+| --- | --- | --- |
+| IR-01 | .01 precedes comparison/trace .02–.05 (parallel reads permitted); .06 consolidates .02–.05 and IR-P01/02 decisions | Foundation |
+| IR-02 | .01/.02 specify tokens and components; .03/.04 asset preparation and meaning can overlap; .05 follows component/asset contract; .06 reviews reference direction, not the separate implemented pilot gate | Foundation visual owner |
+| IR-03 | .01 maps routes; .02/.03 need agreed token/layout contracts from IR-02.01/.02; .04/.05 preserve existing guards and links; .06 verifies all before integration freeze | Foundation shell owner |
+| IR-04 | .01–.05 after pilot review and foundation; .06 verifies auth/session invariants; existing auth/session contracts available before IR-06/07 | A |
+| IR-05 | .01–.05 use current auth and KYC producer/validators; coordinate IR-04.02/.04; .06 exercises upload and mode parity, including IR-15 fixtures | A |
+| IR-06 | .01/.02/.03 after foundation and current read/eligibility contracts; .04 shares IR-07.02/.04 card contract, not competing source; .05 routes to existing features; .06 full pilot persona/state tests | Pilot Home |
+| IR-07 | .01/.02 follow current discovery contracts; .03/.04 use #210 accepted disclosure and #211 coordination; .05 preserves eligibility/current calculator entry; .06 verifies states. No dependency on completion of IR-08 or IR-09 to render the pilot | Pilot Explore |
+| IR-08 | .01/.02 after IR-07 current-version handoff; .03–.05 retain exact-cent calculations and durable command/recovery contracts; .06 verifies financial and isolation cases | B |
+| IR-09 | .01–.05 rely on approved owned versioned projections and #211 disposition; .06 tests historical/refund/settlement cases. Share participation composition with IR-08 through designated owner | B |
+| IR-10 | .01–.05 depend on current wallet, owned-bank, proof and ledger contracts; .06 tests recovery/restrictions/negative paths and IR-15 fixtures; coordinate IR-12.02 for bank ownership | C |
+| IR-11 | .01–.05 follow IR-03 routing/guard contract and existing inbox producers; .06 verifies recipient/session isolation; coordinate Home shortcut with pilot owner | C |
+| IR-12 | .01–.05 coordinate IR-04.04, IR-05, IR-10 bank views and IR-13 authorized equity entry; .06 tests settings/identity; use current protected routes rather than block on other visual redesigns | A |
+| IR-13 | .01 entitlement mapping before .02–.05; .06 verifies authoritative equity and role fences; coordinate IR-12 account access | B |
+| IR-14 | .01 content inventory before .02–.04; .05 editorial/compliance approval before publishing; .06 verifies links/disclosures | D |
+| IR-15 | .01/.02/.05 shared fixture/mode contract work begins in foundation and pilot; .03/.04 apply to each feature and isolation boundary; .06 verifies all integrated normal/demo journeys after respective work | D plus all feature owners |
+| IR-16 | .01/.02/.04/.05 standards frozen with IR-02/03; .03/.06 run per feature and integrated across themes, locales, devices and text sizes | D plus all feature owners |
+| IR-17 | .01/.02/.03/.05 shared motion/assets/state contract with IR-02; .04/.06 measure and regress each affected journey, then integrated candidate | D plus all feature owners |
+| IR-18 | .01 reconciles all 118 IDs and original scope; .02/.03 require integrated exact-head candidate; .04 independent signoffs; .05 separately authorized staging UAT only; .06 records all blockers and separate release/merge authorization | Integration |
+
+### 5.3 Proposed branches and ownership
+
+These are branch assignments to create only when starting authorized implementation; this planning revision creates none. Branch from the latest accepted checkpoint of the master redesign branch, not from stale #188 or an independent copy of main. Use draft child PRs into `feat/investor-illustrated-redesign` or isolated local worktrees with equivalent recorded review/acceptance; only the integration owner may update the master redesign branch after applicable evidence passes. Preserve branch history, avoid force updates, and never independently merge children into `manual-test` or `main`. Use atomic fast-forward/expected-head-protected updates and recheck actual intersecting write sets before each integration. If the master head moves, refresh and reconcile rather than overwrite.
+
+| Branch | Owner / deliverable |
+| --- | --- |
+| `redesign/foundation` | Foundation lead: IR-01–03, with allocated design/assets and shell sub-owners |
+| `redesign/home` | Pilot Home lead: IR-06 |
+| `redesign/explore` | Pilot Explore lead: IR-07 |
+| `redesign/onboarding-account` | Stream A lead: IR-04, IR-05, IR-12 |
+| `redesign/investment-journeys` | Stream B lead: IR-08, IR-09, IR-13 |
+| `redesign/wallet-activity` | Stream C lead: IR-10, IR-11 |
+| `redesign/experience-quality` | Stream D lead: IR-14–17 shared support, fixture and acceptance work |
+| `feat/investor-illustrated-redesign` | Integration lead: PR #212, coordination tasks IR-P01–10 and IR-18 |
+
+Roles are assignments to be recorded with actual owners during execution, not claims of available personnel. Feature branches have exclusive feature-local write sets. For these shared paths, one named writer at a time; other streams provide proposed scoped patches, interfaces, strings and tests for the designated writer rather than direct edits. When extracting a large shared file, integrate extraction with non-regression tests first, then distribute disjoint component paths. Do not create duplicate services, command paths or screen implementations.
+
+| Shared paths (under production/investor unless stated) | Designated writer / coordination |
+| --- | --- |
+| `lib/router/app_router.dart`, `lib/router/screens.dart`, `lib/screens/shell.dart`, `lib/app.dart` | Foundation shell/integration owner; guard/route changes reviewed with A, C and D |
+| `lib/theme/shehnat_theme.dart`, common widgets, illustration/motion/status primitives, asset manifest and pubspec | Foundation visual owner, handed to integration after freeze; D proposes quality changes; no shared package changes without separate coordination |
+| `lib/features/home/presentation/home_overview.dart` | Home owner; inbox/activity/projection hooks from C, signed-in/demo inputs from A/D |
+| `lib/widgets/opportunity_card.dart`, `lib/widgets/card_quantities.dart`, discovery widget contracts | Explore owner, coordinate Home and preserve #210 |
+| `lib/participation/pages.dart`, shared participation data and shipment timeline composition | Integration owner (Explore during pilot, B after explicit handoff); coordinate #211, #204, #193, preserve #210 quantity/version semantics and saved-intent behavior |
+| `lib/l10n/investor_strings.dart`, experience copy and common locale files | Designated localization owner (D after pilot); feature owners submit strings with approved meanings; no independent rewrites |
+| `lib/demo/`, shared financial-scope/read-state adapters and common fixtures | D owns simulation infrastructure; authoritative session/financial adapter changes require owner review and existing producer contracts |
+| `test/visual/modern_light_capture.dart`, shared test fixtures/router tests | Integration/quality owner; feature-specific tests remain with feature owner |
+| `TASKS.md`, `COMPLETION_PLAN.md`, canonical findings, redesign register | Integration owner; stream leads provide evidence and disposition, no competing closure claims |
+
+Refresh open PR inventory and actual intersections (including #188, #193, #204, #211 and merged #210) before assigning writes and before each commit/integration, not simply at kickoff. Preserve source, tests and existing branches; no status-only completion or wholesale replacement of newer fixes.
+
+### 5.4 Demo Mode is a cross-stream requirement
+
+Demo Mode remains an authenticated mode of the production Investor app, not a second login or the old `Demo/` prototype. Retain the first authenticated Home invitation and Profile switch. Each workstream must implement and test its screens in **both normal and demo modes**, using the same production presentation components, labels, navigation, layouts, illustrations and reduced-motion behavior. Existing mode-specific data and command adapters stay isolated rather than cloning separate UI or exposing real commands in demo. IR-15 owns shared simulation/fixture contracts, entry/reset/exit, mode fencing, and cross-mode acceptance; each feature owner owns its own parity tests.
+
+| Scope | Normal mode | Demo mode |
+| --- | --- | --- |
+| Home/Explore/Details | Current authoritative owned/listing projections | Clearly labeled synthetic projections; same read states, layout and disclosure |
+| Auth/KYC/account | Real authentication, eligibility, valid evidence workflow | Same authentication and original allowed demo entry; isolated synthetic evidence/status only where supported; no bypass of real gates |
+| Calculator/participation | Existing validated rules and authorized command/receipt | Same approved calculation and presentation contracts; simulated commands/receipts isolated from real money |
+| Investments/timeline/equity | Owned versioned holdings and recorded milestones/settlement; entitled equity only | Synthetic isolated records, labels and scenario entitlements; never infer live rights or GPS/ETA |
+| Wallet/deposits/withdrawals | Owned balances, approved proof, holds, approvals and saved-intent recovery | Synthetic ledger/action adapters; proof selection/upload behavior tested without real evidence exposure, real transfer or staff approval |
+| Inbox/guide/settings | Owned events and preferences, approved help | Synthetic events clearly labeled; mode/session reset cannot leak live data; same approved guidance |
+
+For every changed screen record normal/demo fixture, current identity, route, theme, expected status, exact test and screenshots where applicable. Test errors, denied/revoked state, unknown results, mode switching and identity resets; ensure synthetic state, consent, saved intents, documents, balances and receipts cannot cross namespaces. IR-10/15 specifically reproduce the known deposit-proof issue in both modes. Do not use fabricated live values, staging writes, real money or unauthorized policy/provider changes. Record actual parity gaps rather than labeling unsupported behavior complete.
+
+### 5.5 Integration checkpoints and CI evidence
+
+| Checkpoint | Entrance / exit criteria |
+| --- | --- |
+| C0 — baseline | IR-01/IR-P01–04: pin current target/main/#188/overlap SHAs, map full scope, classify reuse and actual blockers, record current CI and known red baseline |
+| C1 — shared contract freeze | IR-02/03 + IR-P05/07: agree token, asset, route, component, mode, fixtures, localization and write ownership contracts; reconcile cross-stream interfaces and confirm non-regression |
+| C2 — pilot integration and owner review | Home and Explore candidates integrate without overwriting each other; exact-head normal/demo Light/Mint, narrow/wide, alternate themes, 200% text and reduced-motion evidence; owner reviews implemented Home/Details before broad rollout; usability approval is not financial or release acceptance |
+| C3 — parallel delivery increments | After C2, A–D integrate independently as their scoped dependencies and tests pass. Recheck latest integration head, competing writes, applicable CI, canonical trace and normal/demo parity each time. Block only conflicting or unsafe changes; serialize shared-file edits, then run affected cross-stream regression tests |
+| C4 — integrated whole-app candidate | All streams, shared contracts and IR-P01–09 evidence reconcile; execute cross-feature, normal/demo, accessibility, performance, command/recovery and session-isolation regressions; verify no unresolved critical defect or hidden residual |
+| C5 — final acceptance | IR-18 and IR-P10: exact-head synchronized target/main evidence, CI V2 full platform acceptance, required browser cadence, independent product/design/compliance and device review, separately authorized staging UAT and explicit release/merge decision. Remain draft until separately authorized; do not count skipped final gates as passed |
+
+At C0 verify actual workflow triggers for the intended integration and child PR targets. #210's PR report states that pull requests into `manual-test` run none of its checks, reports 648/648 local Investor tests with Flutter 3.50.0 (not the pinned 3.50.2), PG17/18 622 pass/7 fail/1 TODO (same failures reported on untouched manual-test on PG17), and incomplete real-backend/device/owner acceptance. This is reported prior evidence, not verified current acceptance. Investigate actual baseline and #193 fix evidence; distinguish pre-existing failures from redesign regressions and keep unresolved blockers open. Use permitted repository-enabled exact-head workflow or local/disposable verification when triggers are absent; obtain owner-approved CI workflow arrangements if mandatory hosted acceptance is otherwise unavailable. No assumption that child PRs automatically trigger CI, no workflow modifications or policy exceptions from this planning revision, no dummy commits/skip-CI, and no invented pass. Apply CI V2 one selected platform per ordinary applicable iteration and all platforms for exceptions/final acceptance; collect actual selected/deferred job results and exact candidate SHA. Keep consolidated browser policy, security/financial/API/DB applicability, branch-protection verification and UAT gates unchanged. Final readiness/merge requires separate authorization and the actual policy gate; if draft/manual-test cannot provide that gate, report blocked and seek explicit direction rather than mark ready or retarget.
+
+For each integration record parent and candidate SHAs, source branch, intersecting path review, task IDs, analysis/tests and executed/selected/deferred jobs, fixture/screenshot IDs and blockers. A green child is not green integration: verify affected combined journeys on the new exact head and reuse unchanged evidence only when applicability and source identity are demonstrable. Re-evaluate the dependency graph when current authoritative producers or overlapping PRs change.
 
 ## 6. Critical financial / trust invariants
 
@@ -112,4 +227,4 @@ Composition target (subject to verified existing file ownership):
 
 Each checked IR task must link the actual implementation/reuse commit and file, mapped UX and original requirement IDs, verified baseline, test name/run/source SHA and outcome, design capture/approval where relevant, any retained dependency, and non-regression evidence. Candidate ≠ implemented ≠ verified ≠ merged ≠ staging accepted. If a requirement depends on missing policy/producer, preserve its original ID and use the existing gated state; file a precise request with owner and acceptance contract without adding an invented feature. This plan, assets and mock values alone do not satisfy a single engineering acceptance gate.
 
-**Initial execution instruction:** Start with IR-01 and compatibility reconciliation. Then implement the approved scoped Home and Opportunity Details using verified existing code and assets, with source/regression tests; present exact-head Light/Mint, narrow/wide and reduced-motion evidence for review before extending the pattern. Retain all 108 additive tasks and all canonical requirements.
+**Initial execution instruction:** Start with IR-01 and compatibility reconciliation. Then implement the approved scoped Home and Opportunity Details using verified existing code and assets, with source/regression tests; present exact-head Light/Mint, narrow/wide and reduced-motion evidence for review before extending the pattern. Retain all 108 original additive tasks plus IR-P01–10 (118 total) and all canonical requirements. No child branch or broader rollout is required by the planning-only revision; create implementation branches at their authorized gate.
