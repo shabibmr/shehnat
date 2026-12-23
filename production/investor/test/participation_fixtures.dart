@@ -107,6 +107,8 @@ class InvestorFixture {
   bool portfolioHasMore = false;
   Map<String, dynamic>? portfolioSummary;
   Map<String, dynamic>? progressScheduleFields;
+  /// Answers a request instead of the fixture; null falls through.
+  Future<http.Response?> Function(http.Request)? intercept;
   int quantitiesStatus = 200;
   /// Overrides the version the quantity route answers with.
   String? quantitiesVersionId;
@@ -176,6 +178,8 @@ class InvestorFixture {
     baseUrl: 'https://test.invalid',
     token: 'fixture',
     httpClient: MockClient((r) async {
+      final overridden = await intercept?.call(r);
+      if (overridden != null) return overridden;
       final path = r.url.path;
       Object body;
       if (r.method == 'PATCH' && path == '/api/v1/me/party') {

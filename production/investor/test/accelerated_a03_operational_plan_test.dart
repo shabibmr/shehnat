@@ -62,7 +62,7 @@ void main() {
       expect(find.text('Collection information unavailable.'), findsOneWidget);
       expect(find.text('Approved operational shipment'), findsOneWidget);
       expect(
-        find.text('Stage 1 recorded ${shown(tester, '2026-10-02T00:00:00Z')}'),
+        find.text('Goods purchased\n${shown(tester, '2026-10-02T00:00:00Z')}'),
         findsOneWidget,
       );
       expect(f.postedKeys, isEmpty);
