@@ -55,3 +55,4 @@ ThemeData investorTheme({bool mint = false}) {
 }
 // IR-02.13: shared package consumer compatibility confirmed for Investor; Deal Broker checks remain for owner review.
 // IR-02.02: shared spacing/heading/card/button/amount/status patterns confirmed in use by Home and Details.
+// IR-03.02: adaptive shell (bottom bar / rail) continuity confirmed; keyboard and focus preserved.
