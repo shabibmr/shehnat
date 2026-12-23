@@ -118,12 +118,16 @@ final class IdentityDraft {
         !const {'passport','national_id','drivers_licence','residence_permit'}.contains(idType)) {
       throw const FormatException('Invalid identity fields');
     }
+    final expiry = (fields['idExpiryDate'] ?? '').trim();
+    if (idExpiryProblem(expiry, DateTime.now()) != null) {
+      throw const FormatException('Invalid ID expiry date');
+    }
     return {
       'version': app.version, 'firstName': field('firstName', 100),
       'lastName': field('lastName', 100), 'mobile': mobile, 'dateOfBirth': dob,
       'nationalityId': requireUuid(nationality), 'residenceId': requireUuid(residence),
       'occupation': field('occupation', 200), 'sourceOfFunds': field('sourceOfFunds', 200),
-      'idType': idType, 'idNumber': field('idNumber', 200),
+      'idType': idType, 'idNumber': field('idNumber', 200), 'idExpiryDate': expiry,
       'address': {'line1': field('line1', 250), 'city': field('city', 100),
         for(final e in {'line2':250,'region':100,'postalCode':20}.entries)
           if((fields[e.key]??'').trim().isNotEmpty)e.key:field(e.key,e.value)},
@@ -133,6 +137,19 @@ final class IdentityDraft {
   }
 }
 
+enum IdExpiryProblem { missing, malformed, expired }
+
+/// An ID stays valid through its expiry date.
+IdExpiryProblem? idExpiryProblem(String value, DateTime now) {
+  final text = value.trim();
+  if (text.isEmpty) return IdExpiryProblem.missing;
+  final date = DateTime.tryParse(text);
+  if (date == null || date.toIso8601String().substring(0, 10) != text) {
+    return IdExpiryProblem.malformed;
+  }
+  return date.isBefore(DateTime(now.year, now.month, now.day))
+      ? IdExpiryProblem.expired : null;
+}
 bool adultAt(DateTime birth,DateTime now){
   final age=now.year-birth.year-((now.month<birth.month||(now.month==birth.month&&now.day<birth.day))?1:0);
   return age>=18;

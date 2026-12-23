@@ -25,9 +25,10 @@ class _OnboardingForm extends StatefulWidget{
 }
 class _OnboardingFormState extends State<_OnboardingForm>{
   final fields={for(final k in ['firstName','lastName','dateOfBirth','mobile','line1','line2','city','region','postalCode',
-    'occupation','sourceOfFunds','idNumber','tradingName','registrationNumber','activities','years','shipments'])k:TextEditingController()};
+    'occupation','sourceOfFunds','idNumber','idExpiryDate','tradingName','registrationNumber','activities','years','shipments'])k:TextEditingController()};
   String? nationality,residence,idType,registrationCountry;
   bool company=false,acknowledged=false,prefilled=false,picking=false;
+  IdExpiryProblem? expiryProblem;
   final viewed=<String>{};
   String tr(String en,String ar)=>Localizations.localeOf(context).languageCode=='ar'?ar:en;
   @override void dispose(){for(final c in fields.values){c.dispose();}super.dispose();}
@@ -57,6 +58,18 @@ class _OnboardingFormState extends State<_OnboardingForm>{
       if(mounted&&!bloc.isClosed)bloc.add(OnboardingUpload(type,file.name,bytes));
     }catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('Select a PDF or image up to 5 MiB.','اختر ملف PDF أو صورة حتى 5 ميغابايت.'))));}
     finally{if(mounted)setState(()=>picking=false);}
+  }
+  String get expiredMessage=>tr('This ID has expired. Use an ID that is still valid.','انتهت صلاحية هذه الهوية. استخدم هوية سارية.');
+  String expiryMessage(IdExpiryProblem problem)=>switch(problem){
+    IdExpiryProblem.missing=>tr('Enter the ID expiry date.','أدخل تاريخ انتهاء الهوية.'),
+    IdExpiryProblem.malformed=>tr('Enter the ID expiry date as YYYY-MM-DD.','أدخل تاريخ انتهاء الهوية بالصيغة YYYY-MM-DD.'),
+    IdExpiryProblem.expired=>expiredMessage,
+  };
+  void submitIdentity(OnboardingBloc bloc){
+    final problem=idExpiryProblem(fields['idExpiryDate']!.text,DateTime.now());
+    setState(()=>expiryProblem=problem);
+    if(problem!=null)return;
+    bloc.add(OnboardingSubmitIdentity(IdentityDraft({for(final e in fields.entries)e.key:e.value.text},nationality!,residence!,idType!)));
   }
   Widget field(String key,String en,String ar,bool enabled)=>Padding(padding:const EdgeInsets.only(bottom:ShehnatSpace.space1),
     child:ShehnatTextField(label:tr(en,ar),controller:fields[key],enabled:enabled));
@@ -122,6 +135,7 @@ class _OnboardingFormState extends State<_OnboardingForm>{
             items:['passport','national_id','drivers_licence','residence_permit'].map((v)=>DropdownMenuItem(value:v,child:Text(v.replaceAll('_',' ')))).toList(),
             onChanged:kycEdit?(v)=>setState(()=>idType=v):null),
           field('idNumber','ID number','رقم الهوية',kycEdit),
+          field('idExpiryDate','ID expiry date (YYYY-MM-DD)','تاريخ انتهاء الهوية (YYYY-MM-DD)',kycEdit),
           evidence('photo_id','Photo ID','وثيقة الهوية',s,kycEdit),
           evidence('proof_of_address','Proof of address','إثبات العنوان',s,kycEdit),
           for(final doc in docs)...[
@@ -139,10 +153,13 @@ class _OnboardingFormState extends State<_OnboardingForm>{
             ])),
           ],
           if(snap.legal['ready']!=true)ShehnatCallout(message:tr('Legal documents unavailable.','الوثائق القانونية غير متاحة.')),
+          if(expiryProblem case final problem?)ShehnatCallout(message:expiryMessage(problem)),
+          if(expiryProblem==null&&s.error=='id_expired')ShehnatCallout(message:expiredMessage),
+          if(expiryProblem==null&&s.error=='invalid_id_expiry_date')ShehnatCallout(message:tr('The ID expiry date was not accepted. Check the date and try again.','لم يُقبل تاريخ انتهاء الهوية. تحقق من التاريخ وحاول مرة أخرى.')),
           ShehnatButton(label:tr('Submit identity verification','إرسال التحقق من الهوية'),
             onPressed:kycEdit&&nationality!=null&&residence!=null&&idType!=null&&s.evidence.containsKey('photo_id')&&
               s.evidence.containsKey('proof_of_address')&&snap.legal['ready']==true&&s.accepted.length==2?
-              ()=>bloc.add(OnboardingSubmitIdentity(IdentityDraft({for(final e in fields.entries)e.key:e.value.text},nationality!,residence!,idType!))):null),
+              ()=>submitIdentity(bloc):null),
         ],
       ],
       if(snap.identityApproved&&role!='active'&&!const {'suspended','revoked'}.contains(role))...[

@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../domain/registration.dart';
 import '../../data/onboarding_repository.dart';
+import '../../../../core/data/api_client.dart';
 import 'onboarding_event.dart';
 import 'onboarding_state.dart';
 
@@ -53,6 +54,13 @@ final class OnboardingBloc extends Bloc<OnboardingEvent,OnboardingState>{
         case OnboardingConsent(): break;
       }
       if(isCurrent()&&!emit.isDone)emit(OnboardingState(snapshot:snapshot,evidence:Map.unmodifiable(evidence),accepted:Set.unmodifiable(accepted)));
+    }on ApiFailure catch(e){
+      if(isCurrent()&&!emit.isDone){
+        // The server refused the expiry date and saved nothing, so the form can be corrected and resent.
+        emit(const {(422,'id_expired'),(400,'invalid_id_expiry_date')}.contains((e.status,e.code))
+          ?OnboardingState(snapshot:old.snapshot,evidence:old.evidence,accepted:old.accepted,error:e.code)
+          :OnboardingState(snapshot:old.snapshot,requiresRefresh:true,error:'refresh_required'));
+      }
     }catch(_){
       if(isCurrent()&&!emit.isDone)emit(OnboardingState(snapshot:old.snapshot,requiresRefresh:true,error:'refresh_required'));
     }finally{_running=false;}
