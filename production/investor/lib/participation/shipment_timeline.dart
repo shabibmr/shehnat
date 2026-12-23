@@ -84,47 +84,53 @@ class _MilestoneTile extends StatelessWidget {
       label: isCurrent
           ? InvestorStrings.of(context).currentStageLabel(spoken)
           : spoken,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 24,
-            child: Column(
-              children: [
-                Container(
-                  width: 12,
-                  height: 12,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: isCurrent ? markerColor : colorScheme.surface,
-                    border: Border.all(color: markerColor, width: 2),
-                  ),
-                ),
-                if (!isLast)
+      // The connector fills the row, so it still reaches the next marker when
+      // the text wraps or is scaled up.
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              width: 24,
+              child: Column(
+                children: [
                   Container(
-                    width: 2,
-                    height: 34,
-                    color: colorScheme.outlineVariant,
+                    width: 12,
+                    height: 12,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: isCurrent ? markerColor : colorScheme.surface,
+                      border: Border.all(color: markerColor, width: 2),
+                    ),
                   ),
-              ],
+                  if (!isLast)
+                    Expanded(
+                      child: Container(
+                        key: const ValueKey('milestone-connector'),
+                        width: 2,
+                        color: colorScheme.outlineVariant,
+                      ),
+                    ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 16),
-              child: Text(
-                '$label\n$dateLabel',
-                style: textTheme.bodyMedium?.copyWith(
-                  fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w500,
-                  color: isCurrent
-                      ? colorScheme.primary
-                      : colorScheme.onSurface,
+            const SizedBox(width: 8),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: Text(
+                  '$label\n$dateLabel',
+                  style: textTheme.bodyMedium?.copyWith(
+                    fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w500,
+                    color: isCurrent
+                        ? colorScheme.primary
+                        : colorScheme.onSurface,
+                  ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
