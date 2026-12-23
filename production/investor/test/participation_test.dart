@@ -237,7 +237,7 @@ void main() {
       );
       expect(find.text('Recorded milestones'), findsOneWidget);
       expect(
-        find.text('Stage 2 recorded ${shown(tester, '2026-12-01T00:00:00Z')}'),
+        find.text('Loaded\n${shown(tester, '2026-12-01T00:00:00Z')}'),
         findsOneWidget,
       );
       expect(f.postedKeys, isEmpty);
