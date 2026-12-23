@@ -15,6 +15,5 @@ Updated 23 December 2026. Groups A–D are integrated. Workflow runs for the exa
 - Product wording: a written-off shipment reports stage 5 and is labelled "Goods sold".
 - `homeStage` says "Loaded" and "Settled"; the database seeds say "Loaded at port" and "Profit paid out".
 - Stage 6 has no API caller.
-- The opportunity plan view (`_CurrentOpportunityPlan` in `pages.dart`) still shows raw stage numbers.
 - Response lacks actual event time, reasons, delayed/blocked/skipped status, expected dates and milestone or shipment IDs.
 - `AGENTS.md` says "No skip CI"; the owner's saved preference is `[skip ci]` for intermediate commits. An acceptance candidate must run CI.
