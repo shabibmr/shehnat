@@ -2,6 +2,7 @@ import 'package:shehnat_investor/features/wallet_statement/domain/statement_peri
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/features/authentication/domain/repositories/session_repository.dart';
+import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_errors.dart';
 import 'package:shehnat_investor/models/records.dart';
 
 import 'wallet_statement_event.dart';
@@ -138,7 +139,17 @@ final class WalletStatementBloc extends Bloc<WalletStatementEvent, WalletStateme
       emit(WalletStatementState(kind: kind, direction: direction, period: period,
         items: merged.values.toList(), nextCursor: next, totals: more ? current.totals : totals));
     } catch (error) {
-      if (!active() || quiet) return;
+      if (!active()) return;
+      if (quiet) {
+        if (!canRetainQuietRead(error)) {
+          emit(WalletStatementState(kind: kind, direction: direction, period: period, error: error));
+        } else if (state.loadingMore) {
+          // The refresh superseded that page request, so release its flag.
+          emit(WalletStatementState(kind: kind, direction: direction, period: period,
+            items: state.items, nextCursor: state.nextCursor, totals: state.totals));
+        }
+        return;
+      }
       // Do not retain sensitive records after a session/authorization failure.
       final denied = error is SessionRevoked ||
           (period != null && error is FormatException) ||

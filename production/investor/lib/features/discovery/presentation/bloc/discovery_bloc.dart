@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/features/authentication/domain/repositories/session_repository.dart';
+import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_errors.dart';
 
 import '../../data/discovery_repository.dart';
 import 'discovery_event.dart';
@@ -65,7 +66,8 @@ final class DiscoveryBloc extends Bloc<DiscoveryEvent, DiscoveryState> {
         );
       }
     } catch (error) {
-      if (!quiet && _ownsRequest(generation, emit)) {
+      if (!_ownsRequest(generation, emit)) return;
+      if (!quiet || !canRetainQuietRead(error)) {
         emit(
           DiscoveryState(
             filters: filters,
@@ -73,6 +75,16 @@ final class DiscoveryBloc extends Bloc<DiscoveryEvent, DiscoveryState> {
             loading: false,
             failed: true,
             forbidden: error is ApiException && error.status == 403,
+          ),
+        );
+      } else if (state.loadingMore) {
+        // The refresh superseded that page request, so release its flag.
+        emit(
+          DiscoveryState(
+            filters: state.filters,
+            options: state.options,
+            data: state.data,
+            loading: false,
           ),
         );
       }
