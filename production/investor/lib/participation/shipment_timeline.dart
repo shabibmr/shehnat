@@ -1,5 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_investor/l10n/instant_format.dart';
+import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/participation/data.dart';
 
 class ShipmentMilestoneTimeline extends StatelessWidget {
@@ -59,8 +60,13 @@ class _MilestoneTile extends StatelessWidget {
     // server text remains visible rather than being replaced with a guess.
     final dateLabel = formatInstantText(context, recordedAt);
     final markerColor = isCurrent ? colorScheme.primary : colorScheme.outline;
+    final spoken = '$label, $dateLabel';
     return Semantics(
-      label: '$label, $dateLabel${isCurrent ? ', current stage' : ''}',
+      container: true,
+      excludeSemantics: true,
+      label: isCurrent
+          ? InvestorStrings.of(context).currentStageLabel(spoken)
+          : spoken,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

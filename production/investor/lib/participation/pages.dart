@@ -2493,7 +2493,7 @@ class _InvestorShipmentTimeline extends StatelessWidget {
             for (final shipment in progress.shipments) ...[
               InvestorCompactPanel(
                 title: shipment.name.trim().isEmpty
-                    ? 'Shipment ${shipment.number}'
+                    ? copy.shipmentTitle(shipment.number)
                     : shipment.name,
                 child: ShipmentMilestoneTimeline(
                   shipment: shipment,

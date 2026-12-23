@@ -553,6 +553,8 @@ class InvestorStrings {
       'Operational completion date unavailable.';
   String homeOperationalDate(String date) =>
       'Expected operational completion: $date';
+  String currentStageLabel(String milestone) => '$milestone, current stage';
+  String shipmentTitle(int number) => 'Shipment $number';
   String homeStage(int stage) => switch (stage) {
     0 => 'Funding open',
     1 => 'Goods purchased',
