@@ -91,8 +91,7 @@ class _MilestoneTile extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.only(bottom: 16),
               child: Text(
-                '$label
-$dateLabel',
+                '$label\n$dateLabel',
                 style: textTheme.bodyMedium?.copyWith(
                   fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w500,
                   color: isCurrent ? colorScheme.primary : colorScheme.onSurface,
