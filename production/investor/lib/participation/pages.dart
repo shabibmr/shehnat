@@ -1061,8 +1061,6 @@ class _ShipmentDetailBody extends StatelessWidget {
         ),
         _gap,
         _ShipmentQuantitiesPanel(listingId: listingId),
-        _gap,
-        _InvestorShipmentTimeline(listingId: listingId),
         if (ShipmentDetailPage._open(d)) ...[
           _gap,
           InvestorReadView(
@@ -1329,7 +1327,12 @@ class _CurrentOpportunityPlan extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        ShehnatSectionHeader(title: shipment.name),
+                        ShehnatSectionHeader(
+                          title: shipment.name.trim().isEmpty
+                              ? InvestorStrings.of(context)
+                                    .shipmentTitle(shipment.number)
+                              : shipment.name,
+                        ),
                         Text(
                           InvestorStrings().shipmentStage2(
                             '${shipment.number}',
@@ -1341,15 +1344,12 @@ class _CurrentOpportunityPlan extends StatelessWidget {
                             '${shipment.plannedStartDays}',
                           ),
                         ),
-                        if (shipment.milestones.isEmpty)
-                          Text(InvestorStrings().noRecordedMilestonesForThis),
-                        for (final milestone in shipment.milestones)
-                          Text(
-                            InvestorStrings().stageRecorded(
-                              milestone.stage.toString(),
-                              formatInstantText(context, milestone.recordedAt),
-                            ),
-                          ),
+                        ShipmentMilestoneTimeline(
+                          shipment: shipment,
+                          labelForStage: InvestorStrings.of(context).homeStage,
+                          emptyLabel:
+                              InvestorStrings().noRecordedMilestonesForThis,
+                        ),
                         ShipmentCollectionView(collection: shipment.collection),
                       ],
                     ),
@@ -2148,10 +2148,18 @@ class InvestmentDetailPage extends StatelessWidget {
     refresh: () {
       final scope = c.read<FinancialScope>();
       scope.holding(listingId, versionId: versionId).add(const ReadRequested());
-      scope
-          .progress(listingId, versionId: versionId)
-          .add(const ReadRequested());
       final holding = scope.holding(listingId, versionId: versionId).state;
+      // Without a route version, progress waits for the holding's revision.
+      final revision =
+          versionId ??
+          (holding is ReadReady<HoldingData>
+              ? holding.value.holding.versionId
+              : null);
+      if (versionId != null || holding is ReadReady<HoldingData>) {
+        scope
+            .progress(listingId, versionId: revision)
+            .add(const ReadRequested());
+      }
       if (holding is ReadReady<HoldingData>) {
         scope
             .quantities(listingId, versionId: holding.value.holding.versionId)
@@ -2241,144 +2249,173 @@ class InvestmentDetailPage extends StatelessWidget {
         ),
         _gap,
         ShehnatSectionHeader(title: InvestorStrings.of(c).shipmentProgress),
-        InvestorReadView(
-          quietForKyc: true,
-          bloc: c.watch<FinancialScope>().progress(
-            listingId,
-            versionId: versionId,
-          ),
-          builder: (progress) {
-            final schedule = progress.schedule;
-            final original =
-                progress.originalCycleDays ?? schedule?.originalCycleDays;
-            final effective =
-                progress.effectiveCycleDays ?? schedule?.effectiveCycleDays;
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  InvestorStrings.of(c)
-                      .currentApprovedListingStage('${progress.stage}'),
-                ),
-                InvestorArtPanel(
-                  title: InvestorStrings.of(c).shipmentSchedule,
-                  illustration: ShehnatArt.shipment,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (original != null)
-                        Text(
-                          InvestorStrings.of(c)
-                              .originalPlannedCycleDays('$original'),
-                        ),
-                      if (effective != null)
-                        Text(
-                          InvestorStrings.of(c)
-                              .effectivePlannedCycleDays('$effective'),
-                        ),
-                      if (original != null &&
-                          effective != null &&
-                          original != effective)
-                        Text(InvestorStrings.of(c).approvedScheduleChange),
-                      if (schedule == null)
-                        Text(
-                          InvestorStrings.of(c)
-                              .fundingBasedScheduleUnavailableFor,
-                        )
-                      else if (schedule.fundedAt == null)
-                        Text(
-                          InvestorStrings.of(c).fundingBasedForecastUnavailable,
-                        )
-                      else ...[
-                        Text(
-                          InvestorStrings.of(c).recordedFundingTime(
-                            formatInstantText(c, '${schedule.fundedAt}'),
-                          ),
-                        ),
-                        Text(
-                          InvestorStrings.of(c)
-                              .revisedExpectedShipmentCompletion(
-                                formatDateText('${schedule.revisedExpectedAt}'),
-                              ),
-                        ),
-                        if (schedule.late)
-                          ShehnatCallout(
-                            message: InvestorStrings.of(c)
-                                .theServerReportsThatThe,
-                          ),
-                      ],
-                    ],
+        _HoldingRevision(
+          listingId: listingId,
+          versionId: versionId,
+          builder: (revision) => InvestorReadView(
+            quietForKyc: true,
+            bloc: c.watch<FinancialScope>().progress(
+              listingId,
+              versionId: revision,
+            ),
+            builder: (progress) {
+              final schedule = progress.schedule;
+              final original =
+                  progress.originalCycleDays ?? schedule?.originalCycleDays;
+              final effective =
+                  progress.effectiveCycleDays ?? schedule?.effectiveCycleDays;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    InvestorStrings.of(c)
+                        .currentApprovedListingStage('${progress.stage}'),
                   ),
-                ),
-                ShehnatPanel(
-                  title: InvestorStrings.of(c).infoOperationalAmounts,
-                  child: ShehnatMetricGroup(
-                    minimumCellWidth: 136,
-                    maxColumns: 2,
-                    items: [
-                      ShehnatDisplayValue(
-                        InvestorStrings.of(c).dealAmount,
-                        usdFromCents(progress.dealAmountCents),
-                        numeric: true,
-                      ),
-                      ShehnatDisplayValue(
-                        InvestorStrings.of(c).infoPaidExpenses,
-                        usdFromCents(progress.paidExpenseCents),
-                        numeric: true,
-                      ),
-                      ShehnatDisplayValue(
-                        InvestorStrings.of(c).infoReceivedSales,
-                        usdFromCents(progress.receivedSaleCents),
-                        numeric: true,
-                      ),
-                    ],
-                  ),
-                ),
-                if (progress.shipments.isEmpty)
-                  ShehnatEmptyState(
+                  InvestorArtPanel(
+                    title: InvestorStrings.of(c).shipmentSchedule,
                     illustration: ShehnatArt.shipment,
-                    title: InvestorStrings.of(c).noShipmentProgressRecorded,
-                  ),
-                for (final shipment in progress.shipments)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 16),
-                    child: ShehnatPanel(
-                      title: shipment.name,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (original != null)
                           Text(
-                            InvestorStrings.of(c).shipmentStageLine(
-                              '${shipment.number}',
-                              '${shipment.stage}',
+                            InvestorStrings.of(c)
+                                .originalPlannedCycleDays('$original'),
+                          ),
+                        if (effective != null)
+                          Text(
+                            InvestorStrings.of(c)
+                                .effectivePlannedCycleDays('$effective'),
+                          ),
+                        if (original != null &&
+                            effective != null &&
+                            original != effective)
+                          Text(InvestorStrings.of(c).approvedScheduleChange),
+                        if (schedule == null)
+                          Text(
+                            InvestorStrings.of(c)
+                                .fundingBasedScheduleUnavailableFor,
+                          )
+                        else if (schedule.fundedAt == null)
+                          Text(
+                            InvestorStrings.of(c).fundingBasedForecastUnavailable,
+                          )
+                        else ...[
+                          Text(
+                            InvestorStrings.of(c).recordedFundingTime(
+                              formatInstantText(c, '${schedule.fundedAt}'),
                             ),
                           ),
                           Text(
-                            InvestorStrings.of(
-                              c,
-                            ).plannedStartDay('${shipment.plannedStartDays}'),
+                            InvestorStrings.of(c)
+                                .revisedExpectedShipmentCompletion(
+                                  formatDateText('${schedule.revisedExpectedAt}'),
+                                ),
                           ),
-                          Text(InvestorStrings.of(c).recordedMilestones),
-                          ShipmentMilestoneTimeline(
-                            shipment: shipment,
-                            labelForStage: InvestorStrings.of(c).homeStage,
-                            emptyLabel: InvestorStrings.of(c).noMilestones,
-                          ),
-                          ShipmentCollectionView(
-                            collection: shipment.collection,
-                          ),
+                          if (schedule.late)
+                            ShehnatCallout(
+                              message: InvestorStrings.of(c)
+                                  .theServerReportsThatThe,
+                            ),
                         ],
-                      ),
+                      ],
                     ),
                   ),
-              ],
-            );
-          },
+                  ShehnatPanel(
+                    title: InvestorStrings.of(c).infoOperationalAmounts,
+                    child: ShehnatMetricGroup(
+                      minimumCellWidth: 136,
+                      maxColumns: 2,
+                      items: [
+                        ShehnatDisplayValue(
+                          InvestorStrings.of(c).dealAmount,
+                          usdFromCents(progress.dealAmountCents),
+                          numeric: true,
+                        ),
+                        ShehnatDisplayValue(
+                          InvestorStrings.of(c).infoPaidExpenses,
+                          usdFromCents(progress.paidExpenseCents),
+                          numeric: true,
+                        ),
+                        ShehnatDisplayValue(
+                          InvestorStrings.of(c).infoReceivedSales,
+                          usdFromCents(progress.receivedSaleCents),
+                          numeric: true,
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (progress.shipments.isEmpty)
+                    ShehnatEmptyState(
+                      illustration: ShehnatArt.shipment,
+                      title: InvestorStrings.of(c).noShipmentProgressRecorded,
+                    ),
+                  for (final shipment in progress.shipments)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 16),
+                      child: ShehnatPanel(
+                        title: shipment.name,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              InvestorStrings.of(c).shipmentStageLine(
+                                '${shipment.number}',
+                                '${shipment.stage}',
+                              ),
+                            ),
+                            Text(
+                              InvestorStrings.of(
+                                c,
+                              ).plannedStartDay('${shipment.plannedStartDays}'),
+                            ),
+                            Text(InvestorStrings.of(c).recordedMilestones),
+                            ShipmentMilestoneTimeline(
+                              shipment: shipment,
+                              labelForStage: InvestorStrings.of(c).homeStage,
+                              emptyLabel: InvestorStrings.of(c).noMilestones,
+                            ),
+                            ShipmentCollectionView(
+                              collection: shipment.collection,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
         ),
       ],
     ),
   );
 }
+
+/// The route's version, else the version of the loaded holding, so progress
+/// is never read for a different revision than the one on screen.
+class _HoldingRevision extends StatelessWidget {
+  const _HoldingRevision({
+    required this.listingId,
+    required this.versionId,
+    required this.builder,
+  });
+  final String listingId;
+  final String? versionId;
+  final Widget Function(String? revision) builder;
+
+  @override
+  Widget build(BuildContext context) {
+    if (versionId != null) return builder(versionId);
+    return BlocBuilder<ReadBloc<HoldingData>, ReadState<HoldingData>>(
+      bloc: context.watch<FinancialScope>().holding(listingId),
+      builder: (context, state) => state is ReadReady<HoldingData>
+          ? builder(state.value.holding.versionId)
+          : const SizedBox.shrink(),
+    );
+  }
+}
+
 
 class WalletPage extends StatelessWidget {
   const WalletPage({super.key});
@@ -2466,48 +2503,3 @@ class WalletPage extends StatelessWidget {
     ),
   );
 }
-
-
-/// Read-only shipment milestone history. Dates and stage labels come directly
-/// from the authenticated progress projection; no synthetic events are added.
-class _InvestorShipmentTimeline extends StatelessWidget {
-  const _InvestorShipmentTimeline({required this.listingId});
-  final String listingId;
-
-  @override
-  Widget build(BuildContext context) {
-    final scope = context.watch<FinancialScope>();
-    final copy = InvestorStrings.of(context);
-    return InvestorReadView(
-      bloc: scope.progress(listingId),
-      builder: (progress) {
-        if (progress.shipments.isEmpty) {
-          return InvestorCompactPanel(
-            title: copy.currentOperationalShipmentPlan,
-            child: Text(copy.infoCompletionUnavailable),
-          );
-        }
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (final shipment in progress.shipments) ...[
-              InvestorCompactPanel(
-                title: shipment.name.trim().isEmpty
-                    ? copy.shipmentTitle(shipment.number)
-                    : shipment.name,
-                child: ShipmentMilestoneTimeline(
-                  shipment: shipment,
-                  labelForStage: copy.homeStage,
-                  emptyLabel: copy.infoCompletionUnavailable,
-                ),
-              ),
-              if (shipment != progress.shipments.last) _gap,
-            ],
-          ],
-        );
-      },
-    );
-  }
-}
-
-
