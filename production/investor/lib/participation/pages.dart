@@ -1,5 +1,6 @@
 import 'package:shehnat_investor/widgets/card_quantities.dart';
 import 'package:shehnat_investor/widgets/opportunity_card.dart';
+import 'package:shehnat_investor/widgets/investor_hero_art.dart';
 import 'package:shehnat_investor/widgets/kyc_required.dart';
 import 'package:shehnat_investor/widgets/investor_art_panel.dart';
 import 'package:shehnat_investor/features/portfolio/presentation/holding_filter.dart';
@@ -265,7 +266,6 @@ class HomePage extends StatelessWidget {
       id: 'DASH-01',
       title: InvestorStrings.of(c).overview,
       actions: const [HomeNotificationBell()],
-      emerald: true,
       refresh: () {
         scope.refreshDashboardReads();
         final portfolio = scope.portfolio.state;
@@ -290,6 +290,8 @@ class HomePage extends StatelessWidget {
             DemoInvitationCard(onPressed: entry.enter),
             _gap,
           ],
+          const HomeNextAction(),
+          _gap,
           InvestorReadView(
             quietForKyc: true,
             bloc: c.watch<FinancialScope>().portfolio,
@@ -425,11 +427,6 @@ class HomePage extends StatelessWidget {
             },
           ),
           _gap,
-          const HomeNextAction(),
-          _gap,
-          const HomePostedOverview(),
-          _gap,
-          const _HomeLatestNotice(),
           ShehnatSectionHeader(
             title: InvestorStrings.of(c).exploreOpportunities,
           ),
@@ -475,6 +472,10 @@ class HomePage extends StatelessWidget {
             onPressed: () => c.go('/shipments'),
             variant: ShehnatButtonVariant.secondary,
           ),
+          _gap,
+          const HomePostedOverview(),
+          _gap,
+          const _HomeLatestNotice(),
         ],
       ),
     );
@@ -662,7 +663,6 @@ class _DiscoveryViewState extends State<_DiscoveryView> {
         id: 'SHP-01',
         title: InvestorStrings.of(context).opportunities,
         refresh: () => bloc.add(const DiscoveryRefreshRequested()),
-        emerald: true,
         actions: [
           if (options != null)
             IconButton(
@@ -921,26 +921,19 @@ class _ShipmentDetailBody extends StatelessWidget {
               ),
             ],
           ),
-          body: LayoutBuilder(
-            builder: (c, box) => Column(
-              children: [
-                if (ready != null)
-                  // Capped so large text or short screens still leave room below.
-                  ConstrainedBox(
-                    constraints: BoxConstraints(maxHeight: box.maxHeight * .5),
-                    child: _OpportunityOverview(ready),
-                  ),
-                Expanded(
-                  child: InvestorContent(
-                    storageKey: const ValueKey('SHP-03'),
-                    layout: InvestorPageLayout.detail,
-                    child: InvestorReadView(
-                      bloc: listing,
-                      builder: (d) => _details(c, d),
-                    ),
-                  ),
-                ),
-              ],
+          body: InvestorContent(
+            storageKey: const ValueKey('SHP-03'),
+            layout: InvestorPageLayout.detail,
+            child: InvestorReadView(
+              bloc: listing,
+              builder: (d) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _OpportunityOverview(d),
+                  _gap,
+                  _details(c, d),
+                ],
+              ),
             ),
           ),
           bottomNavigationBar: ready == null
@@ -1060,6 +1053,14 @@ class _ShipmentDetailBody extends StatelessWidget {
         ),
         _gap,
         _ShipmentQuantitiesPanel(listingId: listingId),
+        _gap,
+        ShehnatCallout(
+          lead: copy.understandTheRisk,
+          tone: ShehnatCalloutTone.attention,
+          message:
+              '${copy.expectedFiguresAreProjectionsNot} '
+              '${InvestorStrings().projectedSaleProceedsAreFor}',
+        ),
         if (ShipmentDetailPage._open(d)) ...[
           _gap,
           InvestorReadView(
@@ -1072,13 +1073,6 @@ class _ShipmentDetailBody extends StatelessWidget {
         _gap,
         _CurrentOpportunityPlan(listingId: listingId),
         _gap,
-        ShehnatCallout(
-          lead: copy.understandTheRisk,
-          tone: ShehnatCalloutTone.attention,
-          message:
-              '${copy.expectedFiguresAreProjectionsNot} '
-              '${InvestorStrings().projectedSaleProceedsAreFor}',
-        ),
         if (d.listingNumber case final reference?) ...[
           _gap,
           ConstrainedBox(
@@ -1097,7 +1091,8 @@ class _ShipmentDetailBody extends StatelessWidget {
       ShehnatDisplayValue(label, usdFromCents(cents), numeric: true);
 }
 
-/// The figures that stay on screen while the details scroll.
+/// Main opportunity facts share the same scroll as the detailed terms. This
+/// avoids a nested scroll region on compact or large-text displays.
 class _OpportunityOverview extends StatelessWidget {
   const _OpportunityOverview(this.d);
   final ListingDetail d;
@@ -1111,68 +1106,84 @@ class _OpportunityOverview extends StatelessWidget {
       key: const Key('opportunity-overview'),
       decoration: BoxDecoration(
         color: tokens.surface,
-        border: Border(bottom: BorderSide(color: tokens.line)),
+        borderRadius: BorderRadius.circular(ShehnatRadius.panel),
+        border: Border.all(color: tokens.line),
       ),
-      child: SafeArea(
-        top: false,
-        bottom: false,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxWidth: InvestorPageLayout.detail.maximumWidth,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(d.listing.name, style: text.titleMedium),
-                  Text('${d.origin} → ${d.destination}', style: text.bodySmall),
-                  const SizedBox(height: 4),
-                  if (!ShipmentDetailPage._open(d))
-                    Text(copy.fundingUnavailable),
-                  ShehnatFundingProgress(
-                    basisPoints: fundingBasisPoints(
-                      d.raisedCents,
-                      d.listing.fundingTargetCents,
-                    ),
-                    label: copy.fundingProgressRoundedDown,
-                    unavailableLabel: copy.fundingProgressUnavailable,
-                  ),
-                  ShehnatMetricGroup(
-                    minimumCellWidth: 136,
-                    maxColumns: 4,
-                    items: [
-                      ShehnatDisplayValue(
-                        copy.dealAmount,
-                        usdFromCents(d.listing.dealAmountCents),
-                        numeric: true,
-                      ),
-                      ShehnatDisplayValue(
-                        copy.overviewRemaining,
-                        usdFromCents(d.remainingCents),
-                        numeric: true,
-                      ),
-                      ShehnatDisplayValue(
-                        copy.overviewMinimum,
-                        usdFromCents(d.listing.minimumInvestmentCents),
-                        numeric: true,
-                      ),
-                      ShehnatDisplayValue(
-                        copy.overviewProfitShare,
-                        '${d.listing.investorProfitPct}%',
-                        numeric: true,
-                      ),
-                      ShehnatDisplayValue(
-                        copy.overviewCycle,
-                        copy.demoCycleDays(d.listing.cycleDays),
-                      ),
-                    ],
-                  ),
-                ],
+      child: Padding(
+        padding: const EdgeInsets.all(ShehnatSpace.space2),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: InvestorHeroArt(
+                tradeIllustration(d.listing.name),
+                key: const Key('opportunity-detail-art'),
+                size: 144,
               ),
             ),
-          ),
+            Semantics(
+              header: true,
+              child: Text(d.listing.name, style: text.headlineSmall),
+            ),
+            Text('${d.origin} → ${d.destination}', style: text.bodyMedium),
+            const SizedBox(height: ShehnatSpace.space1),
+            Text(
+              ShipmentDetailPage._open(d)
+                  ? copy.homeStage(0)
+                  : copy.fundingUnavailable,
+              style: text.labelLarge,
+            ),
+            const SizedBox(height: ShehnatSpace.space2),
+            ShehnatMetricGroup(
+              minimumCellWidth: 136,
+              maxColumns: 2,
+              items: [
+                ShehnatDisplayValue(
+                  copy.overviewMinimum,
+                  usdFromCents(d.listing.minimumInvestmentCents),
+                  numeric: true,
+                ),
+                ShehnatDisplayValue(
+                  copy.overviewCycle,
+                  copy.demoCycleDays(d.listing.cycleDays),
+                ),
+              ],
+            ),
+            Text(
+              copy.plannedCycleDaysAfterFull('${d.listing.cycleDays}'),
+              style: text.bodySmall,
+            ),
+            const SizedBox(height: ShehnatSpace.space2),
+            ShehnatFundingProgress(
+              basisPoints: fundingBasisPoints(
+                d.raisedCents, d.listing.fundingTargetCents,
+              ),
+              label: copy.fundingProgressRoundedDown,
+              unavailableLabel: copy.fundingProgressUnavailable,
+            ),
+            const SizedBox(height: ShehnatSpace.space1),
+            ShehnatMetricGroup(
+              minimumCellWidth: 136,
+              maxColumns: 2,
+              items: [
+                ShehnatDisplayValue(
+                  copy.dealAmount,
+                  usdFromCents(d.listing.dealAmountCents),
+                  numeric: true,
+                ),
+                ShehnatDisplayValue(
+                  copy.overviewRemaining,
+                  usdFromCents(d.remainingCents),
+                  numeric: true,
+                ),
+                ShehnatDisplayValue(
+                  copy.overviewProfitShare,
+                  '${d.listing.investorProfitPct}%',
+                  numeric: true,
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );

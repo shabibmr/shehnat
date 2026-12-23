@@ -17,6 +17,7 @@ import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/theme/shehnat_theme.dart';
 import 'package:shehnat_investor/widgets/investor_layout.dart';
+import 'package:shehnat_investor/widgets/investor_hero_art.dart';
 import '../investor_registration_test.dart' show RegistrationRepo;
 import '../restored_ui_matrix_fixture.dart';
 
@@ -184,6 +185,13 @@ void main() {
               httpClient: DemoBackend(() => DemoEngine.fresh(now), clock: () => now))),
         ),
       ));
+      await settle();
+      await tester.runAsync(() async {
+        for (final art in InvestorIllustration.values) {
+          await precacheImage(AssetImage(InvestorHeroArt.assetPath(art)),
+            tester.element(find.byType(Scaffold).last));
+        }
+      });
       await settle();
       await capture('27-first-home-demo-invitation');
       await capturePageScroll('27-first-home-demo-invitation');

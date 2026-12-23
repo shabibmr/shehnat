@@ -8,9 +8,7 @@ import 'package:shehnat_investor/models/records.dart';
 import 'package:shehnat_investor/money.dart';
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
 import 'package:shehnat_investor/widgets/investor_funding_progress.dart';
-import 'package:shehnat_investor/widgets/scene_art.dart';
-
-const _medalSize = 92.0;
+import 'package:shehnat_investor/widgets/investor_hero_art.dart';
 
 /// An illustrated opportunity. [compact] is the Home carousel form, where the
 /// whole card opens the opportunity.
@@ -42,16 +40,14 @@ class OpportunityCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            // Leaves room for the profit medallion.
-            padding: const EdgeInsetsDirectional.only(end: _medalSize + 8),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 40),
-              child: Semantics(
-                header: true,
-                child: ShehnatFitText(listing.name, style: text.titleLarge),
-              ),
-            ),
+          Semantics(
+            header: true,
+            child: Text(listing.name, style: text.titleLarge),
+          ),
+          const SizedBox(height: ShehnatSpace.space1),
+          Text(
+            '${copy.overviewProfitShare}: $share%',
+            style: text.bodySmall,
           ),
           if (categoryName case final name? when name.trim().isNotEmpty)
             Text(copy.productCategory(name), style: text.bodySmall),
@@ -125,24 +121,21 @@ class OpportunityCard extends StatelessWidget {
       ),
     );
 
-    final card = LayoutBuilder(
-      builder: (context, box) => Stack(
-        children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SceneArt(name: '${categoryName ?? ''} ${listing.name}'),
-              details,
-            ],
+    final card = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ColoredBox(
+          color: t.surfaceSubtle,
+          child: Center(
+            child: InvestorHeroArt(
+              tradeIllustration('${categoryName ?? ''} ${listing.name}'),
+              key: ValueKey('opportunity-card-art-${listing.id}'),
+              size: compact ? 112 : 144,
+            ),
           ),
-          PositionedDirectional(
-            end: ShehnatSpace.space2,
-            // Straddles the lower edge of the artwork.
-            top: box.maxWidth / SceneArt.aspectRatio - _medalSize / 2,
-            child: _Medal(share: share, label: copy.cardProfitShare),
-          ),
-        ],
-      ),
+        ),
+        details,
+      ],
     );
 
     return Material(
@@ -159,50 +152,6 @@ class OpportunityCard extends StatelessWidget {
               child: card,
             )
           : card,
-    );
-  }
-}
-
-class _Medal extends StatelessWidget {
-  const _Medal({required this.share, required this.label});
-  final String share, label;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = ShehnatTokens.of(context);
-    final text = Theme.of(context).textTheme;
-    return Semantics(
-      label: '$share% $label',
-      excludeSemantics: true,
-      child: Container(
-        width: _medalSize,
-        height: _medalSize,
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: t.signatureBg,
-          border: Border.all(color: t.signatureAccent, width: 2),
-        ),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                '$share%',
-                style: text.headlineMedium?.copyWith(
-                  color: t.signatureAccent,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              Text(
-                label,
-                style: text.labelSmall?.copyWith(color: t.signatureAccent),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }
