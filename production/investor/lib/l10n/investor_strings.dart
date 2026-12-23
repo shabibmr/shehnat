@@ -118,6 +118,7 @@ class InvestorStrings {
       'Listing status · ${listingGroup(ListingGroup.fromStatus(status))}';
 
   String get home => 'Home';
+  String get navAccount => 'Account';
   String get shipments => 'Shipments';
   String get portfolio => 'Portfolio';
   String get wallet => 'Wallet';

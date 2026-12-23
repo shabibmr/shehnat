@@ -87,7 +87,7 @@ void main() {
     await _settle(tester);
     expect(find.byKey(const Key('screen-DASH-01')), findsOneWidget);
 
-    await _openTab(tester, 'Shipments');
+    await _openTab(tester, 'Explore');
     expect(find.byKey(const Key('screen-SHP-01')), findsOneWidget);
     await Scrollable.ensureVisible(tester.element(find.text('View opportunity')), alignment: .5);
     await tester.pumpAndSettle();
@@ -104,7 +104,7 @@ void main() {
     await tester.pageBack();
     await _settle(tester);
 
-    await _openTab(tester, 'Portfolio');
+    await _openTab(tester, 'Investments');
     expect(find.byKey(const Key('screen-INV-01')), findsOneWidget);
     await reveal(tester, find.text('View contribution'));
     await tester.tap(find.text('View contribution'));
@@ -128,7 +128,7 @@ void main() {
     await tester.pageBack();
     await _settle(tester);
 
-    await _openTab(tester, 'Profile');
+    await _openTab(tester, 'Account');
     expect(find.byKey(const Key('screen-PROF-01')), findsOneWidget);
     await reveal(tester, find.text('Bank accounts'));
     await tester.tap(find.text('Bank accounts'));
