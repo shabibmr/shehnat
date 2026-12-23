@@ -112,7 +112,7 @@ Use the pinned Flutter 3.50.2, GoRouter, flutter_bloc and the existing layers. P
 flowchart TD
   F[Fix PR 214 - done] --> M[Land PR 211 - done]
   M --> G[Bring PRs 214, 215 and 216 into the integration branch - done]
-  G --> S[Split pages.dart and the text file: IR-01.07, .08]
+  G --> S[Split pages.dart and the text file: IR-01.07, .08 - done]
   S --> H[Finish Home: IR-06]
   S --> E[Finish Explore and Details: IR-07]
   D[Decide PR 188 per feature: IR-01.03] --> H
@@ -149,7 +149,7 @@ flowchart TD
 | D | `redesign/experience-quality` | IR-14, 15, 16.06, 17.04, 17.06 | `demo/`, `widgets/investor_companion.dart`, shared test data |
 | Integration | `feat/investor-illustrated-redesign` (#212) | CO-1–3, IR-18 | `app.dart`, `participation/pages.dart`, `journey_page.dart`, `participation/data.dart`, trackers |
 
-- After IR-01.07 and IR-01.08, streams B and C no longer share a screen file, and each stream has its own text file. Before that, only the integration owner edits `pages.dart` and `investor_strings.dart`.
+- IR-01.07 and IR-01.08 are in place: streams B and C no longer share a screen file, and each stream has its own text file in `l10n/` (`home_strings.dart`, `explore_strings.dart`, `account_strings.dart` for A, `investment_strings.dart` for B, `wallet_strings.dart` for C, `demo_strings.dart` for D). Only the integration owner edits `common_strings.dart`, `investor_strings.dart` and `pages.dart`.
 - Foundation files pass to the integration owner after the freeze (CO-2). A stream that needs a change there sends a small patch to that owner.
 - `money.dart` belongs to the Investor app. `production/packages/shehnat_ui` is also used by the Deal Broker app, so a change there needs separate agreement.
 - Child branches merge only into the integration branch, one at a time, with the combined tests run each time. No force pushes, and no child merges straight into `manual-test` or `main`.
@@ -201,4 +201,4 @@ Demo is a mode inside the real app, after sign-in. It is not a second login and 
 
 A task is done when its "Done when" line in the register is true, the screen gate passes and the relevant keep-working rows still pass. Each checked task must link the actual implementation/reuse commit and file, mapped UX and original requirement IDs, verified baseline, test name/run/source SHA and outcome, design capture/approval where relevant, any retained dependency, and non-regression evidence. Candidate ≠ implemented ≠ verified ≠ merged ≠ staging accepted. If a requirement depends on missing policy/producer, preserve its original ID and use the existing gated state; file a precise request with owner and acceptance contract without adding an invented feature. This plan, assets and mock values alone do not satisfy a single engineering acceptance gate.
 
-**Next step:** split the shared files (IR-01.07, IR-01.08), then finish Home and Details for the owner's review.
+**Next step:** finish Home and Details for the owner's review.
