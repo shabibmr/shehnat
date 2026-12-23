@@ -123,10 +123,26 @@ class InvestorComponentGallery extends StatelessWidget {
         theme: settings.arabic
             ? shehnatTheme(mint: settings.dark, arabic: true)
             : investorTheme(mint: settings.dark),
-        builder: (context, child) => Directionality(
-          textDirection: settings.rtl ? TextDirection.rtl : TextDirection.ltr,
-          child: child!,
-        ),
+        themeAnimationStyle: settings.reduced
+            ? AnimationStyle.noAnimation
+            : null,
+        // Applied above the navigator so dialogs follow the chosen text size
+        // and motion setting, not only the preview.
+        builder: (context, child) {
+          final host = MediaQuery.of(context);
+          return MediaQuery(
+            data: host.copyWith(
+              textScaler: TextScaler.linear(settings.scale),
+              disableAnimations: settings.reduced || host.disableAnimations,
+            ),
+            child: Directionality(
+              textDirection: settings.rtl
+                  ? TextDirection.rtl
+                  : TextDirection.ltr,
+              child: child!,
+            ),
+          );
+        },
         home: _Gallery(settings: settings),
       ),
     ),
@@ -212,7 +228,7 @@ class _Gallery extends StatelessWidget {
                       selected: s.width == width,
                       onSelected: (_) => cubit.change(width: width),
                     ),
-                  for (final scale in [1.0, 1.15, 2.0])
+                  for (final scale in [1.0, 1.15, 1.5, 2.0])
                     ChoiceChip(
                       key: ValueKey('gallery-scale-$scale'),
                       label: Text('${(scale * 100).round()}%'),
@@ -270,9 +286,6 @@ class _Gallery extends StatelessWidget {
                         return MediaQuery(
                           data: host.copyWith(
                             size: Size(bounds.maxWidth, host.size.height),
-                            textScaler: TextScaler.linear(s.scale),
-                            disableAnimations:
-                                s.reduced || host.disableAnimations,
                           ),
                           child: RepaintBoundary(
                             key: const Key('gallery-preview'),
