@@ -1,0 +1,106 @@
+import 'package:flutter/material.dart';
+import 'package:shehnat_investor/participation/data.dart';
+
+class ShipmentMilestoneTimeline extends StatelessWidget {
+  const ShipmentMilestoneTimeline({
+    super.key,
+    required this.shipment,
+    required this.labelForStage,
+    required this.emptyLabel,
+  });
+
+  final ShipmentProgress shipment;
+  final String Function(int stage) labelForStage;
+  final String emptyLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    if (shipment.milestones.isEmpty) return Text(emptyLabel);
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var index = 0; index < shipment.milestones.length; index++)
+          _MilestoneTile(
+            label: labelForStage(shipment.milestones[index].stage),
+            recordedAt: shipment.milestones[index].recordedAt,
+            isCurrent: shipment.milestones[index].stage == shipment.stage,
+            isLast: index == shipment.milestones.length - 1,
+            colorScheme: colors,
+            textTheme: theme.textTheme,
+          ),
+      ],
+    );
+  }
+}
+
+class _MilestoneTile extends StatelessWidget {
+  const _MilestoneTile({
+    required this.label,
+    required this.recordedAt,
+    required this.isCurrent,
+    required this.isLast,
+    required this.colorScheme,
+    required this.textTheme,
+  });
+
+  final String label;
+  final String recordedAt;
+  final bool isCurrent;
+  final bool isLast;
+  final ColorScheme colorScheme;
+  final TextTheme textTheme;
+
+  @override
+  Widget build(BuildContext context) {
+    final date = DateTime.tryParse(recordedAt);
+    final dateLabel = date == null
+        ? recordedAt
+        : MaterialLocalizations.of(context).formatMediumDate(date.toLocal());
+    final markerColor = isCurrent ? colorScheme.primary : colorScheme.outline;
+    return Semantics(
+      label: '$label, $dateLabel${isCurrent ? ', current stage' : ''}',
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 24,
+            child: Column(
+              children: [
+                Container(
+                  width: 12,
+                  height: 12,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: isCurrent ? markerColor : colorScheme.surface,
+                    border: Border.all(color: markerColor, width: 2),
+                  ),
+                ),
+                if (!isLast)
+                  Container(
+                    width: 2,
+                    height: 34,
+                    color: colorScheme.outlineVariant,
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: Text(
+                '$label\n$dateLabel',
+                style: textTheme.bodyMedium?.copyWith(
+                  fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w500,
+                  color: isCurrent ? colorScheme.primary : colorScheme.onSurface,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
