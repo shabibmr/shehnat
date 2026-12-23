@@ -8,7 +8,7 @@ import 'package:shehnat_investor/widgets/investor_layout.dart';
 
 void main() {
   test('separate currency formatting retains exact signed cents', () {
-    expect(usdAmountFromCents('9007199254740993'), '90071992547409.93');
+    expect(usdAmountFromCents('9007199254740993'), '90,071,992,547,409.93');
     expect(usdAmountFromCents('-250'), '-2.50');
   });
 

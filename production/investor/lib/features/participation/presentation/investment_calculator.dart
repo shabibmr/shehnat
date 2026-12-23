@@ -8,18 +8,8 @@ import 'package:shehnat_investor/money.dart';
 import 'package:shehnat_investor/participation/data.dart';
 import 'package:shehnat_investor/widgets/investor_art_panel.dart';
 
-String _usd(BigInt cents) {
-  // Group digits without floating-point formatting.
-  final parts = cents.abs().toString().padLeft(3, '0');
-  final whole = parts.substring(0, parts.length - 2);
-  final grouped = StringBuffer();
-  for (var i = 0; i < whole.length; i++) {
-    if (i != 0 && (whole.length - i) % 3 == 0) grouped.write(',');
-    grouped.write(whole[i]);
-  }
-  return '${cents.isNegative ? '-' : ''}\$$grouped.${parts.substring(parts.length - 2)}';
-}
-String _amount(BigInt cents) => usdAmountFromCents(cents.toString());
+String _usd(BigInt cents) => usdFromCents(cents.toString());
+String _amount(BigInt cents) => usdEditableAmountFromCents(cents.toString());
 
 class InvestmentCalculator extends StatefulWidget {
   const InvestmentCalculator({super.key, required this.detail, required this.funding});

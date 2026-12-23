@@ -226,7 +226,7 @@ void main() {
       expectMetric(
         tester,
         'Recorded shipment receipts',
-        r'$90071992547409.93',
+        r'$90,071,992,547,409.93',
         count: 1,
       );
       expect(

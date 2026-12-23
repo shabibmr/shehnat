@@ -32,8 +32,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(r'$11,128.00'), findsOneWidget);
     expect(find.text('11.28%'), findsOneWidget);
-    await tester.enterText(field, '25000');
+    final preset = find.text(r'$25,000.00');
+    await tester.ensureVisible(preset);
+    await tester.tap(preset);
     await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(field).controller!.text, '25000.00');
+    expect(cubit.state.amount, '25000.00');
     expect(find.text(r'$27,820.00'), findsOneWidget);
     final loss = find.text('20% trading loss');
     await tester.ensureVisible(loss);

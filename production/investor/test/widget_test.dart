@@ -161,8 +161,8 @@ void main() {
     expect(find.byKey(const Key('screen-EQ-04')), findsOneWidget);
     final capital = tester.widget<ShehnatSummaryCard>(find.byType(ShehnatSummaryCard));
     expect(capital.primary.label, 'Recorded capital balance');
-    expect(capital.primary.value, r'$7500.00');
-    expect(find.text('-\$2500.00'), findsOneWidget);
+    expect(capital.primary.value, r'$7,500.00');
+    expect(find.text('-\$2,500.00'), findsOneWidget);
     await tester.pageBack();
     await _settle(tester);
     await reveal(tester, find.text('Posted treasury distributions'));

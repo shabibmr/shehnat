@@ -175,7 +175,7 @@ void main() {
       final router = await start(tester, f);
       router.go('/shipments/$fixtureListingId');
       await tester.pumpAndSettle();
-      expectMetric(tester, 'Expected cost', r'$1000.00');
+      expectMetric(tester, 'Expected cost', r'$1,000.00');
       expectMetric(tester, 'Recorded paid expenses', r'$10.00');
       expectMetric(tester, 'Recorded received sales', r'$0.00');
       expect(f.writes, 0);

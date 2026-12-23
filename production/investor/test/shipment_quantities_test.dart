@@ -237,7 +237,7 @@ void main() {
     );
     await reveal(tester, row);
     for (final line in [
-      'Deal Amount (total planned trade cost) · USD 2500.00',
+      'Deal Amount (total planned trade cost) · USD 2,500.00',
       cardLine,
     ]) {
       expect(

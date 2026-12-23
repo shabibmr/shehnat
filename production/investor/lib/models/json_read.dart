@@ -27,7 +27,7 @@ bool reqBool(Map<String, dynamic> json, String key) {
 /// cannot be narrowed through a double.
 String reqCents(Map<String, dynamic> json, String key) {
   final value = reqString(json, key);
-  usdFromCents(value);
+  usdEditableAmountFromCents(value);
   return value;
 }
 

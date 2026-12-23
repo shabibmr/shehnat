@@ -364,6 +364,28 @@ void main() {
         await expectLater(preview, matchesGoldenFile(
           'candidates/${viewport.key}-gallery-mint-rtl-${section.name}.png'));
       }
+      // Independent appearance and state captures, not only coupled Mint/RTL.
+      for (final fixture in [
+        (name: 'dark-en-ltr-demo', section: GallerySection.cards, dark: true, arabic: false, rtl: false, demo: true, scale: 1.0, state: GalleryState.ready),
+        (name: 'light-ar-rtl-large', section: GallerySection.navigation, dark: false, arabic: true, rtl: true, demo: false, scale: 2.0, state: GalleryState.ready),
+        (name: 'light-en-ltr-115', section: GallerySection.navigation, dark: false, arabic: false, rtl: false, demo: false, scale: 1.15, state: GalleryState.ready),
+        (name: 'loading-buttons', section: GallerySection.buttons, dark: false, arabic: false, rtl: false, demo: false, scale: 1.0, state: GalleryState.loading),
+        (name: 'error-feedback', section: GallerySection.feedback, dark: false, arabic: false, rtl: false, demo: true, scale: 1.0, state: GalleryState.error),
+        (name: 'restricted-feedback', section: GallerySection.feedback, dark: true, arabic: false, rtl: false, demo: false, scale: 1.0, state: GalleryState.restricted),
+      ]) {
+        cubit.change(section: fixture.section, dark: fixture.dark,
+          arabic: fixture.arabic, rtl: fixture.rtl, demo: fixture.demo,
+          scale: fixture.scale, sampleState: fixture.state, reduced: true);
+        await tester.pump();
+        // Loading deliberately animates: never pumpAndSettle that state.
+        await tester.pump(const Duration(milliseconds: 250));
+        final preview = find.byKey(const Key('gallery-preview'));
+        await tester.ensureVisible(preview);
+        await tester.pump();
+        expect(tester.takeException(), isNull, reason: fixture.name);
+        await expectLater(preview, matchesGoldenFile(
+          'candidates/${viewport.key}-gallery-${fixture.name}.png'));
+      }
       await tester.pumpWidget(const SizedBox());
     });
   }

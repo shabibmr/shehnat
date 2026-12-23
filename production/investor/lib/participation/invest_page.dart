@@ -105,7 +105,7 @@ class _InvestState extends State<_InvestForm> {
     if (draft != null &&
         draft.listingId == widget.listingId &&
         RegExp(r'^[1-9][0-9]{0,9}$').hasMatch(draft.amountCents)) {
-      _amountController.text = usdAmountFromCents(draft.amountCents);
+      _amountController.text = usdEditableAmountFromCents(draft.amountCents);
     }
     final auth = context.read<AuthBloc>();
     final access = context.read<AccessBloc>();
