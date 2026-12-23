@@ -24,7 +24,6 @@ void main() {
     tester,
   ) async {
     final handle = tester.ensureSemantics();
-    addTearDown(handle.dispose);
     for (final illustration in InvestorIllustration.values) {
       await tester.pumpWidget(MaterialApp(
         home: Scaffold(body: Center(child: InvestorHeroArt(
@@ -41,5 +40,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     }
+    handle.dispose();
   });
 }
