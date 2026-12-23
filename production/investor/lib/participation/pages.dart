@@ -60,7 +60,7 @@ import 'package:shehnat_investor/features/wallet_statement/presentation/wallet_s
 
 import 'submission.dart';
 import 'data.dart'
-    show ShipmentCollection, PortfolioData, ParticipationContext, ListingDetail,
+    show ShipmentCollection, ShipmentProgress, PortfolioData, ParticipationContext, ListingDetail,
         CurrentFundingAllocation, HoldingData, ListingQuantities;
 
 String _amount(String cents) => usdAmountFromCents(cents);
@@ -1060,6 +1060,8 @@ class _ShipmentDetailBody extends StatelessWidget {
         ),
         _gap,
         _ShipmentQuantitiesPanel(listingId: listingId),
+        _gap,
+        _InvestorShipmentTimeline(listingId: listingId),
         if (ShipmentDetailPage._open(d)) ...[
           _gap,
           InvestorReadView(
@@ -2475,4 +2477,166 @@ class WalletPage extends StatelessWidget {
       ],
     ),
   );
+}
+
+
+/// Read-only shipment milestone history. Dates and stage labels come directly
+/// from the authenticated progress projection; no synthetic events are added.
+class _InvestorShipmentTimeline extends StatelessWidget {
+  const _InvestorShipmentTimeline({required this.listingId});
+  final String listingId;
+
+  @override
+  Widget build(BuildContext context) {
+    final scope = context.watch<FinancialScope>();
+    final copy = InvestorStrings.of(context);
+    return InvestorReadView(
+      bloc: scope.progress(listingId),
+      builder: (progress) {
+        if (progress.shipments.isEmpty) {
+          return InvestorCompactPanel(
+            title: copy.currentOperationalShipmentPlan,
+            child: Text(copy.infoCompletionUnavailable),
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final shipment in progress.shipments) ...[
+              InvestorCompactPanel(
+                title: shipment.name.trim().isEmpty
+                    ? 'Shipment ${shipment.number}'
+                    : shipment.name,
+                child: _ShipmentMilestoneList(shipment: shipment),
+              ),
+              if (shipment != progress.shipments.last) _gap,
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _ShipmentMilestoneList extends StatelessWidget {
+  const _ShipmentMilestoneList({required this.shipment});
+  final ShipmentProgress shipment;
+
+  @override
+  Widget build(BuildContext context) {
+    final copy = InvestorStrings.of(context);
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    if (shipment.milestones.isEmpty) {
+      return Text(copy.infoCompletionUnavailable);
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var index = 0; index < shipment.milestones.length; index++)
+          _ShipmentMilestoneTile(
+            stage: shipment.milestones[index].stage,
+            recordedAt: shipment.milestones[index].recordedAt,
+            isCurrent: shipment.milestones[index].stage == shipment.stage,
+            isLast: index == shipment.milestones.length - 1,
+            label: copy.homeStage(shipment.milestones[index].stage),
+            colorScheme: colors,
+            textTheme: theme.textTheme,
+          ),
+      ],
+    );
+  }
+}
+
+class _ShipmentMilestoneTile extends StatelessWidget {
+  const _ShipmentMilestoneTile({
+    required this.stage,
+    required this.recordedAt,
+    required this.isCurrent,
+    required this.isLast,
+    required this.label,
+    required this.colorScheme,
+    required this.textTheme,
+  });
+
+  final int stage;
+  final String recordedAt;
+  final bool isCurrent;
+  final bool isLast;
+  final String label;
+  final ColorScheme colorScheme;
+  final TextTheme textTheme;
+
+  @override
+  Widget build(BuildContext context) {
+    final date = DateTime.tryParse(recordedAt);
+    final dateLabel = date == null
+        ? recordedAt
+        : MaterialLocalizations.of(context).formatMediumDate(date.toLocal());
+    final markerColor = isCurrent
+        ? colorScheme.primary
+        : colorScheme.outline;
+    return Semantics(
+      label: '$label, $dateLabel${isCurrent ? ', current stage' : ''}',
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 24,
+            child: Column(
+              children: [
+                Container(
+                  width: 12,
+                  height: 12,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: isCurrent
+                        ? markerColor
+                        : colorScheme.surface,
+                    border: Border.all(color: markerColor, width: 2),
+                  ),
+                ),
+                if (!isLast)
+                  Container(
+                    width: 2,
+                    height: 34,
+                    color: colorScheme.outlineVariant,
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: textTheme.bodyMedium?.copyWith(
+                      fontWeight: isCurrent
+                          ? FontWeight.w700
+                          : FontWeight.w500,
+                      color: isCurrent
+                          ? colorScheme.primary
+                          : colorScheme.onSurface,
+                    ),
+                  ),
+                  Text(dateLabel, style: textTheme.bodySmall),
+                  if (isCurrent)
+                    Text(
+                      'Current stage',
+                      style: textTheme.labelSmall?.copyWith(
+                        color: colorScheme.primary,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
