@@ -47,11 +47,12 @@ Map<String, dynamic> _shipment(
 http.Response _progress(
   List<Map<String, dynamic>> shipments, {
   String version = 'version-1',
+  int stage = 2,
 }) => http.Response(
   jsonEncode({
     'listingId': fixtureListingId,
     'listingVersionId': version,
-    'stage': 2,
+    'stage': stage,
     'expectedCostCents': '100000',
     'expectedSaleCents': '120000',
     'paidExpenseCents': '1000',
@@ -369,6 +370,63 @@ void main() {
     expect(find.text('Shipment 2 · Goods purchased'), findsOneWidget);
     expect(find.textContaining(RegExp(r'[Ss]tage( ·)? \d')), findsNothing);
   });
+
+  for (final (name, all, label) in [
+    ('a written-off holding is not presented as a sale', true, 'Written off'),
+    ('a partly written-off holding says so', false, 'Partly written off'),
+  ]) {
+    testWidgets(name, (tester) async {
+      Map<String, dynamic> ended(int number, {required bool writtenOff}) => {
+        ..._shipment(number, 'Consignment $number', stage: 5, stages: [1, 5]),
+        if (writtenOff)
+          'collection': {
+            'collectionStatus': 'written_off',
+            'collectionClosed': true,
+            'receivedCents': '0',
+          },
+      };
+      final p = _Progress(
+        (_) => _progress([
+          ended(1, writtenOff: true),
+          ended(2, writtenOff: all),
+        ], stage: 5),
+      );
+      final progress = p.fixture.intercept!;
+      final holding = {...holdingFixture(), 'stage': 5, 'status': 'completed'};
+      p.fixture.intercept = (r) async => switch (r.url.path) {
+        '/api/v1/me/portfolio' => http.Response(
+          jsonEncode({
+            'items': [holding],
+            'hasMore': false,
+          }),
+          200,
+        ),
+        '/api/v1/me/portfolio/$fixtureListingId' => http.Response(
+          jsonEncode(holding),
+          200,
+        ),
+        _ => await progress(r),
+      };
+      // Every shipment line that was sold keeps saying so.
+      final sold = all ? findsNothing : findsWidgets;
+      final router = await _start(tester, p.fixture);
+      await _go(tester, router, '/portfolio');
+      expect(find.text('Shipment stage · $label'), findsOneWidget);
+      expect(find.textContaining('Goods sold'), findsNothing);
+      await _go(tester, router, _pinned);
+      expect(find.text('Shipment stage · $label'), findsOneWidget);
+      expect(
+        find.text('Current approved listing stage · $label'),
+        findsOneWidget,
+      );
+      expect(find.text('Shipment 1 · Written off'), findsOneWidget);
+      expect(find.textContaining('Goods sold'), sold);
+      await _go(tester, router, _detail);
+      expect(find.text('Current operational stage · $label'), findsOneWidget);
+      expect(find.text('Shipment 1 · Written off'), findsOneWidget);
+      expect(find.textContaining('Goods sold'), sold);
+    });
+  }
 
   testWidgets('a holding that fails to load leaves no progress heading', (
     tester,

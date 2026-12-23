@@ -69,7 +69,8 @@ import 'data.dart'
         CurrentFundingAllocation,
         HoldingData,
         ListingQuantities,
-        ListingProgress;
+        ListingProgress,
+        ShipmentProgress;
 
 String _amount(String cents) => usdAmountFromCents(cents);
 const _gap = SizedBox(height: 12);
@@ -401,7 +402,7 @@ class HomePage extends StatelessWidget {
                                         ),
                                     ], active.indexOf(holding)),
                                     _StageDots(stage: progress.stage),
-                                    Text(copy.homeStage(progress.stage)),
+                                    Text(_listingStageName(copy, progress)),
                                     Text(
                                       when == null
                                           ? copy.infoCompletionUnavailable
@@ -1277,7 +1278,7 @@ class _CurrentOpportunityPlan extends StatelessWidget {
               children: [
                 Text(
                   InvestorStrings().currentOperationalStage(
-                    InvestorStrings.of(context).homeStage(progress.stage),
+                    _listingStageName(InvestorStrings.of(context), progress),
                   ),
                 ),
                 ShehnatMetricGroup(
@@ -1356,8 +1357,11 @@ class _CurrentOpportunityPlan extends StatelessWidget {
                         Text(
                           InvestorStrings().shipmentStage2(
                             '${shipment.number}',
-                            InvestorStrings.of(context)
-                                .homeStage(shipment.stage),
+                            _shipmentStageName(
+                              InvestorStrings.of(context),
+                              shipment,
+                              shipment.stage,
+                            ),
                           ),
                         ),
                         Text(
@@ -1367,7 +1371,11 @@ class _CurrentOpportunityPlan extends StatelessWidget {
                         ),
                         ShipmentMilestoneTimeline(
                           shipment: shipment,
-                          labelForStage: InvestorStrings.of(context).homeStage,
+                          labelForStage: (stage) => _shipmentStageName(
+                            InvestorStrings.of(context),
+                            shipment,
+                            stage,
+                          ),
                           emptyLabel:
                               InvestorStrings().noRecordedMilestonesForThis,
                         ),
@@ -2029,10 +2037,10 @@ class PortfolioPage extends StatelessWidget {
                             ], json.items.indexOf(h)),
                             const SizedBox(height: 8),
                             Text(InvestorStrings.of(c).listingStatus(h.status)),
-                            Text(
-                              InvestorStrings.of(c).shipmentStage(
-                                InvestorStrings.of(c).homeStage(h.stage),
-                              ),
+                            _HoldingStage(
+                              listingId: h.id,
+                              versionId: h.versionId,
+                              stage: h.stage,
                             ),
                             const SizedBox(height: 16),
                             ShehnatButton(
@@ -2233,9 +2241,10 @@ class InvestmentDetailPage extends StatelessWidget {
                   ],
                 ),
                 _gap,
-                Text(
-                  InvestorStrings.of(c)
-                      .shipmentStage(InvestorStrings.of(c).homeStage(h.stage)),
+                _HoldingStage(
+                  listingId: listingId,
+                  versionId: h.versionId,
+                  stage: h.stage,
                 ),
                 _gap,
                 _ShipmentQuantitiesPanel(
@@ -2295,7 +2304,7 @@ class InvestmentDetailPage extends StatelessWidget {
                 children: [
                   Text(
                     InvestorStrings.of(c).currentApprovedListingStage(
-                      InvestorStrings.of(c).homeStage(progress.stage),
+                      _listingStageName(InvestorStrings.of(c), progress),
                     ),
                   ),
                   InvestorArtPanel(
@@ -2390,7 +2399,11 @@ class InvestmentDetailPage extends StatelessWidget {
                             Text(
                               InvestorStrings.of(c).shipmentStageLine(
                                 '${shipment.number}',
-                                InvestorStrings.of(c).homeStage(shipment.stage),
+                                _shipmentStageName(
+                                  InvestorStrings.of(c),
+                                  shipment,
+                                  shipment.stage,
+                                ),
                               ),
                             ),
                             Text(
@@ -2401,7 +2414,11 @@ class InvestmentDetailPage extends StatelessWidget {
                             Text(InvestorStrings.of(c).recordedMilestones),
                             ShipmentMilestoneTimeline(
                               shipment: shipment,
-                              labelForStage: InvestorStrings.of(c).homeStage,
+                              labelForStage: (stage) => _shipmentStageName(
+                                InvestorStrings.of(c),
+                                shipment,
+                                stage,
+                              ),
                               emptyLabel: InvestorStrings.of(c).noMilestones,
                             ),
                             ShipmentCollectionView(
@@ -2422,6 +2439,55 @@ class InvestmentDetailPage extends StatelessWidget {
 }
 
 /// A KYC refusal is asked for elsewhere on the page, so it leaves no heading.
+bool _isWrittenOff(ShipmentProgress shipment) =>
+    shipment.collection?.status == 'written_off';
+
+/// Stage 5 is also how a write-off is recorded, so it is not always a sale.
+String _shipmentStageName(
+  InvestorStrings copy,
+  ShipmentProgress shipment,
+  int stage,
+) => stage == 5 && _isWrittenOff(shipment)
+    ? copy.writtenOff
+    : copy.homeStage(stage);
+
+String _listingStageName(InvestorStrings copy, ListingProgress progress) {
+  if (progress.stage != 5 || !progress.shipments.any(_isWrittenOff)) {
+    return copy.homeStage(progress.stage);
+  }
+  return progress.shipments.every(_isWrittenOff)
+      ? copy.writtenOff
+      : copy.partlyWrittenOff;
+}
+
+/// A holding's own record cannot tell a write-off from a sale. At stage 5 the
+/// progress is read, and no stage is named until it answers.
+class _HoldingStage extends StatelessWidget {
+  const _HoldingStage({
+    required this.listingId,
+    required this.versionId,
+    required this.stage,
+  });
+  final String listingId;
+  final String? versionId;
+  final int stage;
+
+  @override
+  Widget build(BuildContext context) {
+    final copy = InvestorStrings.of(context);
+    if (stage != 5) return Text(copy.shipmentStage(copy.homeStage(stage)));
+    return BlocBuilder<ReadBloc<ListingProgress>, ReadState<ListingProgress>>(
+      bloc: context.watch<FinancialScope>().progress(
+        listingId,
+        versionId: versionId,
+      ),
+      builder: (context, state) => state is ReadReady<ListingProgress>
+          ? Text(copy.shipmentStage(_listingStageName(copy, state.value)))
+          : const SizedBox.shrink(),
+    );
+  }
+}
+
 class _ProgressSection extends StatelessWidget {
   const _ProgressSection({required this.bloc, required this.builder});
   final ReadBloc<ListingProgress> bloc;
