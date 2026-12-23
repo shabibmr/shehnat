@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
+import 'package:shehnat_investor/widgets/investor_hero_art.dart';
 import 'participation_test.dart' show start, reveal;
 import 'package:shehnat_investor/features/access/presentation/bloc/access_state.dart';
 import 'package:shehnat_investor/features/home/presentation/home_overview.dart';
@@ -22,6 +23,24 @@ PostedReturnsSummary posted()=>PostedReturnsSummary.fromJson({
 });
 
 void main(){
+  testWidgets('wallet shows decorative art only alongside visible balance', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final fixture = InvestorFixture();
+    await start(tester, fixture);
+    final art = find.byKey(const Key('home-wallet-art'));
+    expect(art, findsOneWidget);
+    expect(tester.widget<InvestorHeroArt>(art).illustration,
+      InvestorIllustration.wallet);
+    final toggle = find.byKey(const Key('home-wallet-privacy'));
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(art, findsNothing);
+    expect(fixture.postedKeys, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('wallet privacy removes exact amounts from the Home wallet panel only',(tester)async{
     final fixture=InvestorFixture();
     final router=await start(tester,fixture);
