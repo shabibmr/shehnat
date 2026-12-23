@@ -1,0 +1,152 @@
+name: Investor supplemental Mac mini evidence
+# Supplemental only: never substitutes for CI Policy V2 acceptance.
+'on':
+  workflow_dispatch:
+    inputs:
+      source_branch:
+        description: Reviewed same-repository candidate branch
+        type: choice
+        required: true
+        options:
+          - manual-test
+          - feat/investor-illustrated-redesign
+          - redesign/foundation
+          - redesign/home
+          - redesign/explore
+      source_sha:
+        description: Reviewed exact 40-character current branch HEAD SHA
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  authorize-source:
+    # Reject invalid requests before assigning a self-hosted machine.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      source_sha: ${{ steps.verify.outputs.source_sha }}
+    steps:
+      - name: Validate owner, dispatch ref and exact reviewed source
+        id: verify
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_BRANCH: ${{ inputs.source_branch }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = shabibmr/shehnat
+          test "$GITHUB_EVENT_NAME" = workflow_dispatch
+          test "$GITHUB_REF" = refs/heads/main
+          test "$GITHUB_ACTOR" = shabibmr
+          test "$TRIGGERING_ACTOR" = shabibmr
+          case "$SOURCE_BRANCH" in
+            manual-test|feat/investor-illustrated-redesign|redesign/foundation|redesign/home|redesign/explore) ;;
+            *) echo 'Unapproved candidate branch'; exit 1 ;;
+          esac
+          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo 'Invalid exact SHA'; exit 1; }
+          actual=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$SOURCE_BRANCH" --jq '.object.sha')
+          test "$actual" = "$SOURCE_SHA" || { echo 'Branch HEAD no longer matches reviewed SHA'; exit 1; }
+          printf 'source_sha=%s\n' "$SOURCE_SHA" >> "$GITHUB_OUTPUT"
+  investor:
+    needs: authorize-source
+    runs-on: [self-hosted, macOS, ARM64, shehnat-mac-mini]
+    timeout-minutes: 60
+    concurrency:
+      group: shehnat-mac-mini-deal-broker
+      cancel-in-progress: false
+    steps:
+      - name: Confirm designated runner before checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$RUNNER_NAME" = shehnat-mac-mini
+          test "$(uname -m)" = arm64
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: shabibmr/shehnat
+          ref: ${{ needs.authorize-source.outputs.source_sha }}
+          path: investor-supplemental-source
+          persist-credentials: false
+          clean: true
+      - name: Verify immutable candidate identity
+        working-directory: investor-supplemental-source
+        shell: bash
+        env:
+          SOURCE_SHA: ${{ needs.authorize-source.outputs.source_sha }}
+          SOURCE_BRANCH: ${{ inputs.source_branch }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          test -z "$(git status --porcelain)"
+          printf 'Supplemental only: `%s` at `%s` on `%s`\n' "$SOURCE_BRANCH" "$SOURCE_SHA" "$RUNNER_NAME" >> "$GITHUB_STEP_SUMMARY"
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          flutter-version: '3.50.2'
+          channel: stable
+          architecture: arm64
+          cache: false
+      - name: Resolve exact dependencies and check architecture
+        working-directory: investor-supplemental-source/production/investor
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter --version
+          flutter pub get --enforce-lockfile
+          git diff --exit-code -- pubspec.lock
+          if grep -REn 'flutter_riverpod|package:riverpod/|ProviderScope|ProviderContainer|WidgetRef|ConsumerWidget|ConsumerState|ConsumerStatefulWidget' lib test pubspec.yaml; then
+            echo 'Riverpod source references detected'; exit 1
+          fi
+          if grep -Eq '^  (flutter_riverpod|riverpod|riverpod_annotation|hooks_riverpod):' pubspec.lock; then
+            echo 'Riverpod dependency detected'; exit 1
+          fi
+      - name: Offline configuration and artifact tooling tests
+        working-directory: investor-supplemental-source/production/investor
+        run: python3 -m unittest discover -s scripts -p 'test_*.py'
+      - name: Strict Flutter analysis
+        working-directory: investor-supplemental-source/production/investor
+        run: flutter analyze --no-pub
+      - name: Flutter unit and widget tests
+        working-directory: investor-supplemental-source/production/investor
+        run: flutter test --no-pub
+      - name: Browser-origin contribution locking
+        working-directory: investor-supplemental-source/production/investor
+        env:
+          CHROME_EXECUTABLE: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -x "$CHROME_EXECUTABLE"
+          flutter test --no-pub --platform chrome test/contribution_lock_browser.dart
+      - name: Build disconnected testing Web artifact
+        working-directory: investor-supplemental-source/production/investor
+        run: python3 scripts/build_investor.py testing web
+      - name: Capture candidate screenshots using isolated fixtures
+        id: capture
+        working-directory: investor-supplemental-source/production/investor
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p test/visual/candidates
+          find test/visual/candidates -maxdepth 1 -type f -name '*.png' -delete
+          flutter test --no-pub --update-goldens test/visual/modern_light_capture.dart
+          git diff --exit-code -- pubspec.lock
+      - name: Retain candidate screenshots for owner review (not approved goldens)
+        if: steps.capture.outcome == 'success'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: investor-candidate-screenshots-${{ needs.authorize-source.outputs.source_sha }}
+          path: investor-supplemental-source/production/investor/test/visual/candidates/*.png
+          if-no-files-found: error
+          retention-days: 7
+      - name: Retain resolved lockfile and disconnected Web manifest
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: investor-supplemental-validation-${{ needs.authorize-source.outputs.source_sha }}
+          path: |
+            investor-supplemental-source/production/investor/pubspec.lock
+            investor-supplemental-source/production/investor/build/investor-manifests/investor-testing-web-*.json
+          if-no-files-found: error
+          retention-days: 7
