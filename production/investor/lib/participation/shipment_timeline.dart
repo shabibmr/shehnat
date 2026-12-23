@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shehnat_investor/l10n/instant_format.dart';
 import 'package:shehnat_investor/participation/data.dart';
 
 class ShipmentMilestoneTimeline extends StatelessWidget {
@@ -54,10 +55,9 @@ class _MilestoneTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final date = DateTime.tryParse(recordedAt);
-    final dateLabel = date == null
-        ? recordedAt
-        : MaterialLocalizations.of(context).formatMediumDate(date.toLocal());
+    // Keep the full recorded instant, including its localized time. Invalid
+    // server text remains visible rather than being replaced with a guess.
+    final dateLabel = formatInstantText(context, recordedAt);
     final markerColor = isCurrent ? colorScheme.primary : colorScheme.outline;
     return Semantics(
       label: '$label, $dateLabel${isCurrent ? ', current stage' : ''}',
@@ -91,7 +91,8 @@ class _MilestoneTile extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.only(bottom: 16),
               child: Text(
-                '$label\n$dateLabel',
+                '$label
+$dateLabel',
                 style: textTheme.bodyMedium?.copyWith(
                   fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w500,
                   color: isCurrent ? colorScheme.primary : colorScheme.onSurface,
