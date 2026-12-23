@@ -18,6 +18,8 @@ import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/theme/shehnat_theme.dart';
 import 'package:shehnat_investor/widgets/investor_layout.dart';
 import 'package:shehnat_investor/widgets/investor_hero_art.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../tool/component_gallery.dart';
 import '../investor_registration_test.dart' show RegistrationRepo;
 import '../restored_ui_matrix_fixture.dart';
 
@@ -312,6 +314,32 @@ void main() {
       expect(tester.takeException(), isNull);
       await expectLater(find.byKey(boundary),
         matchesGoldenFile('candidates/${viewport.key}-26-component-states.png'));
+      await tester.pumpWidget(const SizedBox());
+    });
+    testWidgets('capture actual isolated gallery ${viewport.key}', (tester) async {
+      tester.view.physicalSize = viewport.value;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(const InvestorComponentGallery());
+      final cubit = tester.element(find.byType(MaterialApp)).read<GalleryCubit>();
+      for (final section in GallerySection.values) {
+        cubit.change(section: section, reduced: true,
+          width: viewport.key == 'mobile' ? 390 : 1200);
+        await tester.pump();
+        await tester.runAsync(() async {
+          for (final art in InvestorIllustration.values) {
+            await precacheImage(AssetImage(InvestorHeroArt.assetPath(art)),
+              tester.element(find.byType(Scaffold).first));
+          }
+        });
+        await tester.pump(const Duration(milliseconds: 250));
+        final preview = find.byKey(const Key('gallery-preview'));
+        await tester.ensureVisible(preview);
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        await expectLater(preview, matchesGoldenFile(
+          'candidates/${viewport.key}-gallery-${section.name}.png'));
+      }
       await tester.pumpWidget(const SizedBox());
     });
   }

@@ -9,6 +9,7 @@ import 'package:shehnat_investor/money.dart';
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
 import 'package:shehnat_investor/widgets/investor_funding_progress.dart';
 import 'package:shehnat_investor/widgets/investor_hero_art.dart';
+import 'package:shehnat_investor/widgets/opportunity_card_surface.dart';
 
 /// An illustrated opportunity. [compact] is the Home carousel form, where the
 /// whole card opens the opportunity.
@@ -30,7 +31,6 @@ class OpportunityCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final copy = InvestorStrings.of(context);
-    final t = ShehnatTokens.of(context);
     final text = Theme.of(context).textTheme;
     final share = listing.investorProfitPct.replaceFirst(RegExp(r'\.0+$'), '');
     void open() => context.push('/shipments/${listing.id}');
@@ -62,7 +62,7 @@ class OpportunityCard extends StatelessWidget {
           else ...[
             if (origin != null && destination != null) ...[
               const SizedBox(height: ShehnatSpace.space2),
-              _Journey(origin: origin!, destination: destination!),
+              OpportunityJourney(origin: origin!, destination: destination!),
             ],
             const SizedBox(height: ShehnatSpace.space1),
             Text(
@@ -93,7 +93,7 @@ class OpportunityCard extends StatelessWidget {
           ),
           if (!compact) ...[
             const SizedBox(height: ShehnatSpace.space2),
-            _Figures(
+            OpportunityFigures(
               items: [
                 (copy.cardTarget, usdFromCents(listing.fundingTargetCents)),
                 (
@@ -121,43 +121,21 @@ class OpportunityCard extends StatelessWidget {
       ),
     );
 
-    final card = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ColoredBox(
-          color: t.surfaceSubtle,
-          child: Center(
-            child: InvestorHeroArt(
-              tradeIllustration('${categoryName ?? ''} ${listing.name}'),
-              key: ValueKey('opportunity-card-art-${listing.id}'),
-              size: compact ? 112 : 144,
-            ),
-          ),
-        ),
-        details,
-      ],
-    );
-
-    return Material(
-      color: t.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(ShehnatRadius.panel),
-        side: BorderSide(color: t.line),
+    return OpportunityCardSurface(
+      artwork: InvestorHeroArt(
+        tradeIllustration('${categoryName ?? ''} ${listing.name}'),
+        key: ValueKey('opportunity-card-art-${listing.id}'),
+        size: compact ? 112 : 144,
       ),
-      clipBehavior: Clip.antiAlias,
-      child: compact
-          ? InkWell(
-              key: ValueKey('home-listing-${listing.id}'),
-              onTap: open,
-              child: card,
-            )
-          : card,
+      details: details,
+      onTap: compact ? open : null,
+      tapKey: compact ? ValueKey('home-listing-${listing.id}') : null,
     );
   }
 }
 
-class _Journey extends StatelessWidget {
-  const _Journey({required this.origin, required this.destination});
+class OpportunityJourney extends StatelessWidget {
+  const OpportunityJourney({super.key, required this.origin, required this.destination});
   final String origin, destination;
 
   @override
@@ -206,8 +184,8 @@ class _Journey extends StatelessWidget {
   }
 }
 
-class _Figures extends StatelessWidget {
-  const _Figures({required this.items});
+class OpportunityFigures extends StatelessWidget {
+  const OpportunityFigures({super.key, required this.items});
   final List<(String, String)> items;
 
   @override

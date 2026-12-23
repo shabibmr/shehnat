@@ -1,0 +1,288 @@
+// Development-only standalone target. No application routes, authentication,
+// preferences, API clients, repositories, or real financial actions.
+import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shehnat_ui/shehnat_ui.dart';
+import 'package:shehnat_investor/features/kyc/presentation/verification_stepper.dart';
+import 'package:shehnat_investor/participation/data.dart';
+import 'package:shehnat_investor/participation/shipment_timeline.dart';
+import 'package:shehnat_investor/screens/shell.dart';
+import 'package:shehnat_investor/theme/shehnat_theme.dart';
+import 'package:shehnat_investor/widgets/investor_art_panel.dart';
+import 'package:shehnat_investor/widgets/investor_decorative_motion.dart';
+import 'package:shehnat_investor/widgets/investor_feedback.dart';
+import 'package:shehnat_investor/widgets/investor_financial.dart';
+import 'package:shehnat_investor/widgets/investor_hero_art.dart';
+import 'package:shehnat_investor/widgets/kyc_required.dart';
+import 'package:shehnat_investor/widgets/opportunity_card.dart';
+import 'package:shehnat_investor/widgets/opportunity_card_surface.dart';
+import 'package:shehnat_investor/widgets/shared.dart';
+
+void main() {
+  if (!kDebugMode) {
+    throw UnsupportedError('Component gallery is debug-only.');
+  }
+  runApp(const InvestorComponentGallery());
+}
+
+enum GallerySection { layout, navigation, cards, buttons, inputs, financial, shipment, feedback, illustrations, motion }
+enum GalleryState { ready, loading, empty, error, restricted, disabled, success }
+
+typedef GallerySettings = ({
+  bool dark, bool arabic, bool reduced, double width, double scale,
+  GallerySection section, GalleryState state, int tab, int replay, String action
+});
+
+class GalleryCubit extends Cubit<GallerySettings> {
+  GalleryCubit() : super((
+    dark: false, arabic: false, reduced: false, width: 390, scale: 1,
+    section: GallerySection.cards, state: GalleryState.ready,
+    tab: 0, replay: 0, action: '',
+  ));
+
+  void change({
+    bool? dark, bool? arabic, bool? reduced, double? width, double? scale,
+    GallerySection? section, GalleryState? sampleState, int? tab,
+    bool replay = false, String? action,
+  }) => emit((
+    dark: dark ?? state.dark, arabic: arabic ?? state.arabic,
+    reduced: reduced ?? state.reduced, width: width ?? state.width,
+    scale: scale ?? state.scale, section: section ?? state.section,
+    state: sampleState ?? state.state, tab: tab ?? state.tab,
+    replay: state.replay + (replay ? 1 : 0), action: action ?? state.action,
+  ));
+}
+
+class InvestorComponentGallery extends StatelessWidget {
+  const InvestorComponentGallery({super.key});
+
+  @override
+  Widget build(BuildContext context) => BlocProvider(
+    create: (_) => GalleryCubit(),
+    child: BlocBuilder<GalleryCubit, GallerySettings>(
+      builder: (context, settings) => MaterialApp(
+        debugShowCheckedModeBanner: false,
+        title: 'SHEHNAT Component Gallery',
+        theme: settings.arabic
+            ? shehnatTheme(mint: settings.dark, arabic: true)
+            : investorTheme(mint: settings.dark),
+        home: Directionality(
+          textDirection: settings.arabic ? TextDirection.rtl : TextDirection.ltr,
+          child: _Gallery(settings: settings),
+        ),
+      ),
+    ),
+  );
+}
+
+const _sections = <GallerySection, (String, String)>{
+  GallerySection.layout: ('Layout', 'التخطيط'),
+  GallerySection.navigation: ('Navigation', 'التنقل'),
+  GallerySection.cards: ('Cards', 'البطاقات'),
+  GallerySection.buttons: ('Buttons', 'الأزرار'),
+  GallerySection.inputs: ('Inputs', 'حقول الإدخال'),
+  GallerySection.financial: ('Financial', 'المعلومات المالية'),
+  GallerySection.shipment: ('Shipments', 'الشحنات'),
+  GallerySection.feedback: ('Feedback', 'الحالات والتنبيهات'),
+  GallerySection.illustrations: ('Illustrations', 'الرسوم'),
+  GallerySection.motion: ('Motion', 'الحركة'),
+};
+
+class _Gallery extends StatelessWidget {
+  const _Gallery({required this.settings});
+  final GallerySettings settings;
+
+  String tr(String en, String ar) => settings.arabic ? ar : en;
+
+  @override
+  Widget build(BuildContext context) {
+    final cubit = context.read<GalleryCubit>();
+    final s = settings;
+    return Scaffold(
+      appBar: AppBar(title: Text(tr('Component gallery', 'معرض المكونات'))),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            InvestorNotice(message: tr(
+              'Development only • Synthetic fixtures • No transactions',
+              'للتطوير فقط • بيانات تجريبية • لا معاملات',
+            )),
+            const SizedBox(height: 12),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              FilterChip(key: const Key('gallery-dark'), label: Text(tr('Dark Mint', 'داكن')),
+                selected: s.dark, onSelected: (v) => cubit.change(dark: v)),
+              FilterChip(key: const Key('gallery-arabic'), label: const Text('العربية / RTL'),
+                selected: s.arabic, onSelected: (v) => cubit.change(arabic: v)),
+              FilterChip(key: const Key('gallery-reduced'), label: Text(tr('Reduced motion', 'تقليل الحركة')),
+                selected: s.reduced, onSelected: (v) => cubit.change(reduced: v)),
+              for (final width in [320.0, 390.0, 768.0, 1200.0])
+                ChoiceChip(key: ValueKey('gallery-width-${width.toInt()}'),
+                  label: Text('${width.toInt()} px'), selected: s.width == width,
+                  onSelected: (_) => cubit.change(width: width)),
+              for (final scale in [1.0, 1.15, 2.0])
+                ChoiceChip(key: ValueKey('gallery-scale-$scale'),
+                  label: Text('${(scale * 100).round()}%'), selected: s.scale == scale,
+                  onSelected: (_) => cubit.change(scale: scale)),
+            ]),
+            const SizedBox(height: 12),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final entry in _sections.entries)
+                ChoiceChip(key: ValueKey('gallery-section-${entry.key.name}'),
+                  label: Text(tr(entry.value.$1, entry.value.$2)),
+                  selected: s.section == entry.key,
+                  onSelected: (_) => cubit.change(section: entry.key)),
+            ]),
+            const SizedBox(height: 12),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final state in GalleryState.values)
+                ChoiceChip(key: ValueKey('gallery-state-${state.name}'),
+                  label: Text(state.name), selected: s.state == state,
+                  onSelected: (_) => cubit.change(sampleState: state, action: '')),
+            ]),
+            const SizedBox(height: 12),
+            if (s.action.isNotEmpty) InvestorNotice(message: s.action),
+            Text(tr('Preview (limited to available width)', 'معاينة حسب العرض المتاح')),
+            const SizedBox(height: 8),
+            Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: s.width),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: MediaQuery(
+                    data: MediaQuery.of(context).copyWith(
+                      textScaler: TextScaler.linear(s.scale),
+                      disableAnimations: s.reduced || MediaQuery.of(context).disableAnimations,
+                    ),
+                    child: RepaintBoundary(
+                      key: const Key('gallery-preview'),
+                      child: _samples(cubit),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _samples(GalleryCubit cubit) {
+    final s = settings;
+    void action() => cubit.change(action: tr('Preview action only', 'إجراء للمعاينة فقط'));
+    final label = tr('Recorded balance', 'الرصيد المسجل');
+    final values = [
+      ShehnatDisplayValue(label, r'$12,500.00', numeric: true),
+      ShehnatDisplayValue(tr('Recorded refunds', 'المبالغ المستردة'), r'$50.01', numeric: true),
+    ];
+    final empty = ShehnatEmptyState(
+      title: tr('No recorded items', 'لا توجد سجلات'),
+      action: ShehnatButton(label: tr('Retry', 'إعادة المحاولة'), onPressed: action),
+    );
+    final status = switch (s.state) {
+      GalleryState.loading => const InvestorLoading(),
+      GalleryState.empty => empty,
+      GalleryState.error => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        InvestorNotice(message: tr('Read failed. Retry the preview.', 'تعذر التحميل. أعد المحاولة'), tone: ShehnatCalloutTone.error),
+        ShehnatButton(label: tr('Retry', 'إعادة المحاولة'), onPressed: () => cubit.change(sampleState: GalleryState.ready)),
+      ]),
+      GalleryState.restricted => InvestorKycCard(
+        title: tr('Verification required', 'التحقق مطلوب'),
+        body: tr('Example access restriction', 'مثال على تقييد الوصول'),
+        action: tr('View status', 'عرض الحالة'), onPressed: action),
+      GalleryState.disabled => ShehnatButton(label: tr('Unavailable', 'غير متاح'), onPressed: null),
+      GalleryState.success => InvestorNotice(message: tr('Synthetic success state', 'حالة نجاح تجريبية'), tone: ShehnatCalloutTone.success),
+      GalleryState.ready => InvestorNotice(message: tr('Ready', 'جاهز')),
+    };
+    List<Widget> samples = switch (s.section) {
+      GallerySection.layout => [
+        ShehnatSectionHeader(title: tr('Responsive grouping', 'مجموعة متجاوبة')),
+        ShehnatMetricGroup(items: values),
+        InvestorCompactPanel(title: tr('Compact panel', 'لوحة مختصرة'), child: Text(tr('Natural height and shared spacing', 'ارتفاع مرن وتباعد موحد'))),
+      ],
+      GallerySection.navigation => [
+        SizedBox(height: 510, child: AdaptiveInvestorShell(
+          selectedIndex: s.tab, onSelected: (i) => cubit.change(tab: i),
+          labels: [tr('Home', 'الرئيسية'), tr('Explore', 'استكشاف'), tr('Investments', 'الاستثمارات'), tr('Wallet', 'المحفظة'), tr('Account', 'الحساب')],
+          body: Center(child: Text(tr('Local destination', 'وجهة تجريبية'))),
+        )),
+      ],
+      GallerySection.cards => [
+        InvestorLedgerKpi(label: label, cents: '1250000', currency: 'USD', signature: true, illustration: ShehnatArt.wallet),
+        ShehnatSummaryCard(title: tr('Investment summary', 'ملخص الاستثمار'), primary: values.first, metrics: values.skip(1).toList()),
+        InvestorArtPanel(title: tr('Illustrated panel', 'لوحة مصورة'), artwork: const InvestorHeroArt(InvestorIllustration.ship, size: 84),
+          child: Text(tr('Artwork is decorative only', 'الرسم للتوضيح فقط'))),
+        InvestorCompactPanel(title: tr('Record', 'سجل'), child: ShehnatMetricGroup(items: values)),
+      ],
+      GallerySection.buttons => [
+        for (final variant in ShehnatButtonVariant.values)
+          ShehnatButton(key: ValueKey('gallery-button-${variant.name}'), label: variant.name, variant: variant,
+            loading: s.state == GalleryState.loading, onPressed: s.state == GalleryState.disabled ? null : action),
+        ShehnatQuickAction(label: tr('Preview action', 'إجراء تجريبي'), icon: Icons.add, onPressed: action),
+        ShehnatButton(label: tr('Disabled', 'معطل'), onPressed: null),
+      ],
+      GallerySection.inputs => [
+        ShehnatTextField(label: tr('Name', 'الاسم'), onChanged: (_) {}),
+        ShehnatTextField(label: tr('Amount', 'المبلغ'), keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          helperText: tr('Synthetic amount only', 'مبلغ تجريبي فقط'), enabled: s.state != GalleryState.disabled),
+        ShehnatTextField(label: tr('Disabled field', 'حقل معطل'), enabled: false),
+      ],
+      GallerySection.financial => [
+        InvestorLedgerRow(label: label, cents: '9007199254741293', currency: 'USD'),
+        ShehnatFinancialBreakdown(title: tr('Exact amounts', 'المبالغ الدقيقة'), rows: values),
+        ShehnatTransactionTile(title: tr('Recorded credit', 'إيداع مسجل'), amount: r'$50.01', reference: 'SYNTHETIC-001'),
+        ShehnatReceiptCard(title: tr('Receipt example', 'مثال إيصال'), amount: values.first, status: const ShehnatStatusChip(status: ShehnatStatus.approved), reference: 'SYNTHETIC-002'),
+      ],
+      GallerySection.shipment => [
+        OpportunityCardSurface(artwork: const InvestorHeroArt(InvestorIllustration.coffee, size: 144),
+          details: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            ShehnatSectionHeader(title: tr('Coffee — sample', 'قهوة — مثال')),
+            OpportunityJourney(origin: tr('India', 'الهند'), destination: tr('UAE', 'الإمارات')),
+            ShehnatFundingProgress(basisPoints: s.state == GalleryState.empty ? null : 6500,
+              label: tr('Recorded funding', 'التمويل المسجل'), unavailableLabel: tr('Unavailable', 'غير متاح')),
+            OpportunityFigures(items: [(tr('Target', 'الهدف'), r'$50,000'), (tr('Minimum', 'الحد الأدنى'), r'$100')]),
+            ShehnatButton(label: tr('Preview details', 'معاينة التفاصيل'), onPressed: action),
+          ]))),
+        ShipmentMilestoneTimeline(shipment: ShipmentProgress.fromJson({
+          'number': 1, 'name': 'Synthetic shipment', 'plannedStartDays': 0, 'stage': 2,
+          'milestones': s.state == GalleryState.empty ? [] : [
+            {'stage': 1, 'recordedAt': '2026-01-01T00:00:00Z'},
+            {'stage': 2, 'recordedAt': '2026-01-02T00:00:00Z'},
+          ],
+        }), labelForStage: (stage) => tr('Recorded stage $stage', 'المرحلة المسجلة $stage'),
+          emptyLabel: tr('No milestones recorded', 'لا توجد مراحل مسجلة')),
+      ],
+      GallerySection.feedback => [
+        Wrap(spacing: 8, runSpacing: 8, children: [for (final status in ShehnatStatus.values) ShehnatStatusChip(status: status)]),
+        for (final tone in ShehnatCalloutTone.values)
+          InvestorNotice(lead: tr('Example notice', 'مثال تنبيه'), message: tone.name, tone: tone),
+        VerificationStepper(journey: const KycJourney({KycSection.personal}), onSection: (_) => action()),
+        const StatusLine(label: 'Synthetic status', tone: StatusTone.warning),
+      ],
+      GallerySection.illustrations => [
+        Wrap(spacing: 12, runSpacing: 12, children: [
+          for (final art in InvestorIllustration.values) Column(mainAxisSize: MainAxisSize.min, children: [
+            InvestorHeroArt(art, size: 100), Text(art.name),
+          ]),
+          for (final art in ShehnatArt.values) Column(mainAxisSize: MainAxisSize.min, children: [
+            ShehnatIllustration(art, size: 64), Text(art.name),
+          ]),
+        ]),
+      ],
+      GallerySection.motion => [
+        ShehnatButton(key: const Key('gallery-replay-motion'), label: tr('Replay entrance', 'إعادة الحركة'),
+          onPressed: () => cubit.change(replay: true)),
+        Center(child: InvestorDecorativeMotion(key: ValueKey(s.replay),
+          child: const InvestorHeroArt(InvestorIllustration.ship, size: 144))),
+        Text(tr('Decorative only. No looping or delayed controls.', 'للزينة فقط. لا تكرار أو تأخير للأزرار.')),
+      ],
+    };
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      status,
+      const SizedBox(height: 12),
+      for (final sample in samples) ...[sample, const SizedBox(height: 12)],
+    ]);
+  }
+}

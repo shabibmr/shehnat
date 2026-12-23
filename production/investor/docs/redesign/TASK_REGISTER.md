@@ -10,6 +10,10 @@
 - Screen IDs come from [LOGICAL_SCREEN_RECONCILIATION.md](../LOGICAL_SCREEN_RECONCILIATION.md), finding IDs from [FINDINGS_REGISTER.md](../FINDINGS_REGISTER.md). Naming a finding means the task touches it, not that the redesign closes it.
 - To close a task, record the commit, the test names and result, and the screenshot where a screen changed. Tick it only when "Done when" is true **and** the screen gate and the relevant checklist rows pass.
 
+## Component foundation candidate
+
+See [canonical UI component inventory and gallery](COMPONENT_INVENTORY.md) for current usage locations, duplication/extraction decisions, isolated gallery entry point and IR-01.07 / IR-02 / IR-03 / IR-17 reconciliation. No task is marked accepted; retain all 88 tasks and the 118-ID trace. Owner approval of actual gallery rendering is required before bulk page migration.
+
 ## Screen gate
 
 Every task that changes a screen must pass all of these before it is ticked. The feature owner does this, not a later stream.
