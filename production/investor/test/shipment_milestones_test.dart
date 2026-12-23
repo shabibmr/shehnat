@@ -81,8 +81,6 @@ void main() {
       throwsFormatException,
     );
   });
-}
-
 
   testWidgets('timeline renders recorded milestones in API order and marks current stage', (tester) async {
     final shipment = ShipmentProgress.fromJson({
@@ -142,3 +140,4 @@ void main() {
     expect(find.text('No recorded milestones'), findsOneWidget);
     expect(find.textContaining('Stage '), findsNothing);
   });
+}
