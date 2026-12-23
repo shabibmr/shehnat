@@ -91,7 +91,7 @@ The endpoint (`production/backend/src/investor-read.ts:314-317`) calls `investor
 - Stage 5 is also reached by a write-off. When `collection.collectionStatus` is `written_off`, stage 5 must not be presented as a sale.
 - Stage, sale collection, settlement and posted returns are separate facts; none implies another.
 
-Both pages apply the write-off rule. A written-off shipment's stage 5 is labelled "Written off". The listing stage reads "Written off" when every shipment is written off and "Partly written off" when only some are. A holding record has no collection data, so at stage 5 the portfolio card and holding page read that revision's progress and name no stage until it answers.
+Both pages apply the write-off rule. A written-off shipment's stage 5 is labelled "Written off". The listing stage reads "Written off" when every shipment is written off and "Partly written off" when only some are. A holding record has no collection data. At stage 5 the portfolio card therefore reads "Sold or written off" and makes no request; the holding page reads that revision's progress and names no stage until it answers.
 
 ## Screens and presentation
 

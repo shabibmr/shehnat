@@ -1063,6 +1063,7 @@ class InvestorStrings {
   String get approvedShortfallRecorded => 'Approved shortfall recorded';
   String get writtenOff => 'Written off';
   String get partlyWrittenOff => 'Partly written off';
+  String get soldOrWrittenOff => 'Sold or written off';
   String get yourSessionHasExpiredSign =>
       'Your session has expired. Sign in again.';
   String get anApprovedInvestorAccountIs =>

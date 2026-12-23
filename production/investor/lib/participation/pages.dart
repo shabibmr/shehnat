@@ -2037,10 +2037,14 @@ class PortfolioPage extends StatelessWidget {
                             ], json.items.indexOf(h)),
                             const SizedBox(height: 8),
                             Text(InvestorStrings.of(c).listingStatus(h.status)),
-                            _HoldingStage(
-                              listingId: h.id,
-                              versionId: h.versionId,
-                              stage: h.stage,
+                            // Stage 5 is a sale or a write-off. The list cannot
+                            // tell which; the holding page can.
+                            Text(
+                              InvestorStrings.of(c).shipmentStage(
+                                h.stage == 5
+                                    ? InvestorStrings.of(c).soldOrWrittenOff
+                                    : InvestorStrings.of(c).homeStage(h.stage),
+                              ),
                             ),
                             const SizedBox(height: 16),
                             ShehnatButton(
@@ -2438,7 +2442,6 @@ class InvestmentDetailPage extends StatelessWidget {
   );
 }
 
-/// A KYC refusal is asked for elsewhere on the page, so it leaves no heading.
 bool _isWrittenOff(ShipmentProgress shipment) =>
     shipment.collection?.status == 'written_off';
 
@@ -2488,6 +2491,7 @@ class _HoldingStage extends StatelessWidget {
   }
 }
 
+/// A KYC refusal is asked for elsewhere on the page, so it leaves no heading.
 class _ProgressSection extends StatelessWidget {
   const _ProgressSection({required this.bloc, required this.builder});
   final ReadBloc<ListingProgress> bloc;
