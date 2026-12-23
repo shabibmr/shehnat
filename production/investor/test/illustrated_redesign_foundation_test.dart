@@ -23,6 +23,7 @@ void main() {
   testWidgets('art is bounded, decorative and loads from bundled assets', (
     tester,
   ) async {
+    expect(InvestorIllustration.values, hasLength(9));
     final handle = tester.ensureSemantics();
     for (final illustration in InvestorIllustration.values) {
       await tester.pumpWidget(MaterialApp(
@@ -39,6 +40,7 @@ void main() {
       });
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+      expect(find.byIcon(Icons.image_not_supported_outlined), findsNothing);
     }
     handle.dispose();
   });

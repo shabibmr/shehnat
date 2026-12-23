@@ -1,4 +1,5 @@
 import 'package:shehnat_investor/widgets/investor_hero_art.dart';
+import 'package:shehnat_investor/widgets/investor_decorative_motion.dart';
 import 'package:shehnat_investor/widgets/investor_art_panel.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/l10n/information_strings.dart';
@@ -293,10 +294,13 @@ class _OpportunityOverview extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Center(
-              child: InvestorHeroArt(
-                tradeIllustration(d.listing.name),
-                key: const Key('opportunity-detail-art'),
-                size: 144,
+              child: InvestorDecorativeMotion(
+                key: ValueKey(d.listing.id),
+                child: InvestorHeroArt(
+                  tradeIllustration(d.listing.name),
+                  key: const Key('opportunity-detail-art'),
+                  size: 144,
+                ),
               ),
             ),
             Semantics(

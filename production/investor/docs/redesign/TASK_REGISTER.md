@@ -4,7 +4,7 @@
 
 **94 tasks:** the previous 88 (76 of the original 108, 9 new ones, and 3 coordination tasks replacing IR-P01–10) plus six owner-authorized component foundation tasks IR-02.08–13. The other 32 original tasks are not dropped: 27 became the [keep-working checklist](#keep-working-checklist) and 5 became the [screen gate](#screen-gate). [Where every old ID went](#where-every-old-id-went) lists them all. IDs are never reused or renumbered.
 
-**Current status count:** 54 Pending · 28 In progress · 9 Implemented · 3 Verified (scoped) · 0 Accepted.
+**Current status count:** 54 Pending · 23 In progress · 14 Implemented · 3 Verified (scoped) · 0 Accepted.
 
 **How to read a row**
 
@@ -33,6 +33,13 @@ The reviewed source is `6d1a4765608328bb0587ec19bbe0d9838da43f16`. [Run 51436065
 ### Foundation implementation iteration (24 December 2026)
 
 Starting exact source `8055c245568f300e731024b2ff3e81f2024d7b19`, supplemental [run 51442977912 / job 158964865753](https://github.com/shabibmr/shehnat/actions/runs/51442977912/job/158964865753) succeeded. This iteration adds actual grouped English USD presentation (IR-02.07), preserves ungrouped editable/prefill grammar, and adds exact-cent boundary/validation regressions; fixes measured compact-menu label fit (IR-03.07), adds separate appearance/direction/mode/scale fixtures, financial and workflow gallery samples, capture matrix and source architecture regression guard (IR-02.09–11). Investor and Deal Broker candidate static analysis succeeded on Flutter 3.50.2 with offline enforced lockfiles. A standalone money-format smoke passed 33 assertions. Flutter widget test initialization was denied local loopback sockets; no candidate widget cases or captures are claimed passed locally. Hosted exact-head validation and owner inspection are still required. Shared-package consumer analysis is only partial evidence for IR-02.13. Production remains English-only; Arabic samples are gallery/RTL fixtures. All acceptance boxes remain unchecked.
+
+### Implementation-first foundation iteration following 72446952 (24 December 2026)
+
+- IR-02.03/.04 and IR-17.03: all nine individual 360px WebP assets and typed choices are present; see [artwork manifest](ARTWORK_MANIFEST.md). The existing debug gallery enumerates all nine. The decode/fallback regression was extended; formal edge, scale, theme and decode acceptance is pending.
+- IR-03.01: the static catalogue now includes the live `/profile/documents` route and explicit entry/onboarding or five-shell destination ownership for all 21 routes (18 investor + 3 guarded equity). The router and access redirects are unchanged; mapping regression added.
+- IR-17.01/.02: reusable motion offers finite 220ms entrance and 240ms confirmation preview, respects disabled animations and TickerMode, and wraps only decorative art in the existing Home and Opportunity Details pilot. Success animation is available in the synthetic gallery only, not connected to financial receipt states; its real page adoption remains gated. Existing financial controls and disclosures remain outside motion.
+- Owner requested implementation-first batches: accumulate implementation and regression source, defer discretionary test/analyze/build/capture invocations to each additional substantial ~25 percentage-point implementation milestone or final completion. Existing mandatory CI Policy V2 and all owner review gates remain unchanged; no tests or analyzer run for this iteration. Report implementation separately from verification and acceptance.
 
 ## Component-first development gates
 
@@ -94,8 +101,8 @@ These already exist. They are not things to build: each screen task must leave t
 | --- | --- | --- | --- | --- | --- | --- |
 | [ ] | In progress | IR-02.01 | Check the existing colour tokens for contrast | `theme/shehnat_theme.dart` | GAP-090 | Contrast is recorded for each supported appearance and any failure is fixed |
 | [ ] | In progress | IR-02.02 | Set the shared patterns for spacing, headings, cards, buttons, amounts and status | `widgets/shared.dart`, `widgets/investor_layout.dart`, `widgets/investor_financial.dart` | — | Home and Details use them with no one-off copies |
-| [ ] | In progress | IR-02.03 | Export the five remaining illustrations with clean edges; #214 already has ship, coffee, rice and wallet | `assets/redesign/` | — | All nine exist as separate files with source recorded and edges checked at 1×, 2× and 3× |
-| [ ] | In progress | IR-02.04 | Set where each illustration may appear | `widgets/investor_hero_art.dart` | — | No picture implies growth, a guarantee or a confirmed result; unknown goods use the neutral ship |
+| [ ] | Implemented | IR-02.03 | Export the five remaining illustrations with clean edges; #214 already has ship, coffee, rice and wallet | `assets/redesign/` | — | All nine exist as separate files with source recorded and edges checked at 1×, 2× and 3× |
+| [ ] | Implemented | IR-02.04 | Set where each illustration may appear | `widgets/investor_hero_art.dart` | — | No picture implies growth, a guarantee or a confirmed result; unknown goods use the neutral ship |
 | [ ] | Implemented | IR-02.05 | Build the shared illustration, empty, loading and status widgets | `widgets/investor_feedback.dart`, `widgets/investor_hero_art.dart`† | GAP-094 | Each has a size limit and a widget test |
 | [ ] | Pending | IR-02.06 | Owner confirms the reference design for Home and Details | `docs/redesign/LIGHT_THEME_SCREEN_SPEC.md` | DASH-01, SHP-03 | Approval and any differences are recorded |
 | [ ] | Implemented | IR-02.07 | **New.** Show thousands separators: `$12,500.00`, not `$12500.00` | `money.dart` | DASH-01, WAL-01, SHP-03 | Every displayed amount is grouped; the amount typed or pre-filled in the Invest form still parses to the exact cent; `test/money_test.dart` covers negative, zero and large values |
@@ -111,14 +118,14 @@ These already exist. They are not things to build: each screen task must leave t
 | Accepted | Status | ID | Task | Files | Screens · findings | Done when |
 | --- | --- | --- | --- | --- | --- | --- |
 | [ ] | In progress | IR-17.01 | Build one short entrance and one success effect, with no looping | `widgets/investor_hero_art.dart`† | — | They follow the timings in the plan and never delay a control or a risk notice |
-| [ ] | In progress | IR-17.02 | Honour the device's reduced-motion setting; the app has no such handling today | Same | GAP-088 | A widget test shows the still version when the setting is on |
-| [ ] | In progress | IR-17.03 | Keep artwork small | `assets/redesign/`† | — | File sizes are recorded and images decode at the size shown |
+| [ ] | Implemented | IR-17.02 | Honour the device's reduced-motion setting in decorative effects | Same | GAP-088 | A widget test shows the still version when the setting is on |
+| [ ] | Implemented | IR-17.03 | Keep artwork small | `assets/redesign/`† | — | File sizes are recorded and images decode at the size shown |
 
 ### IR-03 — Navigation · Foundation
 
 | Accepted | Status | ID | Task | Files | Screens · findings | Done when |
 | --- | --- | --- | --- | --- | --- | --- |
-| [ ] | In progress | IR-03.01 | Map all 21 routes to Home, Explore, Investments, Wallet and Account | `router/app_router.dart`, `router/screens.dart` | GAP-086 | The catalogue lists every live route, including `/profile/documents`, which it omits today |
+| [ ] | Implemented | IR-03.01 | Map all 21 routes to Home, Explore, Investments, Wallet and Account | `router/app_router.dart`, `router/screens.dart` | GAP-086 | The catalogue lists every live route, including `/profile/documents`, and maps signed-out/onboarding, five shell destinations and guarded equity paths; route parity test passes |
 | [ ] | In progress | IR-03.02 | Check the existing adaptive menu and fix only real gaps | `screens/shell.dart` | GAP-087, GAP-089 | It works from 320 to 1440 px by touch and keyboard |
 | [ ] | In progress | IR-03.06 | Test navigation signed out, onboarding, restricted, verified and in demo | `test/investor_navigation_test.dart`, `test/router_test.dart` | GAP-066 | Each state has a passing test |
 | [ ] | In progress | IR-03.07 | **New.** Stop "Investments" breaking across two lines in the bottom menu | `screens/shell.dart` | GAP-087 | No menu label breaks inside a word from 320 to 430 px at normal text size; also resolve the existing enlarged-text issue at 1.15× and applicable G2/G4 sizes |

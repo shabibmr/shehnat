@@ -1,5 +1,6 @@
 import 'package:shehnat_investor/widgets/investor_art_panel.dart';
 import 'package:shehnat_investor/widgets/investor_hero_art.dart';
+import 'package:shehnat_investor/widgets/investor_decorative_motion.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -246,10 +247,12 @@ class _HomeWalletOverviewState extends State<HomeWalletOverview> {
                             ),
                             if (showArt) ...[
                               const SizedBox(width: ShehnatSpace.space1),
-                              const InvestorHeroArt(
-                                InvestorIllustration.wallet,
-                                key: Key('home-wallet-art'),
-                                size: 92,
+                              const InvestorDecorativeMotion(
+                                child: InvestorHeroArt(
+                                  InvestorIllustration.wallet,
+                                  key: Key('home-wallet-art'),
+                                  size: 92,
+                                ),
                               ),
                             ],
                           ],

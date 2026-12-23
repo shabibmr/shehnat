@@ -102,6 +102,18 @@ void main() {
     expect(find.byKey(const ValueKey('decorative-entrance')), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 250));
     expect(tester.takeException(), isNull);
+    cubit.change(sampleState: GalleryState.success, replay: true);
+    await tester.pump();
+    expect(find.byKey(const ValueKey('decorative-confirmation')), findsOneWidget);
+    expect(find.byKey(const ValueKey('decorative-entrance')), findsNothing);
+    await tester.pump(const Duration(milliseconds: 250));
+    cubit.change(reduced: true);
+    await tester.pump();
+    expect(find.byKey(const ValueKey('decorative-confirmation')), findsNothing);
+    cubit.change(sampleState: GalleryState.error, reduced: false);
+    await tester.pump();
+    expect(find.byKey(const ValueKey('decorative-confirmation')), findsNothing);
+    expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
 

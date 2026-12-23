@@ -653,13 +653,23 @@ class _Gallery extends StatelessWidget {
       GallerySection.motion => [
         ShehnatButton(
           key: const Key('gallery-replay-motion'),
-          label: tr('Replay entrance', 'إعادة الحركة'),
+          label: s.state == GalleryState.success
+              ? tr('Replay confirmed preview', 'إعادة عرض التأكيد')
+              : tr('Replay entrance', 'إعادة الحركة'),
           onPressed: () => cubit.change(replay: true),
         ),
         Center(
           child: InvestorDecorativeMotion(
-            key: ValueKey(s.replay),
-            child: const InvestorHeroArt(InvestorIllustration.ship, size: 144),
+            key: ValueKey((s.replay, s.state == GalleryState.success)),
+            effect: s.state == GalleryState.success
+                ? InvestorMotionEffect.confirmation
+                : InvestorMotionEffect.entrance,
+            child: InvestorHeroArt(
+              s.state == GalleryState.success
+                  ? InvestorIllustration.confirmation
+                  : InvestorIllustration.ship,
+              size: 144,
+            ),
           ),
         ),
         Text(

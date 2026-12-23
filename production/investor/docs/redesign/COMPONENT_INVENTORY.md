@@ -368,3 +368,11 @@ Each row represents direct lexical constructor occurrences in the routed screen'
 ### Follow-on foundation implementation (24 December 2026)
 
 The canonical production declaration inventory and component ownership remain unchanged. Existing `AdaptiveInvestorShell` now measures labels rather than assuming fixed widths; `money.dart` provides consistent grouped English display and separate editable decimals. The isolated gallery adds financial boundary, confirmation/receipt, stepper and shipment samples using existing components, independent theme/language/direction/mode/scale fixtures and expanded candidate capture cases. `test/shareable_widget_architecture_test.dart` protects direct public Flutter widget declarations across Investor and shared library files, with exact route/bootstrap exemptions. It does not replace the full inventory audit or detect all indirect widget subtypes. No public shared-package component was added or removed. Existing adoption matrix remains a source baseline; no bulk migration or owner acceptance occurred. Exact-head widget tests and actual renders are pending hosted execution.
+
+
+### Implementation-first delta after 72446952
+
+- Existing `InvestorHeroArt`: nine bundled choices rather than four, including calculator, tracking, verification, upload, and confirmation. All nine in the debug gallery; no new public widget declaration or changed shared package API. See [artwork manifest](ARTWORK_MANIFEST.md).
+- Existing `InvestorDecorativeMotion`: two real pilot constructor sites in `features/home/presentation/home_overview.dart` (wallet artwork) and `participation/shipment_detail_page.dart` (commodity artwork). Existing gallery motion sample switches to the synthetic confirmed preview only in its synthetic success state. No success effect on an unconfirmed real command. This delta supplements the earlier exact-source audit; it does not relabel that audit as current-head verification.
+- Route catalogue: explicit destination mapping and the existing live documents route, with no navigation/authorization behavior change.
+- Regression sources changed only; no new runtime, analyzer or visual result. IR-02.11, IR-02.13, CO-2, C2 and later stream gates remain open.
