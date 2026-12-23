@@ -320,8 +320,18 @@ void main() {
       tester.view.physicalSize = viewport.value;
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(const InvestorComponentGallery());
+      const galleryRoot = ValueKey('gallery-root-capture');
+      await tester.pumpWidget(const RepaintBoundary(key: galleryRoot, child: InvestorComponentGallery()));
       final cubit = tester.element(find.byType(MaterialApp)).read<GalleryCubit>();
+      await tester.runAsync(() async {
+        for (final art in InvestorIllustration.values) {
+          await precacheImage(AssetImage(InvestorHeroArt.assetPath(art)),
+            tester.element(find.byType(Scaffold).first));
+        }
+      });
+      await tester.pump(const Duration(milliseconds: 250));
+      await expectLater(find.byKey(galleryRoot), matchesGoldenFile(
+        'candidates/${viewport.key}-gallery-controls.png'));
       for (final section in GallerySection.values) {
         cubit.change(section: section, reduced: true,
           width: viewport.key == 'mobile' ? 390 : 1200);
@@ -339,6 +349,16 @@ void main() {
         expect(tester.takeException(), isNull);
         await expectLater(preview, matchesGoldenFile(
           'candidates/${viewport.key}-gallery-${section.name}.png'));
+      }
+      for (final section in [GallerySection.cards, GallerySection.shipment, GallerySection.financial]) {
+        cubit.change(section: section, dark: true, arabic: true, scale: 2, reduced: true);
+        await tester.pumpAndSettle();
+        final preview = find.byKey(const Key('gallery-preview'));
+        await tester.ensureVisible(preview);
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        await expectLater(preview, matchesGoldenFile(
+          'candidates/${viewport.key}-gallery-mint-rtl-${section.name}.png'));
       }
       await tester.pumpWidget(const SizedBox());
     });

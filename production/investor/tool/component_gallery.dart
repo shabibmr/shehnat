@@ -157,7 +157,10 @@ class _Gallery extends StatelessWidget {
                     ),
                     child: RepaintBoundary(
                       key: const Key('gallery-preview'),
-                      child: _samples(cubit),
+                      child: ColoredBox(
+                        color: Theme.of(context).scaffoldBackgroundColor,
+                        child: _samples(cubit),
+                      ),
                     ),
                   ),
                 ),
