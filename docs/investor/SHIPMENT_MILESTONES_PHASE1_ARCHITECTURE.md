@@ -91,7 +91,15 @@ The endpoint (`production/backend/src/investor-read.ts:314-317`) calls `investor
 - Stage 5 is also reached by a write-off. When `collection.collectionStatus` is `written_off`, stage 5 must not be presented as a sale.
 - Stage, sale collection, settlement and posted returns are separate facts; none implies another.
 
-At the time of writing, `shipment_timeline.dart` marks every matching entry as current, shows no separate current status, and does not adjust stage 5 for a write-off.
+`shipment_timeline.dart` follows these rules except the write-off one: a written-off stage 5 is still labelled "Goods sold" (open product decision in the tracker).
+
+## Screens and presentation
+
+- One shared `ShipmentMilestoneTimeline` renders milestones on the opportunity page (inside the operational plan) and the holding detail page.
+- The holding page reads progress for the route `versionId`, or else the loaded holding's revision. Until the holding loads, or if it fails, the "Shipment progress" section is empty.
+- The connector stretches with wrapped or scaled text. Each event is one semantics node; only the current one is announced as current.
+- The app ships a light theme only. The widget takes all colours from the theme's `ColorScheme`; a widget test covers a dark `ThemeData`.
+- PR #212 (illustrated redesign) contains documents and an image asset only, so there is no screen or widget overlap.
 
 ## Dependencies
 
