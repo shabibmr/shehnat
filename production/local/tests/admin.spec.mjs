@@ -304,7 +304,7 @@ async function kycPayload(page,subject,docs,version){
  const legal=(await getJson(page,subject,'/api/v1/me/kyc/legal-documents')).items;
  const countries=(await getJson(page,subject,'/api/v1/meta/countries')).items;
  const country=countries.find(x=>x.iso2==='IN').id;
- return {firstName:'Synthetic',lastName:subject==='investor'?'Investor':'Company',mobile:'+919999999999',address:{line1:'Synthetic corrected address',city:'Test city'},legalDocumentIds:legal.map(x=>x.id),version,dateOfBirth:'1990-01-01',nationalityId:country,residenceId:country,occupation:'Test',sourceOfFunds:'Test',idType:'passport',idNumber:subject==='investor'?'ADM006-SYNTHETIC':'ADM006-COMPANY',documentVersionIds:docs,acknowledged:true};
+ return {firstName:'Synthetic',lastName:subject==='investor'?'Investor':'Company',mobile:'+919999999999',address:{line1:'Synthetic corrected address',city:'Test city'},legalDocumentIds:legal.map(x=>x.id),version,dateOfBirth:'1990-01-01',nationalityId:country,residenceId:country,occupation:'Test',sourceOfFunds:'Test',idType:'passport',idNumber:subject==='investor'?'ADM006-SYNTHETIC':'ADM006-COMPANY',idExpiryDate:'2099-12-31',documentVersionIds:docs,acknowledged:true};
 }
 async function uploadEvidence(page,subject,documentType){
  return command(page,subject,'/api/v1/me/documents',{documentType,mimeType:'application/pdf',filename:'synthetic-acceptance.pdf',base64:Buffer.from('%PDF-1.4\nSynthetic ADM006 acceptance evidence\n%%EOF\n').toString('base64')},201);

@@ -21,7 +21,7 @@ for(const documentType of ['photo_id','proof_of_address']){
  const r=await call('investor','/me/documents','POST',{documentType,mimeType:'application/pdf',filename:'synthetic.pdf',base64:Buffer.from('%PDF-1.4\nSynthetic ADM006 evidence\n%%EOF\n').toString('base64')},201);docs.push(r.documentVersionId);
 }
 const draft=await call('investor','/me/applications','POST',{applicationType:'identity_kyc'},201);
-const submitted=await call('investor','/me/applications/'+draft.id+'/submit','POST',{firstName:'Synthetic',lastName:'Investor',mobile:'+919999999999',address:{line1:'Synthetic address',city:'Test city'},legalDocumentIds:legal.map(x=>x.id),version:draft.version,dateOfBirth:'1990-01-01',nationalityId:country,residenceId:country,occupation:'Test',sourceOfFunds:'Test',idType:'passport',idNumber:'ADM006-SYNTHETIC',documentVersionIds:docs,acknowledged:true});
+const submitted=await call('investor','/me/applications/'+draft.id+'/submit','POST',{firstName:'Synthetic',lastName:'Investor',mobile:'+919999999999',address:{line1:'Synthetic address',city:'Test city'},legalDocumentIds:legal.map(x=>x.id),version:draft.version,dateOfBirth:'1990-01-01',nationalityId:country,residenceId:country,occupation:'Test',sourceOfFunds:'Test',idType:'passport',idNumber:'ADM006-SYNTHETIC',idExpiryDate:'2099-12-31',documentVersionIds:docs,acknowledged:true});
 records.kyc={id:submitted.approvalRequestId,docs,applicationId:draft.id};
 // Explicitly seeded, pre-approved synthetic KYC prerequisite for separate Broker fixture.
 // No API privilege changes: this is the disposable migration-owner fixture boundary.

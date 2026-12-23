@@ -49,6 +49,7 @@ test('KYC submission to reviewed activation with disposable database and synthet
    'public.iam_register_customer(text,text,text,text,text)','public.iam_create_draft_application(uuid,text)',
    'public.kyc_submit_identity(uuid,uuid,integer,date,uuid,uuid,text,text,uuid[],boolean,bytea,text,text)',
    'public.kyc_submit_complete(uuid,uuid,integer,date,uuid,uuid,text,text,uuid[],boolean,bytea,text,text,text,text,text,jsonb,uuid[],text)',
+   'public.kyc_submit_complete(uuid,uuid,integer,date,uuid,uuid,text,text,uuid[],boolean,bytea,text,text,text,text,text,jsonb,uuid[],text,date)',
    'public.kyc_read_own_application(uuid,uuid)','public.kyc_decide_identity(uuid,uuid,integer,text,text,date,uuid,uuid)',
    'public.kyc_record_check(uuid,uuid,integer,text,text,text)','public.kyc_record_check(uuid,uuid,integer,text,text,text,text)','public.kyc_recover_own_evidence(uuid)'
   ];
@@ -57,7 +58,7 @@ test('KYC submission to reviewed activation with disposable database and synthet
    assert.ok(row,signature);assert.equal(row.prosecdef,true,signature);assert.equal(row.owner_member,false,signature);assert.equal(row.public_execute,false,signature);
    const search=row.proconfig.find(x=>x.startsWith('search_path=')).slice('search_path='.length).split(',').map(x=>x.trim());
    assert.deepEqual(search,['pg_catalog','public','pg_temp'],signature);
-   assert.equal(row.allowed,!signature.startsWith('public.kyc_submit_identity('),signature);
+   assert.equal(row.allowed,!signature.startsWith('public.kyc_submit_identity(')&&!signature.endsWith('jsonb,uuid[],text)'),signature);
   }
   await assert.rejects(runtime.query('SELECT public.kyc_submit_identity(NULL::uuid,NULL::uuid,NULL::integer,NULL::date,NULL::uuid,NULL::uuid,NULL::text,NULL::text,NULL::uuid[],NULL::boolean,NULL::bytea,NULL::text,NULL::text)'),e=>e.code==='42501');
  }
@@ -130,7 +131,17 @@ test('KYC submission to reviewed activation with disposable database and synthet
  }
  const country=(await pool.query("SELECT id FROM countries WHERE iso2='IN'")).rows[0].id;
  const draft=await call('POST','/api/v1/me/applications',token,{applicationType:'identity_kyc'});assert.equal(draft.statusCode,201,draft.body);
- const payload={firstName:'Synthetic',lastName:'Investor',mobile:'+919999999999',address:{line1:'Synthetic address',city:'Test city'},legalDocumentIds:legal,version:draft.json().version,dateOfBirth:'1990-01-01',nationalityId:country,residenceId:country,occupation:'Test',sourceOfFunds:'Test',idType:'passport',idNumber:'SYNTHETIC',documentVersionIds:docs,acknowledged:true};
+ const payload={firstName:'Synthetic',lastName:'Investor',mobile:'+919999999999',address:{line1:'Synthetic address',city:'Test city'},legalDocumentIds:legal,version:draft.json().version,dateOfBirth:'1990-01-01',nationalityId:country,residenceId:country,occupation:'Test',sourceOfFunds:'Test',idType:'passport',idNumber:'SYNTHETIC',idExpiryDate:'2099-12-31',documentVersionIds:docs,acknowledged:true};
+ // POL-02: the database clock decides what has expired; an ID is valid through its expiry date.
+ const day=async offset=>(await pool.query('SELECT (current_date+$1::integer)::text d',[offset])).rows[0].d;
+ const refusedExpiry=async(idExpiryDate,status,code)=>{const r=await call('POST','/api/v1/me/applications/'+draft.json().id+'/submit',token,{...payload,idExpiryDate});assert.equal(r.statusCode,status,r.body);if(code)assert.equal(r.json().code,code);};
+ await refusedExpiry(undefined,400);
+ await refusedExpiry('31-12-2099',400);
+ await refusedExpiry('2099-02-30',400,'invalid_id_expiry_date');
+ await refusedExpiry(await day(-1),422,'id_expired');
+ assert.equal((await pool.query('SELECT count(*)::int n FROM application_versions WHERE application_id=$1',[draft.json().id])).rows[0].n,0);
+ assert.equal((await pool.query('SELECT count(*)::int n FROM user_consents WHERE user_id=$1',[userId])).rows[0].n,0);
+ const recordedExpiry=async requestId=>(await pool.query('SELECT e.expiry_date::text d FROM approval_requests r JOIN approval_subjects s ON s.id=r.subject_id JOIN identity_document_expiries e ON e.application_version_id=s.application_version_id WHERE r.id=$1',[requestId])).rows[0]?.d;
  const missing=await call('POST','/api/v1/me/applications/'+draft.json().id+'/submit',token,{...payload,legalDocumentIds:[crypto.randomUUID(),legal[1]]});assert.equal(missing.statusCode,409,missing.body);
  assert.equal((await pool.query('SELECT count(*)::int n FROM user_consents WHERE user_id=$1',[userId])).rows[0].n,0);
  const deniedEvidence=await call('POST','/api/v1/me/applications/'+draft.json().id+'/submit',token,{...payload,documentVersionIds:[foreignId,docs[1]]});assert.equal(deniedEvidence.statusCode,422,deniedEvidence.body);
@@ -139,6 +150,7 @@ test('KYC submission to reviewed activation with disposable database and synthet
  const submissions=await Promise.all(Array.from({length:2},()=>call('POST','/api/v1/me/applications/'+draft.json().id+'/submit',token,payload)));
  assert.deepEqual(submissions.map(r=>r.statusCode).sort(),[200,409]);
  const submitted=submissions.find(r=>r.statusCode===200);assert.equal(submitted.headers['cache-control'],'no-store');let id=submitted.json().approvalRequestId;
+ assert.equal(await recordedExpiry(id),'2099-12-31');
  assert.equal((await pool.query('SELECT count(*)::int n FROM application_versions WHERE application_id=$1',[draft.json().id])).rows[0].n,1);
  const profile=await call('GET','/api/v1/me/kyc/profile',token);assert.equal(profile.statusCode,200,profile.body);assert.equal(profile.json().address.city,'Test city');assert.equal(profile.json().mobile.verified,false);
  assert.equal((await pool.query('SELECT count(*)::int n FROM user_consents WHERE user_id=$1',[userId])).rows[0].n,2);
@@ -154,7 +166,9 @@ test('KYC submission to reviewed activation with disposable database and synthet
  const firstReturn=await decide(id,'return','Synthetic correction');assert.equal(firstReturn.statusCode,200,firstReturn.body);
  let ownState=await readOwn();assert.equal(ownState.status,'returned');assert.equal(ownState.revision,1);
  const resubmit=version=>call('POST','/api/v1/me/applications/'+appId+'/submit',token,{...payload,version});
- const returnedSubmission=await resubmit(ownState.version);assert.equal(returnedSubmission.statusCode,200,returnedSubmission.body);
+ const lastValidDay=await day(0);
+ const returnedSubmission=await call('POST','/api/v1/me/applications/'+appId+'/submit',token,{...payload,version:ownState.version,idExpiryDate:lastValidDay});assert.equal(returnedSubmission.statusCode,200,returnedSubmission.body);
+ assert.equal(await recordedExpiry(returnedSubmission.json().approvalRequestId),lastValidDay);
  const firstId=id;id=returnedSubmission.json().approvalRequestId;assert.notEqual(id,firstId);
  const rejected=await decide(id,'reject','Synthetic final rejection');assert.equal(rejected.statusCode,200,rejected.body);
  ownState=await readOwn();assert.equal(ownState.status,'rejected');assert.equal(ownState.revision,2);
@@ -258,6 +272,7 @@ test('KYC submission to reviewed activation with disposable database and synthet
  // Scoped review projection must round-trip actual recorded notes and timestamps.
  const reviewed=await call('GET','/api/v1/staff/kyc/'+id,reviewer);
  assert.equal(reviewed.statusCode,200,reviewed.body);
+ assert.equal(reviewed.json().submission.idExpiryDate,'2099-12-31');
  assert.equal(reviewed.headers['cache-control'],'no-store');
  assert.equal(reviewed.json().version,ver);
  const checks=reviewed.json().checks;
@@ -278,6 +293,17 @@ test('KYC submission to reviewed activation with disposable database and synthet
  assert.equal(refreshed.statusCode,200,refreshed.body);ver=refreshed.json().version;
  assert.equal((await call('GET','/api/v1/staff/kyc/'+id,token)).statusCode,403);
  assert.equal((await call('GET','/api/v1/staff/kyc/'+id,other)).statusCode,403);
+ // An ID can expire while its review waits. Recorded dates are immutable, so
+ // stand in for the passage of time with triggers off on the owner connection.
+ const rewrite=async(sql)=>{const c=await pool.connect();try{await c.query("SET session_replication_role='replica'");await c.query(sql,[id]);}finally{await c.query('RESET session_replication_role');c.release();}};
+ const forRequest='application_version_id=(SELECT s.application_version_id FROM approval_requests r JOIN approval_subjects s ON s.id=r.subject_id WHERE r.id=$1)';
+ await assert.rejects(pool.query('UPDATE identity_document_expiries SET expiry_date=expiry_date WHERE '+forRequest,[id]),e=>e.code==='P0001');
+ await rewrite('UPDATE identity_document_expiries SET expiry_date=current_date-1 WHERE '+forRequest);
+ const lapsed=await passingDecision();
+ assert.equal(lapsed.statusCode,422,lapsed.body);assert.equal(lapsed.json().code,'id_expired');
+ assert.equal((await pool.query("SELECT count(*)::int n FROM approval_actions WHERE request_id=$1 AND action='approve'",[id])).rows[0].n,0);
+ // A request submitted before expiry dates were collected has none, and can still be approved.
+ await rewrite('DELETE FROM identity_document_expiries WHERE '+forRequest);
  const decisions=await Promise.all(Array.from({length:2},()=>call('POST','/api/v1/staff/kyc/'+id+'/decision',reviewer,{version:ver,action:'approve'})));
  const approved=decisions.find(r=>r.statusCode===200);assert.ok(approved,decisions.map(r=>r.body).join('; '));assert.equal(approved.json().investorActivated,true);
  assert.equal(decisions.filter(r=>r.statusCode===200).length,1);
@@ -494,7 +520,7 @@ test('KYC submission validates receipt before commit and rolls back malformed ou
  process.env.KYC_ENCRYPTION_KEY_HEX='ab'.repeat(32);process.env.KYC_ENCRYPTION_KEY_ID='test';
  const app=Fastify();
  app.setErrorHandler((e,_q,r)=>r.code(e.statusCode||500).send({code:e.code}));
- const payload={firstName:'Synthetic',lastName:'Customer',mobile:'+919876543210',address:{line1:'Test street',city:'Test city'},legalDocumentIds:[id,approvalId],version:1,dateOfBirth:'1990-01-01',nationalityId:id,residenceId:id,occupation:'Test',sourceOfFunds:'Test',idType:'passport',idNumber:'synthetic',documentVersionIds:[id,approvalId],acknowledged:true};
+ const payload={firstName:'Synthetic',lastName:'Customer',mobile:'+919876543210',address:{line1:'Test street',city:'Test city'},legalDocumentIds:[id,approvalId],version:1,dateOfBirth:'1990-01-01',nationalityId:id,residenceId:id,occupation:'Test',sourceOfFunds:'Test',idType:'passport',idNumber:'synthetic',idExpiryDate:'2099-12-31',documentVersionIds:[id,approvalId],acknowledged:true};
  try{
   registerKycRoutes(app,pool,async()=>({issuer:'issuer',subject:'synthetic',emailVerified:true}));
   const submit=()=>app.inject({method:'POST',url:'/api/v1/me/applications/'+id+'/submit',headers:{authorization:'Bearer synthetic'},payload});

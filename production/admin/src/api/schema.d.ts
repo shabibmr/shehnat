@@ -1477,6 +1477,7 @@ export interface paths {
                         dateOfBirth: string;
                         documentVersionIds: string[];
                         firstName: string;
+                        idExpiryDate: string;
                         idNumber: string;
                         /** @enum {string} */
                         idType: "passport" | "national_id" | "drivers_licence" | "residence_permit";
