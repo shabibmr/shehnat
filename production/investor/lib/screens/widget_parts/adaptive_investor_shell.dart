@@ -64,7 +64,7 @@ class AdaptiveInvestorShell extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final wide = constraints.maxWidth >= 840 && constraints.maxHeight >= 480;
-      final largeText = MediaQuery.textScalerOf(context).scale(14) >= 25;
+      final largeText = MediaQuery.textScalerOf(context).scale(14) >= 20; // tightened for 1.15x enlarged compact labels (IR-03.07)
       final showLabels =
           !largeText &&
           constraints.maxWidth >= 390 &&
