@@ -165,7 +165,8 @@ void main() {
 
       await tester.pumpWidget(host(timeline(shipment)));
 
-      expect(find.textContaining('Customs cleared'), findsNothing);
+      expect(find.text('Current status: Customs cleared'), findsOneWidget);
+      expect(find.textContaining('Customs cleared\n'), findsNothing);
       expect(find.bySemanticsLabel(RegExp('current stage')), findsNothing);
     });
 

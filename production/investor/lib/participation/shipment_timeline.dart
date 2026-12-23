@@ -17,17 +17,34 @@ class ShipmentMilestoneTimeline extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (shipment.milestones.isEmpty) return Text(emptyLabel);
+    // Only the last matching event is current. With no matching event, the
+    // server's current stage is stated on its own, without a date or marker.
+    final current = shipment.milestones.lastIndexWhere(
+      (event) => event.stage == shipment.stage,
+    );
+    final currentStatus = current < 0
+        ? Text(
+            InvestorStrings.of(context)
+                .currentShipmentStatus(labelForStage(shipment.stage)),
+          )
+        : null;
+    if (shipment.milestones.isEmpty) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [currentStatus!, Text(emptyLabel)],
+      );
+    }
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        ?currentStatus,
         for (var index = 0; index < shipment.milestones.length; index++)
           _MilestoneTile(
             label: labelForStage(shipment.milestones[index].stage),
             recordedAt: shipment.milestones[index].recordedAt,
-            isCurrent: shipment.milestones[index].stage == shipment.stage,
+            isCurrent: index == current,
             isLast: index == shipment.milestones.length - 1,
             colorScheme: colors,
             textTheme: theme.textTheme,
@@ -100,7 +117,9 @@ class _MilestoneTile extends StatelessWidget {
                 '$label\n$dateLabel',
                 style: textTheme.bodyMedium?.copyWith(
                   fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w500,
-                  color: isCurrent ? colorScheme.primary : colorScheme.onSurface,
+                  color: isCurrent
+                      ? colorScheme.primary
+                      : colorScheme.onSurface,
                 ),
               ),
             ),

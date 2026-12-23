@@ -554,6 +554,7 @@ class InvestorStrings {
   String homeOperationalDate(String date) =>
       'Expected operational completion: $date';
   String currentStageLabel(String milestone) => '$milestone, current stage';
+  String currentShipmentStatus(String stage) => 'Current status: $stage';
   String shipmentTitle(int number) => 'Shipment $number';
   String homeStage(int stage) => switch (stage) {
     0 => 'Funding open',
