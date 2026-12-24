@@ -121,6 +121,108 @@ double _ratio(Color a, Color b) {
   return (math.max(x, y) + .05) / (math.min(x, y) + .05);
 }
 
+/// Whether the sampler's two colours are only the soft edge of [text] on its
+/// background, and [text] itself is readable there. The background is the
+/// sampled colour further from [text]; the other must lie between the two.
+bool _onlySoftEdges(Color text, Color light, Color dark) {
+  final (page, edge) = _ratio(text, light) > _ratio(text, dark)
+      ? (light, dark)
+      : (dark, light);
+  if (_ratio(text, page) < 4.5) return false;
+  List<double> rgb(Color c) => [c.r, c.g, c.b];
+  final (t, p, e) = (rgb(text), rgb(page), rgb(edge));
+  var (along, length) = (0.0, 0.0);
+  for (var i = 0; i < 3; i++) {
+    along += (e[i] - p[i]) * (t[i] - p[i]);
+    length += (t[i] - p[i]) * (t[i] - p[i]);
+  }
+  final mix = along / length;
+  if (mix <= 0 || mix >= 1) return false;
+  return [
+    for (var i = 0; i < 3; i++) (p[i] + (t[i] - p[i]) * mix - e[i]).abs(),
+  ].every((gap) => gap <= 3 / 255);
+}
+
+/// Whether every text named by a sampler failure is a false alarm of that kind.
+bool _falseAlarm(WidgetTester tester, String block, String label) {
+  final colours = [
+    for (final c in RegExp(
+      r'red:\s*([\d.]+),\s*green:\s*([\d.]+),\s*blue:\s*([\d.]+)',
+    ).allMatches(block))
+      Color.from(
+        alpha: 1,
+        red: double.parse(c[1]!),
+        green: double.parse(c[2]!),
+        blue: double.parse(c[3]!),
+      ),
+  ];
+  final found = find.text(label).evaluate();
+  if (colours.length != 2 || found.isEmpty) return false;
+  return found.every((element) {
+    final paragraph = element.renderObject;
+    if (paragraph is! RenderParagraph) return false;
+    // Faded text really is painted in a blended colour.
+    for (RenderObject? o = paragraph; o != null; o = o.parent) {
+      if (o is RenderOpacity && o.opacity < 1) return false;
+      if (o is RenderAnimatedOpacityMixin && o.opacity.value < 1) return false;
+    }
+    final colour = paragraph.text.style?.color;
+    return colour != null &&
+        colour.a == 1 &&
+        _onlySoftEdges(colour, colours[0], colours[1]);
+  });
+}
+
+/// Checks the label, helper and typed text of every enabled text field by
+/// their real colours, on the field's fill and on the page behind it (the
+/// floating label sits on the outline and the helper sits below the box).
+/// Returns the labels it checked.
+Set<String> _checkFieldColours(WidgetTester tester, String reason) {
+  final checked = <String>{};
+  for (final element in find.byType(TextField).evaluate()) {
+    final field = element.widget as TextField;
+    if (field.enabled == false) continue;
+    final of = find.byElementPredicate((e) => e == element);
+    final decoration = tester
+        .widget<InputDecorator>(
+          find.descendant(of: of, matching: find.byType(InputDecorator)),
+        )
+        .decoration;
+    if (!decoration.enabled) continue;
+    final page = Theme.of(element).scaffoldBackgroundColor;
+    final fill = decoration.filled == true && decoration.fillColor != null
+        ? Color.alphaBlend(decoration.fillColor!, page)
+        : page;
+    final name = decoration.labelText ?? '';
+    void check(Color colour, String what) {
+      for (final behind in {fill, page}) {
+        expect(
+          _ratio(Color.alphaBlend(colour, behind), behind),
+          greaterThanOrEqualTo(4.5),
+          reason: '$name field $what, $reason',
+        );
+      }
+    }
+
+    final texts = find.descendant(of: of, matching: find.byType(RichText));
+    for (final text in texts.evaluate()) {
+      final paragraph = text.renderObject! as RenderParagraph;
+      final words = paragraph.text.toPlainText().trim();
+      // Icon glyphs are not text.
+      if (words.isEmpty || words.startsWith(RegExp('[\uE000-\uF8FF]'))) {
+        continue;
+      }
+      check(paragraph.text.style!.color!, '"$words"');
+    }
+    final editable = tester.widget<EditableText>(
+      find.descendant(of: of, matching: find.byType(EditableText)),
+    );
+    check(editable.style.color!, 'typed text');
+    checked.add(name);
+  }
+  return checked;
+}
+
 Future<void> _expectGuidelines(WidgetTester tester, String reason) async {
   // The sampler can read anti-aliased pixels as the text colour on very short
   // words (the hosted Linux runner does so on the control chips). Artwork
@@ -150,6 +252,7 @@ Future<void> _expectGuidelines(WidgetTester tester, String reason) async {
     );
     chips.add(name);
   }
+  final fields = _checkFieldColours(tester, reason);
   final low = (contrast.reason ?? '')
       .split(RegExp(r'(?=SemanticsNode#)'))
       .where((block) => block.contains('contrast ratio'))
@@ -159,7 +262,14 @@ Future<void> _expectGuidelines(WidgetTester tester, String reason) async {
         // is still sampled.
         final chip =
             block.contains('hasSelectedState') && chips.contains(label);
-        return !captions.contains(label) && !chip;
+        // A text field's node covers its whole box, so on an empty field the
+        // sampler compares the outline with the fill. Its text was checked by
+        // real colours above.
+        final field = block.contains('isTextField') && fields.contains(label);
+        return !captions.contains(label) &&
+            !chip &&
+            !field &&
+            !(label != null && _falseAlarm(tester, block, label));
       });
   expect(low, isEmpty, reason: reason);
   for (final name in captions) {
@@ -185,6 +295,52 @@ Future<void> _expectGuidelines(WidgetTester tester, String reason) async {
 
 void main() {
   setUpAll(_loadFonts);
+
+  test('only soft letter edges excuse a sampled contrast failure', () {
+    const ink = Color(0xFF202923);
+    const page = Color(0xFFF7F8F5);
+    // Sampled on the hosted Linux runner: light captions, mint heading.
+    expect(_onlySoftEdges(ink, page, const Color(0xFF838883)), isTrue);
+    expect(
+      _onlySoftEdges(
+        const Color(0xFFE0F2E9),
+        const Color(0xFF8CB39E),
+        const Color(0xFF004B23),
+      ),
+      isTrue,
+    );
+    // Text that really is too pale, and a colour that is not a blend.
+    const pale = Color(0xFF838883);
+    expect(_onlySoftEdges(pale, page, pale), isFalse);
+    expect(_onlySoftEdges(ink, page, const Color(0xFFBD9E41)), isFalse);
+  });
+
+  testWidgets('sampled failures are judged by the painted text', (
+    tester,
+  ) async {
+    const block =
+        'light - Color(alpha: 1.0000, red: 0.9686, green: 0.9725, '
+        'blue: 0.9608, colorSpace:\nColorSpace.sRGB), '
+        'dark - Color(alpha: 1.0000, red: 0.5137, green: 0.5333, '
+        'blue: 0.5137, colorSpace: ColorSpace.sRGB)';
+    Future<bool> judge(Color colour, {double opacity = 1}) async {
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Opacity(
+            opacity: opacity,
+            child: Text('bank', style: TextStyle(color: colour)),
+          ),
+        ),
+      );
+      return _falseAlarm(tester, block, 'bank');
+    }
+
+    expect(await judge(const Color(0xFF202923)), isTrue);
+    expect(await judge(const Color(0xFF838883)), isFalse);
+    expect(await judge(const Color(0xFF202923), opacity: .54), isFalse);
+    expect(_falseAlarm(tester, block, 'missing'), isFalse);
+  });
 
   for (final size in _sizes) {
     testWidgets('layout matrix ${size.width.round()}x${size.height.round()}', (
