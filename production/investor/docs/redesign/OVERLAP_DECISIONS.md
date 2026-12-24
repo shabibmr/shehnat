@@ -69,9 +69,9 @@ Asked one at a time.
 
 The hide-balances button on the Wallet page, mentioned in the Wallet row, was not asked separately and is not being ported.
 
-## Follow-up work (not started)
+## Follow-up work
 
-1. Read safety: clear data when a background reload is refused or invalid; release the stuck paging flag (`read_bloc.dart`, with `ux17_read_safety_test`).
+1. Read safety: clear data when a background reload is refused or invalid; release the stuck paging flag (`read_bloc.dart`, with `ux17_read_safety_test`). **Done** in `97b8cd2f`.
 2. Continue or correct button on the verification status page.
 3. Equity capital: do not say there are no entries in a way that hides a non-zero balance; add the negative-entry test.
 4. Still the loading bar when the device asks for reduced motion.

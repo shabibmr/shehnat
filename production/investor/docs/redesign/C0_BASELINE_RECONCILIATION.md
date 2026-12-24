@@ -64,18 +64,17 @@ The untouched harness has no restricted state and, apart from Home, no signed-in
 
 | Item | State | Task |
 | --- | --- | --- |
-| Port or drop #188, per feature | All 14 rows in the plan's section 2.1 are Open | IR-01.03 |
-| #193 and #204 | Both still open; no recorded decision (#211 is merged) | IR-01.04 |
-| Screen and finding links | Not confirmed against code | IR-01.02 |
-| Bring main into manual-test and the integration branch | Pending, after pilot review | IR-01.09 |
+| Port or drop #188, per feature | Decided by the owner, 24 December ([record](OVERLAP_DECISIONS.md)) | IR-01.03 |
+| #193 and #204 | Decided: close #193 without merging, keep #204 open. Both PRs are still open | IR-01.04 |
+| Screen and finding links | Confirmed: 71 screens and 134 findings, one home each | IR-01.02 |
+| Bring main into manual-test and the integration branch | Stopped by the owner, 24 December; draft parked in #220 | IR-01.09 |
 | Recheck findings blocked on POL decisions | Pending | IR-01.10 |
 
 ## Open owner decisions
 
-- #188 port or drop, one per feature (IR-01.03).
-- What happens to #193 and #204 (IR-01.04).
-- Confirm the reference design for Home and Details (IR-02.06).
-- Component gallery approval and catalogue freeze (IR-02.11, CO-2).
+- Close #193 (decided, not yet done).
+- Whether and when to sync `main` (IR-01.09; stopped for now).
+- Accept or fix the catalogue freeze exceptions (IR-02.11). The gallery and the C2 pilot design are approved.
 - Ratify the user acceptance criteria in the implementation plan before they are measured.
 
 POL-01 to POL-18 are already decided and are not reopened.

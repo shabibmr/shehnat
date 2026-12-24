@@ -1,5 +1,7 @@
 # C0 reconciliation — PR #212 / Parallel Batch B
 
+> **Integrated 24 December 2026, with two later corrections.** The port and drop proposals here were replaced by the owner's decisions in [OVERLAP_DECISIONS.md](OVERLAP_DECISIONS.md), which port less. The missing pinned baseline is now recorded in [C0_BASELINE_RECONCILIATION.md](C0_BASELINE_RECONCILIATION.md). The rest of this report is kept as written.
+
 **Candidate engineering handoff, 24 December 2026.** Scope IR-01.01, .02, .03, .04, .06 only; IR-01.05 (before screenshots) is not assigned to this batch. This document is additive to C0_BASELINE_RECONCILIATION.md; it does not supersede canonical trackers or mark acceptance. All decisions below are proposed implementation dispositions for the integration coordinator; no old PR closure, merge or port is authorized by this report. PORT means selectively adapt the identified behavior/regression after its dependency gate, not cherry-pick a stale file. DROP means do not import the old implementation because current design/source owns that behavior, not remove a requirement or delete the original branch.
 
 ## IR-01.01 — pinned baseline and ownership

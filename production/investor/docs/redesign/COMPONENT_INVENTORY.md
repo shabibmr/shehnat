@@ -207,6 +207,34 @@ Each public shareable widget class has its own named Dart file. The following cl
 The table above is authoritative for current definition paths; the earlier baseline inventory is retained to trace original usage locations. The gallery capture also explicitly loads the existing bundled Arabic font to avoid missing glyphs in candidate PNGs; no production locale or assets were changed.
 
 
+## Catalogue freeze (CO-2)
+
+Frozen 24 December 2026. The owner approved the gallery at `a1072294`. Every item below has the same Git hash at `a1072294` and at the integrated source `97b8cd2f`, so the approval applies unchanged.
+
+| Frozen item | Git object at both commits |
+| --- | --- |
+| `production/packages/shehnat_ui/lib` | `73b921a0d07083b3f0495d19bc88623a77261b4e` |
+| `production/investor/lib/widgets` | `49b425a759c6d833e9c674424650598d95292211` |
+| `production/investor/assets/redesign` (nine illustrations) | `6912c2047b0435c14a7dc1229c2fbac32dad5fe1` |
+| `production/investor/lib/router` (21 routes) | `4088ff509f8f570e569b68a1e93a70c6c7108c73` |
+| `production/investor/lib/theme` | `19a6d254f34577e6400808dc79d3be21c74b717e` |
+| `production/investor/tool/component_gallery.dart` (synthetic samples) | `e09eb1b732f502429f15473d036cf071c633fae7` |
+
+`common_strings.dart` and `investor_strings.dart` are also frozen. A change to any of these goes through the integration owner, and a visible change needs the owner's review again. Compare with `git rev-parse <commit>:<path>`.
+
+**Known exceptions.** The freeze records these; it does not accept them. They keep IR-02.11 and gate C1B open. The first three come from running the unmerged acceptance tests on `redesign/pr212-gallery` against `97b8cd2f` (Flutter 3.50.0: 10 passed, 5 failed).
+
+| Exception | Where |
+| --- | --- |
+| The Arabic sample's Home menu label breaks inside the word at 150% text on 1024×768 and 1200×800 | Shell menu. Arabic is Phase 2 (POL-17) |
+| The confirmation dialog ignores the gallery's text-size setting (320×640 and 640×320) | Gallery tool |
+| An animation keeps running with the gallery's reduced-motion setting on | Gallery tool |
+| `ShehnatKpiCard` and `ShehnatMoneyRow` can break an amount in the middle of the number | Shared package, also used by Deal Broker |
+| Read-only reference text targets are below the 44 px guideline | Gallery samples |
+| `InvestorLoading` still animates when the device asks for reduced motion | Investor widgets; owner chose to port the #188 fix |
+
+**Recount at `97b8cd2f`:** 194 Investor and 35 `shehnat_ui` Dart files, 115 public widget classes, the same set as the audit below. The one new file, `read_errors.dart`, has no widget.
+
 ## Current head source audit and adoption matrix
 
 **Reviewed commit:** `6d1a4765608328bb0587ec19bbe0d9838da43f16`, tree `cb327eebd5a6c6b71da54d566719f38ff31e7287`. **Scope:** the complete non-truncated Git trees of `production/investor/lib` and `production/packages/shehnat_ui/lib`, plus the standalone gallery under `production/investor/tool`. Read every one of the 193 Investor lib and 35 shared-package lib Dart blobs (228 total, exact blob SHAs matched, zero read failures), plus the gallery Dart file. This supersedes the historical 52/8-file source selection for current definitions/Investor usage, not its traceability. Scope excludes tests, other package implementations and Deal Broker consumer source; test/runtime and cross-app compatibility remain IR-02.13. No source edits were needed for the one-file audit.

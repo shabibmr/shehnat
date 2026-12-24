@@ -4,7 +4,7 @@
 
 **94 tasks:** the previous 88 (76 of the original 108, 9 new ones, and 3 coordination tasks replacing IR-P01–10) plus six owner-authorized component foundation tasks IR-02.08–13. The other 32 original tasks are not dropped: 27 became the [keep-working checklist](#keep-working-checklist) and 5 became the [screen gate](#screen-gate). [Where every old ID went](#where-every-old-id-went) lists them all. IDs are never reused or renumbered.
 
-**Current status count:** 54 Pending · 13 In progress · 24 Implemented · 3 Verified (scoped) · 0 Accepted.
+**Current status count:** 52 Pending · 6 In progress · 25 Implemented · 11 Verified (scoped) · 0 Accepted.
 
 **How to read a row**
 
@@ -13,7 +13,55 @@
 - Status is separate from the acceptance checkbox: **Pending** = no current redesign implementation evidenced; **In progress** = partial work or outstanding task-specific proof; **Implemented** = source/candidate is present, not all verification conditions established; **Verified** = named implementation scope has explicit exact-source evidence; **Accepted** = all task-specific Done when conditions, applicable screen/keep-working gates, and required owner decisions/acceptance pass. A Verified scope does not imply a route, package, platform, or release is accepted.
 - To close a task, record the commit, test names and result, and screenshot where a screen changed. Tick it only when "Done when" is true **and** the screen gate and relevant checklist rows pass. All 94 checkboxes remain unchecked.
 
-## Current checkpoint and evidence (24 December 2026)
+## Integrated checkpoint (24 December 2026, latest)
+
+This section is the current state. Where an older section below says something different, this one applies.
+
+**Combined source:** `97b8cd2f5f8382576755b87790ca1cea31ce1442` = `a1072294` + #218 + #219 + the owner-chosen read-safety port from #188. The commit that adds this section changes documents only.
+
+| Merged in this order | Commit | Source |
+| --- | --- | --- |
+| [#218](https://github.com/shabibmr/shehnat/pull/218) C0 reconciliation report | `63956d6b` | `764a93c4` |
+| [#219](https://github.com/shabibmr/shehnat/pull/219) 17 regression cases | `5eacb009` | `4da15aa0` |
+| Correction to two #219 test assumptions (Demo marker, pushed-route address); no assertion weakened | `83954dc8` | — |
+| Untouched-baseline evidence | `12062ec0` | `698ddb5f` |
+| Owner decisions on #188, #193 and #204 | `426a37ec` | `9c065fff` |
+| Read safety: refused or invalid background reloads clear old data | `97b8cd2f` | `1fb0b4db` |
+
+| Check | Source | Flutter | Result |
+| --- | --- | --- | --- |
+| [Run 51502781981](https://github.com/shabibmr/shehnat/actions/runs/51502781981): analyzer, 14 configuration tests, full Investor suite | `97b8cd2f` | 3.50.2, hosted | Clean; 14 and 832 passed |
+| Same run: Chrome contribution-lock tests and web build | `97b8cd2f` | 3.50.2, hosted | 14 passed; built |
+| Same run: Android debug and release builds, unsigned iOS release build | `97b8cd2f` | 3.50.2, hosted | Built |
+| Same run: candidate screenshots | `97b8cd2f` | 3.50.2, hosted | 10 capture tests passed; no owner review of these images |
+| Deal Broker static analysis | `97b8cd2f` | 3.50.2, local | Clean |
+| `shehnat_ui` static analysis (package unchanged since) | after #218 and #219 | 3.50.2, local | Clean |
+| Deal Broker suite | content of `97b8cd2f` | 3.50.0, local | 233 passed |
+
+| Task(s) | What the evidence shows |
+| --- | --- |
+| IR-01.01, .05, .06 | Untouched `manual-test` `0042b962` passed 700 tests on 3.50.2, and 346 "before" images exist on the owner's Mac. [Record](C0_BASELINE_RECONCILIATION.md). |
+| IR-01.02 | A count of the trace table gives 71 distinct screens and 134 distinct findings, matching the logical screen record and the findings register with none missing or extra. |
+| IR-01.03, .04 | Every #188 row, #193 and #204 has an owner decision. [Record](OVERLAP_DECISIONS.md). Closing #193 is a separate owner action and has not happened. |
+| IR-01.09 | Stopped by the owner on 24 December 2026. `main` is not in this branch or in `manual-test`. A draft resolution is parked in [#220](https://github.com/shabibmr/shehnat/pull/220); do not run, test or merge it without the owner. |
+| IR-02.06 | The owner approved the Home, Explore and Details pilot at `a1072294` ([C2 approval](https://github.com/shabibmr/shehnat/pull/212#issuecomment-8019062584)). Differences from the written specification are not listed yet. |
+| IR-02.11 | The owner approved the catalogue at `a1072294`. The accessibility part is open: see the [freeze exceptions](COMPONENT_INVENTORY.md#catalogue-freeze-co-2). |
+| IR-02.13 | Both apps analyse clean on 3.50.2. The Deal Broker suite has only run on 3.50.0; no hosted job runs it on 3.50.2 for this branch. |
+| IR-03.06, IR-06.06 | The #219 matrices cover all 21 routes for signed-out, onboarding, restricted, verified and shareholder sessions, and six Home states in Normal and Demo. |
+| CO-2 | The frozen list and its hashes are [recorded](COMPONENT_INVENTORY.md#catalogue-freeze-co-2). |
+
+**Gates**
+
+| Gate | State |
+| --- | --- |
+| C0 | Conditions met. No task is owner-accepted. |
+| C1A | Verified; every shareable widget is still in its own file. |
+| C1B | Not passed. Catalogue approved and frozen; IR-02.11 accessibility exceptions and pinned Deal Broker tests (IR-02.13) are open. |
+| C2 | Owner visual approval granted at `a1072294`. |
+| Main sync | Stopped by the owner; not integrated (IR-01.09). `manual-test` is the base. |
+| C3 streams | The owner started Batch D (IR-04/05/12) and Batch E (IR-08/09/13) from `97b8cd2f` on 24 December 2026, with the C1B accessibility exceptions still open and without the main sync. Their task rows change when their code is reviewed and merged. The other streams are not opened. |
+
+## Earlier checkpoints and evidence (24 December 2026)
 
 The reviewed source is `6d1a4765608328bb0587ec19bbe0d9838da43f16`. [Run 51436065998 / job 158941045836](https://github.com/shabibmr/shehnat/actions/runs/51436065998/job/158941045836) checked out that exact SHA, used Flutter 3.50.2, enforced the lockfile, passed 14 configuration tests, clean analysis, 714 Flutter tests and two separate gallery capture tests. [Artifact 17707350381](https://github.com/shabibmr/shehnat/actions/runs/51436065998/artifacts/17707350381) contains candidate PNGs and the lockfile. This is a successful supplemental run, not formal CI Policy V2 platform acceptance or owner visual approval. Evidence belongs to the cited source SHA, not an untested later commit.
 
@@ -126,12 +174,12 @@ These already exist. They are not things to build: each screen task must leave t
 
 | Accepted | Status | ID | Task | Files | Screens · findings | Done when |
 | --- | --- | --- | --- | --- | --- | --- |
-| [ ] | In progress | IR-01.01 | Pin the branch heads, rules and tool versions | `docs/redesign/C0_BASELINE_RECONCILIATION.md` | — | Heads are recorded and the untouched baseline passes on Flutter 3.50.2 |
-| [ ] | In progress | IR-01.02 | Confirm this register's screen and finding links against the code; replaces IR-P01 | `router/app_router.dart`, `router/screens.dart` | All 71 · GAP-086 | Every screen and finding has one confirmed home in the [trace table](#every-screen-and-finding-has-a-home) |
-| [ ] | In progress | IR-01.03 | Decide port or drop for #188, once per feature; replaces IR-P02 | [Decision table](IMPLEMENTATION_PLAN.md#21-older-redesign-188-decide-once-per-feature) | — | Every row has a decision, a reason and the tests that come with it |
-| [ ] | In progress | IR-01.04 | Settle #211, #193 and #204 | `participation/pages.dart`, `l10n/investor_strings.dart` | INV-03, SHP-04 · GAP-028, GAP-030 | #211 is in the integration branch; #193 and #204 each have a recorded decision |
-| [ ] | In progress | IR-01.05 | Capture "before" screenshots of `manual-test` | `test/visual/modern_light_capture.dart` | All parents · GAP-093 | Phone and desktop images exist for signed-in, restricted and demo states |
-| [ ] | In progress | IR-01.06 | Publish the baseline matrix | `docs/redesign/C0_BASELINE_RECONCILIATION.md` | — | It lists heads, open items and owner decisions, with no test marked blocked that has since run |
+| [ ] | Verified | IR-01.01 | Pin the branch heads, rules and tool versions | `docs/redesign/C0_BASELINE_RECONCILIATION.md` | — | Heads are recorded and the untouched baseline passes on Flutter 3.50.2 |
+| [ ] | Verified | IR-01.02 | Confirm this register's screen and finding links against the code; replaces IR-P01 | `router/app_router.dart`, `router/screens.dart` | All 71 · GAP-086 | Every screen and finding has one confirmed home in the [trace table](#every-screen-and-finding-has-a-home) |
+| [ ] | Verified | IR-01.03 | Decide port or drop for #188, once per feature; replaces IR-P02 | [Decision table](IMPLEMENTATION_PLAN.md#21-older-redesign-188-decide-once-per-feature) | — | Every row has a decision, a reason and the tests that come with it |
+| [ ] | Verified | IR-01.04 | Settle #211, #193 and #204 | `participation/pages.dart`, `l10n/investor_strings.dart` | INV-03, SHP-04 · GAP-028, GAP-030 | #211 is in the integration branch; #193 and #204 each have a recorded decision |
+| [ ] | Verified | IR-01.05 | Capture "before" screenshots of `manual-test` | `test/visual/modern_light_capture.dart` | All parents · GAP-093 | Phone and desktop images exist for signed-in, restricted and demo states |
+| [ ] | Verified | IR-01.06 | Publish the baseline matrix | `docs/redesign/C0_BASELINE_RECONCILIATION.md` | — | It lists heads, open items and owner decisions, with no test marked blocked that has since run |
 | [ ] | Implemented | IR-01.07 | **New.** Split `pages.dart` (2,640 lines, seven screens) into one file per screen with no behaviour change | `participation/pages.dart` → `home_page.dart`†, `shipments_page.dart`†, `shipment_detail_page.dart`†, `invest_page.dart`†, `portfolio_page.dart`†, `investment_detail_page.dart`†, `wallet_page.dart`†, `journey_page.dart`† (shared parts) | — | `pages.dart` only re-exports; the diff is moves only; the full suite passes before and after |
 | [ ] | Implemented | IR-01.08 | **New.** Split the shared text file by feature, keeping one `InvestorStrings` entry point | `l10n/investor_strings.dart` | DEF-15, GAP-091 | Each stream edits only its own text file; a test fails if two files define the same name |
 | [ ] | Pending | IR-01.09 | **New.** Bring `main` into `manual-test`, then into the integration branch, after the pilot review and before the four streams | 30 conflicting files at the last check, 18 of them Investor app or test files | GAP-082, GAP-083 | Conflicts are resolved file by file, the full suite passes, and the demo decision reads "after sign-in, reset by button" everywhere |
@@ -146,7 +194,7 @@ These already exist. They are not things to build: each screen task must leave t
 | [ ] | Implemented | IR-02.03 | Export the five remaining illustrations with clean edges; #214 already has ship, coffee, rice and wallet | `assets/redesign/` | — | All nine exist as separate files with source recorded and edges checked at 1×, 2× and 3× |
 | [ ] | Implemented | IR-02.04 | Set where each illustration may appear | `widgets/investor_hero_art.dart` | — | No picture implies growth, a guarantee or a confirmed result; unknown goods use the neutral ship |
 | [ ] | Implemented | IR-02.05 | Build the shared illustration, empty, loading and status widgets | `widgets/investor_feedback.dart`, `widgets/investor_hero_art.dart`† | GAP-094 | Each has a size limit and a widget test |
-| [ ] | Pending | IR-02.06 | Owner confirms the reference design for Home and Details | `docs/redesign/LIGHT_THEME_SCREEN_SPEC.md` | DASH-01, SHP-03 | Approval and any differences are recorded |
+| [ ] | In progress | IR-02.06 | Owner confirms the reference design for Home and Details | `docs/redesign/LIGHT_THEME_SCREEN_SPEC.md` | DASH-01, SHP-03 | Approval and any differences are recorded |
 | [ ] | Implemented | IR-02.07 | **New.** Show thousands separators: `$12,500.00`, not `$12500.00` | `money.dart` | DASH-01, WAL-01, SHP-03 | Every displayed amount is grouped; the amount typed or pre-filled in the Invest form still parses to the exact cent; `test/money_test.dart` covers negative, zero and large values |
 | [ ] | Verified | IR-02.08 | **New.** Canonical component inventory and source-tree duplication/adoption baseline | `docs/redesign/COMPONENT_INVENTORY.md`, `widgets/`, `production/packages/shehnat_ui/lib/`, all Investor UI source | All 71 · GAP-094 | Exact SHA, full audited paths, widget definitions, actual constructor usage, duplication decisions and owners are recorded; static evidence does not claim runtime adoption |
 | [ ] | Verified | IR-02.09 | **New.** One public shareable widget class per Dart file, preserving compatibility libraries | `widgets/widget_parts/`, feature and screen `widget_parts/`, `production/packages/shehnat_ui/lib/src/widget_parts/` | — | Full production source-tree declaration audit proves one reusable/feature-owned public widget class per file; route-only and app bootstrap classes explicitly classified; public imports/private state preserved, regressions pass; enforce the rule on future additions |
@@ -169,7 +217,7 @@ These already exist. They are not things to build: each screen task must leave t
 | --- | --- | --- | --- | --- | --- | --- |
 | [ ] | Implemented | IR-03.01 | Map all 21 routes to Home, Explore, Investments, Wallet and Account | `router/app_router.dart`, `router/screens.dart` | GAP-086 | The catalogue lists every live route, including `/profile/documents`, and maps signed-out/onboarding, five shell destinations and guarded equity paths; route parity test passes |
 | [ ] | Implemented | IR-03.02 | Check the existing adaptive menu and fix only real gaps | `screens/shell.dart` | GAP-087, GAP-089 | It works from 320 to 1440 px by touch and keyboard |
-| [ ] | In progress | IR-03.06 | Test navigation signed out, onboarding, restricted, verified and in demo | `test/investor_navigation_test.dart`, `test/router_test.dart` | GAP-066 | Each state has a passing test |
+| [ ] | Verified | IR-03.06 | Test navigation signed out, onboarding, restricted, verified and in demo | `test/investor_navigation_test.dart`, `test/router_test.dart` | GAP-066 | Each state has a passing test |
 | [ ] | Implemented | IR-03.07 | **New.** Stop "Investments" breaking across two lines in the bottom menu | `screens/shell.dart` | GAP-087 | No menu label breaks inside a word from 320 to 430 px at normal text size; also resolve the existing enlarged-text issue at 1.15× and applicable G2/G4 sizes |
 
 ### IR-06 — Home · Pilot
@@ -183,7 +231,7 @@ Current work: #216 integrated; components already used, pilot and full per-state
 | [ ] | Implemented | IR-06.03 | Show one next step that fits the account's state | `features/home/presentation/home_overview.dart` | DASH-01 | Each eligibility state has one tested next step |
 | [ ] | Implemented | IR-06.04 | Show a short list of open opportunities with status, amount and risk | `widgets/opportunity_card.dart`, `participation/home_page.dart`† | SHP-01 | It uses the Explore card, not a copy |
 | [ ] | Implemented | IR-06.05 | Show progress and recent activity without repeating cards | `features/activity/presentation/account_activity_panel.dart`, `participation/home_page.dart`† | DASH-04–07 · GAP-021, GAP-022, GAP-024 | Nothing appears twice and each item opens its own page |
-| [ ] | In progress | IR-06.06 | Test empty, active, partial, failed, restricted and loading states | `test/home_presentation_test.dart` | DASH-01–07 | Each state has a passing test in normal and demo mode |
+| [ ] | Verified | IR-06.06 | Test empty, active, partial, failed, restricted and loading states | `test/home_presentation_test.dart` | DASH-01–07 | Each state has a passing test in normal and demo mode |
 
 ### IR-07 — Explore and opportunity details · Pilot
 
@@ -318,7 +366,7 @@ Current work: #215 integrated; card and detail candidates use common components,
 | Accepted | Status | ID | Task | Replaces | Done when |
 | --- | --- | --- | --- | --- | --- |
 | [ ] | In progress | CO-1 | Keep one writer per shared file. Record each branch's owner and files, and recheck open PRs before every merge into the integration branch | IR-P03, P04, P08 | No two open branches edit the same file without a recorded agreement |
-| [ ] | Pending | CO-2 | Freeze the shared widgets, artwork, text, routes and test data before the pilot is finished | IR-P05, P07 | The frozen list is recorded, and later changes go through its owner |
+| [ ] | Implemented | CO-2 | Freeze the shared widgets, artwork, text, routes and test data before the pilot is finished | IR-P05, P07 | The frozen list is recorded, and later changes go through its owner |
 | [ ] | In progress | CO-3 | Merge one branch at a time, test the combined result, and keep this register current | IR-P06, P09, P10 | Each merge records the commit, the test result and what is still open |
 
 ## Every screen and finding has a home
