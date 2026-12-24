@@ -204,8 +204,9 @@ void main() {
             }
             await tester.pumpAndSettle();
             expect(panel, findsOneWidget);
-            expect(find.byKey(const Key('demo-banner')),
-                demo ? findsOneWidget : findsNothing);
+            // No banner by design; the scoped controls are what mark Demo Mode.
+            expect(tester.element(panel).read<DemoControls?>(),
+                demo ? isNotNull : isNull);
             if (scenario == _HomeCase.failed) {
               expect(inWallet(_copy.homeBalanceUnknown), findsOneWidget);
               expect(inWallet(expectedAmount), findsNothing);
@@ -263,11 +264,13 @@ void main() {
               final router = GoRouter.of(tester.element(panel));
               await tester.tap(find.byKey(const Key('home-notifications')));
               await tester.pumpAndSettle();
-              expect(router.routeInformationProvider.value.uri.path,
-                  '/profile/notifications');
+              // A pushed page keeps the browser URL, so read the matched route.
+              expect(router.state.uri.path, '/profile/notifications');
+              expect(find.byKey(const Key('screen-PROF-NOTIF')), findsOneWidget);
               router.pop();
               await tester.pumpAndSettle();
-              expect(router.routeInformationProvider.value.uri.path, '/home');
+              expect(router.state.uri.path, '/home');
+              expect(find.byKey(const Key('screen-PROF-NOTIF')), findsNothing);
               expect(inWallet(expectedAmount), findsOneWidget);
               // Existing eligibility and financial command implementations,
               // not the new navigation controls, remain the authority.
