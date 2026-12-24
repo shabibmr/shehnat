@@ -41,6 +41,12 @@ The build used a temporary start file, not committed, that opens the demo direct
 
 Every signed-in route was opened and tabbed through at both widths. Every control the demo showed was reached, and every control tried worked with Enter or Space. No crash or console error was seen. **The keyboard pass is not clean**: faults 1 and 2 affect most screens. Scrolling was smooth; the only visible delay was late artwork (fault 9).
 
+### Update, 24 December 2026: faults 1 and 2 fixed on `redesign/focus-faults`
+
+`lib/widgets/keyboard_focus.dart` wraps the whole Investor app. Tab and Shift+Tab now bring the control they land on into view from either direction. Whatever has keyboard focus gets a two-line ring, white inside green, so one line shows on any background; text fields keep their own border. The shared design package and Deal Broker are unchanged.
+
+`test/keyboard_focus_test.dart` covers six routes at both widths. In desktop Chrome, 720 Tab and Shift+Tab stops on Home, Explore, Wallet and Profile at both widths all landed on screen. Fault 7's extra stop is still there, but the ring now shows it around the menu. The route table below was not rerun.
+
 ### Faults, most serious first
 
 These are observations, not fixes. "Likely file" is the best lead from reading the code; paths are under `production/investor/` unless shown otherwise.
