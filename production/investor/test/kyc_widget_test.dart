@@ -263,7 +263,7 @@ void main(){
   }
   bloc.add(const KycReviewRequested(KycDraft({
     'firstName':'Amina','lastName':'Example','dateOfBirth':'1990-01-01','mobile':'+971501234567',
-    'line1':'Address','city':'Dubai','occupation':'Engineer','sourceOfFunds':'Salary','idNumber':'fixture-id',
+    'line1':'Address','city':'Dubai','occupation':'Engineer','sourceOfFunds':'Salary','idNumber':'fixture-id','idExpiryDate':'2099-01-01',
   },'ae','ae','passport')));
   await tester.pumpAndSettle();
   final edit=find.text('Edit application');

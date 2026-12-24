@@ -31,7 +31,7 @@ class KycJourney {
     }
     if(['occupation','sourceOfFunds'].every(entered))completed.add(KycSection.financial);
     final photo=state.evidence['photo_id'],address=state.evidence['proof_of_address'];
-    if(entered('idNumber')&&const ['passport','national_id','drivers_licence','residence_permit'].contains(draft.idType)&&
+    if(['idNumber','idExpiryDate'].every(entered)&&const ['passport','national_id','drivers_licence','residence_permit'].contains(draft.idType)&&
       photo?.type=='photo_id'&&address?.type=='proof_of_address'&&photo!.versionId.isNotEmpty&&
       address!.versionId.isNotEmpty&&photo.versionId!=address.versionId){
       completed.add(KycSection.evidence);
