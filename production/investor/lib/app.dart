@@ -31,6 +31,7 @@ import 'participation/data.dart';
 import 'participation/submission.dart';
 import 'router/app_router.dart';
 import 'session/token_store.dart';
+import 'widgets/keyboard_focus.dart';
 
 class ShehnatInvestorApp extends StatefulWidget {
   const ShehnatInvestorApp({
@@ -404,6 +405,7 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
               final media = MediaQuery.of(context);
               var body = widget.builder?.call(context, child) ?? child!;
               if (widget.demo != null) body = DemoTagged(child: body);
+              body = KeyboardFocusFrame(child: body);
               return media.size.width >= 360
                   ? body
                   : MediaQuery(
