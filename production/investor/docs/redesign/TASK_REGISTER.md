@@ -137,9 +137,9 @@ A one-off run of the 18 signed-in demo routes at 8 sizes (320 to 1200 px, both o
 - The shorter receipt card is back, without the 48 px reference area from `bb023521`. The reference can still be selected and copied. A receipt with no details has no divider.
 - Refresh buttons and links are outlined; solid green is kept for the main action.
 - Recorded codes read as labels, such as "Photo ID".
-- The calculator's rule note is in plain words. The owner approved this text on 25 December 2026; **compliance review is still open** (IR-14.05).
+- The calculator's rule note is in plain words. The owner approved this text on 25 December 2026, and reported Shibili's compliance approval the same day (IR-14.05).
 
-The owner approved the current wording of the four draft help texts on 24 December 2026. Compliance review is still open (IR-14.05).
+The owner approved the current wording of the four draft help texts on 24 December 2026. On 25 December 2026 the owner reported that Shibili approved all texts in the [text register](HELP_TEXT_REGISTER.md) for compliance. Still open for IR-14.05: the owner's own approval of the other risk and legal texts, and publishing the terms, privacy notice and investment-specific disclosures.
 
 ## Earlier checkpoints and evidence (24 December 2026)
 
