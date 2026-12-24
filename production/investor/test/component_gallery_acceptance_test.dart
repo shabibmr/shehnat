@@ -4,6 +4,7 @@
 @Tags(['skip_very_good_optimization'])
 library;
 
+import 'dart:math' as math;
 import 'dart:ui' show Tristate;
 
 import 'package:flutter/rendering.dart';
@@ -119,29 +120,73 @@ List<String> _textFaults(WidgetTester tester) {
   return faults;
 }
 
+/// The gallery's own control chips, found by their `gallery-` keys.
+Finder _controlChips() => find.byWidgetPredicate((widget) {
+  final key = widget.key;
+  return (widget is ChoiceChip || widget is FilterChip) &&
+      key is ValueKey<String> &&
+      key.value.startsWith('gallery-');
+});
+
+double _ratio(Color a, Color b) {
+  final (x, y) = (a.computeLuminance(), b.computeLuminance());
+  return (math.max(x, y) + .05) / (math.min(x, y) + .05);
+}
+
 /// Selectable record references are long-press only and as tall as their text.
 /// They come from `shehnat_ui`; every other undersized target fails.
 Future<void> _expectGuidelines(WidgetTester tester, String reason) async {
-  // The sampler reads anti-aliased pixels as the text colour on very short
-  // words. The one-word artwork captions are checked by their real colours.
+  // The sampler can read anti-aliased pixels as the text colour on very short
+  // words (the hosted Linux runner does so on the control chips). Artwork
+  // captions and control chips are checked by their real colours instead.
   final contrast = await textContrastGuideline.evaluate(tester);
   final captions = {for (final art in InvestorIllustration.values) art.name};
+  final chips = <String>{};
+  for (final element in _controlChips().evaluate()) {
+    final text = find.descendant(
+      of: find.byElementPredicate((e) => e == element),
+      matching: find.byType(RichText),
+    );
+    final label = tester
+        .widgetList<RichText>(text)
+        .map((t) => t.text)
+        .singleWhere(
+          (t) => !t.toPlainText().startsWith(RegExp('[\uE000-\uF8FF]')),
+        );
+    final theme = Theme.of(element).chipTheme;
+    final selected = (element.widget as SelectableChipAttributes).selected;
+    final fill = selected ? theme.selectedColor! : theme.backgroundColor!;
+    final name = label.toPlainText();
+    expect(
+      _ratio(label.style!.color!, fill),
+      greaterThanOrEqualTo(4.5),
+      reason: '$name chip, $reason',
+    );
+    chips.add(name);
+  }
   final low = (contrast.reason ?? '')
       .split(RegExp(r'(?=SemanticsNode#)'))
       .where((block) => block.contains('contrast ratio'))
       .where((block) {
         final label = RegExp('label: "([^"]*)"').firstMatch(block)?[1];
-        return !captions.contains(label);
+        // Only a chip is selectable, so preview text with the same words
+        // is still sampled.
+        final chip =
+            block.contains('hasSelectedState') && chips.contains(label);
+        return !captions.contains(label) && !chip;
       });
   expect(low, isEmpty, reason: reason);
   for (final name in captions) {
     for (final element in find.text(name).evaluate()) {
       final paragraph = element.renderObject! as RenderParagraph;
-      final ink = paragraph.text.style!.color!.computeLuminance();
-      final paper = Theme.of(element).scaffoldBackgroundColor
-          .computeLuminance();
-      final (hi, lo) = ink > paper ? (ink, paper) : (paper, ink);
-      expect((hi + .05) / (lo + .05), greaterThanOrEqualTo(4.5), reason: name);
+      expect(
+        _ratio(
+          paragraph.text.style!.color!,
+          Theme.of(element).scaffoldBackgroundColor,
+        ),
+        greaterThanOrEqualTo(4.5),
+        reason: name,
+      );
     }
   }
   await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
