@@ -59,9 +59,13 @@ class _InvestmentCalculatorView extends State<InvestmentCalculator> {
       builder: (context, state) {
         final cubit = context.read<InvestmentCalculatorCubit>();
         InvestmentProjection? p;
+        InvestmentProjection? expected;
+        InvestmentProjection? loss;
         var exceptional = false;
         try {
           p = cubit.evaluate(terms);
+          expected = cubit.evaluate(terms, lossScenario: false);
+          loss = cubit.evaluate(terms, lossScenario: true);
         } on ExceptionalProjectedLoss {
           exceptional = true;
         }
@@ -180,6 +184,28 @@ class _InvestmentCalculatorView extends State<InvestmentCalculator> {
                   ],
                 ),
               ),
+              const SizedBox(height: 12),
+              // Both outcomes stay visible whichever scenario is selected.
+              if (expected != null && loss != null)
+                InvestorCompactPanel(
+                  title: copy.calculatorCompare,
+                  child: ShehnatMetricGroup(
+                    minimumCellWidth: 136,
+                    maxColumns: 2,
+                    items: [
+                      for (final (label, result) in [
+                        (copy.calculatorCompareExpected, expected.yourResult),
+                        (copy.calculatorCompareLoss, loss.yourResult),
+                      ])
+                        ShehnatDisplayValue(
+                          label,
+                          _usd(result),
+                          numeric: true,
+                          metadata: copy.profitOrLossWord('$result'),
+                        ),
+                    ],
+                  ),
+                ),
               const SizedBox(height: 12),
               _Breakdown(
                 title: copy.calculatorCapital,

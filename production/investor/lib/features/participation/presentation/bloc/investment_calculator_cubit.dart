@@ -18,10 +18,11 @@ final class InvestmentCalculatorCubit extends Cubit<InvestmentCalculatorState> {
   void changeScenario(bool loss) =>
       emit(InvestmentCalculatorState(amount: state.amount, lossScenario: loss));
 
-  InvestmentProjection? evaluate(ProjectionTerms terms) {
+  /// Uses the selected scenario unless [lossScenario] names one.
+  InvestmentProjection? evaluate(ProjectionTerms terms, {bool? lossScenario}) {
     try {
       return projectInvestment(terms, BigInt.parse(centsFromUsd(state.amount)),
-          lossScenario: state.lossScenario);
+          lossScenario: lossScenario ?? state.lossScenario);
     } on FormatException {
       return null;
     }

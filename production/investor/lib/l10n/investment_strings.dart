@@ -207,4 +207,62 @@ mixin InvestmentStrings on CommonStrings {
       'The original terms are not available.';
   String get retryUsesSavedRequest =>
       'Retrying sends your saved request unchanged.';
+  String get investStepAmount => 'Step 1 of 3 · Choose your amount';
+  String get investStepReview => 'Step 2 of 3 · Review and confirm';
+  String get investStepRecorded => 'Step 3 of 3 · Recorded';
+  String get investResolveSaved => 'Resolve your saved request';
+  String get investProcessing => 'Sending your contribution';
+  String get investProcessingDetail =>
+      'Keep this page open. It is not confirmed until a receipt appears.';
+  String get outcomeProfitLead => 'If the trade makes a profit';
+  String outcomeProfit(String? pct) => pct == null
+      ? 'You receive your share of the investors’ part of the net profit.'
+      : 'You receive your share of the investors’ $pct% of the net profit.';
+  String get outcomeLossLead => 'If the trade makes a loss';
+  String get outcomeLoss =>
+      'The loss is shared across the capital. You could get back less than you invested, or nothing.';
+  String get calculatorCompare => 'Your profit or loss in each case';
+  String get calculatorCompareExpected => 'If sales go as expected';
+  String get calculatorCompareLoss => 'If sales are 20% below costs';
+  String holdingsShownOfTotal(int shown, String total) =>
+      'Showing $shown of $total';
+  String holdingsInFilter(int shown) => 'Showing $shown';
+  String partialHoldings(int loaded, String? total) => total == null
+      ? 'This list is only partly loaded: $loaded so far. Load more to see the rest.'
+      : 'This list is only partly loaded: $loaded of $total. Load more to see the rest.';
+  String get payoutMakeup => 'Capital plus profit or loss';
+  String profitOrLossWord(String cents) {
+    final value = BigInt.parse(cents);
+    if (value == BigInt.zero) return 'No profit or loss';
+    return value.isNegative ? 'Loss' : 'Profit';
+  }
+
+  String get holdingSettlementTitle => 'Settled to you';
+  String get holdingPendingLead => 'Pending settlement';
+  String get holdingPending =>
+      'Not settled yet. An amount appears here only after it is posted.';
+  String get holdingNoSettlement =>
+      'No settlement has been posted for this investment.';
+  String get holdingSettlementPartial =>
+      'Not found in the settlement records loaded so far. Load more to check older ones.';
+  String get holdingSettlementUnconfirmed =>
+      'We can’t confirm whether this investment has been settled. Refresh to check again.';
+  String get milestonesRecordedOnly =>
+      'Only recorded milestones are shown. This is not a live location.';
+  String get equityAccessChecking => 'Checking your shareholder access.';
+  String get equityAccessUnknown =>
+      'We couldn’t check your shareholder access. Try again.';
+  String get equityNoAccess =>
+      'Equity records are shown only to shareholders confirmed by Shehnat.';
+  String get equityRecordScope =>
+      'Read only. Shehnat records this capital. It is not part of your wallet balance.';
+  String get equityCapitalEntriesMissing =>
+      'The entries behind this balance were not provided. Refresh to check again.';
+  String get equityNotAvailableTitle => 'Not available in the app';
+  List<String> get equityNotAvailable => const [
+    'Current value of your equity, or your ownership share',
+    'Adding or withdrawing equity capital',
+    'Treasury investments and how Treasury profit is worked out',
+    'Company information, equity agreements and certificates',
+  ];
 }

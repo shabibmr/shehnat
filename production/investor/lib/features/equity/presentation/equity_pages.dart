@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart'
     show
         BlocProvider,
+        MultiBlocProvider,
         BlocBuilder,
         BlocListener,
         ReadContext,
@@ -15,6 +16,7 @@ import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/features/access/presentation/bloc/access_bloc.dart';
 import 'package:shehnat_investor/features/access/presentation/bloc/access_event.dart';
+import 'package:shehnat_investor/features/access/presentation/bloc/access_state.dart';
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_bloc.dart';
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_state.dart';
 import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_bloc.dart';
@@ -41,11 +43,10 @@ class EquityPage extends StatelessWidget {
     if (session is! AuthAuthenticated ||
         !auth.isCurrentSession(session.account) ||
         !context.watch<AccessBloc>().state.canAccessEquity) {
-      return ScaffoldPage(
+      return _NoEquityAccess(
         screenId: 'EQ-01',
         illustration: ShehnatArt.portfolio,
         title: strings.equityTitle,
-        purpose: strings.equityAccessRequired,
       );
     }
     final api = context.watch<InvestorApi>();
@@ -73,7 +74,9 @@ class EquityPage extends StatelessWidget {
               if (state is ReadLoading<EquityAccess>) const InvestorLoading(),
               if (state is ReadFailed<EquityAccess>)
                 InvestorNotice(
-                  message: strings.equityAccessFailed,
+                  message: _refused(state.error)
+                      ? strings.equityNoAccess
+                      : strings.equityAccessFailed,
                   tone: ShehnatCalloutTone.error,
                 ),
               if (state is ReadReady<EquityAccess> && state.value.eligible) ...[
@@ -83,16 +86,14 @@ class EquityPage extends StatelessWidget {
                   session: session,
                   access: context.read<AccessBloc>(),
                 ),
-                ScreenButton(
-                  label: strings.equityCapitalBalance,
-                  illustration: ShehnatArt.bank,
-                  onPressed: () => context.push('/profile/equity/capital'),
+                const SizedBox(height: ShehnatSpace.space2),
+                InvestorCompactPanel(
+                  title: strings.equityNotAvailableTitle,
+                  child: InvestorDisclosureList(
+                    items: strings.equityNotAvailable,
+                  ),
                 ),
-                ScreenButton(
-                  label: strings.equityPostedDistributions,
-                  illustration: ShehnatArt.documents,
-                  onPressed: () => context.push('/profile/equity/treasury'),
-                ),
+                const SizedBox(height: ShehnatSpace.space2),
               ],
               ScreenButton(
                 label: strings.equityRefreshAccess,
@@ -104,6 +105,47 @@ class EquityPage extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+bool _refused(Object error) => error is ApiException && error.status == 403;
+
+/// No figures, and the true reason: still checking, could not check, or not a
+/// confirmed shareholder.
+class _NoEquityAccess extends StatelessWidget {
+  const _NoEquityAccess({
+    required this.screenId,
+    required this.title,
+    required this.illustration,
+  });
+  final String screenId, title;
+  final ShehnatArt illustration;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = InvestorStrings.of(context);
+    final access = context.watch<AccessBloc>().state;
+    return ScaffoldPage(
+      screenId: screenId,
+      illustration: illustration,
+      title: title,
+      purpose: switch (access) {
+        AccessLoading() => strings.equityAccessChecking,
+        AccessUnavailable() => strings.equityAccessUnknown,
+        AccessReady() => strings.equityAccessRequired,
+      },
+      children: [
+        if (access is AccessLoading) const InvestorLoading(),
+        if (access is AccessReady)
+          InvestorNotice(message: strings.equityNoAccess),
+        if (access is AccessUnavailable)
+          ScreenButton(
+            label: strings.equityRefreshAccess,
+            onPressed: () =>
+                context.read<AccessBloc>().add(const AccessRefreshRequested()),
+          ),
+      ],
     );
   }
 }
@@ -146,7 +188,13 @@ class _StatementCubit extends Cubit<_StatementState> {
     } catch (error) {
       if (!_retired && !isClosed && current() && gen == _generation) {
         // Fail closed after any failed request; no stale protected data retained.
-        emit(const _StatementState(error: 'statement_unavailable'));
+        emit(
+          _StatementState(
+            error: _refused(error)
+                ? const InvestorStrings().equityNoAccess
+                : const InvestorStrings().equityStatementFailed,
+          ),
+        );
         if (error is ApiException && error.status == 403) onForbidden();
       }
     }
@@ -164,11 +212,10 @@ class TreasuryProfitPage extends StatelessWidget {
     if (!access.state.canAccessEquity ||
         session is! AuthAuthenticated ||
         !auth.isCurrentSession(session.account)) {
-      return ScaffoldPage(
+      return _NoEquityAccess(
         screenId: 'EQ-07',
         illustration: ShehnatArt.documents,
         title: strings.equityTreasuryTitle,
-        purpose: strings.equityAccessRequired,
       );
     }
     final api = context.watch<InvestorApi>();
@@ -193,7 +240,7 @@ class TreasuryProfitPage extends StatelessWidget {
             if (state.busy) const InvestorLoading(),
             if (state.error != null)
               InvestorNotice(
-                message: strings.equityStatementFailed,
+                message: state.error!,
                 tone: ShehnatCalloutTone.error,
               ),
             if (state.value != null) ...[
@@ -224,8 +271,9 @@ class TreasuryProfitPage extends StatelessWidget {
   }
 }
 
-/// Summary of the first page of own posted distributions. Counts and totals
-/// cover loaded rows only and are never presented as a capital balance.
+/// The investor's own recorded capital balance, then the first page of their
+/// posted distributions. The two are never added together; distribution counts
+/// and totals cover loaded rows only.
 class _DashboardSummary extends StatelessWidget {
   const _DashboardSummary({
     required this.api,
@@ -237,65 +285,117 @@ class _DashboardSummary extends StatelessWidget {
   final AuthBloc auth;
   final AuthAuthenticated session;
   final AccessBloc access;
+
+  bool _current() =>
+      auth.isCurrentSession(session.account) &&
+      !access.isClosed &&
+      access.state.canAccessEquity;
+  void _onForbidden() => access.add(const AccessRefreshRequested());
+
   @override
   Widget build(BuildContext context) {
     final strings = InvestorStrings.of(context);
-    return BlocProvider<_StatementCubit>(
+    return MultiBlocProvider(
       key: ObjectKey(api),
-      create: (_) => _StatementCubit(
-        api,
-        () =>
-            auth.isCurrentSession(session.account) &&
-            !access.isClosed &&
-            access.state.canAccessEquity,
-        () => access.add(const AccessRefreshRequested()),
-      )..load(),
-      child: BlocBuilder<_StatementCubit, _StatementState>(
-        builder: (context, state) {
-          final value = state.value;
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (state.busy) const LinearProgressIndicator(),
-              if (state.error != null)
-                InvestorNotice(
-                  message: strings.equityStatementFailed,
-                  tone: ShehnatCalloutTone.error,
+      providers: [
+        BlocProvider<_CapitalCubit>(
+          create: (_) => _CapitalCubit(api, _current, _onForbidden)..load(),
+        ),
+        BlocProvider<_StatementCubit>(
+          create: (_) => _StatementCubit(api, _current, _onForbidden)..load(),
+        ),
+      ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          BlocBuilder<_CapitalCubit, _CapitalState>(
+            builder: (context, state) => _DashboardSection(
+              busy: state.busy,
+              error: state.error,
+              child: switch (state.value) {
+                null => null,
+                final capital => ShehnatSummaryCard(
+                  title: strings.equityCapitalTitle,
+                  primary: ShehnatDisplayValue(
+                    strings.infoRecordedCapitalBalance,
+                    usdFromCents(capital.balanceCents),
+                    numeric: true,
+                  ),
+                  metadata: [strings.equityRecordScope],
                 ),
-              if (value != null) ...[
-                if (value.items.isEmpty)
-                  ShehnatEmptyState(
-                    title: strings.equityNoDistributions,
-                    illustration: ShehnatArt.documents,
-                  )
-                else ...[
-                  ShehnatSummaryCard(
-                    title: strings.equityPostedDistributions,
-                    primary: ShehnatDisplayValue(
-                      strings.infoLoadedPostedAmount,
-                      usdFromCents(EquityHistorySelection(value).totalCents),
+              },
+            ),
+          ),
+          ScreenButton(
+            label: strings.equityCapitalBalance,
+            illustration: ShehnatArt.bank,
+            onPressed: () => context.push('/profile/equity/capital'),
+          ),
+          const SizedBox(height: ShehnatSpace.space2),
+          BlocBuilder<_StatementCubit, _StatementState>(
+            builder: (context, state) => _DashboardSection(
+              busy: state.busy,
+              error: state.error,
+              child: switch (state.value) {
+                null => null,
+                final value when value.items.isEmpty => ShehnatEmptyState(
+                  title: strings.equityNoDistributions,
+                  illustration: ShehnatArt.documents,
+                ),
+                final value => ShehnatSummaryCard(
+                  title: strings.equityPostedDistributions,
+                  primary: ShehnatDisplayValue(
+                    strings.infoLoadedPostedAmount,
+                    usdFromCents(EquityHistorySelection(value).totalCents),
+                    numeric: true,
+                  ),
+                  metrics: [
+                    ShehnatDisplayValue(
+                      strings.infoLoadedDistributionCount,
+                      '${value.items.length}${value.nextCursor != null ? '+' : ''}',
                       numeric: true,
                     ),
-                    metrics: [
-                      ShehnatDisplayValue(
-                        strings.infoLoadedDistributionCount,
-                        '${value.items.length}${value.nextCursor != null ? '+' : ''}',
-                        numeric: true,
-                      ),
-                    ],
-                    metadata: [
-                      if (value.nextCursor != null)
-                        strings.equityDashboardPartial,
-                    ],
-                  ),
-                ],
-              ],
-            ],
-          );
-        },
+                  ],
+                  metadata: [
+                    if (value.nextCursor != null)
+                      strings.equityDashboardPartial,
+                  ],
+                ),
+              },
+            ),
+          ),
+          ScreenButton(
+            label: strings.equityPostedDistributions,
+            illustration: ShehnatArt.documents,
+            onPressed: () => context.push('/profile/equity/treasury'),
+          ),
+        ],
       ),
     );
   }
+}
+
+class _DashboardSection extends StatelessWidget {
+  const _DashboardSection({
+    required this.busy,
+    required this.error,
+    required this.child,
+  });
+  final bool busy;
+  final String? error;
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      if (busy) const InvestorLoading(),
+      if (error != null)
+        InvestorNotice(message: error!, tone: ShehnatCalloutTone.error),
+      ?child,
+      const SizedBox(height: ShehnatSpace.space1),
+    ],
+  );
 }
 
 class _CapitalState {
@@ -336,7 +436,13 @@ class _CapitalCubit extends Cubit<_CapitalState> {
     } catch (error) {
       if (!_retired && !isClosed && current() && gen == _generation) {
         // Fail closed: no stale protected data is kept after a failed request.
-        emit(const _CapitalState(error: 'capital_unavailable'));
+        emit(
+          _CapitalState(
+            error: _refused(error)
+                ? const InvestorStrings().equityNoAccess
+                : const InvestorStrings().equityCapitalFailed,
+          ),
+        );
         if (error is ApiException && error.status == 403) onForbidden();
       }
     }
@@ -356,11 +462,10 @@ class EquityCapitalPage extends StatelessWidget {
     if (!access.state.canAccessEquity ||
         session is! AuthAuthenticated ||
         !auth.isCurrentSession(session.account)) {
-      return ScaffoldPage(
+      return _NoEquityAccess(
         screenId: 'EQ-04',
         illustration: ShehnatArt.bank,
         title: strings.equityCapitalTitle,
-        purpose: strings.equityAccessRequired,
       );
     }
     final api = context.watch<InvestorApi>();
@@ -382,10 +487,10 @@ class EquityCapitalPage extends StatelessWidget {
           purpose: strings.equityCapitalPurpose,
           layout: InvestorPageLayout.detail,
           children: [
-            if (state.busy) const LinearProgressIndicator(),
+            if (state.busy) const InvestorLoading(),
             if (state.error != null)
               InvestorNotice(
-                message: strings.equityCapitalFailed,
+                message: state.error!,
                 tone: ShehnatCalloutTone.error,
               ),
             if (state.value != null) ...[
@@ -396,8 +501,17 @@ class EquityCapitalPage extends StatelessWidget {
                   usdFromCents(state.value!.balanceCents),
                   numeric: true,
                 ),
+                metadata: [strings.equityRecordScope],
               ),
-              if (state.value!.items.isEmpty)
+              const SizedBox(height: ShehnatSpace.space1),
+              // An empty list never explains away a recorded balance.
+              if (state.value!.items.isEmpty &&
+                  state.value!.balanceCents != '0')
+                InvestorNotice(
+                  message: strings.equityCapitalEntriesMissing,
+                  tone: ShehnatCalloutTone.attention,
+                )
+              else if (state.value!.items.isEmpty)
                 ShehnatEmptyState(
                   title: strings.equityCapitalNone,
                   illustration: ShehnatArt.bank,
