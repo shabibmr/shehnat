@@ -234,7 +234,7 @@ Frozen 24 December 2026. The owner approved the gallery at `a1072294`. Every ite
 | `production/packages/shehnat_ui/lib` | `7bfa02404dd6843a4e3e3e80a49cf0abc5e4a9e6` |
 | `production/investor/lib/widgets` | `b01a59e7b1a8765966cf10cc23161cf04f096fe6` |
 
-The hosted contrast failures on the gallery's text fields ([run 51517975136](https://github.com/shabibmr/shehnat/actions/runs/51517975136)) remain open.
+The hosted contrast failures were the pixel sampler reading outlines and soft letter edges, not low-contrast text. The gallery test now judges text fields (`00aa39c9`) and flagged text (`4f930e23`) by their real colours. **Not confirmed on the hosted runner:** the last completed run ([51542351561](https://github.com/shabibmr/shehnat/actions/runs/51542351561), before `4f930e23`) failed, and the run on `4f930e23` was cancelled at the owner's request.
 
 **Recount at `97b8cd2f`:** 194 Investor and 35 `shehnat_ui` Dart files, 115 public widget classes, the same set as the audit below. The one new file, `read_errors.dart`, has no widget.
 
