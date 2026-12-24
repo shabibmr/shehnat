@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'account_strings.dart';
 import 'common_strings.dart';
 import 'demo_strings.dart';
+import 'help_strings.dart';
 import 'explore_strings.dart';
 import 'home_strings.dart';
 import 'investment_strings.dart';
@@ -19,7 +20,8 @@ class InvestorStrings
         AccountStrings,
         InvestmentStrings,
         WalletStrings,
-        DemoStrings {
+        DemoStrings,
+        HelpStrings {
   const InvestorStrings();
   static InvestorStrings of(BuildContext context) =>
       Localizations.of<InvestorStrings>(context, InvestorStrings) ??

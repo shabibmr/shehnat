@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/widgets/term_help.dart';
 import 'package:shehnat_investor/features/portfolio/presentation/holding_settlement.dart';
 import 'package:shehnat_investor/widgets/investor_hero_art.dart';
 import 'package:shehnat_investor/widgets/kyc_required.dart';
@@ -121,11 +122,19 @@ class InvestmentDetailPage extends StatelessWidget {
                     ),
                   ),
                 ),
+                TermHelp(
+                  title: InvestorStrings.of(c).helpRealisedTitle,
+                  body: InvestorStrings.of(c).helpRealisedBody,
+                ),
                 sectionGap,
                 _HoldingStage(
                   listingId: listingId,
                   versionId: h.versionId,
                   stage: h.stage,
+                ),
+                TermHelp(
+                  title: InvestorStrings.of(c).helpShipmentTitle,
+                  body: InvestorStrings.of(c).helpShipmentBody,
                 ),
                 sectionGap,
                 ShipmentQuantitiesPanel(
