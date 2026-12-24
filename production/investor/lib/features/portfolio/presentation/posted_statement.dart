@@ -15,6 +15,7 @@ class PostedSettlementView extends StatelessWidget {
     required this.summary,
     required this.returns,
     this.showHistory = false,
+    this.showProfitLoss = true,
     this.onOpen,
     this.onOpenHolding,
   });
@@ -22,6 +23,7 @@ class PostedSettlementView extends StatelessWidget {
   final PostedReturnsSummary summary;
   final PostedReturns returns;
   final bool showHistory;
+  final bool showProfitLoss;
   final VoidCallback? onOpen;
   final void Function(String listingId, String? versionId)? onOpenHolding;
 
@@ -66,7 +68,8 @@ class PostedSettlementView extends StatelessWidget {
                       usdFromCents(summary.capitalCents),
                       numeric: true,
                     ),
-                    ShehnatDisplayValue(
+                    if (showProfitLoss)
+                      ShehnatDisplayValue(
                       copy.infoPostedProfitLoss,
                       usdFromCents(summary.profitLossCents),
                       numeric: true,

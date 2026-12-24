@@ -60,13 +60,38 @@ class AdaptiveInvestorShell extends StatelessWidget {
     return true;
   }
 
+  KeyEventResult _selectWithKeyboard(KeyEvent event, {required bool rail, required bool rtl}) {
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    final int next;
+    if (key == LogicalKeyboardKey.home) {
+      next = 0;
+    } else if (key == LogicalKeyboardKey.end) {
+      next = labels.length - 1;
+    } else if (rail && key == LogicalKeyboardKey.arrowDown) {
+      next = (selectedIndex + 1) % labels.length;
+    } else if (rail && key == LogicalKeyboardKey.arrowUp) {
+      next = (selectedIndex - 1 + labels.length) % labels.length;
+    } else if (!rail && key == LogicalKeyboardKey.arrowRight) {
+      next = (selectedIndex + (rtl ? -1 : 1)) % labels.length;
+    } else if (!rail && key == LogicalKeyboardKey.arrowLeft) {
+      next = (selectedIndex + (rtl ? 1 : -1)) % labels.length;
+    } else {
+      return KeyEventResult.ignored;
+    }
+    if (next != selectedIndex) onSelected(next);
+    return KeyEventResult.handled;
+  }
+
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final wide = constraints.maxWidth >= 840 && constraints.maxHeight >= 480;
-      final largeText = MediaQuery.textScalerOf(context).scale(14) >= 20; // tightened for 1.15x enlarged compact labels (IR-03.07)
+      final largeText = MediaQuery.textScalerOf(context).scale(14) >= 25;
+      final enlargedPhone = constraints.maxWidth <= 430 &&
+          MediaQuery.textScalerOf(context).scale(12) > 12.01;
       final showLabels =
-          !largeText &&
+          !largeText && !enlargedPhone &&
           constraints.maxWidth >= 390 &&
           _compactLabelsFit(context, constraints.maxWidth);
       final tokens = ShehnatTokens.of(context);
@@ -81,8 +106,13 @@ class AdaptiveInvestorShell extends StatelessWidget {
                   ? Semantics(
                       container: true,
                       label: InvestorStrings.of(context).navigation,
-                      child: SafeArea(
-                        child: NavigationRail(
+                      child: Focus(
+                        key: const Key('investor-rail-keyboard'),
+                        onKeyEvent: (_, event) => _selectWithKeyboard(
+                          event, rail: true, rtl: false,
+                        ),
+                        child: SafeArea(
+                          child: NavigationRail(
                           backgroundColor: tokens.surface,
                           indicatorColor: tokens.surfaceSubtle,
                           selectedIndex: selectedIndex,
@@ -118,6 +148,7 @@ class AdaptiveInvestorShell extends StatelessWidget {
                                 label: Text(labels[i]),
                               ),
                           ],
+                          ),
                         ),
                       ),
                     )
@@ -139,25 +170,11 @@ class AdaptiveInvestorShell extends StatelessWidget {
                 label: InvestorStrings.of(context).navigation,
                 child: Focus(
                   key: const Key('investor-compact-keyboard'),
-                  onKeyEvent: (node, event) {
-                    if (event is! KeyDownEvent) return KeyEventResult.ignored;
-                    final rtl = Directionality.of(context) == TextDirection.rtl;
-                    final key = event.logicalKey;
-                    final int next;
-                    if (key == LogicalKeyboardKey.arrowRight) {
-                      next = (selectedIndex + (rtl ? -1 : 1)) % labels.length;
-                    } else if (key == LogicalKeyboardKey.arrowLeft) {
-                      next = (selectedIndex + (rtl ? 1 : -1)) % labels.length;
-                    } else if (key == LogicalKeyboardKey.home) {
-                      next = 0;
-                    } else if (key == LogicalKeyboardKey.end) {
-                      next = labels.length - 1;
-                    } else {
-                      return KeyEventResult.ignored;
-                    }
-                    onSelected(next);
-                    return KeyEventResult.handled;
-                  },
+                  onKeyEvent: (_, event) => _selectWithKeyboard(
+                    event,
+                    rail: false,
+                    rtl: Directionality.of(context) == TextDirection.rtl,
+                  ),
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       border: Border(top: BorderSide(color: tokens.line)),

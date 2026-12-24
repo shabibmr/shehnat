@@ -17,7 +17,43 @@ final class _ActivitySourceCubit extends Cubit<AccountEventKind?> {
 }
 
 class AccountActivityPanel extends StatelessWidget {
-  const AccountActivityPanel({super.key});
+  const AccountActivityPanel({
+    super.key,
+    this.compact = false,
+    this.hideAmounts = false,
+  });
+
+  final bool compact;
+  final bool hideAmounts;
+
+  Widget _recent(BuildContext context, List<AccountEvent> events) {
+    final copy = InvestorStrings.of(context);
+    // The activity reader validates descending timestamp order.
+    final ordered = events;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (ordered.isEmpty) ShehnatEmptyState(title: copy.emptyActivity),
+        for (final event in ordered.take(3))
+          ListTile(
+            key: ValueKey('home-activity-${event.kind.name}-${event.id}'),
+            contentPadding: EdgeInsets.zero,
+            title: Text(copy.activityLabel(event.kind)),
+            subtitle: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(formatInstant(context, event.occurredAt)),
+                if (!hideAmounts && event.amountCents != null)
+                  Text(usdFromCents(event.amountCents!)),
+              ],
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.go(event.kind == AccountEventKind.inbox
+                ? '/profile/notifications' : '/wallet'),
+          ),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -33,8 +69,9 @@ class AccountActivityPanel extends StatelessWidget {
         child: InvestorReadView(
           quietForKyc: true,
           bloc: scope.activity,
-          builder: (events) =>
-              BlocBuilder<_ActivitySourceCubit, AccountEventKind?>(
+          builder: (events) => compact
+              ? _recent(context, events)
+              : BlocBuilder<_ActivitySourceCubit, AccountEventKind?>(
                 builder: (context, source) {
                   final visible = events
                       .where((event) => source == null || event.kind == source)

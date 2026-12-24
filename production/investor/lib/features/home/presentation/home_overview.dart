@@ -86,7 +86,17 @@ HomeAction chooseHomeAction({
 
 
 class _HomeWalletOverviewState extends State<HomeWalletOverview> {
-  bool hidden = false;
+  bool _localHidden = false;
+  bool get hidden => widget.hideAmounts ?? _localHidden;
+
+  void _togglePrivacy() {
+    final next = !hidden;
+    if (widget.onPrivacyChanged case final change?) {
+      change(next);
+    } else {
+      setState(() => _localHidden = next);
+    }
+  }
   @override
   Widget build(BuildContext context) {
     final copy = InvestorStrings.of(context);
@@ -204,7 +214,7 @@ class _HomeWalletOverviewState extends State<HomeWalletOverview> {
                               ? Icons.visibility_outlined
                               : Icons.visibility_off_outlined,
                         ),
-                        onPressed: () => setState(() => hidden = !hidden),
+                        onPressed: _togglePrivacy,
                       ),
                     ],
                   ),
@@ -346,7 +356,9 @@ class _HomeWalletOverviewState extends State<HomeWalletOverview> {
             (portfolio == null || portfolio.hasMore
                 ? '—'
                 : '${portfolio.items.where((h) => h.status == status).length}');
-        return ShehnatMetricGroup(
+        return BlocBuilder<ReadBloc<PostedReturnsSummary>, ReadState<PostedReturnsSummary>>(
+          bloc: context.read<FinancialScope>().postedReturnsSummary,
+          builder: (context, returns) => ShehnatMetricGroup(
           minimumCellWidth: 76,
           maxColumns: 3,
           centered: true,
@@ -356,6 +368,13 @@ class _HomeWalletOverviewState extends State<HomeWalletOverview> {
                   ? copy.homeHoldingsPartial
                   : copy.homeHoldings,
               held == null ? '—' : usdFromCents('$held'),
+              numeric: true,
+            ),
+            ShehnatDisplayValue(
+              copy.infoPostedProfitLoss,
+              returns is ReadReady<PostedReturnsSummary>
+                  ? usdFromCents(returns.value.profitLossCents)
+                  : '—',
               numeric: true,
             ),
             ShehnatDisplayValue(
@@ -381,6 +400,7 @@ class _HomeWalletOverviewState extends State<HomeWalletOverview> {
                 numeric: true,
               ),
           ],
+          ),
         );
       },
     );

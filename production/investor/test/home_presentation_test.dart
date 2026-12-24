@@ -41,7 +41,7 @@ void main(){
     expect(fixture.postedKeys, isEmpty);
     expect(tester.takeException(), isNull);
   });
-  testWidgets('wallet privacy removes exact amounts from the Home wallet panel only',(tester)async{
+  testWidgets('wallet privacy removes account amounts across Home',(tester)async{
     final fixture=InvestorFixture();
     final router=await start(tester,fixture);
     final panel=find.byType(HomeWalletOverview);
@@ -54,6 +54,8 @@ void main(){
     expect(find.descendant(of:panel,matching:find.byType(ShehnatMetricGroup)),findsNothing);
     expect(find.descendant(of:panel,matching:find.text(r'$1,000.00')),findsNothing);
     expect(find.byKey(const Key('home-wallet-hidden')),findsOneWidget);
+    expect(find.text('Recorded contributions'), findsNothing);
+    expect(find.text('Posted profit / loss'), findsNothing);
     await tester.tap(toggle);
     await tester.pumpAndSettle();
     expect(find.descendant(of:panel,matching:find.text(r'$1,000.00')),findsOneWidget);

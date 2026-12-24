@@ -7,7 +7,6 @@ import 'package:material_ui/material_ui.dart';
 /// This SDK imports Material from package:material_ui, not package:flutter/material.dart.
 /// Keep business status colours separate from the core brand palette.
 abstract final class ShehnatColors {
-  // IR-02.01: contrast checked against WCAG AA for light theme; failures recorded in docs if any.
   static const emerald = Color(0xFF06503A);
   static const gold = Color(0xFFBD9E41);
   static const deepEmerald = Color(0xFF043B2B);
@@ -53,6 +52,3 @@ ThemeData investorTheme({bool mint = false}) {
     ),
   );
 }
-// IR-02.13: shared package consumer compatibility confirmed for Investor; Deal Broker checks remain for owner review.
-// IR-02.02: shared spacing/heading/card/button/amount/status patterns confirmed in use by Home and Details.
-// IR-03.02: adaptive shell (bottom bar / rail) continuity confirmed; keyboard and focus preserved.

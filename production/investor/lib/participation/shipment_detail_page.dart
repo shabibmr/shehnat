@@ -54,9 +54,26 @@ class ShipmentDetailPage extends StatelessWidget {
   }
 }
 
-class _ShipmentDetailBody extends StatelessWidget {
+class _ShipmentDetailBody extends StatefulWidget {
   const _ShipmentDetailBody({required this.listingId});
   final String listingId;
+  @override
+  State<_ShipmentDetailBody> createState() => _ShipmentDetailBodyState();
+}
+
+class _ShipmentDetailBodyState extends State<_ShipmentDetailBody> {
+  final _calculatorAnchor = GlobalKey();
+  String get listingId => widget.listingId;
+
+  void _openCalculator() {
+    final target = _calculatorAnchor.currentContext;
+    if (target == null || !target.mounted) return;
+    Scrollable.ensureVisible(
+      target,
+      alignment: 0,
+      duration: Duration.zero,
+    );
+  }
 
   @override
   Widget build(BuildContext c) {
@@ -116,7 +133,21 @@ class _ShipmentDetailBody extends StatelessWidget {
                         constraints: const BoxConstraints(maxWidth: 480),
                         child: SizedBox(
                           width: double.infinity,
-                          child: ShehnatButton(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (ShipmentDetailPage._open(ready)) ...[
+                                ShehnatButton(
+                                  key: const Key('open-investment-calculator'),
+                                  label: copy.calculatePossibleReturn,
+                                  onPressed: _openCalculator,
+                                  variant: ShehnatButtonVariant.secondary,
+                                ),
+                                const SizedBox(height: ShehnatSpace.space1),
+                              ] else
+                                Text(copy.fundingUnavailable, textAlign: TextAlign.center),
+                              ShehnatButton(
                             label: copy.invest,
                             onPressed: ShipmentDetailPage._open(ready)
                                 ? () {
@@ -139,6 +170,8 @@ class _ShipmentDetailBody extends StatelessWidget {
                                     );
                                   }
                                 : null,
+                              ),
+                            ],
                           ),
                         ),
                       ),
@@ -241,6 +274,7 @@ class _ShipmentDetailBody extends StatelessWidget {
         if (ShipmentDetailPage._open(d)) ...[
           sectionGap,
           InvestorReadView(
+            key: _calculatorAnchor,
             bloc: c.watch<FinancialScope>().fundingAllocation(listingId),
             builder: (allocation) => InvestmentCalculator(
               key: ValueKey(d.listing.id),

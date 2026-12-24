@@ -1,6 +1,7 @@
 import 'package:shehnat_investor/widgets/card_quantities.dart';
 import 'package:shehnat_investor/widgets/opportunity_card.dart';
-import 'package:shehnat_investor/widgets/investor_art_panel.dart';
+import 'package:shehnat_investor/features/activity/presentation/account_activity_panel.dart';
+import 'package:shehnat_investor/models/records.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/l10n/information_strings.dart';
 import 'package:shehnat_investor/features/access/presentation/bloc/access_bloc.dart';
@@ -9,7 +10,6 @@ import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_b
 import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_state.dart';
 
 
-import 'package:shehnat_investor/features/activity/domain/account_event.dart';
 import 'package:shehnat_investor/l10n/instant_format.dart';
 import 'package:shehnat_investor/features/home/presentation/home_overview.dart';
 
@@ -37,8 +37,16 @@ import 'data.dart'
         PortfolioData;
 import 'journey_page.dart';
 
-class HomePage extends StatelessWidget {
+class HomePage extends StatefulWidget {
   const HomePage({super.key});
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  FinancialScope? _privacyScope;
+  bool _hideAmounts = false;
+
   @override
   Widget build(BuildContext c) {
     final auth = c.watch<AuthBloc>();
@@ -49,6 +57,10 @@ class HomePage extends StatelessWidget {
     }
     final scope = c.watch<FinancialScope>();
     if (scope.isClosed) return const SizedBox.shrink();
+    if (!identical(_privacyScope, scope)) {
+      _privacyScope = scope;
+      _hideAmounts = false;
+    }
     final access = c.watch<AccessBloc>().state;
     final knownUnverified =
         access is AccessReady &&
@@ -77,7 +89,14 @@ class HomePage extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          HomeWalletOverview(key: ObjectKey(scope)),
+          HomeWalletOverview(
+            key: ObjectKey(scope),
+            hideAmounts: _hideAmounts,
+            onPrivacyChanged: (hidden) {
+              if (scope.isClosed || !identical(_privacyScope, scope)) return;
+              setState(() => _hideAmounts = hidden);
+            },
+          ),
           sectionGap,
           if (c.read<DemoEntry?>() case final entry?
               when entry.showOnHome(knownUnverified: knownUnverified)) ...[
@@ -126,12 +145,13 @@ class HomePage extends StatelessWidget {
                       minimumCellWidth: 120,
                       maxColumns: 2,
                       items: [
-                        ShehnatDisplayValue(
+                        if (!_hideAmounts)
+                          ShehnatDisplayValue(
                           copy.infoContributions,
                           usdFromCents(gross),
                           numeric: true,
                         ),
-                        if (refunds != '0')
+                        if (!_hideAmounts && refunds != '0')
                           ShehnatDisplayValue(
                             copy.recordedRefunds,
                             usdFromCents(refunds),
@@ -174,11 +194,10 @@ class HomePage extends StatelessWidget {
                                 subtitle: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    if (holding.dealAmountCents
-                                        case final amount?)
+                                    if (!_hideAmounts && holding.dealAmountCents != null)
                                       Text(
                                         copy.dealAmountUsd(
-                                          usdAmountFromCents(amount),
+                                          usdAmountFromCents(holding.dealAmountCents!),
                                         ),
                                       ),
                                     CardQuantities([
@@ -267,9 +286,24 @@ class HomePage extends StatelessWidget {
             variant: ShehnatButtonVariant.secondary,
           ),
           sectionGap,
-          const HomePostedOverview(),
+          if (_hideAmounts)
+            InvestorCompactPanel(
+              title: InvestorStrings.of(c).postedStatementTitle,
+              child: ShehnatButton(
+                label: InvestorStrings.of(c).viewPostedSettlements,
+                onPressed: () => c.go('/portfolio?statement=posted'),
+                variant: ShehnatButtonVariant.secondary,
+              ),
+            )
+          else
+            BlocBuilder<ReadBloc<WalletSnapshot>, ReadState<WalletSnapshot>>(
+              bloc: scope.wallet,
+              builder: (context, wallet) => HomePostedOverview(
+                showProfitLoss: wallet is! ReadReady<WalletSnapshot>,
+              ),
+            ),
           sectionGap,
-          const _HomeLatestNotice(),
+          AccountActivityPanel(compact: true, hideAmounts: _hideAmounts),
         ],
       ),
     );
@@ -303,46 +337,6 @@ class _StageDots extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _HomeLatestNotice extends StatelessWidget {
-  const _HomeLatestNotice();
-  @override
-  Widget build(BuildContext context) {
-    final copy = InvestorStrings.of(context);
-    return BlocBuilder<
-      ReadBloc<List<AccountEvent>>,
-      ReadState<List<AccountEvent>>
-    >(
-      bloc: context.watch<FinancialScope>().activity,
-      builder: (context, state) {
-        if (state is! ReadReady<List<AccountEvent>>) {
-          return const SizedBox.shrink();
-        }
-        final notices = state.value.where(
-          (e) => e.kind == AccountEventKind.inbox,
-        );
-        if (notices.isEmpty) return const SizedBox.shrink();
-        return Padding(
-          padding: const EdgeInsets.only(bottom: ShehnatSpace.space2),
-          child: InvestorArtPanel(
-            title: copy.homeLatestNotice,
-            illustration: ShehnatArt.notification,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(formatInstant(context, notices.first.occurredAt)),
-                TextButton(
-                  onPressed: () => context.go('/profile/notifications'),
-                  child: Text(copy.homeOpenLatestNotice),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
     );
   }
 }

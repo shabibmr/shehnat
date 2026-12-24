@@ -15,8 +15,8 @@ mixin HomeStrings {
   String get homeExploreFirst => 'Browse available shipments';
   String get homeFirstInvestmentHint =>
       'Compare approved trade terms and capital risk before participating.';
-  String get homePrivacyHide => 'Hide wallet balance and holds';
-  String get homePrivacyShow => 'Show wallet balance and holds';
+  String get homePrivacyHide => 'Hide my Home amounts';
+  String get homePrivacyShow => 'Show my Home amounts';
   String get homeWalletHidden => 'Balance hidden.';
   String get homeWalletOpen => 'Open wallet';
   String get homeFundsUnavailable =>

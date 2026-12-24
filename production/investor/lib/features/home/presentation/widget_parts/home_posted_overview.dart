@@ -3,7 +3,8 @@ part of '../home_overview.dart';
 /// Keep independently validated summary amounts when history is unavailable.
 /// Once history is ready, reuse the existing authoritative agreement widget.
 class HomePostedOverview extends StatelessWidget {
-  const HomePostedOverview({super.key});
+  const HomePostedOverview({super.key, this.showProfitLoss = true});
+  final bool showProfitLoss;
   @override
   Widget build(BuildContext context) {
     final copy = InvestorStrings.of(context);
@@ -22,6 +23,7 @@ class HomePostedOverview extends StatelessWidget {
                   builder: (returns) => PostedSettlementView(
                     summary: summary,
                     returns: returns,
+                    showProfitLoss: showProfitLoss,
                     onOpen: () => context.go('/portfolio?statement=posted'),
                   ),
                 );
@@ -54,7 +56,8 @@ class HomePostedOverview extends StatelessWidget {
                             usdFromCents(summary.capitalCents),
                             numeric: true,
                           ),
-                          ShehnatDisplayValue(
+                          if (showProfitLoss)
+                            ShehnatDisplayValue(
                             copy.infoPostedProfitLoss,
                             usdFromCents(summary.profitLossCents),
                             numeric: true,

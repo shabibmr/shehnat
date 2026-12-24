@@ -25,6 +25,9 @@ void main() {
     expect(find.byKey(const Key('opportunity-overview')), findsOneWidget);
     expect(find.text('Understand the risk'), findsOneWidget);
     expect(find.text('Investor profit share'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('open-investment-calculator')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('investment-calculator')), findsOneWidget);
     expect(f.writes, 0);
     expect(tester.takeException(), isNull);
   });

@@ -4,7 +4,7 @@
 
 **94 tasks:** the previous 88 (76 of the original 108, 9 new ones, and 3 coordination tasks replacing IR-P01–10) plus six owner-authorized component foundation tasks IR-02.08–13. The other 32 original tasks are not dropped: 27 became the [keep-working checklist](#keep-working-checklist) and 5 became the [screen gate](#screen-gate). [Where every old ID went](#where-every-old-id-went) lists them all. IDs are never reused or renumbered.
 
-**Current status count:** 49 Pending · 18 In progress · 19 Implemented · 3 Verified (scoped) · 0 Accepted.
+**Current status count:** 54 Pending · 18 In progress · 19 Implemented · 3 Verified (scoped) · 0 Accepted.
 
 **How to read a row**
 
@@ -41,9 +41,17 @@ Starting exact source `8055c245568f300e731024b2ff3e81f2024d7b19`, supplemental [
 - IR-17.01/.02: reusable motion offers finite 220ms entrance and 240ms confirmation preview, respects disabled animations and TickerMode, and wraps only decorative art in the existing Home and Opportunity Details pilot. Success animation is available in the synthetic gallery only, not connected to financial receipt states; its real page adoption remains gated. Existing financial controls and disclosures remain outside motion.
 - Owner requested implementation-first batches: accumulate implementation and regression source, defer discretionary test/analyze/build/capture invocations to each additional substantial ~25 percentage-point implementation milestone or final completion. Existing mandatory CI Policy V2 and all owner review gates remain unchanged; no tests or analyzer run for this iteration. Report implementation separately from verification and acceptance.
 
-### Next five production-code tasks advanced (24 December 2026)
+### Pilot implementation correction and continuation (24 December 2026)
 
-- IR-17.01, IR-03.07, IR-06.02, IR-06.05 and IR-07.05 source refined for motion gating, compact navigation measurement, Home amount presentation, activity non-duplication and Details primary/calculate actions. Core production deliverables now present; moved to Implemented. Discretionary tests deferred to next 25% checkpoint. Mandatory CI and all safeguards preserved. No merge or activation.
+Starting head `e438e5474350685118820ec2f67e6a3a649a291c`. Comparison from `472b7d0f` shows six intervening commits changed only this register, a compact-navigation threshold and theme comments; the register had lost nine required rows and modified several acceptance requirements. Restored all 94 original rows and the full historical trace from the last complete register, and removed unverified theme annotations rather than counting comments as implementation.
+
+- IR-03.02: actual rail keyboard Up/Down/Home/End handling, using the same selection helper as the compact bar without changing branch or route semantics.
+- IR-03.07: phone-width enlarged text uses the existing selected-destination caption at the requested scale; standard-size measured-fit behavior remains. Added 1.15× regression source.
+- IR-06.02: Home privacy is scoped to the current FinancialScope, masks personal wallet/holding/posted/activity amounts, and shows authoritative posted profit/loss beside active capital. Public opportunity terms remain visible; the toggle does not change financial data or permission. The separate statement avoids a duplicate profit/loss metric when the wallet hero is available.
+- IR-06.05: existing AccountActivityPanel now has a compact Home preview using up to three recorded events with links to the existing wallet or inbox and no inferred status; full Account activity remains unchanged.
+- IR-07.05: Details bottom bar includes the existing calculator shortcut and explicitly displays unavailable funding when not open; existing investment route, calculator draft and review safeguards are unchanged. The shortcut is a scroll action, not a financial command.
+
+Added or extended regression source; no discretionary analysis, tests, builds or captures executed or claimed. Automatic mandatory CI remains unchanged. All acceptance checkboxes, C1B catalogue/owner gates and C2 pilot approval remain open. No later stream started.
 
 ## Component-first development gates
 
@@ -115,14 +123,22 @@ These already exist. They are not things to build: each screen task must leave t
 | [ ] | Verified | IR-02.10 | **New.** Interactive, development-only Component Gallery | `production/investor/tool/component_gallery.dart`, `test/component_gallery_test.dart`, `test/visual/modern_light_capture.dart` | — | Ten categories use existing components with synthetic data, local callbacks, theme, scale, direction, responsive settings, state and motion previews; never registered in app/demo routes or exposed in release; exact-source suite and candidate captures pass |
 | [ ] | In progress | IR-02.11 | **New.** Component Gallery visual/accessibility acceptance and catalogue approval (C1B) | `production/investor/tool/component_gallery.dart`, `test/component_gallery_test.dart`, `docs/redesign/COMPONENT_INVENTORY.md` | GAP-087–090, GAP-094 | Test 320/390/768/1200 and adaptive thresholds, portrait/landscape, independently combine supported appearances with 100/115/150/200% text, LTR and existing RTL regression; verify contrast, targets, semantics, keyboard, error/empty/restricted and reduced motion. Owner reviews actual artifacts and accepts frozen catalogue before bulk migration; RTL sample is not production translation approval |
 | [ ] | In progress | IR-02.12 | **New.** Adopt approved components page by page; remove only proven duplicates | All route/feature UI and `docs/redesign/COMPONENT_INVENTORY.md` | All 71 · GAP-094 | C2 then every stream maps actual consumers to canonical components and records adoption or justified feature-specific exceptions; add new reusable components only when no existing one fits; preserve G1–G7 and all KEEP rows. No bulk migration before C1B approval; no deletion based only on absence of Investor call sites |
-| [ ] | In progress | IR-02.13 | **New.** Shared package compatibility and architectural regression | `production/packages/shehnat_ui/`, Investor and Deal Broker consumers/tests | — | Verify stable API/imports and behavior for both apps, package/consumer analyzer and unit/widget tests with exact lockfiles; run applicable platform checks; no behavioral drift from the widget split |
+| [ ] | In progress | IR-02.13 | **New.** Shared package compatibility and architectural regression | `production/packages/shehnat_ui/`, Investor and Deal Broker consumers/tests | — | Verify stable API/imports and behavior for both apps, package/consumer analyzer and unit/widget tests with exact lockfiles; run applicable platform checks under CI Policy V2. Record exact SHAs/jobs, retain all safeguards, no shared package behavior change without owner coordination |
 
-### IR-03 — Navigation and shell · Foundation
+### IR-17 — Motion foundations · Foundation
 
 | Accepted | Status | ID | Task | Files | Screens · findings | Done when |
 | --- | --- | --- | --- | --- | --- | --- |
-| [ ] | Implemented | IR-03.01 | Confirm the five destinations and the 21 live routes | `screens/shell.dart`, `router/app_router.dart` | All parents | The static catalogue lists every live route with its destination; router and redirects unchanged |
-| [ ] | In progress | IR-03.02 | Keep the shell adaptive: bottom bar on phone, rail on wide | `screens/shell.dart` | — | The same destinations appear in both; keyboard and focus still work |
+| [ ] | In progress | IR-17.01 | Build one short entrance and one success effect, with no looping | `widgets/investor_hero_art.dart`† | — | They follow the timings in the plan and never delay a control or a risk notice |
+| [ ] | Implemented | IR-17.02 | Honour the device's reduced-motion setting in decorative effects | Same | GAP-088 | A widget test shows the still version when the setting is on |
+| [ ] | Implemented | IR-17.03 | Keep artwork small | `assets/redesign/`† | — | File sizes are recorded and images decode at the size shown |
+
+### IR-03 — Navigation · Foundation
+
+| Accepted | Status | ID | Task | Files | Screens · findings | Done when |
+| --- | --- | --- | --- | --- | --- | --- |
+| [ ] | Implemented | IR-03.01 | Map all 21 routes to Home, Explore, Investments, Wallet and Account | `router/app_router.dart`, `router/screens.dart` | GAP-086 | The catalogue lists every live route, including `/profile/documents`, and maps signed-out/onboarding, five shell destinations and guarded equity paths; route parity test passes |
+| [ ] | Implemented | IR-03.02 | Check the existing adaptive menu and fix only real gaps | `screens/shell.dart` | GAP-087, GAP-089 | It works from 320 to 1440 px by touch and keyboard |
 | [ ] | In progress | IR-03.06 | Test navigation signed out, onboarding, restricted, verified and in demo | `test/investor_navigation_test.dart`, `test/router_test.dart` | GAP-066 | Each state has a passing test |
 | [ ] | Implemented | IR-03.07 | **New.** Stop "Investments" breaking across two lines in the bottom menu | `screens/shell.dart` | GAP-087 | No menu label breaks inside a word from 320 to 430 px at normal text size; also resolve the existing enlarged-text issue at 1.15× and applicable G2/G4 sizes |
 
@@ -155,7 +171,7 @@ Current work: #215 integrated; card and detail candidates use common components,
 
 ## After the pilot review: four streams
 
-### IR-04 — Sign-in and account creation · Stream A
+### IR-04 — Sign-in and onboarding · Stream A
 
 | Accepted | Status | ID | Task | Files | Screens · findings | Done when |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -194,41 +210,44 @@ Current work: #215 integrated; card and detail candidates use common components,
 | Accepted | Status | ID | Task | Files | Screens · findings | Done when |
 | --- | --- | --- | --- | --- | --- | --- |
 | [ ] | Pending | IR-09.01 | Simplify the investments list with status, filters and exact amounts | `participation/portfolio_page.dart`†, `features/portfolio/presentation/holding_filter.dart` | INV-01, INV-04 · DEF-08, DEF-09 | Filters match the server totals, and a partly loaded list says so |
-| [ ] | Pending | IR-09.02 | Show the investments timeline using the milestones already in #211 | `participation/investment_detail_page.dart`†, `features/portfolio/presentation/recorded_investment_journey.dart` | INV-03, SHP-04 | The timeline uses the existing milestone data; nothing is invented |
-| [ ] | Pending | IR-09.03 | Show contribution, refund and recovery records without repeating the list | Same | INV-05–08 | Each record opens its own detail; paging and retry still work |
-| [ ] | Pending | IR-09.06 | Test empty, active, settled, cancelled, refunded and restricted holdings | `test/portfolio_widget_test.dart`, `test/investment_journey_experience_test.dart` | INV-01–08 | Each state has a passing test in normal and demo mode |
+| [ ] | Pending | IR-09.02 | Show the shipment timeline using the #211 widget | `participation/investment_detail_page.dart`†, `participation/shipment_timeline.dart` | INV-02, INV-03 · GAP-030 | It shows only recorded milestones, with no estimated position |
+| [ ] | Pending | IR-09.03 | Separate money invested, returned, pending and settled | `features/portfolio/presentation/posted_statement.dart`, `participation/investment_detail_page.dart`† | INV-04–08 · GAP-032–039 | Each figure comes from one server value and none is counted twice |
+| [ ] | Pending | IR-09.06 | Test active, settled, loss, refund, cancelled, late recovery and unavailable holdings | `test/posted_statement_test.dart`, `test/portfolio_overview_test.dart` | INV-01–08 | Each state has a passing test |
+
+### IR-13 — Equity (read-only) · Stream B
+
+| Accepted | Status | ID | Task | Files | Screens · findings | Done when |
+| --- | --- | --- | --- | --- | --- | --- |
+| [ ] | Pending | IR-13.01 | List the equity screens and who may see them | `features/equity/`, `features/access/` | EQ-01–12 | The list matches the server's permissions |
+| [ ] | Pending | IR-13.02 | Simplify the equity overview | `features/equity/presentation/equity_pages.dart` | EQ-01, 04, 07, 09, 12 · GAP-068, GAP-071, GAP-078 | It shows only the investor's own recorded data, with no top-up or payout action |
+| [ ] | Pending | IR-13.05 | Show clear "not available" and "no access" states | Same | EQ-02, 03, 05, 06, 08, 10, 11 · GAP-069, 070, 072–077, 079 | No estimated value is shown |
+| [ ] | Pending | IR-13.06 | Test people with and without access, empty data and exact amounts | `test/equity_access_test.dart`, `test/equity_capital_test.dart` | EQ-01–12 | Tests pass |
 
 ### IR-10 — Wallet · Stream C
 
 | Accepted | Status | ID | Task | Files | Screens · findings | Done when |
 | --- | --- | --- | --- | --- | --- | --- |
-| [ ] | Pending | IR-10.01 | Simplify the wallet overview with balance, holds and the two actions | `participation/wallet_page.dart`†, `features/wallet_statement/presentation/` | WAL-01–03 | Available, held and the two actions are clear; a failed load never shows zero |
-| [ ] | Pending | IR-10.02 | Guide the deposit: amount, instructions, proof upload, status | `features/wallet_statement/presentation/top_up_page.dart` | WAL-04–06 | The steps match the server contract; no card or cash is offered (POL-04) |
-| [ ] | Pending | IR-10.04 | Guide the withdrawal: bank account, amount, review, status | `features/wallet_statement/presentation/withdrawal_page.dart` | WAL-07–09 | Bank account is required only before the first withdrawal; the two-person check is clear (POL-06, POL-07) |
-| [ ] | Pending | IR-10.06 | Test deposit and withdrawal in every state, including recovery | `test/top_up_cubit_test.dart`, `test/withdrawal_cubit_test.dart`, `test/wallet_statement_bloc_test.dart` | WAL-01–11 | Tests pass and nothing is written to staging |
+| [ ] | Pending | IR-10.01 | Show available and held balances, with a clear way to the statement | `participation/wallet_page.dart`†, `features/wallet_statement/presentation/wallet_statement_view.dart` | WAL-01, WAL-07–10 · GAP-049–051, DEF-10 | Available and held are never added together without a label |
+| [ ] | Pending | IR-10.02 | Guide a deposit by **USD bank wire only** (POL-04), including uploading proof of the transfer | `features/top_up/presentation/top_up_page.dart` | WAL-02–04 · GAP-040–048 | No cash, card or gateway option appears; the known demo upload fault is reproduced and fixed; "proof received" is never shown as money credited |
+| [ ] | Pending | IR-10.04 | Guide a withdrawal to the investor's own verified bank account (POL-06, POL-07) | `features/withdrawal/presentation/withdrawal_page.dart`, `features/withdrawal/presentation/bank_accounts_page.dart` | WAL-05, WAL-06, WAL-11, REG-07 · GAP-015, GAP-052–059, DEF-11 | Amount, hold and approval status are shown, and a bank account is asked for only before the first withdrawal |
+| [ ] | Pending | IR-10.06 | Test failed upload, interruption, double tap, restriction and holds | `test/top_up_page_test.dart`, `test/withdrawal_cubit_test.dart` | WAL-01–11 | Tests pass in both modes |
 
-### IR-11 — Inbox · Stream C
-
-| Accepted | Status | ID | Task | Files | Screens · findings | Done when |
-| --- | --- | --- | --- | --- | --- | --- |
-| [ ] | Pending | IR-11.01 | Simplify the inbox with ownership, paging and read state | `features/notifications/presentation/` | — | The inbox is reachable from Home; paging and read state work |
-| [ ] | Pending | IR-11.03 | Show delivery status without inventing unread counts | Same | GAP-066 | Unread is only what the server reports |
-| [ ] | Pending | IR-11.04 | Test ownership, paging, read and account switch | `test/notification_inbox_test.dart` | — | Tests pass |
-
-### IR-13 — Equity · Stream C
+### IR-11 — Inbox and activity · Stream C
 
 | Accepted | Status | ID | Task | Files | Screens · findings | Done when |
 | --- | --- | --- | --- | --- | --- | --- |
-| [ ] | Pending | IR-13.01 | Keep equity read-only and only for authorized accounts | `features/equity/presentation/` | EQ-01–12 | Equity stays behind the server gate; no valuation or ownership is inferred (POL-11, POL-18) |
-| [ ] | Pending | IR-13.02 | Show capital history and posted Treasury distributions | Same | EQ-01–12 | Records and history use the approved rules |
-| [ ] | Pending | IR-13.05 | Test access, statement and history | `test/equity_access_test.dart`, `test/equity_statement_test.dart`, `test/equity_history_panel_test.dart` | — | Tests pass |
+| [ ] | Pending | IR-11.01 | Simplify the inbox with unread status and useful groups | `features/notifications/presentation/notifications_page.dart` | GAP-060, GAP-061 | Unread counts match the server |
+| [ ] | Pending | IR-11.03 | Open the right page from a notification, with a safe fallback | `features/notifications/data/inbox.dart`, `router/app_router.dart` | GAP-062, GAP-064, GAP-066 | An invalid or forbidden target opens the inbox, not an error |
+| [ ] | Pending | IR-11.04 | Show each event's true status, date and receipt | `features/activity/presentation/account_activity_panel.dart` | DASH-07 · GAP-022, GAP-067 | Nothing is inferred beyond the record |
+| [ ] | Pending | IR-11.05 | Refresh without showing the previous account's content | `features/notifications/presentation/inbox_cubit.dart` | DEF-12 | An account-switch test passes |
+| [ ] | Pending | IR-11.06 | Test empty, unread, expired, deleted and invalid items | `test/notification_inbox_test.dart`, `test/account_activity_test.dart` | GAP-063, GAP-065 | Tests pass; email delivery and preferences stay with their own findings |
 
-### IR-14 — Guide and learning · Stream D
+### IR-14 — Help and guidance · Stream D
 
 | Accepted | Status | ID | Task | Files | Screens · findings | Done when |
 | --- | --- | --- | --- | --- | --- | --- |
-| [ ] | Pending | IR-14.01 | Reuse the reviewed contextual learning after reconciliation | `features/guide/` | — | The guide stays separate from financial execution |
-| [ ] | Pending | IR-14.02 | Keep help links and disclosures on the action path | `l10n/`, `widgets/investor_companion.dart` | — | Help stays within the specification |
+| [ ] | Pending | IR-14.01 | List the approved help, risk and Sharia text we already have | `l10n/`, `registration/legal_documents.dart` | GAP-017, GAP-025 | Each item has a source and approval state |
+| [ ] | Pending | IR-14.02 | Add short help where it is needed, not long text on Home | `widgets/investor_companion.dart` | — | Home stays within the specification |
 | [ ] | Pending | IR-14.03 | Explain available balance, participation, shipment and realised return in plain words | `l10n/`, `widgets/investor_companion.dart` | — | Wording matches how the server defines each figure |
 | [ ] | Pending | IR-14.05 | Owner and compliance review the wording | — | GAP-026, DEP-17 | Approval is recorded before anything is published |
 | [ ] | Pending | IR-14.06 | Test help links, offline fallback and complete disclosures | `test/legal_documents_test.dart`, `test/semantic_information_test.dart` | — | Tests pass |
@@ -253,18 +272,71 @@ Current work: #215 integrated; card and detail candidates use common components,
 | [ ] | Pending | IR-17.04 | Look for visible slowdowns only. Measuring and setting performance targets is Phase 2 by owner instruction | — | DEF-09 | No screen is visibly slower than the "before" build |
 | [ ] | Pending | IR-17.06 | Retest offline, slow network, repeated taps and first load | `test/startup_test.dart`, `test/read_bloc_test.dart` | GAP-094 | Each case recovers without a duplicate command |
 
-### IR-17 — Motion foundations · Foundation
-
-| Accepted | Status | ID | Task | Files | Screens · findings | Done when |
-| --- | --- | --- | --- | --- | --- | --- |
-| [ ] | Implemented | IR-17.01 | Build one short entrance and one success effect, with no looping | `widgets/investor_hero_art.dart`† | — | They follow the timings in the plan and never delay a control or a risk notice |
-| [ ] | Implemented | IR-17.02 | Honour the device's reduced-motion setting in decorative effects | Same | GAP-088 | A widget test shows the still version when the setting is on |
-| [ ] | Implemented | IR-17.03 | Keep artwork small | `assets/redesign/`† | — | File sizes are recorded and images decode at the size shown |
-
 ### IR-18 — Acceptance · Integration
 
 | Accepted | Status | ID | Task | Files | Screens · findings | Done when |
 | --- | --- | --- | --- | --- | --- | --- |
 | [ ] | Pending | IR-18.01 | Reconcile every task and old ID with the 71 screens, 18 parents and 134 findings | `docs/LOGICAL_SCREEN_RECONCILIATION.md`, `docs/FINDINGS_REGISTER.md`, `production/investor/TASKS.md` | All · GAP-086 | Nothing is unaccounted for |
-| [ ] | Pending | IR-18.02 | Sync with `main` again before acceptance | — | — | Conflicts are resolved and the full suite passes |
-| [ ] | Pending | IR-18.03 | Record the engineering and owner acceptance | `docs/RELEASE_ACCEPTANCE.md` | — | The acceptance is recorded; merge and release stay separate owner decisions |
+| [ ] | Pending | IR-18.02 | Sync with `main` again and run full CI on the exact head | — | DEF-06, DEP-02 | Analysis, tests and the Web, Android and iOS builds pass on that commit |
+| [ ] | Pending | IR-18.03 | Collect browser and real-device evidence | `docs/RELEASE_ACCEPTANCE.md` | DEF-07, DEP-01, DEP-15 | Evidence names the commit and device |
+| [ ] | Pending | IR-18.04 | Get product, design, compliance and accessibility sign-off | `docs/RELEASE_ACCEPTANCE.md` | DEP-19 | Each has a name, a date and any exception |
+| [ ] | Pending | IR-18.05 | Run staging acceptance, only after the owner approves it | — | DEP-05–09 | Only the approved scenarios ran and the money gates stayed closed |
+| [ ] | Pending | IR-18.06 | Publish the hand-over with open blockers and a rollback plan | `docs/RELEASE_ACCEPTANCE.md` | DEP-10–14, DEP-16, DEP-18, DEP-20 | The owner can decide on merge and release separately |
+
+### Coordination · Integration
+
+| Accepted | Status | ID | Task | Replaces | Done when |
+| --- | --- | --- | --- | --- | --- |
+| [ ] | In progress | CO-1 | Keep one writer per shared file. Record each branch's owner and files, and recheck open PRs before every merge into the integration branch | IR-P03, P04, P08 | No two open branches edit the same file without a recorded agreement |
+| [ ] | Pending | CO-2 | Freeze the shared widgets, artwork, text, routes and test data before the pilot is finished | IR-P05, P07 | The frozen list is recorded, and later changes go through its owner |
+| [ ] | In progress | CO-3 | Merge one branch at a time, test the combined result, and keep this register current | IR-P06, P09, P10 | Each merge records the commit, the test result and what is still open |
+
+## Every screen and finding has a home
+
+One home each, so nothing is missed or counted twice. A task elsewhere may also mention it.
+
+| Group | Screens (71) | Findings (134) |
+| --- | --- | --- |
+| IR-04 | AUTH-01–06, REG-01 | GAP-001–008, DEF-13 |
+| IR-05 | REG-02–06, REG-08–12 | GAP-009–014, GAP-016–018 |
+| IR-06 | DASH-01–07 | GAP-019–024 |
+| IR-07 | SHP-01–10 | GAP-025, GAP-027–029 |
+| IR-08 | SHP-11–15 | GAP-026, GAP-031, DEF-14 |
+| IR-09 | INV-01–08 | GAP-030, GAP-032–039, DEF-08, DEF-09 |
+| IR-10 | WAL-01–11, REG-07 | GAP-015, GAP-040–059, DEF-10, DEF-11 |
+| IR-11 | — | GAP-060–067, DEF-12 |
+| IR-12 | — | GAP-094, DEP-17 |
+| IR-13 | EQ-01–12 | GAP-068–079 |
+| IR-15 | — | GAP-080–085 |
+| IR-01, IR-16 | — | GAP-086–093, DEF-15 |
+| IR-18 | — | DEF-01–07, DEF-16–20, DEP-01–16, DEP-18–20 |
+
+Screens for methods that POL-01 defers (AUTH-04 phone code, AUTH-06 PIN and biometrics) stay listed and are not built here.
+
+## Where every old ID went
+
+| Old ID | Now |
+| --- | --- |
+| IR-03.03, IR-03.04, IR-03.05 | KEEP-01 |
+| IR-04.04, IR-12.05 | KEEP-02 |
+| IR-04.02, IR-04.05, IR-14.04 | KEEP-03 |
+| IR-05.02, IR-05.03, IR-05.05 | KEEP-04 |
+| IR-08.01, IR-08.03, IR-08.04, IR-08.05 | KEEP-05 |
+| IR-07.04 | KEEP-06 |
+| IR-09.04, IR-09.05 | KEEP-07 |
+| IR-10.03, IR-10.05 | KEEP-08 |
+| IR-11.02, IR-12.02, IR-12.04 | KEEP-09 |
+| IR-13.03, IR-13.04 | KEEP-10 |
+| IR-15.02 | KEEP-11 |
+| IR-16.04 | KEEP-12 |
+| IR-16.01 | Screen gate G4 |
+| IR-16.02, IR-16.03 | Screen gate G2 |
+| IR-16.05 | Screen gate G3 |
+| IR-17.05 | Screen gate G6 |
+| IR-P01 | IR-01.02 |
+| IR-P02 | IR-01.03 |
+| IR-P03, IR-P04, IR-P08 | CO-1 |
+| IR-P05, IR-P07 | CO-2 |
+| IR-P06, IR-P09, IR-P10 | CO-3 |
+
+Every other original ID keeps its number in the tables above.
