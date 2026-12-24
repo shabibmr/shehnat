@@ -4,7 +4,7 @@
 
 **94 tasks:** the previous 88 (76 of the original 108, 9 new ones, and 3 coordination tasks replacing IR-P01–10) plus six owner-authorized component foundation tasks IR-02.08–13. The other 32 original tasks are not dropped: 27 became the [keep-working checklist](#keep-working-checklist) and 5 became the [screen gate](#screen-gate). [Where every old ID went](#where-every-old-id-went) lists them all. IDs are never reused or renumbered.
 
-**Current status count:** 22 Pending · 9 In progress · 52 Implemented · 11 Verified (scoped) · 0 Accepted.
+**Current status count:** 13 Pending · 11 In progress · 59 Implemented · 11 Verified (scoped) · 0 Accepted.
 
 **How to read a row**
 
@@ -80,6 +80,13 @@ Neither commit has a hosted run. Implemented rows are not owner-accepted.
 - **IR-05.07** is blocked on server PR [#217](https://github.com/shabibmr/shehnat/pull/217), released together with both apps.
 - **IR-09.06** stays In progress: the server has no investor-level late-recovery record (GAP-038).
 - **IR-13** screens EQ-02, 03, 05, 06, 08, 10 and 11 have no server data to show.
+
+### Wallet, inbox, help and demo evidence (`39042e36` to `2c897cc1`)
+
+| Work | PR | Local evidence | Not proven |
+| --- | --- | --- | --- |
+| Wallet and Inbox (IR-10, IR-11) | #223 | 972 tests passed, pinned analyzer clean; `test/wallet_inbox_test.dart`, `test/demo/demo_widget_test.dart` | No device or hosted-origin check; no live payment |
+| Help and Demo (IR-14, IR-15) | #224 | 983 tests passed, pinned analyzer clean; `test/help_demo_test.dart`, `HELP_TEXT_REGISTER.md`, `DEMO_COMPARISON.md` | Wording not approved (IR-14.05); demo labelling undecided (IR-15.03); only newer tests use `test/investor_states.dart` (IR-15.05) |
 
 ## Earlier checkpoints and evidence (24 December 2026)
 
@@ -344,21 +351,21 @@ Current work: #215 integrated; card and detail candidates use common components,
 
 | Accepted | Status | ID | Task | Files | Screens · findings | Done when |
 | --- | --- | --- | --- | --- | --- | --- |
-| [ ] | Pending | IR-14.01 | List the approved help, risk and Sharia text we already have | `l10n/`, `registration/legal_documents.dart` | GAP-017, GAP-025 | Each item has a source and approval state |
-| [ ] | Pending | IR-14.02 | Add short help where it is needed, not long text on Home | `widgets/investor_companion.dart` | — | Home stays within the specification |
-| [ ] | Pending | IR-14.03 | Explain available balance, participation, shipment and realised return in plain words | `l10n/`, `widgets/investor_companion.dart` | — | Wording matches how the server defines each figure |
+| [ ] | Implemented | IR-14.01 | List the approved help, risk and Sharia text we already have | `l10n/`, `registration/legal_documents.dart` | GAP-017, GAP-025 | Each item has a source and approval state |
+| [ ] | Implemented | IR-14.02 | Add short help where it is needed, not long text on Home | `widgets/investor_companion.dart` | — | Home stays within the specification |
+| [ ] | Implemented | IR-14.03 | Explain available balance, participation, shipment and realised return in plain words | `l10n/`, `widgets/investor_companion.dart` | — | Wording matches how the server defines each figure |
 | [ ] | Pending | IR-14.05 | Owner and compliance review the wording | — | GAP-026, DEP-17 | Approval is recorded before anything is published |
-| [ ] | Pending | IR-14.06 | Test help links, offline fallback and complete disclosures | `test/legal_documents_test.dart`, `test/semantic_information_test.dart` | — | Tests pass |
+| [ ] | Implemented | IR-14.06 | Test help links, offline fallback and complete disclosures | `test/legal_documents_test.dart`, `test/semantic_information_test.dart` | — | Tests pass |
 
 ### IR-15 — Demo tools · Stream D
 
 | Accepted | Status | ID | Task | Files | Screens · findings | Done when |
 | --- | --- | --- | --- | --- | --- | --- |
-| [ ] | Pending | IR-15.01 | Compare demo and normal mode screen by screen | `demo/`, `app.dart` | GAP-080, GAP-081 | Every difference is listed with an owner |
-| [ ] | Pending | IR-15.03 | Close the presentation gaps found | `demo/demo_app.dart`, `demo/demo_backend.dart` | GAP-081 | The list from IR-15.01 is empty or accepted by the owner |
-| [ ] | Pending | IR-15.04 | Prove demo cannot bypass real sign-in, KYC or eligibility | `demo/demo_stores.dart`, `app.dart` | GAP-082, GAP-083 | Demo starts only after sign-in and resets only by its button (POL-16) |
-| [ ] | Pending | IR-15.05 | Provide shared test data for every main state, with no personal data | `test/participation_fixtures.dart`, `test/demo/demo_support.dart` | GAP-093 | All streams use the same data |
-| [ ] | Pending | IR-15.06 | Test switching, reset, account change and blocked commands | `test/demo/demo_isolation_test.dart`, `test/demo/demo_widget_test.dart` | GAP-084, GAP-085 | Tests pass and nothing is written to staging |
+| [ ] | Implemented | IR-15.01 | Compare demo and normal mode screen by screen | `demo/`, `app.dart` | GAP-080, GAP-081 | Every difference is listed with an owner |
+| [ ] | In progress | IR-15.03 | Close the presentation gaps found | `demo/demo_app.dart`, `demo/demo_backend.dart` | GAP-081 | The list from IR-15.01 is empty or accepted by the owner |
+| [ ] | Implemented | IR-15.04 | Prove demo cannot bypass real sign-in, KYC or eligibility | `demo/demo_stores.dart`, `app.dart` | GAP-082, GAP-083 | Demo starts only after sign-in and resets only by its button (POL-16) |
+| [ ] | In progress | IR-15.05 | Provide shared test data for every main state, with no personal data | `test/participation_fixtures.dart`, `test/demo/demo_support.dart` | GAP-093 | All streams use the same data |
+| [ ] | Implemented | IR-15.06 | Test switching, reset, account change and blocked commands | `test/demo/demo_isolation_test.dart`, `test/demo/demo_widget_test.dart` | GAP-084, GAP-085 | Tests pass and nothing is written to staging |
 
 ## Final checks and acceptance
 
