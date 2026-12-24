@@ -1,6 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shehnat_investor/api/api_client.dart';
-import 'package:shehnat_investor/features/authentication/domain/repositories/session_repository.dart';
+import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_errors.dart';
 
 import '../../data/discovery_repository.dart';
 import 'discovery_event.dart';
@@ -34,13 +34,6 @@ final class DiscoveryBloc extends Bloc<DiscoveryEvent, DiscoveryState> {
 
   bool _ownsRequest(int generation, Emitter<DiscoveryState> emit) =>
       !emit.isDone && isCurrent() && generation == _generation;
-
-  bool _invalidates(Object error) =>
-      error is FormatException ||
-      error is SessionRevoked ||
-      (error is ApiException &&
-          (error.status == 401 || error.status == 403 ||
-              error.status == 404 || error.code == 'discovery_page_changed'));
 
   Future<void> _load(
     DiscoveryFilters filters,
@@ -76,7 +69,7 @@ final class DiscoveryBloc extends Bloc<DiscoveryEvent, DiscoveryState> {
       }
     } catch (error) {
       if (_ownsRequest(generation, emit)) {
-        final retain = previous != null && !_invalidates(error);
+        final retain = previous != null && canRetainRead(error);
         emit(
           DiscoveryState(
             filters: filters,
@@ -129,7 +122,7 @@ final class DiscoveryBloc extends Bloc<DiscoveryEvent, DiscoveryState> {
       }
     } catch (error) {
       if (_ownsRequest(generation, emit)) {
-        final invalidate = _invalidates(error);
+        final invalidate = !canRetainRead(error);
         emit(
           DiscoveryState(
             filters: current.filters,

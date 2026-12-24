@@ -203,7 +203,7 @@ void main() {
       if (before == null) return page([row(3)], cursor: id(3));
       switch (++attempt) {
         case 1:
-          throw StateError('network');
+          throw TimeoutException('offline');
         case 2:
           return page([row(2)], cursor: id(2));
         default:
@@ -231,8 +231,9 @@ void main() {
     addTearDown(bloc.close);
     await settled(bloc, const WalletStatementRefreshRequested());
     final result = await settled(bloc, const WalletStatementMoreRequested());
-    expect(result.pageError, isA<FormatException>());
-    expect(result.items.single.id, id(3));
+    expect(result.error, isA<FormatException>());
+    expect(result.items, isEmpty);
+    expect(result.nextCursor, isNull);
   });
 
   test('session revocation clears records and cursor', () async {
