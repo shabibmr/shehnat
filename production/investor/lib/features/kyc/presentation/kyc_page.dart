@@ -53,11 +53,13 @@ class _KycFormState extends State<_KycForm> {
   String? _nationality,_residence,_idType;
   (String?, int?, String?)? _prefilledApplication;
   bool _picking=false;
+  final _errorKey=GlobalKey();
   final _sectionKeys={for(final section in KycSection.values)section:GlobalKey()};
   KycDraft _readDraft()=>KycDraft({for(final entry in _fields.entries)entry.key:entry.value.text},_nationality,_residence,_idType);
   Widget _heading(KycSection section,String title)=>ShehnatSectionHeader(key:_sectionKeys[section],title:title);
-  void _navigate(KycSection section){
-    final target=_sectionKeys[section]?.currentContext;
+  void _navigate(KycSection section)=>_scrollTo(_sectionKeys[section]!);
+  void _scrollTo(GlobalKey key){
+    final target=key.currentContext;
     if(target!=null&&widget.isCurrent()){
       FocusScope.of(context).unfocus();
       Scrollable.ensureVisible(target,alignment:.15);
@@ -126,7 +128,10 @@ class _KycFormState extends State<_KycForm> {
     child:TextField(controller:_fields[key],enabled:enabled,maxLength:KycDraft.limits[key],
       onChanged:(_)=>setState((){}),decoration:InputDecoration(labelText:label,counterText:'')));
   @override
-  Widget build(BuildContext context)=>BlocBuilder<KycBloc,KycState>(
+  Widget build(BuildContext context)=>BlocConsumer<KycBloc,KycState>(
+    // The form is several screens long and its buttons are at the end.
+    listenWhen:(before,after)=>before.error==null&&after.error!=null,
+    listener:(context,_)=>WidgetsBinding.instance.addPostFrameCallback((_)=>_scrollTo(_errorKey)),
     builder:(context,state){
       if(!widget.isCurrent())return const SizedBox.shrink();
       final screen=screenById('REG-04');
@@ -141,7 +146,8 @@ class _KycFormState extends State<_KycForm> {
       return ScaffoldPage(illustration:ShehnatArt.verification,layout:InvestorPageLayout.detailedForm,screenId:screen.id,title:InvestorStrings.of(context).screenTitle(screen.id),purpose:InvestorStrings.of(context).screenPurpose(screen.id),children:[
         if(state.busy||_picking)const InvestorLoading(showLabel:false),
         if(state.requiresReload)InvestorNotice(message:InvestorStrings.of(context).kycRecoveryGuide,tone:ShehnatCalloutTone.attention),
-        if(state.error!=null)Semantics(liveRegion:true,child:Text(state.error!,key:const Key('kyc-error'))),
+        if(state.error!=null)Padding(key:_errorKey,padding:const EdgeInsets.only(bottom:ShehnatSpace.space2),
+          child:InvestorNotice(key:const Key('kyc-error'),message:state.error!,tone:ShehnatCalloutTone.error)),
         if(state.confirmed&&app!=null)...[
           ShehnatCallout(message: InvestorStrings.of(context).applicationSubmittedAwaitTheReview,
             tone: ShehnatCalloutTone.info),

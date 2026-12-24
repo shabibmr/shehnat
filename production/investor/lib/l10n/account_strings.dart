@@ -336,7 +336,7 @@ mixin AccountStrings {
     _ => unableToCompleteTheSession,
   };
 
-  String get kycStepComplete => 'Complete';
+  String get kycStepContinue => 'Continue';
   String get kycStepEdit => 'Edit';
   String get kycStepOpen => 'Open';
   String get kycStepReady => 'Ready to review';

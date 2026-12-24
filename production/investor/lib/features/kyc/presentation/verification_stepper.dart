@@ -81,7 +81,7 @@ class VerificationStepper extends StatelessWidget {
         :section==KycSection.evidence?copy.kycEvidenceSelected
         :section==KycSection.legal?copy.kycLegalSelected:copy.kycFieldsEntered;
       final action=done?copy.kycStepEdit
-        :current&&section!=KycSection.review?copy.kycStepComplete:copy.kycStepOpen;
+        :current&&section!=KycSection.review?copy.kycStepContinue:copy.kycStepOpen;
       return Padding(padding:const EdgeInsets.only(top:ShehnatSpace.space1),
         child:OutlinedButton(key:ValueKey('kyc-step-${section.name}'),
           onPressed:onSection==null?null:()=>onSection!(section),

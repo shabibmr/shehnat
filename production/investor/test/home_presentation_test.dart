@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/widgets/investor_hero_art.dart';
+import 'package:shehnat_investor/widgets/kyc_required.dart';
 import 'package:shehnat_investor/widgets/opportunity_card.dart';
 import 'participation_test.dart' show start, reveal;
 import 'package:shehnat_investor/features/access/presentation/bloc/access_state.dart';
@@ -127,6 +128,25 @@ void main(){
     expectMetric(tester, 'Withdrawal holds', r'$10.01', count: 1);
     expectMetric(tester, 'Compliance holds', r'$5.00', count: 1);
   });
+  for (final verified in [false, true]) {
+    testWidgets(
+      'a missing wallet is ${verified ? 'an error after' : 'expected before'} '
+      'verification',
+      (tester) async {
+        final fixture = InvestorFixture(verified: verified)
+          ..intercept = (request) async =>
+              request.url.path == '/api/v1/me/wallet'
+              ? http.Response('{"code":"wallet_not_provisioned"}', 409)
+              : null;
+        await start(tester, fixture);
+        const copy = InvestorStrings();
+        final error = find.text(copy.homeBalanceUnknown);
+        final prompt = find.byType(InvestorKycCard);
+        expect(error, verified ? findsOneWidget : findsNothing);
+        expect(prompt, verified ? findsNothing : findsOneWidget);
+      },
+    );
+  }
   testWidgets('Home shows the settlement summary once', (tester) async {
     await start(tester, InvestorFixture());
     expect(find.text('Posted settlement summary'), findsOneWidget);

@@ -19,9 +19,13 @@ String? _unfinishedKyc(BuildContext context) {
 }
 
 /// True when the server refused [error]'s request and unfinished KYC is why.
+/// A wallet is only opened once KYC is approved, so its absence is expected.
 bool refusedForKyc(BuildContext context, Object? error) {
   final unfinished = kycUnfinished(context);
-  return unfinished && error is ApiException && error.status == 403;
+  return unfinished &&
+      error is ApiException &&
+      (error.status == 403 ||
+          (error.status == 409 && error.code == 'wallet_not_provisioned'));
 }
 
 bool kycUnfinished(BuildContext context) => _unfinishedKyc(context) != null;

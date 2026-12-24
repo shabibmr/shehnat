@@ -10,6 +10,8 @@ import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_state.dart';
 import 'package:shehnat_investor/features/kyc/presentation/kyc_page.dart';
 import 'dart:async';
+import 'package:shehnat_ui/shehnat_ui.dart';
+import 'package:shehnat_investor/widgets/investor_feedback.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:shehnat_investor/demo/demo_stores.dart' show demoPickFile;
 import 'package:shehnat_investor/features/documents/pick_file.dart';
@@ -221,7 +223,8 @@ void main(){
   await tester.pumpWidget(MaterialApp(home:Scaffold(body:SingleChildScrollView(child:VerificationStepper(
     journey:const KycJourney({KycSection.personal,KycSection.evidence}),onSection:opened.add)))));
   expect(find.text('Next: Address and residence'),findsOneWidget);
-  expect(find.text('Complete'),findsOneWidget);
+  expect(find.text('Continue'),findsOneWidget);
+  expect(find.text('Complete'),findsNothing);
   expect(find.text('Edit'),findsNWidgets(2));
   expect(find.text('Open'),findsNWidgets(3));
   expect(find.text('Complete the steps above first'),findsOneWidget);
@@ -238,6 +241,38 @@ void main(){
   expect(find.text('Next: Review and submit'),findsOneWidget);
   expect(find.text('Ready to review'),findsOneWidget);
   expect(tester.widgetList<OutlinedButton>(find.byType(OutlinedButton)).every((b)=>b.onPressed==null),isTrue);
+ });
+ testWidgets('a refused review shows its reason on a phone screen',(tester) async{
+  tester.view..physicalSize=const Size(375,812)..devicePixelRatio=1;
+  addTearDown(tester.view.reset);
+  await mountKyc(tester);
+  final review=find.text('Review identity verification');
+  for(var attempt=0;attempt<2;attempt++){
+    await revealKyc(tester,review);
+    await tester.tap(review);
+    await tester.pumpAndSettle();
+    final error=find.byKey(const Key('kyc-error'));
+    expect(error.hitTestable(),findsOneWidget);
+    expect(tester.widget<InvestorNotice>(error).tone,ShehnatCalloutTone.error);
+  }
+ });
+ testWidgets('every step opens its section on a phone screen',(tester) async{
+  tester.view..physicalSize=const Size(375,812)..devicePixelRatio=1;
+  addTearDown(tester.view.reset);
+  await mountKyc(tester);
+  final list=find.descendant(of:find.byKey(const Key('screen-REG-04')),matching:find.byType(ListView));
+  for(final (section,title) in [
+    (KycSection.personal,'Identity and contact information'),(KycSection.financial,'Financial background'),
+    (KycSection.evidence,'Identity evidence'),(KycSection.legal,'Current legal revisions'),
+  ]){
+    final row=find.byKey(ValueKey('kyc-step-${section.name}'));
+    await tester.scrollUntilVisible(row,-300,scrollable:find.descendant(of:list,matching:find.byType(Scrollable)).first);
+    await tester.ensureVisible(row);
+    await tester.pumpAndSettle();
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(ShehnatSectionHeader,title).hitTestable(),findsOneWidget,reason:section.name);
+  }
  });
  test('the demo accepts an upload through the same repository',() async{
   final file=(await demoPickFile())!;
