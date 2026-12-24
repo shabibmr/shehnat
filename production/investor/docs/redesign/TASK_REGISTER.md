@@ -4,7 +4,7 @@
 
 **94 tasks:** the previous 88 (76 of the original 108, 9 new ones, and 3 coordination tasks replacing IR-P01–10) plus six owner-authorized component foundation tasks IR-02.08–13. The other 32 original tasks are not dropped: 27 became the [keep-working checklist](#keep-working-checklist) and 5 became the [screen gate](#screen-gate). [Where every old ID went](#where-every-old-id-went) lists them all. IDs are never reused or renumbered.
 
-**Current status count:** 31 Pending · 9 In progress · 43 Implemented · 11 Verified (scoped) · 0 Accepted.
+**Current status count:** 22 Pending · 9 In progress · 52 Implemented · 11 Verified (scoped) · 0 Accepted.
 
 **How to read a row**
 
@@ -325,20 +325,20 @@ Current work: #215 integrated; card and detail candidates use common components,
 
 | Accepted | Status | ID | Task | Files | Screens · findings | Done when |
 | --- | --- | --- | --- | --- | --- | --- |
-| [ ] | Pending | IR-10.01 | Show available and held balances, with a clear way to the statement | `participation/wallet_page.dart`†, `features/wallet_statement/presentation/wallet_statement_view.dart` | WAL-01, WAL-07–10 · GAP-049–051, DEF-10 | Available and held are never added together without a label |
-| [ ] | Pending | IR-10.02 | Guide a deposit by **USD bank wire only** (POL-04), including uploading proof of the transfer | `features/top_up/presentation/top_up_page.dart` | WAL-02–04 · GAP-040–048 | No cash, card or gateway option appears; the known demo upload fault is reproduced and fixed; "proof received" is never shown as money credited |
-| [ ] | Pending | IR-10.04 | Guide a withdrawal to the investor's own verified bank account (POL-06, POL-07) | `features/withdrawal/presentation/withdrawal_page.dart`, `features/withdrawal/presentation/bank_accounts_page.dart` | WAL-05, WAL-06, WAL-11, REG-07 · GAP-015, GAP-052–059, DEF-11 | Amount, hold and approval status are shown, and a bank account is asked for only before the first withdrawal |
-| [ ] | Pending | IR-10.06 | Test failed upload, interruption, double tap, restriction and holds | `test/top_up_page_test.dart`, `test/withdrawal_cubit_test.dart` | WAL-01–11 | Tests pass in both modes |
+| [ ] | Implemented | IR-10.01 | Show available and held balances, with a clear way to the statement | `participation/wallet_page.dart`†, `features/wallet_statement/presentation/wallet_statement_view.dart` | WAL-01, WAL-07–10 · GAP-049–051, DEF-10 | Available and held are never added together without a label |
+| [ ] | Implemented | IR-10.02 | Guide a deposit by **USD bank wire only** (POL-04), including uploading proof of the transfer | `features/top_up/presentation/top_up_page.dart` | WAL-02–04 · GAP-040–048 | No cash, card or gateway option appears; the known demo upload fault is reproduced and fixed; "proof received" is never shown as money credited |
+| [ ] | Implemented | IR-10.04 | Guide a withdrawal to the investor's own verified bank account (POL-06, POL-07) | `features/withdrawal/presentation/withdrawal_page.dart`, `features/withdrawal/presentation/bank_accounts_page.dart` | WAL-05, WAL-06, WAL-11, REG-07 · GAP-015, GAP-052–059, DEF-11 | Amount, hold and approval status are shown, and a bank account is asked for only before the first withdrawal |
+| [ ] | Implemented | IR-10.06 | Test failed upload, interruption, double tap, restriction and holds | `test/top_up_page_test.dart`, `test/withdrawal_cubit_test.dart` | WAL-01–11 | Tests pass in both modes |
 
 ### IR-11 — Inbox and activity · Stream C
 
 | Accepted | Status | ID | Task | Files | Screens · findings | Done when |
 | --- | --- | --- | --- | --- | --- | --- |
-| [ ] | Pending | IR-11.01 | Simplify the inbox with unread status and useful groups | `features/notifications/presentation/notifications_page.dart` | GAP-060, GAP-061 | Unread counts match the server |
-| [ ] | Pending | IR-11.03 | Open the right page from a notification, with a safe fallback | `features/notifications/data/inbox.dart`, `router/app_router.dart` | GAP-062, GAP-064, GAP-066 | An invalid or forbidden target opens the inbox, not an error |
-| [ ] | Pending | IR-11.04 | Show each event's true status, date and receipt | `features/activity/presentation/account_activity_panel.dart` | DASH-07 · GAP-022, GAP-067 | Nothing is inferred beyond the record |
-| [ ] | Pending | IR-11.05 | Refresh without showing the previous account's content | `features/notifications/presentation/inbox_cubit.dart` | DEF-12 | An account-switch test passes |
-| [ ] | Pending | IR-11.06 | Test empty, unread, expired, deleted and invalid items | `test/notification_inbox_test.dart`, `test/account_activity_test.dart` | GAP-063, GAP-065 | Tests pass; email delivery and preferences stay with their own findings |
+| [ ] | Implemented | IR-11.01 | Simplify the inbox with unread status and useful groups | `features/notifications/presentation/notifications_page.dart` | GAP-060, GAP-061 | Unread counts match the server |
+| [ ] | Implemented | IR-11.03 | Open the right page from a notification, with a safe fallback | `features/notifications/data/inbox.dart`, `router/app_router.dart` | GAP-062, GAP-064, GAP-066 | An invalid or forbidden target opens the inbox, not an error |
+| [ ] | Implemented | IR-11.04 | Show each event's true status, date and receipt | `features/activity/presentation/account_activity_panel.dart` | DASH-07 · GAP-022, GAP-067 | Nothing is inferred beyond the record |
+| [ ] | Implemented | IR-11.05 | Refresh without showing the previous account's content | `features/notifications/presentation/inbox_cubit.dart` | DEF-12 | An account-switch test passes |
+| [ ] | Implemented | IR-11.06 | Test empty, unread, expired, deleted and invalid items | `test/notification_inbox_test.dart`, `test/account_activity_test.dart` | GAP-063, GAP-065 | Tests pass; email delivery and preferences stay with their own findings |
 
 ### IR-14 — Help and guidance · Stream D
 

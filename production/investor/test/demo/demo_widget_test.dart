@@ -387,6 +387,63 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('deposit proof uploads in the demo, twice in a row', (
+    tester,
+  ) async {
+    await tall(tester);
+    await enter(tester);
+    DemoEngine saved() => DemoEngine.restore(
+      prefs.getString('${demoPrefixFor(demoAccountId)}state'),
+    )!;
+    final before = saved().wallet;
+    await go(tester, '/wallet/add');
+    for (var turn = 1; turn <= 2; turn++) {
+      await tester.enterText(find.byType(TextField), '250');
+      await tester.tap(find.text('Get transfer reference'));
+      await settle(tester);
+      expect(saved().list('topups'), hasLength(turn));
+      expect(saved().list('topups').last['status'], 'pending');
+      await tester.tap(find.text('Upload transfer proof'));
+      await settle(tester);
+      // Proof received is not money received.
+      expect(saved().list('topups').last['status'], 'review');
+      expect(saved().wallet, before + (turn - 1) * 25000);
+      expect(find.textContaining('Proof received.'), findsOneWidget);
+      expect(find.text('We are checking your proof.'), findsWidgets);
+      expect(find.text('Upload transfer proof'), findsNothing);
+      now = now.add(const Duration(minutes: 5));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.text('Refresh history'));
+      await settle(tester);
+      expect(saved().wallet, greaterThanOrEqualTo(before + turn * 25000));
+      expect(find.text('Added to your wallet.'), findsNWidgets(turn));
+      expect(find.textContaining('Proof received.'), findsNothing);
+    }
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a demo withdrawal shows its recorded amount and hold', (
+    tester,
+  ) async {
+    await tall(tester);
+    await enter(tester);
+    DemoEngine saved() => DemoEngine.restore(
+      prefs.getString('${demoPrefixFor(demoAccountId)}state'),
+    )!;
+    final before = saved().wallet;
+    await go(tester, '/wallet/withdraw');
+    await tester.enterText(find.byType(TextField), '100');
+    await tester.tap(find.text('Review request'));
+    await settle(tester);
+    await tester.tap(find.text('Confirm request'));
+    await settle(tester);
+    expect(saved().wallet, before - 10000);
+    expect(find.text('Request recorded'), findsOneWidget);
+    expect(find.textContaining('hold:'), findsWidgets);
+    expect(await const FlutterSecureStorage().readAll(), isEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('a live change does not flash a loading state', (tester) async {
     await tall(tester);
     await enter(tester);

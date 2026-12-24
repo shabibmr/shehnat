@@ -127,6 +127,11 @@ final class InboxCubit extends Cubit<InboxState> {
       emit(InboxState(items:merged.values.toList(),cursor:before,unreadOnly:prior.unreadOnly,unreadCount:count));
     }catch(error){
       if(!_active||gen!=_generation)return;
+      // The notice is gone on the server, so the list on screen is out of date.
+      if(error is ApiException&&error.status==404){
+        await refresh();
+        return;
+      }
       final retain=!_denied(error);
       if(!retain)_loadedPages=0;
       emit(InboxState(items:retain?prior.items:const [],cursor:retain?prior.cursor:null,

@@ -5,6 +5,8 @@ import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/models/json_read.dart';
 import 'package:shehnat_investor/participation/submission.dart';
 
+import '../data/top_up_history.dart';
+
 /// A transfer reference or a proof receipt. Neither is a wallet credit.
 class FundingReceipt {
   FundingReceipt.fromJson(Map<String, dynamic> json)
@@ -45,11 +47,36 @@ class TopUpCubit extends Cubit<TopUpState> {
   TopUpCubit(this._api) : super(const TopUpState());
 
   final InvestorApi _api;
-  String? _key;
+  String? _key, _cents, _proofId;
+  Set<String> _seen = const {}, _before = const {};
   bool _working = false;
 
-  void acknowledgeRefresh() {
-    if (state.submissionUnconfirmed && !isClosed) emit(const TopUpState());
+  /// Settles local state against the server's own history. A request that is
+  /// recorded and closed releases its receipt, message and idempotency key. A
+  /// lost request that is not listed keeps the key, so a retry cannot create a
+  /// second one.
+  void reconcile(TopUpHistory history) {
+    if (_working || isClosed) return;
+    _seen = {for (final item in history.items) item.id};
+    final tracked =
+        state.receipt?.id ??
+        _proofId ??
+        (_key == null
+            ? null
+            : history.items
+                  .where(
+                    (item) =>
+                        !_before.contains(item.id) && item.amountCents == _cents,
+                  )
+                  .firstOrNull
+                  ?.id);
+    final recorded = history.items.where((item) => item.id == tracked);
+    if (recorded.isNotEmpty && !recorded.first.isOpen) {
+      _key = _cents = _proofId = null;
+      emit(const TopUpState());
+    } else if (state.submissionUnconfirmed) {
+      emit(TopUpState(receipt: state.receipt));
+    }
   }
 
   Future<void> requestReference(String dollars) async {
@@ -75,6 +102,9 @@ class TopUpCubit extends Cubit<TopUpState> {
       return;
     }
     _key ??= newContributionKey();
+    _cents = cents;
+    _before = _seen;
+    _proofId = null;
     _working = true;
     var dispatched = false;
     emit(const TopUpState(busy: true));
@@ -122,6 +152,7 @@ class TopUpCubit extends Cubit<TopUpState> {
       );
       return;
     }
+    _proofId = requestId;
     _working = true;
     var dispatched = false;
     emit(TopUpState(busy: true, receipt: kept));

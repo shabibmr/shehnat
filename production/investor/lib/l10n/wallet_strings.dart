@@ -382,4 +382,11 @@ mixin WalletStrings {
       'Request submitted. We will review it.';
   String savedRequestPending(String amount) =>
       '$amount. Check this request before creating another.';
+  String get usdWireOnly => 'Deposits are by bank wire in US dollars only.';
+  String get depositStepReference => 'Get your transfer reference';
+  String get depositStepSend => 'Send the wire and upload proof';
+  String get depositStepCheck => 'We check it, then add the money';
+  String get openNotice => 'Open';
+  String get holdsNotAvailable =>
+      'Money on hold is not part of your available balance.';
 }
